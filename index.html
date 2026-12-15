@@ -11,11 +11,60 @@
   <link rel="icon" type="image/png" href="icon.png" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Folio — Personal Portfolio Analyzer</title>
-
+  
   <!-- Inter for UI clarity & JetBrains Mono for tabular financial figures -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+    <!-- Supabase Client -->
+  <script src="https://jsdelivr.net"></script>
+  <script>
+    const SUPABASE_URL = 'https://ngfirkcsgpitfgfimitj.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_4vtPHiEi5uRwA7jNjNicCA_It3s-4-n';
+    const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    // Sign Up Function
+    async function signUpUser(email, password) {
+      const { data, error } = await supabaseClient.auth.signUp({ email, password });
+      if (error) return alert(error.message);
+      alert('Check your email for the confirmation link!');
+    }
+
+    // Log In Function
+    async function signInUser(email, password) {
+      const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+      if (error) return alert(error.message);
+      loadUserPortfolio();
+    }
+
+    // Save Portfolio Function (pass your current holdings/transactions array)
+    async function saveUserPortfolio(portfolioData) {
+      const { data: { user } } = await supabaseClient.auth.getUser();
+      if (!user) return alert('Please log in to save your portfolio.');
+
+      const { error } = await supabaseClient
+        .from('portfolios')
+        .upsert({ user_id: user.id, holdings: portfolioData }, { onConflict: 'user_id' });
+
+      if (error) alert('Save failed: ' + error.message);
+      else alert('Portfolio saved!');
+    }
+
+    // Load Portfolio Function
+    async function loadUserPortfolio() {
+      const { data, error } = await supabaseClient
+        .from('portfolios')
+        .select('holdings')
+        .single();
+
+      if (data && data.holdings) {
+        console.log('Loaded saved portfolio:', data.holdings);
+        // Connect this to your existing state variable (e.g., state.transactions = data.holdings; updateAll();)
+      }
+    }
+  </script>
+
 
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
