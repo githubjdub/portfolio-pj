@@ -218,6 +218,55 @@
       }
       return null;
     }
+
+    // Live Stock Quotes Edge Function Endpoint & Client Fetcher
+    const STOCK_QUOTES_FUNCTION_URL = `${SUPABASE_URL}/functions/v1/stock-quotes`;
+
+    async function fetchLiveStockPrices(tickers, options = {}) {
+      const { silent = false } = options;
+      const list = Array.isArray(tickers) && tickers.length
+        ? tickers
+        : (typeof window.getTrackedTickers === 'function' ? window.getTrackedTickers() : ['MRP', 'SIRI', 'DELL', 'MOS', 'GBX', 'EG']);
+
+      try {
+        let authHeader = `Bearer ${SUPABASE_KEY}`;
+        if (supabaseClient) {
+          const { data } = await supabaseClient.auth.getSession().catch(() => ({ data: null }));
+          if (data && data.session && data.session.access_token) {
+            authHeader = `Bearer ${data.session.access_token}`;
+          }
+        }
+
+        const res = await fetch(STOCK_QUOTES_FUNCTION_URL, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'apikey': SUPABASE_KEY,
+            'Authorization': authHeader
+          },
+          body: JSON.stringify({ tickers: list })
+        });
+
+        const payload = await res.json().catch(() => ({}));
+        if (!res.ok || !payload.quotes) {
+          throw new Error(payload.error || `HTTP ${res.status}`);
+        }
+
+        if (typeof window.applyLiveQuotes === 'function') {
+          window.applyLiveQuotes(payload.quotes, payload.provider || 'edge', payload.updatedAt);
+        }
+        if (!silent) {
+          _folioNotify(`Synced ${payload.count || Object.keys(payload.quotes).length} live quotes via ${payload.provider || 'Supabase Edge'}.`);
+        }
+        return payload;
+      } catch (err) {
+        console.warn('Edge stock-quotes fallback:', err.message);
+        if (!silent) {
+          _folioNotify('Edge function offline or API key unset — using cached session quotes.', 'info');
+        }
+        return null;
+      }
+    }
   </script>
 
   <style>
@@ -237,6 +286,123 @@
 
   <!-- Toast Container (replaces alert/confirm) -->
   <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- =========================================================================
+       BROKER CSV / SPREADSHEET IMPORT MODAL
+       ========================================================================= -->
+  <div id="import-modal" role="dialog" aria-modal="true" aria-labelledby="import-modal-title" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
+    <div class="w-full max-w-2xl bg-white dark:bg-folio-darkCard border border-slate-200 dark:border-slate-700/80 rounded-2xl shadow-2xl overflow-hidden inst-glow">
+      <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800/90 flex items-center justify-between">
+        <div>
+          <h2 id="import-modal-title" class="text-sm font-bold text-slate-900 dark:text-white">Import Broker CSV or Paste Trades</h2>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">Auto-detects Fidelity, Schwab, Robinhood, Vanguard, or custom CSV columns (Ticker, Date, Action, Shares, Price).</p>
+        </div>
+        <button id="btn-close-import" type="button" aria-label="Close import modal" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="p-6 space-y-4 text-xs">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <label class="flex flex-col items-center justify-center p-4 rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-emerald-500/60 bg-slate-50/70 dark:bg-folio-darkSurface/60 cursor-pointer transition-colors text-center">
+            <svg class="w-6 h-6 text-emerald-500 mb-1.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
+            <span class="font-semibold text-slate-800 dark:text-slate-200">Choose .CSV / .TSV file</span>
+            <span class="text-[10px] text-slate-400 mt-0.5">Parsed locally in your browser</span>
+            <input id="import-file-input" type="file" accept=".csv,.tsv,.txt" class="hidden" />
+          </label>
+
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between">
+              <label for="import-paste-area" class="font-semibold text-slate-700 dark:text-slate-300">Or paste CSV rows directly</label>
+              <button id="btn-import-sample-csv" type="button" class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline">Insert sample CSV</button>
+            </div>
+            <textarea id="import-paste-area" rows="4" placeholder="Ticker,Date,Action,Shares,Price&#10;AAPL,2026-08-14,Buy,15,228.50&#10;VOO,2026-09-02,Buy,8,512.00" class="w-full p-2.5 rounded-xl font-mono text-[11px] bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40"></textarea>
+          </div>
+        </div>
+
+        <div id="import-preview-box" class="hidden space-y-2">
+          <div class="flex items-center justify-between">
+            <span id="import-preview-count" class="font-semibold text-emerald-600 dark:text-emerald-400">0 trades ready</span>
+            <label class="inline-flex items-center gap-2 text-slate-600 dark:text-slate-300">
+              <input id="import-replace-check" type="checkbox" class="accent-emerald-600 rounded" /> Replace existing ledger instead of appending
+            </label>
+          </div>
+          <div class="max-h-40 overflow-y-auto border border-slate-200 dark:border-slate-800 rounded-xl">
+            <table class="w-full text-left text-[11px] font-mono">
+              <thead class="bg-slate-50 dark:bg-folio-darkSurface text-slate-400 border-b border-slate-200 dark:border-slate-800">
+                <tr><th class="py-1.5 px-3">Ticker</th><th class="py-1.5 px-3">Date</th><th class="py-1.5 px-3">Action</th><th class="py-1.5 px-3">Shares</th><th class="py-1.5 px-3">Price</th></tr>
+              </thead>
+              <tbody id="import-preview-body" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+          <button id="btn-cancel-import" type="button" class="px-3.5 py-2 rounded-xl font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">Cancel</button>
+          <button id="btn-confirm-import" type="button" disabled class="px-4 py-2 rounded-xl font-semibold bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white shadow-[0_0_16px_-4px_rgba(16,185,129,0.5)]">Import Trades</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       PUBLIC SHARE-CARD COMPOSER MODAL
+       ========================================================================= -->
+  <div id="share-modal" role="dialog" aria-modal="true" aria-labelledby="share-modal-title" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
+    <div class="w-full max-w-lg bg-white dark:bg-folio-darkCard border border-slate-200 dark:border-slate-700/80 rounded-2xl shadow-2xl overflow-hidden inst-glow">
+      <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800/90 flex items-center justify-between">
+        <div>
+          <h2 id="share-modal-title" class="text-sm font-bold text-slate-900 dark:text-white">Share Portfolio Snapshot</h2>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">Generate a verified summary card or copy your shareable link.</p>
+        </div>
+        <button id="btn-close-share" type="button" aria-label="Close share modal" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="p-6 space-y-4 text-xs">
+        <!-- Rendered Institutional Snapshot Card -->
+        <div class="rounded-2xl p-5 bg-gradient-to-br from-folio-nav via-slate-900 to-slate-950 border border-emerald-500/30 text-white space-y-4 shadow-xl">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+              <span id="share-card-name" class="font-bold text-sm">My portfolio (R)</span>
+            </div>
+            <span class="text-[10px] font-mono uppercase tracking-wider text-emerald-400">Folio Verified Snapshot</span>
+          </div>
+          <div class="grid grid-cols-3 gap-3 pt-1">
+            <div>
+              <div class="text-[10px] text-slate-400 uppercase">Portfolio Value</div>
+              <div id="share-card-val" class="text-base font-bold font-mono text-white mt-0.5">$79,141.46</div>
+            </div>
+            <div>
+              <div class="text-[10px] text-slate-400 uppercase">Total Return</div>
+              <div id="share-card-ret" class="text-base font-bold font-mono text-emerald-400 mt-0.5">+29.62%</div>
+            </div>
+            <div>
+              <div class="text-[10px] text-slate-400 uppercase">Holdings</div>
+              <div id="share-card-cnt" class="text-base font-bold font-mono text-sky-300 mt-0.5">6 positions</div>
+            </div>
+          </div>
+          <div id="share-card-top-holdings" class="pt-2 border-t border-slate-800 flex flex-wrap gap-1.5 text-[11px] font-mono"></div>
+        </div>
+
+        <label class="inline-flex items-center gap-2 text-slate-600 dark:text-slate-300 cursor-pointer">
+          <input id="share-hide-dollars" type="checkbox" class="accent-emerald-600 rounded" />
+          Privacy mode (hide exact dollar balances, show weights &amp; returns only)
+        </label>
+
+        <div class="grid grid-cols-2 gap-2.5 pt-1">
+          <button id="btn-copy-share-summary" type="button" class="py-2.5 px-3 rounded-xl font-semibold bg-slate-100 dark:bg-folio-darkSurface hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 transition-colors">
+            Copy Summary Text
+          </button>
+          <button id="btn-copy-share-link" type="button" class="py-2.5 px-3 rounded-xl font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-[0_0_16px_-4px_rgba(16,185,129,0.5)] transition-colors">
+            Copy Share Link
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- =========================================================================
        SUPABASE AUTH MODAL (Institutional Sign Up / Log In)
@@ -544,6 +710,19 @@
           <button data-tab="retirement" type="button" class="tab-btn px-3.5 py-3 font-medium border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors">
             Retirement
           </button>
+          <button data-tab="hedge-funds" type="button" class="tab-btn px-3.5 py-3 font-medium border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white flex items-center gap-1.5 transition-colors">
+            <svg class="w-3.5 h-3.5 opacity-80" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+            Hedge Funds
+            <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-sky-500/15 text-sky-600 dark:text-sky-300">13F</span>
+          </button>
+          <button data-tab="drip-sim" type="button" class="tab-btn px-3.5 py-3 font-medium border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white flex items-center gap-1.5 transition-colors">
+            <svg class="w-3.5 h-3.5 opacity-80" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m3.343-5.657l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707m12.728 0l-.707-.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+            DRIP Simulator
+          </button>
+          <button data-tab="retrospective" type="button" class="tab-btn px-3.5 py-3 font-medium border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white flex items-center gap-1.5 transition-colors">
+            <svg class="w-3.5 h-3.5 opacity-80" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+            Retrospective
+          </button>
           <span class="h-4 w-px bg-slate-200 dark:bg-slate-700/80 mx-1 shrink-0" aria-hidden="true"></span>
           <button data-tab="backtester" type="button" class="tab-btn px-3.5 py-3 font-medium border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white flex items-center gap-1.5 transition-colors">
             <svg class="w-3.5 h-3.5 opacity-80" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
@@ -723,13 +902,13 @@
         <div class="rounded-xl p-3.5 bg-slate-50 dark:bg-folio-darkSurface border border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
           <div>
             <div class="text-xs font-bold text-slate-900 dark:text-white">Bring your holdings with you</div>
-            <div class="text-[11px] text-slate-500 dark:text-slate-400">Import a broker CSV/PDF statement or review positions inline.</div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-400">Upload a broker CSV/TSV export or paste trades directly from your spreadsheet.</div>
           </div>
           <div class="flex items-center gap-2">
-            <button type="button" onclick="window.showToast('CSV/PDF broker import parser ready to wire to your backend.')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-folio-darkCard border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-emerald-500/40">
-              Import file
+            <button id="btn-open-import" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-folio-darkCard border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-emerald-500/40">
+              Import CSV / Paste
             </button>
-            <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-indigo-500/15 text-indigo-600 dark:text-indigo-300">Beta</span>
+            <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">Live</span>
           </div>
         </div>
 
@@ -1299,6 +1478,290 @@
     </section>
 
     <!-- =========================================================================
+         TAB 9B (ANVIL PORT): HEDGE FUND 13F COMPARISON & INSIDER WATCH
+         ========================================================================= -->
+    <section id="panel-hedge-funds" class="tab-panel hidden space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-sky-500/15 text-sky-600 dark:text-sky-300 border border-sky-500/25">13F Benchmark &amp; Overlap</span>
+            <span class="text-[11px] font-mono text-slate-400">Q3/Q4 2026 SEC Filings</span>
+          </div>
+          <h2 class="text-xl font-bold text-slate-900 dark:text-white mt-1">Hedge Fund Comparison</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Benchmark your portfolio directly against top 13F superinvestors, inspect shared conviction holdings, and monitor Form 4 insider activity.</p>
+        </div>
+        <div class="flex items-center gap-2 text-xs">
+          <label for="hf-select" class="text-[11px] font-medium text-slate-400">Compare vs.</label>
+          <select id="hf-select" class="px-3 py-1.5 rounded-xl font-semibold bg-white dark:bg-folio-darkCard border border-slate-200 dark:border-folio-darkBorder text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40"></select>
+        </div>
+      </div>
+
+      <!-- 4-Card 13F Comparison KPI Strip -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+        <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400">Your Rank vs. Funds</div>
+          <div id="hf-rank-kpi" class="text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1">#1 of 7</div>
+          <div class="text-[10px] text-slate-400 mt-0.5">Available-period TWR</div>
+        </div>
+        <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400">Outperformance Spread</div>
+          <div id="hf-alpha-spread" class="text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1">+-- pp</div>
+          <div id="hf-alpha-sub" class="text-[10px] text-slate-400 mt-0.5">vs. selected 13F manager</div>
+        </div>
+        <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400">Portfolio Overlap</div>
+          <div id="hf-overlap-kpi" class="text-xl font-bold font-mono text-sky-600 dark:text-sky-400 mt-1">-- shared</div>
+          <div id="hf-overlap-sub" class="text-[10px] text-slate-400 mt-0.5">Matching tickers in open book</div>
+        </div>
+        <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400">Fund 13F Equity AUM</div>
+          <div id="hf-fund-aum" class="text-xl font-bold font-mono text-slate-900 dark:text-white mt-1">$--</div>
+          <div id="hf-fund-conc" class="text-[10px] text-slate-400 mt-0.5">Top 10 concentration</div>
+        </div>
+      </div>
+
+      <!-- Head-to-Head Chart + Superinvestor Leaderboard -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="lg:col-span-7 inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4 sm:p-5 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200">Head-to-Head Cumulative Return</h3>
+              <p class="text-[11px] text-slate-400">2-Year trajectory: Your Folio vs. selected 13F manager &amp; S&amp;P 500</p>
+            </div>
+            <div class="flex items-center gap-3 text-[11px] text-slate-400">
+              <span class="inline-flex items-center gap-1.5"><span class="w-3 h-0.5 bg-emerald-400 inline-block"></span>Your Folio</span>
+              <span class="inline-flex items-center gap-1.5"><span class="w-3 h-0.5 bg-sky-400 inline-block"></span><span id="hf-chart-legend">Fund</span></span>
+              <span class="inline-flex items-center gap-1.5"><span class="w-3 h-0.5 bg-slate-500 inline-block"></span>S&amp;P 500</span>
+            </div>
+          </div>
+          <div id="chart-hf-compare" class="w-full h-[290px] relative"></div>
+        </div>
+
+        <div class="lg:col-span-5 inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4 sm:p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200">Superinvestor Leaderboard</h3>
+            <span class="text-[10px] text-slate-400">Click row to compare</span>
+          </div>
+          <div class="overflow-x-auto border border-slate-200/80 dark:border-slate-800 rounded-xl">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-slate-50/90 dark:bg-folio-darkSurface border-b border-slate-200 dark:border-slate-800 text-[10px] uppercase tracking-wider text-slate-400">
+                  <th class="py-2 px-3">#</th>
+                  <th class="py-2 px-3">Manager / Portfolio</th>
+                  <th class="py-2 px-3 text-right">Q3 '26</th>
+                  <th class="py-2 px-3 text-right">2Y TWR</th>
+                </tr>
+              </thead>
+              <tbody id="hf-leaderboard-body" class="divide-y divide-slate-100 dark:divide-slate-800/80"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Fund Holdings / Recent 13F Moves / Form 4 Insider Watch -->
+      <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 id="hf-selected-title" class="text-sm font-bold text-slate-900 dark:text-white">Berkshire Hathaway</h3>
+            <p id="hf-selected-meta" class="text-[11px] text-slate-400">Manager · Style · Latest 13F Filing</p>
+          </div>
+          <div class="inline-flex rounded-xl border border-slate-200 dark:border-slate-700 p-0.5 bg-slate-100/70 dark:bg-folio-darkSurface text-xs">
+            <button id="btn-hf-sub-holdings" type="button" onclick="window.setHfSubView('holdings')" class="px-3 py-1.5 rounded-lg font-semibold bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm transition-all">Top 13F Holdings</button>
+            <button id="btn-hf-sub-trades" type="button" onclick="window.setHfSubView('trades')" class="px-3 py-1.5 rounded-lg font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all">Recent 13F Moves</button>
+            <button id="btn-hf-sub-insiders" type="button" onclick="window.setHfSubView('insiders')" class="px-3 py-1.5 rounded-lg font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all">Insider Watch (Form 4)</button>
+          </div>
+        </div>
+        <div id="hf-sub-content"></div>
+      </div>
+    </section>
+
+    <!-- =========================================================================
+         TAB 9C (ANVIL PORT): DRIP COMPOUNDING SIMULATOR
+         ========================================================================= -->
+    <section id="panel-drip-sim" class="tab-panel hidden space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">Dividend Reinvestment Engine</span>
+            <span class="text-[11px] font-mono text-slate-400">Quarterly DRIP vs. Cash-Held</span>
+          </div>
+          <h2 class="text-xl font-bold text-slate-900 dark:text-white mt-1">DRIP Compounding Simulator</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Compare automatic quarterly dividend reinvestment against holding cash payouts across your active Folio securities.</p>
+        </div>
+      </div>
+
+      <!-- DRIP Configuration Strip -->
+      <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+        <div>
+          <label for="drip-years" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Compounding Horizon</label>
+          <select id="drip-years" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-medium">
+            <option value="3">3 Years</option>
+            <option value="5">5 Years</option>
+            <option value="10" selected>10 Years</option>
+            <option value="15">15 Years</option>
+            <option value="20">20 Years</option>
+          </select>
+        </div>
+        <div>
+          <label for="drip-div-growth" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Annual Dividend Growth (%)</label>
+          <input id="drip-div-growth" type="number" value="5.0" min="0" max="20" step="0.5" class="w-full px-3 py-2 rounded-xl font-mono bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
+        </div>
+        <div>
+          <label for="drip-price-growth" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Annual Share Price Growth (%)</label>
+          <input id="drip-price-growth" type="number" value="6.5" min="-5" max="20" step="0.5" class="w-full px-3 py-2 rounded-xl font-mono bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
+        </div>
+        <div>
+          <label for="drip-tax-rate" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Dividend Tax Drag</label>
+          <select id="drip-tax-rate" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-medium">
+            <option value="0">0% (Roth / IRA Tax-Advantaged)</option>
+            <option value="15" selected>15% (Qualified US Taxable)</option>
+            <option value="20">20% (High-Bracket Qualified)</option>
+            <option value="24">24% (Ordinary Income)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- DRIP KPI Strip -->
+      <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
+        <div class="inst-card bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/60 rounded-2xl p-4">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">DRIP Ending Value</div>
+          <div id="drip-kpi-total" class="text-xl font-bold font-mono text-slate-900 dark:text-white mt-1">$--</div>
+          <div class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">Auto-reinvested quarterly</div>
+        </div>
+        <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400">Cash-Held Value</div>
+          <div id="drip-kpi-cash" class="text-xl font-bold font-mono text-slate-900 dark:text-white mt-1">$--</div>
+          <div class="text-[10px] text-slate-400 mt-0.5">Equities + idle cash payouts</div>
+        </div>
+        <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400">DRIP Advantage</div>
+          <div id="drip-kpi-edge" class="text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1">+$--</div>
+          <div id="drip-kpi-edge-pct" class="text-[10px] text-slate-400 mt-0.5 font-mono">+--% compounding lift</div>
+        </div>
+        <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400">DRIP Shares Added</div>
+          <div id="drip-kpi-shares" class="text-xl font-bold font-mono text-sky-600 dark:text-sky-400 mt-1">+--</div>
+          <div class="text-[10px] text-slate-400 mt-0.5">Across open positions</div>
+        </div>
+        <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4 col-span-2 lg:col-span-1">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400">Final Annual Income</div>
+          <div id="drip-kpi-income" class="text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1">$--/yr</div>
+          <div id="drip-kpi-yoc" class="text-[10px] text-slate-400 mt-0.5 font-mono">Future YoC: --%</div>
+        </div>
+      </div>
+
+      <!-- D3 DRIP Growth Comparison Chart -->
+      <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4 sm:p-5 space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200">DRIP vs. Cash-Held Wealth Trajectory</h3>
+          <div class="flex items-center gap-4 text-[11px] text-slate-400">
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-0.5 bg-emerald-400 inline-block"></span>With DRIP Reinvestment</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-0.5 bg-sky-400 inline-block"></span>Dividends Held as Cash</span>
+          </div>
+        </div>
+        <div id="chart-drip-growth" class="w-full h-[290px] relative"></div>
+      </div>
+
+      <!-- Security-Level DRIP Breakdown Table -->
+      <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4 sm:p-5 space-y-3">
+        <div>
+          <h3 class="text-sm font-bold text-slate-900 dark:text-white">Security-level DRIP projection</h3>
+          <p class="text-[11px] text-slate-400">Estimated share accumulation and ending annual dividend stream per position.</p>
+        </div>
+        <div class="overflow-x-auto border border-slate-200/80 dark:border-slate-800 rounded-xl">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-slate-50/90 dark:bg-folio-darkSurface border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                <th class="py-2.5 px-4">Security</th>
+                <th class="py-2.5 px-4">Starting Shares</th>
+                <th class="py-2.5 px-4">DRIP Shares Added</th>
+                <th class="py-2.5 px-4">Ending Shares</th>
+                <th class="py-2.5 px-4">DRIP Ending Value</th>
+                <th class="py-2.5 px-4">Final Annual Income</th>
+                <th class="py-2.5 px-4">Ending YoC</th>
+              </tr>
+            </thead>
+            <tbody id="drip-table-body" class="divide-y divide-slate-100 dark:divide-slate-800/80"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================================
+         TAB 9D (ANVIL PORT): TRADE RETROSPECTIVE & DECISION SCORECARD
+         ========================================================================= -->
+    <section id="panel-retrospective" class="tab-panel hidden space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 border border-indigo-500/25">Decision Review</span>
+            <span class="text-[11px] font-mono text-slate-400">Evaluated vs. latest prices</span>
+          </div>
+          <h2 class="text-xl font-bold text-slate-900 dark:text-white mt-1">Portfolio Retrospective</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Audit every logged buy and sell decision to see which trades generated alpha and where exits saved or forfeited upside.</p>
+        </div>
+        <div class="inline-flex rounded-xl border border-slate-200 dark:border-slate-700 p-0.5 bg-slate-100/70 dark:bg-folio-darkSurface text-xs">
+          <button id="btn-retro-all" type="button" onclick="window.setRetroFilter('all')" class="px-3 py-1.5 rounded-lg font-semibold bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm">All Trades</button>
+          <button id="btn-retro-buy" type="button" onclick="window.setRetroFilter('Buy')" class="px-3 py-1.5 rounded-lg font-medium text-slate-500 dark:text-slate-400">Buys Only</button>
+          <button id="btn-retro-sell" type="button" onclick="window.setRetroFilter('Sell')" class="px-3 py-1.5 rounded-lg font-medium text-slate-500 dark:text-slate-400">Sells Only</button>
+        </div>
+      </div>
+
+      <!-- 4-Card Retrospective Scorecard Strip -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+        <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400">Decision Hit Rate</div>
+          <div id="retro-kpi-winrate" class="text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1">--%</div>
+          <div id="retro-kpi-winsub" class="text-[10px] text-slate-400 mt-0.5">Positive-impact decisions</div>
+        </div>
+        <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400">Buy Decision Impact</div>
+          <div id="retro-kpi-buy-pnl" class="text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1">$--</div>
+          <div class="text-[10px] text-slate-400 mt-0.5">Since entry vs. current quote</div>
+        </div>
+        <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400">Sell Timing Alpha</div>
+          <div id="retro-kpi-sell-alpha" class="text-xl font-bold font-mono text-slate-900 dark:text-white mt-1">$--</div>
+          <div class="text-[10px] text-slate-400 mt-0.5">Saved (+) vs. left on table (&minus;)</div>
+        </div>
+        <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400">Top Decision</div>
+          <div id="retro-kpi-best" class="text-xl font-bold font-mono text-sky-600 dark:text-sky-400 mt-1">&mdash;</div>
+          <div id="retro-kpi-best-sub" class="text-[10px] text-slate-400 mt-0.5 font-mono">Highest $ impact trade</div>
+        </div>
+      </div>
+
+      <!-- Diverging Dollar Impact Chart -->
+      <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4 sm:p-5 space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200">Trade-by-Trade Decision Impact ($)</h3>
+          <span class="text-[11px] text-slate-400">Emerald = value added or downside avoided &middot; Rose = drawdown or early exit</span>
+        </div>
+        <div id="chart-retro-impact" class="w-full h-[270px] relative"></div>
+      </div>
+
+      <!-- Full Trade Decision Ledger -->
+      <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4 sm:p-5 space-y-3">
+        <h3 class="text-sm font-bold text-slate-900 dark:text-white">Logged trade scorecard</h3>
+        <div class="overflow-x-auto border border-slate-200/80 dark:border-slate-800 rounded-xl">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-slate-50/90 dark:bg-folio-darkSurface border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                <th class="py-2.5 px-4">Date &amp; Trade</th>
+                <th class="py-2.5 px-4">Trade Price</th>
+                <th class="py-2.5 px-4">Current Price</th>
+                <th class="py-2.5 px-4">Decision Impact ($)</th>
+                <th class="py-2.5 px-4">Impact (%)</th>
+                <th class="py-2.5 px-4">Verdict &amp; Insight</th>
+              </tr>
+            </thead>
+            <tbody id="retro-table-body" class="divide-y divide-slate-100 dark:divide-slate-800/80"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================================
          TAB 10 (EXPERIMENTAL): REAL-TIME PORTFOLIO BACKTESTING
          ========================================================================= -->
     <section id="panel-backtester" class="tab-panel hidden space-y-4">
@@ -1810,6 +2273,14 @@
       perfRange: '3Y',
       perfExpanded: false,
       divRange: 'YTD',
+      // Anvil Ported Modules State
+      selectedHfId: 'berkshire',
+      hfSubView: 'holdings',
+      dripYears: 10,
+      dripDivGrowth: 5.0,
+      dripPriceGrowth: 6.5,
+      dripTaxRate: 15,
+      retroFilter: 'all',
       // Experimental Lab State
       btHorizon: 5,
       btRebalance: 'quarterly',
@@ -1818,6 +2289,162 @@
       btCustomWeights: null,
       mclRealMode: true
     };
+
+    // =========================================================================
+    // 3A. HEDGE FUND 13F & FORM 4 INSIDER REFERENCE DATA (ANVIL PORT)
+    // =========================================================================
+    const HEDGE_FUNDS_DATA = [
+      {
+        id: 'berkshire',
+        name: 'Berkshire Hathaway',
+        manager: 'Warren Buffett & Greg Abel',
+        style: 'Concentrated Quality Value',
+        aum: '$284.5B',
+        top10Conc: '88.4%',
+        q3Return: 5.82,
+        twr2Y: 31.40,
+        curve: [0, 3.2, 7.1, 6.4, 11.8, 16.5, 22.9, 27.6, 31.4],
+        holdings: [
+          { ticker: 'AAPL', name: 'Apple Inc.', sector: 'Technology', weight: 26.2, value: '$74.5B', activity: '-10% TRIMMED' },
+          { ticker: 'AXP',  name: 'American Express Co.', sector: 'Financial', weight: 15.1, value: '$43.0B', activity: 'HELD' },
+          { ticker: 'BAC',  name: 'Bank of America Corp.', sector: 'Financial', weight: 11.4, value: '$32.4B', activity: '-14% TRIMMED' },
+          { ticker: 'KO',   name: 'The Coca-Cola Co.', sector: 'Consumer Defensive', weight: 9.8, value: '$27.9B', activity: 'HELD' },
+          { ticker: 'CVX',  name: 'Chevron Corp.', sector: 'Energy', weight: 6.3, value: '$17.9B', activity: 'HELD' },
+          { ticker: 'OXY',  name: 'Occidental Petroleum', sector: 'Energy', weight: 4.8, value: '$13.7B', activity: '+4% ADDED' },
+          { ticker: 'SIRI', name: 'Sirius XM Holdings Inc.', sector: 'Communication Services', weight: 1.4, value: '$3.9B', activity: '+12% ADDED' }
+        ],
+        trades: [
+          { date: 'Q3 2026', ticker: 'SIRI', action: 'Added', delta: '+12.4% shares', note: 'Increased stake past 33% ownership threshold' },
+          { date: 'Q3 2026', ticker: 'DPZ',  action: 'New',   delta: 'New $610M stake', note: 'Initiated consumer franchise position' },
+          { date: 'Q3 2026', ticker: 'BAC',  action: 'Trimmed', delta: '-14.2% shares', note: 'Continued financial sector rebalancing' },
+          { date: 'Q3 2026', ticker: 'AAPL', action: 'Trimmed', delta: '-10.0% shares', note: 'Tax-rate management & cash reserve build' }
+        ]
+      },
+      {
+        id: 'pershing',
+        name: 'Pershing Square Capital',
+        manager: 'Bill Ackman',
+        style: 'Activist High-Conviction',
+        aum: '$12.8B',
+        top10Conc: '100.0%',
+        q3Return: 6.45,
+        twr2Y: 36.85,
+        curve: [0, 4.5, 9.2, 5.1, 14.3, 21.0, 26.8, 31.9, 36.85],
+        holdings: [
+          { ticker: 'BN',    name: 'Brookfield Corp.', sector: 'Financial', weight: 19.4, value: '$2.48B', activity: '+18% ADDED' },
+          { ticker: 'GOOGL', name: 'Alphabet Inc.', sector: 'Communication Services', weight: 17.8, value: '$2.28B', activity: 'HELD' },
+          { ticker: 'HLT',   name: 'Hilton Worldwide', sector: 'Consumer Defensive', weight: 16.5, value: '$2.11B', activity: '-5% TRIMMED' },
+          { ticker: 'QSR',   name: 'Restaurant Brands Intl', sector: 'Consumer Defensive', weight: 14.2, value: '$1.82B', activity: 'HELD' },
+          { ticker: 'CMG',   name: 'Chipotle Mexican Grill', sector: 'Consumer Defensive', weight: 13.6, value: '$1.74B', activity: '-8% TRIMMED' },
+          { ticker: 'HHH',   name: 'Howard Hughes Holdings', sector: 'Real Estate', weight: 10.9, value: '$1.40B', activity: '+9% ADDED' }
+        ],
+        trades: [
+          { date: 'Q3 2026', ticker: 'BN',  action: 'Added', delta: '+18.0% shares', note: 'Expanded alternative asset manager allocation' },
+          { date: 'Q3 2026', ticker: 'NKE', action: 'New',   delta: 'New $490M stake', note: 'Turnaround thesis under new leadership' },
+          { date: 'Q3 2026', ticker: 'CMG', action: 'Trimmed', delta: '-8.1% shares', note: 'Locked in multi-year valuation gains' }
+        ]
+      },
+      {
+        id: 'greenlight',
+        name: 'Greenlight Capital',
+        manager: 'David Einhorn',
+        style: 'Deep Value & Macro',
+        aum: '$2.4B',
+        top10Conc: '71.2%',
+        q3Return: 8.12,
+        twr2Y: 42.15,
+        curve: [0, 2.8, 6.4, 11.2, 16.0, 24.5, 31.2, 37.4, 42.15],
+        holdings: [
+          { ticker: 'GRBK', name: 'Green Brick Partners', sector: 'Real Estate', weight: 28.4, value: '$682M', activity: 'HELD' },
+          { ticker: 'MRP',  name: 'Millrose Properties, Inc.', sector: 'Real Estate', weight: 11.2, value: '$269M', activity: 'NEW' },
+          { ticker: 'DELL', name: 'Dell Technologies Inc.', sector: 'Technology', weight: 9.6, value: '$230M', activity: '+15% ADDED' },
+          { ticker: 'BHF',  name: 'Brighthouse Financial', sector: 'Financial', weight: 8.1, value: '$194M', activity: 'HELD' },
+          { ticker: 'VTRS', name: 'Viatris Inc.', sector: 'Healthcare', weight: 6.4, value: '$154M', activity: '+6% ADDED' }
+        ],
+        trades: [
+          { date: 'Q3 2026', ticker: 'MRP',  action: 'New',   delta: 'New $269M stake', note: 'Land-banking REIT spin-off value play' },
+          { date: 'Q3 2026', ticker: 'DELL', action: 'Added', delta: '+15.0% shares', note: 'AI server backlog at value multiple' },
+          { date: 'Q3 2026', ticker: 'HPQ',  action: 'Sold',  delta: '-100% exited', note: 'Rotated hardware capital into DELL' }
+        ]
+      },
+      {
+        id: 'scion',
+        name: 'Scion Asset Management',
+        manager: 'Michael Burry',
+        style: 'Contrarian Deep Value',
+        aum: '$165M',
+        top10Conc: '94.5%',
+        q3Return: 9.34,
+        twr2Y: 44.60,
+        curve: [0, -4.5, 3.8, 9.5, 14.8, 22.1, 33.4, 38.9, 44.60],
+        holdings: [
+          { ticker: 'BABA', name: 'Alibaba Group', sector: 'Communication Services', weight: 21.5, value: '$35.5M', activity: '+10% ADDED' },
+          { ticker: 'MOS',  name: 'The Mosaic Company', sector: 'Basic Materials', weight: 14.8, value: '$24.4M', activity: '+22% ADDED' },
+          { ticker: 'GBX',  name: 'The Greenbrier Companies, Inc.', sector: 'Industrials', weight: 12.1, value: '$20.0M', activity: 'NEW' },
+          { ticker: 'JD',   name: 'JD.com Inc.', sector: 'Consumer Defensive', weight: 11.4, value: '$18.8M', activity: 'HELD' },
+          { ticker: 'MOH',  name: 'Molina Healthcare', sector: 'Healthcare', weight: 10.2, value: '$16.8M', activity: 'HELD' }
+        ],
+        trades: [
+          { date: 'Q3 2026', ticker: 'GBX', action: 'New',   delta: 'New $20M stake', note: 'Railcar leasing fleet trading below book' },
+          { date: 'Q3 2026', ticker: 'MOS', action: 'Added', delta: '+22.0% shares', note: 'Contrarian agricultural commodities bet' },
+          { date: 'Q3 2026', ticker: 'C',   action: 'Sold',  delta: '-100% exited', note: 'Closed banking position post-rally' }
+        ]
+      },
+      {
+        id: 'baupost',
+        name: 'The Baupost Group',
+        manager: 'Seth Klarman',
+        style: 'Margin-of-Safety Value',
+        aum: '$5.1B',
+        top10Conc: '79.0%',
+        q3Return: 4.10,
+        twr2Y: 22.80,
+        curve: [0, 1.8, 4.2, 5.9, 8.8, 12.4, 16.5, 19.7, 22.80],
+        holdings: [
+          { ticker: 'EG',    name: 'Everest Group, Ltd.', sector: 'Financial', weight: 14.5, value: '$740M', activity: '+8% ADDED' },
+          { ticker: 'WTW',   name: 'Willis Towers Watson', sector: 'Financial', weight: 13.2, value: '$673M', activity: 'HELD' },
+          { ticker: 'SIRI',  name: 'Sirius XM Holdings Inc.', sector: 'Communication Services', weight: 10.6, value: '$541M', activity: 'HELD' },
+          { ticker: 'GOOG',  name: 'Alphabet Inc.', sector: 'Communication Services', weight: 10.1, value: '$515M', activity: '-6% TRIMMED' },
+          { ticker: 'LBTYK', name: 'Liberty Global', sector: 'Communication Services', weight: 9.4, value: '$479M', activity: 'HELD' }
+        ],
+        trades: [
+          { date: 'Q3 2026', ticker: 'EG',   action: 'Added', delta: '+8.2% shares', note: 'Reinsurance underwriting cycle strength' },
+          { date: 'Q3 2026', ticker: 'GOOG', action: 'Trimmed', delta: '-6.0% shares', note: 'Position size discipline' }
+        ]
+      },
+      {
+        id: 'appaloosa',
+        name: 'Appaloosa Management',
+        manager: 'David Tepper',
+        style: 'Opportunistic Equity & Tech',
+        aum: '$6.9B',
+        top10Conc: '76.8%',
+        q3Return: 7.85,
+        twr2Y: 51.20,
+        curve: [0, 5.4, 12.6, 10.8, 21.4, 30.2, 39.8, 46.1, 51.20],
+        holdings: [
+          { ticker: 'BABA', name: 'Alibaba Group', sector: 'Communication Services', weight: 16.4, value: '$1.13B', activity: '+5% ADDED' },
+          { ticker: 'AMZN', name: 'Amazon.com Inc.', sector: 'Consumer Defensive', weight: 13.8, value: '$952M', activity: 'HELD' },
+          { ticker: 'DELL', name: 'Dell Technologies Inc.', sector: 'Technology', weight: 11.2, value: '$773M', activity: '+19% ADDED' },
+          { ticker: 'MSFT', name: 'Microsoft Corp.', sector: 'Technology', weight: 10.5, value: '$725M', activity: '-4% TRIMMED' },
+          { ticker: 'META', name: 'Meta Platforms', sector: 'Communication Services', weight: 9.1, value: '$628M', activity: 'HELD' }
+        ],
+        trades: [
+          { date: 'Q3 2026', ticker: 'DELL', action: 'Added', delta: '+19.4% shares', note: 'Data-center infrastructure buildout' },
+          { date: 'Q3 2026', ticker: 'ORCL', action: 'New',   delta: 'New $310M stake', note: 'Cloud GPU capacity demand' }
+        ]
+      }
+    ];
+
+    const INSIDER_FILINGS_DATA = [
+      { date: '2026-12-09', ticker: 'MRP',  insider: 'Darren Hicks (CEO)',           type: 'Open Market Buy', shares: 15000, price: 23.80, value: 357000, signal: 'Cluster Buy' },
+      { date: '2026-12-04', ticker: 'GBX',  insider: 'Lorie Tekorius (CEO)',         type: 'Open Market Buy', shares: 6500,  price: 33.10, value: 215150, signal: 'Bullish Buy' },
+      { date: '2026-11-26', ticker: 'SIRI', insider: 'Berkshire Hathaway (10% Own)', type: 'Open Market Buy', shares: 820000, price: 31.45, value: 25789000, signal: '10% Owner Buy' },
+      { date: '2026-11-19', ticker: 'EG',   insider: 'Juan Andrade (Director)',      type: 'Open Market Buy', shares: 1200,  price: 388.40, value: 466080, signal: 'Bullish Buy' },
+      { date: '2026-11-14', ticker: 'MOS',  insider: 'Bruce Bodine (CEO)',           type: 'Open Market Buy', shares: 12000, price: 20.95, value: 251400, signal: 'Bullish Buy' },
+      { date: '2026-11-08', ticker: 'DELL', insider: 'Jeff Clarke (COO)',            type: '10b5-1 Sale',     shares: 18500, price: 312.00, value: 5772000, signal: 'Planned Sale' },
+      { date: '2026-10-29', ticker: 'AAPL', insider: 'Luca Maestri (VP)',            type: '10b5-1 Sale',     shares: 24000, price: 239.20, value: 5740800, signal: 'Planned Sale' }
+    ];
 
     // =========================================================================
     // 3B. MULTI-FACTOR MONTHLY RETURN ENGINE (DRIVES BACKTESTER, RISK & MC LAB)
@@ -2242,6 +2869,9 @@
         'tax-estimator': 'Tax Estimator · 2026 US federal & state estimate',
         'tax-harvester': 'Tax Harvester · FIFO capital gains & losing tax lots',
         'retirement': 'Retirement · 2,000-path Monte Carlo simulation',
+        'hedge-funds': 'Hedge Funds (13F) · Superinvestor benchmark, overlap & Form 4 insiders',
+        'drip-sim': 'DRIP Simulator · Quarterly dividend reinvestment compounding',
+        'retrospective': `Retrospective · Trade decision scorecard (${state.transactions.length} trades)`,
         'backtester': 'Backtester (Exp) · Multi-year rebalance & benchmark comparison',
         'risk-corr': 'Risk & Correlation (Exp) · Pairwise covariance & variance attribution',
         'mc-lab': 'Monte Carlo Lab (Exp) · Real-time wealth paths & goal probability'
@@ -3230,6 +3860,474 @@
       g.append('text').attr('x', x(retAge) + 6).attr('y', 14).attr('fill', '#38bdf8').attr('font-size', '11px').text(`Retire (${retAge})`);
     }
 
+    // --- TAB 9B (ANVIL PORT): HEDGE FUND 13F COMPARISON & INSIDER WATCH ---
+    function renderHedgeFunds(pData) {
+      const selEl = document.getElementById('hf-select');
+      if (selEl && selEl.options.length !== HEDGE_FUNDS_DATA.length) {
+        selEl.innerHTML = HEDGE_FUNDS_DATA.map(f => `<option value="${f.id}">${f.name} (${f.manager.split(' ')[0]})</option>`).join('');
+      }
+      if (selEl) selEl.value = state.selectedHfId;
+
+      const fund = HEDGE_FUNDS_DATA.find(f => f.id === state.selectedHfId) || HEDGE_FUNDS_DATA[0];
+      const userTickers = new Set(pData.selectedOpen.map(h => h.ticker));
+      const user2YTwr = 76.96;
+      const userQ3 = 7.16;
+
+      // Leaderboard combining Your Portfolio + 6 Funds
+      const board = [
+        { id: '__user__', name: document.getElementById('input-portfolio-name').value || 'My portfolio (R)', manager: 'Your Folio (FIFO)', q3Return: userQ3, twr2Y: user2YTwr, isUser: true },
+        ...HEDGE_FUNDS_DATA.map(f => ({ id: f.id, name: f.name, manager: f.manager, q3Return: f.q3Return, twr2Y: f.twr2Y, isUser: false }))
+      ].sort((a, b) => b.twr2Y - a.twr2Y);
+
+      const userRank = board.findIndex(r => r.isUser) + 1;
+      const overlap = fund.holdings.filter(h => userTickers.has(h.ticker));
+      const spread = user2YTwr - fund.twr2Y;
+
+      document.getElementById('hf-rank-kpi').textContent = `#${userRank} of ${board.length}`;
+      document.getElementById('hf-alpha-spread').textContent = `${spread >= 0 ? '+' : ''}${spread.toFixed(2)} pp`;
+      document.getElementById('hf-alpha-spread').className = `text-xl font-bold font-mono mt-1 ${spread >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}`;
+      document.getElementById('hf-alpha-sub').textContent = `vs. ${fund.name}`;
+      document.getElementById('hf-overlap-kpi').textContent = `${overlap.length} shared`;
+      document.getElementById('hf-overlap-sub').textContent = overlap.length ? `Matches: ${overlap.map(o => o.ticker).join(', ')}` : 'Zero direct ticker overlap';
+      document.getElementById('hf-fund-aum').textContent = fund.aum;
+      document.getElementById('hf-fund-conc').textContent = `Top 10 conc: ${fund.top10Conc}`;
+      document.getElementById('hf-chart-legend').textContent = fund.name;
+      document.getElementById('hf-selected-title').textContent = fund.name;
+      document.getElementById('hf-selected-meta').textContent = `${fund.manager} · ${fund.style} · 13F AUM ${fund.aum}`;
+
+      // Render Leaderboard Table
+      document.getElementById('hf-leaderboard-body').innerHTML = board.map((row, idx) => {
+        const isSel = row.id === fund.id;
+        const rowCls = row.isUser
+          ? 'bg-emerald-500/10 dark:bg-emerald-500/15 font-semibold'
+          : (isSel ? 'bg-sky-500/10 dark:bg-sky-500/15 cursor-pointer' : 'hover:bg-slate-50 dark:hover:bg-slate-800/40 cursor-pointer');
+        const clickAttr = row.isUser ? '' : `onclick="window.selectHedgeFund('${row.id}')"`;
+        return `
+          <tr ${clickAttr} class="${rowCls} transition-colors">
+            <td class="py-2.5 px-3 font-mono font-bold ${idx === 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}">${idx + 1}</td>
+            <td class="py-2.5 px-3">
+              <div class="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                <span class="truncate max-w-[140px]">${row.name}</span>
+                ${row.isUser ? '<span class="px-1.5 py-0.2 rounded text-[9px] bg-emerald-500/20 text-emerald-700 dark:text-emerald-300">YOU</span>' : ''}
+              </div>
+              <div class="text-[10px] text-slate-400 truncate max-w-[165px]">${row.manager}</div>
+            </td>
+            <td class="py-2.5 px-3 text-right font-mono ${row.q3Return >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}">+${row.q3Return.toFixed(2)}%</td>
+            <td class="py-2.5 px-3 text-right font-mono font-bold text-slate-900 dark:text-white">+${row.twr2Y.toFixed(1)}%</td>
+          </tr>
+        `;
+      }).join('');
+
+      // Render Head-to-Head D3 Chart (Quarterly points Q4 '24 -> Q4 '26)
+      const userCurve = [0, -3.5, 4.8, 7.6, 5.2, 17.5, 58.6, 70.1, 76.96];
+      const spCurve = [0, 1.8, 5.4, 8.9, 10.6, 13.4, 15.8, 17.1, 17.92];
+      const chartData = QUARTER_LABELS.map((q, i) => ({
+        q,
+        user: userCurve[i],
+        fund: fund.curve[i],
+        sp: spCurve[i]
+      }));
+
+      const container = document.getElementById('chart-hf-compare');
+      container.innerHTML = '';
+      const w = container.clientWidth || 640, h = 290, m = { top: 16, right: 18, bottom: 28, left: 46 };
+      const iw = w - m.left - m.right, ih = h - m.top - m.bottom;
+      const isDark = document.documentElement.classList.contains('dark');
+      const gridColor = isDark ? '#1e293b' : '#e2e8f0';
+      const textColor = isDark ? '#94a3b8' : '#64748b';
+
+      const x = d3.scalePoint().domain(QUARTER_LABELS).range([0, iw]).padding(0.15);
+      const yMin = Math.min(-10, d3.min(chartData, d => Math.min(d.user, d.fund, d.sp)) - 5);
+      const yMax = Math.max(35, d3.max(chartData, d => Math.max(d.user, d.fund, d.sp)) + 8);
+      const y = d3.scaleLinear().domain([yMin, yMax]).range([ih, 0]);
+
+      const svg = d3.select(container).append('svg').attr('width', w).attr('height', h);
+      const g = svg.append('g').attr('transform', `translate(${m.left},${m.top})`);
+
+      g.append('g').call(d3.axisLeft(y).ticks(5).tickSize(-iw).tickFormat(''))
+        .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').attr('stroke', gridColor));
+      g.append('g').call(d3.axisLeft(y).ticks(5).tickFormat(d => d + '%'))
+        .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').remove())
+        .call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '10px').attr('font-family', 'JetBrains Mono, monospace'));
+      g.append('g').attr('transform', `translate(0,${ih})`).call(d3.axisBottom(x))
+        .call(s => s.select('.domain').attr('stroke', gridColor)).call(s => s.selectAll('line').remove())
+        .call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '10px'));
+
+      g.append('line').attr('x1', 0).attr('x2', iw).attr('y1', y(0)).attr('y2', y(0))
+        .attr('stroke', isDark ? '#475569' : '#94a3b8').attr('stroke-width', 1);
+
+      const mkLine = (key) => d3.line().x(d => x(d.q)).y(d => y(d[key])).curve(d3.curveMonotoneX);
+      g.append('path').datum(chartData).attr('fill', 'none').attr('stroke', '#64748b').attr('stroke-width', 1.4).attr('stroke-dasharray', '4,3').attr('d', mkLine('sp'));
+      g.append('path').datum(chartData).attr('fill', 'none').attr('stroke', '#38bdf8').attr('stroke-width', 2.2).attr('d', mkLine('fund'));
+      g.append('path').datum(chartData).attr('fill', 'none').attr('stroke', isDark ? '#34d399' : '#1e7e4f').attr('stroke-width', 2.6).attr('d', mkLine('user'));
+
+      // Endpoint dots
+      const lastPt = chartData[chartData.length - 1];
+      [{ k: 'user', c: '#34d399' }, { k: 'fund', c: '#38bdf8' }, { k: 'sp', c: '#64748b' }].forEach(s => {
+        g.append('circle').attr('cx', x(lastPt.q)).attr('cy', y(lastPt[s.k])).attr('r', 4).attr('fill', s.c).attr('stroke', isDark ? '#0f1621' : '#ffffff').attr('stroke-width', 1.4);
+      });
+
+      // Sub-view buttons active state
+      const onCls = 'px-3 py-1.5 rounded-lg font-semibold bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm transition-all';
+      const offCls = 'px-3 py-1.5 rounded-lg font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all';
+      document.getElementById('btn-hf-sub-holdings').className = state.hfSubView === 'holdings' ? onCls : offCls;
+      document.getElementById('btn-hf-sub-trades').className = state.hfSubView === 'trades' ? onCls : offCls;
+      document.getElementById('btn-hf-sub-insiders').className = state.hfSubView === 'insiders' ? onCls : offCls;
+
+      // Render Sub-View Content
+      const subEl = document.getElementById('hf-sub-content');
+      if (state.hfSubView === 'holdings') {
+        subEl.innerHTML = `
+          <div class="overflow-x-auto border border-slate-200/80 dark:border-slate-800 rounded-xl">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-slate-50/90 dark:bg-folio-darkSurface border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                  <th class="py-2.5 px-4">Security</th>
+                  <th class="py-2.5 px-4">Sector</th>
+                  <th class="py-2.5 px-4">13F Weight</th>
+                  <th class="py-2.5 px-4">Reported Value</th>
+                  <th class="py-2.5 px-4">Latest Quarter Activity</th>
+                  <th class="py-2.5 px-4">Your Portfolio</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 dark:divide-slate-800/80">
+                ${fund.holdings.map(h => {
+                  const userH = pData.selectedOpen.find(u => u.ticker === h.ticker);
+                  const actCls = h.activity.includes('NEW') || h.activity.includes('ADDED')
+                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                    : (h.activity.includes('TRIMMED') ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300' : 'bg-slate-500/10 text-slate-500 dark:text-slate-400');
+                  return `
+                    <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/35 ${userH ? 'bg-emerald-500/5' : ''}">
+                      <td class="py-3 px-4">
+                        <div class="font-bold text-slate-900 dark:text-white">${h.ticker}</div>
+                        <div class="text-[11px] text-slate-400">${h.name}</div>
+                      </td>
+                      <td class="py-3 px-4 text-slate-500 dark:text-slate-400">${h.sector}</td>
+                      <td class="py-3 px-4 font-mono font-semibold text-slate-900 dark:text-white">${h.weight.toFixed(1)}%</td>
+                      <td class="py-3 px-4 font-mono">${h.value}</td>
+                      <td class="py-3 px-4"><span class="px-2 py-0.5 rounded text-[10px] font-bold ${actCls}">${h.activity}</span></td>
+                      <td class="py-3 px-4 font-mono">
+                        ${userH
+                          ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/25">SHARED &middot; ${userH.weight.toFixed(1)}%</span>`
+                          : '<span class="text-slate-400">&mdash;</span>'}
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>`;
+      } else if (state.hfSubView === 'trades') {
+        subEl.innerHTML = `
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+            ${fund.trades.map(t => {
+              const isPos = t.action === 'New' || t.action === 'Added';
+              const badgeCls = isPos ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400' : 'bg-rose-500/15 text-rose-600 dark:text-rose-400';
+              return `
+                <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200/80 dark:border-slate-800 space-y-1.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                      <span class="font-bold text-sm text-slate-900 dark:text-white">${t.ticker}</span>
+                      <span class="px-2 py-0.5 rounded text-[10px] font-bold ${badgeCls}">${t.action}</span>
+                    </div>
+                    <span class="font-mono text-[11px] text-slate-400">${t.date}</span>
+                  </div>
+                  <div class="font-mono font-semibold text-slate-800 dark:text-slate-200">${t.delta}</div>
+                  <div class="text-[11px] text-slate-500 dark:text-slate-400">${t.note}</div>
+                </div>
+              `;
+            }).join('')}
+          </div>`;
+      } else {
+        const relevant = INSIDER_FILINGS_DATA.filter(f => userTickers.has(f.ticker));
+        const list = relevant.length ? relevant : INSIDER_FILINGS_DATA;
+        subEl.innerHTML = `
+          <div class="space-y-2.5">
+            <div class="text-[11px] text-slate-400">Showing recent SEC Form 4 insider filings matching your open Folio holdings.</div>
+            <div class="overflow-x-auto border border-slate-200/80 dark:border-slate-800 rounded-xl">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="bg-slate-50/90 dark:bg-folio-darkSurface border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                    <th class="py-2.5 px-4">Filing Date</th>
+                    <th class="py-2.5 px-4">Ticker</th>
+                    <th class="py-2.5 px-4">Insider &amp; Role</th>
+                    <th class="py-2.5 px-4">Transaction</th>
+                    <th class="py-2.5 px-4">Shares &amp; Price</th>
+                    <th class="py-2.5 px-4">Total Value</th>
+                    <th class="py-2.5 px-4">Signal</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-slate-800/80">
+                  ${list.map(f => {
+                    const isBuy = f.type.includes('Buy');
+                    return `
+                      <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/35">
+                        <td class="py-3 px-4 font-mono text-slate-400">${f.date}</td>
+                        <td class="py-3 px-4 font-bold text-slate-900 dark:text-white">${f.ticker}</td>
+                        <td class="py-3 px-4 text-slate-700 dark:text-slate-200">${f.insider}</td>
+                        <td class="py-3 px-4 font-semibold ${isBuy ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}">${f.type}</td>
+                        <td class="py-3 px-4 font-mono">${fmtNum(f.shares)} @ ${fmtUSD(f.price)}</td>
+                        <td class="py-3 px-4 font-mono font-semibold text-slate-900 dark:text-white">${fmtUSD(f.value)}</td>
+                        <td class="py-3 px-4"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${isBuy ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400' : 'bg-slate-500/15 text-slate-500 dark:text-slate-300'}">${f.signal}</span></td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>`;
+      }
+    }
+
+    // --- TAB 9C (ANVIL PORT): DRIP COMPOUNDING SIMULATOR ---
+    function renderDripSimulator(pData) {
+      const years = Math.max(1, parseInt(state.dripYears, 10) || 10);
+      const divG = (Number(state.dripDivGrowth) || 0) / 100;
+      const pxG = (Number(state.dripPriceGrowth) || 0) / 100;
+      const tax = (Number(state.dripTaxRate) || 0) / 100;
+      const holdings = pData.selectedOpen;
+
+      const series = Array.from({ length: years + 1 }, (_, y) => ({ year: y, dripVal: 0, cashVal: 0 }));
+      const secResults = [];
+      let totalSharesAdded = 0;
+      let totalFinalIncome = 0;
+
+      const qPxFactor = Math.pow(1 + pxG, 0.25);
+      const qDivFactor = Math.pow(1 + divG, 0.25);
+
+      holdings.forEach(h => {
+        let dripShares = h.shares;
+        let cashAccum = 0;
+        let curPx = h.price;
+        let curAnnualDiv = h.annualDiv;
+
+        series[0].dripVal += h.marketValue;
+        series[0].cashVal += h.marketValue;
+
+        for (let y = 1; y <= years; y++) {
+          for (let q = 0; q < 4; q++) {
+            curPx *= qPxFactor;
+            curAnnualDiv *= qDivFactor;
+            const qDivPerSh = curAnnualDiv / 4;
+            const netFactor = 1 - tax;
+
+            // DRIP path buys fractional shares each quarter
+            const dripDivCash = dripShares * qDivPerSh * netFactor;
+            if (curPx > 0) dripShares += dripDivCash / curPx;
+
+            // Cash-held path accumulates uninvested dividend cash
+            cashAccum += h.shares * qDivPerSh * netFactor;
+          }
+          series[y].dripVal += dripShares * curPx;
+          series[y].cashVal += (h.shares * curPx) + cashAccum;
+        }
+
+        const sharesAdded = dripShares - h.shares;
+        const endVal = dripShares * curPx;
+        const endIncome = dripShares * curAnnualDiv;
+        const endYoc = h.costBasis > 0 ? endIncome / h.costBasis : 0;
+
+        totalSharesAdded += sharesAdded;
+        totalFinalIncome += endIncome;
+        secResults.push({
+          ticker: h.ticker,
+          name: h.name,
+          startShares: h.shares,
+          sharesAdded,
+          endShares: dripShares,
+          endVal,
+          endIncome,
+          endYoc
+        });
+      });
+
+      const finalPt = series[years];
+      const edge = finalPt.dripVal - finalPt.cashVal;
+      const edgePct = finalPt.cashVal > 0 ? (edge / finalPt.cashVal) : 0;
+      const portEndYoc = pData.totalSelectedBasis > 0 ? (totalFinalIncome / pData.totalSelectedBasis) : 0;
+
+      document.getElementById('drip-kpi-total').textContent = fmtUSD(finalPt.dripVal);
+      document.getElementById('drip-kpi-cash').textContent = fmtUSD(finalPt.cashVal);
+      document.getElementById('drip-kpi-edge').textContent = `+${fmtUSD(edge)}`;
+      document.getElementById('drip-kpi-edge-pct').textContent = `${fmtPct(edgePct, true)} compounding lift`;
+      document.getElementById('drip-kpi-shares').textContent = `+${fmtNum(totalSharesAdded)}`;
+      document.getElementById('drip-kpi-income').textContent = `${fmtUSD(totalFinalIncome)}/yr`;
+      document.getElementById('drip-kpi-yoc').textContent = `Future YoC: ${fmtPct(portEndYoc, false)}`;
+
+      // Render D3 DRIP vs Cash-Held Area Chart
+      const container = document.getElementById('chart-drip-growth');
+      container.innerHTML = '';
+      const w = container.clientWidth || 860, h = 290, m = { top: 16, right: 20, bottom: 28, left: 66 };
+      const iw = w - m.left - m.right, ih = h - m.top - m.bottom;
+      const isDark = document.documentElement.classList.contains('dark');
+      const gridColor = isDark ? '#1e293b' : '#e2e8f0';
+      const textColor = isDark ? '#94a3b8' : '#64748b';
+      const fmtCompact = (d) => d >= 1e6 ? '$' + (d / 1e6).toFixed(2) + 'M' : '$' + Math.round(d / 1e3) + 'k';
+
+      const x = d3.scaleLinear().domain([0, years]).range([0, iw]);
+      const yMax = Math.max(10000, d3.max(series, d => Math.max(d.dripVal, d.cashVal)) * 1.08);
+      const y = d3.scaleLinear().domain([0, yMax]).range([ih, 0]);
+
+      const svg = d3.select(container).append('svg').attr('width', w).attr('height', h);
+      const defs = svg.append('defs');
+      const grad = defs.append('linearGradient').attr('id', 'drip-area-grad').attr('x1', '0').attr('y1', '0').attr('x2', '0').attr('y2', '1');
+      grad.append('stop').attr('offset', '0%').attr('stop-color', '#10b981').attr('stop-opacity', isDark ? 0.28 : 0.16);
+      grad.append('stop').attr('offset', '100%').attr('stop-color', '#10b981').attr('stop-opacity', 0);
+
+      const g = svg.append('g').attr('transform', `translate(${m.left},${m.top})`);
+      g.append('g').call(d3.axisLeft(y).ticks(5).tickSize(-iw).tickFormat(''))
+        .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').attr('stroke', gridColor));
+      g.append('g').call(d3.axisLeft(y).ticks(5).tickFormat(fmtCompact))
+        .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').remove())
+        .call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '11px').attr('font-family', 'JetBrains Mono, monospace'));
+      g.append('g').attr('transform', `translate(0,${ih})`).call(d3.axisBottom(x).ticks(Math.min(10, years)).tickFormat(d => 'Yr ' + d))
+        .call(s => s.select('.domain').attr('stroke', gridColor)).call(s => s.selectAll('line').remove())
+        .call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '11px'));
+
+      g.append('path').datum(series).attr('fill', 'url(#drip-area-grad)')
+        .attr('d', d3.area().x(d => x(d.year)).y0(ih).y1(d => y(d.dripVal)).curve(d3.curveMonotoneX));
+      g.append('path').datum(series).attr('fill', 'none').attr('stroke', '#38bdf8').attr('stroke-width', 1.8).attr('stroke-dasharray', '4,3')
+        .attr('d', d3.line().x(d => x(d.year)).y(d => y(d.cashVal)).curve(d3.curveMonotoneX));
+      g.append('path').datum(series).attr('fill', 'none').attr('stroke', isDark ? '#34d399' : '#1e7e4f').attr('stroke-width', 2.6)
+        .attr('d', d3.line().x(d => x(d.year)).y(d => y(d.dripVal)).curve(d3.curveMonotoneX));
+
+      // Per-security DRIP table
+      secResults.sort((a, b) => b.endIncome - a.endIncome);
+      document.getElementById('drip-table-body').innerHTML = secResults.map(r => `
+        <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/35">
+          <td class="py-3 px-4">
+            <div class="font-bold text-slate-900 dark:text-white">${r.ticker}</div>
+            <div class="text-[11px] text-slate-400">${r.name}</div>
+          </td>
+          <td class="py-3 px-4 font-mono">${fmtNum(r.startShares)}</td>
+          <td class="py-3 px-4 font-mono font-semibold text-sky-600 dark:text-sky-400">+${r.sharesAdded.toFixed(2)}</td>
+          <td class="py-3 px-4 font-mono font-semibold text-slate-900 dark:text-white">${r.endShares.toFixed(2)}</td>
+          <td class="py-3 px-4 font-mono font-semibold text-slate-900 dark:text-white">${fmtUSD(r.endVal)}</td>
+          <td class="py-3 px-4 font-mono font-bold text-emerald-600 dark:text-emerald-400">${fmtUSD(r.endIncome)}/yr</td>
+          <td class="py-3 px-4 font-mono font-semibold text-sky-600 dark:text-sky-400">${fmtPct(r.endYoc, false)}</td>
+        </tr>
+      `).join('') || `<tr><td colspan="7" class="py-8 text-center text-slate-400">No open holdings selected for DRIP simulation.</td></tr>`;
+    }
+
+    // --- TAB 9D (ANVIL PORT): TRADE RETROSPECTIVE & DECISION SCORECARD ---
+    function renderRetrospective() {
+      const evaluated = state.transactions
+        .filter(tx => tx.ticker && Number(tx.shares) > 0)
+        .map(tx => {
+          const t = tx.ticker.toUpperCase().trim();
+          const meta = getMeta(t);
+          const tradePx = Number(tx.price) || meta.price;
+          const curPx = meta.price;
+          const sh = Number(tx.shares) || 0;
+          const isBuy = tx.action === 'Buy';
+          // Buy impact: gain/loss since entry. Sell impact: dollars saved (positive if stock dropped after sale) or missed upside (negative if stock rallied)
+          const impactUSD = isBuy ? sh * (curPx - tradePx) : sh * (tradePx - curPx);
+          const impactPct = tradePx > 0 ? (isBuy ? (curPx - tradePx) / tradePx : (tradePx - curPx) / tradePx) : 0;
+          const verdict = isBuy
+            ? (impactUSD >= 0 ? 'Value Added' : 'Underwater')
+            : (impactUSD >= 0 ? 'Smart Exit' : 'Sold Early');
+          const insight = isBuy
+            ? (impactUSD >= 0 ? `Up ${fmtUSD(curPx - tradePx)}/sh since entry` : `Down ${fmtUSD(Math.abs(curPx - tradePx))}/sh from entry`)
+            : (impactUSD >= 0 ? `Avoided ${fmtUSD(tradePx - curPx)}/sh post-sale drop` : `Stock rose ${fmtUSD(curPx - tradePx)}/sh after sale`);
+          return { ...tx, ticker: t, tradePx, curPx, impactUSD, impactPct, verdict, insight };
+        })
+        .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
+      const wins = evaluated.filter(e => e.impactUSD >= 0).length;
+      const winRate = evaluated.length ? (wins / evaluated.length) * 100 : 0;
+      const buyImpact = evaluated.filter(e => e.action === 'Buy').reduce((s, e) => s + e.impactUSD, 0);
+      const sellAlpha = evaluated.filter(e => e.action === 'Sell').reduce((s, e) => s + e.impactUSD, 0);
+      const best = [...evaluated].sort((a, b) => b.impactUSD - a.impactUSD)[0];
+
+      document.getElementById('retro-kpi-winrate').textContent = `${winRate.toFixed(0)}%`;
+      document.getElementById('retro-kpi-winsub').textContent = `${wins} of ${evaluated.length} positive decisions`;
+      document.getElementById('retro-kpi-buy-pnl').textContent = `${buyImpact >= 0 ? '+' : ''}${fmtUSD(buyImpact)}`;
+      document.getElementById('retro-kpi-buy-pnl').className = `text-xl font-bold font-mono mt-1 ${buyImpact >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}`;
+      document.getElementById('retro-kpi-sell-alpha').textContent = `${sellAlpha >= 0 ? '+' : ''}${fmtUSD(sellAlpha)}`;
+      document.getElementById('retro-kpi-sell-alpha').className = `text-xl font-bold font-mono mt-1 ${sellAlpha >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`;
+      document.getElementById('retro-kpi-best').textContent = best ? `${best.ticker} (${best.action})` : '—';
+      document.getElementById('retro-kpi-best-sub').textContent = best ? `${best.impactUSD >= 0 ? '+' : ''}${fmtUSD(best.impactUSD)} impact` : 'No trades logged';
+
+      const onCls = 'px-3 py-1.5 rounded-lg font-semibold bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm';
+      const offCls = 'px-3 py-1.5 rounded-lg font-medium text-slate-500 dark:text-slate-400';
+      document.getElementById('btn-retro-all').className = state.retroFilter === 'all' ? onCls : offCls;
+      document.getElementById('btn-retro-buy').className = state.retroFilter === 'Buy' ? onCls : offCls;
+      document.getElementById('btn-retro-sell').className = state.retroFilter === 'Sell' ? onCls : offCls;
+
+      const filtered = state.retroFilter === 'all' ? evaluated : evaluated.filter(e => e.action === state.retroFilter);
+
+      // Diverging Horizontal Bar Chart (D3)
+      const container = document.getElementById('chart-retro-impact');
+      container.innerHTML = '';
+      if (!filtered.length) {
+        container.innerHTML = `<div class="h-full flex items-center justify-center text-xs text-slate-400">No trades match filter.</div>`;
+      } else {
+        const sortedChart = [...filtered].sort((a, b) => b.impactUSD - a.impactUSD);
+        const w = container.clientWidth || 860, h = 270, m = { top: 10, right: 24, bottom: 26, left: 118 };
+        const iw = w - m.left - m.right, ih = h - m.top - m.bottom;
+        const isDark = document.documentElement.classList.contains('dark');
+        const gridColor = isDark ? '#1e293b' : '#e2e8f0';
+        const textColor = isDark ? '#94a3b8' : '#64748b';
+
+        const maxAbs = Math.max(500, d3.max(sortedChart, d => Math.abs(d.impactUSD)) * 1.12);
+        const x = d3.scaleLinear().domain([-maxAbs, maxAbs]).range([0, iw]);
+        const labels = sortedChart.map(d => `${d.ticker} ${d.action} (${(d.date || '').slice(2, 7)}) #${d.id}`);
+        const y = d3.scaleBand().domain(labels).range([0, ih]).padding(0.26);
+
+        const svg = d3.select(container).append('svg').attr('width', w).attr('height', h);
+        const g = svg.append('g').attr('transform', `translate(${m.left},${m.top})`);
+
+        g.append('g').attr('transform', `translate(0,${ih})`).call(d3.axisBottom(x).ticks(6).tickFormat(d => (d < 0 ? '-$' : '$') + Math.abs(d / 1e3).toFixed(1) + 'k'))
+          .call(s => s.select('.domain').attr('stroke', gridColor)).call(s => s.selectAll('line').attr('stroke', gridColor))
+          .call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '10px').attr('font-family', 'JetBrains Mono, monospace'));
+
+        g.append('line').attr('x1', x(0)).attr('x2', x(0)).attr('y1', 0).attr('y2', ih)
+          .attr('stroke', isDark ? '#475569' : '#94a3b8').attr('stroke-width', 1.2);
+
+        g.selectAll('.r-lbl').data(sortedChart).enter().append('text')
+          .attr('x', -8).attr('y', (d, i) => y(labels[i]) + y.bandwidth() / 2 + 3.5).attr('text-anchor', 'end')
+          .attr('fill', isDark ? '#cbd5e1' : '#334155').attr('font-size', '10px').attr('font-family', 'JetBrains Mono, monospace')
+          .text(d => `${d.ticker} · ${d.action} ${fmtNum(d.shares)}`);
+
+        g.selectAll('rect').data(sortedChart).enter().append('rect')
+          .attr('y', (_, i) => y(labels[i]))
+          .attr('height', y.bandwidth())
+          .attr('x', d => d.impactUSD >= 0 ? x(0) : x(d.impactUSD))
+          .attr('width', d => Math.max(2, Math.abs(x(d.impactUSD) - x(0))))
+          .attr('rx', 3)
+          .attr('fill', d => d.impactUSD >= 0 ? '#10b981' : '#f43f5e')
+          .append('title').text(d => `${d.date} · ${d.action} ${d.shares} ${d.ticker}: ${d.impactUSD >= 0 ? '+' : ''}${fmtUSD(d.impactUSD)} (${d.verdict})`);
+      }
+
+      // Scorecard Table
+      document.getElementById('retro-table-body').innerHTML = filtered.map(e => {
+        const isPos = e.impactUSD >= 0;
+        const badgeCls = isPos
+          ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20'
+          : 'bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-500/20';
+        return `
+          <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/35">
+            <td class="py-3 px-4">
+              <div class="font-bold text-slate-900 dark:text-white">${e.ticker} &middot; <span class="${e.action === 'Buy' ? 'text-emerald-600 dark:text-emerald-400' : 'text-sky-600 dark:text-sky-400'}">${e.action}</span> ${fmtNum(e.shares)} sh</div>
+              <div class="text-[10px] font-mono text-slate-400">${e.date || '—'}</div>
+            </td>
+            <td class="py-3 px-4 font-mono">${fmtUSD(e.tradePx)}</td>
+            <td class="py-3 px-4 font-mono">${fmtUSD(e.curPx)}</td>
+            <td class="py-3 px-4 font-mono font-bold ${isPos ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}">
+              ${isPos ? '+' : ''}${fmtUSD(e.impactUSD)}
+            </td>
+            <td class="py-3 px-4 font-mono font-semibold ${isPos ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}">
+              ${fmtPct(e.impactPct, true)}
+            </td>
+            <td class="py-3 px-4">
+              <span class="inline-block px-2 py-0.5 rounded text-[10px] font-bold ${badgeCls}">${e.verdict}</span>
+              <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${e.insight}</div>
+            </td>
+          </tr>
+        `;
+      }).join('') || `<tr><td colspan="6" class="py-8 text-center text-slate-400">No logged trades to score.</td></tr>`;
+    }
+
     // --- TAB 10 (EXP): REAL-TIME PORTFOLIO BACKTESTER ---
     function ensureBacktestWeights(pData) {
       const open = pData.selectedOpen;
@@ -3768,6 +4866,9 @@
         if (state.activeTab === 'tax-estimator') renderTaxEstimator(pData);
         if (state.activeTab === 'tax-harvester') renderTaxHarvester(pData);
         if (state.activeTab === 'retirement') renderRetirement();
+        if (state.activeTab === 'hedge-funds') renderHedgeFunds(pData);
+        if (state.activeTab === 'drip-sim') renderDripSimulator(pData);
+        if (state.activeTab === 'retrospective') renderRetrospective();
         if (state.activeTab === 'backtester') renderBacktester(pData);
         if (state.activeTab === 'risk-corr') renderRiskCorrelation(pData);
         if (state.activeTab === 'mc-lab') renderMonteCarloLab(pData);
@@ -3854,6 +4955,21 @@
       renderBacktester(computePortfolio());
     };
 
+    window.selectHedgeFund = function selectHedgeFund(id) {
+      state.selectedHfId = id;
+      renderHedgeFunds(computePortfolio());
+    };
+
+    window.setHfSubView = function setHfSubView(view) {
+      state.hfSubView = view;
+      renderHedgeFunds(computePortfolio());
+    };
+
+    window.setRetroFilter = function setRetroFilter(filter) {
+      state.retroFilter = filter;
+      renderRetrospective();
+    };
+
     // =========================================================================
     // 7. EVENT BINDINGS & INITIALIZATION
     // =========================================================================
@@ -3881,26 +4997,21 @@
       document.getElementById('btn-edit-tx').addEventListener('click', () => window.switchTab('transactions'));
 
       document.getElementById('btn-share').addEventListener('click', () => {
-        const tmp = document.createElement('input');
-        tmp.value = window.location.href;
-        document.body.appendChild(tmp);
-        tmp.select();
-        try { document.execCommand('copy'); } catch (_) {}
-        tmp.remove();
-        window.showToast('Portfolio link copied to clipboard.');
+        if (typeof window.openShareModal === 'function') window.openShareModal();
       });
 
-      document.getElementById('btn-refresh').addEventListener('click', () => {
+      document.getElementById('btn-refresh').addEventListener('click', async () => {
         const icon = document.getElementById('refresh-icon');
         icon.classList.add('animate-spin');
-        setTimeout(() => {
+        try {
+          await fetchLiveStockPrices(window.getTrackedTickers(), { silent: false });
+        } finally {
           icon.classList.remove('animate-spin');
           const now = new Date();
           document.getElementById('last-refreshed-label').textContent =
             `Synced ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
-          window.showToast('Latest regular-session quotes synced.');
           updateAll();
-        }, 500);
+        }
       });
 
       // Portfolio Name & Switcher
@@ -3913,6 +5024,7 @@
         document.getElementById('input-portfolio-name').value = 'New Growth Portfolio';
         document.getElementById('header-portfolio-title').textContent = 'New Growth Portfolio';
         document.getElementById('portfolio-status-msg').textContent = 'Created "New Growth Portfolio"';
+        window.markPortfolioUnsaved();
         window.showToast('Started a fresh portfolio draft — add transactions to populate.');
       });
 
@@ -3972,6 +5084,7 @@
         state.transactions = JSON.parse(JSON.stringify(INITIAL_TRANSACTIONS));
         state.selectedTickers = new Set(['MRP', 'SIRI', 'DELL', 'MOS', 'GBX', 'EG']);
         state.customSectors = {};
+        window.markPortfolioUnsaved();
         window.showToast('Restored default 10-trade Folio portfolio.');
         updateAll();
       });
@@ -4005,6 +5118,7 @@
       document.getElementById('btn-struct-select-all').addEventListener('click', () => {
         const pData = computePortfolio();
         pData.openHoldings.forEach(h => state.selectedTickers.add(h.ticker));
+        window.markPortfolioUnsaved();
         updateAll();
       });
 
@@ -4058,6 +5172,7 @@
           renderDividends();
         });
       });
+      document.getElementById('div-mode-select').addEventListener('change', () => renderDividends());
 
       // Tax Estimator Controls
       ['tax-mode', 'tax-filing', 'tax-income', 'tax-state-rate'].forEach(id => {
@@ -4078,6 +5193,27 @@
       document.getElementById('btn-run-mc').addEventListener('click', () => {
         renderRetirement();
         window.showToast('Completed 2,000 Monte Carlo market simulations.');
+      });
+
+      // Hedge Funds & DRIP Simulator Controls
+      document.getElementById('hf-select').addEventListener('change', (e) => {
+        window.selectHedgeFund(e.target.value);
+      });
+      document.getElementById('drip-years').addEventListener('change', (e) => {
+        state.dripYears = parseInt(e.target.value, 10) || 10;
+        renderDripSimulator(computePortfolio());
+      });
+      document.getElementById('drip-div-growth').addEventListener('change', (e) => {
+        state.dripDivGrowth = parseFloat(e.target.value) || 0;
+        renderDripSimulator(computePortfolio());
+      });
+      document.getElementById('drip-price-growth').addEventListener('change', (e) => {
+        state.dripPriceGrowth = parseFloat(e.target.value) || 0;
+        renderDripSimulator(computePortfolio());
+      });
+      document.getElementById('drip-tax-rate').addEventListener('change', (e) => {
+        state.dripTaxRate = parseFloat(e.target.value) || 0;
+        renderDripSimulator(computePortfolio());
       });
 
       // Experimental Tab 10: Backtester Controls
@@ -4161,44 +5297,42 @@
     }
 
     // =========================================================================
-    // 8. SUPABASE AUTHENTICATION & CLOUD PORTFOLIO SYNC
-    // =========================================================================
-    // 8. SUPABASE AUTH MODAL & CLOUD SYNC UI WIRING (uses <head> functions)
+    // 8. SUPABASE AUTH MODAL, ACCOUNT STATUS & CLOUD PORTFOLIO SYNC
     // =========================================================================
     let authModalMode = 'login';
-    let currentUser = null;
 
-    window.setAuthMessage = function setAuthMessage(text, tone = 'info') {
+    window.setAuthMessage = function setAuthMessage(message, tone = 'info') {
       const box = document.getElementById('auth-modal-msg');
       if (!box) return;
-      if (!text) {
+      if (!message) {
         box.classList.add('hidden');
         box.textContent = '';
         return;
       }
-      const styles = {
-        error: 'bg-rose-500/10 border-rose-500/30 text-rose-600 dark:text-rose-300',
-        success: 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300',
-        info: 'bg-sky-500/10 border-sky-500/30 text-sky-700 dark:text-sky-300'
-      };
-      box.className = `px-3.5 py-2.5 rounded-xl text-xs font-medium border ${styles[tone] || styles.info}`;
-      box.textContent = text;
+      const cls = tone === 'error'
+        ? 'bg-rose-500/10 border-rose-500/30 text-rose-600 dark:text-rose-300'
+        : tone === 'success'
+          ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+          : 'bg-sky-500/10 border-sky-500/30 text-sky-700 dark:text-sky-300';
+      box.className = `px-3.5 py-2.5 rounded-xl text-xs font-medium border ${cls}`;
+      box.textContent = message;
     };
 
     function setAuthMode(mode) {
-      authModalMode = mode;
-      const isLogin = mode === 'login';
+      authModalMode = mode === 'signup' ? 'signup' : 'login';
+      const isSignup = authModalMode === 'signup';
       const onCls = 'py-1.5 rounded-lg font-semibold bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm transition-all';
       const offCls = 'py-1.5 rounded-lg font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all';
-      document.getElementById('tab-auth-login').className = isLogin ? onCls : offCls;
-      document.getElementById('tab-auth-signup').className = !isLogin ? onCls : offCls;
-      document.getElementById('auth-modal-title').textContent = isLogin ? 'Sign in to Folio' : 'Create your Folio account';
-      document.getElementById('auth-modal-subtitle').textContent = isLogin
-        ? 'Welcome back — sync your holdings and trades'
-        : 'Save portfolios across devices with Supabase cloud';
-      document.getElementById('auth-submit-label').textContent = isLogin ? 'Log In' : 'Create Account';
-      document.getElementById('auth-password').setAttribute('autocomplete', isLogin ? 'current-password' : 'new-password');
-      document.getElementById('btn-forgot-pw').classList.toggle('invisible', !isLogin);
+
+      document.getElementById('tab-auth-login').className = isSignup ? offCls : onCls;
+      document.getElementById('tab-auth-signup').className = isSignup ? onCls : offCls;
+      document.getElementById('auth-modal-title').textContent = isSignup ? 'Create your Folio account' : 'Sign in to Folio';
+      document.getElementById('auth-modal-subtitle').textContent = isSignup
+        ? 'Save your portfolio, FIFO trades, and custom sectors in the cloud'
+        : 'Sync your holdings, FIFO trades, and custom sectors';
+      document.getElementById('auth-submit-label').textContent = isSignup ? 'Create Account' : 'Log In';
+      document.getElementById('auth-password').setAttribute('autocomplete', isSignup ? 'new-password' : 'current-password');
+      document.getElementById('btn-forgot-pw').classList.toggle('invisible', isSignup);
       window.setAuthMessage('');
     }
 
@@ -4213,59 +5347,35 @@
       window.setAuthMessage('');
     };
 
-    window.markPortfolioUnsaved = function markPortfolioUnsaved() {
-      const dot = document.getElementById('unsaved-dot');
-      if (dot) dot.classList.remove('hidden');
-      const statusEl = document.getElementById('portfolio-status-msg');
-      if (statusEl && currentUser) statusEl.textContent = 'Unsaved local changes — click Save Portfolio';
-    };
-
-    window.markPortfolioSaved = function markPortfolioSaved() {
-      const dot = document.getElementById('unsaved-dot');
-      if (dot) dot.classList.add('hidden');
-      const statusEl = document.getElementById('portfolio-status-msg');
-      const ts = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      if (statusEl) statusEl.textContent = `Saved to cloud at ${ts}`;
-    };
-
     window.updateAuthUI = function updateAuthUI(user) {
-      currentUser = user || null;
-      const loggedOutGroup = document.getElementById('auth-logged-out-group');
+      const loggedOut = document.getElementById('auth-logged-out-group');
       const userPill = document.getElementById('auth-user-pill');
-      const emailEl = document.getElementById('auth-user-email');
-      const avatarEl = document.getElementById('auth-user-avatar');
       const loadBtn = document.getElementById('btn-load-portfolio');
-
-      if (currentUser) {
-        const email = currentUser.email || 'Signed in';
-        loggedOutGroup.classList.add('hidden');
+      if (user && user.email) {
+        loggedOut.classList.add('hidden');
         userPill.classList.remove('hidden');
-        userPill.classList.add('inline-flex');
-        emailEl.textContent = email;
-        avatarEl.textContent = email.charAt(0).toUpperCase();
-        if (loadBtn) {
-          loadBtn.classList.remove('hidden');
-          loadBtn.classList.add('inline-flex');
-        }
+        userPill.classList.add('flex');
+        document.getElementById('auth-user-email').textContent = user.email;
+        document.getElementById('auth-user-avatar').textContent = user.email.charAt(0).toUpperCase();
+        loadBtn.classList.remove('hidden');
+        loadBtn.classList.add('inline-flex');
       } else {
-        loggedOutGroup.classList.remove('hidden');
+        loggedOut.classList.remove('hidden');
         userPill.classList.add('hidden');
-        userPill.classList.remove('inline-flex');
-        emailEl.textContent = '';
-        if (loadBtn) {
-          loadBtn.classList.add('hidden');
-          loadBtn.classList.remove('inline-flex');
-        }
+        userPill.classList.remove('flex');
+        loadBtn.classList.add('hidden');
+        loadBtn.classList.remove('inline-flex');
       }
     };
 
     window.serializePortfolioState = function serializePortfolioState() {
       return {
-        name: document.getElementById('input-portfolio-name').value || 'My portfolio (R)',
+        version: 2,
+        portfolioName: document.getElementById('input-portfolio-name').value || 'My portfolio (R)',
         transactions: state.transactions,
-        selectedTickers: Array.from(state.selectedTickers),
         customSectors: state.customSectors,
-        updatedAt: new Date().toISOString()
+        selectedTickers: Array.from(state.selectedTickers),
+        savedAt: new Date().toISOString()
       };
     };
 
@@ -4273,29 +5383,38 @@
       if (!saved) return;
       if (Array.isArray(saved)) {
         state.transactions = saved;
-        const tickers = new Set(saved.map(t => (t.ticker || '').toUpperCase()).filter(Boolean));
-        if (tickers.size) state.selectedTickers = tickers;
+        state.selectedTickers = new Set(saved.map(t => (t.ticker || '').toUpperCase()).filter(Boolean));
       } else if (typeof saved === 'object') {
-        if (Array.isArray(saved.transactions)) {
-          state.transactions = saved.transactions;
-          state.nextTxId = saved.transactions.reduce((m, t) => Math.max(m, Number(t.id) || 0), 0) + 1;
-        }
-        if (Array.isArray(saved.selectedTickers)) {
-          state.selectedTickers = new Set(saved.selectedTickers);
-        }
-        if (saved.customSectors && typeof saved.customSectors === 'object') {
-          state.customSectors = saved.customSectors;
-        }
-        if (saved.name) {
-          document.getElementById('input-portfolio-name').value = saved.name;
-          document.getElementById('header-portfolio-title').textContent = saved.name;
+        if (Array.isArray(saved.transactions)) state.transactions = saved.transactions;
+        if (saved.customSectors && typeof saved.customSectors === 'object') state.customSectors = saved.customSectors;
+        if (Array.isArray(saved.selectedTickers)) state.selectedTickers = new Set(saved.selectedTickers);
+        if (saved.portfolioName) {
+          document.getElementById('input-portfolio-name').value = saved.portfolioName;
+          document.getElementById('header-portfolio-title').textContent = saved.portfolioName;
         }
       }
+      const maxId = state.transactions.reduce((m, t) => Math.max(m, Number(t.id) || 0), 0);
+      state.nextTxId = maxId + 1;
       state.btCustomWeights = null;
+      window.markPortfolioSaved();
+      updateAll();
+    };
+
+    window.markPortfolioUnsaved = function markPortfolioUnsaved() {
+      const dot = document.getElementById('unsaved-dot');
+      if (dot) dot.classList.remove('hidden');
+      const msg = document.getElementById('portfolio-status-msg');
+      if (msg) msg.textContent = 'Unsaved changes · click Save Portfolio';
+    };
+
+    window.markPortfolioSaved = function markPortfolioSaved() {
       const dot = document.getElementById('unsaved-dot');
       if (dot) dot.classList.add('hidden');
-      document.getElementById('portfolio-status-msg').textContent = 'Synced from Supabase cloud';
-      updateAll();
+      const msg = document.getElementById('portfolio-status-msg');
+      if (msg) {
+        const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        msg.textContent = `Saved to Supabase · ${now}`;
+      }
     };
 
     function bindAuthEvents() {
@@ -4304,63 +5423,68 @@
       document.getElementById('btn-close-auth').addEventListener('click', window.closeAuthModal);
       document.getElementById('tab-auth-login').addEventListener('click', () => setAuthMode('login'));
       document.getElementById('tab-auth-signup').addEventListener('click', () => setAuthMode('signup'));
-      document.getElementById('btn-logout').addEventListener('click', () => signOutUser());
-      document.getElementById('btn-save-portfolio').addEventListener('click', () => saveUserPortfolio());
-      document.getElementById('btn-load-portfolio').addEventListener('click', () => loadUserPortfolio(true));
-
-      document.getElementById('btn-forgot-pw').addEventListener('click', () => {
-        const email = document.getElementById('auth-email').value.trim();
-        resetUserPassword(email);
-      });
-
-      // Toggle password visibility
-      document.getElementById('btn-toggle-pw').addEventListener('click', (e) => {
-        const pw = document.getElementById('auth-password');
-        const showing = pw.type === 'text';
-        pw.type = showing ? 'password' : 'text';
-        e.target.textContent = showing ? 'Show' : 'Hide';
-      });
 
       // Close modal on backdrop click or Escape key
       document.getElementById('auth-modal').addEventListener('click', (e) => {
         if (e.target.id === 'auth-modal') window.closeAuthModal();
       });
       document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && !document.getElementById('auth-modal').classList.contains('hidden')) {
+        if (e.key === 'Escape') {
           window.closeAuthModal();
+          document.getElementById('import-modal').classList.add('hidden');
+          document.getElementById('share-modal').classList.add('hidden');
         }
       });
 
-      // Handle Log In / Sign Up submission using <head> functions
+      // Show/Hide password toggle
+      document.getElementById('btn-toggle-pw').addEventListener('click', () => {
+        const pw = document.getElementById('auth-password');
+        const btn = document.getElementById('btn-toggle-pw');
+        const showing = pw.type === 'text';
+        pw.type = showing ? 'password' : 'text';
+        btn.textContent = showing ? 'Show' : 'Hide';
+      });
+
+      // Forgot password
+      document.getElementById('btn-forgot-pw').addEventListener('click', async () => {
+        const email = document.getElementById('auth-email').value.trim();
+        await resetUserPassword(email);
+      });
+
+      // Auth form submit
       document.getElementById('auth-form').addEventListener('submit', async (e) => {
         e.preventDefault();
         const email = document.getElementById('auth-email').value.trim();
         const password = document.getElementById('auth-password').value;
         const submitBtn = document.getElementById('btn-auth-submit');
-        const submitLbl = document.getElementById('auth-submit-label');
         const spinner = document.getElementById('auth-submit-spinner');
-
         submitBtn.disabled = true;
         spinner.classList.remove('hidden');
-        submitLbl.textContent = authModalMode === 'login' ? 'Signing in...' : 'Creating account...';
         try {
-          if (authModalMode === 'login') await signInUser(email, password);
-          else await signUpUser(email, password);
+          if (authModalMode === 'signup') await signUpUser(email, password);
+          else await signInUser(email, password);
         } finally {
           submitBtn.disabled = false;
           spinner.classList.add('hidden');
-          submitLbl.textContent = authModalMode === 'login' ? 'Log In' : 'Create Account';
         }
       });
 
-      // Restore active Supabase session on page load
-      if (supabaseClient) {
+      // Account actions
+      document.getElementById('btn-logout').addEventListener('click', () => signOutUser());
+      document.getElementById('btn-save-portfolio').addEventListener('click', () => {
+        saveUserPortfolio(window.serializePortfolioState());
+      });
+      document.getElementById('btn-load-portfolio').addEventListener('click', () => {
+        loadUserPortfolio(true);
+      });
+
+      // Restore existing Supabase session & listen for auth changes
+      if (supabaseClient && supabaseClient.auth) {
         supabaseClient.auth.getSession().then(({ data }) => {
-          if (data && data.session && data.session.user) {
-            window.updateAuthUI(data.session.user);
-            loadUserPortfolio(false);
-          }
-        }).catch(() => {});
+          const user = data && data.session ? data.session.user : null;
+          window.updateAuthUI(user);
+          if (user) loadUserPortfolio(false);
+        }).catch((err) => console.warn('Session check skipped:', err));
 
         supabaseClient.auth.onAuthStateChange((_event, session) => {
           window.updateAuthUI(session ? session.user : null);
@@ -4368,10 +5492,221 @@
       }
     }
 
+    // =========================================================================
+    // 9. LIVE EDGE QUOTES APPLIER, CSV IMPORTER & SHARE CARD COMPOSER
+    // =========================================================================
+    window.getTrackedTickers = function getTrackedTickers() {
+      const set = new Set(Object.keys(SECURITY_META));
+      state.transactions.forEach(tx => {
+        if (tx.ticker) set.add(tx.ticker.toUpperCase().trim());
+      });
+      return Array.from(set);
+    };
+
+    window.applyLiveQuotes = function applyLiveQuotes(quotesMap, provider = 'edge', updatedAt) {
+      if (!quotesMap || typeof quotesMap !== 'object') return;
+      Object.entries(quotesMap).forEach(([rawTicker, q]) => {
+        const t = rawTicker.toUpperCase().trim();
+        const price = Number(q?.price);
+        if (!Number.isFinite(price) || price <= 0) return;
+        if (!SECURITY_META[t]) {
+          SECURITY_META[t] = {
+            name: `${t} Equity`,
+            sector: state.customSectors[t] || 'Technology',
+            price,
+            annualDiv: 1.00,
+            qHistory: [0, 0, 0, 0, 0]
+          };
+        } else {
+          SECURITY_META[t].price = price;
+        }
+      });
+      const ts = updatedAt ? new Date(updatedAt) : new Date();
+      document.getElementById('last-refreshed-label').textContent =
+        `Live (${provider}) · ${ts.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+      updateAll();
+    };
+
+    function parseBrokerCsvText(text) {
+      const lines = (text || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      if (!lines.length) return [];
+      const delim = lines[0].includes('\t') ? '\t' : ',';
+      const splitRow = (row) => row.split(delim).map(c => c.replace(/^"|"$/g, '').trim());
+
+      const firstCols = splitRow(lines[0]).map(c => c.toLowerCase());
+      const hasHeader = firstCols.some(c => ['ticker', 'symbol', 'date', 'action', 'shares', 'quantity'].includes(c));
+      const idxTicker = hasHeader ? firstCols.findIndex(c => c.includes('ticker') || c.includes('symbol')) : 0;
+      const idxDate   = hasHeader ? firstCols.findIndex(c => c.includes('date')) : 1;
+      const idxAction = hasHeader ? firstCols.findIndex(c => c.includes('action') || c.includes('type') || c.includes('side')) : 2;
+      const idxShares = hasHeader ? firstCols.findIndex(c => c.includes('share') || c.includes('qty') || c.includes('quantity')) : 3;
+      const idxPrice  = hasHeader ? firstCols.findIndex(c => c.includes('price') || c.includes('cost')) : 4;
+
+      const dataLines = hasHeader ? lines.slice(1) : lines;
+      const parsed = [];
+      dataLines.forEach(line => {
+        const cols = splitRow(line);
+        const ticker = (cols[idxTicker >= 0 ? idxTicker : 0] || '').toUpperCase().replace(/[^A-Z0-9.\-]/g, '');
+        const rawDate = cols[idxDate >= 0 ? idxDate : 1] || '2026-12-15';
+        const rawAct = (cols[idxAction >= 0 ? idxAction : 2] || 'Buy').toLowerCase();
+        const action = rawAct.includes('sell') ? 'Sell' : 'Buy';
+        const shares = Math.abs(parseFloat((cols[idxShares >= 0 ? idxShares : 3] || '0').replace(/,/g, '')));
+        const price = Math.abs(parseFloat((cols[idxPrice >= 0 ? idxPrice : 4] || '0').replace(/[$,]/g, '')));
+        if (ticker && Number.isFinite(shares) && shares > 0) {
+          parsed.push({
+            ticker,
+            date: /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : '2026-12-15',
+            action,
+            shares,
+            price: Number.isFinite(price) && price > 0 ? price : getMeta(ticker).price
+          });
+        }
+      });
+      return parsed;
+    }
+
+    let pendingImportTrades = [];
+
+    window.openImportModal = function openImportModal() {
+      pendingImportTrades = [];
+      document.getElementById('import-paste-area').value = '';
+      document.getElementById('import-preview-box').classList.add('hidden');
+      document.getElementById('btn-confirm-import').disabled = true;
+      document.getElementById('import-modal').classList.remove('hidden');
+    };
+
+    function updateImportPreview(rawText) {
+      pendingImportTrades = parseBrokerCsvText(rawText);
+      const box = document.getElementById('import-preview-box');
+      const btn = document.getElementById('btn-confirm-import');
+      if (!pendingImportTrades.length) {
+        box.classList.add('hidden');
+        btn.disabled = true;
+        return;
+      }
+      box.classList.remove('hidden');
+      btn.disabled = false;
+      document.getElementById('import-preview-count').textContent = `${pendingImportTrades.length} valid trade(s) detected`;
+      document.getElementById('import-preview-body').innerHTML = pendingImportTrades.map(t => `
+        <tr>
+          <td class="py-1.5 px-3 font-bold">${t.ticker}</td>
+          <td class="py-1.5 px-3">${t.date}</td>
+          <td class="py-1.5 px-3 ${t.action === 'Buy' ? 'text-emerald-500' : 'text-rose-500'}">${t.action}</td>
+          <td class="py-1.5 px-3">${fmtNum(t.shares)}</td>
+          <td class="py-1.5 px-3">${fmtUSD(t.price)}</td>
+        </tr>
+      `).join('');
+    }
+
+    function refreshShareCardPreview() {
+      const pData = computePortfolio();
+      const hideDollars = document.getElementById('share-hide-dollars').checked;
+      const name = document.getElementById('input-portfolio-name').value || 'My portfolio (R)';
+      document.getElementById('share-card-name').textContent = name;
+      document.getElementById('share-card-val').textContent = hideDollars ? '••••••' : fmtUSD(pData.totalSelectedMV);
+      document.getElementById('share-card-ret').textContent = fmtPct(pData.totalReturnPct, true);
+      document.getElementById('share-card-cnt').textContent = `${pData.selectedOpen.length} positions`;
+
+      const top = [...pData.selectedOpen].sort((a, b) => b.weight - a.weight).slice(0, 6);
+      document.getElementById('share-card-top-holdings').innerHTML = top.map(h =>
+        `<span class="px-2 py-0.5 rounded-md bg-white/10 text-slate-200">${h.ticker} ${h.weight.toFixed(1)}%</span>`
+      ).join('');
+    }
+
+    window.openShareModal = function openShareModal() {
+      refreshShareCardPreview();
+      document.getElementById('share-modal').classList.remove('hidden');
+    };
+
+    function bindImportAndShareEvents() {
+      document.getElementById('btn-open-import').addEventListener('click', window.openImportModal);
+      const closeImp = () => document.getElementById('import-modal').classList.add('hidden');
+      document.getElementById('btn-close-import').addEventListener('click', closeImp);
+      document.getElementById('btn-cancel-import').addEventListener('click', closeImp);
+
+      document.getElementById('import-paste-area').addEventListener('input', (e) => updateImportPreview(e.target.value));
+      document.getElementById('import-file-input').addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          document.getElementById('import-paste-area').value = String(reader.result || '');
+          updateImportPreview(String(reader.result || ''));
+        };
+        reader.readAsText(file);
+      });
+
+      document.getElementById('btn-import-sample-csv').addEventListener('click', () => {
+        const sample = 'Ticker,Date,Action,Shares,Price\nAAPL,2026-08-14,Buy,15,228.50\nVOO,2026-09-02,Buy,8,512.00';
+        document.getElementById('import-paste-area').value = sample;
+        updateImportPreview(sample);
+      });
+
+      document.getElementById('btn-confirm-import').addEventListener('click', () => {
+        if (!pendingImportTrades.length) return;
+        const replace = document.getElementById('import-replace-check').checked;
+        if (replace) {
+          state.transactions = [];
+          state.selectedTickers.clear();
+        }
+        pendingImportTrades.forEach(t => {
+          state.transactions.unshift({
+            id: state.nextTxId++,
+            ticker: t.ticker,
+            date: t.date,
+            action: t.action,
+            shares: t.shares,
+            price: t.price,
+            collapsed: true
+          });
+          state.selectedTickers.add(t.ticker);
+          state.openBuckets.add(getDateBucket(t.date));
+        });
+        window.markPortfolioUnsaved();
+        closeImp();
+        window.showToast(`Imported ${pendingImportTrades.length} trade(s) — FIFO recalculated.`);
+        updateAll();
+        fetchLiveStockPrices(window.getTrackedTickers(), { silent: true });
+      });
+
+      // Share Modal bindings
+      const closeShr = () => document.getElementById('share-modal').classList.add('hidden');
+      document.getElementById('btn-close-share').addEventListener('click', closeShr);
+      document.getElementById('share-hide-dollars').addEventListener('change', refreshShareCardPreview);
+
+      const copyTextSafe = (txt, msg) => {
+        const tmp = document.createElement('textarea');
+        tmp.value = txt;
+        document.body.appendChild(tmp);
+        tmp.select();
+        try { document.execCommand('copy'); } catch (_) {}
+        tmp.remove();
+        window.showToast(msg);
+      };
+
+      document.getElementById('btn-copy-share-link').addEventListener('click', () => {
+        copyTextSafe(window.location.href, 'Shareable portfolio link copied to clipboard.');
+      });
+
+      document.getElementById('btn-copy-share-summary').addEventListener('click', () => {
+        const pData = computePortfolio();
+        const hideDollars = document.getElementById('share-hide-dollars').checked;
+        const name = document.getElementById('input-portfolio-name').value || 'My portfolio (R)';
+        const topStr = [...pData.selectedOpen].sort((a, b) => b.weight - a.weight)
+          .map(h => `${h.ticker} (${h.weight.toFixed(1)}%)`).join(', ');
+        const summary = `${name} · Return: ${fmtPct(pData.totalReturnPct, true)}` +
+          (hideDollars ? '' : ` · Value: ${fmtUSD(pData.totalSelectedMV)}`) +
+          ` · Holdings: ${topStr}`;
+        copyTextSafe(summary, 'Portfolio snapshot summary copied to clipboard.');
+      });
+    }
+
     document.addEventListener('DOMContentLoaded', () => {
       bindEvents();
       bindAuthEvents();
+      bindImportAndShareEvents();
       updateAll();
+      // Silently check for live quotes from Supabase Edge Function on load
+      fetchLiveStockPrices(window.getTrackedTickers(), { silent: true });
     });
   </script>
 </body>
