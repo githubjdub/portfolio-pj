@@ -14,6 +14,7 @@
 //   delete_user     { userId, confirmEmail }
 //   subscribers     {}
 //   audit           { page?: number, admin?: 'all' | 'me' | <admin id>, kind?: string, q?: string }
+//   set_username    { userId, username }   (free for admins; for support or a name that breaks the rules)
 //
 // `note` is a short message the user sees in their Alerts alongside the change.
 
@@ -21,11 +22,11 @@ import { json, CORS_HEADERS, signedInUser, db, stripeClient, Stripe } from '../_
 
 const PAGE_SIZE = 25;
 const AUDIT_PAGE_SIZE = 50;
-const AUDIT_KINDS = new Set(['view_account', 'edit_portfolio', 'set_plan', 'delete_user', 'export_subscribers']);
+const AUDIT_KINDS = new Set(['view_account', 'edit_portfolio', 'set_plan', 'set_username', 'delete_user', 'export_subscribers']);
 const VIEW_LOG_GAP_MS = 30 * 60 * 1000; // log repeat views of the same account at most every 30 minutes
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ACTIVE_SUBSCRIPTION = new Set(['active', 'trialing', 'past_due', 'unpaid', 'incomplete']);
-const LIST_FIELDS = 'id,email,display_name,plan,plan_interval,subscription_status,marketing_opt_in,is_admin,created_at';
+const LIST_FIELDS = 'id,email,username,display_name,plan,plan_interval,subscription_status,marketing_opt_in,is_admin,created_at';
 
 type Json = Record<string, unknown>;
 
@@ -96,12 +97,13 @@ Deno.serve(async (req: Request) => {
     const body = await req.json().catch(() => ({})) as Json;
     const action = String(body.action || '');
     const userId = String(body.userId || '');
-    if (['get', 'save_portfolio', 'set_plan', 'delete_user'].includes(action) && !UUID.test(userId)) return json({ error: 'Pick a user first.' }, 400);
+    if (['get', 'save_portfolio', 'set_plan', 'set_username', 'delete_user'].includes(action) && !UUID.test(userId)) return json({ error: 'Pick a user first.' }, 400);
 
     if (action === 'list') {
-      const q = String(body.q || '').trim().replace(/[%*,()]/g, '').slice(0, 80);
+      const q = String(body.q || '').trim().replace(/^@/, '').replace(/[%*,()]/g, '').slice(0, 80);
       const page = Math.max(0, Math.min(1000, Number(body.page) || 0));
-      const filter = q ? `&or=(email.ilike.*${encodeURIComponent(q)}*,display_name.ilike.*${encodeURIComponent(q)}*)` : '';
+      const like = encodeURIComponent(q);
+      const filter = q ? `&or=(username.ilike.*${like}*,email.ilike.*${like}*,display_name.ilike.*${like}*)` : '';
       const res = await db(`profiles?select=${LIST_FIELDS}${filter}&order=created_at.desc&limit=${PAGE_SIZE}&offset=${page * PAGE_SIZE}`, { headers: { Prefer: 'count=exact' } });
       if (!res.ok) throw new Error(`list: ${res.status} ${await res.text()}`);
       const users = await res.json();
@@ -159,6 +161,24 @@ Deno.serve(async (req: Request) => {
       // A plan set by hand doesn't touch Stripe; say so if they're still paying.
       const paying = ACTIVE_SUBSCRIPTION.has(String(profile.subscription_status || ''));
       return json({ ok: true, warning: paying && plan === 'free' ? 'They still have an active Stripe subscription. Cancel it in Stripe or it will turn Pro back on at the next renewal.' : null });
+    }
+
+    if (action === 'set_username') {
+      const wanted = String(body.username || '').trim().toLowerCase().replace(/^@/, '');
+      if (!/^[a-z0-9_]{3,20}$/.test(wanted)) return json({ error: 'Use 3-20 lowercase letters, numbers or underscores.' }, 400);
+      const [profile] = await rows(`profiles?id=eq.${userId}&select=id,email,username`);
+      if (!profile) return json({ error: 'That account no longer exists.' }, 404);
+      if (profile.username === wanted) return json({ ok: true });
+      const [clash] = await rows(`profiles?username=eq.${wanted}&select=id&limit=1`);
+      if (clash) return json({ error: 'That username is taken.' }, 409);
+      const res = await db(`profiles?id=eq.${userId}`, { method: 'PATCH', body: JSON.stringify({ username: wanted, username_changed_at: new Date().toISOString() }) });
+      if (!res.ok) {
+        const text = await res.text();
+        if (res.status === 409 || text.includes('23505')) return json({ error: 'That username is taken.' }, 409);
+        throw new Error(`set_username: ${res.status} ${text}`);
+      }
+      await logAction(me, profile, 'set_username', { from: profile.username ?? null, to: wanted, ...noteFrom(body) });
+      return json({ ok: true });
     }
 
     if (action === 'delete_user') {
