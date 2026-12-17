@@ -339,7 +339,9 @@
     .hdr-link[aria-current="page"] { color:#fff; font-weight:600; background:rgba(255,255,255,.1); border-color:rgba(255,255,255,.1); }
     [data-billing][aria-pressed="true"] { background:#fff; color:#0f172a; box-shadow:0 1px 2px rgba(0,0,0,.08); }
     .dark [data-billing][aria-pressed="true"] { background:#1e293b; color:#fff; }
-    [data-billing][aria-pressed="false"] { color:#64748b; }
+    [data-billing][aria-pressed="false"], [data-studio-days][aria-pressed="false"] { color:#64748b; }
+    [data-studio-days][aria-pressed="true"] { background:#fff; color:#0f172a; box-shadow:0 1px 2px rgba(0,0,0,.08); }
+    .dark [data-studio-days][aria-pressed="true"] { background:#1e293b; color:#fff; }
     .plan-row { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr); }
     .plan-cell { display:flex; align-items:center; justify-content:center; text-align:center; padding:.7rem .75rem; min-width:0; }
     .plan-cell:first-child { justify-content:flex-start; text-align:left; }
@@ -767,6 +769,7 @@
           <span id="auth-user-avatar" class="w-5 h-5 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[10px] font-bold flex items-center justify-center uppercase shrink-0">U</span>
           <span id="auth-user-email" class="hidden xl:block text-slate-200 font-medium max-w-[140px] truncate"></span>
           <button id="auth-plan-badge" type="button" data-page="membership" class="hidden px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider"></button>
+          <button id="auth-studio-link" type="button" data-page="studio" title="Studio" aria-label="Studio" class="hidden p-1 rounded-md text-slate-400 hover:text-white hover:bg-white/5"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 19V9m6 10V5m6 14v-7m4 7H3"/></svg></button>
           <button id="btn-logout" type="button" class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-800 hover:bg-rose-500/20 hover:text-rose-300 text-slate-300 border border-slate-700/80 transition-colors">
             Log Out
           </button>
@@ -3021,6 +3024,24 @@
       </div>
     </section>
 
+    <section id="panel-studio" class="tab-panel account-page hidden space-y-4">
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 class="text-xl font-bold tracking-tight text-slate-900 dark:text-white">Studio</h1>
+          <p class="text-sm fx-muted mt-1">How Folio is doing. Only admin accounts can see this page.</p>
+        </div>
+        <div id="studio-controls" class="hidden flex items-center gap-2">
+          <div role="group" aria-label="Date range" class="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-800 text-xs font-semibold">
+            <button type="button" data-studio-days="7" aria-pressed="false" class="px-3 py-1.5 rounded-lg">7 days</button>
+            <button type="button" data-studio-days="30" aria-pressed="true" class="px-3 py-1.5 rounded-lg">30 days</button>
+            <button type="button" data-studio-days="90" aria-pressed="false" class="px-3 py-1.5 rounded-lg">90 days</button>
+          </div>
+          <button id="btn-studio-refresh" type="button" class="fx-chip">Refresh</button>
+        </div>
+      </div>
+      <div id="studio-body" class="space-y-4"></div>
+    </section>
+
   </main>
 
   <!-- ADD A HOLDING -->
@@ -3095,6 +3116,7 @@
       <button type="button" data-menu="alerts" class="fx-chip !py-3">Alerts</button>
       <button type="button" data-menu="workspace" class="fx-chip !py-3">Workspace</button>
       <button type="button" data-menu="membership" class="fx-chip !py-3">Membership</button>
+      <button type="button" data-menu="studio" id="menu-studio" class="!hidden fx-chip !py-3">Studio</button>
       <button type="button" data-menu="import" class="fx-chip !py-3">Import screenshot or file</button>
       <button type="button" data-menu="accounts" class="fx-chip !py-3">Accounts</button>
       <button type="button" data-menu="advanced" class="fx-chip !py-3">Show all or fewer tools</button>
@@ -8861,7 +8883,7 @@
     };
     const groupOf = (tab) => Object.keys(NAV_GROUPS).find(g => NAV_GROUPS[g].includes(tab));
     // Header pages that sit outside the portfolio workspace (no KPI strip or tool tabs).
-    const ACCOUNT_PAGES = { profile: 'Profile', alerts: 'Alerts', workspace: 'Workspace', membership: 'Membership' };
+    const ACCOUNT_PAGES = { profile: 'Profile', alerts: 'Alerts', workspace: 'Workspace', membership: 'Membership', studio: 'Studio' };
     const isAccountPage = (tab) => Object.hasOwn(ACCOUNT_PAGES, tab);
 
     function syncNavigation(tab) {
@@ -9351,7 +9373,7 @@
         const to = e.target.closest('[data-menu]')?.dataset.menu;
         if (!to && e.target.id !== 'menu-modal') return;
         document.getElementById('menu-modal').classList.add('hidden');
-        ({ profile: window.openProfileModal, alerts: window.openNotificationsModal, workspace: window.openMembershipModal, membership: () => window.switchTab('membership'), import: window.openImportModal, accounts: openAccountsModal, advanced: () => document.getElementById('btn-advanced').click() })[to]?.();
+        ({ profile: window.openProfileModal, alerts: window.openNotificationsModal, workspace: window.openMembershipModal, membership: () => window.switchTab('membership'), studio: () => window.switchTab('studio'), import: window.openImportModal, accounts: openAccountsModal, advanced: () => document.getElementById('btn-advanced').click() })[to]?.();
       });
 
       // Shortcuts
@@ -9408,6 +9430,7 @@
           if (state.activeTab === 'alerts') window.renderNotificationsModal();
           if (state.activeTab === 'workspace') renderWorkspacePlan();
           if (state.activeTab === 'membership') renderMembership();
+          if (state.activeTab === 'studio') renderStudio();
           return;
         }
         const pData = computePortfolio();
@@ -9497,6 +9520,7 @@
       updateAll();
       if (tabId === 'research') renderResearch();
       writeRoute(tabId, push);
+      trackPageView(routeFor(tabId).slice(1));
     };
 
     window.handleNotifAction = function handleNotifAction(alertId, tabId) {
@@ -9857,6 +9881,9 @@
         ({ profile: window.openProfileModal, alerts: window.openNotificationsModal, workspace: window.openMembershipModal })[page]?.() ?? window.switchTab(page);
       });
       document.querySelectorAll('[data-billing]').forEach(b => b.addEventListener('click', () => { billingPeriod = b.dataset.billing; renderMembership(); }));
+      document.querySelectorAll('[data-studio-days]').forEach(b => b.addEventListener('click', () => { studioDays = Number(b.dataset.studioDays); studioError = ''; renderStudio(); }));
+      document.getElementById('btn-studio-refresh').addEventListener('click', () => loadStudio(true));
+      document.getElementById('studio-body').addEventListener('click', (e) => { const sym = e.target.closest('[data-studio-sym]')?.dataset.studioSym; if (sym) window.openStock(sym); });
       document.getElementById('btn-plan-free').addEventListener('click', () => {
         if (!accountPlan.user) window.openAuthModal('signup'); else window.switchTab('top-holdings');
       });
@@ -10555,10 +10582,13 @@
       renderPlanEverywhere();
       let data = null, error = null;
       try {
+        // Newer columns arrive with later migrations; fall back until each one has been run.
         const base = 'plan, plan_interval, pro_since, display_name';
-        ({ data, error } = await supabaseClient.from('profiles').select(`${base}, stripe_customer_id, subscription_status, current_period_end, cancel_at_period_end`).eq('id', uid).maybeSingle());
-        // Billing columns arrive with the Stripe migration; until it's run, read the plan alone.
-        if (error) ({ data, error } = await supabaseClient.from('profiles').select(base).eq('id', uid).maybeSingle());
+        const billing = `${base}, stripe_customer_id, subscription_status, current_period_end, cancel_at_period_end`;
+        for (const cols of [`${billing}, is_admin`, billing, base]) {
+          ({ data, error } = await supabaseClient.from('profiles').select(cols).eq('id', uid).maybeSingle());
+          if (!error) break;
+        }
       } catch (err) { error = err; }
       if (accountPlan.user?.id !== uid) return; // signed out or switched while loading
       if (error) console.warn('Plan lookup failed:', error.message || error);
@@ -10568,7 +10598,8 @@
         interval: data?.plan_interval || null, proSince: data?.pro_since || null,
         displayName: data?.display_name || '',
         hasBilling: Boolean(data?.stripe_customer_id), subStatus: data?.subscription_status || null,
-        periodEnd: data?.current_period_end || null, cancelAtPeriodEnd: Boolean(data?.cancel_at_period_end)
+        periodEnd: data?.current_period_end || null, cancelAtPeriodEnd: Boolean(data?.cancel_at_period_end),
+        isAdmin: data?.is_admin === true
       };
       if (accountPlan.displayName && !state.profile.displayName) { state.profile.displayName = accountPlan.displayName; StorageEngine.save(); }
       renderPlanEverywhere();
@@ -10589,6 +10620,8 @@
       badge.classList.toggle('hidden', !showBadge);
       badge.textContent = isPro() ? 'Pro' : 'Free';
       badge.title = isPro() ? 'Folio Pro' : 'Free plan · see Pro';
+      document.getElementById('auth-studio-link').classList.toggle('hidden', !accountPlan.isAdmin);
+      document.getElementById('menu-studio').classList.toggle('!hidden', !accountPlan.isAdmin);
       badge.className = `${showBadge ? '' : 'hidden '}px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider ${isPro() ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-800 text-slate-400 hover:text-white'}`;
       if (isAccountPage(state.activeTab)) updateAll();
     }
@@ -10705,6 +10738,155 @@
         else window.showToast('Pro is taking longer than usual to turn on. Reload in a minute.', 'error');
       };
       poll();
+    }
+
+    // =========================================================================
+    // PAGE-VIEW COUNTING — anonymous: a random id kept in this browser, the page, and the referring site
+    // =========================================================================
+    let lastTrackedPath = null, trackedReferrer = false;
+    function trackPageView(path) {
+      if (!supabaseClient || location.protocol === 'file:' || navigator.doNotTrack === '1' || accountPlan.isAdmin) return;
+      const clean = String(path || '/').split('?')[0].slice(0, 120) || '/';
+      if (clean === lastTrackedPath) return;
+      lastTrackedPath = clean;
+      let vid = localStorage.getItem('folio_vid');
+      if (!vid || vid.length < 8) { vid = (crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`).slice(0, 64); localStorage.setItem('folio_vid', vid); }
+      let referrer = null;
+      if (!trackedReferrer) {
+        trackedReferrer = true;
+        try { const host = new URL(document.referrer).hostname.replace(/^www\./, ''); if (host && host !== location.hostname.replace(/^www\./, '')) referrer = host.slice(0, 120); } catch { /* no referrer */ }
+      }
+      // Counting must never get in the way of the page, so failures are ignored.
+      supabaseClient.from('page_views').insert({ visitor_id: vid, path: clean, referrer, user_id: accountPlan.user?.id || null }).then(() => {}, () => {});
+    }
+
+    // =========================================================================
+    // STUDIO — the site owner's dashboard (admin accounts only; the database checks this too)
+    // =========================================================================
+    let studioDays = 30, studioData = null, studioLoading = false, studioError = '';
+    const fmtCount = (n) => Number(n || 0).toLocaleString('en-US');
+    const studioDate = (d) => new Date(`${d}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+
+    async function loadStudio(force = false) {
+      if (studioLoading || (!force && studioData?.days === studioDays && Date.now() - studioData._at < 60_000)) return;
+      studioLoading = true; studioError = '';
+      renderStudio();
+      try {
+        const { data, error } = await supabaseClient.rpc('admin_stats', { days: studioDays });
+        if (error) throw error;
+        studioData = { ...data, _at: Date.now() };
+      } catch (err) {
+        studioError = err?.code === '42501' ? 'This account is not an admin.' : err?.code === 'PGRST202' ? 'Run the creator dashboard migration in Supabase first.' : (err?.message || 'Could not load stats.');
+      }
+      studioLoading = false;
+      renderStudio();
+    }
+
+    function studioTile(label, value, sub = '') {
+      return `<div class="fx-card p-4"><div class="text-[11px] fx-muted">${escapeHtml(label)}</div><div class="text-xl font-bold font-mono tracking-tight text-slate-900 dark:text-white mt-1">${escapeHtml(value)}</div>${sub ? `<div class="text-[11px] fx-muted mt-0.5">${escapeHtml(sub)}</div>` : ''}</div>`;
+    }
+
+    function studioTable(title, head, rows, empty) {
+      return `<div class="fx-card p-5 text-xs"><h2 class="text-sm font-semibold text-slate-900 dark:text-white mb-3">${escapeHtml(title)}</h2>${rows.length ? `
+        <table class="w-full"><thead><tr class="text-left fx-muted text-[11px]">${head.map((h, i) => `<th scope="col" class="pb-2 font-medium ${i ? 'text-right' : ''}">${escapeHtml(h)}</th>`).join('')}</tr></thead>
+        <tbody>${rows.map(r => `<tr class="border-t border-slate-100 dark:border-slate-800/80">${r.map((c, i) => `<td class="py-2 ${i ? 'text-right font-mono' : 'text-slate-800 dark:text-slate-200 truncate max-w-[220px]'}">${escapeHtml(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`
+        : `<p class="fx-muted py-6 text-center">${escapeHtml(empty)}</p>`}</div>`;
+    }
+
+    // One series per chart: daily counts as thin bars in the accent color, hover for exact numbers.
+    function drawDailyBars(container, points, valueKey, tipHtml) {
+      container.innerHTML = '';
+      const width = container.clientWidth || 600, height = container.clientHeight || 180;
+      const m = { t: 8, r: 4, b: 20, l: 30 };
+      const x = d3.scaleBand().domain(points.map(p => p.day)).range([m.l, width - m.r]).paddingInner(points.length > 40 ? 0.15 : 0.25);
+      const max = d3.max(points, p => p[valueKey]) || 0;
+      const y = d3.scaleLinear().domain([0, Math.max(4, max)]).nice(4).range([height - m.b, m.t]);
+      const dark = isDarkTheme();
+      const svg = d3.select(container).append('svg').attr('width', width).attr('height', height).attr('class', 'block')
+        .attr('role', 'img').attr('aria-label', `${points.length} days, highest ${fmtCount(max)}`);
+      svg.append('g').selectAll('line').data(y.ticks(4)).enter().append('line')
+        .attr('x1', m.l).attr('x2', width - m.r).attr('y1', d => y(d)).attr('y2', d => y(d))
+        .attr('stroke', dark ? '#1e293b' : '#eef2f6');
+      svg.append('g').selectAll('text').data(y.ticks(4)).enter().append('text')
+        .attr('x', m.l - 6).attr('y', d => y(d)).attr('dy', '0.32em').attr('text-anchor', 'end')
+        .attr('font-size', 10).attr('fill', dark ? '#64748b' : '#94a3b8').text(d => fmtCount(d));
+      // A few evenly spaced dates, always including the first and last; end labels anchor inward so they never clip.
+      const n = points.length, k = Math.min(n, width < 400 ? 4 : 6);
+      const ticks = [...new Set(d3.range(k).map(i => Math.round(i * (n - 1) / Math.max(1, k - 1))))];
+      svg.append('g').selectAll('text').data(ticks).enter().append('text')
+        .attr('x', i => i === 0 ? x(points[i].day) : i === n - 1 ? x(points[i].day) + x.bandwidth() : x(points[i].day) + x.bandwidth() / 2)
+        .attr('y', height - 5).attr('text-anchor', i => i === 0 && n > 1 ? 'start' : i === n - 1 && n > 1 ? 'end' : 'middle')
+        .attr('font-size', 10).attr('fill', dark ? '#64748b' : '#94a3b8').text(i => studioDate(points[i].day));
+      const r = Math.min(4, x.bandwidth() / 2);
+      const bar = (p) => { const h = Math.max(0, y(0) - y(p[valueKey])); if (!h) return ''; const x0 = x(p.day), w = x.bandwidth(), top = y(0) - h, rr = Math.min(r, h);
+        return `M${x0},${y(0)}V${top + rr}Q${x0},${top} ${x0 + rr},${top}H${x0 + w - rr}Q${x0 + w},${top} ${x0 + w},${top + rr}V${y(0)}Z`; };
+      svg.append('g').selectAll('path').data(points).enter().append('path').attr('d', bar).attr('fill', dark ? '#34d399' : '#059669');
+      const tip = d3.select(container).append('div').attr('class', 'folio-chart-tip').style('opacity', 0);
+      // Full-height hit areas, wider than the bars.
+      svg.append('g').selectAll('rect').data(points).enter().append('rect')
+        .attr('x', p => x(p.day) - x.step() * x.paddingInner() / 2).attr('width', x.step()).attr('y', m.t).attr('height', height - m.t - m.b)
+        .attr('fill', 'transparent')
+        .on('mousemove', (event, p) => {
+          const [mx, my] = d3.pointer(event, container);
+          tip.style('opacity', 1).style('left', `${Math.min(mx + 12, width - 150)}px`).style('top', `${Math.max(0, my - 40)}px`).html(tipHtml(p));
+        })
+        .on('mouseleave', () => tip.style('opacity', 0));
+    }
+
+    function renderStudio() {
+      const body = document.getElementById('studio-body');
+      const controls = document.getElementById('studio-controls');
+      const allowed = accountPlan.isAdmin;
+      controls.classList.toggle('hidden', !allowed);
+      controls.classList.toggle('flex', allowed);
+      if (!allowed) {
+        body.innerHTML = `<div class="fx-card p-8 text-center text-sm fx-muted">${accountPlan.status === 'loading' ? 'Checking access…' : !accountPlan.user ? 'Log in with an admin account to see this page.' : "This page isn't available for this account."}</div>`;
+        return;
+      }
+      document.querySelectorAll('[data-studio-days]').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.studioDays) === studioDays)));
+      if (!studioData || studioData.days !== studioDays) {
+        if (!studioLoading && !studioError) { loadStudio(); return; }
+        body.innerHTML = `<div class="fx-card p-8 text-center text-sm ${studioError ? 'text-rose-600 dark:text-rose-400' : 'fx-muted'}">${escapeHtml(studioError || 'Loading stats…')}</div>`;
+        return;
+      }
+      const d = studioData, v = d.visits, u = d.users, pf = d.portfolios, sh = d.screenshots;
+      const range = `Last ${d.days} days`;
+      const maxHolders = Math.max(1, ...pf.top_tickers.map(t => t.holders));
+      body.innerHTML = `
+        ${studioError ? `<p class="text-xs text-rose-600 dark:text-rose-400">${escapeHtml(studioError)}</p>` : ''}
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          ${studioTile('Visitors', fmtCount(v.visitors), `${fmtCount(v.visitors_today)} today · ${range.toLowerCase()}`)}
+          ${studioTile('Page views', fmtCount(v.views), `${fmtCount(v.views_today)} today`)}
+          ${studioTile('New sign-ups', fmtCount(u.new), `${fmtCount(u.total)} accounts in all`)}
+          ${studioTile('Pro members', fmtCount(u.pro), `${fmtCount(u.paying)} paying${u.canceling ? ` · ${fmtCount(u.canceling)} canceling` : ''}`)}
+          ${studioTile('Monthly revenue', fmtUSD(d.mrr), 'Estimate at list price')}
+          ${studioTile('Saved portfolios', fmtCount(pf.saved), `${fmtCount(pf.with_holdings)} with holdings`)}
+          ${studioTile('Avg. positions', pf.avg_positions == null ? '—' : String(pf.avg_positions), 'Per portfolio with holdings')}
+          ${studioTile('Screenshot reads', fmtCount(sh.reads), `${fmtCount(sh.people)} people · ${fmtCount(sh.rows)} rows found`)}
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="fx-card p-5"><div class="flex items-baseline justify-between"><h2 class="text-sm font-semibold text-slate-900 dark:text-white">Visitors per day</h2><span class="text-[11px] fx-muted">${range}</span></div><div id="studio-visits-chart" class="relative h-[180px] mt-3"></div></div>
+          <div class="fx-card p-5"><div class="flex items-baseline justify-between"><h2 class="text-sm font-semibold text-slate-900 dark:text-white">Sign-ups per day</h2><span class="text-[11px] fx-muted">${range}</span></div><div id="studio-signups-chart" class="relative h-[180px] mt-3"></div></div>
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          ${studioTable('Top pages', ['Page', 'Views', 'Visitors'], v.top_pages.map(p => [p.path, fmtCount(p.views), fmtCount(p.visitors)]), 'No visits recorded yet.')}
+          ${studioTable('Where visitors come from', ['Site', 'Views'], v.top_referrers.map(r => [r.referrer, fmtCount(r.views)]), 'No outside referrers yet. Direct visits and bookmarks are not listed.')}
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="fx-card p-5 text-xs"><div class="flex items-baseline justify-between mb-3"><h2 class="text-sm font-semibold text-slate-900 dark:text-white">Most-held stocks</h2><span class="text-[11px] fx-muted">Across saved portfolios</span></div>
+            ${pf.top_tickers.length ? `<ul class="space-y-2">${pf.top_tickers.map(t => `<li class="grid grid-cols-[56px_1fr_auto] items-center gap-3">
+              <button type="button" data-studio-sym="${escapeHtml(t.ticker)}" class="font-mono font-semibold text-left text-slate-800 dark:text-slate-100 hover:text-emerald-600 dark:hover:text-emerald-400">${escapeHtml(t.ticker)}</button>
+              <span class="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><span class="block h-full rounded-full bg-emerald-600 dark:bg-emerald-400" style="width:${(t.holders / maxHolders * 100).toFixed(1)}%"></span></span>
+              <span class="font-mono text-right text-slate-700 dark:text-slate-300">${fmtCount(t.holders)} <span class="fx-muted">· ${pf.with_holdings ? Math.round(t.holders / pf.with_holdings * 100) : 0}%</span></span></li>`).join('')}</ul>`
+              : '<p class="fx-muted py-6 text-center">No saved portfolios with holdings yet.</p>'}
+          </div>
+          ${studioTable('Recent sign-ups', ['Email', 'Plan', 'Joined'], u.recent.map(r => [r.email || '—', r.plan === 'pro' ? 'Pro' : 'Free', fmtShortDate(r.created_at)]), 'No accounts yet.')}
+        </div>
+        <p class="text-[11px] fx-muted">Updated ${new Date(d.generated_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}. Visits are counted anonymously; your own visits while signed in as an admin are not counted.</p>`;
+      drawDailyBars(document.getElementById('studio-visits-chart'), v.daily, 'visitors',
+        p => `<div class="font-semibold">${escapeHtml(studioDate(p.day))}</div><div class="font-mono">${fmtCount(p.visitors)} visitors · ${fmtCount(p.views)} views</div>`);
+      drawDailyBars(document.getElementById('studio-signups-chart'), u.daily, 'signups',
+        p => `<div class="font-semibold">${escapeHtml(studioDate(p.day))}</div><div class="font-mono">${fmtCount(p.signups)} sign-ups</div>`);
     }
 
     window.updateAuthUI = function updateAuthUI(user) {
