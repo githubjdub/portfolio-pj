@@ -1903,6 +1903,19 @@
         <div id="chart-perf-line" class="w-full h-[340px] relative"></div>
         <p id="perf-method-note" class="text-[11px] fx-muted"></p>
 
+        <!-- Risk & reward scorecard (follows the selected range and benchmark) -->
+        <div class="pt-4 border-t border-slate-100 dark:border-slate-800/90 space-y-3">
+          <div class="flex flex-wrap items-baseline justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900 dark:text-white">Risk &amp; reward scorecard</h3>
+              <p class="text-[11px] fx-muted mt-0.5">How much return you got for the risk you took, over the period selected above.</p>
+            </div>
+            <span id="rk-period" class="text-[11px] font-mono fx-muted"></span>
+          </div>
+          <div id="rk-grid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3"></div>
+          <p id="rk-note" class="text-[11px] fx-muted"></p>
+        </div>
+
         <!-- Return Attribution Panel ("What Drove Your Return") -->
         <div class="pt-4 border-t border-slate-100 dark:border-slate-800/90 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
@@ -5724,6 +5737,138 @@
 
     }
 
+    // Risk-adjusted statistics from a daily index series ({date, portIdx, spIdx}).
+    // Ratios are annualized with 252 trading days; rfPct is the yearly risk-free rate in %.
+    function computeRiskMetrics(series, rfPct) {
+      const n = series.length - 1;
+      if (n < 15) return null;
+      const P = [], B = [];
+      for (let i = 1; i <= n; i++) {
+        P.push(series[i].portIdx / series[i - 1].portIdx - 1);
+        B.push(series[i].spIdx / series[i - 1].spIdx - 1);
+      }
+      const D = 252, rfD = (Number(rfPct) || 0) / 100 / D;
+      const mean = (a) => a.reduce((s, v) => s + v, 0) / a.length;
+      const sd = (a) => { const m = mean(a); return Math.sqrt(a.reduce((s, v) => s + (v - m) ** 2, 0) / Math.max(1, a.length - 1)); };
+      const cov = (a, b) => { const ma = mean(a), mb = mean(b); return a.reduce((s, v, i) => s + (v - ma) * (b[i] - mb), 0) / Math.max(1, a.length - 1); };
+      const ratio = (num, den) => (den > 1e-12 ? num / den : null);
+      const maxDrawdown = (key) => {
+        let peak = series[0][key], worst = 0;
+        series.forEach(d => { peak = Math.max(peak, d[key]); worst = Math.min(worst, d[key] / peak - 1); });
+        return worst;
+      };
+      const years = (series[n].date - series[0].date) / (365.25 * 86400000);
+      const cagr = (key) => {
+        const g = series[n][key] / series[0][key];
+        return years > 0 && g > 0 ? Math.pow(g, 1 / years) - 1 : null;
+      };
+      const side = (R, key) => {
+        const ex = R.map(r => r - rfD);
+        const downDev = Math.sqrt(ex.reduce((s, v) => s + Math.min(0, v) ** 2, 0) / ex.length);
+        const vol = sd(R) * Math.sqrt(D);
+        const mdd = maxDrawdown(key);
+        const growth = cagr(key);
+        return {
+          vol,
+          sharpe: ratio(mean(ex) * D, vol),
+          sortino: ratio(mean(ex) * D, downDev * Math.sqrt(D)),
+          maxDD: mdd,
+          cagr: growth,
+          calmar: growth != null && years >= 0.5 ? ratio(growth, Math.abs(mdd)) : null
+        };
+      };
+      const varB = cov(B, B);
+      const beta = ratio(cov(P, B), varB);
+      const corr = ratio(cov(P, B), sd(P) * sd(B));
+      const active = P.map((r, i) => r - B[i]);
+      const te = sd(active) * Math.sqrt(D);
+      const capture = (pick) => {
+        const idx = B.map((b, i) => (pick(b) ? i : -1)).filter(i => i >= 0);
+        if (idx.length < 5) return null;
+        return ratio(mean(idx.map(i => P[i])), Math.abs(mean(idx.map(i => B[i]))));
+      };
+      return {
+        days: n,
+        years,
+        port: side(P, 'portIdx'),
+        bench: side(B, 'spIdx'),
+        beta,
+        corr,
+        alpha: beta == null ? null : (mean(P) - rfD - beta * (mean(B) - rfD)) * D,
+        trackingError: te,
+        infoRatio: ratio(mean(active) * D, te),
+        upCapture: capture(b => b > 0),
+        downCapture: (() => { const c = capture(b => b < 0); return c == null ? null : -c; })(),
+        upDays: P.filter(r => r > 0).length / n
+      };
+    }
+
+    function renderRiskScorecard(series, bmName) {
+      const grid = document.getElementById('rk-grid');
+      const note = document.getElementById('rk-note');
+      const m = series ? computeRiskMetrics(series, state.settings.rfRate) : null;
+      document.getElementById('rk-period').textContent = m ? `${m.days} trading days · risk-free ${Number(state.settings.rfRate).toFixed(2)}%` : '';
+      if (!m) {
+        grid.innerHTML = '<div class="sm:col-span-2 xl:col-span-4 rounded-xl border border-dashed border-slate-200 dark:border-slate-700 p-6 text-center text-xs fx-muted">The scorecard needs about three weeks of daily price history. Pick a longer range above, or add purchase dates on the Transactions page.</div>';
+        note.textContent = '';
+        return;
+      }
+      const num = (v, d = 2) => (v == null || !Number.isFinite(v) ? '—' : v.toFixed(d));
+      const pct = (v, d = 1, sign = false) => (v == null || !Number.isFinite(v) ? '—' : `${sign && v > 0 ? '+' : ''}${(v * 100).toFixed(d)}%`);
+      const TONES = {
+        great: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
+        good: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+        fair: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
+        weak: 'bg-rose-500/15 text-rose-700 dark:text-rose-300',
+        none: 'bg-slate-500/10 text-slate-600 dark:text-slate-300'
+      };
+      const grade = (v, [excellent, good, fair]) => v == null ? ['none', 'n/a']
+        : v >= excellent ? ['great', 'Excellent'] : v >= good ? ['good', 'Good'] : v >= fair ? ['fair', 'Fair'] : ['weak', 'Weak'];
+      const vsBench = (better) => better == null ? ['none', 'n/a'] : better ? ['good', `Better than ${bmName}`] : ['fair', `Behind ${bmName}`];
+      const { port: P, bench: B } = m;
+
+      const tiles = [
+        { label: 'Sharpe ratio', value: num(P.sharpe), chip: grade(P.sharpe, [2, 1, 0.5]),
+          sub: `${bmName}: ${num(B.sharpe)}`,
+          help: 'Extra return over cash for each unit of ups and downs. Above 1 is good; above 2 is excellent.' },
+        { label: 'Sortino ratio', value: num(P.sortino), chip: grade(P.sortino, [3, 1.5, 0.75]),
+          sub: `${bmName}: ${num(B.sortino)}`,
+          help: 'Like Sharpe, but only counts the drops, so upside swings are not penalized.' },
+        { label: 'Volatility', value: pct(P.vol), chip: vsBench(P.vol <= B.vol),
+          sub: `${bmName}: ${pct(B.vol)}`,
+          help: 'How much the value typically swings in a year. Lower means a smoother ride.' },
+        { label: 'Max drawdown', value: pct(P.maxDD), chip: vsBench(P.maxDD >= B.maxDD),
+          sub: `${bmName}: ${pct(B.maxDD)}${P.calmar != null ? ` · Calmar ${num(P.calmar)}` : ''}`,
+          help: 'The biggest fall from a high point to a later low. Calmar is yearly return divided by this drop.' },
+        { label: 'Beta', value: num(m.beta), chip: m.beta == null ? ['none', 'n/a'] : m.beta > 1.15 ? ['fair', 'More swing'] : m.beta < 0.85 ? ['good', 'Less swing'] : ['none', 'Market-like'],
+          sub: `Correlation ${num(m.corr)} · R² ${num(m.corr == null ? null : m.corr * m.corr)}`,
+          help: `How much you move when ${bmName} moves 1%. Correlation shows how closely you follow it (1 = in lockstep).` },
+        { label: 'Alpha (per year)', value: pct(m.alpha, 1, true), chip: m.alpha == null ? ['none', 'n/a'] : m.alpha > 0.005 ? ['good', 'Adds value'] : m.alpha < -0.005 ? ['weak', 'Lags'] : ['none', 'Neutral'],
+          sub: `After adjusting for beta, vs ${bmName}`,
+          help: 'Return beyond what your market exposure (beta) would explain. Positive means your picks added value.' },
+        { label: 'Information ratio', value: num(m.infoRatio), chip: grade(m.infoRatio, [1, 0.5, 0]),
+          sub: `Tracking error ${pct(m.trackingError)}`,
+          help: `How consistently you beat ${bmName}. Tracking error is how far your path strays from it each year.` },
+        { label: 'Up / down capture', value: `${m.upCapture == null ? '—' : Math.round(m.upCapture * 100)}% / ${m.downCapture == null ? '—' : Math.round(m.downCapture * 100)}%`,
+          chip: m.upCapture == null || m.downCapture == null ? ['none', 'n/a'] : m.upCapture > m.downCapture ? ['good', 'Favorable'] : ['fair', 'Unfavorable'],
+          sub: `Up on ${Math.round(m.upDays * 100)}% of days`,
+          help: `Share of ${bmName}'s gains you kept on its up days, and of its losses you took on its down days. Up above down is what you want.` }
+      ];
+      grid.innerHTML = tiles.map(t => `
+        <div class="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-folio-darkSurface/60 p-3.5 flex flex-col gap-1.5" title="${escapeHtml(t.help)}">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] font-medium fx-muted">${t.label}</span>
+            <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold whitespace-nowrap ${TONES[t.chip[0]]}">${escapeHtml(t.chip[1])}</span>
+          </div>
+          <div class="text-xl font-bold font-mono tracking-tight text-slate-900 dark:text-white">${t.value}</div>
+          <div class="text-[11px] font-mono fx-muted">${escapeHtml(t.sub)}</div>
+          <p class="text-[11px] leading-snug text-slate-600 dark:text-slate-400">${escapeHtml(t.help)}</p>
+        </div>`).join('');
+      note.textContent = m.years < 1
+        ? `Based on less than a year of history, so these numbers can swing a lot. They're most reliable over 1 to 3 years or more.`
+        : 'Daily time-weighted returns, annualized over 252 trading days. Ratings are rough guides, not advice.';
+    }
+
     function renderPerformance(pData) {
       const { pts: full, bmName, real, missing } = computeDynamicPerformanceSeries(pData);
       const pending = !real && realPerformancePending();
@@ -5743,6 +5888,7 @@
         document.getElementById('chart-perf-line').innerHTML = `<div class="h-full flex items-center justify-center text-center px-6 text-xs fx-muted">${pending ? 'Loading price history…' : started ? 'Price history is unavailable right now, so there is no chart to show.' : 'Your chart appears after a couple of trading days. To see it now, add the dates you bought on the Transactions page.'}</div>`;
         ['perf-kpi-port', 'perf-kpi-sp', 'perf-kpi-diff', 'perf-kpi-ann'].forEach(id => { document.getElementById(id).textContent = '—'; });
         ['chart-q-returns', 'chart-drawdown'].forEach(id => { document.getElementById(id).innerHTML = ''; });
+        renderRiskScorecard(null, bmName);
         return;
       }
       const rangeDays = { '1M': 30, '3M': 90, '6M': 180, '1Y': 365, '3Y': 1100, 'ALL': 4000 };
@@ -5766,6 +5912,7 @@
       document.getElementById('perf-kpi-sp').textContent = `${last.spRel >= 0 ? '+' : ''}${last.spRel.toFixed(2)}%`;
       document.getElementById('perf-kpi-diff').textContent = `${diff >= 0 ? '+' : ''}${diff.toFixed(2)} pp`;
       document.getElementById('perf-kpi-ann').textContent = ann == null ? '—' : `${ann >= 0 ? '+' : ''}${ann.toFixed(2)}%`;
+      renderRiskScorecard(data, bmName);
 
       const container = document.getElementById('chart-perf-line');
       container.style.height = state.perfExpanded ? '480px' : '340px';
