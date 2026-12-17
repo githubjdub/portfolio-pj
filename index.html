@@ -252,16 +252,17 @@
         }
 
         if (typeof window.applyLiveQuotes === 'function') {
-          window.applyLiveQuotes(payload.quotes, payload.provider || 'edge', payload.updatedAt);
+          window.applyLiveQuotes(payload.quotes, payload.provider || 'edge', payload.updatedAt, payload.marketStatus);
         }
         if (!silent) {
-          _folioNotify(`Synced ${payload.count || Object.keys(payload.quotes).length} live quotes via ${payload.provider || 'Supabase Edge'}.`);
+          const extra = payload.rateLimited ? ' (rate-limited on some symbols)' : '';
+          _folioNotify(`Synced ${payload.count || Object.keys(payload.quotes).length} live quotes via ${payload.provider || 'Supabase Edge'}${extra}.`);
         }
         return payload;
       } catch (err) {
         console.warn('Edge stock-quotes fallback:', err.message);
         if (!silent) {
-          _folioNotify('Edge function offline or API key unset — using cached session quotes.', 'info');
+          _folioNotify('Edge function offline or FINNHUB_API_KEY unset — using cached session quotes.', 'info');
         }
         return null;
       }
@@ -501,11 +502,11 @@
 
       <!-- Right: Live Market Status + Account + Theme Toggle -->
       <div class="flex items-center gap-2 sm:gap-3 shrink-0">
-        <div class="hidden xl:flex items-center gap-2.5 px-3 py-1 rounded-full bg-slate-900/90 border border-slate-800 text-[11px]">
-          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)] animate-pulse"></span>
-          <span class="font-semibold text-slate-200">US markets live</span>
-          <span class="text-slate-500">&middot;</span>
-          <span class="text-slate-400">Closes 4:00 PM EST</span>
+        <div id="market-status-pill" title="US Equity Market Hours (NYSE / Nasdaq · Eastern Time)" class="hidden lg:flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900/90 border border-slate-800 text-[11px] cursor-default">
+          <span id="market-status-dot" class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
+          <span id="market-status-label" class="font-semibold text-slate-200">Checking US markets…</span>
+          <span class="text-slate-600">&middot;</span>
+          <span id="market-status-sub" class="text-slate-400 font-mono text-[10px]">ET</span>
         </div>
 
         <!-- Auth Controls: Logged Out -->
@@ -2967,7 +2968,10 @@
                 <div class="text-[10px] text-slate-400 mt-0.5">Remaining &middot; FIFO</div>
               </td>
               <td class="py-3.5 px-4 font-mono font-semibold text-slate-900 dark:text-white">
-                ${fmtUSD(h.marketValue)}
+                <div>${fmtUSD(h.marketValue)}</div>
+                ${Number.isFinite(getMeta(h.ticker).dayChangePct)
+                  ? `<div class="text-[10px] mt-0.5 ${getMeta(h.ticker).dayChangePct >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}">${getMeta(h.ticker).dayChangePct >= 0 ? '+' : ''}${getMeta(h.ticker).dayChangePct.toFixed(2)}% today</div>`
+                  : ''}
               </td>
               <td class="py-3.5 px-4">
                 <span class="inline-block px-2 py-0.5 rounded-md font-mono font-semibold ${retBadgeClass}">${fmtPct(h.priceReturn, true)}</span>
@@ -5497,34 +5501,289 @@
     }
 
     // =========================================================================
-    // 9. LIVE EDGE QUOTES APPLIER, CSV IMPORTER & SHARE CARD COMPOSER
+    // 9. LIVE US MARKET CLOCK (NYSE / NASDAQ · CLIENT-SIDE + FINNHUB OVERRIDE)
+    // =========================================================================
+    let edgeMarketOverride = null; // Optional live verification from Finnhub Edge Function
+
+    // Anonymous Gregorian Easter algorithm (to compute Good Friday for any year)
+    function getEasterSundayUTC(year) {
+      const a = year % 19;
+      const b = Math.floor(year / 100);
+      const c = year % 100;
+      const d = Math.floor(b / 4);
+      const e = b % 4;
+      const f = Math.floor((b + 8) / 25);
+      const g = Math.floor((b - f + 1) / 3);
+      const h = (19 * a + b - d - g + 15) % 30;
+      const i = Math.floor(c / 4);
+      const k = c % 4;
+      const l = (32 + 2 * e + 2 * i - h - k) % 7;
+      const m = Math.floor((a + 11 * h + 22 * l) / 451);
+      const month = Math.floor((h + l - 7 * m + 114) / 31); // 3=Mar, 4=Apr
+      const day = ((h + l - 7 * m + 114) % 31) + 1;
+      return new Date(Date.UTC(year, month - 1, day));
+    }
+
+    function nthWeekdayOfMonth(year, monthIdx, weekday, nth) {
+      const firstDow = new Date(Date.UTC(year, monthIdx, 1)).getUTCDay();
+      const offset = (weekday - firstDow + 7) % 7;
+      return 1 + offset + (nth - 1) * 7;
+    }
+
+    function lastWeekdayOfMonth(year, monthIdx, weekday) {
+      const lastDate = new Date(Date.UTC(year, monthIdx + 1, 0));
+      const diff = (lastDate.getUTCDay() - weekday + 7) % 7;
+      return lastDate.getUTCDate() - diff;
+    }
+
+    function observedFixedHoliday(year, monthIdx, day, skipSaturday = false) {
+      const dt = new Date(Date.UTC(year, monthIdx, day));
+      const dow = dt.getUTCDay();
+      if (dow === 6) return skipSaturday ? null : new Date(Date.UTC(year, monthIdx, day - 1));
+      if (dow === 0) return new Date(Date.UTC(year, monthIdx, day + 1));
+      return dt;
+    }
+
+    function ymdKey(year, month, day) {
+      return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    }
+
+    function getUSMarketHolidays(year) {
+      const map = new Map();
+      const add = (dt, name) => {
+        if (!dt) return;
+        map.set(ymdKey(dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate()), name);
+      };
+      // Standard NYSE / Nasdaq full-day market closures
+      add(observedFixedHoliday(year, 0, 1, true), "New Year's Day");
+      add(new Date(Date.UTC(year, 0, nthWeekdayOfMonth(year, 0, 1, 3))), 'MLK Jr. Day');
+      add(new Date(Date.UTC(year, 1, nthWeekdayOfMonth(year, 1, 1, 3))), "Presidents' Day");
+      const easter = getEasterSundayUTC(year);
+      add(new Date(easter.getTime() - 2 * 86400000), 'Good Friday');
+      add(new Date(Date.UTC(year, 4, lastWeekdayOfMonth(year, 4, 1))), 'Memorial Day');
+      add(observedFixedHoliday(year, 5, 19, false), 'Juneteenth');
+      add(observedFixedHoliday(year, 6, 4, false), 'Independence Day');
+      add(new Date(Date.UTC(year, 8, nthWeekdayOfMonth(year, 8, 1, 1))), 'Labor Day');
+      add(new Date(Date.UTC(year, 10, nthWeekdayOfMonth(year, 10, 4, 4))), 'Thanksgiving');
+      add(observedFixedHoliday(year, 11, 25, false), 'Christmas Day');
+      return map;
+    }
+
+    function isUSMarketEarlyClose(year, month, day, dow) {
+      // Early close at 1:00 PM ET: Day after Thanksgiving, Jul 3 (Mon-Thu), Dec 24 (Mon-Thu)
+      if (dow === 0 || dow === 6) return false;
+      const thanksDay = nthWeekdayOfMonth(year, 10, 4, 4);
+      if (month === 11 && day === thanksDay + 1) return true;
+      if (month === 7 && day === 3 && dow >= 1 && dow <= 4) return true;
+      if (month === 12 && day === 24 && dow >= 1 && dow <= 4) return true;
+      return false;
+    }
+
+    function getEasternDateParts(now = new Date()) {
+      const fmt = new Intl.DateTimeFormat('en-US', {
+        timeZone: 'America/New_York',
+        year: 'numeric', month: '2-digit', day: '2-digit',
+        weekday: 'short', hour: '2-digit', minute: '2-digit',
+        hourCycle: 'h23', timeZoneName: 'short'
+      });
+      const parts = {};
+      fmt.formatToParts(now).forEach(p => { parts[p.type] = p.value; });
+      const dowMap = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+      return {
+        year: Number(parts.year),
+        month: Number(parts.month),
+        day: Number(parts.day),
+        dow: dowMap[parts.weekday] ?? 0,
+        weekday: parts.weekday,
+        hour: Number(parts.hour) % 24,
+        minute: Number(parts.minute),
+        tzName: parts.timeZoneName || 'ET'
+      };
+    }
+
+    function fmtDurationMinutes(mins) {
+      const m = Math.max(1, Math.round(mins));
+      const h = Math.floor(m / 60);
+      const r = m % 60;
+      if (h === 0) return `${r}m`;
+      return r === 0 ? `${h}h` : `${h}h ${r}m`;
+    }
+
+    function findNextTradingDayLabel(year, month, day) {
+      const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+      let cursor = new Date(Date.UTC(year, month - 1, day + 1));
+      for (let i = 0; i < 10; i++) {
+        const y = cursor.getUTCFullYear();
+        const mo = cursor.getUTCMonth() + 1;
+        const d = cursor.getUTCDate();
+        const dow = cursor.getUTCDay();
+        const hols = getUSMarketHolidays(y);
+        if (dow !== 0 && dow !== 6 && !hols.has(ymdKey(y, mo, d))) {
+          const targetTz = getEasternDateParts(new Date(Date.UTC(y, mo - 1, d, 14, 30))).tzName;
+          return `${dayNames[dow]} 9:30 AM ${targetTz}`;
+        }
+        cursor = new Date(cursor.getTime() + 86400000);
+      }
+      return 'Next trading day 9:30 AM ET';
+    }
+
+    function computeUSMarketStatus(now = new Date()) {
+      const et = getEasternDateParts(now);
+      const mins = et.hour * 60 + et.minute;
+      const key = ymdKey(et.year, et.month, et.day);
+      const holidays = getUSMarketHolidays(et.year);
+      const holidayName = holidays.get(key) || null;
+      const isWeekend = et.dow === 0 || et.dow === 6;
+      const earlyClose = isUSMarketEarlyClose(et.year, et.month, et.day, et.dow);
+      const closeMin = earlyClose ? 13 * 60 : 16 * 60; // 1:00 PM or 4:00 PM ET
+      const afterCloseMin = earlyClose ? 17 * 60 : 20 * 60; // 5:00 PM or 8:00 PM ET
+      const clockStr = `${((et.hour + 11) % 12) + 1}:${String(et.minute).padStart(2, '0')} ${et.hour >= 12 ? 'PM' : 'AM'} ${et.tzName}`;
+
+      // Respect fresh Finnhub marketStatus override (< 10 min old, same ET date) if it flags a full-day closure
+      if (edgeMarketOverride && edgeMarketOverride.etDateKey === key && (now.getTime() - edgeMarketOverride.fetchedAt) < 600_000) {
+        const ov = edgeMarketOverride.status;
+        if (ov.holiday && !ov.isOpen && !ov.session) {
+          return {
+            state: 'closed',
+            label: 'US markets closed',
+            sub: `${ov.holiday} · Reopens ${findNextTradingDayLabel(et.year, et.month, et.day)}`,
+            tooltip: `NYSE/Nasdaq closed for ${ov.holiday} · Exchange time: ${clockStr}`
+          };
+        }
+      }
+
+      if (holidayName) {
+        return {
+          state: 'closed',
+          label: 'US markets closed',
+          sub: `${holidayName} · Reopens ${findNextTradingDayLabel(et.year, et.month, et.day)}`,
+          tooltip: `NYSE/Nasdaq holiday (${holidayName}) · Local exchange time: ${clockStr}`
+        };
+      }
+
+      if (isWeekend) {
+        return {
+          state: 'closed',
+          label: 'US markets closed',
+          sub: `Weekend · Opens ${findNextTradingDayLabel(et.year, et.month, et.day)}`,
+          tooltip: `Weekend closure · Local exchange time: ${clockStr}`
+        };
+      }
+
+      // Regular trading session: 9:30 AM – 4:00 PM ET (or 1:00 PM ET early close)
+      if (mins >= 570 && mins < closeMin) {
+        const left = closeMin - mins;
+        const closeLbl = earlyClose ? '1:00 PM' : '4:00 PM';
+        return {
+          state: 'live',
+          label: 'US markets live',
+          sub: `${earlyClose ? 'Early close' : 'Regular'} · Closes in ${fmtDurationMinutes(left)}`,
+          tooltip: `Regular NYSE/Nasdaq session (9:30 AM – ${closeLbl} ${et.tzName}) · Exchange time: ${clockStr}`
+        };
+      }
+
+      // Pre-market: 4:00 AM – 9:30 AM ET
+      if (mins >= 240 && mins < 570) {
+        const untilOpen = 570 - mins;
+        return {
+          state: 'extended',
+          label: 'Pre-market',
+          sub: `Opens in ${fmtDurationMinutes(untilOpen)} (9:30 AM ${et.tzName})`,
+          tooltip: `Extended pre-market session · Regular open at 9:30 AM ${et.tzName} · Exchange time: ${clockStr}`
+        };
+      }
+
+      // After-hours: regular close – 8:00 PM ET (or 5:00 PM ET on early-close days)
+      if (mins >= closeMin && mins < afterCloseMin) {
+        return {
+          state: 'extended',
+          label: 'US markets closed',
+          sub: `After-hours · ${clockStr}`,
+          tooltip: `Regular session closed · Extended after-hours trading active · Exchange time: ${clockStr}`
+        };
+      }
+
+      // Overnight closed
+      const reopen = mins < 240
+        ? `Opens today 9:30 AM ${et.tzName}`
+        : `Opens ${findNextTradingDayLabel(et.year, et.month, et.day)}`;
+      return {
+        state: 'closed',
+        label: 'US markets closed',
+        sub: reopen,
+        tooltip: `Overnight closure · Exchange time: ${clockStr}`
+      };
+    }
+
+    function renderMarketStatusPill() {
+      const pill = document.getElementById('market-status-pill');
+      const dot = document.getElementById('market-status-dot');
+      const label = document.getElementById('market-status-label');
+      const sub = document.getElementById('market-status-sub');
+      if (!pill || !dot || !label || !sub) return;
+
+      const info = computeUSMarketStatus(new Date());
+      pill.title = info.tooltip;
+      label.textContent = info.label;
+      sub.textContent = info.sub;
+
+      if (info.state === 'live') {
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)] animate-pulse';
+        label.className = 'font-semibold text-emerald-300';
+      } else if (info.state === 'extended') {
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400 shadow-[0_0_6px_rgba(251,191,36,0.7)]';
+        label.className = 'font-semibold text-amber-200';
+      } else {
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-slate-500';
+        label.className = 'font-semibold text-slate-300';
+      }
+    }
+
+    // =========================================================================
+    // 10. LIVE QUOTES, BROKER CSV IMPORT & SHARE-CARD COMPOSER
     // =========================================================================
     window.getTrackedTickers = function getTrackedTickers() {
-      const set = new Set(Object.keys(SECURITY_META));
-      state.transactions.forEach(tx => {
-        if (tx.ticker) set.add(tx.ticker.toUpperCase().trim());
+      const set = new Set();
+      state.transactions.forEach(t => {
+        if (t.ticker) set.add(t.ticker.toUpperCase().trim());
       });
+      if (!set.size) ['MRP', 'SIRI', 'DELL', 'MOS', 'GBX', 'EG'].forEach(t => set.add(t));
       return Array.from(set);
     };
 
-    window.applyLiveQuotes = function applyLiveQuotes(quotesMap, provider = 'edge', updatedAt) {
+    window.applyLiveQuotes = function applyLiveQuotes(quotesMap, provider = 'edge', updatedAt, marketStatus) {
       if (!quotesMap || typeof quotesMap !== 'object') return;
       Object.entries(quotesMap).forEach(([rawTicker, q]) => {
         const t = rawTicker.toUpperCase().trim();
         const price = Number(q?.price);
+        const dayChangePct = q?.changePct != null ? Number(q.changePct) : NaN;
         if (!Number.isFinite(price) || price <= 0) return;
         if (!SECURITY_META[t]) {
           SECURITY_META[t] = {
             name: `${t} Equity`,
             sector: state.customSectors[t] || 'Technology',
             price,
+            dayChangePct: Number.isFinite(dayChangePct) ? dayChangePct : undefined,
             annualDiv: 1.00,
             qHistory: [0, 0, 0, 0, 0]
           };
         } else {
           SECURITY_META[t].price = price;
+          if (Number.isFinite(dayChangePct)) SECURITY_META[t].dayChangePct = dayChangePct;
         }
       });
+
+      // Layer Finnhub's live exchange status on top of our local NY clock
+      if (marketStatus && typeof marketStatus === 'object') {
+        const etNow = getEasternDateParts(new Date());
+        edgeMarketOverride = {
+          status: marketStatus,
+          fetchedAt: Date.now(),
+          etDateKey: ymdKey(etNow.year, etNow.month, etNow.day)
+        };
+        renderMarketStatusPill();
+      }
+
       const ts = updatedAt ? new Date(updatedAt) : new Date();
       document.getElementById('last-refreshed-label').textContent =
         `Live (${provider}) · ${ts.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
@@ -5705,6 +5964,8 @@
     }
 
     document.addEventListener('DOMContentLoaded', () => {
+      renderMarketStatusPill();
+      setInterval(renderMarketStatusPill, 30_000);
       bindEvents();
       bindAuthEvents();
       bindImportAndShareEvents();

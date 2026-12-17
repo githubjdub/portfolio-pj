@@ -321,6 +321,79 @@ test('index.html inline scripts parse cleanly and reference valid DOM IDs', asyn
   assert.deepEqual(missing, []);
 });
 
+test('US market clock in index.html handles sessions, holidays, early closes, and DST', async () => {
+  const html = await fs.readFile(path.join(ROOT_DIR, 'index.html'), 'utf8');
+  const start = html.indexOf('let edgeMarketOverride = null;');
+  const end = html.indexOf('function renderMarketStatusPill()', start);
+  assert.ok(start > 0 && end > start, 'Expected US market clock functions in index.html');
+
+  const clockSnippet = html.slice(start, end);
+  const buildClock = new Function(`${clockSnippet}\nreturn { computeUSMarketStatus, setOverride: (v) => { edgeMarketOverride = v; } };`);
+  const { computeUSMarketStatus, setOverride } = buildClock();
+
+  // Wed Dec 16, 2026 7:51 PM EST (2026-12-17T00:51:00Z) -> After-hours
+  const afterHours = computeUSMarketStatus(new Date('2026-12-17T00:51:00Z'));
+  assert.equal(afterHours.state, 'extended');
+  assert.equal(afterHours.label, 'US markets closed');
+  assert.match(afterHours.sub, /^After-hours · 7:51 PM EST$/);
+
+  // Wed Dec 16, 2026 8:00 PM EST (2026-12-17T01:00:00Z) -> Overnight closed
+  const overnight = computeUSMarketStatus(new Date('2026-12-17T01:00:00Z'));
+  assert.equal(overnight.state, 'closed');
+  assert.equal(overnight.sub, 'Opens Thu 9:30 AM EST');
+
+  // Thu Dec 17, 2026 8:00 AM EST (13:00Z) -> Pre-market
+  const preMarket = computeUSMarketStatus(new Date('2026-12-17T13:00:00Z'));
+  assert.equal(preMarket.state, 'extended');
+  assert.equal(preMarket.label, 'Pre-market');
+  assert.match(preMarket.sub, /^Opens in 1h 30m/);
+
+  // Thu Dec 17, 2026 10:30 AM EST (15:30Z) -> Regular live
+  const live = computeUSMarketStatus(new Date('2026-12-17T15:30:00Z'));
+  assert.equal(live.state, 'live');
+  assert.equal(live.label, 'US markets live');
+  assert.equal(live.sub, 'Regular · Closes in 5h 30m');
+
+  // Thu Dec 24, 2026 12:00 PM EST (17:00Z) -> Early close at 1:00 PM EST
+  const earlyClose = computeUSMarketStatus(new Date('2026-12-24T17:00:00Z'));
+  assert.equal(earlyClose.state, 'live');
+  assert.equal(earlyClose.sub, 'Early close · Closes in 1h');
+
+  // Fri Dec 25, 2026 12:00 PM EST (17:00Z) -> Christmas Day holiday -> Mon 9:30 AM EST
+  const christmas = computeUSMarketStatus(new Date('2026-12-25T17:00:00Z'));
+  assert.equal(christmas.state, 'closed');
+  assert.equal(christmas.sub, 'Christmas Day · Reopens Mon 9:30 AM EST');
+
+  // Fri Jul 3, 2026 12:00 PM EDT (16:00Z) -> Observed Independence Day holiday
+  const july4Obs = computeUSMarketStatus(new Date('2026-07-03T16:00:00Z'));
+  assert.equal(july4Obs.state, 'closed');
+  assert.match(july4Obs.sub, /^Independence Day · Reopens Mon 9:30 AM EDT$/);
+
+  // Fri Mar 6, 2026 8:30 PM EST (Sat 01:30Z) -> crosses DST spring-forward to Mon Mar 9 EDT
+  const dstTransition = computeUSMarketStatus(new Date('2026-03-07T01:30:00Z'));
+  assert.equal(dstTransition.state, 'closed');
+  assert.equal(dstTransition.sub, 'Opens Mon 9:30 AM EDT');
+
+  // Finnhub override applies on matching ET date when closed without active session, but not after midnight
+  const testInstant = new Date('2026-12-17T16:00:00Z');
+  setOverride({
+    status: { exchange: 'US', isOpen: false, session: null, holiday: 'National Day of Mourning', timezone: 'America/New_York' },
+    fetchedAt: testInstant.getTime() - 60_000,
+    etDateKey: '2026-12-17'
+  });
+  const overridden = computeUSMarketStatus(testInstant);
+  assert.equal(overridden.state, 'closed');
+  assert.match(overridden.sub, /^National Day of Mourning · Reopens Fri 9:30 AM EST$/);
+
+  setOverride({
+    status: { exchange: 'US', isOpen: false, session: null, holiday: 'Stale Holiday', timezone: 'America/New_York' },
+    fetchedAt: testInstant.getTime() - 60_000,
+    etDateKey: '2026-12-16'
+  });
+  const staleDate = computeUSMarketStatus(testInstant);
+  assert.equal(staleDate.state, 'live');
+});
+
 test('Supabase Edge Functions parse cleanly without TypeScript syntax errors', async () => {
   const edgeFiles = [
     path.join(ROOT_DIR, 'supabase/functions/stock-quotes/index.ts'),
