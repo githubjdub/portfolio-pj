@@ -405,3 +405,181 @@ test('Supabase Edge Functions parse cleanly without TypeScript syntax errors', a
     assert.ok(stripped.length > 0, `Expected non-empty output for ${file}`);
   }
 });
+
+test('index.html portfolio accounting (FIFO/LIFO/AVG), search catalog, history synthesis, and risk engine work accurately', async () => {
+  const html = await fs.readFile(path.join(ROOT_DIR, 'index.html'), 'utf8');
+  const start = html.indexOf('const fmtUSD = (n) =>');
+  const end = html.indexOf('function renderKPIs(pData)', start);
+  assert.ok(start > 0 && end > start, 'Expected core financial engine in index.html');
+
+  const engineSnippet = html.slice(start, end);
+  const buildEngine = new Function(
+    'window',
+    'document',
+    'localStorage',
+    'fetch',
+    'd3',
+    'MARKET_DATA_FUNCTION_URL',
+    'STOCK_QUOTES_FUNCTION_URL',
+    'SUPABASE_KEY',
+    `${engineSnippet}
+    return {
+      SECURITY_META,
+      PORTFOLIO_PRESETS,
+      state,
+      MarketClient,
+      computePortfolio,
+      computePortfolioRiskStats,
+      computeNotifications
+    };`
+  );
+
+  const mockWindow = { showToast: () => {} };
+  const mockDoc = { getElementById: () => null };
+  const mockStorage = new Map();
+  const mockLocalStorage = {
+    getItem: (k) => mockStorage.get(k) ?? null,
+    setItem: (k, v) => mockStorage.set(k, String(v)),
+    removeItem: (k) => mockStorage.delete(k)
+  };
+  const noop = async () => ({ ok: false });
+
+  const eng = buildEngine(
+    mockWindow,
+    mockDoc,
+    mockLocalStorage,
+    noop,
+    {},
+    'https://example.supabase.co/functions/v1/market-data',
+    'https://example.supabase.co/functions/v1/stock-quotes',
+    'anon-key'
+  );
+
+  // 1. Catalog search prioritizes exact symbol & matches by company name
+  const exactNvda = eng.MarketClient.searchLocal('nvda');
+  assert.equal(exactNvda[0].symbol, 'NVDA');
+  const byName = eng.MarketClient.searchLocal('Microsoft');
+  assert.ok(byName.some(x => x.symbol === 'MSFT'));
+
+  // 2. Synthesized OHLCV history + quarterly dividends are anchored to current quote price
+  const synth = eng.MarketClient.synthesizeAnchoredHistory('AAPL', '1y');
+  assert.ok(synth.bars.length >= 200);
+  assert.equal(synth.bars[synth.bars.length - 1].close, eng.SECURITY_META.AAPL.price);
+  assert.ok(synth.dividends.length >= 3);
+
+  // 3. Multi-method accounting (FIFO vs LIFO vs AVG) on mixed buy/sell lots
+  eng.state.transactions = [
+    { id: 1, ticker: 'MOS', date: '2026-01-10', action: 'Buy', shares: 100, price: 20.00 },
+    { id: 2, ticker: 'MOS', date: '2026-06-10', action: 'Buy', shares: 100, price: 30.00 },
+    { id: 3, ticker: 'MOS', date: '2026-10-10', action: 'Sell', shares: 100, price: 25.00 }
+  ];
+  eng.state.selectedTickers = new Set(['MOS']);
+
+  eng.state.settings.accountingMethod = 'FIFO';
+  const fifo = eng.computePortfolio();
+  assert.equal(fifo.openHoldings[0].shares, 100);
+  assert.equal(fifo.openHoldings[0].costBasis, 3000); // $30 lot remains under FIFO
+  assert.equal(fifo.ytdStRealized, 500); // Sold $20 lot @ $25 -> +$500
+
+  eng.state.settings.accountingMethod = 'LIFO';
+  const lifo = eng.computePortfolio();
+  assert.equal(lifo.openHoldings[0].shares, 100);
+  assert.equal(lifo.openHoldings[0].costBasis, 2000); // $20 lot remains under LIFO
+  assert.equal(lifo.ytdStRealized, -500); // Sold $30 lot @ $25 -> -$500
+
+  eng.state.settings.accountingMethod = 'AVG';
+  const avg = eng.computePortfolio();
+  assert.equal(avg.openHoldings[0].shares, 100);
+  assert.equal(avg.openHoldings[0].costBasis, 2500); // Avg cost $25 remains
+  assert.equal(avg.ytdStRealized, 0); // Sold @ $25 avg -> $0
+
+  // 4. Quarter-end snapshot filter excludes later trades
+  const q1Snap = eng.computePortfolio('2026-03-31');
+  assert.equal(q1Snap.openHoldings[0].shares, 100);
+  assert.equal(q1Snap.openHoldings[0].costBasis, 2000);
+
+  // 5. Risk & correlation matrix exposes covariance & positive metrics across presets
+  eng.state.transactions = JSON.parse(JSON.stringify(eng.PORTFOLIO_PRESETS.growth.transactions));
+  eng.state.selectedTickers = new Set(eng.PORTFOLIO_PRESETS.growth.selectedTickers);
+  const growthPort = eng.computePortfolio();
+  const risk = eng.computePortfolioRiskStats(growthPort.selectedOpen);
+  assert.equal(risk.tickers.length, 6);
+  assert.equal(risk.covMat.length, 6);
+  assert.ok(risk.annVol > 0 && risk.effBets > 1);
+
+  // 6. Notifications compute trigger & dividend alerts dynamically
+  eng.state.watchlist = [{ ticker: 'NVDA', targetPrice: 9999 }];
+  const alerts = eng.computeNotifications(growthPort);
+  assert.ok(alerts.some(a => a.id === 'wl-hit-NVDA'));
+});
+
+test('index.html applyLiveQuotes normalizes decimal vs percent-point changes and 52W ranges', async () => {
+  const html = await fs.readFile(path.join(ROOT_DIR, 'index.html'), 'utf8');
+  assert.ok(html.includes('id="cmdk-modal"'));
+  assert.ok(html.includes('id="stock-modal"'));
+  assert.ok(html.includes('id="panel-watchlist"'));
+  assert.ok(html.includes('id="tx-quick-form"'));
+  assert.ok(html.includes('id="reb-table-body"'));
+  assert.ok(html.includes('id="rc-opt-grid"'));
+
+  const start = html.indexOf('window.getTrackedTickers = function getTrackedTickers()');
+  const end = html.indexOf('function parseBrokerCsvText(text)', start);
+  assert.ok(start > 0 && end > start, 'Expected applyLiveQuotes block in index.html');
+
+  const quoteSnippet = html.slice(start, end);
+  const SECURITY_META = { AAPL: { name: 'Apple Inc.', sector: 'Technology', price: 242.5, annualDiv: 1.0, qHistory: [0, 0, 0, 0, 0] } };
+  const state = {
+    transactions: [{ ticker: 'AAPL' }],
+    watchlist: [{ ticker: 'NVDA' }],
+    customSectors: {}
+  };
+  let refreshedText = '';
+  let updatedCount = 0;
+  const mockDoc = {
+    getElementById: (id) => id === 'last-refreshed-label'
+      ? { set textContent(v) { refreshedText = v; } }
+      : null
+  };
+
+  const runQuotes = new Function(
+    'window',
+    'document',
+    'SECURITY_META',
+    'state',
+    'getEasternDateParts',
+    'ymdKey',
+    'renderMarketStatusPill',
+    'updateAll',
+    quoteSnippet
+  );
+  const mockWin = {};
+  runQuotes(
+    mockWin,
+    mockDoc,
+    SECURITY_META,
+    state,
+    () => ({ year: 2026, month: 12, day: 17 }),
+    () => '2026-12-17',
+    () => {},
+    () => { updatedCount += 1; }
+  );
+
+  assert.deepEqual(mockWin.getTrackedTickers(), ['AAPL', 'NVDA']);
+
+  // Decimal changePct from /api/quotes + fiftyTwoWeekHigh/Low
+  mockWin.applyLiveQuotes({
+    AAPL: { price: 250.0, prevClose: 240.0, changePct: 0.041667, fiftyTwoWeekHigh: 260, fiftyTwoWeekLow: 180 },
+    NVDA: { price: 155.0, changePct: 0.025, name: 'NVIDIA Corp.', fiftyTwoWeekHigh: 165, fiftyTwoWeekLow: 90 }
+  }, 'local-proxy');
+
+  assert.equal(SECURITY_META.AAPL.price, 250);
+  assert.ok(Math.abs(SECURITY_META.AAPL.dayChangePct - ((250 - 240) / 240) * 100) < 1e-6);
+  assert.equal(SECURITY_META.AAPL.fiftyTwoWeekHigh, 260);
+  assert.ok(Math.abs(SECURITY_META.NVDA.dayChangePct - 2.5) < 1e-6);
+
+  // Percentage-point changePct from Finnhub edge stock-quotes
+  mockWin.applyLiveQuotes({ TSLA: { price: 390.0, changePct: 3.25 } }, 'finnhub');
+  assert.equal(SECURITY_META.TSLA.dayChangePct, 3.25);
+  assert.ok(refreshedText.includes('Live (finnhub)'));
+  assert.equal(updatedCount, 2);
+});
