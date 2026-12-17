@@ -364,14 +364,35 @@
       <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800/90 flex items-center justify-between">
         <div>
           <h2 id="import-modal-title" class="text-sm font-bold text-slate-900 dark:text-white">Import from your broker</h2>
-          <p class="text-[11px] text-slate-500 dark:text-slate-400">Works with a CSV of your trades or your current positions, as long as it has a symbol and a quantity column.</p>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">Use a screenshot, or a CSV of your trades or current positions.</p>
         </div>
         <button id="btn-close-import" type="button" aria-label="Close import modal" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
         </button>
       </div>
 
-      <div class="p-6 space-y-4 text-xs">
+      <div class="p-6 space-y-4 text-xs max-h-[80vh] overflow-y-auto">
+        <!-- Screenshot import -->
+        <div id="shot-drop" class="relative rounded-xl border-2 border-dashed border-emerald-500/40 bg-emerald-500/[0.04] p-4 sm:p-5 transition-colors">
+          <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="font-semibold text-sm text-slate-900 dark:text-white">Import from a screenshot</span>
+                <span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">New</span>
+              </div>
+              <p class="mt-1 fx-muted">Take a screenshot of your broker's positions or trade history. Folio reads the symbols, shares and cost for you to check before importing. Drop it here, paste it, or choose a file.</p>
+            </div>
+            <label class="shrink-0 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl font-semibold bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+              Choose screenshot
+              <input id="shot-file-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="hidden" />
+            </label>
+          </div>
+          <div id="shot-status" class="hidden mt-3 flex items-center gap-2 text-slate-700 dark:text-slate-200" role="status" aria-live="polite"></div>
+        </div>
+
+        <div class="flex items-center gap-3 fx-muted text-[11px]"><span class="flex-1 h-px bg-slate-200 dark:bg-slate-800"></span>or use a spreadsheet<span class="flex-1 h-px bg-slate-200 dark:bg-slate-800"></span></div>
+
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <label class="flex flex-col items-center justify-center p-4 rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-emerald-500/60 bg-slate-50/70 dark:bg-folio-darkSurface/60 cursor-pointer transition-colors text-center">
             <svg class="w-6 h-6 text-emerald-500 mb-1.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
@@ -402,10 +423,11 @@
               <input id="import-replace-check" type="checkbox" class="accent-emerald-600 rounded" /> Replace everything I've already added
             </label>
           </div>
-          <div class="max-h-40 overflow-y-auto border border-slate-200 dark:border-slate-800 rounded-xl">
+          <p class="fx-muted">Check each row and fix anything that was read wrong. Leave the date blank if you don't know it.</p>
+          <div class="max-h-64 overflow-auto border border-slate-200 dark:border-slate-800 rounded-xl">
             <table class="w-full text-left text-[11px] font-mono">
-              <thead class="bg-slate-50 dark:bg-folio-darkSurface text-slate-400 border-b border-slate-200 dark:border-slate-800">
-                <tr><th class="py-1.5 px-3">Ticker</th><th class="py-1.5 px-3">Date</th><th class="py-1.5 px-3">Action</th><th class="py-1.5 px-3">Shares</th><th class="py-1.5 px-3">Price</th></tr>
+              <thead class="sticky top-0 bg-slate-50 dark:bg-folio-darkSurface text-slate-400 border-b border-slate-200 dark:border-slate-800">
+                <tr><th class="py-1.5 px-2">Ticker</th><th class="py-1.5 px-2">Date</th><th class="py-1.5 px-2">Action</th><th class="py-1.5 px-2">Shares</th><th class="py-1.5 px-2">Price paid</th><th class="py-1.5 px-2"><span class="sr-only">Remove</span></th></tr>
               </thead>
               <tbody id="import-preview-body" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody>
             </table>
@@ -1002,17 +1024,6 @@
             <svg class="w-3.5 h-3.5 opacity-80" fill="currentColor" viewBox="0 0 20 20"><path d="M5 3a2 2 0 00-2 2v2a2 2 0 002 2h2a2 2 0 002-2V5a2 2 0 00-2-2H5zM5 11a2 2 0 00-2 2v2a2 2 0 002 2h2a2 2 0 002-2v-2a2 2 0 00-2-2H5zM11 5a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V5zM11 13a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
             Overview
           </button>
-          <button data-tab="watchlist" type="button" class="tab-btn px-3.5 py-3 font-medium border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white flex items-center gap-1.5 transition-colors">
-            <svg class="w-3.5 h-3.5 opacity-80" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-            Markets &amp; Watchlist
-            <span id="wl-tab-count" class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-sky-500/15 text-sky-600 dark:text-sky-300">4</span>
-          </button>
-          <button data-tab="research" type="button" class="tab-btn px-3.5 py-3 font-medium border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors">
-            Research
-          </button>
-          <button data-tab="screener" type="button" class="tab-btn px-3.5 py-3 font-medium border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors">
-            Screener
-          </button>
           <button data-tab="transactions" type="button" class="tab-btn px-3.5 py-3 font-medium border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white flex items-center gap-1.5 transition-colors">
             <svg class="w-3.5 h-3.5 opacity-80" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>
             Transactions
@@ -1042,11 +1053,6 @@
           <button data-tab="retirement" type="button" class="tab-btn px-3.5 py-3 font-medium border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors">
             Retirement
           </button>
-          <button data-tab="hedge-funds" type="button" class="tab-btn px-3.5 py-3 font-medium border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white flex items-center gap-1.5 transition-colors">
-            <svg class="w-3.5 h-3.5 opacity-80" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
-            Hedge Funds
-            <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-sky-500/15 text-sky-600 dark:text-sky-300">13F</span>
-          </button>
           <button data-tab="drip-sim" type="button" class="tab-btn px-3.5 py-3 font-medium border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white flex items-center gap-1.5 transition-colors">
             <svg class="w-3.5 h-3.5 opacity-80" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m3.343-5.657l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707m12.728 0l-.707-.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
             DRIP Simulator
@@ -1069,6 +1075,22 @@
             <svg class="w-3.5 h-3.5 opacity-80" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
             Monte Carlo Lab
             <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">Exp</span>
+          </button>
+          <button data-tab="watchlist" type="button" class="tab-btn px-3.5 py-3 font-medium border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white flex items-center gap-1.5 transition-colors">
+            <svg class="w-3.5 h-3.5 opacity-80" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+            Markets &amp; Watchlist
+            <span id="wl-tab-count" class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-sky-500/15 text-sky-600 dark:text-sky-300">4</span>
+          </button>
+          <button data-tab="research" type="button" class="tab-btn px-3.5 py-3 font-medium border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors">
+            Research
+          </button>
+          <button data-tab="screener" type="button" class="tab-btn px-3.5 py-3 font-medium border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors">
+            Screener
+          </button>
+          <button data-tab="hedge-funds" type="button" class="tab-btn px-3.5 py-3 font-medium border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white flex items-center gap-1.5 transition-colors">
+            <svg class="w-3.5 h-3.5 opacity-80" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+            Hedge Funds
+            <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-sky-500/15 text-sky-600 dark:text-sky-300">13F</span>
           </button>
         </div>
       </div>
@@ -1123,9 +1145,10 @@
           </div>
           <div class="space-y-3">
             <h3 class="text-sm font-bold text-slate-900 dark:text-white">2. Add what you own</h3>
-            <p class="text-xs fx-muted">You need the stock or fund, how many shares, and roughly what you paid.</p>
+            <p class="text-xs fx-muted">You need the stock or fund, how many shares, and roughly what you paid. Or upload a screenshot from your broker and Folio fills it in.</p>
             <div class="flex flex-wrap gap-2">
               <button id="gs-add" type="button" class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-emerald-700 hover:bg-emerald-600 text-white">Add a holding</button>
+              <button id="gs-shot" type="button" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold border border-emerald-500/50 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 hover:border-emerald-500">Import from a screenshot <span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider bg-emerald-500/20">New</span></button>
               <button id="gs-import" type="button" class="px-4 py-2.5 rounded-xl text-sm font-semibold border border-slate-300 dark:border-slate-600 text-slate-800 dark:text-slate-100 hover:border-emerald-500">Import a broker file</button>
             </div>
           </div>
@@ -1210,10 +1233,12 @@
           <div>
             <h3 class="text-sm font-bold text-slate-900 dark:text-white">Your holdings</h3>
             <p class="text-xs fx-muted"><span id="th-open-count">0 holdings</span> worth <span id="th-open-value" class="font-mono">$0.00</span><span id="th-table-quarter"></span></p>
+            <p id="th-synced" class="text-[11px] fx-muted mt-0.5"></p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <label for="th-quarter-select" class="sr-only">Show holdings as of</label>
             <select id="th-quarter-select" class="fx-input !w-auto"></select>
+            <button type="button" data-open-shot class="fx-chip !border-emerald-500/50 !text-emerald-700 dark:!text-emerald-300">Import screenshot</button>
             <button id="btn-export-holdings-csv" type="button" class="fx-chip">Download CSV</button>
           </div>
         </div>
@@ -3048,7 +3073,7 @@
       <button type="button" data-menu="profile" class="fx-chip !py-3">Profile</button>
       <button type="button" data-menu="alerts" class="fx-chip !py-3">Alerts</button>
       <button type="button" data-menu="workspace" class="fx-chip !py-3">Data status</button>
-      <button type="button" data-menu="import" class="fx-chip !py-3">Import trades</button>
+      <button type="button" data-menu="import" class="fx-chip !py-3">Import screenshot or file</button>
       <button type="button" data-menu="accounts" class="fx-chip !py-3">Accounts</button>
       <button type="button" data-menu="advanced" class="fx-chip !py-3">Show all or fewer tools</button>
       <button type="button" data-menu="close" class="fx-chip !py-3 col-span-2 justify-center">Close</button>
@@ -3073,7 +3098,7 @@
 
   <!-- Footer -->
   <footer class="max-w-[1380px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 text-[11px] text-slate-400 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/60 dark:border-slate-800/60 mt-6">
-    <div>Folio Portfolio Analyzer &middot; Self-contained GitHub Pages Frontend</div>
+    <div>&copy; <span id="footer-year">2026</span> Folio Portfolio Analyzer</div>
     <div>Illustrative FIFO, dividend, and tax modeling &middot; Not investment or tax advice &middot; <button id="btn-open-shortcuts" type="button" class="underline">Keyboard shortcuts</button></div>
   </footer>
 
@@ -4999,7 +5024,30 @@
       document.getElementById('ov-accounts').innerHTML = accts.map(a => `${barRow({ label: a.name, sub: ACCOUNT_TYPES[a.type]?.label === a.name ? '' : ACCOUNT_TYPES[a.type]?.label, pct: all > 0 ? a.value / all * 100 : 0, value: `${fmtUSD(a.value)}${a.trades ? ` · ${a.gain >= 0 ? '+' : ''}${fmtUSD(a.gain)}` : ''}`, attrs: `data-account="${escapeHtml(a.id)}"` })}<p class="!mt-0.5 text-[11px] fx-muted">${escapeHtml(ACCOUNT_TYPES[a.type]?.note || '')}</p>`).join('');
     }
 
-    const HOLDING_COLUMNS = [['ticker', 'Holding'], ['weight', '% of total'], ['marketValue', 'Worth now'], ['unrealizedPnL', 'Gain or loss'], ['avgBuy', 'You paid, per share'], ['shares', 'Shares']];
+    let lastPriceSyncAt = null;
+    const HOLDING_COLUMNS = [['ticker', 'Holding'], ['weight', '% of total'], ['costBasis', 'Total cost'], ['unrealizedPnL', 'Gain or loss'], ['marketValue', 'Current value'], ['shares', 'Shares']];
+
+    // Change in shares between two quarter ends, as the label shown next to the later one.
+    const quarterMove = (prev, cur) => prev <= 1e-9 && cur > 1e-9 ? ['New', 'fx-up'] : prev > 1e-9 && cur <= 1e-9 ? ['Sold out', 'fx-down']
+      : cur > prev + 1e-6 ? ['Added', 'fx-up'] : cur < prev - 1e-6 ? ['Trimmed', 'fx-down'] : null;
+    const qhTips = new Map();
+    // Small share-count history bars (last five quarters) with a hover/focus breakdown.
+    function shareHistoryBars(h) {
+      const hist = h.qHistory;
+      const maxQ = Math.max(1e-9, ...hist);
+      const bars = hist.map((v, i) => v > 1e-9
+        ? `<span class="w-2 rounded-[2px] ${i === hist.length - 1 ? 'bg-slate-600 dark:bg-slate-300' : 'bg-slate-300 dark:bg-slate-600'}" style="height:${Math.max(12, v / maxQ * 100)}%"></span>`
+        : '<span class="w-2 h-[2px] rounded-full bg-slate-300 dark:bg-slate-700"></span>').join('');
+      const rows = hist.map((v, i) => {
+        const label = i === hist.length - 1 ? `${QUARTER_LABELS[4 + i]} · now` : QUARTER_LABELS[4 + i];
+        const move = i > 0 ? quarterMove(hist[i - 1], v) : null;
+        const cur = i === hist.length - 1;
+        return `<div class="grid grid-cols-[4.5rem_4.5rem_4rem] gap-2 ${cur ? 'font-bold text-white' : 'text-slate-300'}"><span>${label}</span><span class="text-right font-mono">${v > 1e-9 ? fmtNum(v) : 'not held'}</span><span class="text-right font-semibold ${move ? (move[1] === 'fx-up' ? 'text-emerald-400' : 'text-rose-400') : ''}">${move ? move[0] : ''}</span></div>`;
+      }).join('');
+      qhTips.set(h.ticker, `<div class="mb-1 text-[11px] font-bold text-white">Shares owned</div>${rows}`);
+      const text = hist.map((v, i) => `${QUARTER_LABELS[4 + i]}: ${v > 1e-9 ? fmtNum(v) : 'not held'}`).join(', ');
+      return `<span tabindex="0" data-qh="${escapeHtml(h.ticker)}" role="img" aria-label="Shares owned by quarter. ${escapeHtml(text)}" class="h-7 px-1 flex items-end gap-1 rounded cursor-default focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">${bars}</span>`;
+    }
     function renderTopHoldings(pData) {
       const qi = QUARTER_LABELS.indexOf(state.thQuarter);
       const asOf = qi >= 0 && qi < 8 ? QUARTER_END_DATES[qi] : null;
@@ -5011,6 +5059,7 @@
       document.getElementById('th-open-count').textContent = `${viewData.selectedOpen.length} holding${viewData.selectedOpen.length === 1 ? '' : 's'}`;
       document.getElementById('th-open-value').textContent = fmtUSD(viewData.totalSelectedMV);
       document.getElementById('th-table-quarter').textContent = asOf ? `. Shares you held on ${asOf}, at today's prices.` : '';
+      document.getElementById('th-synced').textContent = lastPriceSyncAt ? `Prices last synced ${lastPriceSyncAt.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` : 'Prices not synced yet this session';
       document.getElementById('th-head').innerHTML = HOLDING_COLUMNS.map(([k, l]) => `<th scope="col" aria-sort="${state.sortKey === k ? (state.sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}" class="py-2 px-4"><button type="button" data-sort="${k}" class="font-semibold whitespace-nowrap hover:text-slate-900 dark:hover:text-white">${l}${state.sortKey === k ? (state.sortDir === 'asc' ? ' ↑' : ' ↓') : ''}</button></th>`).join('') + '<th scope="col" class="py-2 px-4 font-semibold">Account</th>';
 
       const q = state.searchTopHoldings.toLowerCase().trim();
@@ -5022,27 +5071,25 @@
         return state.sortDir === 'asc' ? cmp : -cmp;
       });
 
+      qhTips.clear();
       document.getElementById('th-table-body').innerHTML = rows.map(h => {
-        const prevQ = h.qHistory[3] || 0, currQ = h.qHistory[4] || 0;
-        const tag = h.shares <= 1e-9 ? 'Sold' : prevQ <= 1e-9 && currQ > 0 ? 'New this quarter' : currQ > prevQ + 1e-6 ? 'Bought more this quarter' : currQ < prevQ - 1e-6 ? 'Sold some this quarter' : '';
-        const maxQ = Math.max(1e-9, ...h.qHistory);
-        const bars = h.qHistory.map((v, i) => `<span class="w-1.5 rounded-sm ${i === 4 ? 'bg-emerald-600 dark:bg-emerald-500' : 'bg-slate-300 dark:bg-slate-600'}" style="height:${v > 0 ? Math.max(14, v / maxQ * 100) : 4}%"></span>`).join('');
-        const barText = h.qHistory.map((v, i) => `${QUARTER_LABELS[4 + i]}: ${fmtNum(v)}`).join(', ');
+        const open = h.shares > 1e-9;
+        const move = open ? quarterMove(h.qHistory[3] || 0, h.qHistory[4] || 0) : ['Sold', 'fx-down'];
         const day = getMeta(h.ticker).dayChangePct;
-        const gain = h.shares > 1e-9 ? h.unrealizedPnL : h.realizedPnL;
+        const gain = open ? h.unrealizedPnL : h.realizedPnL;
+        const perShare = open ? h.costBasis / h.shares : h.avgBuy;
         const accts = [...new Set((h.lots.length ? h.lots.map(l => l.account) : h.accounts))].map(id => accountById(id).name);
         return `
           <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
             <td class="py-3 px-4 min-w-[170px]">
-              <button type="button" data-sym="${escapeHtml(h.ticker)}" class="text-left hover:opacity-80"><span class="block font-bold text-sm text-slate-900 dark:text-white">${escapeHtml(h.ticker)}</span><span class="block fx-muted">${escapeHtml(h.name)}</span></button>
-              ${tag ? `<span class="mt-1 inline-block px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-500/10 text-slate-600 dark:text-slate-300">${tag}</span>` : ''}
+              <button type="button" data-sym="${escapeHtml(h.ticker)}" class="text-left hover:opacity-80"><span class="block font-bold text-sm text-slate-900 dark:text-white">${escapeHtml(h.ticker)}</span><span class="block fx-muted truncate max-w-[200px]">${escapeHtml(h.name)}</span></button>
             </td>
-            <td class="py-3 px-4"><div class="font-mono font-semibold text-slate-900 dark:text-white">${h.weight.toFixed(1)}%</div><div class="w-20 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 mt-1.5 overflow-hidden"><div class="h-full rounded-full bg-emerald-600 dark:bg-emerald-500" style="width:${Math.min(100, h.weight)}%"></div></div></td>
-            <td class="py-3 px-4 font-mono"><div class="font-semibold text-slate-900 dark:text-white">${fmtUSD(h.marketValue)}</div><div class="text-[11px] ${Number.isFinite(day) ? (day >= 0 ? 'fx-up' : 'fx-down') : 'fx-muted'}">${Number.isFinite(day) ? `${day >= 0 ? '+' : ''}${day.toFixed(2)}% today` : ''}</div></td>
-            <td class="py-3 px-4 font-mono ${gain >= 0 ? 'fx-up' : 'fx-down'}"><div class="font-semibold">${gain > 0 ? '+' : ''}${fmtUSD(gain)}</div><div class="text-[11px]">${h.shares > 1e-9 ? fmtPct(h.priceReturn, true) : 'when sold'}</div></td>
-            <td class="py-3 px-4 font-mono"><div class="text-slate-900 dark:text-white">${fmtUSD(h.shares > 1e-9 ? h.costBasis / h.shares : h.avgBuy)}</div><div class="text-[11px] fx-muted">now ${h.price > 0 ? fmtUSD(h.price) : '—'}</div></td>
-            <td class="py-3 px-4"><div class="flex items-end gap-3"><span class="font-mono font-semibold text-slate-900 dark:text-white">${fmtNum(h.shares)}</span><span role="img" aria-label="Shares held, last five quarters. ${barText}" title="${barText}" class="h-6 flex items-end gap-0.5">${bars}</span></div></td>
-            <td class="py-3 px-4 fx-muted">${escapeHtml(accts.join(', '))}</td>
+            <td class="py-3 px-4"><div class="font-mono font-semibold text-slate-900 dark:text-white">${h.weight.toFixed(1)}%</div><div class="w-20 h-1 rounded-full bg-slate-100 dark:bg-slate-800 mt-1.5 overflow-hidden"><div class="h-full rounded-full bg-[#5b7cab]" style="width:${Math.min(100, h.weight)}%"></div></div></td>
+            <td class="py-3 px-4 font-mono"><div class="font-semibold text-slate-900 dark:text-white">${fmtUSD(open ? h.costBasis : h.boughtDollars)}</div><div class="text-[11px] fx-muted">${perShare > 0 ? `${fmtUSD(perShare)} / share` : ''}</div></td>
+            <td class="py-3 px-4 font-mono ${gain >= 0 ? 'fx-up' : 'fx-down'}"><div class="font-semibold">${gain > 0 ? '+' : ''}${fmtUSD(gain)}</div><div class="text-[11px]">${open ? fmtPct(h.priceReturn, true) : 'when sold'}</div></td>
+            <td class="py-3 px-4 font-mono"><div class="font-semibold text-slate-900 dark:text-white">${fmtUSD(h.marketValue)}</div><div class="text-[11px] fx-muted">${h.price > 0 ? `at ${fmtUSD(h.price)}` : ''}${Number.isFinite(day) && open ? ` · <span class="${day >= 0 ? 'fx-up' : 'fx-down'}">${day >= 0 ? '+' : ''}${day.toFixed(2)}% today</span>` : ''}</div></td>
+            <td class="py-3 px-4"><div class="flex items-center gap-3"><div class="min-w-[4.5rem]"><div class="font-mono font-semibold text-slate-900 dark:text-white">${fmtNum(h.shares)}</div>${move ? `<div class="text-[11px] font-semibold ${move[1]}">${move[0]}</div>` : ''}</div>${shareHistoryBars(h)}</div></td>
+            <td class="py-3 px-4 fx-muted whitespace-nowrap">${escapeHtml(accts.join(', '))}</td>
           </tr>`;
       }).join('') || '<tr><td colspan="7" class="py-8 text-center fx-muted">Nothing matches.</td></tr>';
 
@@ -8785,9 +8832,9 @@
     // --- Navigation groups, routing and bindings ---
     const NAV_GROUPS = {
       Portfolio: ['top-holdings', 'transactions', 'structure', 'performance', 'retrospective'],
-      Markets: ['watchlist', 'research', 'screener', 'hedge-funds'],
       'Income & tax': ['dividends', 'passive-income', 'drip-sim', 'tax-estimator', 'tax-harvester'],
-      'Planning & risk': ['retirement', 'backtester', 'risk-corr', 'mc-lab']
+      'Planning & risk': ['retirement', 'backtester', 'risk-corr', 'mc-lab'],
+      Markets: ['watchlist', 'research', 'screener', 'hedge-funds']
     };
     const groupOf = (tab) => Object.keys(NAV_GROUPS).find(g => NAV_GROUPS[g].includes(tab));
 
@@ -9045,6 +9092,7 @@
 
       document.addEventListener('click', (e) => {
         if (e.target.closest('[data-open-accounts]')) return openAccountsModal();
+        if (e.target.closest('[data-open-shot]')) return window.openImportModal({ screenshot: true });
         const close = e.target.closest('[data-close-modal]');
         if (close) close.closest('[role="dialog"]').classList.add('hidden');
         if (['holding-modal', 'accounts-modal'].includes(e.target.id)) e.target.classList.add('hidden');
@@ -9052,6 +9100,30 @@
       document.addEventListener('keydown', (e) => { if (e.key === 'Escape') ['holding-modal', 'accounts-modal'].forEach(id => document.getElementById(id).classList.add('hidden')); });
       ['account-chips', 'ov-accounts'].forEach(id => on(id, 'click', (e) => { const b = e.target.closest('[data-account]'); if (b) setAccountView(b.dataset.account); }));
       ['ov-holdings', 'th-table-body'].forEach(id => on(id, 'click', (e) => { const b = e.target.closest('[data-sym]'); if (b) window.openStock(b.dataset.sym); }));
+      // Share-history breakdown: one floating panel, placed above the hovered or focused bars.
+      const qhTip = document.createElement('div');
+      qhTip.className = 'folio-chart-tip !fixed !text-[11px] !px-3 !py-2.5 !rounded-lg space-y-1';
+      qhTip.style.opacity = '0';
+      qhTip.setAttribute('role', 'tooltip');
+      document.body.appendChild(qhTip);
+      const showQh = (el) => {
+        const html = el && qhTips.get(el.dataset.qh);
+        if (!html) return;
+        qhTip.innerHTML = html;
+        const r = el.getBoundingClientRect(), t = qhTip.getBoundingClientRect();
+        const left = Math.min(window.innerWidth - t.width - 8, Math.max(8, r.left + r.width / 2 - t.width / 2));
+        const top = r.top - t.height - 8 < 8 ? r.bottom + 8 : r.top - t.height - 8;
+        qhTip.style.left = `${left}px`;
+        qhTip.style.top = `${top}px`;
+        qhTip.style.opacity = '1';
+      };
+      const hideQh = () => { qhTip.style.opacity = '0'; };
+      const body = document.getElementById('th-table-body');
+      body.addEventListener('mouseover', (e) => { const el = e.target.closest('[data-qh]'); el ? showQh(el) : hideQh(); });
+      body.addEventListener('mouseleave', hideQh);
+      body.addEventListener('focusin', (e) => showQh(e.target.closest('[data-qh]')));
+      body.addEventListener('focusout', hideQh);
+      window.addEventListener('scroll', hideQh, { passive: true });
       on('th-head', 'click', (e) => {
         const k = e.target.closest('[data-sort]')?.dataset.sort;
         if (!k) return;
@@ -9074,6 +9146,7 @@
       });
       ['gs-add', 'ea-add', 'btn-add-holding'].forEach(id => on(id, 'click', () => window.openHoldingModal()));
       on('gs-import', 'click', () => window.openImportModal());
+      on('gs-shot', 'click', () => window.openImportModal({ screenshot: true }));
       on('ea-all', 'click', () => setAccountView('all'));
       document.querySelectorAll('[data-example]').forEach(b => b.addEventListener('click', () => openExample(b.dataset.example)));
       on('btn-leave-example', 'click', leaveExample);
@@ -10870,6 +10943,7 @@
       }
 
       const ts = updatedAt ? new Date(updatedAt) : new Date();
+      lastPriceSyncAt = ts;
       document.getElementById('last-refreshed-label').textContent =
         `Live (${provider}) · ${ts.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
       updateAll();
@@ -10959,48 +11033,135 @@
 
     let pendingImportTrades = [];
 
-    window.openImportModal = function openImportModal() {
+    window.openImportModal = function openImportModal({ screenshot = false } = {}) {
       pendingImportTrades = [];
       document.getElementById('import-paste-area').value = '';
-      document.getElementById('import-preview-box').classList.add('hidden');
-      document.getElementById('btn-confirm-import').disabled = true;
+      setShotStatus('');
       document.getElementById('import-account').innerHTML = accountOptions(defaultAccountId());
+      renderImportPreview();
       document.getElementById('import-modal').classList.remove('hidden');
+      if (screenshot) document.getElementById('shot-file-input').click();
     };
 
     function updateImportPreview(rawText) {
       pendingImportTrades = parseBrokerCsvText(rawText);
+      renderImportPreview();
+    }
+
+    // Shows the rows waiting to be imported as small editable fields.
+    function renderImportPreview() {
       const box = document.getElementById('import-preview-box');
       const btn = document.getElementById('btn-confirm-import');
-      if (!pendingImportTrades.length) {
-        box.classList.add('hidden');
-        btn.disabled = true;
-        return;
-      }
-      box.classList.remove('hidden');
-      btn.disabled = false;
-      const found = pendingImportTrades, names = new Set(found.map(t => t.accountName).filter(Boolean));
+      const found = pendingImportTrades;
+      box.classList.toggle('hidden', !found.length);
+      btn.disabled = !found.length;
+      if (!found.length) return;
+      const names = new Set(found.map(t => t.accountName).filter(Boolean));
       const net = {};
       found.forEach(t => { net[t.ticker] = (net[t.ticker] || 0) + (t.action === 'Sell' ? -t.shares : t.shares); });
-      const short = Object.keys(net).filter(k => net[k] < -1e-6);
+      const short = Object.keys(net).filter(k => k && net[k] < -1e-6);
       document.getElementById('import-preview-count').textContent = `${found.length} ready to import${found.skipped ? `, ${found.skipped} other rows skipped` : ''}`;
       document.getElementById('import-by-name-row').classList.toggle('hidden', !names.size);
       document.getElementById('import-by-name').checked = names.size > 0;
       document.getElementById('import-account').disabled = names.size > 0;
       document.getElementById('import-warn').textContent = [
         short.length ? `${short.join(', ')}: more shares sold than bought. The file may not go back far enough, which would overstate your gains.` : '',
-        found.some(t => t.dateUnknown) ? 'Some rows have no purchase date, so their history starts today.' : '',
-        found.some(t => !(t.price > 0)) ? 'Some rows have no price paid. Today\'s price will be used until you edit them.' : ''
+        found.some(t => t.dateUnknown) ? 'Rows without a date start their history today.' : '',
+        found.some(t => !(t.price > 0)) ? 'Rows without a price paid use today\'s price until you edit them.' : ''
       ].filter(Boolean).join(' ');
-      document.getElementById('import-preview-body').innerHTML = pendingImportTrades.map(t => `
-        <tr>
-          <td class="py-1.5 px-3 font-bold">${escapeHtml(t.ticker)}</td>
-          <td class="py-1.5 px-3">${t.dateUnknown ? 'None' : escapeHtml(t.date)}</td>
-          <td class="py-1.5 px-3 ${t.action === 'Buy' ? 'text-emerald-500' : 'text-rose-500'}">${escapeHtml(t.action)}</td>
-          <td class="py-1.5 px-3">${fmtNum(t.shares)}</td>
-          <td class="py-1.5 px-3">${t.price > 0 ? fmtUSD(t.price) : 'None'}</td>
-        </tr>
-      `).join('');
+      const cell = 'w-full min-w-0 px-1.5 py-1 rounded-md bg-transparent border border-transparent hover:border-slate-200 dark:hover:border-slate-700 focus:border-emerald-500 focus:outline-none';
+      document.getElementById('import-preview-body').innerHTML = found.map((t, i) => `
+        <tr data-row="${i}">
+          <td class="py-1 px-2 w-24"><input data-f="ticker" value="${escapeHtml(t.ticker)}" aria-label="Ticker, row ${i + 1}" class="${cell} font-bold uppercase" /></td>
+          <td class="py-1 px-2 w-36"><input data-f="date" type="date" max="${TODAY_STR}" value="${t.dateUnknown ? '' : escapeHtml(t.date)}" aria-label="Date, row ${i + 1}" class="${cell}" /></td>
+          <td class="py-1 px-2 w-20"><select data-f="action" aria-label="Action, row ${i + 1}" class="${cell} ${t.action === 'Buy' ? 'text-emerald-500' : 'text-rose-500'}"><option${t.action === 'Buy' ? ' selected' : ''}>Buy</option><option${t.action === 'Sell' ? ' selected' : ''}>Sell</option></select></td>
+          <td class="py-1 px-2 w-24"><input data-f="shares" type="number" min="0" step="any" value="${t.shares}" aria-label="Shares, row ${i + 1}" class="${cell}" /></td>
+          <td class="py-1 px-2 w-24"><input data-f="price" type="number" min="0" step="any" value="${t.price > 0 ? t.price : ''}" placeholder="today" aria-label="Price paid, row ${i + 1}" class="${cell}" /></td>
+          <td class="py-1 px-2 text-right"><button type="button" data-remove="${i}" aria-label="Remove row ${i + 1}" class="px-1.5 py-0.5 rounded text-slate-400 hover:text-rose-500 hover:bg-rose-500/10">&times;</button></td>
+        </tr>`).join('');
+    }
+
+    // Writes an edited preview field back to its pending row.
+    function editImportRow(input) {
+      const t = pendingImportTrades[Number(input.closest('[data-row]')?.dataset.row)];
+      if (!t) return;
+      const v = input.value.trim();
+      if (input.dataset.f === 'ticker') t.ticker = v.toUpperCase().replace(/[^A-Z0-9.\-]/g, '');
+      if (input.dataset.f === 'action') { t.action = v === 'Sell' ? 'Sell' : 'Buy'; input.className = input.className.replace(/text-(emerald|rose)-500/, t.action === 'Buy' ? 'text-emerald-500' : 'text-rose-500'); }
+      if (input.dataset.f === 'shares') t.shares = Math.abs(Number(v)) || 0;
+      if (input.dataset.f === 'price') t.price = Math.abs(Number(v)) || 0;
+      if (input.dataset.f === 'date') {
+        const d = parseTradeDate(v);
+        if (d && d <= TODAY_STR) { t.date = d; delete t.dateUnknown; } else { t.date = TODAY_STR; t.dateUnknown = true; }
+      }
+    }
+
+    // ---- Screenshot import (read by the parse-holdings Supabase function) ----
+    const PARSE_HOLDINGS_URL = `${SUPABASE_URL}/functions/v1/parse-holdings`;
+
+    function setShotStatus(text, { busy = false, tone = 'info', signIn = false } = {}) {
+      const el = document.getElementById('shot-status');
+      el.classList.toggle('hidden', !text);
+      if (!text) { el.innerHTML = ''; return; }
+      const color = tone === 'error' ? 'text-rose-600 dark:text-rose-400' : tone === 'ok' ? 'text-emerald-700 dark:text-emerald-400' : '';
+      el.innerHTML = `${busy ? '<span class="w-3.5 h-3.5 rounded-full border-2 border-emerald-500 border-t-transparent animate-spin shrink-0" aria-hidden="true"></span>' : ''}<span class="${color}">${escapeHtml(text)}</span>${signIn ? ' <button type="button" data-shot-signin class="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">Sign in or create a free account</button>' : ''}`;
+    }
+
+    // Shrinks a screenshot so the upload stays small, keeping text readable.
+    async function imageToBase64(file, maxSide = 2000) {
+      const url = URL.createObjectURL(file);
+      try {
+        const img = await new Promise((resolve, reject) => { const i = new Image(); i.onload = () => resolve(i); i.onerror = () => reject(new Error('unreadable')); i.src = url; });
+        const scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.naturalWidth * scale);
+        canvas.height = Math.round(img.naturalHeight * scale);
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        return { data: canvas.toDataURL('image/jpeg', 0.9).split(',')[1], mediaType: 'image/jpeg' };
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    }
+
+    async function importScreenshot(file) {
+      if (!file) return;
+      if (!/^image\/(png|jpe?g|webp|gif)$/.test(file.type)) return setShotStatus('Use a PNG, JPEG or WebP screenshot. iPhone HEIC photos can be shared as JPEG from the Photos app.', { tone: 'error' });
+      const session = supabaseClient ? (await supabaseClient.auth.getSession()).data.session : null;
+      if (!session) return setShotStatus('Reading screenshots needs a Folio account.', { tone: 'error', signIn: true });
+      setShotStatus('Reading your screenshot. This usually takes 10 to 30 seconds.', { busy: true });
+      try {
+        const { data, mediaType } = await imageToBase64(file);
+        const res = await fetch(PARSE_HOLDINGS_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}`, apikey: SUPABASE_KEY },
+          body: JSON.stringify({ image: data, mediaType })
+        });
+        const out = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(out.error || (res.status === 404 ? 'Screenshot reading is not available yet.' : 'The screenshot could not be read.'));
+        const rows = (out.rows || []).map(r => {
+          const date = parseTradeDate(r.date);
+          const known = date && date <= TODAY_STR;
+          return {
+            ticker: String(r.ticker || '').toUpperCase().trim().replace(/^([A-Z]{1,5})[./]([A-Z])$/, '$1-$2'),
+            date: known ? date : TODAY_STR, ...(known ? {} : { dateUnknown: true }),
+            action: r.action === 'Sell' ? 'Sell' : 'Buy',
+            shares: Math.abs(Number(r.shares)) || 0,
+            price: Math.abs(Number(r.price)) || 0,
+            accountName: String(r.account || '').trim()
+          };
+        }).filter(r => r.shares > 0);
+        if (!rows.length) throw new Error(out.notes || 'No holdings were found in that image.');
+        pendingImportTrades = [...pendingImportTrades, ...rows];
+        renderImportPreview();
+        setShotStatus(`Found ${rows.length} row${rows.length === 1 ? '' : 's'}. Check them below before importing.${out.notes ? ` ${out.notes}` : ''}`, { tone: 'ok' });
+      } catch (err) {
+        const msg = err.message === 'unreadable' ? 'That file could not be opened as an image.'
+          : err instanceof TypeError ? "Couldn't reach the screenshot reader. Check your connection and try again." : err.message;
+        setShotStatus(msg, { tone: 'error' });
+      }
     }
 
     function refreshShareCardPreview() {
@@ -11024,12 +11185,41 @@
     };
 
     function bindImportAndShareEvents() {
+      document.getElementById('footer-year').textContent = TODAY_STR.slice(0, 4);
       document.getElementById('btn-open-import').addEventListener('click', window.openImportModal);
       const closeImp = () => document.getElementById('import-modal').classList.add('hidden');
       document.getElementById('btn-close-import').addEventListener('click', closeImp);
       document.getElementById('btn-cancel-import').addEventListener('click', closeImp);
 
       document.getElementById('import-paste-area').addEventListener('input', (e) => updateImportPreview(e.target.value));
+      const previewBody = document.getElementById('import-preview-body');
+      previewBody.addEventListener('change', (e) => { if (e.target.dataset.f) editImportRow(e.target); });
+      previewBody.addEventListener('input', (e) => { if (e.target.dataset.f && e.target.tagName === 'INPUT' && e.target.type !== 'date') editImportRow(e.target); });
+      previewBody.addEventListener('click', (e) => {
+        const rm = e.target.closest('[data-remove]');
+        if (!rm) return;
+        const skipped = pendingImportTrades.skipped;
+        pendingImportTrades = pendingImportTrades.filter((_, i) => i !== Number(rm.dataset.remove));
+        pendingImportTrades.skipped = skipped;
+        renderImportPreview();
+      });
+      const shotInput = document.getElementById('shot-file-input');
+      shotInput.addEventListener('change', () => { importScreenshot(shotInput.files && shotInput.files[0]); shotInput.value = ''; });
+      const drop = document.getElementById('shot-drop');
+      ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('!border-emerald-500', '!bg-emerald-500/10'); }));
+      ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, () => drop.classList.remove('!border-emerald-500', '!bg-emerald-500/10')));
+      drop.addEventListener('drop', (e) => { e.preventDefault(); importScreenshot([...(e.dataTransfer?.files || [])].find(f => f.type.startsWith('image/'))); });
+      // Paste a screenshot straight from the clipboard while the import window is open.
+      document.addEventListener('paste', (e) => {
+        if (document.getElementById('import-modal').classList.contains('hidden')) return;
+        const file = [...(e.clipboardData?.files || [])].find(f => f.type.startsWith('image/'));
+        if (file) { e.preventDefault(); importScreenshot(file); }
+      });
+      document.getElementById('shot-status').addEventListener('click', (e) => {
+        if (!e.target.closest('[data-shot-signin]')) return;
+        document.getElementById('import-modal').classList.add('hidden');
+        window.openAuthModal('signup');
+      });
       document.getElementById('import-file-input').addEventListener('change', (e) => {
         const file = e.target.files && e.target.files[0];
         if (!file) return;
@@ -11050,7 +11240,7 @@
       document.getElementById('import-by-name').addEventListener('change', (e) => { document.getElementById('import-account').disabled = e.target.checked; });
       document.getElementById('btn-confirm-import').addEventListener('click', async () => {
         if (!pendingImportTrades.length) return;
-        const trades = pendingImportTrades, noPrice = trades.filter(t => !(t.price > 0));
+        const trades = pendingImportTrades.filter(t => /^[A-Z][A-Z0-9.\-]{0,9}$/.test(t.ticker) && t.shares > 0), noPrice = trades.filter(t => !(t.price > 0));
         pendingImportTrades = [];
         document.getElementById('btn-confirm-import').disabled = true;
         if (noPrice.length) await MarketClient.fetchQuotes([...new Set(noPrice.map(t => t.ticker))], { silent: true });
