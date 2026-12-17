@@ -87,7 +87,9 @@
         _folioModalMsg('Supabase client is unavailable in this environment.', 'error');
         return { error: new Error('Supabase client unavailable') };
       }
-      const { data, error } = await supabaseClient.auth.signUp({ email, password });
+      const marketing = document.getElementById('auth-marketing')?.checked === true;
+      // The database copies this choice onto the new profile (marketing_opt_in).
+      const { data, error } = await supabaseClient.auth.signUp({ email, password, options: { data: { marketing_opt_in: marketing } } });
       if (error) {
         _folioModalMsg(error.message, 'error');
         return { data, error };
@@ -555,6 +557,10 @@
             </div>
             <input id="auth-password" type="password" required minlength="6" autocomplete="current-password" placeholder="At least 6 characters" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40" />
           </div>
+          <label id="auth-marketing-row" class="hidden flex items-start gap-2.5 text-[11px] leading-snug text-slate-600 dark:text-slate-300 cursor-pointer">
+            <input id="auth-marketing" type="checkbox" class="mt-0.5 w-3.5 h-3.5 rounded accent-emerald-600 shrink-0" />
+            <span>Email me about new features, investing tools and member offers. Unsubscribe anytime.</span>
+          </label>
         </div>
 
         <button id="btn-auth-submit" type="submit" class="w-full py-2.5 px-4 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white shadow-[0_0_20px_-4px_rgba(16,185,129,0.55)] transition-all flex items-center justify-center gap-2">
@@ -3040,6 +3046,28 @@
         </div>
       </div>
       <div id="studio-body" class="space-y-4"></div>
+
+      <div id="studio-users" class="hidden space-y-4 pt-2">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 class="text-base font-bold tracking-tight text-slate-900 dark:text-white">Users</h2>
+            <p class="text-xs fx-muted mt-0.5">Look up an account to help with holdings, change a plan, or delete it. Every change is logged.</p>
+          </div>
+          <div class="flex items-center gap-2 text-xs">
+            <span id="studio-subscribers" class="fx-muted"></span>
+            <button id="btn-studio-export" type="button" class="fx-chip">Download subscribers</button>
+          </div>
+        </div>
+        <div id="studio-user-detail" class="hidden"></div>
+        <div id="studio-user-list" class="fx-card p-4 space-y-3 text-xs">
+          <form id="studio-user-search" class="flex gap-2" role="search">
+            <input id="studio-user-q" type="search" placeholder="Search by email or name" aria-label="Search users" class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
+            <button type="submit" class="fx-chip">Search</button>
+          </form>
+          <div id="studio-user-rows"></div>
+          <div id="studio-user-pager" class="flex items-center justify-between fx-muted"></div>
+        </div>
+      </div>
     </section>
 
   </main>
@@ -9882,7 +9910,35 @@
       });
       document.querySelectorAll('[data-billing]').forEach(b => b.addEventListener('click', () => { billingPeriod = b.dataset.billing; renderMembership(); }));
       document.querySelectorAll('[data-studio-days]').forEach(b => b.addEventListener('click', () => { studioDays = Number(b.dataset.studioDays); studioError = ''; renderStudio(); }));
-      document.getElementById('btn-studio-refresh').addEventListener('click', () => loadStudio(true));
+      document.getElementById('btn-studio-refresh').addEventListener('click', () => { loadStudio(true); loadStudioUsers(); });
+      document.getElementById('btn-studio-export').addEventListener('click', exportSubscribers);
+      document.getElementById('studio-user-search').addEventListener('submit', (e) => {
+        e.preventDefault();
+        studioUsers.q = document.getElementById('studio-user-q').value.trim(); studioUsers.page = 0;
+        loadStudioUsers();
+      });
+      document.getElementById('studio-users').addEventListener('click', (e) => {
+        const open = e.target.closest('[data-open-user]')?.dataset.openUser;
+        if (open) return openStudioUser(open);
+        const step = e.target.closest('[data-user-page]')?.dataset.userPage;
+        if (step) { studioUsers.page = Math.max(0, studioUsers.page + Number(step)); return loadStudioUsers(); }
+        if (e.target.closest('[data-user-back]')) {
+          if (studioUser?.dirty && !window.confirm('Leave without saving your changes to this portfolio?')) return;
+          studioUser = null; return renderStudioUsers();
+        }
+        const rm = e.target.closest('[data-tx-remove]')?.dataset.txRemove;
+        if (rm != null && studioUser) { studioUser.draft.splice(Number(rm), 1); studioUser.dirty = true; return renderStudioUserDetail(); }
+        const act = e.target.closest('[data-user-act]')?.dataset.userAct;
+        if (act) studioUserAction(act);
+      });
+      // Edit trades in place without redrawing the table on every keystroke.
+      document.getElementById('studio-users').addEventListener('input', (e) => {
+        const i = e.target.dataset.tx, f = e.target.dataset.f;
+        if (i == null || !studioUser?.draft[i]) return;
+        const v = e.target.value;
+        studioUser.draft[i][f] = f === 'shares' || f === 'price' ? (v === '' ? '' : Number(v)) : f === 'ticker' ? v.toUpperCase() : (f === 'account' && !v ? undefined : v);
+        if (!studioUser.dirty) { studioUser.dirty = true; document.querySelector('[data-user-act="save"]').disabled = false; }
+      });
       document.getElementById('studio-body').addEventListener('click', (e) => { const sym = e.target.closest('[data-studio-sym]')?.dataset.studioSym; if (sym) window.openStock(sym); });
       document.getElementById('btn-plan-free').addEventListener('click', () => {
         if (!accountPlan.user) window.openAuthModal('signup'); else window.switchTab('top-holdings');
@@ -9893,6 +9949,21 @@
         if (!isPro()) return openBilling('checkout');
         if (accountPlan.hasBilling) return openBilling('portal');
         window.openImportModal({ screenshot: true });
+      });
+      document.getElementById('profile-account-card').addEventListener('change', async (e) => {
+        if (e.target.id !== 'prof-marketing' || !accountPlan.user) return;
+        const want = e.target.checked;
+        e.target.disabled = true;
+        try {
+          const { error } = await supabaseClient.from('profiles').update({ marketing_opt_in: want }).eq('id', accountPlan.user.id);
+          if (error) throw error;
+          accountPlan.marketingOptIn = want;
+          window.showToast(want ? "You're subscribed to Folio updates." : "You've been unsubscribed from Folio updates.");
+        } catch (err) {
+          e.target.checked = !want;
+          window.showToast(`Couldn't save that: ${err.message || err}`, 'error');
+        }
+        e.target.disabled = false;
       });
       document.getElementById('profile-account-card').addEventListener('click', (e) => {
         const act = e.target.closest('[data-acct-action]')?.dataset.acctAction;
@@ -10524,6 +10595,9 @@
       document.getElementById('auth-submit-label').textContent = isSignup ? 'Create Account' : 'Log In';
       document.getElementById('auth-password').setAttribute('autocomplete', isSignup ? 'new-password' : 'current-password');
       document.getElementById('btn-forgot-pw').classList.toggle('invisible', isSignup);
+      document.getElementById('auth-marketing-row').classList.toggle('hidden', !isSignup);
+      document.getElementById('auth-marketing-row').classList.toggle('flex', isSignup);
+      document.getElementById('auth-marketing').checked = false; // consent is never pre-ticked
       window.setAuthMessage('');
     }
 
@@ -10585,7 +10659,7 @@
         // Newer columns arrive with later migrations; fall back until each one has been run.
         const base = 'plan, plan_interval, pro_since, display_name';
         const billing = `${base}, stripe_customer_id, subscription_status, current_period_end, cancel_at_period_end`;
-        for (const cols of [`${billing}, is_admin`, billing, base]) {
+        for (const cols of [`${billing}, is_admin, marketing_opt_in`, `${billing}, is_admin`, billing, base]) {
           ({ data, error } = await supabaseClient.from('profiles').select(cols).eq('id', uid).maybeSingle());
           if (!error) break;
         }
@@ -10599,7 +10673,8 @@
         displayName: data?.display_name || '',
         hasBilling: Boolean(data?.stripe_customer_id), subStatus: data?.subscription_status || null,
         periodEnd: data?.current_period_end || null, cancelAtPeriodEnd: Boolean(data?.cancel_at_period_end),
-        isAdmin: data?.is_admin === true
+        isAdmin: data?.is_admin === true,
+        marketingOptIn: data?.marketing_opt_in === true, hasEmailPrefs: typeof data?.marketing_opt_in === 'boolean'
       };
       if (accountPlan.displayName && !state.profile.displayName) { state.profile.displayName = accountPlan.displayName; StorageEngine.save(); }
       renderPlanEverywhere();
@@ -10643,6 +10718,10 @@
           <div><div class="fx-muted">Plan</div><div class="font-semibold text-slate-900 dark:text-white mt-0.5">${escapeHtml(planLabel())}</div></div>
           <button type="button" data-page="membership" class="fx-chip">${isPro() ? 'Manage' : 'See Pro'}</button>
         </div>
+        ${accountPlan.hasEmailPrefs ? `<label class="flex items-start justify-between gap-3 p-3 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200/80 dark:border-slate-800 cursor-pointer">
+          <span><span class="block font-semibold text-slate-900 dark:text-white">Email updates</span><span class="block fx-muted mt-0.5">New features, investing tools and member offers.</span></span>
+          <input id="prof-marketing" type="checkbox" ${accountPlan.marketingOptIn ? 'checked' : ''} class="mt-1 w-4 h-4 rounded accent-emerald-600 shrink-0" />
+        </label>` : ''}
         <button type="button" data-acct-action="logout" class="fx-chip">Log out</button>`
         : `
         <div class="text-sm font-semibold text-slate-900 dark:text-white">Account</div>
@@ -10723,6 +10802,15 @@
     function handleCheckoutReturn() {
       const params = new URLSearchParams(location.search);
       const result = params.get('checkout');
+      // Back from an email preference link: ?email=subscribed|unsubscribed|invalid|error#/profile
+      const emailResult = params.get('email');
+      if (emailResult) {
+        params.delete('email');
+        const msg = { subscribed: "You're subscribed to Folio updates. Thanks!", unsubscribed: "You've been unsubscribed. You won't get Folio updates anymore." }[emailResult];
+        window.showToast(msg || 'That email link did not work. You can change email updates on your Profile.', msg ? 'info' : 'error');
+        if (accountPlan.user) loadAccountPlan(accountPlan.user);
+        if (!result) { const qs = params.toString(); try { history.replaceState(null, '', `${location.pathname}${qs ? `?${qs}` : ''}${location.hash}`); } catch { /* file:// */ } return; }
+      }
       if (!result) return;
       params.delete('checkout');
       const qs = params.toString();
@@ -10837,6 +10925,7 @@
       const body = document.getElementById('studio-body');
       const controls = document.getElementById('studio-controls');
       const allowed = accountPlan.isAdmin;
+      renderStudioUsers();
       controls.classList.toggle('hidden', !allowed);
       controls.classList.toggle('flex', allowed);
       if (!allowed) {
@@ -10887,6 +10976,227 @@
         p => `<div class="font-semibold">${escapeHtml(studioDate(p.day))}</div><div class="font-mono">${fmtCount(p.visitors)} visitors · ${fmtCount(p.views)} views</div>`);
       drawDailyBars(document.getElementById('studio-signups-chart'), u.daily, 'signups',
         p => `<div class="font-semibold">${escapeHtml(studioDate(p.day))}</div><div class="font-mono">${fmtCount(p.signups)} sign-ups</div>`);
+    }
+
+    // ---- Studio: user accounts (all reads and changes go through the admin edge function) ----
+    const ADMIN_URL = `${SUPABASE_URL}/functions/v1/admin`;
+    let studioUsers = { q: '', page: 0, list: null, total: 0, pageSize: 25, subscribers: null, loading: false, error: '' };
+    let studioUser = null; // { id, data, draft, dirty, busy, msg, tone }
+
+    async function adminCall(action, payload = {}) {
+      const session = (await supabaseClient.auth.getSession()).data.session;
+      if (!session) throw new Error('Sign in again.');
+      let res;
+      try {
+        res = await fetch(ADMIN_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}`, apikey: SUPABASE_KEY },
+          body: JSON.stringify({ action, ...payload })
+        });
+      } catch { throw new Error("Couldn't reach the admin tools. Is the admin function deployed?"); }
+      const out = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(out.error || (res.status === 404 ? 'Deploy the admin function first.' : `Request failed (${res.status}).`));
+      return out;
+    }
+
+    async function loadStudioUsers() {
+      studioUsers.loading = true; studioUsers.error = '';
+      renderStudioUsers();
+      try {
+        const out = await adminCall('list', { q: studioUsers.q, page: studioUsers.page });
+        Object.assign(studioUsers, { list: out.users, total: out.total, pageSize: out.pageSize, subscribers: out.subscribers });
+      } catch (err) { studioUsers.error = err.message; }
+      studioUsers.loading = false;
+      renderStudioUsers();
+    }
+
+    const planChip = (u) => u.plan === 'pro'
+      ? '<span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">Pro</span>'
+      : '<span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300">Free</span>';
+
+    function renderStudioUsers() {
+      const wrap = document.getElementById('studio-users');
+      wrap.classList.toggle('hidden', !accountPlan.isAdmin);
+      if (!accountPlan.isAdmin) return;
+      if (studioUsers.list === null && !studioUsers.loading && !studioUsers.error) { loadStudioUsers(); return; }
+      document.getElementById('studio-subscribers').textContent = studioUsers.subscribers == null ? '' : `${fmtCount(studioUsers.subscribers)} newsletter subscriber${studioUsers.subscribers === 1 ? '' : 's'}`;
+      const rowsEl = document.getElementById('studio-user-rows');
+      const list = studioUsers.list || [];
+      rowsEl.innerHTML = studioUsers.error ? `<p class="py-6 text-center text-rose-600 dark:text-rose-400">${escapeHtml(studioUsers.error)}</p>`
+        : studioUsers.loading && !list.length ? '<p class="py-6 text-center fx-muted">Loading users…</p>'
+        : !list.length ? '<p class="py-6 text-center fx-muted">No accounts match.</p>'
+        : `<div class="overflow-x-auto"><table class="w-full min-w-[560px]"><thead><tr class="text-left fx-muted text-[11px]"><th scope="col" class="pb-2 font-medium">Account</th><th scope="col" class="pb-2 font-medium">Plan</th><th scope="col" class="pb-2 font-medium">Portfolio</th><th scope="col" class="pb-2 font-medium">Updates</th><th scope="col" class="pb-2 font-medium">Joined</th><th class="pb-2"><span class="sr-only">Open</span></th></tr></thead><tbody>
+          ${list.map(u => `<tr class="border-t border-slate-100 dark:border-slate-800/80">
+            <td class="py-2 pr-3"><div class="font-medium text-slate-800 dark:text-slate-100 truncate max-w-[240px]">${escapeHtml(u.email || '—')}</div>${u.display_name ? `<div class="fx-muted truncate max-w-[240px]">${escapeHtml(u.display_name)}</div>` : ''}</td>
+            <td class="py-2 pr-3 whitespace-nowrap">${planChip(u)}${u.is_admin ? ' <span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider bg-sky-500/15 text-sky-700 dark:text-sky-300">Admin</span>' : ''}</td>
+            <td class="py-2 pr-3 fx-muted">${u.has_portfolio ? 'Saved' : '—'}</td>
+            <td class="py-2 pr-3 fx-muted">${u.marketing_opt_in ? 'Subscribed' : '—'}</td>
+            <td class="py-2 pr-3 fx-muted whitespace-nowrap">${escapeHtml(fmtShortDate(u.created_at))}</td>
+            <td class="py-2 text-right"><button type="button" data-open-user="${escapeHtml(u.id)}" class="fx-chip">Open</button></td></tr>`).join('')}</tbody></table></div>`;
+      const pages = Math.max(1, Math.ceil(studioUsers.total / studioUsers.pageSize));
+      document.getElementById('studio-user-pager').innerHTML = list.length ? `<span>${fmtCount(studioUsers.total)} account${studioUsers.total === 1 ? '' : 's'}${studioUsers.q ? ` matching “${escapeHtml(studioUsers.q)}”` : ''}</span>
+        <span class="flex items-center gap-2"><button type="button" data-user-page="-1" class="fx-chip" ${studioUsers.page ? '' : 'disabled'}>Previous</button><span>Page ${studioUsers.page + 1} of ${pages}</span><button type="button" data-user-page="1" class="fx-chip" ${studioUsers.page + 1 < pages ? '' : 'disabled'}>Next</button></span>` : '';
+      // Background refreshes must not redraw the form someone is typing in.
+      const typing = document.activeElement?.matches?.('#studio-user-detail input, #studio-user-detail select');
+      if (!typing) renderStudioUserDetail();
+    }
+
+    // The saved trades, plus the account names the user set up (accounts are referenced by id).
+    const userTrades = (holdings) => Array.isArray(holdings) ? holdings : Array.isArray(holdings?.transactions) ? holdings.transactions : [];
+    const userAccounts = (holdings) => Array.isArray(holdings?.accounts) ? holdings.accounts : [];
+
+    async function openStudioUser(id) {
+      studioUser = { id, data: null, draft: [], dirty: false, busy: true, msg: '', tone: '' };
+      renderStudioUserDetail();
+      document.getElementById('studio-user-detail').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      try {
+        const data = await adminCall('get', { userId: id });
+        if (studioUser?.id !== id) return;
+        studioUser = { ...studioUser, data, draft: userTrades(data.holdings).map(t => ({ ...t })), busy: false };
+      } catch (err) {
+        if (studioUser?.id === id) studioUser = { ...studioUser, busy: false, msg: err.message, tone: 'error' };
+      }
+      renderStudioUserDetail();
+    }
+
+    function studioPositions(trades, accounts) {
+      const name = (id) => accounts.find(a => a.id === id)?.name || '';
+      const map = new Map();
+      for (const t of trades) {
+        const key = `${t.ticker}|${t.account || ''}`;
+        const cur = map.get(key) || { ticker: t.ticker, account: name(t.account), shares: 0 };
+        cur.shares += (t.action === 'Sell' ? -1 : 1) * (Number(t.shares) || 0);
+        map.set(key, cur);
+      }
+      return [...map.values()].filter(p => p.shares > 1e-9).sort((a, b) => a.ticker.localeCompare(b.ticker));
+    }
+
+    function renderStudioUserDetail() {
+      const el = document.getElementById('studio-user-detail');
+      document.getElementById('studio-user-list').classList.toggle('hidden', Boolean(studioUser));
+      el.classList.toggle('hidden', !studioUser);
+      if (!studioUser) { el.innerHTML = ''; return; }
+      const back = '<button type="button" data-user-back class="fx-chip">← All users</button>';
+      const note = studioUser.msg ? `<p class="text-xs ${studioUser.tone === 'error' ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}">${escapeHtml(studioUser.msg)}</p>` : '';
+      if (!studioUser.data) { el.innerHTML = `<div class="fx-card p-5 space-y-3 text-xs">${back}${note || '<p class="fx-muted py-6 text-center">Loading account…</p>'}</div>`; return; }
+      const { profile: pr, auth, history, holdings } = studioUser.data;
+      const accounts = userAccounts(holdings);
+      const positions = studioPositions(studioUser.draft.filter(t => t.ticker), accounts);
+      const planValue = pr.plan === 'pro' ? (pr.plan_interval === 'year' ? 'pro-year' : 'pro-month') : 'free';
+      const fact = (k, v) => `<div><dt class="fx-muted">${escapeHtml(k)}</dt><dd class="font-medium text-slate-800 dark:text-slate-100 mt-0.5">${escapeHtml(v)}</dd></div>`;
+      const acctOptions = (sel) => `<option value="">—</option>${accounts.map(a => `<option value="${escapeHtml(a.id)}" ${a.id === sel ? 'selected' : ''}>${escapeHtml(a.name || a.id)}</option>`).join('')}`;
+      const cell = 'w-full px-2 py-1.5 rounded-lg bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white';
+      el.innerHTML = `<div class="space-y-4 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2">${back}${note}</div>
+        <div class="fx-card p-5 space-y-4">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div><div class="text-base font-semibold text-slate-900 dark:text-white">${escapeHtml(pr.email || '—')}</div><div class="fx-muted mt-0.5">${escapeHtml(pr.display_name || 'No display name')}</div></div>
+            <div class="flex gap-1.5">${planChip(pr)}${pr.is_admin ? '<span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider bg-sky-500/15 text-sky-700 dark:text-sky-300">Admin</span>' : ''}</div>
+          </div>
+          <dl class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            ${fact('Joined', fmtShortDate(pr.created_at))}
+            ${fact('Last sign-in', auth?.last_sign_in_at ? fmtShortDate(auth.last_sign_in_at) : '—')}
+            ${fact('Email confirmed', auth?.email_confirmed_at || pr.email_confirmed_at ? 'Yes' : 'Not yet')}
+            ${fact('Email updates', pr.marketing_opt_in ? 'Subscribed' : 'Not subscribed')}
+            ${fact('Billing', pr.subscription_status ? `Stripe · ${pr.subscription_status}${pr.cancel_at_period_end ? ' (canceling)' : ''}` : pr.plan === 'pro' ? 'Set by hand' : '—')}
+            ${fact(pr.cancel_at_period_end ? 'Ends' : 'Renews', pr.current_period_end ? fmtShortDate(pr.current_period_end) : '—')}
+          </dl>
+          <div class="flex flex-wrap items-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+            <label class="space-y-1"><span class="block fx-muted">Plan</span>
+              <select id="studio-user-plan" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white">
+                <option value="free" ${planValue === 'free' ? 'selected' : ''}>Free</option>
+                <option value="pro-month" ${planValue === 'pro-month' ? 'selected' : ''}>Pro, monthly</option>
+                <option value="pro-year" ${planValue === 'pro-year' ? 'selected' : ''}>Pro, yearly</option>
+              </select></label>
+            <button type="button" data-user-act="plan" class="fx-chip !py-2" ${studioUser.busy ? 'disabled' : ''}>Save plan</button>
+            ${pr.subscription_status ? '<span class="fx-muted">Changing the plan here does not change their Stripe billing.</span>' : ''}
+          </div>
+        </div>
+
+        <div class="fx-card p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div><h3 class="text-sm font-semibold text-slate-900 dark:text-white">Saved portfolio</h3><p class="fx-muted mt-0.5">${holdings ? `${fmtCount(positions.length)} open position${positions.length === 1 ? '' : 's'} from ${fmtCount(studioUser.draft.length)} trade${studioUser.draft.length === 1 ? '' : 's'}${holdings.savedAt ? ` · last saved ${escapeHtml(fmtShortDate(holdings.savedAt))}` : ''}` : 'Nothing saved to the cloud yet. Trades you add here become their cloud portfolio.'}</p></div>
+            <div class="flex gap-2"><button type="button" data-user-act="add" class="fx-chip">Add trade</button><button type="button" data-user-act="save" class="px-3 py-1.5 rounded-lg font-semibold bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50" ${studioUser.dirty && !studioUser.busy ? '' : 'disabled'}>Save changes</button></div>
+          </div>
+          ${positions.length ? `<div class="flex flex-wrap gap-1.5">${positions.map(p => `<span class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800/80 font-mono"><span class="font-semibold text-slate-800 dark:text-slate-100">${escapeHtml(p.ticker)}</span> ${escapeHtml(fmtNum(p.shares))}${p.account ? ` <span class="fx-muted font-sans">· ${escapeHtml(p.account)}</span>` : ''}</span>`).join('')}</div>` : ''}
+          ${studioUser.draft.length ? `<div class="overflow-x-auto"><table class="w-full min-w-[640px]"><thead><tr class="text-left fx-muted text-[11px]"><th scope="col" class="pb-2 font-medium">Symbol</th><th scope="col" class="pb-2 font-medium">Date</th><th scope="col" class="pb-2 font-medium">Action</th><th scope="col" class="pb-2 font-medium">Shares</th><th scope="col" class="pb-2 font-medium">Price</th>${accounts.length ? '<th scope="col" class="pb-2 font-medium">Account</th>' : ''}<th><span class="sr-only">Remove</span></th></tr></thead><tbody>
+            ${studioUser.draft.map((t, i) => `<tr class="border-t border-slate-100 dark:border-slate-800/80">
+              <td class="py-1.5 pr-2 w-28"><input data-tx="${i}" data-f="ticker" value="${escapeHtml(t.ticker || '')}" aria-label="Symbol" class="${cell} font-mono uppercase" /></td>
+              <td class="py-1.5 pr-2 w-36"><input data-tx="${i}" data-f="date" type="date" value="${escapeHtml(t.date || '')}" aria-label="Date" class="${cell}" /></td>
+              <td class="py-1.5 pr-2 w-24"><select data-tx="${i}" data-f="action" aria-label="Action" class="${cell}"><option ${t.action === 'Sell' ? '' : 'selected'}>Buy</option><option ${t.action === 'Sell' ? 'selected' : ''}>Sell</option></select></td>
+              <td class="py-1.5 pr-2 w-28"><input data-tx="${i}" data-f="shares" type="number" step="any" min="0" value="${escapeHtml(String(t.shares ?? ''))}" aria-label="Shares" class="${cell} font-mono" /></td>
+              <td class="py-1.5 pr-2 w-28"><input data-tx="${i}" data-f="price" type="number" step="any" min="0" value="${escapeHtml(String(t.price ?? ''))}" aria-label="Price" class="${cell} font-mono" /></td>
+              ${accounts.length ? `<td class="py-1.5 pr-2 w-48"><select data-tx="${i}" data-f="account" aria-label="Account" class="${cell}">${acctOptions(t.account)}</select></td>` : ''}
+              <td class="py-1.5 text-right"><button type="button" data-tx-remove="${i}" aria-label="Remove trade" class="px-2 py-1 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-500/10">×</button></td></tr>`).join('')}</tbody></table></div>` : ''}
+          <p class="fx-muted">Saving replaces their cloud trades and keeps their accounts and settings. Ask them to reload Folio afterwards; a save from a device that still has the old trades would put them back.</p>
+        </div>
+
+        ${history?.length ? `<div class="fx-card p-5"><h3 class="text-sm font-semibold text-slate-900 dark:text-white mb-2">Admin changes to this account</h3><ul class="space-y-1.5">${history.map(h => `<li class="flex justify-between gap-3"><span class="text-slate-700 dark:text-slate-300">${escapeHtml(({ edit_portfolio: 'Edited portfolio', set_plan: 'Changed plan', delete_user: 'Deleted account' })[h.action] || h.action)}${h.action === 'set_plan' && h.detail ? ` · ${escapeHtml(h.detail.from)} → ${escapeHtml(h.detail.to)}` : ''}${h.action === 'edit_portfolio' && h.detail ? ` · ${h.detail.trades_before} → ${h.detail.trades_after} trades` : ''}</span><span class="fx-muted whitespace-nowrap">${escapeHtml(fmtShortDate(h.created_at))}</span></li>`).join('')}</ul></div>` : ''}
+
+        <div class="fx-card p-5 space-y-3 !border-rose-500/40">
+          <div><h3 class="text-sm font-semibold text-rose-700 dark:text-rose-400">Delete account</h3><p class="fx-muted mt-0.5">Permanently removes their login, profile and saved portfolio.${pr.subscription_status && !['canceled', 'incomplete_expired'].includes(pr.subscription_status) ? ' Their Stripe subscription is canceled first, so they are not charged again.' : ''} This can't be undone.</p></div>
+          ${pr.is_admin ? '<p class="fx-muted">Admin accounts can’t be deleted here. Remove admin access in Supabase first.</p>' : `<div class="flex flex-wrap gap-2"><input id="studio-delete-confirm" type="text" autocomplete="off" placeholder="Type ${escapeHtml(pr.email || '')} to confirm" aria-label="Type the email to confirm" class="flex-1 min-w-[220px] px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
+          <button type="button" data-user-act="delete" class="px-3 py-2 rounded-xl font-semibold bg-rose-600 hover:bg-rose-500 text-white disabled:opacity-50" ${studioUser.busy ? 'disabled' : ''}>Delete account</button></div>`}
+        </div>
+      </div>`;
+    }
+
+    async function studioUserAction(act) {
+      const u = studioUser;
+      if (!u?.data || u.busy) return;
+      const done = (msg, tone = 'ok') => { if (studioUser === u) { u.busy = false; u.msg = msg; u.tone = tone; renderStudioUserDetail(); } };
+      if (act === 'add') {
+        u.draft.push({ id: Date.now(), ticker: '', date: TODAY_STR, action: 'Buy', shares: '', price: '', account: userAccounts(u.data.holdings)[0]?.id || undefined });
+        u.dirty = true; renderStudioUserDetail(); return;
+      }
+      if (act === 'save') {
+        if (!window.confirm(`Replace ${u.data.profile.email}'s saved trades with these ${u.draft.length}?`)) return;
+        u.busy = true; renderStudioUserDetail();
+        try {
+          const out = await adminCall('save_portfolio', { userId: u.id, transactions: u.draft.map(t => ({ ...t, ticker: String(t.ticker || '').toUpperCase().trim() })) });
+          u.data.holdings = out.holdings; u.draft = userTrades(out.holdings).map(t => ({ ...t })); u.dirty = false;
+          const fresh = await adminCall('get', { userId: u.id }).catch(() => null);
+          if (fresh) u.data.history = fresh.history;
+          done('Portfolio saved.');
+        } catch (err) { done(err.message, 'error'); }
+        return;
+      }
+      if (act === 'plan') {
+        const [plan, interval] = document.getElementById('studio-user-plan').value.split('-');
+        u.busy = true; renderStudioUserDetail();
+        try {
+          const out = await adminCall('set_plan', { userId: u.id, plan, interval });
+          const fresh = await adminCall('get', { userId: u.id });
+          u.data = fresh; u.draft = u.dirty ? u.draft : userTrades(fresh.holdings).map(t => ({ ...t }));
+          studioUsers.list = null; // refresh the list's plan chips next time
+          done(out.warning || `Plan set to ${plan === 'pro' ? `Pro (${interval === 'year' ? 'yearly' : 'monthly'})` : 'Free'}.`, out.warning ? 'error' : 'ok');
+        } catch (err) { done(err.message, 'error'); }
+        return;
+      }
+      if (act === 'delete') {
+        const confirmEmail = document.getElementById('studio-delete-confirm').value.trim();
+        if (confirmEmail.toLowerCase() !== String(u.data.profile.email || '').toLowerCase()) return done('Type their email exactly to confirm.', 'error');
+        if (!window.confirm(`Delete ${u.data.profile.email} for good?`)) return;
+        u.busy = true; renderStudioUserDetail();
+        try {
+          const out = await adminCall('delete_user', { userId: u.id, confirmEmail });
+          studioUser = null; studioUsers.list = null; studioData = null;
+          window.showToast(`Account deleted${out.subscriptionCanceled ? ' and their subscription canceled' : ''}.`);
+          renderStudio();
+        } catch (err) { done(err.message, 'error'); }
+      }
+    }
+
+    async function exportSubscribers() {
+      try {
+        const { subscribers } = await adminCall('subscribers');
+        const cell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+        const csv = ['email,name,subscribed_at', ...subscribers.map(r => [r.email, r.display_name, r.marketing_opt_in_at].map(cell).join(','))].join('\n');
+        const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+        const a = Object.assign(document.createElement('a'), { href: url, download: `folio-subscribers-${TODAY_STR}.csv` });
+        document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+        window.showToast(`Downloaded ${subscribers.length} subscriber${subscribers.length === 1 ? '' : 's'}.`);
+      } catch (err) { window.showToast(err.message, 'error'); }
     }
 
     window.updateAuthUI = function updateAuthUI(user) {

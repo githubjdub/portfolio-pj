@@ -1,0 +1,176 @@
+// Supabase Edge Function: admin
+// Account tools for Folio admins (profiles.is_admin = true): find users, look at and fix their saved
+// portfolio, change their plan, export newsletter subscribers, and delete accounts.
+// Every change is written to public.admin_actions.
+//
+// Deploy: supabase functions deploy admin
+// Uses SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY (provided) and STRIPE_SECRET_KEY (already set).
+//
+// Request: POST { action, ... } with Authorization: Bearer <an admin's access token>
+//   list            { q?: string, page?: number }
+//   get             { userId }
+//   save_portfolio  { userId, transactions: Transaction[] }
+//   set_plan        { userId, plan: 'free' | 'pro', interval?: 'month' | 'year' }
+//   delete_user     { userId, confirmEmail }
+//   subscribers     {}
+
+import { json, CORS_HEADERS, signedInUser, db, stripeClient, Stripe } from '../_shared/server.ts';
+
+const PAGE_SIZE = 25;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ACTIVE_SUBSCRIPTION = new Set(['active', 'trialing', 'past_due', 'unpaid', 'incomplete']);
+const LIST_FIELDS = 'id,email,display_name,plan,plan_interval,subscription_status,marketing_opt_in,is_admin,created_at';
+
+type Json = Record<string, unknown>;
+
+async function rows(path: string, init: RequestInit = {}): Promise<Json[]> {
+  const res = await db(path, init);
+  if (!res.ok) throw new Error(`${path.split('?')[0]}: ${res.status} ${await res.text()}`);
+  const text = await res.text();
+  return text ? JSON.parse(text) : [];
+}
+
+function authAdmin(path: string, init: RequestInit = {}): Promise<Response> {
+  const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
+  return fetch(`${Deno.env.get('SUPABASE_URL')}/auth/v1/admin/${path}`, {
+    ...init, headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', ...(init.headers || {}) },
+  });
+}
+
+async function logAction(adminId: string, target: Json, action: string, detail: Json = {}) {
+  await rows('admin_actions', { method: 'POST', body: JSON.stringify({ admin_id: adminId, target_user_id: target.id ?? null, target_email: target.email ?? null, action, detail }) });
+}
+
+// Checks and tidies trades an admin edited, keeping any other fields the app stores on them.
+function cleanTransactions(input: unknown): Json[] | string {
+  if (!Array.isArray(input)) return 'Transactions must be a list.';
+  if (input.length > 5000) return 'Too many transactions.';
+  const out: Json[] = [];
+  for (const [i, raw] of input.entries()) {
+    if (!raw || typeof raw !== 'object') return `Row ${i + 1} is not a trade.`;
+    const t = raw as Json;
+    const ticker = String(t.ticker ?? '').trim().toUpperCase();
+    const shares = Number(t.shares), price = Number(t.price ?? 0), date = String(t.date ?? '');
+    if (!/^[A-Z0-9.\-^=]{1,15}$/.test(ticker)) return `Row ${i + 1}: "${ticker || 'blank'}" is not a valid symbol.`;
+    if (t.action !== 'Buy' && t.action !== 'Sell') return `Row ${i + 1}: action must be Buy or Sell.`;
+    if (!Number.isFinite(shares) || shares <= 0) return `Row ${i + 1}: shares must be more than zero.`;
+    if (!Number.isFinite(price) || price < 0) return `Row ${i + 1}: price can't be negative.`;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return `Row ${i + 1}: date must look like 2025-01-31.`;
+    out.push({ ...t, ticker, action: t.action, shares, price, date });
+  }
+  return out;
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS_HEADERS });
+  if (req.method !== 'POST') return json({ error: 'Use POST.' }, 405);
+  if (!Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) return json({ error: 'Admin tools are not set up on the server.' }, 503);
+
+  const me = await signedInUser(req);
+  if (!me) return json({ error: 'Sign in first.' }, 401);
+  try {
+    const [mine] = await rows(`profiles?id=eq.${me.id}&select=is_admin`);
+    if (mine?.is_admin !== true) return json({ error: 'Not allowed.' }, 403);
+
+    const body = await req.json().catch(() => ({})) as Json;
+    const action = String(body.action || '');
+    const userId = String(body.userId || '');
+    if (['get', 'save_portfolio', 'set_plan', 'delete_user'].includes(action) && !UUID.test(userId)) return json({ error: 'Pick a user first.' }, 400);
+
+    if (action === 'list') {
+      const q = String(body.q || '').trim().replace(/[%*,()]/g, '').slice(0, 80);
+      const page = Math.max(0, Math.min(1000, Number(body.page) || 0));
+      const filter = q ? `&or=(email.ilike.*${encodeURIComponent(q)}*,display_name.ilike.*${encodeURIComponent(q)}*)` : '';
+      const res = await db(`profiles?select=${LIST_FIELDS}${filter}&order=created_at.desc&limit=${PAGE_SIZE}&offset=${page * PAGE_SIZE}`, { headers: { Prefer: 'count=exact' } });
+      if (!res.ok) throw new Error(`list: ${res.status} ${await res.text()}`);
+      const users = await res.json();
+      const total = Number(res.headers.get('content-range')?.split('/')[1]) || users.length;
+      const sub = await db('profiles?marketing_opt_in=is.true&select=id', { method: 'HEAD', headers: { Prefer: 'count=exact' } });
+      const subscribers = Number(sub.headers.get('content-range')?.split('/')[1]) || 0;
+      const ids = users.map((u: Json) => u.id).join(',');
+      const saved = ids ? await rows(`portfolios?user_id=in.(${ids})&select=user_id`) : [];
+      const hasPortfolio = new Set(saved.map(r => r.user_id));
+      return json({ users: users.map((u: Json) => ({ ...u, has_portfolio: hasPortfolio.has(u.id) })), total, page, pageSize: PAGE_SIZE, subscribers });
+    }
+
+    if (action === 'get') {
+      const [profile] = await rows(`profiles?id=eq.${userId}&select=*`);
+      if (!profile) return json({ error: 'That account no longer exists.' }, 404);
+      const [portfolio] = await rows(`portfolios?user_id=eq.${userId}&select=holdings`);
+      const authRes = await authAdmin(`users/${userId}`);
+      const authUser = authRes.ok ? await authRes.json() : null;
+      const history = await rows(`admin_actions?target_user_id=eq.${userId}&select=action,detail,created_at&order=created_at.desc&limit=10`);
+      return json({
+        profile, holdings: portfolio?.holdings ?? null, history,
+        auth: authUser ? { last_sign_in_at: authUser.last_sign_in_at ?? null, email_confirmed_at: authUser.email_confirmed_at ?? null, provider: authUser.app_metadata?.provider ?? 'email' } : null,
+      });
+    }
+
+    if (action === 'save_portfolio') {
+      const tx = cleanTransactions(body.transactions);
+      if (typeof tx === 'string') return json({ error: tx }, 400);
+      const [profile] = await rows(`profiles?id=eq.${userId}&select=id,email`);
+      if (!profile) return json({ error: 'That account no longer exists.' }, 404);
+      const [existing] = await rows(`portfolios?user_id=eq.${userId}&select=holdings`);
+      const old = existing?.holdings;
+      // Keep accounts, settings and everything else the user saved; only the trades change.
+      const holdings = old && typeof old === 'object' && !Array.isArray(old)
+        ? { ...(old as Json), transactions: tx, savedAt: new Date().toISOString() }
+        : { version: 3, transactions: tx, savedAt: new Date().toISOString() };
+      const before = Array.isArray(old) ? old.length : Array.isArray((old as Json)?.transactions) ? ((old as Json).transactions as unknown[]).length : 0;
+      if (existing) await rows(`portfolios?user_id=eq.${userId}`, { method: 'PATCH', body: JSON.stringify({ holdings }) });
+      else await rows('portfolios', { method: 'POST', body: JSON.stringify({ user_id: userId, holdings }) });
+      await logAction(me.id, profile, 'edit_portfolio', { trades_before: before, trades_after: tx.length });
+      return json({ ok: true, holdings });
+    }
+
+    if (action === 'set_plan') {
+      const plan = body.plan === 'pro' ? 'pro' : 'free';
+      const interval = plan === 'pro' ? (body.interval === 'year' ? 'year' : 'month') : null;
+      const [profile] = await rows(`profiles?id=eq.${userId}&select=id,email,plan,subscription_status`);
+      if (!profile) return json({ error: 'That account no longer exists.' }, 404);
+      await rows(`profiles?id=eq.${userId}`, { method: 'PATCH', body: JSON.stringify({ plan, plan_interval: interval }) });
+      await logAction(me.id, profile, 'set_plan', { from: profile.plan, to: plan, interval });
+      // A plan set by hand doesn't touch Stripe; say so if they're still paying.
+      const paying = ACTIVE_SUBSCRIPTION.has(String(profile.subscription_status || ''));
+      return json({ ok: true, warning: paying && plan === 'free' ? 'They still have an active Stripe subscription. Cancel it in Stripe or it will turn Pro back on at the next renewal.' : null });
+    }
+
+    if (action === 'delete_user') {
+      if (userId === me.id) return json({ error: "You can't delete your own account here." }, 400);
+      const [profile] = await rows(`profiles?id=eq.${userId}&select=id,email,is_admin,stripe_subscription_id,subscription_status`);
+      if (!profile) return json({ error: 'That account no longer exists.' }, 404);
+      if (profile.is_admin) return json({ error: 'Remove their admin access before deleting this account.' }, 400);
+      if (String(body.confirmEmail || '').trim().toLowerCase() !== String(profile.email || '').toLowerCase()) {
+        return json({ error: 'Type their email exactly to confirm.' }, 400);
+      }
+      // Stop billing first, so a deleted account is never charged again.
+      let canceled = false;
+      if (profile.stripe_subscription_id && ACTIVE_SUBSCRIPTION.has(String(profile.subscription_status || ''))) {
+        if (!Deno.env.get('STRIPE_SECRET_KEY')) return json({ error: 'They have an active subscription and Stripe is not set up here. Cancel it in Stripe first.' }, 409);
+        await stripeClient().subscriptions.cancel(String(profile.stripe_subscription_id));
+        canceled = true;
+      }
+      await rows(`portfolios?user_id=eq.${userId}`, { method: 'DELETE' });
+      const del = await authAdmin(`users/${userId}`, { method: 'DELETE' });
+      if (!del.ok) throw new Error(`delete user: ${del.status} ${await del.text()}`);
+      await logAction(me.id, profile, 'delete_user', { subscription_canceled: canceled });
+      return json({ ok: true, subscriptionCanceled: canceled });
+    }
+
+    if (action === 'subscribers') {
+      const list = await rows('profiles?marketing_opt_in=is.true&select=email,display_name,marketing_opt_in_at&order=marketing_opt_in_at.desc');
+      await logAction(me.id, { id: me.id, email: me.email }, 'export_subscribers', { count: list.length });
+      return json({ subscribers: list });
+    }
+
+    return json({ error: 'Unknown action.' }, 400);
+  } catch (err) {
+    if (err instanceof Stripe.errors.StripeError) {
+      console.error('Stripe error', err.type, err.message);
+      return json({ error: `Stripe: ${err.message}` }, 502);
+    }
+    console.error('admin failed', err);
+    return json({ error: 'Something went wrong on the server. Check the function logs.' }, 500);
+  }
+});
