@@ -229,21 +229,20 @@
         : (typeof window.getTrackedTickers === 'function' ? window.getTrackedTickers() : ['MRP', 'SIRI', 'DELL', 'MOS', 'GBX', 'EG']);
 
       try {
-        let authHeader = `Bearer ${SUPABASE_KEY}`;
+        const headers = {
+          'Content-Type': 'application/json',
+          'apikey': SUPABASE_KEY
+        };
         if (supabaseClient) {
           const { data } = await supabaseClient.auth.getSession().catch(() => ({ data: null }));
           if (data && data.session && data.session.access_token) {
-            authHeader = `Bearer ${data.session.access_token}`;
+            headers['Authorization'] = `Bearer ${data.session.access_token}`;
           }
         }
 
         const res = await fetch(STOCK_QUOTES_FUNCTION_URL, {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'apikey': SUPABASE_KEY,
-            'Authorization': authHeader
-          },
+          headers,
           body: JSON.stringify({ tickers: list })
         });
 
@@ -2174,6 +2173,13 @@
       const sign = signed && val > 0 ? '+' : '';
       return `${sign}${val.toFixed(2)}%`;
     };
+    const escapeHtml = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;'
+    }[c]));
 
     // =========================================================================
     // 2. REFERENCE MARKET DATA & INITIAL 10 TRANSACTIONS (MATCHES FOLIO SHOTS)
@@ -2935,11 +2941,11 @@
             <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
               <td class="py-3.5 px-4">
                 <div class="flex items-center gap-2">
-                  <span class="font-bold text-sm text-slate-900 dark:text-white">${h.ticker}</span>
+                  <span class="font-bold text-sm text-slate-900 dark:text-white">${escapeHtml(h.ticker)}</span>
                   ${badgeHtml}
                 </div>
-                <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${h.name}</div>
-                <div class="text-[10px] text-slate-400">${h.sector}</div>
+                <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${escapeHtml(h.name)}</div>
+                <div class="text-[10px] text-slate-400">${escapeHtml(h.sector)}</div>
               </td>
               <td class="py-3.5 px-4">
                 <div class="font-mono font-semibold text-slate-900 dark:text-white">${h.weight.toFixed(2)}%</div>
@@ -3107,9 +3113,9 @@
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <div class="text-xs font-bold text-slate-900 dark:text-white">
-                    ${tx.ticker || 'NEW'} &middot; <span class="${actionCls}">${tx.action}</span> &middot; ${fmtNum(tx.shares)} shares
+                    ${escapeHtml(tx.ticker || 'NEW')} &middot; <span class="${actionCls}">${escapeHtml(tx.action)}</span> &middot; ${fmtNum(tx.shares)} shares
                   </div>
-                  <div class="text-[11px] text-slate-400 font-mono">${tx.date || 'Choose date'} &middot; ${fmtUSD(px)}/sh &middot; ${fmtUSD(val)} trade value</div>
+                  <div class="text-[11px] text-slate-400 font-mono">${escapeHtml(tx.date || 'Choose date')} &middot; ${fmtUSD(px)}/sh &middot; ${fmtUSD(val)} trade value</div>
                 </div>
                 <div class="flex items-center gap-3 text-xs">
                   <button type="button" onclick="window.toggleTxCollapse(${tx.id})" class="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">
@@ -3122,11 +3128,11 @@
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
                   <div>
                     <label class="block text-[10px] uppercase tracking-wider text-slate-400 mb-1">Ticker</label>
-                    <input type="text" value="${tx.ticker}" onchange="window.updateTxField(${tx.id}, 'ticker', this.value.toUpperCase())" class="w-full px-3 py-1.5 rounded-lg font-mono uppercase bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
+                    <input type="text" value="${escapeHtml(tx.ticker)}" onchange="window.updateTxField(${tx.id}, 'ticker', this.value.toUpperCase())" class="w-full px-3 py-1.5 rounded-lg font-mono uppercase bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
                   </div>
                   <div>
                     <label class="block text-[10px] uppercase tracking-wider text-slate-400 mb-1">Trade date</label>
-                    <input type="date" value="${tx.date}" onchange="window.updateTxField(${tx.id}, 'date', this.value)" class="w-full px-3 py-1.5 rounded-lg font-mono bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
+                    <input type="date" value="${escapeHtml(tx.date)}" onchange="window.updateTxField(${tx.id}, 'date', this.value)" class="w-full px-3 py-1.5 rounded-lg font-mono bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
                   </div>
                   <div>
                     <label class="block text-[10px] uppercase tracking-wider text-slate-400 mb-1">Action</label>
@@ -3301,8 +3307,8 @@
                 <div class="space-y-1">
                   <div class="flex items-center gap-2">
                     <span class="w-2 h-2 rounded-full" style="background:${color}"></span>
-                    <span class="font-bold text-slate-900 dark:text-white">${h.ticker}</span>
-                    <span class="text-[11px] text-slate-400">${h.name}</span>
+                    <span class="font-bold text-slate-900 dark:text-white">${escapeHtml(h.ticker)}</span>
+                    <span class="text-[11px] text-slate-400">${escapeHtml(h.name)}</span>
                   </div>
                   <select onchange="window.updateCustomSector('${h.ticker}', this.value)" class="px-2 py-1 rounded-lg text-[11px] bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200">
                     ${opts}
@@ -4910,8 +4916,10 @@
     window.updateTxField = function updateTxField(id, field, val) {
       const tx = state.transactions.find(t => t.id === id);
       if (!tx) return;
-      tx[field] = val;
-      if (field === 'ticker' && val) state.selectedTickers.add(val.toUpperCase());
+      tx[field] = field === 'ticker'
+        ? String(val || '').toUpperCase().replace(/[^A-Z0-9.\-]/g, '')
+        : val;
+      if (field === 'ticker' && tx.ticker) state.selectedTickers.add(tx.ticker);
       window.markPortfolioUnsaved();
       updateAll();
     };
@@ -5007,10 +5015,6 @@
           await fetchLiveStockPrices(window.getTrackedTickers(), { silent: false });
         } finally {
           icon.classList.remove('animate-spin');
-          const now = new Date();
-          document.getElementById('last-refreshed-label').textContent =
-            `Synced ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
-          updateAll();
         }
       });
 
@@ -5588,9 +5592,9 @@
       document.getElementById('import-preview-count').textContent = `${pendingImportTrades.length} valid trade(s) detected`;
       document.getElementById('import-preview-body').innerHTML = pendingImportTrades.map(t => `
         <tr>
-          <td class="py-1.5 px-3 font-bold">${t.ticker}</td>
-          <td class="py-1.5 px-3">${t.date}</td>
-          <td class="py-1.5 px-3 ${t.action === 'Buy' ? 'text-emerald-500' : 'text-rose-500'}">${t.action}</td>
+          <td class="py-1.5 px-3 font-bold">${escapeHtml(t.ticker)}</td>
+          <td class="py-1.5 px-3">${escapeHtml(t.date)}</td>
+          <td class="py-1.5 px-3 ${t.action === 'Buy' ? 'text-emerald-500' : 'text-rose-500'}">${escapeHtml(t.action)}</td>
           <td class="py-1.5 px-3">${fmtNum(t.shares)}</td>
           <td class="py-1.5 px-3">${fmtUSD(t.price)}</td>
         </tr>
@@ -5608,7 +5612,7 @@
 
       const top = [...pData.selectedOpen].sort((a, b) => b.weight - a.weight).slice(0, 6);
       document.getElementById('share-card-top-holdings').innerHTML = top.map(h =>
-        `<span class="px-2 py-0.5 rounded-md bg-white/10 text-slate-200">${h.ticker} ${h.weight.toFixed(1)}%</span>`
+        `<span class="px-2 py-0.5 rounded-md bg-white/10 text-slate-200">${escapeHtml(h.ticker)} ${h.weight.toFixed(1)}%</span>`
       ).join('');
     }
 

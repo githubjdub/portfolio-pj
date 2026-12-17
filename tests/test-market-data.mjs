@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
+import { stripTypeScriptTypes } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import {
   createMarketDataService,
@@ -318,4 +319,16 @@ test('index.html inline scripts parse cleanly and reference valid DOM IDs', asyn
   const templateIds = new Set([...scriptPart.matchAll(/\bid=['"]([^'"\$]+)['"]/g)].map(m => m[1]));
   const missing = jsIds.filter(id => !htmlIds.has(id) && !templateIds.has(id));
   assert.deepEqual(missing, []);
+});
+
+test('Supabase Edge Functions parse cleanly without TypeScript syntax errors', async () => {
+  const edgeFiles = [
+    path.join(ROOT_DIR, 'supabase/functions/stock-quotes/index.ts'),
+    path.join(ROOT_DIR, 'supabase/functions/market-data/index.ts')
+  ];
+  for (const file of edgeFiles) {
+    const source = await fs.readFile(file, 'utf8');
+    const stripped = stripTypeScriptTypes(source, { mode: 'strip' });
+    assert.ok(stripped.length > 0, `Expected non-empty output for ${file}`);
+  }
 });

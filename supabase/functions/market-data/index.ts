@@ -177,7 +177,16 @@ async function fetchYahooChart(symbol: string, range = '1y', interval = '1d', in
     const quote = result.indicators?.quote?.[0] || {};
     const adjclose = result.indicators?.adjclose?.[0]?.adjclose || [];
 
-    const bars = [];
+    const bars: Array<{
+      date: string;
+      ts: number;
+      open: number;
+      high: number;
+      low: number;
+      close: number;
+      adjClose: number;
+      volume: number;
+    }> = [];
     for (let i = 0; i < timestamps.length; i++) {
       const close = quote.close?.[i];
       if (!Number.isFinite(close)) continue;
@@ -238,7 +247,7 @@ async function fetchYahooChart(symbol: string, range = '1y', interval = '1d', in
         exchange: meta.fullExchangeName || meta.exchangeName || extraMeta?.exchange || null,
         instrumentType: meta.instrumentType || extraMeta?.type || 'EQUITY',
         annualDiv: ttmDiv > 0 ? Number(ttmDiv.toFixed(4)) : null,
-        divYield: (ttmDiv > 0 && price > 0) ? Number((ttmDiv / price).toFixed(6)) : null,
+        divYield: (ttmDiv > 0 && price !== null && price > 0) ? Number((ttmDiv / price).toFixed(6)) : null,
         dayHigh: meta.regularMarketDayHigh ?? null,
         dayLow: meta.regularMarketDayLow ?? null,
         fiftyTwoWeekHigh: meta.fiftyTwoWeekHigh ?? null,
@@ -450,3 +459,5 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ error: err?.message || 'Internal Server Error' }, 500);
   }
 });
+
+export {};

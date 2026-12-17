@@ -1,0 +1,12 @@
+# Local Supabase CLI state & build output
+supabase/.temp/
+
+# Dependencies & environment secrets
+node_modules/
+.env
+.env.*
+!.env.example
+
+# OS / editor artifacts
+.DS_Store
+*.log
