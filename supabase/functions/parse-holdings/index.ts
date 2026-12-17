@@ -1,10 +1,13 @@
 // Supabase Edge Function: parse-holdings
 // Reads a brokerage screenshot (positions or trade history) with Claude and returns the rows as JSON.
-// Only signed-in Folio users can call it, so the public anon key can't be used to run up the bill.
+// Only signed-in users on the Pro plan can call it (public.profiles.plan = 'pro'), and each
+// person gets DAILY_LIMIT reads a day, so the public anon key can't be used to run up the bill.
 //
-// 1. Link project:   supabase link --project-ref ngfirkcsgpitfgfimitj
-// 2. Store secret:   supabase secrets set ANTHROPIC_API_KEY="sk-ant-..."
-// 3. Deploy:         supabase functions deploy parse-holdings
+// 1. Run the migration in supabase/migrations (creates profiles and screenshot_imports).
+// 2. Link project:   supabase link --project-ref ngfirkcsgpitfgfimitj
+// 3. Store secret:   supabase secrets set ANTHROPIC_API_KEY="sk-ant-..."
+// 4. Deploy:         supabase functions deploy parse-holdings
+// SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase automatically.
 //
 // Request:  POST { image: "<base64, no data: prefix>", mediaType: "image/jpeg" | "image/png" | "image/webp" | "image/gif" }
 //           Authorization: Bearer <the signed-in user's access token>
@@ -21,6 +24,7 @@ const CORS_HEADERS: Record<string, string> = {
 };
 const MEDIA_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'] as const;
 const MAX_BASE64_CHARS = 7_000_000; // ~5 MB image; the browser downsizes before sending
+const DAILY_LIMIT = 50; // screenshot reads per person per rolling 24 hours
 
 const Row = z.object({
   ticker: z.string().describe('Exchange ticker in upper case, e.g. AAPL or BRK.B. Empty string if none is visible.'),
@@ -47,23 +51,56 @@ function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } });
 }
 
-// Confirms the caller is a signed-in user of this project (the anon key alone is not enough).
-async function isSignedIn(req: Request): Promise<boolean> {
+// Returns the signed-in user's id, or null (the anon key alone is not enough).
+async function signedInUserId(req: Request): Promise<string | null> {
   const auth = req.headers.get('Authorization') || '';
   const url = Deno.env.get('SUPABASE_URL');
   const anon = Deno.env.get('SUPABASE_ANON_KEY');
-  if (!auth.startsWith('Bearer ') || !url || !anon) return false;
+  if (!auth.startsWith('Bearer ') || !url || !anon) return null;
   const res = await fetch(`${url}/auth/v1/user`, { headers: { Authorization: auth, apikey: anon } });
-  if (!res.ok) return false;
+  if (!res.ok) return null;
   const user = await res.json().catch(() => null);
-  return Boolean(user?.id);
+  return typeof user?.id === 'string' ? user.id : null;
+}
+
+// Database calls run with the service role so users can't change their plan or their usage count.
+function db(path: string, init: RequestInit = {}): Promise<Response> {
+  const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
+  return fetch(`${Deno.env.get('SUPABASE_URL')}/rest/v1/${path}`, {
+    ...init,
+    headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', ...(init.headers || {}) },
+  });
+}
+
+async function planOf(userId: string): Promise<string | null> {
+  const res = await db(`profiles?id=eq.${userId}&select=plan`);
+  if (!res.ok) return null;
+  const rows = await res.json().catch(() => []);
+  return rows?.[0]?.plan ?? 'free';
+}
+
+async function readsInLastDay(userId: string): Promise<number | null> {
+  const since = new Date(Date.now() - 86_400_000).toISOString();
+  const res = await db(`screenshot_imports?user_id=eq.${userId}&created_at=gte.${since}&select=id`, {
+    method: 'HEAD', headers: { Prefer: 'count=exact' },
+  });
+  const total = Number(res.headers.get('content-range')?.split('/')[1]);
+  return res.ok && Number.isFinite(total) ? total : null;
 }
 
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS_HEADERS });
   if (req.method !== 'POST') return json({ error: 'Use POST.' }, 405);
   if (!Deno.env.get('ANTHROPIC_API_KEY')) return json({ error: 'Screenshot reading is not set up on the server yet.' }, 503);
-  if (!(await isSignedIn(req))) return json({ error: 'Sign in to import from a screenshot.' }, 401);
+  if (!Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) return json({ error: 'Screenshot reading is not set up on the server yet.' }, 503);
+  const userId = await signedInUserId(req);
+  if (!userId) return json({ error: 'Sign in to import from a screenshot.', code: 'sign_in' }, 401);
+  const plan = await planOf(userId);
+  if (plan === null) return json({ error: 'Could not check your plan. Try again.' }, 503);
+  if (plan !== 'pro') return json({ error: 'Screenshot import is part of Folio Pro.', code: 'pro_required' }, 403);
+  const used = await readsInLastDay(userId);
+  if (used === null) return json({ error: 'Could not check your usage. Try again.' }, 503);
+  if (used >= DAILY_LIMIT) return json({ error: `You've used all ${DAILY_LIMIT} screenshot reads for today. Try again tomorrow.`, code: 'daily_limit' }, 429);
 
   const body = await req.json().catch(() => null);
   const image = typeof body?.image === 'string' ? body.image : '';
@@ -91,7 +128,10 @@ Deno.serve(async (req: Request) => {
     if (response.stop_reason === 'refusal') return json({ error: 'This image could not be read.' }, 422);
     const parsed = response.parsed_output;
     if (!parsed) return json({ error: 'Could not read any holdings from that image.' }, 422);
-    return json(parsed);
+    // Count the read toward today's limit; a failed insert shouldn't cost the user their result.
+    await db('screenshot_imports', { method: 'POST', body: JSON.stringify({ user_id: userId, rows_found: parsed.rows.length }) })
+      .catch(err => console.error('usage insert failed', err));
+    return json({ ...parsed, usedToday: used + 1, dailyLimit: DAILY_LIMIT });
   } catch (err) {
     if (err instanceof Anthropic.RateLimitError) return json({ error: 'Busy right now. Try again in a minute.' }, 429);
     if (err instanceof Anthropic.APIError) {
