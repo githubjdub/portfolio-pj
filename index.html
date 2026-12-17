@@ -993,8 +993,8 @@
           <dd id="kpi-holdings-sub" class="text-[11px] mt-1 fx-muted"></dd>
         </div>
         <div class="p-3.5 sm:p-4 bg-white dark:bg-folio-darkCard">
-          <dt class="text-xs fx-muted">Biggest holding</dt>
-          <dd id="kpi-largest" class="text-lg sm:text-xl font-bold font-mono tracking-tight text-slate-900 dark:text-white mt-1">—</dd>
+          <dt class="text-xs fx-muted">Top 5 weight</dt>
+          <dd id="kpi-largest" class="flex items-center gap-2 text-lg sm:text-xl font-bold font-mono tracking-tight text-slate-900 dark:text-white mt-1">—</dd>
           <dd id="kpi-largest-sub" class="text-[11px] mt-1 fx-muted"></dd>
         </div>
       </dl>
@@ -1160,19 +1160,50 @@
     </section>
 
     <section id="panel-top-holdings" class="tab-panel space-y-4">
+      <!-- Holdings map + this quarter's activity -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+        <div class="fx-card p-3 sm:p-4 lg:col-span-8 xl:col-span-9 min-w-0 flex flex-col">
+          <div class="flex flex-wrap items-baseline justify-between gap-2 px-1 pb-3">
+            <h2 class="text-sm font-bold text-slate-900 dark:text-white">Top holdings</h2>
+            <p class="text-[11px] fx-muted">Tile size = share of portfolio &middot; color = gain or loss since you bought</p>
+          </div>
+          <div id="ov-treemap" role="img" aria-label="Holdings map" class="relative w-full flex-1 min-h-[300px] sm:min-h-[380px] lg:min-h-[420px] rounded-xl overflow-hidden"></div>
+        </div>
+        <aside class="fx-card p-4 sm:p-5 lg:col-span-4 xl:col-span-3 min-w-0">
+          <div class="flex items-baseline justify-between">
+            <h3 class="text-sm font-bold text-slate-900 dark:text-white">This quarter</h3>
+            <span id="ov-activity-quarter" class="text-[11px] font-mono fx-muted"></span>
+          </div>
+          <div id="ov-holdings" class="mt-2 divide-y divide-slate-100 dark:divide-slate-800/80"></div>
+        </aside>
+      </div>
+
+      <!-- Sector allocation: current mix + quarterly history -->
+      <div class="space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-base font-bold tracking-tight text-slate-900 dark:text-white">Sector allocation</h2>
+          <button type="button" onclick="window.switchTab('structure')" class="text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">Full breakdown &rarr;</button>
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div class="fx-card p-4 sm:p-5 lg:col-span-4 min-w-0">
+            <div class="flex items-center justify-between pb-2 text-[11px] fx-muted border-b border-slate-100 dark:border-slate-800">
+              <span id="ov-sectors-quarter" class="font-semibold text-slate-700 dark:text-slate-200"></span>
+              <span class="flex gap-6"><span>Weight</span><span class="w-10 text-right">Change</span></span>
+            </div>
+            <div id="ov-sectors" class="divide-y divide-slate-100 dark:divide-slate-800/70"></div>
+            <p class="pt-3 text-[11px] fx-muted">Change in percentage points since the end of last quarter.</p>
+          </div>
+          <div class="fx-card p-4 sm:p-5 lg:col-span-8 min-w-0">
+            <div id="ov-sector-stacked" class="w-full h-[260px] sm:h-[320px] relative"></div>
+          </div>
+        </div>
+      </div>
+
       <div class="grid lg:grid-cols-3 gap-4 items-start">
-        <div class="fx-card p-4 sm:p-5 lg:col-span-3">
+        <div class="fx-card p-4 sm:p-5 lg:col-span-2">
           <h2 class="text-sm font-bold text-slate-900 dark:text-white">In plain English</h2>
           <p id="ov-story" class="mt-2 text-sm leading-relaxed text-slate-700 dark:text-slate-200 max-w-3xl"></p>
           <ul id="ov-notes" class="mt-3 space-y-2 text-xs"></ul>
-        </div>
-        <div class="fx-card p-4 sm:p-5 min-w-0">
-          <h3 class="text-sm font-bold text-slate-900 dark:text-white">What you own</h3>
-          <div id="ov-holdings" class="mt-3 space-y-3"></div>
-        </div>
-        <div class="fx-card p-4 sm:p-5 min-w-0">
-          <h3 class="text-sm font-bold text-slate-900 dark:text-white">Kinds of business</h3>
-          <div id="ov-sectors" class="mt-3 space-y-3"></div>
         </div>
         <div class="fx-card p-4 sm:p-5 min-w-0">
           <div class="flex items-center justify-between gap-2">
@@ -1193,10 +1224,6 @@
             <label for="th-quarter-select" class="sr-only">Show holdings as of</label>
             <select id="th-quarter-select" class="fx-input !w-auto"></select>
             <button id="btn-export-holdings-csv" type="button" class="fx-chip">Download CSV</button>
-            <div class="inline-flex rounded-xl border border-slate-200 dark:border-slate-700 p-0.5 bg-slate-100/70 dark:bg-folio-darkSurface text-xs">
-              <button id="btn-th-view-table" type="button" class="px-3 py-1.5 rounded-lg font-semibold bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm transition-all">Table</button>
-              <button id="btn-th-view-treemap" type="button" class="px-3 py-1.5 rounded-lg font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all">Map</button>
-            </div>
           </div>
         </div>
 
@@ -1217,11 +1244,6 @@
             </thead>
             <tbody id="th-table-body" class="divide-y divide-slate-100 dark:divide-slate-800/80"></tbody>
           </table>
-        </div>
-
-        <div id="th-treemap-wrapper" class="hidden space-y-2">
-          <div id="chart-th-treemap" class="w-full h-[380px] rounded-xl bg-slate-950/40 border border-slate-200/70 dark:border-slate-800 relative overflow-hidden"></div>
-          <div class="text-[11px] fx-muted">Bigger tiles are bigger holdings. Green has gained since you bought it and red has lost.</div>
         </div>
       </div>
 
@@ -1694,9 +1716,9 @@
                 <option value="5">Q1 2026</option>
                 <option value="4">Q4 2025</option>
               </select>
-              <div class="flex items-center gap-5 text-[11px] font-medium text-slate-400">
+              <div class="flex items-center gap-6 text-[11px] font-medium text-slate-400">
                 <span>Weight</span>
-                <span>Change</span>
+                <span class="w-10 text-right">Change</span>
               </div>
             </div>
             <div id="struct-sector-list" class="divide-y divide-slate-100 dark:divide-slate-800/70"></div>
@@ -1705,7 +1727,7 @@
         </div>
 
         <div class="lg:col-span-8 inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4 sm:p-5 flex flex-col justify-between">
-          <div id="chart-sector-stacked" class="w-full h-[330px] relative"></div>
+          <div id="chart-sector-stacked" class="w-full h-[280px] sm:h-[330px] relative"></div>
           <div class="text-[11px] text-slate-400 pt-2">Quarterly weights &middot; Click any bar to inspect that quarter's snapshot &middot; Cash excluded</div>
         </div>
       </div>
@@ -3189,17 +3211,18 @@
       'Healthcare', 'Consumer Defensive', 'Energy', 'Funds / ETFs'
     ];
 
+    // Muted, clearly distinct hues so stacked bars read at a glance in light and dark mode.
     const SECTOR_COLORS = {
-      'Real Estate':            '#935383',
-      'Communication Services': '#346d7e',
-      'Technology':             '#34735c',
-      'Basic Materials':        '#5f7339',
-      'Industrials':            '#5c6b80',
-      'Financial':              '#3d5f9c',
-      'Healthcare':             '#0ea5e9',
-      'Consumer Defensive':     '#d97706',
-      'Energy':                 '#c2410c',
-      'Funds / ETFs':           '#6366f1'
+      'Technology':             '#5b7cab',
+      'Industrials':            '#8a9a5b',
+      'Communication Services': '#e2c044',
+      'Consumer Defensive':     '#e08b35',
+      'Basic Materials':        '#c8c19b',
+      'Energy':                 '#8c6552',
+      'Healthcare':             '#7ab5ae',
+      'Financial':              '#ad7aa3',
+      'Real Estate':            '#d9776f',
+      'Funds / ETFs':           '#9aa5b5'
     };
 
     // Account buckets. `taxable` decides what the tax pages count.
@@ -3273,7 +3296,6 @@
 
     const state = {
       activeTab: 'top-holdings',
-      thViewMode: 'table',
       thQuarter: QUARTER_LABELS[8],
       activePortfolioId: 'main',
       portfolios: { main: blankPortfolio('main', DEFAULT_NAME) },
@@ -4836,6 +4858,13 @@
       return alerts;
     }
 
+    // Small filled pie, e.g. for "top 5 = 82% of the portfolio".
+    const pieIcon = (pct) => {
+      const a = Math.min(99.999, Math.max(0, pct)) / 100 * 2 * Math.PI;
+      const x = 10 + 9 * Math.sin(a), y = 10 - 9 * Math.cos(a);
+      return `<svg aria-hidden="true" viewBox="0 0 20 20" class="w-5 h-5 shrink-0"><circle cx="10" cy="10" r="9" class="fill-slate-200 dark:fill-slate-700"/><path d="M10 10 L10 1 A9 9 0 ${a > Math.PI ? 1 : 0} 1 ${x.toFixed(2)} ${y.toFixed(2)} Z" class="fill-emerald-600 dark:fill-emerald-400"/></svg>`;
+    };
+
     function renderKPIs(pData) {
       const set = (id, v) => { document.getElementById(id).textContent = v; };
       const tone = (id, v, base) => { document.getElementById(id).className = `${base} ${v > 0 ? 'fx-up' : v < 0 ? 'fx-down' : 'text-slate-900 dark:text-white'}`; };
@@ -4861,8 +4890,9 @@
       const usedAccounts = new Set(pData.openLots.map(l => l.account)).size;
       set('kpi-holdings-sub', usedAccounts > 1 ? `in ${usedAccounts} accounts` : '');
       const top = [...pData.selectedOpen].sort((a, b) => b.weight - a.weight)[0];
-      set('kpi-largest', top ? top.ticker : '—');
-      set('kpi-largest-sub', top ? `${top.weight.toFixed(1)}% of the total` : '');
+      const top5 = [...pData.selectedOpen].sort((a, b) => b.weight - a.weight).slice(0, 5).reduce((s, h) => s + h.weight, 0);
+      document.getElementById('kpi-largest').innerHTML = top ? `<span>${top5.toFixed(1)}%</span>${pieIcon(top5)}` : '—';
+      set('kpi-largest-sub', top ? `Biggest: ${top.ticker} at ${top.weight.toFixed(1)}%` : '');
 
       set('accounting-method-pill', state.settings.accountingMethod);
       const who = [state.profile.displayName, state.profile.handle].filter(Boolean).join(' · ');
@@ -4960,11 +4990,6 @@
       if (undated.size) notes.push(`${undated.size} holding${undated.size === 1 ? ' has' : 's have'} no purchase date. Performance and dividends for ${undated.size === 1 ? 'it start' : 'them start'} from the day you added ${undated.size === 1 ? 'it' : 'them'}.`);
       document.getElementById('ov-notes').innerHTML = notes.map(n => `<li class="flex gap-2 text-slate-700 dark:text-slate-300"><span aria-hidden="true" class="mt-1.5 w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0"></span><span>${escapeHtml(n)}</span></li>`).join('');
 
-      const list = top.slice(0, 6);
-      const rest = top.slice(6);
-      document.getElementById('ov-holdings').innerHTML = list.map(h => barRow({ label: h.ticker, sub: h.name, pct: h.weight, value: fmtUSD(h.marketValue), attrs: `data-sym="${escapeHtml(h.ticker)}"` })).join('') +
-        (rest.length ? barRow({ label: `${rest.length} more`, pct: rest.reduce((s, h) => s + h.weight, 0), value: fmtUSD(rest.reduce((s, h) => s + h.marketValue, 0)) }) : '');
-      document.getElementById('ov-sectors').innerHTML = sectors.map(([k, w]) => barRow({ label: k, pct: w, value: fmtUSD(p.totalSelectedMV * w / 100) })).join('');
       const accts = accountTotals().filter(a => a.trades || state.accounts.length > 1);
       const all = accts.reduce((s, a) => s + a.value, 0);
       document.getElementById('ov-accounts').innerHTML = accts.map(a => `${barRow({ label: a.name, sub: ACCOUNT_TYPES[a.type]?.label === a.name ? '' : ACCOUNT_TYPES[a.type]?.label, pct: all > 0 ? a.value / all * 100 : 0, value: `${fmtUSD(a.value)}${a.trades ? ` · ${a.gain >= 0 ? '+' : ''}${fmtUSD(a.gain)}` : ''}`, attrs: `data-account="${escapeHtml(a.id)}"` })}<p class="!mt-0.5 text-[11px] fx-muted">${escapeHtml(ACCOUNT_TYPES[a.type]?.note || '')}</p>`).join('');
@@ -4976,6 +5001,9 @@
       const asOf = qi >= 0 && qi < 8 ? QUARTER_END_DATES[qi] : null;
       const viewData = asOf ? computePortfolio(asOf) : pData;
       renderStory(pData);
+      renderOverviewTreemap(pData);
+      renderOverviewActivity(pData);
+      renderOverviewSectors(pData);
       document.getElementById('th-open-count').textContent = `${viewData.selectedOpen.length} holding${viewData.selectedOpen.length === 1 ? '' : 's'}`;
       document.getElementById('th-open-value').textContent = fmtUSD(viewData.totalSelectedMV);
       document.getElementById('th-table-quarter').textContent = asOf ? `. Shares you held on ${asOf}, at today's prices.` : '';
@@ -5014,9 +5042,6 @@
           </tr>`;
       }).join('') || '<tr><td colspan="7" class="py-8 text-center fx-muted">Nothing matches.</td></tr>';
 
-      document.getElementById('th-table-wrapper').classList.toggle('hidden', state.thViewMode !== 'table');
-      document.getElementById('th-treemap-wrapper').classList.toggle('hidden', state.thViewMode !== 'treemap');
-      if (state.thViewMode === 'treemap') renderTopHoldingsTreemap(rows);
     }
 
     const NEEDS_HOLDINGS = new Set(['top-holdings', 'structure', 'performance', 'dividends', 'passive-income', 'drip-sim', 'tax-estimator', 'tax-harvester', 'retrospective', 'backtester', 'risk-corr', 'mc-lab']);
@@ -5034,85 +5059,218 @@
       return empty;
     }
 
-    function renderTopHoldingsTreemap(rows) {
-      const container = document.getElementById('chart-th-treemap');
+    // ---- Overview: holdings map, quarter activity, sector allocation ----
+    const isDarkTheme = () => document.documentElement.classList.contains('dark');
+    const sectorColor = (k) => SECTOR_COLORS[k] || '#94a3b8';
+    const isNewThisQuarter = (h) => h.shares > 1e-9 && (h.qHistory[3] || 0) <= 1e-9;
+
+    // Green for gains, red for losses; deeper the further from break-even.
+    const returnTileColor = (r) => {
+      if (!Number.isFinite(r)) return '#64748b';
+      if (r >= 0.25) return '#3f9a3a';
+      if (r >= 0.08) return '#4aa443';
+      if (r >= 0) return '#5d9e58';
+      if (r > -0.08) return '#c2453b';
+      if (r > -0.25) return '#b3261e';
+      return '#931c16';
+    };
+
+    function renderOverviewTreemap(pData) {
+      const container = document.getElementById('ov-treemap');
       container.innerHTML = '';
-      const valid = rows.filter(h => h.marketValue > 0 && h.weight > 0);
+      const valid = pData.selectedOpen.filter(h => h.marketValue > 0);
       if (!valid.length) {
-        container.innerHTML = `<div class="h-full flex items-center justify-center text-xs text-slate-400">No open holdings to display in heatmap.</div>`;
+        container.innerHTML = '<div class="absolute inset-0 flex items-center justify-center text-xs fx-muted">No open holdings to show.</div>';
         return;
       }
+      const width = container.clientWidth || 800;
+      const height = container.clientHeight || 400;
+      const root = d3.hierarchy({ children: valid }).sum(d => d.marketValue || 0).sort((a, b) => b.value - a.value);
+      d3.treemap().tile(d3.treemapSquarify.ratio(1.4)).size([width, height]).paddingInner(3).round(true)(root);
 
-      const width = container.clientWidth || 860;
-      const height = container.clientHeight || 380;
+      const svg = d3.select(container).append('svg')
+        .attr('width', width).attr('height', height)
+        .attr('class', 'absolute inset-0 block');
+      const tip = d3.select(container).append('div').attr('class', 'folio-chart-tip').style('opacity', 0);
 
-      const root = d3.hierarchy({ name: 'Portfolio', children: valid })
-        .sum(d => d.marketValue || 0)
-        .sort((a, b) => b.value - a.value);
-
-      d3.treemap().tile(d3.treemapSquarify).size([width, height]).paddingOuter(6).paddingInner(5).round(true)(root);
-
-      const tileColor = (r) => {
-        if (r >= 0.15) return '#059669';
-        if (r >= 0.05) return '#15803d';
-        if (r >= 0)    return '#1e6b48';
-        if (r >= -0.05) return '#b91c1c';
-        if (r >= -0.15) return '#991b1b';
-        return '#7f1d1d';
-      };
-
-      const svg = d3.select(container).append('svg').attr('width', width).attr('height', height);
-      const tooltip = d3.select(container).append('div')
-        .attr('class', 'pointer-events-none absolute top-3 right-3 px-3 py-2 rounded-xl text-[11px] font-mono bg-folio-nav/95 text-white border border-slate-700 shadow-xl opacity-0 transition-opacity z-10');
-
-      const leaf = svg.selectAll('g')
-        .data(root.leaves())
-        .enter().append('g')
+      const leaf = svg.selectAll('g').data(root.leaves()).enter().append('g')
         .attr('transform', d => `translate(${d.x0},${d.y0})`)
         .attr('class', 'cursor-pointer')
-        .on('click', (_, d) => window.openStockModal(d.data.ticker));
+        .attr('tabindex', 0)
+        .attr('role', 'button')
+        .attr('aria-label', d => `${d.data.ticker}, ${d.data.weight.toFixed(1)}% of portfolio, ${fmtPct(d.data.priceReturn, true)}`)
+        .on('click', (_, d) => window.openStock(d.data.ticker))
+        .on('keydown', (e, d) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); window.openStock(d.data.ticker); } })
+        .on('mousemove', (event, d) => {
+          const h = d.data;
+          const [mx, my] = d3.pointer(event, container);
+          tip.style('opacity', 1)
+            .style('left', `${Math.min(mx + 14, width - 230)}px`)
+            .style('top', `${Math.min(my + 14, height - 80)}px`)
+            .html(`<div class="font-bold">${escapeHtml(h.ticker)} <span class="font-normal text-slate-300">${escapeHtml(h.name)}</span></div>` +
+              `<div class="text-slate-300">${escapeHtml(h.sector)} &middot; ${fmtNum(h.shares)} shares</div>` +
+              `<div class="font-mono mt-0.5">${fmtUSD(h.marketValue)} &middot; ${h.weight.toFixed(1)}% &middot; ${fmtPct(h.priceReturn, true)}</div>`);
+        })
+        .on('mouseleave', () => tip.style('opacity', 0));
 
       leaf.append('rect')
         .attr('width', d => Math.max(0, d.x1 - d.x0))
         .attr('height', d => Math.max(0, d.y1 - d.y0))
-        .attr('rx', 10)
-        .attr('fill', d => tileColor(d.data.priceReturn))
-        .attr('stroke', 'rgba(255,255,255,0.14)')
-        .attr('stroke-width', 1)
-        .on('mouseenter', function (_, d) {
-          d3.select(this).attr('stroke', '#ffffff').attr('stroke-width', 1.8);
-          const h = d.data;
-          tooltip.style('opacity', 1).html(
-            `<div class="font-bold text-emerald-300">${h.ticker} &middot; ${h.name}</div>` +
-            `<div class="text-slate-300 mt-0.5">${h.sector} &middot; ${fmtNum(h.shares)} shs</div>` +
-            `<div class="mt-1">Value: ${fmtUSD(h.marketValue)} (${h.weight.toFixed(1)}%) &middot; Return: ${fmtPct(h.priceReturn, true)}</div>`
-          );
-        })
-        .on('mouseleave', function () {
-          d3.select(this).attr('stroke', 'rgba(255,255,255,0.14)').attr('stroke-width', 1);
-          tooltip.style('opacity', 0);
-        });
+        .attr('rx', 3)
+        .attr('fill', d => returnTileColor(d.data.priceReturn))
+        .attr('class', 'transition-[filter] duration-150 hover:brightness-110');
 
       leaf.each(function (d) {
-        const w = d.x1 - d.x0;
-        const h = d.y1 - d.y0;
+        const w = d.x1 - d.x0, h = d.y1 - d.y0;
+        if (w < 30 || h < 20) return;
         const g = d3.select(this);
-        if (w < 68 || h < 48) return;
+        const big = Math.max(10, Math.min(24, w / 4.2, h / 3));
+        const small = Math.max(9, Math.min(13, big * 0.58));
+        const twoLines = h >= big + small + 10 && w >= 54;
+        const cy = h / 2 - (twoLines ? small * 0.7 : 0);
+        g.append('text')
+          .attr('x', w / 2).attr('y', cy).attr('dy', '0.35em')
+          .attr('text-anchor', 'middle').attr('fill', '#fff').attr('font-weight', 700)
+          .attr('font-size', `${big}px`).attr('pointer-events', 'none')
+          .text(d.data.ticker);
+        if (!twoLines) return;
+        const r = d.data.priceReturn;
+        const line = g.append('text')
+          .attr('x', w / 2).attr('y', cy + big * 0.62 + small * 0.9).attr('dy', '0.35em')
+          .attr('text-anchor', 'middle').attr('font-size', `${small}px`).attr('pointer-events', 'none');
+        line.append('tspan').attr('fill', 'rgba(255,255,255,.92)').text(`${d.data.weight.toFixed(1)}%  `);
+        if (isNewThisQuarter(d.data)) line.append('tspan').attr('fill', '#bbf7d0').attr('font-weight', 600).text('New');
+        else if (w >= 84) line.append('tspan').attr('fill', r >= 0 ? '#bbf7d0' : '#fecaca').attr('font-weight', 600)
+          .text(`${r >= 0 ? '▲' : '▼'} ${Math.abs(r * 100).toFixed(1)}%`);
+      });
+    }
 
-        g.append('text').attr('x', 12).attr('y', 26).attr('fill', '#ffffff').attr('font-weight', '700')
-          .attr('font-size', w > 160 ? '18px' : '14px').text(d.data.ticker);
+    // New / added / trimmed / sold since the end of last quarter.
+    function renderOverviewActivity(pData) {
+      const prevShares = (h) => h.qHistory[3] || 0;
+      const byWeight = (a, b) => b.marketValue - a.marketValue;
+      const open = [...pData.selectedOpen].sort(byWeight);
+      const groups = [
+        { label: 'New positions', tone: 'up', items: open.filter(isNewThisQuarter) },
+        { label: 'Added to', tone: 'up', items: open.filter(h => prevShares(h) > 1e-9 && h.shares > prevShares(h) + 1e-6) },
+        { label: 'Trimmed', tone: 'down', items: open.filter(h => prevShares(h) > 1e-9 && h.shares < prevShares(h) - 1e-6) },
+        { label: 'Sold out', tone: 'down', items: pData.allHoldings.filter(h => h.shares <= 1e-9 && prevShares(h) > 1e-9) }
+      ];
+      document.getElementById('ov-activity-quarter').textContent = `since ${QUARTER_END_DATES[7]}`;
+      const chipCls = {
+        up: 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:border-emerald-500 dark:bg-emerald-500/10 dark:text-emerald-300 dark:border-emerald-500/25',
+        down: 'bg-rose-50 text-rose-800 border-rose-200 hover:border-rose-500 dark:bg-rose-500/10 dark:text-rose-300 dark:border-rose-500/25'
+      };
+      const MAX = 12;
+      const html = groups.filter(g => g.items.length).map(g => `
+        <div class="py-3.5">
+          <div class="flex items-baseline justify-between">
+            <h4 class="text-[13px] font-semibold text-slate-900 dark:text-white">${g.label}</h4>
+            <span class="text-xs font-mono fx-muted">${g.items.length}</span>
+          </div>
+          <div class="mt-2 flex flex-wrap gap-1.5">
+            ${g.items.slice(0, MAX).map(h => `<button type="button" data-sym="${escapeHtml(h.ticker)}" title="${escapeHtml(h.name)}" class="px-2 py-0.5 rounded border text-[11px] font-mono font-semibold transition-colors ${chipCls[g.tone]}">${escapeHtml(h.ticker)}</button>`).join('')}
+            ${g.items.length > MAX ? `<span class="px-1 text-[11px] fx-muted self-center">+${g.items.length - MAX} more</span>` : ''}
+          </div>
+        </div>`).join('');
+      document.getElementById('ov-holdings').innerHTML = html ||
+        `<p class="py-4 text-xs fx-muted">No buys or sells since ${QUARTER_LABELS[7]} ended. Trades you record this quarter will show up here.</p>`;
+    }
 
-        g.append('text').attr('x', 12).attr('y', w > 160 ? 46 : 43).attr('fill', 'rgba(255,255,255,0.92)')
-          .attr('font-family', 'JetBrains Mono, monospace').attr('font-weight', '600')
-          .attr('font-size', w > 160 ? '13px' : '11px').text(fmtPct(d.data.priceReturn, true));
+    // 100% stacked bars, one per quarter. Shared by Overview and Diversification.
+    function drawStackedAllocation(container, { labels, snapshots, keys, colorFor, selectedIdx = null, onSelect = null }) {
+      container.innerHTML = '';
+      const width = container.clientWidth || 720;
+      const height = container.clientHeight || 320;
+      const compact = width < 480;
+      const margin = { top: 10, right: 8, bottom: 26, left: compact ? 34 : 42 };
+      const innerW = width - margin.left - margin.right;
+      const innerH = height - margin.top - margin.bottom;
+      const dark = isDarkTheme();
+      const axisText = dark ? '#94a3b8' : '#64748b';
 
-        if (w > 125 && h > 82) {
-          g.append('text').attr('x', 12).attr('y', h - 26).attr('fill', 'rgba(255,255,255,0.75)')
-            .attr('font-size', '11px').text(d.data.sector);
-          g.append('text').attr('x', 12).attr('y', h - 10).attr('fill', 'rgba(255,255,255,0.9)')
-            .attr('font-family', 'JetBrains Mono, monospace').attr('font-size', '11px')
-            .text(`${fmtUSD(d.data.marketValue)} · ${d.data.weight.toFixed(1)}%`);
-        }
+      const rows = labels.map((label, i) => {
+        const obj = { quarter: label, idx: i };
+        keys.forEach(k => { obj[k] = (snapshots[i] || {})[k] || 0; });
+        return obj;
+      });
+      const stacked = d3.stack().keys(keys)(rows);
+      const x = d3.scaleBand().domain(labels).range([0, innerW]).padding(compact ? 0.18 : 0.26);
+      const y = d3.scaleLinear().domain([0, 100]).range([innerH, 0]);
+
+      const svg = d3.select(container).append('svg').attr('width', width).attr('height', height).attr('class', 'block');
+      const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
+
+      g.append('g').call(d3.axisLeft(y).tickValues([0, 25, 50, 75, 100]).tickSize(-innerW).tickFormat(d => `${d}%`))
+        .call(s => s.select('.domain').remove())
+        .call(s => s.selectAll('line').attr('stroke', dark ? '#1e293b' : '#eef2f6'))
+        .call(s => s.selectAll('text').attr('fill', axisText).attr('font-size', '11px').attr('dx', '-4'));
+
+      const step = x.bandwidth() < 30 ? 2 : 1;
+      g.append('g').attr('transform', `translate(0,${innerH})`)
+        .call(d3.axisBottom(x).tickValues(labels.filter((_, i) => (labels.length - 1 - i) % step === 0)).tickSize(0).tickPadding(8))
+        .call(s => s.select('.domain').attr('stroke', dark ? '#334155' : '#cbd5e1'))
+        .call(s => s.selectAll('text').attr('fill', axisText).attr('font-size', '11px'));
+
+      if (selectedIdx != null && labels[selectedIdx]) {
+        g.append('rect')
+          .attr('x', x(labels[selectedIdx]) - 3).attr('y', -3)
+          .attr('width', x.bandwidth() + 6).attr('height', innerH + 6)
+          .attr('rx', 4).attr('fill', 'none')
+          .attr('stroke', dark ? '#34d399' : '#1e7e4f').attr('stroke-width', 1.5);
+      }
+
+      const tip = d3.select(container).append('div').attr('class', 'folio-chart-tip').style('opacity', 0);
+      g.selectAll('g.layer').data(stacked).enter().append('g')
+        .attr('fill', d => colorFor(d.key))
+        .selectAll('rect')
+        .data(d => d.map(seg => ({ ...seg, key: d.key })))
+        .enter().append('rect')
+        .attr('class', onSelect ? 'cursor-pointer' : '')
+        .attr('x', d => x(d.data.quarter))
+        .attr('y', d => y(d[1]))
+        .attr('height', d => Math.max(0, y(d[0]) - y(d[1])))
+        .attr('width', x.bandwidth())
+        .attr('stroke', dark ? '#0f1621' : '#ffffff').attr('stroke-width', 0.75)
+        .on('mousemove', (event, d) => {
+          const [mx, my] = d3.pointer(event, container);
+          tip.style('opacity', 1).style('left', `${Math.min(mx + 12, width - 180)}px`).style('top', `${Math.max(4, my - 34)}px`)
+            .html(`<div class="font-semibold">${escapeHtml(d.key)}</div><div class="font-mono text-slate-300">${d.data.quarter}: ${(d[1] - d[0]).toFixed(1)}%</div>`);
+        })
+        .on('mouseleave', () => tip.style('opacity', 0))
+        .on('click', (_, d) => onSelect && onSelect(d.data.idx));
+    }
+
+    const allocationRowHtml = (label, weight, delta, color) => `
+      <div class="py-3 grid grid-cols-[1fr_auto_auto] items-center gap-x-4 text-[13px]">
+        <span class="flex items-center gap-2 min-w-0">
+          <span class="w-2.5 h-2.5 rounded-sm shrink-0" style="background:${color}"></span>
+          <span class="truncate text-slate-800 dark:text-slate-100">${escapeHtml(label)}</span>
+        </span>
+        <span class="w-20 text-right">
+          <span class="font-mono font-semibold text-slate-900 dark:text-white">${weight.toFixed(1)}%</span>
+          <span class="mt-1.5 block h-[3px] rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><span class="block h-full rounded-full" style="width:${Math.min(100, weight)}%;background:${color}"></span></span>
+        </span>
+        <span class="w-10 text-right font-mono text-xs ${delta > 0.05 ? 'fx-up' : delta < -0.05 ? 'fx-down' : 'fx-muted'}">${delta > 0 ? '+' : ''}${delta.toFixed(1)}</span>
+      </div>`;
+
+    function renderOverviewSectors(pData) {
+      const live = getLiveSectorWeights(pData);
+      const snapshots = QUARTER_LABELS.map((_, i) => i === 8 ? live : weightsOn(QUARTER_END_DATES[i], true));
+      const prev = snapshots[7] || {};
+      document.getElementById('ov-sectors-quarter').textContent = `${QUARTER_LABELS[8]} · today`;
+      document.getElementById('ov-sectors').innerHTML = Object.entries(live).sort((a, b) => b[1] - a[1])
+        .map(([k, w]) => allocationRowHtml(k, w, w - (prev[k] || 0), sectorColor(k))).join('');
+
+      // Start the history at the first quarter that held anything.
+      const first = Math.max(0, snapshots.findIndex(sn => Object.keys(sn).length));
+      const keys = [...new Set(snapshots.flatMap(o => Object.keys(o)))]
+        .sort((a, b) => (live[b] || 0) - (live[a] || 0));
+      drawStackedAllocation(document.getElementById('ov-sector-stacked'), {
+        labels: QUARTER_LABELS.slice(first),
+        snapshots: snapshots.slice(first),
+        keys,
+        colorFor: sectorColor
       });
     }
 
@@ -5457,31 +5615,15 @@
         ? holdingColors[idx % holdingColors.length]
         : (SECTOR_COLORS[k] || '#64748b');
 
+      // One color per key, stable across the list and every bar.
+      const keys = [...new Set([...Object.keys(liveMap), ...snapshots.flatMap(o => Object.keys(o))])]
+        .sort((m, n) => (liveMap[n] || 0) - (liveMap[m] || 0));
+      const keyIdx = new Map(keys.map((k, i) => [k, i]));
+      const colorOf = (k) => colorForKey(k, keyIdx.get(k) ?? 0);
+
       const entries = Object.entries(currSnap).sort((a, b) => b[1] - a[1]);
-      document.getElementById('struct-sector-list').innerHTML = entries.map(([sec, w], idx) => {
-        const prev = prevSnap[sec] || 0;
-        const delta = w - prev;
-        const color = colorForKey(sec, idx);
-        return `
-          <div class="py-3 flex items-center justify-between gap-2 text-xs">
-            <div class="flex items-center gap-2 min-w-0">
-              <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${color}"></span>
-              <span class="font-medium text-slate-800 dark:text-slate-200 truncate">${escapeHtml(sec)}</span>
-            </div>
-            <div class="flex items-center gap-4 shrink-0 font-mono">
-              <div class="text-right">
-                <div class="font-semibold text-slate-900 dark:text-white">${w.toFixed(1)}%</div>
-                <div class="w-14 h-1 rounded-full bg-slate-200 dark:bg-slate-800 mt-1 overflow-hidden">
-                  <div class="h-full rounded-full" style="width:${Math.min(100, w)}%;background:${color}"></div>
-                </div>
-              </div>
-              <span class="w-12 text-right font-semibold ${delta >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}">
-                ${delta >= 0 ? '+' : ''}${delta.toFixed(1)}
-              </span>
-            </div>
-          </div>
-        `;
-      }).join('');
+      document.getElementById('struct-sector-list').innerHTML = entries
+        .map(([sec, w]) => allocationRowHtml(sec, w, w - (prevSnap[sec] || 0), colorOf(sec))).join('');
 
       // Totals grid
       const sortedOpen = [...pData.selectedOpen].sort((a, b) => b.weight - a.weight);
@@ -5497,70 +5639,14 @@
       document.getElementById('struct-sector-cnt').textContent = secEntries.length;
       document.getElementById('struct-largest-sec').textContent = largestSec ? `${largestSec[0]} · ${largestSec[1].toFixed(1)}%` : '—';
 
-      // Stacked Bar Chart (D3)
-      const container = document.getElementById('chart-sector-stacked');
-      container.innerHTML = '';
-      const width = container.clientWidth || 720;
-      const height = 320;
-      const margin = { top: 14, right: 16, bottom: 28, left: 42 };
-      const innerW = width - margin.left - margin.right;
-      const innerH = height - margin.top - margin.bottom;
-      const isDark = document.documentElement.classList.contains('dark');
-
-      const keys = [...new Set([...Object.keys(isHoldingsView ? liveMap : SECTOR_COLORS), ...snapshots.flatMap(o => Object.keys(o))])];
-      const stackData = QUARTER_LABELS.map((qLabel, i) => {
-        const obj = { quarter: qLabel, idx: i };
-        const snap = snapshots[i] || {};
-        keys.forEach(k => { obj[k] = snap[k] || 0; });
-        return obj;
+      drawStackedAllocation(document.getElementById('chart-sector-stacked'), {
+        labels: QUARTER_LABELS,
+        snapshots,
+        keys,
+        colorFor: colorOf,
+        selectedIdx: state.selectedQuarterIdx,
+        onSelect: (i) => window.selectStructureQuarter(i)
       });
-
-      const stacked = d3.stack().keys(keys)(stackData);
-      const x = d3.scaleBand().domain(QUARTER_LABELS).range([0, innerW]).padding(0.24);
-      const y = d3.scaleLinear().domain([0, 100]).range([innerH, 0]);
-
-      const svg = d3.select(container).append('svg').attr('width', width).attr('height', height);
-      const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
-
-      g.append('g').call(d3.axisLeft(y).tickValues([0, 25, 50, 75, 100]).tickSize(-innerW).tickFormat(''))
-        .call(s => s.select('.domain').remove())
-        .call(s => s.selectAll('line').attr('stroke', isDark ? '#1e293b' : '#e2e8f0'));
-
-      g.append('g').call(d3.axisLeft(y).tickValues([0, 25, 50, 75, 100]).tickFormat(d => d + '%'))
-        .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').remove())
-        .call(s => s.selectAll('text').attr('fill', isDark ? '#94a3b8' : '#64748b').attr('font-size', '11px'));
-
-      g.append('g').attr('transform', `translate(0,${innerH})`).call(d3.axisBottom(x))
-        .call(s => s.select('.domain').attr('stroke', isDark ? '#334155' : '#cbd5e1')).call(s => s.selectAll('line').remove())
-        .call(s => s.selectAll('text').attr('fill', isDark ? '#94a3b8' : '#64748b').attr('font-size', '11px'));
-
-      const selQ = QUARTER_LABELS[state.selectedQuarterIdx];
-      g.append('rect')
-        .attr('x', x(selQ) - 4).attr('y', -4)
-        .attr('width', x.bandwidth() + 8).attr('height', innerH + 8)
-        .attr('rx', 6).attr('fill', 'none')
-        .attr('stroke', isDark ? '#34d399' : '#1e7e4f').attr('stroke-width', 1.8);
-
-      const tip = d3.select(container).append('div').attr('class', 'folio-chart-tip opacity-0');
-
-      g.selectAll('g.layer')
-        .data(stacked).enter().append('g')
-        .attr('fill', (d, i) => colorForKey(d.key, i))
-        .selectAll('rect')
-        .data(d => d.map(seg => ({ ...seg, key: d.key })))
-        .enter().append('rect')
-        .attr('class', 'cursor-pointer transition-opacity hover:opacity-85')
-        .attr('x', d => x(d.data.quarter))
-        .attr('y', d => y(d[1]))
-        .attr('height', d => Math.max(0, y(d[0]) - y(d[1])))
-        .attr('width', x.bandwidth())
-        .on('mouseenter', (event, d) => {
-          const [mx, my] = d3.pointer(event, container);
-          tip.style('opacity', 1).style('left', `${Math.min(mx + 12, width - 160)}px`).style('top', `${Math.max(8, my - 28)}px`)
-            .html(`<div class="font-bold text-emerald-300">${escapeHtml(d.key)}</div><div class="font-mono">${d.data.quarter}: ${(d[1] - d[0]).toFixed(1)}%</div>`);
-        })
-        .on('mouseleave', () => tip.style('opacity', 0))
-        .on('click', (_, d) => window.selectStructureQuarter(d.data.idx));
 
       // Holdings selection table
       const q = state.searchStructure.toLowerCase().trim();
@@ -9709,17 +9795,6 @@
       });
 
       // Top Holdings Controls
-      const setThView = (mode) => {
-        state.thViewMode = mode;
-        const onCls = 'px-3 py-1.5 rounded-lg font-semibold bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm transition-all';
-        const offCls = 'px-3 py-1.5 rounded-lg font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all';
-        document.getElementById('btn-th-view-table').className = mode === 'table' ? onCls : offCls;
-        document.getElementById('btn-th-view-treemap').className = mode === 'treemap' ? onCls : offCls;
-        updateAll();
-      };
-      document.getElementById('btn-th-view-table').addEventListener('click', () => setThView('table'));
-      document.getElementById('btn-th-view-treemap').addEventListener('click', () => setThView('treemap'));
-
       document.getElementById('th-quarter-select').addEventListener('change', (e) => {
         state.thQuarter = e.target.value;
         updateAll();
