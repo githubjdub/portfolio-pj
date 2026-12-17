@@ -467,11 +467,12 @@ test('index.html portfolio accounting (FIFO/LIFO/AVG), search catalog, history s
   assert.equal(synth.bars[synth.bars.length - 1].close, eng.SECURITY_META.AAPL.price);
   assert.ok(synth.dividends.length >= 3);
 
+  const Y = new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' }).slice(0, 4);
   // 3. Multi-method accounting (FIFO vs LIFO vs AVG) on mixed buy/sell lots
   eng.state.transactions = [
-    { id: 1, ticker: 'MOS', date: '2026-01-10', action: 'Buy', shares: 100, price: 20.00 },
-    { id: 2, ticker: 'MOS', date: '2026-06-10', action: 'Buy', shares: 100, price: 30.00 },
-    { id: 3, ticker: 'MOS', date: '2026-10-10', action: 'Sell', shares: 100, price: 25.00 }
+    { id: 1, ticker: 'MOS', date: `${Y}-01-10`, action: 'Buy', shares: 100, price: 20.00 },
+    { id: 2, ticker: 'MOS', date: `${Y}-06-10`, action: 'Buy', shares: 100, price: 30.00 },
+    { id: 3, ticker: 'MOS', date: `${Y}-10-10`, action: 'Sell', shares: 100, price: 25.00 }
   ];
   eng.state.selectedTickers = new Set(['MOS']);
 
@@ -494,7 +495,7 @@ test('index.html portfolio accounting (FIFO/LIFO/AVG), search catalog, history s
   assert.equal(avg.ytdStRealized, 0); // Sold @ $25 avg -> $0
 
   // 4. Quarter-end snapshot filter excludes later trades
-  const q1Snap = eng.computePortfolio('2026-03-31');
+  const q1Snap = eng.computePortfolio(`${Y}-03-31`);
   assert.equal(q1Snap.openHoldings[0].shares, 100);
   assert.equal(q1Snap.openHoldings[0].costBasis, 2000);
 
@@ -511,6 +512,94 @@ test('index.html portfolio accounting (FIFO/LIFO/AVG), search catalog, history s
   eng.state.watchlist = [{ ticker: 'NVDA', targetPrice: 9999 }];
   const alerts = eng.computeNotifications(growthPort);
   assert.ok(alerts.some(a => a.id === 'wl-hit-NVDA'));
+});
+
+test('index.html accounts, dividends from real holdings, and upgrade from the old demo data', async () => {
+  const html = await fs.readFile(path.join(ROOT_DIR, 'index.html'), 'utf8');
+  const snippet = html.slice(html.indexOf('const fmtUSD = (n) =>'), html.indexOf('function renderKPIs(pData)'));
+  const store = new Map();
+  const ls = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) };
+  const boot = () => new Function('window', 'document', 'localStorage', 'fetch', 'd3', 'MARKET_DATA_FUNCTION_URL', 'STOCK_QUOTES_FUNCTION_URL', 'SUPABASE_KEY',
+    `${snippet}\nreturn { state, computePortfolio, StorageEngine, PORTFOLIO_PRESETS, shiftDate, TODAY_STR, SECURITY_META };`)({}, { getElementById: () => null }, ls, async () => ({ ok: false }), {}, '', '', '');
+
+  const e = boot();
+  // A newcomer starts with nothing.
+  assert.equal(e.StorageEngine.load(), false);
+  assert.equal(e.state.transactions.length + e.state.watchlist.length, 0);
+  assert.equal(e.computePortfolio().totalSelectedMV, 0);
+
+  // Selling in one account must not use up cheaper shares held in another.
+  const ago = (years) => e.shiftDate(e.TODAY_STR, { years: -years });
+  e.state.accounts = [{ id: 'b', name: 'Brokerage', type: 'brokerage' }, { id: 'r', name: 'Roth IRA', type: 'roth' }];
+  e.state.transactions = [
+    { id: 1, account: 'b', ticker: 'MOS', date: ago(3), action: 'Buy', shares: 100, price: 10 },
+    { id: 2, account: 'r', ticker: 'MOS', date: ago(2), action: 'Buy', shares: 100, price: 30 },
+    { id: 3, account: 'r', ticker: 'MOS', date: e.TODAY_STR, action: 'Sell', shares: 60, price: 35 }
+  ];
+  e.state.selectedTickers = new Set(['MOS']);
+  for (const method of ['FIFO', 'LIFO', 'AVG']) {
+    e.state.settings.accountingMethod = method;
+    const all = e.computePortfolio();
+    assert.equal(all.openHoldings[0].shares, 140);
+    assert.equal(all.openHoldings[0].costBasis, 100 * 10 + 40 * 30, method);
+    assert.equal(all.openHoldings[0].realizedPnL, 60 * 5, method);
+    assert.equal(all.ytdLtRealized + all.ytdStRealized, 0, 'Roth sales are not taxable gains');
+    const parts = ['b', 'r'].map(id => e.computePortfolio(null, id));
+    assert.equal(parts[0].openHoldings[0].shares, 100);
+    assert.equal(parts[1].openHoldings[0].shares, 40);
+    assert.ok(Math.abs(parts[0].totalSelectedMV + parts[1].totalSelectedMV - all.totalSelectedMV) < 1e-9);
+    assert.ok(Math.abs(parts[0].investmentProfit + parts[1].investmentProfit - all.investmentProfit) < 1e-6);
+  }
+
+  // Dividends need shares owned before the ex-date, and only taxable accounts count for tax.
+  const d1 = ago(1), bars = Array.from({ length: 30 }, (_, i) => ({ date: e.shiftDate(e.TODAY_STR, { days: i - 29 }), ts: i, close: 35, adjClose: 35 }));
+  e.state.historyCache['MOS:5y:1d'] = { data: { source: 'yahoo', bars, dividends: [{ date: ago(3), amount: 9 }, { date: d1, amount: 0.5 }] } };
+  const divs = e.computePortfolio().dividendEvents;
+  assert.deepEqual(divs.map(d => [d.exDate, d.shares, d.amount, d.taxable]), [[d1, 200, 100, 50]]);
+
+  // Yearly rate is withheld for short or undated histories.
+  e.state.transactions = [{ id: 1, ticker: 'MOS', date: e.TODAY_STR, dateUnknown: true, action: 'Buy', shares: 1, price: 10 }];
+  assert.equal(e.computePortfolio().annualizedReturnPct, null);
+
+  // Upgrading: untouched demo trades go, edited ones stay.
+  const shirojo = JSON.parse(await fs.readFile(path.join(ROOT_DIR, 'profiles/shirojo.json'), 'utf8')).portfolios[0];
+  const old = (tx) => JSON.stringify({ activePortfolioId: 'main', portfolios: { main: { id: 'main', name: 'My portfolio (R)', transactions: tx }, sample: { id: 'sample', transactions: e.PORTFOLIO_PRESETS.sample.transactions } }, profile: { displayName: 'Shirojo' }, watchlist: [] });
+  store.set('folio_workspace_v2', old(shirojo.transactions));
+  const fresh = boot();
+  fresh.StorageEngine.load();
+  assert.deepEqual(Object.keys(fresh.state.portfolios), ['main']);
+  assert.equal(fresh.state.transactions.length, 0);
+  assert.equal(fresh.state.profile.displayName, '');
+  store.set('folio_workspace_v2', old([...shirojo.transactions, { id: 11, ticker: 'VOO', date: '2026-12-01', action: 'Buy', shares: 2, price: 600 }]));
+  const kept = boot();
+  kept.StorageEngine.load();
+  assert.equal(kept.state.transactions.length, 11);
+  assert.equal(kept.state.profile.displayName, 'Shirojo');
+});
+
+test('index.html broker file reader handles trades, positions and messy rows', async () => {
+  const html = await fs.readFile(path.join(ROOT_DIR, 'index.html'), 'utf8');
+  const parse = new Function('TODAY_STR', `${html.slice(html.indexOf('function parseDelimited(text, delim)') - 0, html.indexOf('let pendingImportTrades = [];'))}\nreturn parseBrokerCsvText;`)('2026-12-17');
+  const brief = (rows) => rows.map(r => [r.ticker, r.dateUnknown ? null : r.date, r.action, r.shares, r.price]);
+
+  assert.deepEqual(brief(parse('Ticker,Date,Action,Shares,Price\nAAPL,2026-08-14,Buy,15,228.50')), [['AAPL', '2026-08-14', 'Buy', 15, 228.5]]);
+  assert.deepEqual(brief(parse('VOO,2026-09-02,Sell,8,512.00')), [['VOO', '2026-09-02', 'Sell', 8, 512]]);
+
+  // Positions list: uses average cost, never the last price, and skips cash and footers.
+  const positions = parse('\uFEFFAccount Number,Account Name,Symbol,Description,Quantity,Last Price,Current Value,Cost Basis Total,Average Cost Basis,Type\n' +
+    'X1,ROTH IRA,VOO,"VANGUARD, S&P 500","1,200.5",$600.00,"$720,300.00","$480,200.00",$400.00,Cash,\n' +
+    'X1,ROTH IRA,SPAXX**,MONEY MARKET,500,$1.00,$500.00,,,Cash,\nX1,ROTH IRA,Pending Activity,,,,$12.00,,,,\n"Date downloaded 12/17/2026"');
+  assert.deepEqual(brief(positions), [['VOO', null, 'Buy', 1200.5, 400]]);
+  assert.equal(positions[0].accountName, 'ROTH IRA');
+
+  // Trade history with lines above the header, US dates, dividends and share classes.
+  const history = parse('Brokerage history\n\nRun Date,Action,Symbol,Description,Quantity,Price ($),Amount ($)\n' +
+    '03/05/2025,YOU BOUGHT BERKSHIRE,BRK.B,BERKSHIRE,10,500.00,-5000.00\n12/01/2025,YOU SOLD APPLE,AAPL,APPLE,-4,"1,250.00",5000.00\n11/01/2025,DIVIDEND RECEIVED APPLE,AAPL,APPLE,0,,12.00');
+  assert.deepEqual(brief(history), [['BRK-B', '2025-03-05', 'Buy', 10, 500], ['AAPL', '2025-12-01', 'Sell', 4, 1250]]);
+  assert.equal(history.skipped, 1);
+
+  // Nothing is invented when the cost is missing, and quoted line breaks don't split a row.
+  assert.deepEqual(brief(parse('Symbol,Quantity,Last Price,Note\nKO,5,70.00,"two\nlines"')), [['KO', null, 'Buy', 5, 0]]);
 });
 
 test('index.html applyLiveQuotes normalizes decimal vs percent-point changes and 52W ranges', async () => {
@@ -582,4 +671,49 @@ test('index.html applyLiveQuotes normalizes decimal vs percent-point changes and
   assert.equal(SECURITY_META.TSLA.dayChangePct, 3.25);
   assert.ok(refreshedText.includes('Live (finnhub)'));
   assert.equal(updatedCount, 2);
+});
+
+test('index.html price analytics: daily change, trailing returns and ledger-based performance', async () => {
+  const html = await fs.readFile(path.join(ROOT_DIR, 'index.html'), 'utf8');
+  const start = html.indexOf('const isRealSeries = (ser) =>');
+  const end = html.indexOf('function sharesHeldOn(', start);
+  assert.ok(start > 0 && end > start, 'Expected price analytics block in index.html');
+  const eng = new Function('TODAY_STR', `${html.slice(start, end)}
+    return { previousClose, shiftDate, computeSeriesMetrics, buildRealPerformance };`)('2026-12-17');
+
+  const bar = (date, close, adjClose = close) => ({ date, ts: Date.parse(date), open: close, high: close, low: close, close, adjClose, volume: 1 });
+  const series = (bars, source = 'yahoo') => ({ bars, dividends: [], source });
+
+  // Today's bar present: compare with yesterday. Newest bar is yesterday and price has moved: compare with it.
+  assert.equal(eng.previousClose([bar('2026-12-16', 100), bar('2026-12-17', 110)], 110), 100);
+  assert.equal(eng.previousClose([bar('2026-12-15', 90), bar('2026-12-16', 100)], 105), 100);
+  // Market has not opened: price still equals the last close, so show that session's move.
+  assert.equal(eng.previousClose([bar('2026-12-15', 90), bar('2026-12-16', 100)], 100), 90);
+
+  assert.equal(eng.shiftDate('2026-03-31', { months: -1 }), '2026-02-28');
+  assert.equal(eng.shiftDate('2024-02-29', { years: -1 }), '2023-02-28');
+
+  // A recently listed stock has no one-year or YTD figure rather than a misleading one.
+  const young = eng.computeSeriesMetrics(series([bar('2026-12-01', 50), bar('2026-12-16', 55), bar('2026-12-17', 60)]));
+  assert.equal(young.y1, null);
+  assert.equal(young.ytd, null);
+  assert.ok(Math.abs(young.d1 - (60 / 55 - 1)) < 1e-12);
+
+  // Adding cash mid-period must not count as a gain (time-weighted): +10% then -10%.
+  const days = ['2026-12-14', '2026-12-15', '2026-12-16'];
+  const map = {
+    AAA: series([bar(days[0], 100), bar(days[1], 110), bar(days[2], 99)]),
+    SPY: series([bar(days[0], 200), bar(days[1], 202), bar(days[2], 204)]),
+    SIM: series([bar(days[0], 1), bar(days[1], 2), bar(days[2], 3)], 'modeled')
+  };
+  const ledger = [
+    { ticker: 'AAA', date: days[0], action: 'Buy', shares: 1, price: 100 },
+    { ticker: 'AAA', date: days[1], action: 'Buy', shares: 50, price: 110 },
+    { ticker: 'SIM', date: days[0], action: 'Buy', shares: 5, price: 1 }
+  ];
+  const perf = eng.buildRealPerformance(ledger, new Set(['AAA', 'SIM']), map, [['SPY', 1]]);
+  assert.ok(Math.abs(perf.pts.at(-1).portIdx - 99) < 1e-9);
+  assert.ok(Math.abs(perf.pts.at(-1).spIdx - 102) < 1e-9);
+  assert.deepEqual(perf.missing, ['SIM'], 'Simulated prices never enter the real curve');
+  assert.equal(eng.buildRealPerformance(ledger, new Set(['AAA']), { AAA: map.AAA }, [['SPY', 1]]), null);
 });

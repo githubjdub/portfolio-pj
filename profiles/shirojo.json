@@ -1,0 +1,145 @@
+{
+  "app": "folio",
+  "version": 1,
+  "exportedAt": "2026-12-17T00:00:00.000Z",
+  "profile": {
+    "displayName": "Shirojo",
+    "handle": "@Shirojo",
+    "bio": "Concentrated value & special-situation equities with disciplined tax-lot management.",
+    "tags": "Value, Income, Special Situations"
+  },
+  "portfolios": [
+    {
+      "id": "main",
+      "name": "My portfolio (R)",
+      "accounts": [
+        {
+          "id": "acct_main",
+          "name": "Brokerage",
+          "type": "brokerage"
+        }
+      ],
+      "transactions": [
+        {
+          "id": 1,
+          "ticker": "SIRI",
+          "date": "2024-12-16",
+          "action": "Buy",
+          "shares": 580,
+          "price": 22.75,
+          "account": "acct_main"
+        },
+        {
+          "id": 2,
+          "ticker": "EG",
+          "date": "2025-10-27",
+          "action": "Buy",
+          "shares": 23,
+          "price": 318.0,
+          "account": "acct_main"
+        },
+        {
+          "id": 3,
+          "ticker": "DELL",
+          "date": "2026-02-26",
+          "action": "Buy",
+          "shares": 50,
+          "price": 120.0,
+          "account": "acct_main"
+        },
+        {
+          "id": 4,
+          "ticker": "MOS",
+          "date": "2026-05-12",
+          "action": "Buy",
+          "shares": 150,
+          "price": 21.5,
+          "account": "acct_main"
+        },
+        {
+          "id": 5,
+          "ticker": "MOS",
+          "date": "2026-07-18",
+          "action": "Buy",
+          "shares": 250,
+          "price": 20.4,
+          "account": "acct_main"
+        },
+        {
+          "id": 6,
+          "ticker": "MRP",
+          "date": "2026-10-05",
+          "action": "Buy",
+          "shares": 1000,
+          "price": 23.0,
+          "account": "acct_main"
+        },
+        {
+          "id": 7,
+          "ticker": "GBX",
+          "date": "2026-10-20",
+          "action": "Buy",
+          "shares": 35,
+          "price": 37.5,
+          "account": "acct_main"
+        },
+        {
+          "id": 8,
+          "ticker": "EG",
+          "date": "2026-11-02",
+          "action": "Sell",
+          "shares": 5,
+          "price": 415.0,
+          "account": "acct_main"
+        },
+        {
+          "id": 9,
+          "ticker": "SIRI",
+          "date": "2026-11-04",
+          "action": "Sell",
+          "shares": 100,
+          "price": 31.0,
+          "account": "acct_main"
+        },
+        {
+          "id": 10,
+          "ticker": "GBX",
+          "date": "2026-12-07",
+          "action": "Buy",
+          "shares": 200,
+          "price": 36.0,
+          "account": "acct_main"
+        }
+      ],
+      "selectedTickers": [
+        "MRP",
+        "SIRI",
+        "DELL",
+        "MOS",
+        "GBX",
+        "EG"
+      ],
+      "customSectors": {},
+      "targetWeights": {}
+    }
+  ],
+  "watchlist": [
+    {
+      "ticker": "NVDA",
+      "targetPrice": 140
+    },
+    {
+      "ticker": "MSFT",
+      "targetPrice": 430
+    },
+    {
+      "ticker": "SCHD",
+      "targetPrice": 28
+    },
+    {
+      "ticker": "VOO",
+      "targetPrice": 540
+    }
+  ],
+  "notes": {}
+}
