@@ -9,14 +9,20 @@
 // Request: POST { action, ... } with Authorization: Bearer <an admin's access token>
 //   list            { q?: string, page?: number }
 //   get             { userId }
-//   save_portfolio  { userId, transactions: Transaction[] }
-//   set_plan        { userId, plan: 'free' | 'pro', interval?: 'month' | 'year' }
+//   save_portfolio  { userId, transactions: Transaction[], note?: string }
+//   set_plan        { userId, plan: 'free' | 'pro', interval?: 'month' | 'year', note?: string }
 //   delete_user     { userId, confirmEmail }
 //   subscribers     {}
+//   audit           { page?: number, admin?: 'all' | 'me' | <admin id>, kind?: string, q?: string }
+//
+// `note` is a short message the user sees in their Alerts alongside the change.
 
 import { json, CORS_HEADERS, signedInUser, db, stripeClient, Stripe } from '../_shared/server.ts';
 
 const PAGE_SIZE = 25;
+const AUDIT_PAGE_SIZE = 50;
+const AUDIT_KINDS = new Set(['view_account', 'edit_portfolio', 'set_plan', 'delete_user', 'export_subscribers']);
+const VIEW_LOG_GAP_MS = 30 * 60 * 1000; // log repeat views of the same account at most every 30 minutes
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ACTIVE_SUBSCRIPTION = new Set(['active', 'trialing', 'past_due', 'unpaid', 'incomplete']);
 const LIST_FIELDS = 'id,email,display_name,plan,plan_interval,subscription_status,marketing_opt_in,is_admin,created_at';
@@ -37,8 +43,23 @@ function authAdmin(path: string, init: RequestInit = {}): Promise<Response> {
   });
 }
 
-async function logAction(adminId: string, target: Json, action: string, detail: Json = {}) {
-  await rows('admin_actions', { method: 'POST', body: JSON.stringify({ admin_id: adminId, target_user_id: target.id ?? null, target_email: target.email ?? null, action, detail }) });
+type Admin = { id: string; email?: string | null };
+
+async function logAction(admin: Admin, target: Json, action: string, detail: Json = {}) {
+  const entry: Json = { admin_id: admin.id, admin_email: admin.email ?? null, target_user_id: target.id ?? null, target_email: target.email ?? null, action, detail };
+  const res = await db('admin_actions', { method: 'POST', body: JSON.stringify(entry) });
+  if (res.ok) return;
+  const text = await res.text();
+  // Before the audit-log migration there is no admin_email column; still record the action.
+  if (!text.includes('admin_email')) throw new Error(`admin_actions: ${res.status} ${text}`);
+  delete entry.admin_email;
+  await rows('admin_actions', { method: 'POST', body: JSON.stringify(entry) });
+}
+
+// An optional message for the user, shown with the change in their Alerts.
+function noteFrom(body: Json): Json {
+  const note = String(body.note ?? '').replace(/\s+/g, ' ').trim().slice(0, 200);
+  return note ? { note } : {};
 }
 
 // Checks and tidies trades an admin edited, keeping any other fields the app stores on them.
@@ -99,7 +120,11 @@ Deno.serve(async (req: Request) => {
       const [portfolio] = await rows(`portfolios?user_id=eq.${userId}&select=holdings`);
       const authRes = await authAdmin(`users/${userId}`);
       const authUser = authRes.ok ? await authRes.json() : null;
-      const history = await rows(`admin_actions?target_user_id=eq.${userId}&select=action,detail,created_at&order=created_at.desc&limit=10`);
+      // Looking at someone's account is logged too, once per half hour per admin.
+      const since = new Date(Date.now() - VIEW_LOG_GAP_MS).toISOString();
+      const [recentView] = await rows(`admin_actions?admin_id=eq.${me.id}&target_user_id=eq.${userId}&action=eq.view_account&created_at=gte.${encodeURIComponent(since)}&select=id&limit=1`);
+      if (!recentView) await logAction(me, profile, 'view_account');
+      const history = await rows(`admin_actions?target_user_id=eq.${userId}&select=action,detail,admin_email,created_at&order=created_at.desc&limit=10`);
       return json({
         profile, holdings: portfolio?.holdings ?? null, history,
         auth: authUser ? { last_sign_in_at: authUser.last_sign_in_at ?? null, email_confirmed_at: authUser.email_confirmed_at ?? null, provider: authUser.app_metadata?.provider ?? 'email' } : null,
@@ -120,7 +145,7 @@ Deno.serve(async (req: Request) => {
       const before = Array.isArray(old) ? old.length : Array.isArray((old as Json)?.transactions) ? ((old as Json).transactions as unknown[]).length : 0;
       if (existing) await rows(`portfolios?user_id=eq.${userId}`, { method: 'PATCH', body: JSON.stringify({ holdings }) });
       else await rows('portfolios', { method: 'POST', body: JSON.stringify({ user_id: userId, holdings }) });
-      await logAction(me.id, profile, 'edit_portfolio', { trades_before: before, trades_after: tx.length });
+      await logAction(me, profile, 'edit_portfolio', { trades_before: before, trades_after: tx.length, ...noteFrom(body) });
       return json({ ok: true, holdings });
     }
 
@@ -130,7 +155,7 @@ Deno.serve(async (req: Request) => {
       const [profile] = await rows(`profiles?id=eq.${userId}&select=id,email,plan,subscription_status`);
       if (!profile) return json({ error: 'That account no longer exists.' }, 404);
       await rows(`profiles?id=eq.${userId}`, { method: 'PATCH', body: JSON.stringify({ plan, plan_interval: interval }) });
-      await logAction(me.id, profile, 'set_plan', { from: profile.plan, to: plan, interval });
+      await logAction(me, profile, 'set_plan', { from: profile.plan, to: plan, interval, ...noteFrom(body) });
       // A plan set by hand doesn't touch Stripe; say so if they're still paying.
       const paying = ACTIVE_SUBSCRIPTION.has(String(profile.subscription_status || ''));
       return json({ ok: true, warning: paying && plan === 'free' ? 'They still have an active Stripe subscription. Cancel it in Stripe or it will turn Pro back on at the next renewal.' : null });
@@ -154,14 +179,38 @@ Deno.serve(async (req: Request) => {
       await rows(`portfolios?user_id=eq.${userId}`, { method: 'DELETE' });
       const del = await authAdmin(`users/${userId}`, { method: 'DELETE' });
       if (!del.ok) throw new Error(`delete user: ${del.status} ${await del.text()}`);
-      await logAction(me.id, profile, 'delete_user', { subscription_canceled: canceled });
+      await logAction(me, profile, 'delete_user', { subscription_canceled: canceled });
       return json({ ok: true, subscriptionCanceled: canceled });
     }
 
     if (action === 'subscribers') {
       const list = await rows('profiles?marketing_opt_in=is.true&select=email,display_name,marketing_opt_in_at&order=marketing_opt_in_at.desc');
-      await logAction(me.id, { id: me.id, email: me.email }, 'export_subscribers', { count: list.length });
+      await logAction(me, { id: me.id, email: me.email }, 'export_subscribers', { count: list.length });
       return json({ subscribers: list });
+    }
+
+    if (action === 'audit') {
+      const page = Math.max(0, Math.min(1000, Number(body.page) || 0));
+      const who = String(body.admin || 'all');
+      const kind = String(body.kind || '');
+      const q = String(body.q || '').trim().replace(/[%*,()]/g, '').slice(0, 80);
+      let filter = '';
+      if (who === 'me') filter += `&admin_id=eq.${me.id}`;
+      else if (UUID.test(who)) filter += `&admin_id=eq.${who}`;
+      if (AUDIT_KINDS.has(kind)) filter += `&action=eq.${kind}`;
+      if (q) filter += `&target_email=ilike.*${encodeURIComponent(q)}*`;
+      const res = await db(`admin_actions?select=id,admin_id,admin_email,target_user_id,target_email,action,detail,created_at${filter}&order=created_at.desc&limit=${AUDIT_PAGE_SIZE}&offset=${page * AUDIT_PAGE_SIZE}`, { headers: { Prefer: 'count=exact' } });
+      if (!res.ok) throw new Error(`audit: ${res.status} ${await res.text()}`);
+      const entries = await res.json() as Json[];
+      const total = Number(res.headers.get('content-range')?.split('/')[1]) || entries.length;
+      const admins = await rows('profiles?is_admin=is.true&select=id,email,display_name&order=email.asc');
+      // Entries from before admin_email was recorded: name the admin from their profile if it still exists.
+      const missing = [...new Set(entries.filter(e => !e.admin_email && e.admin_id).map(e => String(e.admin_id)))];
+      const names = new Map<string, unknown>(missing.length ? (await rows(`profiles?id=in.(${missing.join(',')})&select=id,email`)).map(p => [String(p.id), p.email]) : []);
+      return json({
+        entries: entries.map(e => ({ ...e, admin_email: e.admin_email ?? names.get(String(e.admin_id)) ?? null })),
+        total, page, pageSize: AUDIT_PAGE_SIZE, admins, me: me.id,
+      });
     }
 
     return json({ error: 'Unknown action.' }, 400);
