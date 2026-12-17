@@ -1,5 +1,6 @@
 // Supabase Edge Function: stripe-webhook
 // Receives Stripe events and keeps public.profiles (plan, billing status) in step with each subscription.
+// Also applies paid username changes ($10 one-time Checkout sessions with metadata.purpose = username_change).
 //
 // Secrets: STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET (whsec_..., from the Stripe webhook endpoint)
 // Deploy:  supabase functions deploy stripe-webhook --no-verify-jwt
@@ -9,7 +10,7 @@
 //          Events: checkout.session.completed, customer.subscription.created,
 //                  customer.subscription.updated, customer.subscription.deleted
 
-import { json, findProfile, updateProfile, stripeClient, Stripe } from '../_shared/server.ts';
+import { json, findProfile, updateProfile, stripeClient, Stripe, db } from '../_shared/server.ts';
 
 const PRO_STATUSES = new Set(['active', 'trialing', 'past_due']); // past_due keeps Pro while Stripe retries the card
 const cryptoProvider = Stripe.createSubtleCryptoProvider();
@@ -63,6 +64,14 @@ Deno.serve(async (req: Request) => {
         const s = event.data.object;
         if (s.mode === 'subscription' && s.subscription) {
           await syncSubscription(stripe, typeof s.subscription === 'string' ? s.subscription : s.subscription.id);
+        } else if (s.mode === 'payment' && s.metadata?.purpose === 'username_change' && s.payment_status === 'paid' && s.metadata.user_id) {
+          // Adds one paid change and applies the requested name if it's still free. Safe to receive twice.
+          const res = await db('rpc/grant_username_change', {
+            method: 'POST',
+            body: JSON.stringify({ p_session: s.id, p_user: s.metadata.user_id, p_desired: s.metadata.username ?? '', p_amount: s.amount_total ?? null }),
+          });
+          if (!res.ok) throw new Error(`grant_username_change: ${res.status} ${await res.text()}`);
+          console.log('Username change', s.id, await res.json());
         }
         break;
       }

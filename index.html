@@ -88,8 +88,16 @@
         return { error: new Error('Supabase client unavailable') };
       }
       const marketing = document.getElementById('auth-marketing')?.checked === true;
-      // The database copies this choice onto the new profile (marketing_opt_in).
-      const { data, error } = await supabaseClient.auth.signUp({ email, password, options: { data: { marketing_opt_in: marketing } } });
+      // Usernames are chosen at sign-up, free. Check it before creating the account.
+      const username = (document.getElementById('auth-username')?.value || '').trim().toLowerCase();
+      const check = await checkUsername(username);
+      if (check.status !== 'ok' && check.status !== 'error') {
+        _folioModalMsg(check.message, 'error');
+        document.getElementById('auth-username')?.focus();
+        return { error: new Error(check.message) };
+      }
+      // The database copies these onto the new profile (marketing_opt_in, username).
+      const { data, error } = await supabaseClient.auth.signUp({ email, password, options: { data: { marketing_opt_in: marketing, username } } });
       if (error) {
         _folioModalMsg(error.message, 'error');
         return { data, error };
@@ -549,6 +557,14 @@
           <div>
             <label for="auth-email" class="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">Email address</label>
             <input id="auth-email" type="email" required autocomplete="email" placeholder="you@example.com" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40" />
+          </div>
+          <div id="auth-username-row" class="hidden">
+            <label for="auth-username" class="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">Username</label>
+            <div class="relative">
+              <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-mono" aria-hidden="true">@</span>
+              <input id="auth-username" type="text" maxlength="20" autocomplete="nickname" autocapitalize="none" spellcheck="false" placeholder="yourname" aria-describedby="auth-username-status" class="w-full pl-8 pr-3.5 py-2.5 rounded-xl font-mono bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40" />
+            </div>
+            <p id="auth-username-status" class="mt-1 text-[11px] text-slate-500 dark:text-slate-400">3–20 lowercase letters, numbers or underscores.</p>
           </div>
           <div>
             <div class="flex items-center justify-between mb-1">
@@ -2906,20 +2922,16 @@
     <section id="panel-profile" class="tab-panel account-page hidden space-y-4">
       <div>
         <h1 class="text-xl font-bold tracking-tight text-slate-900 dark:text-white">Profile</h1>
-        <p class="text-sm fx-muted mt-1">Your account, display settings and backups.</p>
+        <p class="text-sm fx-muted mt-1">Your public profile, account, display settings and backups.</p>
       </div>
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
-        <div class="fx-card p-5 space-y-4 text-xs lg:col-span-2">
-          <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Display &amp; data</h2>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label for="prof-name" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Display name</label>
-              <input id="prof-name" type="text" maxlength="80" placeholder="Your name" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
-            </div>
-            <div>
-              <label for="prof-handle" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Handle</label>
-              <input id="prof-handle" type="text" placeholder="Optional" class="w-full px-3 py-2 rounded-xl font-mono bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
-            </div>
+        <div class="lg:col-span-2 space-y-4">
+        <div id="profile-identity-card" class="fx-card p-5 text-xs"></div>
+        <div class="fx-card p-5 space-y-4 text-xs">
+          <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Preferences</h2>
+          <div id="prof-local-name-row">
+            <label for="prof-name" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Display name <span class="font-normal">(this browser only)</span></label>
+            <input id="prof-name" type="text" maxlength="50" placeholder="Your name" class="w-full sm:w-1/2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
           </div>
           <div>
             <label for="prof-default-bm" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Default performance benchmark</label>
@@ -2933,6 +2945,7 @@
             <button id="btn-save-profile" type="button" class="px-4 py-2 rounded-xl font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Save settings</button>
           </div>
         </div>
+        </div>
         <div class="space-y-4">
           <div id="profile-account-card" class="fx-card p-5 space-y-3 text-xs"></div>
           <div class="fx-card p-5 space-y-3 text-xs">
@@ -2944,6 +2957,10 @@
           </div>
         </div>
       </div>
+    </section>
+
+    <section id="panel-member" class="tab-panel account-page hidden">
+      <div id="member-body" class="max-w-xl mx-auto pt-2 sm:pt-6"></div>
     </section>
 
     <section id="panel-alerts" class="tab-panel account-page hidden space-y-4">
@@ -3061,11 +3078,41 @@
         <div id="studio-user-detail" class="hidden"></div>
         <div id="studio-user-list" class="fx-card p-4 space-y-3 text-xs">
           <form id="studio-user-search" class="flex gap-2" role="search">
-            <input id="studio-user-q" type="search" placeholder="Search by email or name" aria-label="Search users" class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
+            <input id="studio-user-q" type="search" placeholder="Search by @username, email or name" aria-label="Search users" class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
             <button type="submit" class="fx-chip">Search</button>
           </form>
           <div id="studio-user-rows"></div>
           <div id="studio-user-pager" class="flex items-center justify-between fx-muted"></div>
+        </div>
+      </div>
+
+      <div id="studio-audit" class="hidden space-y-4 pt-2">
+        <div>
+          <h2 class="text-base font-bold tracking-tight text-slate-900 dark:text-white">Admin log</h2>
+          <p class="text-xs fx-muted mt-0.5">Everything any admin has done, newest first. Entries can't be edited or deleted.</p>
+        </div>
+        <div class="fx-card p-4 space-y-3 text-xs">
+          <form id="studio-audit-filters" class="flex flex-wrap gap-2" role="search">
+            <label class="sr-only" for="studio-audit-admin">Admin</label>
+            <select id="studio-audit-admin" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white">
+              <option value="all">All admins</option>
+              <option value="me">Only me</option>
+            </select>
+            <label class="sr-only" for="studio-audit-kind">Action</label>
+            <select id="studio-audit-kind" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white">
+              <option value="">All actions</option>
+              <option value="view_account">Viewed account</option>
+              <option value="edit_portfolio">Edited portfolio</option>
+              <option value="set_plan">Changed plan</option>
+              <option value="set_username">Changed username</option>
+              <option value="delete_user">Deleted account</option>
+              <option value="export_subscribers">Downloaded subscribers</option>
+            </select>
+            <input id="studio-audit-q" type="search" placeholder="Account email" aria-label="Filter by account email" class="flex-1 min-w-[160px] px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
+            <button type="submit" class="fx-chip">Filter</button>
+          </form>
+          <div id="studio-audit-rows"></div>
+          <div id="studio-audit-pager" class="flex items-center justify-between fx-muted"></div>
         </div>
       </div>
     </section>
@@ -4892,8 +4939,23 @@
     // =========================================================================
     // 5. TAB RENDERERS
     // =========================================================================
+    let accountActivity = []; // admin changes to the signed-in account, from my_account_activity()
     function computeNotifications(pData) {
       const alerts = [];
+      // 0. Changes the Folio team made to this account, newest first
+      accountActivity.slice(0, 10).forEach(a => {
+        const d = a.detail || {};
+        const when = fmtShortDate(a.created_at);
+        const note = d.note ? ` Note from the team: “${d.note}”` : '';
+        if (a.action === 'set_plan') {
+          alerts.push({ id: `team-${a.id}`, tone: 'sky', title: `The Folio team changed your plan to ${d.to === 'pro' ? 'Pro' : 'Free'}`, desc: `${when}.${note}`, actionTab: 'membership' });
+        } else if (a.action === 'set_username') {
+          alerts.push({ id: `team-${a.id}`, tone: 'sky', title: `The Folio team changed your username to @${d.to}`, desc: `${when}.${note}`, actionTab: 'profile' });
+        } else if (a.action === 'edit_portfolio') {
+          const n = Number(d.trades_after);
+          alerts.push({ id: `team-${a.id}`, tone: 'sky', title: 'The Folio team updated your saved trades', desc: `${when}${Number.isFinite(n) ? ` · ${fmtCount(n)} trade${n === 1 ? '' : 's'} saved` : ''}. Reload your portfolio to see them.${note}`, actionTab: 'transactions' });
+        }
+      });
       // 1. Watchlist target hits
       state.watchlist.forEach(w => {
         const meta = getMeta(w.ticker);
@@ -8150,7 +8212,6 @@
 
     window.openProfileModal = function openProfileModal() {
       document.getElementById('prof-name').value = state.profile.displayName || '';
-      document.getElementById('prof-handle').value = state.profile.handle || '';
       document.getElementById('prof-default-bm').value = state.profile.defaultBenchmark || 'SPY';
       if (state.activeTab !== 'profile') window.switchTab('profile');
     };
@@ -8911,7 +8972,8 @@
     };
     const groupOf = (tab) => Object.keys(NAV_GROUPS).find(g => NAV_GROUPS[g].includes(tab));
     // Header pages that sit outside the portfolio workspace (no KPI strip or tool tabs).
-    const ACCOUNT_PAGES = { profile: 'Profile', alerts: 'Alerts', workspace: 'Workspace', membership: 'Membership', studio: 'Studio' };
+    const ACCOUNT_PAGES = { profile: 'Profile', alerts: 'Alerts', workspace: 'Workspace', membership: 'Membership', studio: 'Studio', member: 'Profile' };
+    let memberView = { name: '', data: null, status: 'idle' }; // the public profile at #/u/<username>
     const isAccountPage = (tab) => Object.hasOwn(ACCOUNT_PAGES, tab);
 
     function syncNavigation(tab) {
@@ -8931,7 +8993,8 @@
       document.title = tab === 'research' && RS.sym ? `${RS.sym} · Folio` : `${name || 'Portfolio'} · Folio`;
     }
 
-    const routeFor = (tab) => tab === 'research' && RS.sym ? `#/stock/${encodeURIComponent(RS.sym)}` : `#/${tab}`;
+    const routeFor = (tab) => tab === 'research' && RS.sym ? `#/stock/${encodeURIComponent(RS.sym)}`
+      : tab === 'member' && memberView.name ? `#/u/${encodeURIComponent(memberView.name)}` : `#/${tab}`;
     // Supabase returns sign-in tokens in the hash; only touch hashes this router owns.
     const ownsHash = () => location.hash === '' || location.hash === '#' || location.hash === '#top' || location.hash.startsWith('#/');
     function writeRoute(tab, push) {
@@ -8943,6 +9006,8 @@
       let sym = '';
       try { sym = stock ? decodeURIComponent(stock[1]) : ''; } catch { /* malformed link */ }
       if (sym) return window.openStock(sym, { push: false });
+      const member = location.hash.match(/^#\/u\/([^/?]+)/);
+      if (member) { try { return window.openMember(decodeURIComponent(member[1]), { push: false }); } catch { /* malformed link */ } }
       const tab = location.hash.startsWith('#/') ? location.hash.slice(2) : '';
       if (groupOf(tab) || isAccountPage(tab)) window.switchTab(tab, { push: false });
       else if (ownsHash()) window.switchTab('top-holdings', { push: false });
@@ -9459,6 +9524,7 @@
           if (state.activeTab === 'workspace') renderWorkspacePlan();
           if (state.activeTab === 'membership') renderMembership();
           if (state.activeTab === 'studio') renderStudio();
+          if (state.activeTab === 'member') renderMember();
           return;
         }
         const pData = computePortfolio();
@@ -9910,7 +9976,19 @@
       });
       document.querySelectorAll('[data-billing]').forEach(b => b.addEventListener('click', () => { billingPeriod = b.dataset.billing; renderMembership(); }));
       document.querySelectorAll('[data-studio-days]').forEach(b => b.addEventListener('click', () => { studioDays = Number(b.dataset.studioDays); studioError = ''; renderStudio(); }));
-      document.getElementById('btn-studio-refresh').addEventListener('click', () => { loadStudio(true); loadStudioUsers(); });
+      document.getElementById('btn-studio-refresh').addEventListener('click', () => { loadStudio(true); loadStudioUsers(); loadStudioAudit(); });
+      document.getElementById('studio-audit-filters').addEventListener('submit', (e) => {
+        e.preventDefault();
+        Object.assign(studioAudit, { admin: document.getElementById('studio-audit-admin').value, kind: document.getElementById('studio-audit-kind').value, q: document.getElementById('studio-audit-q').value.trim(), page: 0 });
+        loadStudioAudit();
+      });
+      ['studio-audit-admin', 'studio-audit-kind'].forEach(id => document.getElementById(id).addEventListener('change', () => document.getElementById('studio-audit-filters').requestSubmit()));
+      document.getElementById('studio-audit').addEventListener('click', (e) => {
+        const open = e.target.closest('[data-open-user]')?.dataset.openUser;
+        if (open) return openStudioUser(open);
+        const step = e.target.closest('[data-audit-page]')?.dataset.auditPage;
+        if (step) { studioAudit.page = Math.max(0, studioAudit.page + Number(step)); loadStudioAudit(); }
+      });
       document.getElementById('btn-studio-export').addEventListener('click', exportSubscribers);
       document.getElementById('studio-user-search').addEventListener('submit', (e) => {
         e.preventDefault();
@@ -9934,6 +10012,7 @@
       // Edit trades in place without redrawing the table on every keystroke.
       document.getElementById('studio-users').addEventListener('input', (e) => {
         const i = e.target.dataset.tx, f = e.target.dataset.f;
+        if (e.target.id === 'studio-user-note' && studioUser) { studioUser.note = e.target.value; return; }
         if (i == null || !studioUser?.draft[i]) return;
         const v = e.target.value;
         studioUser.draft[i][f] = f === 'shares' || f === 'price' ? (v === '' ? '' : Number(v)) : f === 'ticker' ? v.toUpperCase() : (f === 'account' && !v ? undefined : v);
@@ -9965,6 +10044,18 @@
         }
         e.target.disabled = false;
       });
+      document.getElementById('profile-identity-card').addEventListener('click', (e) => {
+        if (e.target.closest('[data-acct-action="signup"]')) return window.openAuthModal('signup');
+        const act = e.target.closest('[data-prof-act]')?.dataset.profAct;
+        if (act) profileAction(act);
+      });
+      document.getElementById('profile-identity-card').addEventListener('input', (e) => {
+        if (e.target.id === 'prof-bio') document.getElementById('prof-bio-count').textContent = `${e.target.value.length}/280`;
+      });
+      document.getElementById('profile-identity-card').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && e.target.id === 'prof-username') { e.preventDefault(); profileAction('username-save'); }
+      });
+      watchUsernameInput(document.getElementById('auth-username'), document.getElementById('auth-username-status'));
       document.getElementById('profile-account-card').addEventListener('click', (e) => {
         const act = e.target.closest('[data-acct-action]')?.dataset.acctAction;
         if (act === 'login') window.openAuthModal('login');
@@ -9972,13 +10063,12 @@
         if (act === 'logout') signOutUser();
       });
       document.getElementById('btn-save-profile').addEventListener('click', () => {
-        state.profile.displayName = document.getElementById('prof-name').value.trim();
-        state.profile.handle = document.getElementById('prof-handle').value.trim();
+        // Signed in, the name comes from the cloud profile (edited in the card above).
+        if (!accountPlan.user) state.profile.displayName = document.getElementById('prof-name').value.trim();
         state.profile.defaultBenchmark = document.getElementById('prof-default-bm').value || 'SPY';
         state.perfBenchmark = state.profile.defaultBenchmark;
         document.getElementById('perf-benchmark').value = state.perfBenchmark;
         StorageEngine.save();
-        saveCloudDisplayName(state.profile.displayName);
         updateAll();
         window.showToast('Settings saved.');
       });
@@ -10598,6 +10688,8 @@
       document.getElementById('auth-marketing-row').classList.toggle('hidden', !isSignup);
       document.getElementById('auth-marketing-row').classList.toggle('flex', isSignup);
       document.getElementById('auth-marketing').checked = false; // consent is never pre-ticked
+      document.getElementById('auth-username-row').classList.toggle('hidden', !isSignup);
+      document.getElementById('auth-username').required = isSignup;
       window.setAuthMessage('');
     }
 
@@ -10650,6 +10742,7 @@
       const uid = user?.id || null;
       if (!uid || !supabaseClient) {
         accountPlan = { user: null, status: 'anon', plan: 'free', interval: null, proSince: null, displayName: '' };
+        accountActivity = [];
         return renderPlanEverywhere();
       }
       if (accountPlan.user?.id !== uid) accountPlan = { ...accountPlan, user, status: 'loading', plan: 'free', interval: null, proSince: null };
@@ -10659,7 +10752,8 @@
         // Newer columns arrive with later migrations; fall back until each one has been run.
         const base = 'plan, plan_interval, pro_since, display_name';
         const billing = `${base}, stripe_customer_id, subscription_status, current_period_end, cancel_at_period_end`;
-        for (const cols of [`${billing}, is_admin, marketing_opt_in`, `${billing}, is_admin`, billing, base]) {
+        const profileCols = 'username, username_credits, bio, is_public, display_name_changed_at';
+        for (const cols of [`${billing}, is_admin, marketing_opt_in, ${profileCols}`, `${billing}, is_admin, marketing_opt_in`, `${billing}, is_admin`, billing, base]) {
           ({ data, error } = await supabaseClient.from('profiles').select(cols).eq('id', uid).maybeSingle());
           if (!error) break;
         }
@@ -10674,10 +10768,30 @@
         hasBilling: Boolean(data?.stripe_customer_id), subStatus: data?.subscription_status || null,
         periodEnd: data?.current_period_end || null, cancelAtPeriodEnd: Boolean(data?.cancel_at_period_end),
         isAdmin: data?.is_admin === true,
-        marketingOptIn: data?.marketing_opt_in === true, hasEmailPrefs: typeof data?.marketing_opt_in === 'boolean'
+        marketingOptIn: data?.marketing_opt_in === true, hasEmailPrefs: typeof data?.marketing_opt_in === 'boolean',
+        hasProfile: typeof data?.is_public === 'boolean', username: data?.username || '', usernameCredits: Number(data?.username_credits) || 0,
+        bio: data?.bio || '', isPublic: data?.is_public !== false, nameChangedAt: data?.display_name_changed_at || null
       };
-      if (accountPlan.displayName && !state.profile.displayName) { state.profile.displayName = accountPlan.displayName; StorageEngine.save(); }
+      // The cloud profile is the source of truth for the name and @username shown around the app.
+      const name = accountPlan.displayName || state.profile.displayName;
+      const handle = accountPlan.username ? `@${accountPlan.username}` : state.profile.handle;
+      if (name !== state.profile.displayName || handle !== state.profile.handle) { state.profile.displayName = name; state.profile.handle = handle; StorageEngine.save(); }
       renderPlanEverywhere();
+      loadAccountActivity(uid);
+    }
+
+    // Changes the Folio team made to this account (plan, saved trades). Shown in Alerts; which admin did it stays private.
+    async function loadAccountActivity(uid) {
+      try {
+        const { data, error } = await supabaseClient.rpc('my_account_activity');
+        if (error) throw error;
+        if (accountPlan.user?.id !== uid) return;
+        accountActivity = Array.isArray(data) ? data : [];
+      } catch (err) {
+        accountActivity = [];
+        if (err?.code !== 'PGRST202') console.warn('Account activity not loaded:', err?.message || err); // PGRST202: migration not run yet
+      }
+      updateAll();
     }
 
     async function saveCloudDisplayName(name) {
@@ -10706,6 +10820,7 @@
       : isPro() ? `Pro${accountPlan.interval ? ` · ${accountPlan.interval === 'year' ? 'yearly' : 'monthly'}` : ''}` : 'Free';
 
     function renderProfileAccount() {
+      renderProfileIdentity();
       const el = document.getElementById('profile-account-card');
       const u = accountPlan.user;
       el.innerHTML = u ? `
@@ -10727,6 +10842,237 @@
         <div class="text-sm font-semibold text-slate-900 dark:text-white">Account</div>
         <p class="fx-muted">You're using Folio without an account. Everything is saved in this browser only. A free account syncs your portfolio across devices.</p>
         <div class="flex gap-2"><button type="button" data-acct-action="signup" class="px-3 py-2 rounded-xl font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Create free account</button><button type="button" data-acct-action="login" class="fx-chip">Log in</button></div>`;
+    }
+
+    // ---- Usernames, display names, bios and public profiles ----
+    const USERNAME_RE = /^[a-z0-9_]{3,20}$/;
+    const USERNAME_HINT = '3–20 lowercase letters, numbers or underscores.';
+    const USERNAME_MESSAGES = { ok: 'Available', invalid: USERNAME_HINT, reserved: 'That username is reserved.', taken: 'That username is taken.', error: "Couldn't check right now. You can still try." };
+    const NAME_LOCK_DAYS = 30;
+
+    // { status: 'ok' | 'invalid' | 'reserved' | 'taken' | 'error', message }
+    async function checkUsername(raw) {
+      const name = String(raw || '').trim().toLowerCase();
+      let status = USERNAME_RE.test(name) ? null : 'invalid';
+      if (!status) {
+        try {
+          const { data, error } = await supabaseClient.rpc('username_status', { name });
+          if (error) throw error;
+          status = USERNAME_MESSAGES[data] ? data : 'error';
+        } catch { status = 'error'; }
+      }
+      return { status, message: USERNAME_MESSAGES[status] };
+    }
+
+    // Live availability under a username box. Ignores answers that arrive after the user typed more.
+    function watchUsernameInput(input, statusEl, isCurrent = () => false) {
+      let timer = 0, seq = 0;
+      const show = (text, tone) => {
+        statusEl.textContent = text;
+        statusEl.className = `${statusEl.dataset.base || 'mt-1 text-[11px]'} ${tone === 'ok' ? 'text-emerald-600 dark:text-emerald-400' : tone === 'bad' ? 'text-rose-600 dark:text-rose-400' : 'text-slate-500 dark:text-slate-400'}`;
+      };
+      input.addEventListener('input', () => {
+        const v = input.value.toLowerCase().replace(/\s+/g, '');
+        if (v !== input.value) input.value = v;
+        clearTimeout(timer);
+        const mine = ++seq;
+        if (!v) return show(USERNAME_HINT);
+        if (!USERNAME_RE.test(v)) return show(USERNAME_HINT, v.length >= 3 || /[^a-z0-9_]/.test(v) ? 'bad' : '');
+        if (isCurrent(v)) return show("That's your username now.");
+        show('Checking…');
+        timer = setTimeout(async () => {
+          const r = await checkUsername(v);
+          if (mine === seq) show(r.message, r.status === 'ok' ? 'ok' : r.status === 'error' ? '' : 'bad');
+        }, 350);
+      });
+    }
+
+    let profEdit = { usernameOpen: false, draft: '', busy: false, msg: '', tone: '' };
+    const nameUnlocksAt = () => accountPlan.nameChangedAt ? new Date(new Date(accountPlan.nameChangedAt).getTime() + NAME_LOCK_DAYS * 864e5) : null;
+    const nameLocked = () => { const t = nameUnlocksAt(); return Boolean(t && t > new Date()); };
+    const profileLink = (u) => `${location.origin}${location.pathname}#/u/${encodeURIComponent(u)}`;
+    const avatarInitial = (...xs) => escapeHtml((xs.find(Boolean) || 'U').replace(/^@/, '').charAt(0).toUpperCase());
+    const fieldCls = 'w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white disabled:opacity-60';
+
+    function renderProfileIdentity() {
+      const el = document.getElementById('profile-identity-card');
+      const a = accountPlan;
+      document.getElementById('prof-local-name-row').classList.toggle('hidden', Boolean(a.user));
+      // Redraw only when something it shows changes, so typing is never interrupted by background updates.
+      const key = JSON.stringify([a.user?.id, a.status, a.hasProfile, a.username, a.usernameCredits, a.displayName, a.bio, a.isPublic, a.nameChangedAt, profEdit.usernameOpen, profEdit.busy, profEdit.msg]);
+      if (el.dataset.key === key) return;
+      el.dataset.key = key;
+      if (!a.user) {
+        el.innerHTML = `<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Your profile</h2>
+          <p class="fx-muted mt-1">Create a free account to pick a username and get a profile page you can share.</p>
+          <button type="button" data-acct-action="signup" class="mt-3 px-3 py-2 rounded-xl font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Create free account</button>`;
+        return;
+      }
+      if (a.status === 'loading') { el.innerHTML = '<p class="py-6 text-center fx-muted">Loading your profile…</p>'; return; }
+      if (!a.hasProfile) { el.innerHTML = '<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Your profile</h2><p class="fx-muted mt-1">Profiles are being set up. Check back soon.</p>'; return; }
+
+      const locked = nameLocked();
+      const needsName = !a.username;
+      const editing = needsName || profEdit.usernameOpen;
+      const saveLabel = needsName ? 'Save username' : a.usernameCredits > 0 ? 'Use paid change' : 'Pay $10 and change';
+      const msg = profEdit.msg ? `<p role="status" class="${profEdit.tone === 'error' ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}">${escapeHtml(profEdit.msg)}</p>` : '';
+      el.innerHTML = `<div class="space-y-5">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <span class="w-12 h-12 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-700 dark:text-emerald-300 text-lg font-bold flex items-center justify-center shrink-0">${avatarInitial(a.displayName, a.username, a.user.email)}</span>
+            <div class="min-w-0">
+              <div class="text-base font-semibold text-slate-900 dark:text-white truncate">${escapeHtml(a.displayName || (a.username ? `@${a.username}` : 'Your profile'))}</div>
+              <div class="font-mono fx-muted truncate">${a.username ? `@${escapeHtml(a.username)}` : 'No username yet'}</div>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${a.isPublic ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300'}">${a.isPublic ? 'Public' : 'Private'}</span>
+            ${a.username ? `<button type="button" data-prof-act="view" class="fx-chip">View profile</button><button type="button" data-prof-act="copy" class="fx-chip">Copy link</button>` : ''}
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between gap-2"><span class="font-medium text-slate-700 dark:text-slate-200">Username</span>${!editing ? '<button type="button" data-prof-act="username-open" class="text-emerald-700 dark:text-emerald-400 font-semibold hover:underline">Change</button>' : ''}</div>
+          ${editing ? `<div class="p-3 rounded-xl border ${needsName ? 'border-amber-500/40 bg-amber-500/5' : 'border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-folio-darkSurface/60'} space-y-2">
+            ${needsName ? '<p class="font-medium text-slate-800 dark:text-slate-100">Choose your username. Your first one is free.</p>' : ''}
+            <div class="flex flex-wrap gap-2">
+              <div class="relative flex-1 min-w-[180px]"><span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-mono" aria-hidden="true">@</span>
+                <input id="prof-username" type="text" maxlength="20" autocapitalize="none" spellcheck="false" value="${escapeHtml(profEdit.draft)}" placeholder="${escapeHtml(a.username || 'yourname')}" aria-label="New username" aria-describedby="prof-username-status" class="${fieldCls} pl-7 font-mono" /></div>
+              <button type="button" data-prof-act="username-save" class="px-3 py-2 rounded-xl font-semibold bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50" ${profEdit.busy ? 'disabled' : ''}>${saveLabel}</button>
+              ${!needsName ? '<button type="button" data-prof-act="username-cancel" class="fx-chip">Cancel</button>' : ''}
+            </div>
+            <p id="prof-username-status" data-base="text-[11px]" class="text-[11px] text-slate-500 dark:text-slate-400">${USERNAME_HINT}</p>
+            ${!needsName && a.usernameCredits < 1 ? '<p class="fx-muted">Username changes cost $10, paid with Stripe. The new name is applied as soon as payment goes through. If someone takes it first, your paid change is kept so you can pick another.</p>' : ''}
+            ${!needsName && a.usernameCredits > 0 ? '<p class="text-emerald-700 dark:text-emerald-400">You have a paid username change ready to use.</p>' : ''}
+          </div>` : `<p class="fx-muted">Unique to you, and how the Folio team finds your account. Changing it costs $10.</p>`}
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-slate-100 dark:border-slate-800">
+          <div>
+            <label for="prof-display-name" class="block font-medium text-slate-700 dark:text-slate-200 mb-1">Display name</label>
+            <input id="prof-display-name" type="text" maxlength="50" value="${escapeHtml(a.displayName)}" placeholder="How your name appears" class="${fieldCls}" ${locked ? 'disabled' : ''} />
+            <p class="mt-1 text-[11px] fx-muted">${locked ? `You can change it again on ${escapeHtml(fmtShortDate(nameUnlocksAt()))}.` : `Doesn't have to be unique. You can change it once every ${NAME_LOCK_DAYS} days.`}</p>
+          </div>
+          <label class="flex items-start justify-between gap-3 p-3 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200/80 dark:border-slate-800 cursor-pointer self-start">
+            <span><span class="block font-semibold text-slate-900 dark:text-white">Public profile</span><span class="block fx-muted mt-0.5">Anyone with the link sees your display name, username, bio and join date. Never your holdings.</span></span>
+            <input id="prof-public" type="checkbox" ${a.isPublic ? 'checked' : ''} class="mt-1 w-4 h-4 rounded accent-emerald-600 shrink-0" />
+          </label>
+          <div class="sm:col-span-2">
+            <div class="flex items-center justify-between mb-1"><label for="prof-bio" class="font-medium text-slate-700 dark:text-slate-200">Bio</label><span id="prof-bio-count" class="text-[11px] fx-muted font-mono">${a.bio.length}/280</span></div>
+            <textarea id="prof-bio" rows="3" maxlength="280" placeholder="A line or two about you and how you invest" class="${fieldCls} resize-y">${escapeHtml(a.bio)}</textarea>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center justify-end gap-3">${msg}<button type="button" data-prof-act="save" class="px-4 py-2 rounded-xl font-semibold bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50" ${profEdit.busy ? 'disabled' : ''}>Save profile</button></div>
+      </div>`;
+      const uIn = document.getElementById('prof-username');
+      if (uIn) {
+        watchUsernameInput(uIn, document.getElementById('prof-username-status'), v => v === a.username);
+        uIn.addEventListener('input', () => { profEdit.draft = uIn.value; });
+        if (profEdit.draft) uIn.dispatchEvent(new Event('input'));
+      }
+    }
+
+    async function profileAction(act) {
+      const a = accountPlan;
+      const done = (msg, tone = 'ok') => { profEdit = { ...profEdit, busy: false, msg, tone }; renderProfileIdentity(); };
+      if (act === 'view') return window.openMember(a.username);
+      if (act === 'copy') {
+        try { await navigator.clipboard.writeText(profileLink(a.username)); window.showToast('Profile link copied.'); }
+        catch { window.prompt('Copy your profile link:', profileLink(a.username)); }
+        return;
+      }
+      if (act === 'username-open') { profEdit = { ...profEdit, usernameOpen: true, draft: '', msg: '' }; renderProfileIdentity(); document.getElementById('prof-username')?.focus(); return; }
+      if (act === 'username-cancel') { profEdit = { ...profEdit, usernameOpen: false, draft: '', msg: '' }; renderProfileIdentity(); return; }
+      if (profEdit.busy) return;
+
+      if (act === 'username-save') {
+        const name = (document.getElementById('prof-username')?.value || '').trim().toLowerCase();
+        if (name === a.username) return done("That's already your username.", 'error');
+        profEdit = { ...profEdit, busy: true, msg: '' }; renderProfileIdentity();
+        const check = await checkUsername(name);
+        if (check.status !== 'ok' && check.status !== 'error') return done(check.message, 'error');
+        if (!a.username || a.usernameCredits > 0) {
+          const { error } = await supabaseClient.rpc('set_username', { name });
+          if (error) return done(error.message || "Couldn't save that username.", 'error');
+          profEdit = { usernameOpen: false, draft: '', busy: false, msg: '', tone: '' };
+          await loadAccountPlan(a.user);
+          window.showToast(`Your username is now @${name}.`);
+          return;
+        }
+        // Paid change: Stripe Checkout, then the webhook applies it.
+        try {
+          const session = (await supabaseClient.auth.getSession()).data.session;
+          const res = await fetch(BILLING_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token}`, apikey: SUPABASE_KEY }, body: JSON.stringify({ action: 'username', username: name }) });
+          const out = await res.json().catch(() => ({}));
+          if (!res.ok || !out.url) throw new Error(out.error || (res.status === 404 ? 'Username changes are not available yet.' : 'Could not open checkout.'));
+          try { sessionStorage.setItem('folio_pending_username', name); } catch { /* private mode */ }
+          location.assign(out.url);
+        } catch (err) { done(err instanceof TypeError ? "Couldn't reach checkout. Check your connection and try again." : err.message, 'error'); }
+        return;
+      }
+
+      if (act === 'save') {
+        const name = (document.getElementById('prof-display-name')?.value || '').replace(/\s+/g, ' ').trim();
+        const bio = (document.getElementById('prof-bio')?.value || '').trim();
+        const isPublic = document.getElementById('prof-public')?.checked !== false;
+        const patch = {};
+        if (!nameLocked() && name !== (a.displayName || '')) patch.display_name = name || null;
+        if (bio !== (a.bio || '')) patch.bio = bio || null;
+        if (isPublic !== a.isPublic) patch.is_public = isPublic;
+        if (!Object.keys(patch).length) return done('Nothing to save.', 'ok');
+        if ('display_name' in patch && !window.confirm(`Save "${name || 'no display name'}"? You won't be able to change your display name again for ${NAME_LOCK_DAYS} days.`)) return;
+        profEdit = { ...profEdit, busy: true, msg: '' }; renderProfileIdentity();
+        const { error } = await supabaseClient.from('profiles').update(patch).eq('id', a.user.id);
+        if (error) return done(error.message || "Couldn't save your profile.", 'error');
+        profEdit = { ...profEdit, busy: false, msg: 'Profile saved.', tone: 'ok' };
+        await loadAccountPlan(a.user);
+        if (memberView.name && memberView.name === a.username) memberView.status = 'stale';
+      }
+    }
+
+    window.openMember = async function openMember(raw, { push = true } = {}) {
+      const name = String(raw || '').trim().toLowerCase().replace(/^@/, '').slice(0, 20);
+      memberView = { name, data: null, status: 'loading' };
+      window.switchTab('member', { push });
+      let next = { name, data: null, status: 'missing' };
+      try {
+        if (!supabaseClient) throw new Error('offline');
+        const { data, error } = await supabaseClient.rpc('public_profile', { name });
+        if (error && error.code !== 'PGRST202') throw error;
+        if (data?.[0]) next = { name, data: data[0], status: 'ready' };
+      } catch { next = { name, data: null, status: 'error' }; }
+      if (memberView.name !== name) return; // they moved on to another profile
+      memberView = next;
+      updateAll();
+    };
+
+    function renderMember() {
+      const el = document.getElementById('member-body');
+      const { name, data, status } = memberView;
+      if (status === 'stale') { window.openMember(name, { push: false }); return; }
+      if (status === 'loading') { el.innerHTML = '<div class="fx-card p-8 text-center text-sm fx-muted">Loading profile…</div>'; return; }
+      if (status !== 'ready') {
+        document.title = 'Profile · Folio';
+        el.innerHTML = `<div class="fx-card p-8 text-center space-y-3">
+          <div class="font-mono text-sm text-slate-700 dark:text-slate-200">@${escapeHtml(name)}</div>
+          <p class="text-sm fx-muted">${status === 'error' ? "Couldn't load this profile. Check your connection and try again." : "This profile is private or doesn't exist."}</p>
+          <button type="button" data-page="top-holdings" class="fx-chip">Go to my portfolio</button></div>`;
+        return;
+      }
+      const own = accountPlan.username && accountPlan.username === data.username;
+      const joined = new Date(data.joined);
+      document.title = `${data.display_name || `@${data.username}`} · Folio`;
+      el.innerHTML = `<div class="fx-card p-6 sm:p-8 text-center space-y-4">
+        <span class="mx-auto w-20 h-20 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-700 dark:text-emerald-300 text-3xl font-bold flex items-center justify-center">${avatarInitial(data.display_name, data.username)}</span>
+        <div>
+          <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">${escapeHtml(data.display_name || `@${data.username}`)}</h1>
+          <div class="font-mono text-sm fx-muted mt-0.5">@${escapeHtml(data.username)}</div>
+        </div>
+        ${data.is_pro ? '<span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">Pro member</span>' : ''}
+        ${data.bio ? `<p class="text-sm text-slate-700 dark:text-slate-300 max-w-md mx-auto whitespace-pre-line leading-relaxed">${escapeHtml(data.bio)}</p>` : ''}
+        <div class="text-xs fx-muted">Member since ${Number.isNaN(joined.getTime()) ? '—' : escapeHtml(joined.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }))}</div>
+        ${own ? `<div class="pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-center gap-2 text-xs"><span class="fx-muted">${accountPlan.isPublic ? 'This is how other people see your profile.' : 'Only you can see this. Your profile is private.'}</span><button type="button" data-page="profile" class="fx-chip">Edit profile</button></div>` : ''}
+      </div>`;
     }
 
     function renderWorkspacePlan() {
@@ -10801,6 +11147,30 @@
     // Back from Stripe: ?checkout=success|cancelled#/membership. The webhook may take a few seconds to mark Pro.
     function handleCheckoutReturn() {
       const params = new URLSearchParams(location.search);
+      // Back from a $10 username change: ?username=paid|cancelled#/profile
+      const nameResult = params.get('username');
+      if (nameResult) {
+        params.delete('username');
+        const qs = params.toString();
+        try { history.replaceState(null, '', `${location.pathname}${qs ? `?${qs}` : ''}${location.hash}`); } catch { /* file:// */ }
+        let pending = '';
+        try { pending = sessionStorage.getItem('folio_pending_username') || ''; sessionStorage.removeItem('folio_pending_username'); } catch { /* private mode */ }
+        if (nameResult !== 'paid') { window.showToast('Username change cancelled. You have not been charged.'); }
+        else {
+          window.showToast('Payment received. Updating your username…');
+          let tries = 0;
+          const poll = async () => {
+            if (accountPlan.user) {
+              await loadAccountPlan(accountPlan.user);
+              if (pending && accountPlan.username === pending) return window.showToast(`Your username is now @${pending}.`);
+              if (accountPlan.usernameCredits > 0) return window.showToast(`@${pending || 'That name'} was taken before payment finished. Your paid change is saved: pick another name on your Profile.`, 'error');
+            }
+            if (++tries < 15) setTimeout(poll, 2000);
+            else window.showToast('Your username is taking longer than usual to update. Reload in a minute.', 'error');
+          };
+          poll();
+        }
+      }
       const result = params.get('checkout');
       // Back from an email preference link: ?email=subscribed|unsubscribed|invalid|error#/profile
       const emailResult = params.get('email');
@@ -10926,6 +11296,7 @@
       const controls = document.getElementById('studio-controls');
       const allowed = accountPlan.isAdmin;
       renderStudioUsers();
+      renderStudioAudit();
       controls.classList.toggle('hidden', !allowed);
       controls.classList.toggle('flex', allowed);
       if (!allowed) {
@@ -11027,7 +11398,7 @@
         : !list.length ? '<p class="py-6 text-center fx-muted">No accounts match.</p>'
         : `<div class="overflow-x-auto"><table class="w-full min-w-[560px]"><thead><tr class="text-left fx-muted text-[11px]"><th scope="col" class="pb-2 font-medium">Account</th><th scope="col" class="pb-2 font-medium">Plan</th><th scope="col" class="pb-2 font-medium">Portfolio</th><th scope="col" class="pb-2 font-medium">Updates</th><th scope="col" class="pb-2 font-medium">Joined</th><th class="pb-2"><span class="sr-only">Open</span></th></tr></thead><tbody>
           ${list.map(u => `<tr class="border-t border-slate-100 dark:border-slate-800/80">
-            <td class="py-2 pr-3"><div class="font-medium text-slate-800 dark:text-slate-100 truncate max-w-[240px]">${escapeHtml(u.email || '—')}</div>${u.display_name ? `<div class="fx-muted truncate max-w-[240px]">${escapeHtml(u.display_name)}</div>` : ''}</td>
+            <td class="py-2 pr-3"><div class="font-medium text-slate-800 dark:text-slate-100 truncate max-w-[240px]">${escapeHtml(u.email || '—')}</div>${u.username || u.display_name ? `<div class="fx-muted truncate max-w-[240px]">${[u.username ? `<span class="font-mono">@${escapeHtml(u.username)}</span>` : '', escapeHtml(u.display_name || '')].filter(Boolean).join(' · ')}</div>` : ''}</td>
             <td class="py-2 pr-3 whitespace-nowrap">${planChip(u)}${u.is_admin ? ' <span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider bg-sky-500/15 text-sky-700 dark:text-sky-300">Admin</span>' : ''}</td>
             <td class="py-2 pr-3 fx-muted">${u.has_portfolio ? 'Saved' : '—'}</td>
             <td class="py-2 pr-3 fx-muted">${u.marketing_opt_in ? 'Subscribed' : '—'}</td>
@@ -11051,6 +11422,7 @@
       document.getElementById('studio-user-detail').scrollIntoView({ behavior: 'smooth', block: 'start' });
       try {
         const data = await adminCall('get', { userId: id });
+        studioAudit.list = null; renderStudioAudit(); // opening an account is logged
         if (studioUser?.id !== id) return;
         studioUser = { ...studioUser, data, draft: userTrades(data.holdings).map(t => ({ ...t })), busy: false };
       } catch (err) {
@@ -11090,7 +11462,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2">${back}${note}</div>
         <div class="fx-card p-5 space-y-4">
           <div class="flex flex-wrap items-start justify-between gap-3">
-            <div><div class="text-base font-semibold text-slate-900 dark:text-white">${escapeHtml(pr.email || '—')}</div><div class="fx-muted mt-0.5">${escapeHtml(pr.display_name || 'No display name')}</div></div>
+            <div><div class="text-base font-semibold text-slate-900 dark:text-white">${escapeHtml(pr.email || '—')}</div><div class="fx-muted mt-0.5">${pr.username ? `<span class="font-mono">@${escapeHtml(pr.username)}</span> · ` : ''}${escapeHtml(pr.display_name || 'No display name')}</div></div>
             <div class="flex gap-1.5">${planChip(pr)}${pr.is_admin ? '<span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider bg-sky-500/15 text-sky-700 dark:text-sky-300">Admin</span>' : ''}</div>
           </div>
           <dl class="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -11100,7 +11472,10 @@
             ${fact('Email updates', pr.marketing_opt_in ? 'Subscribed' : 'Not subscribed')}
             ${fact('Billing', pr.subscription_status ? `Stripe · ${pr.subscription_status}${pr.cancel_at_period_end ? ' (canceling)' : ''}` : pr.plan === 'pro' ? 'Set by hand' : '—')}
             ${fact(pr.cancel_at_period_end ? 'Ends' : 'Renews', pr.current_period_end ? fmtShortDate(pr.current_period_end) : '—')}
+            ${'is_public' in pr ? fact('Profile', pr.is_public ? 'Public' : 'Private') : ''}
+            ${'username_credits' in pr ? fact('Paid username changes', pr.username_credits ? `${pr.username_credits} unused` : 'None unused') : ''}
           </dl>
+          ${pr.bio ? `<div><div class="fx-muted">Bio</div><p class="mt-0.5 text-slate-800 dark:text-slate-100 whitespace-pre-line">${escapeHtml(pr.bio)}</p></div>` : ''}
           <div class="flex flex-wrap items-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
             <label class="space-y-1"><span class="block fx-muted">Plan</span>
               <select id="studio-user-plan" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white">
@@ -11109,8 +11484,13 @@
                 <option value="pro-year" ${planValue === 'pro-year' ? 'selected' : ''}>Pro, yearly</option>
               </select></label>
             <button type="button" data-user-act="plan" class="fx-chip !py-2" ${studioUser.busy ? 'disabled' : ''}>Save plan</button>
+            ${'username' in pr ? `<label class="space-y-1 ml-auto"><span class="block fx-muted">Username (free for admins)</span>
+              <input id="studio-user-username" type="text" maxlength="20" autocapitalize="none" spellcheck="false" placeholder="${escapeHtml(pr.username || 'not set')}" class="px-3 py-2 rounded-xl font-mono bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" /></label>
+            <button type="button" data-user-act="username" class="fx-chip !py-2" ${studioUser.busy ? 'disabled' : ''}>Set username</button>` : ''}
             ${pr.subscription_status ? '<span class="fx-muted">Changing the plan here does not change their Stripe billing.</span>' : ''}
           </div>
+          <label class="block space-y-1"><span class="block fx-muted">Message to ${escapeHtml(pr.display_name || 'them')} (optional). Sent with your next plan, username or portfolio change and shown in their Alerts.</span>
+            <input id="studio-user-note" type="text" maxlength="200" value="${escapeHtml(studioUser.note || '')}" placeholder="e.g. Fixed BRK.B as you asked. It shows as BRK-B now." class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" /></label>
         </div>
 
         <div class="fx-card p-5 space-y-3">
@@ -11131,7 +11511,7 @@
           <p class="fx-muted">Saving replaces their cloud trades and keeps their accounts and settings. Ask them to reload Folio afterwards; a save from a device that still has the old trades would put them back.</p>
         </div>
 
-        ${history?.length ? `<div class="fx-card p-5"><h3 class="text-sm font-semibold text-slate-900 dark:text-white mb-2">Admin changes to this account</h3><ul class="space-y-1.5">${history.map(h => `<li class="flex justify-between gap-3"><span class="text-slate-700 dark:text-slate-300">${escapeHtml(({ edit_portfolio: 'Edited portfolio', set_plan: 'Changed plan', delete_user: 'Deleted account' })[h.action] || h.action)}${h.action === 'set_plan' && h.detail ? ` · ${escapeHtml(h.detail.from)} → ${escapeHtml(h.detail.to)}` : ''}${h.action === 'edit_portfolio' && h.detail ? ` · ${h.detail.trades_before} → ${h.detail.trades_after} trades` : ''}</span><span class="fx-muted whitespace-nowrap">${escapeHtml(fmtShortDate(h.created_at))}</span></li>`).join('')}</ul></div>` : ''}
+        ${history?.length ? `<div class="fx-card p-5"><h3 class="text-sm font-semibold text-slate-900 dark:text-white mb-2">Admin activity on this account</h3><ul class="space-y-1.5">${history.map(h => `<li class="flex justify-between gap-3"><span class="text-slate-700 dark:text-slate-300">${escapeHtml(AUDIT_LABELS[h.action] || h.action)}${auditDetail(h) ? ` · ${escapeHtml(auditDetail(h))}` : ''}${h.admin_email ? ` <span class="fx-muted">by ${escapeHtml(h.admin_email)}</span>` : ''}</span><span class="fx-muted whitespace-nowrap">${escapeHtml(fmtShortDate(h.created_at))}</span></li>`).join('')}</ul></div>` : ''}
 
         <div class="fx-card p-5 space-y-3 !border-rose-500/40">
           <div><h3 class="text-sm font-semibold text-rose-700 dark:text-rose-400">Delete account</h3><p class="fx-muted mt-0.5">Permanently removes their login, profile and saved portfolio.${pr.subscription_status && !['canceled', 'incomplete_expired'].includes(pr.subscription_status) ? ' Their Stripe subscription is canceled first, so they are not charged again.' : ''} This can't be undone.</p></div>
@@ -11153,7 +11533,8 @@
         if (!window.confirm(`Replace ${u.data.profile.email}'s saved trades with these ${u.draft.length}?`)) return;
         u.busy = true; renderStudioUserDetail();
         try {
-          const out = await adminCall('save_portfolio', { userId: u.id, transactions: u.draft.map(t => ({ ...t, ticker: String(t.ticker || '').toUpperCase().trim() })) });
+          const out = await adminCall('save_portfolio', { userId: u.id, note: u.note || '', transactions: u.draft.map(t => ({ ...t, ticker: String(t.ticker || '').toUpperCase().trim() })) });
+          u.note = ''; loadStudioAudit();
           u.data.holdings = out.holdings; u.draft = userTrades(out.holdings).map(t => ({ ...t })); u.dirty = false;
           const fresh = await adminCall('get', { userId: u.id }).catch(() => null);
           if (fresh) u.data.history = fresh.history;
@@ -11165,11 +11546,25 @@
         const [plan, interval] = document.getElementById('studio-user-plan').value.split('-');
         u.busy = true; renderStudioUserDetail();
         try {
-          const out = await adminCall('set_plan', { userId: u.id, plan, interval });
+          const out = await adminCall('set_plan', { userId: u.id, plan, interval, note: u.note || '' });
+          u.note = ''; loadStudioAudit();
           const fresh = await adminCall('get', { userId: u.id });
           u.data = fresh; u.draft = u.dirty ? u.draft : userTrades(fresh.holdings).map(t => ({ ...t }));
           studioUsers.list = null; // refresh the list's plan chips next time
           done(out.warning || `Plan set to ${plan === 'pro' ? `Pro (${interval === 'year' ? 'yearly' : 'monthly'})` : 'Free'}.`, out.warning ? 'error' : 'ok');
+        } catch (err) { done(err.message, 'error'); }
+        return;
+      }
+      if (act === 'username') {
+        const username = (document.getElementById('studio-user-username')?.value || '').trim().toLowerCase().replace(/^@/, '');
+        if (!USERNAME_RE.test(username)) return done(USERNAME_HINT, 'error');
+        u.busy = true; renderStudioUserDetail();
+        try {
+          await adminCall('set_username', { userId: u.id, username, note: u.note || '' });
+          u.note = ''; loadStudioAudit();
+          u.data = await adminCall('get', { userId: u.id });
+          studioUsers.list = null;
+          done(`Username set to @${username}.`);
         } catch (err) { done(err.message, 'error'); }
         return;
       }
@@ -11180,7 +11575,7 @@
         u.busy = true; renderStudioUserDetail();
         try {
           const out = await adminCall('delete_user', { userId: u.id, confirmEmail });
-          studioUser = null; studioUsers.list = null; studioData = null;
+          studioUser = null; studioUsers.list = null; studioData = null; studioAudit.list = null;
           window.showToast(`Account deleted${out.subscriptionCanceled ? ' and their subscription canceled' : ''}.`);
           renderStudio();
         } catch (err) { done(err.message, 'error'); }
@@ -11197,6 +11592,71 @@
         document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
         window.showToast(`Downloaded ${subscribers.length} subscriber${subscribers.length === 1 ? '' : 's'}.`);
       } catch (err) { window.showToast(err.message, 'error'); }
+    }
+
+    // ---- Studio: admin log (every admin's actions; read through the admin edge function) ----
+    const AUDIT_LABELS = { view_account: 'Viewed account', edit_portfolio: 'Edited portfolio', set_plan: 'Changed plan', set_username: 'Changed username', delete_user: 'Deleted account', export_subscribers: 'Downloaded subscribers' };
+    const planName = (plan, interval) => plan === 'pro' ? `Pro${interval === 'year' ? ' yearly' : interval === 'month' ? ' monthly' : ''}` : 'Free';
+    function auditDetail(e) {
+      const d = e.detail || {};
+      const parts = [];
+      if (e.action === 'set_plan') parts.push(`${planName(d.from)} → ${planName(d.to, d.interval)}`);
+      if (e.action === 'set_username') parts.push(`${d.from ? `@${d.from}` : 'none'} → @${d.to}`);
+      if (e.action === 'edit_portfolio' && d.trades_after != null) parts.push(`${fmtCount(d.trades_before)} → ${fmtCount(d.trades_after)} trades`);
+      if (e.action === 'delete_user' && d.subscription_canceled) parts.push('subscription canceled');
+      if (e.action === 'export_subscribers' && d.count != null) parts.push(`${fmtCount(d.count)} emails`);
+      if (d.note) parts.push(`“${d.note}”`);
+      return parts.join(' · ');
+    }
+    const fmtWhen = (iso) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '—' : d.toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }); };
+    let studioAudit = { admin: 'all', kind: '', q: '', page: 0, list: null, total: 0, pageSize: 50, admins: [], me: null, loading: false, error: '' };
+
+    async function loadStudioAudit() {
+      studioAudit.loading = true; studioAudit.error = '';
+      renderStudioAudit();
+      try {
+        const out = await adminCall('audit', { admin: studioAudit.admin, kind: studioAudit.kind, q: studioAudit.q, page: studioAudit.page });
+        Object.assign(studioAudit, { list: out.entries, total: out.total, pageSize: out.pageSize, admins: out.admins || [], me: out.me });
+      } catch (err) {
+        studioAudit.error = /admin_email/.test(err.message) ? 'Run the audit log migration in Supabase first.' : err.message;
+        studioAudit.list = studioAudit.list || [];
+      }
+      studioAudit.loading = false;
+      renderStudioAudit();
+    }
+
+    function renderStudioAudit() {
+      const wrap = document.getElementById('studio-audit');
+      wrap.classList.toggle('hidden', !accountPlan.isAdmin);
+      if (!accountPlan.isAdmin) return;
+      if (studioAudit.list === null && !studioAudit.loading && !studioAudit.error) { loadStudioAudit(); return; }
+      // Admin filter: "All", "Only me", then every other admin by email.
+      const sel = document.getElementById('studio-audit-admin');
+      const others = studioAudit.admins.filter(a => a.id !== studioAudit.me);
+      sel.innerHTML = `<option value="all">All admins</option><option value="me">Only me</option>${others.map(a => `<option value="${escapeHtml(a.id)}">${escapeHtml(a.email || a.display_name || a.id)}</option>`).join('')}`;
+      sel.value = [...sel.options].some(o => o.value === studioAudit.admin) ? studioAudit.admin : 'all';
+      document.getElementById('studio-audit-kind').value = studioAudit.kind;
+
+      const list = studioAudit.list || [];
+      const who = (e) => e.admin_id === studioAudit.me ? '<span class="font-semibold text-slate-800 dark:text-slate-100">You</span>' : escapeHtml(e.admin_email || 'Removed admin');
+      const target = (e) => {
+        if (e.action === 'export_subscribers') return '<span class="fx-muted">Newsletter list</span>';
+        const email = escapeHtml(e.target_email || '—');
+        return e.target_user_id && e.action !== 'delete_user' ? `<button type="button" data-open-user="${escapeHtml(e.target_user_id)}" class="text-left hover:text-emerald-600 dark:hover:text-emerald-400 underline decoration-dotted underline-offset-2 truncate max-w-[220px]">${email}</button>` : `<span class="truncate max-w-[220px]">${email}</span>`;
+      };
+      document.getElementById('studio-audit-rows').innerHTML = studioAudit.error ? `<p class="py-6 text-center text-rose-600 dark:text-rose-400">${escapeHtml(studioAudit.error)}</p>`
+        : studioAudit.loading && !list.length ? '<p class="py-6 text-center fx-muted">Loading the log…</p>'
+        : !list.length ? '<p class="py-6 text-center fx-muted">No admin activity matches.</p>'
+        : `<div class="overflow-x-auto"><table class="w-full min-w-[640px]"><thead><tr class="text-left fx-muted text-[11px]"><th scope="col" class="pb-2 font-medium">When</th><th scope="col" class="pb-2 font-medium">Admin</th><th scope="col" class="pb-2 font-medium">Action</th><th scope="col" class="pb-2 font-medium">Account</th><th scope="col" class="pb-2 font-medium">Details</th></tr></thead><tbody>
+          ${list.map(e => `<tr class="border-t border-slate-100 dark:border-slate-800/80 align-top">
+            <td class="py-2 pr-3 fx-muted whitespace-nowrap">${escapeHtml(fmtWhen(e.created_at))}</td>
+            <td class="py-2 pr-3 truncate max-w-[200px]">${who(e)}</td>
+            <td class="py-2 pr-3 whitespace-nowrap text-slate-800 dark:text-slate-100">${escapeHtml(AUDIT_LABELS[e.action] || e.action)}</td>
+            <td class="py-2 pr-3">${target(e)}</td>
+            <td class="py-2 fx-muted">${escapeHtml(auditDetail(e) || '—')}</td></tr>`).join('')}</tbody></table></div>`;
+      const pages = Math.max(1, Math.ceil(studioAudit.total / studioAudit.pageSize));
+      document.getElementById('studio-audit-pager').innerHTML = list.length ? `<span>${fmtCount(studioAudit.total)} entr${studioAudit.total === 1 ? 'y' : 'ies'}</span>
+        <span class="flex items-center gap-2"><button type="button" data-audit-page="-1" class="fx-chip" ${studioAudit.page ? '' : 'disabled'}>Previous</button><span>Page ${studioAudit.page + 1} of ${pages}</span><button type="button" data-audit-page="1" class="fx-chip" ${studioAudit.page + 1 < pages ? '' : 'disabled'}>Next</button></span>` : '';
     }
 
     window.updateAuthUI = function updateAuthUI(user) {

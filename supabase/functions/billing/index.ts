@@ -1,26 +1,36 @@
 // Supabase Edge Function: billing
-// Starts Stripe Checkout for Folio Pro, or opens the Stripe customer portal to manage it.
+// Starts Stripe Checkout for Folio Pro, opens the Stripe customer portal to manage it,
+// or takes a one-time $10 payment to change a username.
 //
 // Secrets (supabase secrets set NAME=value):
 //   STRIPE_SECRET_KEY      sk_live_... (or sk_test_... while testing)
 //   STRIPE_PRICE_MONTHLY   price_... for $20 / month
 //   STRIPE_PRICE_YEARLY    price_... for $200 / year
+//   STRIPE_PRICE_USERNAME  optional price_... for a username change; without it the $10 is set here
 //   SITE_URL               optional, defaults to https://folioanalyzer.com
 // Deploy: supabase functions deploy billing
 //
 // Request:  POST { action: "checkout", interval: "month" | "year" }  or  POST { action: "portal" }
+//           or POST { action: "username", username: "new_name" }
 //           Authorization: Bearer <the signed-in user's access token>
 // Response: { url } to send the browser to.
 
-import { json, CORS_HEADERS, signedInUser, findProfile, updateProfile, stripeClient, Stripe } from '../_shared/server.ts';
+import { json, CORS_HEADERS, signedInUser, findProfile, updateProfile, stripeClient, Stripe, db } from '../_shared/server.ts';
 
 const ACTIVE = new Set(['active', 'trialing', 'past_due']);
+const USERNAME_CHANGE_CENTS = 1000;
+
+const USERNAME_ERRORS: Record<string, string> = {
+  invalid: 'Use 3-20 lowercase letters, numbers or underscores.',
+  reserved: 'That username is reserved.',
+  taken: 'That username is taken.',
+};
 
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS_HEADERS });
   if (req.method !== 'POST') return json({ error: 'Use POST.' }, 405);
   const prices = { month: Deno.env.get('STRIPE_PRICE_MONTHLY'), year: Deno.env.get('STRIPE_PRICE_YEARLY') };
-  if (!Deno.env.get('STRIPE_SECRET_KEY') || !prices.month || !prices.year || !Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) {
+  if (!Deno.env.get('STRIPE_SECRET_KEY') || !Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) {
     return json({ error: 'Checkout is not set up on the server yet.' }, 503);
   }
 
@@ -40,7 +50,44 @@ Deno.serve(async (req: Request) => {
       return json({ url: portal.url });
     }
 
+    if (body?.action === 'username') {
+      const wanted = String(body?.username ?? '').trim().toLowerCase();
+      const [current] = await (await db(`profiles?id=eq.${user.id}&select=username,username_credits`)).json();
+      if (!current?.username) return json({ error: 'Your first username is free. Set it on your profile.', code: 'free' }, 409);
+      if (current.username === wanted) return json({ error: 'That is already your username.', code: 'unchanged' }, 409);
+      if (current.username_credits > 0) return json({ error: 'You already have a paid change. Set your new username on your profile.', code: 'has_credit' }, 409);
+      // Check before taking money; the webhook checks again and keeps the credit if the name was taken meanwhile.
+      const statusRes = await db('rpc/username_status', { method: 'POST', body: JSON.stringify({ name: wanted }) });
+      if (!statusRes.ok) throw new Error(`username_status: ${statusRes.status} ${await statusRes.text()}`);
+      const status = await statusRes.json();
+      if (status !== 'ok') return json({ error: USERNAME_ERRORS[status] || 'Pick a different username.', code: status }, 400);
+
+      let customer = profile.stripe_customer_id;
+      if (!customer) {
+        const created = await stripe.customers.create({ email: user.email || undefined, metadata: { user_id: user.id } });
+        customer = created.id;
+        await updateProfile(user.id, { stripe_customer_id: customer });
+      }
+      const priceId = Deno.env.get('STRIPE_PRICE_USERNAME');
+      const metadata = { purpose: 'username_change', user_id: user.id, username: wanted };
+      const session = await stripe.checkout.sessions.create({
+        mode: 'payment',
+        customer,
+        client_reference_id: user.id,
+        line_items: [priceId
+          ? { price: priceId, quantity: 1 }
+          : { quantity: 1, price_data: { currency: 'usd', unit_amount: USERNAME_CHANGE_CENTS, product_data: { name: 'Folio username change', description: `New username: @${wanted}` } } }],
+        metadata,
+        payment_intent_data: { metadata },
+        success_url: `${site}/?username=paid#/profile`,
+        cancel_url: `${site}/?username=cancelled#/profile`,
+      });
+      if (!session.url) return json({ error: 'Stripe did not return a checkout page.' }, 502);
+      return json({ url: session.url });
+    }
+
     if (body?.action !== 'checkout') return json({ error: 'Unknown action.' }, 400);
+    if (!prices.month || !prices.year) return json({ error: 'Checkout is not set up on the server yet.' }, 503);
     const interval = body?.interval === 'year' ? 'year' : 'month';
     if (profile.plan === 'pro' && profile.subscription_status && ACTIVE.has(profile.subscription_status)) {
       return json({ error: 'You already have Pro. Use Manage billing to change it.', code: 'already_pro' }, 409);
@@ -57,7 +104,7 @@ Deno.serve(async (req: Request) => {
       mode: 'subscription',
       customer,
       client_reference_id: user.id,
-      line_items: [{ price: prices[interval], quantity: 1 }],
+      line_items: [{ price: prices[interval]!, quantity: 1 }],
       subscription_data: { metadata: { user_id: user.id } },
       allow_promotion_codes: true,
       success_url: `${site}/?checkout=success#/membership`,
