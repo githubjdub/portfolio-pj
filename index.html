@@ -3321,7 +3321,7 @@
         </div>
         <div role="group" aria-label="Billing period" class="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-800 text-xs font-semibold">
           <button type="button" data-billing="month" aria-pressed="true" class="px-3 py-1.5 rounded-lg">Monthly</button>
-          <button type="button" data-billing="year" aria-pressed="false" class="px-3 py-1.5 rounded-lg">Yearly <span class="text-emerald-600 dark:text-emerald-400">· 2 months free</span></button>
+          <button type="button" data-billing="year" aria-pressed="false" class="px-3 py-1.5 rounded-lg">Yearly <span class="text-emerald-600 dark:text-emerald-400">· Save 17%</span></button>
         </div>
       </div>
 
@@ -3345,19 +3345,23 @@
           <div role="columnheader" class="plan-cell plan-pro flex-col gap-1">
             <div class="flex items-center gap-1.5"><span class="text-sm font-semibold text-emerald-700 dark:text-emerald-400">Pro</span><span data-plan-current="pro" class="hidden px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">Yours</span></div>
             <div class="flex items-baseline gap-1"><span id="pro-price" class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">$20</span><span id="pro-price-unit" class="text-[11px] fx-muted">/ month</span></div>
+            <p id="pro-price-sub" class="text-[10px] fx-muted -mt-1">Billed monthly</p>
             <button id="btn-plan-pro" type="button" class="mt-1 w-full max-w-[160px] px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-60"></button>
             <p id="plan-pro-note" class="hidden sm:block text-[10px] fx-muted text-center"></p>
           </div>
         </div>
         <div id="plan-grid-body" role="rowgroup"></div>
       </div>
-      <p id="pro-price-note" class="text-[11px] fx-muted -mt-2"></p>
+      <div class="-mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[11px] fx-muted">
+        <p id="pro-price-note"></p>
+        <p class="inline-flex items-center gap-1.5"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="text-emerald-600 dark:text-emerald-400"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Payments processed securely by Stripe. Folio never sees your card.</p>
+      </div>
 
       <div class="fx-card p-5 text-xs space-y-3">
         <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Questions</h2>
         <div><div class="font-semibold text-slate-800 dark:text-slate-200">What happens to a screenshot?</div><p class="fx-muted mt-0.5">It's sent to Claude, Anthropic's AI model, to read the symbols, shares and cost. Folio doesn't keep the image. You check every row before anything is added.</p></div>
         <div><div class="font-semibold text-slate-800 dark:text-slate-200">Do I need Pro to use Folio?</div><p class="fx-muted mt-0.5">No. Every chart, metric and planning tool is free. You can always type trades in or import a CSV.</p></div>
-        <div><div class="font-semibold text-slate-800 dark:text-slate-200">How does payment work?</div><p class="fx-muted mt-0.5">Checkout is handled by Stripe. Folio never sees your card number.</p></div>
+        <div><div class="font-semibold text-slate-800 dark:text-slate-200">How does payment work?</div><p class="fx-muted mt-0.5">Payments are managed securely by Stripe, which handles billing for many of the world's largest online businesses. Your card details go straight to Stripe over an encrypted connection and never touch Folio's servers. Stripe is certified as a PCI Level 1 Service Provider, the highest level of security certification in the payments industry.</p></div>
         <div><div class="font-semibold text-slate-800 dark:text-slate-200">How do I cancel?</div><p class="fx-muted mt-0.5">Use Manage billing on this page. Pro stays on until the end of the period you've paid for.</p></div>
       </div>
     </section>
@@ -13214,7 +13218,11 @@
     // status: 'anon' (signed out) | 'loading' | 'ready' | 'unavailable' (profiles table not set up yet)
     let accountPlan = { user: null, status: 'anon', plan: 'free', interval: null, proSince: null, displayName: '' };
     let billingPeriod = 'month';
-    const PRO_PRICE = { month: { price: '$20', unit: '/ month', note: 'Pro is $20 a month, or $200 a year (two months free). Cancel anytime.' }, year: { price: '$200', unit: '/ year', note: 'Pro yearly works out to about $16.67 a month. Cancel anytime.' } };
+    // price = what is charged each period (used in messages); show/showUnit/sub = how the Membership card displays it.
+    const PRO_PRICE = {
+      month: { price: '$20', unit: '/ month', sub: 'Billed monthly', note: 'Pro is $20 a month, or $200 a year (17% off). Cancel anytime.' },
+      year: { price: '$200', unit: '/ year', show: '$16.67', showUnit: '/ month', sub: '$200 billed yearly · save $40', note: 'Yearly is $200, 17% less than paying monthly. Cancel anytime.' }
+    };
     const BILLING_URL = `${SUPABASE_URL}/functions/v1/billing`;
     // Membership comparison grid: [feature, free, pro]. true = included, false = not included, text = shown as is.
     const PLAN_FEATURES = [
@@ -13456,7 +13464,7 @@
               ${!needsName ? '<button type="button" data-prof-act="username-cancel" class="fx-chip">Cancel</button>' : ''}
             </div>
             <p id="prof-username-status" data-base="text-[11px]" class="text-[11px] text-slate-500 dark:text-slate-400">${USERNAME_HINT}</p>
-            ${!needsName && a.usernameCredits < 1 ? '<p class="fx-muted">Username changes cost $10, paid with Stripe. The new name is applied as soon as payment goes through. If someone takes it first, your paid change is kept so you can pick another.</p>' : ''}
+            ${!needsName && a.usernameCredits < 1 ? '<p class="fx-muted">Username changes cost $10, paid securely through Stripe. The new name is applied as soon as payment goes through. If someone takes it first, your paid change is kept so you can pick another.</p>' : ''}
             ${!needsName && a.usernameCredits > 0 ? '<p class="text-emerald-700 dark:text-emerald-400">You have a paid username change ready to use.</p>' : ''}
           </div>` : `<p class="fx-muted">Unique to you, and how the Folio team finds your account. Changing it costs $10.</p>`}
         </div>
@@ -13691,8 +13699,9 @@
     function renderMembership() {
       const p = PRO_PRICE[billingPeriod];
       document.querySelectorAll('[data-billing]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.billing === billingPeriod)));
-      document.getElementById('pro-price').textContent = p.price;
-      document.getElementById('pro-price-unit').textContent = p.unit;
+      document.getElementById('pro-price').textContent = p.show || p.price;
+      document.getElementById('pro-price-unit').textContent = p.showUnit || p.unit;
+      document.getElementById('pro-price-sub').textContent = p.sub;
       document.getElementById('pro-price-note').textContent = p.note;
       const body = document.getElementById('plan-grid-body');
       if (!body.childElementCount) {
@@ -13836,7 +13845,7 @@
       const btn = document.getElementById('btn-plan-pro');
       const session = supabaseClient ? (await supabaseClient.auth.getSession()).data.session : null;
       if (!session) return window.openAuthModal('signup');
-      btn.dataset.busy = '1'; btn.disabled = true; btn.textContent = 'Opening Stripe…';
+      btn.dataset.busy = '1'; btn.disabled = true; btn.textContent = 'Opening secure checkout…';
       try {
         const res = await fetch(BILLING_URL, {
           method: 'POST',
