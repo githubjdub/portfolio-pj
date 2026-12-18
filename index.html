@@ -3870,6 +3870,7 @@
       recents: [],
       notes: {},
       readAlerts: new Set(),
+      alertSeen: {},          // alert id -> when it first showed up (for alerts about an ongoing condition)
       harvestSelected: new Set(),
       // Anvil Ported Modules State
       selectedHfId: 'berkshire',
@@ -4048,6 +4049,7 @@
             recents: state.recents,
             notes: state.notes,
             readAlerts: Array.from(state.readAlerts),
+            alertSeen: state.alertSeen,
             netWorth: state.netWorth,
             taxReturn: state.taxReturn,
             prefs: { fields: Object.fromEntries(PREF_FIELDS.map(k => [k, state[k]])), inputs: state.prefInputs },
@@ -4074,6 +4076,7 @@
           if (Array.isArray(saved.recents)) state.recents = saved.recents.filter(t => typeof t === 'string');
           if (saved.notes && typeof saved.notes === 'object') state.notes = saved.notes;
           if (Array.isArray(saved.readAlerts)) state.readAlerts = new Set(saved.readAlerts);
+          if (isObj(saved.alertSeen)) state.alertSeen = Object.fromEntries(Object.entries(saved.alertSeen).filter(([, v]) => typeof v === 'string'));
           if (saved.netWorth && typeof saved.netWorth === 'object') state.netWorth = saved.netWorth;
           if (saved.taxReturn && typeof saved.taxReturn === 'object') state.taxReturn = saved.taxReturn;
           if (isObj(saved.prefs)) applyPrefFields(saved.prefs.fields, saved.prefs.inputs);
@@ -5499,7 +5502,7 @@
           desc: `To keep Pro after ${promo.date}, subscribe for ${PRO_PRICE.month.price}/month or ${PRO_PRICE.year.price}/year before then. Your first payment is on ${promo.date}. Otherwise you go back to Free and nothing is charged.`,
           actionTab: 'membership' });
       } else if (promo.ended) {
-        alerts.push({ id: `promo-ended-${promo.until.slice(0, 10)}`, tone: 'amber', title: `Your free Pro ended on ${promo.date}`,
+        alerts.push({ id: `promo-ended-${promo.until.slice(0, 10)}`, tone: 'amber', at: promo.until, title: `Your free Pro ended on ${promo.date}`,
           desc: `You're on the Free plan now. Keep Pro for ${PRO_PRICE.month.price}/month or ${PRO_PRICE.year.price}/year from Membership.`, actionTab: 'membership' });
       }
       // 0. Changes the Folio team made to this account, newest first
@@ -5508,16 +5511,16 @@
         const when = fmtShortDate(a.created_at);
         const note = d.note ? ` Note from the team: “${d.note}”` : '';
         if (a.action === 'set_plan') {
-          alerts.push({ id: `team-${a.id}`, tone: 'sky', title: `The Folio team changed your plan to ${d.to === 'pro' ? 'Pro' : 'Free'}`, desc: `${when}.${note}`, actionTab: 'membership' });
+          alerts.push({ id: `team-${a.id}`, tone: 'sky', at: a.created_at, title: `The Folio team changed your plan to ${d.to === 'pro' ? 'Pro' : 'Free'}`, desc: `${when}.${note}`, actionTab: 'membership' });
         } else if (a.action === 'moderate_profile') {
           const what = [...(d.cleared || []).map(f => f === 'bio' ? 'bio' : 'display name')];
           const title = what.length ? `The Folio team removed your ${what.join(' and ')}` : 'The Folio team made your profile private';
-          alerts.push({ id: `team-${a.id}`, tone: 'amber', title, desc: `${when}. It didn't meet Folio's community rules${what.length && d.made_private ? ', and your profile is now private' : ''}. You can update your profile any time.${note}`, actionTab: 'profile' });
+          alerts.push({ id: `team-${a.id}`, tone: 'amber', at: a.created_at, title, desc: `${when}. It didn't meet Folio's community rules${what.length && d.made_private ? ', and your profile is now private' : ''}. You can update your profile any time.${note}`, actionTab: 'profile' });
         } else if (a.action === 'set_username') {
-          alerts.push({ id: `team-${a.id}`, tone: 'sky', title: `The Folio team changed your username to @${d.to}`, desc: `${when}.${note}`, actionTab: 'profile' });
+          alerts.push({ id: `team-${a.id}`, tone: 'sky', at: a.created_at, title: `The Folio team changed your username to @${d.to}`, desc: `${when}.${note}`, actionTab: 'profile' });
         } else if (a.action === 'edit_portfolio') {
           const n = Number(d.trades_after);
-          alerts.push({ id: `team-${a.id}`, tone: 'sky', title: 'The Folio team updated your saved trades', desc: `${when}${Number.isFinite(n) ? ` · ${fmtCount(n)} trade${n === 1 ? '' : 's'} saved` : ''}. Reload your portfolio to see them.${note}`, actionTab: 'transactions' });
+          alerts.push({ id: `team-${a.id}`, tone: 'sky', at: a.created_at, title: 'The Folio team updated your saved trades', desc: `${when}${Number.isFinite(n) ? ` · ${fmtCount(n)} trade${n === 1 ? '' : 's'} saved` : ''}. Reload your portfolio to see them.${note}`, actionTab: 'transactions' });
         }
       });
       // 1. Watchlist target hits
@@ -5576,12 +5579,49 @@
         alerts.push({
           id: `div-${latest.ticker}-${latest.payDate}`,
           tone: 'emerald',
+          at: latest.exDate,
           title: `Recent dividend: ${latest.ticker} paid ${fmtUSD(latest.amount)}`,
           desc: `${fmtNum(latest.shares)} shares at $${latest.rate.toFixed(2)} each, ex-dividend ${latest.exDate}${latest.estimated ? ' (estimated)' : ''}.`,
           actionTab: 'dividends'
         });
       }
-      return alerts;
+      return datedAlerts(alerts);
+    }
+
+    // Every alert gets a date. Events carry their own (a filing, a dividend, a team change); alerts about an
+    // ongoing condition (a price target hit, losses to harvest) are dated from when Folio first showed them.
+    function datedAlerts(alerts) {
+      const now = new Date().toISOString();
+      let added = false;
+      alerts.forEach(a => {
+        if (a.at) return;
+        if (!state.alertSeen[a.id]) { state.alertSeen[a.id] = now; added = true; }
+        a.at = state.alertSeen[a.id];
+        a.ongoing = true;
+      });
+      // Forget conditions that went away more than 90 days ago.
+      const live = new Set(alerts.map(a => a.id)), cutoff = Date.now() - 90 * 86400000;
+      Object.keys(state.alertSeen).forEach(id => { if (!live.has(id) && new Date(state.alertSeen[id]) < cutoff) { delete state.alertSeen[id]; added = true; } });
+      if (added) setTimeout(() => StorageEngine.save(), 0);
+      const t = (a) => new Date(/^\d{4}-\d{2}-\d{2}$/.test(a.at) ? a.at + 'T12:00:00' : a.at).getTime() || 0;
+      return alerts.sort((x, y) => t(y) - t(x));   // newest first
+    }
+
+    // When an alert happened, e.g. "Today · Dec 18", "Dec 4, 2026", or "Since Dec 15" for an ongoing condition.
+    // Date-only values are read as that local day.
+    function alertWhen(iso, ongoing = false) {
+      const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(iso);
+      const d = new Date(dateOnly ? iso + 'T12:00:00' : iso);
+      if (Number.isNaN(d.getTime())) return { label: '', full: '' };
+      const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+      const diff = Math.round((day(new Date()) - day(d)) / 86400000);
+      const sameYear = d.getFullYear() === new Date().getFullYear();
+      const date = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(sameYear ? {} : { year: 'numeric' }) });
+      const full = dateOnly ? d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+        : d.toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+      if (ongoing) return { label: diff === 0 ? 'Since today' : `Since ${date}`, full };
+      const rel = diff === 0 ? 'Today' : diff === 1 ? 'Yesterday' : diff > 1 && diff < 7 ? `${diff} days ago` : diff === -1 ? 'Tomorrow' : diff < -1 && diff > -7 ? `In ${-diff} days` : '';
+      return { label: rel ? `${rel} · ${date}` : date, full };
     }
 
     // Small filled pie, e.g. for "top 5 = 82% of the portfolio".
@@ -9895,6 +9935,7 @@
               <div>
                 <div class="font-bold text-slate-900 dark:text-white">${escapeHtml(a.title)}</div>
                 <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${escapeHtml(a.desc)}</div>
+                ${a.at ? (() => { const w = alertWhen(a.at, a.ongoing); return `<time datetime="${escapeHtml(a.at)}" title="${escapeHtml(w.full)}" class="block text-[10px] font-medium text-slate-400 mt-1">${escapeHtml(w.label)}</time>`; })() : ''}
               </div>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
@@ -16715,7 +16756,7 @@
         drawAlertsList();
       }
       function notifications() {
-        return CI.alerts.map(a => ({ id: `ci-${a.id}`, tone: /sell|sold/i.test(a.title) ? 'amber' : 'emerald', title: a.title, desc: `${a.body} · ${timeAgo(a.created_at)}`, actionTab: 'congress-insiders', ticker: a.ticker || null, ciTicker: a.ticker || null }));
+        return CI.alerts.map(a => ({ id: `ci-${a.id}`, tone: /sell|sold/i.test(a.title) ? 'amber' : 'emerald', title: a.title, desc: a.body, at: a.created_at, actionTab: 'congress-insiders', ticker: a.ticker || null, ciTicker: a.ticker || null }));
       }
       async function markRead(ids) {
         const nums = ids.filter(id => String(id).startsWith('ci-')).map(id => Number(String(id).slice(3))).filter(Number.isFinite);
