@@ -2319,6 +2319,8 @@ grant execute on function public.arena_members(text, text) to authenticated, ser
 --   arena_adv: each adviser's hedge fund gross asset value from Form ADV, Schedule D 7.B.(1), one row per
 --     filing, written by the scheduled job (service role only). Fund size and its growth are shown next
 --     to returns, labeled as size: growth includes money investors add or take out.
+--   arena_13f: each 13F filing's largest positions, saved once so daily runs only download new filings
+--     (service role only).
 --   arena_members(period, tier) also takes '3Y' (members' 3-year yearly rate from their showcase).
 -- Safe to run more than once.
 
@@ -2343,6 +2345,20 @@ create table if not exists public.arena_adv (
 );
 alter table public.arena_adv enable row level security;
 revoke all on public.arena_adv from anon, authenticated;
+
+create table if not exists public.arena_13f (
+  accession  text primary key,
+  cik        text not null,
+  period     date not null,
+  filed      date not null,
+  total      numeric not null,             -- value of all long stock positions in the filing
+  positions  integer not null default 0,   -- how many long stock positions it has
+  holdings   jsonb not null,               -- largest positions: [{ cusip, name, value }]
+  created_at timestamptz not null default now()
+);
+alter table public.arena_13f add column if not exists positions integer not null default 0;
+alter table public.arena_13f enable row level security;
+revoke all on public.arena_13f from anon, authenticated;
 
 create or replace function public.arena_members(p_period text default '1Y', p_tier text default 'pro')
 returns table (username text, display_name text, ret numeric, updated_at timestamptz, is_me boolean, radar jsonb)

@@ -241,7 +241,7 @@ async function runArena() {
   // Hedge funds: their 13F snapshots, rebalanced at quarter-end and again on filing day.
   let cacheOk = true;
   const figi = figiMapper({ apiKey: env.OPENFIGI_API_KEY || '', log });
-  let funds = 0;
+  let funds = 0, downloaded = 0, cache13fOk = true;
   const sizes = await fundSizes(tf.FUNDS.filter(f => f.crd));
   const stale = new Date(Date.parse(`${asOf}T00:00:00Z`) - 200 * 864e5).toISOString().slice(0, 10);
   for (const f of tf.FUNDS) {
@@ -256,13 +256,25 @@ async function runArena() {
       const wanted = tf.mergeFilings(lists);
       // A fund that stopped reporting would otherwise keep its old stocks forever.
       if (!wanted.length || wanted[0].period < stale) { log(`arena: ${f.name}: no 13F since ${wanted[0]?.period || 'ever'}; skipped`); continue; }
+      // Filings never change, so each one's largest positions are kept in arena_13f after the first download.
       const filings = [];
+      const cached = new Map();
+      if (cache13fOk) {
+        try { for (const r of await db.select('arena_13f', `select=accession,total,positions,holdings&accession=in.(${wanted.map(x => x.accession).join(',')})`)) cached.set(r.accession, r); }
+        catch (e) { cache13fOk = false; log(`::warning::arena: 13F cache unavailable (${e.message.slice(0, 120)}). Run the latest database update.`); }
+      }
       for (const fl of wanted) {
+        const c = cached.get(fl.accession);
+        if (c) { filings.push({ ...fl, holdings: tf.fromCache(c.holdings, +c.total), positions: c.positions }); continue; }
         const idx = JSON.parse(await secFetch(tf.filingIndexJsonUrl(fl.cik, fl.accession)) || 'null');
         const name = tf.infoTableName(idx);
         if (!name) continue;
         const holdings = tf.parseInfoTable(await secFetch(tf.fileUrl(fl.cik, fl.accession, name)));
-        if (holdings.length) filings.push({ ...fl, holdings });
+        if (!holdings.length) continue;
+        const top = tf.toCache(holdings);
+        filings.push({ ...fl, holdings: tf.fromCache(top.holdings, top.total), positions: top.positions });
+        downloaded++;
+        if (cache13fOk) await db.upsert('arena_13f', [{ accession: fl.accession, cik: fl.cik, period: fl.period, filed: fl.filed, ...top }], 'accession').catch(e => { cache13fOk = false; log(`::warning::arena: couldn't save to the 13F cache: ${e.message.slice(0, 120)}`); });
       }
       if (!filings.length) { log(`arena: no 13F holdings for ${f.name}`); continue; }
       const cusips = [...new Set(filings.flatMap(x => x.holdings.slice(0, 60).map(h => h.cusip)))];
@@ -280,7 +292,7 @@ async function runArena() {
         for (const [c, v] of found) known.set(c, v.ticker);
       }
       await load([...new Set(cusips.map(c => known.get(c)).filter(Boolean))]);
-      const book = filings.map(x => ({ period: x.period, filed: x.filed, ...weightsFrom(x.holdings, c => known.get(c), t => !!prices.get(t)) })).filter(x => x.weights.size);
+      const book = filings.map(x => ({ period: x.period, filed: x.filed, ...weightsFrom(x.holdings, c => known.get(c), t => !!prices.get(t)), positions: x.positions })).filter(x => x.weights.size);
       const est = fundEstimate(book, prices, cal);
       const latest = book[0];
       const size = f.crd ? sizes.get([].concat(f.crd)[0]) : null;
@@ -290,7 +302,7 @@ async function runArena() {
       if (Object.keys(est).length) funds++;
     } catch (e) { log(`arena: ${f.name}: ${e.message}`); }
   }
-  log(`arena: ${funds} funds estimated`);
+  log(`arena: ${funds} funds estimated (${downloaded} new 13F filings downloaded)`);
   for (let i = 0; i < rows.length; i += 500) await db.upsert('arena_perf', rows.slice(i, i + 500), 'kind,key,period');
   await db.remove('arena_perf', `updated_at=lt.${encodeURIComponent(new Date(Date.now() - 7 * 864e5).toISOString())}`);
   await setState('arena', { last_ok: now, last_error: null, rows_added: rows.length });

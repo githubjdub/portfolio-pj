@@ -82,3 +82,15 @@ test('fund size growth compares totals when funds were re-registered under new i
   const g = sizeAndGrowth([{ filed: '2023-06-01', gav: { old: 100 } }, { filed: '2026-06-01', gav: { new1: 80, new2: 53.1 } }]);
   assert.ok(Math.abs(g.g3 - 10) < 0.2, String(g.g3));
 });
+
+test('13F cache keeps the largest positions and the coverage', async () => {
+  const { toCache, fromCache } = await import('../lib/thirteenf.mjs');
+  const { weightsFrom } = await import('../lib/arena.mjs');
+  const holdings = Array.from({ length: 80 }, (_, i) => ({ cusip: String(100000000 + i), name: 'N' + i, value: 80 - i }));
+  const c = toCache(holdings);
+  assert.equal(c.holdings.length, 60);
+  const back = fromCache(c.holdings, c.total);
+  const a = weightsFrom(holdings, (x) => x, () => true), b = weightsFrom(back, (x) => x === 'REST' ? null : x, () => true);
+  assert.equal(a.coverage, b.coverage);
+  assert.deepEqual([...a.weights], [...b.weights]);
+});

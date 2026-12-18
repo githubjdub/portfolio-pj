@@ -54,3 +54,13 @@ export function parseInfoTable(xml) {
   }
   return [...by.values()].sort((a, b) => b.value - a.value);
 }
+
+/** What arena_13f keeps of a filing: the 60 largest positions and the total of all of them. */
+export function toCache(holdings, max = 60) {
+  return { total: holdings.reduce((s, h) => s + h.value, 0), positions: holdings.length, holdings: holdings.slice(0, max).map(({ cusip, name, value }) => ({ cusip, name, value })) };
+}
+/** Back from the cache: the rest of the book becomes one unmatched line, so coverage stays right. */
+export function fromCache(top, total) {
+  const rest = total - top.reduce((s, h) => s + h.value, 0);
+  return rest > 0 ? [...top, { cusip: 'REST', name: 'Other positions', value: rest }] : [...top];
+}
