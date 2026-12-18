@@ -1,0 +1,67 @@
+# Loads insider (SEC Form 4) and Congress (House and Senate) trades into Supabase,
+# creates alerts for Pro members' watch lists and sends phone notifications.
+# Secrets to add (Settings > Secrets and variables > Actions):
+#   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, SEC_USER_AGENT ("Folio Analyzer you@yourdomain.com"),
+#   VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT (e.g. "mailto:you@yourdomain.com")
+name: Congress & insider trades
+
+on:
+  schedule:
+    - cron: '7,27,47 * * * 1-5'   # SEC + House every 20 minutes on weekdays
+    - cron: '17 */4 * * *'        # SEC + House on weekends too, and Senate + member list every 4 hours
+  workflow_dispatch:
+    inputs:
+      sources:
+        description: 'Sources to load, space separated (sec house senate members)'
+        default: 'members sec house senate'
+      backfill_days:
+        description: 'SEC only: also load Form 4 filings from this many past days (0 = just the latest)'
+        default: '0'
+
+concurrency:
+  group: congress-insiders
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: scripts/ci-ingest
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+      VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
+      VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+      VAPID_SUBJECT: ${{ secrets.VAPID_SUBJECT }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: scripts/ci-ingest/package-lock.json
+      - run: npm ci
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+      - run: npm test
+      - name: Pick sources
+        id: pick
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "sources=${{ inputs.sources }}" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event.schedule }}" = "17 */4 * * *" ]; then
+            echo "sources=sec house senate members" >> "$GITHUB_OUTPUT"
+          else
+            echo "sources=sec house" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Install Chromium for the Senate site
+        if: contains(steps.pick.outputs.sources, 'senate')
+        run: npx playwright install --with-deps chromium
+      - name: Load filings
+        run: node ingest.mjs ${{ steps.pick.outputs.sources }} --backfill-days "${{ inputs.backfill_days || '0' }}"

@@ -1,0 +1,18 @@
+{
+  "name": "folio-ci-ingest",
+  "private": true,
+  "type": "module",
+  "description": "Scheduled ingest of insider (SEC Form 4) and Congress (House and Senate PTR) trades for Folio's Congress & Insiders tab.",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "ingest": "node ingest.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "fflate": "^0.8.2",
+    "pdfjs-dist": "^4.10.38",
+    "playwright": "^1.49.0",
+    "web-push": "^3.6.7",
+    "yaml": "^2.6.1"
+  }
+}
