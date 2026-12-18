@@ -111,7 +111,7 @@ export function fundAlertTexts(fund, quarter, d, tickerOf, max = 4) {
   const q = `Holdings at ${quarter}, filed with the SEC up to 45 days later.`;
   const make = (keys, what) => {
     const lines = keys.map(k => parts[k]).filter(Boolean);
-    return lines.length ? { title: `${fund}: new 13F ${what}`, body: `${lines.join('. ')}. ${q}` } : null;
+    return lines.length ? { title: `${fund}: new quarterly holdings ${what}`, body: `${lines.join('. ')}. ${q}` } : null;
   };
-  return { both: make(['opened', 'added', 'closed', 'trimmed'], 'shows changes'), buy: make(['opened', 'added'], 'shows buys'), sell: make(['closed', 'trimmed'], 'shows sales') };
+  return { both: make(['opened', 'added', 'closed', 'trimmed'], 'show changes'), buy: make(['opened', 'added'], 'show buys'), sell: make(['closed', 'trimmed'], 'show sales') };
 }

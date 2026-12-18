@@ -346,7 +346,7 @@ async function runArena() {
       const latest = book[0];
       const size = f.crd ? sizes.get([].concat(f.crd)[0]) : null;
       for (const [period, v] of Object.entries(est)) rows.push({ kind: 'fund', key, period, name: f.name, as_of: asOf, updated_at: now, ...v,
-        meta: { manager: f.manager, positions: latest?.positions, coverage: Math.round((latest?.coverage || 0) * 100), quarter: latest?.period, filed: latest?.filed,
+        meta: { manager: f.manager, style: f.style, cub: f.cub || undefined, positions: latest?.positions, coverage: Math.round((latest?.coverage || 0) * 100), quarter: latest?.period, filed: latest?.filed,
           quarters: book.length, ...(size ? { size } : {}) } });
       if (Object.keys(est).length) funds++;
     } catch (e) { log(`arena: ${f.name}: ${e.message}`); }

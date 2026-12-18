@@ -114,11 +114,17 @@ test('13F alerts: changes by share count, wording per side', async () => {
   assert.deepEqual(d.added, []);
   assert.deepEqual(d.trimmed.map(h => [h.cusip, Math.round(h.change * 100)]), [['BBB000002', -60]]);
   const t = fundAlertTexts('Pershing Square', '2026-09-30', d, c => ({ BBB000002: 'BA' })[c]);
-  assert.equal(t.both.title, 'Pershing Square: new 13F shows changes');
+  assert.equal(t.both.title, 'Pershing Square: new quarterly holdings show changes');
   assert.match(t.both.body, /^New: Dell Technologies \(17%\)\. Sold out: Cisco Systems\. Cut: BA \(-60% shares\)\. Holdings at 2026-09-30/);
   assert.match(t.buy.body, /^New: Dell/);
   assert.doesNotMatch(t.buy.body, /Sold out/);
   assert.match(t.sell.body, /^Sold out: Cisco Systems\. Cut: BA/);
   const none = fundAlertTexts('X', '2026-09-30', { opened: [], closed: [], added: [], trimmed: [] });
   assert.deepEqual(none, { both: null, buy: null, sell: null });
+});
+
+test('every fund has a known style', () => {
+  const styles = new Set(['value', 'activist', 'growth', 'picker', 'multi', 'quant', 'macro', 'event']);
+  for (const f of FUNDS) assert.ok(styles.has(f.style), `${f.name}: ${f.style}`);
+  assert.equal(FUNDS.filter(f => f.cub).length, 5);
 });
