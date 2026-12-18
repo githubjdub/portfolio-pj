@@ -19,14 +19,14 @@ export function priceLoader({ supabaseUrl, key, log = () => {} } = {}) {
   async function yahoo(sym) {
     const wait = last + 250 - Date.now(); if (wait > 0) await sleep(wait);
     last = Date.now();
-    const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yahooSymbol(sym))}?range=2y&interval=1d`, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; FolioAnalyzer/1.0)' } });
+    const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yahooSymbol(sym))}?range=5y&interval=1d`, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; FolioAnalyzer/1.0)' } });
     if (r.status === 404) return [];
     if (!r.ok) throw new Error(`Yahoo ${r.status}`);
     return parseChart(await r.json());
   }
   async function edge(sym) {
     if (!supabaseUrl) return [];
-    const r = await fetch(`${supabaseUrl.replace(/\/$/, '')}/functions/v1/market-data?action=history&symbols=${encodeURIComponent(sym)}&range=2y&interval=1d`, { headers: { Authorization: `Bearer ${key}`, apikey: key } });
+    const r = await fetch(`${supabaseUrl.replace(/\/$/, '')}/functions/v1/market-data?action=history&symbols=${encodeURIComponent(sym)}&range=5y&interval=1d`, { headers: { Authorization: `Bearer ${key}`, apikey: key } });
     if (!r.ok) return [];
     const bars = (await r.json())?.series?.[sym]?.bars || [];
     return bars.filter(b => b.close > 0).map(b => ({ date: b.date, close: b.close }));

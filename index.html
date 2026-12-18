@@ -1785,7 +1785,7 @@
           <h2 class="text-xl font-bold text-slate-900 dark:text-white">In the Arena</h2>
           <p class="text-xs fx-muted mt-0.5 max-w-2xl">See your portfolio's traits and how your returns stack up against other members. With Pro, compare with members of Congress, famous hedge funds and Pro investors too; their returns are estimates from public filings, so they come with a range.</p>
         </div>
-        <div id="ar-period" class="fx-seg text-xs"><button type="button" data-v="3M">3M</button><button type="button" data-v="YTD">YTD</button><button type="button" data-v="1Y" aria-pressed="true">1Y</button></div>
+        <div id="ar-period" class="fx-seg text-xs"><button type="button" data-v="3M">3M</button><button type="button" data-v="YTD">YTD</button><button type="button" data-v="1Y" aria-pressed="true">1Y</button><button type="button" data-v="3Y" title="3 years, as a yearly rate (CAGR)">3Y</button></div>
       </div>
       <div id="ar-field" class="flex flex-wrap items-center gap-2 text-xs">
         <span class="fx-muted mr-1">Compare with</span>
@@ -15639,6 +15639,23 @@
       return slice.map(x => ({ date: x.date, p: (x.p / p0 - 1) * 100, b: Number.isFinite(x.b) && b0 > 0 ? (x.b / b0 - 1) * 100 : null }));
     }
 
+    // Yearly rate (CAGR) over the last `yrs` years of a [date, p, b] series, or null when the series is
+    // shorter than that (a week of slack). b is the benchmark's rate over the same span.
+    function showcaseCagr(series, yrs = 3) {
+      if (!Array.isArray(series)) return null;
+      const pts = series.map(x => ({ date: new Date(`${x?.[0]}T12:00:00Z`), p: Number(x?.[1]), b: Number(x?.[2]) }))
+        .filter(x => Number.isFinite(x.p) && x.p > 0 && !Number.isNaN(x.date.getTime()));
+      if (pts.length < 2) return null;
+      const end = pts[pts.length - 1], from = end.date.getTime() - yrs * 365.25 * 86400000;
+      if (pts[0].date.getTime() > from + 7 * 86400000) return null;
+      let base = pts[0];
+      for (const x of pts) { if (x.date.getTime() <= from) base = x; else break; }
+      const span = (end.date - base.date) / (365.25 * 86400000);
+      if (!(span > 0)) return null;
+      const rate = (a, b) => (Math.pow(b / a, 1 / span) - 1) * 100;
+      return { p: rate(base.p, end.p), b: base.b > 0 && end.b > 0 ? rate(base.b, end.b) : null, since: base.date };
+    }
+
     // Builds the snapshot of the open portfolio with only what the owner chose to show.
     function buildShowcase({ perf = true, holdings = 'top', values = false } = {}) {
       const pData = computePortfolio(null, 'all');
@@ -15656,6 +15673,9 @@
           if (radar && Object.keys(radar).length) snap.radar = radar;
           snap.returns = {};
           SHOW_RANGES.forEach(([k]) => { const s = showcaseRange(daily, k); if (s.length > 1) { const e = s[s.length - 1]; snap.returns[k] = { p: r2(e.p), b: e.b == null ? null : r2(e.b) }; } });
+          // 3 years as a yearly rate, for the Arena (not one of the card's ranges).
+          const c3 = showcaseCagr(daily, 3);
+          if (c3) snap.returns['3Y'] = { p: r2(c3.p), b: c3.b == null ? null : r2(c3.b) };
           // Daily points for the last 4 months, weekly before that: plenty for a chart, small to store.
           const week = (d) => Math.floor((d.date.getTime() / 86400000 + 3) / 7);
           const recent = pts[pts.length - 1].date.getTime() - 122 * 86400000;
@@ -16627,7 +16647,9 @@
       const PRO_GROUPS = ['congress', 'fund', 'users'];
       const exact = (k) => k === 'users' || k === 'free';
       const signedIn = () => Boolean(accountPlan.user);
-      const PERIOD_WORDS = { '3M': 'past 3 months', YTD: 'this year', '1Y': 'past year' };
+      const PERIOD_WORDS = { '3M': 'past 3 months', YTD: 'this year', '1Y': 'past year', '3Y': 'past 3 years, per year' };
+      const perYr = () => A.period === '3Y' ? '<span class="fx-muted font-normal text-[10px]">/yr</span>' : '';
+      const fmtUsdShort = (n) => n >= 1e12 ? `$${(n / 1e12).toFixed(2)}T` : n >= 1e9 ? `$${(n / 1e9).toFixed(1)}B` : `$${Math.max(1, Math.round(n / 1e6))}M`;
       const pro = () => isPro() || Boolean(accountPlan.isAdmin);
       const missErr = (e) => e && /does not exist|Could not find|schema cache|PGRST20[25]|42P01|42883/i.test(`${e.message} ${e.code}`);
 
@@ -16662,9 +16684,10 @@
       function spyReturn(period) {
         if (!A.spy && !A.spyLoading) {
           A.spyLoading = true;
-          MarketClient.fetchHistory(['SPY'], '2y', '1d').then(h => { A.spy = isRealSeries(h.SPY) ? h.SPY.bars.map(b => [b.date, b.close, b.close]) : []; }).catch(() => { A.spy = []; })
+          MarketClient.fetchHistory(['SPY'], '5y', '1d').then(h => { A.spy = isRealSeries(h.SPY) ? h.SPY.bars.map(b => [b.date, b.close, b.close]) : []; }).catch(() => { A.spy = []; })
             .finally(() => { A.spyLoading = false; if (state.activeTab === 'arena') render(); });
         }
+        if (period === '3Y') return A.spy?.length ? showcaseCagr(A.spy, 3)?.p ?? null : null;
         const s = A.spy?.length ? showcaseRange(A.spy, period) : [];
         return s.length > 1 ? s[s.length - 1].p : null;
       }
@@ -16673,7 +16696,9 @@
         const pts = getRealPerformance()?.pts || [];
         if (pts.length < 3 || !(pts[0].portIdx > 0)) return { v: null, why: realPerformancePending() ? 'loading' : 'nodates' };
         const p0 = pts[0].portIdx;
-        const s = showcaseRange(pts.map(d => [d.date.toISOString().slice(0, 10), d.portIdx / p0 * 100, null]), period);
+        const series = pts.map(d => [d.date.toISOString().slice(0, 10), d.portIdx / p0 * 100, null]);
+        if (period === '3Y') { const c = showcaseCagr(series, 3); return c ? { v: c.p, since: c.since } : { v: null, why: 'short' }; }
+        const s = showcaseRange(series, period);
         return s.length > 1 ? { v: s[s.length - 1].p, since: s[0].date } : { v: null, why: 'short' };
       }
 
@@ -16950,7 +16975,7 @@
         const lo = Math.min(...vals), hi = Math.max(...vals), sx = (v) => hi > lo ? (v - lo) / (hi - lo) * 100 : 50;
         const rangeBar = (r) => `<div class="relative h-3 w-32"><div class="absolute top-1/2 -translate-y-1/2 h-1 rounded-full bg-slate-300 dark:bg-slate-600" style="left:${sx(r.low)}%;width:${Math.max(1, sx(r.high) - sx(r.low))}%"></div><div class="absolute top-1/2 -translate-y-1/2 w-2 h-2 -ml-1 rounded-full ${r.est >= 0 ? 'bg-emerald-600 dark:bg-emerald-400' : 'bg-rose-600 dark:bg-rose-400'}" style="left:${sx(r.est)}%"></div></div>`;
         const meta = (r) => r.kind === 'congress' ? `${esc(r.meta?.chamber === 'senate' ? 'Senate' : 'House')}${r.meta?.state ? ` · ${esc(r.meta.state)}` : ''} · ${r.meta?.trades || 0} trades`
-          : r.kind === 'fund' ? `${esc(r.meta?.manager || '')}${r.meta?.quarter ? ` · ${esc(r.meta.quarter)}` : ''}`
+          : r.kind === 'fund' ? [r.meta?.manager ? esc(r.meta.manager) : '', r.meta?.size?.size ? `${fmtUsdShort(r.meta.size.size)} in hedge funds` : '', r.meta?.quarter ? `13F ${esc(r.meta.quarter)}` : ''].filter(Boolean).join(' · ')
           : `@${esc(r.username)}`;
         const badge = (k) => many ? `<span class="ml-1 text-[9px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded ${k === 'congress' ? 'bg-indigo-500/10 text-indigo-700 dark:text-indigo-300' : k === 'fund' ? 'bg-slate-500/10 text-slate-600 dark:text-slate-300' : k === 'free' ? 'bg-sky-500/10 text-sky-700 dark:text-sky-300' : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'}">${GROUPS[k].short}</span>` : '';
         const party = (r) => r.kind === 'congress' && r.meta?.party ? ` <span class="text-[10px] fx-muted">(${esc(r.meta.party[0])})</span>` : '';
@@ -16961,8 +16986,8 @@
         const youPct = Number.isFinite(me.v) && full.length ? full.filter(r => r.est < me.v).length / full.length * 100 : null;
         const isSel = (r) => A.sel && A.sel.kind === r.kind && A.sel.key === r.key;
         $('ar-board').innerHTML = rows.filter((x, j) => j < limit || x.me).map((x, j) => x.me
-          ? `<tr class="bg-emerald-500/10"><td class="py-2 pr-2 font-mono fx-muted">${meAt + 1}</td><td class="py-2 px-2 font-bold text-emerald-700 dark:text-emerald-300">You</td><td class="py-2 px-2 hidden sm:table-cell">${youPct == null ? '' : starHtml(starsFor(youPct))}</td><td class="py-2 px-2 text-right font-mono font-bold ${me.v >= 0 ? 'fx-up' : 'fx-down'}">${pct(me.v)}</td>${anyEst ? '<td class="py-2 px-2 hidden lg:table-cell"></td>' : ''}<td class="py-2 pl-2 hidden md:table-cell fx-muted">Your portfolio</td></tr>`
-          : `<tr data-ar-pick="${x.r.kind}|${esc(x.r.key)}" class="cursor-pointer ${isSel(x.r) ? 'bg-sky-500/10' : 'hover:bg-slate-50/80 dark:hover:bg-slate-800/40'}"><td class="py-2 pr-2 font-mono fx-muted">${x.i + 1 + (meAt >= 0 && meAt <= x.i ? 1 : 0)}</td><td class="py-2 px-2"><span class="font-semibold text-slate-900 dark:text-white">${esc(x.r.name)}</span>${party(x.r)}${badge(x.r.kind)}<span class="sm:hidden block">${starHtml(x.r.stars, 'text-[11px]')}</span></td><td class="py-2 px-2 hidden sm:table-cell">${starHtml(x.r.stars)}</td><td class="py-2 px-2 text-right font-mono font-semibold ${x.r.est >= 0 ? 'fx-up' : 'fx-down'}">${!exact(x.r.kind) ? '<span class="fx-muted font-normal text-[10px]">≈</span>' : ''}${pct(x.r.est)}</td>${anyEst ? `<td class="py-2 px-2 hidden lg:table-cell">${exact(x.r.kind) ? '<span class="fx-muted text-[10px]">exact</span>' : `<div class="flex items-center gap-2">${rangeBar(x.r)}<span class="fx-muted font-mono text-[10px] whitespace-nowrap">${pct(x.r.low, 0)} to ${pct(x.r.high, 0)}</span></div>`}</td>` : ''}<td class="py-2 pl-2 hidden md:table-cell fx-muted truncate max-w-[16rem]">${meta(x.r)}</td></tr>`).join('');
+          ? `<tr class="bg-emerald-500/10"><td class="py-2 pr-2 font-mono fx-muted">${meAt + 1}</td><td class="py-2 px-2 font-bold text-emerald-700 dark:text-emerald-300">You</td><td class="py-2 px-2 hidden sm:table-cell">${youPct == null ? '' : starHtml(starsFor(youPct))}</td><td class="py-2 px-2 text-right font-mono font-bold ${me.v >= 0 ? 'fx-up' : 'fx-down'}">${pct(me.v)}${perYr()}</td>${anyEst ? '<td class="py-2 px-2 hidden lg:table-cell"></td>' : ''}<td class="py-2 pl-2 hidden md:table-cell fx-muted">Your portfolio</td></tr>`
+          : `<tr data-ar-pick="${x.r.kind}|${esc(x.r.key)}" class="cursor-pointer ${isSel(x.r) ? 'bg-sky-500/10' : 'hover:bg-slate-50/80 dark:hover:bg-slate-800/40'}"><td class="py-2 pr-2 font-mono fx-muted">${x.i + 1 + (meAt >= 0 && meAt <= x.i ? 1 : 0)}</td><td class="py-2 px-2"><span class="font-semibold text-slate-900 dark:text-white">${esc(x.r.name)}</span>${party(x.r)}${badge(x.r.kind)}<span class="sm:hidden block">${starHtml(x.r.stars, 'text-[11px]')}</span></td><td class="py-2 px-2 hidden sm:table-cell">${starHtml(x.r.stars)}</td><td class="py-2 px-2 text-right font-mono font-semibold ${x.r.est >= 0 ? 'fx-up' : 'fx-down'}">${!exact(x.r.kind) ? '<span class="fx-muted font-normal text-[10px]">≈</span>' : ''}${pct(x.r.est)}${perYr()}</td>${anyEst ? `<td class="py-2 px-2 hidden lg:table-cell">${exact(x.r.kind) ? '<span class="fx-muted text-[10px]">exact</span>' : `<div class="flex items-center gap-2">${rangeBar(x.r)}<span class="fx-muted font-mono text-[10px] whitespace-nowrap">${pct(x.r.low, 0)} to ${pct(x.r.high, 0)}</span></div>`}</td>` : ''}<td class="py-2 pl-2 hidden md:table-cell fx-muted truncate max-w-[16rem]">${meta(x.r)}</td></tr>`).join('');
         $('ar-board-more').classList.toggle('!hidden', A.all || rows.length <= 25);
         $('ar-board-more').textContent = `Show all ${fmtCount(list.length)}`;
       }
@@ -16987,13 +17012,37 @@
         const verdict = !Number.isFinite(me.v) ? 'Add dated trades to get your return for this period.'
           : est ? (me.v > r.high ? 'You\'re ahead, even at the top of their likely range.' : me.v < r.low ? 'They\'re ahead, even at the bottom of their likely range.' : 'Too close to call: your return sits inside their likely range.')
           : me.v > r.est ? `You're ahead by ${(me.v - r.est).toFixed(1)} points.` : me.v < r.est ? `They're ahead by ${(r.est - me.v).toFixed(1)} points.` : 'Dead even.';
-        const side = (title, sub, v, extra, stars) => `<div class="flex-1 min-w-0"><div class="text-[10px] uppercase tracking-wider fx-muted truncate">${sub}</div><div class="font-semibold text-slate-900 dark:text-white truncate">${title}</div><div class="text-2xl font-bold font-mono mt-1 ${v == null ? 'fx-muted' : v >= 0 ? 'fx-up' : 'fx-down'}">${pct(v)}</div><div class="text-[10px] fx-muted mt-0.5">${extra}</div><div class="mt-1">${stars == null ? '' : starHtml(stars)}</div></div>`;
+        const side = (title, sub, v, extra, stars) => `<div class="flex-1 min-w-0"><div class="text-[10px] uppercase tracking-wider fx-muted truncate">${sub}</div><div class="font-semibold text-slate-900 dark:text-white truncate">${title}</div><div class="text-2xl font-bold font-mono mt-1 ${v == null ? 'fx-muted' : v >= 0 ? 'fx-up' : 'fx-down'}">${pct(v)}${v != null && A.period === '3Y' ? '<span class="text-sm font-normal fx-muted">/yr</span>' : ''}</div><div class="text-[10px] fx-muted mt-0.5">${extra}</div><div class="mt-1">${stars == null ? '' : starHtml(stars)}</div></div>`;
         const link = exact(r.kind) ? `<button type="button" data-ar-open="user" class="fx-chip">Open profile</button>` : r.kind === 'congress' && !String(r.key).startsWith('name:') ? `<button type="button" data-ar-open="congress" class="fx-chip">See their trades</button>` : '';
         box.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-2"><h3 class="text-sm font-semibold text-slate-900 dark:text-white">Head-to-head, ${PERIOD_WORDS[A.period]}</h3><div class="flex gap-2">${link}<button type="button" data-ar-open="clear" class="fx-chip">Clear</button></div></div>
           <div class="mt-3 flex items-stretch gap-4">${side('You', 'Your portfolio', me.v, `S&amp;P 500 ${pct(spyReturn(A.period))}`, youPct == null ? null : starsFor(youPct))}<div class="w-px bg-slate-200 dark:bg-slate-700"></div>${side(esc(r.name), GROUPS[r.kind].short, r.est, est ? `Likely ${pct(r.low)} to ${pct(r.high)}` : exact(r.kind) ? `@${esc(r.username)}` : 'Estimate', them.stars)}</div>
           <p class="mt-3 font-medium text-slate-800 dark:text-slate-100">${verdict}</p>
-          ${exact(r.kind) ? `<p class="mt-1 fx-muted">${r.radar ? 'Their traits are drawn on your trait chart in blue.' : 'They haven\'t published traits yet.'}</p>` : ''}`;
+          ${exact(r.kind) ? `<p class="mt-1 fx-muted">${r.radar ? 'Their traits are drawn on your trait chart in blue.' : 'They haven\'t published traits yet.'}</p>` : ''}
+          ${spans(r)}${r.kind === 'fund' ? fundSize(r) : ''}`;
         box.classList.remove('hidden');
+      }
+
+      // Past year next to 3 years per year, for you and them.
+      function spans(r) {
+        const row = (k) => {
+          const them = find(A.data[k], A.sel), you = myReturn(k).v;
+          if (!A.data[k]) load(k);
+          const cell = (v, est) => v == null ? '<span class="fx-muted">n/a</span>' : `<span class="font-mono font-semibold ${v >= 0 ? 'fx-up' : 'fx-down'}">${est ? '≈' : ''}${pct(v)}${k === '3Y' ? '<span class="font-normal fx-muted">/yr</span>' : ''}</span>`;
+          return `<tr><td class="py-1 pr-3 fx-muted">${k === '3Y' ? '3 years, per year' : 'Past year'}</td><td class="py-1 px-3 text-right">${cell(you)}</td><td class="py-1 pl-3 text-right">${!A.data[k] ? '<span class="fx-muted">…</span>' : cell(them?.est ?? null, them && !exact(r.kind))}</td></tr>`;
+        };
+        return `<table class="mt-3 text-xs"><thead><tr class="text-[10px] uppercase tracking-wider fx-muted"><th class="pr-3 text-left font-medium">1Y vs 3Y</th><th class="px-3 text-right font-medium">You</th><th class="pl-3 text-right font-medium">${esc(r.name)}</th></tr></thead><tbody>${row('1Y')}${row('3Y')}</tbody></table>`;
+      }
+      // Form ADV size: gross asset value of the adviser's hedge funds, and how it changed.
+      function fundSize(r) {
+        const z = r.meta?.size;
+        if (!z?.size) return '';
+        const when = new Date(`${z.filed}T12:00:00Z`).toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
+        const g = (v, yrs) => v == null ? '' : `<span class="font-mono ${v >= 0 ? 'fx-up' : 'fx-down'}">${pct(v)}/yr</span> over ${yrs}`;
+        const growth = [g(z.g1, 'the past year'), g(z.g3, '3 years')].filter(Boolean).join(', ');
+        return `<div class="mt-3 rounded-lg border border-slate-200 dark:border-slate-700/80 px-3 py-2 text-xs">
+          <div><span class="font-semibold text-slate-900 dark:text-white">${fmtUsdShort(z.size)}</span> <span class="fx-muted">in hedge funds (gross assets, Form ADV, ${esc(when)})</span></div>
+          ${growth ? `<div class="mt-0.5">Fund size grew ${growth}.</div>` : ''}
+          <div class="mt-1 fx-muted">Size growth includes money investors put in or took out and borrowing, so it isn't a return. Returns above are estimated from 13F stock holdings.</div></div>`;
       }
 
       function controls() {

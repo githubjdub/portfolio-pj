@@ -10,6 +10,7 @@ Pro members' watch lists, and sends phone/desktop notifications (Web Push).
 | Senate trades | efdsearch.senate.gov, through headless Chromium | every 4 hours |
 | Members, parties, committees | unitedstates/congress-legislators | every 4 hours |
 | Arena estimates (Congress + hedge fund returns) | trades above + SEC 13F filings + Yahoo prices | daily |
+| Arena fund size (hedge fund gross assets) | Form ADV Schedule D 7.B.(1): SEC data files to 2024 + each adviser's current ADV PDF | weekly per adviser |
 
 It runs in GitHub Actions: `.github/workflows/congress-insiders.yml`.
 
@@ -29,7 +30,8 @@ It runs in GitHub Actions: `.github/workflows/congress-insiders.yml`.
    and, to fill the tab right away, `backfill_days` = `5`.
 
 For the **In the Arena** tab, run it once more with sources `arena` after Congress trades have loaded
-(it then runs daily on its own). Run the migration `20270103000000_arena.sql` first.
+(it then runs daily on its own). Run the migrations `20270103000000_arena.sql`, `20270104000000_arena_free_field.sql`
+and `20270105000000_arena_funds_3y.sql` first (or paste `supabase/setup/all_migrations.sql`).
 
 The public key is copied into `public_config` on every run, so the site picks it up without a code change.
 
@@ -46,6 +48,14 @@ SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... SEC_USER_AGENT="Folio Analyzer yo
 - The Senate site uses bot protection. If it refuses GitHub's servers, the run logs a warning and continues; insider and House trades still load.
 - Congress trades are reported in dollar ranges up to 45 days after the trade. Insider trades are filed within 2 business days.
 - Alerts are only created for members whose plan is Pro (or admins), per `ci_fanout` in the migration.
+- **Hedge funds** are listed in `lib/funds.mjs` (about 100 well-known funds, checked against SEC records). A manager whose
+  13F moved to a new filer lists both CIKs, newest first. Periods are 3M, YTD, 1Y and 3Y; 3Y is a yearly rate (CAGR).
+- **Fund size is not a return.** Form ADV reports each private fund's gross asset value (before debts, not NAV, which
+  is only on the confidential Form PF). The job sums hedge funds that aren't feeders, reading the ticked fund-type and
+  feeder boxes from the ADV PDF (`pdftotext`/`pdftohtml` from poppler-utils, installed by the workflow), and compares it
+  with about 1 and 3 years earlier (`lib/adv-history.json`, built from the SEC's Form ADV data files, Schedule D 7.B.(1),
+  filings to 2024-12-31). Growth includes money investors put in or took out and borrowing, so the Arena shows it
+  beside returns, never as one. The history file also folds in the IAPD monthly files to 2026-11-30, so 1-year and 3-year growth show from the first run.
 - **Arena estimates are estimates.** Congress returns replay each disclosed trade as if copied on the trade date, drawing the
   dollar amount from the reported range many times; the table keeps the median and the 10th–90th percentile range. Hedge fund
   returns rebuild each 13F's top long positions, once rebalanced at quarter end and once at the filing date; the range spans

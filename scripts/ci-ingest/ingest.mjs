@@ -14,6 +14,13 @@ import { priceLoader } from './lib/prices.mjs';
 import * as tf from './lib/thirteenf.mjs';
 import { figiMapper } from './lib/openfigi.mjs';
 import { congressEstimate, fundEstimate, weightsFrom, hashSeed, PERIODS } from './lib/arena.mjs';
+import * as adv from './lib/adv.mjs';
+import { execFile } from 'node:child_process';
+import { writeFile, readFile, rm, mkdtemp } from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { tmpdir } from 'node:os';
+import { join, basename, isAbsolute } from 'node:path';
 
 const args = process.argv.slice(2);
 const sources = args.filter(a => !a.startsWith('--') && !/^\d+$/.test(a));
@@ -234,18 +241,40 @@ async function runArena() {
   // Hedge funds: their 13F snapshots, rebalanced at quarter-end and again on filing day.
   let cacheOk = true;
   const figi = figiMapper({ apiKey: env.OPENFIGI_API_KEY || '', log });
-  let funds = 0;
+  let funds = 0, downloaded = 0, cache13fOk = true;
+  const sizes = await fundSizes(tf.FUNDS.filter(f => f.crd));
+  const stale = new Date(Date.parse(`${asOf}T00:00:00Z`) - 200 * 864e5).toISOString().slice(0, 10);
   for (const f of tf.FUNDS) {
+    const key = f.ciks[0];
     try {
-      const subs = JSON.parse(await secFetch(tf.submissionsUrl(f.cik)) || 'null');
-      if (!subs || !f.match.test(subs.name || '')) { log(subs ? `arena: CIK ${f.cik} is "${subs.name}", not ${f.name}; skipped` : `arena: no SEC record for ${f.name} (CIK ${f.cik}); skipped`); continue; }
+      const lists = [];
+      for (const cik of f.ciks) {
+        const subs = JSON.parse(await secFetch(tf.submissionsUrl(cik)) || 'null');
+        if (!subs || !f.match.test(subs.name || '')) { log(subs ? `arena: CIK ${cik} is "${subs.name}", not ${f.name}; skipped` : `arena: no SEC record for ${f.name} (CIK ${cik}); skipped`); continue; }
+        lists.push({ cik, filings: tf.recent13F(subs) });
+      }
+      const wanted = tf.mergeFilings(lists);
+      // A fund that stopped reporting would otherwise keep its old stocks forever.
+      if (!wanted.length || wanted[0].period < stale) { log(`arena: ${f.name}: no 13F since ${wanted[0]?.period || 'ever'}; skipped`); continue; }
+      // Filings never change, so each one's largest positions are kept in arena_13f after the first download.
       const filings = [];
-      for (const fl of tf.recent13F(subs, 7)) {
-        const idx = JSON.parse(await secFetch(tf.filingIndexJsonUrl(f.cik, fl.accession)) || 'null');
+      const cached = new Map();
+      if (cache13fOk) {
+        try { for (const r of await db.select('arena_13f', `select=accession,total,positions,holdings&accession=in.(${wanted.map(x => x.accession).join(',')})`)) cached.set(r.accession, r); }
+        catch (e) { cache13fOk = false; log(`::warning::arena: 13F cache unavailable (${e.message.slice(0, 120)}). Run the latest database update.`); }
+      }
+      for (const fl of wanted) {
+        const c = cached.get(fl.accession);
+        if (c) { filings.push({ ...fl, holdings: tf.fromCache(c.holdings, +c.total), positions: c.positions }); continue; }
+        const idx = JSON.parse(await secFetch(tf.filingIndexJsonUrl(fl.cik, fl.accession)) || 'null');
         const name = tf.infoTableName(idx);
         if (!name) continue;
-        const holdings = tf.parseInfoTable(await secFetch(tf.fileUrl(f.cik, fl.accession, name)));
-        if (holdings.length) filings.push({ ...fl, holdings });
+        const holdings = tf.parseInfoTable(await secFetch(tf.fileUrl(fl.cik, fl.accession, name)));
+        if (!holdings.length) continue;
+        const top = tf.toCache(holdings);
+        filings.push({ ...fl, holdings: tf.fromCache(top.holdings, top.total), positions: top.positions });
+        downloaded++;
+        if (cache13fOk) await db.upsert('arena_13f', [{ accession: fl.accession, cik: fl.cik, period: fl.period, filed: fl.filed, ...top }], 'accession').catch(e => { cache13fOk = false; log(`::warning::arena: couldn't save to the 13F cache: ${e.message.slice(0, 120)}`); });
       }
       if (!filings.length) { log(`arena: no 13F holdings for ${f.name}`); continue; }
       const cusips = [...new Set(filings.flatMap(x => x.holdings.slice(0, 60).map(h => h.cusip)))];
@@ -263,18 +292,81 @@ async function runArena() {
         for (const [c, v] of found) known.set(c, v.ticker);
       }
       await load([...new Set(cusips.map(c => known.get(c)).filter(Boolean))]);
-      const book = filings.map(x => ({ period: x.period, filed: x.filed, ...weightsFrom(x.holdings, c => known.get(c), t => !!prices.get(t)) })).filter(x => x.weights.size);
+      const book = filings.map(x => ({ period: x.period, filed: x.filed, ...weightsFrom(x.holdings, c => known.get(c), t => !!prices.get(t)), positions: x.positions })).filter(x => x.weights.size);
       const est = fundEstimate(book, prices, cal);
       const latest = book[0];
-      for (const [period, v] of Object.entries(est)) rows.push({ kind: 'fund', key: f.cik, period, name: f.name, as_of: asOf, updated_at: now, ...v,
-        meta: { manager: f.manager, positions: latest?.positions, coverage: Math.round((latest?.coverage || 0) * 100), quarter: latest?.period, filed: latest?.filed } });
+      const size = f.crd ? sizes.get([].concat(f.crd)[0]) : null;
+      for (const [period, v] of Object.entries(est)) rows.push({ kind: 'fund', key, period, name: f.name, as_of: asOf, updated_at: now, ...v,
+        meta: { manager: f.manager, positions: latest?.positions, coverage: Math.round((latest?.coverage || 0) * 100), quarter: latest?.period, filed: latest?.filed,
+          quarters: book.length, ...(size ? { size } : {}) } });
       if (Object.keys(est).length) funds++;
     } catch (e) { log(`arena: ${f.name}: ${e.message}`); }
   }
-  log(`arena: ${funds} funds estimated`);
+  log(`arena: ${funds} funds estimated (${downloaded} new 13F filings downloaded)`);
   for (let i = 0; i < rows.length; i += 500) await db.upsert('arena_perf', rows.slice(i, i + 500), 'kind,key,period');
   await db.remove('arena_perf', `updated_at=lt.${encodeURIComponent(new Date(Date.now() - 7 * 864e5).toISOString())}`);
   await setState('arena', { last_ok: now, last_error: null, rows_added: rows.length });
+}
+
+// ---- Fund size from Form ADV (Schedule D 7.B.(1) gross asset value) ----
+// Current filings come from the adviser's ADV PDF, read at most weekly and kept in arena_adv so later
+// years can be compared; earlier years come from the SEC data files (lib/adv-history.json).
+const run = (cmd, args) => new Promise((res, rej) => execFile(cmd, args, { maxBuffer: 64 << 20 }, (e, out) => e ? rej(e) : res(out)));
+
+/** A Form ADV PDF's private funds with their ticked fund type and feeder boxes (needs poppler-utils). */
+async function readAdvPdf(bytes) {
+  const dir = await mkdtemp(join(tmpdir(), 'adv-'));
+  try {
+    const pdf = join(dir, 'f.pdf');
+    await writeFile(pdf, bytes);
+    const parsed = adv.parseAdvText(await run('pdftotext', ['-layout', pdf, '-']));
+    await run('pdftotext', ['-bbox', pdf, join(dir, 'b.html')]);
+    await run('pdftohtml', ['-xml', '-zoom', '1', '-q', pdf, join(dir, 'p')]);
+    const hashOf = (src) => { try { return createHash('md5').update(readFileSync(isAbsolute(src) ? src : join(dir, basename(src)))).digest('hex'); } catch { return src; } };
+    const boxes = adv.readCheckboxes(await readFile(join(dir, 'b.html'), 'utf8'), await readFile(join(dir, 'p.xml'), 'utf8'), hashOf);
+    // Only trust the boxes when there is one reading per fund.
+    if (boxes.length === parsed.funds.length) parsed.funds.forEach((f, i) => Object.assign(f, boxes[i]));
+    return parsed;
+  } finally { await rm(dir, { recursive: true, force: true }); }
+}
+
+async function fundSizes(list) {
+  const out = new Map();
+  let saved = [];
+  try { saved = await selectAll('arena_adv', 'select=crd,filed,gav,unknown,checked_at&order=crd,filed'); }
+  catch (e) { log(`::warning::arena: fund sizes unavailable (${e.message.slice(0, 120)}). Run the latest database update.`); return out; }
+  const week = new Date(Date.now() - 7 * 864e5).toISOString();
+  const oldest = new Date(Date.now() - 548 * 864e5).toISOString().slice(0, 10);
+  let read = 0, failed = 0, noPdf = false;
+  for (const f of list) {
+    const crds = [].concat(f.crd), crd = crds[0];
+    const mine = saved.filter(s => s.crd === crd);
+    const fresh = mine.some(s => s.checked_at > week);
+    if (!fresh && !noPdf) {
+      try {
+        const bytes = await getBytes(adv.advPdfUrl(crd));
+        if (bytes) {
+          const p = await readAdvPdf(bytes);
+          if (p.crd === crd && p.filed && p.funds.length) {
+            const c = adv.classify(crds, p.funds);
+            const row = { crd, filed: p.filed, gav: c.gav, unknown: c.unknown, checked_at: new Date().toISOString() };
+            await db.upsert('arena_adv', [row], 'crd,filed');
+            mine.push(row); read++;
+          } else await db.update('arena_adv', `crd=eq.${crd}`, { checked_at: new Date().toISOString() }).catch(() => {});
+        }
+        await sleep(300);
+      } catch (e) {
+        failed++;
+        if (e.code === 'ENOENT') { noPdf = true; log('::warning::arena: pdftotext is not installed, so current fund sizes were not read'); }
+        else log(`arena: Form ADV for ${f.name}: ${e.message.slice(0, 120)}`);
+      }
+    }
+    const g = adv.sizeAndGrowth(adv.snapshots(crds, mine));
+    // An adviser that stopped filing (e.g. became a family office) has no current size.
+    if (g && g.filed >= oldest) out.set(crd, { ...g, unknown: mine[mine.length - 1]?.unknown || 0 });
+  }
+  log(`arena: fund sizes for ${out.size} advisers (${read} Form ADV filings read${failed ? `, ${failed} failed` : ''})`);
+  return out;
 }
 
 const RUN = { members: runMembers, sec: runSec, house: runHouse, senate: runSenate, arena: runArena };
