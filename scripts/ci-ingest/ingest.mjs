@@ -336,6 +336,7 @@ async function fundSizes(list) {
   try { saved = await selectAll('arena_adv', 'select=crd,filed,gav,unknown,checked_at&order=crd,filed'); }
   catch (e) { log(`::warning::arena: fund sizes unavailable (${e.message.slice(0, 120)}). Run the latest database update.`); return out; }
   const week = new Date(Date.now() - 7 * 864e5).toISOString();
+  const oldest = new Date(Date.now() - 548 * 864e5).toISOString().slice(0, 10);
   let read = 0, failed = 0, noPdf = false;
   for (const f of list) {
     const crds = [].concat(f.crd), crd = crds[0];
@@ -361,7 +362,8 @@ async function fundSizes(list) {
       }
     }
     const g = adv.sizeAndGrowth(adv.snapshots(crds, mine));
-    if (g) out.set(crd, { ...g, unknown: mine[mine.length - 1]?.unknown || 0 });
+    // An adviser that stopped filing (e.g. became a family office) has no current size.
+    if (g && g.filed >= oldest) out.set(crd, { ...g, unknown: mine[mine.length - 1]?.unknown || 0 });
   }
   log(`arena: fund sizes for ${out.size} advisers (${read} Form ADV filings read${failed ? `, ${failed} failed` : ''})`);
   return out;
