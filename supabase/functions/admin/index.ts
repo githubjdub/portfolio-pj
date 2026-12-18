@@ -99,6 +99,8 @@ Deno.serve(async (req: Request) => {
       console.error('admin check failed', check.status, text);
       const hint = check.status === 401 || /api key|jwt/i.test(text)
         ? ' The server key was refused. In Supabase, check that legacy API keys are enabled (Project Settings > API Keys), then redeploy this function.'
+        : check.status === 403 || /permission denied/i.test(text)
+        ? ' The server role has no access to the tables: run supabase/setup/all_migrations.sql in the Supabase SQL editor.'
         : '';
       return json({ error: `Couldn't check admin access (database said ${check.status}).${hint}` }, 500);
     }
