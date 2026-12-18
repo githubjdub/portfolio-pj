@@ -251,6 +251,12 @@ export function createMarketDataService({ fetchImpl = globalThis.fetch } = {}) {
         }))
         .sort((a, b) => a.ts - b.ts);
 
+      const rawSplits = result.events?.splits ? Object.values(result.events.splits) : [];
+      const splits = rawSplits
+        .filter(sp => sp && sp.date && Number(sp.numerator) > 0 && Number(sp.denominator) > 0)
+        .map(sp => ({ date: new Date(sp.date * 1000).toISOString().slice(0, 10), ts: sp.date * 1000, ratio: Number(sp.numerator) / Number(sp.denominator) }))
+        .sort((a, b) => a.ts - b.ts);
+
       // Compute trailing 12-month dividends
       const oneYearAgo = Date.now() - 366 * 86400 * 1000;
       const ttmDiv = dividends
@@ -278,6 +284,7 @@ export function createMarketDataService({ fetchImpl = globalThis.fetch } = {}) {
         interval: safeInterval,
         bars,
         dividends,
+        splits,
         quote: {
           symbol: sym,
           price,
@@ -483,6 +490,7 @@ export function createMarketDataService({ fetchImpl = globalThis.fetch } = {}) {
             interval: chart.interval,
             bars: chart.bars,
             dividends: chart.dividends,
+            splits: chart.splits,
             source: 'yahoo'
           };
         } catch (yahooErr) {

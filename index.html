@@ -302,6 +302,11 @@
     .fx-switch:focus-visible { outline:2px solid #10b981; outline-offset:2px; }
     .dark .fx-switch { background:#334155; }
     .dark .fx-switch:checked { background:#10b981; }
+    .ar-pill { display:inline-flex; align-items:center; gap:.35rem; padding:.35rem .75rem; border-radius:999px; font-weight:600; border:1px solid #e2e8f0; color:#475569; background:#fff; transition:all .15s; }
+    .ar-pill[aria-pressed="true"] { border-color:#059669; background:rgba(16,185,129,.1); color:#047857; }
+    .ar-pill[aria-pressed="true"]::before { content:'✓'; font-size:10px; }
+    .dark .ar-pill { border-color:#334155; background:#141d2b; color:#cbd5e1; }
+    .dark .ar-pill[aria-pressed="true"] { border-color:#34d399; background:rgba(52,211,153,.12); color:#6ee7b7; }
     .fx-chip { display:inline-flex; align-items:center; gap:.35rem; padding:.3rem .65rem; border-radius:.6rem; font-size:11px; font-weight:600; border:1px solid #e2e8f0; background:#f8fafc; color:#334155; }
     .dark .fx-chip { border-color:#334155; background:#141d2b; color:#cbd5e1; }
     .fx-chip:hover, .fx-chip[aria-pressed="true"] { border-color:#10b981; color:#17663f; }
@@ -918,6 +923,10 @@
           <button data-tab="performance" type="button" class="tab-btn px-3.5 py-3 font-medium border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white flex items-center gap-1.5 transition-colors">
             <svg class="w-3.5 h-3.5 opacity-80" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z"/></svg>
             Performance
+          </button>
+          <button data-tab="arena" type="button" class="tab-btn px-3.5 py-3 font-medium border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white flex items-center gap-1.5 transition-colors">
+            <svg class="w-3.5 h-3.5 opacity-80" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 21h8m-4-4v4m-5-17h10v5a5 5 0 01-10 0V4zM7 6H4v2a3 3 0 003 3m10-5h3v2a3 3 0 01-3 3"/></svg>
+            In the Arena
           </button>
           <button data-tab="dividends" type="button" class="tab-btn px-3.5 py-3 font-medium border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors">
             Dividends
@@ -1751,6 +1760,83 @@
     <!-- =========================================================================
          TAB 4: PERFORMANCE HISTORY (Screenshot 12 + Return Attribution)
          ========================================================================= -->
+    <section id="panel-arena" class="tab-panel hidden space-y-4">
+      <div class="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 class="text-xl font-bold text-slate-900 dark:text-white">In the Arena</h2>
+          <p class="text-xs fx-muted mt-0.5 max-w-2xl">See how you stack up against members of Congress, famous hedge funds and other Folio Pro members. Congress and fund returns are estimates from public filings, so they come with a range.</p>
+        </div>
+        <div id="ar-period" class="fx-seg text-xs"><button type="button" data-v="3M">3M</button><button type="button" data-v="YTD">YTD</button><button type="button" data-v="1Y" aria-pressed="true">1Y</button></div>
+      </div>
+      <div id="ar-field" class="flex flex-wrap items-center gap-2 text-xs">
+        <span class="fx-muted mr-1">Compare with</span>
+        <button type="button" data-g="congress" aria-pressed="true" class="ar-pill">Congress</button>
+        <button type="button" data-g="fund" aria-pressed="true" class="ar-pill">Hedge funds</button>
+        <button type="button" data-g="users" aria-pressed="true" class="ar-pill">Pro members</button>
+        <span id="ar-sub" class="flex flex-wrap items-center gap-2 sm:ml-2">
+          <select id="ar-chamber" aria-label="Chamber" class="fx-input !py-1 !text-xs !w-auto"><option value="all">House and Senate</option><option value="house">House</option><option value="senate">Senate</option></select>
+          <select id="ar-party" aria-label="Party" class="fx-input !py-1 !text-xs !w-auto"><option value="all">All parties</option><option value="D">Democrats</option><option value="R">Republicans</option><option value="I">Independents</option></select>
+          <span id="ar-sub-lock" class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300">Pro</span>
+        </span>
+      </div>
+      <div class="grid lg:grid-cols-5 gap-4 items-start">
+        <div class="fx-card p-4 sm:p-5 text-xs lg:col-span-2">
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <div><h3 class="text-sm font-semibold text-slate-900 dark:text-white">Your portfolio's traits</h3><p id="ar-arch" class="fx-muted mt-0.5"></p></div>
+            <div class="flex items-center gap-1.5"><span class="fx-muted text-[10px]">Outline</span><div id="ar-vs" class="fx-seg text-[11px]"></div></div>
+          </div>
+          <div class="relative mt-2 flex justify-center"><div id="ar-radar" class="w-full flex justify-center" role="img" aria-label="Your portfolio's six traits, each scored out of 5"></div><div id="ar-radar-tip" class="hidden absolute pointer-events-none z-10 w-56 px-2.5 py-1.5 rounded-lg text-[11px] bg-slate-900 text-white shadow-lg"></div></div>
+          <ul id="ar-traits" class="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-1"></ul>
+          <p class="mt-2 text-[10px] fx-muted">Scored from the last 12 months. Traits don't depend on the period above.</p>
+        </div>
+        <div class="lg:col-span-3 space-y-4">
+          <div id="ar-cards" class="grid sm:grid-cols-2 xl:grid-cols-2 gap-3 text-xs"></div>
+        </div>
+      </div>
+      <div class="fx-card p-4 sm:p-5 text-xs space-y-3">
+        <div class="flex flex-wrap items-start justify-between gap-2">
+          <div><h3 class="text-sm font-semibold text-slate-900 dark:text-white">Where you land</h3><p class="fx-muted mt-0.5">The shaded box holds the middle half of each group, the line runs from the 10th to the 90th percentile.</p></div>
+          <div id="ar-legend" class="flex flex-wrap items-center gap-3 fx-muted text-[11px]"></div>
+        </div>
+        <div id="ar-chart" class="relative w-full" role="img" aria-label="Returns by group"></div>
+      </div>
+      <div id="ar-h2h" class="hidden fx-card p-4 sm:p-5 text-xs ring-1 ring-sky-500/30"></div>
+      <div class="fx-card p-4 sm:p-5 text-xs space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div><h3 class="text-sm font-semibold text-slate-900 dark:text-white">Leaderboard</h3><p class="fx-muted mt-0.5">Stars rate each return against everyone in the field you picked. Choose a row to go head-to-head.</p></div>
+          <input id="ar-search" type="search" placeholder="Search names" aria-label="Search the leaderboard" class="fx-input !py-1.5 !text-xs !w-48" />
+        </div>
+        <div id="ar-board-wrap">
+          <div class="overflow-x-auto"><table class="w-full text-left"><thead id="ar-board-head" class="text-[10px] uppercase tracking-wider fx-muted"></thead><tbody id="ar-board" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody></table></div>
+          <div class="flex justify-center mt-3"><button id="ar-board-more" type="button" class="fx-chip !hidden">Show all</button></div>
+        </div>
+        <div id="ar-lock" class="hidden relative overflow-hidden rounded-xl">
+          <div class="space-y-2 blur-[3px] select-none pointer-events-none opacity-60" aria-hidden="true">
+            <div class="h-8 rounded-lg bg-slate-100 dark:bg-slate-800"></div><div class="h-8 rounded-lg bg-slate-100 dark:bg-slate-800"></div><div class="h-8 rounded-lg bg-emerald-500/15"></div><div class="h-8 rounded-lg bg-slate-100 dark:bg-slate-800"></div><div class="h-8 rounded-lg bg-slate-100 dark:bg-slate-800"></div>
+          </div>
+          <div class="absolute inset-0 flex items-center justify-center p-4">
+            <div class="max-w-sm text-center rounded-xl bg-white/90 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-700 p-4 shadow-sm">
+              <div class="font-semibold text-sm text-slate-900 dark:text-white">See exactly who you're beating</div>
+              <p class="fx-muted mt-1">Pro shows every member of Congress, hedge fund and Pro member by name, with star ratings, filters by chamber and party, and head-to-head comparisons.</p>
+              <button id="ar-upgrade" type="button" class="mt-3 px-3.5 py-2 rounded-xl font-semibold bg-emerald-700 hover:bg-emerald-600 text-white">See Pro</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <details class="fx-card p-4 sm:p-5 text-xs">
+        <summary class="cursor-pointer text-sm font-semibold text-slate-900 dark:text-white">How these returns are worked out</summary>
+        <div class="mt-3 space-y-2 fx-muted leading-relaxed max-w-3xl">
+          <p><strong class="text-slate-700 dark:text-slate-200">You:</strong> your time-weighted return for the period, the same number as on Performance. Deposits and withdrawals don't count as gains or losses.</p>
+          <p><strong class="text-slate-700 dark:text-slate-200">Members of Congress:</strong> no official source publishes their returns, so Folio estimates them. It replays every stock trade they disclosed in the last two years, buying or selling the reported amount at that day's closing price. Amounts are only reported in ranges (for example $15,001 to $50,000), so this is repeated 40 times with amounts drawn from each range. The middle result is the estimate; the range covers the middle 80% of outcomes. Holdings bought before the reports start, bonds, funds without a ticker and options are left out, and members need at least 3 priced trades.</p>
+          <p><strong class="text-slate-700 dark:text-slate-200">Hedge funds:</strong> estimated from their 13F filings, which list long US stock positions at each quarter-end and come out up to 45 days later. Folio rebalances into each quarter's largest 60 positions two ways: on the quarter-end date (the fund's own timing) and on the day the filing became public (what a follower could do). The range spans both. 13F filings leave out short positions, cash, bonds and non-US holdings, and fees aren't taken off, so a fund's real result can differ.</p>
+          <p><strong class="text-slate-700 dark:text-slate-200">Folio members:</strong> public Pro members who show performance on their profile, updated within the last 30 days.</p>
+          <p><strong class="text-slate-700 dark:text-slate-200">Traits (out of 5):</strong> Returns compares your last 12 months with the S&amp;P 500. Risk-adjusted is your Sharpe ratio (return for the ups and downs taken). Defense compares your worst drop with the S&amp;P 500's. Consistency is how many months you beat it. Income is your dividend yield. Diversification counts how many equal-sized holdings your mix is like, with funds counting as many. The number in the middle is the average. Pro members who share their profile publish their trait levels (never amounts), so you can compare shapes.</p>
+          <p><strong class="text-slate-700 dark:text-slate-200">Quartiles and stars:</strong> a quartile tells you which quarter of a group you land in. Stars rate a return against the whole field you picked: 5 stars for the top 10%, 4 for the next 20%, 3 for the middle 30%, 2 for the next 25% and 1 for the bottom 15%. Free accounts see their quartile from each group's spread; Pro shows every entry.</p>
+          <p><strong class="text-slate-700 dark:text-slate-200">Your rank as a range:</strong> "you beat 62–75%" means you beat 62% of the group even at the top of their estimate ranges, and 75% at the middle estimate or better. Not investment advice.</p>
+        </div>
+      </details>
+    </section>
+
     <section id="panel-performance" class="tab-panel hidden space-y-4">
       <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4 sm:p-5 space-y-4">
         <!-- Header & Controls -->
@@ -3368,6 +3454,8 @@
         <label for="hd-date" class="block mb-1 font-semibold text-slate-700 dark:text-slate-200">Date bought <span class="font-normal fx-muted">(optional)</span></label>
         <input id="hd-date" type="date" class="fx-input !text-sm font-mono" />
         <p class="mt-1 fx-muted">Adding it gives you a performance chart, past dividends and better tax estimates.</p>
+        <button id="hd-guess-btn" type="button" class="mt-1.5 font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">Don't remember? Estimate it from your price</button>
+        <div id="hd-guess" class="hidden mt-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 p-3" aria-live="polite"></div>
       </div>
       <div id="hd-err" role="alert" class="hidden fx-down font-medium"></div>
       <div class="flex flex-wrap justify-end gap-2">
@@ -9451,7 +9539,7 @@
         { kind: 'ACTION', title: 'Import Broker CSV Trades', sub: 'Paste or upload Fidelity / Schwab / Robinhood CSV', run: () => window.openImportModal() },
         { kind: 'ACTION', title: 'Export Holdings CSV', sub: 'Download current open holdings & cost basis as CSV', run: () => document.getElementById('btn-export-holdings-csv').click() },
         { kind: 'ACTION', title: 'Toggle Dark / Light Theme', sub: 'Switch workspace visual theme', run: () => document.getElementById('btn-theme-toggle').click() },
-        { kind: 'ACTION', title: 'Open Provider Diagnostics', sub: 'Probe local proxy, edge functions & T-Bill feed', run: () => window.openMembershipModal() },
+        ...(accountPlan.isAdmin ? [{ kind: 'ACTION', title: 'Open Provider Diagnostics', sub: 'Probe local proxy, edge functions & T-Bill feed', run: () => window.openMembershipModal() }] : []),
         { kind: 'ACTION', title: 'Membership & plans', sub: 'Compare Free and Pro', run: () => window.switchTab('membership') }
       ];
       actions.unshift({ kind: 'ACTION', title: 'Add a Holding', sub: 'Stock or fund, shares and what you paid', run: () => window.openHoldingModal() }, { kind: 'ACTION', title: 'Edit Accounts', sub: 'Brokerage, Roth IRA, 401(k) and more', run: openAccountsModal });
@@ -9605,6 +9693,7 @@
     };
 
     window.openMembershipModal = function openMembershipModal() {
+      if (!accountPlan.isAdmin) { window.switchTab('membership'); return; }
       if (state.activeTab !== 'workspace') window.switchTab('workspace');
       window.runMarketDiagnostics();
     };
@@ -10273,7 +10362,7 @@
 
     // --- Navigation groups, routing and bindings ---
     const NAV_GROUPS = {
-      Portfolio: ['top-holdings', 'transactions', 'structure', 'performance', 'retrospective'],
+      Portfolio: ['top-holdings', 'transactions', 'structure', 'performance', 'arena', 'retrospective'],
       'Income & tax': ['dividends', 'passive-income', 'drip-sim', 'tax-estimator', 'tax-harvester'],
       'Planning & risk': ['net-worth', 'retirement', 'backtester', 'risk-corr', 'mc-lab'],
       'Congress & Insiders': ['congress-insiders', 'ci-insiders', 'ci-congress', 'ci-watch'],
@@ -10419,7 +10508,68 @@
       if (hdTicker !== sym) return;
       hd('picked').textContent = getMeta(sym).live ? label() : `No price found for ${sym}. Check the symbol, or enter the price you paid to add it anyway.`;
     }
+    // Buy-date estimate: find the stretches when the stock traded near the price paid.
+    // Yahoo prices are split-adjusted, so with split events we also check the price as it
+    // was at the time (what people remember), and keep both readings apart.
+    function guessBuySpans(bars, splits, price, today) {
+      const sp = (splits || []).filter(x => x && x.date && x.ratio > 0 && x.ratio !== 1);
+      const factorAt = (d) => sp.reduce((f, x) => (x.date > d ? f * x.ratio : f), 1);
+      const ok = (bars || []).filter(b => b && b.date <= today && Number.isFinite(b.close) && b.close > 0);
+      const scan = (raw) => {
+        const hits = [];
+        ok.forEach((b, i) => {
+          const f = raw ? factorAt(b.date) : 1;
+          const lo = (b.low > 0 ? b.low : b.close) * f, hi = (b.high > 0 ? b.high : b.close) * f;
+          // A little slack: an average price can sit just outside any one week's range.
+          if (price >= lo * 0.97 && price <= hi * 1.03) hits.push({ i, b, px: b.close * f });
+        });
+        const groups = [];
+        hits.forEach(h => { const g = groups[groups.length - 1]; if (g && h.i - g[g.length - 1].i <= 3) g.push(h); else groups.push([h]); });
+        return groups.map(g => {
+          const best = g.reduce((a, h) => (Math.abs(h.px - price) < Math.abs(a.px - price) ? h : a));
+          const pxs = g.map(h => h.px);
+          return { from: g[0].b.date, to: g[g.length - 1].b.date, weeks: g.length, pick: best.b.date > today ? today : best.b.date, low: Math.min(...pxs), high: Math.max(...pxs), raw };
+        });
+      };
+      const adj = scan(false);
+      const raw = sp.length ? scan(true).filter(r => !adj.some(a => a.from === r.from && a.to === r.to)) : [];
+      const all = [...raw, ...adj];
+      const top = [...all].sort((a, b) => b.weeks - a.weeks).slice(0, 4).sort((a, b) => (a.from < b.from ? 1 : -1));
+      const closes = ok.map(b => b.close);
+      return { spans: top, more: all.length - top.length, splits: sp, first: ok[0]?.date || null, maxAdj: closes.length ? Math.max(...ok.map(b => (b.high > 0 ? b.high : b.close))) : null, minAdj: closes.length ? Math.min(...ok.map(b => (b.low > 0 ? b.low : b.close))) : null };
+    }
+    const monthLabel = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' });
+    const dayLabel = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+    let hdGuessSeq = 0;
+    async function guessBuyDate() {
+      const box = hd('guess');
+      const ticker = (hdTicker || hd('ticker').value).trim().toUpperCase().replace(/[^A-Z0-9.\-]/g, '');
+      const price = parseFloat(hd('price').value);
+      const show = (html) => { box.innerHTML = html; box.classList.remove('hidden'); };
+      if (!ticker) { show('<p class="fx-muted">Choose the stock first.</p>'); hd('ticker').focus(); return; }
+      if (!(price > 0)) { show('<p class="fx-muted">Enter your average price paid first. We use it to find when the stock traded at that price.</p>'); hd('price').focus(); return; }
+      const seq = ++hdGuessSeq;
+      show(`<p class="fx-muted">Looking through ${escapeHtml(ticker)}'s price history…</p>`);
+      const ser = (await MarketClient.fetchHistory([ticker], 'max', '1wk'))[ticker];
+      if (seq !== hdGuessSeq) return;
+      if (!isRealSeries(ser)) { show(`<p class="fx-muted">We couldn't load ${escapeHtml(ticker)}'s price history right now. Try again in a moment, or leave the date blank.</p>`); return; }
+      const g = guessBuySpans(ser.bars, ser.splits, price, TODAY_STR);
+      const splitNote = g.splits.length ? `<p class="mt-2 fx-muted">${escapeHtml(ticker)} has split ${g.splits.length === 1 ? 'once' : `${g.splits.length} times`} (${g.splits.map(x => `${x.ratio >= 1 ? `${+x.ratio.toFixed(2)}-for-1` : `1-for-${+(1 / x.ratio).toFixed(2)}`} in ${x.date.slice(0, 4)}`).join(', ')}). Brokers usually show your price after splits; periods marked "before split" match the price as it was back then.</p>` : '';
+      if (!g.spans.length) {
+        const why = g.maxAdj && price > g.maxAdj * 1.03 && !g.splits.length ? `${fmtUSD(price)} is above any price ${escapeHtml(ticker)} has traded at since ${monthLabel(g.first)}.`
+          : g.minAdj && price < g.minAdj * 0.97 && !g.splits.length ? `${fmtUSD(price)} is below any price ${escapeHtml(ticker)} has traded at since ${monthLabel(g.first)}.`
+          : `${escapeHtml(ticker)} never traded near ${fmtUSD(price)} in the history we have.`;
+        show(`<p class="fx-muted">${why} Check the price is per share, not the total you paid. If the stock split since you bought, use the price your broker shows today.</p>${splitNote}`);
+        return;
+      }
+      const stretchWord = g.spans.length === 1 ? 'one stretch' : `${g.spans.length} stretches`;
+      show(`<p class="font-semibold text-slate-800 dark:text-slate-100">${escapeHtml(ticker)} traded near ${fmtUSD(price)} in ${stretchWord}${g.more > 0 ? ` (plus ${g.more} shorter)` : ''}. Pick the one that sounds right:</p>
+        <div class="mt-2 grid gap-1.5">${g.spans.map(x => `<button type="button" data-hd-pick="${x.pick}" class="w-full text-left px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-emerald-500 flex items-center justify-between gap-3"><span><span class="font-semibold text-slate-900 dark:text-white">${x.from.slice(0, 7) === x.to.slice(0, 7) ? monthLabel(x.from) : `${monthLabel(x.from)} – ${monthLabel(x.to)}`}</span>${x.raw ? ' <span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 font-semibold">before split</span>' : ''}<span class="block fx-muted">${x.weeks} week${x.weeks === 1 ? '' : 's'} · traded ${fmtUSD(x.low)}–${fmtUSD(x.high)}</span></span><span class="font-mono fx-muted whitespace-nowrap">${dayLabel(x.pick)}</span></button>`).join('')}</div>
+        <p class="mt-2 fx-muted">If you bought in several rounds, pick when you bought the most.</p>${splitNote}`);
+    }
     window.openHoldingModal = function openHoldingModal(sym = '') {
+      hdGuessSeq++;
+      hd('guess').classList.add('hidden'); hd('guess').innerHTML = '';
       ['ticker', 'shares', 'price', 'date'].forEach(k => { hd(k).value = ''; });
       hdTicker = '';
       hd('picked').textContent = '';
@@ -10635,6 +10785,16 @@
       bindStockAutocomplete({ inputEl: hd('ticker'), dropdownEl: hd('dropdown'), onSelect: (s) => { pickHolding(s); hd('shares').focus(); } });
       hd('account').closest('form').addEventListener('input', () => hd('err').classList.add('hidden'));
       hd('ticker').addEventListener('input', () => { hdTicker = ''; hd('picked').textContent = ''; });
+      on('hd-guess-btn', 'click', guessBuyDate);
+      ['ticker', 'price'].forEach(k => hd(k).addEventListener('input', () => { if (!hd('guess').classList.contains('hidden') && hd('guess').querySelector('[data-hd-pick]')) { hdGuessSeq++; hd('guess').classList.add('hidden'); } }));
+      hd('guess').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-hd-pick]'); if (!b) return;
+        hd('date').value = b.dataset.hdPick;
+        hd('guess').querySelectorAll('[data-hd-pick]').forEach(x => x.classList.toggle('!border-emerald-500', x === b));
+        let n = hd('guess').querySelector('[data-hd-note]');
+        if (!n) { n = document.createElement('p'); n.dataset.hdNote = ''; n.className = 'mt-2 font-medium text-emerald-700 dark:text-emerald-400'; hd('guess').appendChild(n); }
+        n.textContent = `Date set to ${dayLabel(b.dataset.hdPick)}, an estimate. You can change it any time in Transactions.`;
+      });
       on('holding-form', 'submit', (e) => { e.preventDefault(); submitHolding(e.submitter?.value === 'another'); });
 
       on('btn-advanced', 'click', () => {
@@ -10853,6 +11013,7 @@
         if (state.activeTab === 'transactions') renderTransactions();
         if (state.activeTab === 'structure') renderStructure(pData);
         if (state.activeTab === 'performance') renderPerformance(pData);
+        if (state.activeTab === 'arena') window.folioArena.render();
         if (state.activeTab === 'dividends') renderDividends();
         if (state.activeTab === 'passive-income') renderPassiveIncome(pData);
         if (state.activeTab === 'tax-estimator') renderTaxEstimator();
@@ -10911,6 +11072,8 @@
     }
 
     window.switchTab = function switchTab(tabId, { push = true } = {}) {
+      // Workspace (plan card + price-feed diagnostics) is staff-only for now.
+      if (tabId === 'workspace' && !accountPlan.isAdmin) tabId = 'membership';
       if (!document.getElementById(`panel-${tabId}`)) return;
       state.activeTab = tabId;
       document.querySelectorAll('.tab-btn').forEach(btn => {
@@ -12226,6 +12389,7 @@
       badge.className = `${showBadge ? '' : 'hidden '}px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider ${isPro() ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-800 text-slate-400 hover:text-white'}`;
       if (isAccountPage(state.activeTab)) updateAll();
       window.cloudSync?.planChanged();
+      window.folioArena?.planChanged();
       window.folioShowcase?.userChanged();
       window.folioCI?.userChanged();
       flushPageViews();
@@ -15319,6 +15483,8 @@
           snap.bench = (BENCHMARK_PROFILES[key] || BENCHMARK_PROFILES.SPY).name;
           const p0 = pts[0].portIdx, b0 = pts[0].spIdx || 1;
           const daily = pts.map(d => [d.date.toISOString().slice(0, 10), d.portIdx / p0 * 100, d.spIdx / b0 * 100]);
+          const radar = window.folioArena?.traits();
+          if (radar && Object.keys(radar).length) snap.radar = radar;
           snap.returns = {};
           SHOW_RANGES.forEach(([k]) => { const s = showcaseRange(daily, k); if (s.length > 1) { const e = s[s.length - 1]; snap.returns[k] = { p: r2(e.p), b: e.b == null ? null : r2(e.b) }; } });
           // Daily points for the last 4 months, weekly before that: plenty for a chart, small to store.
@@ -16185,7 +16351,7 @@
         else { renderNotifBadge(); drawWatch(); }
       }
 
-      return { render, bind, openDetail, notifications, markRead, loadAlerts, userChanged, isPro: pro, refreshAlerts: () => loadAlerts(true) };
+      return { render, bind, openDetail, openMember, notifications, markRead, loadAlerts, userChanged, isPro: pro, refreshAlerts: () => loadAlerts(true) };
     })();
 
     // ---- Phone and desktop notifications (Web Push through sw.js; on iPhone, after "Add to Home Screen") ----
@@ -16277,6 +16443,455 @@
       return { init, draw, refresh };
     })();
 
+    // =========================================================================
+    // IN THE ARENA: your return vs members of Congress, hedge funds and public Pro members.
+    // Congress and fund returns are estimates with ranges, written daily by scripts/ci-ingest (arena_perf).
+    // =========================================================================
+    window.folioArena = (() => {
+      const A = { period: '1Y', groups: new Set(['congress', 'fund', 'users']), chamber: 'all', party: 'all', search: '', all: false, sel: null, vs: 'spy',
+        data: {}, sum: {}, loading: new Set(), spy: null, spyLoading: false, missing: false };
+      const $ = (id) => document.getElementById(id);
+      const esc = escapeHtml;
+      const pct = (v, d = 1) => v == null || !Number.isFinite(v) ? '—' : `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(d)}%`;
+      const GROUPS = { congress: { label: 'Members of Congress', short: 'Congress', est: true }, fund: { label: 'Hedge funds (13F)', short: 'Hedge fund', est: true }, users: { label: 'Folio Pro members', short: 'Pro member', est: false } };
+      const ORDER = ['congress', 'fund', 'users'];
+      const PERIOD_WORDS = { '3M': 'past 3 months', YTD: 'this year', '1Y': 'past year' };
+      const pro = () => isPro() || Boolean(accountPlan.isAdmin);
+      const missErr = (e) => e && /does not exist|Could not find|schema cache|PGRST20[25]|42P01|42883/i.test(`${e.message} ${e.code}`);
+
+      // Everyone gets each group's spread (no names); Pro members also get every entry.
+      async function load(period) {
+        if (!supabaseClient || A.loading.has(period)) return;
+        const wantList = pro() && !A.data[period];
+        if (A.sum[period] && !wantList) return;
+        A.loading.add(period);
+        const [sum, perf, users] = await Promise.all([
+          A.sum[period] ? null : supabaseClient.rpc('arena_summary', { p_period: period }),
+          wantList ? supabaseClient.from('arena_perf').select('kind,key,name,meta,est,low,high,as_of').eq('period', period).limit(2000) : null,
+          wantList ? supabaseClient.rpc('arena_members', { p_period: period }) : null
+        ]);
+        A.loading.delete(period);
+        if (missErr(sum?.error) || missErr(perf?.error) || missErr(users?.error)) A.missing = true;
+        if (sum) A.sum[period] = Object.fromEntries((sum.data || []).map(r => [r.kind, { n: +r.n, p10: +r.p10, p25: +r.p25, p50: +r.p50, p75: +r.p75, p90: +r.p90, asOf: r.as_of }]));
+        if (wantList) {
+          const rows = perf?.data || [];
+          const num = (r, kind) => ({ ...r, kind, est: +r.est, low: +r.low, high: +r.high });
+          A.data[period] = {
+            congress: rows.filter(r => r.kind === 'congress').map(r => num(r, 'congress')),
+            fund: rows.filter(r => r.kind === 'fund').map(r => num(r, 'fund')),
+            users: (users?.data || []).filter(u => !u.is_me).map(u => ({ kind: 'users', key: u.username, name: u.display_name || `@${u.username}`, username: u.username, est: +u.ret, low: +u.ret, high: +u.ret, as_of: u.updated_at, radar: u.radar || null }))
+          };
+        }
+        if (state.activeTab === 'arena') render();
+      }
+
+      function spyReturn(period) {
+        if (!A.spy && !A.spyLoading) {
+          A.spyLoading = true;
+          MarketClient.fetchHistory(['SPY'], '2y', '1d').then(h => { A.spy = isRealSeries(h.SPY) ? h.SPY.bars.map(b => [b.date, b.close, b.close]) : []; }).catch(() => { A.spy = []; })
+            .finally(() => { A.spyLoading = false; if (state.activeTab === 'arena') render(); });
+        }
+        const s = A.spy?.length ? showcaseRange(A.spy, period) : [];
+        return s.length > 1 ? s[s.length - 1].p : null;
+      }
+      function myReturn(period) {
+        if (!state.transactions.length) return { v: null, why: 'none' };
+        const pts = getRealPerformance()?.pts || [];
+        if (pts.length < 3 || !(pts[0].portIdx > 0)) return { v: null, why: realPerformancePending() ? 'loading' : 'nodates' };
+        const p0 = pts[0].portIdx;
+        const s = showcaseRange(pts.map(d => [d.date.toISOString().slice(0, 10), d.portIdx / p0 * 100, null]), period);
+        return s.length > 1 ? { v: s[s.length - 1].p, since: s[0].date } : { v: null, why: 'short' };
+      }
+
+      // ---- Traits: six 0-5 levels describing the portfolio itself (last 12 months) ----
+      const TRAITS = [
+        { k: 'ret', label: 'Returns', icon: 'M3 17l6-6 4 4 8-8M14 7h7v7' },
+        { k: 'risk', label: 'Risk-adjusted', icon: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 7.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9M12 11a1 1 0 1 0 0 2a1 1 0 1 0 0-2' },
+        { k: 'def', label: 'Defense', icon: 'M12 21s7.5-3.6 7.5-9.5V5.2L12 2.5 4.5 5.2v6.3C4.5 17.4 12 21 12 21z' },
+        { k: 'con', label: 'Consistency', icon: 'M4 5h16v15H4zM8 3v4M16 3v4M4 10h16M9 15l2 2 4-4' },
+        { k: 'inc', label: 'Income', icon: 'M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6' },
+        { k: 'div', label: 'Diversification', icon: 'M21 15.5A9.5 9.5 0 1 1 8.5 3M21.5 12A9.5 9.5 0 0 0 12 2.5V12z' }
+      ];
+      const ARCHETYPE = { ret: 'Sharpshooter', risk: 'Tactician', def: 'Fortress', con: 'Metronome', inc: 'Harvester', div: 'Strategist' };
+      // Level 1-5 from how many cut points a value clears.
+      const band = (v, cuts) => 1 + cuts.filter(c => v >= c).length;
+      let traitCache = { key: '', val: null };
+      function traits() {
+        const pd = computePortfolio();
+        const open = pd.selectedOpen || [];
+        if (!open.length) return null;
+        const pts = getRealPerformance()?.pts || [];
+        const key = `${state.transactions.length}:${pts.length}:${pts[pts.length - 1]?.portIdx}:${pd.totalSelectedMV.toFixed(0)}:${state.settings.rfRate}`;
+        if (traitCache.key === key) return traitCache.val;
+        const T = {};
+        let win = null;
+        if (pts.length > 20) { const end = pts[pts.length - 1].date.getTime(); win = pts.filter(p => p.date.getTime() >= end - 365 * 864e5); }
+        const m = win && win.length > 40 ? computeRiskMetrics(win, state.settings.rfRate) : null;
+        const need = 'Needs about 2 months of dated trades';
+        if (m) {
+          const last = win[win.length - 1], first = win[0];
+          const ex = ((last.portIdx / first.portIdx) - (last.spIdx / first.spIdx)) * 100;
+          T.ret = { level: band(ex, [-10, -2, 2, 10]), bench: 3, value: `${ex >= 0 ? '+' : '−'}${Math.abs(ex).toFixed(1)} pts vs S&P`, detail: 'Your return over the last 12 months (or since your first dated trade) minus the S&P 500\'s.' };
+          const sh = m.port.sharpe;
+          T.risk = sh == null ? null : { level: band(sh, [0, 0.5, 1, 1.5]), bench: m.bench.sharpe == null ? null : band(m.bench.sharpe, [0, 0.5, 1, 1.5]), value: `Sharpe ${sh.toFixed(2)}`, detail: `Return earned per unit of ups and downs (Sharpe ratio). S&P 500: ${m.bench.sharpe == null ? '—' : m.bench.sharpe.toFixed(2)}.` };
+          const r = Math.abs(m.port.maxDD) / Math.max(0.005, Math.abs(m.bench.maxDD));
+          T.def = { level: 6 - band(r, [0.6, 0.85, 1.15, 1.4]), bench: 3, value: `Worst drop ${pct(m.port.maxDD * 100)}`, detail: `Your biggest fall from a high, against the S&P 500's ${pct(m.bench.maxDD * 100)} over the same time. Smaller falls score higher.` };
+          // Month-by-month: how often you beat the S&P 500.
+          const ends = []; win.forEach((p, i) => { const mo = p.date.toISOString().slice(0, 7); if (i === win.length - 1 || win[i + 1].date.toISOString().slice(0, 7) !== mo) ends.push(p); });
+          const months = [];
+          for (let i = 1; i < ends.length; i++) months.push(ends[i].portIdx / ends[i - 1].portIdx - ends[i].spIdx / ends[i - 1].spIdx);
+          T.con = months.length >= 3 ? (() => { const w = months.filter(x => x > 0).length; return { level: band(w / months.length, [0.3, 0.45, 0.6, 0.75]), bench: 3, value: `Beat the S&P in ${w} of ${months.length} months`, detail: 'How often your month beat the S&P 500\'s month. Steady edges score higher than one lucky month.' }; })() : null;
+        }
+        const mv = pd.totalSelectedMV || 0;
+        const income = open.reduce((s, h) => s + h.shares * (h.annualDiv || 0), 0);
+        const yld = mv > 0 ? income / mv * 100 : 0;
+        T.inc = { level: yld > 0 ? band(yld, [0.5, 1.5, 2.5, 4]) : 0, bench: 2, value: `${yld.toFixed(2)}% yield`, detail: 'Dividends you can expect over a year, as a share of what the portfolio is worth. The S&P 500 yields about 1.3%.' };
+        // Funds count as many small holdings, so one broad index fund still reads as diversified.
+        const sumSq = open.reduce((s, h) => { const w = (h.weight || 0) / 100; return s + (h.sector === 'Funds / ETFs' ? w * w / 25 : w * w); }, 0);
+        const effN = sumSq > 0 ? 1 / sumSq : 0;
+        T.div = { level: band(effN, [4, 7, 12, 20]), bench: 5, value: `Like ${effN >= 100 ? '100+' : Math.round(effN)} equal holdings`, detail: 'How spread out your money is: the number of equal-sized holdings with the same concentration. Funds count as many holdings.' };
+        TRAITS.forEach(t => { if (!T[t.k]) T[t.k] = null; });
+        const lv = TRAITS.map(t => T[t.k]?.level).filter(Number.isFinite);
+        const top = TRAITS.filter(t => T[t.k]).sort((a, b) => T[b.k].level - T[a.k].level)[0];
+        const spread = lv.length ? Math.max(...lv) - Math.min(...lv) : 0;
+        const val = { T, overall: lv.length ? lv.reduce((s, v) => s + v, 0) / lv.length : null, archetype: lv.length >= 5 && spread <= 1 ? 'All-rounder' : top ? ARCHETYPE[top.k] : null, strongest: top?.label || null, levels: Object.fromEntries(TRAITS.filter(t => T[t.k]).map(t => [t.k, T[t.k].level])) };
+        traitCache = { key, val };
+        return val;
+      }
+
+      function palette() {
+        const dark = isDarkTheme();
+        return { dark, dot: dark ? '#94a3b8' : '#64748b', box: dark ? 'rgba(148,163,184,.16)' : 'rgba(100,116,139,.12)', med: dark ? '#cbd5e1' : '#334155', you: dark ? '#34d399' : '#047857', spy: dark ? '#94a3b8' : '#64748b', grid: dark ? 'rgba(148,163,184,.12)' : 'rgba(100,116,139,.14)', text: dark ? '#cbd5e1' : '#334155', muted: dark ? '#94a3b8' : '#64748b', ring: dark ? '#0f1621' : '#ffffff',
+          fill: dark ? '#34d399' : '#059669', empty: dark ? 'rgba(148,163,184,.14)' : 'rgba(100,116,139,.13)', them: dark ? '#38bdf8' : '#0284c7', core: dark ? '#064e3b' : '#d1fae5' };
+      }
+
+      // Segmented radial chart: one wedge per trait, five rings per wedge, filled up to the level.
+      function radar(tr, vs) {
+        const el = $('ar-radar');
+        if (!tr) { el.innerHTML = '<div class="py-16 text-center fx-muted">Add holdings to see your portfolio\'s traits.</div>'; $('ar-traits').innerHTML = ''; $('ar-arch').textContent = ''; return; }
+        const C = palette();
+        const W = Math.min(340, Math.max(240, el.clientWidth || 300)), cx = W / 2, cy = W / 2;
+        const R = W / 2 - 34, r0 = R * 0.24, gapR = 3, ringT = (R - r0 - gapR * 5) / 5;
+        const ringIn = (i) => r0 + gapR + i * (ringT + gapR), ringOut = (i) => ringIn(i) + ringT;
+        const step = Math.PI * 2 / TRAITS.length, pad = 0.07;
+        const svg = d3.create('svg').attr('width', W).attr('height', W).attr('viewBox', `0 0 ${W} ${W}`).style('font-family', 'inherit');
+        const g = svg.append('g').attr('transform', `translate(${cx},${cy})`);
+        const arc = d3.arc().cornerRadius(2);
+        TRAITS.forEach((t, a) => {
+          const s = a * step - step / 2 + pad, e = a * step + step / 2 - pad;
+          const lvl = tr.T[t.k]?.level ?? 0;
+          const wedge = g.append('g').attr('data-trait', t.k).style('cursor', 'default');
+          for (let i = 0; i < 5; i++) {
+            wedge.append('path').attr('d', arc({ innerRadius: ringIn(i), outerRadius: ringOut(i), startAngle: s, endAngle: e }))
+              .attr('fill', i < lvl ? C.fill : C.empty).attr('fill-opacity', i < lvl ? 0.55 + i * 0.1 : 1);
+          }
+          // Hit area over the whole wedge for the tooltip.
+          wedge.append('path').attr('d', arc({ innerRadius: r0, outerRadius: R + 30, startAngle: a * step - step / 2, endAngle: a * step + step / 2 })).attr('fill', 'transparent')
+            .on('mouseenter', (ev) => focusTrait(t.k, ev)).on('mouseleave', () => focusTrait(null));
+          // Comparison marker: a thin arc at the other side's level.
+          const other = vs?.levels?.[t.k];
+          if (Number.isFinite(other) && other > 0) {
+            g.append('path').attr('d', arc({ innerRadius: ringOut(other - 1) - 1, outerRadius: ringOut(other - 1) + 1.5, startAngle: s - 0.02, endAngle: e + 0.02 })).attr('fill', vs.color).attr('pointer-events', 'none');
+          }
+          const ang = a * step - Math.PI / 2, ix = Math.cos(ang) * (R + 18), iy = Math.sin(ang) * (R + 18);
+          g.append('path').attr('d', t.icon).attr('transform', `translate(${ix - 8},${iy - 8}) scale(${16 / 24})`).attr('fill', 'none').attr('stroke', tr.T[t.k] ? C.text : C.muted).attr('stroke-width', 2.2).attr('stroke-linecap', 'round').attr('stroke-linejoin', 'round').attr('pointer-events', 'none');
+        });
+        g.append('circle').attr('r', r0 - 2).attr('fill', C.core);
+        g.append('circle').attr('r', r0 - 2).attr('fill', 'none').attr('stroke', C.fill).attr('stroke-width', 2);
+        g.append('text').attr('text-anchor', 'middle').attr('y', 2).attr('font-size', Math.round(r0 * 0.62)).attr('font-weight', 800).attr('fill', C.dark ? '#ecfdf5' : '#064e3b').text(tr.overall == null ? '—' : tr.overall.toFixed(1));
+        g.append('text').attr('text-anchor', 'middle').attr('y', r0 * 0.5).attr('font-size', 9).attr('font-weight', 600).attr('letter-spacing', '.06em').attr('fill', C.dark ? '#a7f3d0' : '#047857').text('OF 5');
+        el.replaceChildren(svg.node());
+        $('ar-arch').innerHTML = tr.archetype ? `<span class="font-semibold text-slate-900 dark:text-white">${esc(tr.archetype)}</span>${tr.archetype === 'All-rounder' ? ' · well balanced' : ` · strongest at ${esc(tr.strongest)}`}` : '';
+        $('ar-traits').innerHTML = TRAITS.map(t => {
+          const x = tr.T[t.k], o = vs?.levels?.[t.k];
+          const bars = Array.from({ length: 5 }, (_, i) => `<span class="h-1.5 flex-1 rounded-full ${x && i < x.level ? 'bg-emerald-600 dark:bg-emerald-400' : 'bg-slate-200 dark:bg-slate-700'}"></span>`).join('');
+          return `<li data-trait-row="${t.k}" class="rounded-lg px-2 py-1.5 transition-colors" title="${esc(x?.detail || '')}"><div class="flex items-center justify-between gap-2"><span class="flex items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-100"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${t.icon}"/></svg>${t.label}</span><span class="font-mono fx-muted">${x ? `${x.level}/5` : '—'}${Number.isFinite(o) ? ` <span style="color:${vs.color}">· ${o}</span>` : ''}</span></div><div class="mt-1 flex gap-1">${bars}</div><div class="mt-0.5 fx-muted text-[10px] truncate">${x ? esc(x.value) : 'Needs about 2 months of dated trades'}</div></li>`;
+        }).join('');
+      }
+      function focusTrait(k, ev) {
+        document.querySelectorAll('#ar-traits [data-trait-row]').forEach(li => li.classList.toggle('bg-emerald-500/10', li.dataset.traitRow === k));
+        const tip = $('ar-radar-tip'), tr = traitCache.val;
+        if (!k || !tr) { tip.classList.add('hidden'); return; }
+        const t = TRAITS.find(x => x.k === k), x = tr.T[k];
+        tip.innerHTML = `<div class="font-semibold">${t.label} ${x ? `${x.level}/5` : ''}</div><div class="opacity-80 mt-0.5">${esc(x ? `${x.value}. ${x.detail}` : 'Needs about 2 months of dated trades.')}</div>`;
+        const box = $('ar-radar').getBoundingClientRect(), wrap = $('ar-radar').parentElement.getBoundingClientRect();
+        tip.style.left = `${Math.max(0, Math.min(wrap.width - 230, (ev?.clientX ?? box.left) - wrap.left + 12))}px`;
+        tip.style.top = `${Math.max(0, (ev?.clientY ?? box.top) - wrap.top + 12)}px`;
+        tip.classList.remove('hidden');
+      }
+
+      // ---- Field: the entries you're compared with, after group and Congress filters ----
+      function groupList(d, k) {
+        let list = d?.[k] || [];
+        if (k === 'congress') {
+          if (A.chamber !== 'all') list = list.filter(r => (r.meta?.chamber || 'house') === A.chamber);
+          if (A.party !== 'all') list = list.filter(r => String(r.meta?.party || '').charAt(0).toUpperCase() === A.party);
+        }
+        return list;
+      }
+      const filtered = () => A.chamber !== 'all' || A.party !== 'all';
+      // Share of the group you beat, at their estimates (mid) and even at the top of their ranges (low).
+      function rank(you, list) {
+        if (you == null || !list.length) return null;
+        return { mid: list.filter(r => r.est < you).length / list.length * 100, low: list.filter(r => r.high < you).length / list.length * 100, n: list.length };
+      }
+      // Without names, place you within a group from its published percentiles.
+      function rankFromSummary(you, s) {
+        if (you == null || !s?.n) return null;
+        const knots = [[s.p10, 10], [s.p25, 25], [s.p50, 50], [s.p75, 75], [s.p90, 90]];
+        let p = 50;
+        if (you < knots[0][0]) p = 5;
+        else if (you > knots[4][0]) p = 95;
+        else for (let i = 1; i < knots.length; i++) if (you <= knots[i][0]) { const [x0, y0] = knots[i - 1], [x1, y1] = knots[i]; p = x1 > x0 ? y0 + (you - x0) / (x1 - x0) * (y1 - y0) : y1; break; }
+        return { mid: p, low: p, n: s.n, approx: true };
+      }
+      const quartileOf = (p) => p >= 75 ? 1 : p >= 50 ? 2 : p >= 25 ? 3 : 4;
+      const QWORD = { 1: 'Top quartile', 2: 'Second quartile', 3: 'Third quartile', 4: 'Bottom quartile' };
+      const starsFor = (p) => p >= 90 ? 5 : p >= 70 ? 4 : p >= 40 ? 3 : p >= 15 ? 2 : 1;
+      const starHtml = (n, size = 'text-[13px]') => `<span class="${size} tracking-tight whitespace-nowrap" aria-label="${n} of 5 stars">${Array.from({ length: 5 }, (_, i) => `<span class="${i < n ? 'text-amber-500 dark:text-amber-400' : 'text-slate-300 dark:text-slate-600'}">★</span>`).join('')}</span>`;
+      const qMeter = (qn) => `<div class="flex gap-1 mt-2" aria-hidden="true">${[4, 3, 2, 1].map(x => `<span class="h-2 flex-1 rounded-full ${x === qn ? (qn <= 2 ? 'bg-emerald-600 dark:bg-emerald-400' : 'bg-rose-500 dark:bg-rose-400') : 'bg-slate-200 dark:bg-slate-700'}"></span>`).join('')}</div><div class="flex justify-between text-[9px] fx-muted mt-0.5"><span>Bottom</span><span>Top</span></div>`;
+      const q = (sorted, f) => { if (!sorted.length) return NaN; const p = (sorted.length - 1) * f, lo = Math.floor(p), hi = Math.ceil(p); return sorted[lo] + (sorted[hi] - sorted[lo]) * (p - lo); };
+      function groupStats(k, d, s) {
+        const list = groupList(d, k);
+        if (list.length) { const v = list.map(r => r.est).sort((a, b) => a - b); return { n: v.length, p10: q(v, 0.1), p25: q(v, 0.25), p50: q(v, 0.5), p75: q(v, 0.75), p90: q(v, 0.9), list }; }
+        if (d && pro()) return null;
+        const x = s?.[k];
+        return x?.n && !(k === 'congress' && filtered()) ? { ...x, list: [] } : null;
+      }
+
+      function cards(d, s, me, spy) {
+        const why = { none: 'Add holdings to see where you rank.', nodates: 'Add buy dates to your trades to get a return.', loading: 'Working out your return…', short: 'Your history doesn\'t cover this period yet.' };
+        const groups = ORDER.filter(k => A.groups.has(k));
+        const per = groups.map(k => { const st = groupStats(k, d, s); return { k, st, r: !st ? null : st.list.length ? rank(me.v, st.list) : rankFromSummary(me.v, st) }; });
+        const ranked = per.filter(x => x.r);
+        const n = ranked.reduce((t, x) => t + x.r.n, 0);
+        const overall = n ? ranked.reduce((t, x) => t + x.r.mid * x.r.n, 0) / n : null;
+        const youCard = `<div class="fx-card p-4 sm:col-span-2 xl:col-span-1"><div class="text-[10px] uppercase tracking-wider fx-muted">Your return, ${PERIOD_WORDS[A.period]}</div>
+          <div class="text-2xl font-bold font-mono mt-1 ${me.v == null ? 'fx-muted' : me.v >= 0 ? 'fx-up' : 'fx-down'}">${pct(me.v)}</div>
+          <div class="text-[10px] fx-muted mt-0.5">${me.v == null ? why[me.why] || '' : `S&amp;P 500: ${pct(spy)}`}</div>
+          ${overall != null ? `<div class="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800"><div class="flex items-center justify-between gap-2"><span class="text-[10px] uppercase tracking-wider fx-muted">Rating in this field</span>${starHtml(starsFor(overall), 'text-base')}</div><div class="text-[10px] fx-muted mt-1">Ahead of ${ranked.some(x => x.r.approx) ? 'about ' : ''}${Math.round(overall)}% of ${fmtCount(n)} ${ranked.some(x => x.r.approx) ? '(from group spreads)' : ''}</div></div>` : ''}
+        </div>`;
+        const gCards = per.map(({ k, st, r }) => {
+          const G = GROUPS[k];
+          const head = `<div class="flex items-center justify-between gap-2"><span class="text-[10px] uppercase tracking-wider fx-muted">vs ${G.short === 'Congress' ? 'Congress' : G.short === 'Hedge fund' ? 'hedge funds' : 'Pro members'}</span>${st ? `<span class="text-[10px] fx-muted">median ${pct(st.p50)}</span>` : ''}</div>`;
+          if (!st) return `<div class="fx-card p-4">${head}<div class="text-xl font-bold font-mono mt-1 fx-muted">—</div><div class="text-[10px] fx-muted mt-0.5">${A.missing ? 'Not connected yet.' : !s && !d ? 'Loading…' : k === 'users' ? 'No public Pro members show performance yet.' : k === 'congress' && filtered() && !pro() ? 'Filters are a Pro feature.' : 'Estimates appear after the first daily update.'}</div></div>`;
+          if (!r) return `<div class="fx-card p-4">${head}<div class="text-xl font-bold font-mono mt-1 fx-muted">—</div><div class="text-[10px] fx-muted mt-0.5">${st.n} to compare with</div>${qMeter(0)}</div>`;
+          const qn = quartileOf(r.mid);
+          const range = r.approx ? `about ${Math.round(r.mid)}%` : Math.round(r.low) === Math.round(r.mid) ? `${Math.round(r.mid)}%` : `${Math.round(r.low)}–${Math.round(r.mid)}%`;
+          return `<div class="fx-card p-4">${head}<div class="text-xl font-bold font-mono mt-1 ${qn <= 2 ? 'fx-up' : 'fx-down'}">${QWORD[qn]}</div><div class="text-[10px] fx-muted mt-0.5">You beat ${range} of ${st.n}${k === 'users' && st.n < 10 ? ' (small group)' : ''}</div>${qMeter(qn)}</div>`;
+        });
+        $('ar-cards').innerHTML = [youCard, ...gCards].join('');
+      }
+
+      // Strip plot of the selected groups: whiskers 10th-90th percentile, box the middle half, a dot per entry (Pro).
+      function chart(d, s, me, spy) {
+        const el = $('ar-chart');
+        const rows = ORDER.filter(k => A.groups.has(k)).map(k => ({ k, label: GROUPS[k].label, tag: GROUPS[k].est, st: groupStats(k, d, s) })).filter(r => r.st);
+        const vals = rows.flatMap(r => r.st.list.length ? r.st.list.map(x => x.est) : [r.st.p10, r.st.p90]).sort((a, b) => a - b);
+        if (!vals.length) { el.innerHTML = `<div class="py-10 text-center fx-muted">${!s && !d ? 'Loading…' : A.missing ? 'In the Arena isn\'t connected yet. Once the database update and the daily estimate job are set up, the comparison appears here.' : 'Nothing to compare with for this period yet. Estimates update daily.'}</div>`; $('ar-legend').innerHTML = ''; return; }
+        const C = palette();
+        let lo = q(vals, 0.02), hi = q(vals, 0.98);
+        [me.v, spy].forEach(v => { if (Number.isFinite(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); } });
+        const padX = Math.max(2, (hi - lo) * 0.06); lo -= padX; hi += padX;
+        const W = Math.max(300, el.clientWidth || 600), narrow = W < 560;
+        const M = { l: narrow ? 12 : 150, r: 16, t: 34, b: 28 }, rowH = narrow ? 70 : 62;
+        const H = M.t + rows.length * rowH + M.b;
+        const x = d3.scaleLinear().domain([lo, hi]).range([M.l, W - M.r]);
+        const clampX = (v) => x(Math.max(lo, Math.min(hi, v)));
+        const svg = d3.create('svg').attr('width', W).attr('height', H).attr('viewBox', `0 0 ${W} ${H}`).style('font-family', 'inherit').style('font-size', '11px');
+        const ticks = x.ticks(narrow ? 5 : 8);
+        svg.append('g').selectAll('line').data(ticks).join('line').attr('x1', t => x(t)).attr('x2', t => x(t)).attr('y1', M.t - 6).attr('y2', H - M.b).attr('stroke', C.grid).attr('stroke-width', t => t === 0 ? 1.5 : 1);
+        svg.append('g').selectAll('text').data(ticks).join('text').attr('x', t => x(t)).attr('y', H - 10).attr('text-anchor', 'middle').attr('fill', C.muted).text(t => `${t > 0 ? '+' : ''}${t}%`);
+        const hash = (str) => [...String(str)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+        const pts = [], bands = [];
+        rows.forEach((r, i) => {
+          const y0 = M.t + i * rowH, mid = y0 + (narrow ? 40 : rowH / 2), st = r.st;
+          const g = svg.append('g');
+          const lab = svg.append('g').attr('class', 'ar-lab').attr('stroke', C.ring).attr('stroke-width', 4).attr('stroke-linejoin', 'round').attr('paint-order', 'stroke');
+          lab.append('text').attr('x', narrow ? M.l : M.l - 12).attr('y', narrow ? y0 + 12 : mid + 4).attr('text-anchor', narrow ? 'start' : 'end').attr('fill', C.text).attr('font-weight', 600).text(r.label);
+          lab.append('text').attr('x', narrow ? M.l + r.label.length * 6.4 + 6 : M.l - 12).attr('y', narrow ? y0 + 12 : mid + 18).attr('text-anchor', narrow ? 'start' : 'end').attr('fill', C.muted).text(`${st.n}${r.tag ? ' · estimates' : ''}`);
+          g.append('line').attr('x1', clampX(st.p10)).attr('x2', clampX(st.p90)).attr('y1', mid).attr('y2', mid).attr('stroke', C.med).attr('stroke-opacity', 0.45).attr('stroke-width', 1.5);
+          g.append('rect').attr('x', clampX(st.p25)).attr('y', mid - 14).attr('width', Math.max(2, clampX(st.p75) - clampX(st.p25))).attr('height', 28).attr('rx', 4).attr('fill', C.box);
+          g.append('line').attr('x1', clampX(st.p50)).attr('x2', clampX(st.p50)).attr('y1', mid - 14).attr('y2', mid + 14).attr('stroke', C.med).attr('stroke-width', 2);
+          bands.push({ y0, y1: y0 + rowH, st, label: r.label });
+          st.list.forEach(v => { const jy = ((hash(v.key) % 1000) / 1000 - 0.5) * 20; pts.push({ ...v, cx: clampX(v.est), cy: mid + jy, out: v.est < lo || v.est > hi }); });
+        });
+        const range = svg.append('line').attr('stroke', C.med).attr('stroke-width', 2).attr('stroke-linecap', 'round').style('display', 'none');
+        svg.append('g').selectAll('circle').data(pts).join('circle').attr('cx', p => p.cx).attr('cy', p => p.cy).attr('r', p => A.sel && A.sel.kind === p.kind && A.sel.key === p.key ? 5.5 : 3.5)
+          .attr('fill', p => A.sel && A.sel.kind === p.kind && A.sel.key === p.key ? C.them : C.dot).attr('fill-opacity', p => p.out ? 0.3 : 0.6).attr('stroke', C.ring).attr('stroke-width', 1);
+        const line = (v, color, dash, label, top) => {
+          if (!Number.isFinite(v)) return;
+          svg.append('line').attr('x1', x(v)).attr('x2', x(v)).attr('y1', M.t - 8).attr('y2', H - M.b).attr('stroke', color).attr('stroke-width', 2).attr('stroke-dasharray', dash || null);
+          const tx = Math.max(M.l + 30, Math.min(W - M.r - 30, x(v)));
+          svg.append('text').attr('x', tx).attr('y', top).attr('text-anchor', 'middle').attr('fill', color).attr('font-weight', 700).text(label);
+        };
+        const close = Number.isFinite(me.v) && Number.isFinite(spy) && Math.abs(x(me.v) - x(spy)) < 90;
+        line(spy, C.spy, '4 3', `S&P 500 ${pct(spy)}`, close ? 12 : 22);
+        line(me.v, C.you, null, `You ${pct(me.v)}`, close ? 26 : 22);
+        svg.selectAll('.ar-lab').raise();
+        const tip = document.createElement('div');
+        tip.className = 'chart-tip hidden absolute pointer-events-none z-10 px-2.5 py-1.5 rounded-lg text-[11px] bg-slate-900 text-white shadow-lg';
+        const place = (px, py) => { tip.classList.remove('hidden'); tip.style.left = `${Math.min(W - 200, Math.max(0, px + 10))}px`; tip.style.top = `${py - 46}px`; };
+        svg.append('rect').attr('x', 0).attr('y', 0).attr('width', W).attr('height', H).attr('fill', 'transparent').style('cursor', pts.length ? 'pointer' : 'default')
+          .on('mousemove', (ev) => {
+            const [mx, my] = d3.pointer(ev);
+            let best = null, bd = 144;
+            for (const p of pts) { const dd = (p.cx - mx) ** 2 + (p.cy - my) ** 2; if (dd < bd) { bd = dd; best = p; } }
+            if (best) {
+              const est = best.kind !== 'users' && best.high > best.low;
+              range.style('display', est ? null : 'none').attr('x1', clampX(best.low)).attr('x2', clampX(best.high)).attr('y1', best.cy).attr('y2', best.cy);
+              tip.innerHTML = `<div class="font-semibold">${esc(best.name)}</div><div class="font-mono">${pct(best.est)}${est ? ` <span class="opacity-70">(${pct(best.low)} to ${pct(best.high)})</span>` : ''}</div>`;
+              return place(best.cx, best.cy);
+            }
+            range.style('display', 'none');
+            const b = bands.find(r => my >= r.y0 && my < r.y1);
+            if (!b || pts.length) { tip.classList.add('hidden'); return; }
+            tip.innerHTML = `<div class="font-semibold">${esc(b.label)}</div><div class="font-mono">Middle half ${pct(b.st.p25)} to ${pct(b.st.p75)}</div><div class="font-mono opacity-70">Median ${pct(b.st.p50)}</div>`;
+            place(mx, b.y0 + rowH / 2);
+          })
+          .on('click', (ev) => {
+            const [mx, my] = d3.pointer(ev);
+            let best = null, bd = 144;
+            for (const p of pts) { const dd = (p.cx - mx) ** 2 + (p.cy - my) ** 2; if (dd < bd) { bd = dd; best = p; } }
+            if (best) select(best.kind, best.key);
+          })
+          .on('mouseleave', () => { tip.classList.add('hidden'); range.style('display', 'none'); });
+        el.replaceChildren(svg.node(), tip);
+        $('ar-legend').innerHTML = `${pts.length ? `<span class="inline-flex items-center gap-1.5"><svg width="10" height="10"><circle cx="5" cy="5" r="3.5" fill="${C.dot}" fill-opacity=".6"/></svg>One entry</span>` : ''}<span class="inline-flex items-center gap-1.5"><svg width="22" height="10"><line x1="0" x2="22" y1="5" y2="5" stroke="${C.med}" stroke-opacity=".45" stroke-width="1.5"/><rect x="5" width="12" height="10" rx="2" fill="${C.box}"/><line x1="11" x2="11" y1="0" y2="10" stroke="${C.med}" stroke-width="2"/></svg>Middle half · median · 10th–90th</span><span class="inline-flex items-center gap-1.5"><svg width="14" height="10"><line x1="7" x2="7" y1="0" y2="10" stroke="${C.you}" stroke-width="2"/></svg>You</span><span class="inline-flex items-center gap-1.5"><svg width="14" height="10"><line x1="7" x2="7" y1="0" y2="10" stroke="${C.spy}" stroke-width="2" stroke-dasharray="3 2"/></svg>S&amp;P 500</span>`;
+      }
+
+      // ---- Leaderboard (Pro): the whole field in one list, with star ratings ----
+      function field(d) { return ORDER.filter(k => A.groups.has(k)).flatMap(k => groupList(d, k)); }
+      function withStars(list) {
+        const v = list.map(r => r.est).sort((a, b) => a - b), n = v.length;
+        const below = (x) => { let lo = 0, hi = n; while (lo < hi) { const m = (lo + hi) >> 1; if (v[m] < x) lo = m + 1; else hi = m; } return lo; };
+        return list.map(r => ({ ...r, pctile: n > 1 ? below(r.est) / (n - 1) * 100 : 50 })).map(r => ({ ...r, stars: starsFor(r.pctile) }));
+      }
+      function board(d, me) {
+        const lock = !pro();
+        $('ar-lock').classList.toggle('hidden', !lock);
+        $('ar-board-wrap').classList.toggle('hidden', lock);
+        $('ar-search').disabled = lock;
+        if (lock) return;
+        const many = A.groups.size > 1;
+        const full = withStars(field(d)).sort((a, b) => b.est - a.est);
+        const qs = A.search.trim().toLowerCase();
+        const list = qs ? full.filter(r => `${r.name} ${r.username || ''} ${r.meta?.manager || ''} ${r.meta?.state || ''}`.toLowerCase().includes(qs)) : full;
+        const anyEst = list.some(r => r.kind !== 'users');
+        $('ar-board-head').innerHTML = `<tr><th class="py-2 pr-2 w-10">#</th><th class="py-2 px-2">Name</th><th class="py-2 px-2 hidden sm:table-cell">Rating</th><th class="py-2 px-2 text-right">Return</th>${anyEst ? '<th class="py-2 px-2 hidden lg:table-cell">Likely range</th>' : ''}<th class="py-2 pl-2 hidden md:table-cell">Details</th></tr>`;
+        if (!list.length) { $('ar-board').innerHTML = `<tr><td colspan="6" class="py-8 text-center fx-muted">${!d ? 'Loading…' : qs ? 'No one matches that search.' : A.missing ? 'Not connected yet.' : 'Nothing in this field yet. Estimates update daily.'}</td></tr>`; $('ar-board-more').classList.add('!hidden'); return; }
+        const vals = list.flatMap(r => [r.low, r.high]).concat(Number.isFinite(me.v) ? [me.v] : []);
+        const lo = Math.min(...vals), hi = Math.max(...vals), sx = (v) => hi > lo ? (v - lo) / (hi - lo) * 100 : 50;
+        const rangeBar = (r) => `<div class="relative h-3 w-32"><div class="absolute top-1/2 -translate-y-1/2 h-1 rounded-full bg-slate-300 dark:bg-slate-600" style="left:${sx(r.low)}%;width:${Math.max(1, sx(r.high) - sx(r.low))}%"></div><div class="absolute top-1/2 -translate-y-1/2 w-2 h-2 -ml-1 rounded-full ${r.est >= 0 ? 'bg-emerald-600 dark:bg-emerald-400' : 'bg-rose-600 dark:bg-rose-400'}" style="left:${sx(r.est)}%"></div></div>`;
+        const meta = (r) => r.kind === 'congress' ? `${esc(r.meta?.chamber === 'senate' ? 'Senate' : 'House')}${r.meta?.state ? ` · ${esc(r.meta.state)}` : ''} · ${r.meta?.trades || 0} trades`
+          : r.kind === 'fund' ? `${esc(r.meta?.manager || '')}${r.meta?.quarter ? ` · ${esc(r.meta.quarter)}` : ''}`
+          : `@${esc(r.username)}`;
+        const badge = (k) => many ? `<span class="ml-1 text-[9px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded ${k === 'congress' ? 'bg-indigo-500/10 text-indigo-700 dark:text-indigo-300' : k === 'fund' ? 'bg-slate-500/10 text-slate-600 dark:text-slate-300' : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'}">${GROUPS[k].short}</span>` : '';
+        const party = (r) => r.kind === 'congress' && r.meta?.party ? ` <span class="text-[10px] fx-muted">(${esc(r.meta.party[0])})</span>` : '';
+        const rows = list.map((r, i) => ({ r, i }));
+        let meAt = -1;
+        if (Number.isFinite(me.v) && !qs) { meAt = list.findIndex(r => r.est < me.v); if (meAt < 0) meAt = list.length; rows.splice(meAt, 0, { me: true }); }
+        const limit = A.all ? rows.length : 25;
+        const youPct = Number.isFinite(me.v) && full.length ? full.filter(r => r.est < me.v).length / full.length * 100 : null;
+        const isSel = (r) => A.sel && A.sel.kind === r.kind && A.sel.key === r.key;
+        $('ar-board').innerHTML = rows.filter((x, j) => j < limit || x.me).map((x, j) => x.me
+          ? `<tr class="bg-emerald-500/10"><td class="py-2 pr-2 font-mono fx-muted">${meAt + 1}</td><td class="py-2 px-2 font-bold text-emerald-700 dark:text-emerald-300">You</td><td class="py-2 px-2 hidden sm:table-cell">${youPct == null ? '' : starHtml(starsFor(youPct))}</td><td class="py-2 px-2 text-right font-mono font-bold ${me.v >= 0 ? 'fx-up' : 'fx-down'}">${pct(me.v)}</td>${anyEst ? '<td class="py-2 px-2 hidden lg:table-cell"></td>' : ''}<td class="py-2 pl-2 hidden md:table-cell fx-muted">Your portfolio</td></tr>`
+          : `<tr data-ar-pick="${x.r.kind}|${esc(x.r.key)}" class="cursor-pointer ${isSel(x.r) ? 'bg-sky-500/10' : 'hover:bg-slate-50/80 dark:hover:bg-slate-800/40'}"><td class="py-2 pr-2 font-mono fx-muted">${x.i + 1 + (meAt >= 0 && meAt <= x.i ? 1 : 0)}</td><td class="py-2 px-2"><span class="font-semibold text-slate-900 dark:text-white">${esc(x.r.name)}</span>${party(x.r)}${badge(x.r.kind)}<span class="sm:hidden block">${starHtml(x.r.stars, 'text-[11px]')}</span></td><td class="py-2 px-2 hidden sm:table-cell">${starHtml(x.r.stars)}</td><td class="py-2 px-2 text-right font-mono font-semibold ${x.r.est >= 0 ? 'fx-up' : 'fx-down'}">${x.r.kind !== 'users' ? '<span class="fx-muted font-normal text-[10px]">≈</span>' : ''}${pct(x.r.est)}</td>${anyEst ? `<td class="py-2 px-2 hidden lg:table-cell">${x.r.kind === 'users' ? '<span class="fx-muted text-[10px]">exact</span>' : `<div class="flex items-center gap-2">${rangeBar(x.r)}<span class="fx-muted font-mono text-[10px] whitespace-nowrap">${pct(x.r.low, 0)} to ${pct(x.r.high, 0)}</span></div>`}</td>` : ''}<td class="py-2 pl-2 hidden md:table-cell fx-muted truncate max-w-[16rem]">${meta(x.r)}</td></tr>`).join('');
+        $('ar-board-more').classList.toggle('!hidden', A.all || rows.length <= 25);
+        $('ar-board-more').textContent = `Show all ${fmtCount(list.length)}`;
+      }
+
+      // ---- Head-to-head: you against one entry ----
+      function find(d, sel) { return sel ? (d?.[sel.kind] || []).find(r => r.key === sel.key) || null : null; }
+      function select(kind, key) {
+        A.sel = A.sel && A.sel.kind === kind && A.sel.key === key ? null : { kind, key };
+        const r = find(A.data[A.period], A.sel);
+        A.vs = r?.radar ? 'them' : A.vs === 'them' ? 'spy' : A.vs;
+        render();
+        if (A.sel) $('ar-h2h').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      }
+      function h2h(d, me) {
+        const box = $('ar-h2h');
+        const r = pro() ? find(d, A.sel) : null;
+        if (!r) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+        const full = withStars(field(d));
+        const them = full.find(x => x.kind === r.kind && x.key === r.key) || withStars([r])[0];
+        const youPct = Number.isFinite(me.v) && full.length ? full.filter(x => x.est < me.v).length / full.length * 100 : null;
+        const est = r.kind !== 'users' && r.high > r.low;
+        const verdict = !Number.isFinite(me.v) ? 'Add dated trades to get your return for this period.'
+          : est ? (me.v > r.high ? 'You\'re ahead, even at the top of their likely range.' : me.v < r.low ? 'They\'re ahead, even at the bottom of their likely range.' : 'Too close to call: your return sits inside their likely range.')
+          : me.v > r.est ? `You're ahead by ${(me.v - r.est).toFixed(1)} points.` : me.v < r.est ? `They're ahead by ${(r.est - me.v).toFixed(1)} points.` : 'Dead even.';
+        const side = (title, sub, v, extra, stars) => `<div class="flex-1 min-w-0"><div class="text-[10px] uppercase tracking-wider fx-muted truncate">${sub}</div><div class="font-semibold text-slate-900 dark:text-white truncate">${title}</div><div class="text-2xl font-bold font-mono mt-1 ${v == null ? 'fx-muted' : v >= 0 ? 'fx-up' : 'fx-down'}">${pct(v)}</div><div class="text-[10px] fx-muted mt-0.5">${extra}</div><div class="mt-1">${stars == null ? '' : starHtml(stars)}</div></div>`;
+        const link = r.kind === 'users' ? `<button type="button" data-ar-open="user" class="fx-chip">Open profile</button>` : r.kind === 'congress' && !String(r.key).startsWith('name:') ? `<button type="button" data-ar-open="congress" class="fx-chip">See their trades</button>` : '';
+        box.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-2"><h3 class="text-sm font-semibold text-slate-900 dark:text-white">Head-to-head, ${PERIOD_WORDS[A.period]}</h3><div class="flex gap-2">${link}<button type="button" data-ar-open="clear" class="fx-chip">Clear</button></div></div>
+          <div class="mt-3 flex items-stretch gap-4">${side('You', 'Your portfolio', me.v, `S&amp;P 500 ${pct(spyReturn(A.period))}`, youPct == null ? null : starsFor(youPct))}<div class="w-px bg-slate-200 dark:bg-slate-700"></div>${side(esc(r.name), GROUPS[r.kind].short, r.est, est ? `Likely ${pct(r.low)} to ${pct(r.high)}` : r.kind === 'users' ? `@${esc(r.username)}` : 'Estimate', them.stars)}</div>
+          <p class="mt-3 font-medium text-slate-800 dark:text-slate-100">${verdict}</p>
+          ${r.kind === 'users' ? `<p class="mt-1 fx-muted">${r.radar ? 'Their traits are drawn on your trait chart in blue.' : 'They haven\'t published traits yet.'}</p>` : ''}`;
+        box.classList.remove('hidden');
+      }
+
+      function controls() {
+        document.querySelectorAll('#ar-field [data-g]').forEach(b => b.setAttribute('aria-pressed', String(A.groups.has(b.dataset.g))));
+        const showSub = A.groups.has('congress');
+        $('ar-sub').classList.toggle('hidden', !showSub);
+        ['ar-chamber', 'ar-party'].forEach(id => { $(id).disabled = !pro(); });
+        $('ar-sub-lock').classList.toggle('hidden', pro());
+        const r = find(A.data[A.period], A.sel);
+        const opts = [['spy', 'S&P 500'], ...(r?.radar ? [['them', r.name]] : []), ['none', 'Nothing']];
+        if (!opts.some(o => o[0] === A.vs)) A.vs = 'spy';
+        $('ar-vs').innerHTML = opts.map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${A.vs === v}" class="max-w-[9rem] truncate">${esc(l)}</button>`).join('');
+      }
+
+      function render() {
+        if (!$('panel-arena')) return;
+        load(A.period);
+        const d = pro() ? A.data[A.period] : null, s = A.sum[A.period];
+        const me = myReturn(A.period), spy = spyReturn(A.period);
+        controls();
+        const tr = traits();
+        const C = palette();
+        const r = find(d, A.sel);
+        const vs = A.vs === 'them' && r?.radar ? { levels: r.radar, color: C.them } : A.vs === 'spy' && tr ? { levels: Object.fromEntries(TRAITS.map(t => [t.k, tr.T[t.k]?.bench])), color: C.spy } : null;
+        radar(tr, vs);
+        cards(d, s, me, spy);
+        chart(d, s, me, spy);
+        h2h(d, me);
+        board(d, me);
+      }
+
+      function planChanged() { A.data = {}; A.sel = null; if (state.activeTab === 'arena') render(); }
+
+      function bind() {
+        const seg = (id, fn) => $(id).addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (!b) return; pressGroup(e.currentTarget, b.dataset.v); fn(b.dataset.v); render(); });
+        seg('ar-period', (v) => { A.period = v; A.all = false; });
+        seg('ar-vs', (v) => { A.vs = v; });
+        $('ar-field').addEventListener('click', (e) => {
+          const b = e.target.closest('[data-g]'); if (!b) return;
+          const g = b.dataset.g;
+          if (A.groups.has(g)) { if (A.groups.size > 1) A.groups.delete(g); } else A.groups.add(g);
+          A.all = false; render();
+        });
+        $('ar-chamber').addEventListener('change', (e) => { A.chamber = e.target.value; render(); });
+        $('ar-party').addEventListener('change', (e) => { A.party = e.target.value; render(); });
+        let st = null;
+        $('ar-search').addEventListener('input', (e) => { clearTimeout(st); st = setTimeout(() => { A.search = e.target.value; A.all = false; render(); }, 120); });
+        $('ar-board-more').addEventListener('click', () => { A.all = true; render(); });
+        $('ar-board').addEventListener('click', (e) => { const row = e.target.closest('[data-ar-pick]'); if (!row) return; const [kind, ...rest] = row.dataset.arPick.split('|'); select(kind, rest.join('|')); });
+        $('ar-h2h').addEventListener('click', (e) => {
+          const b = e.target.closest('[data-ar-open]'); if (!b) return;
+          const r = find(A.data[A.period], A.sel);
+          if (b.dataset.arOpen === 'clear') { A.sel = null; if (A.vs === 'them') A.vs = 'spy'; return render(); }
+          if (!r) return;
+          if (b.dataset.arOpen === 'user') return window.openMember(r.username);
+          window.switchTab('ci-congress'); window.folioCI.openMember?.(r.key, r.name);
+        });
+        $('ar-upgrade').addEventListener('click', () => window.switchTab('membership'));
+        let t = null;
+        window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => { if (state.activeTab === 'arena') render(); }, 150); });
+      }
+      return { render, bind, planChanged, traits: () => traits()?.levels || null };
+    })();
+
     document.addEventListener('DOMContentLoaded', () => {
       StorageEngine.load();
       prefsSaved(); // what was loaded is the starting point, not an edit
@@ -16293,6 +16908,7 @@
       bindAccounts();
       window.folioCI.bind();
       window.folioPush.init();
+      window.folioArena.bind();
       ['ret-savings', 'mcl-start'].forEach(id => document.getElementById(id).addEventListener('input', () => typedValue.add(id)));
       restorePrefsOnPage();
       bindPrefTracking();

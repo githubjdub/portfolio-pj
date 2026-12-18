@@ -10,6 +10,10 @@ import * as sec from './lib/sec.mjs';
 import * as house from './lib/house.mjs';
 import { loadMembers, matchHouse, matchSenate } from './lib/members.mjs';
 import { pushSender, buildPushes } from './lib/push.mjs';
+import { priceLoader } from './lib/prices.mjs';
+import * as tf from './lib/thirteenf.mjs';
+import { figiMapper } from './lib/openfigi.mjs';
+import { congressEstimate, fundEstimate, weightsFrom, hashSeed, PERIODS } from './lib/arena.mjs';
 
 const args = process.argv.slice(2);
 const sources = args.filter(a => !a.startsWith('--') && !/^\d+$/.test(a));
@@ -187,7 +191,85 @@ async function runSenate() {
   log(`senate: ${added} trades added`);
 }
 
-const RUN = { members: runMembers, sec: runSec, house: runHouse, senate: runSenate };
+// ---- In the Arena: estimated returns for members of Congress and hedge funds (daily) ----
+async function selectAll(table, query) {
+  const out = [];
+  for (let off = 0; ; off += 1000) {
+    const page = await db.select(table, `${query}&offset=${off}&limit=1000`);
+    out.push(...page);
+    if (page.length < 1000) return out;
+  }
+}
+
+async function runArena() {
+  const price = priceLoader({ supabaseUrl: env.SUPABASE_URL, key: env.SUPABASE_SERVICE_ROLE_KEY, log });
+  const spy = await price('SPY');
+  if (!spy) throw new Error('No prices for SPY, so no trading calendar');
+  const cal = spy.map(b => b.date), asOf = cal[cal.length - 1];
+  const prices = new Map();
+  const load = async (tickers) => { for (const t of tickers) if (!prices.has(t)) prices.set(t, await price(t)); };
+  const now = new Date().toISOString();
+  const rows = [];
+
+  // Members of Congress: replay their disclosed stock trades from the last two years.
+  const trades = await selectAll('congress_trades', `select=id,bioguide,member,chamber,party,state,ticker,type,trade_date,amount_min,amount_max&ticker=not.is.null&trade_date=gte.${cal[0]}&order=id`);
+  const byMember = new Map();
+  for (const t of trades) { const k = t.bioguide || `name:${t.member}`; (byMember.get(k) || byMember.set(k, []).get(k)).push(t); }
+  const active = [...byMember.entries()].filter(([, list]) => list.length >= 3);
+  const tickers = [...new Set(active.flatMap(([, list]) => list.map(t => t.ticker)))];
+  log(`arena: ${active.length} members with 3+ trades, pricing ${tickers.length} stocks`);
+  await load(tickers);
+  for (const [key, list] of active) {
+    const est = congressEstimate(list, prices, cal, { seed: hashSeed(key) });
+    if (!est) continue;
+    const m = list[list.length - 1];
+    for (const [period, v] of Object.entries(est.periods)) rows.push({ kind: 'congress', key, period, name: m.member, as_of: asOf, updated_at: now, ...v,
+      meta: { party: m.party, chamber: m.chamber, state: m.state, trades: est.trades, coverage: est.coverage } });
+  }
+  log(`arena: ${new Set(rows.map(r => r.key)).size} members estimated`);
+
+  // Hedge funds: their 13F snapshots, rebalanced at quarter-end and again on filing day.
+  const figi = figiMapper({ apiKey: env.OPENFIGI_API_KEY || '', log });
+  let funds = 0;
+  for (const f of tf.FUNDS) {
+    try {
+      const subs = JSON.parse(await secFetch(tf.submissionsUrl(f.cik)) || 'null');
+      if (!subs || !f.match.test(subs.name || '')) { log(subs ? `arena: CIK ${f.cik} is "${subs.name}", not ${f.name}; skipped` : `arena: no SEC record for ${f.name} (CIK ${f.cik}); skipped`); continue; }
+      const filings = [];
+      for (const fl of tf.recent13F(subs, 7)) {
+        const idx = JSON.parse(await secFetch(tf.filingIndexJsonUrl(f.cik, fl.accession)) || 'null');
+        const name = tf.infoTableName(idx);
+        if (!name) continue;
+        const holdings = tf.parseInfoTable(await secFetch(tf.fileUrl(f.cik, fl.accession, name)));
+        if (holdings.length) filings.push({ ...fl, holdings });
+      }
+      if (!filings.length) { log(`arena: no 13F holdings for ${f.name}`); continue; }
+      const cusips = [...new Set(filings.flatMap(x => x.holdings.slice(0, 60).map(h => h.cusip)))];
+      const known = new Map();
+      for (let i = 0; i < cusips.length; i += 150) for (const r of await db.select('ci_cusip_map', `select=cusip,ticker&cusip=in.(${cusips.slice(i, i + 150).join(',')})`)) known.set(r.cusip, r.ticker);
+      const missing = cusips.filter(c => !known.has(c));
+      if (missing.length) {
+        const found = await figi(missing);
+        const up = [...found.entries()].map(([cusip, v]) => ({ cusip, ticker: v.ticker, name: v.name, updated_at: now }));
+        if (up.length) await db.upsert('ci_cusip_map', up, 'cusip');
+        for (const [c, v] of found) known.set(c, v.ticker);
+      }
+      await load([...new Set(cusips.map(c => known.get(c)).filter(Boolean))]);
+      const book = filings.map(x => ({ period: x.period, filed: x.filed, ...weightsFrom(x.holdings, c => known.get(c), t => !!prices.get(t)) })).filter(x => x.weights.size);
+      const est = fundEstimate(book, prices, cal);
+      const latest = book[0];
+      for (const [period, v] of Object.entries(est)) rows.push({ kind: 'fund', key: f.cik, period, name: f.name, as_of: asOf, updated_at: now, ...v,
+        meta: { manager: f.manager, positions: latest?.positions, coverage: Math.round((latest?.coverage || 0) * 100), quarter: latest?.period, filed: latest?.filed } });
+      if (Object.keys(est).length) funds++;
+    } catch (e) { log(`arena: ${f.name}: ${e.message}`); }
+  }
+  log(`arena: ${funds} funds estimated`);
+  for (let i = 0; i < rows.length; i += 500) await db.upsert('arena_perf', rows.slice(i, i + 500), 'kind,key,period');
+  await db.remove('arena_perf', `updated_at=lt.${encodeURIComponent(new Date(Date.now() - 7 * 864e5).toISOString())}`);
+  await setState('arena', { last_ok: now, last_error: null, rows_added: rows.length });
+}
+
+const RUN = { members: runMembers, sec: runSec, house: runHouse, senate: runSenate, arena: runArena };
 let failed = false;
 for (const s of sources.length ? sources : ['sec', 'house']) {
   if (!RUN[s]) { console.error(`Unknown source ${s}`); failed = true; continue; }

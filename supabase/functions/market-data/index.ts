@@ -214,6 +214,18 @@ async function fetchYahooChart(symbol: string, range = '1y', interval = '1d', in
       }))
       .sort((a, b) => a.ts - b.ts);
 
+    // Splits let the client turn Yahoo's split-adjusted prices back into the
+    // prices people actually paid at the time (e.g. a buy-date estimate).
+    const rawSplits = result.events?.splits ? Object.values(result.events.splits) : [];
+    const splits = (rawSplits as any[])
+      .filter(sp => sp && sp.date && Number(sp.numerator) > 0 && Number(sp.denominator) > 0)
+      .map(sp => ({
+        date: new Date(sp.date * 1000).toISOString().slice(0, 10),
+        ts: sp.date * 1000,
+        ratio: Number(sp.numerator) / Number(sp.denominator)
+      }))
+      .sort((a, b) => a.ts - b.ts);
+
     const oneYearAgo = Date.now() - 366 * 86400 * 1000;
     const ttmDiv = dividends.filter(d => d.ts >= oneYearAgo).reduce((s, d) => s + d.amount, 0);
     const extraMeta = includeMeta ? await lookupTickerMetadata(sym) : null;
@@ -234,6 +246,7 @@ async function fetchYahooChart(symbol: string, range = '1y', interval = '1d', in
       interval: safeInterval,
       bars,
       dividends,
+      splits,
       quote: {
         symbol: sym,
         price,
@@ -417,6 +430,7 @@ Deno.serve(async (req: Request) => {
             interval: chart.interval,
             bars: chart.bars,
             dividends: chart.dividends,
+            splits: chart.splits,
             source: 'yahoo'
           };
         } catch (err: any) {
