@@ -1,0 +1,6 @@
+{
+  // supabase/functions is Deno code (npm: imports), not Node. With the Deno extension installed,
+  // VS Code checks those files with Deno and stops reporting "Cannot find module 'npm:...'".
+  "deno.enablePaths": ["supabase/functions"],
+  "deno.lint": true
+}
