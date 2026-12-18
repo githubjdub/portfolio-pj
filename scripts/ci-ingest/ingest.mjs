@@ -29,7 +29,7 @@ const daysAgo = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 1
 // SEC asks automated tools to identify themselves with a contact address and stay under 10 requests a second.
 const SEC_UA = env.SEC_USER_AGENT || '';
 let lastSec = 0;
-async function secFetch(url) {
+async function secFetch(url, { missingOk = false } = {}) {
   if (!/@/.test(SEC_UA)) throw new Error('Set SEC_USER_AGENT to a name and contact email, e.g. "Folio Analyzer admin@example.com" (SEC requires it).');
   for (let attempt = 0; attempt < 3; attempt++) {
     const wait = lastSec + 150 - Date.now(); if (wait > 0) await sleep(wait);
@@ -37,6 +37,8 @@ async function secFetch(url) {
     const r = await fetch(url, { headers: { 'User-Agent': SEC_UA, 'Accept-Encoding': 'gzip, deflate' } });
     if (r.ok) return r.text();
     if (r.status === 404) return null;
+    // SEC answers 403 for archive files that don't exist yet (e.g. today's daily index before day end).
+    if (r.status === 403 && missingOk) return null;
     if (r.status === 429 || r.status >= 500) { await sleep(2000 * (attempt + 1)); continue; }
     throw new Error(`SEC ${r.status} for ${url}`);
   }
@@ -82,8 +84,9 @@ async function runSec() {
     for (let d = backfillDays; d >= 0; d--) {
       const day = new Date(Date.now() - d * 864e5); if ([0, 6].includes(day.getUTCDay())) continue;
       const ymd = day.toISOString().slice(0, 10).replace(/-/g, '');
-      const idx = await secFetch(`https://www.sec.gov/Archives/edgar/daily-index/${day.getUTCFullYear()}/QTR${Math.floor(day.getUTCMonth() / 3) + 1}/form.${ymd}.idx`);
+      const idx = await secFetch(`https://www.sec.gov/Archives/edgar/daily-index/${day.getUTCFullYear()}/QTR${Math.floor(day.getUTCMonth() / 3) + 1}/form.${ymd}.idx`, { missingOk: true });
       if (idx) filings.push(...sec.parseDailyIndex(idx));
+      else log(`sec: no daily index for ${ymd} yet (published after the day ends, or a market holiday)`);
     }
   } else {
     // The latest-filings feed, newest first, until we reach filings we already have.
@@ -229,6 +232,7 @@ async function runArena() {
   log(`arena: ${new Set(rows.map(r => r.key)).size} members estimated`);
 
   // Hedge funds: their 13F snapshots, rebalanced at quarter-end and again on filing day.
+  let cacheOk = true;
   const figi = figiMapper({ apiKey: env.OPENFIGI_API_KEY || '', log });
   let funds = 0;
   for (const f of tf.FUNDS) {
@@ -246,12 +250,16 @@ async function runArena() {
       if (!filings.length) { log(`arena: no 13F holdings for ${f.name}`); continue; }
       const cusips = [...new Set(filings.flatMap(x => x.holdings.slice(0, 60).map(h => h.cusip)))];
       const known = new Map();
-      for (let i = 0; i < cusips.length; i += 150) for (const r of await db.select('ci_cusip_map', `select=cusip,ticker&cusip=in.(${cusips.slice(i, i + 150).join(',')})`)) known.set(r.cusip, r.ticker);
+      // The CUSIP cache only saves OpenFIGI calls: if it can't be read or written, carry on without it.
+      if (cacheOk) {
+        try { for (let i = 0; i < cusips.length; i += 150) for (const r of await db.select('ci_cusip_map', `select=cusip,ticker&cusip=in.(${cusips.slice(i, i + 150).join(',')})`)) known.set(r.cusip, r.ticker); }
+        catch (e) { cacheOk = false; log(`::warning::arena: ticker cache unavailable (${e.message.slice(0, 120)}). Run the latest database update; continuing without it.`); }
+      }
       const missing = cusips.filter(c => !known.has(c));
       if (missing.length) {
         const found = await figi(missing);
         const up = [...found.entries()].map(([cusip, v]) => ({ cusip, ticker: v.ticker, name: v.name, updated_at: now }));
-        if (up.length) await db.upsert('ci_cusip_map', up, 'cusip');
+        if (up.length && cacheOk) { try { await db.upsert('ci_cusip_map', up, 'cusip'); } catch (e) { cacheOk = false; log(`::warning::arena: couldn't save tickers to the cache: ${e.message.slice(0, 120)}`); } }
         for (const [c, v] of found) known.set(c, v.ticker);
       }
       await load([...new Set(cusips.map(c => known.get(c)).filter(Boolean))]);
