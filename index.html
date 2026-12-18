@@ -3008,7 +3008,7 @@
       </div>
 
       <div id="plan-promo" class="hidden fx-card p-4 flex flex-wrap items-center gap-x-4 gap-y-2" role="status"></div>
-      <form id="promo-form" class="fx-card p-4 flex flex-wrap items-center gap-3" novalidate>
+      <form id="promo-form" class="hidden fx-card p-4 flex flex-wrap items-center gap-3" novalidate>
         <label for="promo-code" class="text-xs font-semibold text-slate-800 dark:text-slate-200">Have a promo code?</label>
         <input id="promo-code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="32" placeholder="e.g. PRO-2027" class="fx-input font-mono uppercase placeholder:normal-case placeholder:font-sans !w-48">
         <button id="btn-promo-redeem" type="submit" class="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-emerald-500 hover:text-emerald-700 dark:hover:text-emerald-300 disabled:opacity-60">Redeem</button>
@@ -10752,7 +10752,7 @@
       });
       document.querySelectorAll('[data-billing]').forEach(b => b.addEventListener('click', () => { billingPeriod = b.dataset.billing; renderMembership(); }));
       document.querySelectorAll('[data-studio-days]').forEach(b => b.addEventListener('click', () => { studioDays = Number(b.dataset.studioDays); studioError = ''; renderStudio(); }));
-      document.getElementById('btn-studio-refresh').addEventListener('click', () => { loadStudio(true); loadStudioGeo(); loadStudioPromos(); loadStudioUsers(); loadStudioAudit(); if (!studioMail.sending) loadStudioMail(); });
+      document.getElementById('btn-studio-refresh').addEventListener('click', () => { loadStudio(true); loadStudioGeo(); if (PROMO_CODES_ENABLED) loadStudioPromos(); loadStudioUsers(); loadStudioAudit(); if (!studioMail.sending) loadStudioMail(); });
       // Newsletter composer
       document.getElementById('studio-mail-form').addEventListener('input', () => { saveMailDraft(); setMailMsg(''); renderStudioMail(); schedulePreview(); });
       document.getElementById('studio-mail-form').addEventListener('submit', (e) => e.preventDefault());
@@ -12050,6 +12050,10 @@
     }
 
     // ---- Free Pro (admin grants and promo codes) ----
+    // Promo codes are off for now: Pro is given by hand in Studio ("Save plan", or "Give free Pro" until a date).
+    // Set to true to bring back the code box on Membership, #/redeem/CODE links and Studio's promo codes card.
+    // The server side stays in place either way.
+    const PROMO_CODES_ENABLED = false;
     const PAYING_STATUSES = new Set(['active', 'trialing', 'past_due']);
     // active: free Pro is running and they aren't paying yet. ended: it ran out in the last 30 days and they're on Free.
     function promoInfo() {
@@ -12080,7 +12084,7 @@
           <button type="button" data-promo-keep class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">${promo.active ? 'Keep Pro' : 'Get Pro'}</button>`;
       }
       // Paying members have nothing to redeem.
-      document.getElementById('promo-form').classList.toggle('hidden', PAYING_STATUSES.has(accountPlan.subStatus || '') && isPro());
+      document.getElementById('promo-form').classList.toggle('hidden', !PROMO_CODES_ENABLED || (PAYING_STATUSES.has(accountPlan.subStatus || '') && isPro()));
     }
 
     const PROMO_ERRORS = {
@@ -12129,7 +12133,7 @@
 
     // A code from a #/redeem/<CODE> link, or typed before signing in, is applied once the account loads.
     function redeemPendingPromo() {
-      if (!accountPlan.user || accountPlan.status !== 'ready') return;
+      if (!PROMO_CODES_ENABLED || !accountPlan.user || accountPlan.status !== 'ready') return;
       let code = '';
       try { code = sessionStorage.getItem(PENDING_PROMO_KEY) || ''; sessionStorage.removeItem(PENDING_PROMO_KEY); } catch { /* private mode */ }
       if (!code) return;
@@ -12142,6 +12146,7 @@
       const clean = String(code || '').trim().toUpperCase().slice(0, 32);
       try { history.replaceState(null, '', '#/membership'); } catch { /* file:// */ }
       window.switchTab('membership', { push: false });
+      if (!PROMO_CODES_ENABLED) return; // an old link just opens Membership
       document.getElementById('promo-code').value = clean;
       if (!clean) return;
       if (accountPlan.user && accountPlan.status === 'ready') return redeemPromo(clean);
@@ -12523,8 +12528,8 @@
 
     function renderStudioPromos() {
       const el = document.getElementById('studio-promos');
-      el.classList.toggle('hidden', !accountPlan.isAdmin);
-      if (!accountPlan.isAdmin) return;
+      el.classList.toggle('hidden', !PROMO_CODES_ENABLED || !accountPlan.isAdmin);
+      if (!PROMO_CODES_ENABLED || !accountPlan.isAdmin) return;
       if (studioPromos.list === null) { if (!studioPromos.loading) loadStudioPromos(); el.innerHTML = '<div class="fx-card p-5 text-xs fx-muted">Loading promo codes…</div>'; return; }
       if (el.contains(document.activeElement) && document.activeElement.matches('input, select')) return; // don't wipe a half-filled form
       const field = 'px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white';
