@@ -313,6 +313,20 @@
     .dark .ar-pill[data-locked="true"]::after { color:#fcd34d; }
     .dark .ar-pill { border-color:#334155; background:#141d2b; color:#cbd5e1; }
     .dark .ar-pill[aria-pressed="true"] { border-color:#34d399; background:rgba(52,211,153,.12); color:#6ee7b7; }
+    /* Save status: changes save on their own, so this reports state and offers a retry. */
+    .save-chip { display:inline-flex; align-items:center; gap:.4rem; padding:.3rem .7rem; border-radius:.6rem; font-size:11px; font-weight:600; border:1px solid #e2e8f0; background:#f8fafc; color:#475569; transition:border-color .2s, color .2s, background-color .2s; white-space:nowrap; }
+    .dark .save-chip { border-color:#334155; background:#141d2b; color:#94a3b8; }
+    .save-chip:hover { border-color:#94a3b8; }
+    .save-chip-icon { display:inline-flex; width:14px; height:14px; }
+    .save-chip-icon svg { width:14px; height:14px; }
+    .save-chip[data-save-tone="ok"] .save-chip-icon { color:#10b981; }
+    .save-chip[data-save-tone="busy"] .save-chip-icon { color:#0ea5e9; }
+    .save-chip[data-save-tone="warn"] { border-color:rgba(245,158,11,.55); background:rgba(245,158,11,.08); color:#b45309; }
+    .dark .save-chip[data-save-tone="warn"] { color:#fbbf24; }
+    .save-chip[data-save-tone="muted"] { opacity:.75; }
+    .save-chip.save-chip-pop .save-chip-icon { animation: saveChipPop .45s ease-out; }
+    @keyframes saveChipPop { 0% { transform:scale(.6); } 60% { transform:scale(1.2); } 100% { transform:scale(1); } }
+    @media (prefers-reduced-motion: reduce) { .save-chip.save-chip-pop .save-chip-icon { animation:none; } }
     .fx-chip { display:inline-flex; align-items:center; gap:.35rem; padding:.3rem .65rem; border-radius:.6rem; font-size:11px; font-weight:600; border:1px solid #e2e8f0; background:#f8fafc; color:#334155; }
     .dark .fx-chip { border-color:#334155; background:#141d2b; color:#cbd5e1; }
     .fx-chip:hover, .fx-chip[aria-pressed="true"] { border-color:#10b981; color:#17663f; }
@@ -823,10 +837,9 @@
             <svg class="w-3.5 h-3.5 text-sky-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
             Sync
           </button>
-          <button id="btn-save-portfolio" type="button" class="relative inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-sky-600 hover:bg-sky-500 disabled:opacity-60 text-white transition-colors shadow-[0_0_18px_-4px_rgba(14,165,233,0.45)]">
-            <span id="unsaved-dot" class="hidden w-2 h-2 rounded-full bg-amber-300 shadow-[0_0_6px_rgba(252,211,77,0.9)]"></span>
-            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
-            <span id="save-portfolio-label">Save Portfolio</span>
+          <button id="btn-save-portfolio" type="button" data-save-tone="ok" aria-live="polite" title="Changes save automatically" class="save-chip">
+            <span id="save-chip-icon" class="save-chip-icon" aria-hidden="true"></span>
+            <span id="save-portfolio-label">Saved on this device</span>
           </button>
           <button id="btn-refresh" type="button" class="fx-chip">
             <svg id="refresh-icon" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
@@ -1079,7 +1092,7 @@
           </div>
           <button id="gs-restore" type="button" class="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">Restore a backup</button>
         </div>
-        <p class="text-[11px] fx-muted">Your holdings are saved in this browser. They are only stored online if you sign up and press Save Portfolio.</p>
+        <p class="text-[11px] fx-muted">Your holdings are saved in this browser. Create a free account and they also save to your account automatically, so you can open them on any device.</p>
       </div>
       <div id="empty-account" class="hidden fx-card p-8 text-center space-y-3">
         <h2 id="empty-account-title" class="text-lg font-bold text-slate-900 dark:text-white"></h2>
@@ -3517,7 +3530,7 @@
       <dl>
         <div class="fx-stat"><dt>Search stocks</dt><dd>/</dd></div>
         <div class="fx-stat"><dt>Command palette</dt><dd>Ctrl K or &#8984; K</dd></div>
-        <div class="fx-stat"><dt>New trade</dt><dd>N</dd></div>
+        <div class="fx-stat"><dt>Add a holding</dt><dd>N</dd></div>
         <div class="fx-stat"><dt>Markets</dt><dd>M</dd></div>
         <div class="fx-stat"><dt>Portfolio</dt><dd>P</dd></div>
         <div class="fx-stat"><dt>Step through a chart</dt><dd>&larr; &rarr;</dd></div>
@@ -10972,7 +10985,7 @@
         }
         if (dlg || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) return;
         if (e.key === '?') document.getElementById('shortcuts-modal').classList.remove('hidden');
-        else if (e.key === 'n') { e.preventDefault(); window.switchTab('transactions'); document.getElementById('txq-ticker').focus(); }
+        else if (e.key === 'n' || e.key === 'N') { e.preventDefault(); window.openHoldingModal(); }
         else if (e.key === 'm') window.switchTab('watchlist');
         else if (e.key === 'p') window.switchTab('top-holdings');
       });
@@ -14831,10 +14844,7 @@
         delete p.localOnly;
         p.dirty = true; p.editedAt = p.editedAt || new Date().toISOString();
         sync.pending.delete(p.id);
-        const lbl = document.getElementById('save-portfolio-label');
-        if (lbl) lbl.textContent = 'Saving…';
         const out = await push(p.id);
-        if (lbl) lbl.textContent = 'Save Portfolio';
         if (notify) {
           if (out?.ok) _folioNotify('Saved to your account.');
           else if (out?.kind) _folioNotify(`Kept on this device only. ${limitText(out.kind, p)}${tier() === 'pro' ? '' : ' Upgrade to Pro for more.'}`, 'error');
@@ -14900,8 +14910,7 @@
           msg.className = s.tone === 'warn' ? 'text-amber-600 dark:text-amber-400' : '';
           msg.innerHTML = escapeHtml(s.text) + (s.upgrade ? ' <button type="button" data-cloud-upgrade class="font-semibold underline underline-offset-2 hover:text-emerald-600 dark:hover:text-emerald-400">Upgrade</button>' : '');
         }
-        const dot = document.getElementById('unsaved-dot');
-        if (dot) dot.classList.toggle('hidden', !(me() && syncable(p) && p.dirty && !p.localOnly && !sync.inflight.has(p.id)));
+        renderChip(p);
         const usage = document.getElementById('cloud-usage');
         if (usage) {
           const L = limits();
@@ -14918,6 +14927,45 @@
           usage.classList.remove('hidden');
         }
         populatePortfolioSelect();
+      }
+
+      const CHIP_ICONS = {
+        ok: '<svg fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>',
+        busy: '<svg class="animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path></svg>',
+        warn: '<svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.3 3.9L2.4 17.5A2 2 0 004.1 20.5h15.8a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></svg>',
+        device: '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>',
+      };
+      // One word or two for the header chip; the status line below the title carries the detail.
+      function chipState(p) {
+        const device = { tone: 'ok', icon: 'device', label: 'Saved on this device' };
+        if (!p) return device;
+        if (p.example) return { tone: 'muted', icon: 'device', label: 'Example · not saved', title: 'Example portfolios aren’t saved. Open your own portfolio to keep changes.' };
+        if (!me()) return { ...device, title: 'Saved in this browser as you type. Click to create a free account and keep it on any device.' };
+        if (sync.unavailable || (p.owner && p.owner !== me())) return { ...device, title: 'Saved in this browser as you type.' };
+        if (!sync.pulled) return { tone: 'busy', icon: 'busy', label: 'Connecting…', title: 'Loading your account.' };
+        if (sync.inflight.has(p.id) || (sync.pending.has(p.id) && sync.timer)) return { tone: 'busy', icon: 'busy', label: 'Saving…', title: 'Saving to your account.' };
+        if (p.localOnly) return { tone: 'warn', icon: 'warn', label: 'On this device only', title: `${limitText(p.localOnly, p)} Click to try saving to your account again.` };
+        if (sync.error && p.dirty) return { tone: 'warn', icon: 'warn', label: 'Not saved · Retry', title: `Couldn’t save to your account (${sync.error}). It’s still saved in this browser. Click to retry.` };
+        if (p.dirty) return { tone: 'warn', icon: 'warn', label: 'Unsaved · Save now', title: 'Click to save to your account now.' };
+        const at = timeOf(p.syncedAt);
+        return { tone: 'ok', icon: 'ok', label: 'Saved', title: `Saved to your account${at ? ` · ${at}` : ''}. Changes save automatically.` };
+      }
+      let chipPrev = '';
+      function renderChip(p) {
+        const btn = document.getElementById('btn-save-portfolio');
+        if (!btn) return;
+        const c = chipState(p);
+        const key = c.icon + c.label;
+        if (key === chipPrev) { btn.title = c.title || 'Changes save automatically'; return; }
+        // A short pop when a save lands, so the change is noticed without a toast.
+        const landed = chipPrev.startsWith('busy') && c.icon === 'ok';
+        chipPrev = key;
+        btn.dataset.saveTone = c.tone;
+        btn.title = c.title || 'Changes save automatically';
+        btn.setAttribute('aria-label', `${c.label}. ${btn.title}`);
+        document.getElementById('save-chip-icon').innerHTML = CHIP_ICONS[c.icon];
+        document.getElementById('save-portfolio-label').textContent = c.label;
+        if (landed) { btn.classList.remove('save-chip-pop'); void btn.offsetWidth; btn.classList.add('save-chip-pop'); }
       }
 
       // Short note after each portfolio's name in the switcher.
@@ -14999,6 +15047,10 @@
       // Account actions
       document.getElementById('btn-logout').addEventListener('click', () => signOutUser());
       document.getElementById('btn-save-portfolio').addEventListener('click', () => saveUserPortfolio());
+      // Ctrl/Cmd+S saves right away instead of opening the browser's "Save page" dialog.
+      document.addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 's') { e.preventDefault(); saveUserPortfolio(); }
+      });
       document.getElementById('btn-load-portfolio').addEventListener('click', () => {
         loadUserPortfolio(true);
       });
