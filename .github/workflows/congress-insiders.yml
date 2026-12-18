@@ -83,6 +83,9 @@ jobs:
       - name: Install Chromium for the Senate site
         if: steps.setup.outputs.ready == 'true' && contains(steps.pick.outputs.sources, 'senate')
         run: npx playwright install --with-deps chromium
+      - name: Install PDF tools for Form ADV fund sizes
+        if: steps.setup.outputs.ready == 'true' && contains(steps.pick.outputs.sources, 'arena')
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
       - name: Load filings
         if: steps.setup.outputs.ready == 'true'
         run: node ingest.mjs ${{ steps.pick.outputs.sources }} --backfill-days "${{ inputs.backfill_days || '0' }}"

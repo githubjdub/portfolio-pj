@@ -1,13 +1,21 @@
 // Return estimates for the Arena. Both engines work on a shared trading calendar with prices
 // aligned to it, and give a central estimate plus a low/high range for each period.
-export const PERIODS = ['3M', 'YTD', '1Y'];
+// 3Y is reported per year (CAGR); the shorter periods are plain returns.
+export const PERIODS = ['3M', 'YTD', '1Y', '3Y'];
 
 /** First day of a period ending on asOf (YYYY-MM-DD). YTD starts from the last close of the prior year. */
 export function periodStart(asOf, period) {
   const d = new Date(`${asOf}T12:00:00Z`);
   if (period === 'YTD') return `${d.getUTCFullYear() - 1}-12-31`;
-  if (period === '3M') d.setUTCMonth(d.getUTCMonth() - 3); else d.setUTCFullYear(d.getUTCFullYear() - 1);
+  if (period === '3M') d.setUTCMonth(d.getUTCMonth() - 3); else d.setUTCFullYear(d.getUTCFullYear() - (period === '3Y' ? 3 : 1));
   return d.toISOString().slice(0, 10);
+}
+
+/** A period's total return (percent) as reported: 3Y becomes a yearly rate (CAGR). */
+export function asReported(period, pct, from, to) {
+  if (period !== '3Y') return pct;
+  const yrs = (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / (365.25 * 864e5);
+  return yrs > 0 && pct > -100 ? (Math.pow(1 + pct / 100, 1 / yrs) - 1) * 100 : pct;
 }
 
 /** Index of the last calendar day on or before a date (-1 if none). */
@@ -104,7 +112,7 @@ export function congressEstimate(trades, prices, cal, { sims = 40, seed = 1, min
     if (a < 0 || a >= n - 1) continue;
     let inv = 0; for (let t = a + 1; t < n; t++) inv += runs[0].invested[t];
     if (inv / (n - 1 - a) < minInvested) continue;
-    const rets = runs.map(r => (r.index[n - 1] / r.index[a] - 1) * 100).sort((x, y) => x - y);
+    const rets = runs.map(r => asReported(period, (r.index[n - 1] / r.index[a] - 1) * 100, cal[a], asOf)).sort((x, y) => x - y);
     out[period] = { est: r2(quantile(rets, 0.5)), low: r2(quantile(rets, 0.1)), high: r2(quantile(rets, 0.9)) };
   }
   return { periods: out, trades: usable.length, coverage: r2(coverage * 100) };
@@ -150,7 +158,7 @@ export function fundEstimate(filings, prices, cal) {
   for (const period of PERIODS) {
     const s = idxOnOrBefore(cal, periodStart(asOf, period));
     if (s < 0) continue;
-    const ra = (a[n - 1] / a[s] - 1) * 100, rb = (b[n - 1] / b[s] - 1) * 100;
+    const ra = asReported(period, (a[n - 1] / a[s] - 1) * 100, cal[s], asOf), rb = asReported(period, (b[n - 1] / b[s] - 1) * 100, cal[s], asOf);
     if (!Number.isFinite(ra) || !Number.isFinite(rb)) continue;
     out[period] = { est: r2((ra + rb) / 2), low: r2(Math.min(ra, rb)), high: r2(Math.max(ra, rb)) };
   }
