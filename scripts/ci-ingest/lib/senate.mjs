@@ -28,8 +28,8 @@ export function parsePtrTable(cells) {
   }).filter(Boolean);
 }
 
-/** Recent electronic PTRs, filed since `since` (YYYY-MM-DD), with their transactions. Skips ids in `seen`. */
-export async function fetchSenate(browser, { since, seen = new Set(), maxReports = 40, log = console.log }) {
+/** Electronic PTRs filed since `since` (YYYY-MM-DD), with their transactions. Skips ids in `seen`. */
+export async function fetchSenate(browser, { since, seen = new Set(), maxReports = 60, log = console.log }) {
   const ctx = await browser.newContext({ userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36' });
   const page = await ctx.newPage();
   try {
@@ -37,16 +37,26 @@ export async function fetchSenate(browser, { since, seen = new Set(), maxReports
     const agree = page.locator('#agree_statement');
     if (await agree.count()) { await agree.check(); await page.waitForURL(/\/search\/?$/, { timeout: 30000 }).catch(() => {}); }
     const [y, m, d] = since.split('-');
+    // Every PTR filed since `since`, 100 a page (a few pages cover years of filings).
     const list = await page.evaluate(async ({ start }) => {
       const token = document.cookie.match(/csrftoken=([^;]+)/)?.[1] || document.querySelector('[name=csrfmiddlewaretoken]')?.value || '';
-      const body = new URLSearchParams({ start: '0', length: '100', report_types: '[11]', filer_types: '[]', submitted_start_date: start, submitted_end_date: '',
-        candidate_state: '', senator_state: '', office_id: '', first_name: '', last_name: '', csrfmiddlewaretoken: token });
-      const r = await fetch('/search/report/data/', { method: 'POST', body, headers: { 'X-CSRFToken': token, 'Content-Type': 'application/x-www-form-urlencoded' } });
-      if (!r.ok) throw new Error(`Senate search returned ${r.status}`);
-      return (await r.json()).data;
+      const all = [];
+      for (let off = 0; off < 10000; off += 100) {
+        const body = new URLSearchParams({ start: String(off), length: '100', report_types: '[11]', filer_types: '[]', submitted_start_date: start, submitted_end_date: '',
+          candidate_state: '', senator_state: '', office_id: '', first_name: '', last_name: '', csrfmiddlewaretoken: token });
+        const r = await fetch('/search/report/data/', { method: 'POST', body, headers: { 'X-CSRFToken': token, 'Content-Type': 'application/x-www-form-urlencoded' } });
+        if (!r.ok) { if (all.length) break; throw new Error(`Senate search returned ${r.status}`); }
+        const j = await r.json();
+        const rows = j.data || [];
+        all.push(...rows);
+        if (rows.length < 100 || (j.recordsFiltered != null && all.length >= j.recordsFiltered)) break;
+        await new Promise(res => setTimeout(res, 800));
+      }
+      return all;
     }, { start: `${m}/${d}/${y} 00:00:00` });
-    const reports = parseReportList(list).filter(r => !seen.has(r.id));
-    log(`senate: ${reports.length} new reports`);
+    // Newest first, so new filings come before the history still being filled in.
+    const reports = parseReportList(list).filter(r => !seen.has(r.id)).sort((a, b) => (b.filed || '').localeCompare(a.filed || ''));
+    log(`senate: ${list.length} reports since ${since}, ${reports.length} not read yet, reading up to ${maxReports}`);
     const out = [];
     for (const rep of reports.slice(0, maxReports)) {
       if (rep.paper) { out.push({ report: rep, rows: [] }); continue; }

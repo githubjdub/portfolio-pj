@@ -158,16 +158,23 @@ async function runMembers() {
 async function runHouse() {
   const state = await getState('house');
   const done = new Set(state.done || []);
+  // Past years whose every PTR has been read; their yearly index isn't downloaded again.
+  const finished = new Set(state.finished || []);
   const year = new Date().getUTCFullYear();
-  const entries = [];
-  for (const y of new Date().getUTCMonth() === 0 ? [year - 1, year] : [year]) {
+  const entries = [], byYear = new Map();
+  for (let y = year - CONGRESS_YEARS; y <= year; y++) {
+    if (finished.has(y)) continue;
     const zip = await getBytes(house.indexZipUrl(y));
     if (!zip) continue;
     const files = unzipSync(zip, { filter: f => f.name === `${y}FD.txt` });
-    entries.push(...house.parseIndex(strFromU8(files[`${y}FD.txt`] || new Uint8Array()), y));
+    const list = house.parseIndex(strFromU8(files[`${y}FD.txt`] || new Uint8Array()), y);
+    byYear.set(y, list);
+    entries.push(...list);
   }
-  const todo = entries.filter(e => !done.has(e.docId)).sort((a, b) => (b.filed || '').localeCompare(a.filed || '')).slice(0, 60);
-  log(`house: ${entries.length} PTRs this year, reading ${todo.length} new`);
+  // Newest first, so new filings are never held up by the history still being filled in.
+  const waiting = entries.filter(e => !done.has(e.docId)).sort((a, b) => (b.filed || '').localeCompare(a.filed || ''));
+  const todo = waiting.slice(0, 90);
+  log(`house: ${entries.length} PTRs in ${byYear.size} yearly indexes, ${waiting.length} not read yet, reading ${todo.length}`);
   const mem = await members();
   let added = 0, unreadable = 0;
   for (const e of todo) {
@@ -181,12 +188,17 @@ async function runHouse() {
         state: e.stateDst.slice(0, 2), district: e.stateDst.slice(2) || null, party: m?.party || null, ...t, disclosed: e.filed || today(), doc_id: e.docId, url: house.ptrPdfUrl(e.year, e.docId) }));
       const inserted = rows.length ? await db.insertNew('congress_trades', rows) : [];
       added += inserted.length;
-      await fanout('congress', inserted.map(r => r.id));
+      await fanout('congress', freshIds(inserted));
       done.add(e.docId);
     } catch (err) { log(`house: ${e.docId}: ${err.message}`); }
     await sleep(300);
   }
-  await setState('house', { cursor: { done: [...done].slice(-8000) }, last_ok: new Date().toISOString(), last_error: null, rows_added: added });
+  // A past year is finished once January is over and all its PTRs are read; its ids are then dropped.
+  for (const [y, list] of byYear) if (y < year && new Date().getUTCMonth() > 0 && list.every(e => done.has(e.docId))) {
+    finished.add(y);
+    for (const e of list) done.delete(e.docId);
+  }
+  await setState('house', { cursor: { done: [...done].slice(-20000), finished: [...finished].sort() }, last_ok: new Date().toISOString(), last_error: null, rows_added: added });
   log(`house: ${added} trades added, ${unreadable} filings without readable text (scanned paper)`);
 }
 
@@ -198,7 +210,7 @@ async function runSenate() {
   const browser = await chromium.launch();
   let added = 0;
   try {
-    const reports = await fetchSenate(browser, { since: daysAgo(backfillDays || 30), seen, log });
+    const reports = await fetchSenate(browser, { since: daysAgo(backfillDays || CONGRESS_YEARS * 366), seen, log });
     const mem = await members();
     for (const { report, rows } of reports) {
       const m = matchSenate(mem, report);
@@ -206,13 +218,18 @@ async function runSenate() {
         state: m?.state || null, party: m?.party || null, ...t, disclosed: report.filed || today(), doc_id: report.id, url: `https://efdsearch.senate.gov${report.href}` }));
       const inserted = out.length ? await db.insertNew('congress_trades', out) : [];
       added += inserted.length;
-      await fanout('congress', inserted.map(r => r.id));
+      await fanout('congress', freshIds(inserted));
       seen.add(report.id);
     }
   } finally { await browser.close(); }
-  await setState('senate', { cursor: { seen: [...seen].slice(-5000) }, last_ok: new Date().toISOString(), last_error: null, rows_added: added });
+  await setState('senate', { cursor: { seen: [...seen].slice(-20000) }, last_ok: new Date().toISOString(), last_error: null, rows_added: added });
   log(`senate: ${added} trades added`);
 }
+
+// Congress history: the Arena replays up to 3 years of trades, so older filings are read a batch per run.
+const CONGRESS_YEARS = 3;
+const ALERT_DAYS = 14; // older filings (history being filled in) never become alerts
+const freshIds = (rows) => rows.filter(r => (r.disclosed || '') >= daysAgo(ALERT_DAYS)).map(r => r.id);
 
 // ---- In the Arena: estimated returns for members of Congress and hedge funds (daily) ----
 async function selectAll(table, query) {
