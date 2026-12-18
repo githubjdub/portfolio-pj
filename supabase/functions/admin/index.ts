@@ -8,8 +8,8 @@
 //
 // Request: POST { action, ... } with Authorization: Bearer <an admin's access token>
 //   list            { q?: string, page?: number }
-//   get             { userId }
-//   save_portfolio  { userId, transactions: Transaction[], note?: string }
+//   get             { userId, portfolioId? }   portfolioId picks one of their saved portfolios (default: last changed)
+//   save_portfolio  { userId, portfolioId?, transactions: Transaction[], note?: string }
 //   set_plan        { userId, plan: 'free' | 'pro', interval?: 'month' | 'year', note?: string }
 //   delete_user     { userId, confirmEmail }
 //   subscribers     {}
@@ -113,7 +113,7 @@ Deno.serve(async (req: Request) => {
       const sub = await db('profiles?marketing_opt_in=is.true&select=id', { method: 'HEAD', headers: { Prefer: 'count=exact' } });
       const subscribers = Number(sub.headers.get('content-range')?.split('/')[1]) || 0;
       const ids = users.map((u: Json) => u.id).join(',');
-      const saved = ids ? await rows(`portfolios?user_id=in.(${ids})&select=user_id`) : [];
+      const saved = ids ? await rows(`saved_portfolios?user_id=in.(${ids})&select=user_id`) : [];
       const hasPortfolio = new Set(saved.map(r => r.user_id));
       return json({ users: users.map((u: Json) => ({ ...u, has_portfolio: hasPortfolio.has(u.id) })), total, page, pageSize: PAGE_SIZE, subscribers });
     }
@@ -121,7 +121,8 @@ Deno.serve(async (req: Request) => {
     if (action === 'get') {
       const [profile] = await rows(`profiles?id=eq.${userId}&select=*`);
       if (!profile) return json({ error: 'That account no longer exists.' }, 404);
-      const [portfolio] = await rows(`portfolios?user_id=eq.${userId}&select=holdings`);
+      const portfolios = await rows(`saved_portfolios?user_id=eq.${userId}&select=id,local_id,name,data,securities,trades,updated_at&order=updated_at.desc`);
+      const portfolio = portfolios.find(p => p.id === body.portfolioId) ?? portfolios[0];
       const authRes = await authAdmin(`users/${userId}`);
       const authUser = authRes.ok ? await authRes.json() : null;
       // Looking at someone's account is logged too, once per half hour per admin.
@@ -130,7 +131,10 @@ Deno.serve(async (req: Request) => {
       if (!recentView) await logAction(me, profile, 'view_account');
       const history = await rows(`admin_actions?target_user_id=eq.${userId}&select=action,detail,admin_email,created_at&order=created_at.desc&limit=10`);
       return json({
-        profile, holdings: portfolio?.holdings ?? null, history,
+        profile, history,
+        holdings: portfolio ? { ...(portfolio.data as Json), savedAt: portfolio.updated_at } : null,
+        portfolioId: portfolio?.id ?? null,
+        portfolios: portfolios.map(p => ({ id: p.id, name: p.name, securities: p.securities, trades: p.trades, updated_at: p.updated_at })),
         auth: authUser ? { last_sign_in_at: authUser.last_sign_in_at ?? null, email_confirmed_at: authUser.email_confirmed_at ?? null, provider: authUser.app_metadata?.provider ?? 'email' } : null,
       });
     }
@@ -140,17 +144,19 @@ Deno.serve(async (req: Request) => {
       if (typeof tx === 'string') return json({ error: tx }, 400);
       const [profile] = await rows(`profiles?id=eq.${userId}&select=id,email`);
       if (!profile) return json({ error: 'That account no longer exists.' }, 404);
-      const [existing] = await rows(`portfolios?user_id=eq.${userId}&select=holdings`);
-      const old = existing?.holdings;
+      const list = await rows(`saved_portfolios?user_id=eq.${userId}&select=id,name,data&order=updated_at.desc`);
+      const existing = list.find(p => p.id === body.portfolioId) ?? (body.portfolioId ? undefined : list[0]);
+      if (body.portfolioId && !existing) return json({ error: 'That portfolio no longer exists. Reload the account.' }, 404);
+      const old = (existing?.data ?? null) as Json | null;
       // Keep accounts, settings and everything else the user saved; only the trades change.
-      const holdings = old && typeof old === 'object' && !Array.isArray(old)
-        ? { ...(old as Json), transactions: tx, savedAt: new Date().toISOString() }
-        : { version: 3, transactions: tx, savedAt: new Date().toISOString() };
-      const before = Array.isArray(old) ? old.length : Array.isArray((old as Json)?.transactions) ? ((old as Json).transactions as unknown[]).length : 0;
-      if (existing) await rows(`portfolios?user_id=eq.${userId}`, { method: 'PATCH', body: JSON.stringify({ holdings }) });
-      else await rows('portfolios', { method: 'POST', body: JSON.stringify({ user_id: userId, holdings }) });
-      await logAction(me, profile, 'edit_portfolio', { trades_before: before, trades_after: tx.length, ...noteFrom(body) });
-      return json({ ok: true, holdings });
+      const data: Json = { ...(old ?? { version: 4 }), transactions: tx };
+      const before = Array.isArray(old?.transactions) ? (old!.transactions as unknown[]).length : 0;
+      // Admin edits go in as the service role, so the member's plan limits don't block a fix.
+      const [row] = existing
+        ? await rows(`saved_portfolios?id=eq.${existing.id}&select=id,name,data,updated_at`, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ data }) })
+        : await rows('saved_portfolios?select=id,name,data,updated_at', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ user_id: userId, local_id: 'main', name: 'My portfolio', data }) });
+      await logAction(me, profile, 'edit_portfolio', { trades_before: before, trades_after: tx.length, portfolio: row.name, ...noteFrom(body) });
+      return json({ ok: true, holdings: { ...(row.data as Json), savedAt: row.updated_at }, portfolioId: row.id });
     }
 
     if (action === 'set_plan') {
@@ -222,7 +228,8 @@ Deno.serve(async (req: Request) => {
         await stripeClient().subscriptions.cancel(String(profile.stripe_subscription_id));
         canceled = true;
       }
-      await rows(`portfolios?user_id=eq.${userId}`, { method: 'DELETE' });
+      await rows(`saved_portfolios?user_id=eq.${userId}`, { method: 'DELETE' });
+      await db(`portfolios?user_id=eq.${userId}`, { method: 'DELETE' }); // the older single-save table, if it is still there
       const del = await authAdmin(`users/${userId}`, { method: 'DELETE' });
       if (!del.ok) throw new Error(`delete user: ${del.status} ${await del.text()}`);
       await logAction(me, profile, 'delete_user', { subscription_canceled: canceled });
