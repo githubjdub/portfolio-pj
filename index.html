@@ -22,6 +22,7 @@
   <script>
     // Apply the saved theme before first paint
     try { if (localStorage.getItem('folio_theme') === 'light') document.documentElement.classList.remove('dark'); } catch (_) {}
+    try { if (localStorage.getItem('folio_private') === '1') document.documentElement.classList.add('folio-private'); } catch (_) {}
   </script>
 
   <!-- Inter for UI clarity & JetBrains Mono for tabular financial figures -->
@@ -259,6 +260,9 @@
   </script>
 
   <style>
+    /* Hide amounts: typed-in amounts show as dots too, until the field is being edited. */
+    html.folio-private input[type="number"]:not(:focus), html.folio-private input[inputmode="decimal"]:not(:focus) { -webkit-text-security: disc; }
+    .priv-on { display: none; } html.folio-private .priv-on { display: block; } html.folio-private .priv-off { display: none; }
     .tabular-nums { font-variant-numeric: tabular-nums; }
     .dark .inst-glow {
       background-image: radial-gradient(60% 120% at 50% -20%, rgba(16, 185, 129, 0.10), transparent 70%);
@@ -829,6 +833,11 @@
           </button>
         </div>
 
+        <button id="btn-privacy-toggle" type="button" aria-pressed="false" title="Hide amounts (H)" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800/90 text-slate-100 border border-slate-700/80 hover:bg-slate-700/90 transition-all">
+          <svg class="priv-off w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>
+          <svg class="priv-on w-3.5 h-3.5 text-amber-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3l18 18M10.6 5.1A9.9 9.9 0 0112 5c6 0 9.5 7 9.5 7a16 16 0 01-3.1 4.1M6.6 6.6C3.9 8.3 2.5 12 2.5 12S6 19 12 19a9.6 9.6 0 005.4-1.6M9.9 9.9a3 3 0 004.2 4.2"/></svg>
+          <span id="privacy-label" class="hidden 2xl:inline">Hide amounts</span>
+        </button>
         <button id="btn-theme-toggle" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800/90 text-slate-100 border border-slate-700/80 hover:bg-slate-700/90 transition-all">
           <svg class="w-3.5 h-3.5 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
           <svg class="w-3.5 h-3.5 hidden dark:block text-amber-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
@@ -3619,6 +3628,7 @@
         <div class="fx-stat"><dt>Add a holding</dt><dd>N</dd></div>
         <div class="fx-stat"><dt>Markets</dt><dd>M</dd></div>
         <div class="fx-stat"><dt>Portfolio</dt><dd>P</dd></div>
+        <div class="fx-stat"><dt>Hide or show amounts</dt><dd>H</dd></div>
         <div class="fx-stat"><dt>Step through a chart</dt><dd>&larr; &rarr;</dd></div>
         <div class="fx-stat"><dt>Close a window</dt><dd>Esc</dd></div>
         <div class="fx-stat"><dt>This list</dt><dd>?</dd></div>
@@ -3665,12 +3675,18 @@
       }, action ? 8000 : 3000);
     };
 
-    const fmtUSD = (n) => {
+    const fmtUSD = (n) => privacyOn() ? `$${MASK}` : fmtPx(n);
+    // Hide amounts: dollar amounts of your own money and share counts show as dots, for using Folio
+    // in public or on a shared screen. Prices and percentages stay visible (fmtPx is for prices).
+    const MASK = '•••••';
+    const privacyOn = () => Boolean(document.documentElement?.classList?.contains('folio-private'));
+    const fmtPx = (n) => {
       const val = Number.isFinite(n) ? n : 0;
       const abs = Math.abs(val).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
       return (val < 0 ? '-$' : '$') + abs;
     };
-    const fmtNum = (n) => (Number.isFinite(n) ? n : 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
+    const maskAxis = (f) => (d) => privacyOn() ? '•••' : f(d);
+    const fmtNum = (n) => privacyOn() ? MASK : (Number.isFinite(n) ? n : 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
     const fmtPct = (r, signed = false) => {
       const val = (Number.isFinite(r) ? r : 0) * 100;
       const sign = signed && val > 0 ? '+' : '';
@@ -5319,7 +5335,7 @@
                 <div class="text-[11px] fx-muted truncate">${mark(item.name || m.name, q)}</div>
               </div>
               <div class="text-right font-mono shrink-0 text-xs text-slate-900 dark:text-white">
-                ${m.live ? fmtUSD(m.price) : ''}
+                ${m.live ? fmtPx(m.price) : ''}
                 ${m.live && Number.isFinite(chg) ? `<div class="text-[10px] ${chg >= 0 ? 'fx-up' : 'fx-down'}">${chg >= 0 ? '+' : ''}${chg.toFixed(2)}%</div>` : ''}
               </div>
             </div>`;
@@ -5732,8 +5748,8 @@
           alerts.push({
             id: `wl-hit-${w.ticker}`,
             tone: 'emerald',
-            title: `${w.ticker} hit your target buy price (${fmtUSD(w.targetPrice)})`,
-            desc: `Current quote ${fmtUSD(meta.price)} is at or below your buy trigger.`,
+            title: `${w.ticker} hit your target buy price (${fmtPx(w.targetPrice)})`,
+            desc: `Current quote ${fmtPx(meta.price)} is at or below your buy trigger.`,
             actionTab: 'watchlist',
             ticker: w.ticker
           });
@@ -5745,8 +5761,8 @@
           alerts.push({
             id: `wl-high-${w.ticker}`,
             tone: 'amber',
-            title: `${w.ticker} rose to your alert price (${fmtUSD(w.alertAbove)})`,
-            desc: `Current quote ${fmtUSD(meta.price)} is at or above your upper alert.`,
+            title: `${w.ticker} rose to your alert price (${fmtPx(w.alertAbove)})`,
+            desc: `Current quote ${fmtPx(meta.price)} is at or above your upper alert.`,
             actionTab: 'watchlist',
             ticker: w.ticker
           });
@@ -6052,9 +6068,9 @@
               <button type="button" data-sym="${escapeHtml(h.ticker)}" class="text-left hover:opacity-80"><span class="block font-bold text-sm text-slate-900 dark:text-white">${escapeHtml(h.ticker)}</span><span class="block fx-muted truncate max-w-[200px]">${escapeHtml(h.name)}</span></button>
             </td>
             <td class="py-3 px-4"><div class="font-mono font-semibold text-slate-900 dark:text-white">${h.weight.toFixed(1)}%</div><div class="w-20 h-1 rounded-full bg-slate-100 dark:bg-slate-800 mt-1.5 overflow-hidden"><div class="h-full rounded-full bg-[#5b7cab]" style="width:${Math.min(100, h.weight)}%"></div></div></td>
-            <td class="py-3 px-4 font-mono"><div class="font-semibold text-slate-900 dark:text-white">${fmtUSD(open ? h.costBasis : h.boughtDollars)}</div><div class="text-[11px] fx-muted">${perShare > 0 ? `${fmtUSD(perShare)} / share` : ''}</div></td>
+            <td class="py-3 px-4 font-mono"><div class="font-semibold text-slate-900 dark:text-white">${fmtUSD(open ? h.costBasis : h.boughtDollars)}</div><div class="text-[11px] fx-muted">${perShare > 0 ? `${fmtPx(perShare)} / share` : ''}</div></td>
             <td class="py-3 px-4 font-mono ${gain >= 0 ? 'fx-up' : 'fx-down'}"><div class="font-semibold">${gain > 0 ? '+' : ''}${fmtUSD(gain)}</div><div class="text-[11px]">${open ? fmtPct(h.priceReturn, true) : 'when sold'}</div></td>
-            <td class="py-3 px-4 font-mono"><div class="font-semibold text-slate-900 dark:text-white">${fmtUSD(h.marketValue)}</div><div class="text-[11px] fx-muted">${h.price > 0 ? `at ${fmtUSD(h.price)}` : ''}${Number.isFinite(day) && open ? ` · <span class="${day >= 0 ? 'fx-up' : 'fx-down'}">${day >= 0 ? '+' : ''}${day.toFixed(2)}% today</span>` : ''}</div></td>
+            <td class="py-3 px-4 font-mono"><div class="font-semibold text-slate-900 dark:text-white">${fmtUSD(h.marketValue)}</div><div class="text-[11px] fx-muted">${h.price > 0 ? `at ${fmtPx(h.price)}` : ''}${Number.isFinite(day) && open ? ` · <span class="${day >= 0 ? 'fx-up' : 'fx-down'}">${day >= 0 ? '+' : ''}${day.toFixed(2)}% today</span>` : ''}</div></td>
             <td class="py-3 px-4"><div class="flex items-center gap-3"><div class="min-w-[4.5rem]"><div class="font-mono font-semibold text-slate-900 dark:text-white">${fmtNum(h.shares)}</div>${move ? `<div class="text-[11px] font-semibold ${move[1]}">${move[0]}</div>` : ''}</div>${shareHistoryBars(h)}</div></td>
             <td class="py-3 px-4 fx-muted whitespace-nowrap">${escapeHtml(accts.join(', '))}</td>
           </tr>`;
@@ -6326,12 +6342,12 @@
                 <div class="text-[10px] text-slate-400">${escapeHtml(m.sector)}</div>
               </td>
               <td class="py-3 px-4 font-mono">
-                <div class="font-bold text-slate-900 dark:text-white">${fmtUSD(m.price)}</div>
+                <div class="font-bold text-slate-900 dark:text-white">${fmtPx(m.price)}</div>
                 <div class="text-[10px] ${chg == null ? 'fx-muted' : chg >= 0 ? 'text-emerald-500' : 'text-rose-500'}">${chg == null ? '—' : `${chg >= 0 ? '+' : ''}${chg.toFixed(2)}%`}</div>
               </td>
               <td class="py-3 px-4 min-w-[140px]">
                 <div class="flex justify-between text-[10px] font-mono text-slate-400 mb-1">
-                  <span>${fmtUSD(lo)}</span><span>${fmtUSD(hi)}</span>
+                  <span>${fmtPx(lo)}</span><span>${fmtPx(hi)}</span>
                 </div>
                 <div class="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 relative">
                   <div class="absolute top-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full bg-emerald-500 border border-white dark:border-slate-900" style="left:calc(${posPct}% - 5px)"></div>
@@ -6497,7 +6513,7 @@
                     <span class="${actionCls}">${escapeHtml(tx.action)}</span>
                     <span>&middot; ${fmtNum(tx.shares)} shares</span>
                   </div>
-                  <div class="text-[11px] text-slate-400 font-mono">${tx.dateUnknown ? 'No purchase date' : escapeHtml(tx.date || 'Choose date')} &middot; ${escapeHtml(accountById(accountOf(tx)).name)} &middot; ${fmtUSD(px)}/sh &middot; ${fmtUSD(val)} trade value</div>
+                  <div class="text-[11px] text-slate-400 font-mono">${tx.dateUnknown ? 'No purchase date' : escapeHtml(tx.date || 'Choose date')} &middot; ${escapeHtml(accountById(accountOf(tx)).name)} &middot; ${fmtPx(px)}/sh &middot; ${fmtUSD(val)} trade value</div>
                 </div>
                 <div class="flex items-center gap-3 text-xs">
                   <span data-tx-status="${tx.id}" aria-live="polite">${txStatusPill(tx.id)}</span>
@@ -6624,7 +6640,7 @@
 
       tbody.innerHTML = plan.rows.map(({ h, pct, tgtVal, gap, delta }) => {
         const shares = h.price > 0 ? Math.abs(delta) / h.price : 0;
-        const order = (action) => `<button type="button" onclick="window.applyRebalanceOrder('${escapeHtml(h.ticker)}', '${action}', ${shares.toFixed(4)}, ${h.price})" title="Log this ${action.toLowerCase()} at today's price (${fmtUSD(h.price)})" class="px-2.5 py-1 rounded-lg font-semibold ${action === 'Buy' ? 'bg-emerald-600/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600/25' : 'bg-rose-600/15 text-rose-600 dark:text-rose-300 hover:bg-rose-600/25'}">${action} ${fmtNum(shares)} sh</button>`;
+        const order = (action) => `<button type="button" onclick="window.applyRebalanceOrder('${escapeHtml(h.ticker)}', '${action}', ${shares.toFixed(4)}, ${h.price})" title="Log this ${action.toLowerCase()} at today's price (${fmtPx(h.price)})" class="px-2.5 py-1 rounded-lg font-semibold ${action === 'Buy' ? 'bg-emerald-600/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600/25' : 'bg-rose-600/15 text-rose-600 dark:text-rose-300 hover:bg-rose-600/25'}">${action} ${fmtNum(shares)} sh</button>`;
         const actionHtml = over ? '<span class="text-slate-400">—</span>'
           : delta >= 25 ? order('Buy')
           : delta <= -25 ? order('Sell')
@@ -6753,8 +6769,8 @@
             <td class="py-3 px-4 font-mono font-semibold ${h.returnOnBuys >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}">
               ${fmtPct(h.returnOnBuys, true)}
             </td>
-            <td class="py-3 px-4 font-mono">${fmtUSD(h.avgBuy)}</td>
-            <td class="py-3 px-4 font-mono">${h.avgSell ? fmtUSD(h.avgSell) : '—'}</td>
+            <td class="py-3 px-4 font-mono">${fmtPx(h.avgBuy)}</td>
+            <td class="py-3 px-4 font-mono">${h.avgSell ? fmtPx(h.avgSell) : '—'}</td>
           </tr>
         `;
       }).join('');
@@ -7268,7 +7284,7 @@
 
       g.append('g').call(d3.axisLeft(y).ticks(4).tickSize(-innerW).tickFormat(''))
         .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').attr('stroke', isDark ? '#1e293b' : '#e2e8f0'));
-      g.append('g').call(d3.axisLeft(y).ticks(4).tickFormat(d => '$' + d))
+      g.append('g').call(d3.axisLeft(y).ticks(4).tickFormat(maskAxis(d => '$' + d)))
         .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').remove())
         .call(s => s.selectAll('text').attr('fill', isDark ? '#94a3b8' : '#64748b').attr('font-size', '11px'));
       g.append('g').attr('transform', `translate(0,${innerH})`).call(d3.axisBottom(x).tickValues(keepMonths.filter((_, i) => i % Math.ceil(keepMonths.length / (width < 500 ? 5 : 12)) === 0)))
@@ -7334,7 +7350,7 @@
 
       g.append('g').call(d3.axisLeft(y).ticks(5).tickSize(-innerW).tickFormat(''))
         .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').attr('stroke', isDark ? '#1e293b' : '#e2e8f0'));
-      g.append('g').call(d3.axisLeft(y).ticks(5).tickFormat(d => '$' + d))
+      g.append('g').call(d3.axisLeft(y).ticks(5).tickFormat(maskAxis(d => '$' + d)))
         .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').remove())
         .call(s => s.selectAll('text').attr('fill', isDark ? '#94a3b8' : '#64748b').attr('font-size', '11px'));
       g.append('g').attr('transform', `translate(0,${innerH})`).call(d3.axisBottom(x))
@@ -7438,7 +7454,7 @@
     const money = (v) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : 0; };
     const monthKey = (d = TODAY_STR) => d.slice(0, 7);
     const fmtMonth = (key, long = false) => new Date(`${key}-15T12:00:00Z`).toLocaleDateString('en-US', { month: long ? 'long' : 'short', year: 'numeric', timeZone: 'UTC' });
-    const fmtUSD0 = (v) => (v < 0 ? '-' : '') + '$' + Math.round(Math.abs(v)).toLocaleString('en-US');
+    const fmtUSD0 = (v) => privacyOn() ? `$${MASK}` : (v < 0 ? '-' : '') + '$' + Math.round(Math.abs(v)).toLocaleString('en-US');
 
     function netWorthState() {
       if (!state.netWorth || typeof state.netWorth !== 'object') state.netWorth = {};
@@ -7618,7 +7634,7 @@
       const grid = dark ? '#1e293b' : '#eef2f6', axisInk = dark ? '#64748b' : '#94a3b8';
       svg.append('g').selectAll('line').data(y.ticks(5)).enter().append('line')
         .attr('x1', m.l).attr('x2', width - m.r).attr('y1', d => y(d)).attr('y2', d => y(d)).attr('stroke', d => d === 0 ? (dark ? '#475569' : '#cbd5e1') : grid);
-      const short = (v) => { const a = Math.abs(v); const s = a >= 1e6 ? `${+(a / 1e6).toFixed(a >= 1e7 ? 0 : 1)}M` : a >= 1e3 ? `${Math.round(a / 1e3)}K` : `${Math.round(a)}`; return `${v < 0 ? '-' : ''}$${s}`; };
+      const short = (v) => { if (privacyOn()) return '•••'; const a = Math.abs(v); const s = a >= 1e6 ? `${+(a / 1e6).toFixed(a >= 1e7 ? 0 : 1)}M` : a >= 1e3 ? `${Math.round(a / 1e3)}K` : `${Math.round(a)}`; return `${v < 0 ? '-' : ''}$${s}`; };
       svg.append('g').selectAll('text').data(y.ticks(5)).enter().append('text')
         .attr('x', m.l - 8).attr('y', d => y(d)).attr('dy', '0.32em').attr('text-anchor', 'end').attr('font-size', 10).attr('fill', axisInk).text(short);
       const n = pts.length, k = Math.min(n, width < 480 ? 4 : 8);
@@ -8710,7 +8726,7 @@
 
       g.append('g').call(d3.axisLeft(y).ticks(5).tickSize(-innerW).tickFormat(''))
         .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').attr('stroke', isDark ? '#1e293b' : '#e2e8f0'));
-      g.append('g').call(d3.axisLeft(y).ticks(5).tickFormat(d => d >= 1e6 ? '$' + (d / 1e6).toFixed(1) + 'M' : '$' + Math.round(d / 1e3) + 'k'))
+      g.append('g').call(d3.axisLeft(y).ticks(5).tickFormat(maskAxis(d => d >= 1e6 ? '$' + (d / 1e6).toFixed(1) + 'M' : '$' + Math.round(d / 1e3) + 'k')))
         .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').remove())
         .call(s => s.selectAll('text').attr('fill', isDark ? '#94a3b8' : '#64748b').attr('font-size', '11px').attr('font-family', 'JetBrains Mono, monospace'));
       g.append('g').attr('transform', `translate(0,${innerH})`).call(d3.axisBottom(x).ticks(8).tickFormat(d => 'Age ' + d))
@@ -8958,7 +8974,7 @@
                         <td class="py-3 px-4 font-bold text-slate-900 dark:text-white hover:text-emerald-500">${escapeHtml(f.ticker)}</td>
                         <td class="py-3 px-4 text-slate-700 dark:text-slate-200">${escapeHtml(f.insider)}</td>
                         <td class="py-3 px-4 font-semibold ${isBuy ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}">${escapeHtml(f.type)}</td>
-                        <td class="py-3 px-4 font-mono">${fmtNum(f.shares)} @ ${fmtUSD(f.price)}</td>
+                        <td class="py-3 px-4 font-mono">${fmtNum(f.shares)} @ ${fmtPx(f.price)}</td>
                         <td class="py-3 px-4 font-mono font-semibold text-slate-900 dark:text-white">${fmtUSD(f.value)}</td>
                         <td class="py-3 px-4"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${isBuy ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400' : 'bg-slate-500/15 text-slate-500 dark:text-slate-300'}">${escapeHtml(f.signal)}</span></td>
                       </tr>
@@ -9064,7 +9080,7 @@
       const isDark = document.documentElement.classList.contains('dark');
       const gridColor = isDark ? '#1e293b' : '#e2e8f0';
       const textColor = isDark ? '#94a3b8' : '#64748b';
-      const fmtCompact = (d) => d >= 1e6 ? '$' + (d / 1e6).toFixed(2) + 'M' : '$' + Math.round(d / 1e3) + 'k';
+      const fmtCompact = maskAxis((d) => d >= 1e6 ? '$' + (d / 1e6).toFixed(2) + 'M' : '$' + Math.round(d / 1e3) + 'k');
 
       const x = d3.scaleLinear().domain([0, years]).range([0, iw]);
       const yMax = Math.max(10000, d3.max(series, d => Math.max(d.dripVal, d.cashVal)) * 1.08);
@@ -9138,8 +9154,8 @@
             ? (impactUSD >= 0 ? 'Value Added' : 'Underwater')
             : (impactUSD >= 0 ? 'Smart Exit' : 'Sold Early');
           const insight = isBuy
-            ? (impactUSD >= 0 ? `Up ${fmtUSD(curPx - tradePx)}/sh since entry` : `Down ${fmtUSD(Math.abs(curPx - tradePx))}/sh from entry`)
-            : (impactUSD >= 0 ? `Avoided ${fmtUSD(tradePx - curPx)}/sh post-sale drop` : `Stock rose ${fmtUSD(curPx - tradePx)}/sh after sale`);
+            ? (impactUSD >= 0 ? `Up ${fmtPx(curPx - tradePx)}/sh since entry` : `Down ${fmtPx(Math.abs(curPx - tradePx))}/sh from entry`)
+            : (impactUSD >= 0 ? `Avoided ${fmtPx(tradePx - curPx)}/sh post-sale drop` : `Stock rose ${fmtPx(curPx - tradePx)}/sh after sale`);
           return { ...tx, ticker: t, tradePx, curPx, impactUSD, impactPct, verdict, insight };
         })
         .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
@@ -9188,7 +9204,7 @@
         const svg = d3.select(container).append('svg').attr('width', w).attr('height', h);
         const g = svg.append('g').attr('transform', `translate(${m.left},${m.top})`);
 
-        g.append('g').attr('transform', `translate(0,${ih})`).call(d3.axisBottom(x).ticks(6).tickFormat(d => (d < 0 ? '-$' : '$') + Math.abs(d / 1e3).toFixed(1) + 'k'))
+        g.append('g').attr('transform', `translate(0,${ih})`).call(d3.axisBottom(x).ticks(6).tickFormat(maskAxis(d => (d < 0 ? '-$' : '$') + Math.abs(d / 1e3).toFixed(1) + 'k')))
           .call(s => s.select('.domain').attr('stroke', gridColor)).call(s => s.selectAll('line').attr('stroke', gridColor))
           .call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '10px').attr('font-family', 'JetBrains Mono, monospace'));
 
@@ -9224,8 +9240,8 @@
               <div class="font-bold text-slate-900 dark:text-white hover:text-emerald-500">${escapeHtml(e.ticker)} &middot; <span class="${e.action === 'Buy' ? 'text-emerald-600 dark:text-emerald-400' : 'text-sky-600 dark:text-sky-400'}">${escapeHtml(e.action)}</span> ${fmtNum(e.shares)} sh</div>
               <div class="text-[10px] font-mono text-slate-400">${escapeHtml(e.date || '—')}</div>
             </td>
-            <td class="py-3 px-4 font-mono">${fmtUSD(e.tradePx)}</td>
-            <td class="py-3 px-4 font-mono">${fmtUSD(e.curPx)}</td>
+            <td class="py-3 px-4 font-mono">${fmtPx(e.tradePx)}</td>
+            <td class="py-3 px-4 font-mono">${fmtPx(e.curPx)}</td>
             <td class="py-3 px-4 font-mono font-bold ${isPos ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}">
               ${isPos ? '+' : ''}${fmtUSD(e.impactUSD)}
             </td>
@@ -9404,7 +9420,7 @@
       const g1 = svg1.append('g').attr('transform', `translate(${m1.left},${m1.top})`);
       g1.append('g').call(d3.axisLeft(y1).ticks(5).tickSize(-iw1).tickFormat(''))
         .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').attr('stroke', gridColor));
-      g1.append('g').call(d3.axisLeft(y1).ticks(5).tickFormat(d => d >= 1e6 ? '$' + (d / 1e6).toFixed(2) + 'M' : '$' + Math.round(d / 1e3) + 'k'))
+      g1.append('g').call(d3.axisLeft(y1).ticks(5).tickFormat(maskAxis(d => d >= 1e6 ? '$' + (d / 1e6).toFixed(2) + 'M' : '$' + Math.round(d / 1e3) + 'k')))
         .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').remove())
         .call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '11px').attr('font-family', 'JetBrains Mono, monospace'));
       g1.append('g').attr('transform', `translate(0,${ih1})`).call(d3.axisBottom(x1).ticks(6))
@@ -9795,7 +9811,7 @@
       const isDark = document.documentElement.classList.contains('dark');
       const gridColor = isDark ? '#1e293b' : '#e2e8f0';
       const textColor = isDark ? '#94a3b8' : '#64748b';
-      const fmtCompact = (d) => d >= 1e6 ? '$' + (d / 1e6).toFixed(1) + 'M' : '$' + Math.round(d / 1e3) + 'k';
+      const fmtCompact = maskAxis((d) => d >= 1e6 ? '$' + (d / 1e6).toFixed(1) + 'M' : '$' + Math.round(d / 1e3) + 'k');
 
       // 1. Paths + Percentile Fan Chart
       const c1 = document.getElementById('chart-mcl-paths');
@@ -9931,7 +9947,7 @@
       }
       document.getElementById('stock-modal-badges').innerHTML = badges.join('');
 
-      document.getElementById('stock-modal-price').textContent = meta.live ? fmtUSD(meta.price) : '—';
+      document.getElementById('stock-modal-price').textContent = meta.live ? fmtPx(meta.price) : '—';
       const dayChg = meta.live && Number.isFinite(meta.dayChangePct) ? meta.dayChangePct : null;
       const chgEl = document.getElementById('stock-modal-change');
       chgEl.textContent = dayChg == null ? '' : `${dayChg >= 0 ? '+' : ''}${dayChg.toFixed(2)}% today`;
@@ -9950,8 +9966,8 @@
       const posPnl = holding ? holding.unrealizedPnL : 0;
 
       const statCards = [
-        { k: '52W Low / High', v: `${fmtUSD(lo52)} – ${fmtUSD(hi52)}`, cls: 'text-slate-900 dark:text-white' },
-        { k: 'Forward Dividend', v: `${fmtUSD(meta.annualDiv || 0)} (${fmtPct(divYield, false)})`, cls: 'text-sky-600 dark:text-sky-400' },
+        { k: '52W Low / High', v: `${fmtPx(lo52)} – ${fmtPx(hi52)}`, cls: 'text-slate-900 dark:text-white' },
+        { k: 'Forward Dividend', v: `${fmtPx(meta.annualDiv || 0)} (${fmtPct(divYield, false)})`, cls: 'text-sky-600 dark:text-sky-400' },
         { k: 'Est Beta / Vol', v: `${(meta.beta || prof.beta || 1.0).toFixed(2)} &middot; ${((prof.vol || 0.24) * 100).toFixed(1)}%`, cls: 'text-slate-900 dark:text-white' },
         { k: 'Your Position', v: posMv > 0 ? fmtUSD(posMv) : 'Not held', cls: 'text-slate-900 dark:text-white' },
         { k: 'Folio Weight', v: holding && holding.shares > 0 ? `${holding.weight.toFixed(1)}%` : '0.0%', cls: 'text-emerald-600 dark:text-emerald-400' },
@@ -10078,8 +10094,8 @@
           container: chartEl, g, width: iw, height: ih, xScale: x, data: pts, getX: d => d.date,
           renderTipHtml: (pt) =>
             `<div class="text-slate-400 font-mono">${pt.date.toISOString().slice(0, 10)}</div>` +
-            `<div class="font-mono font-bold text-white">${fmtUSD(pt.close)}</div>` +
-            `<div class="font-mono text-[10px] text-slate-300">H: ${fmtUSD(pt.high)} · L: ${fmtUSD(pt.low)}</div>`
+            `<div class="font-mono font-bold text-white">${fmtPx(pt.close)}</div>` +
+            `<div class="font-mono text-[10px] text-slate-300">H: ${fmtPx(pt.high)} · L: ${fmtPx(pt.low)}</div>`
         });
 
         const firstClose = pts[0].close;
@@ -10091,8 +10107,8 @@
         document.getElementById('stock-tech-strip').innerHTML = `
           <span>Source: <strong class="text-emerald-500">${escapeHtml(ser?.source || 'modeled')}</strong></span>
           <span>${state.stockModalTf.toUpperCase()} Return: <strong class="${pRet >= 0 ? 'text-emerald-500' : 'text-rose-500'}">${fmtPct(pRet, true)}</strong></span>
-          <span>SMA 20: <strong>${latestSma20 ? fmtUSD(latestSma20) : '—'}</strong></span>
-          <span>SMA 50: <strong>${latestSma50 ? fmtUSD(latestSma50) : '—'}</strong></span>
+          <span>SMA 20: <strong>${latestSma20 ? fmtPx(latestSma20) : '—'}</strong></span>
+          <span>SMA 50: <strong>${latestSma50 ? fmtPx(latestSma50) : '—'}</strong></span>
           <span>Avg Vol: <strong>${avgVol > 1e6 ? (avgVol / 1e6).toFixed(1) + 'M' : Math.round(avgVol / 1e3) + 'K'}</strong></span>
         `;
       }
@@ -10181,7 +10197,7 @@
         items.push({
           kind: 'STOCK',
           title: `${s.symbol} — ${s.name}`,
-          sub: m.live ? `${s.sector} · ${fmtUSD(m.price)}` : s.sector,
+          sub: m.live ? `${s.sector} · ${fmtPx(m.price)}` : s.sector,
           run: () => window.openStock(s.symbol)
         });
       });
@@ -10653,7 +10669,7 @@
         const r = mkMetrics[s];
         return `<button type="button" data-sym="${s}" class="fx-card p-3 text-left hover:!border-emerald-500/60 transition-colors">
           <div class="text-[11px] fx-muted truncate">${escapeHtml(n)}</div>
-          <div class="font-mono font-bold text-sm text-slate-900 dark:text-white mt-0.5">${r ? fmtUSD(r.m.price) : '—'}</div>
+          <div class="font-mono font-bold text-sm text-slate-900 dark:text-white mt-0.5">${r ? fmtPx(r.m.price) : '—'}</div>
           <div class="font-mono text-[11px] font-semibold ${toneCls(r?.m.d1)}">${r ? `${pctText(r.m.d1)} 1D` : 'Unavailable'}</div>
           <div class="mt-1.5" title="Last 30 sessions">${r ? sparkSvg(r.closes) : ''}</div><div class="text-[10px] fx-muted">30 sessions</div>
         </button>`;
@@ -10737,10 +10753,10 @@
         const num = (v) => `<td class="py-2.5 px-3 font-mono whitespace-nowrap ${toneCls(v)}">${pctText(v, 1)}</td>`;
         return `<tr class="hover:bg-slate-500/5">
           <td class="py-2.5 px-3"><button type="button" data-sym="${e}" class="text-left"><span class="font-bold font-mono text-slate-900 dark:text-white hover:text-emerald-600">${e}</span><span class="block text-[11px] fx-muted max-w-[190px] truncate">${escapeHtml(m.name)}</span></button></td>
-          <td class="py-2.5 px-3 font-mono font-semibold">${fmtUSD(r.price)}</td>${num(r.d1)}${num(r.m1)}${num(r.ytd)}${num(r.y1)}
+          <td class="py-2.5 px-3 font-mono font-semibold">${fmtPx(r.price)}</td>${num(r.d1)}${num(r.m1)}${num(r.ytd)}${num(r.y1)}
           <td class="py-2.5 px-3 font-mono">${r.yield > 0 ? (r.yield * 100).toFixed(2) + '%' : '—'}</td>
           <td class="py-2.5 px-3 font-mono">${r.vol != null ? (r.vol * 100).toFixed(0) + '%' : '—'}</td>
-          <td class="py-2.5 px-3 min-w-[110px]" title="${fmtUSD(r.lo)} to ${fmtUSD(r.hi)}"><div class="h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 relative"><span class="absolute -top-0.5 w-2.5 h-2.5 rounded-full bg-emerald-600 ring-2 ring-white dark:ring-slate-900" style="left:calc(${(r.pos52 * 100).toFixed(0)}% - 5px)"></span></div></td>
+          <td class="py-2.5 px-3 min-w-[110px]" title="${fmtPx(r.lo)} to ${fmtPx(r.hi)}"><div class="h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 relative"><span class="absolute -top-0.5 w-2.5 h-2.5 rounded-full bg-emerald-600 ring-2 ring-white dark:ring-slate-900" style="left:calc(${(r.pos52 * 100).toFixed(0)}% - 5px)"></span></div></td>
           <td class="py-2.5 px-3 w-24 min-w-[80px]">${sparkSvg(r.closes, 80, 24)}</td>
           <td class="py-2.5 px-3"><button type="button" data-watch="${e}" aria-label="${on ? 'Stop watching' : 'Watch'} ${e}" aria-pressed="${on}" class="text-base ${on ? 'text-amber-500' : 'fx-muted'}">${on ? '★' : '☆'}</button></td>
         </tr>`;
@@ -10816,9 +10832,9 @@
       rsEl('name').textContent = m.name === `${sym} Equity` ? '' : m.name;
       rsEl('badges').innerHTML = [m.placeholder ? null : m.sector, m.placeholder ? null : m.exchange, held > 1e-9 ? `${fmtNum(held)} shares held` : null]
         .filter(Boolean).map(t => `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-500/10 text-slate-600 dark:text-slate-300">${escapeHtml(t)}</span>`).join('');
-      rsEl('price').textContent = px ? fmtUSD(px) : '—';
+      rsEl('price').textContent = px ? fmtPx(px) : '—';
       const dollars = chg == null || !px ? null : (prev ? px - prev : px - px / (1 + chg));
-      rsEl('change').textContent = chg == null ? '' : `${dollars >= 0 ? '+' : ''}${fmtUSD(dollars)} (${pctText(chg)}) today`;
+      rsEl('change').textContent = chg == null ? '' : `${dollars >= 0 ? '+' : ''}${fmtPx(dollars)} (${pctText(chg)}) today`;
       rsEl('change').className = `text-sm font-mono font-semibold ${toneCls(chg)}`;
       rsEl('asof').textContent = m.live && m.quoteAt ? `Quote ${new Date(m.quoteAt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` : (RS.real ? `Close ${RS.daily.bars[RS.daily.bars.length - 1].date}` : '');
       rsEl('watch').textContent = watching ? '★ Watching' : '☆ Watch';
@@ -10843,7 +10859,7 @@
         ['52-week range', `${usd(m.lo)} – ${usd(m.hi)}`],
         ['Volume', last.volume ? fmtBig(last.volume) : '—'],
         ['Average volume (30 days)', m.avgVol ? fmtBig(m.avgVol) : '—'],
-        ['Dividends (12 months)', m.ttmDiv > 0 ? `${fmtUSD(m.ttmDiv)} per share` : 'None'],
+        ['Dividends (12 months)', m.ttmDiv > 0 ? `${fmtPx(m.ttmDiv)} per share` : 'None'],
         ['Dividend yield', m.ttmDiv > 0 ? `${(m.ttmDiv / px * 100).toFixed(2)}%` : '—'],
         ['Volatility (1 year)', m.vol != null ? `${(m.vol * 100).toFixed(1)}%` : '—'],
         ['Beta vs SPY (1 year)', m.beta != null ? m.beta.toFixed(2) : '—'],
@@ -11145,7 +11161,7 @@
       box.innerHTML = peers.map(s => {
         const m = isRealSeries(hist[s]) ? computeSeriesMetrics(hist[s]) : null;
         return `<button type="button" data-sym="${escapeHtml(s)}" class="rounded-xl border border-slate-200 dark:border-slate-800 p-3 text-left hover:border-emerald-500/60">
-          <div class="flex justify-between gap-2 font-mono text-xs"><strong class="text-slate-900 dark:text-white">${escapeHtml(s)}</strong><span>${m ? fmtUSD(m.price) : '—'}</span></div>
+          <div class="flex justify-between gap-2 font-mono text-xs"><strong class="text-slate-900 dark:text-white">${escapeHtml(s)}</strong><span>${m ? fmtPx(m.price) : '—'}</span></div>
           <div class="text-[11px] fx-muted truncate">${escapeHtml(getMeta(s).name)}</div>
           <div class="my-1.5">${m ? sparkSvg(hist[s].bars.map(b => b.close)) : ''}</div>
           <div class="font-mono text-[11px] ${toneCls(m?.y1)}">${pctText(m?.y1, 1)} <span class="fx-muted">1 year</span></div>
@@ -11205,7 +11221,7 @@
       state.btCustomWeights = null;
       window.markPortfolioUnsaved();
       updateAll();
-      window.showToast(message || `Logged ${action.toLowerCase()} of ${fmtNum(shares)} ${ticker} at ${fmtUSD(price)}.`, 'info', {
+      window.showToast(message || `Logged ${action.toLowerCase()} of ${fmtNum(shares)} ${ticker} at ${fmtPx(price)}.`, 'info', {
         label: 'Undo',
         run: () => {
           if (state.activePortfolioId !== owner) { window.showToast('Open the original portfolio to undo that.', 'error'); return; }
@@ -11404,7 +11420,7 @@
     async function pickHolding(sym) {
       hdTicker = sym;
       hd('ticker').value = sym;
-      const label = () => { const m = getMeta(sym); return `${m.name && m.name !== sym ? `${m.name.replace(/\.$/, '')}. ` : ''}${m.live ? `Price now ${fmtUSD(m.price)}` : ''}`; };
+      const label = () => { const m = getMeta(sym); return `${m.name && m.name !== sym ? `${m.name.replace(/\.$/, '')}. ` : ''}${m.live ? `Price now ${fmtPx(m.price)}` : ''}`; };
       hd('picked').textContent = label() || 'Looking up the price…';
       if (!getMeta(sym).live) await MarketClient.fetchQuotes([sym], { silent: true });
       if (hdTicker !== sym) return;
@@ -11458,15 +11474,15 @@
       const g = guessBuySpans(ser.bars, ser.splits, price, TODAY_STR);
       const splitNote = g.splits.length ? `<p class="mt-2 fx-muted">${escapeHtml(ticker)} has split ${g.splits.length === 1 ? 'once' : `${g.splits.length} times`} (${g.splits.map(x => `${x.ratio >= 1 ? `${+x.ratio.toFixed(2)}-for-1` : `1-for-${+(1 / x.ratio).toFixed(2)}`} in ${x.date.slice(0, 4)}`).join(', ')}). Brokers usually show your price after splits; periods marked "before split" match the price as it was back then.</p>` : '';
       if (!g.spans.length) {
-        const why = g.maxAdj && price > g.maxAdj * 1.03 && !g.splits.length ? `${fmtUSD(price)} is above any price ${escapeHtml(ticker)} has traded at since ${monthLabel(g.first)}.`
-          : g.minAdj && price < g.minAdj * 0.97 && !g.splits.length ? `${fmtUSD(price)} is below any price ${escapeHtml(ticker)} has traded at since ${monthLabel(g.first)}.`
-          : `${escapeHtml(ticker)} never traded near ${fmtUSD(price)} in the history we have.`;
+        const why = g.maxAdj && price > g.maxAdj * 1.03 && !g.splits.length ? `${fmtPx(price)} is above any price ${escapeHtml(ticker)} has traded at since ${monthLabel(g.first)}.`
+          : g.minAdj && price < g.minAdj * 0.97 && !g.splits.length ? `${fmtPx(price)} is below any price ${escapeHtml(ticker)} has traded at since ${monthLabel(g.first)}.`
+          : `${escapeHtml(ticker)} never traded near ${fmtPx(price)} in the history we have.`;
         show(`<p class="fx-muted">${why} Check the price is per share, not the total you paid. If the stock split since you bought, use the price your broker shows today.</p>${splitNote}`);
         return;
       }
       const stretchWord = g.spans.length === 1 ? 'one stretch' : `${g.spans.length} stretches`;
-      show(`<p class="font-semibold text-slate-800 dark:text-slate-100">${escapeHtml(ticker)} traded near ${fmtUSD(price)} in ${stretchWord}${g.more > 0 ? ` (plus ${g.more} shorter)` : ''}. Pick the one that sounds right:</p>
-        <div class="mt-2 grid gap-1.5">${g.spans.map(x => `<button type="button" data-hd-pick="${x.pick}" class="w-full text-left px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-emerald-500 flex items-center justify-between gap-3"><span><span class="font-semibold text-slate-900 dark:text-white">${x.from.slice(0, 7) === x.to.slice(0, 7) ? monthLabel(x.from) : `${monthLabel(x.from)} – ${monthLabel(x.to)}`}</span>${x.raw ? ' <span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 font-semibold">before split</span>' : ''}<span class="block fx-muted">${x.weeks} week${x.weeks === 1 ? '' : 's'} · traded ${fmtUSD(x.low)}–${fmtUSD(x.high)}</span></span><span class="font-mono fx-muted whitespace-nowrap">${dayLabel(x.pick)}</span></button>`).join('')}</div>
+      show(`<p class="font-semibold text-slate-800 dark:text-slate-100">${escapeHtml(ticker)} traded near ${fmtPx(price)} in ${stretchWord}${g.more > 0 ? ` (plus ${g.more} shorter)` : ''}. Pick the one that sounds right:</p>
+        <div class="mt-2 grid gap-1.5">${g.spans.map(x => `<button type="button" data-hd-pick="${x.pick}" class="w-full text-left px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-emerald-500 flex items-center justify-between gap-3"><span><span class="font-semibold text-slate-900 dark:text-white">${x.from.slice(0, 7) === x.to.slice(0, 7) ? monthLabel(x.from) : `${monthLabel(x.from)} – ${monthLabel(x.to)}`}</span>${x.raw ? ' <span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 font-semibold">before split</span>' : ''}<span class="block fx-muted">${x.weeks} week${x.weeks === 1 ? '' : 's'} · traded ${fmtPx(x.low)}–${fmtPx(x.high)}</span></span><span class="font-mono fx-muted whitespace-nowrap">${dayLabel(x.pick)}</span></button>`).join('')}</div>
         <p class="mt-2 fx-muted">If you bought in several rounds, pick when you bought the most.</p>${splitNote}`);
     }
     window.openHoldingModal = function openHoldingModal(sym = '') {
@@ -11501,8 +11517,8 @@
           if (date) {
             const ser = (await MarketClient.fetchHistory([ticker], date >= shiftDate(TODAY_STR, { years: -2, days: 3 }) ? '2y' : '5y', '1d'))[ticker];
             const bar = isRealSeries(ser) && ser.bars[0].date <= date ? ser.bars.filter(b => b.date <= date).pop() : null;
-            if (bar) { price = bar.close; note = ` Used the closing price on ${bar.date}, ${fmtUSD(price)}, as what you paid.`; }
-          } else if (getMeta(ticker).live) { price = getMeta(ticker).price; note = ` Used today's price, ${fmtUSD(price)}, as what you paid.`; }
+            if (bar) { price = bar.close; note = ` Used the closing price on ${bar.date}, ${fmtPx(price)}, as what you paid.`; }
+          } else if (getMeta(ticker).live) { price = getMeta(ticker).price; note = ` Used today's price, ${fmtPx(price)}, as what you paid.`; }
         }
       } finally { hdBusy = false; }
       if (!(price > 0)) return fail('We couldn\'t find a price. Enter what you paid per share.', 'price');
@@ -11875,6 +11891,7 @@
         else if (e.key === 'n' || e.key === 'N') { e.preventDefault(); window.openHoldingModal(); }
         else if (e.key === 'm') window.switchTab('watchlist');
         else if (e.key === 'p') window.switchTab('top-holdings');
+        else if (e.key === 'h' || e.key === 'H') window.togglePrivacy();
       });
       // Move focus into a window when it opens and back to its opener when it closes.
       let opener = null;
@@ -12158,7 +12175,7 @@
       state.btCustomWeights = null;
       window.markPortfolioUnsaved();
       updateAll();
-      window.showToast(`Logged rebalance order: ${action} ${sh.toFixed(2)} ${ticker} @ ${fmtUSD(px)}.`);
+      window.showToast(`Logged rebalance order: ${action} ${sh.toFixed(2)} ${ticker} @ ${fmtPx(px)}.`);
     };
 
     window.toggleHarvestLot = function toggleHarvestLot(lotId) {
@@ -12407,6 +12424,24 @@
     // =========================================================================
     function bindEvents() {
       // Theme Toggle
+      const syncPrivacyButton = () => {
+        const on = privacyOn();
+        const b = document.getElementById('btn-privacy-toggle');
+        b.setAttribute('aria-pressed', String(on));
+        b.title = on ? 'Show amounts (H)' : 'Hide amounts (H)';
+        b.setAttribute('aria-label', on ? 'Show dollar amounts' : 'Hide dollar amounts');
+        document.getElementById('privacy-label').textContent = on ? 'Show amounts' : 'Hide amounts';
+      };
+      window.togglePrivacy = () => {
+        const on = document.documentElement.classList.toggle('folio-private');
+        try { localStorage.setItem('folio_private', on ? '1' : '0'); } catch { /* private browsing */ }
+        syncPrivacyButton();
+        updateAll();
+        if (state.activeTab === 'research') drawRsChart();
+        window.showToast(on ? 'Amounts hidden. Percentages and prices still show. Press H to show them.' : 'Amounts are showing again.');
+      };
+      syncPrivacyButton();
+      document.getElementById('btn-privacy-toggle').addEventListener('click', () => window.togglePrivacy());
       document.getElementById('btn-theme-toggle').addEventListener('click', () => {
         const isDark = document.documentElement.classList.toggle('dark');
         document.getElementById('theme-label').textContent = isDark ? 'Light mode' : 'Dark mode';
@@ -12932,7 +12967,7 @@
         const px = match ? match.close : getMeta(sym).price;
         document.getElementById('txq-price').value = Number(px).toFixed(2);
         updateTxqPreview();
-        window.showToast(`Filled ${sym} reference price (${fmtUSD(px)}).`);
+        window.showToast(`Filled ${sym} reference price (${fmtPx(px)}).`);
       });
       document.getElementById('tx-quick-form').addEventListener('submit', (e) => {
         e.preventDefault();
@@ -17487,7 +17522,7 @@
           const open = t.code === 'P' || t.code === 'S';
           const before = t.shares_after != null && t.shares ? t.shares_after + (t.acq_disp === 'D' ? t.shares : -t.shares) : null;
           const stake = before > 0 ? ((t.shares_after - before) / before) * 100 : null;
-          return `<tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 align-top"><td class="py-2.5 px-4 whitespace-nowrap"><div>${shortDate(t.filed_at)}</div><div class="fx-muted text-[10px]">traded ${shortDate(t.trade_date)}</div></td><td class="py-2.5 px-4">${tickerBtn(t.ticker, t.company)}</td><td class="py-2.5 px-4"><div class="font-semibold text-slate-900 dark:text-white">${esc(t.insider)}</div><div class="fx-muted text-[10px] max-w-[220px] truncate">${esc(t.title || '')}</div></td><td class="py-2.5 px-4 whitespace-nowrap">${open ? sideTag(t.code === 'P', CODE[t.code]) : `<span class="fx-muted">${esc(CODE[t.code] || t.code)}</span>`}${t.planned ? '<div class="text-[10px] fx-muted mt-0.5" title="Scheduled in advance under Rule 10b5-1">10b5-1 plan</div>' : ''}</td><td class="py-2.5 px-4 text-right font-mono">${t.shares != null ? fmtNum(t.shares) : '—'}</td><td class="py-2.5 px-4 text-right font-mono">${t.price ? fmtUSD(t.price) : '—'}</td><td class="py-2.5 px-4 text-right font-mono font-semibold">${t.value ? money(t.value) : '—'}</td><td class="py-2.5 px-4 text-right font-mono ${stake == null ? 'fx-muted' : stake >= 0 ? 'fx-up' : 'fx-down'}">${stake == null ? (before === 0 ? 'New' : '—') : `${stake >= 0 ? '+' : ''}${stake.toFixed(stake > -10 && stake < 10 ? 1 : 0)}%`}</td><td class="py-2.5 px-4 text-right">${t.url ? `<a href="${esc(t.url)}" target="_blank" rel="noopener" class="fx-muted hover:text-emerald-500">SEC</a>` : ''}</td></tr>`;
+          return `<tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 align-top"><td class="py-2.5 px-4 whitespace-nowrap"><div>${shortDate(t.filed_at)}</div><div class="fx-muted text-[10px]">traded ${shortDate(t.trade_date)}</div></td><td class="py-2.5 px-4">${tickerBtn(t.ticker, t.company)}</td><td class="py-2.5 px-4"><div class="font-semibold text-slate-900 dark:text-white">${esc(t.insider)}</div><div class="fx-muted text-[10px] max-w-[220px] truncate">${esc(t.title || '')}</div></td><td class="py-2.5 px-4 whitespace-nowrap">${open ? sideTag(t.code === 'P', CODE[t.code]) : `<span class="fx-muted">${esc(CODE[t.code] || t.code)}</span>`}${t.planned ? '<div class="text-[10px] fx-muted mt-0.5" title="Scheduled in advance under Rule 10b5-1">10b5-1 plan</div>' : ''}</td><td class="py-2.5 px-4 text-right font-mono">${t.shares != null ? fmtNum(t.shares) : '—'}</td><td class="py-2.5 px-4 text-right font-mono">${t.price ? fmtPx(t.price) : '—'}</td><td class="py-2.5 px-4 text-right font-mono font-semibold">${t.value ? money(t.value) : '—'}</td><td class="py-2.5 px-4 text-right font-mono ${stake == null ? 'fx-muted' : stake >= 0 ? 'fx-up' : 'fx-down'}">${stake == null ? (before === 0 ? 'New' : '—') : `${stake >= 0 ? '+' : ''}${stake.toFixed(stake > -10 && stake < 10 ? 1 : 0)}%`}</td><td class="py-2.5 px-4 text-right">${t.url ? `<a href="${esc(t.url)}" target="_blank" rel="noopener" class="fx-muted hover:text-emerald-500">SEC</a>` : ''}</td></tr>`;
         }).join('');
       }
 
