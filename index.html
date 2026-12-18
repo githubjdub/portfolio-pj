@@ -12,6 +12,11 @@
   <link rel="icon" type="image/png" sizes="512x512" href="icon.png" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
   <meta name="theme-color" content="#090e16" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Folio" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Folio — Personal Portfolio Analyzer</title>
   <script>
@@ -955,6 +960,24 @@
             <svg class="w-3.5 h-3.5 opacity-80" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
             Monte Carlo Lab
             <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">Exp</span>
+          </button>
+          <button data-tab="congress-insiders" type="button" class="tab-btn px-3.5 py-3 font-medium border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white flex items-center gap-1.5 transition-colors">
+            <svg class="w-3.5 h-3.5 opacity-80" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+            Signals
+          </button>
+          <button data-tab="ci-insiders" type="button" class="tab-btn px-3.5 py-3 font-medium border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white flex items-center gap-1.5 transition-colors">
+            <svg class="w-3.5 h-3.5 opacity-80" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+            Insider Trades
+            <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-sky-500/15 text-sky-600 dark:text-sky-300">Form 4</span>
+          </button>
+          <button data-tab="ci-congress" type="button" class="tab-btn px-3.5 py-3 font-medium border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white flex items-center gap-1.5 transition-colors">
+            <svg class="w-3.5 h-3.5 opacity-80" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 21h18M5 21V10m4 11V10m6 11V10m4 11V10M2 10l10-6 10 6"/></svg>
+            Congress Trades
+          </button>
+          <button data-tab="ci-watch" type="button" class="tab-btn px-3.5 py-3 font-medium border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white flex items-center gap-1.5 transition-colors">
+            <svg class="w-3.5 h-3.5 opacity-80" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 00-4-5.7V5a2 2 0 10-4 0v.3A6 6 0 006 11v3.2c0 .5-.2 1-.6 1.4L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+            Alerts &amp; Watch
+            <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">Pro</span>
           </button>
           <button data-tab="watchlist" type="button" class="tab-btn px-3.5 py-3 font-medium border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white flex items-center gap-1.5 transition-colors">
             <svg class="w-3.5 h-3.5 opacity-80" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
@@ -1976,7 +1999,7 @@
     <section id="panel-tax-estimator" class="tab-panel hidden space-y-4">
       <div class="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <div class="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">2026 federal return &middot; filed in 2027</div>
+          <div class="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">2026 federal &amp; state return &middot; filed in 2027</div>
           <h2 class="text-2xl font-bold text-slate-900 dark:text-white mt-0.5">Tax return estimate</h2>
           <p class="text-xs text-slate-500 dark:text-slate-400">Answer a few plain questions and see your refund or amount owed update as you go. Your Folio trades and dividends are filled in for you.</p>
         </div>
@@ -2000,7 +2023,7 @@
         </div>
         <aside id="tx-summary" class="fx-card p-5 text-xs space-y-3 lg:sticky lg:top-28"></aside>
       </div>
-      <p class="text-[11px] fx-muted">An estimate for planning, not a tax return and not tax advice. Uses 2026 IRS figures, including the 2025 tax law changes (senior, tips, overtime and car loan deductions, the higher SALT cap and $2,200 child credit). Leaves out the alternative minimum tax, the earned income credit, the qualified business income deduction and education credits. Saved in this browser only.</p>
+      <p class="text-[11px] fx-muted">An estimate for planning, not a tax return and not tax advice. Uses 2026 IRS figures, including the 2025 tax law changes (senior, tips, overtime and car loan deductions, the higher SALT cap and $2,200 child credit). Leaves out the alternative minimum tax, the earned income credit, the qualified business income deduction and education credits. State estimates follow each state’s 2026 rules as modeled by <a href="https://github.com/PolicyEngine/policyengine-us" target="_blank" rel="noopener" class="underline hover:text-emerald-600">PolicyEngine</a> from state tax forms and law; city and county income taxes aren’t included. Saved with your account when you’re signed in.</p>
     </section>
 
     <!-- =========================================================================
@@ -2952,11 +2975,124 @@
       <div id="member-body" class="max-w-3xl mx-auto pt-2 sm:pt-6 space-y-4"></div>
     </section>
 
+    <!-- ===== Congress & Insiders ===== -->
+    <section id="panel-congress-insiders" class="tab-panel hidden space-y-4">
+      <div class="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 class="text-xl font-bold text-slate-900 dark:text-white">Congress &amp; Insider Signals</h2>
+          <p class="text-xs fx-muted mt-0.5 max-w-2xl">Who is buying and selling, from official filings: company insiders (SEC Form 4, filed within 2 business days) and members of Congress (STOCK Act reports, filed up to 45 days after the trade).</p>
+        </div>
+        <div class="flex items-center gap-2 text-xs">
+          <span class="fx-muted">Window</span>
+          <div id="ci-days" class="fx-seg"><button type="button" data-v="30">30D</button><button type="button" data-v="90" aria-pressed="true">90D</button><button type="button" data-v="180">180D</button><button type="button" data-v="365">1Y</button></div>
+        </div>
+      </div>
+      <div id="ci-status" class="text-[11px] fx-muted"></div>
+      <div id="ci-kpis" class="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs"></div>
+      <div id="ci-holdings" class="fx-card p-4 sm:p-5 text-xs"></div>
+      <div id="ci-detail" class="hidden fx-card p-4 sm:p-5 text-xs"></div>
+      <div class="fx-card p-4 sm:p-5 text-xs space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div><h3 class="text-sm font-semibold text-slate-900 dark:text-white">Strongest activity</h3><p class="fx-muted mt-0.5">Ranked by the activity score below. Click a stock to see every trade and how the price moved since.</p></div>
+          <div id="ci-sig-filter" class="fx-seg"><button type="button" data-v="all" aria-pressed="true">All</button><button type="button" data-v="buying">Net buying</button><button type="button" data-v="selling">Net selling</button><button type="button" data-v="cluster">Cluster buys</button><button type="button" data-v="congress">Congress</button></div>
+        </div>
+        <div class="overflow-x-auto"><table class="w-full text-left"><thead class="text-[10px] uppercase tracking-wider fx-muted"><tr><th class="py-2 pr-3">Stock</th><th class="py-2 px-3">Score</th><th class="py-2 px-3">Insiders</th><th class="py-2 px-3">Congress</th><th class="py-2 px-3">Why</th><th class="py-2 pl-3 text-right">Last trade</th></tr></thead><tbody id="ci-sig-body" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody></table></div>
+      </div>
+      <details class="fx-card p-4 sm:p-5 text-xs">
+        <summary class="cursor-pointer text-sm font-semibold text-slate-900 dark:text-white">How to read these signals</summary>
+        <div class="mt-3 space-y-2 fx-muted leading-relaxed max-w-3xl">
+          <p><strong class="text-slate-700 dark:text-slate-200">Insider buys matter more than sells.</strong> Executives sell for many reasons (taxes, a house, diversifying). They buy with their own cash on the open market for one main reason: they expect the stock to rise. Research on Form 4 filings has found open-market purchases, especially by CEOs and CFOs and by several insiders at once ("cluster buys"), have historically been followed by above-market returns on average. Sales show much weaker results.</p>
+          <p><strong class="text-slate-700 dark:text-slate-200">Pre-planned sales (Rule 10b5-1) carry little information.</strong> They were scheduled months ahead, so Folio marks them and gives them less weight.</p>
+          <p><strong class="text-slate-700 dark:text-slate-200">Congress trades arrive late.</strong> Members report within 45 days, and only in dollar ranges (for example $1,001 to $15,000), so a trade may be weeks old by the time you see it. Studies of congressional trading show mixed results overall; trades by several members, from both parties, or in industries a member's committee oversees deserve the closest look.</p>
+          <p><strong class="text-slate-700 dark:text-slate-200">The activity score</strong> runs from -100 to +100. It adds points for distinct insider buyers, cluster buys, C-suite buyers, large purchases, Congress buyers and buying from both parties, and subtracts points for discretionary insider selling and Congress selling. Every factor is listed in the "Why" column.</p>
+          <p class="text-[11px]">This is information, not investment advice. Past patterns don't guarantee future results.</p>
+        </div>
+      </details>
+    </section>
+
+    <section id="panel-ci-insiders" class="tab-panel hidden space-y-4">
+      <div class="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 class="text-xl font-bold text-slate-900 dark:text-white">Insider Trades</h2>
+          <p class="text-xs fx-muted mt-0.5">Directors, officers and 10% owners trading their own company's stock, from SEC Form 4 filings.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <div id="ci-ins-type" class="fx-seg"><button type="button" data-v="P" aria-pressed="true">Buys</button><button type="button" data-v="S">Sells</button><button type="button" data-v="PS">Both</button><button type="button" data-v="all">All filings</button></div>
+        </div>
+      </div>
+      <div class="fx-card p-3 flex flex-wrap items-center gap-2 text-xs">
+        <input id="ci-ins-ticker" type="text" maxlength="12" placeholder="Ticker, e.g. NVDA" class="fx-input !w-36 uppercase" aria-label="Filter by ticker">
+        <select id="ci-ins-min" class="fx-input !w-auto" aria-label="Minimum value"><option value="0">Any size</option><option value="25000">$25K+</option><option value="100000">$100K+</option><option value="1000000">$1M+</option><option value="10000000">$10M+</option></select>
+        <select id="ci-ins-sort" class="fx-input !w-auto" aria-label="Sort"><option value="filed">Newest filed</option><option value="value">Largest value</option></select>
+        <label class="fx-chip cursor-pointer"><input id="ci-ins-csuite" type="checkbox" class="accent-emerald-600"> C-suite only</label>
+        <label class="fx-chip cursor-pointer"><input id="ci-ins-mine" type="checkbox" class="accent-emerald-600"> My holdings</label>
+        <label class="fx-chip cursor-pointer"><input id="ci-ins-noplan" type="checkbox" class="accent-emerald-600"> Hide 10b5-1 plans</label>
+      </div>
+      <div class="fx-card p-0 overflow-x-auto text-xs"><table class="w-full text-left"><thead class="text-[10px] uppercase tracking-wider fx-muted bg-slate-50/70 dark:bg-folio-darkSurface/60"><tr><th class="py-2.5 px-4">Filed</th><th class="py-2.5 px-4">Stock</th><th class="py-2.5 px-4">Insider</th><th class="py-2.5 px-4">Trade</th><th class="py-2.5 px-4 text-right">Shares</th><th class="py-2.5 px-4 text-right">Price</th><th class="py-2.5 px-4 text-right">Value</th><th class="py-2.5 px-4 text-right">Stake change</th><th class="py-2.5 px-4"></th></tr></thead><tbody id="ci-ins-body" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody></table></div>
+      <div class="flex justify-center"><button id="ci-ins-more" type="button" class="fx-chip hidden">Load more</button></div>
+    </section>
+
+    <section id="panel-ci-congress" class="tab-panel hidden space-y-4">
+      <div class="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 class="text-xl font-bold text-slate-900 dark:text-white">Congress Trades</h2>
+          <p class="text-xs fx-muted mt-0.5">Stock trades members of the House and Senate (and their spouses and children) reported under the STOCK Act.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <div id="ci-con-type" class="fx-seg"><button type="button" data-v="all" aria-pressed="true">All</button><button type="button" data-v="purchase">Buys</button><button type="button" data-v="sale">Sells</button></div>
+          <div id="ci-con-chamber" class="fx-seg"><button type="button" data-v="all" aria-pressed="true">Both</button><button type="button" data-v="house">House</button><button type="button" data-v="senate">Senate</button></div>
+        </div>
+      </div>
+      <div id="ci-member" class="hidden fx-card p-4 sm:p-5 text-xs"></div>
+      <div class="grid grid-cols-1 xl:grid-cols-5 gap-4">
+        <div class="xl:col-span-3 space-y-3">
+          <div class="fx-card p-3 flex flex-wrap items-center gap-2 text-xs">
+            <input id="ci-con-ticker" type="text" maxlength="12" placeholder="Ticker" class="fx-input !w-28 uppercase" aria-label="Filter by ticker">
+            <select id="ci-con-party" class="fx-input !w-auto" aria-label="Party"><option value="">Any party</option><option value="Democrat">Democrats</option><option value="Republican">Republicans</option><option value="Independent">Independents</option></select>
+            <label class="fx-chip cursor-pointer"><input id="ci-con-mine" type="checkbox" class="accent-emerald-600"> My holdings</label>
+            <button id="ci-con-clear" type="button" class="fx-chip hidden">Clear member</button>
+          </div>
+          <div class="fx-card p-0 overflow-x-auto text-xs"><table class="w-full text-left"><thead class="text-[10px] uppercase tracking-wider fx-muted bg-slate-50/70 dark:bg-folio-darkSurface/60"><tr><th class="py-2.5 px-4">Disclosed</th><th class="py-2.5 px-4">Member</th><th class="py-2.5 px-4">Stock</th><th class="py-2.5 px-4">Trade</th><th class="py-2.5 px-4">Amount</th><th class="py-2.5 px-4 text-right">Reported after</th><th class="py-2.5 px-4"></th></tr></thead><tbody id="ci-con-body" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody></table></div>
+          <div class="flex justify-center"><button id="ci-con-more" type="button" class="fx-chip hidden">Load more</button></div>
+        </div>
+        <div class="xl:col-span-2 fx-card p-4 text-xs space-y-3 self-start">
+          <div class="flex items-center justify-between gap-2"><h3 class="text-sm font-semibold text-slate-900 dark:text-white">Most active traders</h3><span class="fx-muted">Last 12 months</span></div>
+          <div class="overflow-x-auto"><table class="w-full text-left"><thead class="text-[10px] uppercase tracking-wider fx-muted"><tr><th class="py-2 pr-2">Member</th><th class="py-2 px-2 text-right">Trades</th><th class="py-2 px-2 text-right">Est. volume</th><th class="py-2 pl-2 text-right" title="Average days between trade and report">Avg lag</th></tr></thead><tbody id="ci-traders" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody></table></div>
+          <p class="text-[11px] fx-muted">Volume uses the midpoint of each reported range. Late = reported more than 45 days after the trade.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="panel-ci-watch" class="tab-panel hidden space-y-4">
+      <div>
+        <h2 class="text-xl font-bold text-slate-900 dark:text-white">Alerts &amp; Watch</h2>
+        <p class="text-xs fx-muted mt-0.5">Pick stocks and members of Congress to follow. With Pro, you get an alert in Folio (and on your phone, if you turn it on) as soon as a new filing shows a trade.</p>
+      </div>
+      <div id="ci-watch-gate" class="text-xs"></div>
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="fx-card p-4 sm:p-5 text-xs space-y-3">
+          <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Add to your watch list</h3>
+          <div class="relative"><input id="ci-w-ticker" type="text" placeholder="Search a stock" autocomplete="off" class="fx-input" aria-label="Stock to watch"><div id="ci-w-dropdown" class="hidden absolute z-30 mt-1 w-full fx-card shadow-xl max-h-64 overflow-y-auto"></div></div>
+          <div class="flex flex-wrap gap-2"><button id="ci-w-holdings" type="button" class="fx-chip">Add all my holdings</button><button id="ci-w-watchlist" type="button" class="fx-chip">Add my Markets watchlist</button></div>
+          <div class="relative"><input id="ci-w-member" type="text" placeholder="Search a member of Congress" autocomplete="off" class="fx-input" aria-label="Member of Congress to watch"><div id="ci-w-mdrop" class="hidden absolute z-30 mt-1 w-full fx-card shadow-xl max-h-64 overflow-y-auto"></div></div>
+        </div>
+        <div id="ci-push" class="fx-card p-4 sm:p-5 text-xs space-y-3"></div>
+      </div>
+      <div class="fx-card p-4 sm:p-5 text-xs space-y-3">
+        <div class="flex items-center justify-between gap-2"><h3 class="text-sm font-semibold text-slate-900 dark:text-white">Watching</h3><span id="ci-w-count" class="fx-muted"></span></div>
+        <div id="ci-w-list" class="space-y-2"></div>
+      </div>
+      <div class="fx-card p-4 sm:p-5 text-xs space-y-3">
+        <div class="flex items-center justify-between gap-2"><h3 class="text-sm font-semibold text-slate-900 dark:text-white">Recent trade alerts</h3><button type="button" class="fx-chip" onclick="window.switchTab('alerts')">Open Alerts</button></div>
+        <div id="ci-w-alerts" class="space-y-2"></div>
+      </div>
+    </section>
+
     <section id="panel-alerts" class="tab-panel account-page hidden space-y-4">
       <div class="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 class="text-xl font-bold tracking-tight text-slate-900 dark:text-white">Alerts</h1>
-          <p class="text-sm fx-muted mt-1">Watchlist price targets, dividends, tax-loss candidates and sync events.</p>
+          <p class="text-sm fx-muted mt-1">Insider and Congress trades you watch, watchlist price targets, dividends, tax-loss candidates and sync events.</p>
         </div>
         <button id="btn-mark-all-read" type="button" class="fx-chip">Mark all read</button>
       </div>
@@ -5180,6 +5316,8 @@
     let accountActivity = []; // admin changes to the signed-in account, from my_account_activity()
     function computeNotifications(pData) {
       const alerts = [];
+      // Congress & insider trade alerts from the filing job (Pro). folioCI loads later in the page.
+      if (window.folioCI) alerts.push(...window.folioCI.notifications());
       // Free Pro: when it ends and how to keep it
       // promoInfo lives with the account code; the engine tests load this part on its own.
       const promo = typeof promoInfo === 'function' ? promoInfo() : {};
@@ -7023,6 +7161,208 @@
       capLossLimit: { mfs: 1500, other: 3000 },
       studentLoanCap: 2500
     };
+    // --- STATE INCOME TAX, 2026 ---
+    // Each state's 2026 rules as PolicyEngine US models them (open source; every value cites the state's own tax forms
+    // and statutes, inflation-adjusted where the state indexes). Brackets are [rate %, start of bracket]; tables are
+    // [from, amount]. Local income taxes (cities, counties, school districts) are not included.
+    const STATE_TAX_2026 = {
+      AK: {"none":true},
+      AL: {"b":{"s":[[2,0],[4,500],[5,3000]],"m":[[2,0],[4,1000],[5,6000]],"h":[[2,0],[4,500],[5,3000]]},"sd":{"s":3000,"m":8500,"h":5200},"sdMin":{"s":2500,"m":5000,"h":2500},"sdPhase":{"start":{"s":25500,"m":25500,"h":25500},"step":{"s":500,"m":500,"h":500},"cut":{"s":25,"m":175,"h":135}},"pex":{"s":1500,"m":3000,"h":3000},"depTable":[[0,1000],[50000,500],[100000,300]],"fedTaxDed":true},
+      AR: {"b":{"s":[[0,0],[2,5800],[3,11500],[3.4,16500],[3.7,27200]]},"sd":{"s":2520,"m":5050,"h":2520},"pcr":29,"split":true,"arHigh":{"thr":97500,"b":[[2,0],[3.7,4800]],"adj":[[97500,290],[97600,280],[97700,270],[97800,260],[98000,250],[98100,240],[98200,230],[98300,220],[98400,210],[98500,200],[98600,190],[98700,180],[98800,170],[98900,160],[99000,150],[99100,140],[99200,130],[99300,120],[99400,110],[99500,100],[99600,90],[99700,80],[99800,70],[99900,60],[100000,50],[100100,40],[100200,30],[100300,20],[100400,10],[100500,0]]},"dcr":29},
+      AZ: {"b":{"s":[[2.5,0]],"m":[[2.5,0]],"h":[[2.5,0]]},"sd":{"s":16100,"m":32200,"h":24150},"depCreditByAge":[[0,125],[17,25]],"depCreditPhase":{"start":{"s":200000,"m":400000,"h":200000},"inc":1000,"pct":0.05}},
+      CA: {"b":{"s":[[1,0],[2,11456],[4,27157],[6,42861],[8,59498],[9.3,75197],[10.3,384109],[11.3,460927],[12.3,768213]],"m":[[1,0],[2,22912],[4,54314],[6,85722],[8,118996],[9.3,150394],[10.3,768218],[11.3,921854],[12.3,1536426]],"h":[[1,0],[2,22927],[4,54316],[6,70018],[8,86654],[9.3,102356],[10.3,522385],[11.3,626864],[12.3,1044771]]},"sd":{"s":5900,"m":11800,"h":11800},"pcr":158,"dcr":491,"sur":[1,1000000],"note":"Includes the 1% surcharge on income over $1 million.","crPhase":{"start":{"s":260721.827044,"m":521448.822977,"h":391088.426343},"inc":{"s":2500,"m":2500,"h":2500},"amt":6}},
+      CO: {"base":"fti","b":{"s":[[4.4,0]]},"fedDedAddback":{"agi":300000,"keep":{"s":1000,"m":2000,"h":1000}}},
+      CT: {"b":{"s":[[2,0],[4.5,10000],[5.5,50000],[6,100000],[6.5,200000],[6.9,250000],[6.99,500000]],"m":[[2,0],[4.5,20000],[5.5,100000],[6,200000],[6.5,400000],[6.9,500000],[6.99,1000000]],"h":[[2,0],[4.5,16000],[5.5,80000],[6,160000],[6.5,320000],[6.9,400000],[6.99,800000]]},"pex":{"s":15000,"m":24000,"h":19000},"pexPhase":{"start":{"s":30000,"m":48000,"h":38000},"step":1000,"cut":1000},"steps":[{"start":{"s":56500,"m":100500,"h":78500},"inc":{"s":5000,"m":5000,"h":4000},"amt":{"s":25,"m":50,"h":40},"max":{"s":250,"m":500,"h":400}},{"start":{"s":105000,"m":210000,"h":168000},"inc":{"s":5000,"m":10000,"h":8000},"amt":{"s":25,"m":50,"h":40},"max":{"s":250,"m":500,"h":400}},{"start":{"s":200000,"m":400000,"h":320000},"inc":{"s":5000,"m":10000,"h":8000},"amt":{"s":90,"m":180,"h":140},"max":{"s":2700,"m":5400,"h":4200}},{"start":{"s":500000,"m":1000000,"h":800000},"inc":{"s":5000,"m":10000,"h":8000},"amt":{"s":50,"m":100,"h":80},"max":{"s":450,"m":900,"h":720}}],"pcrRate":{"s":[[15000,0.75],[18800,0.7],[19300,0.65],[19800,0.6],[20300,0.55],[20800,0.5],[21300,0.45],[21800,0.4],[22300,0.35],[25000,0.3],[25500,0.25],[26000,0.2],[26500,0.15],[31300,0.14],[31800,0.13],[32300,0.12],[32800,0.11],[33300,0.1],[60000,0.09],[60500,0.08],[61000,0.07],[61500,0.06],[62000,0.05],[62500,0.04],[63000,0.03],[63500,0.02],[64000,0.01],[64500,0]],"m":[[24000,0.75],[30000,0.7],[30500,0.65],[31000,0.6],[31500,0.55],[32000,0.5],[32500,0.45],[33000,0.4],[33500,0.35],[40000,0.3],[40500,0.25],[41000,0.2],[41500,0.15],[50000,0.14],[50500,0.13],[51000,0.12],[51500,0.11],[52000,0.1],[96000,0.09],[96500,0.08],[97000,0.07],[97500,0.06],[98000,0.05],[98500,0.04],[99000,0.03],[99500,0.02],[100000,0.01],[100500,0]],"h":[[19000,0.75],[24000,0.7],[24500,0.65],[25000,0.6],[25500,0.55],[26000,0.5],[26500,0.45],[27000,0.4],[27500,0.35],[34000,0.3],[34500,0.25],[35000,0.2],[35500,0.15],[44000,0.14],[44500,0.13],[45000,0.12],[45500,0.11],[46000,0.1],[74000,0.09],[74500,0.08],[75000,0.07],[75500,0.06],[76000,0.05],[76500,0.04],[77000,0.03],[77500,0.02],[78000,0.01],[78500,0]]}},
+      DC: {"b":{"s":[[4,0],[6,10000],[6.5,40000],[8.5,60000],[9.25,250000],[9.75,500000],[10.75,1000000]]},"sd":{"s":15300,"m":30650,"h":23000},"split":true},
+      DE: {"b":{"s":[[0,0],[2.2,2000],[3.9,5000],[4.8,10000],[5.2,20000],[5.55,25000],[6.6,60000]]},"sd":{"s":3250,"m":6500,"h":3250},"pcr":110,"dcr":110,"split":true},
+      FL: {"none":true},
+      GA: {"b":{"s":[[4.99,0]]},"sd":{"s":15000,"m":30000,"h":15000},"dex":5000},
+      HI: {"b":{"s":[[1.4,0],[3.2,9600],[5.5,14400],[6.4,19200],[6.8,24000],[7.2,36000],[7.6,48000],[7.9,125000],[8.25,175000],[9,225000],[10,275000],[11,325000]],"m":[[1.4,0],[3.2,19200],[5.5,28800],[6.4,38400],[6.8,48000],[7.2,72000],[7.6,96000],[7.9,250000],[8.25,350000],[9,450000],[10,550000],[11,650000]],"h":[[1.4,0],[3.2,14400],[5.5,21600],[6.4,28800],[6.8,36000],[7.2,54000],[7.6,72000],[7.9,187500],[8.25,262500],[9,337500],[10,412500],[11,487500]]},"sd":{"s":8000,"m":16000,"h":12000},"pex1":1144,"dex":1144},
+      IA: {"base":"fti","b":{"s":[[3.8,0]],"m":[[3.8,0]]},"pcr":40,"dcr":40,"split":true},
+      ID: {"b":{"s":[[0,0],[5.3,4922.74211]],"m":[[0,0],[5.3,9845.484221]],"h":[[0,0],[5.3,9845.484221]]},"sd":"fed"},
+      IL: {"b":{"s":[[4.95,0]]},"pex1":2925,"dex":2925,"exLimit":{"s":250000,"m":500000,"h":250000}},
+      IN: {"b":{"s":[[2.95,0]]},"pex1":1000,"dex":2500,"note":"Indiana counties add their own income tax (about 1–3%), which isn’t included here."},
+      KS: {"b":{"s":[[5.2,0],[5.58,23000]],"m":[[5.2,0],[5.58,46000]]},"sd":{"s":3605,"m":8240,"h":6180},"pexStatus":{"s":9160,"m":18320,"h":9160},"dex":2320,"hohExtra":2320},
+      KY: {"b":{"s":[[3.5,0]]},"sd":{"s":3360,"m":3360,"h":3360},"note":"Kentucky cities and counties add occupational taxes, which aren’t included here.","split":true},
+      LA: {"b":{"s":[[3,0]]},"sd":{"s":12838,"m":25676,"h":25676}},
+      MA: {"b":{"s":[[5,0],[9,1107750]]},"pexStatus":{"s":4400,"m":8800,"h":6800},"dex":1000,"ficaDed":2000},
+      MD: {"b":{"s":[[2,0],[3,1000],[4,2000],[4.75,3000],[5,100000],[5.25,125000],[5.5,150000],[5.75,250000],[6.25,500000],[6.5,1000000]],"m":[[2,0],[3,1000],[4,2000],[4.75,3000],[5,150000],[5.25,175000],[5.5,225000],[5.75,300000],[6.25,600000],[6.5,1200000]],"h":[[2,0],[3,1000],[4,2000],[4.75,3000],[5,150000],[5.25,175000],[5.5,225000],[5.75,300000],[6.25,600000],[6.5,1200000]]},"sd":{"s":3400,"m":6850,"h":6850},"pexTable":{"s":[[0,3200],[100000,1600],[125000,800],[150000,0]],"m":[[0,3200],[150000,1600],[175000,800],[200000,0]],"h":[[0,3200],[150000,1600],[175000,800],[200000,0]]},"note":"Maryland counties add their own income tax (about 2.25–3.3%), which isn’t included here.","twoIncome":1200,"dexFromTable":true},
+      ME: {"b":{"s":[[5.8,0],[6.75,27400],[7.15,64850]],"m":[[5.8,0],[6.75,54850],[7.15,129750]],"h":[[5.8,0],[6.75,41100],[7.15,97300]]},"sd":{"s":15700,"m":31400,"h":23550},"pex1":5250,"dcr":310,"sdPhaseLinear":{"start":{"s":102250,"m":204550,"h":153400},"width":{"s":75000,"m":150000,"h":112500}},"pexPhaseLinear":{"start":{"s":341000,"m":409150,"h":375050},"width":{"s":125000,"m":125000,"h":125000}},"dcrPhase":{"start":{"s":102322.63792,"m":153483.956881,"h":127903.297401},"inc":500,"amt":20},"sur":[2,{"s":1000000,"m":1500000,"h":1500000}]},
+      MI: {"b":{"s":[[4.25,0]]},"pex1":5900,"dex":5900,"note":"Some Michigan cities (such as Detroit) add a city income tax, which isn’t included here."},
+      MN: {"b":{"s":[[5.35,0],[6.8,33310],[7.85,109430],[9.85,203150]],"m":[[5.35,0],[6.8,48700],[7.85,193480],[9.85,337930]],"h":[[5.35,0],[6.8,41010],[7.85,164800],[9.85,270060]]},"sd":{"s":15300,"m":30600,"h":23000},"dex":5300,"mnSd":{"low":{"s":244400,"m":244400,"h":244400},"high":{"s":337800,"m":337800,"h":337800},"lowRate":0.03,"highRate":0.1,"alt":1107750,"altRate":0.8},"exPhase":{"start":{"s":244500,"m":366700,"h":305600},"step":{"s":2500,"m":2500,"h":2500},"frac":0.02},"mpc":{"base":15300,"max":1894}},
+      MO: {"b":{"s":[[0,0],[2,1348],[2.5,2696],[3,4044],[3.5,5392],[4,6740],[4.5,8088],[4.7,9436]]},"sd":"fed","fedTaxDed":{"rate":[[0,0.35],[25001,0.25],[50001,0.15],[100001,0.05],[125001,0]],"cap":{"s":5000,"m":10000,"h":5000}},"columns":true},
+      MS: {"b":{"s":[[0,0],[4,10000]],"m":[[0,0],[4,20000]]},"sd":{"s":2300,"m":4600,"h":3400},"pexStatus":{"s":6000,"m":12000,"h":8000},"dex":1500},
+      MT: {"base":"fti","b":{"s":[[4.7,0],[5.65,47500]],"m":[[4.7,0],[5.65,95000]],"h":[[4.7,0],[5.65,71250]]},"split":true},
+      NC: {"b":{"s":[[3.99,0]]},"sd":{"s":12750,"m":25500,"h":19125},"childDed":{"s":[[-1000000000000000.0,3000],[20000,2500],[30000,2000],[40000,1500],[50000,1000],[60000,500],[70000,0]],"m":[[-1000000000000000.0,3000],[40000,2500],[60000,2000],[80000,1500],[100000,1000],[120000,500],[140000,0]],"h":[[-1000000000000000.0,3000],[30000,2500],[45000,2000],[60000,1500],[75000,1000],[90000,500],[105000,0]]}},
+      ND: {"base":"fti","b":{"s":[[0,0],[1.95,49575],[2.5,250400]],"m":[[0,0],[1.95,82800],[2.5,304850]],"h":[[0,0],[1.95,66400],[2.5,277600]]},"mpc":{"base":16100,"max":319}},
+      NE: {"b":{"s":[[2.46,0],[3.51,4130],[4.55,24760]],"m":[[2.46,0],[3.51,8250],[4.55,49530]],"h":[[2.46,0],[3.51,7700],[4.55,39620]]},"sd":{"s":8850,"m":17700,"h":12950},"pcr":176,"dcr":176},
+      NH: {"none":true},
+      NJ: {"b":{"s":[[1.4,0],[1.75,20000],[3.5,35000],[5.525,40000],[6.37,75000],[8.97,500000],[10.75,1000000]],"m":[[1.4,0],[1.75,20000],[2.45,50000],[3.5,70000],[5.525,80000],[6.37,150000],[8.97,500000],[10.75,1000000]],"h":[[1.4,0],[1.75,20000],[2.45,50000],[3.5,70000],[5.525,80000],[6.37,150000],[8.97,500000],[10.75,1000000]]},"pexStatus":{"s":1000,"m":2000,"h":1000},"dex":1500},
+      NM: {"b":{"s":[[1.5,0],[3.2,5500],[4.3,16500],[4.7,33500],[4.9,66500],[5.9,210000]],"m":[[1.5,0],[3.2,8000],[4.3,25000],[4.7,50000],[4.9,100000],[5.9,315000]],"h":[[1.5,0],[3.2,8000],[4.3,25000],[4.7,50000],[4.9,100000],[5.9,315000]]},"sd":"fed","certDeps":{"s":0,"m":4000,"h":4000},"lmiEx":{"max":2500,"limit":{"s":36667,"m":55000,"h":55000},"start":{"s":20000,"m":30000,"h":30000},"rate":{"s":0.15,"m":0.1,"h":0.1}}},
+      NV: {"none":true},
+      NY: {"b":{"s":[[3.9,0],[4.4,8500],[5.15,11700],[5.4,13900],[5.9,80650],[6.85,215400],[9.65,1077550],[10.3,5000000],[10.9,25000000]],"m":[[3.9,0],[4.4,17150],[5.15,23600],[5.4,27900],[5.9,161550],[6.85,323200],[9.65,2155350],[10.3,5000000],[10.9,25000000]],"h":[[3.9,0],[4.4,12800],[5.15,17650],[5.4,20900],[5.9,107650],[6.85,269300],[9.65,1616450],[10.3,5000000],[10.9,25000000]]},"sd":{"s":8000,"m":16050,"h":11200},"dex":1000,"note":"New York City and Yonkers add their own income tax, which isn’t included here.","nySup":{"base":{"s":[[0,0],[215400,567],[1077550,2614],[5000000,32786]],"m":[[0,0],[161550,333],[323200,1140],[2155350,4211],[5000000,64561]],"h":[[0,0],[269300,787],[1616450,3346],[5000000,48606]]},"inc":{"s":[[0,567],[215400,2047],[1077550,30172],[5000000,32500]],"m":[[0,333],[161550,807],[323200,3071],[2155350,60350],[5000000,32500]],"h":[[0,787],[269300,2559],[1616450,45260],[5000000,32500]]},"minAgi":107650,"len":50000}},
+      OH: {"b":{"s":[[1.2745,0],[2.75,26050]]},"zeroBelow":26050,"pexTableAll":[[0,2400],[40001,2150],[80001,1900],[500000,0]],"crPerExTable":[[0,20],[30000,0]],"note":"Many Ohio cities and school districts add their own income tax, which isn’t included here.","ohJoint":{"rate":[[0,0.2],[25000,0.15],[50000,0.1],[75000,0.05],[500000,0]],"cap":650,"min":500}},
+      OK: {"b":{"s":[[0,0],[2.5,3750],[3.5,4900],[4.5,7200]],"m":[[0,0],[2.5,7500],[3.5,9800],[4.5,14400]],"h":[[0,0],[2.5,7500],[3.5,9800],[4.5,14400]]},"sd":{"s":6350,"m":12700,"h":9350},"pex1":1000,"dex":1000,"okCtc":{"frac":0.05,"agi":100000}},
+      OR: {"b":{"s":[[4.75,0],[6.75,4550],[8.75,11400],[9.9,125000]],"m":[[4.75,0],[6.75,9100],[8.75,22800],[9.9,250000]],"h":[[4.75,0],[6.75,9100],[8.75,22800],[9.9,250000]]},"sd":{"s":2910,"m":5820,"h":4665},"pcr":263,"dcr":263,"crLimit":{"s":100000,"m":200000,"h":200000},"fedTaxSub":{"s":[[0,8750],[125000,7000],[130000,5250],[135000,3500],[140000,1750],[145000,0]],"m":[[0,8750],[250000,7000],[260000,5250],[270000,3500],[280000,1750],[290000,0]],"h":[[0,8750],[250000,7000],[260000,5250],[270000,3500],[280000,1750],[290000,0]]}},
+      PA: {"b":{"s":[[3.07,0]]},"note":"Most Pennsylvania towns and school districts add an earned income tax, which isn’t included here.","paForgive":{"base":6500,"dep":9500,"inc":250,"back":0.1}},
+      RI: {"b":{"s":[[3.75,0],[4.75,82050],[5.99,186450]]},"sd":{"s":11200,"m":22400,"h":16800},"pex1":5250,"dex":5250,"phaseAll":{"start":261000,"inc":7450,"pct":0.2}},
+      SC: {"b":{"s":[[1.99,0],[5.21,30000]]},"sd":{"s":15000,"m":30000,"h":22500},"sdPhaseLinear":{"start":{"s":40000,"m":80000,"h":60000},"width":{"s":55000,"m":110000,"h":82500}},"dex":5040,"twoEarner":{"rate":0.007,"cap":50000}},
+      SD: {"none":true},
+      TN: {"none":true},
+      TX: {"none":true},
+      UT: {"b":{"s":[[4.45,0]]},"utCredit":{"rate":0.06,"ex":2167,"start":{"s":18696,"m":37392,"h":28045},"cut":0.013}},
+      VA: {"b":{"s":[[2,0],[3,3000],[5,5000],[5.75,17000]]},"sd":{"s":8750,"m":17500,"h":8750},"pex1":930,"dex":930,"split":true},
+      VT: {"b":{"s":[[3.35,0],[6.6,50750],[7.6,122850],[8.75,256300]],"m":[[3.35,0],[6.6,84700],[7.6,204750],[8.75,312050]],"h":[[3.35,0],[6.6,68000],[7.6,175500],[8.75,284150]]},"sd":{"s":7850,"m":15700,"h":11800},"pex1":5400,"dex":5400},
+      WA: {"none":true,"note":"No tax on wages. Washington taxes long-term capital gains above a high threshold, which isn’t included here."},
+      WI: {"b":{"s":[[3.5,0],[4.4,15110],[5.3,51950],[7.65,332720]],"m":[[3.5,0],[4.4,20150],[5.3,69260],[7.65,443630]],"h":[[3.5,0],[4.4,15110],[5.3,51950],[7.65,332720]]},"pex1":700,"dex":700,"wiSd":{"max":{"s":13960,"m":25840,"h":18030},"phase":{"s":[[0,0],[20120,0.12]],"m":[[0,0],[29040,0.19778]],"h":[[0,0],[20120,0.22515],[58827,0.12]]}},"mcc":{"rate":0.03,"max":480}},
+      WV: {"b":{"s":[[2.11,0],[2.81,10000],[3.16,25000],[4.22,40000],[4.58,60000]],"m":[[2.11,0],[2.81,10000],[3.16,25000],[4.22,40000],[4.58,60000]],"h":[[2.11,0],[2.81,10000],[3.16,25000],[4.22,40000],[4.58,60000]]},"pex1":2000,"dex":2000},
+      WY: {"none":true}
+    };
+    // State income tax for 2026. x: { status: 'single'|'mfj'|'mfs'|'hoh', agi, fti (federal taxable income), fedTax (federal
+    // income tax after credits), fedStd (federal standard deduction), fedCtc (federal child tax credit), kids (under 17), otherDeps, earn1/earn2 (each spouse's
+    // earnings), inc2 (spouse's share of AGI) }. Returns { tax, taxable, top (top bracket %), none } or null for an unknown state.
+    function stateIncomeTax(code, x) {
+      const S = STATE_TAX_2026[code];
+      if (!S) return null;
+      if (S.none) return { tax: 0, taxable: 0, top: 0, none: true };
+      const one = stateTaxOnce(S, x);
+      // Some states let a married couple file separately on one return and pay the lower total.
+      if (S.split && x.status === 'mfj') {
+        const inc2 = Math.max(0, Math.min(x.agi, x.inc2 || 0)), inc1 = Math.max(0, x.agi - inc2);
+        const deps = { kids: x.kids, otherDeps: x.otherDeps }, none = { kids: 0, otherDeps: 0 };
+        const half = (agi, d, earn) => stateTaxOnce(S, { ...x, ...d, status: 'single', agi, fti: Math.max(0, agi - x.fedStd / 2), fedTax: x.agi ? x.fedTax * agi / x.agi : 0, fedStd: x.fedStd / 2, earn1: earn, earn2: 0 });
+        const a = half(inc1, inc1 >= inc2 ? deps : none, x.earn1), b = half(inc2, inc1 >= inc2 ? none : deps, x.earn2);
+        if (a.tax + b.tax < one.tax) return { ...one, tax: a.tax + b.tax, taxable: a.taxable + b.taxable, split: true };
+      }
+      return one;
+    }
+
+    function stateTaxOnce(S, x) {
+      const k = x.status === 'mfj' ? 'm' : x.status === 'hoh' ? 'h' : 's';
+      const pick = (o) => o == null ? 0 : typeof o === 'object' ? (o[k] ?? o.s ?? 0) : o;
+      // Step tables are [[from, amount], ...]: the last row whose start is below the value applies.
+      const table = (rows, v) => { let amt = rows.length ? rows[0][1] : 0; for (const [from, a] of rows) if (v > from || (from <= 0 && v >= from)) amt = a; return amt; };
+      const ceilSteps = (over, inc) => over > 0 ? Math.ceil(over / inc) : 0;
+      const linear = (p, v) => Math.min(1, Math.max(0, (v - pick(p.start)) / pick(p.width)));
+      const kids = Math.max(0, Math.floor(x.kids || 0)), deps = kids + Math.max(0, Math.floor(x.otherDeps || 0));
+      const people = k === 'm' ? 2 : 1;
+      const agi = Math.max(0, x.agi || 0), fedTax = Math.max(0, x.fedTax || 0);
+      const earn1 = Math.max(0, x.earn1 || 0), earn2 = Math.max(0, x.earn2 || 0), lowerEarn = k === 'm' ? Math.min(earn1, earn2) : 0;
+      const sched = S.b[k] || S.b.s;
+
+      // Standard deduction
+      let sd = S.sd === 'fed' ? (x.fedStd || 0) : pick(S.sd);
+      if (S.sdPhase) { // Alabama: steps down as income rises
+        const over = agi - pick(S.sdPhase.start);
+        if (over > 0) sd = Math.max(pick(S.sdMin), sd - Math.ceil(over / pick(S.sdPhase.step)) * pick(S.sdPhase.cut));
+      }
+      if (S.sdPhaseLinear) sd *= 1 - linear(S.sdPhaseLinear, agi);
+      if (S.mnSd) { // Minnesota
+        const m = S.mnSd, low = pick(m.low), high = pick(m.high);
+        let cut = m.lowRate * Math.min(Math.max(0, agi - low), high - low) + m.highRate * Math.max(0, agi - high);
+        if (agi > m.alt) cut = Math.min(cut, m.altRate * sd);
+        sd = Math.max(0, sd - cut);
+      }
+      if (S.wiSd) { // Wisconsin: a sliding deduction
+        const rows = S.wiSd.phase[k] || S.wiSd.phase.s;
+        let cut = 0;
+        rows.forEach(([from, rate], i) => { const to = i + 1 < rows.length ? rows[i + 1][0] : Infinity; if (agi > from) cut += (Math.min(agi, to) - from) * rate; });
+        sd = Math.max(0, pick(S.wiSd.max) - cut);
+      }
+
+      // Exemptions
+      let pex = 0, dex = 0;
+      if (S.pex) pex += pick(S.pex);
+      if (S.pexStatus) pex += pick(S.pexStatus);
+      if (S.pex1) pex += S.pex1 * people;
+      if (S.pexTable) pex += table(S.pexTable[k] || S.pexTable.s, agi) * people;
+      if (S.pexTableAll) pex += table(S.pexTableAll, agi) * people;
+      if (S.pexPhase) pex = Math.max(0, pex - ceilSteps(agi - pick(S.pexPhase.start), S.pexPhase.step) * S.pexPhase.cut);
+      if (S.pexPhaseLinear) pex *= 1 - linear(S.pexPhaseLinear, agi);
+      if (S.dex) dex += S.dex * deps;
+      if (S.depTable) dex += table(S.depTable, agi) * deps;
+      if (S.dexFromTable) dex += table(S.pexTable[k] || S.pexTable.s, agi) * deps;
+      if (S.pexTableAll) dex += table(S.pexTableAll, agi) * deps;
+      if (S.exPhase) dex *= Math.max(0, 1 - S.exPhase.frac * ceilSteps(agi - pick(S.exPhase.start), pick(S.exPhase.step)));
+      if (S.hohExtra && k === 'h') pex += S.hohExtra;
+      if (S.lmiEx && agi <= pick(S.lmiEx.limit)) dex += Math.max(0, S.lmiEx.max - pick(S.lmiEx.rate) * Math.max(0, agi - pick(S.lmiEx.start))) * (people + deps);
+      let ex = pex + dex;
+      if (S.exLimit && agi > pick(S.exLimit)) ex = 0;
+      if (S.phaseAll) { // Rhode Island: deduction and exemptions shrink together
+        const keep = Math.max(0, 1 - S.phaseAll.pct * ceilSteps(agi - S.phaseAll.start, S.phaseAll.inc));
+        sd *= keep; ex *= keep;
+      }
+
+      // Other subtractions
+      let sub = 0;
+      if (S.fedTaxDed === true) sub += fedTax;
+      else if (S.fedTaxDed) sub += Math.min(pick(S.fedTaxDed.cap), table(S.fedTaxDed.rate, agi) * fedTax);
+      if (S.fedTaxSub) sub += Math.min(fedTax, table(S.fedTaxSub[k] || S.fedTaxSub.s, agi));
+      if (S.childDed) sub += table(S.childDed[k] || S.childDed.s, agi) * kids;
+      if (S.certDeps && deps > 1) sub += pick(S.certDeps) * (deps - 1);
+      if (S.ficaDed) sub += Math.min(S.ficaDed, 0.0765 * earn1) + (k === 'm' ? Math.min(S.ficaDed, 0.0765 * earn2) : 0);
+      if (S.twoIncome && k === 'm') sub += Math.min(S.twoIncome, lowerEarn);
+
+      let base = agi;
+      if (S.base === 'fti') {
+        base = Math.max(0, x.fti || 0);
+        if (S.fedDedAddback && agi > S.fedDedAddback.agi) base += Math.max(0, (x.fedStd || 0) - pick(S.fedDedAddback.keep));
+      }
+      const taxable = Math.max(0, base - sd - ex - sub);
+
+      // Tax through the brackets
+      const brackets = (rows, v) => { let t = 0; rows.forEach(([rate, from], i) => { const to = i + 1 < rows.length ? rows[i + 1][1] : Infinity; if (v > from) t += (Math.min(v, to) - from) * rate / 100; }); return t; };
+      let tax = brackets(sched, taxable);
+      if (S.columns && k === 'm' && agi > 0) { // each spouse's share runs through the full table
+        const share = Math.min(1, Math.max(0, (x.inc2 || 0) / agi));
+        tax = brackets(sched, taxable * (1 - share)) + brackets(sched, taxable * share);
+      }
+      if (S.arHigh && taxable > S.arHigh.thr) tax = brackets(S.arHigh.b, taxable) - table(S.arHigh.adj.map(([t, a]) => [t - 0.5, a]), taxable);
+      if (S.zeroBelow && taxable <= S.zeroBelow) tax = 0;
+      if (S.sur && taxable > pick(S.sur[1])) tax += (taxable - pick(S.sur[1])) * S.sur[0] / 100;
+      if (S.nySup) { // New York takes back the lower brackets' benefit at high income
+        const n = S.nySup, top = sched[sched.length - 1];
+        if (agi > top[1]) tax = taxable * top[0] / 100;
+        else if (agi > n.minAgi) {
+          const start = sched.reduce((s, [, from]) => taxable > from ? from : s, 0);
+          tax += table(n.base[k] || n.base.s, taxable) + Math.min(1, Math.max(0, agi - Math.max(start, n.minAgi)) / n.len) * table(n.inc[k] || n.inc.s, taxable);
+        }
+      }
+      if (S.steps) S.steps.forEach(p => { tax += Math.min(pick(p.max), ceilSteps(agi - pick(p.start), pick(p.inc)) * pick(p.amt)); });
+      if (S.pcrRate) tax *= 1 - table(S.pcrRate[k] || S.pcrRate.s, agi);
+
+      // Credits that can't go below zero
+      let credits = 0;
+      let pcr = (S.pcr || 0) * people, dcr = (S.dcr || 0) * deps;
+      if (S.crPhase) { const cut = ceilSteps(agi - pick(S.crPhase.start), pick(S.crPhase.inc)) * S.crPhase.amt; pcr = Math.max(0, pcr - cut * people); dcr = Math.max(0, dcr - cut * deps); }
+      if (S.dcrPhase) dcr = Math.max(0, dcr - ceilSteps(agi - pick(S.dcrPhase.start), S.dcrPhase.inc) * S.dcrPhase.amt);
+      credits += pcr + dcr;
+      if (S.crLimit && agi > pick(S.crLimit)) credits = 0;
+      if (S.crPerExTable) credits += table(S.crPerExTable, agi) * (people + deps);
+      if (S.depCreditByAge) {
+        let c = S.depCreditByAge[0][1] * kids + S.depCreditByAge[1][1] * (deps - kids);
+        if (S.depCreditPhase) c *= Math.max(0, 1 - S.depCreditPhase.pct * ceilSteps(agi - pick(S.depCreditPhase.start), S.depCreditPhase.inc));
+        credits += c;
+      }
+      if (S.utCredit) {
+        const u = S.utCredit;
+        credits += Math.max(0, u.rate * ((x.fedStd || 0) + u.ex * deps) - u.cut * Math.max(0, agi - pick(u.start)));
+      }
+      if (S.ohJoint && k === 'm' && earn1 >= S.ohJoint.min && earn2 >= S.ohJoint.min) credits += Math.min(S.ohJoint.cap, table(S.ohJoint.rate, agi - ex) * tax);
+      if (S.twoEarner && k === 'm') credits += S.twoEarner.rate * Math.min(lowerEarn, S.twoEarner.cap);
+      if (S.mcc && k === 'm') credits += Math.min(S.mcc.max, S.mcc.rate * lowerEarn);
+      if (S.mpc && k === 'm') { // marriage penalty credit: back to what two single filers would pay
+        const t1 = Math.max(0, lowerEarn - S.mpc.base), single = S.b.s;
+        credits += Math.min(S.mpc.max, Math.max(0, tax - brackets(single, t1) - brackets(single, Math.max(0, taxable - t1))));
+      }
+      if (S.okCtc && agi <= S.okCtc.agi) credits += S.okCtc.frac * Math.max(0, x.fedCtc || 0);
+      if (S.paForgive) { // Pennsylvania tax forgiveness for low incomes
+        const limit = S.paForgive.base * people + S.paForgive.dep * deps;
+        const share = agi <= limit ? 1 : Math.max(0, 1 - S.paForgive.back * Math.ceil((agi - limit) / S.paForgive.inc));
+        credits += tax * share;
+      }
+      return { tax: Math.max(0, tax - credits), taxable, top: sched[sched.length - 1][0], none: false };
+    }
     const FILING = {
       single: ['Single', 'Unmarried, or legally separated.'],
       mfj: ['Married filing jointly', 'One return for both of you. Usually the lowest tax.'],
@@ -7066,7 +7406,8 @@
       withheld: ['Federal tax withheld', 'W-2 box 2 plus any withholding on 1099s.'],
       estimated: ['Estimated tax payments', 'Quarterly payments made for 2026.'],
       stateRate: ['State income tax rate (%)', 'A flat rate for a rough state figure. Leave blank to skip.'],
-      stateWithheld: ['State tax withheld', 'W-2 box 17.']
+      stateWithheld: ['State tax withheld', 'W-2 box 17.'],
+      stateEstimated: ['State estimated payments', 'Quarterly payments made to your state for 2026.']
     };
 
     function taxReturnState() {
@@ -7201,9 +7542,20 @@
       L.payments = L.withheld + L.estimated + L.actc;
       L.result = L.payments - L.totalTax; // above zero: refund
       L.effective = L.totalIncome > 0 ? L.totalTax / L.totalIncome : 0;
-      const rate = Math.min(20, pos(r.stateRate)) / 100;
-      L.stateTax = rate * Math.max(0, agi);
-      L.stateResult = rate ? pos(r.stateWithheld) - L.stateTax : null;
+      // State: the state's own rules when one is picked; returns saved before state picking used a flat rate.
+      L.state = STATE_TAX_2026[r.state] ? r.state : '';
+      L.statePaid = pos(r.stateWithheld) + pos(r.stateEstimated);
+      if (L.state) {
+        const earn2 = mfj ? pos(r.spouseWages) : 0;
+        const s = stateIncomeTax(L.state, { status: st, agi, fti: L.taxable, fedTax: L.taxAfterCredits, fedStd: L.standard, fedCtc: L.childCredit,
+          kids, otherDeps: others, earn1: pos(r.wages) + L.seProfit, earn2, inc2: Math.min(earn2, Math.max(0, agi)) });
+        Object.assign(L, { stateTax: s.tax, stateTaxable: s.taxable, stateNone: s.none, stateTop: s.top, stateSplit: !!s.split });
+        L.stateResult = L.statePaid - L.stateTax;
+      } else {
+        const rate = Math.min(20, pos(r.stateRate)) / 100;
+        L.stateTax = rate * Math.max(0, agi);
+        L.stateResult = rate ? L.statePaid - L.stateTax : null;
+      }
       return L;
     }
 
@@ -7249,6 +7601,14 @@
     }
     const txCheck = (key, label) => `<label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" data-tx="${key}" ${taxReturnState()[key] ? 'checked' : ''} class="rounded accent-emerald-600" /> <span class="text-slate-700 dark:text-slate-200">${escapeHtml(label)}</span></label>`;
     const txCount = (key, label, help) => `<div class="space-y-1"><label for="tx-${key}" class="font-medium text-slate-700 dark:text-slate-200">${escapeHtml(label)}</label><input id="tx-${key}" data-tx="${key}" type="number" min="0" max="20" step="1" value="${taxReturnState()[key] || ''}" placeholder="0" class="${txInputCls.replace('w-full', 'w-28')} font-mono" /><p class="fx-muted">${escapeHtml(help)}</p></div>`;
+    function txStatePick() {
+      const r = taxReturnState();
+      const opts = Object.entries(US_STATES).sort((a, b) => a[1].localeCompare(b[1]))
+        .map(([c, n]) => `<option value="${c}" ${r.state === c ? 'selected' : ''}>${escapeHtml(n)}${STATE_TAX_2026[c]?.none ? ' (no income tax)' : ''}</option>`).join('');
+      return `<div class="space-y-1"><label for="tx-state" class="font-medium text-slate-700 dark:text-slate-200">State</label>
+        <select id="tx-state" data-tx="state" class="${txInputCls}"><option value="">Skip state tax</option>${opts}</select>
+        <p class="fx-muted">Moved during the year? Pick the state you lived in longest. Part-year returns aren’t estimated.</p></div>`;
+    }
     const txGroup = (title, body, note = '') => `<fieldset class="space-y-3"><legend class="text-sm font-bold text-slate-900 dark:text-white">${escapeHtml(title)}</legend>${note ? `<p class="fx-muted -mt-1">${note}</p>` : ''}<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">${body}</div></fieldset>`;
 
     function renderTaxForm() {
@@ -7260,7 +7620,8 @@
         body = `<fieldset class="space-y-2"><legend class="text-sm font-bold text-slate-900 dark:text-white mb-2">Filing status</legend><div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
           ${Object.entries(FILING).map(([k, [name, desc]]) => `<label class="flex gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${r.status === k ? 'border-emerald-500 bg-emerald-500/5' : 'border-slate-200 dark:border-slate-800 hover:border-emerald-500/50'}"><input type="radio" name="tx-status" data-tx="status" value="${k}" ${r.status === k ? 'checked' : ''} class="mt-0.5 accent-emerald-600" /><span><span class="block font-semibold text-slate-900 dark:text-white">${escapeHtml(name)}</span><span class="fx-muted">${escapeHtml(desc)}</span></span></label>`).join('')}</div></fieldset>
           ${txGroup('Age and vision', `<div class="space-y-2">${txCheck('you65', 'I was born before January 2, 1962')}${txCheck('youBlind', 'I am legally blind')}</div>${mfj ? `<div class="space-y-2">${txCheck('sp65', 'My spouse was born before January 2, 1962')}${txCheck('spBlind', 'My spouse is legally blind')}</div>` : ''}`, 'Being 65 or older raises your standard deduction and, through 2028, adds a $6,000 senior deduction.')}
-          ${txGroup('Dependents', txCount('kids', 'Children under 17', 'With a Social Security number. Worth up to $2,200 each.') + txCount('otherDeps', 'Other dependents', 'Older children, students or relatives you support. $500 each.'))}`;
+          ${txGroup('Dependents', txCount('kids', 'Children under 17', 'With a Social Security number. Worth up to $2,200 each.') + txCount('otherDeps', 'Other dependents', 'Older children, students or relatives you support. $500 each.'))}
+          ${txGroup('Where you live', txStatePick(), 'Your state on December 31, 2026. We estimate its income tax from the same answers.')}`;
       } else if (r.step === 1) {
         const f = txFacts;
         body = `${txGroup('Work', txMoney('wages') + (mfj ? txMoney('spouseWages') : '') + txMoney('seProfit'))}
@@ -7275,7 +7636,10 @@
       } else if (r.step === 3) {
         body = `<div id="tx-credit-info"></div>${txGroup('Anything else', txMoney('otherCredits'), 'Not sure? Leave it blank.')}`;
       } else if (r.step === 4) {
-        body = `${txGroup('Federal', txMoney('withheld') + txMoney('estimated'))}${txGroup('State (optional, rough)', txMoney('stateRate', { percent: true }) + txMoney('stateWithheld'), 'Most states start from your federal income. A flat rate gives a ballpark only.')}`;
+        const stName = STATE_TAX_2026[r.state] ? US_STATES[r.state] : '';
+        const stateNote = !stName ? 'Pick your state on the first step to estimate its tax. <button type="button" data-tx-step="0" class="text-emerald-700 dark:text-emerald-400 hover:underline">Choose a state</button>'
+          : STATE_TAX_2026[r.state].none ? `${escapeHtml(stName)} doesn’t tax wages, so there’s nothing to enter here.` : `Tax already paid to ${escapeHtml(stName)}.`;
+        body = `${txGroup('Federal', txMoney('withheld') + txMoney('estimated'))}${txGroup(stName ? `State: ${stName}` : 'State', stName && !STATE_TAX_2026[r.state].none ? txMoney('stateWithheld') + txMoney('stateEstimated') : '', stateNote)}`;
       } else {
         body = '<div id="tx-review" class="space-y-5"></div>';
       }
@@ -7297,7 +7661,8 @@
           <div><dt class="fx-muted">Total tax</dt><dd class="font-mono font-semibold text-slate-900 dark:text-white">${fmtUSD0(L.totalTax)}</dd></div>
           <div><dt class="fx-muted">Effective rate</dt><dd class="font-mono font-semibold text-slate-900 dark:text-white">${(L.effective * 100).toFixed(1)}%</dd></div>
           <div><dt class="fx-muted">Next $1 taxed at</dt><dd class="font-mono font-semibold text-slate-900 dark:text-white">${(marginal * 100).toFixed(1)}%</dd></div>
-          ${L.stateResult !== null ? `<div class="col-span-3 fx-muted">State (rough): ${L.stateResult >= 0 ? 'refund' : 'owe'} <span class="font-mono text-slate-700 dark:text-slate-200">${fmtUSD0(Math.abs(L.stateResult))}</span></div>` : ''}
+          ${L.state ? `<div class="col-span-3 fx-muted">${L.stateNone ? `${escapeHtml(US_STATES[L.state])}: no state income tax` : `${escapeHtml(US_STATES[L.state])}: ${L.stateResult >= 0 ? 'refund' : 'you owe'} <span class="font-mono font-semibold ${L.stateResult >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'}">${fmtUSD0(Math.abs(L.stateResult))}</span> <span class="opacity-80">· state tax ${fmtUSD0(L.stateTax)}</span>`}</div>`
+            : L.stateResult !== null ? `<div class="col-span-3 fx-muted">State (flat rate): ${L.stateResult >= 0 ? 'refund' : 'owe'} <span class="font-mono text-slate-700 dark:text-slate-200">${fmtUSD0(Math.abs(L.stateResult))}</span></div>` : ''}
         </dl>`;
 
       const line = (label, v, opt = {}) => `<div class="flex justify-between gap-3 ${opt.strong ? 'font-semibold text-slate-900 dark:text-white' : 'text-slate-600 dark:text-slate-300'} ${opt.top ? 'border-t border-slate-100 dark:border-slate-800 pt-2 mt-1' : ''}"><span>${escapeHtml(label)}</span><span class="font-mono">${opt.minus && v ? '−' : ''}${fmtUSD0(Math.abs(v))}</span></div>`;
@@ -7317,7 +7682,11 @@
           ${line('Total tax', L.totalTax, { strong: true, top: true })}
           ${line('Payments & refundable credits', L.payments, { minus: true })}
           <div class="flex justify-between gap-3 border-t border-slate-200 dark:border-slate-700 pt-2 mt-1 text-sm font-bold ${refund ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'}"><span>${refund ? 'Refund' : 'You owe'}</span><span class="font-mono">${fmtUSD0(Math.abs(L.result))}</span></div>
-        </div>`;
+        </div>
+        ${L.state ? `<div class="space-y-1.5 border-t border-slate-200 dark:border-slate-700 pt-3"><h4 class="text-[11px] font-semibold uppercase tracking-wider fx-muted">${escapeHtml(US_STATES[L.state])}</h4>
+          ${L.stateNone ? '<p class="fx-muted">No state tax on wages.</p>' : `${line('State taxable income', L.stateTaxable)}${line('State income tax', L.stateTax)}${line('State payments', L.statePaid, { minus: true })}
+          <div class="flex justify-between gap-3 border-t border-slate-100 dark:border-slate-800 pt-2 mt-1 font-bold ${L.stateResult >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'}"><span>${L.stateResult >= 0 ? 'State refund' : 'State amount you owe'}</span><span class="font-mono">${fmtUSD0(Math.abs(L.stateResult))}</span></div>`}</div>`
+          : `<p class="border-t border-slate-200 dark:border-slate-700 pt-3 fx-muted">Add your state on the first step to estimate state tax too. <button type="button" data-tx-step="0" class="text-emerald-700 dark:text-emerald-400 hover:underline">Choose a state</button></p>`}`;
 
       // Live notes inside the current step.
       const pick = document.getElementById('tx-deduction-pick');
@@ -7352,6 +7721,7 @@
       if (!L.itemizes && L.itemized > 0) tips.push(`The standard deduction beats itemizing by ${fmtUSD0(L.standard - L.itemized)}, so receipts for mortgage interest and property tax won’t change this result.`);
       if (L.lossCarryForward > 0) tips.push(`${fmtUSD0(L.lossCarryForward)} of capital losses carry over to 2027.`);
       if (L.at0 > 0) tips.push(`${fmtUSD0(L.at0)} of your dividends and long-term gains are taxed at 0%.`);
+      if (L.state && L.stateTax > 0 && !(Number(r.salt) > 0) && L.stateTax + pos0(r.mortgageInt) + pos0(r.charity) > L.standard) tips.push(`Your ${fmtUSD0(L.stateTax)} of ${escapeHtml(US_STATES[L.state])} income tax counts toward the state and local tax deduction. Add it (and any property tax) under Deductions to see whether itemizing wins.`);
       return `<div class="overflow-x-auto"><table class="w-full text-xs"><caption class="text-left text-sm font-bold text-slate-900 dark:text-white pb-2">Form 1040, estimated</caption><tbody>
           ${row('1z', 'Wages', L.wages)}${row('2b', 'Taxable interest', L.interest)}${row('3b', 'Ordinary dividends', L.ordDiv)}${row('3a', 'of which qualified', L.qualDiv)}
           ${row('4b–5b', 'Retirement withdrawals', L.retirement)}${row('6b', 'Taxable Social Security', L.taxableSs)}${row('7', 'Capital gain or (loss)', L.capital)}
@@ -7367,7 +7737,26 @@
           <p class="fx-muted">How much of your ordinary taxable income (${fmtUSD0(L.ordinaryTaxable)}) lands in each rate. Dividends and long-term gains are taxed separately at 0–20%.</p>
           <div class="space-y-1.5">${bands.map(b => { const width = b.high ? b.high - b.low : Math.max(b.inBand, b.low * 0.25); const fill = width ? Math.min(1, b.inBand / width) : 0;
             return `<div class="grid grid-cols-[44px_1fr_150px] items-center gap-3"><span class="font-mono font-semibold text-slate-800 dark:text-slate-100">${Math.round(b.rate * 100)}%</span><span class="h-2.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><span class="block h-full rounded-full" style="width:${(fill * 100).toFixed(1)}%;background:${dark ? '#34d399' : '#059669'}"></span></span><span class="font-mono text-right fx-muted">${b.inBand ? fmtUSD0(b.inBand) : '—'} <span class="opacity-70">/ ${b.high ? fmtUSD0(b.high - b.low) : 'no limit'}</span></span></div>`; }).join('')}</div></div>
+        ${renderStateReview(L)}
         ${tips.length ? `<div class="space-y-2"><h4 class="text-sm font-bold text-slate-900 dark:text-white">Ways to lower your bill</h4><ul class="space-y-2">${tips.map(t => `<li class="flex gap-2 text-slate-700 dark:text-slate-200"><span class="text-emerald-600 dark:text-emerald-400 font-bold">→</span><span>${t}</span></li>`).join('')}</ul></div>` : ''}`;
+    }
+
+    const pos0 = (v) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : 0; };
+    function renderStateReview(L) {
+      if (!L.state) return '';
+      const name = escapeHtml(US_STATES[L.state]), S = STATE_TAX_2026[L.state];
+      const row = (label, v, strong) => `<tr class="border-t border-slate-100 dark:border-slate-800/80 ${strong ? 'font-semibold text-slate-900 dark:text-white' : ''}"><td class="py-1.5 pr-3">${escapeHtml(label)}</td><td class="py-1.5 text-right font-mono">${v}</td></tr>`;
+      const notes = [];
+      if (S.note) notes.push(escapeHtml(S.note));
+      if (L.stateSplit) notes.push('You two pay less filing separately on the same state return, so that’s what we used.');
+      if (!L.stateNone) notes.push('Uses the state’s standard deduction and exemptions. Itemized state deductions, credits for low incomes (such as a state earned income credit) and part-year moves aren’t included.');
+      if (L.stateNone) return `<div class="space-y-2"><h4 class="text-sm font-bold text-slate-900 dark:text-white">${name}</h4><p class="text-slate-700 dark:text-slate-200">No state income tax on wages.</p>${notes.length ? `<p class="fx-muted">${notes.join(' ')}</p>` : ''}</div>`;
+      const eff = L.agi > 0 ? (L.stateTax / L.agi * 100).toFixed(1) + '%' : '—';
+      return `<div class="overflow-x-auto"><table class="w-full text-xs"><caption class="text-left text-sm font-bold text-slate-900 dark:text-white pb-2">${name} return, estimated</caption><tbody>
+          ${row('Federal adjusted gross income', fmtUSD0(L.agi))}${row('State taxable income', fmtUSD0(L.stateTaxable))}${row('State income tax', fmtUSD0(L.stateTax), true)}
+          ${row('Share of your income', eff)}${row('Top state rate', `${+L.stateTop.toFixed(2)}%`)}
+          ${row('State tax withheld and paid', fmtUSD0(L.statePaid))}${row(L.stateResult >= 0 ? 'State refund' : 'State amount you owe', fmtUSD0(Math.abs(L.stateResult)), true)}
+        </tbody></table><p class="fx-muted mt-2">${notes.join(' ')}</p></div>`;
     }
 
     function bindTaxReturn() {
@@ -7376,7 +7765,7 @@
       let saveTimer = 0;
       form.addEventListener('input', (e) => {
         const key = e.target.dataset.tx;
-        if (!key || e.target.type === 'radio' || e.target.type === 'checkbox') return;
+        if (!key || e.target.type === 'radio' || e.target.type === 'checkbox' || e.target.tagName === 'SELECT') return;
         taxReturnState()[key] = e.target.value === '' ? (TX_FOLIO.includes(key) ? 0 : '') : Number(e.target.value);
         const src = document.getElementById(`tx-${key}-src`);
         if (src && !src.querySelector('button')) src.innerHTML = txSource(key, false);
@@ -7389,6 +7778,7 @@
         const r = taxReturnState();
         if (e.target.type === 'radio') r[key] = e.target.value;
         else if (e.target.type === 'checkbox') r[key] = e.target.checked;
+        else if (e.target.tagName === 'SELECT') r[key] = e.target.value;
         else return;
         StorageEngine.save();
         renderTaxForm(); renderTaxResults();
@@ -9037,7 +9427,7 @@
         ['performance', 'Tab: Performance', 'Trajectory vs SPY / QQQ / 60-40 benchmark'],
         ['dividends', 'Tab: Dividends', 'Monthly dividend payout history'],
         ['passive-income', 'Tab: Passive Income', 'Yield-on-cost, forward payouts & 12M calendar'],
-        ['tax-estimator', 'Tab: Tax Return', 'Guided 2026 federal return estimate: refund or amount owed'],
+        ['tax-estimator', 'Tab: Tax Return', 'Guided 2026 federal and state return estimate: refund or amount owed'],
         ['tax-harvester', 'Tab: Tax Harvester', 'Tax-loss candidates, 30d wash-sale check & replacement swaps'],
         ['net-worth', 'Tab: Net Worth', 'Cash, investments, real estate and debts over time'],
         ['retirement', 'Tab: Retirement MC', '2,000-path simulation with Social Security'],
@@ -9886,6 +10276,7 @@
       Portfolio: ['top-holdings', 'transactions', 'structure', 'performance', 'retrospective'],
       'Income & tax': ['dividends', 'passive-income', 'drip-sim', 'tax-estimator', 'tax-harvester'],
       'Planning & risk': ['net-worth', 'retirement', 'backtester', 'risk-corr', 'mc-lab'],
+      'Congress & Insiders': ['congress-insiders', 'ci-insiders', 'ci-congress', 'ci-watch'],
       Markets: ['watchlist', 'research', 'screener', 'hedge-funds']
     };
     const groupOf = (tab) => Object.keys(NAV_GROUPS).find(g => NAV_GROUPS[g].includes(tab));
@@ -9928,7 +10319,9 @@
       if (redeem) { try { return openRedeemLink(decodeURIComponent(redeem[1])); } catch { /* malformed link */ } }
       const member = location.hash.match(/^#\/u\/([^/?]+)/);
       if (member) { try { return window.openMember(decodeURIComponent(member[1]), { push: false }); } catch { /* malformed link */ } }
-      const tab = location.hash.startsWith('#/') ? location.hash.slice(2) : '';
+      const ci = location.hash.match(/^#\/congress-insiders\?t=([A-Za-z0-9.\-]{1,12})/);
+      if (ci) { window.switchTab('congress-insiders', { push: false }); return window.folioCI.openDetail(ci[1]); }
+      const tab = location.hash.startsWith('#/') ? location.hash.slice(2).split('?')[0] : '';
       if (groupOf(tab) || isAccountPage(tab)) window.switchTab(tab, { push: false });
       else if (ownsHash()) window.switchTab('top-holdings', { push: false });
     }
@@ -10467,6 +10860,7 @@
         if (state.activeTab === 'net-worth') renderNetWorth();
         if (state.activeTab === 'retirement') renderRetirement();
         if (state.activeTab === 'hedge-funds') renderHedgeFunds(pData);
+        if (groupOf(state.activeTab) === 'Congress & Insiders') window.folioCI.render(state.activeTab);
         if (state.activeTab === 'drip-sim') renderDripSimulator(pData);
         if (state.activeTab === 'retrospective') renderRetrospective();
         if (state.activeTab === 'backtester') renderBacktester(pData);
@@ -10542,6 +10936,9 @@
     window.handleNotifAction = function handleNotifAction(alertId, tabId) {
       state.readAlerts.add(alertId);
       StorageEngine.save();
+      window.folioCI?.markRead([alertId]);
+      const trade = String(alertId).startsWith('ci-') && window.folioCI?.notifications().find(a => a.id === alertId);
+      if (trade?.ciTicker) return window.folioCI.openDetail(trade.ciTicker);
       if (tabId) window.switchTab(tabId);
       updateAll();
     };
@@ -11088,7 +11485,9 @@
       });
 
       document.getElementById('btn-mark-all-read').addEventListener('click', () => {
-        computeNotifications(computePortfolio()).forEach(a => state.readAlerts.add(a.id));
+        const all = computeNotifications(computePortfolio());
+        all.forEach(a => state.readAlerts.add(a.id));
+        window.folioCI?.markRead(all.map(a => a.id));
         StorageEngine.save();
         window.renderNotificationsModal();
         updateAll();
@@ -11828,6 +12227,7 @@
       if (isAccountPage(state.activeTab)) updateAll();
       window.cloudSync?.planChanged();
       window.folioShowcase?.userChanged();
+      window.folioCI?.userChanged();
       flushPageViews();
     }
 
@@ -12719,31 +13119,29 @@
       const inTop = v.daily.some(r => r.code === selCode);
       const unknownNote = v.unknown?.[m] ? `${fmtCount(v.unknown[m])} ${m === 'visitors' ? 'visitor' : 'view'}${v.unknown[m] === 1 ? '' : 's'} (${share(v.unknown[m])}) ${v.us ? 'from the US with no state' : 'with no country'}, mostly from before this was added${v.us ? ' or while the location lookup was off' : ''}.` : '';
       el.innerHTML = `<div class="fx-card p-5 space-y-4 text-xs">${head}
-        ${rows.length ? `<div class="grid grid-cols-1 lg:grid-cols-5 gap-5">
+        <div class="grid grid-cols-1 lg:grid-cols-5 gap-5">
           <div class="lg:col-span-3 space-y-2">
             <div id="studio-geo-map" class="relative w-full ${v.us ? 'aspect-[8/5]' : 'aspect-[2/1]'}" role="img" aria-label="Map of ${label.toLowerCase()} by ${v.noun[0]}"></div>
             <div class="flex items-center gap-2 fx-muted" aria-hidden="true"><span>Fewer</span><span class="flex">${GEO_RAMP[dark ? 'dark' : 'light'].map(c => `<span class="w-6 h-2 first:rounded-l last:rounded-r" style="background:${c}"></span>`).join('')}</span><span>More</span><span class="ml-3 inline-flex items-center gap-1"><span class="w-3 h-2 rounded-sm" style="background:${GEO_NONE[dark ? 'dark' : 'light']}"></span>None</span></div>
           </div>
           <div class="lg:col-span-2">
-            <table class="w-full"><caption class="sr-only">${label} by ${v.noun[0]}</caption>
+            ${rows.length ? `<table class="w-full"><caption class="sr-only">${label} by ${v.noun[0]}</caption>
               <thead><tr class="text-left fx-muted text-[11px]"><th scope="col" class="pb-2 font-medium w-6">#</th><th scope="col" class="pb-2 font-medium">${v.us ? 'State' : 'Country'}</th><th scope="col" class="pb-2 font-medium w-[34%]"><span class="sr-only">Share</span></th><th scope="col" class="pb-2 font-medium text-right">${label}</th></tr></thead>
               <tbody>${rows.slice(0, 12).map((r, i) => `<tr class="border-t border-slate-100 dark:border-slate-800/80 ${r.code === selCode ? 'bg-emerald-500/5' : ''}">
                 <td class="py-1.5 fx-muted font-mono">${i + 1}</td>
                 <td class="py-1.5 pr-2"><button type="button" data-geo-cc="${escapeHtml(r.code)}" aria-pressed="${r.code === selCode}" class="text-left font-medium ${r.code === selCode ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-800 dark:text-slate-100 hover:text-emerald-700 dark:hover:text-emerald-400'}">${escapeHtml(v.name(r.code))}</button></td>
                 <td class="py-1.5 pr-3"><span class="block h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><span class="block h-full rounded-full bg-emerald-600 dark:bg-emerald-400" style="width:${max ? (r[m] / max * 100).toFixed(1) : 0}%"></span></span></td>
                 <td class="py-1.5 text-right font-mono whitespace-nowrap text-slate-700 dark:text-slate-300">${fmtCount(r[m])} <span class="fx-muted">· ${share(r[m])}</span></td></tr>`).join('')}</tbody>
-            </table>
+            </table>` : `<p class="fx-muted lg:pt-6">${v.us ? 'No visits with a state yet, so every state is shown at the lightest shade.' : 'No visits with a country yet. New visits are counted from now on.'}</p>`}
             ${rows.length > 12 ? `<p class="fx-muted mt-2">${fmtCount(rows.length - 12)} more ${rows.length - 12 === 1 ? v.noun[0] : v.noun[1]} on the map.</p>` : ''}
-            ${unknownNote ? `<p class="fx-muted mt-2">${unknownNote}</p>` : ''}
+            ${unknownNote ? `<p class="fx-muted mt-2">${unknownNote}${v.us && !rows.length ? ' If new visits keep arriving without a state, check that the visitor-geo function is deployed with its IPINFO_TOKEN.' : ''}</p>` : ''}
           </div>
         </div>
         ${sel ? `<div class="pt-4 border-t border-slate-100 dark:border-slate-800">
           <div class="flex items-baseline justify-between"><h3 class="text-sm font-semibold text-slate-900 dark:text-white">${escapeHtml(v.name(sel.code))} over time</h3><span class="fx-muted">${fmtCount(sel[m])} ${label.toLowerCase()} · ${share(sel[m])} of all</span></div>
           ${inTop ? '<div id="studio-geo-trend" class="relative h-[160px] mt-3"></div>' : `<p class="fx-muted py-6 text-center">Day-by-day numbers are kept for the top 10 ${v.noun[1]}.</p>`}
-        </div>` : ''}`
-        : `<p class="fx-muted py-10 text-center">${v.us ? (unknownNote ? `No visits with a state yet. ${unknownNote} States appear once the visitor-geo function and its IPINFO_TOKEN are set up.` : 'No US visits with a state yet.') : 'No visits with a country yet. New visits are counted from now on.'}</p>`}
+        </div>` : ''}
       </div>`;
-      if (!rows.length) return;
       if (sel && inTop) drawDailyBars(document.getElementById('studio-geo-trend'), geoDaily(v, sel.code), m,
         p => `<div class="font-semibold">${escapeHtml(studioDate(p.day))}</div><div class="font-mono">${fmtCount(p.visitors)} visitors · ${fmtCount(p.views)} views</div>`);
       const mapEl = document.getElementById('studio-geo-map');
@@ -15335,6 +15733,550 @@
       bindShare();
     }
 
+    // =========================================================================
+    // CONGRESS & INSIDERS: trades from official filings, signals, watch list and trade alerts.
+    // A scheduled job (scripts/ci-ingest) loads SEC Form 4 and House/Senate PTR filings into Supabase;
+    // everything here reads those tables. Browsing is free; alerts and phone notifications are Pro.
+    // =========================================================================
+    window.folioCI = (() => {
+      const PAGE = 50;
+      const CI = {
+        days: 90, sigFilter: 'all', signals: null, sigKey: '', hold: null, holdKey: '', status: null, statusAt: 0, setupMissing: false,
+        detail: null,
+        ins: { type: 'P', ticker: '', min: 0, sort: 'filed', csuite: false, mine: false, noplan: false, rows: [], done: false, loading: false, key: '' },
+        con: { type: 'all', chamber: 'all', ticker: '', party: '', mine: false, member: null, rows: [], done: false, loading: false, key: '' },
+        traders: null, members: null, watch: null, watchUser: null, alerts: [], alertsUser: null, alertsAt: 0
+      };
+      const $ = (id) => document.getElementById(id);
+      const esc = escapeHtml;
+      const missing = (err) => /does not exist|Could not find|schema cache|PGRST20[25]|42P01|42883/i.test(`${err?.message || ''} ${err?.code || ''}`);
+      const fail = (err, where) => { if (missing(err)) CI.setupMissing = true; else console.warn(`Congress & Insiders: ${where}`, err?.message || err); };
+      const userId = () => accountPlan.user?.id || null;
+      const pro = () => isPro() || accountPlan.isAdmin === true;
+      const myTickers = () => [...new Set(computePortfolio().selectedOpen.map(h => h.ticker.toUpperCase()))];
+      const cleanTicker = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9.\-]/g, '').slice(0, 12);
+      const money = (v) => { const n = Math.abs(Number(v) || 0); const s = n >= 1e9 ? `$${(n / 1e9).toFixed(1)}B` : n >= 1e6 ? `$${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `$${(n / 1e3).toFixed(0)}K` : `$${n.toFixed(0)}`; return (v < 0 ? '-' : '') + s; };
+      const shortDate = (d) => { if (!d) return '—'; const t = new Date(String(d).length === 10 ? `${d}T12:00:00` : d); return Number.isNaN(t.getTime()) ? '—' : t.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: t.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' }); };
+      const daysBetween = (a, b) => (a && b) ? Math.round((new Date(`${String(b).slice(0, 10)}T12:00:00`) - new Date(`${String(a).slice(0, 10)}T12:00:00`)) / 864e5) : null;
+      const partyTag = (p) => { const k = (p || '')[0]; if (!k) return ''; const c = k === 'D' ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300' : k === 'R' ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300' : 'bg-slate-500/15 text-slate-600 dark:text-slate-300'; return `<span class="px-1.5 py-0.5 rounded text-[9px] font-bold ${c}" title="${esc(p)}">${esc(k)}</span>`; };
+      const sideTag = (buy, label) => `<span class="px-1.5 py-0.5 rounded text-[10px] font-semibold ${buy ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-rose-500/15 text-rose-700 dark:text-rose-300'}">${esc(label)}</span>`;
+      const CODE = { P: 'Buy', S: 'Sell', A: 'Award', M: 'Option exercise', F: 'Tax withholding', G: 'Gift', C: 'Conversion', X: 'Option exercise', D: 'Sold to company', J: 'Other', W: 'Inheritance' };
+      const CON_TYPE = { purchase: 'Buy', sale: 'Sell', sale_partial: 'Partial sell', exchange: 'Exchange' };
+      const OWNER = { self: '', spouse: 'Spouse', joint: 'Joint', child: 'Child' };
+      const tickerBtn = (t, sub = '') => t ? `<button type="button" data-ci-sym="${esc(t)}" class="text-left hover:opacity-80"><span class="block font-bold text-slate-900 dark:text-white">${esc(t)}</span>${sub ? `<span class="block fx-muted truncate max-w-[180px]">${esc(sub)}</span>` : ''}</button>` : `<span class="fx-muted">${esc(sub || '—')}</span>`;
+      const emptyRow = (cols, msg) => `<tr><td colspan="${cols}" class="py-8 text-center fx-muted">${msg}</td></tr>`;
+      const setupMsg = 'Congress &amp; insider data isn\'t connected yet. Once the database update and the scheduled filing job are set up, trades appear here within the hour.';
+
+      // ---- Activity score: transparent, additive, capped. Positive = buying pressure. ----
+      function score(r) {
+        const f = [];
+        const add = (pts, label, good) => { if (pts) f.push({ pts: Math.round(pts), label, good }); };
+        add(Math.min(36, r.insider_buyers * 12), `${r.insider_buyers} insider buyer${r.insider_buyers === 1 ? '' : 's'}`, true);
+        if (r.insider_cluster) add(20, 'Cluster buy (3+ insiders in 30 days)', true);
+        add(Math.min(20, r.insider_csuite_buys * 10), `${r.insider_csuite_buys} C-suite purchase${r.insider_csuite_buys === 1 ? '' : 's'}`, true);
+        if (r.insider_buy_value >= 1e5) add(Math.min(15, Math.log10(r.insider_buy_value / 1e4) * 5), `${money(r.insider_buy_value)} bought by insiders`, true);
+        add(Math.min(24, r.congress_buyers * 8), `${r.congress_buyers} member${r.congress_buyers === 1 ? '' : 's'} of Congress bought`, true);
+        if (r.congress_bipartisan) add(8, 'Bought by both parties', true);
+        const discretionary = Math.max(0, r.insider_sells - r.insider_planned_sells);
+        const sellShare = r.insider_sells ? discretionary / r.insider_sells : 0;
+        add(-Math.min(24, r.insider_sellers * 6 * sellShare), `${r.insider_sellers} insider seller${r.insider_sellers === 1 ? '' : 's'}${r.insider_planned_sells ? ` (${r.insider_planned_sells} pre-planned)` : ''}`, false);
+        add(-Math.min(15, r.congress_sellers * 5), `${r.congress_sellers} member${r.congress_sellers === 1 ? '' : 's'} of Congress sold`, false);
+        const total = Math.max(-100, Math.min(100, f.reduce((s, x) => s + x.pts, 0)));
+        return { total, factors: f.filter(x => x.pts !== 0) };
+      }
+      const scoreLabel = (t) => t >= 40 ? ['Strong buying', 'fx-up'] : t >= 15 ? ['Buying', 'fx-up'] : t <= -30 ? ['Heavy selling', 'fx-down'] : t <= -10 ? ['Selling', 'fx-down'] : ['Mixed', 'fx-muted'];
+      const scoreCell = (s) => { const [label, cls] = scoreLabel(s.total); const w = Math.abs(s.total) / 2; return `<div class="flex items-center gap-2 min-w-[120px]"><span class="font-mono font-bold ${cls} w-9 text-right">${s.total > 0 ? '+' : ''}${s.total}</span><div class="relative w-14 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800"><div class="absolute top-0 h-full rounded-full ${s.total >= 0 ? 'bg-emerald-500 left-1/2' : 'bg-rose-500 right-1/2'}" style="width:${w}%"></div></div><span class="text-[10px] ${cls}">${label}</span></div>`; };
+      const factorChips = (s) => s.factors.map(x => `<span class="inline-block mr-1 mb-1 px-1.5 py-0.5 rounded text-[10px] ${x.good ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : 'bg-rose-500/10 text-rose-700 dark:text-rose-300'}">${esc(x.label)} <b>${x.pts > 0 ? '+' : ''}${x.pts}</b></span>`).join('');
+
+      // ---- Data ----
+      async function loadStatus() {
+        if (!supabaseClient || Date.now() - CI.statusAt < 120_000) return;
+        CI.statusAt = Date.now();
+        const { data, error } = await supabaseClient.rpc('ci_data_status');
+        if (error) return fail(error, 'status');
+        CI.status = data || [];
+        drawStatus();
+      }
+      function drawStatus() {
+        const el = $('ci-status'); if (!el) return;
+        if (CI.setupMissing) { el.innerHTML = `<span class="text-amber-600 dark:text-amber-300">${setupMsg}</span>`; return; }
+        const by = Object.fromEntries((CI.status || []).map(s => [s.source, s]));
+        const part = (k, name) => by[k]?.last_ok ? `${name} checked ${timeAgo(by[k].last_ok)}` : `${name} not loaded yet`;
+        el.textContent = `${part('sec', 'SEC filings')} · ${part('house', 'House')} · ${part('senate', 'Senate')}. Not investment advice.`;
+      }
+      const timeAgo = (iso) => { const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 2 ? 'just now' : m < 60 ? `${m} min ago` : m < 48 * 60 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`; };
+
+      async function loadSignals() {
+        if (!supabaseClient) return;
+        const key = String(CI.days);
+        if (CI.sigKey !== key) {
+          CI.sigKey = key; CI.signals = null; drawSignals();
+          const { data, error } = await supabaseClient.rpc('ci_signals', { p_tickers: null, p_days: CI.days });
+          if (CI.sigKey !== key) return;
+          if (error) { fail(error, 'signals'); CI.signals = []; } else CI.signals = (data || []).map(r => ({ ...r, s: score(r) }));
+          drawSignals(); drawKpis(); drawStatus();
+        }
+        const mine = myTickers();
+        const hk = `${CI.days}|${mine.join(',')}`;
+        if (CI.holdKey !== hk) {
+          CI.holdKey = hk; CI.hold = null; drawHoldings();
+          if (!mine.length) { CI.hold = []; return drawHoldings(); }
+          const { data, error } = await supabaseClient.rpc('ci_signals', { p_tickers: mine, p_days: CI.days });
+          if (CI.holdKey !== hk) return;
+          if (error) { fail(error, 'holdings'); CI.hold = []; } else CI.hold = (data || []).map(r => ({ ...r, s: score(r) }));
+          drawHoldings(); drawKpis();
+        }
+      }
+
+      function drawKpis() {
+        const el = $('ci-kpis'); if (!el) return;
+        const rows = CI.signals || [];
+        const sum = (k) => rows.reduce((s, r) => s + (Number(r[k]) || 0), 0);
+        const card = (label, value, sub, cls = 'text-slate-900 dark:text-white') => `<div class="fx-card p-4"><div class="text-[10px] uppercase tracking-wider fx-muted">${label}</div><div class="text-xl font-bold font-mono mt-1 ${cls}">${value}</div><div class="text-[10px] fx-muted mt-0.5">${sub}</div></div>`;
+        const clusters = rows.filter(r => r.insider_cluster).length;
+        const held = (CI.hold || []).filter(r => r.insider_buys + r.insider_sells + r.congress_buys + r.congress_sells > 0);
+        el.innerHTML = CI.signals === null ? '' :
+          card('Insider buying', money(sum('insider_buy_value')), `${fmtCount(sum('insider_buys'))} open-market buys, top stocks, ${CI.days} days`, 'fx-up') +
+          card('Cluster buys', String(clusters), '3+ insiders buying the same stock', clusters ? 'fx-up' : undefined) +
+          card('Congress trades', fmtCount(sum('congress_buys') + sum('congress_sells')), `${fmtCount(sum('congress_buys'))} buys · ${fmtCount(sum('congress_sells'))} sells in top stocks`) +
+          card('Your holdings with activity', `${held.length}`, myTickers().length ? `of ${myTickers().length} stocks you own` : 'Add holdings to see overlap');
+      }
+
+      function sigRow(r, compact = false) {
+        const ins = r.insider_buys + r.insider_sells ? `<div class="font-mono"><span class="fx-up">${r.insider_buys} buy${r.insider_buys === 1 ? '' : 's'}</span> · <span class="fx-down">${r.insider_sells} sell${r.insider_sells === 1 ? '' : 's'}</span></div><div class="fx-muted text-[10px]">${r.insider_buy_value ? `${money(r.insider_buy_value)} bought` : ''}${r.insider_buy_value && r.insider_sell_value ? ' · ' : ''}${r.insider_sell_value ? `${money(r.insider_sell_value)} sold` : ''}</div>` : '<span class="fx-muted">—</span>';
+        const con = r.congress_buys + r.congress_sells ? `<div class="font-mono"><span class="fx-up">${r.congress_buys} buy${r.congress_buys === 1 ? '' : 's'}</span> · <span class="fx-down">${r.congress_sells} sell${r.congress_sells === 1 ? '' : 's'}</span></div><div class="fx-muted text-[10px]">${r.congress_buyers + r.congress_sellers} member${r.congress_buyers + r.congress_sellers === 1 ? '' : 's'}</div>` : '<span class="fx-muted">—</span>';
+        return `<tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 align-top"><td class="py-2.5 pr-3">${tickerBtn(r.ticker, r.company)}</td><td class="py-2.5 px-3">${scoreCell(r.s)}</td><td class="py-2.5 px-3">${ins}</td><td class="py-2.5 px-3">${con}</td><td class="py-2.5 px-3 ${compact ? 'max-w-[260px]' : 'max-w-[360px]'}">${factorChips(r.s) || '<span class="fx-muted">No strong factors</span>'}</td><td class="py-2.5 pl-3 text-right whitespace-nowrap fx-muted">${shortDate(r.last_activity)}</td></tr>`;
+      }
+
+      function drawSignals() {
+        const body = $('ci-sig-body'); if (!body) return;
+        if (CI.setupMissing) { body.innerHTML = emptyRow(6, setupMsg); return; }
+        if (CI.signals === null) { body.innerHTML = emptyRow(6, 'Loading filings…'); return; }
+        const f = CI.sigFilter;
+        const rows = CI.signals.filter(r => f === 'all' || (f === 'buying' && r.s.total > 0) || (f === 'selling' && r.s.total < 0) || (f === 'cluster' && r.insider_cluster) || (f === 'congress' && r.congress_buys + r.congress_sells > 0))
+          .sort((a, b) => f === 'selling' ? a.s.total - b.s.total : Math.abs(b.s.total) - Math.abs(a.s.total) || String(b.last_activity).localeCompare(String(a.last_activity)));
+        body.innerHTML = rows.slice(0, 40).map(r => sigRow(r)).join('') || emptyRow(6, 'No trades in this window yet.');
+      }
+
+      function drawHoldings() {
+        const el = $('ci-holdings'); if (!el) return;
+        const mine = myTickers();
+        const head = `<div class="flex flex-wrap items-center justify-between gap-2 mb-3"><div><h3 class="text-sm font-semibold text-slate-900 dark:text-white">Your holdings</h3><p class="fx-muted mt-0.5">Insider and Congress activity in the stocks you own, last ${CI.days} days.</p></div><button type="button" class="fx-chip" data-ci-watch-holdings>Get alerts for my holdings</button></div>`;
+        if (!mine.length) { el.innerHTML = `${head}<p class="fx-muted">Add your holdings in Portfolio to see which ones insiders or members of Congress are trading.</p>`; return; }
+        if (CI.setupMissing) { el.innerHTML = `${head}<p class="fx-muted">${setupMsg}</p>`; return; }
+        if (CI.hold === null) { el.innerHTML = `${head}<p class="fx-muted">Checking ${mine.length} stocks…</p>`; return; }
+        const active = [...CI.hold].sort((a, b) => Math.abs(b.s.total) - Math.abs(a.s.total));
+        const quiet = mine.filter(t => !active.some(r => r.ticker === t));
+        el.innerHTML = head + (active.length ? `<div class="overflow-x-auto"><table class="w-full text-left"><thead class="text-[10px] uppercase tracking-wider fx-muted"><tr><th class="py-2 pr-3">Stock</th><th class="py-2 px-3">Score</th><th class="py-2 px-3">Insiders</th><th class="py-2 px-3">Congress</th><th class="py-2 px-3">Why</th><th class="py-2 pl-3 text-right">Last trade</th></tr></thead><tbody class="divide-y divide-slate-100 dark:divide-slate-800">${active.map(r => sigRow(r, true)).join('')}</tbody></table></div>` : '<p class="fx-muted">No insider or Congress trades in your stocks in this window.</p>')
+          + (quiet.length && active.length ? `<p class="fx-muted mt-2">No activity: ${quiet.slice(0, 20).map(esc).join(', ')}${quiet.length > 20 ? '…' : ''}</p>` : '');
+      }
+
+      // ---- One stock: every trade from both sources, with the price move since ----
+      async function openDetail(sym) {
+        sym = cleanTicker(sym); if (!sym || !supabaseClient) return;
+        if (state.activeTab !== 'congress-insiders') window.switchTab('congress-insiders');
+        CI.detail = { ticker: sym, ins: null, con: null, hist: null };
+        drawDetail();
+        $('ci-detail').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        const since = new Date(Date.now() - 365 * 864e5).toISOString().slice(0, 10);
+        const [ins, con, hist] = await Promise.all([
+          supabaseClient.from('insider_trades').select('id,insider,title,code,acq_disp,shares,price,value,shares_after,planned,trade_date,filed_at,url,company').eq('ticker', sym).gte('trade_date', since).order('trade_date', { ascending: false }).limit(60),
+          supabaseClient.from('congress_trades').select('id,member,bioguide,chamber,party,state,owner,type,trade_date,disclosed,amount_text,amount_min,amount_max,url,asset').eq('ticker', sym).gte('disclosed', since).order('disclosed', { ascending: false }).limit(60),
+          MarketClient.fetchHistory([sym], '1y', '1d').catch(() => ({}))
+        ]);
+        if (CI.detail?.ticker !== sym) return;
+        if (ins.error) fail(ins.error, 'detail'); if (con.error) fail(con.error, 'detail');
+        CI.detail = { ticker: sym, ins: ins.data || [], con: con.data || [], hist: isRealSeries(hist[sym]) ? hist[sym] : null };
+        drawDetail();
+      }
+      // Price change from the trade date to the latest close (null without real prices).
+      function since(date) {
+        const bars = CI.detail?.hist?.bars; if (!bars || !date) return null;
+        const at = bars.find(b => b.date >= String(date).slice(0, 10)); const last = bars[bars.length - 1];
+        return at && at.close > 0 ? (last.close / at.close - 1) * 100 : null;
+      }
+      const moveCell = (pct, buy) => pct == null ? '<span class="fx-muted">—</span>' : `<span class="font-mono font-semibold ${pct >= 0 ? 'fx-up' : 'fx-down'}" title="${buy ? 'Price change since this buy' : 'Price change since this sale (positive means the stock kept rising after they sold)'}">${pct >= 0 ? '+' : ''}${pct.toFixed(1)}%</span>`;
+      function drawDetail() {
+        const el = $('ci-detail'); if (!el) return;
+        const d = CI.detail;
+        el.classList.toggle('hidden', !d);
+        if (!d) return;
+        const watching = (CI.watch || []).some(w => w.kind === 'ticker' && w.key === d.ticker);
+        const head = `<div class="flex flex-wrap items-start justify-between gap-2 mb-3"><div><h3 class="text-base font-bold text-slate-900 dark:text-white">${esc(d.ticker)} <span class="text-xs font-normal fx-muted">${esc(d.ins?.[0]?.company || d.con?.[0]?.asset || '')}</span></h3><p class="fx-muted mt-0.5">Every insider and Congress trade in the last 12 months. "Since" is the price change from the trade date to the latest close.</p></div><div class="flex gap-2"><button type="button" class="fx-chip" data-ci-watch="${esc(d.ticker)}" aria-pressed="${watching}">${watching ? 'Watching' : 'Watch for trades'}</button><button type="button" class="fx-chip" onclick="window.openStock('${esc(d.ticker)}')">Research</button><button type="button" class="fx-chip" data-ci-close>Close</button></div></div>`;
+        if (d.ins === null) { el.innerHTML = `${head}<p class="fx-muted">Loading ${esc(d.ticker)} filings…</p>`; return; }
+        const open = d.ins.filter(t => t.code === 'P' || t.code === 'S');
+        const buys = open.filter(t => t.code === 'P').map(t => since(t.trade_date)).filter(v => v != null);
+        const avg = buys.length ? buys.reduce((s, v) => s + v, 0) / buys.length : null;
+        const summary = `<div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">${[
+          ['Insider buys', open.filter(t => t.code === 'P').length], ['Insider sells', open.filter(t => t.code === 'S').length],
+          ['Congress trades', d.con.length], ['Avg. move since insider buys', avg == null ? '—' : `${avg >= 0 ? '+' : ''}${avg.toFixed(1)}%`]
+        ].map(([k, v]) => `<div class="p-2.5 rounded-xl bg-slate-50 dark:bg-folio-darkSurface"><div class="text-[10px] fx-muted">${k}</div><div class="font-mono font-bold text-slate-900 dark:text-white">${v}</div></div>`).join('')}</div>`;
+        const insRows = d.ins.slice(0, 25).map(t => `<tr class="align-top"><td class="py-2 pr-3 whitespace-nowrap">${shortDate(t.trade_date)}</td><td class="py-2 px-3"><div class="font-semibold text-slate-900 dark:text-white">${esc(t.insider)}</div><div class="fx-muted text-[10px]">${esc(t.title || '')}</div></td><td class="py-2 px-3">${t.code === 'P' || t.code === 'S' ? sideTag(t.code === 'P', CODE[t.code]) : `<span class="fx-muted">${esc(CODE[t.code] || t.code)}</span>`}${t.planned ? ' <span class="text-[10px] fx-muted" title="Pre-planned under Rule 10b5-1">10b5-1</span>' : ''}</td><td class="py-2 px-3 text-right font-mono">${t.value ? money(t.value) : '—'}</td><td class="py-2 pl-3 text-right">${t.code === 'P' || t.code === 'S' ? moveCell(since(t.trade_date), t.code === 'P') : ''}</td></tr>`).join('');
+        const conRows = d.con.slice(0, 25).map(t => `<tr class="align-top"><td class="py-2 pr-3 whitespace-nowrap">${shortDate(t.trade_date)}</td><td class="py-2 px-3"><div class="font-semibold text-slate-900 dark:text-white">${esc(t.member)} ${partyTag(t.party)}</div><div class="fx-muted text-[10px]">${t.chamber === 'senate' ? 'Senate' : 'House'}${t.state ? ` · ${esc(t.state)}` : ''}${OWNER[t.owner] ? ` · ${OWNER[t.owner]}` : ''} · reported ${shortDate(t.disclosed)}</div></td><td class="py-2 px-3">${t.type === 'exchange' ? '<span class="fx-muted">Exchange</span>' : sideTag(t.type === 'purchase', CON_TYPE[t.type])}</td><td class="py-2 px-3 text-right font-mono whitespace-nowrap">${esc(t.amount_text || '')}</td><td class="py-2 pl-3 text-right">${t.type === 'exchange' ? '' : moveCell(since(t.trade_date), t.type === 'purchase')}</td></tr>`).join('');
+        const table = (title, rows) => `<div><h4 class="font-semibold text-slate-900 dark:text-white mb-1">${title}</h4><div class="overflow-x-auto"><table class="w-full text-left"><thead class="text-[10px] uppercase tracking-wider fx-muted"><tr><th class="py-1.5 pr-3">Traded</th><th class="py-1.5 px-3">Who</th><th class="py-1.5 px-3">Trade</th><th class="py-1.5 px-3 text-right">Value</th><th class="py-1.5 pl-3 text-right">Since</th></tr></thead><tbody class="divide-y divide-slate-100 dark:divide-slate-800">${rows || emptyRow(5, 'None in the last 12 months.')}</tbody></table></div></div>`;
+        el.innerHTML = head + summary + `<div class="grid grid-cols-1 xl:grid-cols-2 gap-4">${table('Insiders', insRows)}${table('Congress', conRows)}</div>`;
+      }
+
+      // ---- Insider feed ----
+      async function loadInsiders(reset) {
+        const F = CI.ins; if (!supabaseClient || F.loading) return;
+        const mine = F.mine ? myTickers() : null;
+        const key = JSON.stringify([F.type, F.ticker, F.min, F.sort, F.csuite, F.noplan, mine]);
+        if (!reset && F.key === key && (F.rows.length || F.done)) return drawInsiders();
+        if (F.key !== key) { F.rows = []; F.done = false; F.key = key; }
+        if (F.done) return;
+        if (mine && !mine.length) { F.done = true; return drawInsiders(); }
+        F.loading = true; drawInsiders();
+        let q = supabaseClient.from('insider_trades').select('id,ticker,company,insider,title,code,acq_disp,shares,price,value,shares_after,planned,trade_date,filed_at,url').not('ticker', 'is', null);
+        if (F.type === 'P' || F.type === 'S') q = q.eq('code', F.type); else if (F.type === 'PS') q = q.in('code', ['P', 'S']);
+        if (F.ticker) q = q.eq('ticker', F.ticker);
+        if (mine) q = q.in('ticker', mine.slice(0, 150));
+        if (F.min > 0) q = q.gte('value', F.min);
+        if (F.csuite) q = q.or('title.ilike.*chief*,title.ilike.*ceo*,title.ilike.*cfo*,title.ilike.*president*,title.ilike.*chair*');
+        if (F.noplan) q = q.eq('planned', false);
+        q = F.sort === 'value' ? q.gte('trade_date', new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10)).order('value', { ascending: false, nullsFirst: false }) : q.order('filed_at', { ascending: false }).order('id');
+        const { data, error } = await q.range(F.rows.length, F.rows.length + PAGE - 1);
+        F.loading = false;
+        if (F.key !== key) return;
+        if (error) { fail(error, 'insider feed'); F.done = true; } else { F.rows.push(...(data || [])); F.done = (data || []).length < PAGE; }
+        drawInsiders();
+      }
+      function drawInsiders() {
+        const body = $('ci-ins-body'); if (!body) return;
+        const F = CI.ins;
+        $('ci-ins-more').classList.toggle('hidden', F.done || !F.rows.length);
+        if (CI.setupMissing) { body.innerHTML = emptyRow(9, setupMsg); return; }
+        if (!F.rows.length) { body.innerHTML = emptyRow(9, F.loading ? 'Loading filings…' : F.mine && !myTickers().length ? 'Add holdings in Portfolio first.' : 'No trades match these filters yet.'); return; }
+        body.innerHTML = F.rows.map(t => {
+          const open = t.code === 'P' || t.code === 'S';
+          const before = t.shares_after != null && t.shares ? t.shares_after + (t.acq_disp === 'D' ? t.shares : -t.shares) : null;
+          const stake = before > 0 ? ((t.shares_after - before) / before) * 100 : null;
+          return `<tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 align-top"><td class="py-2.5 px-4 whitespace-nowrap"><div>${shortDate(t.filed_at)}</div><div class="fx-muted text-[10px]">traded ${shortDate(t.trade_date)}</div></td><td class="py-2.5 px-4">${tickerBtn(t.ticker, t.company)}</td><td class="py-2.5 px-4"><div class="font-semibold text-slate-900 dark:text-white">${esc(t.insider)}</div><div class="fx-muted text-[10px] max-w-[220px] truncate">${esc(t.title || '')}</div></td><td class="py-2.5 px-4 whitespace-nowrap">${open ? sideTag(t.code === 'P', CODE[t.code]) : `<span class="fx-muted">${esc(CODE[t.code] || t.code)}</span>`}${t.planned ? '<div class="text-[10px] fx-muted mt-0.5" title="Scheduled in advance under Rule 10b5-1">10b5-1 plan</div>' : ''}</td><td class="py-2.5 px-4 text-right font-mono">${t.shares != null ? fmtNum(t.shares) : '—'}</td><td class="py-2.5 px-4 text-right font-mono">${t.price ? fmtUSD(t.price) : '—'}</td><td class="py-2.5 px-4 text-right font-mono font-semibold">${t.value ? money(t.value) : '—'}</td><td class="py-2.5 px-4 text-right font-mono ${stake == null ? 'fx-muted' : stake >= 0 ? 'fx-up' : 'fx-down'}">${stake == null ? (before === 0 ? 'New' : '—') : `${stake >= 0 ? '+' : ''}${stake.toFixed(stake > -10 && stake < 10 ? 1 : 0)}%`}</td><td class="py-2.5 px-4 text-right">${t.url ? `<a href="${esc(t.url)}" target="_blank" rel="noopener" class="fx-muted hover:text-emerald-500">SEC</a>` : ''}</td></tr>`;
+        }).join('');
+      }
+
+      // ---- Congress feed, traders, member card ----
+      async function loadCongress(reset) {
+        const F = CI.con; if (!supabaseClient || F.loading) return;
+        const mine = F.mine ? myTickers() : null;
+        const key = JSON.stringify([F.type, F.chamber, F.ticker, F.party, F.member?.key, mine]);
+        if (!reset && F.key === key && (F.rows.length || F.done)) return drawCongress();
+        if (F.key !== key) { F.rows = []; F.done = false; F.key = key; }
+        if (F.done) return;
+        if (mine && !mine.length) { F.done = true; return drawCongress(); }
+        F.loading = true; drawCongress();
+        let q = supabaseClient.from('congress_trades').select('id,chamber,member,bioguide,state,district,party,owner,ticker,asset,asset_type,type,trade_date,disclosed,amount_text,url');
+        if (F.type === 'purchase') q = q.eq('type', 'purchase'); else if (F.type === 'sale') q = q.in('type', ['sale', 'sale_partial']);
+        if (F.chamber !== 'all') q = q.eq('chamber', F.chamber);
+        if (F.ticker) q = q.eq('ticker', F.ticker);
+        if (mine) q = q.in('ticker', mine.slice(0, 150));
+        if (F.party) q = q.eq('party', F.party);
+        if (F.member) q = F.member.bioguide ? q.eq('bioguide', F.member.bioguide) : q.eq('member', F.member.name);
+        const { data, error } = await q.order('disclosed', { ascending: false }).order('id').range(F.rows.length, F.rows.length + PAGE - 1);
+        F.loading = false;
+        if (F.key !== key) return;
+        if (error) { fail(error, 'congress feed'); F.done = true; } else { F.rows.push(...(data || [])); F.done = (data || []).length < PAGE; }
+        drawCongress();
+      }
+      function drawCongress() {
+        const body = $('ci-con-body'); if (!body) return;
+        const F = CI.con;
+        $('ci-con-more').classList.toggle('hidden', F.done || !F.rows.length);
+        $('ci-con-clear').classList.toggle('hidden', !F.member);
+        if (CI.setupMissing) { body.innerHTML = emptyRow(7, setupMsg); return; }
+        if (!F.rows.length) { body.innerHTML = emptyRow(7, F.loading ? 'Loading reports…' : 'No trades match these filters yet.'); return; }
+        body.innerHTML = F.rows.map(t => {
+          const lag = daysBetween(t.trade_date, t.disclosed);
+          return `<tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 align-top"><td class="py-2.5 px-4 whitespace-nowrap"><div>${shortDate(t.disclosed)}</div><div class="fx-muted text-[10px]">traded ${shortDate(t.trade_date)}</div></td><td class="py-2.5 px-4"><button type="button" data-ci-member="${esc(t.bioguide || '')}" data-ci-name="${esc(t.member)}" class="text-left hover:opacity-80"><div class="font-semibold text-slate-900 dark:text-white">${esc(t.member)} ${partyTag(t.party)}</div><div class="fx-muted text-[10px]">${t.chamber === 'senate' ? 'Senate' : 'House'}${t.state ? ` · ${esc(t.state)}${t.district ? `-${esc(t.district)}` : ''}` : ''}${OWNER[t.owner] ? ` · ${OWNER[t.owner]}` : ''}</div></button></td><td class="py-2.5 px-4">${tickerBtn(t.ticker, t.asset)}</td><td class="py-2.5 px-4 whitespace-nowrap">${t.type === 'exchange' ? '<span class="fx-muted">Exchange</span>' : sideTag(t.type === 'purchase', CON_TYPE[t.type])}</td><td class="py-2.5 px-4 font-mono whitespace-nowrap">${esc(t.amount_text || '—')}</td><td class="py-2.5 px-4 text-right font-mono ${lag > 45 ? 'text-amber-600 dark:text-amber-300' : 'fx-muted'}" ${lag > 45 ? 'title="Reported after the 45-day deadline"' : ''}>${lag == null ? '—' : `${lag} days`}</td><td class="py-2.5 px-4 text-right">${t.url ? `<a href="${esc(t.url)}" target="_blank" rel="noopener" class="fx-muted hover:text-emerald-500">Filing</a>` : ''}</td></tr>`;
+        }).join('');
+      }
+      async function loadTraders() {
+        if (!supabaseClient || CI.traders) return drawTraders();
+        CI.traders = [];
+        const { data, error } = await supabaseClient.rpc('ci_congress_traders', { p_days: 365 });
+        if (error) fail(error, 'traders'); else CI.traders = data || [];
+        drawTraders();
+      }
+      function drawTraders() {
+        const body = $('ci-traders'); if (!body) return;
+        if (CI.setupMissing) { body.innerHTML = emptyRow(4, 'Not connected yet.'); return; }
+        body.innerHTML = (CI.traders || []).slice(0, 25).map(t => `<tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40"><td class="py-2 pr-2"><button type="button" data-ci-member="${esc(t.bioguide || '')}" data-ci-name="${esc(t.member)}" class="text-left hover:opacity-80"><span class="font-semibold text-slate-900 dark:text-white">${esc(t.member)}</span> ${partyTag(t.party)}<div class="fx-muted text-[10px]">${t.chamber === 'senate' ? 'Senate' : 'House'}${t.state ? ` · ${esc(t.state)}` : ''} · ${t.buys} buys, ${t.sells} sells</div></button></td><td class="py-2 px-2 text-right font-mono">${t.trades}</td><td class="py-2 px-2 text-right font-mono">${money(t.est_volume)}</td><td class="py-2 pl-2 text-right font-mono ${t.late_filings ? 'text-amber-600 dark:text-amber-300' : ''}" title="${t.late_filings} late report${t.late_filings === 1 ? '' : 's'}">${t.avg_lag_days == null ? '—' : `${Math.round(t.avg_lag_days)}d`}${t.late_filings ? ` · ${t.late_filings} late` : ''}</td></tr>`).join('') || emptyRow(4, 'No reports yet.');
+      }
+      async function openMember(bioguide, name) {
+        CI.con.member = { bioguide: bioguide || null, name, key: bioguide || name };
+        if (state.activeTab !== 'ci-congress') window.switchTab('ci-congress'); else loadCongress();
+        const el = $('ci-member');
+        el.classList.remove('hidden');
+        const t = (CI.traders || []).find(x => (bioguide && x.bioguide === bioguide) || x.member === name);
+        let m = null;
+        if (bioguide && supabaseClient) { const r = await supabaseClient.from('congress_members').select('*').eq('bioguide', bioguide).maybeSingle(); m = r.data; }
+        if (CI.con.member?.key !== (bioguide || name)) return;
+        const watching = (CI.watch || []).some(w => w.kind === 'member' && w.key === bioguide);
+        const stat = (k, v) => `<div class="p-2.5 rounded-xl bg-slate-50 dark:bg-folio-darkSurface"><div class="text-[10px] fx-muted">${k}</div><div class="font-mono font-bold text-slate-900 dark:text-white">${v}</div></div>`;
+        el.innerHTML = `<div class="flex flex-wrap items-start justify-between gap-2"><div><h3 class="text-base font-bold text-slate-900 dark:text-white">${esc(m?.name || name)} ${partyTag(m?.party || t?.party)}</h3><p class="fx-muted mt-0.5">${m ? `${m.chamber === 'senate' ? 'Senator' : 'Representative'}, ${esc(m.state)}${m.district && m.district !== '0' ? `-${esc(m.district)}` : ''} · ${esc(m.party || '')}` : 'Member of Congress'}</p></div><div class="flex gap-2">${bioguide ? `<button type="button" class="fx-chip" data-ci-watch-member="${esc(bioguide)}" data-ci-name="${esc(m?.name || name)}" aria-pressed="${watching}">${watching ? 'Watching' : 'Watch this member'}</button>` : ''}<button type="button" class="fx-chip" data-ci-member-close>Close</button></div></div>
+          ${t ? `<div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3">${stat('Trades, 12 months', t.trades)}${stat('Different stocks', t.tickers)}${stat('Est. volume', money(t.est_volume))}${stat('Avg. days to report', t.avg_lag_days == null ? '—' : Math.round(t.avg_lag_days) + (t.late_filings ? ` (${t.late_filings} late)` : ''))}</div>` : ''}
+          ${m?.committees?.length ? `<div class="mt-3"><div class="text-[10px] uppercase tracking-wider fx-muted mb-1">Committees</div><div>${m.committees.map(c => `<span class="inline-block mr-1 mb-1 fx-chip !cursor-default">${esc(c)}</span>`).join('')}</div><p class="text-[11px] fx-muted mt-1">Trades in industries these committees oversee deserve a closer look.</p></div>` : ''}`;
+      }
+
+      // ---- Watch list (any signed-in user can build it; alerts go out to Pro members) ----
+      async function loadWatch(force) {
+        const uid = userId();
+        if (!uid || !supabaseClient) { CI.watch = null; CI.watchUser = null; return drawWatch(); }
+        if (!force && CI.watchUser === uid && CI.watch) return drawWatch();
+        CI.watchUser = uid;
+        const { data, error } = await supabaseClient.from('ci_watch').select('kind,key,label,sides,sources,min_value,created_at').order('created_at', { ascending: false });
+        if (error) { fail(error, 'watch list'); CI.watch = []; } else CI.watch = data || [];
+        drawWatch(); drawDetail();
+      }
+      async function addWatch(items) {
+        if (!userId()) { window.openAuthModal('signup'); return; }
+        const have = new Set((CI.watch || []).map(w => `${w.kind}:${w.key}`));
+        const rows = items.filter(i => i.key && !have.has(`${i.kind}:${i.key}`)).map(i => ({ user_id: userId(), kind: i.kind, key: i.key, label: i.label || null }));
+        if (!rows.length) { window.showToast(items.length === 1 ? `Already watching ${items[0].label || items[0].key}.` : 'Already watching all of these.'); return; }
+        const { error } = await supabaseClient.from('ci_watch').insert(rows);
+        if (error) { fail(error, 'add watch'); window.showToast(/limit|200/i.test(error.message) ? 'You can watch up to 200 stocks and members.' : 'Couldn\'t save that. Try again.', 'error'); return; }
+        window.showToast(rows.length === 1 ? `Watching ${rows[0].label || rows[0].key} for new trades.${pro() ? '' : ' Alerts need Pro.'}` : `Watching ${rows.length} more.${pro() ? '' : ' Alerts need Pro.'}`);
+        await loadWatch(true);
+      }
+      async function removeWatch(kind, key) {
+        const { error } = await supabaseClient.from('ci_watch').delete().eq('user_id', userId()).eq('kind', kind).eq('key', key);
+        if (error) { fail(error, 'remove watch'); return window.showToast('Couldn\'t remove that. Try again.', 'error'); }
+        await loadWatch(true);
+      }
+      async function updateWatch(kind, key, patch) {
+        const { error } = await supabaseClient.from('ci_watch').update(patch).eq('user_id', userId()).eq('kind', kind).eq('key', key);
+        if (error) { fail(error, 'update watch'); window.showToast('Couldn\'t save that change.', 'error'); }
+        const w = (CI.watch || []).find(x => x.kind === kind && x.key === key); if (w) Object.assign(w, patch);
+      }
+      const toggleTicker = (sym) => { sym = cleanTicker(sym); const on = (CI.watch || []).some(w => w.kind === 'ticker' && w.key === sym); return on ? removeWatch('ticker', sym) : addWatch([{ kind: 'ticker', key: sym, label: sym }]); };
+
+      function drawWatch() {
+        const gate = $('ci-watch-gate'); if (!gate) return;
+        const uid = userId();
+        gate.innerHTML = !uid ? `<div class="fx-card p-4 flex flex-wrap items-center justify-between gap-3"><div><div class="font-semibold text-slate-900 dark:text-white">Sign in to build a watch list</div><div class="fx-muted mt-0.5">Follow stocks and members of Congress, then get an alert when they trade.</div></div><button type="button" class="px-3 py-1.5 rounded-lg font-semibold bg-emerald-600 text-white" onclick="window.openAuthModal('signup')">Create free account</button></div>`
+          : !pro() ? `<div class="p-4 rounded-2xl border border-emerald-500/30 bg-emerald-500/5 flex flex-wrap items-center justify-between gap-3"><div><div class="font-semibold text-slate-900 dark:text-white">Trade alerts are part of Pro</div><div class="fx-muted mt-0.5">You can build your watch list now. With Pro, every new insider or Congress trade in it shows up in Alerts and on your phone.</div></div><button type="button" class="px-3 py-1.5 rounded-lg font-semibold bg-emerald-600 text-white" onclick="window.switchTab('membership')">See Pro</button></div>`
+          : '';
+        const list = $('ci-w-list');
+        const W = CI.watch || [];
+        $('ci-w-count').textContent = uid && CI.watch ? `${W.length} of 200` : '';
+        if (CI.setupMissing) { list.innerHTML = `<p class="fx-muted">${setupMsg}</p>`; }
+        else if (!uid) list.innerHTML = '<p class="fx-muted">Sign in to see your watch list.</p>';
+        else if (!CI.watch) list.innerHTML = '<p class="fx-muted">Loading…</p>';
+        else if (!W.length) list.innerHTML = '<p class="fx-muted">Nothing yet. Add a stock, your holdings, or a member of Congress above.</p>';
+        else list.innerHTML = W.map(w => {
+          const isT = w.kind === 'ticker';
+          const k = `data-k="${esc(w.kind)}" data-key="${esc(w.key)}"`;
+          return `<div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200/70 dark:border-slate-800"><div class="flex items-center gap-2 min-w-0"><span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase ${isT ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300' : 'bg-violet-500/15 text-violet-700 dark:text-violet-300'}">${isT ? 'Stock' : 'Member'}</span>${isT ? `<button type="button" data-ci-sym="${esc(w.key)}" class="font-bold text-slate-900 dark:text-white hover:opacity-80">${esc(w.key)}</button>` : `<button type="button" data-ci-member="${esc(w.key)}" data-ci-name="${esc(w.label || w.key)}" class="font-semibold text-slate-900 dark:text-white hover:opacity-80 truncate">${esc(w.label || w.key)}</button>`}</div>
+            <div class="flex flex-wrap items-center gap-1.5"><select ${k} data-f="sides" class="fx-input !w-auto !py-1" aria-label="Which trades"><option value="both" ${w.sides === 'both' ? 'selected' : ''}>Buys and sells</option><option value="buy" ${w.sides === 'buy' ? 'selected' : ''}>Buys only</option><option value="sell" ${w.sides === 'sell' ? 'selected' : ''}>Sells only</option></select>
+            ${isT ? `<select ${k} data-f="sources" class="fx-input !w-auto !py-1" aria-label="From whom"><option value="both" ${w.sources === 'both' ? 'selected' : ''}>Insiders and Congress</option><option value="insider" ${w.sources === 'insider' ? 'selected' : ''}>Insiders only</option><option value="congress" ${w.sources === 'congress' ? 'selected' : ''}>Congress only</option></select>` : ''}
+            <select ${k} data-f="min_value" class="fx-input !w-auto !py-1" aria-label="Minimum size">${[[0, 'Any size'], [15000, '$15K+'], [50000, '$50K+'], [100000, '$100K+'], [1000000, '$1M+']].map(([v, l]) => `<option value="${v}" ${Number(w.min_value) === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+            <button type="button" ${k} data-ci-unwatch class="fx-chip" aria-label="Stop watching ${esc(w.label || w.key)}">Remove</button></div></div>`;
+        }).join('');
+        drawAlertsList();
+        window.folioPush?.draw();
+      }
+
+      // Member search for the watch list (from the members table, loaded once).
+      async function memberSearch(q) {
+        const drop = $('ci-w-mdrop');
+        q = q.trim().toLowerCase();
+        if (q.length < 2) { drop.classList.add('hidden'); return; }
+        if (!CI.members && supabaseClient) {
+          const { data, error } = await supabaseClient.from('congress_members').select('bioguide,name,chamber,state,district,party').order('last_name').limit(1000);
+          if (error) fail(error, 'members'); CI.members = data || [];
+        }
+        const hits = (CI.members || []).filter(m => m.name.toLowerCase().includes(q) || m.state.toLowerCase() === q).slice(0, 8);
+        drop.innerHTML = hits.map(m => `<button type="button" data-pick-member="${esc(m.bioguide)}" data-ci-name="${esc(m.name)}" class="ac-item w-full text-left px-3 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center justify-between gap-2"><span class="font-semibold text-slate-900 dark:text-white">${esc(m.name)}</span><span class="fx-muted text-[10px]">${m.chamber === 'senate' ? 'Sen.' : 'Rep.'} ${esc(m.state)} ${partyTag(m.party)}</span></button>`).join('') || `<div class="px-3 py-2 fx-muted">${CI.setupMissing ? 'Not connected yet.' : 'No member matches.'}</div>`;
+        drop.classList.remove('hidden');
+      }
+
+      // ---- Server alerts (created by the filing job for Pro watchers) ----
+      async function loadAlerts(force) {
+        const uid = userId();
+        if (!uid || !supabaseClient) { CI.alerts = []; CI.alertsUser = null; return; }
+        if (!force && CI.alertsUser === uid && Date.now() - CI.alertsAt < 60_000) return;
+        CI.alertsUser = uid; CI.alertsAt = Date.now();
+        const { data, error } = await supabaseClient.from('ci_alerts').select('id,source,ticker,title,body,created_at,read_at').order('created_at', { ascending: false }).limit(50);
+        if (error) { if (!missing(error)) console.warn('Trade alerts:', error.message); return; }
+        CI.alerts = data || [];
+        // Alerts read on another device count as read here too.
+        CI.alerts.forEach(a => { if (a.read_at) state.readAlerts.add(`ci-${a.id}`); });
+        renderNotifBadge();
+        if (state.activeTab === 'alerts') window.renderNotificationsModal();
+        drawAlertsList();
+      }
+      function notifications() {
+        return CI.alerts.map(a => ({ id: `ci-${a.id}`, tone: /sell|sold/i.test(a.title) ? 'amber' : 'emerald', title: a.title, desc: `${a.body} · ${timeAgo(a.created_at)}`, actionTab: 'congress-insiders', ticker: a.ticker || null, ciTicker: a.ticker || null }));
+      }
+      async function markRead(ids) {
+        const nums = ids.filter(id => String(id).startsWith('ci-')).map(id => Number(String(id).slice(3))).filter(Number.isFinite);
+        const unread = nums.filter(n => CI.alerts.some(a => a.id === n && !a.read_at));
+        if (!unread.length || !supabaseClient) return;
+        const now = new Date().toISOString();
+        CI.alerts.forEach(a => { if (unread.includes(a.id)) a.read_at = now; });
+        const { error } = await supabaseClient.from('ci_alerts').update({ read_at: now }).in('id', unread);
+        if (error) console.warn('Mark alerts read:', error.message);
+      }
+      function drawAlertsList() {
+        const el = $('ci-w-alerts'); if (!el) return;
+        if (!userId()) { el.innerHTML = '<p class="fx-muted">Sign in to see trade alerts.</p>'; return; }
+        el.innerHTML = CI.alerts.slice(0, 10).map(a => `<div class="p-2.5 rounded-xl ${a.read_at ? 'bg-slate-50 dark:bg-folio-darkSurface' : 'bg-emerald-500/5 border border-emerald-500/25'}"><div class="flex items-center justify-between gap-2"><button type="button" data-ci-sym="${esc(a.ticker || '')}" class="font-semibold text-left text-slate-900 dark:text-white hover:opacity-80">${esc(a.title)}</button><span class="fx-muted text-[10px] whitespace-nowrap">${timeAgo(a.created_at)}</span></div><div class="fx-muted mt-0.5">${esc(a.body)}</div></div>`).join('')
+          || `<p class="fx-muted">${pro() ? 'No trade alerts yet. They arrive here as soon as a stock or member you watch shows up in a new filing.' : 'Trade alerts start once you have Pro.'}</p>`;
+      }
+
+      // ---- Rendering entry point (called by updateAll for this group's tabs) ----
+      function render(tab) {
+        loadStatus();
+        if (tab === 'congress-insiders') { drawStatus(); drawKpis(); drawSignals(); drawHoldings(); drawDetail(); loadSignals(); if (userId()) loadWatch(); }
+        if (tab === 'ci-insiders') loadInsiders();
+        if (tab === 'ci-congress') { loadCongress(); loadTraders(); }
+        if (tab === 'ci-watch') { loadWatch(); loadAlerts(); drawWatch(); }
+      }
+
+      function bind() {
+        const on = (id, ev, fn) => $(id)?.addEventListener(ev, fn);
+        const seg = (id, fn) => on(id, 'click', (e) => { const b = e.target.closest('[data-v]'); if (!b) return; pressGroup(e.currentTarget, b.dataset.v); fn(b.dataset.v); });
+        seg('ci-days', (v) => { CI.days = Number(v); loadSignals(); });
+        seg('ci-sig-filter', (v) => { CI.sigFilter = v; drawSignals(); });
+        seg('ci-ins-type', (v) => { CI.ins.type = v; loadInsiders(); });
+        seg('ci-con-type', (v) => { CI.con.type = v; loadCongress(); });
+        seg('ci-con-chamber', (v) => { CI.con.chamber = v; loadCongress(); });
+        let tm = null;
+        const debounced = (fn) => { clearTimeout(tm); tm = setTimeout(fn, 350); };
+        on('ci-ins-ticker', 'input', (e) => { CI.ins.ticker = cleanTicker(e.target.value); debounced(() => loadInsiders()); });
+        on('ci-con-ticker', 'input', (e) => { CI.con.ticker = cleanTicker(e.target.value); debounced(() => loadCongress()); });
+        on('ci-ins-min', 'change', (e) => { CI.ins.min = Number(e.target.value) || 0; loadInsiders(); });
+        on('ci-ins-sort', 'change', (e) => { CI.ins.sort = e.target.value; loadInsiders(); });
+        [['ci-ins-csuite', 'csuite'], ['ci-ins-mine', 'mine'], ['ci-ins-noplan', 'noplan']].forEach(([id, k]) => on(id, 'change', (e) => { CI.ins[k] = e.target.checked; loadInsiders(); }));
+        on('ci-con-party', 'change', (e) => { CI.con.party = e.target.value; loadCongress(); });
+        on('ci-con-mine', 'change', (e) => { CI.con.mine = e.target.checked; loadCongress(); });
+        on('ci-con-clear', 'click', () => { CI.con.member = null; $('ci-member').classList.add('hidden'); loadCongress(); });
+        on('ci-ins-more', 'click', () => loadInsiders(true));
+        on('ci-con-more', 'click', () => loadCongress(true));
+        on('ci-w-holdings', 'click', () => { const t = myTickers(); if (!t.length) return window.showToast('Add holdings in Portfolio first.'); addWatch(t.map(k => ({ kind: 'ticker', key: k, label: k }))); });
+        on('ci-w-watchlist', 'click', () => { const t = state.watchlist.map(w => cleanTicker(w.ticker)).filter(Boolean); if (!t.length) return window.showToast('Your Markets watchlist is empty.'); addWatch(t.map(k => ({ kind: 'ticker', key: k, label: k }))); });
+        bindStockAutocomplete({ inputEl: $('ci-w-ticker'), dropdownEl: $('ci-w-dropdown'), onSelect: (s) => { $('ci-w-ticker').value = ''; addWatch([{ kind: 'ticker', key: cleanTicker(s), label: cleanTicker(s) }]); } });
+        on('ci-w-member', 'input', (e) => debounced(() => memberSearch(e.target.value)));
+        on('ci-w-mdrop', 'click', (e) => { const b = e.target.closest('[data-pick-member]'); if (!b) return; $('ci-w-mdrop').classList.add('hidden'); $('ci-w-member').value = ''; addWatch([{ kind: 'member', key: b.dataset.pickMember, label: b.dataset.ciName }]); });
+        document.addEventListener('click', (e) => { if (!e.target.closest('#ci-w-member, #ci-w-mdrop')) $('ci-w-mdrop')?.classList.add('hidden'); });
+        on('ci-w-list', 'change', (e) => { const s = e.target.closest('select[data-f]'); if (!s) return; const v = s.dataset.f === 'min_value' ? Number(s.value) : s.value; updateWatch(s.dataset.k, s.dataset.key, { [s.dataset.f]: v }); });
+        // Shared clicks across the four panels.
+        ['panel-congress-insiders', 'panel-ci-insiders', 'panel-ci-congress', 'panel-ci-watch'].forEach(id => on(id, 'click', (e) => {
+          const t = e.target;
+          const b = (sel) => t.closest(sel);
+          if (b('[data-ci-unwatch]')) { const x = b('[data-ci-unwatch]'); return removeWatch(x.dataset.k, x.dataset.key); }
+          if (b('[data-ci-watch]')) return toggleTicker(b('[data-ci-watch]').dataset.ciWatch);
+          if (b('[data-ci-watch-member]')) { const x = b('[data-ci-watch-member]'); const on2 = (CI.watch || []).some(w => w.kind === 'member' && w.key === x.dataset.ciWatchMember); return (on2 ? removeWatch('member', x.dataset.ciWatchMember) : addWatch([{ kind: 'member', key: x.dataset.ciWatchMember, label: x.dataset.ciName }])).then(() => openMember(x.dataset.ciWatchMember, x.dataset.ciName)); }
+          if (b('[data-ci-watch-holdings]')) return $('ci-w-holdings').click();
+          if (b('[data-ci-close]')) { CI.detail = null; return drawDetail(); }
+          if (b('[data-ci-member-close]')) return $('ci-con-clear').click();
+          if (b('[data-ci-member]')) { const x = b('[data-ci-member]'); return openMember(x.dataset.ciMember, x.dataset.ciName); }
+          if (b('[data-ci-sym]')) { const s = b('[data-ci-sym]').dataset.ciSym; if (s) openDetail(s); }
+        }));
+      }
+
+      let lastUid;
+      function userChanged() {
+        const uid = userId();
+        if (uid === lastUid) { if (state.activeTab === 'ci-watch') drawWatch(); return; } // plan change only
+        lastUid = uid;
+        CI.watch = null; CI.watchUser = null; CI.alerts = []; CI.alertsUser = null;
+        if (userId()) { loadAlerts(true); if (['congress-insiders', 'ci-watch'].includes(state.activeTab)) loadWatch(true); }
+        else { renderNotifBadge(); drawWatch(); }
+      }
+
+      return { render, bind, openDetail, notifications, markRead, loadAlerts, userChanged, isPro: pro, refreshAlerts: () => loadAlerts(true) };
+    })();
+
+    // ---- Phone and desktop notifications (Web Push through sw.js; on iPhone, after "Add to Home Screen") ----
+    window.folioPush = (() => {
+      const P = { status: 'checking', busy: false, msg: '' };
+      const supported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+      const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      const standalone = () => window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true;
+      const canRegister = () => location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+      let reg = null;
+      const b64ToBytes = (b64) => { const s = atob((b64 + '='.repeat((4 - b64.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(s, c => c.charCodeAt(0)); };
+
+      async function init() {
+        if (!supported() || !canRegister()) { P.status = isIOS() && !standalone() ? 'ios-install' : 'unsupported'; return draw(); }
+        try { reg = await navigator.serviceWorker.register('sw.js'); } catch (err) { console.warn('Service worker:', err); P.status = 'unsupported'; return draw(); }
+        navigator.serviceWorker.addEventListener('message', (e) => {
+          if (e.data?.type === 'folio-open' && e.data.url) { location.href = e.data.url; }
+          if (e.data?.type === 'folio-resubscribe' && P.status === 'on') enable(true);
+        });
+        await refresh();
+      }
+      async function refresh() {
+        if (!reg) return draw();
+        if (Notification.permission === 'denied') P.status = 'denied';
+        else P.status = (await reg.pushManager.getSubscription()) ? 'on' : 'off';
+        draw();
+      }
+      async function enable(silent = false) {
+        if (!accountPlan.user) return window.openAuthModal('signup');
+        if (!window.folioCI.isPro()) { if (!silent) window.showToast('Phone notifications are part of Pro.', 'info', { label: 'See Pro', run: () => window.switchTab('membership') }); return; }
+        if (!reg) return;
+        P.busy = true; P.msg = ''; draw();
+        try {
+          const { data, error } = await supabaseClient.from('public_config').select('value').eq('key', 'vapid_public_key').maybeSingle();
+          if (error || !data?.value) throw new Error('Notifications aren\'t switched on for Folio yet. Try again later.');
+          if ((await Notification.requestPermission()) !== 'granted') { P.status = Notification.permission === 'denied' ? 'denied' : 'off'; return; }
+          let sub = await reg.pushManager.getSubscription();
+          const key = b64ToBytes(data.value);
+          const sameKey = sub?.options?.applicationServerKey && new Uint8Array(sub.options.applicationServerKey).every((b, i) => b === key[i]);
+          if (sub && !sameKey) { await sub.unsubscribe(); sub = null; }
+          if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+          const j = sub.toJSON();
+          const { error: e2 } = await supabaseClient.rpc('save_push_subscription', { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_user_agent: navigator.userAgent.slice(0, 200) });
+          if (e2) throw new Error(/10/.test(e2.message) ? 'You can turn on notifications on up to 10 devices. Turn one off first.' : 'Couldn\'t save this device. Try again.');
+          P.status = 'on';
+          if (!silent) window.showToast('Notifications are on for this device.');
+        } catch (err) {
+          P.msg = err?.name === 'NotAllowedError' || err?.name === 'AbortError'
+            ? 'This browser wouldn\'t allow notifications. Private or incognito windows can\'t receive them; try a normal window or the app on your home screen.'
+            : err.message || 'Couldn\'t turn on notifications.';
+        } finally { P.busy = false; draw(); }
+      }
+      async function disable() {
+        if (!reg) return;
+        P.busy = true; draw();
+        try {
+          const sub = await reg.pushManager.getSubscription();
+          if (sub) { await supabaseClient?.from('push_subscriptions').delete().eq('endpoint', sub.endpoint); await sub.unsubscribe(); }
+          P.status = 'off';
+        } catch (err) { P.msg = 'Couldn\'t turn notifications off. Try again.'; }
+        finally { P.busy = false; draw(); }
+      }
+      async function test() {
+        if (!reg) return;
+        await reg.showNotification('NVDA: insider buy', { body: 'This is how a trade alert looks on this device.', icon: 'icon-192.png', tag: 'folio-test' });
+      }
+
+      function draw() {
+        const el = document.getElementById('ci-push'); if (!el) return;
+        const btn = (id, label, primary) => `<button type="button" data-push="${id}" ${P.busy ? 'disabled' : ''} class="${primary ? 'px-3 py-1.5 rounded-lg font-semibold bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50' : 'fx-chip'}">${label}</button>`;
+        const head = '<div class="flex items-center justify-between gap-2"><h3 class="text-sm font-semibold text-slate-900 dark:text-white">Phone notifications</h3>' + (P.status === 'on' ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">On for this device</span>' : '') + '</div>';
+        const steps = (items) => `<ol class="list-decimal pl-4 space-y-1 fx-muted">${items.map(s => `<li>${s}</li>`).join('')}</ol>`;
+        let body;
+        if (P.status === 'ios-install') body = `<p class="fx-muted">On iPhone and iPad, notifications work once Folio is on your Home Screen (iOS 16.4 or later):</p>${steps(['Open folioanalyzer.com in Safari.', 'Tap the Share button, then <b>Add to Home Screen</b>.', 'Open Folio from your Home Screen, come back here and tap <b>Turn on notifications</b>.'])}`;
+        else if (P.status === 'unsupported') body = '<p class="fx-muted">This browser can\'t show notifications. Try Chrome, Edge, Firefox or Safari, or add Folio to your phone\'s home screen.</p>';
+        else if (P.status === 'denied') body = '<p class="fx-muted">Notifications are blocked for Folio in this browser. Allow them in your browser or phone settings for folioanalyzer.com, then come back.</p>';
+        else if (P.status === 'checking') body = '<p class="fx-muted">Checking this device…</p>';
+        else if (P.status === 'on') body = `<p class="fx-muted">You'll get a notification here whenever a stock or member you watch shows up in a new filing. They also appear in Alerts.</p><div class="flex flex-wrap gap-2">${btn('test', 'Send a test')}${btn('off', 'Turn off on this device')}</div>`;
+        else body = `<p class="fx-muted">Get trade alerts on this device the moment a new filing comes in${window.folioCI?.isPro() ? '' : ' (Pro)'}.${isIOS() ? '' : ' On a phone, add Folio to your home screen for an app-like experience.'}</p><div>${btn('on', P.busy ? 'Turning on…' : 'Turn on notifications', true)}</div>`;
+        el.innerHTML = head + body + (P.msg ? `<p class="text-rose-600 dark:text-rose-400">${escapeHtml(P.msg)}</p>` : '') + '<p class="text-[11px] fx-muted">Text messages aren\'t offered: push notifications are free, instant and need no phone number.</p>';
+      }
+      document.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-push]'); if (!b) return;
+        ({ on: () => enable(), off: disable, test })[b.dataset.push]?.();
+      });
+      // New alerts may have arrived by push while the page was in the background.
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && accountPlan.user) window.folioCI.refreshAlerts(); });
+      setInterval(() => { if (document.visibilityState === 'visible' && accountPlan.user) window.folioCI.loadAlerts(); }, 5 * 60_000);
+      return { init, draw, refresh };
+    })();
+
     document.addEventListener('DOMContentLoaded', () => {
       StorageEngine.load();
       prefsSaved(); // what was loaded is the starting point, not an edit
@@ -15349,6 +16291,8 @@
       bindAuthEvents();
       bindImportAndShareEvents();
       bindAccounts();
+      window.folioCI.bind();
+      window.folioPush.init();
       ['ret-savings', 'mcl-start'].forEach(id => document.getElementById(id).addEventListener('input', () => typedValue.add(id)));
       restorePrefsOnPage();
       bindPrefTracking();
