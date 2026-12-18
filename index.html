@@ -2183,9 +2183,18 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 class="text-sm font-bold text-slate-900 dark:text-white">Open tax lots &amp; loss-harvesting simulator</h3>
-            <p class="text-[11px] text-slate-400">Select losing lots to simulate tax savings, check 30-day wash-sale windows, and see replacement ETFs/peers.</p>
+            <p class="text-[11px] text-slate-400">Tick losing lots to see the tax saved, the 30-day wash-sale check, and a similar holding to stay invested with. Each step is shown below.</p>
           </div>
           <span id="harv-opp-pill" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-rose-500/15 text-rose-600 dark:text-rose-400"></span>
+        </div>
+        <div id="harv-bracket-wrap" class="flex flex-wrap items-center gap-2 text-xs">
+          <label for="harv-bracket" class="font-medium text-slate-600 dark:text-slate-300">Your federal tax bracket</label>
+          <select id="harv-bracket" class="px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white">
+            <option value="">Choose…</option>
+            <option value="10">10%</option><option value="12">12%</option><option value="22">22%</option><option value="24">24%</option>
+            <option value="32">32%</option><option value="35">35%</option><option value="37">37%</option>
+          </select>
+          <span id="harv-rate-note" class="text-[11px] text-slate-400"></span>
         </div>
         <div id="harv-sim-banner" class="hidden rounded-xl p-3.5 bg-emerald-500/10 border border-emerald-500/25 flex flex-wrap items-center justify-between gap-3 text-xs"></div>
         <div class="overflow-x-auto border border-slate-200/80 dark:border-slate-800 rounded-xl">
@@ -2204,6 +2213,7 @@
             <tbody id="harv-lots-body" class="divide-y divide-slate-100 dark:divide-slate-800/80"></tbody>
           </table>
         </div>
+        <div id="harv-explain" class="hidden rounded-xl p-4 bg-slate-50 dark:bg-folio-darkSurface border border-slate-200/80 dark:border-slate-800 space-y-3"></div>
       </div>
     </section>
 
@@ -2284,41 +2294,44 @@
       <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h3 class="text-sm font-bold text-slate-900 dark:text-white">Your starting point &amp; plan assumptions</h3>
+          <div class="flex flex-wrap items-center gap-3">
+          <button id="btn-ret-typical" type="button" class="text-xs font-semibold text-slate-500 dark:text-slate-400 hover:underline">Fill in typical return &amp; volatility</button>
           <button id="btn-ret-sync" type="button" class="text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">Use selected portfolio value</button>
+          </div>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 text-xs">
           <div>
             <label for="ret-age" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Your current age</label>
-            <input id="ret-age" type="number" value="35" min="18" max="80" class="w-full px-3 py-2 rounded-xl font-mono bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
+            <input id="ret-age" type="number" placeholder="e.g. 35" min="18" max="80" class="w-full px-3 py-2 rounded-xl font-mono bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
           </div>
           <div>
             <label for="ret-savings" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Retirement savings &middot; USD</label>
-            <input id="ret-savings" type="number" value="10000" min="0" step="500" class="w-full px-3 py-2 rounded-xl font-mono bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
+            <input id="ret-savings" type="number" placeholder="e.g. 250000" min="0" step="500" class="w-full px-3 py-2 rounded-xl font-mono bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
           </div>
           <div>
             <label for="ret-monthly" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Monthly savings &middot; USD</label>
-            <input id="ret-monthly" type="number" value="1000" min="0" step="100" class="w-full px-3 py-2 rounded-xl font-mono bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
+            <input id="ret-monthly" type="number" placeholder="0 if none" min="0" step="100" class="w-full px-3 py-2 rounded-xl font-mono bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
           </div>
           <div>
             <label for="ret-target-age" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Target retirement age</label>
-            <input id="ret-target-age" type="number" value="65" min="40" max="85" class="w-full px-3 py-2 rounded-xl font-mono bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
+            <input id="ret-target-age" type="number" placeholder="e.g. 65" min="40" max="85" class="w-full px-3 py-2 rounded-xl font-mono bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
           </div>
           <div>
             <label for="ret-spend" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Annual retirement spending &middot; USD</label>
-            <input id="ret-spend" type="number" value="60000" min="10000" step="2000" class="w-full px-3 py-2 rounded-xl font-mono bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
+            <input id="ret-spend" type="number" placeholder="e.g. 60000" min="10000" step="2000" class="w-full px-3 py-2 rounded-xl font-mono bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
           </div>
           <div>
             <label for="ret-return" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Expected real return (% / yr)</label>
-            <input id="ret-return" type="number" value="6.5" min="1" max="14" step="0.5" class="w-full px-3 py-2 rounded-xl font-mono bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
+            <input id="ret-return" type="number" placeholder="Typical: 6.5" min="1" max="14" step="0.5" class="w-full px-3 py-2 rounded-xl font-mono bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
           </div>
           <div>
             <label for="ret-ss" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Social Security / Pension ($ / yr in retirement)</label>
-            <input id="ret-ss" type="number" value="22000" min="0" step="1000" class="w-full px-3 py-2 rounded-xl font-mono bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
+            <input id="ret-ss" type="number" placeholder="0 if none" min="0" step="1000" class="w-full px-3 py-2 rounded-xl font-mono bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
           </div>
           <div>
             <label for="ret-vol" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Annual real volatility (%)</label>
-            <input id="ret-vol" type="number" value="15.0" min="4" max="35" step="1" class="w-full px-3 py-2 rounded-xl font-mono bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
+            <input id="ret-vol" type="number" placeholder="Typical: 15" min="4" max="35" step="1" class="w-full px-3 py-2 rounded-xl font-mono bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
           </div>
         </div>
 
@@ -2349,7 +2362,7 @@
         <div>
           <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 mb-2">
             <span>Projected wealth trajectory (10th&ndash;90th percentile band &amp; median path)</span>
-            <span class="font-mono">2,000 simulated paths &middot; 15% real vol</span>
+            <span id="ret-paths-note" class="font-mono">2,000 simulated paths</span>
           </div>
           <div id="chart-mc-fan" class="w-full h-[300px] relative"></div>
         </div>
@@ -2466,6 +2479,7 @@
           </div>
           <h2 class="text-xl font-bold text-slate-900 dark:text-white mt-1">DRIP Compounding Simulator</h2>
           <p class="text-xs text-slate-500 dark:text-slate-400">Compare automatic quarterly dividend reinvestment against holding cash payouts across your active Folio securities.</p>
+          <button id="btn-drip-typical" type="button" class="mt-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">Fill in typical values (10 years, 5% dividend growth, 6.5% price growth, 15% tax)</button>
         </div>
       </div>
 
@@ -2474,26 +2488,28 @@
         <div>
           <label for="drip-years" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Compounding Horizon</label>
           <select id="drip-years" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-medium">
+            <option value="" selected>Choose…</option>
             <option value="3">3 Years</option>
             <option value="5">5 Years</option>
-            <option value="10" selected>10 Years</option>
+            <option value="10">10 Years</option>
             <option value="15">15 Years</option>
             <option value="20">20 Years</option>
           </select>
         </div>
         <div>
           <label for="drip-div-growth" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Annual Dividend Growth (%)</label>
-          <input id="drip-div-growth" type="number" value="5.0" min="0" max="20" step="0.5" class="w-full px-3 py-2 rounded-xl font-mono bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
+          <input id="drip-div-growth" type="number" placeholder="Typical: 5" min="0" max="20" step="0.5" class="w-full px-3 py-2 rounded-xl font-mono bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
         </div>
         <div>
           <label for="drip-price-growth" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Annual Share Price Growth (%)</label>
-          <input id="drip-price-growth" type="number" value="6.5" min="-5" max="20" step="0.5" class="w-full px-3 py-2 rounded-xl font-mono bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
+          <input id="drip-price-growth" type="number" placeholder="Typical: 6.5" min="-5" max="20" step="0.5" class="w-full px-3 py-2 rounded-xl font-mono bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
         </div>
         <div>
           <label for="drip-tax-rate" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Dividend Tax Drag</label>
           <select id="drip-tax-rate" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-medium">
+            <option value="" selected>Choose…</option>
             <option value="0">0% (Roth / IRA Tax-Advantaged)</option>
-            <option value="15" selected>15% (Qualified US Taxable)</option>
+            <option value="15">15% (Qualified US Taxable)</option>
             <option value="20">20% (High-Bracket Qualified)</option>
             <option value="24">24% (Ordinary Income)</option>
           </select>
@@ -2689,7 +2705,7 @@
         </div>
         <div>
           <label for="bt-capital" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Initial Capital (USD)</label>
-          <input id="bt-capital" type="number" value="100000" min="1000" step="5000" class="w-full px-3 py-2 rounded-xl font-mono bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
+          <input id="bt-capital" type="number" min="1000" step="5000" class="w-full px-3 py-2 rounded-xl font-mono bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
         </div>
         <div>
           <label for="bt-dca" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Monthly Contribution (DCA)</label>
@@ -2939,9 +2955,9 @@
             <div>
               <div class="flex justify-between mb-1">
                 <label for="mcl-monthly" class="text-slate-500 dark:text-slate-400">Monthly Contribution</label>
-                <span id="mcl-monthly-val" class="font-mono font-semibold text-slate-900 dark:text-white">$1,500/mo</span>
+                <span id="mcl-monthly-val" class="font-mono font-semibold text-slate-900 dark:text-white">$0/mo</span>
               </div>
-              <input id="mcl-monthly" type="range" min="0" max="10000" step="100" value="1500" class="w-full accent-emerald-500 cursor-pointer" />
+              <input id="mcl-monthly" type="number" min="0" step="100" placeholder="0 if none" class="w-full px-3 py-2 rounded-xl font-mono bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
             </div>
 
             <div>
@@ -2955,9 +2971,9 @@
             <div>
               <div class="flex justify-between mb-1">
                 <label for="mcl-goal" class="text-slate-500 dark:text-slate-400">Target Wealth Goal</label>
-                <span id="mcl-goal-val" class="font-mono font-semibold text-sky-600 dark:text-sky-400">$750,000</span>
+                <span id="mcl-goal-val" class="font-mono font-semibold text-sky-600 dark:text-sky-400">Not set</span>
               </div>
-              <input id="mcl-goal" type="range" min="100000" max="5000000" step="25000" value="750000" class="w-full accent-sky-500 cursor-pointer" />
+              <input id="mcl-goal" type="number" min="1000" step="25000" placeholder="e.g. 1000000" class="w-full px-3 py-2 rounded-xl font-mono bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
             </div>
 
             <div>
@@ -3663,20 +3679,51 @@
 
     const SCREENER_CATALOG = Object.keys(SECURITY_META);
 
-    const REPLACEMENT_PEERS = {
-      MOS: 'NTR / XLB',
-      GBX: 'TRN / XLI',
-      DELL: 'HPE / XLK',
-      SIRI: 'XLC / DIS',
-      MRP: 'O / VNQ',
-      EG: 'TRV / XLF',
-      VOO: 'IVV / SPLG',
-      SPY: 'VOO / IVV',
-      QQQ: 'QQQM / XLK',
-      SCHD: 'VYM / DGRO',
-      AAPL: 'MSFT / XLK',
-      NVDA: 'AVGO / SMH'
+    // Tax-loss harvesting swaps: something that keeps you invested in the same part of the market without being
+    // "substantially identical" (IRS wash-sale rule). A fund that follows the same index as the one sold (VOO and IVV
+    // both track the S&P 500) is risky, so fund swaps here follow a different index.
+    const SECTOR_ETF = {
+      'Technology': ['XLK', 'Technology Select Sector SPDR'],
+      'Industrials': ['XLI', 'Industrial Select Sector SPDR'],
+      'Communication Services': ['XLC', 'Communication Services Select Sector SPDR'],
+      'Consumer Defensive': ['XLP', 'Consumer Staples Select Sector SPDR'],
+      'Consumer Cyclical': ['XLY', 'Consumer Discretionary Select Sector SPDR'],
+      'Basic Materials': ['XLB', 'Materials Select Sector SPDR'],
+      'Energy': ['XLE', 'Energy Select Sector SPDR'],
+      'Healthcare': ['XLV', 'Health Care Select Sector SPDR'],
+      'Financial': ['XLF', 'Financial Select Sector SPDR'],
+      'Real Estate': ['VNQ', 'Vanguard Real Estate ETF'],
+      'Utilities': ['XLU', 'Utilities Select Sector SPDR']
     };
+    const HARVEST_PEERS = {
+      GBX: [['TRN', 'Trinity Industries also builds and leases railcars, so it tends to move with the same freight cycle']],
+      MOS: [['NTR', 'Nutrien also sells potash and phosphate fertilizer to farmers']],
+      DELL: [['HPE', 'Hewlett Packard Enterprise sells servers and storage to the same business buyers']],
+      SIRI: [['SPOT', 'Spotify also sells paid audio subscriptions']],
+      EG: [['RNR', 'RenaissanceRe is also a large property and catastrophe reinsurer']],
+      NVDA: [['AVGO', 'Broadcom also sells chips for AI data centers'], ['SMH', 'VanEck Semiconductor ETF holds a basket of chip makers']],
+      AMD: [['SMH', 'VanEck Semiconductor ETF holds a basket of chip makers']]
+    };
+    const SP500_SWAPS = [['VTI', 'Vanguard Total Stock Market follows the whole US market, a different index from the S&P 500'],
+      ['SCHX', 'Schwab U.S. Large-Cap follows a Dow Jones large-company index, not the S&P 500']];
+    const FUND_SWAPS = {
+      VOO: SP500_SWAPS, SPY: SP500_SWAPS, IVV: SP500_SWAPS, SPLG: SP500_SWAPS,
+      VTI: [['SCHB', 'Schwab U.S. Broad Market follows a Dow Jones index, not the CRSP index VTI uses'], ['ITOT', 'iShares Core S&P Total U.S. Stock Market follows an S&P index']],
+      QQQ: [['VUG', 'Vanguard Growth holds large US growth companies under a CRSP index, not the Nasdaq-100'], ['SCHG', 'Schwab U.S. Large-Cap Growth follows a Dow Jones growth index']],
+      QQQM: [['VUG', 'Vanguard Growth holds large US growth companies under a CRSP index, not the Nasdaq-100'], ['SCHG', 'Schwab U.S. Large-Cap Growth follows a Dow Jones growth index']],
+      SCHD: [['VYM', 'Vanguard High Dividend Yield follows a different dividend index'], ['DGRO', 'iShares Core Dividend Growth picks companies growing their dividends']],
+      VYM: [['SCHD', 'Schwab U.S. Dividend Equity follows a different dividend index'], ['DGRO', 'iShares Core Dividend Growth picks companies growing their dividends']]
+    };
+    // Swaps for a ticker: [[symbol, why]], best first. Empty when there's no safe general suggestion.
+    function harvestSwaps(t) {
+      if (FUND_SWAPS[t]) return FUND_SWAPS[t];
+      const sector = getMeta(t).sector;
+      const out = [...(HARVEST_PEERS[t] || [])];
+      const etf = SECTOR_ETF[sector];
+      if (etf && etf[0] !== t && !out.some(o => o[0] === etf[0])) out.push([etf[0], `${etf[1]} holds the whole ${sector.toLowerCase()} sector, so you stay invested without betting on one company`]);
+      return out;
+    }
+
 
     const SECTOR_LIST = [
       'Real Estate', 'Communication Services', 'Technology',
@@ -3827,16 +3874,16 @@
       // Anvil Ported Modules State
       selectedHfId: 'berkshire',
       hfSubView: 'holdings',
-      dripYears: 10,
-      dripDivGrowth: 5.0,
-      dripPriceGrowth: 6.5,
-      dripTaxRate: 15,
+      dripYears: '',        // blank until the person picks; the simulator waits for them
+      dripDivGrowth: '',
+      dripPriceGrowth: '',
+      dripTaxRate: '',
       retroFilter: 'all',
       // Experimental Lab State
       btHorizon: 5,
       btRebalance: 'quarterly',
       btBenchmark: 'SPY',
-      btCapital: 100000,
+      btCapital: '',        // blank: start from the portfolio's current value
       btDca: 0,
       btCustomWeights: null,
       mclRealMode: true,
@@ -3853,12 +3900,12 @@
     // TOOL SETTINGS: remembered in this browser and, when signed in, saved to the account (user_settings)
     // =========================================================================
     // Choices kept in page state (charts, simulators) and inputs read straight from the page (retirement, Monte Carlo).
-    const PREF_FIELDS = ['perfBenchmark', 'perfRange', 'perfWeightMode', 'divRange', 'divMode', 'dripYears', 'dripDivGrowth', 'dripPriceGrowth', 'dripTaxRate',
-      'btHorizon', 'btRebalance', 'btBenchmark', 'btCapital', 'btDca', 'mclRealMode'];
+    const PREF_FIELDS = ['perfBenchmark', 'perfRange', 'perfWeightMode', 'divRange', 'divMode',
+      'btHorizon', 'btRebalance', 'btBenchmark', 'btDca', 'mclRealMode'];
     const PREF_INPUTS = ['ret-age', 'ret-savings', 'ret-monthly', 'ret-target-age', 'ret-spend', 'ret-return', 'ret-ss', 'ret-vol',
       'mcl-start', 'mcl-monthly', 'mcl-horizon', 'mcl-goal', 'mcl-inflation', 'mcl-use-port', 'mcl-mu', 'mcl-vol',
       'drip-years', 'drip-div-growth', 'drip-price-growth', 'drip-tax-rate', 'bt-horizon', 'bt-rebalance', 'bt-benchmark', 'bt-capital', 'bt-dca',
-      'perf-benchmark', 'div-mode-select'];
+      'perf-benchmark', 'div-mode-select', 'harv-bracket'];
     const PREF_DEFAULTS = Object.fromEntries(PREF_FIELDS.map(k => [k, state[k]]));
     state.prefInputs = {};   // only inputs the person changed; the rest keep following the portfolio
     state.prefsMeta = { owner: null, editedAt: null, syncedAt: null };
@@ -3914,9 +3961,26 @@
       const mclOff = 'px-3 py-1.5 rounded-lg font-medium text-slate-500 dark:text-slate-400';
       document.getElementById('btn-mcl-real').className = state.mclRealMode ? mclOn : mclOff;
       document.getElementById('btn-mcl-nom').className = state.mclRealMode ? mclOff : mclOn;
-      [['drip-years', 'dripYears'], ['drip-div-growth', 'dripDivGrowth'], ['drip-price-growth', 'dripPriceGrowth'], ['drip-tax-rate', 'dripTaxRate'],
-       ['bt-horizon', 'btHorizon'], ['bt-rebalance', 'btRebalance'], ['bt-benchmark', 'btBenchmark'], ['bt-capital', 'btCapital'], ['bt-dca', 'btDca'], ['div-mode-select', 'divMode']]
+      // Inputs with no made-up default: what the person entered, else blank.
+      [['drip-years', 'dripYears'], ['drip-div-growth', 'dripDivGrowth'], ['drip-price-growth', 'dripPriceGrowth'], ['drip-tax-rate', 'dripTaxRate'], ['bt-capital', 'btCapital']]
+        .forEach(([id, k]) => {
+          state[k] = id in state.prefInputs ? String(state.prefInputs[id]) : '';
+          const el = document.getElementById(id);
+          if (el) el.value = state[k];
+        });
+      [['bt-horizon', 'btHorizon'], ['bt-rebalance', 'btRebalance'], ['bt-benchmark', 'btBenchmark'], ['bt-dca', 'btDca'], ['div-mode-select', 'divMode']]
         .forEach(([id, k]) => { const el = document.getElementById(id); if (el && !(id in state.prefInputs)) el.value = String(state[k]); });
+    }
+
+    // Fills an input for the person (a button they pressed) and remembers it like a typed value.
+    function rememberInput(id, value) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.value = String(value);
+      if (PREF_INPUTS.includes(id)) {
+        state.prefInputs = { ...state.prefInputs, [id]: el.value };
+        StorageEngine.save();
+      }
     }
 
     // Saves after the page's own handlers have run (listeners on document fire last).
@@ -3932,9 +3996,9 @@
       document.addEventListener('click', (e) => {
         if (e.target.closest?.('.perf-range-btn, .div-range-btn, .perf-weight-btn, #btn-mcl-real, #btn-mcl-nom')) setTimeout(() => StorageEngine.save(), 0);
         // "Sync to portfolio" buttons: those inputs follow the portfolio again.
-        const sync = e.target.closest?.('#btn-mcl-sync, #btn-ret-sync');
+        const sync = e.target.closest?.('#btn-mcl-sync');
         if (sync) setTimeout(() => {
-          const drop = sync.id === 'btn-mcl-sync' ? ['mcl-start', 'mcl-use-port'] : ['ret-savings'];
+          const drop = ['mcl-start', 'mcl-use-port'];
           state.prefInputs = Object.fromEntries(Object.entries(state.prefInputs).filter(([id]) => !drop.includes(id)));
           typedValue.delete(drop[0]);
           StorageEngine.save();
@@ -5491,7 +5555,7 @@
           id: `tlh-${losing.length}`,
           tone: 'amber',
           title: `${losing.length} losing position${losing.length === 1 ? '' : 's'} you could sell to lower taxes`,
-          desc: `Up to ${fmtUSD(totLoss)} in unrealized losses (~${fmtUSD(totLoss * 0.24)} estimated tax offset).`,
+          desc: `Up to ${fmtUSD(totLoss)} in unsold losses that could cancel out gains. See how much tax that saves in Tax Harvester.`,
           actionTab: 'tax-harvester'
         });
       }
@@ -7912,6 +7976,112 @@
     }
 
     // --- TAB 8: TAX HARVESTER + WASH-SALE & REPLACEMENT SIMULATOR ---
+    // Tax rates for the savings estimate: the Tax Estimator's when it has been filled in, else the bracket picked here.
+    // Nothing is assumed: with neither, savings aren't estimated.
+    function harvestRates() {
+      const r = state.taxReturn;
+      let o = null, src = '';
+      if (r && Number(r.wages) > 0) {
+        try { o = marginalRate(taxReturnState(), folioTaxFacts()); src = 'your Tax Estimator'; } catch { o = null; }
+      }
+      if (!(o > 0)) {
+        const picked = parseFloat(document.getElementById('harv-bracket')?.value);
+        if (!(picked > 0)) return null;
+        o = picked / 100; src = 'the bracket you picked';
+      }
+      // Long-term gains rate by bracket (federal; the 3.8% investment income surtax isn't included).
+      const l = o <= 0.12 ? 0 : o >= 0.37 ? 0.20 : 0.15;
+      return { o, l, src };
+    }
+
+    // How net short- and long-term results are taxed after netting (IRS Schedule D order).
+    function capitalBuckets(st, lt) {
+      const out = { st: 0, lt: 0, deduct: 0, carry: 0 };
+      if (st >= 0 && lt >= 0) return { ...out, st, lt };
+      const net = st + lt;
+      if (net >= 0) return st < 0 ? { ...out, lt: net } : { ...out, st: net };
+      out.deduct = Math.min(3000, -net);   // up to $3,000 a year comes off other income
+      out.carry = -net - out.deduct;        // the rest waits for next year
+      return out;
+    }
+
+    // What selling these losing lots would change: losses are positive amounts.
+    function harvestEffect(lots, pData, rates) {
+      const stLoss = -lots.filter(l => l.term === 'Short-term').reduce((s, l) => s + l.pnl, 0);
+      const ltLoss = -lots.filter(l => l.term === 'Long-term').reduce((s, l) => s + l.pnl, 0);
+      const before = capitalBuckets(pData.ytdStRealized, pData.ytdLtRealized);
+      const after = capitalBuckets(pData.ytdStRealized - stLoss, pData.ytdLtRealized - ltLoss);
+      const d = { st: before.st - after.st, lt: before.lt - after.lt, deduct: after.deduct - before.deduct, carry: after.carry - before.carry };
+      const saved = rates ? d.st * rates.o + d.lt * rates.l + d.deduct * rates.o : null;
+      return { stLoss, ltLoss, before, after, d, saved };
+    }
+
+    const harvDate = (iso) => new Date(iso + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+    const plusDays = (iso, n) => new Date(new Date(iso + 'T12:00:00Z').getTime() + n * 86400000).toISOString().slice(0, 10);
+
+    // Wash sale: buying the same stock 30 days before or after a loss sale (in any account, IRAs too) delays the loss.
+    // Shares bought in the last 30 days only matter if they'd still be held after the sale; selling them is fine.
+    function washBuys(ticker, sellIds, allLots) {
+      const cutoff = plusDays(TODAY_STR, -30);
+      return allLots.filter(o => o.ticker === ticker && !sellIds.has(o.lotId) && o.date >= cutoff);
+    }
+
+    function renderHarvestExplain(lots, pData, rates, allLots, example) {
+      const box = document.getElementById('harv-explain');
+      if (!lots.length) { box.classList.add('hidden'); return; }
+      box.classList.remove('hidden');
+      const e = harvestEffect(lots, pData, rates);
+      const sellIds = new Set(lots.map(l => l.lotId));
+      const tickers = [...new Set(lots.map(l => l.ticker))];
+      const pct = (x) => `${(x * 100).toFixed(x * 100 % 1 ? 1 : 0)}%`;
+      const step = (n, title, body) => `<li class="flex gap-3"><span class="shrink-0 w-5 h-5 rounded-full grid place-items-center text-[10px] font-bold bg-emerald-600 text-white">${n}</span><div class="space-y-1"><div class="font-semibold text-slate-900 dark:text-white">${title}</div><div class="text-slate-500 dark:text-slate-400 space-y-1">${body}</div></div></li>`;
+
+      const lossLines = lots.map(l => `${escapeHtml(l.ticker)} bought ${harvDate(l.date)}: paid ${fmtUSD(l.basis)}, worth ${fmtUSD(l.mv)} now, so a <span class="text-rose-500 font-semibold">${fmtUSD(-l.pnl)}</span> loss. ${l.term === 'Long-term' ? 'Held over a year, so it is a long-term loss.' : 'Held a year or less, so it is a short-term loss.'}`).join('<br>');
+
+      const g = (x) => fmtUSD(x);
+      const netBody = [];
+      netBody.push(`So far this year your taxable sales show ${g(pData.ytdStRealized)} of short-term and ${g(pData.ytdLtRealized)} of long-term gains. Losses cancel gains of their own kind first, then the other kind, then up to $3,000 of other income. Anything left carries to next year.`);
+      const parts = [];
+      if (e.d.st > 0.005) parts.push(`cancels ${g(e.d.st)} of short-term gains${rates ? `, taxed like wages at ${pct(rates.o)}` : ''}`);
+      if (e.d.lt > 0.005) parts.push(`cancels ${g(e.d.lt)} of long-term gains${rates ? `, taxed at ${pct(rates.l)}` : ''}`);
+      if (e.d.deduct > 0.005) parts.push(`takes ${g(e.d.deduct)} off your other income${rates ? ` at ${pct(rates.o)}` : ''}`);
+      if (e.d.carry > 0.005) parts.push(`carries ${g(e.d.carry)} to next year`);
+      netBody.push(`Selling ${parts.length ? parts.join('; ') : 'changes nothing this year'}.`);
+      netBody.push(rates
+        ? `Estimated tax saved this year: <span class="font-semibold text-emerald-600 dark:text-emerald-400">${g(e.saved)}</span> (rate from ${rates.src}; federal only).`
+        : `<span class="text-amber-600 dark:text-amber-400">Pick your federal bracket above, or fill in the Tax Estimator, to see the dollars saved.</span>`);
+
+      const washBody = tickers.map(t => {
+        const buys = washBuys(t, sellIds, allLots);
+        const own = lots.filter(l => l.ticker === t && l.date >= plusDays(TODAY_STR, -30));
+        const lines = [];
+        const inIra = buys.some(b => !b.taxable);
+        if (buys.length) lines.push(`<span class="text-amber-600 dark:text-amber-400">⚠ You bought ${escapeHtml(t)} on ${buys.map(b => `${harvDate(b.date)}${b.taxable ? '' : ' (retirement account)'}`).join(', ')} and would still hold it. That makes it a wash sale: ${inIra ? 'when the repurchase is in a retirement account, the loss is lost for good' : 'the loss is pushed into those shares instead of counting now'}. ${inIra ? 'Wait' : 'Sell those too, or wait'} until ${harvDate(plusDays(buys.reduce((m, b) => b.date > m ? b.date : m, ''), 31))} to sell.</span>`);
+        else lines.push(`${escapeHtml(t)}: no other ${escapeHtml(t)} shares bought in the last 30 days.${own.length ? ` (You bought these shares within 30 days, but selling all of them is fine.)` : ''}`);
+        lines.push(`Don't buy ${escapeHtml(t)} again in any account, IRAs included, until ${harvDate(plusDays(TODAY_STR, 31))}. Turn off dividend reinvestment for it too.`);
+        return lines.join('<br>');
+      }).join('<br>');
+
+      const swapBody = tickers.map(t => {
+        const sw = harvestSwaps(t);
+        return sw.length
+          ? `${escapeHtml(t)} → ${sw.map(([sym, why]) => `<strong class="text-slate-800 dark:text-slate-200">${escapeHtml(sym)}</strong>: ${escapeHtml(why)}.`).join(' ')}`
+          : `${escapeHtml(t)}: no safe general pick. Choose a fund that follows a different index, or a different company in the same business.`;
+      }).join('<br>') + `<br>Buy the swap with the money from the sale, so you're never out of the market. After ${harvDate(plusDays(TODAY_STR, 31))} you can switch back if you like.`;
+
+      box.innerHTML = `
+        <div class="flex flex-wrap items-baseline justify-between gap-2">
+          <h4 class="text-xs font-bold text-slate-900 dark:text-white">How this is worked out${example ? ` <span class="font-normal text-slate-400">· example with your biggest loss; tick lots to see your own pick</span>` : ''}</h4>
+          <span class="text-[10px] text-slate-400">Estimates, not tax advice</span>
+        </div>
+        <ol class="space-y-3 text-[11px] leading-relaxed">
+          ${step(1, 'The loss', lossLines)}
+          ${step(2, 'What it cancels out', netBody.join('<br>'))}
+          ${step(3, 'Wash-sale check (30 days before and after)', washBody)}
+          ${step(4, 'Stay invested with a similar, not identical, holding', swapBody)}
+        </ol>`;
+    }
+
     function renderTaxHarvester(pData) {
       const acct = document.getElementById('harv-account').value;
       const isIra = acct === 'ira' || (state.accountView !== 'all' && !isTaxable(state.accountView));
@@ -7929,42 +8099,50 @@
         ? 'Tax-Advantaged IRA/401k · Harvesting N/A'
         : (losingLots.length ? `${losingLots.length} losing lot(s) · ${fmtUSD(harvestable)} harvestable loss` : 'No unrealized losses to harvest');
 
-      // Wash-sale 30-day lookback check against buys
-      const hasWashRisk = (ticker) => state.transactions.some(tx => {
-        if (tx.action !== 'Buy' || tx.dateUnknown || (tx.ticker || '').toUpperCase() !== ticker) return false;
-        const days = Math.abs((SNAPSHOT_DATE - new Date((tx.date || TODAY_STR) + 'T12:00:00Z')) / 86400000);
-        return days <= 30;
-      });
+      const rates = isIra ? null : harvestRates();
+      const fromEstimator = rates?.src === 'your Tax Estimator';
+      const bracketWrap = document.getElementById('harv-bracket-wrap');
+      bracketWrap.classList.toggle('hidden', isIra);
+      document.getElementById('harv-bracket').classList.toggle('hidden', fromEstimator);
+      document.getElementById('harv-rate-note').textContent = fromEstimator
+        ? `Tax rate from your Tax Estimator: ${(rates.o * 100).toFixed(1)}% on short-term, ${(rates.l * 100).toFixed(0)}% on long-term`
+        : (rates ? `${(rates.l * 100).toFixed(0)}% on long-term gains at this bracket` : 'Needed to estimate savings');
 
+      // Every open lot, retirement accounts included: buying there also counts for the wash-sale rule.
+      const allLots = computePortfolio(null, 'all').openLots;
       const simLots = losingLots.filter(l => state.harvestSelected.has(l.lotId));
+      const sellIds = new Set(simLots.map(l => l.lotId));
       const banner = document.getElementById('harv-sim-banner');
       if (simLots.length && !isIra) {
-        const simLoss = Math.abs(simLots.reduce((s, l) => s + l.pnl, 0));
-        const simOffset = simLoss * 0.24;
-        const washCount = simLots.filter(l => hasWashRisk(l.ticker)).length;
+        const e = harvestEffect(simLots, pData, rates);
+        const washCount = [...new Set(simLots.map(l => l.ticker))].filter(t => washBuys(t, sellIds, allLots).length).length;
         banner.classList.remove('hidden');
         banner.innerHTML = `
           <div>
-            <div class="font-bold text-emerald-700 dark:text-emerald-300">Harvest Simulation: ${simLots.length} lot(s) selected &middot; ${fmtUSD(simLoss)} loss &rarr; ~${fmtUSD(simOffset)} tax savings</div>
-            <div class="text-[11px] text-slate-500 dark:text-slate-300 mt-0.5">${washCount ? `Warning: ${washCount} selected ticker(s) purchased within 30 days (potential wash-sale).` : 'Clean 30-day wash-sale check across selected lots.'}</div>
+            <div class="font-bold text-emerald-700 dark:text-emerald-300">${simLots.length} lot(s) selected &middot; ${fmtUSD(e.stLoss + e.ltLoss)} loss${e.saved != null ? ` &rarr; ~${fmtUSD(e.saved)} less tax this year${washCount ? ' (only once the wash sale is avoided)' : ''}` : ''}${e.d.carry > 0.005 ? ` &middot; ${fmtUSD(e.d.carry)} carried to next year` : ''}</div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-300 mt-0.5">${washCount ? `⚠ ${washCount} ticker(s) have other shares bought in the last 30 days (wash sale). See step 3 below.` : 'Wash-sale check is clear for the selected lots.'}</div>
           </div>
           <button type="button" onclick="window.executeHarvestSimulation()" class="px-3 py-1.5 rounded-lg font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Log Harvest Sale(s)</button>
         `;
       } else {
         banner.classList.add('hidden');
       }
+      if (isIra) renderHarvestExplain([], pData, rates, allLots, false);
+      else if (simLots.length) renderHarvestExplain(simLots, pData, rates, allLots, false);
+      else renderHarvestExplain([...losingLots].sort((a, b) => a.pnl - b.pnl).slice(0, 1), pData, rates, allLots, true);
 
       const sortedLots = [...(isIra ? pData.openLots : pData.taxLots)].sort((a, b) => a.pnl - b.pnl);
       document.getElementById('harv-lots-body').innerHTML = sortedLots.map(l => {
         const isLoss = l.pnl < 0;
-        const wash = isLoss && hasWashRisk(l.ticker);
+        const wash = isLoss && washBuys(l.ticker, new Set([l.lotId, ...sellIds]), allLots).length > 0;
         const checked = state.harvestSelected.has(l.lotId);
-        const peer = REPLACEMENT_PEERS[l.ticker] || 'Sector ETF';
+        const swaps = harvestSwaps(l.ticker);
+        const saved = isLoss && rates ? harvestEffect([l], pData, rates).saved : null;
         return `
           <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/35">
             <td class="py-3 px-4 font-mono">
               <div class="flex items-center gap-2">
-                ${isLoss && !isIra ? `<input type="checkbox" ${checked ? 'checked' : ''} onchange="window.toggleHarvestLot('${escapeHtml(l.lotId)}')" class="accent-emerald-600 rounded cursor-pointer" />` : '<span class="w-3.5 inline-block"></span>'}
+                ${isLoss && !isIra ? `<input type="checkbox" ${checked ? 'checked' : ''} onchange="window.toggleHarvestLot('${escapeHtml(l.lotId)}')" class="accent-emerald-600 rounded cursor-pointer" aria-label="Simulate selling ${escapeHtml(l.ticker)} bought ${escapeHtml(l.date)}" />` : '<span class="w-3.5 inline-block"></span>'}
                 <button type="button" onclick="window.openStockModal('${escapeHtml(l.ticker)}')" class="font-bold text-slate-900 dark:text-white hover:text-emerald-500">${escapeHtml(l.ticker)}</button>
                 <span class="text-slate-400">${l.date}</span>
               </div>
@@ -7982,12 +8160,39 @@
               ${isIra
                 ? `<span class="text-[11px] text-slate-400">Tax-sheltered account</span>`
                 : (isLoss
-                  ? `<div class="flex flex-wrap items-center gap-1.5"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-600 dark:text-rose-400">Offset ~${fmtUSD(Math.abs(l.pnl) * 0.24)}</span><span class="text-[10px] text-slate-400">Swap: ${peer}${wash ? ' · ⚠ 30d Buy' : ''}</span></div>`
+                  ? `<div class="flex flex-wrap items-center gap-1.5">
+                      <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${saved != null ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400' : 'bg-slate-500/10 text-slate-500'}">${saved != null ? `Saves ~${fmtUSD(saved)}` : 'Pick bracket for $'}</span>
+                      <span class="text-[10px] text-slate-400" title="${escapeHtml(swaps.map(([sym, why]) => `${sym}: ${why}`).join('\n'))}">Swap: ${swaps.length ? escapeHtml(swaps.map(x => x[0]).join(' / ')) : 'none suggested'}</span>
+                      ${wash ? `<span class="text-[10px] font-semibold text-amber-600 dark:text-amber-400">⚠ Wash sale: other ${escapeHtml(l.ticker)} bought ≤30d</span>` : ''}
+                    </div>`
                   : `<span class="text-[11px] text-slate-400">Gain lot</span>`)}
             </td>
           </tr>
         `;
       }).join('');
+    }
+
+    // A number the person typed, or null when the box is blank. Simulators never fill in a guess.
+    function inputNumber(id) {
+      const raw = String(document.getElementById(id)?.value ?? '').trim();
+      if (!raw) return null;
+      const n = Number(raw);
+      return Number.isFinite(n) ? n : null;
+    }
+
+    // Shown in place of a chart until the inputs it needs are filled in.
+    function needInputsHtml(missing, extra = '') {
+      return `<div class="h-full min-h-[200px] grid place-items-center text-center px-6"><div class="space-y-1.5 max-w-sm">
+        <div class="text-sm font-semibold text-slate-700 dark:text-slate-200">Add your numbers to see this</div>
+        <div class="text-xs text-slate-500 dark:text-slate-400">Still needed: ${missing.map(escapeHtml).join(', ')}.${extra}</div></div></div>`;
+    }
+
+    function showRetirementEmpty(missing) {
+      document.getElementById('mc-success').textContent = '--%';
+      document.getElementById('mc-ret-median').textContent = '$--';
+      document.getElementById('mc-ret-p10').textContent = '$--';
+      document.getElementById('chart-mc-fan').innerHTML = needInputsHtml(missing, ' Gray numbers are only examples.');
+      document.getElementById('ret-paths-note').textContent = '2,000 simulated paths';
     }
 
     // --- TAB 9: RETIREMENT (2,000-PATH MONTE CARLO WITH SOCIAL SECURITY & CROSSHAIR) ---
@@ -8000,15 +8205,26 @@
     }
 
     function renderRetirement() {
-      seedStartValue('ret-savings', computePortfolio().totalSelectedMV);
-      const age = Math.max(18, parseInt(document.getElementById('ret-age').value, 10) || 35);
-      const startVal = Math.max(0, parseFloat(document.getElementById('ret-savings').value) || 0);
-      const monthly = Math.max(0, parseFloat(document.getElementById('ret-monthly').value) || 1000);
-      const retAge = Math.max(age + 1, parseInt(document.getElementById('ret-target-age').value, 10) || 65);
-      const annualSpend = Math.max(0, parseFloat(document.getElementById('ret-spend').value) || 60000);
-      const ssIncome = Math.max(0, parseFloat(document.getElementById('ret-ss').value) || 0);
-      const mu = (parseFloat(document.getElementById('ret-return').value) || 6.5) / 100;
-      const sigma = Math.max(0.02, (parseFloat(document.getElementById('ret-vol').value) || 15.0) / 100);
+      const v = {};
+      const missing = [];
+      [['ret-age', 'your age'], ['ret-savings', 'savings'], ['ret-target-age', 'retirement age'], ['ret-spend', 'yearly spending'],
+       ['ret-return', 'expected return'], ['ret-vol', 'volatility']].forEach(([id, label]) => {
+        v[id] = inputNumber(id);
+        if (v[id] == null) missing.push(label);
+      });
+      if (missing.length) {
+        showRetirementEmpty(missing);
+        return false;
+      }
+      const age = Math.min(80, Math.max(18, Math.round(v['ret-age'])));
+      const startVal = Math.max(0, v['ret-savings']);
+      const monthly = Math.max(0, inputNumber('ret-monthly') ?? 0);
+      const retAge = Math.max(age + 1, Math.round(v['ret-target-age']));
+      const annualSpend = Math.max(0, v['ret-spend']);
+      const ssIncome = Math.max(0, inputNumber('ret-ss') ?? 0);
+      const mu = v['ret-return'] / 100;
+      const sigma = Math.max(0.02, v['ret-vol'] / 100);
+      document.getElementById('ret-paths-note').textContent = `2,000 simulated paths · ${(sigma * 100).toFixed(sigma * 100 % 1 ? 1 : 0)}% real vol`;
       const endAge = 90;
       const years = Math.max(5, endAge - age);
       const paths = 2000;
@@ -8331,10 +8547,20 @@
 
     // --- TAB 9C (ANVIL PORT): DRIP COMPOUNDING SIMULATOR ---
     function renderDripSimulator(pData) {
-      const years = Math.max(1, parseInt(state.dripYears, 10) || 10);
-      const divG = (Number(state.dripDivGrowth) || 0) / 100;
-      const pxG = (Number(state.dripPriceGrowth) || 0) / 100;
-      const tax = (Number(state.dripTaxRate) || 0) / 100;
+      const num = (v) => (v === '' || v == null || !Number.isFinite(Number(v)) ? null : Number(v));
+      const picked = { years: num(state.dripYears), div: num(state.dripDivGrowth), px: num(state.dripPriceGrowth), tax: num(state.dripTaxRate) };
+      const missing = [['years', 'horizon'], ['div', 'dividend growth'], ['px', 'price growth'], ['tax', 'dividend tax']].filter(([k]) => picked[k] == null).map(x => x[1]);
+      if (missing.length) {
+        [['drip-kpi-total', '$--'], ['drip-kpi-cash', '$--'], ['drip-kpi-edge', '+$--'], ['drip-kpi-edge-pct', '+--% compounding lift'],
+         ['drip-kpi-shares', '+--'], ['drip-kpi-income', '$--/yr'], ['drip-kpi-yoc', 'Future YoC: --%']].forEach(([id, t]) => { document.getElementById(id).textContent = t; });
+        document.getElementById('chart-drip-growth').innerHTML = needInputsHtml(missing, ' Or use "Fill in typical values" above.');
+        document.getElementById('drip-table-body').innerHTML = `<tr><td colspan="7" class="py-6 px-4 text-center text-slate-400">Fill in the four settings above to project each holding.</td></tr>`;
+        return;
+      }
+      const years = Math.max(1, Math.round(picked.years));
+      const divG = picked.div / 100;
+      const pxG = picked.px / 100;
+      const tax = picked.tax / 100;
       const holdings = pData.selectedOpen;
 
       const series = Array.from({ length: years + 1 }, (_, y) => ({ year: y, dripVal: 0, cashVal: 0 }));
@@ -8644,7 +8870,12 @@
       const normWeights = items.map(i => i.rawWeight / rawSum);
       const months = Math.min(FACTOR_MONTHS, state.btHorizon * 12);
       const startIdx = FACTOR_MONTHS - months;
-      const cap = Math.max(1000, Number(state.btCapital) || 100000);
+      // Blank starting amount: begin from what the portfolio is worth now (shown grayed in the box).
+      const capEl = document.getElementById('bt-capital');
+      const ownValue = Math.round(pData.totalSelectedMV || 0);
+      capEl.placeholder = ownValue > 0 ? `Your portfolio: ${ownValue}` : 'e.g. 10000';
+      const typedCap = Number(state.btCapital);
+      const cap = Math.max(1000, String(state.btCapital).trim() !== '' && typedCap > 0 ? typedCap : ownValue);
       const dca = Math.max(0, Number(state.btDca) || 0);
       const assetRets = items.map(i => getAssetMonthlyReturns(i.ticker).slice(startIdx));
       const bmRets = getBenchmarkMonthlyReturns(state.btBenchmark).slice(startIdx);
@@ -9060,9 +9291,21 @@
       }
 
       const startCap = Math.max(1000, parseFloat(document.getElementById('mcl-start').value) || 10000);
-      const monthly = Math.max(0, parseFloat(document.getElementById('mcl-monthly').value) || 0);
+      const monthly = Math.max(0, inputNumber('mcl-monthly') ?? 0);
       const years = Math.max(3, parseInt(document.getElementById('mcl-horizon').value, 10) || 15);
-      const goal = Math.max(10000, parseFloat(document.getElementById('mcl-goal').value) || 750000);
+      const goalIn = inputNumber('mcl-goal');
+      if (goalIn == null) {
+        document.getElementById('mcl-start-val').textContent = fmtUSD(startCap).replace(/\.00$/, '');
+        document.getElementById('mcl-monthly-val').textContent = `${fmtUSD(monthly).replace(/\.00$/, '')}/mo`;
+        document.getElementById('mcl-goal-val').textContent = 'Not set';
+        ['mcl-kpi-prob', 'mcl-kpi-p50', 'mcl-kpi-p10', 'mcl-kpi-p90'].forEach(id => { document.getElementById(id).textContent = '--'; });
+        document.getElementById('mcl-kpi-prob-sub').textContent = 'Set a goal';
+        document.getElementById('mcl-kpi-contrib').textContent = 'Invested: $--';
+        document.getElementById('chart-mcl-paths').innerHTML = needInputsHtml(['your target wealth goal'], ' Monthly contribution counts as $0 if left blank.');
+        document.getElementById('chart-mcl-hist').innerHTML = '';
+        return;
+      }
+      const goal = Math.max(1000, goalIn);
       const inflation = (parseFloat(document.getElementById('mcl-inflation').value) || 2.5) / 100;
       const nomMu = (parseFloat(muInput.value) || 11.0) / 100;
       const sigma = Math.max(0.02, (parseFloat(volInput.value) || 18.0) / 100);
@@ -9464,7 +9707,7 @@
         if (hit) hfMatches.push({ fund: f.name, manager: f.manager, weight: hit.weight, activity: hit.activity });
       });
       const insiderMatches = INSIDER_FILINGS_DATA.filter(f => f.ticker === sym);
-      const swapPeer = REPLACEMENT_PEERS[sym];
+      const swapPeer = harvestSwaps(sym).map(x => x[0]).join(' / ');
       document.getElementById('stock-modal-intel').innerHTML = `
         <div class="flex items-center justify-between">
           <h3 class="font-bold text-slate-900 dark:text-white">Funds &amp; insiders <span class="font-normal text-amber-600 dark:text-amber-300">(sample data)</span></h3>
@@ -12201,6 +12444,7 @@
 
       // Tax Estimator & Tax Harvester Controls
       bindTaxReturn();
+      document.getElementById('harv-bracket').addEventListener('change', () => renderTaxHarvester(computePortfolio()));
       document.getElementById('harv-account').addEventListener('change', () => {
         renderTaxHarvester(computePortfolio());
       });
@@ -12210,15 +12454,20 @@
       // Retirement Controls
       document.getElementById('btn-ret-sync').addEventListener('click', () => {
         const pData = computePortfolio();
-        document.getElementById('ret-savings').value = pData.totalSelectedMV.toFixed(2);
+        rememberInput('ret-savings', pData.totalSelectedMV.toFixed(2));
         renderRetirement();
         window.showToast('Synced retirement starting balance to portfolio value.');
       });
       ['ret-age', 'ret-savings', 'ret-monthly', 'ret-target-age', 'ret-spend', 'ret-ss', 'ret-return', 'ret-vol'].forEach(id => {
         document.getElementById(id).addEventListener('change', renderRetirement);
       });
-      document.getElementById('btn-run-mc').addEventListener('click', () => {
+      document.getElementById('btn-ret-typical').addEventListener('click', () => {
+        // Long-run US stock/bond mix after inflation: about 6.5% a year, with 15% yearly swings.
+        [['ret-return', '6.5'], ['ret-vol', '15']].forEach(([id, val]) => rememberInput(id, val));
         renderRetirement();
+      });
+      document.getElementById('btn-run-mc').addEventListener('click', () => {
+        if (renderRetirement() === false) return window.showToast('Fill in the blank boxes first.');
         window.showToast('Completed 2,000 Monte Carlo market simulations.');
       });
 
@@ -12227,19 +12476,24 @@
         window.selectHedgeFund(e.target.value);
       });
       document.getElementById('drip-years').addEventListener('change', (e) => {
-        state.dripYears = parseInt(e.target.value, 10) || 10;
+        state.dripYears = e.target.value;
         renderDripSimulator(computePortfolio());
       });
       document.getElementById('drip-div-growth').addEventListener('change', (e) => {
-        state.dripDivGrowth = parseFloat(e.target.value) || 0;
+        state.dripDivGrowth = e.target.value;
         renderDripSimulator(computePortfolio());
       });
       document.getElementById('drip-price-growth').addEventListener('change', (e) => {
-        state.dripPriceGrowth = parseFloat(e.target.value) || 0;
+        state.dripPriceGrowth = e.target.value;
+        renderDripSimulator(computePortfolio());
+      });
+      document.getElementById('btn-drip-typical').addEventListener('click', () => {
+        [['drip-years', 'dripYears', '10'], ['drip-div-growth', 'dripDivGrowth', '5'], ['drip-price-growth', 'dripPriceGrowth', '6.5'], ['drip-tax-rate', 'dripTaxRate', '15']]
+          .forEach(([id, k, val]) => { rememberInput(id, val); state[k] = val; });
         renderDripSimulator(computePortfolio());
       });
       document.getElementById('drip-tax-rate').addEventListener('change', (e) => {
-        state.dripTaxRate = parseFloat(e.target.value) || 0;
+        state.dripTaxRate = e.target.value;
         renderDripSimulator(computePortfolio());
       });
 
@@ -12257,7 +12511,7 @@
         renderBacktester(computePortfolio());
       });
       document.getElementById('bt-capital').addEventListener('change', (e) => {
-        state.btCapital = Math.max(1000, parseFloat(e.target.value) || 100000);
+        state.btCapital = e.target.value;
         renderBacktester(computePortfolio());
       });
       document.getElementById('bt-dca').addEventListener('change', (e) => {
@@ -17126,7 +17380,7 @@
       window.folioCI.bind();
       window.folioPush.init();
       window.folioArena.bind();
-      ['ret-savings', 'mcl-start'].forEach(id => document.getElementById(id).addEventListener('input', () => typedValue.add(id)));
+      document.getElementById('mcl-start').addEventListener('input', () => typedValue.add('mcl-start'));
       restorePrefsOnPage();
       bindPrefTracking();
       window.addEventListener('pagehide', () => window.prefSync.flush());
