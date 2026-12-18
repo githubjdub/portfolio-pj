@@ -112,7 +112,7 @@ export function classify(crds, funds) {
 
 /**
  * Fund size now and its yearly growth over about 1 and 3 years (compared with the filing closest to
- * that far back, within seven months; the rate uses the real gap). It compares the same funds when
+ * that far back: 9 to 18 months, or 2.5 to 3.6 years; the rate uses the real gap). It compares the same funds when
  * they hold at least half of the earlier assets, so new or closed side funds don't swing it; otherwise
  * (funds re-registered under new ids) it compares totals. Returns null when there is no snapshot.
  */
@@ -122,11 +122,11 @@ export function sizeAndGrowth(snaps) {
   const now = list[list.length - 1];
   const sum = (g) => Object.values(g).reduce((a, b) => a + b, 0);
   const out = { size: Math.round(sum(now.gav)), filed: now.filed, funds: Object.keys(now.gav).length };
-  for (const [key, span] of [['g1', 1], ['g3', 3]]) {
+  for (const [key, span, lo, hi] of [['g1', 1, 0.75, 1.5], ['g3', 3, 2.5, 3.6]]) {
     let best = null;
     for (const s of list) {
       const gap = years(s.filed, now.filed);
-      if (Math.abs(gap - span) <= 7 / 12 && (!best || Math.abs(gap - span) < Math.abs(best.gap - span))) best = { s, gap };
+      if (gap >= lo && gap <= hi && (!best || Math.abs(gap - span) < Math.abs(best.gap - span))) best = { s, gap };
     }
     if (!best) continue;
     let a = 0, b = 0;

@@ -55,7 +55,7 @@ SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... SEC_USER_AGENT="Folio Analyzer yo
   feeder boxes from the ADV PDF (`pdftotext`/`pdftohtml` from poppler-utils, installed by the workflow), and compares it
   with about 1 and 3 years earlier (`lib/adv-history.json`, built from the SEC's Form ADV data files, Schedule D 7.B.(1),
   filings to 2024-12-31). Growth includes money investors put in or took out and borrowing, so the Arena shows it
-  beside returns, never as one. 1-year growth appears once a later filing has been read (the SEC data files stop at 2024).
+  beside returns, never as one. The history file also folds in the IAPD monthly files to 2026-11-30, so 1-year and 3-year growth show from the first run.
 - **Arena estimates are estimates.** Congress returns replay each disclosed trade as if copied on the trade date, drawing the
   dollar amount from the reported range many times; the table keeps the median and the 10th–90th percentile range. Hedge fund
   returns rebuild each 13F's top long positions, once rebalanced at quarter end and once at the filing date; the range spans
