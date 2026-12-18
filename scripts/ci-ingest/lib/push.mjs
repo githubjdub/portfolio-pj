@@ -21,5 +21,5 @@ export function buildPushes(alerts) {
   for (const a of alerts) (byUser.get(a.user_id) || byUser.set(a.user_id, []).get(a.user_id)).push(a);
   return [...byUser.entries()].map(([user, list]) => list.length === 1
     ? { user, payload: { title: list[0].title, body: list[0].body, url: list[0].url || `/#/congress-insiders${list[0].ticker ? `?t=${encodeURIComponent(list[0].ticker)}` : ''}`, tag: `ci-${list[0].alert_id}` } }
-    : { user, payload: { title: `${list.length} new Congress & insider trades`, body: list.slice(0, 3).map(a => a.title).join(' · ') + (list.length > 3 ? ' …' : ''), url: '/#/alerts', tag: `ci-batch-${list[0].alert_id}` } });
+    : { user, payload: { title: list.every(a => a.url === '/#/feed') ? `${list.length} updates from people you follow` : `${list.length} new Congress & insider trades`, body: list.slice(0, 3).map(a => a.title).join(' · ') + (list.length > 3 ? ' …' : ''), url: list.every(a => a.url === '/#/feed') ? '/#/feed' : '/#/alerts', tag: `ci-batch-${list[0].alert_id}` } });
 }
