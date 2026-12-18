@@ -25,12 +25,18 @@ export async function signedInUser(req: Request): Promise<SignedInUser | null> {
   return typeof user?.id === 'string' ? { id: user.id, email: String(user.email || '') } : null;
 }
 
+// Headers for calls made with the service role. Older keys are JWTs and also go in Authorization;
+// the newer sb_secret_ keys are not JWTs and only work in the apikey header.
+export function serviceHeaders(): Record<string, string> {
+  const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
+  return key.startsWith('sb_') ? { apikey: key } : { apikey: key, Authorization: `Bearer ${key}` };
+}
+
 // Database REST calls with the service role, so plan and billing fields stay out of users' reach.
 export function db(path: string, init: RequestInit = {}): Promise<Response> {
-  const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
   return fetch(`${Deno.env.get('SUPABASE_URL')}/rest/v1/${path}`, {
     ...init,
-    headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', ...(init.headers || {}) },
+    headers: { ...serviceHeaders(), 'Content-Type': 'application/json', ...(init.headers || {}) },
   });
 }
 

@@ -290,6 +290,13 @@
     .dark .fx-seg button { color:#94a3b8; }
     .fx-seg button[aria-pressed="true"] { background:#fff; color:#17663f; font-weight:600; box-shadow:0 1px 2px rgba(0,0,0,.12); }
     .dark .fx-seg button[aria-pressed="true"] { background:#334155; color:#34d399; }
+    .fx-switch { appearance:none; -webkit-appearance:none; flex:none; width:2.1rem; height:1.2rem; border-radius:9999px; background:#cbd5e1; position:relative; cursor:pointer; transition:background .15s; }
+    .fx-switch::after { content:""; position:absolute; top:2px; left:2px; width:calc(1.2rem - 4px); height:calc(1.2rem - 4px); border-radius:9999px; background:#fff; box-shadow:0 1px 2px rgba(0,0,0,.2); transition:transform .15s; }
+    .fx-switch:checked { background:#059669; }
+    .fx-switch:checked::after { transform:translateX(.9rem); }
+    .fx-switch:focus-visible { outline:2px solid #10b981; outline-offset:2px; }
+    .dark .fx-switch { background:#334155; }
+    .dark .fx-switch:checked { background:#10b981; }
     .fx-chip { display:inline-flex; align-items:center; gap:.35rem; padding:.3rem .65rem; border-radius:.6rem; font-size:11px; font-weight:600; border:1px solid #e2e8f0; background:#f8fafc; color:#334155; }
     .dark .fx-chip { border-color:#334155; background:#141d2b; color:#cbd5e1; }
     .fx-chip:hover, .fx-chip[aria-pressed="true"] { border-color:#10b981; color:#17663f; }
@@ -424,59 +431,56 @@
   </div>
 
   <!-- =========================================================================
-       PUBLIC SHARE-CARD COMPOSER MODAL
+       SHARE: a card to post or send, and a link to your public profile
        ========================================================================= -->
-  <div id="share-modal" role="dialog" aria-modal="true" aria-labelledby="share-modal-title" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
-    <div class="w-full max-w-lg bg-white dark:bg-folio-darkCard border border-slate-200 dark:border-slate-700/80 rounded-2xl shadow-2xl overflow-hidden inst-glow">
-      <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800/90 flex items-center justify-between">
+  <div id="share-modal" role="dialog" aria-modal="true" aria-labelledby="share-modal-title" class="hidden fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 bg-slate-950/75 backdrop-blur-sm overflow-y-auto">
+    <div class="w-full max-w-3xl bg-white dark:bg-folio-darkCard border border-slate-200 dark:border-slate-700/80 rounded-2xl shadow-2xl overflow-hidden my-auto">
+      <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800/90 flex items-center justify-between gap-3">
         <div>
-          <h2 id="share-modal-title" class="text-sm font-bold text-slate-900 dark:text-white">Share Portfolio Snapshot</h2>
-          <p class="text-[11px] text-slate-500 dark:text-slate-400">Generate a summary card or copy your shareable link.</p>
+          <h2 id="share-modal-title" class="text-base font-bold text-slate-900 dark:text-white">Share your portfolio</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Show how you're doing without showing what you're worth. You choose what's visible.</p>
         </div>
-        <button id="btn-close-share" type="button" aria-label="Close share modal" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800">
+        <button id="btn-close-share" type="button" aria-label="Close" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
         </button>
       </div>
 
-      <div class="p-6 space-y-4 text-xs">
-        <!-- Rendered Institutional Snapshot Card -->
-        <div class="rounded-2xl p-5 bg-gradient-to-br from-folio-nav via-slate-900 to-slate-950 border border-emerald-500/30 text-white space-y-4 shadow-xl">
-          <div class="flex items-center justify-between">
-            <div class="flex items-center gap-2">
-              <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-              <span id="share-card-name" class="font-bold text-sm">My portfolio</span>
-            </div>
-            <span class="text-[10px] font-mono uppercase tracking-wider text-emerald-400">Folio Snapshot</span>
+      <div class="grid md:grid-cols-[1fr_15rem] gap-0">
+        <!-- Live preview of the card -->
+        <div class="p-5 sm:p-6 bg-slate-50 dark:bg-folio-darkSurface/60 border-b md:border-b-0 md:border-r border-slate-100 dark:border-slate-800/90">
+          <div id="share-card" class="rounded-2xl overflow-hidden shadow-xl ring-1 ring-black/5" aria-live="polite"></div>
+          <div class="flex flex-wrap items-center gap-1.5 mt-4" role="group" aria-label="Time range">
+            <span class="text-[11px] fx-muted mr-1">Range</span>
+            <div class="fx-seg"><button type="button" data-share-range="1M">1M</button><button type="button" data-share-range="3M">3M</button><button type="button" data-share-range="YTD">YTD</button><button type="button" data-share-range="1Y">1Y</button><button type="button" data-share-range="ALL">All</button></div>
           </div>
-          <div class="grid grid-cols-3 gap-3 pt-1">
-            <div>
-              <div class="text-[10px] text-slate-400 uppercase">Portfolio Value</div>
-              <div id="share-card-val" class="text-base font-bold font-mono text-white mt-0.5">$0.00</div>
-            </div>
-            <div>
-              <div class="text-[10px] text-slate-400 uppercase">Total Return</div>
-              <div id="share-card-ret" class="text-base font-bold font-mono text-emerald-400 mt-0.5">0.00%</div>
-            </div>
-            <div>
-              <div class="text-[10px] text-slate-400 uppercase">Holdings</div>
-              <div id="share-card-cnt" class="text-base font-bold font-mono text-sky-300 mt-0.5">6 positions</div>
-            </div>
-          </div>
-          <div id="share-card-top-holdings" class="pt-2 border-t border-slate-800 flex flex-wrap gap-1.5 text-[11px] font-mono"></div>
         </div>
 
-        <label class="inline-flex items-center gap-2 text-slate-600 dark:text-slate-300 cursor-pointer">
-          <input id="share-hide-dollars" type="checkbox" class="accent-emerald-600 rounded" />
-          Privacy mode (hide exact dollar balances, show weights &amp; returns only)
-        </label>
+        <!-- What's visible, and the ways to share -->
+        <div class="p-5 sm:p-6 space-y-5 text-xs">
+          <fieldset class="space-y-3">
+            <legend class="text-[11px] font-semibold uppercase tracking-wider fx-muted mb-2">What people see</legend>
+            <label class="flex items-center justify-between gap-3 cursor-pointer"><span class="text-slate-700 dark:text-slate-200">Performance chart</span><input id="share-opt-perf" type="checkbox" class="fx-switch" checked /></label>
+            <label class="flex items-center justify-between gap-3"><span class="text-slate-700 dark:text-slate-200">Holdings</span>
+              <select id="share-opt-holdings" class="px-2 py-1 rounded-lg bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white">
+                <option value="top">Top 5</option><option value="all">All</option><option value="none">Hidden</option>
+              </select></label>
+            <label class="flex items-center justify-between gap-3 cursor-pointer"><span class="text-slate-700 dark:text-slate-200">Dollar amounts</span><input id="share-opt-values" type="checkbox" class="fx-switch" /></label>
+            <p id="share-privacy-note" class="fx-muted leading-relaxed"></p>
+          </fieldset>
 
-        <div class="grid grid-cols-2 gap-2.5 pt-1">
-          <button id="btn-copy-share-summary" type="button" class="py-2.5 px-3 rounded-xl font-semibold bg-slate-100 dark:bg-folio-darkSurface hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 transition-colors">
-            Copy Summary Text
-          </button>
-          <button id="btn-copy-share-link" type="button" class="py-2.5 px-3 rounded-xl font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-[0_0_16px_-4px_rgba(16,185,129,0.5)] transition-colors">
-            Copy Share Link
-          </button>
+          <div class="space-y-2">
+            <button id="btn-share-download" type="button" class="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition-colors">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+              Download image
+            </button>
+            <button id="btn-share-native" type="button" class="hidden w-full items-center justify-center gap-2 py-2.5 rounded-xl font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 transition-colors">Share…</button>
+            <button id="btn-share-text" type="button" class="w-full py-2 rounded-xl font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">Copy as text</button>
+          </div>
+
+          <div class="pt-4 border-t border-slate-100 dark:border-slate-800/90 space-y-2">
+            <div class="text-[11px] font-semibold uppercase tracking-wider fx-muted">Invite link</div>
+            <div id="share-link-box"></div>
+          </div>
         </div>
       </div>
     </div>
@@ -2945,7 +2949,7 @@
     </section>
 
     <section id="panel-member" class="tab-panel account-page hidden">
-      <div id="member-body" class="max-w-xl mx-auto pt-2 sm:pt-6"></div>
+      <div id="member-body" class="max-w-3xl mx-auto pt-2 sm:pt-6 space-y-4"></div>
     </section>
 
     <section id="panel-alerts" class="tab-panel account-page hidden space-y-4">
@@ -3132,6 +3136,7 @@
           </div>
           <div class="flex items-center gap-2 text-xs">
             <span id="studio-subscribers" class="fx-muted"></span>
+            <button id="btn-studio-me" type="button" class="fx-chip">My account</button>
             <button id="btn-studio-flagged" type="button" class="fx-chip">Names to review</button>
             <button id="btn-studio-export" type="button" class="fx-chip">Download subscribers</button>
           </div>
@@ -10757,6 +10762,7 @@
         if (step) { studioAudit.page = Math.max(0, studioAudit.page + Number(step)); loadStudioAudit(); }
       });
       document.getElementById('btn-studio-export').addEventListener('click', exportSubscribers);
+      document.getElementById('btn-studio-me').addEventListener('click', () => { if (accountPlan.user?.id) openStudioUser(accountPlan.user.id); });
       document.getElementById('btn-studio-flagged').addEventListener('click', () => { studioUser = null; studioUsers.flagged = true; loadStudioUsers(); });
       document.getElementById('studio-user-search').addEventListener('submit', (e) => {
         e.preventDefault();
@@ -11589,6 +11595,7 @@
       badge.className = `${showBadge ? '' : 'hidden '}px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider ${isPro() ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-800 text-slate-400 hover:text-white'}`;
       if (isAccountPage(state.activeTab)) updateAll();
       window.cloudSync?.planChanged();
+      window.folioShowcase?.userChanged();
     }
 
     const planLabel = () => accountPlan.status === 'loading' ? 'Checking…'
@@ -11808,15 +11815,21 @@
 
     window.openMember = async function openMember(raw, { push = true } = {}) {
       const name = String(raw || '').trim().toLowerCase().replace(/^@/, '').slice(0, 20);
-      memberView = { name, data: null, status: 'loading' };
+      const range = memberView.range || '1Y';
+      memberView = { name, data: null, status: 'loading', range };
       window.switchTab('member', { push });
-      let next = { name, data: null, status: 'missing' };
+      let next = { name, data: null, status: 'missing', range };
       try {
         if (!supabaseClient) throw new Error('offline');
-        const { data, error } = await supabaseClient.rpc('public_profile', { name });
+        const [prof, show] = await Promise.all([
+          supabaseClient.rpc('public_profile', { name }),
+          supabaseClient.rpc('public_showcase', { name }).then(r => r, () => ({ data: null })) // optional until its migration runs
+        ]);
+        const { data, error } = prof;
         if (error && error.code !== 'PGRST202') throw error;
-        if (data?.[0]) next = { name, data: data[0], status: 'ready' };
-      } catch { next = { name, data: null, status: 'error' }; }
+        const sc = show?.data && typeof show.data === 'object' && !Array.isArray(show.data) ? show.data : null;
+        if (data?.[0]) next = { name, data: data[0], status: 'ready', range, showcase: sc };
+      } catch { next = { name, data: null, status: 'error', range }; }
       if (memberView.name !== name) return; // they moved on to another profile
       memberView = next;
       updateAll();
@@ -11847,8 +11860,86 @@
         ${data.is_pro ? '<span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">Pro member</span>' : ''}
         ${data.bio ? `<p class="text-sm text-slate-700 dark:text-slate-300 max-w-md mx-auto whitespace-pre-line leading-relaxed">${escapeHtml(data.bio)}</p>` : ''}
         <div class="text-xs fx-muted">Member since ${Number.isNaN(joined.getTime()) ? '—' : escapeHtml(joined.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }))}</div>
-        ${own ? `<div class="pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-center gap-2 text-xs"><span class="fx-muted">${accountPlan.isPublic ? 'This is how other people see your profile.' : 'Only you can see this. Your profile is private.'}</span><button type="button" data-page="profile" class="fx-chip">Edit profile</button></div>` : ''}
+        ${own ? `<div class="pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-center gap-2 text-xs"><span class="fx-muted">${accountPlan.isPublic ? 'This is how other people see your profile.' : 'Only you can see this. Your profile is private.'}</span><button type="button" data-page="profile" class="fx-chip">Edit profile</button><button type="button" data-member-share class="fx-chip">${memberView.showcase ? 'Change what’s shown' : 'Show my performance'}</button></div>` : ''}
+      </div>
+      ${memberView.showcase ? memberShowcaseHtml(memberView.showcase, memberView.range, data) : ''}
+      ${!accountPlan.user ? `<div class="fx-card p-6 flex flex-wrap items-center justify-between gap-4">
+        <div><div class="text-sm font-semibold text-slate-900 dark:text-white">Track your own portfolio on Folio</div><p class="text-xs fx-muted mt-1">Performance, dividends, taxes and risk in one place. Free, no card needed.</p></div>
+        <button type="button" data-member-join class="px-4 py-2 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Create a free account</button></div>` : ''}`;
+      if (memberView.showcase) drawMemberChart();
+    }
+
+    // The member's shared portfolio: returns by range, the chart, holdings by weight.
+    function memberShowcaseHtml(sc, range, prof) {
+      const show = sc.show || {};
+      const ranges = SHOW_RANGES.filter(([k]) => sc.returns?.[k]);
+      const key = sc.returns?.[range] ? range : ranges.some(([k]) => k === '1Y') ? '1Y' : ranges[ranges.length - 1]?.[0];
+      if (key && key !== range) memberView.range = key;
+      const ret = key ? sc.returns[key] : null;
+      const tone = (v) => v >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400';
+      const kpi = (label, value, cls = 'text-slate-900 dark:text-white') => `<div class="rounded-xl bg-slate-50 dark:bg-folio-darkSurface/70 border border-slate-100 dark:border-slate-800 px-4 py-3"><div class="text-[11px] fx-muted">${escapeHtml(label)}</div><div class="text-lg font-bold font-mono tracking-tight mt-0.5 ${cls}">${escapeHtml(value)}</div></div>`;
+      const kpis = [];
+      if (ret) {
+        kpis.push(kpi(`Return · ${SHOW_RANGE_WORDS[key]}`, signPct(ret.p), tone(ret.p)));
+        if (ret.b != null && sc.bench) kpis.push(kpi(sc.bench, signPct(ret.b), tone(ret.b)));
+      } else if (Number.isFinite(sc.total)) kpis.push(kpi('Total return', signPct(sc.total), tone(sc.total)));
+      if (Number.isFinite(sc.value)) kpis.push(kpi('Value', fmtUSD(sc.value)));
+      kpis.push(kpi('Positions', fmtCount(sc.positions || 0)));
+      const hold = Array.isArray(sc.holdings) ? sc.holdings : [];
+      const maxW = Math.max(1, ...hold.map(h => Number(h.w) || 0));
+      const updated = sc.updated_at || sc.asOf;
+      return `<div class="fx-card p-5 sm:p-6 space-y-5">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div><h2 class="text-base font-semibold text-slate-900 dark:text-white">${escapeHtml(sc.portfolio || 'Portfolio')}</h2>
+            <p class="text-xs fx-muted mt-0.5">Shared by ${escapeHtml(prof.display_name || `@${prof.username}`)}${updated ? ` · updated ${escapeHtml(fmtShortDate(updated))}` : ''}${show.values ? '' : ' · percentages only'}</p></div>
+          ${ranges.length ? `<div class="fx-seg" role="group" aria-label="Time range">${ranges.map(([k, label]) => `<button type="button" data-member-range="${k}" aria-pressed="${k === key}">${label}</button>`).join('')}</div>` : ''}
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-${Math.min(4, kpis.length)} gap-3">${kpis.join('')}</div>
+        ${ranges.length ? `<div><div id="member-chart" class="h-64 relative"></div>${sc.bench ? `<div class="flex items-center gap-4 text-[11px] fx-muted mt-2"><span class="inline-flex items-center gap-1.5"><span class="w-3 h-0.5 rounded bg-emerald-600 dark:bg-emerald-400"></span>Portfolio</span><span class="inline-flex items-center gap-1.5"><span class="w-3 border-t border-dashed border-slate-400"></span>${escapeHtml(sc.bench)}</span></div>` : ''}</div>` : ''}
+        ${hold.length ? `<div><h3 class="text-xs font-semibold text-slate-900 dark:text-white mb-2">${show.holdings === 'all' ? 'Holdings' : 'Top holdings'} <span class="fx-muted font-normal">by weight</span></h3>
+          <ul class="space-y-1.5">${hold.map(h => `<li class="grid grid-cols-[4.5rem_1fr_3.5rem_4rem] items-center gap-3 text-xs">
+            <button type="button" data-member-sym="${escapeHtml(h.t)}" class="text-left font-mono font-semibold text-slate-800 dark:text-slate-100 hover:text-emerald-600 truncate">${escapeHtml(h.t)}</button>
+            <span class="h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><span class="block h-full rounded-full bg-emerald-600 dark:bg-emerald-400" style="width:${Math.max(2, (Number(h.w) || 0) / maxW * 100).toFixed(1)}%"></span></span>
+            <span class="text-right font-mono text-slate-700 dark:text-slate-300">${escapeHtml(String(h.w))}%</span>
+            <span class="text-right font-mono ${tone(Number(h.r) || 0)}" title="Return on cost">${Number.isFinite(Number(h.r)) ? escapeHtml(signPct(Number(h.r))) : ''}</span></li>`).join('')}</ul></div>` : ''}
       </div>`;
+    }
+
+    function drawMemberChart() {
+      const el = document.getElementById('member-chart');
+      const sc = memberView.showcase;
+      if (!el || !sc) return;
+      const pts = showcaseRange(sc.series, memberView.range);
+      if (pts.length < 2) { el.innerHTML = '<div class="h-full flex items-center justify-center text-xs fx-muted">Not enough history for this range yet.</div>'; return; }
+      el.innerHTML = '';
+      const width = el.clientWidth || 640, height = el.clientHeight || 256, mg = { top: 10, right: 8, bottom: 24, left: 44 };
+      const w = width - mg.left - mg.right, h = height - mg.top - mg.bottom;
+      const dark = document.documentElement.classList.contains('dark');
+      const port = dark ? '#34d399' : '#1e7e4f', grid = dark ? '#1e293b' : '#e2e8f0', text = dark ? '#94a3b8' : '#64748b';
+      const hasB = pts.every(p => p.b != null);
+      const vals = pts.flatMap(p => hasB ? [p.p, p.b] : [p.p]).concat(0);
+      const x = d3.scaleTime().domain(d3.extent(pts, p => p.date)).range([0, w]);
+      const pad = Math.max(1, (d3.max(vals) - d3.min(vals)) * 0.12);
+      const y = d3.scaleLinear().domain([d3.min(vals) - pad, d3.max(vals) + pad]).nice().range([h, 0]);
+      const svg = d3.select(el).append('svg').attr('width', width).attr('height', height).attr('role', 'img').attr('aria-label', `Portfolio return over the ${SHOW_RANGE_WORDS[memberView.range]}`);
+      const grad = svg.append('defs').append('linearGradient').attr('id', 'member-area').attr('x1', 0).attr('x2', 0).attr('y1', 0).attr('y2', 1);
+      grad.append('stop').attr('offset', '0%').attr('stop-color', port).attr('stop-opacity', dark ? .25 : .15);
+      grad.append('stop').attr('offset', '100%').attr('stop-color', port).attr('stop-opacity', 0);
+      const g = svg.append('g').attr('transform', `translate(${mg.left},${mg.top})`);
+      g.append('g').call(d3.axisLeft(y).ticks(4).tickSize(-w).tickFormat(d => `${d}%`))
+        .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').attr('stroke', grid))
+        .call(s => s.selectAll('text').attr('fill', text).attr('font-size', '11px'));
+      g.append('g').attr('transform', `translate(0,${h})`).call(d3.axisBottom(x).ticks(5).tickSizeOuter(0))
+        .call(s => s.select('.domain').attr('stroke', grid)).call(s => s.selectAll('line').remove())
+        .call(s => s.selectAll('text').attr('fill', text).attr('font-size', '11px'));
+      g.append('line').attr('x1', 0).attr('x2', w).attr('y1', y(0)).attr('y2', y(0)).attr('stroke', dark ? '#475569' : '#94a3b8');
+      g.append('path').datum(pts).attr('fill', 'url(#member-area)').attr('d', d3.area().x(p => x(p.date)).y0(y(0)).y1(p => y(p.p)).curve(d3.curveMonotoneX));
+      if (hasB) g.append('path').datum(pts).attr('fill', 'none').attr('stroke', dark ? '#64748b' : '#94a3b8').attr('stroke-width', 1.4).attr('stroke-dasharray', '4,3').attr('d', d3.line().x(p => x(p.date)).y(p => y(p.b)).curve(d3.curveMonotoneX));
+      g.append('path').datum(pts).attr('fill', 'none').attr('stroke', port).attr('stroke-width', 2).attr('d', d3.line().x(p => x(p.date)).y(p => y(p.p)).curve(d3.curveMonotoneX));
+      attachD3Crosshair({
+        container: el, g, width: w, height: h, xScale: x, data: pts, getX: p => p.date,
+        renderTipHtml: (p) => `<div class="text-slate-400 font-mono">${p.date.toISOString().slice(0, 10)}</div><div class="font-mono text-emerald-400">Portfolio ${escapeHtml(signPct(p.p, 2))}</div>${hasB ? `<div class="font-mono text-slate-300">${escapeHtml(sc.bench || 'Benchmark')} ${escapeHtml(signPct(p.b, 2))}</div>` : ''}`
+      });
     }
 
     function renderWorkspacePlan() {
@@ -12345,6 +12436,7 @@
           const fresh = await adminCall('get', { userId: u.id, ...(u.data.portfolioId ? { portfolioId: u.data.portfolioId } : {}) });
           u.data = fresh; u.draft = u.dirty ? u.draft : userTrades(fresh.holdings).map(t => ({ ...t }));
           studioUsers.list = null; // refresh the list's plan chips next time
+          if (u.id === accountPlan.user?.id) loadAccountPlan(accountPlan.user); // your own plan: update the badge and limits now
           done(out.warning || `Plan set to ${plan === 'pro' ? `Pro (${interval === 'year' ? 'yearly' : 'monthly'})` : 'Free'}.`, out.warning ? 'error' : 'ok');
         } catch (err) { done(err.message, 'error'); }
         return;
@@ -13719,25 +13811,365 @@
       }
     }
 
-    function refreshShareCardPreview() {
-      const pData = computePortfolio();
-      const hideDollars = document.getElementById('share-hide-dollars').checked;
-      const name = document.getElementById('input-portfolio-name').value || DEFAULT_NAME;
-      document.getElementById('share-card-name').textContent = name;
-      document.getElementById('share-card-val').textContent = hideDollars ? '••••••' : fmtUSD(pData.totalSelectedMV);
-      document.getElementById('share-card-ret').textContent = fmtPct(pData.totalReturnPct, true);
-      document.getElementById('share-card-cnt').textContent = `${pData.selectedOpen.length} positions`;
+    // =========================================================================
+    // SHOWCASE & SHARE — a percent-first snapshot of one portfolio, for public profiles,
+    // invite links and share images. Dollar amounts are only included when the owner turns
+    // them on; otherwise they never leave this browser (the database trims them as well).
+    // =========================================================================
+    const SHOW_RANGES = [['1M', '1M'], ['3M', '3M'], ['YTD', 'YTD'], ['1Y', '1Y'], ['ALL', 'All']];
+    const SHOW_DAYS = { '1M': 30, '3M': 91, '1Y': 365 };
+    const SHOW_RANGE_WORDS = { '1M': 'past month', '3M': 'past 3 months', 'YTD': 'this year', '1Y': 'past year', 'ALL': 'since the start' };
+    const r1 = (n) => Math.round(n * 10) / 10, r2 = (n) => Math.round(n * 100) / 100;
+    const signPct = (n, d = 1) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toFixed(d)}%`;
 
-      const top = [...pData.selectedOpen].sort((a, b) => b.weight - a.weight).slice(0, 6);
-      document.getElementById('share-card-top-holdings').innerHTML = top.map(h =>
-        `<span class="px-2 py-0.5 rounded-md bg-white/10 text-slate-200">${escapeHtml(h.ticker)} ${h.weight.toFixed(1)}%</span>`
-      ).join('');
+    // One range of a showcase series ([date, portfolio index, benchmark index]), rebased to 0%.
+    function showcaseRange(series, key) {
+      if (!Array.isArray(series)) return [];
+      const pts = series.map(x => ({ date: new Date(`${x?.[0]}T12:00:00Z`), p: Number(x?.[1]), b: Number(x?.[2]) }))
+        .filter(x => Number.isFinite(x.p) && x.p > 0 && !Number.isNaN(x.date.getTime()));
+      if (pts.length < 2) return [];
+      const last = pts[pts.length - 1].date;
+      const from = key === 'YTD' ? new Date(Date.UTC(last.getUTCFullYear() - 1, 11, 31, 23))
+        : SHOW_DAYS[key] ? new Date(last.getTime() - SHOW_DAYS[key] * 86400000) : new Date(0);
+      let i = pts.findIndex(x => x.date > from);
+      if (i < 0) return [];
+      const slice = pts.slice(Math.max(0, i - 1)); // the last point before the range is its base
+      if (slice.length < 2) return [];
+      const p0 = slice[0].p, b0 = slice[0].b;
+      return slice.map(x => ({ date: x.date, p: (x.p / p0 - 1) * 100, b: Number.isFinite(x.b) && b0 > 0 ? (x.b / b0 - 1) * 100 : null }));
     }
 
-    window.openShareModal = function openShareModal() {
-      refreshShareCardPreview();
+    // Builds the snapshot of the open portfolio with only what the owner chose to show.
+    function buildShowcase({ perf = true, holdings = 'top', values = false } = {}) {
+      const pData = computePortfolio(null, 'all');
+      const p = state.portfolios[state.activePortfolioId];
+      const snap = { v: 1, asOf: TODAY_STR, pid: state.activePortfolioId, portfolio: String(p?.name || DEFAULT_NAME).slice(0, 80), positions: pData.selectedOpen.length };
+      if (perf) {
+        snap.total = r2((pData.totalReturnPct || 0) * 100);
+        const pts = state.accountView === 'all' ? (getRealPerformance()?.pts || []) : [];
+        if (pts.length > 2 && pts[0].portIdx > 0) {
+          const key = state.perfBenchmark || 'SPY';
+          snap.bench = (BENCHMARK_PROFILES[key] || BENCHMARK_PROFILES.SPY).name;
+          const p0 = pts[0].portIdx, b0 = pts[0].spIdx || 1;
+          const daily = pts.map(d => [d.date.toISOString().slice(0, 10), d.portIdx / p0 * 100, d.spIdx / b0 * 100]);
+          snap.returns = {};
+          SHOW_RANGES.forEach(([k]) => { const s = showcaseRange(daily, k); if (s.length > 1) { const e = s[s.length - 1]; snap.returns[k] = { p: r2(e.p), b: e.b == null ? null : r2(e.b) }; } });
+          // Daily points for the last 4 months, weekly before that: plenty for a chart, small to store.
+          const week = (d) => Math.floor((d.date.getTime() / 86400000 + 3) / 7);
+          const recent = pts[pts.length - 1].date.getTime() - 122 * 86400000;
+          snap.series = daily.filter((_, i) => i === 0 || i === pts.length - 1 || pts[i].date.getTime() >= recent || week(pts[i]) !== week(pts[i + 1]))
+            .map(([d, a, b]) => [d, r2(a), r2(b)]);
+        }
+      }
+      if (holdings !== 'none') {
+        const list = [...pData.selectedOpen].sort((a, b) => b.weight - a.weight).slice(0, holdings === 'all' ? 50 : 5);
+        snap.holdings = list.map(h => ({ t: h.ticker, w: r1(h.weight), r: r1((h.priceReturn || 0) * 100), ...(h.sector ? { s: String(h.sector).slice(0, 40) } : {}), ...(values ? { v: Math.round(h.marketValue) } : {}) }));
+      }
+      if (values) { snap.value = Math.round(pData.totalSelectedMV); snap.gain = Math.round(pData.totalUnrealizedPnL); }
+      return snap;
+    }
+
+    // ---- The owner's published showcase (one per account) ----
+    const showcase = { uid: null, row: null, unavailable: false, lastSent: '', lastAt: 0, sending: false };
+    const showcaseSettings = (r) => ({ perf: r?.show_performance !== false, holdings: r?.holdings || 'top', values: r?.show_values === true });
+
+    async function loadShowcase() {
+      const uid = accountPlan.user?.id || null;
+      if (uid === showcase.uid) return showcase.row;
+      Object.assign(showcase, { uid, row: null, unavailable: false, lastSent: '', lastAt: 0 });
+      if (!uid || !supabaseClient) return null;
+      const { data, error } = await supabaseClient.from('profile_showcase').select('enabled, show_performance, holdings, show_values, snapshot, updated_at').eq('user_id', uid).maybeSingle();
+      if (showcase.uid !== uid) return null;
+      if (error) { showcase.unavailable = ['PGRST205', '42P01'].includes(error.code); if (!showcase.unavailable) console.warn('Showcase not loaded:', error.message); return null; }
+      showcase.row = data || null;
+      showcase.lastSent = data ? JSON.stringify(data.snapshot) : '';
+      return showcase.row;
+    }
+
+    async function saveShowcase({ enabled = true, perf, holdings, values }) {
+      const snapshot = buildShowcase({ perf, holdings, values });
+      const { data, error } = await supabaseClient.from('profile_showcase')
+        .upsert({ enabled, show_performance: perf, holdings, show_values: values, snapshot }, { onConflict: 'user_id' })
+        .select('enabled, show_performance, holdings, show_values, snapshot, updated_at').single();
+      if (error) throw error;
+      Object.assign(showcase, { row: data, lastSent: JSON.stringify(data.snapshot), lastAt: Date.now() });
+      return data;
+    }
+
+    // Keeps the published snapshot current while the owner has that portfolio open.
+    async function maybePublishShowcase() {
+      const r = showcase.row;
+      if (!r?.enabled || showcase.sending || !accountPlan.user || showcase.uid !== accountPlan.user.id) return;
+      if ((r.snapshot?.pid && r.snapshot.pid !== state.activePortfolioId) || state.accountView !== 'all' || window.isExamplePortfolio()) return;
+      if (Date.now() - showcase.lastAt < 60_000) return;
+      const set = showcaseSettings(r);
+      const snap = buildShowcase(set);
+      if (set.perf && !snap.series && r.snapshot?.series) return; // price history still loading: keep the chart that's there
+      const text = JSON.stringify(snap);
+      if (text === showcase.lastSent) return;
+      showcase.sending = true;
+      try {
+        const { data, error } = await supabaseClient.from('profile_showcase').update({ snapshot: snap }).eq('user_id', showcase.uid).select('enabled, show_performance, holdings, show_values, snapshot, updated_at').single();
+        if (!error && data) { showcase.row = data; showcase.lastSent = JSON.stringify(data.snapshot); }
+        showcase.lastSent = showcase.lastSent || text;
+      } finally { showcase.sending = false; showcase.lastAt = Date.now(); }
+    }
+    setInterval(() => { maybePublishShowcase().catch(() => {}); }, 30_000);
+    window.folioShowcase = { userChanged: () => { loadShowcase().then(() => { if (!document.getElementById('share-modal').classList.contains('hidden')) renderShareModal(); }).catch(() => {}); } };
+
+    // ---- Card model shared by the preview, the image and the profile page ----
+    function cardModel(snap, range) {
+      const pts = showcaseRange(snap.series, range);
+      const ret = snap.returns?.[range];
+      const name = accountPlan.displayName || state.profile.displayName || '';
+      return {
+        title: snap.portfolio || DEFAULT_NAME,
+        who: accountPlan.username ? `@${accountPlan.username}` : name,
+        range, pts,
+        ret: ret ? ret.p : pts.length ? pts[pts.length - 1].p : null,
+        bench: ret ? ret.b : pts.length ? pts[pts.length - 1].b : null,
+        benchName: snap.bench || '',
+        total: Number.isFinite(snap.total) ? snap.total : null,
+        holdings: snap.holdings || [], positions: snap.positions || 0,
+        value: Number.isFinite(snap.value) ? snap.value : null, gain: Number.isFinite(snap.gain) ? snap.gain : null
+      };
+    }
+
+    // A sparkline path for points in a w×h box.
+    function sparkPath(pts, w, h, pad = 4) {
+      if (pts.length < 2) return { line: '', area: '', zeroY: h / 2 };
+      const t0 = pts[0].date.getTime(), t1 = pts[pts.length - 1].date.getTime() || t0 + 1;
+      const vals = pts.flatMap(p => [p.p, ...(p.b == null ? [] : [p.b])]).concat(0);
+      const lo = Math.min(...vals), hi = Math.max(...vals), span = hi - lo || 1;
+      const X = (d) => ((d.getTime() - t0) / (t1 - t0 || 1)) * w, Y = (v) => pad + (1 - (v - lo) / span) * (h - pad * 2);
+      const line = pts.map((p, i) => `${i ? 'L' : 'M'}${X(p.date).toFixed(1)},${Y(p.p).toFixed(1)}`).join('');
+      const bench = pts.every(p => p.b != null) ? pts.map((p, i) => `${i ? 'L' : 'M'}${X(p.date).toFixed(1)},${Y(p.b).toFixed(1)}`).join('') : '';
+      return { line, bench, area: `${line}L${w},${h}L0,${h}Z`, zeroY: Y(0), X, Y };
+    }
+
+    const SHARE_SITE = 'folioanalyzer.com';
+    function shareCardHtml(m, { values }) {
+      const up = (m.ret ?? m.total ?? 0) >= 0;
+      const accent = up ? '#34d399' : '#fb7185';
+      const sp = sparkPath(m.pts, 600, 150);
+      const headline = m.ret != null ? signPct(m.ret) : m.total != null ? signPct(m.total) : `${m.positions}`;
+      const sub = m.ret != null ? `${SHOW_RANGE_WORDS[m.range]}` : m.total != null ? 'total return' : `position${m.positions === 1 ? '' : 's'}`;
+      return `<div style="container-type:inline-size" class="relative w-full aspect-[1200/630] text-white overflow-hidden" >
+        <div class="absolute inset-0" style="background:radial-gradient(120% 90% at 100% 0%, rgba(16,185,129,.28), transparent 55%), linear-gradient(135deg,#0b1220 0%,#0f1a2b 55%,#07101c 100%)"></div>
+        ${sp.line ? `<svg class="absolute inset-x-0 bottom-[17%] w-full h-[38%]" viewBox="0 0 600 150" preserveAspectRatio="none" aria-hidden="true">
+          <defs><linearGradient id="share-spark-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${accent}" stop-opacity=".35"/><stop offset="1" stop-color="${accent}" stop-opacity="0"/></linearGradient></defs>
+          <path d="${sp.area}" fill="url(#share-spark-fill)"/>
+          ${sp.bench ? `<path d="${sp.bench}" fill="none" stroke="#94a3b8" stroke-opacity=".55" stroke-width="2" stroke-dasharray="5 5" vector-effect="non-scaling-stroke"/>` : ''}
+          <path d="${sp.line}" fill="none" stroke="${accent}" stroke-width="3" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>` : ''}
+        <div class="relative h-full flex flex-col" style="padding:5.5cqw 6cqw">
+          <div class="flex items-center justify-between gap-[2cqw]">
+            <div class="flex items-center gap-[1.6cqw] min-w-0"><img src="favicon.svg" alt="" style="width:5cqw;height:5cqw" /><span class="font-bold tracking-tight" style="font-size:3.4cqw">Folio</span></div>
+            <div class="truncate text-slate-300 font-medium" style="font-size:2.6cqw">${escapeHtml(m.who || '')}</div>
+          </div>
+          <div style="margin-top:4.5cqw">
+            <div class="text-slate-400 font-medium truncate" style="font-size:2.6cqw">${escapeHtml(m.title)}</div>
+            <div class="flex items-end flex-wrap gap-x-[2.5cqw]" style="margin-top:.6cqw">
+              <span class="font-bold tracking-tight font-mono" style="font-size:10cqw;line-height:1;color:${m.ret != null || m.total != null ? accent : '#fff'}">${escapeHtml(headline)}</span>
+              <span class="text-slate-300" style="font-size:2.8cqw;padding-bottom:1.2cqw">${escapeHtml(sub)}${m.ret != null && m.bench != null && m.benchName ? `<br><span class="text-slate-400">${escapeHtml(m.benchName)} ${escapeHtml(signPct(m.bench))}</span>` : ''}</span>
+            </div>
+            ${values && m.value != null ? `<div class="font-mono text-slate-200" style="font-size:3.2cqw;margin-top:1.2cqw">${escapeHtml(fmtUSD(m.value))}${m.gain != null ? ` <span style="color:${m.gain >= 0 ? '#34d399' : '#fb7185'}">${m.gain >= 0 ? '+' : '−'}${escapeHtml(fmtUSD(Math.abs(m.gain)))}</span>` : ''}</div>` : ''}
+          </div>
+          <div class="mt-auto flex items-end justify-between gap-[2cqw]">
+            <div class="flex gap-[1cqw] min-w-0 overflow-hidden">${m.holdings.slice(0, 4).map(h => `<span class="rounded-[1cqw] bg-white/10 backdrop-blur font-mono" style="font-size:2.3cqw;padding:.6cqw 1.3cqw"><b>${escapeHtml(h.t)}</b> <span class="text-slate-300">${escapeHtml(String(h.w))}%</span></span>`).join('')}</div>
+            <span class="text-slate-400 shrink-0" style="font-size:2.2cqw">${SHARE_SITE}</span>
+          </div>
+        </div>
+      </div>`;
+    }
+
+    // The same card drawn at 1200×630 for downloading and sharing as an image.
+    async function shareCardCanvas(m, { values }) {
+      const W = 1200, H = 630, c = document.createElement('canvas');
+      c.width = W; c.height = H;
+      const x = c.getContext('2d');
+      const bg = x.createLinearGradient(0, 0, W, H);
+      bg.addColorStop(0, '#0b1220'); bg.addColorStop(.55, '#0f1a2b'); bg.addColorStop(1, '#07101c');
+      x.fillStyle = bg; x.fillRect(0, 0, W, H);
+      const glow = x.createRadialGradient(W, 0, 0, W, 0, W * .75);
+      glow.addColorStop(0, 'rgba(16,185,129,.28)'); glow.addColorStop(1, 'rgba(16,185,129,0)');
+      x.fillStyle = glow; x.fillRect(0, 0, W, H);
+      const up = (m.ret ?? m.total ?? 0) >= 0, accent = up ? '#34d399' : '#fb7185';
+      const font = (w, s, mono) => `${w} ${s}px ${mono ? '"JetBrains Mono", ui-monospace, monospace' : 'Inter, ui-sans-serif, system-ui, sans-serif'}`;
+      // Chart behind the text
+      const sp = sparkPath(m.pts, W, H * .38);
+      if (sp.line) {
+        x.save(); x.translate(0, H - H * .17 - H * .38);
+        const fill = x.createLinearGradient(0, 0, 0, H * .38);
+        fill.addColorStop(0, accent + '59'); fill.addColorStop(1, accent + '00');
+        x.fillStyle = fill; x.fill(new Path2D(sp.area));
+        if (sp.bench) { x.setLineDash([10, 10]); x.strokeStyle = 'rgba(148,163,184,.55)'; x.lineWidth = 3; x.stroke(new Path2D(sp.bench)); x.setLineDash([]); }
+        x.strokeStyle = accent; x.lineWidth = 5; x.lineJoin = 'round'; x.stroke(new Path2D(sp.line));
+        x.restore();
+      }
+      const P = 72;
+      // Logo
+      await new Promise(res => { const img = new Image(); img.onload = () => { x.drawImage(img, P, 60, 60, 60); res(); }; img.onerror = res; img.src = 'favicon.svg'; });
+      x.fillStyle = '#fff'; x.font = font(700, 40); x.textBaseline = 'middle'; x.fillText('Folio', P + 76, 92);
+      x.textAlign = 'right'; x.fillStyle = '#cbd5e1'; x.font = font(500, 30); x.fillText(m.who || '', W - P, 92); x.textAlign = 'left';
+      x.textBaseline = 'alphabetic';
+      x.fillStyle = '#94a3b8'; x.font = font(500, 31); x.fillText(m.title.slice(0, 48), P, 200);
+      const headline = m.ret != null ? signPct(m.ret) : m.total != null ? signPct(m.total) : `${m.positions}`;
+      x.fillStyle = m.ret != null || m.total != null ? accent : '#fff'; x.font = font(700, 120, true); x.fillText(headline, P, 318);
+      const hw = x.measureText(headline).width;
+      x.fillStyle = '#cbd5e1'; x.font = font(400, 33);
+      x.fillText(m.ret != null ? SHOW_RANGE_WORDS[m.range] : m.total != null ? 'total return' : `position${m.positions === 1 ? '' : 's'}`, P + hw + 30, m.ret != null && m.bench != null ? 270 : 312);
+      if (m.ret != null && m.bench != null && m.benchName) { x.fillStyle = '#94a3b8'; x.fillText(`${m.benchName} ${signPct(m.bench)}`, P + hw + 30, 312); }
+      if (values && m.value != null) { x.fillStyle = '#e2e8f0'; x.font = font(500, 38, true); x.fillText(fmtUSD(m.value), P, 376); }
+      // Holdings chips and the site
+      let cx = P; const cy = H - 70;
+      x.font = font(600, 27, true);
+      m.holdings.slice(0, 4).forEach(h => {
+        const label = `${h.t} ${h.w}%`, w = x.measureText(label).width + 32;
+        if (cx + w > W - 300) return;
+        x.fillStyle = 'rgba(255,255,255,.1)'; x.beginPath(); x.roundRect(cx, cy - 36, w, 50, 12); x.fill();
+        x.fillStyle = '#fff'; x.fillText(label, cx + 16, cy - 2);
+        cx += w + 12;
+      });
+      x.textAlign = 'right'; x.fillStyle = '#94a3b8'; x.font = font(500, 27); x.fillText(SHARE_SITE, W - P, cy - 2);
+      return c;
+    }
+
+    // ---- The Share window ----
+    const shareUI = { range: '1Y', perf: true, holdings: 'top', values: false, busy: false, snap: null };
+
+    function renderShareModal() {
+      document.getElementById('share-opt-perf').checked = shareUI.perf;
+      document.getElementById('share-opt-holdings').value = shareUI.holdings;
+      document.getElementById('share-opt-values').checked = shareUI.values;
+      shareUI.snap = buildShowcase(shareUI);
+      const m = cardModel(shareUI.snap, shareUI.range);
+      document.getElementById('share-card').innerHTML = shareCardHtml(m, shareUI);
+      const ranges = shareUI.snap.returns || {};
+      document.querySelectorAll('[data-share-range]').forEach(b => {
+        const ok = Boolean(ranges[b.dataset.shareRange]);
+        b.setAttribute('aria-pressed', String(b.dataset.shareRange === shareUI.range));
+        b.disabled = !shareUI.perf || !ok;
+        b.classList.toggle('opacity-40', b.disabled);
+      });
+      document.getElementById('share-privacy-note').textContent = shareUI.values
+        ? 'Dollar amounts are visible on the card and your profile.'
+        : 'Only percentages are shared. Your balance and how many shares you own stay private.';
+      renderShareLink();
+    }
+
+    function renderShareLink() {
+      const box = document.getElementById('share-link-box');
+      const btn = (attr, text, primary) => `<button type="button" ${attr} class="w-full py-2 rounded-xl font-semibold ${primary ? 'bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900' : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100'} disabled:opacity-60" ${shareUI.busy ? 'disabled' : ''}>${text}</button>`;
+      if (!accountPlan.user) { box.innerHTML = `<p class="fx-muted leading-relaxed">Get a link that opens your public profile, where friends can follow your returns and join Folio.</p>${btn('data-share-act="signup"', 'Create a free account', true)}`; return; }
+      if (showcase.unavailable) { box.innerHTML = '<p class="fx-muted leading-relaxed">Profile sharing isn’t set up on the server yet. You can still download the image.</p>'; return; }
+      if (!accountPlan.username) { box.innerHTML = `<p class="fx-muted leading-relaxed">Pick a username to get a link to your profile.</p>${btn('data-share-act="profile"', 'Choose a username', false)}`; return; }
+      const link = profileLink(accountPlan.username);
+      const on = showcase.row?.enabled;
+      box.innerHTML = `<div class="flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700"><span class="truncate font-mono text-[11px] text-slate-700 dark:text-slate-200 flex-1" title="${escapeHtml(link)}">${escapeHtml(link.replace(/^https?:\/\//, ''))}</span></div>
+        ${btn('data-share-act="link"', accountPlan.isPublic ? 'Copy invite link' : 'Make profile public and copy link', true)}
+        <p class="fx-muted leading-relaxed">${accountPlan.isPublic ? '' : 'Your profile is private right now. '}Copying the link puts these choices on your profile${on ? ', replacing what it shows now' : ''}.${on ? ' <button type="button" data-share-act="hide" class="underline underline-offset-2 hover:text-rose-600">Remove from my profile</button>' : ''}</p>`;
+    }
+
+    const shareFileName = () => `folio-${(shareUI.snap?.portfolio || 'portfolio').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'portfolio'}-${shareUI.range.toLowerCase()}.png`;
+    async function shareImageBlob() {
+      const canvas = await shareCardCanvas(cardModel(shareUI.snap, shareUI.range), shareUI);
+      return new Promise(res => canvas.toBlob(res, 'image/png'));
+    }
+    function shareText() {
+      const m = cardModel(shareUI.snap, shareUI.range);
+      const parts = [`${m.title} on Folio`];
+      if (m.ret != null) parts.push(`${signPct(m.ret)} ${SHOW_RANGE_WORDS[m.range]}${m.bench != null && m.benchName ? ` (${m.benchName} ${signPct(m.bench)})` : ''}`);
+      else if (m.total != null) parts.push(`${signPct(m.total)} total return`);
+      if (shareUI.values && m.value != null) parts.push(`value ${fmtUSD(m.value)}`);
+      if (m.holdings.length) parts.push(`top holdings ${m.holdings.slice(0, 5).map(h => `${h.t} ${h.w}%`).join(', ')}`);
+      return parts.join(' · ');
+    }
+    async function copyText(text) {
+      try { await navigator.clipboard.writeText(text); return true; } catch {
+        const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select();
+        let ok = false; try { ok = document.execCommand('copy'); } catch { /* blocked */ } t.remove(); return ok;
+      }
+    }
+
+    async function shareAction(act) {
+      if (act === 'signup') { document.getElementById('share-modal').classList.add('hidden'); return window.openAuthModal('signup'); }
+      if (act === 'profile') { document.getElementById('share-modal').classList.add('hidden'); return window.switchTab('profile'); }
+      if (shareUI.busy) return;
+      shareUI.busy = true; renderShareLink();
+      try {
+        if (act === 'link') {
+          if (!accountPlan.isPublic) {
+            const { error } = await supabaseClient.from('profiles').update({ is_public: true }).eq('id', accountPlan.user.id);
+            if (error) throw error;
+            accountPlan.isPublic = true;
+          }
+          await saveShowcase({ enabled: true, ...shareUI });
+          const ok = await copyText(profileLink(accountPlan.username));
+          window.showToast(ok ? 'Invite link copied. Your profile shows what you picked here.' : 'Your profile is updated. Copy the link above to share it.');
+          if (memberView.name === accountPlan.username) memberView.status = 'stale';
+        } else if (act === 'hide') {
+          await saveShowcase({ enabled: false, ...showcaseSettings(showcase.row) });
+          window.showToast('Your portfolio is no longer shown on your profile.');
+          if (memberView.name === accountPlan.username) memberView.status = 'stale';
+        }
+      } catch (err) {
+        window.showToast(`Couldn't update your profile: ${err.message || err}`, 'error');
+      } finally { shareUI.busy = false; renderShareLink(); }
+    }
+
+    window.openShareModal = async function openShareModal() {
+      if (window.isExamplePortfolio()) { window.showToast('This is an example portfolio. Open your own to share it.', 'error'); return; }
+      // Start from what the profile shows now, if anything.
+      if (showcase.row?.enabled) Object.assign(shareUI, showcaseSettings(showcase.row));
+      document.getElementById('btn-share-native').classList.toggle('hidden', typeof navigator.share !== 'function');
+      document.getElementById('btn-share-native').classList.toggle('inline-flex', typeof navigator.share === 'function');
       document.getElementById('share-modal').classList.remove('hidden');
+      renderShareModal();
+      if (!getRealPerformance()) setTimeout(() => { if (!document.getElementById('share-modal').classList.contains('hidden')) renderShareModal(); }, 2500);
     };
+
+    function bindShare() {
+      const modal = document.getElementById('share-modal');
+      const close = () => modal.classList.add('hidden');
+      document.getElementById('btn-close-share').addEventListener('click', close);
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) return close();
+        const r = e.target.closest('[data-share-range]');
+        if (r && !r.disabled) { shareUI.range = r.dataset.shareRange; return renderShareModal(); }
+        const act = e.target.closest('[data-share-act]')?.dataset.shareAct;
+        if (act) shareAction(act);
+      });
+      document.getElementById('member-body').addEventListener('click', (e) => {
+        const r = e.target.closest('[data-member-range]')?.dataset.memberRange;
+        if (r) { memberView.range = r; return renderMember(); }
+        if (e.target.closest('[data-member-share]')) return window.switchTab('top-holdings'), window.openShareModal();
+        if (e.target.closest('[data-member-join]')) return window.openAuthModal('signup');
+        const sym = e.target.closest('[data-member-sym]')?.dataset.memberSym;
+        if (sym) window.openStock(sym);
+      });
+      document.getElementById('share-opt-perf').addEventListener('change', (e) => { shareUI.perf = e.target.checked; renderShareModal(); });
+      document.getElementById('share-opt-holdings').addEventListener('change', (e) => { shareUI.holdings = e.target.value; renderShareModal(); });
+      document.getElementById('share-opt-values').addEventListener('change', (e) => { shareUI.values = e.target.checked; renderShareModal(); });
+      document.getElementById('btn-share-download').addEventListener('click', async () => {
+        const blob = await shareImageBlob();
+        if (!blob) return window.showToast('Couldn’t make the image in this browser.', 'error');
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob); a.download = shareFileName(); a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      });
+      document.getElementById('btn-share-native').addEventListener('click', async () => {
+        const url = accountPlan.username && accountPlan.isPublic && showcase.row?.enabled ? profileLink(accountPlan.username) : `https://${SHARE_SITE}`;
+        const blob = await shareImageBlob();
+        const file = blob ? new File([blob], shareFileName(), { type: 'image/png' }) : null;
+        const data = { title: 'My portfolio on Folio', text: shareText(), url };
+        try { await navigator.share(file && navigator.canShare?.({ files: [file] }) ? { ...data, files: [file] } : data); }
+        catch (err) { if (err?.name !== 'AbortError') window.showToast('Sharing was blocked. Try Download image instead.', 'error'); }
+      });
+      document.getElementById('btn-share-text').addEventListener('click', async () => {
+        const link = accountPlan.username && accountPlan.isPublic && showcase.row?.enabled ? ` ${profileLink(accountPlan.username)}` : ` https://${SHARE_SITE}`;
+        window.showToast(await copyText(shareText() + link) ? 'Copied.' : 'Couldn’t copy in this browser.');
+      });
+    }
 
     function bindImportAndShareEvents() {
       document.getElementById('footer-year').textContent = TODAY_STR.slice(0, 4);
@@ -13831,36 +14263,7 @@
         fetchLiveStockPrices(window.getTrackedTickers(), { silent: true });
       });
 
-      // Share Modal bindings
-      const closeShr = () => document.getElementById('share-modal').classList.add('hidden');
-      document.getElementById('btn-close-share').addEventListener('click', closeShr);
-      document.getElementById('share-hide-dollars').addEventListener('change', refreshShareCardPreview);
-
-      const copyTextSafe = (txt, msg) => {
-        const tmp = document.createElement('textarea');
-        tmp.value = txt;
-        document.body.appendChild(tmp);
-        tmp.select();
-        try { document.execCommand('copy'); } catch (_) {}
-        tmp.remove();
-        window.showToast(msg);
-      };
-
-      document.getElementById('btn-copy-share-link').addEventListener('click', () => {
-        copyTextSafe(window.location.href, 'Shareable portfolio link copied to clipboard.');
-      });
-
-      document.getElementById('btn-copy-share-summary').addEventListener('click', () => {
-        const pData = computePortfolio();
-        const hideDollars = document.getElementById('share-hide-dollars').checked;
-        const name = document.getElementById('input-portfolio-name').value || DEFAULT_NAME;
-        const topStr = [...pData.selectedOpen].sort((a, b) => b.weight - a.weight)
-          .map(h => `${h.ticker} (${h.weight.toFixed(1)}%)`).join(', ');
-        const summary = `${name} · Return: ${fmtPct(pData.totalReturnPct, true)}` +
-          (hideDollars ? '' : ` · Value: ${fmtUSD(pData.totalSelectedMV)}`) +
-          ` · Holdings: ${topStr}`;
-        copyTextSafe(summary, 'Portfolio snapshot summary copied to clipboard.');
-      });
+      bindShare();
     }
 
     document.addEventListener('DOMContentLoaded', () => {
