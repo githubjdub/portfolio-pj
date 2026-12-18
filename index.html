@@ -349,9 +349,9 @@
     .hdr-link[aria-current="page"] { color:#fff; font-weight:600; background:rgba(255,255,255,.1); border-color:rgba(255,255,255,.1); }
     [data-billing][aria-pressed="true"] { background:#fff; color:#0f172a; box-shadow:0 1px 2px rgba(0,0,0,.08); }
     .dark [data-billing][aria-pressed="true"] { background:#1e293b; color:#fff; }
-    [data-billing][aria-pressed="false"], [data-studio-days][aria-pressed="false"] { color:#64748b; }
-    [data-studio-days][aria-pressed="true"] { background:#fff; color:#0f172a; box-shadow:0 1px 2px rgba(0,0,0,.08); }
-    .dark [data-studio-days][aria-pressed="true"] { background:#1e293b; color:#fff; }
+    [data-billing][aria-pressed="false"], [data-studio-days][aria-pressed="false"], [data-mail-width][aria-pressed="false"] { color:#64748b; }
+    [data-studio-days][aria-pressed="true"], [data-mail-width][aria-pressed="true"] { background:#fff; color:#0f172a; box-shadow:0 1px 2px rgba(0,0,0,.08); }
+    .dark [data-studio-days][aria-pressed="true"], .dark [data-mail-width][aria-pressed="true"] { background:#1e293b; color:#fff; }
     .plan-row { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr); }
     .plan-cell { display:flex; align-items:center; justify-content:center; text-align:center; padding:.7rem .75rem; min-width:0; }
     .plan-cell:first-child { justify-content:flex-start; text-align:left; }
@@ -960,11 +960,13 @@
           </button>
           <button data-tab="tax-estimator" type="button" class="tab-btn px-3.5 py-3 font-medium border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white flex items-center gap-1.5 transition-colors">
             <svg class="w-3.5 h-3.5 opacity-80" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
-            Tax Estimator
-            <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-indigo-500/15 text-indigo-600 dark:text-indigo-300">Beta</span>
+            Tax Return
           </button>
           <button data-tab="tax-harvester" type="button" class="tab-btn px-3.5 py-3 font-medium border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors">
             Tax Harvester
+          </button>
+          <button data-tab="net-worth" type="button" class="tab-btn px-3.5 py-3 font-medium border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors">
+            Net Worth
           </button>
           <button data-tab="retirement" type="button" class="tab-btn px-3.5 py-3 font-medium border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors">
             Retirement
@@ -2012,67 +2014,31 @@
     <section id="panel-tax-estimator" class="tab-panel hidden space-y-4">
       <div class="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <div class="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">A clearer picture of your portfolio</div>
-          <h2 class="text-2xl font-bold text-slate-900 dark:text-white mt-0.5">Tax Estimator</h2>
-          <p class="text-xs text-slate-500 dark:text-slate-400">Get a quick 2026 US tax estimate from your synced trades, or model a full portfolio liquidation.</p>
+          <div class="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">2026 federal return &middot; filed in 2027</div>
+          <h2 class="text-2xl font-bold text-slate-900 dark:text-white mt-0.5">Tax return estimate</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Answer a few plain questions and see your refund or amount owed update as you go. Your Folio trades and dividends are filled in for you.</p>
         </div>
-        <span class="text-xs font-mono text-slate-400">US &middot; 2026 &middot; USD</span>
+        <div class="flex items-center gap-2 text-xs">
+          <button id="btn-tx-print" type="button" class="fx-chip">Print summary</button>
+          <button id="btn-tx-reset" type="button" class="fx-chip">Start over</button>
+        </div>
       </div>
 
-      <!-- Portfolio Context Strip -->
-      <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-3.5 flex flex-wrap items-center gap-3 text-xs">
-        <span class="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 font-semibold">From your portfolio</span>
-        <span id="tax-context-summary" class="text-slate-600 dark:text-slate-300 font-mono"></span>
-      </div>
+      <div id="tx-meter" class="fx-card p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4 lg:sticky lg:top-2 z-10" aria-live="polite"></div>
 
-      <!-- Preferences Form -->
-      <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-5 space-y-4">
-        <div>
-          <h3 class="text-sm font-bold text-slate-900 dark:text-white">A few preferences. Everything else is filled in.</h3>
-          <p class="text-xs text-slate-500 dark:text-slate-400">Other income places your realized gains and dividends into the proper federal bracket.</p>
-        </div>
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-3.5 text-xs">
-          <div>
-            <label for="tax-mode" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">What would you like to estimate?</label>
-            <select id="tax-mode" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white">
-              <option value="ytd">This year's portfolio activity</option>
-              <option value="sellall">Sell all open holdings today</option>
-            </select>
-          </div>
-          <div>
-            <label for="tax-filing" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Filing status</label>
-            <select id="tax-filing" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white">
-              <option value="single">Single</option>
-              <option value="mfj">Married filing jointly</option>
-              <option value="hoh">Head of household</option>
-            </select>
-          </div>
-          <div>
-            <label for="tax-income" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Other annual income ($) &middot; optional</label>
-            <input id="tax-income" type="number" value="85000" min="0" step="1000" class="w-full px-3 py-2 rounded-xl font-mono bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
-          </div>
-          <div>
-            <label for="tax-state-rate" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">State / local rate (%)</label>
-            <input id="tax-state-rate" type="number" value="4.5" min="0" max="15" step="0.5" class="w-full px-3 py-2 rounded-xl font-mono bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
-          </div>
-        </div>
-        <button id="btn-update-tax" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition-colors">
-          Update estimate
-        </button>
-      </div>
+      <nav id="tx-steps" aria-label="Return steps" class="flex gap-1.5 overflow-x-auto pb-1"></nav>
 
-      <!-- Estimated Portfolio Tax Output -->
-      <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-5 space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 class="text-sm font-bold text-slate-900 dark:text-white">Your estimated portfolio tax</h3>
-            <p class="text-[11px] text-slate-500 dark:text-slate-400">Federal + state estimate attributable strictly to portfolio gains and dividends.</p>
+      <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-4 items-start">
+        <div class="space-y-4">
+          <form id="tx-form" class="fx-card p-5 sm:p-6 space-y-5 text-xs" novalidate></form>
+          <div class="flex items-center justify-between">
+            <button id="btn-tx-back" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 disabled:opacity-40">Back</button>
+            <button id="btn-tx-next" type="button" class="px-5 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Continue</button>
           </div>
-          <div id="tax-total-est" class="text-2xl font-bold font-mono text-amber-600 dark:text-amber-400">$0.00</div>
         </div>
-        <div id="tax-breakdown-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs"></div>
-        <div id="tax-visual-bar" class="space-y-1.5 pt-2"></div>
+        <aside id="tx-summary" class="fx-card p-5 text-xs space-y-3 lg:sticky lg:top-28"></aside>
       </div>
+      <p class="text-[11px] fx-muted">An estimate for planning, not a tax return and not tax advice. Uses 2026 IRS figures, including the 2025 tax law changes (senior, tips, overtime and car loan deductions, the higher SALT cap and $2,200 child credit). Leaves out the alternative minimum tax, the earned income credit, the qualified business income deduction and education credits. Saved in this browser only.</p>
     </section>
 
     <!-- =========================================================================
@@ -2149,6 +2115,67 @@
           </table>
         </div>
       </div>
+    </section>
+
+    <!-- =========================================================================
+         NET WORTH: cash, investments, real estate, other assets and debts, by month
+         ========================================================================= -->
+    <section id="panel-net-worth" class="tab-panel hidden space-y-4">
+      <div class="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <div class="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Everything you own, minus everything you owe</div>
+          <h2 class="text-2xl font-bold text-slate-900 dark:text-white mt-0.5">Net worth</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Add your cash, home and debts once. Your Folio portfolio is brought in automatically, and a snapshot is kept each month so you can watch the trend.</p>
+        </div>
+        <span id="nw-asof" class="text-xs font-mono text-slate-400"></span>
+      </div>
+
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="col-span-2 lg:col-span-1 inst-card fx-card p-4">
+          <div class="text-[11px] text-slate-400">Net worth</div>
+          <div id="nw-total" class="text-3xl font-bold font-mono tracking-tight text-slate-900 dark:text-white mt-1">$0</div>
+          <div id="nw-change" class="text-[11px] font-mono mt-1 fx-muted"></div>
+        </div>
+        <div class="fx-card p-4"><div class="text-[11px] text-slate-400">What you own</div><div id="nw-assets" class="text-xl font-bold font-mono text-slate-900 dark:text-white mt-1">$0</div><div id="nw-assets-sub" class="text-[11px] fx-muted mt-1"></div></div>
+        <div class="fx-card p-4"><div class="text-[11px] text-slate-400">What you owe</div><div id="nw-debts" class="text-xl font-bold font-mono text-slate-900 dark:text-white mt-1">$0</div><div id="nw-debts-sub" class="text-[11px] fx-muted mt-1"></div></div>
+        <div class="fx-card p-4"><div class="text-[11px] text-slate-400">Home equity</div><div id="nw-equity" class="text-xl font-bold font-mono text-slate-900 dark:text-white mt-1">$0</div><div id="nw-equity-sub" class="text-[11px] fx-muted mt-1"></div></div>
+      </div>
+
+      <div class="fx-card p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 class="text-sm font-bold text-slate-900 dark:text-white">Net worth by month</h3>
+            <p class="text-[11px] text-slate-400">Bars above zero are what you own; bars below are what you owe. The line is your net worth.</p>
+          </div>
+          <div class="flex items-center gap-2 text-xs">
+            <div role="group" aria-label="Time range" class="fx-seg inline-flex p-1 rounded-xl bg-slate-100 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-800 font-semibold">
+              <button type="button" data-nw-range="12" aria-pressed="false" class="px-2.5 py-1 rounded-lg">1Y</button>
+              <button type="button" data-nw-range="36" aria-pressed="false" class="px-2.5 py-1 rounded-lg">3Y</button>
+              <button type="button" data-nw-range="0" aria-pressed="true" class="px-2.5 py-1 rounded-lg">All</button>
+            </div>
+            <button id="btn-nw-table" type="button" class="fx-chip" aria-pressed="false">Table</button>
+            <button id="btn-nw-backfill" type="button" class="fx-chip">Add a past month</button>
+          </div>
+        </div>
+        <div id="nw-legend" class="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-600 dark:text-slate-300"></div>
+        <div id="nw-chart" class="relative h-[300px]"></div>
+        <div id="nw-table" class="hidden overflow-x-auto"></div>
+        <form id="nw-backfill" class="hidden rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-folio-darkSurface p-4 space-y-3 text-xs" novalidate>
+          <div class="flex items-baseline justify-between gap-2"><h4 class="font-semibold text-slate-900 dark:text-white">Add a past month</h4><span class="fx-muted">Use statements from that month. Totals only.</span></div>
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+            <label class="block"><span class="block text-[11px] fx-muted mb-1">Month</span><input id="nwb-month" type="month" required class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" /></label>
+            <label class="block"><span class="block text-[11px] fx-muted mb-1">Cash</span><input id="nwb-cash" type="number" min="0" step="100" inputmode="decimal" placeholder="0" class="w-full font-mono px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" /></label>
+            <label class="block"><span class="block text-[11px] fx-muted mb-1">Investments</span><input id="nwb-investments" type="number" min="0" step="100" inputmode="decimal" placeholder="0" class="w-full font-mono px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" /></label>
+            <label class="block"><span class="block text-[11px] fx-muted mb-1">Real estate value</span><input id="nwb-realEstate" type="number" min="0" step="1000" inputmode="decimal" placeholder="0" class="w-full font-mono px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" /></label>
+            <label class="block"><span class="block text-[11px] fx-muted mb-1">Other assets</span><input id="nwb-other" type="number" min="0" step="100" inputmode="decimal" placeholder="0" class="w-full font-mono px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" /></label>
+            <label class="block"><span class="block text-[11px] fx-muted mb-1">All debts incl. mortgage</span><input id="nwb-debts" type="number" min="0" step="100" inputmode="decimal" placeholder="0" class="w-full font-mono px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" /></label>
+          </div>
+          <div class="flex items-center gap-2"><button type="submit" class="px-4 py-2 rounded-xl font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Save month</button><button type="button" id="nwb-cancel" class="px-4 py-2 rounded-xl font-semibold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200">Cancel</button><span id="nwb-msg" class="text-rose-600 dark:text-rose-400" role="status"></span></div>
+        </form>
+      </div>
+
+      <div id="nw-sections" class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start"></div>
+      <p class="text-[11px] fx-muted">Saved in this browser only. Values you type are estimates you control; Folio doesn't connect to your bank.</p>
     </section>
 
     <!-- =========================================================================
@@ -3064,6 +3091,81 @@
       </div>
       <div id="studio-body" class="space-y-4"></div>
 
+      <div id="studio-mail" class="hidden space-y-4 pt-2">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 class="text-base font-bold tracking-tight text-slate-900 dark:text-white">Email subscribers</h2>
+            <p class="text-xs fx-muted mt-0.5">Write once, check the preview, send a test to yourself, then send. Each email has the reader's own unsubscribe link.</p>
+          </div>
+          <span id="studio-mail-audience" class="text-xs fx-muted"></span>
+        </div>
+        <div id="studio-mail-problems" class="hidden rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-800 dark:text-amber-200"></div>
+        <div class="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-4 items-start">
+          <form id="studio-mail-form" class="fx-card p-5 space-y-4 text-xs" novalidate>
+            <div>
+              <div class="flex items-baseline justify-between mb-1"><label for="mail-subject" class="font-medium text-slate-600 dark:text-slate-300">Subject</label><span id="mail-subject-count" class="fx-muted font-mono"></span></div>
+              <input id="mail-subject" maxlength="150" required placeholder="What's new at Folio this month" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-sm" />
+            </div>
+            <div>
+              <div class="flex items-baseline justify-between mb-1"><label for="mail-preheader" class="font-medium text-slate-600 dark:text-slate-300">Preview text <span class="fx-muted font-normal">· the grey line shown after the subject in the inbox</span></label></div>
+              <input id="mail-preheader" maxlength="200" placeholder="Net worth tracking, a guided tax estimate and more" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
+            </div>
+            <div>
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+                <label for="mail-body" class="font-medium text-slate-600 dark:text-slate-300">Message</label>
+                <div class="flex flex-wrap gap-1" role="toolbar" aria-label="Formatting">
+                  <button type="button" class="fx-chip" data-mail-fmt="h" title="Section heading">Heading</button>
+                  <button type="button" class="fx-chip font-bold" data-mail-fmt="b" title="Bold">B</button>
+                  <button type="button" class="fx-chip italic" data-mail-fmt="i" title="Italic">I</button>
+                  <button type="button" class="fx-chip" data-mail-fmt="ul" title="Bulleted list">List</button>
+                  <button type="button" class="fx-chip" data-mail-fmt="link" title="Link">Link</button>
+                  <button type="button" class="fx-chip" data-mail-fmt="quote" title="Highlighted note">Note</button>
+                  <button type="button" class="fx-chip" data-mail-fmt="hr" title="Divider">Divider</button>
+                  <button type="button" class="fx-chip" data-mail-fmt="name" title="The reader's first name">First name</button>
+                </div>
+              </div>
+              <textarea id="mail-body" rows="14" maxlength="20000" required class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white text-sm leading-6 resize-y" placeholder="Hi {{first_name}},&#10;&#10;Here's what's new in Folio this month.&#10;&#10;## Net worth&#10;See cash, investments, your home and debts in one chart.&#10;&#10;- Track every account&#10;- Watch your progress month by month"></textarea>
+              <p class="fx-muted mt-1">Blank line = new paragraph · <code>## </code> heading · <code>- </code> list · <code>**bold**</code> · <code>[text](https://…)</code> link · <code>{{first_name}}</code> reader's name</p>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3">
+              <div><label for="mail-cta-label" class="block font-medium text-slate-600 dark:text-slate-300 mb-1">Button <span class="fx-muted font-normal">· optional</span></label><input id="mail-cta-label" maxlength="40" placeholder="Open Folio" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" /></div>
+              <div><label for="mail-cta-url" class="block font-medium text-slate-600 dark:text-slate-300 mb-1">Button link</label><input id="mail-cta-url" type="url" maxlength="500" placeholder="https://folioanalyzer.com" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" /></div>
+            </div>
+            <p id="studio-mail-msg" class="min-h-[1rem]" role="status"></p>
+            <div id="studio-mail-progress" class="hidden space-y-1.5">
+              <div class="flex justify-between"><span id="studio-mail-progress-label" class="font-medium text-slate-700 dark:text-slate-200"></span><span id="studio-mail-progress-num" class="font-mono fx-muted"></span></div>
+              <div class="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><div id="studio-mail-progress-bar" class="h-full rounded-full bg-emerald-600 dark:bg-emerald-400 transition-[width] duration-500" style="width:0%"></div></div>
+            </div>
+            <div id="studio-mail-actions" class="flex flex-wrap items-center gap-2 pt-1">
+              <button id="btn-mail-test" type="button" class="px-4 py-2 rounded-xl font-semibold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-emerald-500 transition-colors">Send test to me</button>
+              <button id="btn-mail-send" type="button" class="px-4 py-2 rounded-xl font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed">Send to subscribers</button>
+              <button id="btn-mail-clear" type="button" class="ml-auto fx-muted hover:text-slate-900 dark:hover:text-white">Clear draft</button>
+            </div>
+            <div id="studio-mail-confirm" class="hidden rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 space-y-3">
+              <p id="studio-mail-confirm-text" class="text-sm text-slate-800 dark:text-slate-100"></p>
+              <div class="flex gap-2"><button id="btn-mail-confirm" type="button" class="px-4 py-2 rounded-xl font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Yes, send it now</button><button id="btn-mail-cancel" type="button" class="px-4 py-2 rounded-xl font-semibold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200">Cancel</button></div>
+            </div>
+          </form>
+          <div class="fx-card p-4 space-y-3 text-xs xl:sticky xl:top-4">
+            <div class="flex items-center justify-between gap-2">
+              <div class="min-w-0"><div class="font-semibold text-slate-900 dark:text-white">Preview</div><div id="studio-mail-inbox" class="fx-muted truncate"></div></div>
+              <div role="group" aria-label="Preview width" class="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-800 font-semibold shrink-0">
+                <button type="button" data-mail-width="desktop" aria-pressed="true" class="px-3 py-1 rounded-lg">Desktop</button>
+                <button type="button" data-mail-width="mobile" aria-pressed="false" class="px-3 py-1 rounded-lg">Phone</button>
+              </div>
+            </div>
+            <div class="rounded-xl bg-[#f4f6f9] border border-slate-200 dark:border-slate-800 overflow-hidden flex justify-center">
+              <iframe id="studio-mail-preview" title="Email preview" sandbox="" class="block bg-[#f4f6f9] w-full h-[640px] transition-[max-width] duration-300" style="max-width:100%"></iframe>
+            </div>
+            <p id="studio-mail-preview-note" class="fx-muted"></p>
+          </div>
+        </div>
+        <div class="fx-card p-5 text-xs">
+          <h3 class="text-sm font-semibold text-slate-900 dark:text-white mb-3">Sent emails</h3>
+          <div id="studio-mail-history"></div>
+        </div>
+      </div>
+
       <div id="studio-users" class="hidden space-y-4 pt-2">
         <div class="flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -3109,6 +3211,7 @@
               <option value="moderate_profile">Moderated profile</option>
               <option value="delete_user">Deleted account</option>
               <option value="export_subscribers">Downloaded subscribers</option>
+              <option value="send_newsletter">Sent newsletter</option>
             </select>
             <input id="studio-audit-q" type="search" placeholder="Account email" aria-label="Filter by account email" class="flex-1 min-w-[160px] px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
             <button type="submit" class="fx-chip">Filter</button>
@@ -3516,7 +3619,10 @@
       btCapital: 100000,
       btDca: 0,
       btCustomWeights: null,
-      mclRealMode: true
+      mclRealMode: true,
+      // Net worth tracker and tax return (saved in this browser)
+      netWorth: null,
+      taxReturn: null
     };
 
     const StorageEngine = {
@@ -3547,7 +3653,9 @@
             profile: state.profile,
             recents: state.recents,
             notes: state.notes,
-            readAlerts: Array.from(state.readAlerts)
+            readAlerts: Array.from(state.readAlerts),
+            netWorth: state.netWorth,
+            taxReturn: state.taxReturn
           }));
         } catch (err) {
           console.warn('LocalStorage save skipped:', err);
@@ -3570,6 +3678,8 @@
           if (Array.isArray(saved.recents)) state.recents = saved.recents.filter(t => typeof t === 'string');
           if (saved.notes && typeof saved.notes === 'object') state.notes = saved.notes;
           if (Array.isArray(saved.readAlerts)) state.readAlerts = new Set(saved.readAlerts);
+          if (saved.netWorth && typeof saved.netWorth === 'object') state.netWorth = saved.netWorth;
+          if (saved.taxReturn && typeof saved.taxReturn === 'object') state.taxReturn = saved.taxReturn;
           return true;
         } catch (err) {
           console.warn('LocalStorage load skipped:', err);
@@ -6430,74 +6540,736 @@
       }).join('');
     }
 
-    // --- TAB 7: TAX ESTIMATOR (WITH HOH + NIIT 3.8% + STACKED BAR) ---
-    function renderTaxEstimator(pData) {
-      const mode = document.getElementById('tax-mode').value;
-      const filing = document.getElementById('tax-filing').value;
-      const otherInc = parseFloat(document.getElementById('tax-income').value) || 0;
-      const stateRate = (parseFloat(document.getElementById('tax-state-rate').value) || 0) / 100;
+    // --- NET WORTH: what you own minus what you owe, with a snapshot each month ---
+    const NW_SECTIONS = [
+      { key: 'cash', title: 'Cash & savings', hint: 'Checking, savings, money market, CDs.', add: 'Add an account', fields: [['name', 'Account', 'text', 'High-yield savings'], ['amount', 'Balance', 'money']] },
+      { key: 'investments', title: 'Other investments', hint: 'Accounts not tracked in Folio: a 401(k) at work, crypto, an old brokerage.', add: 'Add an account', fields: [['name', 'Account', 'text', 'Work 401(k)'], ['amount', 'Value', 'money']] },
+      { key: 'realEstate', title: 'Real estate', hint: 'Your home, a rental or land. Enter what it would sell for and what is left on the mortgage.', add: 'Add a property', fields: [['name', 'Property', 'text', 'Home'], ['value', 'Value', 'money'], ['mortgage', 'Mortgage left', 'money']] },
+      { key: 'other', title: 'Other assets', hint: 'Cars, a business, valuables. Use what they would sell for today.', add: 'Add an asset', fields: [['name', 'Asset', 'text', 'Car'], ['amount', 'Value', 'money']] },
+      { key: 'debts', title: 'Debts', hint: 'Credit cards, car and student loans, other loans. Mortgages go with the property above.', add: 'Add a debt', fields: [['name', 'Debt', 'text', 'Car loan'], ['amount', 'Balance', 'money']] }
+    ];
+    // Series order is fixed (never re-ordered by size), validated colorblind-safe for stacked bars.
+    const NW_SERIES = [
+      { key: 'cash', label: 'Cash', light: '#257de0', dark: '#338ced' },
+      { key: 'investments', label: 'Investments', light: '#f47230', dark: '#e76624' },
+      { key: 'realEstate', label: 'Real estate', light: '#00b894', dark: '#00a888' },
+      { key: 'other', label: 'Other assets', light: '#f2a600', dark: '#d28e05' },
+      { key: 'debts', label: 'Debts', light: '#ee7fac', dark: '#e24d8b' }
+    ];
+    let nwView = { range: 0, table: false };
+    const nwId = () => `nw_${Math.random().toString(36).slice(2, 10)}`;
+    const money = (v) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : 0; };
+    const monthKey = (d = TODAY_STR) => d.slice(0, 7);
+    const fmtMonth = (key, long = false) => new Date(`${key}-15T12:00:00Z`).toLocaleDateString('en-US', { month: long ? 'long' : 'short', year: 'numeric', timeZone: 'UTC' });
+    const fmtUSD0 = (v) => (v < 0 ? '-' : '') + '$' + Math.round(Math.abs(v)).toLocaleString('en-US');
 
-      const ytdReal = pData.ytdStRealized + pData.ytdLtRealized;
-      document.getElementById('tax-context-summary').textContent =
-        `${fmtUSD(pData.totalSelectedMV)} value · ${pData.selectedOpen.length} holdings · ${fmtUSD(ytdReal)} recorded gains in ${TODAY_STR.slice(0, 4)} · ${viewTransactions().length} trades${state.accounts.some(a => !isTaxable(a.id)) ? ' · retirement and other tax-advantaged accounts left out' : ''}`;
+    function netWorthState() {
+      if (!state.netWorth || typeof state.netWorth !== 'object') state.netWorth = {};
+      const nw = state.netWorth;
+      NW_SECTIONS.forEach(sec => { if (!Array.isArray(nw[sec.key])) nw[sec.key] = []; });
+      if (typeof nw.includePortfolio !== 'boolean') nw.includePortfolio = true;
+      if (!nw.history || typeof nw.history !== 'object') nw.history = {};
+      return nw;
+    }
 
-      const stGains = mode === 'ytd' ? pData.ytdStRealized : (pData.ytdStRealized + pData.stUnrealized);
-      const ltGains = mode === 'ytd' ? pData.ytdLtRealized : (pData.ytdLtRealized + pData.ltUnrealized);
-      const divs = pData.ytdTaxableDividends;
+    // Market value of every open holding in every Folio account (not just the current account view).
+    function folioPortfolioValue() {
+      const pData = computePortfolio(null, 'all');
+      return pData.openHoldings.reduce((s, h) => s + (Number.isFinite(h.marketValue) ? h.marketValue : 0), 0);
+    }
 
-      const ordRate = filing === 'mfj'
-        ? (otherInc > 394600 ? 0.32 : otherInc > 206700 ? 0.24 : otherInc > 96950 ? 0.22 : 0.12)
-        : filing === 'hoh'
-          ? (otherInc > 197300 ? 0.32 : otherInc > 103350 ? 0.24 : otherInc > 64850 ? 0.22 : 0.12)
-          : (otherInc > 197300 ? 0.32 : otherInc > 103350 ? 0.24 : otherInc > 48475 ? 0.22 : 0.12);
+    function netWorthTotals(nw = netWorthState()) {
+      const sum = (list, k) => list.reduce((s, r) => s + money(r[k]), 0);
+      const folio = nw.includePortfolio ? folioPortfolioValue() : 0;
+      const realEstate = sum(nw.realEstate, 'value');
+      const mortgages = sum(nw.realEstate, 'mortgage');
+      const t = {
+        cash: sum(nw.cash, 'amount'),
+        investments: folio + sum(nw.investments, 'amount'),
+        realEstate,
+        other: sum(nw.other, 'amount'),
+        debts: mortgages + sum(nw.debts, 'amount')
+      };
+      t.assets = t.cash + t.investments + t.realEstate + t.other;
+      t.net = t.assets - t.debts;
+      return { ...t, folio, mortgages, equity: realEstate - mortgages };
+    }
 
-      const ltRate = filing === 'mfj'
-        ? (otherInc > 600050 ? 0.20 : otherInc > 96700 ? 0.15 : 0.00)
-        : filing === 'hoh'
-          ? (otherInc > 566700 ? 0.20 : otherInc > 64750 ? 0.15 : 0.00)
-          : (otherInc > 533400 ? 0.20 : otherInc > 48350 ? 0.15 : 0.00);
+    // Keep this month's snapshot current; earlier months stay as they were recorded.
+    function recordNetWorthSnapshot(t) {
+      const nw = netWorthState();
+      if (!t.assets && !t.debts) return;
+      const key = monthKey();
+      const snap = { cash: t.cash, investments: t.investments, realEstate: t.realEstate, other: t.other, debts: t.debts };
+      const prev = nw.history[key];
+      if (prev && !prev.manual && NW_SERIES.every(s => Math.round(prev[s.key]) === Math.round(snap[s.key]))) return;
+      nw.history[key] = snap;
+      StorageEngine.save();
+    }
 
-      const niitThreshold = filing === 'mfj' ? 250000 : 200000;
-      const netInvInc = Math.max(0, stGains + ltGains + divs);
-      const magi = otherInc + netInvInc;
-      const niitBase = Math.max(0, Math.min(netInvInc, magi - niitThreshold));
-      const niitTax = niitBase * 0.038;
+    function netWorthPoints() {
+      const nw = netWorthState();
+      return Object.keys(nw.history).filter(k => /^\d{4}-\d{2}$/.test(k)).sort().map(k => {
+        const h = nw.history[k];
+        const p = { key: k, manual: Boolean(h.manual) };
+        NW_SERIES.forEach(s => { p[s.key] = money(h[s.key]); });
+        p.assets = p.cash + p.investments + p.realEstate + p.other;
+        p.net = p.assets - p.debts;
+        return p;
+      });
+    }
 
-      const fedStTax = Math.max(0, stGains) * ordRate;
-      const fedLtTax = Math.max(0, ltGains) * ltRate;
-      const fedDivTax = divs * ltRate;
-      const stateTax = netInvInc * stateRate;
-      const totalTax = fedStTax + fedLtTax + fedDivTax + niitTax + stateTax;
+    function renderNetWorth() {
+      const nw = netWorthState();
+      const t = netWorthTotals(nw);
+      recordNetWorthSnapshot(t);
+      renderNetWorthSummary(t);
+      if (!document.getElementById('nw-sections').contains(document.activeElement)) renderNetWorthSections(t);
+      renderNetWorthChart();
+    }
 
-      document.getElementById('tax-total-est').textContent = fmtUSD(totalTax);
-      const items = [
-        { label: `Fed Short-Term (${(ordRate * 100).toFixed(0)}%)`, base: stGains, tax: fedStTax, color: '#f59e0b' },
-        { label: `Fed Long-Term (${(ltRate * 100).toFixed(0)}%)`, base: ltGains, tax: fedLtTax, color: '#10b981' },
-        { label: `Qualified Divs (${(ltRate * 100).toFixed(0)}%)`, base: divs, tax: fedDivTax, color: '#38bdf8' },
-        { label: `NIIT Surtax (3.8%)`, base: niitBase, tax: niitTax, color: '#a855f7' },
-        { label: `State / Local (${(stateRate * 100).toFixed(1)}%)`, base: netInvInc, tax: stateTax, color: '#64748b' }
-      ];
-      document.getElementById('tax-breakdown-grid').innerHTML = items.map(b => `
-        <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200/80 dark:border-slate-800">
-          <div class="flex items-center gap-1.5 text-[11px] text-slate-400">
-            <span class="w-2 h-2 rounded-full" style="background:${b.color}"></span>
-            <span>${b.label}</span>
+    function renderNetWorthSummary(t = netWorthTotals()) {
+      const pts = netWorthPoints();
+      document.getElementById('nw-asof').textContent = `As of ${fmtShortDate(TODAY_STR)}`;
+      const totalEl = document.getElementById('nw-total');
+      totalEl.textContent = fmtUSD0(t.net);
+      totalEl.classList.toggle('text-rose-600', t.net < 0);
+      const prev = [...pts].reverse().find(p => p.key < monthKey());
+      const ch = document.getElementById('nw-change');
+      if (prev) {
+        const diff = t.net - prev.net;
+        const pct = prev.net !== 0 ? diff / Math.abs(prev.net) : null;
+        ch.innerHTML = `<span class="${diff >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${diff >= 0 ? '▲' : '▼'} ${fmtUSD0(Math.abs(diff))}${pct != null ? ` (${(Math.abs(pct) * 100).toFixed(1)}%)` : ''}</span> since ${escapeHtml(fmtMonth(prev.key))}`;
+      } else {
+        ch.textContent = t.assets || t.debts ? 'First month recorded. Come back next month to see the change.' : 'Add what you own and owe below.';
+      }
+      document.getElementById('nw-assets').textContent = fmtUSD0(t.assets);
+      document.getElementById('nw-assets-sub').textContent = t.folio ? `${fmtUSD0(t.folio)} from your Folio portfolio` : `${fmtUSD0(t.cash)} in cash`;
+      document.getElementById('nw-debts').textContent = fmtUSD0(t.debts);
+      document.getElementById('nw-debts-sub').textContent = t.assets > 0 ? `${(t.debts / t.assets * 100).toFixed(0)}% of what you own` : t.debts ? 'More than you own' : 'Nothing owed';
+      document.getElementById('nw-equity').textContent = fmtUSD0(t.equity);
+      document.getElementById('nw-equity-sub').textContent = t.realEstate ? `${(t.equity / t.realEstate * 100).toFixed(0)}% of ${fmtUSD0(t.realEstate)} paid off` : 'No property added';
+    }
+
+    function renderNetWorthSections(t) {
+      const nw = netWorthState();
+      const field = (sec, row, [k, label, type, ph]) => type === 'money'
+        ? `<label class="block"><span class="sr-only">${escapeHtml(label)}</span><div class="relative"><span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400">$</span><input data-nw-sec="${sec.key}" data-nw-row="${escapeHtml(row.id)}" data-nw-field="${k}" type="number" min="0" step="any" inputmode="decimal" value="${money(row[k]) || ''}" placeholder="0" aria-label="${escapeHtml(label)}" class="w-full pl-6 pr-2 py-2 rounded-xl font-mono text-right bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" /></div></label>`
+        : `<label class="block"><span class="sr-only">${escapeHtml(label)}</span><input data-nw-sec="${sec.key}" data-nw-row="${escapeHtml(row.id)}" data-nw-field="${k}" maxlength="60" value="${escapeHtml(row[k] || '')}" placeholder="${escapeHtml(ph || '')}" aria-label="${escapeHtml(label)}" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" /></label>`;
+      const sectionTotal = (sec) => sec.key === 'realEstate' ? t.equity : sec.key === 'debts' ? t.debts - t.mortgages : t[sec.key];
+      const colsFor = (sec) => sec.fields.length === 3 ? 'grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_28px]' : 'grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_28px]';
+      const color = (key) => { const s = NW_SERIES.find(x => x.key === key); return s ? (isDarkTheme() ? s.dark : s.light) : '#94a3b8'; };
+      document.getElementById('nw-sections').innerHTML = NW_SECTIONS.map(sec => {
+        const rows = nw[sec.key];
+        const folioRow = sec.key === 'investments' ? `
+          <div class="flex items-center justify-between gap-3 rounded-xl border border-emerald-500/25 bg-emerald-500/5 px-3 py-2.5">
+            <label class="flex items-center gap-2 min-w-0 cursor-pointer"><input id="nw-include-folio" type="checkbox" ${nw.includePortfolio ? 'checked' : ''} class="rounded accent-emerald-600" /><span class="truncate"><span class="font-semibold text-slate-800 dark:text-slate-100">Folio portfolio</span> <span class="fx-muted">· all accounts, live prices</span></span></label>
+            <span class="font-mono font-semibold text-slate-900 dark:text-white">${fmtUSD0(nw.includePortfolio ? t.folio : folioPortfolioValue())}</span>
+          </div>` : '';
+        const equityNote = (row) => sec.key === 'realEstate' ? `<div class="col-span-full -mt-1 text-[11px] fx-muted text-right" data-nw-equity="${escapeHtml(row.id)}">${equityText(row)}</div>` : '';
+        return `<div class="fx-card p-5 space-y-3 text-xs" data-nw-card="${sec.key}">
+          <div class="flex items-start justify-between gap-3">
+            <div><h3 class="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-sm" style="background:${color(sec.key === 'realEstate' ? 'realEstate' : sec.key)}"></span>${escapeHtml(sec.title)}</h3><p class="fx-muted mt-0.5">${escapeHtml(sec.hint)}</p></div>
+            <div class="text-right shrink-0"><div class="font-mono font-bold text-base text-slate-900 dark:text-white" data-nw-total="${sec.key}">${fmtUSD0(sectionTotal(sec))}</div>${sec.key === 'realEstate' ? '<div class="fx-muted">equity</div>' : sec.key === 'debts' && t.mortgages ? `<div class="fx-muted" data-nw-mortgage-note>+ ${fmtUSD0(t.mortgages)} mortgage</div>` : ''}</div>
           </div>
-          <div class="text-lg font-bold font-mono text-slate-900 dark:text-white mt-1">${fmtUSD(b.tax)}</div>
-          <div class="text-[10px] text-slate-400 font-mono mt-0.5">Taxable base: ${fmtUSD(b.base)}</div>
-        </div>
-      `).join('');
+          ${folioRow}
+          ${rows.length ? `<div class="grid ${colsFor(sec)} gap-2 items-center text-[11px] fx-muted px-0.5">${sec.fields.map(f => `<span class="${f[2] === 'money' ? 'text-right' : ''}">${escapeHtml(f[1])}</span>`).join('')}<span></span></div>` : ''}
+          ${rows.map(row => `<div class="grid ${colsFor(sec)} gap-2 items-center">${sec.fields.map(f => field(sec, row, f)).join('')}<button type="button" data-nw-del="${sec.key}" data-nw-row="${escapeHtml(row.id)}" class="h-8 w-7 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-500/10" aria-label="Remove ${escapeHtml(row.name || 'row')}">✕</button>${equityNote(row)}</div>`).join('')}
+          <button type="button" data-nw-add="${sec.key}" class="fx-chip">+ ${escapeHtml(sec.add)}</button>
+        </div>`;
+      }).join('');
+    }
 
-      const barSum = Math.max(0.01, totalTax);
-      document.getElementById('tax-visual-bar').innerHTML = `
-        <div class="flex justify-between text-[11px] text-slate-400">
-          <span>Tax Mix Composition</span>
-          <span class="font-mono">Effective Portfolio Tax Rate: ${netInvInc > 0 ? ((totalTax / netInvInc) * 100).toFixed(1) : '0.0'}%</span>
+    const equityText = (row) => money(row.value) || money(row.mortgage) ? `Equity ${fmtUSD0(money(row.value) - money(row.mortgage))}` : '';
+    // Typing updates totals and the chart without rebuilding the inputs (so focus stays put).
+    let nwSaveTimer = 0;
+    function onNetWorthInput(el) {
+      const nw = netWorthState();
+      const row = nw[el.dataset.nwSec]?.find(r => r.id === el.dataset.nwRow);
+      if (!row) return;
+      row[el.dataset.nwField] = el.type === 'number' ? (el.value === '' ? '' : Math.max(0, Number(el.value) || 0)) : el.value.slice(0, 60);
+      const t = netWorthTotals(nw);
+      clearTimeout(nwSaveTimer);
+      nwSaveTimer = setTimeout(() => { recordNetWorthSnapshot(t); StorageEngine.save(); renderNetWorthChart(); }, 400);
+      renderNetWorthSummary(t);
+      const mNote = document.querySelector('[data-nw-mortgage-note]');
+      if (mNote) mNote.textContent = `+ ${fmtUSD0(t.mortgages)} mortgage`;
+      const eq = document.querySelector(`[data-nw-equity="${CSS.escape(row.id)}"]`);
+      if (eq) eq.textContent = equityText(row);
+      NW_SECTIONS.forEach(sec => {
+        const el2 = document.querySelector(`[data-nw-total="${sec.key}"]`);
+        if (el2) el2.textContent = fmtUSD0(sec.key === 'realEstate' ? t.equity : sec.key === 'debts' ? t.debts - t.mortgages : t[sec.key]);
+      });
+    }
+
+    function renderNetWorthChart() {
+      const container = document.getElementById('nw-chart');
+      const tableEl = document.getElementById('nw-table');
+      const dark = isDarkTheme();
+      const all = netWorthPoints();
+      const pts = nwView.range ? all.slice(-nwView.range) : all;
+      document.querySelectorAll('[data-nw-range]').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.nwRange) === nwView.range)));
+      document.getElementById('btn-nw-table').setAttribute('aria-pressed', String(nwView.table));
+      const ink = dark ? '#e2e8f0' : '#0f172a';
+      const col = (s) => dark ? s.dark : s.light;
+      document.getElementById('nw-legend').innerHTML = NW_SERIES.map(s => `<span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm" style="background:${col(s)}"></span>${escapeHtml(s.label)}</span>`).join('')
+        + `<span class="inline-flex items-center gap-1.5"><svg width="16" height="8" aria-hidden="true"><line x1="0" y1="4" x2="16" y2="4" stroke="${ink}" stroke-width="2"/><circle cx="8" cy="4" r="3" fill="${ink}"/></svg>Net worth</span>`;
+
+      // Table view: every recorded month, newest first; past months you added can be removed.
+      tableEl.classList.toggle('hidden', !nwView.table);
+      container.classList.toggle('hidden', nwView.table);
+      if (nwView.table) {
+        tableEl.innerHTML = !all.length ? '<p class="py-6 text-center text-xs fx-muted">No months recorded yet.</p>' : `<table class="w-full min-w-[640px] text-xs"><thead><tr class="text-left fx-muted text-[11px]"><th scope="col" class="pb-2 font-medium">Month</th>${NW_SERIES.map(s => `<th scope="col" class="pb-2 font-medium text-right">${escapeHtml(s.label)}</th>`).join('')}<th scope="col" class="pb-2 font-medium text-right">Net worth</th><th></th></tr></thead><tbody>
+          ${[...all].reverse().map(p => `<tr class="border-t border-slate-100 dark:border-slate-800/80"><td class="py-2 pr-3 text-slate-800 dark:text-slate-100 whitespace-nowrap">${escapeHtml(fmtMonth(p.key))}${p.manual ? ' <span class="fx-muted">· added</span>' : ''}</td>${NW_SERIES.map(s => `<td class="py-2 pr-3 font-mono text-right">${s.key === 'debts' && p.debts ? '-' : ''}${fmtUSD0(p[s.key])}</td>`).join('')}<td class="py-2 pr-3 font-mono text-right font-semibold text-slate-900 dark:text-white">${fmtUSD0(p.net)}</td><td class="py-2 text-right">${p.key !== monthKey() ? `<button type="button" data-nw-del-month="${p.key}" class="text-slate-400 hover:text-rose-600" aria-label="Remove ${escapeHtml(fmtMonth(p.key))}">✕</button>` : ''}</td></tr>`).join('')}</tbody></table>`;
+        return;
+      }
+
+      container.innerHTML = '';
+      if (!pts.length) {
+        container.innerHTML = '<div class="h-full flex items-center justify-center text-xs fx-muted text-center px-6">Your chart starts once you add something you own or owe below. Have older statements? Use “Add a past month”.</div>';
+        return;
+      }
+      const width = container.clientWidth || 640, height = container.clientHeight || 300;
+      const m = { t: 12, r: 8, b: 24, l: 56 };
+      const x = d3.scaleBand().domain(pts.map(p => p.key)).range([m.l, width - m.r]).paddingInner(pts.length > 24 ? 0.2 : 0.35).paddingOuter(0.1);
+      const bw = Math.min(x.bandwidth(), 56), off = (x.bandwidth() - bw) / 2;
+      const maxUp = d3.max(pts, p => Math.max(p.assets, p.net)) || 1;
+      const maxDown = d3.max(pts, p => Math.max(p.debts, -p.net)) || 0;
+      const y = d3.scaleLinear().domain([-maxDown, maxUp]).nice(5).range([height - m.b, m.t]);
+      const svg = d3.select(container).append('svg').attr('width', width).attr('height', height).attr('class', 'block')
+        .attr('role', 'img').attr('aria-label', `Net worth by month: ${fmtUSD0(pts[pts.length - 1].net)} in ${fmtMonth(pts[pts.length - 1].key, true)}`);
+      const grid = dark ? '#1e293b' : '#eef2f6', axisInk = dark ? '#64748b' : '#94a3b8';
+      svg.append('g').selectAll('line').data(y.ticks(5)).enter().append('line')
+        .attr('x1', m.l).attr('x2', width - m.r).attr('y1', d => y(d)).attr('y2', d => y(d)).attr('stroke', d => d === 0 ? (dark ? '#475569' : '#cbd5e1') : grid);
+      const short = (v) => { const a = Math.abs(v); const s = a >= 1e6 ? `${+(a / 1e6).toFixed(a >= 1e7 ? 0 : 1)}M` : a >= 1e3 ? `${Math.round(a / 1e3)}K` : `${Math.round(a)}`; return `${v < 0 ? '-' : ''}$${s}`; };
+      svg.append('g').selectAll('text').data(y.ticks(5)).enter().append('text')
+        .attr('x', m.l - 8).attr('y', d => y(d)).attr('dy', '0.32em').attr('text-anchor', 'end').attr('font-size', 10).attr('fill', axisInk).text(short);
+      const n = pts.length, k = Math.min(n, width < 480 ? 4 : 8);
+      const ticks = [...new Set(d3.range(k).map(i => Math.round(i * (n - 1) / Math.max(1, k - 1))))];
+      svg.append('g').selectAll('text').data(ticks).enter().append('text')
+        .attr('x', i => x(pts[i].key) + x.bandwidth() / 2).attr('y', height - 6).attr('text-anchor', 'middle').attr('font-size', 10).attr('fill', axisInk).text(i => fmtMonth(pts[i].key));
+
+      // Stacked columns: assets up from zero in fixed order, debts down. 2px surface gaps between segments;
+      // only the outer end of each column is rounded.
+      const surface = dark ? '#0f1621' : '#ffffff';
+      const gap = 2, r = Math.min(4, bw / 2);
+      const segs = [];
+      pts.forEach(p => {
+        let base = 0;
+        const ups = NW_SERIES.filter(s => s.key !== 'debts' && p[s.key] > 0);
+        ups.forEach((s, i) => { segs.push({ p, s, y0: base, y1: base + p[s.key], top: i === ups.length - 1 }); base += p[s.key]; });
+        if (p.debts > 0) segs.push({ p, s: NW_SERIES[4], y0: 0, y1: -p.debts, top: true });
+      });
+      const seg = (d) => {
+        const x0 = x(d.p.key) + off, x1 = x0 + bw;
+        const a = y(d.y0), b = y(d.y1);
+        const up = b < a;
+        let top = Math.min(a, b), bot = Math.max(a, b);
+        if (d.y0 !== 0) { if (up) bot -= gap / 2; else top += gap / 2; }
+        if (!d.top) { if (up) top += gap / 2; else bot -= gap / 2; }
+        const h = bot - top;
+        if (h <= 0.5) return '';
+        const rr = d.top ? Math.min(r, h) : 0;
+        return up
+          ? `M${x0},${bot}V${top + rr}Q${x0},${top} ${x0 + rr},${top}H${x1 - rr}Q${x1},${top} ${x1},${top + rr}V${bot}Z`
+          : `M${x0},${top}V${bot - rr}Q${x0},${bot} ${x0 + rr},${bot}H${x1 - rr}Q${x1},${bot} ${x1},${bot - rr}V${top}Z`;
+      };
+      svg.append('g').selectAll('path').data(segs).enter().append('path').attr('d', seg).attr('fill', d => col(d.s));
+
+      // Net worth line with markers ringed in the surface color so they read over the bars.
+      const cx = (p) => x(p.key) + x.bandwidth() / 2;
+      if (n > 1) svg.append('path').datum(pts).attr('fill', 'none').attr('stroke', ink).attr('stroke-width', 2).attr('stroke-linejoin', 'round').attr('stroke-linecap', 'round')
+        .attr('d', d3.line().x(cx).y(p => y(p.net)));
+      svg.append('g').selectAll('circle').data(pts).enter().append('circle').attr('cx', cx).attr('cy', p => y(p.net)).attr('r', n > 36 ? 2.5 : 4)
+        .attr('fill', ink).attr('stroke', surface).attr('stroke-width', 2);
+      // Label the latest net worth directly.
+      const last = pts[n - 1];
+      const lbl = svg.append('text').attr('x', Math.min(cx(last), width - m.r - 2)).attr('y', y(last.net) - 10).attr('text-anchor', cx(last) > width - 70 ? 'end' : 'middle')
+        .attr('font-size', 11).attr('font-weight', 700).attr('fill', ink).text(short(last.net));
+      lbl.attr('paint-order', 'stroke').attr('stroke', surface).attr('stroke-width', 3);
+
+      const tip = d3.select(container).append('div').attr('class', 'folio-chart-tip').style('opacity', 0);
+      const hover = svg.append('line').attr('y1', m.t).attr('y2', height - m.b).attr('stroke', axisInk).attr('stroke-dasharray', '3 3').style('opacity', 0);
+      svg.append('g').selectAll('rect').data(pts).enter().append('rect')
+        .attr('x', p => x(p.key) - x.step() * x.paddingInner() / 2).attr('width', x.step()).attr('y', m.t).attr('height', height - m.t - m.b).attr('fill', 'transparent')
+        .on('mousemove', (event, p) => {
+          const [mx, my] = d3.pointer(event, container);
+          hover.attr('x1', cx(p)).attr('x2', cx(p)).style('opacity', 1);
+          const row = (s) => `<div class="flex justify-between gap-4"><span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-sm" style="background:${col(s)}"></span>${escapeHtml(s.label)}</span><span class="font-mono">${s.key === 'debts' && p.debts ? '-' : ''}${fmtUSD0(p[s.key])}</span></div>`;
+          tip.style('opacity', 1).style('left', `${mx > width - 210 ? mx - 200 : mx + 14}px`).style('top', `${Math.max(0, Math.min(my - 60, height - 170))}px`)
+            .html(`<div class="font-semibold mb-1">${escapeHtml(fmtMonth(p.key, true))}${p.manual ? ' <span class="opacity-60 font-normal">· added by you</span>' : ''}</div>${NW_SERIES.map(row).join('')}<div class="flex justify-between gap-4 border-t border-white/20 mt-1 pt-1 font-semibold"><span>Net worth</span><span class="font-mono">${fmtUSD0(p.net)}</span></div>`);
+        })
+        .on('mouseleave', () => { tip.style('opacity', 0); hover.style('opacity', 0); });
+    }
+
+    function bindNetWorth() {
+      const sections = document.getElementById('nw-sections');
+      sections.addEventListener('input', (e) => {
+        if (e.target.id === 'nw-include-folio') return;
+        if (e.target.dataset.nwField) onNetWorthInput(e.target);
+      });
+      sections.addEventListener('change', (e) => {
+        if (e.target.id === 'nw-include-folio') { netWorthState().includePortfolio = e.target.checked; StorageEngine.save(); renderNetWorth(); }
+      });
+      sections.addEventListener('click', (e) => {
+        const add = e.target.closest('[data-nw-add]')?.dataset.nwAdd;
+        const del = e.target.closest('[data-nw-del]');
+        const nw = netWorthState();
+        if (add) {
+          nw[add].push({ id: nwId() });
+          StorageEngine.save();
+          renderNetWorthSections(netWorthTotals());
+          const inputs = document.querySelectorAll(`[data-nw-sec="${add}"][data-nw-field="name"]`);
+          inputs[inputs.length - 1]?.focus();
+        } else if (del) {
+          nw[del.dataset.nwDel] = nw[del.dataset.nwDel].filter(r => r.id !== del.dataset.nwRow);
+          StorageEngine.save();
+          renderNetWorth();
+        }
+      });
+      document.querySelectorAll('[data-nw-range]').forEach(b => b.addEventListener('click', () => { nwView.range = Number(b.dataset.nwRange); renderNetWorthChart(); }));
+      document.getElementById('btn-nw-table').addEventListener('click', () => { nwView.table = !nwView.table; renderNetWorthChart(); });
+      document.getElementById('nw-table').addEventListener('click', (e) => {
+        const key = e.target.closest('[data-nw-del-month]')?.dataset.nwDelMonth;
+        if (!key) return;
+        delete netWorthState().history[key];
+        StorageEngine.save();
+        renderNetWorthSummary(); renderNetWorthChart();
+      });
+      const form = document.getElementById('nw-backfill');
+      document.getElementById('btn-nw-backfill').addEventListener('click', () => {
+        form.classList.toggle('hidden');
+        const month = document.getElementById('nwb-month');
+        const d = new Date(`${TODAY_STR}T12:00:00Z`); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - 1);
+        month.max = d.toISOString().slice(0, 7);
+        if (!month.value) month.value = month.max;
+        if (!form.classList.contains('hidden')) month.focus();
+      });
+      document.getElementById('nwb-cancel').addEventListener('click', () => { form.classList.add('hidden'); document.getElementById('nwb-msg').textContent = ''; });
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const key = document.getElementById('nwb-month').value;
+        const msg = document.getElementById('nwb-msg');
+        if (!/^\d{4}-\d{2}$/.test(key) || key >= monthKey()) { msg.textContent = 'Pick a month before this one.'; return; }
+        const snap = { manual: true };
+        NW_SERIES.forEach(s => { snap[s.key] = money(document.getElementById(`nwb-${s.key}`).value); });
+        if (!NW_SERIES.some(s => snap[s.key])) { msg.textContent = 'Enter at least one amount.'; return; }
+        netWorthState().history[key] = snap;
+        StorageEngine.save();
+        msg.textContent = '';
+        NW_SERIES.forEach(s => { document.getElementById(`nwb-${s.key}`).value = ''; });
+        form.classList.add('hidden');
+        window.showToast(`Added ${fmtMonth(key, true)}.`);
+        renderNetWorthSummary(); renderNetWorthChart();
+      });
+    }
+
+    // --- TAX RETURN: a guided 2026 federal estimate (Form 1040 logic, simplified) ---
+    // 2026 figures from IRS Rev. Proc. 2025-32 and the 2025 tax law (One, Big, Beautiful Bill Act).
+    const TAX2026 = {
+      rates: [0.10, 0.12, 0.22, 0.24, 0.32, 0.35, 0.37],
+      brackets: { single: [12400, 50400, 105700, 201775, 256225, 640600], mfj: [24800, 100800, 211400, 403550, 512450, 768700], mfs: [12400, 50400, 105700, 201775, 256225, 384350], hoh: [17700, 67450, 105700, 201750, 256200, 640600] },
+      standard: { single: 16100, mfj: 32200, mfs: 16100, hoh: 24150 },
+      extraAgedBlind: { single: 2050, hoh: 2050, mfj: 1650, mfs: 1650 },
+      cg0: { single: 49450, mfj: 98900, mfs: 49450, hoh: 66200 },
+      cg15: { single: 545500, mfj: 613700, mfs: 306850, hoh: 579600 },
+      surtaxFloor: { single: 200000, hoh: 200000, mfj: 250000, mfs: 125000 }, // NIIT and Additional Medicare Tax
+      salt: { cap: 40400, phaseStart: 505000, floor: 10000 },                 // halved for married filing separately
+      ssWageBase: 184500,
+      senior: { amount: 6000, phaseStart: { single: 75000, hoh: 75000, mfj: 150000 } },
+      ctc: { perChild: 2200, refundable: 1700, other: 500, phaseStart: { mfj: 400000, other: 200000 } },
+      tips: { cap: 25000 }, overtime: { cap: { mfj: 25000, other: 12500 } }, workPhaseStart: { mfj: 300000, other: 150000 },
+      carLoan: { cap: 10000, phaseStart: { mfj: 200000, other: 100000 } },
+      charityNoItemize: { mfj: 2000, other: 1000 },
+      capLossLimit: { mfs: 1500, other: 3000 },
+      studentLoanCap: 2500
+    };
+    const FILING = {
+      single: ['Single', 'Unmarried, or legally separated.'],
+      mfj: ['Married filing jointly', 'One return for both of you. Usually the lowest tax.'],
+      mfs: ['Married filing separately', 'Each spouse files alone. Rarely lower; loses several breaks.'],
+      hoh: ['Head of household', 'Unmarried and paid over half the cost of a home for a qualifying person.']
+    };
+    // Fields left blank (null) on the Folio-linked lines use your Folio numbers.
+    const TX_FOLIO = ['ordDiv', 'qualDiv', 'stGain', 'ltGain'];
+    const TX_STEPS = [
+      { title: 'About you', blurb: 'Who is on the return. This sets your brackets and standard deduction.' },
+      { title: 'Income', blurb: 'Money you received in 2026. Use your W-2 and 1099 forms when they arrive in January.' },
+      { title: 'Deductions', blurb: 'Things that lower your taxable income. We pick standard or itemized for you, whichever is bigger.' },
+      { title: 'Credits', blurb: 'Credits cut your tax dollar for dollar.' },
+      { title: 'Payments', blurb: 'Tax already paid through your paycheck or quarterly payments.' },
+      { title: 'Review', blurb: 'Your return line by line, and ways to lower your bill.' }
+    ];
+    const TX_FIELDS = {
+      wages: ['Wages, salary and tips', 'Form W-2, box 1.'],
+      spouseWages: ["Spouse's wages", 'Their W-2, box 1.'],
+      interest: ['Taxable interest', 'Bank and bond interest, Form 1099-INT.'],
+      ordDiv: ['Total dividends', 'Form 1099-DIV, box 1a.'],
+      qualDiv: ['Qualified dividends', 'Box 1b. Taxed at the lower capital-gains rates.'],
+      stGain: ['Short-term gains (or losses)', 'Sold within a year of buying. Taxed like wages.'],
+      ltGain: ['Long-term gains (or losses)', 'Held over a year. Taxed at 0%, 15% or 20%.'],
+      lossCarry: ['Capital loss carried over from 2025', 'From last year’s Schedule D, if you had losses over $3,000.'],
+      seProfit: ['Self-employment profit', 'Freelance or business income after expenses (Schedule C).'],
+      retirement: ['IRA, 401(k) and pension withdrawals', 'Taxable amount only (Form 1099-R, box 2a). Roth withdrawals are usually tax-free.'],
+      socialSecurity: ['Social Security benefits', 'Total for the year (Form SSA-1099, box 5). We work out how much is taxable.'],
+      otherIncome: ['Other taxable income', 'Unemployment, gambling wins, prizes, jury duty.'],
+      ira: ['Traditional IRA contributions', 'Deductible only if you or your spouse have no workplace plan, or income is under the IRS limit.'],
+      hsa: ['HSA contributions you made yourself', 'Not ones taken out of your paycheck (those are already excluded).'],
+      studentLoan: ['Student loan interest', 'Form 1098-E. Up to $2,500; the income phase-out is not applied here.'],
+      tips: ['Tips you received', 'New for 2025–2028: up to $25,000 deductible if you work in a tipped job.'],
+      overtime: ['Overtime premium pay', 'Only the extra “half” of time-and-a-half. Up to $12,500 ($25,000 joint).'],
+      carInterest: ['Car loan interest', 'New US-assembled vehicle bought after 2024. Up to $10,000.'],
+      mortgageInt: ['Mortgage interest', 'Form 1098, box 1.'],
+      salt: ['State and local taxes paid', 'State income tax (or sales tax) plus property tax. Capped at $40,400 in 2026.'],
+      charity: ['Gifts to charity', 'Cash gifts. If you don’t itemize, up to $1,000 ($2,000 joint) still counts in 2026.'],
+      medical: ['Medical and dental costs', 'Only the part above 7.5% of your income counts.'],
+      otherCredits: ['Other credits', 'Education, child care or other credits you know you qualify for.'],
+      withheld: ['Federal tax withheld', 'W-2 box 2 plus any withholding on 1099s.'],
+      estimated: ['Estimated tax payments', 'Quarterly payments made for 2026.'],
+      stateRate: ['State income tax rate (%)', 'A flat rate for a rough state figure. Leave blank to skip.'],
+      stateWithheld: ['State tax withheld', 'W-2 box 17.']
+    };
+
+    function taxReturnState() {
+      if (!state.taxReturn || typeof state.taxReturn !== 'object') state.taxReturn = {};
+      const r = state.taxReturn;
+      if (!FILING[r.status]) r.status = 'single';
+      if (!Number.isInteger(r.step) || r.step < 0 || r.step >= TX_STEPS.length) r.step = 0;
+      TX_FOLIO.forEach(k => { if (!(k in r)) r[k] = null; });
+      return r;
+    }
+
+    // Your 2026 numbers from Folio: taxable accounts only (retirement accounts are left out).
+    function folioTaxFacts() {
+      const pData = computePortfolio(null, 'all');
+      const losses = pData.taxLots.filter(l => l.pnl < 0).reduce((s, l) => s + l.pnl, 0);
+      return { ordDiv: pData.ytdTaxableDividends, qualDiv: pData.ytdTaxableDividends, stGain: pData.ytdStRealized, ltGain: pData.ytdLtRealized, unrealizedLoss: -losses };
+    }
+
+    // Tax on ordinary income through the brackets.
+    function bracketTax(income, status) {
+      const tops = TAX2026.brackets[status];
+      let tax = 0, low = 0;
+      for (let i = 0; i < TAX2026.rates.length; i++) {
+        const high = i < tops.length ? tops[i] : Infinity;
+        if (income > low) tax += (Math.min(income, high) - low) * TAX2026.rates[i];
+        low = high;
+      }
+      return tax;
+    }
+
+    // Income tax with qualified dividends and long-term gains at 0/15/20% (Qualified Dividends and Capital Gain Tax Worksheet).
+    function incomeTax(taxable, preferred, status) {
+      const pref = Math.max(0, Math.min(preferred, taxable));
+      const ordinary = taxable - pref;
+      const at0 = Math.min(pref, Math.max(0, Math.min(taxable, TAX2026.cg0[status]) - ordinary));
+      const at15 = Math.min(pref - at0, Math.max(0, Math.min(taxable, TAX2026.cg15[status]) - ordinary - at0));
+      const at20 = pref - at0 - at15;
+      const tax = bracketTax(ordinary, status) + at15 * 0.15 + at20 * 0.20;
+      return { tax: Math.min(tax, bracketTax(taxable, status)), ordinary, at0, at15, at20 };
+    }
+
+    function computeReturn(r, facts) {
+      const st = r.status, mfj = st === 'mfj', mfs = st === 'mfs';
+      const pos = (v) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : 0; };
+      const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+      const folio = (k) => r[k] === null || r[k] === undefined || r[k] === '' ? facts[k] : num(r[k]);
+      const phase = (amount, income, start, perDollar) => Math.max(0, amount - Math.max(0, income - start) * perDollar);
+      const L = {};
+
+      // Income
+      L.wages = pos(r.wages) + (mfj ? pos(r.spouseWages) : 0);
+      L.interest = pos(r.interest);
+      L.ordDiv = Math.max(0, folio('ordDiv'));
+      L.qualDiv = Math.min(L.ordDiv, Math.max(0, folio('qualDiv')));
+      const stNet = folio('stGain') - pos(r.lossCarry), ltNet = folio('ltGain');
+      const capTotal = stNet + ltNet;
+      const lossLimit = mfs ? TAX2026.capLossLimit.mfs : TAX2026.capLossLimit.other;
+      L.capital = capTotal >= 0 ? capTotal : Math.max(capTotal, -lossLimit);
+      L.lossCarryForward = capTotal < 0 ? L.capital - capTotal : 0;
+      L.netCapGain = capTotal > 0 ? Math.max(0, Math.min(ltNet, capTotal)) : 0;
+      L.seProfit = pos(r.seProfit);
+      const seEarnings = L.seProfit >= 400 ? L.seProfit * 0.9235 : 0;
+      L.seTax = 0.124 * Math.min(seEarnings, Math.max(0, TAX2026.ssWageBase - pos(r.wages))) + 0.029 * seEarnings;
+      L.halfSe = L.seTax / 2;
+      L.retirement = pos(r.retirement);
+      L.otherIncome = pos(r.otherIncome);
+      L.ira = pos(r.ira); L.hsa = pos(r.hsa); L.studentLoan = Math.min(TAX2026.studentLoanCap, pos(r.studentLoan));
+      L.adjustments = L.halfSe + L.ira + L.hsa + L.studentLoan;
+
+      // Taxable part of Social Security (IRS worksheet: up to 50%, then up to 85%).
+      const ss = pos(r.socialSecurity);
+      const beforeSs = L.wages + L.interest + L.ordDiv + L.capital + L.seProfit + L.retirement + L.otherIncome - L.adjustments;
+      const provisional = beforeSs + ss / 2;
+      const [b1, b2, cap] = mfj ? [32000, 44000, 6000] : [25000, 34000, 4500];
+      L.taxableSs = !ss ? 0 : mfs ? Math.min(0.85 * ss, 0.85 * Math.max(0, provisional))
+        : provisional <= b1 ? 0
+        : provisional <= b2 ? Math.min(0.5 * ss, 0.5 * (provisional - b1))
+        : Math.min(0.85 * ss, 0.85 * (provisional - b2) + Math.min(cap, 0.5 * ss));
+      L.totalIncome = L.wages + L.interest + L.ordDiv + L.capital + L.seProfit + L.retirement + L.otherIncome + L.taxableSs;
+      L.agi = L.totalIncome - L.adjustments;
+      const agi = L.agi;
+
+      // Deductions: the larger of standard or itemized
+      const conditions = [r.you65, r.youBlind, ...(mfj ? [r.sp65, r.spBlind] : [])].filter(Boolean).length;
+      L.standard = TAX2026.standard[st] + conditions * TAX2026.extraAgedBlind[st];
+      const saltCap = Math.max(TAX2026.salt.floor * (mfs ? 0.5 : 1), TAX2026.salt.cap * (mfs ? 0.5 : 1) - 0.3 * Math.max(0, agi - TAX2026.salt.phaseStart * (mfs ? 0.5 : 1)));
+      L.saltAllowed = Math.min(pos(r.salt), saltCap);
+      L.saltCap = saltCap;
+      L.charityItemized = Math.max(0, pos(r.charity) - 0.005 * Math.max(0, agi));
+      L.medicalAllowed = Math.max(0, pos(r.medical) - 0.075 * Math.max(0, agi));
+      L.itemized = pos(r.mortgageInt) + L.saltAllowed + L.charityItemized + L.medicalAllowed;
+      L.itemizes = L.itemized > L.standard;
+      L.deduction = Math.max(L.standard, L.itemized);
+
+      // Deductions anyone can take on top (Schedule 1-A, 2025–2028), plus 2026's charity deduction for non-itemizers
+      const seniors = [r.you65, mfj && r.sp65].filter(Boolean).length;
+      const work = mfj ? 'mfj' : 'other';
+      L.senior = mfs ? 0 : phase(seniors * TAX2026.senior.amount, agi, TAX2026.senior.phaseStart[st] || 75000, 0.06);
+      L.tipsDed = mfs ? 0 : phase(Math.min(pos(r.tips), TAX2026.tips.cap), agi, TAX2026.workPhaseStart[work], 0.1);
+      L.overtimeDed = mfs ? 0 : phase(Math.min(pos(r.overtime), TAX2026.overtime.cap[work]), agi, TAX2026.workPhaseStart[work], 0.1);
+      L.carDed = phase(Math.min(pos(r.carInterest), TAX2026.carLoan.cap), agi, TAX2026.carLoan.phaseStart[work], 0.2);
+      L.charityNoItemize = L.itemizes ? 0 : Math.min(pos(r.charity), TAX2026.charityNoItemize[work]);
+      L.extraDeductions = L.senior + L.tipsDed + L.overtimeDed + L.carDed + L.charityNoItemize;
+      L.taxable = Math.max(0, agi - L.deduction - L.extraDeductions);
+
+      // Tax
+      const it = incomeTax(L.taxable, L.qualDiv + L.netCapGain, st);
+      Object.assign(L, { tax: it.tax, ordinaryTaxable: it.ordinary, at0: it.at0, at15: it.at15, at20: it.at20 });
+
+      // Credits
+      const kids = Math.max(0, Math.floor(num(r.kids))), others = Math.max(0, Math.floor(num(r.otherDeps)));
+      const ctcStart = TAX2026.ctc.phaseStart[mfj ? 'mfj' : 'other'];
+      const ctcReduce = agi > ctcStart ? Math.ceil((agi - ctcStart) / 1000) * 50 : 0;
+      const ctcFull = kids * TAX2026.ctc.perChild + others * TAX2026.ctc.other;
+      L.childCredit = Math.max(0, ctcFull - ctcReduce);
+      L.childCreditUsed = Math.min(L.childCredit, L.tax);
+      const earned = L.wages + seEarnings - L.halfSe;
+      const unusedForKids = Math.min(L.childCredit - L.childCreditUsed, Math.max(0, kids * TAX2026.ctc.perChild - ctcReduce));
+      L.actc = Math.max(0, Math.min(unusedForKids, kids * TAX2026.ctc.refundable, 0.15 * Math.max(0, earned - 2500)));
+      L.otherCredits = Math.min(pos(r.otherCredits), Math.max(0, L.tax - L.childCreditUsed));
+      L.taxAfterCredits = Math.max(0, L.tax - L.childCreditUsed - L.otherCredits);
+
+      // Other taxes
+      const floor = TAX2026.surtaxFloor[st];
+      const nii = L.interest + L.ordDiv + Math.max(0, L.capital);
+      L.niit = 0.038 * Math.max(0, Math.min(nii, agi - floor));
+      L.addlMedicare = 0.009 * Math.max(0, L.wages + seEarnings - floor);
+      L.totalTax = L.taxAfterCredits + L.seTax + L.niit + L.addlMedicare;
+
+      // Payments and result
+      L.withheld = pos(r.withheld); L.estimated = pos(r.estimated);
+      L.payments = L.withheld + L.estimated + L.actc;
+      L.result = L.payments - L.totalTax; // above zero: refund
+      L.effective = L.totalIncome > 0 ? L.totalTax / L.totalIncome : 0;
+      const rate = Math.min(20, pos(r.stateRate)) / 100;
+      L.stateTax = rate * Math.max(0, agi);
+      L.stateResult = rate ? pos(r.stateWithheld) - L.stateTax : null;
+      return L;
+    }
+
+    // Marginal rate: how much the next $1,000 of wages would add in federal tax.
+    function marginalRate(r, facts) {
+      const base = computeReturn(r, facts).totalTax;
+      return (computeReturn({ ...r, wages: (Number(r.wages) || 0) + 1000 }, facts).totalTax - base) / 1000;
+    }
+
+    let txFacts = null;
+    function renderTaxEstimator() {
+      txFacts = folioTaxFacts();
+      renderTaxSteps();
+      // Live price updates re-render the page; don't rebuild the questions while someone is typing in them.
+      if (!document.getElementById('tx-form').contains(document.activeElement)) renderTaxForm();
+      renderTaxResults();
+    }
+
+    function renderTaxSteps() {
+      const r = taxReturnState();
+      document.getElementById('tx-steps').innerHTML = TX_STEPS.map((s, i) => `<button type="button" data-tx-step="${i}" aria-current="${i === r.step ? 'step' : 'false'}"
+        class="shrink-0 inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold border transition-colors ${i === r.step ? 'border-emerald-500 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300' : 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:border-emerald-500/60'}">
+        <span class="w-5 h-5 rounded-full grid place-items-center text-[10px] ${i < r.step ? 'bg-emerald-600 text-white' : i === r.step ? 'bg-emerald-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}">${i < r.step ? '✓' : i + 1}</span>${escapeHtml(s.title)}</button>`).join('');
+      document.getElementById('btn-tx-back').disabled = r.step === 0;
+      document.getElementById('btn-tx-next').textContent = r.step === TX_STEPS.length - 1 ? 'Back to start' : `Continue to ${TX_STEPS[r.step + 1].title.toLowerCase()}`;
+    }
+
+    const txSource = (key, usingFolio) => usingFolio
+      ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">From Folio</span>'
+      : `<button type="button" data-tx-folio="${key}" class="text-[11px] text-emerald-700 dark:text-emerald-400 hover:underline">Use Folio (${fmtUSD0(txFacts[key])})</button>`;
+    const txInputCls = 'w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white';
+    function txMoney(key, { signed = false, percent = false } = {}) {
+      const r = taxReturnState();
+      const [label, help] = TX_FIELDS[key];
+      const linked = TX_FOLIO.includes(key);
+      const usingFolio = linked && (r[key] === null || r[key] === undefined);
+      const value = usingFolio ? Math.round(txFacts[key] * 100) / 100 : (r[key] ?? '');
+      return `<div class="space-y-1">
+        <div class="flex items-baseline justify-between gap-2"><label for="tx-${key}" class="font-medium text-slate-700 dark:text-slate-200">${escapeHtml(label)}</label>
+          ${linked ? `<span id="tx-${key}-src">${txSource(key, usingFolio)}</span>` : ''}</div>
+        <div class="relative">${percent ? '' : '<span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">$</span>'}<input id="tx-${key}" data-tx="${key}" type="number" ${signed ? '' : 'min="0"'} step="any" inputmode="decimal" value="${value === '' ? '' : value}" placeholder="0" class="${txInputCls} font-mono ${percent ? '' : 'pl-7'}" aria-describedby="tx-${key}-help" /></div>
+        <p id="tx-${key}-help" class="fx-muted">${escapeHtml(help)}</p></div>`;
+    }
+    const txCheck = (key, label) => `<label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" data-tx="${key}" ${taxReturnState()[key] ? 'checked' : ''} class="rounded accent-emerald-600" /> <span class="text-slate-700 dark:text-slate-200">${escapeHtml(label)}</span></label>`;
+    const txCount = (key, label, help) => `<div class="space-y-1"><label for="tx-${key}" class="font-medium text-slate-700 dark:text-slate-200">${escapeHtml(label)}</label><input id="tx-${key}" data-tx="${key}" type="number" min="0" max="20" step="1" value="${taxReturnState()[key] || ''}" placeholder="0" class="${txInputCls.replace('w-full', 'w-28')} font-mono" /><p class="fx-muted">${escapeHtml(help)}</p></div>`;
+    const txGroup = (title, body, note = '') => `<fieldset class="space-y-3"><legend class="text-sm font-bold text-slate-900 dark:text-white">${escapeHtml(title)}</legend>${note ? `<p class="fx-muted -mt-1">${note}</p>` : ''}<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">${body}</div></fieldset>`;
+
+    function renderTaxForm() {
+      const r = taxReturnState();
+      const mfj = r.status === 'mfj';
+      const head = `<div><h3 class="text-base font-bold text-slate-900 dark:text-white">${escapeHtml(TX_STEPS[r.step].title)}</h3><p class="fx-muted mt-0.5">${escapeHtml(TX_STEPS[r.step].blurb)}</p></div>`;
+      let body = '';
+      if (r.step === 0) {
+        body = `<fieldset class="space-y-2"><legend class="text-sm font-bold text-slate-900 dark:text-white mb-2">Filing status</legend><div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          ${Object.entries(FILING).map(([k, [name, desc]]) => `<label class="flex gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${r.status === k ? 'border-emerald-500 bg-emerald-500/5' : 'border-slate-200 dark:border-slate-800 hover:border-emerald-500/50'}"><input type="radio" name="tx-status" data-tx="status" value="${k}" ${r.status === k ? 'checked' : ''} class="mt-0.5 accent-emerald-600" /><span><span class="block font-semibold text-slate-900 dark:text-white">${escapeHtml(name)}</span><span class="fx-muted">${escapeHtml(desc)}</span></span></label>`).join('')}</div></fieldset>
+          ${txGroup('Age and vision', `<div class="space-y-2">${txCheck('you65', 'I was born before January 2, 1962')}${txCheck('youBlind', 'I am legally blind')}</div>${mfj ? `<div class="space-y-2">${txCheck('sp65', 'My spouse was born before January 2, 1962')}${txCheck('spBlind', 'My spouse is legally blind')}</div>` : ''}`, 'Being 65 or older raises your standard deduction and, through 2028, adds a $6,000 senior deduction.')}
+          ${txGroup('Dependents', txCount('kids', 'Children under 17', 'With a Social Security number. Worth up to $2,200 each.') + txCount('otherDeps', 'Other dependents', 'Older children, students or relatives you support. $500 each.'))}`;
+      } else if (r.step === 1) {
+        const f = txFacts;
+        body = `${txGroup('Work', txMoney('wages') + (mfj ? txMoney('spouseWages') : '') + txMoney('seProfit'))}
+          ${txGroup('Investments', txMoney('interest') + txMoney('ordDiv') + txMoney('qualDiv') + txMoney('stGain', { signed: true }) + txMoney('ltGain', { signed: true }) + txMoney('lossCarry'),
+            `Filled in from ${fmtCount(viewTransactions('all').length)} Folio trades in taxable accounts (retirement accounts left out). Dividends are assumed qualified. Add anything held elsewhere. ${f.unrealizedLoss > 0 ? `<button type="button" data-tx-tab="tax-harvester" class="text-emerald-700 dark:text-emerald-400 hover:underline">You have ${fmtUSD0(f.unrealizedLoss)} of unsold losses that could offset gains.</button>` : ''}`)}
+          ${txGroup('Retirement and other', txMoney('retirement') + txMoney('socialSecurity') + txMoney('otherIncome'))}`;
+      } else if (r.step === 2) {
+        body = `<div id="tx-deduction-pick"></div>
+          ${txGroup('Adjustments', txMoney('ira') + txMoney('hsa') + txMoney('studentLoan'), 'Taken before your deduction, whether or not you itemize.')}
+          ${txGroup('New deductions for 2025–2028', txMoney('tips') + txMoney('overtime') + txMoney('carInterest'), r.status === 'mfs' ? 'Married filing separately can’t take the tips or overtime deductions.' : 'Available whether or not you itemize. They shrink at higher incomes.')}
+          ${txGroup('Itemized deductions', txMoney('mortgageInt') + txMoney('salt') + txMoney('charity') + txMoney('medical'), 'Only matters if these add up to more than your standard deduction.')}`;
+      } else if (r.step === 3) {
+        body = `<div id="tx-credit-info"></div>${txGroup('Anything else', txMoney('otherCredits'), 'Not sure? Leave it blank.')}`;
+      } else if (r.step === 4) {
+        body = `${txGroup('Federal', txMoney('withheld') + txMoney('estimated'))}${txGroup('State (optional, rough)', txMoney('stateRate', { percent: true }) + txMoney('stateWithheld'), 'Most states start from your federal income. A flat rate gives a ballpark only.')}`;
+      } else {
+        body = '<div id="tx-review" class="space-y-5"></div>';
+      }
+      document.getElementById('tx-form').innerHTML = head + body;
+    }
+
+    function renderTaxResults() {
+      const r = taxReturnState();
+      const L = computeReturn(r, txFacts);
+      const refund = L.result >= 0;
+      const marginal = marginalRate(r, txFacts);
+      document.getElementById('tx-meter').innerHTML = `
+        <div class="flex items-center gap-4 min-w-0">
+          <div class="w-11 h-11 rounded-2xl grid place-items-center shrink-0 ${refund ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'}"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="${refund ? 'M12 4v12m0 0l-5-5m5 5l5-5M5 20h14' : 'M12 20V8m0 0l-5 5m5-5l5 5M5 4h14'}"/></svg></div>
+          <div class="min-w-0"><div class="text-[11px] font-semibold uppercase tracking-wider ${refund ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'}">${refund ? 'Estimated federal refund' : 'Estimated federal amount you owe'}</div>
+          <div class="text-3xl font-bold font-mono tracking-tight text-slate-900 dark:text-white">${fmtUSD0(Math.abs(L.result))}</div></div>
         </div>
-        <div class="w-full h-2.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden flex">
-          ${items.map(b => `<div title="${b.label}: ${fmtUSD(b.tax)}" style="width:${(b.tax / barSum) * 100}%;background:${b.color}"></div>`).join('')}
-        </div>
-      `;
+        <dl class="grid grid-cols-3 gap-x-6 gap-y-1 text-xs">
+          <div><dt class="fx-muted">Total tax</dt><dd class="font-mono font-semibold text-slate-900 dark:text-white">${fmtUSD0(L.totalTax)}</dd></div>
+          <div><dt class="fx-muted">Effective rate</dt><dd class="font-mono font-semibold text-slate-900 dark:text-white">${(L.effective * 100).toFixed(1)}%</dd></div>
+          <div><dt class="fx-muted">Next $1 taxed at</dt><dd class="font-mono font-semibold text-slate-900 dark:text-white">${(marginal * 100).toFixed(1)}%</dd></div>
+          ${L.stateResult !== null ? `<div class="col-span-3 fx-muted">State (rough): ${L.stateResult >= 0 ? 'refund' : 'owe'} <span class="font-mono text-slate-700 dark:text-slate-200">${fmtUSD0(Math.abs(L.stateResult))}</span></div>` : ''}
+        </dl>`;
+
+      const line = (label, v, opt = {}) => `<div class="flex justify-between gap-3 ${opt.strong ? 'font-semibold text-slate-900 dark:text-white' : 'text-slate-600 dark:text-slate-300'} ${opt.top ? 'border-t border-slate-100 dark:border-slate-800 pt-2 mt-1' : ''}"><span>${escapeHtml(label)}</span><span class="font-mono">${opt.minus && v ? '−' : ''}${fmtUSD0(Math.abs(v))}</span></div>`;
+      document.getElementById('tx-summary').innerHTML = `<h3 class="text-sm font-bold text-slate-900 dark:text-white">Your return at a glance</h3>
+        <div class="space-y-1.5">
+          ${line('Total income', L.totalIncome)}
+          ${L.adjustments ? line('Adjustments', L.adjustments, { minus: true }) : ''}
+          ${line('Adjusted gross income', L.agi, { strong: true, top: true })}
+          ${line(L.itemizes ? 'Itemized deductions' : 'Standard deduction', L.deduction, { minus: true })}
+          ${L.extraDeductions ? line('Senior, tips & other deductions', L.extraDeductions, { minus: true }) : ''}
+          ${line('Taxable income', L.taxable, { strong: true, top: true })}
+          ${line('Income tax', L.tax)}
+          ${L.childCreditUsed + L.otherCredits ? line('Credits', L.childCreditUsed + L.otherCredits, { minus: true }) : ''}
+          ${L.seTax ? line('Self-employment tax', L.seTax) : ''}
+          ${L.niit ? line('Net investment income tax', L.niit) : ''}
+          ${L.addlMedicare ? line('Additional Medicare tax', L.addlMedicare) : ''}
+          ${line('Total tax', L.totalTax, { strong: true, top: true })}
+          ${line('Payments & refundable credits', L.payments, { minus: true })}
+          <div class="flex justify-between gap-3 border-t border-slate-200 dark:border-slate-700 pt-2 mt-1 text-sm font-bold ${refund ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'}"><span>${refund ? 'Refund' : 'You owe'}</span><span class="font-mono">${fmtUSD0(Math.abs(L.result))}</span></div>
+        </div>`;
+
+      // Live notes inside the current step.
+      const pick = document.getElementById('tx-deduction-pick');
+      if (pick) pick.innerHTML = `<div class="rounded-xl border border-slate-200 dark:border-slate-800 p-4 grid grid-cols-2 gap-3">
+          ${[['Standard deduction', L.standard, !L.itemizes], ['Itemized deductions', L.itemized, L.itemizes]].map(([n, v, on]) => `<div class="rounded-lg p-3 ${on ? 'bg-emerald-500/10 ring-1 ring-emerald-500/40' : 'bg-slate-50 dark:bg-folio-darkSurface'}"><div class="fx-muted">${n}${on ? ' <span class="font-semibold text-emerald-700 dark:text-emerald-400">· we’ll use this</span>' : ''}</div><div class="font-mono font-bold text-base text-slate-900 dark:text-white">${fmtUSD0(v)}</div></div>`).join('')}
+          ${r.salt > L.saltCap ? `<p class="col-span-2 fx-muted">State and local taxes are capped at ${fmtUSD0(L.saltCap)} for you.</p>` : ''}
+        </div>`;
+      const credit = document.getElementById('tx-credit-info');
+      if (credit) {
+        const kids = Number(r.kids) || 0, others = Number(r.otherDeps) || 0;
+        credit.innerHTML = kids + others ? `<div class="rounded-xl bg-emerald-500/10 border border-emerald-500/25 p-4 space-y-1"><div class="font-semibold text-slate-900 dark:text-white">Child tax credit: ${fmtUSD0(L.childCredit)}</div><p class="text-slate-600 dark:text-slate-300">For ${kids} child${kids === 1 ? '' : 'ren'}${others ? ` and ${others} other dependent${others === 1 ? '' : 's'}` : ''}. ${fmtUSD0(L.childCreditUsed)} lowers your tax${L.actc ? `, and ${fmtUSD0(L.actc)} is paid to you even without tax owed` : ''}.</p></div>`
+          : `<div class="rounded-xl bg-slate-50 dark:bg-folio-darkSurface p-4 fx-muted">No dependents entered. <button type="button" data-tx-step="0" class="text-emerald-700 dark:text-emerald-400 hover:underline">Add children or dependents</button></div>`;
+      }
+      const review = document.getElementById('tx-review');
+      if (review) review.innerHTML = renderTaxReview(r, L, marginal);
+    }
+
+    function renderTaxReview(r, L, marginal) {
+      const row = (n, label, v, opt = {}) => `<tr class="border-t border-slate-100 dark:border-slate-800/80 ${opt.strong ? 'font-semibold text-slate-900 dark:text-white' : ''}"><td class="py-1.5 pr-3 fx-muted font-mono w-14">${n}</td><td class="py-1.5 pr-3">${escapeHtml(label)}</td><td class="py-1.5 text-right font-mono">${fmtUSD0(v)}</td></tr>`;
+      const tops = TAX2026.brackets[r.status];
+      const dark = isDarkTheme();
+      // Where your ordinary taxable income falls in the brackets (filled = income taxed at that rate).
+      const bands = TAX2026.rates.map((rate, i) => {
+        const low = i ? tops[i - 1] : 0, high = i < tops.length ? tops[i] : null;
+        const inBand = Math.max(0, Math.min(L.ordinaryTaxable, high ?? Infinity) - low);
+        return { rate, low, high, inBand };
+      }).filter((b, i) => b.low <= Math.max(L.ordinaryTaxable, tops[1]) || i < 3);
+      const tips = [];
+      if (L.result < -1000) tips.push(`You may owe an underpayment penalty unless withholding and estimated payments cover 90% of this year’s tax or 100% of last year’s (110% if your income is over $150,000). Raising your W-4 withholding now counts as if paid all year.`);
+      if (marginal > 0.1 && r.status !== 'mfs') tips.push(`Each $1,000 you put into a deductible traditional IRA before April 15, 2027 would cut this bill by about ${fmtUSD0(marginal * 1000)}.`);
+      if (txFacts.unrealizedLoss > 500 && (L.capital > 0 || L.ordinaryTaxable > 0)) tips.push(`You have ${fmtUSD0(txFacts.unrealizedLoss)} of unsold losses in Folio. Selling before December 31 can offset gains plus up to $3,000 of other income. <button type="button" data-tx-tab="tax-harvester" class="text-emerald-700 dark:text-emerald-400 hover:underline">Open Tax Harvester</button>`);
+      if (!L.itemizes && L.itemized > 0) tips.push(`The standard deduction beats itemizing by ${fmtUSD0(L.standard - L.itemized)}, so receipts for mortgage interest and property tax won’t change this result.`);
+      if (L.lossCarryForward > 0) tips.push(`${fmtUSD0(L.lossCarryForward)} of capital losses carry over to 2027.`);
+      if (L.at0 > 0) tips.push(`${fmtUSD0(L.at0)} of your dividends and long-term gains are taxed at 0%.`);
+      return `<div class="overflow-x-auto"><table class="w-full text-xs"><caption class="text-left text-sm font-bold text-slate-900 dark:text-white pb-2">Form 1040, estimated</caption><tbody>
+          ${row('1z', 'Wages', L.wages)}${row('2b', 'Taxable interest', L.interest)}${row('3b', 'Ordinary dividends', L.ordDiv)}${row('3a', 'of which qualified', L.qualDiv)}
+          ${row('4b–5b', 'Retirement withdrawals', L.retirement)}${row('6b', 'Taxable Social Security', L.taxableSs)}${row('7', 'Capital gain or (loss)', L.capital)}
+          ${row('8', 'Business and other income', L.seProfit + L.otherIncome)}${row('9', 'Total income', L.totalIncome, { strong: true })}
+          ${row('10', 'Adjustments', L.adjustments)}${row('11', 'Adjusted gross income', L.agi, { strong: true })}
+          ${row('12', L.itemizes ? 'Itemized deductions' : 'Standard deduction', L.deduction)}${row('13b', 'Senior, tips, overtime, car loan, charity', L.extraDeductions)}
+          ${row('15', 'Taxable income', L.taxable, { strong: true })}${row('16', 'Tax', L.tax)}${row('19–21', 'Credits', L.childCreditUsed + L.otherCredits)}
+          ${row('23', 'Other taxes (self-employment, NIIT, Medicare)', L.seTax + L.niit + L.addlMedicare)}${row('24', 'Total tax', L.totalTax, { strong: true })}
+          ${row('25', 'Federal tax withheld', L.withheld)}${row('26', 'Estimated payments', L.estimated)}${row('28', 'Refundable child credit', L.actc)}
+          ${row(L.result >= 0 ? '34' : '37', L.result >= 0 ? 'Refund' : 'Amount you owe', Math.abs(L.result), { strong: true })}
+        </tbody></table></div>
+        <div class="space-y-2"><h4 class="text-sm font-bold text-slate-900 dark:text-white">Your brackets</h4>
+          <p class="fx-muted">How much of your ordinary taxable income (${fmtUSD0(L.ordinaryTaxable)}) lands in each rate. Dividends and long-term gains are taxed separately at 0–20%.</p>
+          <div class="space-y-1.5">${bands.map(b => { const width = b.high ? b.high - b.low : Math.max(b.inBand, b.low * 0.25); const fill = width ? Math.min(1, b.inBand / width) : 0;
+            return `<div class="grid grid-cols-[44px_1fr_150px] items-center gap-3"><span class="font-mono font-semibold text-slate-800 dark:text-slate-100">${Math.round(b.rate * 100)}%</span><span class="h-2.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><span class="block h-full rounded-full" style="width:${(fill * 100).toFixed(1)}%;background:${dark ? '#34d399' : '#059669'}"></span></span><span class="font-mono text-right fx-muted">${b.inBand ? fmtUSD0(b.inBand) : '—'} <span class="opacity-70">/ ${b.high ? fmtUSD0(b.high - b.low) : 'no limit'}</span></span></div>`; }).join('')}</div></div>
+        ${tips.length ? `<div class="space-y-2"><h4 class="text-sm font-bold text-slate-900 dark:text-white">Ways to lower your bill</h4><ul class="space-y-2">${tips.map(t => `<li class="flex gap-2 text-slate-700 dark:text-slate-200"><span class="text-emerald-600 dark:text-emerald-400 font-bold">→</span><span>${t}</span></li>`).join('')}</ul></div>` : ''}`;
+    }
+
+    function bindTaxReturn() {
+      const form = document.getElementById('tx-form');
+      const go = (step) => { taxReturnState().step = Math.max(0, Math.min(TX_STEPS.length - 1, step)); StorageEngine.save(); renderTaxSteps(); renderTaxForm(); renderTaxResults(); document.getElementById('tx-steps').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
+      let saveTimer = 0;
+      form.addEventListener('input', (e) => {
+        const key = e.target.dataset.tx;
+        if (!key || e.target.type === 'radio' || e.target.type === 'checkbox') return;
+        taxReturnState()[key] = e.target.value === '' ? (TX_FOLIO.includes(key) ? 0 : '') : Number(e.target.value);
+        const src = document.getElementById(`tx-${key}-src`);
+        if (src && !src.querySelector('button')) src.innerHTML = txSource(key, false);
+        clearTimeout(saveTimer); saveTimer = setTimeout(() => StorageEngine.save(), 400);
+        renderTaxResults();
+      });
+      form.addEventListener('change', (e) => {
+        const key = e.target.dataset.tx;
+        if (!key) return;
+        const r = taxReturnState();
+        if (e.target.type === 'radio') r[key] = e.target.value;
+        else if (e.target.type === 'checkbox') r[key] = e.target.checked;
+        else return;
+        StorageEngine.save();
+        renderTaxForm(); renderTaxResults();
+      });
+      form.addEventListener('submit', (e) => e.preventDefault());
+      document.getElementById('panel-tax-estimator').addEventListener('click', (e) => {
+        const step = e.target.closest('[data-tx-step]')?.dataset.txStep;
+        if (step != null) return go(Number(step));
+        const folio = e.target.closest('[data-tx-folio]')?.dataset.txFolio;
+        if (folio) { taxReturnState()[folio] = null; StorageEngine.save(); renderTaxForm(); renderTaxResults(); return; }
+        const tab = e.target.closest('[data-tx-tab]')?.dataset.txTab;
+        if (tab) window.switchTab(tab);
+      });
+      document.getElementById('btn-tx-back').addEventListener('click', () => go(taxReturnState().step - 1));
+      document.getElementById('btn-tx-next').addEventListener('click', () => { const s = taxReturnState().step; go(s === TX_STEPS.length - 1 ? 0 : s + 1); });
+      document.getElementById('btn-tx-reset').addEventListener('click', () => {
+        if (!window.confirm('Clear every answer and start over?')) return;
+        state.taxReturn = null; StorageEngine.save(); renderTaxEstimator();
+      });
+      document.getElementById('btn-tx-print').addEventListener('click', () => { go(TX_STEPS.length - 1); setTimeout(() => window.print(), 50); });
     }
 
     // --- TAB 8: TAX HARVESTER + WASH-SALE & REPLACEMENT SIMULATOR ---
@@ -8126,8 +8898,9 @@
         ['performance', 'Tab: Performance', 'Trajectory vs SPY / QQQ / 60-40 benchmark'],
         ['dividends', 'Tab: Dividends', 'Monthly dividend payout history'],
         ['passive-income', 'Tab: Passive Income', 'Yield-on-cost, forward payouts & 12M calendar'],
-        ['tax-estimator', 'Tab: Tax Estimator', '2026 Federal brackets, NIIT 3.8% & state tax'],
+        ['tax-estimator', 'Tab: Tax Return', 'Guided 2026 federal return estimate: refund or amount owed'],
         ['tax-harvester', 'Tab: Tax Harvester', 'Tax-loss candidates, 30d wash-sale check & replacement swaps'],
+        ['net-worth', 'Tab: Net Worth', 'Cash, investments, real estate and debts over time'],
         ['retirement', 'Tab: Retirement MC', '2,000-path simulation with Social Security'],
         ['hedge-funds', 'Tab: Hedge Funds (13F)', 'Superinvestor overlap & SEC Form 4 insiders'],
         ['drip-sim', 'Tab: DRIP Simulator', 'Dividend reinvestment compounding projection'],
@@ -8973,7 +9746,7 @@
     const NAV_GROUPS = {
       Portfolio: ['top-holdings', 'transactions', 'structure', 'performance', 'retrospective'],
       'Income & tax': ['dividends', 'passive-income', 'drip-sim', 'tax-estimator', 'tax-harvester'],
-      'Planning & risk': ['retirement', 'backtester', 'risk-corr', 'mc-lab'],
+      'Planning & risk': ['net-worth', 'retirement', 'backtester', 'risk-corr', 'mc-lab'],
       Markets: ['watchlist', 'research', 'screener', 'hedge-funds']
     };
     const groupOf = (tab) => Object.keys(NAV_GROUPS).find(g => NAV_GROUPS[g].includes(tab));
@@ -9022,7 +9795,7 @@
     // =========================================================================
     // 11. ACCOUNTS, ADD-A-HOLDING, BACKUPS
     // =========================================================================
-    const ADVANCED_TABS = new Set(['retrospective', 'screener', 'hedge-funds', 'passive-income', 'drip-sim', 'tax-estimator', 'tax-harvester', 'backtester', 'risk-corr', 'mc-lab']);
+    const ADVANCED_TABS = new Set(['retrospective', 'screener', 'hedge-funds', 'passive-income', 'drip-sim', 'tax-harvester', 'backtester', 'risk-corr', 'mc-lab']);
     const accountOptions = (selected) => state.accounts.map(a => `<option value="${escapeHtml(a.id)}" ${a.id === selected ? 'selected' : ''}>${escapeHtml(a.name)}</option>`).join('');
     function syncAccountSelects() {
       ['rs-acct', 'txq-acct'].forEach(id => {
@@ -9547,8 +10320,9 @@
         if (state.activeTab === 'performance') renderPerformance(pData);
         if (state.activeTab === 'dividends') renderDividends();
         if (state.activeTab === 'passive-income') renderPassiveIncome(pData);
-        if (state.activeTab === 'tax-estimator') renderTaxEstimator(pData);
+        if (state.activeTab === 'tax-estimator') renderTaxEstimator();
         if (state.activeTab === 'tax-harvester') renderTaxHarvester(pData);
+        if (state.activeTab === 'net-worth') renderNetWorth();
         if (state.activeTab === 'retirement') renderRetirement();
         if (state.activeTab === 'hedge-funds') renderHedgeFunds(pData);
         if (state.activeTab === 'drip-sim') renderDripSimulator(pData);
@@ -9982,7 +10756,30 @@
       });
       document.querySelectorAll('[data-billing]').forEach(b => b.addEventListener('click', () => { billingPeriod = b.dataset.billing; renderMembership(); }));
       document.querySelectorAll('[data-studio-days]').forEach(b => b.addEventListener('click', () => { studioDays = Number(b.dataset.studioDays); studioError = ''; renderStudio(); }));
-      document.getElementById('btn-studio-refresh').addEventListener('click', () => { loadStudio(true); loadStudioUsers(); loadStudioAudit(); });
+      document.getElementById('btn-studio-refresh').addEventListener('click', () => { loadStudio(true); loadStudioUsers(); loadStudioAudit(); if (!studioMail.sending) loadStudioMail(); });
+      // Newsletter composer
+      document.getElementById('studio-mail-form').addEventListener('input', () => { saveMailDraft(); setMailMsg(''); renderStudioMail(); schedulePreview(); });
+      document.getElementById('studio-mail-form').addEventListener('submit', (e) => e.preventDefault());
+      document.querySelectorAll('[data-mail-fmt]').forEach(b => b.addEventListener('click', () => applyMailFormat(b.dataset.mailFmt)));
+      document.querySelectorAll('[data-mail-width]').forEach(b => b.addEventListener('click', () => {
+        document.querySelectorAll('[data-mail-width]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+        document.getElementById('studio-mail-preview').style.maxWidth = b.dataset.mailWidth === 'mobile' ? '375px' : '100%';
+      }));
+      document.getElementById('btn-mail-test').addEventListener('click', sendMailTest);
+      document.getElementById('btn-mail-send').addEventListener('click', askToSend);
+      document.getElementById('btn-mail-cancel').addEventListener('click', () => { studioMail.confirming = false; renderStudioMail(); });
+      document.getElementById('btn-mail-confirm').addEventListener('click', sendMailNow);
+      document.getElementById('btn-mail-clear').addEventListener('click', () => {
+        if (!Object.values(mailDraft()).some(v => v.trim()) || window.confirm('Clear this draft?')) {
+          try { localStorage.removeItem(MAIL_DRAFT_KEY); } catch (_) {}
+          restoreMailDraft(); setMailMsg(''); renderStudioMail(); schedulePreview(0);
+        }
+      });
+      document.getElementById('studio-mail-history').addEventListener('click', (e) => {
+        const id = e.target.closest('[data-mail-resume]')?.dataset.mailResume;
+        const c = id && studioMail.status?.campaigns?.find(x => x.id === id);
+        if (c && !studioMail.sending) continueCampaign(c);
+      });
       document.getElementById('studio-audit-filters').addEventListener('submit', (e) => {
         e.preventDefault();
         Object.assign(studioAudit, { admin: document.getElementById('studio-audit-admin').value, kind: document.getElementById('studio-audit-kind').value, q: document.getElementById('studio-audit-q').value.trim(), page: 0 });
@@ -10504,16 +11301,12 @@
       });
 
       // Tax Estimator & Tax Harvester Controls
-      ['tax-mode', 'tax-filing', 'tax-income', 'tax-state-rate'].forEach(id => {
-        document.getElementById(id).addEventListener('change', () => updateAll());
-      });
-      document.getElementById('btn-update-tax').addEventListener('click', () => {
-        updateAll();
-        window.showToast('2026 tax estimate updated.');
-      });
+      bindTaxReturn();
       document.getElementById('harv-account').addEventListener('change', () => {
         renderTaxHarvester(computePortfolio());
       });
+
+      bindNetWorth();
 
       // Retirement Controls
       document.getElementById('btn-ret-sync').addEventListener('click', () => {
@@ -11303,6 +12096,7 @@
       const body = document.getElementById('studio-body');
       const controls = document.getElementById('studio-controls');
       const allowed = accountPlan.isAdmin;
+      renderStudioMail();
       renderStudioUsers();
       renderStudioAudit();
       controls.classList.toggle('hidden', !allowed);
@@ -11627,8 +12421,237 @@
       } catch (err) { window.showToast(err.message, 'error'); }
     }
 
+    // ---- Studio: email subscribers (newsletter edge function renders, tests and sends) ----
+    const NEWSLETTER_URL = `${SUPABASE_URL}/functions/v1/newsletter`;
+    const MAIL_DRAFT_KEY = 'folio-newsletter-draft';
+    const MAIL_FIELDS = { subject: 'mail-subject', preheader: 'mail-preheader', body: 'mail-body', ctaLabel: 'mail-cta-label', ctaUrl: 'mail-cta-url' };
+    let studioMail = { status: null, loading: false, error: '', busy: '', confirming: false, previewTimer: 0, previewSeq: 0, sending: null };
+
+    async function newsletterCall(action, payload = {}) {
+      const session = (await supabaseClient.auth.getSession()).data.session;
+      if (!session) throw new Error('Sign in again.');
+      let res;
+      try {
+        res = await fetch(NEWSLETTER_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}`, apikey: SUPABASE_KEY },
+          body: JSON.stringify({ action, ...payload })
+        });
+      } catch { throw new Error("Couldn't reach the email tools. Deploy the newsletter function: supabase functions deploy newsletter"); }
+      const out = await res.json().catch(() => ({}));
+      if (!res.ok) { const e = new Error(out.error || (res.status === 404 ? 'Deploy the newsletter function first: supabase functions deploy newsletter' : `Request failed (${res.status}).`)); e.data = out; throw e; }
+      return out;
+    }
+
+    const mailDraft = () => Object.fromEntries(Object.entries(MAIL_FIELDS).map(([k, id]) => [k, document.getElementById(id).value]));
+    function saveMailDraft() { try { localStorage.setItem(MAIL_DRAFT_KEY, JSON.stringify(mailDraft())); } catch (_) {} }
+    function restoreMailDraft() {
+      let d = null;
+      try { d = JSON.parse(localStorage.getItem(MAIL_DRAFT_KEY) || 'null'); } catch (_) {}
+      Object.entries(MAIL_FIELDS).forEach(([k, id]) => { document.getElementById(id).value = typeof d?.[k] === 'string' ? d[k] : ''; });
+    }
+
+    function setMailMsg(text, tone = 'muted') {
+      const el = document.getElementById('studio-mail-msg');
+      el.textContent = text || '';
+      el.className = `min-h-[1rem] ${tone === 'error' ? 'text-rose-600 dark:text-rose-400' : tone === 'ok' ? 'text-emerald-700 dark:text-emerald-400' : 'fx-muted'}`;
+    }
+
+    // Same checks the server makes, so mistakes show before a round trip.
+    function mailProblem(d) {
+      if (!d.subject.trim()) return 'Add a subject line.';
+      if (!d.body.trim()) return 'Write the message first.';
+      if (d.ctaLabel.trim() && !/^(https?:\/\/|mailto:)\S+$/i.test(d.ctaUrl.trim())) return 'The button link must start with https://';
+      return '';
+    }
+
+    async function loadStudioMail() {
+      studioMail.loading = true; studioMail.error = '';
+      renderStudioMail();
+      try { studioMail.status = await newsletterCall('status'); }
+      catch (err) { studioMail.error = err.message; }
+      studioMail.loading = false;
+      renderStudioMail();
+      // A campaign left part-way (tab closed mid-send) is picked up again.
+      const open = studioMail.status?.campaigns?.find(c => c.status === 'sending');
+      if (open && !studioMail.sending) continueCampaign(open);
+    }
+
+    function renderStudioMail() {
+      const wrap = document.getElementById('studio-mail');
+      wrap.classList.toggle('hidden', !accountPlan.isAdmin);
+      if (!accountPlan.isAdmin) return;
+      if (!wrap.dataset.ready) { wrap.dataset.ready = '1'; restoreMailDraft(); schedulePreview(0); }
+      if (studioMail.status === null && !studioMail.loading && !studioMail.error) { loadStudioMail(); return; }
+      const st = studioMail.status;
+      const n = st?.audience ?? null;
+      document.getElementById('studio-mail-audience').textContent = n == null ? '' : `${fmtCount(n)} subscriber${n === 1 ? '' : 's'} with a confirmed email`;
+      const problems = [...(studioMail.error ? [studioMail.error] : []), ...(st?.problems || [])];
+      const pb = document.getElementById('studio-mail-problems');
+      pb.classList.toggle('hidden', !problems.length);
+      pb.innerHTML = problems.length ? `<p class="font-semibold mb-1">Before you can send</p><ul class="list-disc pl-4 space-y-0.5">${problems.map(p => `<li>${escapeHtml(p)}</li>`).join('')}</ul><p class="mt-1.5 opacity-80">Set secrets with <code>npx supabase secrets set NAME=value</code>, then press Refresh.</p>` : '';
+      const d = mailDraft();
+      document.getElementById('mail-subject-count').textContent = `${d.subject.length}/150`;
+      const sending = Boolean(studioMail.sending);
+      const sendBtn = document.getElementById('btn-mail-send');
+      sendBtn.textContent = n ? `Send to ${fmtCount(n)} subscriber${n === 1 ? '' : 's'}` : 'Send to subscribers';
+      sendBtn.disabled = sending || Boolean(studioMail.busy) || !n || Boolean(st?.problems?.length);
+      document.getElementById('btn-mail-test').disabled = sending || Boolean(studioMail.busy);
+      document.getElementById('btn-mail-test').textContent = studioMail.busy === 'test' ? 'Sending test…' : 'Send test to me';
+      document.getElementById('studio-mail-confirm').classList.toggle('hidden', !studioMail.confirming || sending);
+      document.getElementById('studio-mail-actions').classList.toggle('hidden', studioMail.confirming && !sending);
+      document.querySelectorAll('#studio-mail-form input, #studio-mail-form textarea, [data-mail-fmt]').forEach(el => { el.disabled = sending; });
+      document.getElementById('studio-mail-inbox').textContent = `From ${st?.from || 'Folio Team'}${st?.testTo ? ` · tests go to ${st.testTo}` : ''}`;
+
+      const prog = document.getElementById('studio-mail-progress');
+      prog.classList.toggle('hidden', !sending);
+      if (sending) {
+        const c = studioMail.sending;
+        const done = (c.sent_count || 0) + (c.failed_count || 0);
+        document.getElementById('studio-mail-progress-label').textContent = `Sending “${c.subject}”… keep this page open`;
+        document.getElementById('studio-mail-progress-num').textContent = `${fmtCount(done)} of ${fmtCount(c.recipients)}`;
+        document.getElementById('studio-mail-progress-bar').style.width = `${c.recipients ? Math.min(100, done / c.recipients * 100) : 0}%`;
+      }
+
+      const list = st?.campaigns || [];
+      const statusChip = (c) => c.status === 'sent'
+        ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">Sent</span>'
+        : c.status === 'paused'
+          ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300">Paused</span>'
+          : '<span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-sky-500/15 text-sky-700 dark:text-sky-300">Sending</span>';
+      document.getElementById('studio-mail-history').innerHTML = !list.length
+        ? `<p class="py-4 text-center fx-muted">${studioMail.loading ? 'Loading…' : 'Nothing sent yet. Your first newsletter will show here.'}</p>`
+        : `<div class="overflow-x-auto"><table class="w-full min-w-[560px]"><thead><tr class="text-left fx-muted text-[11px]"><th scope="col" class="pb-2 font-medium">Subject</th><th scope="col" class="pb-2 font-medium">Sent</th><th scope="col" class="pb-2 font-medium">By</th><th scope="col" class="pb-2 font-medium text-right">Delivered</th><th scope="col" class="pb-2 font-medium text-right">Status</th></tr></thead><tbody>
+          ${list.map(c => `<tr class="border-t border-slate-100 dark:border-slate-800/80 align-top">
+            <td class="py-2 pr-3 text-slate-800 dark:text-slate-100 max-w-[280px] truncate" title="${escapeHtml(c.subject)}">${escapeHtml(c.subject)}${c.last_error && c.status !== 'sent' ? `<div class="text-rose-600 dark:text-rose-400 whitespace-normal">${escapeHtml(c.last_error)}</div>` : ''}</td>
+            <td class="py-2 pr-3 fx-muted whitespace-nowrap">${escapeHtml(fmtWhen(c.created_at))}</td>
+            <td class="py-2 pr-3 fx-muted truncate max-w-[180px]">${escapeHtml(c.sent_by_email || '—')}</td>
+            <td class="py-2 pr-3 font-mono text-right whitespace-nowrap">${fmtCount(c.sent_count)} / ${fmtCount(c.recipients)}${c.failed_count ? ` <span class="text-rose-600 dark:text-rose-400">· ${fmtCount(c.failed_count)} failed</span>` : ''}</td>
+            <td class="py-2 text-right whitespace-nowrap">${statusChip(c)}${c.status === 'paused' && !sending ? ` <button type="button" data-mail-resume="${escapeHtml(c.id)}" class="fx-chip ml-1">Resume</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
+    }
+
+    function schedulePreview(delay = 500) {
+      clearTimeout(studioMail.previewTimer);
+      studioMail.previewTimer = setTimeout(renderMailPreview, delay);
+    }
+
+    async function renderMailPreview() {
+      const d = mailDraft();
+      const frame = document.getElementById('studio-mail-preview');
+      const note = document.getElementById('studio-mail-preview-note');
+      const seq = ++studioMail.previewSeq;
+      if (!d.subject.trim() && !d.body.trim()) {
+        frame.srcdoc = `<body style="margin:0;display:flex;align-items:center;justify-content:center;height:100vh;font:13px -apple-system,Segoe UI,sans-serif;color:#64748b;background:#f4f6f9">Start writing and your email appears here.</body>`;
+        note.textContent = '';
+        return;
+      }
+      const problem = mailProblem({ ...d, subject: d.subject || ' ', body: d.body || ' ' });
+      if (problem) { note.textContent = problem; return; }
+      note.textContent = 'Updating preview…';
+      try {
+        const out = await newsletterCall('preview', { ...d, subject: d.subject.trim() || '(No subject)', body: d.body.trim() || ' ' });
+        if (seq !== studioMail.previewSeq) return;
+        frame.srcdoc = out.html;
+        note.textContent = 'Each reader sees their own first name where you used {{first_name}}.';
+      } catch (err) {
+        if (seq === studioMail.previewSeq) note.textContent = err.message;
+      }
+    }
+
+    function applyMailFormat(kind) {
+      const ta = document.getElementById('mail-body');
+      const { selectionStart: a, selectionEnd: b, value } = ta;
+      const sel = value.slice(a, b);
+      const lineStart = value.lastIndexOf('\n', a - 1) + 1;
+      const block = (text) => (a > 0 && value[a - 1] !== '\n' ? '\n\n' : (a > 1 && value[a - 2] !== '\n' && a !== 0 ? '\n' : '')) + text + '\n\n';
+      let insert, from = a, to = b, cursor = null;
+      switch (kind) {
+        case 'b': insert = `**${sel || 'bold text'}**`; break;
+        case 'i': insert = `*${sel || 'italic text'}*`; break;
+        case 'link': insert = `[${sel || 'link text'}](https://)`; cursor = from + insert.length - 1; break;
+        case 'name': insert = '{{first_name}}'; break;
+        case 'hr': insert = block('---'); break;
+        case 'h': from = lineStart; insert = `## ${value.slice(lineStart, b).replace(/^#+\s*/, '') || 'Section heading'}`; break;
+        case 'quote': insert = block(`> ${sel || 'A tip or highlight'}`); break;
+        case 'ul': insert = sel ? sel.split('\n').map(l => l.replace(/^\s*[-*]\s*/, '- ')).join('\n') : block('- First point\n- Second point'); break;
+        default: return;
+      }
+      ta.focus();
+      ta.setRangeText(insert, from, to, 'end');
+      if (cursor != null) ta.setSelectionRange(cursor - 8, cursor);
+      ta.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
+    async function sendMailTest() {
+      const d = mailDraft();
+      const problem = mailProblem(d);
+      if (problem) return setMailMsg(problem, 'error');
+      studioMail.busy = 'test'; setMailMsg(''); renderStudioMail();
+      try {
+        const out = await newsletterCall('test', d);
+        setMailMsg(`Test sent to ${out.sentTo}. Check how it looks in your inbox.`, 'ok');
+      } catch (err) { setMailMsg(err.message, 'error'); }
+      studioMail.busy = ''; renderStudioMail();
+    }
+
+    function askToSend() {
+      const d = mailDraft();
+      const problem = mailProblem(d);
+      if (problem) return setMailMsg(problem, 'error');
+      const n = studioMail.status?.audience || 0;
+      document.getElementById('studio-mail-confirm-text').innerHTML = `Send <strong>“${escapeHtml(d.subject.trim())}”</strong> to <strong>${fmtCount(n)} subscriber${n === 1 ? '' : 's'}</strong>? Emails can't be recalled once they go out.`;
+      studioMail.confirming = true; setMailMsg(''); renderStudioMail();
+      document.getElementById('btn-mail-confirm').focus();
+    }
+
+    async function sendMailNow() {
+      const d = mailDraft();
+      studioMail.confirming = false; studioMail.busy = 'send'; renderStudioMail();
+      try {
+        const out = await newsletterCall('send', { ...d, confirm: studioMail.status?.audience || 0 });
+        studioMail.busy = '';
+        await followCampaign(out);
+      } catch (err) {
+        studioMail.busy = '';
+        if (err.data?.audience != null && studioMail.status) studioMail.status.audience = err.data.audience;
+        setMailMsg(err.message, 'error');
+        renderStudioMail();
+      }
+    }
+
+    // Keep calling "continue" until every subscriber has the email (the server sends a few hundred per call).
+    async function followCampaign(out) {
+      let result = out;
+      studioMail.sending = result.campaign;
+      renderStudioMail();
+      while (result && !result.done && !result.stuck) {
+        await new Promise(r => setTimeout(r, result.busy ? 4000 : 300));
+        try { result = await newsletterCall('continue', { campaignId: studioMail.sending.id }); }
+        catch (err) { setMailMsg(`${err.message} Sending paused; press Resume below to carry on.`, 'error'); result = null; break; }
+        if (result.campaign) studioMail.sending = result.campaign;
+        renderStudioMail();
+      }
+      const c = studioMail.sending;
+      studioMail.sending = null;
+      if (result?.done) {
+        setMailMsg(`Sent to ${fmtCount(c.sent_count)} subscriber${c.sent_count === 1 ? '' : 's'}${c.failed_count ? ` (${fmtCount(c.failed_count)} couldn't be delivered)` : ''}.`, 'ok');
+        window.showToast('Newsletter sent.');
+        try { localStorage.removeItem(MAIL_DRAFT_KEY); } catch (_) {}
+        restoreMailDraft(); schedulePreview(0);
+      } else if (result?.stuck) {
+        setMailMsg(`Sending paused: ${c.last_error || 'the email service refused the request'}. Fix it, then press Resume.`, 'error');
+      }
+      loadStudioMail();
+      if (studioAudit.list) loadStudioAudit();
+    }
+
+    function continueCampaign(c) {
+      setMailMsg('');
+      followCampaign({ campaign: c, done: false });
+    }
+
     // ---- Studio: admin log (every admin's actions; read through the admin edge function) ----
-    const AUDIT_LABELS = { view_account: 'Viewed account', edit_portfolio: 'Edited portfolio', set_plan: 'Changed plan', set_username: 'Changed username', moderate_profile: 'Moderated profile', delete_user: 'Deleted account', export_subscribers: 'Downloaded subscribers' };
+    const AUDIT_LABELS = { view_account: 'Viewed account', edit_portfolio: 'Edited portfolio', set_plan: 'Changed plan', set_username: 'Changed username', moderate_profile: 'Moderated profile', delete_user: 'Deleted account', export_subscribers: 'Downloaded subscribers', send_newsletter: 'Sent newsletter' };
     const planName = (plan, interval) => plan === 'pro' ? `Pro${interval === 'year' ? ' yearly' : interval === 'month' ? ' monthly' : ''}` : 'Free';
     function auditDetail(e) {
       const d = e.detail || {};
@@ -11639,6 +12662,7 @@
       if (e.action === 'edit_portfolio' && d.trades_after != null) parts.push(`${fmtCount(d.trades_before)} → ${fmtCount(d.trades_after)} trades`);
       if (e.action === 'delete_user' && d.subscription_canceled) parts.push('subscription canceled');
       if (e.action === 'export_subscribers' && d.count != null) parts.push(`${fmtCount(d.count)} emails`);
+      if (e.action === 'send_newsletter') parts.push(`“${d.subject || ''}” to ${fmtCount(d.recipients || 0)} subscribers`);
       if (d.note) parts.push(`“${d.note}”`);
       return parts.join(' · ');
     }
@@ -11674,7 +12698,7 @@
       const list = studioAudit.list || [];
       const who = (e) => e.admin_id === studioAudit.me ? '<span class="font-semibold text-slate-800 dark:text-slate-100">You</span>' : escapeHtml(e.admin_email || 'Removed admin');
       const target = (e) => {
-        if (e.action === 'export_subscribers') return '<span class="fx-muted">Newsletter list</span>';
+        if (e.action === 'export_subscribers' || e.action === 'send_newsletter') return '<span class="fx-muted">Newsletter list</span>';
         const email = escapeHtml(e.target_email || '—');
         return e.target_user_id && e.action !== 'delete_user' ? `<button type="button" data-open-user="${escapeHtml(e.target_user_id)}" class="text-left hover:text-emerald-600 dark:hover:text-emerald-400 underline decoration-dotted underline-offset-2 truncate max-w-[220px]">${email}</button>` : `<span class="truncate max-w-[220px]">${email}</span>`;
       };

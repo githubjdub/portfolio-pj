@@ -24,7 +24,7 @@ import { json, CORS_HEADERS, signedInUser, db, stripeClient, Stripe } from '../_
 
 const PAGE_SIZE = 25;
 const AUDIT_PAGE_SIZE = 50;
-const AUDIT_KINDS = new Set(['view_account', 'edit_portfolio', 'set_plan', 'set_username', 'moderate_profile', 'delete_user', 'export_subscribers']);
+const AUDIT_KINDS = new Set(['view_account', 'edit_portfolio', 'set_plan', 'set_username', 'moderate_profile', 'delete_user', 'export_subscribers', 'send_newsletter']);
 const VIEW_LOG_GAP_MS = 30 * 60 * 1000; // log repeat views of the same account at most every 30 minutes
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ACTIVE_SUBSCRIPTION = new Set(['active', 'trialing', 'past_due', 'unpaid', 'incomplete']);
