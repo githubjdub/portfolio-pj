@@ -269,6 +269,26 @@
     /* Custom subtle scrollbar for horizontal tabs */
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    /* ---- Trade markers (Performance + Markets charts) ---- */
+    .tmk { cursor: pointer; outline: none; }
+    .tmk .tmk-body { transform-box: fill-box; transform-origin: center; transition: transform 160ms cubic-bezier(.2,.8,.2,1); animation: tmk-pop 380ms cubic-bezier(.2,1.4,.4,1) both; animation-delay: var(--tmk-delay, 0ms); }
+    .tmk .tmk-halo { opacity: 0; transition: opacity 160ms ease; pointer-events: none; }
+    .tmk .tmk-guide { opacity: 0; transition: opacity 160ms ease; pointer-events: none; }
+    .tmk:hover .tmk-body, .tmk:focus-visible .tmk-body, .tmk.is-near .tmk-body, .tmk.is-pinned .tmk-body { transform: scale(1.35); }
+    .tmk:hover .tmk-halo, .tmk:focus-visible .tmk-halo, .tmk.is-near .tmk-halo, .tmk.is-pinned .tmk-halo { opacity: 1; }
+    .tmk:hover .tmk-guide, .tmk:focus-visible .tmk-guide, .tmk.is-pinned .tmk-guide { opacity: .55; }
+    .tmk-dim .tmk:not(:hover):not(.is-near):not(.is-pinned) .tmk-body { opacity: .45; }
+    @keyframes tmk-pop { from { transform: scale(0); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) { .tmk .tmk-body { animation: none; transition: none; } }
+    .tmk-card { position: absolute; z-index: 25; min-width: 220px; max-width: 320px; padding: .6rem .7rem; border-radius: .75rem; font-size: 11px; line-height: 1.4;
+      background: rgba(9,14,22,.96); color: #f8fafc; border: 1px solid rgba(51,65,85,.85); box-shadow: 0 14px 30px -8px rgba(0,0,0,.55);
+      backdrop-filter: blur(8px); pointer-events: none; opacity: 0; transform: translateY(4px); transition: opacity 140ms ease, transform 140ms ease; }
+    .tmk-card.is-on { opacity: 1; transform: none; }
+    .tmk-card.is-pinned { pointer-events: auto; }
+    .tmk-card .tmk-row { display: grid; grid-template-columns: auto auto 1fr auto; gap: .5rem; align-items: baseline; padding: .2rem 0; }
+    .tmk-card .tmk-row + .tmk-row { border-top: 1px solid rgba(51,65,85,.6); }
+    .tmk-card button.tmk-sym { font-weight: 700; color: #f8fafc; }
+    .tmk-card.is-pinned button.tmk-sym:hover { color: #34d399; text-decoration: underline; }
     /* Glassmorphic floating chart tooltip */
     .folio-chart-tip {
       pointer-events: none;
@@ -1710,12 +1730,13 @@
         </div>
       </div>
 
-      <!-- Interactive Holdings Selection & Sector Override Table -->
-      <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4 sm:p-5 space-y-3">
+      <!-- Holdings included: one card, shown on Diversification and Performance (moved into whichever tab is open) -->
+      <div id="snap-slot-structure">
+      <div id="holdings-snapshot-card" class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4 sm:p-5 space-y-3 scroll-mt-24">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 class="text-sm font-bold text-slate-900 dark:text-white">Holdings at this snapshot</h3>
-            <p class="text-[11px] text-slate-500 dark:text-slate-400">Uncheck a security or customize its sector to recalculate charts and metrics instantly.</p>
+            <h3 class="text-sm font-bold text-slate-900 dark:text-white">Holdings included <span id="snap-count" class="ml-1 text-[11px] font-mono font-semibold text-slate-400"></span></h3>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">Uncheck a holding to see your portfolio without it. The performance chart, diversification charts and every number update instantly, on both tabs. You can also change a holding's sector here.</p>
           </div>
           <button id="btn-struct-select-all" type="button" class="text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">Select all</button>
         </div>
@@ -1738,6 +1759,7 @@
             <tbody id="struct-table-body" class="divide-y divide-slate-100 dark:divide-slate-800/80"></tbody>
           </table>
         </div>
+      </div>
       </div>
 
       <!-- Target Allocation & Rebalance Order Planner -->
@@ -1926,6 +1948,7 @@
               Show transactions
             </label>
             <button type="button" onclick="window.switchTab('transactions')" class="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-emerald-700 dark:text-emerald-400 font-semibold hover:bg-emerald-500/10">View transactions</button>
+            <button id="perf-incl-chip" type="button" onclick="document.getElementById('holdings-snapshot-card').scrollIntoView({ behavior: 'smooth', block: 'start' })" class="hidden px-2.5 py-1 rounded-lg border border-amber-300/70 dark:border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 font-semibold hover:bg-amber-500/20"></button>
           </div>
           <div class="flex items-center gap-4 text-[11px] text-slate-400">
             <span class="inline-flex items-center gap-1.5"><span class="w-3 h-0.5 bg-emerald-400 inline-block"></span>Your portfolio</span>
@@ -1981,6 +2004,7 @@
           </div>
         </div>
       </div>
+      <div id="snap-slot-performance"></div>
     </section>
 
     <!-- =========================================================================
@@ -4558,7 +4582,131 @@
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
 
-    function attachD3Crosshair({ container, g, width, height, xScale, data, getX, renderTipHtml, lineStroke = '#64748b' }) {
+    // Buy/sell markers shared by the Performance, Markets and stock-detail charts. Trades that land within a few
+    // pixels of each other share one column: one ▲ for the buys and one ▼ for the sells, with a count badge when
+    // a marker holds more than one trade. Hover or focus opens a card listing every trade in the column; a click
+    // (or Enter) pins it so the tickers in it can be clicked.
+    // items: [{ t, x, yBuy, ySell }] in g's coordinates; offset is g's position inside host.
+    function drawTradeMarkers({ host, g, offset, items, height, dark, nowPrice, onTicker, extra }) {
+      const ink = { up: dark ? '#10b981' : '#059669', down: dark ? '#f43f5e' : '#e11d48', surface: dark ? '#0f1621' : '#ffffff' };
+      const day = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+      const money = (v) => `$${Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      const isBuy = (t) => t.action !== 'Sell';
+      const cols = [];
+      [...items].sort((a, b) => a.x - b.x).forEach(it => {
+        const c = cols[cols.length - 1];
+        if (c && it.x - c.x0 < 12) c.items.push(it); else cols.push({ x0: it.x, items: [it] });
+      });
+      cols.forEach(c => { c.x = d3.mean(c.items, it => it.x); });
+      const layer = g.append('g').attr('class', 'tmk-layer');
+      const card = d3.select(host).append('div').attr('class', 'tmk-card');
+      const marks = [];
+      let pinned = null;
+
+      const cardHtml = (col) => {
+        const trades = col.items.map(it => it.t).sort((a, b) => a.date.localeCompare(b.date) || (isBuy(a) ? -1 : 1));
+        const d0 = trades[0].date, d1 = trades[trades.length - 1].date;
+        const sum = (f) => trades.filter(f).reduce((s, t) => s + Number(t.shares) * Number(t.price), 0);
+        const nb = trades.filter(isBuy).length, ns = trades.length - nb;
+        const rows = trades.slice(0, 6).map(t => {
+          const b = isBuy(t), px = Number(t.price), now = nowPrice ? nowPrice(t.ticker) : 0;
+          const ch = now > 0 && px > 0 ? now / px - 1 : null;
+          // A rise after a buy is good; a rise after a sale is money left on the table.
+          const good = ch == null ? null : b ? ch >= 0 : ch <= 0;
+          return `<div class="tmk-row">
+            <span style="color:${b ? ink.up : ink.down}">${b ? '▲' : '▼'}</span>
+            <button type="button" class="tmk-sym font-mono" data-tmk-sym="${escapeHtml(t.ticker)}">${escapeHtml(t.ticker)}</button>
+            <span class="text-slate-300">${b ? 'Bought' : 'Sold'} ${fmtNum(Number(t.shares))} × ${money(px)}${d0 !== d1 ? ` <span class="text-slate-500">· ${day(t.date).replace(/, \d{4}$/, '')}</span>` : ''}
+              ${ch == null ? '' : `<br><span class="text-[10px]" style="color:${good ? '#34d399' : '#fb7185'}">Now ${money(now)} · ${ch >= 0 ? '+' : ''}${(ch * 100).toFixed(1)}% since you ${b ? 'bought' : 'sold'}</span>`}</span>
+            <span class="font-mono text-right">${money(Number(t.shares) * px)}</span>
+          </div>`;
+        }).join('');
+        const more = trades.length > 6 ? `<div class="text-slate-400 pt-1">+${trades.length - 6} more</div>` : '';
+        return `<div class="flex items-baseline justify-between gap-3 pb-1.5 mb-1 border-b border-slate-700/70">
+            <span class="font-semibold">${d0 === d1 ? day(d0) : `${day(d0)} – ${day(d1)}`}</span>
+            <span class="text-[10px] text-slate-400">${[nb ? `${nb} buy${nb === 1 ? '' : 's'}` : '', ns ? `${ns} sale${ns === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ')}</span>
+          </div>${rows}${more}
+          <div class="pt-1.5 mt-1 border-t border-slate-700/70 text-slate-300 flex flex-wrap gap-x-3">
+            ${nb ? `<span>Bought <b class="font-mono" style="color:${ink.up}">${money(sum(isBuy))}</b></span>` : ''}
+            ${ns ? `<span>Sold <b class="font-mono" style="color:${ink.down}">${money(sum(t => !isBuy(t)))}</b></span>` : ''}
+          </div>${extra ? extra(col) : ''}
+          <div class="text-[10px] text-slate-500 pt-1">${pinned ? 'Click a ticker to open it · click outside to close' : 'Click to pin'}</div>`;
+      };
+      const place = (m) => {
+        const el = card.node(), w = el.offsetWidth, h = el.offsetHeight;
+        const px = offset.l + m.cx, py = offset.t + m.cy;
+        let left = px + 18;
+        if (left + w > host.clientWidth - 4) left = px - 18 - w;
+        card.style('left', `${Math.max(4, left)}px`).style('top', `${Math.max(4, Math.min(host.clientHeight - h - 4, py - 24))}px`);
+      };
+      const show = (m) => { card.html(cardHtml(m.col)).classed('is-on', true); place(m); };
+      const hide = () => { if (!pinned) card.classed('is-on', false); };
+      const unpin = () => { if (!pinned) return; pinned.node.classList.remove('is-pinned'); pinned = null; card.classed('is-pinned', false).classed('is-on', false); };
+      const togglePin = (m) => {
+        const was = pinned === m;
+        unpin();
+        if (was) return;
+        pinned = m; m.node.classList.add('is-pinned'); card.classed('is-pinned', true); show(m);
+      };
+      card.on('click', (e) => { const b = e.target.closest('[data-tmk-sym]'); if (b && onTicker) { onTicker(b.dataset.tmkSym); unpin(); } e.stopPropagation(); });
+      host.__tmkUnpin = unpin;
+      // A click anywhere else closes a pinned card. Registered on first use.
+      if (!drawTradeMarkers.listening) {
+        drawTradeMarkers.listening = true;
+        document.addEventListener('click', (e) => {
+          if (e.target.closest && e.target.closest('.tmk, .tmk-card')) return;
+          document.querySelectorAll('.tmk-card.is-pinned').forEach(c => c.parentNode?.__tmkUnpin?.());
+        });
+      }
+
+      cols.forEach((col, ci) => {
+        [true, false].forEach(buySide => {
+          const side = col.items.filter(it => isBuy(it.t) === buySide);
+          if (!side.length) return;
+          const n = side.length, color = buySide ? ink.up : ink.down;
+          const cy = Math.max(8, Math.min(height - 8, buySide ? d3.max(side, it => it.yBuy) : d3.min(side, it => it.ySell)));
+          const syms = [...new Set(side.map(it => it.t.ticker))];
+          const label = `${buySide ? 'Bought' : 'Sold'} ${syms.slice(0, 3).join(', ')}${syms.length > 3 ? ` and ${syms.length - 3} more` : ''} on ${day(side[0].t.date)}${n > 1 ? `, ${n} trades` : ''}`;
+          const mk = layer.append('g').attr('class', 'tmk').attr('tabindex', 0).attr('role', 'button').attr('aria-label', label)
+            .attr('transform', `translate(${col.x},${cy})`).style('--tmk-delay', `${Math.min(500, ci * 22)}ms`);
+          mk.append('line').attr('class', 'tmk-guide').attr('y1', buySide ? 9 : -9).attr('y2', buySide ? height - cy : -cy)
+            .attr('stroke', color).attr('stroke-dasharray', '2,3');
+          mk.append('circle').attr('class', 'tmk-halo').attr('r', n > 1 ? 15 : 13).attr('fill', color).attr('fill-opacity', 0.16);
+          const body = mk.append('g').attr('class', 'tmk-body');
+          const sz = n > 1 ? 7.5 : 6;
+          body.append('path').attr('d', buySide ? `M0,${-sz}L${sz},${sz * 0.8}L${-sz},${sz * 0.8}Z` : `M0,${sz}L${sz},${-sz * 0.8}L${-sz},${-sz * 0.8}Z`)
+            .attr('fill', color).attr('stroke', ink.surface).attr('stroke-width', 1.6).attr('stroke-linejoin', 'round');
+          if (n > 1) {
+            const by = buySide ? -8 : 8;
+            body.append('circle').attr('cx', 9).attr('cy', by).attr('r', 6.5).attr('fill', ink.surface).attr('stroke', color).attr('stroke-width', 1.3);
+            body.append('text').attr('x', 9).attr('y', by + 3).attr('text-anchor', 'middle').attr('font-size', 8.5).attr('font-weight', 700)
+              .attr('font-family', 'JetBrains Mono, monospace').attr('fill', color).text(n > 9 ? '9+' : n);
+          }
+          mk.append('circle').attr('r', 14).attr('fill', 'transparent');
+          const m = { node: mk.node(), col, cx: col.x, cy };
+          marks.push(m);
+          mk.on('pointerdown', (e) => e.stopPropagation())
+            .on('mouseenter focus', () => { if (!pinned) show(m); })
+            .on('mouseleave blur', hide)
+            .on('click', (e) => { e.stopPropagation(); togglePin(m); })
+            .on('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); togglePin(m); } if (e.key === 'Escape') unpin(); });
+        });
+      });
+
+      return {
+        // Highlight the markers in the column under the cursor and return its trades.
+        near(px) {
+          let hit = null;
+          marks.forEach(m => { const on = px != null && Math.abs(m.cx - px) <= 7; m.node.classList.toggle('is-near', on); if (on) hit = m.col; });
+          layer.classed('tmk-dim', Boolean(hit));
+          return hit ? hit.items.map(it => it.t) : [];
+        }
+      };
+    }
+    // One-line summary of trades for chart readouts and crosshair tips.
+    const tradeLine = (trades) => trades.map(t => `${t.action !== 'Sell' ? '▲ Bought' : '▼ Sold'} ${fmtNum(Number(t.shares))} ${t.ticker}`).join(' · ');
+
+    function attachD3Crosshair({ container, g, width, height, xScale, data, getX, renderTipHtml, lineStroke = '#64748b', onLeave }) {
       const tip = d3.select(container).append('div').attr('class', 'folio-chart-tip opacity-0');
       const vLine = g.append('line').attr('y1', 0).attr('y2', height)
         .attr('stroke', lineStroke).attr('stroke-dasharray', '3,3').style('opacity', 0);
@@ -4590,6 +4738,7 @@
         .on('mouseleave', () => {
           vLine.style('opacity', 0);
           tip.style('opacity', 0);
+          if (onLeave) onLeave();
         });
     }
 
@@ -6481,7 +6630,19 @@
         onSelect: (i) => window.selectStructureQuarter(i)
       });
 
-      // Holdings selection table
+      renderSnapshotTable(pData);
+      renderRebalancer(pData);
+    }
+
+    // Holdings included (shared by Diversification and Performance)
+    function renderSnapshotTable(pData) {
+      const card = document.getElementById('holdings-snapshot-card');
+      const slot = document.getElementById(state.activeTab === 'performance' ? 'snap-slot-performance' : 'snap-slot-structure');
+      if (card && slot && card.parentNode !== slot) slot.appendChild(card);
+      const total = pData.openHoldings.length, on = pData.openHoldings.filter(h => state.selectedTickers.has(h.ticker)).length;
+      document.getElementById('snap-count').textContent = total ? `${on} of ${total}` : '';
+      const chip = document.getElementById('perf-incl-chip');
+      if (chip) { chip.classList.toggle('hidden', on >= total); chip.textContent = `Showing ${on} of ${total} holdings`; }
       const q = state.searchStructure.toLowerCase().trim();
       const rows = pData.openHoldings.filter(h =>
         !q || h.ticker.toLowerCase().includes(q) || h.name.toLowerCase().includes(q) || h.sector.toLowerCase().includes(q)
@@ -6524,8 +6685,6 @@
           </tr>
         `;
       }).join('');
-
-      renderRebalancer(pData);
     }
 
     // --- TAB 4: PERFORMANCE HISTORY + RETURN ATTRIBUTION ---
@@ -6712,6 +6871,7 @@
         ? `Time-weighted return from your ledger and daily closes. Trades take effect at the close on the trade date.${missing.length ? ` Excludes ${missing.join(', ')}: no price history.` : ''}`
         : '';
       renderAttribution(pData);
+      renderSnapshotTable(pData);
       if (!real) {
         const started = viewTransactions().some(t => t.date && t.date < shiftDate(TODAY_STR, { days: -4 }));
         document.getElementById('chart-perf-line').innerHTML = `<div class="h-full flex items-center justify-center text-center px-6 text-xs fx-muted">${pending ? 'Loading price history…' : started ? 'Price history is unavailable right now, so there is no chart to show.' : 'Your chart appears after a couple of trading days. To see it now, add the dates you bought on the Transactions page.'}</div>`;
@@ -6793,35 +6953,39 @@
       const pLine = d3.line().x(d => x(d.date)).y(d => y(d.portRel)).curve(d3.curveMonotoneX);
       g.append('path').datum(data).attr('fill', 'none').attr('stroke', portColor).attr('stroke-width', 2.2).attr('d', pLine);
 
+      let markers = null;
       attachD3Crosshair({
         container, g, width: innerW, height: innerH, xScale: x, data, getX: d => d.date,
-        renderTipHtml: (pt) =>
-          `<div class="text-slate-400 font-mono">${pt.date.toISOString().slice(0, 10)}</div>` +
-          `<div class="font-mono text-emerald-400">Folio: ${pt.portRel >= 0 ? '+' : ''}${pt.portRel.toFixed(2)}%</div>` +
-          `<div class="font-mono text-sky-400">${escapeHtml(bmName)}: ${pt.spRel >= 0 ? '+' : ''}${pt.spRel.toFixed(2)}%</div>`
+        onLeave: () => markers?.near(null),
+        renderTipHtml: (pt) => {
+          const here = markers ? markers.near(x(pt.date)) : [];
+          return `<div class="text-slate-400 font-mono">${pt.date.toISOString().slice(0, 10)}</div>` +
+            `<div class="font-mono text-emerald-400">Folio: ${pt.portRel >= 0 ? '+' : ''}${pt.portRel.toFixed(2)}%</div>` +
+            `<div class="font-mono text-sky-400">${escapeHtml(bmName)}: ${pt.spRel >= 0 ? '+' : ''}${pt.spRel.toFixed(2)}%</div>` +
+            (here.length ? `<div class="mt-1 pt-1 border-t border-slate-700/70 text-slate-200">${escapeHtml(tradeLine(here.slice(0, 3)))}${here.length > 3 ? ` +${here.length - 3} more` : ''}</div>` : '');
+        }
       });
 
-      // Buy/Sell markers (on top of crosshair rect so titles still hover)
+      // Buy/sell markers for the holdings included above, grouped by column (on top of the crosshair rect).
       if (document.getElementById('perf-show-tx').checked) {
         const bisect = d3.bisector(d => d.date).left;
+        const items = [];
         viewTransactions().forEach(tx => {
-          if (!tx.date || tx.dateUnknown) return;
+          if (!tx.date || tx.dateUnknown || !state.selectedTickers.has((tx.ticker || '').toUpperCase().trim())) return;
           const dt = new Date(tx.date + 'T12:00:00Z');
           if (dt < data[0].date || dt > last.date) return;
-          const idx = Math.min(data.length - 1, bisect(data, dt));
-          const pt = data[idx];
-          const cx = x(pt.date);
+          const pt = data[Math.min(data.length - 1, bisect(data, dt))];
           const cy = y(pt.portRel);
-          const isBuy = tx.action === 'Buy';
-          g.append('path')
-            .attr('d', isBuy ? 'M0,-6 L5.5,4.5 L-5.5,4.5 Z' : 'M0,6 L5.5,-4.5 L-5.5,-4.5 Z')
-            .attr('transform', `translate(${cx},${cy})`)
-            .attr('fill', isBuy ? '#10b981' : '#f43f5e')
-            .attr('stroke', isDark ? '#0f1621' : '#ffffff')
-            .attr('stroke-width', 1.2)
-            .attr('class', 'cursor-pointer')
-            .on('click', () => window.openStockModal(tx.ticker))
-            .append('title').text(`${tx.date} · ${tx.action} ${tx.shares} ${tx.ticker} @ ${fmtUSD(tx.price)}`);
+          items.push({ t: { ...tx, ticker: (tx.ticker || '').toUpperCase().trim() }, x: x(pt.date), yBuy: cy + 13, ySell: cy - 13, pt });
+        });
+        markers = drawTradeMarkers({
+          host: container, g, offset: { l: margin.left, t: margin.top }, items, height: innerH, dark: isDark,
+          nowPrice: (sym) => { const m = getMeta(sym); return m && m.price > 0 ? m.price : 0; },
+          onTicker: (sym) => window.openStockModal(sym),
+          extra: (col) => {
+            const pt = col.items[0].pt;
+            return `<div class="text-[10px] text-slate-400 pt-1">Chart on that day: you ${pt.portRel >= 0 ? '+' : ''}${pt.portRel.toFixed(1)}% · ${escapeHtml(bmName)} ${pt.spRel >= 0 ? '+' : ''}${pt.spRel.toFixed(1)}%</div>`;
+          }
         });
       }
 
@@ -9703,13 +9867,14 @@
             .filter(t => (t.ticker || '').toUpperCase() === sym && t.date)
             .map(t => ({ ...t, dt: new Date(t.date + 'T12:00:00Z') }))
             .filter(t => t.dt >= domStart && t.dt <= domEnd);
-          txMatches.forEach(t => {
-            const cx = x(t.dt);
-            const cy = y(Math.min(maxPx, Math.max(minPx, Number(t.price) || meta.price)));
-            g.append('circle').attr('cx', cx).attr('cy', cy).attr('r', 4.5)
-              .attr('fill', t.action === 'Buy' ? '#10b981' : '#f43f5e')
-              .attr('stroke', '#ffffff').attr('stroke-width', 1.3)
-              .append('title').text(`${t.date}: ${t.action} ${t.shares} sh @ ${fmtUSD(t.price)}`);
+          // Anchored at the trade price, so each marker sits where you actually bought or sold.
+          drawTradeMarkers({
+            host: chartEl, g, offset: { l: m.left, t: m.top }, height: ih, dark: isDark,
+            items: txMatches.map(t => {
+              const cy = y(Math.min(maxPx, Math.max(minPx, Number(t.price) || meta.price)));
+              return { t: { ...t, ticker: sym }, x: x(t.dt), yBuy: cy + 9, ySell: cy - 9 };
+            }),
+            nowPrice: () => pts[pts.length - 1].close
           });
         }
 
@@ -10537,13 +10702,22 @@
       }
 
       // Trades and dividends, on the price pane only
+      let markers = null;
+      const tradesAt = {};
       if (!comparing) {
         const at = (date) => { const i = view.findIndex(b => b.date >= date); return date < view[0].date ? -1 : i; };
-        if (ov.trades) state.transactions.filter(t => (t.ticker || '').toUpperCase() === RS.sym && t.date).forEach(t => {
-          const i = at(t.date); if (i < 0) return;
-          const buy = t.action !== 'Sell', py = buy ? y(view[i].low) + 11 : y(view[i].high) - 11;
-          g.append('path').attr('d', buy ? 'M0,-6L6,5L-6,5Z' : 'M0,6L6,-5L-6,-5Z').attr('transform', `translate(${x(i)},${Math.min(H - 6, Math.max(6, py))})`).attr('fill', buy ? ink.up : ink.down).attr('stroke', ink.surface).attr('stroke-width', 2).append('title').text(`${t.action} ${t.shares} at ${fmtUSD(Number(t.price))}, ${t.date}`);
-        });
+        if (ov.trades) {
+          const items = [];
+          state.transactions.filter(t => (t.ticker || '').toUpperCase() === RS.sym && t.date).forEach(t => {
+            const i = at(t.date); if (i < 0) return;
+            items.push({ t: { ...t, ticker: RS.sym }, x: x(i), yBuy: y(view[i].low) + 13, ySell: y(view[i].high) - 13, i });
+            (tradesAt[i] = tradesAt[i] || []).push(t);
+          });
+          markers = drawTradeMarkers({
+            host, g, offset: { l: M.l, t: M.t }, items, height: H, dark,
+            nowPrice: () => view[n - 1].close
+          });
+        }
         if (ov.divs) RS.divs.forEach(d => { const i = at(d.date); if (i < 0) return; g.append('text').attr('x', x(i)).attr('y', H - 4).attr('text-anchor', 'middle').attr('font-size', 10).attr('font-weight', 700).attr('fill', ink.text).text('D').append('title').text(`Dividend ${fmtUSD(d.amount)}, ${d.date}`); });
       }
 
@@ -10558,9 +10732,9 @@
         const b = view[i], prev = i ? view[i - 1].close : null;
         rsEl('readout').textContent = comparing
           ? `${b.date}   ${lines.map(l => `${l.s} ${l.vals[i] == null ? '—' : `${l.vals[i] >= 0 ? '+' : ''}${l.vals[i].toFixed(2)}%`}`).join('   ')}`
-          : `${b.date}   O ${b.open.toFixed(2)}   H ${b.high.toFixed(2)}   L ${b.low.toFixed(2)}   C ${b.close.toFixed(2)}   ${prev ? pctText(b.close / prev - 1) : ''}   ${overlays.map(o => `${o[0]} ${o[2][i]?.toFixed(2) ?? '—'}`).join('   ')}   ${paneText(i)}`;
+          : `${b.date}   O ${b.open.toFixed(2)}   H ${b.high.toFixed(2)}   L ${b.low.toFixed(2)}   C ${b.close.toFixed(2)}   ${prev ? pctText(b.close / prev - 1) : ''}   ${overlays.map(o => `${o[0]} ${o[2][i]?.toFixed(2) ?? '—'}`).join('   ')}   ${paneText(i)}${tradesAt[i] ? `   ${tradeLine(tradesAt[i].map(t => ({ ...t, ticker: 'sh' })))}` : ''}`;
       };
-      const moveTo = (i) => { RS.cursor = i; cur.attr('x1', x(i)).attr('x2', x(i)).attr('opacity', 1); read(i); };
+      const moveTo = (i) => { RS.cursor = i; cur.attr('x1', x(i)).attr('x2', x(i)).attr('opacity', 1); read(i); markers?.near(x(i)); };
       const measure = (a, b) => {
         const [i, j] = a < b ? [a, b] : [b, a], A = view[i], B = view[j], d = B.close - A.close;
         sel.attr('x', x(i)).attr('width', Math.max(1, x(j) - x(i))).attr('opacity', .16);
@@ -10572,7 +10746,7 @@
       svg.on('pointerdown', (e) => { dragFrom = idxAt(e); sel.attr('opacity', 0); if (e.pointerType === 'mouse') svg.node().setPointerCapture(e.pointerId); })
         .on('pointermove', (e) => { const i = idxAt(e); moveTo(i); if (dragFrom != null && i !== dragFrom) measure(dragFrom, i); })
         .on('pointerup pointercancel', () => { dragFrom = null; })
-        .on('pointerleave', () => { if (dragFrom == null) { cur.attr('opacity', 0); if (sel.attr('opacity') === '0') read(n - 1); } });
+        .on('pointerleave', () => { markers?.near(null); if (dragFrom == null) { cur.attr('opacity', 0); if (sel.attr('opacity') === '0') read(n - 1); } });
       RS.view = { n, moveTo, rows: view };
       read(n - 1);
       drawRsTable();
