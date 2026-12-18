@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "start": "node server/index.mjs",
-    "test": "node tests/test-market-data.mjs"
+    "test": "node tests/test-market-data.mjs",
+    "build:sql": "node scripts/build-setup-sql.mjs"
   },
   "engines": {
     "node": ">=20.0.0"

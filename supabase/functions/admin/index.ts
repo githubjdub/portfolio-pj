@@ -15,6 +15,8 @@
 //   subscribers     {}
 //   audit           { page?: number, admin?: 'all' | 'me' | <admin id>, kind?: string, q?: string }
 //   set_username    { userId, username }   (free for admins; for support or a name that breaks the rules)
+//   moderate        { userId, clear: ('display_name' | 'bio')[], makePrivate?: boolean, note?: string }
+//   flagged         {}   profiles whose username, display name or bio fail the current word checks
 //
 // `note` is a short message the user sees in their Alerts alongside the change.
 
@@ -22,7 +24,7 @@ import { json, CORS_HEADERS, signedInUser, db, stripeClient, Stripe } from '../_
 
 const PAGE_SIZE = 25;
 const AUDIT_PAGE_SIZE = 50;
-const AUDIT_KINDS = new Set(['view_account', 'edit_portfolio', 'set_plan', 'set_username', 'delete_user', 'export_subscribers']);
+const AUDIT_KINDS = new Set(['view_account', 'edit_portfolio', 'set_plan', 'set_username', 'moderate_profile', 'delete_user', 'export_subscribers']);
 const VIEW_LOG_GAP_MS = 30 * 60 * 1000; // log repeat views of the same account at most every 30 minutes
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ACTIVE_SUBSCRIPTION = new Set(['active', 'trialing', 'past_due', 'unpaid', 'incomplete']);
@@ -97,7 +99,7 @@ Deno.serve(async (req: Request) => {
     const body = await req.json().catch(() => ({})) as Json;
     const action = String(body.action || '');
     const userId = String(body.userId || '');
-    if (['get', 'save_portfolio', 'set_plan', 'set_username', 'delete_user'].includes(action) && !UUID.test(userId)) return json({ error: 'Pick a user first.' }, 400);
+    if (['get', 'save_portfolio', 'set_plan', 'set_username', 'moderate', 'delete_user'].includes(action) && !UUID.test(userId)) return json({ error: 'Pick a user first.' }, 400);
 
     if (action === 'list') {
       const q = String(body.q || '').trim().replace(/^@/, '').replace(/[%*,()]/g, '').slice(0, 80);
@@ -179,6 +181,30 @@ Deno.serve(async (req: Request) => {
       }
       await logAction(me, profile, 'set_username', { from: profile.username ?? null, to: wanted, ...noteFrom(body) });
       return json({ ok: true });
+    }
+
+    if (action === 'moderate') {
+      const clear = (Array.isArray(body.clear) ? body.clear : []).filter((f): f is 'display_name' | 'bio' => f === 'display_name' || f === 'bio');
+      const makePrivate = body.makePrivate === true;
+      if (!clear.length && !makePrivate) return json({ error: 'Pick something to change.' }, 400);
+      const [profile] = await rows(`profiles?id=eq.${userId}&select=id,email`);
+      if (!profile) return json({ error: 'That account no longer exists.' }, 404);
+      const patch: Json = {};
+      for (const f of clear) patch[f] = null;
+      if (makePrivate) patch.is_public = false;
+      await rows(`profiles?id=eq.${userId}`, { method: 'PATCH', body: JSON.stringify(patch) });
+      await logAction(me, profile, 'moderate_profile', { cleared: clear, made_private: makePrivate, ...noteFrom(body) });
+      return json({ ok: true });
+    }
+
+    if (action === 'flagged') {
+      const res = await db('rpc/flagged_profiles', { method: 'POST', body: '{}' });
+      if (!res.ok) {
+        const text = await res.text();
+        if (res.status === 404 || text.includes('PGRST202')) return json({ error: 'Run the name safety migration in Supabase first.' }, 409);
+        throw new Error(`flagged: ${res.status} ${text}`);
+      }
+      return json({ users: await res.json() });
     }
 
     if (action === 'delete_user') {

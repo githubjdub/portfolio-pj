@@ -23,6 +23,7 @@ const USERNAME_CHANGE_CENTS = 1000;
 const USERNAME_ERRORS: Record<string, string> = {
   invalid: 'Use 3-20 lowercase letters, numbers or underscores.',
   reserved: 'That username is reserved.',
+  inappropriate: "That username isn't allowed. Pick another.",
   taken: 'That username is taken.',
 };
 

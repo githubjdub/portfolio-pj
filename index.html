@@ -3072,6 +3072,7 @@
           </div>
           <div class="flex items-center gap-2 text-xs">
             <span id="studio-subscribers" class="fx-muted"></span>
+            <button id="btn-studio-flagged" type="button" class="fx-chip">Names to review</button>
             <button id="btn-studio-export" type="button" class="fx-chip">Download subscribers</button>
           </div>
         </div>
@@ -3105,6 +3106,7 @@
               <option value="edit_portfolio">Edited portfolio</option>
               <option value="set_plan">Changed plan</option>
               <option value="set_username">Changed username</option>
+              <option value="moderate_profile">Moderated profile</option>
               <option value="delete_user">Deleted account</option>
               <option value="export_subscribers">Downloaded subscribers</option>
             </select>
@@ -4949,6 +4951,10 @@
         const note = d.note ? ` Note from the team: “${d.note}”` : '';
         if (a.action === 'set_plan') {
           alerts.push({ id: `team-${a.id}`, tone: 'sky', title: `The Folio team changed your plan to ${d.to === 'pro' ? 'Pro' : 'Free'}`, desc: `${when}.${note}`, actionTab: 'membership' });
+        } else if (a.action === 'moderate_profile') {
+          const what = [...(d.cleared || []).map(f => f === 'bio' ? 'bio' : 'display name')];
+          const title = what.length ? `The Folio team removed your ${what.join(' and ')}` : 'The Folio team made your profile private';
+          alerts.push({ id: `team-${a.id}`, tone: 'amber', title, desc: `${when}. It didn't meet Folio's community rules${what.length && d.made_private ? ', and your profile is now private' : ''}. You can update your profile any time.${note}`, actionTab: 'profile' });
         } else if (a.action === 'set_username') {
           alerts.push({ id: `team-${a.id}`, tone: 'sky', title: `The Folio team changed your username to @${d.to}`, desc: `${when}.${note}`, actionTab: 'profile' });
         } else if (a.action === 'edit_portfolio') {
@@ -9990,14 +9996,16 @@
         if (step) { studioAudit.page = Math.max(0, studioAudit.page + Number(step)); loadStudioAudit(); }
       });
       document.getElementById('btn-studio-export').addEventListener('click', exportSubscribers);
+      document.getElementById('btn-studio-flagged').addEventListener('click', () => { studioUser = null; studioUsers.flagged = true; loadStudioUsers(); });
       document.getElementById('studio-user-search').addEventListener('submit', (e) => {
         e.preventDefault();
-        studioUsers.q = document.getElementById('studio-user-q').value.trim(); studioUsers.page = 0;
+        studioUsers.q = document.getElementById('studio-user-q').value.trim(); studioUsers.page = 0; studioUsers.flagged = false;
         loadStudioUsers();
       });
       document.getElementById('studio-users').addEventListener('click', (e) => {
         const open = e.target.closest('[data-open-user]')?.dataset.openUser;
         if (open) return openStudioUser(open);
+        if (e.target.closest('[data-user-flagged="off"]')) { studioUsers.flagged = false; studioUsers.page = 0; return loadStudioUsers(); }
         const step = e.target.closest('[data-user-page]')?.dataset.userPage;
         if (step) { studioUsers.page = Math.max(0, studioUsers.page + Number(step)); return loadStudioUsers(); }
         if (e.target.closest('[data-user-back]')) {
@@ -10847,7 +10855,7 @@
     // ---- Usernames, display names, bios and public profiles ----
     const USERNAME_RE = /^[a-z0-9_]{3,20}$/;
     const USERNAME_HINT = '3–20 lowercase letters, numbers or underscores.';
-    const USERNAME_MESSAGES = { ok: 'Available', invalid: USERNAME_HINT, reserved: 'That username is reserved.', taken: 'That username is taken.', error: "Couldn't check right now. You can still try." };
+    const USERNAME_MESSAGES = { ok: 'Available', invalid: USERNAME_HINT, reserved: 'That username is reserved.', inappropriate: "That username isn't allowed. Pick another.", taken: 'That username is taken.', error: "Couldn't check right now. You can still try." };
     const NAME_LOCK_DAYS = 30;
 
     // { status: 'ok' | 'invalid' | 'reserved' | 'taken' | 'error', message }
@@ -11374,8 +11382,13 @@
       studioUsers.loading = true; studioUsers.error = '';
       renderStudioUsers();
       try {
-        const out = await adminCall('list', { q: studioUsers.q, page: studioUsers.page });
-        Object.assign(studioUsers, { list: out.users, total: out.total, pageSize: out.pageSize, subscribers: out.subscribers });
+        if (studioUsers.flagged) {
+          const out = await adminCall('flagged');
+          Object.assign(studioUsers, { list: out.users.map(u => ({ ...u, flagged: true })), total: out.users.length, pageSize: Math.max(1, out.users.length), page: 0 });
+        } else {
+          const out = await adminCall('list', { q: studioUsers.q, page: studioUsers.page });
+          Object.assign(studioUsers, { list: out.users, total: out.total, pageSize: out.pageSize, subscribers: out.subscribers });
+        }
       } catch (err) { studioUsers.error = err.message; }
       studioUsers.loading = false;
       renderStudioUsers();
@@ -11395,17 +11408,19 @@
       const list = studioUsers.list || [];
       rowsEl.innerHTML = studioUsers.error ? `<p class="py-6 text-center text-rose-600 dark:text-rose-400">${escapeHtml(studioUsers.error)}</p>`
         : studioUsers.loading && !list.length ? '<p class="py-6 text-center fx-muted">Loading users…</p>'
-        : !list.length ? '<p class="py-6 text-center fx-muted">No accounts match.</p>'
+        : !list.length ? `<p class="py-6 text-center fx-muted">${studioUsers.flagged ? 'No names need review right now.' : 'No accounts match.'}</p>`
         : `<div class="overflow-x-auto"><table class="w-full min-w-[560px]"><thead><tr class="text-left fx-muted text-[11px]"><th scope="col" class="pb-2 font-medium">Account</th><th scope="col" class="pb-2 font-medium">Plan</th><th scope="col" class="pb-2 font-medium">Portfolio</th><th scope="col" class="pb-2 font-medium">Updates</th><th scope="col" class="pb-2 font-medium">Joined</th><th class="pb-2"><span class="sr-only">Open</span></th></tr></thead><tbody>
           ${list.map(u => `<tr class="border-t border-slate-100 dark:border-slate-800/80">
             <td class="py-2 pr-3"><div class="font-medium text-slate-800 dark:text-slate-100 truncate max-w-[240px]">${escapeHtml(u.email || '—')}</div>${u.username || u.display_name ? `<div class="fx-muted truncate max-w-[240px]">${[u.username ? `<span class="font-mono">@${escapeHtml(u.username)}</span>` : '', escapeHtml(u.display_name || '')].filter(Boolean).join(' · ')}</div>` : ''}</td>
-            <td class="py-2 pr-3 whitespace-nowrap">${planChip(u)}${u.is_admin ? ' <span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider bg-sky-500/15 text-sky-700 dark:text-sky-300">Admin</span>' : ''}</td>
+            <td class="py-2 pr-3 whitespace-nowrap">${u.flagged ? '<span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider bg-amber-500/15 text-amber-700 dark:text-amber-300">Review</span>' : planChip(u)}${u.is_admin ? ' <span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider bg-sky-500/15 text-sky-700 dark:text-sky-300">Admin</span>' : ''}</td>
             <td class="py-2 pr-3 fx-muted">${u.has_portfolio ? 'Saved' : '—'}</td>
             <td class="py-2 pr-3 fx-muted">${u.marketing_opt_in ? 'Subscribed' : '—'}</td>
             <td class="py-2 pr-3 fx-muted whitespace-nowrap">${escapeHtml(fmtShortDate(u.created_at))}</td>
             <td class="py-2 text-right"><button type="button" data-open-user="${escapeHtml(u.id)}" class="fx-chip">Open</button></td></tr>`).join('')}</tbody></table></div>`;
       const pages = Math.max(1, Math.ceil(studioUsers.total / studioUsers.pageSize));
-      document.getElementById('studio-user-pager').innerHTML = list.length ? `<span>${fmtCount(studioUsers.total)} account${studioUsers.total === 1 ? '' : 's'}${studioUsers.q ? ` matching “${escapeHtml(studioUsers.q)}”` : ''}</span>
+      document.getElementById('studio-user-pager').innerHTML = studioUsers.flagged
+        ? `<span>${fmtCount(list.length)} account${list.length === 1 ? '' : 's'} with a username, display name or bio that fails the word checks</span><button type="button" data-user-flagged="off" class="fx-chip">Show all accounts</button>`
+        : list.length ? `<span>${fmtCount(studioUsers.total)} account${studioUsers.total === 1 ? '' : 's'}${studioUsers.q ? ` matching “${escapeHtml(studioUsers.q)}”` : ''}</span>
         <span class="flex items-center gap-2"><button type="button" data-user-page="-1" class="fx-chip" ${studioUsers.page ? '' : 'disabled'}>Previous</button><span>Page ${studioUsers.page + 1} of ${pages}</span><button type="button" data-user-page="1" class="fx-chip" ${studioUsers.page + 1 < pages ? '' : 'disabled'}>Next</button></span>` : '';
       // Background refreshes must not redraw the form someone is typing in.
       const typing = document.activeElement?.matches?.('#studio-user-detail input, #studio-user-detail select');
@@ -11476,6 +11491,11 @@
             ${'username_credits' in pr ? fact('Paid username changes', pr.username_credits ? `${pr.username_credits} unused` : 'None unused') : ''}
           </dl>
           ${pr.bio ? `<div><div class="fx-muted">Bio</div><p class="mt-0.5 text-slate-800 dark:text-slate-100 whitespace-pre-line">${escapeHtml(pr.bio)}</p></div>` : ''}
+          ${'is_public' in pr && (pr.display_name || pr.bio || pr.is_public) ? `<div class="flex flex-wrap items-center gap-2"><span class="fx-muted mr-1">Moderate:</span>
+            ${pr.display_name ? `<button type="button" data-user-act="mod-name" class="fx-chip" ${studioUser.busy ? 'disabled' : ''}>Remove display name</button>` : ''}
+            ${pr.bio ? `<button type="button" data-user-act="mod-bio" class="fx-chip" ${studioUser.busy ? 'disabled' : ''}>Remove bio</button>` : ''}
+            ${pr.is_public ? `<button type="button" data-user-act="mod-private" class="fx-chip" ${studioUser.busy ? 'disabled' : ''}>Make profile private</button>` : ''}
+            <span class="fx-muted">They're told in their Alerts, with your message if you write one.</span></div>` : ''}
           <div class="flex flex-wrap items-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
             <label class="space-y-1"><span class="block fx-muted">Plan</span>
               <select id="studio-user-plan" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white">
@@ -11489,7 +11509,7 @@
             <button type="button" data-user-act="username" class="fx-chip !py-2" ${studioUser.busy ? 'disabled' : ''}>Set username</button>` : ''}
             ${pr.subscription_status ? '<span class="fx-muted">Changing the plan here does not change their Stripe billing.</span>' : ''}
           </div>
-          <label class="block space-y-1"><span class="block fx-muted">Message to ${escapeHtml(pr.display_name || 'them')} (optional). Sent with your next plan, username or portfolio change and shown in their Alerts.</span>
+          <label class="block space-y-1"><span class="block fx-muted">Message to ${escapeHtml(pr.display_name || 'them')} (optional). Sent with your next change to their account and shown in their Alerts.</span>
             <input id="studio-user-note" type="text" maxlength="200" value="${escapeHtml(studioUser.note || '')}" placeholder="e.g. Fixed BRK.B as you asked. It shows as BRK-B now." class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" /></label>
         </div>
 
@@ -11555,6 +11575,19 @@
         } catch (err) { done(err.message, 'error'); }
         return;
       }
+      if (act === 'mod-name' || act === 'mod-bio' || act === 'mod-private') {
+        const what = { 'mod-name': 'their display name', 'mod-bio': 'their bio', 'mod-private': 'their profile private' }[act];
+        if (!window.confirm(act === 'mod-private' ? `Make ${u.data.profile.email}'s profile private?` : `Remove ${what} from ${u.data.profile.email}?`)) return;
+        u.busy = true; renderStudioUserDetail();
+        try {
+          await adminCall('moderate', { userId: u.id, clear: act === 'mod-name' ? ['display_name'] : act === 'mod-bio' ? ['bio'] : [], makePrivate: act === 'mod-private', note: u.note || '' });
+          u.note = ''; loadStudioAudit();
+          u.data = await adminCall('get', { userId: u.id });
+          if (studioUsers.flagged) loadStudioUsers();
+          done('Done. They have been told in their Alerts.');
+        } catch (err) { done(err.message, 'error'); }
+        return;
+      }
       if (act === 'username') {
         const username = (document.getElementById('studio-user-username')?.value || '').trim().toLowerCase().replace(/^@/, '');
         if (!USERNAME_RE.test(username)) return done(USERNAME_HINT, 'error');
@@ -11595,12 +11628,13 @@
     }
 
     // ---- Studio: admin log (every admin's actions; read through the admin edge function) ----
-    const AUDIT_LABELS = { view_account: 'Viewed account', edit_portfolio: 'Edited portfolio', set_plan: 'Changed plan', set_username: 'Changed username', delete_user: 'Deleted account', export_subscribers: 'Downloaded subscribers' };
+    const AUDIT_LABELS = { view_account: 'Viewed account', edit_portfolio: 'Edited portfolio', set_plan: 'Changed plan', set_username: 'Changed username', moderate_profile: 'Moderated profile', delete_user: 'Deleted account', export_subscribers: 'Downloaded subscribers' };
     const planName = (plan, interval) => plan === 'pro' ? `Pro${interval === 'year' ? ' yearly' : interval === 'month' ? ' monthly' : ''}` : 'Free';
     function auditDetail(e) {
       const d = e.detail || {};
       const parts = [];
       if (e.action === 'set_plan') parts.push(`${planName(d.from)} → ${planName(d.to, d.interval)}`);
+      if (e.action === 'moderate_profile') parts.push([...(d.cleared || []).map(f => f === 'bio' ? 'removed bio' : 'removed display name'), d.made_private ? 'made private' : ''].filter(Boolean).join(', '));
       if (e.action === 'set_username') parts.push(`${d.from ? `@${d.from}` : 'none'} → @${d.to}`);
       if (e.action === 'edit_portfolio' && d.trades_after != null) parts.push(`${fmtCount(d.trades_before)} → ${fmtCount(d.trades_after)} trades`);
       if (e.action === 'delete_user' && d.subscription_canceled) parts.push('subscription canceled');
