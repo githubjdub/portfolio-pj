@@ -65,6 +65,13 @@ async function fanout(source, ids) {
   if (!ids.length) return 0;
   const alerts = [];
   for (let i = 0; i < ids.length; i += 200) alerts.push(...await db.rpc('ci_fanout', { p_source: source, p_trade_ids: ids.slice(i, i + 200) }));
+  await pushAlerts(alerts);
+  log(`${source}: ${alerts.length} alerts`);
+  return alerts.length;
+}
+
+/** Sends new alerts to the phones of the members they're for. */
+async function pushAlerts(alerts) {
   if (alerts.length && send) {
     const users = [...new Set(alerts.map(a => a.user_id))];
     const subs = await db.select('push_subscriptions', `user_id=in.(${users.join(',')})&select=endpoint,user_id,p256dh,auth,fail_count`);
@@ -79,8 +86,6 @@ async function fanout(source, ids) {
     }
     await db.update('ci_alerts', `id=in.(${alerts.map(a => a.alert_id).join(',')})`, { pushed_at: new Date().toISOString() });
   }
-  log(`${source}: ${alerts.length} alerts`);
-  return alerts.length;
 }
 
 async function runSec() {
@@ -241,7 +246,14 @@ async function runArena() {
   // Hedge funds: their 13F snapshots, rebalanced at quarter-end and again on filing day.
   let cacheOk = true;
   const figi = figiMapper({ apiKey: env.OPENFIGI_API_KEY || '', log });
-  let funds = 0, downloaded = 0, cache13fOk = true;
+  let funds = 0, downloaded = 0, cache13fOk = true, fundAlerts = 0, fundAlertsOk = true;
+  // A followed fund's new 13F becomes an alert only while it's news (not when a fund is first loaded).
+  const alertSince = new Date(Date.parse(`${asOf}T00:00:00Z`) - 14 * 864e5).toISOString().slice(0, 10);
+  const readFull = async (fl) => {
+    const idx = JSON.parse(await secFetch(tf.filingIndexJsonUrl(fl.cik, fl.accession)) || 'null');
+    const name = tf.infoTableName(idx);
+    return name ? tf.parseInfoTable(await secFetch(tf.fileUrl(fl.cik, fl.accession, name))) : [];
+  };
   const sizes = await fundSizes(tf.FUNDS.filter(f => f.crd));
   const stale = new Date(Date.parse(`${asOf}T00:00:00Z`) - 200 * 864e5).toISOString().slice(0, 10);
   for (const f of tf.FUNDS) {
@@ -258,6 +270,7 @@ async function runArena() {
       if (!wanted.length || wanted[0].period < stale) { log(`arena: ${f.name}: no 13F since ${wanted[0]?.period || 'ever'}; skipped`); continue; }
       // Filings never change, so each one's largest positions are kept in arena_13f after the first download.
       const filings = [];
+      const full = new Map(); // every position of the filings downloaded this run, for alerts
       const cached = new Map();
       if (cache13fOk) {
         try { for (const r of await db.select('arena_13f', `select=accession,total,positions,holdings&accession=in.(${wanted.map(x => x.accession).join(',')})`)) cached.set(r.accession, r); }
@@ -266,11 +279,9 @@ async function runArena() {
       for (const fl of wanted) {
         const c = cached.get(fl.accession);
         if (c) { filings.push({ ...fl, holdings: tf.fromCache(c.holdings, +c.total), positions: c.positions }); continue; }
-        const idx = JSON.parse(await secFetch(tf.filingIndexJsonUrl(fl.cik, fl.accession)) || 'null');
-        const name = tf.infoTableName(idx);
-        if (!name) continue;
-        const holdings = tf.parseInfoTable(await secFetch(tf.fileUrl(fl.cik, fl.accession, name)));
+        const holdings = await readFull(fl);
         if (!holdings.length) continue;
+        full.set(fl.accession, holdings);
         const top = tf.toCache(holdings);
         filings.push({ ...fl, holdings: tf.fromCache(top.holdings, top.total), positions: top.positions });
         downloaded++;
@@ -292,6 +303,19 @@ async function runArena() {
         for (const [c, v] of found) known.set(c, v.ticker);
       }
       await load([...new Set(cusips.map(c => known.get(c)).filter(Boolean))]);
+      // Pro followers hear about a new filing: what it bought, sold out of, added to and cut.
+      const [newest, before] = wanted;
+      if (fundAlertsOk && before && full.has(newest.accession) && newest.filed >= alertSince) {
+        try {
+          const prev = full.get(before.accession) || await readFull(before);
+          const texts = prev.length ? tf.fundAlertTexts(f.name, newest.period, tf.diff13F(prev, full.get(newest.accession)), c => known.get(c)) : null;
+          if (texts?.both) {
+            const made = await db.rpc('ci_fanout_fund', { p_fund: key, p_accession: newest.accession, p_texts: texts });
+            await pushAlerts(made.map(a => ({ ...a, url: '/#/alerts' })));
+            fundAlerts += made.length;
+          }
+        } catch (e) { fundAlertsOk = false; log(`::warning::arena: fund alerts skipped (${e.message.slice(0, 120)}). Run the latest database update.`); }
+      }
       const book = filings.map(x => ({ period: x.period, filed: x.filed, ...weightsFrom(x.holdings, c => known.get(c), t => !!prices.get(t)), positions: x.positions })).filter(x => x.weights.size);
       const est = fundEstimate(book, prices, cal);
       const latest = book[0];
@@ -302,7 +326,7 @@ async function runArena() {
       if (Object.keys(est).length) funds++;
     } catch (e) { log(`arena: ${f.name}: ${e.message}`); }
   }
-  log(`arena: ${funds} funds estimated (${downloaded} new 13F filings downloaded)`);
+  log(`arena: ${funds} funds estimated (${downloaded} new 13F filings downloaded, ${fundAlerts} fund alerts)`);
   for (let i = 0; i < rows.length; i += 500) await db.upsert('arena_perf', rows.slice(i, i + 500), 'kind,key,period');
   await db.remove('arena_perf', `updated_at=lt.${encodeURIComponent(new Date(Date.now() - 7 * 864e5).toISOString())}`);
   await setState('arena', { last_ok: now, last_error: null, rows_added: rows.length });

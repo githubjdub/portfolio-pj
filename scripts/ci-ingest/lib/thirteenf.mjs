@@ -48,8 +48,9 @@ export function parseInfoTable(xml) {
     const value = Number(decode(tag(row, 'value')).replace(/,/g, ''));
     const type = decode(tag(row, 'sshPrnamtType'));
     if (!/^[0-9A-Z]{9}$/.test(cusip) || !(value > 0) || (type && type !== 'SH')) continue;
-    const cur = by.get(cusip) || { cusip, name: decode(tag(row, 'nameOfIssuer')), value: 0 };
+    const cur = by.get(cusip) || { cusip, name: decode(tag(row, 'nameOfIssuer')), value: 0, shares: 0 };
     cur.value += value;
+    cur.shares += Number(decode(tag(row, 'sshPrnamt')).replace(/,/g, '')) || 0;
     by.set(cusip, cur);
   }
   return [...by.values()].sort((a, b) => b.value - a.value);
@@ -63,4 +64,54 @@ export function toCache(holdings, max = 60) {
 export function fromCache(top, total) {
   const rest = total - top.reduce((s, h) => s + h.value, 0);
   return rest > 0 ? [...top, { cusip: 'REST', name: 'Other positions', value: rest }] : [...top];
+}
+
+/**
+ * What changed between two full 13F filings, by share count so price moves don't count as trades.
+ * New and sold-out positions, plus holdings whose share count rose or fell by a quarter or more.
+ * Small positions (under 0.25% of the fund on both dates) are left out.
+ */
+export function diff13F(prev, next, { minWeight = 0.0025, minChange = 0.25 } = {}) {
+  const total = (h) => h.reduce((s, x) => s + x.value, 0) || 1;
+  const tp = total(prev), tn = total(next);
+  const old = new Map(prev.map(h => [h.cusip, h])), now = new Map(next.map(h => [h.cusip, h]));
+  const out = { opened: [], closed: [], added: [], trimmed: [] };
+  for (const h of next) {
+    const o = old.get(h.cusip), w = h.value / tn;
+    if (!o) { if (w >= minWeight) out.opened.push({ ...h, weight: w }); continue; }
+    const ow = o.value / tp;
+    if (Math.max(w, ow) < minWeight || !(o.shares > 0) || !(h.shares > 0)) continue;
+    const ch = h.shares / o.shares - 1;
+    if (ch >= minChange) out.added.push({ ...h, weight: w, change: ch });
+    else if (ch <= -minChange) out.trimmed.push({ ...h, weight: w, change: ch });
+  }
+  for (const o of prev) if (!now.has(o.cusip) && o.value / tp >= minWeight) out.closed.push({ ...o, weight: o.value / tp });
+  const byWeight = (a, b) => b.weight - a.weight;
+  Object.values(out).forEach(l => l.sort(byWeight));
+  return out;
+}
+
+// "APPLE INC" -> "Apple"; a ticker wins when known.
+const titleCase = (s) => String(s || '').toLowerCase().replace(/\b(inc|corp|co|ltd|plc|cl [a-z]|class [a-z]|com|new|del)\b\.?/g, '').replace(/\s+/g, ' ').trim().replace(/\b\w/g, c => c.toUpperCase());
+const label = (h, tickerOf) => tickerOf?.(h.cusip) || titleCase(h.name) || h.cusip;
+const pctTxt = (x) => `${(x * 100).toFixed(x < 0.01 ? 1 : 0)}%`;
+
+/**
+ * Alert wording for a fund's new 13F: {both, buy, sell}, each {title, body} or null when there's nothing
+ * of that kind. Buys are new and bigger positions; sells are sold-out and smaller ones.
+ */
+export function fundAlertTexts(fund, quarter, d, tickerOf, max = 4) {
+  const list = (xs, f) => xs.slice(0, max).map(f).join(', ') + (xs.length > max ? ` and ${xs.length - max} more` : '');
+  const parts = {
+    opened: d.opened.length ? `New: ${list(d.opened, h => `${label(h, tickerOf)} (${pctTxt(h.weight)})`)}` : '',
+    added: d.added.length ? `Added to: ${list(d.added, h => `${label(h, tickerOf)} (+${Math.round(h.change * 100)}% shares)`)}` : '',
+    closed: d.closed.length ? `Sold out: ${list(d.closed, h => label(h, tickerOf))}` : '',
+    trimmed: d.trimmed.length ? `Cut: ${list(d.trimmed, h => `${label(h, tickerOf)} (${Math.round(h.change * 100)}% shares)`)}` : ''
+  };
+  const q = `Holdings at ${quarter}, filed with the SEC up to 45 days later.`;
+  const make = (keys, what) => {
+    const lines = keys.map(k => parts[k]).filter(Boolean);
+    return lines.length ? { title: `${fund}: new 13F ${what}`, body: `${lines.join('. ')}. ${q}` } : null;
+  };
+  return { both: make(['opened', 'added', 'closed', 'trimmed'], 'shows changes'), buy: make(['opened', 'added'], 'shows buys'), sell: make(['closed', 'trimmed'], 'shows sales') };
 }
