@@ -3132,6 +3132,7 @@
           </div>
           <div class="flex items-center gap-2 text-xs">
             <span id="studio-subscribers" class="fx-muted"></span>
+            <button id="btn-studio-me" type="button" class="fx-chip">My account</button>
             <button id="btn-studio-flagged" type="button" class="fx-chip">Names to review</button>
             <button id="btn-studio-export" type="button" class="fx-chip">Download subscribers</button>
           </div>
@@ -10757,6 +10758,7 @@
         if (step) { studioAudit.page = Math.max(0, studioAudit.page + Number(step)); loadStudioAudit(); }
       });
       document.getElementById('btn-studio-export').addEventListener('click', exportSubscribers);
+      document.getElementById('btn-studio-me').addEventListener('click', () => { if (accountPlan.user?.id) openStudioUser(accountPlan.user.id); });
       document.getElementById('btn-studio-flagged').addEventListener('click', () => { studioUser = null; studioUsers.flagged = true; loadStudioUsers(); });
       document.getElementById('studio-user-search').addEventListener('submit', (e) => {
         e.preventDefault();
@@ -12345,6 +12347,7 @@
           const fresh = await adminCall('get', { userId: u.id, ...(u.data.portfolioId ? { portfolioId: u.data.portfolioId } : {}) });
           u.data = fresh; u.draft = u.dirty ? u.draft : userTrades(fresh.holdings).map(t => ({ ...t }));
           studioUsers.list = null; // refresh the list's plan chips next time
+          if (u.id === accountPlan.user?.id) loadAccountPlan(accountPlan.user); // your own plan: update the badge and limits now
           done(out.warning || `Plan set to ${plan === 'pro' ? `Pro (${interval === 'year' ? 'yearly' : 'monthly'})` : 'Free'}.`, out.warning ? 'error' : 'ok');
         } catch (err) { done(err.message, 'error'); }
         return;

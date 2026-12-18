@@ -20,7 +20,7 @@
 //
 // `note` is a short message the user sees in their Alerts alongside the change.
 
-import { json, CORS_HEADERS, signedInUser, db, stripeClient, Stripe } from '../_shared/server.ts';
+import { json, CORS_HEADERS, signedInUser, db, serviceHeaders, stripeClient, Stripe } from '../_shared/server.ts';
 
 const PAGE_SIZE = 25;
 const AUDIT_PAGE_SIZE = 50;
@@ -40,9 +40,8 @@ async function rows(path: string, init: RequestInit = {}): Promise<Json[]> {
 }
 
 function authAdmin(path: string, init: RequestInit = {}): Promise<Response> {
-  const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
   return fetch(`${Deno.env.get('SUPABASE_URL')}/auth/v1/admin/${path}`, {
-    ...init, headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', ...(init.headers || {}) },
+    ...init, headers: { ...serviceHeaders(), 'Content-Type': 'application/json', ...(init.headers || {}) },
   });
 }
 
@@ -92,9 +91,20 @@ Deno.serve(async (req: Request) => {
 
   const me = await signedInUser(req);
   if (!me) return json({ error: 'Sign in first.' }, 401);
+  let isAdmin = false;
   try {
-    const [mine] = await rows(`profiles?id=eq.${me.id}&select=is_admin`);
+    const check = await db(`profiles?id=eq.${me.id}&select=is_admin`);
+    if (!check.ok) {
+      const text = await check.text();
+      console.error('admin check failed', check.status, text);
+      const hint = check.status === 401 || /api key|jwt/i.test(text)
+        ? ' The server key was refused. In Supabase, check that legacy API keys are enabled (Project Settings > API Keys), then redeploy this function.'
+        : '';
+      return json({ error: `Couldn't check admin access (database said ${check.status}).${hint}` }, 500);
+    }
+    const [mine] = await check.json() as Json[];
     if (mine?.is_admin !== true) return json({ error: 'Not allowed.' }, 403);
+    isAdmin = true;
 
     const body = await req.json().catch(() => ({})) as Json;
     const action = String(body.action || '');
@@ -113,7 +123,13 @@ Deno.serve(async (req: Request) => {
       const sub = await db('profiles?marketing_opt_in=is.true&select=id', { method: 'HEAD', headers: { Prefer: 'count=exact' } });
       const subscribers = Number(sub.headers.get('content-range')?.split('/')[1]) || 0;
       const ids = users.map((u: Json) => u.id).join(',');
-      const saved = ids ? await rows(`saved_portfolios?user_id=in.(${ids})&select=user_id`) : [];
+      // Before the saved-portfolios migration, fall back to the older table; neither should block the list.
+      let saved: Json[] = [];
+      if (ids) {
+        saved = await rows(`saved_portfolios?user_id=in.(${ids})&select=user_id`)
+          .catch(() => rows(`portfolios?user_id=in.(${ids})&select=user_id`))
+          .catch(() => []);
+      }
       const hasPortfolio = new Set(saved.map(r => r.user_id));
       return json({ users: users.map((u: Json) => ({ ...u, has_portfolio: hasPortfolio.has(u.id) })), total, page, pageSize: PAGE_SIZE, subscribers });
     }
@@ -273,6 +289,10 @@ Deno.serve(async (req: Request) => {
       return json({ error: `Stripe: ${err.message}` }, 502);
     }
     console.error('admin failed', err);
-    return json({ error: 'Something went wrong on the server. Check the function logs.' }, 500);
+    // Admins see what failed, so problems can be fixed without digging through logs.
+    const detail = err instanceof Error ? err.message.slice(0, 300) : String(err).slice(0, 300);
+    const missing = /saved_portfolios|PGRST205|42P01|does not exist|schema cache/.test(detail)
+      ? ' A table is missing: run supabase/setup/all_migrations.sql in the Supabase SQL editor.' : '';
+    return json({ error: isAdmin ? `Server error: ${detail}.${missing}` : 'Something went wrong on the server. Check the function logs.' }, 500);
   }
 });
