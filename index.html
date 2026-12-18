@@ -17,7 +17,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Folio" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Folio — Personal Portfolio Analyzer</title>
   <script>
     // Apply the saved theme before first paint
@@ -379,7 +379,18 @@
     .ac-item.is-active { background:#f1f5f9; } .dark .ac-item.is-active { background:rgba(30,41,59,.9); }
     #rs-chart:focus-visible, button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline:2px solid #10b981; outline-offset:2px; }
     .is-loading { opacity:.45; transition:opacity .15s; }
-    @media (max-width: 1023px) { body { padding-bottom:64px; } #toast-container { bottom:76px; } }
+    @media (max-width: 1023px) { body { padding-bottom:calc(64px + env(safe-area-inset-bottom)); } #toast-container { bottom:calc(76px + env(safe-area-inset-bottom)); } }
+    /* iPhone home-screen app: the page runs under the status bar and home indicator (viewport-fit=cover),
+       so keep the header, pop-ups and the bottom sheet clear of them. env() is 0 everywhere else. */
+    .fixed.inset-0[role="dialog"]:not(#cmdk-modal):not(#menu-modal) { padding-top: max(1rem, env(safe-area-inset-top)); padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
+    #cmdk-modal { padding-top: calc(10vh + env(safe-area-inset-top)); }
+    #menu-modal > div { padding-bottom: calc(1rem + env(safe-area-inset-bottom)); }
+    /* Safari on iPhone zooms in when a text box under 16px gets focus; use 16px text in boxes there. */
+    @supports (-webkit-touch-callout: none) {
+      @media (max-width: 1023px) {
+        input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea { font-size: 16px !important; }
+      }
+    }
     @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration:.01ms !important; transition-duration:.01ms !important; } }
     .dark { color-scheme:dark; }
     .is-empty { display:none !important; }
@@ -745,7 +756,7 @@
   <!-- =========================================================================
        TOP DARK NAVIGATION BAR (Institutional Obsidian Header)
        ========================================================================= -->
-  <header class="sticky top-0 z-40 bg-folio-nav/95 backdrop-blur-md text-white border-b border-slate-800/80">
+  <header class="sticky top-0 z-40 bg-folio-nav/95 backdrop-blur-md text-white border-b border-slate-800/80" style="padding-top:env(safe-area-inset-top);padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)">
     <div class="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-3">
       <!-- Left: Brand + Primary Nav -->
       <div class="flex items-center gap-4 xl:gap-6 shrink-0">
@@ -1984,6 +1995,13 @@
           </div>
           <div id="rk-grid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3"></div>
           <p id="rk-note" class="text-[11px] fx-muted"></p>
+          <details id="rk-how" class="hidden group rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/40 dark:bg-folio-darkSurface/40">
+            <summary class="cursor-pointer select-none list-none px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs font-semibold text-slate-800 dark:text-slate-200">
+              <span class="inline-flex items-center gap-2"><span class="transition-transform group-open:rotate-90">&#9656;</span>How these are calculated, with your numbers</span>
+              <span class="text-[11px] font-normal fx-muted">Check them yourself in a spreadsheet</span>
+            </summary>
+            <div id="rk-how-body" class="px-3.5 pb-3.5 space-y-3 text-[11px] text-slate-600 dark:text-slate-300"></div>
+          </details>
         </div>
 
         <!-- Return Attribution Panel ("What Drove Your Return") -->
@@ -6784,9 +6802,14 @@
       const sd = (a) => { const m = mean(a); return Math.sqrt(a.reduce((s, v) => s + (v - m) ** 2, 0) / Math.max(1, a.length - 1)); };
       const cov = (a, b) => { const ma = mean(a), mb = mean(b); return a.reduce((s, v, i) => s + (v - ma) * (b[i] - mb), 0) / Math.max(1, a.length - 1); };
       const ratio = (num, den) => (den > 1e-12 ? num / den : null);
+      const ddAt = {};
       const maxDrawdown = (key) => {
-        let peak = series[0][key], worst = 0;
-        series.forEach(d => { peak = Math.max(peak, d[key]); worst = Math.min(worst, d[key] / peak - 1); });
+        let peak = series[0][key], peakAt = series[0].date, worst = 0;
+        series.forEach(d => {
+          if (d[key] > peak) { peak = d[key]; peakAt = d.date; }
+          const dd = d[key] / peak - 1;
+          if (dd < worst) { worst = dd; ddAt[key] = { from: peakAt, to: d.date }; }
+        });
         return worst;
       };
       const years = (series[n].date - series[0].date) / (365.25 * 86400000);
@@ -6801,6 +6824,7 @@
         const mdd = maxDrawdown(key);
         const growth = cagr(key);
         return {
+          parts: { meanDaily: mean(R), sdDaily: sd(R), annEx: mean(ex) * D, downDevDaily: downDev, downDevAnn: downDev * Math.sqrt(D), ddAt: ddAt[key] || null },
           vol,
           sharpe: ratio(mean(ex) * D, vol),
           sortino: ratio(mean(ex) * D, downDev * Math.sqrt(D)),
@@ -6819,7 +6843,12 @@
         if (idx.length < 5) return null;
         return ratio(mean(idx.map(i => P[i])), Math.abs(mean(idx.map(i => B[i]))));
       };
+      const upIdx = B.map((b, i) => (b > 0 ? i : -1)).filter(i => i >= 0), dnIdx = B.map((b, i) => (b < 0 ? i : -1)).filter(i => i >= 0);
       return {
+        parts: { rfD, covPB: cov(P, B), varB, sdP: sd(P), sdB: sd(B), meanP: mean(P), meanB: mean(B), meanActive: mean(active),
+          upDaysB: upIdx.length, dnDaysB: dnIdx.length,
+          upP: upIdx.length ? mean(upIdx.map(i => P[i])) : null, upB: upIdx.length ? mean(upIdx.map(i => B[i])) : null,
+          dnP: dnIdx.length ? mean(dnIdx.map(i => P[i])) : null, dnB: dnIdx.length ? mean(dnIdx.map(i => B[i])) : null },
         days: n,
         years,
         port: side(P, 'portIdx'),
@@ -6899,6 +6928,106 @@
       note.textContent = m.years < 1
         ? `Based on less than a year of history, so these numbers can swing a lot. They're most reliable over 1 to 3 years or more.`
         : 'Daily time-weighted returns, annualized over 252 trading days. Ratings are rough guides, not advice.';
+      renderRiskHow(series, m, bmName);
+    }
+
+    // "How these are calculated": every formula with this period's numbers plugged in, the same formula as a
+    // spreadsheet formula, and a CSV of the daily returns so anyone can check the math.
+    let riskHowSeries = null;
+    function renderRiskHow(series, m, bmName) {
+      const box = document.getElementById('rk-how');
+      if (!box) return;
+      box.classList.toggle('hidden', !m);
+      if (!m) { riskHowSeries = null; return; }
+      riskHowSeries = { series, bmName };
+      const rf = Number(state.settings.rfRate) || 0;
+      const P = m.port, B = m.bench, X = m.parts;
+      const last = m.days + 2;                       // CSV rows: header in 1, first day in 2, returns from row 3
+      const rng = (col) => `${col}3:${col}${last}`;
+      const pc = (v, d = 2) => (v == null || !Number.isFinite(v) ? '—' : `${(v * 100).toFixed(d)}%`);
+      const nm = (v, d = 2) => (v == null || !Number.isFinite(v) ? '—' : v.toFixed(d));
+      const day = (dt) => dt ? new Date(dt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) : '—';
+      const bn = escapeHtml(bmName);
+      const row = (who, text) => `<div class="flex gap-2"><span class="w-24 shrink-0 font-semibold text-slate-700 dark:text-slate-200">${who}</span><span class="font-mono break-words">${text}</span></div>`;
+      const block = (title, what, formula, lines, sheet) => `
+        <div class="rounded-lg border border-slate-200/80 dark:border-slate-800 bg-white/70 dark:bg-folio-darkCard/60 p-3 space-y-1.5">
+          <div class="font-semibold text-slate-900 dark:text-white">${title}</div>
+          <p class="leading-snug">${what}</p>
+          <div class="font-mono text-slate-800 dark:text-slate-100 bg-slate-100/80 dark:bg-slate-800/60 rounded px-2 py-1">${formula}</div>
+          ${lines.join('')}
+          ${sheet ? `<div class="pt-1 text-[10px] fx-muted">Spreadsheet: <code class="font-mono select-all break-all text-slate-700 dark:text-slate-300">${escapeHtml(sheet)}</code></div>` : ''}
+        </div>`;
+      const ddLine = (s) => s.parts.ddAt ? `${pc(s.maxDD)} (high on ${day(s.parts.ddAt.from)}, low on ${day(s.parts.ddAt.to)})` : pc(s.maxDD);
+      const cap = (p, b) => p == null || b == null || !b ? '—' : `${pc(p, 3)} ÷ ${pc(b, 3)} = ${Math.round(p / b * 100)}%`;
+      const blocks = [
+        block('1. Daily returns (the starting point)',
+          `Everything below starts from each trading day's percentage change. Yours is time-weighted: money you add or take out doesn't count as a gain or loss, only how your holdings moved. ${bn} uses its daily closing prices.`,
+          'daily return = value today ÷ value yesterday − 1',
+          [row('Period', `${day(series[0].date)} to ${day(series[series.length - 1].date)} · ${m.days} trading days`),
+           row('Risk-free', `${rf.toFixed(2)}% a year = ${pc(X.rfD, 4)} a day (÷ 252 trading days). Change it in Settings.`)],
+          'D3: =B3/B2-1   (copy down; same for E with column C)'),
+        block('2. Volatility',
+          'How much the daily returns spread out, scaled up to a year. Uses the sample standard deviation.',
+          'volatility = standard deviation of daily returns × √252',
+          [row('You', `${pc(X.sdP, 3)} × ${Math.sqrt(252).toFixed(2)} = ${pc(P.vol)}`), row(bn, `${pc(X.sdB, 3)} × ${Math.sqrt(252).toFixed(2)} = ${pc(B.vol)}`)],
+          `=STDEV.S(${rng('D')})*SQRT(252)`),
+        block('3. Sharpe ratio',
+          'Return above cash for each unit of volatility. "Excess" means the daily return minus the daily risk-free rate.',
+          'Sharpe = (average daily excess return × 252) ÷ volatility',
+          [row('You', `${pc(P.parts.annEx)} ÷ ${pc(P.vol)} = ${nm(P.sharpe)}`), row(bn, `${pc(B.parts.annEx)} ÷ ${pc(B.vol)} = ${nm(B.sharpe)}`)],
+          `=(AVERAGE(${rng('D')})-H1/252)*252/(STDEV.S(${rng('D')})*SQRT(252))   with the yearly risk-free rate in H1, e.g. ${(rf / 100).toFixed(4)}`),
+        block('4. Sortino ratio',
+          'Like Sharpe, but the bottom only counts days that fell short of the risk-free rate (downside deviation), so big up days are not penalized.',
+          'downside deviation = √( average of (min(0, excess return))² ) × √252<br>Sortino = (average daily excess return × 252) ÷ downside deviation',
+          [row('You', `${pc(P.parts.annEx)} ÷ ${pc(P.parts.downDevAnn)} = ${nm(P.sortino)}`), row(bn, `${pc(B.parts.annEx)} ÷ ${pc(B.parts.downDevAnn)} = ${nm(B.sortino)}`)],
+          `=(AVERAGE(${rng('D')})-H1/252)*252/(SQRT(SUMPRODUCT((${rng('D')}-H1/252<0)*(${rng('D')}-H1/252)^2)/COUNT(${rng('D')}))*SQRT(252))`),
+        block('5. Max drawdown and Calmar',
+          'Track the highest value so far; each day, how far below that high are you? The worst of those is the max drawdown. Calmar is the yearly growth rate (CAGR) divided by that drop, shown for periods of 6 months or more.',
+          'drawdown = value ÷ highest value so far − 1 · CAGR = (end ÷ start)^(1 ÷ years) − 1 · Calmar = CAGR ÷ |max drawdown|',
+          [row('You', `${ddLine(P)}${P.calmar != null ? ` · Calmar ${pc(P.cagr)} ÷ ${pc(Math.abs(P.maxDD))} = ${nm(P.calmar)}` : ''}`),
+           row(bn, `${ddLine(B)}${B.calmar != null ? ` · Calmar ${pc(B.cagr)} ÷ ${pc(Math.abs(B.maxDD))} = ${nm(B.calmar)}` : ''}`)],
+          `I2: =B2, I3: =MAX(I2,B3) (running high, copy down) · J2: =B2/I2-1 (copy down) · max drawdown: =MIN(J2:J${last})`),
+        block('6. Beta and correlation',
+          `Beta is how much you move when ${bn} moves 1%: the covariance of your returns with its returns, divided by its variance. Correlation (−1 to 1) shows how closely you follow it; R² is correlation squared.`,
+          `beta = covariance(you, ${bn}) ÷ variance(${bn}) · correlation = covariance ÷ (your SD × its SD)`,
+          [row('Beta', `${X.covPB.toExponential(3)} ÷ ${X.varB.toExponential(3)} = ${nm(m.beta)}`),
+           row('Correlation', `${X.covPB.toExponential(3)} ÷ (${pc(X.sdP, 3)} × ${pc(X.sdB, 3)}) = ${nm(m.corr)} · R² ${nm(m.corr == null ? null : m.corr ** 2)}`)],
+          `=COVARIANCE.S(${rng('D')},${rng('E')})/VAR.S(${rng('E')})   ·   =CORREL(${rng('D')},${rng('E')})`),
+        block('7. Alpha (per year)',
+          'Your average excess return minus what beta alone predicts from the market\'s excess return, scaled to a year (Jensen\'s alpha).',
+          `alpha = (your avg excess − beta × ${bn} avg excess) × 252`,
+          [row('You', `(${pc(X.meanP - X.rfD, 4)} − ${nm(m.beta)} × ${pc(X.meanB - X.rfD, 4)}) × 252 = ${pc(m.alpha)}`)],
+          `=(AVERAGE(${rng('D')})-H1/252-BETA*(AVERAGE(${rng('E')})-H1/252))*252   (BETA = the cell with beta)`),
+        block('8. Tracking error and information ratio',
+          `Each day's difference between your return and ${bn}'s. Tracking error is how much that difference varies in a year; the information ratio is the average difference per year divided by it.`,
+          'tracking error = SD(you − benchmark) × √252 · information ratio = average(you − benchmark) × 252 ÷ tracking error',
+          [row('You', `${pc(X.meanActive * 252)} ÷ ${pc(m.trackingError)} = ${nm(m.infoRatio)}`)],
+          `=STDEV.S(${rng('F')})*SQRT(252)   ·   =AVERAGE(${rng('F')})*252/(STDEV.S(${rng('F')})*SQRT(252))`),
+        block('9. Up and down capture',
+          `On days ${bn} rose, your average return divided by its average return; the same for the days it fell. Needs at least 5 of each. "Up on X% of days" counts the days your own return was positive.`,
+          `up capture = your avg on ${bn}'s up days ÷ its avg on those days · down capture likewise for its down days`,
+          [row('Up', `${X.upDaysB} days: ${cap(X.upP, X.upB)}`), row('Down', `${X.dnDaysB} days: ${cap(X.dnP, X.dnB)}`)],
+          `=AVERAGEIF(${rng('E')},">0",${rng('D')})/AVERAGEIF(${rng('E')},">0",${rng('E')})   (use "<0" for down capture)`)
+      ];
+      document.getElementById('rk-how-body').innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <p class="max-w-3xl">These use the same range and benchmark as the scorecard. Download the daily data to check any number: columns A–F are the date, your value and ${bn}'s value (both start at 100), your daily return, its daily return, and the difference. The spreadsheet formulas below point at those columns.</p>
+          <button id="rk-how-csv" type="button" class="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 font-semibold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/10">Download daily returns (CSV)</button>
+        </div>
+        <div class="grid grid-cols-1 xl:grid-cols-2 gap-2.5">${blocks.join('')}</div>`;
+      document.getElementById('rk-how-csv').onclick = downloadRiskCsv;
+    }
+    function downloadRiskCsv() {
+      if (!riskHowSeries) return;
+      const { series, bmName } = riskHowSeries;
+      const p0 = series[0].portIdx, b0 = series[0].spIdx, f = (v) => Number(v.toPrecision(10));
+      const rows = series.map((d, i) => {
+        const pv = d.portIdx / p0 * 100, bv = d.spIdx / b0 * 100;
+        if (!i) return [d.date.toISOString().slice(0, 10), f(pv), f(bv), '', '', ''];
+        const pr = d.portIdx / series[i - 1].portIdx - 1, br = d.spIdx / series[i - 1].spIdx - 1;
+        return [d.date.toISOString().slice(0, 10), f(pv), f(bv), f(pr), f(br), f(pr - br)];
+      });
+      downloadCsv(`folio_daily_returns_${state.perfRange}.csv`, ['Date', 'Your value', `${bmName} value`, 'Your daily return', `${bmName} daily return`, 'Difference'], rows);
     }
 
     function renderPerformance(pData) {
