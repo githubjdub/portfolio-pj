@@ -10,7 +10,7 @@
 //          Events: checkout.session.completed, customer.subscription.created,
 //                  customer.subscription.updated, customer.subscription.deleted
 
-import { json, findProfile, updateProfile, stripeClient, Stripe, db } from '../_shared/server.ts';
+import { json, findProfile, updateProfile, stripeClient, Stripe, db, promoUntil } from '../_shared/server.ts';
 
 const PRO_STATUSES = new Set(['active', 'trialing', 'past_due']); // past_due keeps Pro while Stripe retries the card
 const cryptoProvider = Stripe.createSubtleCryptoProvider();
@@ -31,9 +31,14 @@ async function syncSubscription(stripe: Stripe, subscriptionId: string): Promise
 
   const item = sub.items.data[0];
   const periodEnd = item?.current_period_end;
+  // Free Pro that hasn't ended yet survives a cancelled or failed subscription.
+  const promoEnd = pro ? null : await promoUntil(profile.id);
+  const promoRunning = Boolean(promoEnd && promoEnd.getTime() > Date.now());
   await updateProfile(profile.id, {
-    plan: pro ? 'pro' : 'free',
+    plan: pro || promoRunning ? 'pro' : 'free',
     plan_interval: pro ? (item?.price.recurring?.interval === 'year' ? 'year' : 'month') : null,
+    // Paying replaces the free time; the subscription's own trial carries the start date.
+    ...(pro ? { promo_until: null } : {}),
     stripe_customer_id: customerId,
     stripe_subscription_id: sub.id,
     subscription_status: sub.status,
