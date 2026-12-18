@@ -173,7 +173,7 @@ async function runHouse() {
   }
   // Newest first, so new filings are never held up by the history still being filled in.
   const waiting = entries.filter(e => !done.has(e.docId)).sort((a, b) => (b.filed || '').localeCompare(a.filed || ''));
-  const todo = waiting.slice(0, 90);
+  const todo = waiting.slice(0, 300); // about 2–3 minutes; clears the 3-year backlog in a few days
   log(`house: ${entries.length} PTRs in ${byYear.size} yearly indexes, ${waiting.length} not read yet, reading ${todo.length}`);
   const mem = await members();
   let added = 0, unreadable = 0;
@@ -210,7 +210,7 @@ async function runSenate() {
   const browser = await chromium.launch();
   let added = 0;
   try {
-    const reports = await fetchSenate(browser, { since: daysAgo(backfillDays || CONGRESS_YEARS * 366), seen, log });
+    const reports = await fetchSenate(browser, { since: daysAgo(backfillDays || CONGRESS_YEARS * 366), seen, maxReports: 120, log });
     const mem = await members();
     for (const { report, rows } of reports) {
       const m = matchSenate(mem, report);
