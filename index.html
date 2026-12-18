@@ -1057,7 +1057,6 @@
           <button data-tab="hedge-funds" type="button" class="tab-btn px-3.5 py-3 font-medium border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white flex items-center gap-1.5 transition-colors">
             <svg class="w-3.5 h-3.5 opacity-80" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
             Hedge Funds
-            <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-sky-500/15 text-sky-600 dark:text-sky-300">13F</span>
           </button>
         </div>
       </div>
@@ -1843,6 +1842,9 @@
           <select id="ar-chamber" aria-label="Chamber" class="fx-input !py-1 !text-xs !w-auto"><option value="all">House and Senate</option><option value="house">House</option><option value="senate">Senate</option></select>
           <select id="ar-party" aria-label="Party" class="fx-input !py-1 !text-xs !w-auto"><option value="all">All parties</option><option value="D">Democrats</option><option value="R">Republicans</option><option value="I">Independents</option></select>
         </span>
+        <span id="ar-fsub" class="hidden flex flex-wrap items-center gap-2 sm:ml-2">
+          <select id="ar-style" aria-label="Hedge fund style" class="fx-input !py-1 !text-xs !w-auto"><option value="all">All fund styles</option></select>
+        </span>
       </div>
       <div class="grid lg:grid-cols-5 gap-4 items-start">
         <div class="fx-card p-4 sm:p-5 text-xs lg:col-span-2">
@@ -1866,6 +1868,7 @@
         <div id="ar-chart" class="relative w-full" role="img" aria-label="Returns by group"></div>
       </div>
       <div id="ar-h2h" class="hidden fx-card p-4 sm:p-5 text-xs ring-1 ring-sky-500/30"></div>
+      <div id="ar-popular" class="hidden fx-card p-4 sm:p-5 text-xs space-y-3"></div>
       <div class="fx-card p-4 sm:p-5 text-xs space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div><h3 class="text-sm font-semibold text-slate-900 dark:text-white">Leaderboard <span id="ar-board-span" class="ml-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 align-middle"></span></h3><p class="fx-muted mt-0.5">Every return covers the same dates shown here. Stars rate each one against everyone in the field you picked. Choose a row to go head-to-head.</p></div>
@@ -1874,7 +1877,7 @@
         <div id="ar-board-wrap">
           <div class="overflow-x-auto"><table class="w-full text-left"><thead id="ar-board-head" class="text-[10px] uppercase tracking-wider fx-muted"></thead><tbody id="ar-board" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody></table></div>
           <div class="flex justify-center mt-3"><button id="ar-board-more" type="button" class="fx-chip !hidden">Show all</button></div>
-          <p id="ar-board-note" class="fx-muted text-[11px] mt-2 hidden">≈ means an estimate from public filings, so there's a likely range instead of one exact number. Members of Congress report trades as dollar bands (like $1,001–$15,000) up to 45 days late, so we test the low and high ends of each band. Hedge funds only report holdings at each quarter's end (13F), so trades between quarters are missed. You and other Folio members are exact.</p>
+          <p id="ar-board-note" class="fx-muted text-[11px] mt-2 hidden">≈ means an estimate from public filings, so there's a likely range instead of one exact number. Members of Congress report trades as dollar bands (like $1,001–$15,000) up to 45 days late, so we test the low and high ends of each band. Hedge funds only report holdings at each quarter's end, so trades between quarters are missed. You and other Folio members are exact.</p>
         </div>
         <div id="ar-lock" class="hidden relative overflow-hidden rounded-xl">
           <div class="space-y-2 blur-[3px] select-none pointer-events-none opacity-60" aria-hidden="true">
@@ -1894,7 +1897,7 @@
         <div class="mt-3 space-y-2 fx-muted leading-relaxed max-w-3xl">
           <p><strong class="text-slate-700 dark:text-slate-200">You:</strong> your time-weighted return for the period, the same number as on Performance. Deposits and withdrawals don't count as gains or losses.</p>
           <p><strong class="text-slate-700 dark:text-slate-200">Members of Congress:</strong> no official source publishes their returns, so Folio estimates them. It replays every stock trade they disclosed in the last two years, buying or selling the reported amount at that day's closing price. Amounts are only reported in ranges (for example $15,001 to $50,000), so this is repeated 40 times with amounts drawn from each range. The middle result is the estimate; the range covers the middle 80% of outcomes. Holdings bought before the reports start, bonds, funds without a ticker and options are left out, and members need at least 3 priced trades.</p>
-          <p><strong class="text-slate-700 dark:text-slate-200">Hedge funds:</strong> estimated from their 13F filings, which list long US stock positions at each quarter-end and come out up to 45 days later. Folio rebalances into each quarter's largest 60 positions two ways: on the quarter-end date (the fund's own timing) and on the day the filing became public (what a follower could do). The range spans both. 13F filings leave out short positions, cash, bonds and non-US holdings, and fees aren't taken off, so a fund's real result can differ.</p>
+          <p><strong class="text-slate-700 dark:text-slate-200">Hedge funds:</strong> estimated from the quarterly holdings reports they file with the SEC (Form 13F), which list long US stock positions at each quarter-end and come out up to 45 days later. Folio rebalances into each quarter's largest 60 positions two ways: on the quarter-end date (the fund's own timing) and on the day the filing became public (what a follower could do). The range spans both. These reports leave out short positions, cash, bonds and non-US holdings, and fees aren't taken off, so a fund's real result can differ.</p>
           <p><strong class="text-slate-700 dark:text-slate-200">Folio members:</strong> members with a public profile who show performance on it, updated within the last 30 days, split into free and Pro members. To appear, share your profile with "Show performance" on.</p>
           <p><strong class="text-slate-700 dark:text-slate-200">Traits (out of 5):</strong> Returns compares your last 12 months with the S&amp;P 500. Risk-adjusted is your Sharpe ratio (return for the ups and downs taken). Defense compares your worst drop with the S&amp;P 500's. Consistency is how many months you beat it. Income is your dividend yield. Diversification counts how many equal-sized holdings your mix is like, with funds counting as many. The number in the middle is the average. Pro members who share their profile publish their trait levels (never amounts), so you can compare shapes.</p>
           <p><strong class="text-slate-700 dark:text-slate-200">Quartiles and stars:</strong> a quartile tells you which quarter of a group you land in. Stars rate a return against the whole field you picked: 5 stars for the top 10%, 4 for the next 20%, 3 for the middle 30%, 2 for the next 25% and 1 for the bottom 15%. Free members compare with other free members who share their performance; Pro adds members of Congress, hedge funds and Pro members.</p>
@@ -2432,11 +2435,11 @@
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div class="flex items-center gap-2">
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-sky-500/15 text-sky-600 dark:text-sky-300 border border-sky-500/25">13F Benchmark &amp; Overlap</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-sky-500/15 text-sky-600 dark:text-sky-300 border border-sky-500/25">Fund Benchmark &amp; Overlap</span>
             <span class="text-[11px] font-mono text-slate-400"><strong class="text-amber-600 dark:text-amber-300">Sample data, not actual SEC filings</strong></span>
           </div>
           <h2 class="text-xl font-bold text-slate-900 dark:text-white mt-1">Hedge Fund Comparison</h2>
-          <p class="text-xs text-slate-500 dark:text-slate-400">Benchmark your portfolio directly against top 13F superinvestors, inspect shared conviction holdings, and monitor Form 4 insider activity.</p>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Benchmark your portfolio directly against top hedge fund superinvestors, inspect shared conviction holdings, and monitor Form 4 insider activity.</p>
         </div>
         <div class="flex items-center gap-2 text-xs">
           <label for="hf-select" class="text-[11px] font-medium text-slate-400">Compare vs.</label>
@@ -2454,7 +2457,7 @@
         <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4">
           <div class="text-[10px] uppercase tracking-wider text-slate-400">Outperformance Spread</div>
           <div id="hf-alpha-spread" class="text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1">+-- pp</div>
-          <div id="hf-alpha-sub" class="text-[10px] text-slate-400 mt-0.5">vs. selected 13F manager</div>
+          <div id="hf-alpha-sub" class="text-[10px] text-slate-400 mt-0.5">vs. selected fund manager</div>
         </div>
         <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4">
           <div class="text-[10px] uppercase tracking-wider text-slate-400">Portfolio Overlap</div>
@@ -2462,7 +2465,7 @@
           <div id="hf-overlap-sub" class="text-[10px] text-slate-400 mt-0.5">Matching tickers in open book</div>
         </div>
         <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4">
-          <div class="text-[10px] uppercase tracking-wider text-slate-400">Fund 13F Equity AUM</div>
+          <div class="text-[10px] uppercase tracking-wider text-slate-400">Fund Reported US Stock Holdings</div>
           <div id="hf-fund-aum" class="text-xl font-bold font-mono text-slate-900 dark:text-white mt-1">$--</div>
           <div id="hf-fund-conc" class="text-[10px] text-slate-400 mt-0.5">Top 10 concentration</div>
         </div>
@@ -2474,7 +2477,7 @@
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200">Head-to-Head Cumulative Return</h3>
-              <p class="text-[11px] text-slate-400">2-Year trajectory: Your Folio vs. selected 13F manager &amp; S&amp;P 500</p>
+              <p class="text-[11px] text-slate-400">2-Year trajectory: Your Folio vs. selected fund manager &amp; S&amp;P 500</p>
             </div>
             <div class="flex items-center gap-3 text-[11px] text-slate-400">
               <span class="inline-flex items-center gap-1.5"><span class="w-3 h-0.5 bg-emerald-400 inline-block"></span>Your Folio</span>
@@ -2511,11 +2514,11 @@
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 id="hf-selected-title" class="text-sm font-bold text-slate-900 dark:text-white">Berkshire Hathaway</h3>
-            <p id="hf-selected-meta" class="text-[11px] text-slate-400">Manager · Style · Latest 13F Filing</p>
+            <p id="hf-selected-meta" class="text-[11px] text-slate-400">Manager · Style · Latest holdings report</p>
           </div>
           <div class="inline-flex rounded-xl border border-slate-200 dark:border-slate-700 p-0.5 bg-slate-100/70 dark:bg-folio-darkSurface text-xs">
             <button id="btn-hf-sub-holdings" type="button" onclick="window.setHfSubView('holdings')" class="px-3 py-1.5 rounded-lg font-semibold bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm transition-all">Top 13F Holdings</button>
-            <button id="btn-hf-sub-trades" type="button" onclick="window.setHfSubView('trades')" class="px-3 py-1.5 rounded-lg font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all">Recent 13F Moves</button>
+            <button id="btn-hf-sub-trades" type="button" onclick="window.setHfSubView('trades')" class="px-3 py-1.5 rounded-lg font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all">Recent Quarterly Moves</button>
             <button id="btn-hf-sub-insiders" type="button" onclick="window.setHfSubView('insiders')" class="px-3 py-1.5 rounded-lg font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all">Insider Watch (Form 4)</button>
           </div>
         </div>
@@ -3243,7 +3246,7 @@
     <section id="panel-ci-watch" class="tab-panel hidden space-y-4">
       <div>
         <h2 class="text-xl font-bold text-slate-900 dark:text-white">Alerts &amp; Watch</h2>
-        <p class="text-xs fx-muted mt-0.5">Pick stocks, members of Congress and hedge funds to follow. With Pro, you get an alert in Folio (and on your phone, if you turn it on) as soon as a new filing shows a trade. Hedge funds report holdings each quarter (13F), up to 45 days after the quarter ends.</p>
+        <p class="text-xs fx-muted mt-0.5">Pick stocks, members of Congress and hedge funds to follow. With Pro, you get an alert in Folio (and on your phone, if you turn it on) as soon as a new filing shows a trade. Hedge funds report their holdings each quarter, up to 45 days after the quarter ends.</p>
       </div>
       <div id="ci-watch-gate" class="text-xs"></div>
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -3272,13 +3275,9 @@
           <h1 class="text-xl font-bold tracking-tight text-slate-900 dark:text-white">Alerts</h1>
           <p class="text-sm fx-muted mt-1">Alerts about your own portfolio (price targets, dividends, tax-loss candidates, account notices) are free. Trades by the insiders, members of Congress and hedge funds you follow are part of Pro. Alerts clear themselves 2 weeks after you read them, or after 4 weeks unread; notices about your account stay until you remove them.</p>
         </div>
-        <div class="flex flex-wrap gap-2">
-          <button id="btn-mark-all-read" type="button" class="fx-chip">Mark all read</button>
-          <button id="btn-clear-read-alerts" type="button" class="fx-chip hidden">Remove read alerts</button>
-        </div>
       </div>
       <div id="notif-pro" class="hidden"></div>
-      <div id="notif-list" class="fx-card p-4 space-y-2.5 text-xs"></div>
+      <div id="notif-list" class="fx-card overflow-hidden text-xs"></div>
     </section>
 
     <section id="panel-workspace" class="tab-panel account-page hidden space-y-4">
@@ -5813,8 +5812,10 @@
     // Account notices (the Folio team, free Pro) stay until the member removes them.
     const ALERT_READ_DAYS = 14, ALERT_UNREAD_DAYS = 28;
     const isAccountNotice = (a) => /^(team|promo)-/.test(a.id);
+    // Alerts removed in the last few seconds, hidden while their Undo is on screen.
+    const pendingRemoval = new Set();
     function alertExpired(a, now = Date.now()) {
-      if (state.dismissedAlerts[a.id]) return true;
+      if (state.dismissedAlerts[a.id] || pendingRemoval.has(a.id)) return true;
       if (isAccountNotice(a)) return false;
       const day = 86400000, readAt = state.alertReadAt[a.id];
       if (readAt && state.readAlerts.has(a.id)) return now - new Date(readAt).getTime() > ALERT_READ_DAYS * day;
@@ -8767,7 +8768,7 @@
       document.getElementById('hf-fund-conc').textContent = `Top 10 conc: ${fund.top10Conc}`;
       document.getElementById('hf-chart-legend').textContent = fund.name;
       document.getElementById('hf-selected-title').textContent = fund.name;
-      document.getElementById('hf-selected-meta').textContent = `${fund.manager} · ${fund.style} · 13F AUM ${fund.aum}`;
+      document.getElementById('hf-selected-meta').textContent = `${fund.manager} · ${fund.style} · Reported stock holdings ${fund.aum}`;
 
       // Render Leaderboard Table
       document.getElementById('hf-leaderboard-body').innerHTML = board.map((row, idx) => {
@@ -8869,7 +8870,7 @@
                 <tr class="bg-slate-50/90 dark:bg-folio-darkSurface border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                   <th class="py-2.5 px-4">Security</th>
                   <th class="py-2.5 px-4">Sector</th>
-                  <th class="py-2.5 px-4">13F Weight</th>
+                  <th class="py-2.5 px-4">Fund Weight</th>
                   <th class="py-2.5 px-4">Reported Value</th>
                   <th class="py-2.5 px-4">Latest Quarter Activity</th>
                   <th class="py-2.5 px-4">Your Portfolio</th>
@@ -10140,7 +10141,7 @@
               <div><div class="font-bold text-slate-900 dark:text-white">${escapeHtml(m.fund)}</div><div class="text-slate-400">${escapeHtml(m.manager)}</div></div>
               <div class="text-right font-mono"><div class="font-bold text-emerald-500">${m.weight.toFixed(1)}% weight</div><div class="text-[10px] text-slate-400">${escapeHtml(m.activity)}</div></div>
             </div>
-          `).join('') : `<div class="p-2.5 rounded-xl bg-slate-50 dark:bg-folio-darkSurface text-slate-400">No direct 13F top-holding matches tracked among the 6 benchmark superinvestors.</div>`}
+          `).join('') : `<div class="p-2.5 rounded-xl bg-slate-50 dark:bg-folio-darkSurface text-slate-400">No top-holding matches tracked among the 6 benchmark superinvestors.</div>`}
           ${insiderMatches.map(f => `
             <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200/70 dark:border-slate-800 flex items-center justify-between gap-2">
               <div><div class="font-semibold text-slate-800 dark:text-slate-200">${escapeHtml(f.insider)}</div><div class="text-slate-400">${escapeHtml(f.date)} &middot; ${escapeHtml(f.type)}</div></div>
@@ -10205,7 +10206,7 @@
         ['tax-harvester', 'Tab: Tax Harvester', 'Tax-loss candidates, 30d wash-sale check & replacement swaps'],
         ['net-worth', 'Tab: Net Worth', 'Cash, investments, real estate and debts over time'],
         ['retirement', 'Tab: Retirement MC', '2,000-path simulation with Social Security'],
-        ['hedge-funds', 'Tab: Hedge Funds (13F)', 'Superinvestor overlap & SEC Form 4 insiders'],
+        ['hedge-funds', 'Tab: Hedge Funds', 'Superinvestor overlap & SEC Form 4 insiders'],
         ['drip-sim', 'Tab: DRIP Simulator', 'Dividend reinvestment compounding projection'],
         ['retrospective', 'Tab: Retrospective', 'Buy/sell decision scorecard'],
         ['backtester', 'Tab: Backtester (Exp)', 'Rebalance frequency, DCA & benchmark Sharpe/Sortino'],
@@ -10314,7 +10315,7 @@
         <div class="space-y-1.5 max-w-2xl">
           <div class="flex items-center gap-2"><svg aria-hidden="true" class="w-4 h-4 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
             <span class="font-semibold text-sm text-slate-900 dark:text-white">Trade alerts for Congress, insiders and hedge funds</span><span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-emerald-600 text-white">Pro</span></div>
-          <p class="text-slate-600 dark:text-slate-300">Get an alert here and on your phone when a company insider or member of Congress trades a stock you watch, or a hedge fund you follow files a new 13F showing what it bought and sold.</p>
+          <p class="text-slate-600 dark:text-slate-300">Get an alert here and on your phone when a company insider or member of Congress trades a stock you watch, or a hedge fund you follow reports new holdings showing what it bought and sold.</p>
           <p class="fx-muted">${!signedIn ? 'Create a free account to build your watch list, then add Pro to get the alerts.'
             : W.length ? `You're watching ${parts.join(', ')}${names.length ? ` (${names.join(', ')}${W.length > names.length ? ', …' : ''})` : ''}. With Pro, their new trades show up here.`
             : 'Your watch list is empty. Add stocks, members of Congress or hedge funds in Congress & Insiders.'}</p>
@@ -10325,54 +10326,161 @@
         </div></div>`;
     }
 
+    // ---- Alerts inbox: select, mark read or unread, remove with Undo (like an email inbox) ----
+    const alertInbox = { sel: new Set(), filter: 'all', timers: new Map() };
+    const ICON = {
+      read: '<path stroke-linecap="round" stroke-linejoin="round" d="M3 8l7.9 5.3a2 2 0 002.2 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>',
+      unread: '<path stroke-linecap="round" stroke-linejoin="round" d="M3 19V9.5a2 2 0 01.9-1.7l7-4.6a2 2 0 012.2 0l7 4.6a2 2 0 01.9 1.7V19M3 19a2 2 0 002 2h14a2 2 0 002-2M3 19l6.8-4.5M21 19l-6.8-4.5M3 10l6.8 4.5M21 10l-6.8 4.5m0 0l-1.1.7a2 2 0 01-2.2 0l-1.1-.7"/>',
+      trash: '<path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.9 12.1A2 2 0 0116.1 21H7.9a2 2 0 01-2-1.9L5 7m5 4v6m4-6v6M4 7h16M9 7V4a1 1 0 011-1h4a1 1 0 011 1v3"/>'
+    };
+    const svgIcon = (k) => `<svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">${ICON[k]}</svg>`;
+    const iconBtn = (act, id, k, label) => `<button type="button" data-alert-act="${act}" data-id="${escapeHtml(id)}" title="${label}" aria-label="${label}" class="w-7 h-7 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-700/60">${svgIcon(k)}</button>`;
+    const toolBtn = (act, label, k) => `<button type="button" data-alert-act="${act}" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">${k ? svgIcon(k) : ''}${label}</button>`;
+
     window.renderNotificationsModal = function renderNotificationsModal() {
       renderProAlertsCard();
       if (accountPlan.user && !window.folioCI?.watchList?.()) window.folioCI?.loadWatch?.().then(() => renderProAlertsCard());
-      const pData = computePortfolio();
-      const alerts = computeNotifications(pData);
+      const all = computeNotifications(computePortfolio());
       const list = document.getElementById('notif-list');
-      const anyRead = alerts.some(a => state.readAlerts.has(a.id));
-      document.getElementById('btn-clear-read-alerts').classList.toggle('hidden', !anyRead);
-      if (!alerts.length) {
-        list.innerHTML = `<div class="py-8 text-center text-slate-400">All clear — no portfolio triggers or warnings right now.</div>`;
-        return;
-      }
-      list.innerHTML = alerts.map(a => {
-        const unread = !state.readAlerts.has(a.id);
-        const dotColor = a.tone === 'emerald' ? 'bg-emerald-500' : (a.tone === 'amber' ? 'bg-amber-500' : 'bg-sky-500');
-        return `
-          <div class="p-3.5 rounded-xl border ${unread ? 'bg-emerald-500/5 border-emerald-500/25' : 'bg-slate-50 dark:bg-folio-darkSurface border-slate-200/80 dark:border-slate-800'} flex items-start justify-between gap-3">
-            <div class="flex items-start gap-2.5">
-              <span class="w-2 h-2 rounded-full mt-1.5 shrink-0 ${unread ? dotColor : 'bg-slate-400 opacity-40'}"></span>
-              <div>
-                <div class="font-bold text-slate-900 dark:text-white">${escapeHtml(a.title)}</div>
-                <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${escapeHtml(a.desc)}</div>
-                ${a.at ? (() => { const w = alertWhen(a.at, a.ongoing); return `<time datetime="${escapeHtml(a.at)}" title="${escapeHtml(w.full)}" class="block text-[10px] font-medium text-slate-400 mt-1">${escapeHtml(w.label)}</time>`; })() : ''}
-              </div>
-            </div>
-            <div class="flex items-center gap-1.5 shrink-0">
-              ${a.ticker ? `<button type="button" onclick="window.openStockModal('${escapeHtml(a.ticker)}')" class="px-2 py-1 rounded-lg text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 hover:text-emerald-500">Research</button>` : ''}
-              <button type="button" onclick="window.handleNotifAction('${escapeHtml(a.id)}', '${escapeHtml(a.actionTab)}')" class="px-2.5 py-1 rounded-lg text-[10px] font-semibold bg-emerald-600/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600/25">Open</button>
-              <button type="button" onclick="window.removeAlerts(['${escapeHtml(a.id)}'])" title="Remove this alert" aria-label="Remove alert: ${escapeHtml(a.title)}" class="w-6 h-6 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 text-base leading-none">&times;</button>
+      const isRead = (a) => state.readAlerts.has(a.id);
+      const unreadN = all.filter(a => !isRead(a)).length, readN = all.length - unreadN;
+      const shown = all.filter(a => alertInbox.filter === 'unread' ? !isRead(a) : alertInbox.filter === 'read' ? isRead(a) : true);
+      // Selection only covers alerts still on screen.
+      const ids = new Set(shown.map(a => a.id));
+      [...alertInbox.sel].forEach(id => { if (!ids.has(id)) alertInbox.sel.delete(id); });
+      const sel = alertInbox.sel, nSel = sel.size;
+      const selAlerts = shown.filter(a => sel.has(a.id));
+      const tab = (v, label) => `<button type="button" data-alert-filter="${v}" aria-pressed="${alertInbox.filter === v}" class="px-2.5 py-1 rounded-md">${label}</button>`;
+      const toolbar = `<div class="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-2 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-folio-darkSurface/60">
+        <div class="flex items-center gap-1.5 min-h-[32px]">
+          <label class="inline-flex items-center justify-center w-7 h-7 rounded-lg hover:bg-slate-200/70 dark:hover:bg-slate-700/60 cursor-pointer" title="${nSel && nSel === shown.length ? 'Select none' : 'Select all'}">
+            <input type="checkbox" data-alert-all class="w-3.5 h-3.5 accent-emerald-600 cursor-pointer" ${shown.length ? '' : 'disabled'} ${nSel && nSel === shown.length ? 'checked' : ''} aria-label="Select all alerts shown"></label>
+          ${nSel ? `<span class="px-1 font-semibold text-slate-700 dark:text-slate-200">${nSel} selected</span>
+            ${selAlerts.some(a => !isRead(a)) ? toolBtn('read-sel', 'Mark read', 'read') : ''}
+            ${selAlerts.some(isRead) ? toolBtn('unread-sel', 'Mark unread', 'unread') : ''}
+            ${toolBtn('remove-sel', 'Remove', 'trash')}`
+          : `${unreadN ? toolBtn('read-all', 'Mark all read', 'read') : ''}${readN ? toolBtn('remove-read', 'Remove read', 'trash') : ''}`}
+        </div>
+        <div class="fx-seg text-[11px]" role="group" aria-label="Show">${tab('all', `All ${all.length}`)}${tab('unread', `Unread ${unreadN}`)}${tab('read', 'Read')}</div>
+      </div>`;
+      const empty = !all.length ? 'All clear: no alerts right now.' : alertInbox.filter === 'unread' ? 'No unread alerts. You\'re all caught up.' : 'No read alerts.';
+      const rows = shown.map(a => {
+        const unread = !isRead(a), picked = sel.has(a.id);
+        const dot = a.tone === 'emerald' ? 'bg-emerald-500' : a.tone === 'amber' ? 'bg-amber-500' : 'bg-sky-500';
+        const w = a.at ? alertWhen(a.at, a.ongoing) : null;
+        return `<div role="listitem" data-alert-row="${escapeHtml(a.id)}" class="group relative flex items-start gap-2.5 px-3 sm:px-4 py-3 border-b border-slate-100 dark:border-slate-800/80 last:border-b-0 transition-colors ${picked ? 'bg-emerald-500/10' : unread ? 'bg-white dark:bg-folio-darkCard hover:bg-slate-50 dark:hover:bg-slate-800/40' : 'bg-slate-50/70 dark:bg-folio-darkSurface/50 hover:bg-slate-100/70 dark:hover:bg-slate-800/40'}">
+          <label class="shrink-0 inline-flex items-center justify-center w-7 h-7 -my-1 rounded-lg hover:bg-slate-200/70 dark:hover:bg-slate-700/60 cursor-pointer"><input type="checkbox" data-alert-check="${escapeHtml(a.id)}" class="w-3.5 h-3.5 accent-emerald-600 cursor-pointer" ${picked ? 'checked' : ''} aria-label="Select: ${escapeHtml(a.title)}"></label>
+          <span class="w-2 h-2 rounded-full mt-1.5 shrink-0 ${unread ? dot : 'bg-transparent'}" ${unread ? 'aria-label="Unread"' : ''}></span>
+          <button type="button" data-alert-open="${escapeHtml(a.id)}" data-tab="${escapeHtml(a.actionTab || '')}" class="flex-1 min-w-0 text-left">
+            <div class="${unread ? 'font-bold text-slate-900 dark:text-white' : 'font-medium text-slate-600 dark:text-slate-300'}">${escapeHtml(a.title)}</div>
+            <div class="text-[11px] mt-0.5 ${unread ? 'text-slate-600 dark:text-slate-300' : 'text-slate-500 dark:text-slate-400'} line-clamp-2">${escapeHtml(a.desc)}</div>
+          </button>
+          <div class="shrink-0 flex flex-col items-end gap-1">
+            ${w ? `<time datetime="${escapeHtml(a.at)}" title="${escapeHtml(w.full)}" class="text-[10px] whitespace-nowrap ${unread ? 'font-bold text-slate-700 dark:text-slate-200' : 'text-slate-400'}">${escapeHtml(w.label)}</time>` : ''}
+            <div class="flex items-center gap-0.5 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100 transition-opacity">
+              ${a.ticker ? `<button type="button" data-alert-act="research" data-id="${escapeHtml(a.ticker)}" class="px-2 py-1 rounded-lg text-[10px] font-semibold text-slate-500 hover:text-emerald-600 hover:bg-slate-200/70 dark:hover:bg-slate-700/60">Research</button>` : ''}
+              ${unread ? iconBtn('read-one', a.id, 'read', 'Mark read') : iconBtn('unread-one', a.id, 'unread', 'Mark unread')}
+              ${iconBtn('remove-one', a.id, 'trash', 'Remove')}
             </div>
           </div>
-        `;
+        </div>`;
       }).join('');
+      list.innerHTML = toolbar + (shown.length ? `<div role="list">${rows}</div>` : `<div class="py-10 text-center text-slate-400">${empty}</div>`);
+      const master = list.querySelector('[data-alert-all]');
+      if (master) master.indeterminate = nSel > 0 && nSel < shown.length;
     };
 
-    // Remove alerts the member doesn't want to see. Trade alerts are deleted from the database; the rest are
-    // remembered on this device (a condition that changes, like a new loss to harvest, comes back as a new alert).
-    window.removeAlerts = async function removeAlerts(ids) {
-      if (!ids.length) return;
-      const ok = await (window.folioCI?.removeAlerts?.(ids) ?? true);
-      if (!ok) { window.showToast("Couldn't remove that alert. Try again.", 'error'); return; }
-      const now = new Date().toISOString();
-      ids.filter(id => !String(id).startsWith('ci-')).forEach(id => { state.dismissedAlerts[id] = now; });
+    // Read or unread, here and (for trade alerts) on every device. Returns a function that puts things back.
+    function setAlertsRead(ids, read) {
+      const before = ids.map(id => [id, state.readAlerts.has(id), state.alertReadAt[id]]);
+      ids.forEach(id => { if (read) markAlertRead(id); else { state.readAlerts.delete(id); delete state.alertReadAt[id]; } });
+      if (read) window.folioCI?.markRead(ids); else window.folioCI?.markUnread?.(ids);
       StorageEngine.save();
       window.renderNotificationsModal();
       renderNotifBadge();
-      if (ids.length > 1) window.showToast(`Removed ${ids.length} alerts.`);
+      return () => {
+        before.forEach(([id, was, at]) => { if (was) { state.readAlerts.add(id); if (at) state.alertReadAt[id] = at; } else { state.readAlerts.delete(id); delete state.alertReadAt[id]; } });
+        const wasRead = before.filter(b => b[1]).map(b => b[0]), wasUnread = before.filter(b => !b[1]).map(b => b[0]);
+        if (wasRead.length) window.folioCI?.markRead(wasRead);
+        if (wasUnread.length) window.folioCI?.markUnread?.(wasUnread);
+        StorageEngine.save();
+        window.renderNotificationsModal();
+        renderNotifBadge();
+      };
+    }
+
+    // Remove alerts: hidden at once, with a few seconds to undo, then gone for good. Trade alerts are deleted
+    // from the database; the rest are remembered on this device (a condition that changes comes back as new).
+    const UNDO_MS = 8000;
+    async function commitRemoval(ids) {
+      const live = ids.filter(id => pendingRemoval.has(id));
+      if (!live.length) return;
+      live.forEach(id => { clearTimeout(alertInbox.timers.get(id)); alertInbox.timers.delete(id); });
+      const ok = await (window.folioCI?.removeAlerts?.(live) ?? true);
+      live.forEach(id => pendingRemoval.delete(id));
+      if (!ok) {
+        window.showToast("Couldn't remove those alerts. Try again.", 'error');
+      } else {
+        const now = new Date().toISOString();
+        live.filter(id => !String(id).startsWith('ci-')).forEach(id => { state.dismissedAlerts[id] = now; });
+        StorageEngine.save();
+      }
+      if (state.activeTab === 'alerts') window.renderNotificationsModal();
+      renderNotifBadge();
+    }
+    window.removeAlerts = function removeAlerts(ids) {
+      ids = ids.filter(id => !pendingRemoval.has(id));
+      if (!ids.length) return;
+      ids.forEach(id => { pendingRemoval.add(id); alertInbox.sel.delete(id); });
+      const timer = setTimeout(() => commitRemoval(ids), UNDO_MS);
+      ids.forEach(id => alertInbox.timers.set(id, timer));
+      window.renderNotificationsModal();
+      renderNotifBadge();
+      window.showToast(ids.length === 1 ? 'Alert removed.' : `${ids.length} alerts removed.`, 'info', { label: 'Undo', run: () => {
+        clearTimeout(timer);
+        ids.forEach(id => { pendingRemoval.delete(id); alertInbox.timers.delete(id); });
+        window.renderNotificationsModal();
+        renderNotifBadge();
+      } });
     };
+    // Leaving the page: finish any removal still waiting on its Undo.
+    window.addEventListener('pagehide', () => { if (pendingRemoval.size) commitRemoval([...pendingRemoval]); });
+
+    function bindAlertsInbox() {
+      const list = document.getElementById('notif-list');
+      const current = () => computeNotifications(computePortfolio());
+      const shownIds = () => [...list.querySelectorAll('[data-alert-row]')].map(r => r.dataset.alertRow);
+      list.addEventListener('change', (e) => {
+        const c = e.target.closest('[data-alert-check]');
+        if (c) { if (c.checked) alertInbox.sel.add(c.dataset.alertCheck); else alertInbox.sel.delete(c.dataset.alertCheck); return window.renderNotificationsModal(); }
+        if (e.target.closest('[data-alert-all]')) {
+          const ids = shownIds();
+          if (alertInbox.sel.size === ids.length) alertInbox.sel.clear(); else ids.forEach(id => alertInbox.sel.add(id));
+          window.renderNotificationsModal();
+        }
+      });
+      list.addEventListener('click', (e) => {
+        const f = e.target.closest('[data-alert-filter]');
+        if (f) { alertInbox.filter = f.dataset.alertFilter; alertInbox.sel.clear(); return window.renderNotificationsModal(); }
+        const o = e.target.closest('[data-alert-open]');
+        if (o) return window.handleNotifAction(o.dataset.alertOpen, o.dataset.tab);
+        const b = e.target.closest('[data-alert-act]');
+        if (!b) return;
+        const sel = [...alertInbox.sel];
+        const many = (n, verb) => `${n === 1 ? '1 alert' : `${n} alerts`} ${verb}.`;
+        switch (b.dataset.alertAct) {
+          case 'research': return window.openStockModal(b.dataset.id);
+          case 'read-one': return setAlertsRead([b.dataset.id], true);
+          case 'unread-one': return setAlertsRead([b.dataset.id], false);
+          case 'remove-one': return window.removeAlerts([b.dataset.id]);
+          case 'read-sel': { const undo = setAlertsRead(sel, true); alertInbox.sel.clear(); window.renderNotificationsModal(); return window.showToast(many(sel.length, 'marked read'), 'info', { label: 'Undo', run: undo }); }
+          case 'unread-sel': { const undo = setAlertsRead(sel, false); alertInbox.sel.clear(); window.renderNotificationsModal(); return window.showToast(many(sel.length, 'marked unread'), 'info', { label: 'Undo', run: undo }); }
+          case 'remove-sel': return window.removeAlerts(sel);
+          case 'read-all': { const ids = current().filter(a => !state.readAlerts.has(a.id)).map(a => a.id); const undo = setAlertsRead(ids, true); updateAll(); return window.showToast(many(ids.length, 'marked read'), 'info', { label: 'Undo', run: undo }); }
+          case 'remove-read': return window.removeAlerts(current().filter(a => state.readAlerts.has(a.id)).map(a => a.id));
+        }
+      });
+    }
 
     window.openNotificationsModal = function openNotificationsModal() {
       if (state.activeTab !== 'alerts') window.switchTab('alerts');
@@ -12559,17 +12667,7 @@
         location.reload();
       });
 
-      document.getElementById('btn-clear-read-alerts').addEventListener('click', () => {
-        window.removeAlerts(computeNotifications(computePortfolio()).filter(a => state.readAlerts.has(a.id)).map(a => a.id));
-      });
-      document.getElementById('btn-mark-all-read').addEventListener('click', () => {
-        const all = computeNotifications(computePortfolio());
-        all.forEach(a => markAlertRead(a.id));
-        window.folioCI?.markRead(all.map(a => a.id));
-        StorageEngine.save();
-        window.renderNotificationsModal();
-        updateAll();
-      });
+      bindAlertsInbox();
 
       document.getElementById('btn-run-diag').addEventListener('click', window.runMarketDiagnostics);
 
@@ -17222,7 +17320,7 @@
         const gate = $('ci-watch-gate'); if (!gate) return;
         const uid = userId();
         gate.innerHTML = !uid ? `<div class="fx-card p-4 flex flex-wrap items-center justify-between gap-3"><div><div class="font-semibold text-slate-900 dark:text-white">Sign in to build a watch list</div><div class="fx-muted mt-0.5">Follow stocks, members of Congress and hedge funds, then get an alert when they trade.</div></div><button type="button" class="px-3 py-1.5 rounded-lg font-semibold bg-emerald-600 text-white" onclick="window.openAuthModal('signup')">Create free account</button></div>`
-          : !pro() ? `<div class="p-4 rounded-2xl border border-emerald-500/30 bg-emerald-500/5 flex flex-wrap items-center justify-between gap-3"><div><div class="font-semibold text-slate-900 dark:text-white">Trade alerts are part of Pro</div><div class="fx-muted mt-0.5">You can build your watch list now. With Pro, every new insider or Congress trade in it, and every new 13F from a fund you follow, shows up in Alerts and on your phone.</div></div><button type="button" class="px-3 py-1.5 rounded-lg font-semibold bg-emerald-600 text-white" onclick="window.switchTab('membership')">See Pro</button></div>`
+          : !pro() ? `<div class="p-4 rounded-2xl border border-emerald-500/30 bg-emerald-500/5 flex flex-wrap items-center justify-between gap-3"><div><div class="font-semibold text-slate-900 dark:text-white">Trade alerts are part of Pro</div><div class="fx-muted mt-0.5">You can build your watch list now. With Pro, every new insider or Congress trade in it, and every new holdings report from a fund you follow, shows up in Alerts and on your phone.</div></div><button type="button" class="px-3 py-1.5 rounded-lg font-semibold bg-emerald-600 text-white" onclick="window.switchTab('membership')">See Pro</button></div>`
           : '';
         const list = $('ci-w-list');
         const W = CI.watch || [];
@@ -17312,6 +17410,15 @@
         const { error } = await supabaseClient.from('ci_alerts').update({ read_at: now }).in('id', unread);
         if (error) console.warn('Mark alerts read:', error.message);
       }
+      async function markUnread(ids) {
+        const nums = ids.filter(id => String(id).startsWith('ci-')).map(id => Number(String(id).slice(3))).filter(Number.isFinite);
+        const read = nums.filter(n => CI.alerts.some(a => a.id === n && a.read_at));
+        if (!read.length || !supabaseClient) return;
+        CI.alerts.forEach(a => { if (read.includes(a.id)) a.read_at = null; });
+        drawAlertsList();
+        const { error } = await supabaseClient.from('ci_alerts').update({ read_at: null }).in('id', read);
+        if (error) console.warn('Mark alerts unread:', error.message);
+      }
       // Delete trade alerts for good (members may delete their own rows).
       async function removeAlerts(ids) {
         const nums = ids.filter(id => String(id).startsWith('ci-')).map(id => Number(String(id).slice(3))).filter(Number.isFinite);
@@ -17394,7 +17501,7 @@
         else { renderNotifBadge(); drawWatch(); }
       }
 
-      return { render, bind, openDetail, openMember, notifications, markRead, loadAlerts, userChanged, isPro: pro, refreshAlerts: () => loadAlerts(true),
+      return { render, bind, openDetail, openMember, notifications, markRead, markUnread, loadAlerts, userChanged, isPro: pro, refreshAlerts: () => loadAlerts(true),
         toggleFund, isFollowing, loadWatch, watchList: () => CI.watch, removeAlerts };
     })();
 
@@ -17492,18 +17599,26 @@
     // Congress and fund returns are estimates with ranges, written daily by scripts/ci-ingest (arena_perf).
     // =========================================================================
     window.folioArena = (() => {
-      const A = { period: '1Y', groups: new Set(['free']), chamber: 'all', party: 'all', search: '', all: false, sel: null, vs: 'spy',
-        data: {}, gen: 0, loading: new Set(), spy: null, spyLoading: false, missing: false };
+      const A = { period: '1Y', groups: new Set(['free']), chamber: 'all', party: 'all', style: 'all', search: '', all: false, sel: null, vs: 'spy',
+        data: {}, gen: 0, loading: new Set(), follows: null, followsLoading: false, spy: null, spyLoading: false, missing: false };
       const $ = (id) => document.getElementById(id);
       const esc = escapeHtml;
       const pct = (v, d = 1) => v == null || !Number.isFinite(v) ? '—' : `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(d)}%`;
-      const GROUPS = { congress: { label: 'Members of Congress', short: 'Congress', est: true }, fund: { label: 'Hedge funds (13F)', short: 'Hedge fund', est: true }, users: { label: 'Folio Pro members', short: 'Pro member', est: false }, free: { label: 'Free members', short: 'Free member', est: false } };
+      const GROUPS = { congress: { label: 'Members of Congress', short: 'Congress', est: true }, fund: { label: 'Hedge funds', short: 'Hedge fund', est: true }, users: { label: 'Folio Pro members', short: 'Pro member', est: false }, free: { label: 'Free members', short: 'Free member', est: false } };
       const ORDER = ['congress', 'fund', 'users', 'free'];
+      // Hedge fund styles, set for each fund in scripts/ci-ingest/lib/funds.mjs. "cub" is a filter of its own.
+      const STYLES = { value: 'Value', activist: 'Activist', growth: 'Growth & tech', picker: 'Stock pickers', multi: 'Multi-strategy', quant: 'Quant', macro: 'Macro', event: 'Event-driven & credit', cub: 'Tiger cubs' };
+      const STYLE_HINT = { value: 'Buy companies trading below what they think they\'re worth', activist: 'Buy big stakes and push companies to change', growth: 'Fast-growing companies, often technology', picker: 'Pick stocks to own and to bet against', multi: 'Many teams trading many strategies', quant: 'Computer models pick the trades', macro: 'Bets on economies, rates and currencies; stocks are a small part', event: 'Mergers, bankruptcies, debt and other special situations', cub: 'Started by alumni of Julian Robertson\'s Tiger Management' };
+      const STYLE_FIELD = { value: 'value funds', activist: 'activist funds', growth: 'growth & tech funds', picker: 'stock pickers', multi: 'multi-strategy funds', quant: 'quant funds', macro: 'macro funds', event: 'event-driven funds', cub: 'Tiger cubs' };
+      const styleOf = (r) => r.meta?.style || null;
       const PRO_GROUPS = ['congress', 'fund', 'users'];
       const exact = (k) => k === 'users' || k === 'free';
       const signedIn = () => Boolean(accountPlan.user);
       const PERIOD_WORDS = { '3M': 'past 3 months', YTD: 'this year', '1Y': 'past year', '3Y': 'past 3 years, per year' };
       const perYr = () => A.period === '3Y' ? '<span class="fx-muted font-normal text-[10px]">/yr</span>' : '';
+      // '2026-09-30' -> 'Q3 2026'
+      const quarterName = (iso) => { const [y, m] = String(iso).split('-').map(Number); return y && m ? `Q${Math.ceil(m / 3)} ${y}` : esc(iso); };
+      const FUND_NOTE = 'Estimated from the US stocks each fund reports owning at quarter-end. Short bets, cash, bonds and fees aren\'t included, and reports come out up to 45 days late.';
       const fmtUsdShort = (n) => n >= 1e12 ? `$${(n / 1e12).toFixed(2)}T` : n >= 1e9 ? `$${(n / 1e9).toFixed(1)}B` : `$${Math.max(1, Math.round(n / 1e6))}M`;
       const pro = () => isPro() || Boolean(accountPlan.isAdmin);
       const missErr = (e) => e && /does not exist|Could not find|schema cache|PGRST20[25]|42P01|42883/i.test(`${e.message} ${e.code}`);
@@ -17534,6 +17649,43 @@
           free: mem(free, 'free')
         };
         if (state.activeTab === 'arena') render();
+      }
+
+      // How many Folio members follow each fund and member of Congress (counts only).
+      function loadFollows() {
+        if (A.follows || A.followsLoading || !supabaseClient || !signedIn()) return;
+        A.followsLoading = true;
+        supabaseClient.rpc('arena_follow_counts').then(({ data, error }) => {
+          A.follows = new Map();
+          if (error) { if (!missErr(error)) console.warn('Follow counts:', error.message); }
+          else (data || []).forEach(x => A.follows.set(`${x.kind === 'member' ? 'congress' : x.kind}|${x.key}`, { n: Number(x.followers) || 0, label: x.label }));
+        }).finally(() => { A.followsLoading = false; if (state.activeTab === 'arena') render(); });
+      }
+      const followCount = (r) => A.follows?.get(`${r.kind}|${r.key}`)?.n || 0;
+      function followers(r) {
+        const n = followCount(r);
+        return n ? `<p class="mt-2 text-[11px] text-slate-600 dark:text-slate-300">${fmtCount(n)} Folio member${n === 1 ? ' follows' : 's follow'} ${r.kind === 'fund' ? 'this fund' : 'them'} for trade alerts.</p>` : '';
+      }
+      // "Most followed on Folio": the funds and members of Congress members follow most.
+      function popular(d) {
+        const box = $('ar-popular');
+        const all = [...(A.follows || new Map()).entries()].map(([k, v]) => { const [kind, ...rest] = k.split('|'); return { kind, key: rest.join('|'), ...v }; });
+        if (!signedIn() || !all.some(x => x.n > 0)) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+        const col = (kind, title) => {
+          const top = all.filter(x => x.kind === kind).sort((a, b) => b.n - a.n || String(a.label).localeCompare(String(b.label))).slice(0, 5);
+          if (!top.length) return '';
+          const rows = top.map((x, i) => {
+            const r = (d?.[kind] || []).find(e => e.key === x.key);
+            const ret = r && pro() ? `<span class="font-mono ${r.est >= 0 ? 'fx-up' : 'fx-down'}">≈${pct(r.est)}${A.period === '3Y' ? '<span class="fx-muted">/yr</span>' : ''}</span>` : '';
+            return `<li><button type="button" data-ar-pop="${kind}|${esc(x.key)}" class="w-full flex items-center justify-between gap-3 px-2 py-1.5 rounded-lg text-left hover:bg-slate-50 dark:hover:bg-slate-800/60">
+              <span class="flex items-center gap-2 min-w-0"><span class="font-mono fx-muted w-3">${i + 1}</span><span class="font-semibold text-slate-900 dark:text-white truncate">${esc(r?.name || x.label || x.key)}</span></span>
+              <span class="flex items-center gap-3 shrink-0">${ret}<span class="fx-muted">${fmtCount(x.n)} follower${x.n === 1 ? '' : 's'}</span></span></button></li>`;
+          }).join('');
+          return `<div><div class="text-[10px] uppercase tracking-wider fx-muted mb-1">${title}</div><ol class="space-y-0.5">${rows}</ol></div>`;
+        };
+        box.innerHTML = `<div><h3 class="text-sm font-semibold text-slate-900 dark:text-white">Most followed on Folio</h3><p class="fx-muted mt-0.5">Who Folio members follow most for trade alerts. Counts only, never who follows.${pro() ? ` Returns are for the ${PERIOD_WORDS[A.period]}.` : ''}</p></div>
+          <div class="grid sm:grid-cols-2 gap-4">${col('fund', 'Hedge funds')}${col('congress', 'Members of Congress')}</div>`;
+        box.classList.remove('hidden');
       }
 
       function spyReturn(period) {
@@ -17681,9 +17833,10 @@
           if (A.chamber !== 'all') list = list.filter(r => (r.meta?.chamber || 'house') === A.chamber);
           if (A.party !== 'all') list = list.filter(r => String(r.meta?.party || '').charAt(0).toUpperCase() === A.party);
         }
+        if (k === 'fund' && A.style !== 'all') list = list.filter(r => A.style === 'cub' ? r.meta?.cub : styleOf(r) === A.style);
         return list;
       }
-      const filtered = () => A.chamber !== 'all' || A.party !== 'all';
+      const filtered = () => A.chamber !== 'all' || A.party !== 'all' || A.style !== 'all';
       // Share of the group you beat, at their estimates (mid) and even at the top of their ranges (low).
       function rank(you, list) {
         if (you == null || !list.length) return null;
@@ -17716,12 +17869,13 @@
         </div>`;
         const gCards = per.map(({ k, st, r }) => {
           const G = GROUPS[k];
-          const head = `<div class="flex items-center justify-between gap-2"><span class="text-[10px] uppercase tracking-wider fx-muted">vs ${{ congress: 'Congress', fund: 'hedge funds', users: 'Pro members', free: 'free members' }[k]}</span>${st ? `<span class="text-[10px] fx-muted">median ${pct(st.p50)}</span>` : ''}</div>`;
+          const head = `<div class="flex items-center justify-between gap-2"><span class="text-[10px] uppercase tracking-wider fx-muted">vs ${k === 'fund' && A.style !== 'all' ? esc(STYLE_FIELD[A.style]) : { congress: 'Congress', fund: 'hedge funds', users: 'Pro members', free: 'free members' }[k]}</span>${st ? `<span class="text-[10px] fx-muted">median ${pct(st.p50)}</span>` : ''}</div>`;
           if (!st) return `<div class="fx-card p-4">${head}<div class="text-xl font-bold font-mono mt-1 fx-muted">—</div><div class="text-[10px] fx-muted mt-0.5">${A.missing ? 'Not connected yet.' : !d ? 'Loading…' : k === 'free' ? 'No free members share performance yet. Turn on "Show performance" when you share your profile to be the first.' : k === 'users' ? 'No public Pro members show performance yet.' : k === 'congress' && filtered() ? 'No one matches these filters.' : 'Estimates appear after the first daily update.'}</div></div>`;
           if (!r) return `<div class="fx-card p-4">${head}<div class="text-xl font-bold font-mono mt-1 fx-muted">—</div><div class="text-[10px] fx-muted mt-0.5">${st.n} to compare with</div>${qMeter(0)}</div>`;
           const qn = quartileOf(r.mid);
           const range = Math.round(r.low) === Math.round(r.mid) ? `${Math.round(r.mid)}%` : `${Math.round(r.low)}–${Math.round(r.mid)}%`;
-          return `<div class="fx-card p-4">${head}<div class="text-xl font-bold font-mono mt-1 ${qn <= 2 ? 'fx-up' : 'fx-down'}">${QWORD[qn]}</div><div class="text-[10px] fx-muted mt-0.5">You beat ${range} of ${st.n}${k === 'users' && st.n < 10 ? ' (small group)' : ''}</div>${qMeter(qn)}</div>`;
+          const note = k === 'fund' ? `<p class="mt-3 pt-2 border-t border-slate-100 dark:border-slate-800 text-[10px] leading-snug fx-muted">${FUND_NOTE}</p>` : '';
+          return `<div class="fx-card p-4">${head}<div class="text-xl font-bold font-mono mt-1 ${qn <= 2 ? 'fx-up' : 'fx-down'}">${QWORD[qn]}</div><div class="text-[10px] fx-muted mt-0.5">You beat ${range} of ${st.n}${k === 'users' && st.n < 10 ? ' (small group)' : ''}</div>${qMeter(qn)}${note}</div>`;
         });
         const extra = !signedIn()
           ? `<div class="fx-card p-4 flex flex-col justify-between gap-3"><div><div class="text-[10px] uppercase tracking-wider fx-muted">Compare with other members</div><p class="mt-1 text-slate-700 dark:text-slate-200">Log in to see how you rank against other Folio members who share their performance.</p></div><div><button type="button" data-ar-cta="auth" class="px-3 py-1.5 rounded-lg font-semibold bg-emerald-700 hover:bg-emerald-600 text-white">Log in or sign up</button></div></div>`
@@ -17840,7 +17994,7 @@
         $('ar-board-head').innerHTML = `<tr><th class="py-2 pr-2 w-10">#</th><th class="py-2 px-2">Name</th><th class="py-2 px-2 hidden sm:table-cell">Rating</th><th class="py-2 px-2 text-right">${A.period === '3Y' ? 'Return per year' : 'Return'}</th>${anyEst ? '<th class="py-2 px-2 hidden lg:table-cell" title="Estimates from public filings land somewhere in this range">Likely range</th>' : ''}<th class="py-2 pl-2 hidden md:table-cell">Details</th></tr>`;
         if (!list.length) { $('ar-board').innerHTML = `<tr><td colspan="6" class="py-8 text-center fx-muted">${!d ? 'Loading…' : qs ? 'No one matches that search.' : A.missing ? 'Not connected yet.' : 'Nothing in this field yet. Estimates update daily.'}</td></tr>`; $('ar-board-more').classList.add('!hidden'); return; }
         const meta = (r) => r.kind === 'congress' ? `${esc(r.meta?.chamber === 'senate' ? 'Senate' : 'House')}${r.meta?.state ? ` · ${esc(r.meta.state)}` : ''} · ${r.meta?.trades || 0} trades`
-          : r.kind === 'fund' ? [r.meta?.manager ? esc(r.meta.manager) : '', r.meta?.size?.size ? `${fmtUsdShort(r.meta.size.size)} in hedge funds` : '', r.meta?.quarter ? `13F ${esc(r.meta.quarter)}` : ''].filter(Boolean).join(' · ')
+          : r.kind === 'fund' ? [r.meta?.manager ? esc(r.meta.manager) : '', styleOf(r) ? `<span title="${esc(STYLE_HINT[styleOf(r)] || '')}">${esc(STYLES[styleOf(r)] || '')}</span>${r.meta?.cub ? ' <span title="' + esc(STYLE_HINT.cub) + '">(Tiger cub)</span>' : ''}` : '', r.meta?.size?.size ? `${fmtUsdShort(r.meta.size.size)} in hedge funds` : '', r.meta?.quarter ? `Holdings as of ${quarterName(r.meta.quarter)}` : ''].filter(Boolean).join(' · ')
           : `@${esc(r.username)}`;
         const badge = (k) => many ? `<span class="ml-1 text-[9px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded ${k === 'congress' ? 'bg-indigo-500/10 text-indigo-700 dark:text-indigo-300' : k === 'fund' ? 'bg-slate-500/10 text-slate-600 dark:text-slate-300' : k === 'free' ? 'bg-sky-500/10 text-sky-700 dark:text-sky-300' : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'}">${GROUPS[k].short}</span>` : '';
         const party = (r) => r.kind === 'congress' && r.meta?.party ? ` <span class="text-[10px] fx-muted">(${esc(r.meta.party[0])})</span>` : '';
@@ -17881,12 +18035,13 @@
         const side = (title, sub, v, extra, stars) => `<div class="flex-1 min-w-0"><div class="text-[10px] uppercase tracking-wider fx-muted truncate">${sub}</div><div class="font-semibold text-slate-900 dark:text-white truncate">${title}</div><div class="text-2xl font-bold font-mono mt-1 ${v == null ? 'fx-muted' : v >= 0 ? 'fx-up' : 'fx-down'}">${pct(v)}${v != null && A.period === '3Y' ? '<span class="text-sm font-normal fx-muted">/yr</span>' : ''}</div><div class="text-[10px] fx-muted mt-0.5">${extra}</div><div class="mt-1">${stars == null ? '' : starHtml(stars)}</div></div>`;
         const following = r.kind === 'fund' && window.folioCI?.isFollowing?.(r.key);
         const link = exact(r.kind) ? `<button type="button" data-ar-open="user" class="fx-chip">Open profile</button>` : r.kind === 'congress' && !String(r.key).startsWith('name:') ? `<button type="button" data-ar-open="congress" class="fx-chip">See their trades</button>`
-          : r.kind === 'fund' ? `<button type="button" data-ar-open="follow" class="fx-chip" title="${window.folioCI?.isPro?.() ? 'Get an alert when this fund files a new 13F' : 'Alerts for new 13F filings are part of Pro'}">${following ? '✓ Following' : 'Follow for 13F alerts'}</button>` : '';
+          : r.kind === 'fund' ? `<button type="button" data-ar-open="follow" class="fx-chip" title="${window.folioCI?.isPro?.() ? 'Get an alert when this fund reports new holdings' : 'Hedge fund alerts are part of Pro'}">${following ? '✓ Following' : 'Follow for hedge fund alerts'}</button>` : '';
         box.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-2"><h3 class="text-sm font-semibold text-slate-900 dark:text-white">Head-to-head, ${PERIOD_WORDS[A.period]}</h3><div class="flex gap-2">${link}<button type="button" data-ar-open="clear" class="fx-chip">Clear</button></div></div>
           <div class="mt-3 flex items-stretch gap-4">${side('You', 'Your portfolio', me.v, `S&amp;P 500 ${pct(spyReturn(A.period))}`, youPct == null ? null : starsFor(youPct))}<div class="w-px bg-slate-200 dark:bg-slate-700"></div>${side(esc(r.name), GROUPS[r.kind].short, r.est, est ? `Likely ${pct(r.low)} to ${pct(r.high)}` : exact(r.kind) ? `@${esc(r.username)}` : 'Estimate', them.stars)}</div>
           <p class="mt-3 font-medium text-slate-800 dark:text-slate-100">${verdict}</p>
           ${exact(r.kind) ? `<p class="mt-1 fx-muted">${r.radar ? 'Their traits are drawn on your trait chart in blue.' : 'They haven\'t published traits yet.'}</p>` : ''}
-          ${spans(r)}${r.kind === 'fund' ? fundSize(r) : ''}`;
+          ${r.kind === 'fund' && styleOf(r) ? `<p class="mt-2"><span class="px-1.5 py-0.5 rounded bg-slate-500/10 text-slate-700 dark:text-slate-200 font-semibold">${esc(STYLES[styleOf(r)])}</span>${r.meta?.cub ? ' <span class="px-1.5 py-0.5 rounded bg-slate-500/10 text-slate-700 dark:text-slate-200 font-semibold">Tiger cub</span>' : ''} <span class="fx-muted">${esc(STYLE_HINT[styleOf(r)] || '')}.</span></p>` : ''}
+          ${spans(r)}${r.kind === 'fund' ? fundSize(r) : ''}${r.kind === 'fund' ? `<p class="mt-2 text-[11px] fx-muted">${FUND_NOTE}</p>` : ''}${r.kind === 'fund' || r.kind === 'congress' ? followers(r) : ''}`;
         box.classList.remove('hidden');
       }
 
@@ -17910,7 +18065,7 @@
         return `<div class="mt-3 rounded-lg border border-slate-200 dark:border-slate-700/80 px-3 py-2 text-xs">
           <div><span class="font-semibold text-slate-900 dark:text-white">${fmtUsdShort(z.size)}</span> <span class="fx-muted">in hedge funds (gross assets, Form ADV, ${esc(when)})</span></div>
           ${growth ? `<div class="mt-0.5">Fund size grew ${growth}.</div>` : ''}
-          <div class="mt-1 fx-muted">Size growth includes money investors put in or took out and borrowing, so it isn't a return. Returns above are estimated from 13F stock holdings.</div></div>`;
+          <div class="mt-1 fx-muted">Size growth includes money investors put in or took out and borrowing, so it isn't a return.</div></div>`;
       }
 
       function controls() {
@@ -17918,6 +18073,14 @@
         if (!A.groups.size) A.groups.add('free');
         document.querySelectorAll('#ar-field [data-g]').forEach(b => { b.setAttribute('aria-pressed', String(A.groups.has(b.dataset.g))); b.dataset.locked = String(!pro() && b.dataset.g !== 'free'); });
         $('ar-sub').classList.toggle('hidden', !A.groups.has('congress') || !pro());
+        // Fund styles, with how many funds are in each (styles arrive with the daily estimates).
+        const funds = A.data[A.period]?.fund || [];
+        const count = (k) => funds.filter(r => k === 'cub' ? r.meta?.cub : styleOf(r) === k).length;
+        const avail = Object.keys(STYLES).filter(k => count(k));
+        $('ar-fsub').classList.toggle('hidden', !A.groups.has('fund') || !pro() || !avail.length);
+        if (A.style !== 'all' && funds.length && !avail.includes(A.style)) A.style = 'all';
+        $('ar-style').innerHTML = `<option value="all">All fund styles (${funds.length})</option>${avail.map(k => `<option value="${k}" title="${esc(STYLE_HINT[k])}">${esc(STYLES[k])} (${count(k)})</option>`).join('')}`;
+        $('ar-style').value = A.style;
         const r = find(A.data[A.period], A.sel);
         const opts = [['spy', 'S&P 500'], ...(r?.radar ? [['them', r.name]] : []), ['none', 'Nothing']];
         if (!opts.some(o => o[0] === A.vs)) A.vs = 'spy';
@@ -17938,10 +18101,12 @@
         cards(d, me, spy);
         chart(d, me, spy);
         h2h(d, me);
+        loadFollows();
+        popular(d);
         board(d, me);
       }
 
-      function planChanged() { A.gen++; A.data = {}; A.sel = null; A.groups = new Set(pro() ? PRO_GROUPS : ['free']); if (state.activeTab === 'arena') render(); }
+      function planChanged() { A.gen++; A.data = {}; A.sel = null; A.follows = null; A.groups = new Set(pro() ? PRO_GROUPS : ['free']); if (state.activeTab === 'arena') render(); }
 
       function bind() {
         const seg = (id, fn) => $(id).addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (!b) return; pressGroup(e.currentTarget, b.dataset.v); fn(b.dataset.v); render(); });
@@ -17956,9 +18121,18 @@
         });
         $('ar-chamber').addEventListener('change', (e) => { A.chamber = e.target.value; render(); });
         $('ar-party').addEventListener('change', (e) => { A.party = e.target.value; render(); });
+        $('ar-style').addEventListener('change', (e) => { A.style = e.target.value; A.all = false; render(); });
         let st = null;
         $('ar-search').addEventListener('input', (e) => { clearTimeout(st); st = setTimeout(() => { A.search = e.target.value; A.all = false; render(); }, 120); });
         $('ar-board-more').addEventListener('click', () => { A.all = true; render(); });
+        $('ar-popular').addEventListener('click', (e) => {
+          const b = e.target.closest('[data-ar-pop]'); if (!b) return;
+          const [kind, ...rest] = b.dataset.arPop.split('|'), key = rest.join('|');
+          if (!pro()) return window.showToast('Comparing with Congress and hedge funds is part of Pro.', 'info', { label: 'See Pro', run: () => window.switchTab('membership') });
+          if (!find(A.data[A.period], { kind, key })) return window.showToast('No estimate for them in this period yet.');
+          A.groups.add(kind);
+          if (!A.sel || A.sel.kind !== kind || A.sel.key !== key) select(kind, key);
+        });
         $('ar-board').addEventListener('click', (e) => { const row = e.target.closest('[data-ar-pick]'); if (!row) return; const [kind, ...rest] = row.dataset.arPick.split('|'); select(kind, rest.join('|')); });
         $('ar-h2h').addEventListener('click', (e) => {
           const b = e.target.closest('[data-ar-open]'); if (!b) return;
@@ -17966,7 +18140,7 @@
           if (b.dataset.arOpen === 'clear') { A.sel = null; if (A.vs === 'them') A.vs = 'spy'; return render(); }
           if (!r) return;
           if (b.dataset.arOpen === 'user') return window.openMember(r.username);
-          if (b.dataset.arOpen === 'follow') return window.folioCI.toggleFund(r.key, r.name).then(() => render());
+          if (b.dataset.arOpen === 'follow') return window.folioCI.toggleFund(r.key, r.name).then(() => { A.follows = null; render(); });
           window.switchTab('ci-congress'); window.folioCI.openMember?.(r.key, r.name);
         });
         const cta = (kind) => (kind === 'auth' ? window.openAuthModal('signup') : window.switchTab('membership'));
