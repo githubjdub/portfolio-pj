@@ -155,19 +155,20 @@
     // Log Out Function
     async function signOutUser() {
       if (!supabaseClient) return;
+      const uid = (await supabaseClient.auth.getUser()).data?.user?.id || null;
+      await window.cloudSync?.beforeSignOut(); // finish saving first
       const { error } = await supabaseClient.auth.signOut();
       if (error) {
         _folioNotify(`Log out failed: ${error.message}`, 'error');
         return;
       }
       if (typeof window.updateAuthUI === 'function') window.updateAuthUI(null);
-      const statusEl = document.getElementById('portfolio-status-msg');
-      if (statusEl) statusEl.textContent = 'Signed out · local session';
-      _folioNotify('Logged out of Folio.');
+      window.cloudSync?.afterSignOut(uid);
+      _folioNotify('Logged out of Folio. Portfolios saved to your account come back when you log in.');
     }
 
-    // Save Portfolio Function (upserts current holdings/state into Supabase `portfolios` table)
-    async function saveUserPortfolio(portfolioData) {
+    // Account saving lives in CLOUD SYNC (main script); these stay as the entry points.
+    async function saveUserPortfolio() {
       if (typeof window.isExamplePortfolio === 'function' && window.isExamplePortfolio()) {
         _folioNotify('This is an example portfolio. Open your own to save it.', 'error');
         return { error: new Error('Example portfolio') };
@@ -179,65 +180,21 @@
       const { data: { user } } = await supabaseClient.auth.getUser();
       if (!user) {
         if (typeof window.openAuthModal === 'function') {
-          window.openAuthModal('login');
-          _folioModalMsg('Please log in or sign up to save your portfolio to the cloud.', 'info');
+          window.openAuthModal('signup');
+          _folioModalMsg('Create a free account or log in to save your portfolio to your account.', 'info');
         } else {
           _folioNotify('Please log in to save your portfolio.', 'error');
         }
         return { error: new Error('Not authenticated') };
       }
-
-      const btn = document.getElementById('btn-save-portfolio');
-      const lbl = document.getElementById('save-portfolio-label');
-      if (btn) btn.disabled = true;
-      if (lbl) lbl.textContent = 'Saving...';
-
-      const payload = portfolioData || (typeof window.serializePortfolioState === 'function' ? window.serializePortfolioState() : []);
-      const { error } = await supabaseClient
-        .from('portfolios')
-        .upsert({ user_id: user.id, holdings: payload }, { onConflict: 'user_id' });
-
-      if (btn) btn.disabled = false;
-      if (lbl) lbl.textContent = 'Save Portfolio';
-
-      if (error) {
-        _folioNotify(`Save failed: ${error.message}`, 'error');
-        return { error };
-      }
-
-      if (typeof window.markPortfolioSaved === 'function') window.markPortfolioSaved();
-      _folioNotify('Portfolio saved to Supabase!');
-      return { error: null };
+      return window.cloudSync.saveNow({ notify: true });
     }
 
-    // Load Portfolio Function (restores user's saved holdings/state from Supabase)
-    async function loadUserPortfolio(showEmptyNotice) {
-      if (!supabaseClient) return null;
+    async function loadUserPortfolio(showNotice) {
+      if (!supabaseClient || !window.cloudSync) return null;
       const { data: { user } } = await supabaseClient.auth.getUser();
       if (!user) return null;
-
-      const { data, error } = await supabaseClient
-        .from('portfolios')
-        .select('holdings')
-        .eq('user_id', user.id)
-        .maybeSingle();
-
-      if (error) {
-        console.warn('Load portfolio error:', error.message);
-        if (showEmptyNotice) _folioNotify(`Load failed: ${error.message}`, 'error');
-        return null;
-      }
-
-      if (data && data.holdings) {
-        if (typeof window.applyLoadedPortfolio === 'function') {
-          window.applyLoadedPortfolio(data.holdings);
-        }
-        _folioNotify('Loaded your saved cloud portfolio.');
-        return data.holdings;
-      } else if (showEmptyNotice) {
-        _folioNotify('No cloud portfolio saved yet — click Save Portfolio to store your current holdings.');
-      }
-      return null;
+      return window.cloudSync.pull(user, { notify: Boolean(showNotice) });
     }
 
     // Live Market-Data & Stock Quotes Edge Function Endpoints + Client Fetcher
@@ -842,9 +799,9 @@
             <svg class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/></svg>
             Share
           </button>
-          <button id="btn-load-portfolio" type="button" title="Reload saved portfolio from Supabase" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700/80 text-slate-700 dark:text-slate-200 hover:border-sky-500/40 transition-colors">
+          <button id="btn-load-portfolio" type="button" title="Get the latest portfolios saved to your account" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700/80 text-slate-700 dark:text-slate-200 hover:border-sky-500/40 transition-colors">
             <svg class="w-3.5 h-3.5 text-sky-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
-            Load Cloud
+            Sync
           </button>
           <button id="btn-save-portfolio" type="button" class="relative inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-sky-600 hover:bg-sky-500 disabled:opacity-60 text-white transition-colors shadow-[0_0_18px_-4px_rgba(14,165,233,0.45)]">
             <span id="unsaved-dot" class="hidden w-2 h-2 rounded-full bg-amber-300 shadow-[0_0_6px_rgba(252,211,77,0.9)]"></span>
@@ -895,6 +852,7 @@
             Delete
           </button>
         </div>
+        <p id="cloud-usage" class="hidden pt-2 text-[11px] fx-muted" aria-live="polite"></p>
       </details>
     </section>
 
@@ -3625,6 +3583,10 @@
       taxReturn: null
     };
 
+    // Account sync bookkeeping kept on each portfolio (see CLOUD SYNC below).
+    const SYNC_FIELDS = ['cloudId', 'owner', 'syncedAt', 'dirty', 'editedAt', 'localOnly'];
+    const pickSyncFields = (p) => Object.fromEntries(SYNC_FIELDS.filter(k => p?.[k] !== undefined).map(k => [k, p[k]]));
+
     const StorageEngine = {
       save() {
         try {
@@ -3636,6 +3598,7 @@
             id: state.activePortfolioId,
             name: activeName,
             ...(prior?.example ? { example: true } : {}),
+            ...pickSyncFields(prior),
             accounts: state.accounts,
             transactions: state.transactions,
             selectedTickers: Array.from(state.selectedTickers),
@@ -10001,6 +9964,7 @@
       const from = state.portfolios[state.activePortfolioId];
       switchPortfolio(b.portfolios[0].id);
       if (!from.example && !from.transactions.length) { delete state.portfolios[from.id]; StorageEngine.save(); populatePortfolioSelect(); updateAll(); }
+      window.cloudSync.queue(b.portfolios.map(p => p.id));
       window.switchTab('top-holdings');
       window.showToast(`Restored ${b.portfolios.length === 1 ? `"${b.portfolios[0].name}"` : `${b.portfolios.length} portfolios`}.`);
     }
@@ -10340,7 +10304,7 @@
       const sel = document.getElementById('select-saved-portfolio');
       if (!sel) return;
       sel.innerHTML = Object.values(state.portfolios).map(p =>
-        `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}</option>`
+        `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name + (window.cloudSync?.optionNote(p) || ''))}</option>`
       ).join('');
       sel.value = state.activePortfolioId;
     }
@@ -10369,7 +10333,7 @@
       state.harvestSelected.clear();
       syncHeaderWithState();
       StorageEngine.save();
-      document.getElementById('portfolio-status-msg').textContent = `Opened "${target.name}"`;
+      window.cloudSync.render();
       updateAll();
       fetchLiveStockPrices(window.getTrackedTickers(), { silent: true });
     }
@@ -10814,6 +10778,11 @@
         const act = e.target.closest('[data-user-act]')?.dataset.userAct;
         if (act) studioUserAction(act);
       });
+      document.getElementById('studio-users').addEventListener('change', (e) => {
+        if (e.target.id !== 'studio-user-pf' || !studioUser) return;
+        if (studioUser.dirty && !window.confirm('Switch portfolios without saving your changes to this one?')) { e.target.value = studioUser.data.portfolioId; return; }
+        openStudioUser(studioUser.id, e.target.value);
+      });
       // Edit trades in place without redrawing the table on every keystroke.
       document.getElementById('studio-users').addEventListener('input', (e) => {
         const i = e.target.dataset.tx, f = e.target.dataset.f;
@@ -11007,6 +10976,7 @@
         const name = `Portfolio ${customIdx}`;
         state.portfolios[id] = blankPortfolio(id, name);
         switchPortfolio(id);
+        window.cloudSync.queue([id]);
         window.switchTab('top-holdings');
         window.showToast(`Created "${name}".`);
       });
@@ -11026,15 +10996,18 @@
           targetWeights: JSON.parse(JSON.stringify(state.targetWeights))
         };
         switchPortfolio(id);
+        window.cloudSync.queue([id]);
         window.showToast(`Cloned into "${name}".`);
       });
 
       document.getElementById('btn-del-portfolio').addEventListener('click', () => {
         const p = state.portfolios[state.activePortfolioId];
         const nextId = Object.keys(state.portfolios).find(k => k !== p.id);
-        if (!nextId || !window.confirm(`Delete "${p.name}" and its ${state.transactions.length} trade(s) from this browser?`)) return;
+        const where = p.cloudId && p.owner === accountPlan.user?.id ? 'this browser and your account' : 'this browser';
+        if (!nextId || !window.confirm(`Delete "${p.name}" and its ${state.transactions.length} trade(s) from ${where}?`)) return;
         switchPortfolio(nextId);
         delete state.portfolios[p.id];
+        window.cloudSync.removed(p);
         StorageEngine.save();
         populatePortfolioSelect();
         updateAll();
@@ -11481,8 +11454,8 @@
       document.getElementById('tab-auth-signup').className = isSignup ? onCls : offCls;
       document.getElementById('auth-modal-title').textContent = isSignup ? 'Create your Folio account' : 'Sign in to Folio';
       document.getElementById('auth-modal-subtitle').textContent = isSignup
-        ? 'Save your portfolio, FIFO trades, and custom sectors in the cloud'
-        : 'Sync your holdings, FIFO trades, and custom sectors';
+        ? 'Save your portfolio to your account and open it on any device. Free, no card needed.'
+        : 'Your saved portfolios open here and stay in sync';
       document.getElementById('auth-submit-label').textContent = isSignup ? 'Create Account' : 'Log In';
       document.getElementById('auth-password').setAttribute('autocomplete', isSignup ? 'new-password' : 'current-password');
       document.getElementById('btn-forgot-pw').classList.toggle('invisible', isSignup);
@@ -11519,7 +11492,8 @@
         ['Holdings, accounts and trades', true, true],
         ['CSV and spreadsheet import', true, true],
         ['Screenshot import', false, '50 a day'],
-        ['Cloud sync across devices', 'With account', true]
+        ['Portfolios saved to your account, on any device', '1', '50'],
+        ['Securities in each saved portfolio', 'Up to 20', 'Up to 500']
       ]],
       ['Analysis', [
         ['Overview map, sectors and quarterly changes', true, true],
@@ -11614,6 +11588,7 @@
       document.getElementById('menu-studio').classList.toggle('!hidden', !accountPlan.isAdmin);
       badge.className = `${showBadge ? '' : 'hidden '}px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider ${isPro() ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-800 text-slate-400 hover:text-white'}`;
       if (isAccountPage(state.activeTab)) updateAll();
+      window.cloudSync?.planChanged();
     }
 
     const planLabel = () => accountPlan.status === 'loading' ? 'Checking…'
@@ -12225,12 +12200,13 @@
     const userTrades = (holdings) => Array.isArray(holdings) ? holdings : Array.isArray(holdings?.transactions) ? holdings.transactions : [];
     const userAccounts = (holdings) => Array.isArray(holdings?.accounts) ? holdings.accounts : [];
 
-    async function openStudioUser(id) {
-      studioUser = { id, data: null, draft: [], dirty: false, busy: true, msg: '', tone: '' };
+    async function openStudioUser(id, portfolioId) {
+      const note = portfolioId && studioUser?.id === id ? studioUser.note : '';
+      studioUser = { id, data: null, draft: [], dirty: false, busy: true, msg: '', tone: '', note };
       renderStudioUserDetail();
-      document.getElementById('studio-user-detail').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (!portfolioId) document.getElementById('studio-user-detail').scrollIntoView({ behavior: 'smooth', block: 'start' });
       try {
-        const data = await adminCall('get', { userId: id });
+        const data = await adminCall('get', { userId: id, ...(portfolioId ? { portfolioId } : {}) });
         studioAudit.list = null; renderStudioAudit(); // opening an account is logged
         if (studioUser?.id !== id) return;
         studioUser = { ...studioUser, data, draft: userTrades(data.holdings).map(t => ({ ...t })), busy: false };
@@ -12261,6 +12237,10 @@
       const note = studioUser.msg ? `<p class="text-xs ${studioUser.tone === 'error' ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}">${escapeHtml(studioUser.msg)}</p>` : '';
       if (!studioUser.data) { el.innerHTML = `<div class="fx-card p-5 space-y-3 text-xs">${back}${note || '<p class="fx-muted py-6 text-center">Loading account…</p>'}</div>`; return; }
       const { profile: pr, auth, history, holdings } = studioUser.data;
+      const saved = Array.isArray(studioUser.data.portfolios) ? studioUser.data.portfolios : [];
+      const current = saved.find(p => p.id === studioUser.data.portfolioId);
+      const pfLabel = (p) => `${p.name} · ${fmtCount(p.securities)} securit${p.securities === 1 ? 'y' : 'ies'} · ${fmtCount(p.trades)} trade${p.trades === 1 ? '' : 's'}`;
+      const pfPicker = saved.length > 1 ? `<label class="flex items-center gap-2 mt-2"><span class="fx-muted">Portfolio</span><select id="studio-user-pf" class="px-2 py-1 rounded-lg bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" ${studioUser.busy ? 'disabled' : ''}>${saved.map(p => `<option value="${escapeHtml(p.id)}" ${p.id === studioUser.data.portfolioId ? 'selected' : ''}>${escapeHtml(pfLabel(p))}</option>`).join('')}</select></label>` : '';
       const accounts = userAccounts(holdings);
       const positions = studioPositions(studioUser.draft.filter(t => t.ticker), accounts);
       const planValue = pr.plan === 'pro' ? (pr.plan_interval === 'year' ? 'pro-year' : 'pro-month') : 'free';
@@ -12309,7 +12289,7 @@
 
         <div class="fx-card p-5 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <div><h3 class="text-sm font-semibold text-slate-900 dark:text-white">Saved portfolio</h3><p class="fx-muted mt-0.5">${holdings ? `${fmtCount(positions.length)} open position${positions.length === 1 ? '' : 's'} from ${fmtCount(studioUser.draft.length)} trade${studioUser.draft.length === 1 ? '' : 's'}${holdings.savedAt ? ` · last saved ${escapeHtml(fmtShortDate(holdings.savedAt))}` : ''}` : 'Nothing saved to the cloud yet. Trades you add here become their cloud portfolio.'}</p></div>
+            <div><h3 class="text-sm font-semibold text-slate-900 dark:text-white">${saved.length > 1 ? `Saved portfolios (${fmtCount(saved.length)})` : current ? `Saved portfolio: ${escapeHtml(current.name)}` : 'Saved portfolio'}</h3>${pfPicker}<p class="fx-muted mt-0.5">${holdings ? `${fmtCount(positions.length)} open position${positions.length === 1 ? '' : 's'} from ${fmtCount(studioUser.draft.length)} trade${studioUser.draft.length === 1 ? '' : 's'}${holdings.savedAt ? ` · last saved ${escapeHtml(fmtShortDate(holdings.savedAt))}` : ''}` : 'Nothing saved to their account yet. Trades you add here become their saved portfolio.'}</p></div>
             <div class="flex gap-2"><button type="button" data-user-act="add" class="fx-chip">Add trade</button><button type="button" data-user-act="save" class="px-3 py-1.5 rounded-lg font-semibold bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50" ${studioUser.dirty && !studioUser.busy ? '' : 'disabled'}>Save changes</button></div>
           </div>
           ${positions.length ? `<div class="flex flex-wrap gap-1.5">${positions.map(p => `<span class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800/80 font-mono"><span class="font-semibold text-slate-800 dark:text-slate-100">${escapeHtml(p.ticker)}</span> ${escapeHtml(fmtNum(p.shares))}${p.account ? ` <span class="fx-muted font-sans">· ${escapeHtml(p.account)}</span>` : ''}</span>`).join('')}</div>` : ''}
@@ -12322,13 +12302,13 @@
               <td class="py-1.5 pr-2 w-28"><input data-tx="${i}" data-f="price" type="number" step="any" min="0" value="${escapeHtml(String(t.price ?? ''))}" aria-label="Price" class="${cell} font-mono" /></td>
               ${accounts.length ? `<td class="py-1.5 pr-2 w-48"><select data-tx="${i}" data-f="account" aria-label="Account" class="${cell}">${acctOptions(t.account)}</select></td>` : ''}
               <td class="py-1.5 text-right"><button type="button" data-tx-remove="${i}" aria-label="Remove trade" class="px-2 py-1 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-500/10">×</button></td></tr>`).join('')}</tbody></table></div>` : ''}
-          <p class="fx-muted">Saving replaces their cloud trades and keeps their accounts and settings. Ask them to reload Folio afterwards; a save from a device that still has the old trades would put them back.</p>
+          <p class="fx-muted">Saving replaces the trades in this portfolio and keeps its accounts and settings. Their open Folio picks up the change the next time they come back to the tab or reload; an edit they make before then would put the old trades back.</p>
         </div>
 
         ${history?.length ? `<div class="fx-card p-5"><h3 class="text-sm font-semibold text-slate-900 dark:text-white mb-2">Admin activity on this account</h3><ul class="space-y-1.5">${history.map(h => `<li class="flex justify-between gap-3"><span class="text-slate-700 dark:text-slate-300">${escapeHtml(AUDIT_LABELS[h.action] || h.action)}${auditDetail(h) ? ` · ${escapeHtml(auditDetail(h))}` : ''}${h.admin_email ? ` <span class="fx-muted">by ${escapeHtml(h.admin_email)}</span>` : ''}</span><span class="fx-muted whitespace-nowrap">${escapeHtml(fmtShortDate(h.created_at))}</span></li>`).join('')}</ul></div>` : ''}
 
         <div class="fx-card p-5 space-y-3 !border-rose-500/40">
-          <div><h3 class="text-sm font-semibold text-rose-700 dark:text-rose-400">Delete account</h3><p class="fx-muted mt-0.5">Permanently removes their login, profile and saved portfolio.${pr.subscription_status && !['canceled', 'incomplete_expired'].includes(pr.subscription_status) ? ' Their Stripe subscription is canceled first, so they are not charged again.' : ''} This can't be undone.</p></div>
+          <div><h3 class="text-sm font-semibold text-rose-700 dark:text-rose-400">Delete account</h3><p class="fx-muted mt-0.5">Permanently removes their login, profile and saved portfolios.${pr.subscription_status && !['canceled', 'incomplete_expired'].includes(pr.subscription_status) ? ' Their Stripe subscription is canceled first, so they are not charged again.' : ''} This can't be undone.</p></div>
           ${pr.is_admin ? '<p class="fx-muted">Admin accounts can’t be deleted here. Remove admin access in Supabase first.</p>' : `<div class="flex flex-wrap gap-2"><input id="studio-delete-confirm" type="text" autocomplete="off" placeholder="Type ${escapeHtml(pr.email || '')} to confirm" aria-label="Type the email to confirm" class="flex-1 min-w-[220px] px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
           <button type="button" data-user-act="delete" class="px-3 py-2 rounded-xl font-semibold bg-rose-600 hover:bg-rose-500 text-white disabled:opacity-50" ${studioUser.busy ? 'disabled' : ''}>Delete account</button></div>`}
         </div>
@@ -12347,11 +12327,11 @@
         if (!window.confirm(`Replace ${u.data.profile.email}'s saved trades with these ${u.draft.length}?`)) return;
         u.busy = true; renderStudioUserDetail();
         try {
-          const out = await adminCall('save_portfolio', { userId: u.id, note: u.note || '', transactions: u.draft.map(t => ({ ...t, ticker: String(t.ticker || '').toUpperCase().trim() })) });
+          const out = await adminCall('save_portfolio', { userId: u.id, ...(u.data.portfolioId ? { portfolioId: u.data.portfolioId } : {}), note: u.note || '', transactions: u.draft.map(t => ({ ...t, ticker: String(t.ticker || '').toUpperCase().trim() })) });
           u.note = ''; loadStudioAudit();
-          u.data.holdings = out.holdings; u.draft = userTrades(out.holdings).map(t => ({ ...t })); u.dirty = false;
-          const fresh = await adminCall('get', { userId: u.id }).catch(() => null);
-          if (fresh) u.data.history = fresh.history;
+          u.data.holdings = out.holdings; u.data.portfolioId = out.portfolioId || u.data.portfolioId; u.draft = userTrades(out.holdings).map(t => ({ ...t })); u.dirty = false;
+          const fresh = await adminCall('get', { userId: u.id, ...(u.data.portfolioId ? { portfolioId: u.data.portfolioId } : {}) }).catch(() => null);
+          if (fresh) { u.data.history = fresh.history; u.data.portfolios = fresh.portfolios; }
           done('Portfolio saved.');
         } catch (err) { done(err.message, 'error'); }
         return;
@@ -12362,7 +12342,7 @@
         try {
           const out = await adminCall('set_plan', { userId: u.id, plan, interval, note: u.note || '' });
           u.note = ''; loadStudioAudit();
-          const fresh = await adminCall('get', { userId: u.id });
+          const fresh = await adminCall('get', { userId: u.id, ...(u.data.portfolioId ? { portfolioId: u.data.portfolioId } : {}) });
           u.data = fresh; u.draft = u.dirty ? u.draft : userTrades(fresh.holdings).map(t => ({ ...t }));
           studioUsers.list = null; // refresh the list's plan chips next time
           done(out.warning || `Plan set to ${plan === 'pro' ? `Pro (${interval === 'year' ? 'yearly' : 'monthly'})` : 'Free'}.`, out.warning ? 'error' : 'ok');
@@ -12722,6 +12702,7 @@
       const userPill = document.getElementById('auth-user-pill');
       const loadBtn = document.getElementById('btn-load-portfolio');
       if ((user?.id || null) !== (accountPlan.user?.id || null)) loadAccountPlan(user);
+      window.cloudSync.setUser(user);
       if (user && user.email) {
         loggedOut.classList.add('hidden');
         userPill.classList.remove('hidden');
@@ -12739,78 +12720,391 @@
       }
     };
 
-    window.serializePortfolioState = function serializePortfolioState() {
-      return {
-        version: 3,
-        accounts: state.accounts,
-        portfolioName: document.getElementById('input-portfolio-name').value || DEFAULT_NAME,
-        transactions: state.transactions,
-        customSectors: state.customSectors,
-        selectedTickers: Array.from(state.selectedTickers),
-        targetWeights: state.targetWeights,
-        watchlist: state.watchlist,
-        settings: state.settings,
-        savedAt: new Date().toISOString()
-      };
-    };
+    // =========================================================================
+    // CLOUD SYNC — portfolios saved to the signed-in account (public.saved_portfolios)
+    // Free keeps 1 portfolio with up to 20 securities; Pro keeps 50 with up to 500 each.
+    // The database enforces the limits; the page explains them and keeps the rest on this device.
+    // Each portfolio carries: cloudId, owner (account id), syncedAt (server time of the last save),
+    // dirty/editedAt (changed since), localOnly (why it isn't in the account).
+    // =========================================================================
+    const CLOUD_LIMITS = { free: { portfolios: 1, securities: 20 }, pro: { portfolios: 50, securities: 500 } };
+    const SAVE_DELAY_MS = 1500;
+    const LOCAL_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 
-    window.applyLoadedPortfolio = function applyLoadedPortfolio(saved) {
-      if (!saved) return;
-      // Never load the cloud copy on top of holdings entered on this device.
-      if (state.activePortfolioId !== 'cloud' && (state.transactions.length || window.isExamplePortfolio())) {
-        StorageEngine.save();
-        state.portfolios.cloud = state.portfolios.cloud || blankPortfolio('cloud', 'Cloud portfolio');
-        state.activePortfolioId = 'cloud';
-        openPortfolioData(state.portfolios.cloud);
-        document.getElementById('input-portfolio-name').value = state.portfolios.cloud.name;
+    // Same rule as public.portfolio_security_count: tickers with shares still held.
+    function heldSecurities(tx) {
+      const held = new Map();
+      (tx || []).forEach(t => {
+        const k = String(t?.ticker || '').toUpperCase().trim();
+        const n = Number(t?.shares);
+        if (!k) return;
+        held.set(k, (held.get(k) || 0) + (Number.isFinite(n) && n > 0 ? (t.action === 'Sell' ? -n : n) : 0));
+      });
+      let count = 0;
+      held.forEach(v => { if (v > 0.000001) count++; });
+      return count;
+    }
+
+    window.cloudSync = (() => {
+      const sync = { user: null, pulled: false, pulling: null, timer: null, pending: new Set(), inflight: new Map(), again: new Set(), unavailable: false, error: null, lastPull: 0, lastTier: null };
+      const me = () => sync.user?.id || null;
+      const tier = () => (accountPlan.plan === 'pro' || accountPlan.isAdmin) ? 'pro' : 'free';
+      const limits = () => CLOUD_LIMITS[tier()];
+      const planKnown = () => accountPlan.status === 'ready' && accountPlan.user?.id === me();
+      const inAccount = (p) => Boolean(p?.cloudId && p.owner === me());
+      const cloudCount = () => Object.values(state.portfolios).filter(inAccount).length;
+      const syncable = (p) => Boolean(p && !p.example && LOCAL_ID_RE.test(p.id) && (!p.owner || p.owner === me()));
+      const payload = (p) => ({ version: 4, accounts: p.accounts, transactions: p.transactions || [], selectedTickers: p.selectedTickers || [], customSectors: p.customSectors || {}, targetWeights: p.targetWeights || {} });
+      const cleanName = (n) => (String(n || '').trim() || DEFAULT_NAME).slice(0, 80);
+      const limitKind = (err) => (/(portfolio_limit|security_limit|too_large)/.exec(err?.message || '') || [])[1] || null;
+      const missingTable = (err) => ['PGRST205', '42P01', 'PGRST202'].includes(err?.code) || /saved_portfolios/.test(err?.message || '') && /does not exist|schema cache/.test(err?.message || '');
+      const timeOf = (iso) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); };
+
+      function limitText(kind, p) {
+        const L = limits();
+        const plan = tier() === 'pro' ? 'Pro' : 'Free';
+        if (kind === 'portfolio_limit') return tier() === 'pro' ? `Pro accounts keep up to ${L.portfolios} portfolios.` : 'Free accounts keep 1 portfolio.';
+        if (kind === 'security_limit') return `${plan} portfolios hold up to ${L.securities} securities; this one has ${heldSecurities(p?.transactions)}.`;
+        if (kind === 'too_large') return 'It is too large to save to your account.';
+        return '';
       }
-      if (Array.isArray(saved)) {
-        state.transactions = saved;
-        state.selectedTickers = new Set(saved.map(t => (t.ticker || '').toUpperCase()).filter(Boolean));
-      } else if (typeof saved === 'object') {
-        if (Array.isArray(saved.accounts) && saved.accounts.length) state.accounts = saved.accounts;
-        if (!state.accounts.some(a => a.id === state.accountView)) state.accountView = 'all';
-        if (Array.isArray(saved.transactions)) state.transactions = saved.transactions;
-        if (saved.customSectors && typeof saved.customSectors === 'object') state.customSectors = saved.customSectors;
-        if (Array.isArray(saved.selectedTickers)) state.selectedTickers = new Set(saved.selectedTickers);
-        if (saved.targetWeights && typeof saved.targetWeights === 'object') state.targetWeights = saved.targetWeights;
-        if (Array.isArray(saved.watchlist)) state.watchlist = saved.watchlist;
-        if (saved.settings && typeof saved.settings === 'object') state.settings = { ...state.settings, ...saved.settings };
-        if (saved.portfolioName) {
-          document.getElementById('input-portfolio-name').value = saved.portfolioName;
-          document.getElementById('header-portfolio-title').textContent = saved.portfolioName;
-          if (state.portfolios[state.activePortfolioId]) state.portfolios[state.activePortfolioId].name = saved.portfolioName;
+
+      // Moves a portfolio to a new id so a cloud row can use its old one. The page keeps showing it.
+      function rekey(id) {
+        const p = state.portfolios[id];
+        const nid = `${id.slice(0, 48)}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+        delete state.portfolios[id];
+        p.id = nid;
+        delete p.cloudId; delete p.syncedAt;
+        state.portfolios[nid] = p;
+        if (state.activePortfolioId === id) state.activePortfolioId = nid;
+        return nid;
+      }
+
+      // Re-opens the active portfolio after its stored copy changed underneath the page.
+      function reopenActive() {
+        if (!state.portfolios[state.activePortfolioId]) {
+          const first = Object.keys(state.portfolios)[0];
+          if (!first) state.portfolios.main = blankPortfolio('main', DEFAULT_NAME);
+          state.activePortfolioId = first || 'main';
         }
+        openPortfolioData(state.portfolios[state.activePortfolioId]);
+        state.btCustomWeights = null;
+        state.harvestSelected?.clear?.();
+        syncHeaderWithState(); // sets the name field that StorageEngine.save reads
+        StorageEngine.save();
+        updateAll();
+        fetchLiveStockPrices(window.getTrackedTickers(), { silent: true });
       }
-      const maxId = state.transactions.reduce((m, t) => Math.max(m, Number(t.id) || 0), 0);
-      state.nextTxId = maxId + 1;
-      state.btCustomWeights = null;
-      syncHeaderWithState();
-      window.markPortfolioSaved();
-      updateAll();
-      fetchLiveStockPrices(window.getTrackedTickers(), { silent: true });
-    };
 
-    window.markPortfolioUnsaved = function markPortfolioUnsaved() {
-      StorageEngine.save();
-      const dot = document.getElementById('unsaved-dot');
-      if (dot) dot.classList.remove('hidden');
-      const msg = document.getElementById('portfolio-status-msg');
-      if (msg) msg.textContent = 'Saved locally · click Save Portfolio for cloud';
-    };
-
-    window.markPortfolioSaved = function markPortfolioSaved() {
-      StorageEngine.save();
-      const dot = document.getElementById('unsaved-dot');
-      if (dot) dot.classList.add('hidden');
-      const msg = document.getElementById('portfolio-status-msg');
-      if (msg) {
-        const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-        msg.textContent = `Saved to Supabase · ${now}`;
+      function setUser(user) {
+        if ((user?.id || null) === me()) return;
+        clearTimeout(sync.timer);
+        Object.assign(sync, { user: user || null, pulled: false, pulling: null, timer: null, unavailable: false, error: null, lastPull: 0, lastTier: null });
+        sync.pending.clear(); sync.again.clear();
+        render();
       }
-    };
+
+      async function pull(user, { notify = false } = {}) {
+        if (!supabaseClient || !user?.id) return null;
+        setUser(user);
+        if (sync.pulling) return sync.pulling;
+        const uid = user.id;
+        sync.pulling = (async () => {
+          render();
+          const { data: rows, error } = await supabaseClient.from('saved_portfolios')
+            .select('id, local_id, name, data, updated_at').order('updated_at', { ascending: false });
+          if (me() !== uid) return null;
+          sync.lastPull = Date.now();
+          if (error) {
+            sync.unavailable = missingTable(error);
+            sync.error = sync.unavailable ? null : error.message;
+            if (!sync.unavailable) console.warn('Account portfolios not loaded:', error.message);
+            if (notify) _folioNotify(sync.unavailable ? 'Saving to your account isn’t set up yet. Your portfolios are kept in this browser.' : `Couldn’t reach your account: ${error.message}`, 'error');
+            render();
+            return null;
+          }
+          sync.unavailable = false; sync.error = null;
+          StorageEngine.save(); // capture the open portfolio before merging
+          const startActive = state.activePortfolioId;
+          const first = state.portfolios[startActive];
+          const startedBlank = Boolean(first && !first.owner && !first.example && !first.transactions?.length);
+          const toPush = [];
+          let activeReplaced = false;
+
+          // Saved portfolios deleted from the account on another device.
+          const rowIds = new Set(rows.map(r => r.id));
+          Object.values(state.portfolios).forEach(p => {
+            if (p.owner !== uid || !p.cloudId || rowIds.has(p.cloudId)) return;
+            if (p.dirty) { delete p.cloudId; delete p.syncedAt; toPush.push(p.id); }
+            else { delete state.portfolios[p.id]; if (p.id === state.activePortfolioId) activeReplaced = true; }
+          });
+
+          rows.forEach(row => {
+            const id = row.local_id;
+            let local = state.portfolios[id];
+            if (local && (local.example || (local.owner && local.owner !== uid))) { rekey(id); local = null; }
+            if (local && !local.owner) {
+              // Unsaved portfolio with the same id: the same trades (or none) is this one; otherwise keep both.
+              const same = !local.transactions?.length || tradeFingerprint(local.transactions) === tradeFingerprint(row.data?.transactions);
+              if (!same) rekey(id);
+              local = null;
+            }
+            if (local) {
+              local.cloudId = row.id;
+              if (local.syncedAt === row.updated_at) { if (local.dirty) toPush.push(id); return; }
+              if (local.dirty && local.editedAt && Date.parse(local.editedAt) > Date.parse(row.updated_at)) { toPush.push(id); return; }
+            }
+            const d = row.data && typeof row.data === 'object' && !Array.isArray(row.data) ? row.data : { transactions: Array.isArray(row.data) ? row.data : [] };
+            state.portfolios[id] = {
+              id, name: row.name || DEFAULT_NAME,
+              accounts: Array.isArray(d.accounts) && d.accounts.length ? d.accounts : defaultAccounts(),
+              transactions: Array.isArray(d.transactions) ? d.transactions : [],
+              selectedTickers: Array.isArray(d.selectedTickers) ? d.selectedTickers : [...new Set((d.transactions || []).map(t => String(t.ticker || '').toUpperCase()).filter(Boolean))],
+              customSectors: d.customSectors || {}, targetWeights: d.targetWeights || {},
+              cloudId: row.id, owner: uid, syncedAt: row.updated_at, dirty: false, updatedAt: row.updated_at
+            };
+            if (id === state.activePortfolioId) activeReplaced = true;
+          });
+
+          // Unsaved copies of portfolios already in the account (same trades) are dropped.
+          const byPrint = new Map(rows.filter(r => r.data?.transactions?.length).map(r => [tradeFingerprint(r.data.transactions), r.local_id]));
+          Object.values(state.portfolios).forEach(p => {
+            if (p.owner || p.example || !p.transactions?.length) return;
+            const match = byPrint.get(tradeFingerprint(p.transactions));
+            if (!match || match === p.id) return;
+            delete state.portfolios[p.id];
+            if (p.id === state.activePortfolioId) { state.activePortfolioId = match; activeReplaced = true; }
+          });
+
+          // Opening on a blank starter portfolio: show the latest saved one instead.
+          if (rows.length && startedBlank && state.activePortfolioId !== rows[0].local_id) {
+            const blank = state.portfolios[state.activePortfolioId];
+            if (blank && !blank.owner && !blank.transactions?.length && blank.id === 'main') delete state.portfolios.main;
+            state.activePortfolioId = rows[0].local_id;
+            activeReplaced = true;
+          }
+
+          // Portfolios made on this device before signing in join the account, the open one first.
+          Object.values(state.portfolios)
+            .filter(p => !p.owner && !p.example && p.transactions?.length && !toPush.includes(p.id))
+            .sort((a, b) => (b.id === state.activePortfolioId) - (a.id === state.activePortfolioId))
+            .forEach(p => { p.dirty = true; p.editedAt = p.editedAt || new Date().toISOString(); toPush.push(p.id); });
+
+          sync.pulled = true;
+          if (activeReplaced || state.activePortfolioId !== startActive || !state.portfolios[state.activePortfolioId]) reopenActive();
+          else { StorageEngine.save(); populatePortfolioSelect(); }
+          toPush.forEach(id => sync.pending.add(id));
+          if (sync.pending.size) flushSoon(0);
+          if (notify) _folioNotify(rows.length ? `Synced ${rows.length} portfolio${rows.length === 1 ? '' : 's'} from your account.` : 'Nothing saved to your account yet. Changes save automatically from now on.');
+          render();
+          return rows;
+        })().finally(() => { if (me() === uid) sync.pulling = null; });
+        return sync.pulling;
+      }
+
+      function flushSoon(delay = SAVE_DELAY_MS) {
+        clearTimeout(sync.timer);
+        sync.timer = setTimeout(() => { sync.timer = null; flush(); }, delay);
+      }
+
+      async function flush() {
+        clearTimeout(sync.timer); sync.timer = null;
+        const ids = [...sync.pending]; sync.pending.clear();
+        await Promise.all(ids.map(push));
+        await Promise.all([...sync.inflight.values()]);
+      }
+
+      async function push(id) {
+        if (sync.inflight.has(id)) { sync.again.add(id); return sync.inflight.get(id); }
+        const run = (async () => {
+          const uid = me();
+          if (!uid || !supabaseClient || sync.unavailable) return { skipped: true };
+          if (!sync.pulled) { sync.pending.add(id); return { skipped: true }; } // sent once the account has loaded
+          if (id === state.activePortfolioId) StorageEngine.save();
+          const p = state.portfolios[id];
+          if (!syncable(p)) return { skipped: true };
+          // Clear cases are decided here; the database has the final say.
+          if (planKnown() && !p.cloudId) {
+            if (cloudCount() >= limits().portfolios) { p.localOnly = 'portfolio_limit'; return { kind: p.localOnly }; }
+            if (heldSecurities(p.transactions) > limits().securities) { p.localOnly = 'security_limit'; return { kind: p.localOnly }; }
+          }
+          const editedAt = p.editedAt;
+          const { data, error } = await supabaseClient.from('saved_portfolios')
+            .upsert({ local_id: id, name: cleanName(p.name), data: payload(p) }, { onConflict: 'user_id,local_id' })
+            .select('id, updated_at').single();
+          if (me() !== uid) return { skipped: true };
+          const cur = state.portfolios[id];
+          if (!cur) { // deleted while it was saving
+            if (data?.id) await supabaseClient.from('saved_portfolios').delete().eq('id', data.id);
+            return { skipped: true };
+          }
+          if (error) {
+            const kind = limitKind(error);
+            if (kind) cur.localOnly = kind;
+            else if (missingTable(error)) sync.unavailable = true;
+            else { sync.error = error.message; console.warn('Account save failed:', error.message); }
+            return { error, kind };
+          }
+          sync.error = null;
+          Object.assign(cur, { cloudId: data.id, owner: uid, syncedAt: data.updated_at });
+          delete cur.localOnly;
+          if (cur.editedAt === editedAt) cur.dirty = false;
+          return { ok: true };
+        })().finally(() => {
+          sync.inflight.delete(id);
+          if (state.portfolios[id]) StorageEngine.save();
+          render();
+          if (sync.again.delete(id)) { sync.pending.add(id); flushSoon(); }
+        });
+        sync.inflight.set(id, run);
+        render();
+        return run;
+      }
+
+      // New, cloned or restored portfolios join the account straight away (within the plan).
+      function queue(ids) {
+        const now = new Date().toISOString();
+        ids.forEach(id => { const p = state.portfolios[id]; if (p && !p.example) { p.dirty = true; p.editedAt = now; if (me() && syncable(p)) sync.pending.add(id); } });
+        StorageEngine.save();
+        if (sync.pending.size) flushSoon();
+        render();
+      }
+
+      // Called by every edit to the open portfolio.
+      function edited() {
+        const p = state.portfolios[state.activePortfolioId];
+        if (p && !p.example) { p.dirty = true; p.editedAt = new Date().toISOString(); }
+        StorageEngine.save();
+        if (me() && syncable(p)) { sync.pending.add(p.id); flushSoon(); }
+        render();
+      }
+
+      async function saveNow({ notify = false } = {}) {
+        if (!me()) return { error: new Error('Not signed in') };
+        if (!sync.pulled) await pull(sync.user);
+        StorageEngine.save();
+        const p = state.portfolios[state.activePortfolioId];
+        if (!p || p.example) return { error: new Error('Example portfolio') };
+        if (sync.unavailable) { if (notify) _folioNotify('Saving to your account isn’t set up yet. Your portfolio is kept in this browser.', 'error'); return { error: new Error('unavailable') }; }
+        if (!syncable(p)) { if (notify) _folioNotify('This portfolio was saved by another account. Clone it to keep a copy in yours.', 'error'); return { error: new Error('Other account') }; }
+        delete p.localOnly;
+        p.dirty = true; p.editedAt = p.editedAt || new Date().toISOString();
+        sync.pending.delete(p.id);
+        const lbl = document.getElementById('save-portfolio-label');
+        if (lbl) lbl.textContent = 'Saving…';
+        const out = await push(p.id);
+        if (lbl) lbl.textContent = 'Save Portfolio';
+        if (notify) {
+          if (out?.ok) _folioNotify('Saved to your account.');
+          else if (out?.kind) _folioNotify(`Kept on this device only. ${limitText(out.kind, p)}${tier() === 'pro' ? '' : ' Upgrade to Pro for more.'}`, 'error');
+          else if (out?.error) _folioNotify(`Save failed: ${out.error.message}`, 'error');
+        }
+        return out?.error ? { error: out.error } : { error: null };
+      }
+
+      // Removes a deleted portfolio from the account as well.
+      async function removed(p) {
+        sync.pending.delete(p.id);
+        if (!inAccount(p) || !supabaseClient) return;
+        const { error } = await supabaseClient.from('saved_portfolios').delete().eq('id', p.cloudId);
+        if (error) _folioNotify(`Deleted here, but not from your account: ${error.message}`, 'error');
+        render();
+      }
+
+      async function beforeSignOut() {
+        try { await flush(); } catch (_) {}
+      }
+
+      // On sign-out, portfolios safely in the account leave this browser; sign in to get them back.
+      function afterSignOut(uid) {
+        setUser(null);
+        if (!uid) return;
+        const activeGone = inAccountOf(state.portfolios[state.activePortfolioId], uid);
+        Object.values(state.portfolios).forEach(p => { if (inAccountOf(p, uid)) delete state.portfolios[p.id]; });
+        if (activeGone) reopenActive(); else { StorageEngine.save(); populatePortfolioSelect(); }
+        render();
+      }
+      const inAccountOf = (p, uid) => Boolean(p && p.owner === uid && p.cloudId && !p.dirty);
+
+      function planChanged() {
+        const t = me() && planKnown() ? tier() : null;
+        if (t && sync.lastTier && t !== sync.lastTier && sync.pulled) {
+          // New limits: try again with portfolios that were kept on this device.
+          Object.values(state.portfolios).forEach(p => { if (p.localOnly && syncable(p)) { delete p.localOnly; sync.pending.add(p.id); } });
+          if (sync.pending.size) flushSoon(0);
+        }
+        if (t) sync.lastTier = t;
+        render();
+      }
+
+      function statusText(p) {
+        if (!p) return { text: 'Saved in this browser' };
+        if (p.example) return { text: 'Example portfolio · not saved' };
+        if (!me()) return { text: 'Saved in this browser' };
+        if (sync.unavailable) return { text: 'Saved in this browser' };
+        if (p.owner && p.owner !== me()) return { text: 'Saved in this browser · from another account' };
+        if (!sync.pulled) return { text: 'Connecting to your account…' };
+        if (sync.inflight.has(p.id) || (sync.pending.has(p.id) && sync.timer)) return { text: 'Saving to your account…' };
+        if (p.localOnly) return { text: `On this device only · ${limitText(p.localOnly, p)}`, upgrade: tier() !== 'pro', tone: 'warn' };
+        if (sync.error && p.dirty) return { text: 'Not saved to your account yet · will retry', tone: 'warn' };
+        if (inAccount(p) && !p.dirty) return { text: `Saved to your account${timeOf(p.syncedAt) ? ` · ${timeOf(p.syncedAt)}` : ''}` };
+        return { text: 'Saved in this browser' };
+      }
+
+      function render() {
+        const p = state.portfolios[state.activePortfolioId];
+        const s = statusText(p);
+        const msg = document.getElementById('portfolio-status-msg');
+        if (msg) {
+          msg.className = s.tone === 'warn' ? 'text-amber-600 dark:text-amber-400' : '';
+          msg.innerHTML = escapeHtml(s.text) + (s.upgrade ? ' <button type="button" data-cloud-upgrade class="font-semibold underline underline-offset-2 hover:text-emerald-600 dark:hover:text-emerald-400">Upgrade</button>' : '');
+        }
+        const dot = document.getElementById('unsaved-dot');
+        if (dot) dot.classList.toggle('hidden', !(me() && syncable(p) && p.dirty && !p.localOnly && !sync.inflight.has(p.id)));
+        const usage = document.getElementById('cloud-usage');
+        if (usage) {
+          const L = limits();
+          let html;
+          if (!me()) html = `<button type="button" data-cloud-signup class="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">Create a free account</button> to save portfolios to your account and open them on any device. Free keeps ${CLOUD_LIMITS.free.portfolios} portfolio with up to ${CLOUD_LIMITS.free.securities} securities; Pro keeps ${CLOUD_LIMITS.pro.portfolios} with up to ${CLOUD_LIMITS.pro.securities} each.`;
+          else if (sync.unavailable) html = 'Saving to your account isn’t set up yet, so portfolios stay in this browser.';
+          else if (!sync.pulled) html = 'Checking your account…';
+          else {
+            const held = p && !p.example ? heldSecurities(p.transactions) : 0;
+            html = `<span class="font-medium text-slate-700 dark:text-slate-200">${tier() === 'pro' ? 'Pro' : 'Free'} account:</span> ${fmtCount(cloudCount())} of ${fmtCount(L.portfolios)} portfolio${L.portfolios === 1 ? '' : 's'} saved${p && !p.example ? ` · this one holds ${fmtCount(held)} of ${fmtCount(L.securities)} securities` : ''}.`
+              + (tier() === 'pro' ? '' : ` <button type="button" data-cloud-upgrade class="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">Pro keeps ${CLOUD_LIMITS.pro.portfolios} portfolios with ${CLOUD_LIMITS.pro.securities} securities each</button>`);
+          }
+          usage.innerHTML = html;
+          usage.classList.remove('hidden');
+        }
+        populatePortfolioSelect();
+      }
+
+      // Short note after each portfolio's name in the switcher.
+      function optionNote(p) {
+        if (!me() || p.example) return '';
+        if (p.owner && p.owner !== me()) return ' (another account)';
+        if (!sync.pulled || sync.unavailable || inAccount(p)) return '';
+        return ' (this device only)';
+      }
+
+      document.addEventListener('click', (e) => {
+        if (e.target.closest('[data-cloud-upgrade]')) window.switchTab('membership');
+        else if (e.target.closest('[data-cloud-signup]')) window.openAuthModal('signup');
+      });
+      // Coming back to the tab picks up changes made on another device.
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && me() && sync.pulled && !sync.pending.size && !sync.inflight.size && Date.now() - sync.lastPull > 60000) pull(sync.user);
+      });
+      window.addEventListener('beforeunload', () => { if (sync.pending.size) flush(); });
+
+      return { pull, saveNow, edited, queue, removed, setUser, beforeSignOut, afterSignOut, planChanged, render, optionNote, limits, heldSecurities };
+    })();
+
+    window.markPortfolioUnsaved = function markPortfolioUnsaved() { window.cloudSync.edited(); };
 
     function bindAuthEvents() {
+      window.cloudSync.render();
       document.getElementById('btn-open-login').addEventListener('click', () => window.openAuthModal('login'));
       document.getElementById('btn-open-auth').addEventListener('click', () => window.openAuthModal('signup'));
       document.getElementById('btn-close-auth').addEventListener('click', window.closeAuthModal);
@@ -12864,9 +13158,7 @@
 
       // Account actions
       document.getElementById('btn-logout').addEventListener('click', () => signOutUser());
-      document.getElementById('btn-save-portfolio').addEventListener('click', () => {
-        saveUserPortfolio(window.serializePortfolioState());
-      });
+      document.getElementById('btn-save-portfolio').addEventListener('click', () => saveUserPortfolio());
       document.getElementById('btn-load-portfolio').addEventListener('click', () => {
         loadUserPortfolio(true);
       });
