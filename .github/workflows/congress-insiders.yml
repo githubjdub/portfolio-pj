@@ -40,17 +40,32 @@ jobs:
       VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
       VAPID_SUBJECT: ${{ secrets.VAPID_SUBJECT }}
     steps:
+      - name: Check setup
+        id: setup
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_SERVICE_ROLE_KEY" ] || [ -z "$SEC_USER_AGENT" ]; then
+            echo "::notice::Skipped: add the SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY and SEC_USER_AGENT secrets to turn this on (see scripts/ci-ingest/README.md)."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+        working-directory: .
       - uses: actions/checkout@v4
+        if: steps.setup.outputs.ready == 'true'
       - uses: actions/setup-node@v4
+        if: steps.setup.outputs.ready == 'true'
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: scripts/ci-ingest/package-lock.json
       - run: npm ci
+        if: steps.setup.outputs.ready == 'true'
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
       - run: npm test
+        if: steps.setup.outputs.ready == 'true'
       - name: Pick sources
+        if: steps.setup.outputs.ready == 'true'
         id: pick
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
@@ -61,7 +76,8 @@ jobs:
             echo "sources=sec house" >> "$GITHUB_OUTPUT"
           fi
       - name: Install Chromium for the Senate site
-        if: contains(steps.pick.outputs.sources, 'senate')
+        if: steps.setup.outputs.ready == 'true' && contains(steps.pick.outputs.sources, 'senate')
         run: npx playwright install --with-deps chromium
       - name: Load filings
+        if: steps.setup.outputs.ready == 'true'
         run: node ingest.mjs ${{ steps.pick.outputs.sources }} --backfill-days "${{ inputs.backfill_days || '0' }}"
