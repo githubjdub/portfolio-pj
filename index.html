@@ -3252,9 +3252,12 @@
       <div class="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 class="text-xl font-bold tracking-tight text-slate-900 dark:text-white">Alerts</h1>
-          <p class="text-sm fx-muted mt-1">Alerts about your own portfolio (price targets, dividends, tax-loss candidates, account notices) are free. Trades by the insiders, members of Congress and hedge funds you follow are part of Pro.</p>
+          <p class="text-sm fx-muted mt-1">Alerts about your own portfolio (price targets, dividends, tax-loss candidates, account notices) are free. Trades by the insiders, members of Congress and hedge funds you follow are part of Pro. Alerts clear themselves 2 weeks after you read them, or after 4 weeks unread; notices about your account stay until you remove them.</p>
         </div>
-        <button id="btn-mark-all-read" type="button" class="fx-chip">Mark all read</button>
+        <div class="flex flex-wrap gap-2">
+          <button id="btn-mark-all-read" type="button" class="fx-chip">Mark all read</button>
+          <button id="btn-clear-read-alerts" type="button" class="fx-chip hidden">Remove read alerts</button>
+        </div>
       </div>
       <div id="notif-pro" class="hidden"></div>
       <div id="notif-list" class="fx-card p-4 space-y-2.5 text-xs"></div>
@@ -3913,6 +3916,8 @@
       notes: {},
       readAlerts: new Set(),
       alertSeen: {},          // alert id -> when it first showed up (for alerts about an ongoing condition)
+      alertReadAt: {},        // alert id -> when it was read (read alerts clear 2 weeks later)
+      dismissedAlerts: {},    // alert id -> when the member removed it
       harvestSelected: new Set(),
       // Anvil Ported Modules State
       selectedHfId: 'berkshire',
@@ -4092,6 +4097,8 @@
             notes: state.notes,
             readAlerts: Array.from(state.readAlerts),
             alertSeen: state.alertSeen,
+            alertReadAt: state.alertReadAt,
+            dismissedAlerts: state.dismissedAlerts,
             netWorth: state.netWorth,
             taxReturn: state.taxReturn,
             prefs: { fields: Object.fromEntries(PREF_FIELDS.map(k => [k, state[k]])), inputs: state.prefInputs },
@@ -4119,6 +4126,7 @@
           if (saved.notes && typeof saved.notes === 'object') state.notes = saved.notes;
           if (Array.isArray(saved.readAlerts)) state.readAlerts = new Set(saved.readAlerts);
           if (isObj(saved.alertSeen)) state.alertSeen = Object.fromEntries(Object.entries(saved.alertSeen).filter(([, v]) => typeof v === 'string'));
+          ['alertReadAt', 'dismissedAlerts'].forEach(k => { if (isObj(saved[k])) state[k] = Object.fromEntries(Object.entries(saved[k]).filter(([, v]) => typeof v === 'string')); });
           if (saved.netWorth && typeof saved.netWorth === 'object') state.netWorth = saved.netWorth;
           if (saved.taxReturn && typeof saved.taxReturn === 'object') state.taxReturn = saved.taxReturn;
           if (isObj(saved.prefs)) applyPrefFields(saved.prefs.fields, saved.prefs.inputs);
@@ -5766,12 +5774,34 @@
         a.at = state.alertSeen[a.id];
         a.ongoing = true;
       });
-      // Forget conditions that went away more than 90 days ago.
+      // Alerts read before read times were kept start their 2 weeks now.
+      alerts.forEach(a => { if (state.readAlerts.has(a.id) && !state.alertReadAt[a.id]) { state.alertReadAt[a.id] = now; added = true; } });
+      // Forget conditions that went away more than 90 days ago, and the read and removed marks that went with them.
       const live = new Set(alerts.map(a => a.id)), cutoff = Date.now() - 90 * 86400000;
-      Object.keys(state.alertSeen).forEach(id => { if (!live.has(id) && new Date(state.alertSeen[id]) < cutoff) { delete state.alertSeen[id]; added = true; } });
+      [state.alertSeen, state.alertReadAt, state.dismissedAlerts].forEach(map => Object.keys(map).forEach(id => {
+        if (!live.has(id) && new Date(map[id]) < cutoff) { delete map[id]; added = true; }
+      }));
+      [...state.readAlerts].forEach(id => { if (!live.has(id) && !state.alertReadAt[id]) { state.readAlerts.delete(id); added = true; } });
       if (added) setTimeout(() => StorageEngine.save(), 0);
       const t = (a) => new Date(/^\d{4}-\d{2}-\d{2}$/.test(a.at) ? a.at + 'T12:00:00' : a.at).getTime() || 0;
-      return alerts.sort((x, y) => t(y) - t(x));   // newest first
+      return alerts.filter(a => !alertExpired(a)).sort((x, y) => t(y) - t(x));   // newest first
+    }
+
+    // Alerts clear themselves: read ones 2 weeks after they were read, unread ones 4 weeks after they arrived.
+    // Account notices (the Folio team, free Pro) stay until the member removes them.
+    const ALERT_READ_DAYS = 14, ALERT_UNREAD_DAYS = 28;
+    const isAccountNotice = (a) => /^(team|promo)-/.test(a.id);
+    function alertExpired(a, now = Date.now()) {
+      if (state.dismissedAlerts[a.id]) return true;
+      if (isAccountNotice(a)) return false;
+      const day = 86400000, readAt = state.alertReadAt[a.id];
+      if (readAt && state.readAlerts.has(a.id)) return now - new Date(readAt).getTime() > ALERT_READ_DAYS * day;
+      const at = new Date(/^\d{4}-\d{2}-\d{2}$/.test(a.at) ? a.at + 'T12:00:00' : a.at).getTime();
+      return Number.isFinite(at) && now - at > ALERT_UNREAD_DAYS * day;
+    }
+    function markAlertRead(id, when) {
+      state.readAlerts.add(id);
+      if (!state.alertReadAt[id]) state.alertReadAt[id] = when || new Date().toISOString();
     }
 
     // When an alert happened, e.g. "Today · Dec 18", "Dec 4, 2026", or "Since Dec 15" for an ongoing condition.
@@ -10168,6 +10198,8 @@
       const pData = computePortfolio();
       const alerts = computeNotifications(pData);
       const list = document.getElementById('notif-list');
+      const anyRead = alerts.some(a => state.readAlerts.has(a.id));
+      document.getElementById('btn-clear-read-alerts').classList.toggle('hidden', !anyRead);
       if (!alerts.length) {
         list.innerHTML = `<div class="py-8 text-center text-slate-400">All clear — no portfolio triggers or warnings right now.</div>`;
         return;
@@ -10188,10 +10220,25 @@
             <div class="flex items-center gap-1.5 shrink-0">
               ${a.ticker ? `<button type="button" onclick="window.openStockModal('${escapeHtml(a.ticker)}')" class="px-2 py-1 rounded-lg text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 hover:text-emerald-500">Research</button>` : ''}
               <button type="button" onclick="window.handleNotifAction('${escapeHtml(a.id)}', '${escapeHtml(a.actionTab)}')" class="px-2.5 py-1 rounded-lg text-[10px] font-semibold bg-emerald-600/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600/25">Open</button>
+              <button type="button" onclick="window.removeAlerts(['${escapeHtml(a.id)}'])" title="Remove this alert" aria-label="Remove alert: ${escapeHtml(a.title)}" class="w-6 h-6 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 text-base leading-none">&times;</button>
             </div>
           </div>
         `;
       }).join('');
+    };
+
+    // Remove alerts the member doesn't want to see. Trade alerts are deleted from the database; the rest are
+    // remembered on this device (a condition that changes, like a new loss to harvest, comes back as a new alert).
+    window.removeAlerts = async function removeAlerts(ids) {
+      if (!ids.length) return;
+      const ok = await (window.folioCI?.removeAlerts?.(ids) ?? true);
+      if (!ok) { window.showToast("Couldn't remove that alert. Try again.", 'error'); return; }
+      const now = new Date().toISOString();
+      ids.filter(id => !String(id).startsWith('ci-')).forEach(id => { state.dismissedAlerts[id] = now; });
+      StorageEngine.save();
+      window.renderNotificationsModal();
+      renderNotifBadge();
+      if (ids.length > 1) window.showToast(`Removed ${ids.length} alerts.`);
     };
 
     window.openNotificationsModal = function openNotificationsModal() {
@@ -11712,7 +11759,7 @@
     };
 
     window.handleNotifAction = function handleNotifAction(alertId, tabId) {
-      state.readAlerts.add(alertId);
+      markAlertRead(alertId);
       StorageEngine.save();
       window.folioCI?.markRead([alertId]);
       const trade = String(alertId).startsWith('ci-') && window.folioCI?.notifications().find(a => a.id === alertId);
@@ -12379,9 +12426,12 @@
         location.reload();
       });
 
+      document.getElementById('btn-clear-read-alerts').addEventListener('click', () => {
+        window.removeAlerts(computeNotifications(computePortfolio()).filter(a => state.readAlerts.has(a.id)).map(a => a.id));
+      });
       document.getElementById('btn-mark-all-read').addEventListener('click', () => {
         const all = computeNotifications(computePortfolio());
-        all.forEach(a => state.readAlerts.add(a.id));
+        all.forEach(a => markAlertRead(a.id));
         window.folioCI?.markRead(all.map(a => a.id));
         StorageEngine.save();
         window.renderNotificationsModal();
@@ -17107,7 +17157,7 @@
         if (error) { if (!missing(error)) console.warn('Trade alerts:', error.message); return; }
         CI.alerts = data || [];
         // Alerts read on another device count as read here too.
-        CI.alerts.forEach(a => { if (a.read_at) state.readAlerts.add(`ci-${a.id}`); });
+        CI.alerts.forEach(a => { if (a.read_at) markAlertRead(`ci-${a.id}`, a.read_at); });
         renderNotifBadge();
         if (state.activeTab === 'alerts') window.renderNotificationsModal();
         drawAlertsList();
@@ -17123,6 +17173,17 @@
         CI.alerts.forEach(a => { if (unread.includes(a.id)) a.read_at = now; });
         const { error } = await supabaseClient.from('ci_alerts').update({ read_at: now }).in('id', unread);
         if (error) console.warn('Mark alerts read:', error.message);
+      }
+      // Delete trade alerts for good (members may delete their own rows).
+      async function removeAlerts(ids) {
+        const nums = ids.filter(id => String(id).startsWith('ci-')).map(id => Number(String(id).slice(3))).filter(Number.isFinite);
+        if (!nums.length || !supabaseClient) return true;
+        const before = CI.alerts;
+        CI.alerts = CI.alerts.filter(a => !nums.includes(a.id));
+        const { error } = await supabaseClient.from('ci_alerts').delete().in('id', nums);
+        if (error) { CI.alerts = before; console.warn('Remove alerts:', error.message); return false; }
+        drawAlertsList();
+        return true;
       }
       function drawAlertsList() {
         const el = $('ci-w-alerts'); if (!el) return;
@@ -17196,7 +17257,7 @@
       }
 
       return { render, bind, openDetail, openMember, notifications, markRead, loadAlerts, userChanged, isPro: pro, refreshAlerts: () => loadAlerts(true),
-        toggleFund, isFollowing, loadWatch, watchList: () => CI.watch };
+        toggleFund, isFollowing, loadWatch, watchList: () => CI.watch, removeAlerts };
     })();
 
     // ---- Phone and desktop notifications (Web Push through sw.js; on iPhone, after "Add to Home Screen") ----
