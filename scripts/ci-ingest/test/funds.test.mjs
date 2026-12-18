@@ -94,3 +94,31 @@ test('13F cache keeps the largest positions and the coverage', async () => {
   assert.equal(a.coverage, b.coverage);
   assert.deepEqual([...a.weights], [...b.weights]);
 });
+
+test('13F alerts: changes by share count, wording per side', async () => {
+  const { diff13F, fundAlertTexts } = await import('../lib/thirteenf.mjs');
+  const prev = [
+    { cusip: 'AAA000001', name: 'APPLE INC', value: 500, shares: 100 },
+    { cusip: 'BBB000002', name: 'BOEING CO', value: 300, shares: 100 },
+    { cusip: 'CCC000003', name: 'CISCO SYSTEMS INC', value: 199, shares: 100 },
+    { cusip: 'TINY00004', name: 'TINY CORP', value: 1, shares: 1 }
+  ];
+  const next = [
+    { cusip: 'AAA000001', name: 'APPLE INC', value: 900, shares: 100 },   // price up only: not a trade
+    { cusip: 'BBB000002', name: 'BOEING CO', value: 100, shares: 40 },    // cut 60%
+    { cusip: 'DDD000004', name: 'DELL TECHNOLOGIES INC CL C', value: 200, shares: 50 } // new
+  ];
+  const d = diff13F(prev, next);
+  assert.deepEqual(d.opened.map(h => h.cusip), ['DDD000004']);
+  assert.deepEqual(d.closed.map(h => h.cusip), ['CCC000003']); // TINY is too small to mention
+  assert.deepEqual(d.added, []);
+  assert.deepEqual(d.trimmed.map(h => [h.cusip, Math.round(h.change * 100)]), [['BBB000002', -60]]);
+  const t = fundAlertTexts('Pershing Square', '2026-09-30', d, c => ({ BBB000002: 'BA' })[c]);
+  assert.equal(t.both.title, 'Pershing Square: new 13F shows changes');
+  assert.match(t.both.body, /^New: Dell Technologies \(17%\)\. Sold out: Cisco Systems\. Cut: BA \(-60% shares\)\. Holdings at 2026-09-30/);
+  assert.match(t.buy.body, /^New: Dell/);
+  assert.doesNotMatch(t.buy.body, /Sold out/);
+  assert.match(t.sell.body, /^Sold out: Cisco Systems\. Cut: BA/);
+  const none = fundAlertTexts('X', '2026-09-30', { opened: [], closed: [], added: [], trimmed: [] });
+  assert.deepEqual(none, { both: null, buy: null, sell: null });
+});

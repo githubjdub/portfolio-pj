@@ -76,7 +76,7 @@ test('13F: info table parse merges share classes and skips options', () => {
   <ns1:infoTable><ns1:nameOfIssuer>AT&amp;T INC</ns1:nameOfIssuer><ns1:cusip>00206r102</ns1:cusip><ns1:value>2000</ns1:value><ns1:shrsOrPrnAmt><ns1:sshPrnamtType>SH</ns1:sshPrnamtType></ns1:shrsOrPrnAmt></ns1:infoTable>
   <infoTable><nameOfIssuer>SOME NOTE</nameOfIssuer><cusip>123456AB1</cusip><value>700</value><shrsOrPrnAmt><sshPrnamtType>PRN</sshPrnamtType></shrsOrPrnAmt></infoTable>
   </informationTable>`;
-  assert.deepEqual(parseInfoTable(xml), [{ cusip: '00206R102', name: 'AT&T INC', value: 2000 }, { cusip: '037833100', name: 'APPLE INC', value: 1500 }]);
+  assert.deepEqual(parseInfoTable(xml), [{ cusip: '00206R102', name: 'AT&T INC', value: 2000, shares: 0 }, { cusip: '037833100', name: 'APPLE INC', value: 1500, shares: 15 }]);
   const subs = { filings: { recent: { form: ['13F-HR/A', '13F-HR', '4', '13F-HR'], accessionNumber: ['a', 'b', 'c', 'd'], filingDate: ['2026-11-20', '2026-11-14', 'x', '2026-08-14'], reportDate: ['2026-09-30', '2026-09-30', '', '2026-06-30'] } } };
   assert.deepEqual(recent13F(subs), [{ accession: 'b', filed: '2026-11-14', period: '2026-09-30' }, { accession: 'd', filed: '2026-08-14', period: '2026-06-30' }]);
   assert.equal(infoTableName({ directory: { item: [{ name: 'primary_doc.xml' }, { name: '0001-index.htm' }, { name: 'form13fInfoTable.xml' }] } }), 'form13fInfoTable.xml');

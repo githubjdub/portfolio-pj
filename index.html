@@ -1744,35 +1744,37 @@
       <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4 sm:p-5 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 class="text-sm font-bold text-slate-900 dark:text-white">Target Allocation &amp; Rebalance Planner</h3>
-            <p class="text-[11px] text-slate-500 dark:text-slate-400">Set target weights and deploy fresh cash or rebalance existing positions into exact share orders.</p>
+            <h3 class="text-sm font-bold text-slate-900 dark:text-white">Rebalance planner</h3>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 max-w-xl">Type the share of your portfolio you want in each holding. Folio works out the buys and sells that get you there, using what you hold now plus any cash you add.</p>
           </div>
           <div class="flex flex-wrap items-center gap-2 text-xs">
             <label class="inline-flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-              <span>New Cash ($):</span>
+              <span>Adding cash ($)</span>
               <input id="reb-cash-input" type="number" value="0" step="500" class="w-24 px-2 py-1 rounded-lg font-mono bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
             </label>
-            <button id="btn-reb-equal" type="button" class="px-2.5 py-1 rounded-lg font-semibold bg-slate-100 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-emerald-500/40">Equal Wt</button>
-            <button id="btn-reb-riskparity" type="button" class="px-2.5 py-1 rounded-lg font-semibold bg-slate-100 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-emerald-500/40">Inverse Vol</button>
-            <button id="btn-reb-current" type="button" class="px-2.5 py-1 rounded-lg font-semibold bg-slate-100 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-emerald-500/40">Reset</button>
-            <span id="reb-summary-pill" class="px-2 py-0.5 rounded-full text-[11px] font-mono font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400">100.0%</span>
+            <label class="inline-flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-300 cursor-pointer" title="Only buy, using the cash you add. Nothing is sold, so no capital gains tax."><input id="reb-no-sell" type="checkbox" class="accent-emerald-600" /> Don't sell</label>
+            <button id="btn-reb-equal" type="button" title="Same share in every holding" class="px-2.5 py-1 rounded-lg font-semibold bg-slate-100 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-emerald-500/40">Equal weight</button>
+            <button id="btn-reb-riskparity" type="button" title="More in holdings that swing less: each weight is 1 ÷ that holding's volatility over the past year" class="px-2.5 py-1 rounded-lg font-semibold bg-slate-100 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-emerald-500/40">Steadier mix</button>
+            <button id="btn-reb-current" type="button" title="Set every target to what you hold now" class="px-2.5 py-1 rounded-lg font-semibold bg-slate-100 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-emerald-500/40">Match current</button>
           </div>
         </div>
+        <div id="reb-status" class="flex flex-wrap items-center gap-2 text-xs"></div>
         <div class="overflow-x-auto border border-slate-200/80 dark:border-slate-800 rounded-xl">
           <table class="w-full text-left border-collapse text-xs">
             <thead>
               <tr class="bg-slate-50/90 dark:bg-folio-darkSurface border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                <th class="py-2.5 px-4">Ticker</th>
-                <th class="py-2.5 px-4">Current Wt</th>
-                <th class="py-2.5 px-4">Target Wt (%)</th>
-                <th class="py-2.5 px-4">Target Value</th>
-                <th class="py-2.5 px-4">Order Delta ($)</th>
-                <th class="py-2.5 px-4">Suggested Action</th>
+                <th class="py-2.5 px-4">Holding</th>
+                <th class="py-2.5 px-4">Now</th>
+                <th class="py-2.5 px-4">Target %</th>
+                <th class="py-2.5 px-4">Target value</th>
+                <th class="py-2.5 px-4">Change</th>
+                <th class="py-2.5 px-4">Order</th>
               </tr>
             </thead>
             <tbody id="reb-table-body" class="divide-y divide-slate-100 dark:divide-slate-800/80"></tbody>
           </table>
         </div>
+        <div id="reb-footer" class="text-[11px] text-slate-500 dark:text-slate-400 space-y-1"></div>
       </div>
     </section>
 
@@ -1822,12 +1824,13 @@
       <div id="ar-h2h" class="hidden fx-card p-4 sm:p-5 text-xs ring-1 ring-sky-500/30"></div>
       <div class="fx-card p-4 sm:p-5 text-xs space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <div><h3 class="text-sm font-semibold text-slate-900 dark:text-white">Leaderboard</h3><p class="fx-muted mt-0.5">Stars rate each return against everyone in the field you picked. Choose a row to go head-to-head.</p></div>
+          <div><h3 class="text-sm font-semibold text-slate-900 dark:text-white">Leaderboard <span id="ar-board-span" class="ml-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 align-middle"></span></h3><p class="fx-muted mt-0.5">Every return covers the same dates shown here. Stars rate each one against everyone in the field you picked. Choose a row to go head-to-head.</p></div>
           <input id="ar-search" type="search" placeholder="Search names" aria-label="Search the leaderboard" class="fx-input !py-1.5 !text-xs !w-48" />
         </div>
         <div id="ar-board-wrap">
           <div class="overflow-x-auto"><table class="w-full text-left"><thead id="ar-board-head" class="text-[10px] uppercase tracking-wider fx-muted"></thead><tbody id="ar-board" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody></table></div>
           <div class="flex justify-center mt-3"><button id="ar-board-more" type="button" class="fx-chip !hidden">Show all</button></div>
+          <p id="ar-board-note" class="fx-muted text-[11px] mt-2 hidden">≈ means an estimate from public filings, so there's a likely range instead of one exact number. Members of Congress report trades as dollar bands (like $1,001–$15,000) up to 45 days late, so we test the low and high ends of each band. Hedge funds only report holdings at each quarter's end (13F), so trades between quarters are missed. You and other Folio members are exact.</p>
         </div>
         <div id="ar-lock" class="hidden relative overflow-hidden rounded-xl">
           <div class="space-y-2 blur-[3px] select-none pointer-events-none opacity-60" aria-hidden="true">
@@ -3187,7 +3190,7 @@
     <section id="panel-ci-watch" class="tab-panel hidden space-y-4">
       <div>
         <h2 class="text-xl font-bold text-slate-900 dark:text-white">Alerts &amp; Watch</h2>
-        <p class="text-xs fx-muted mt-0.5">Pick stocks and members of Congress to follow. With Pro, you get an alert in Folio (and on your phone, if you turn it on) as soon as a new filing shows a trade.</p>
+        <p class="text-xs fx-muted mt-0.5">Pick stocks, members of Congress and hedge funds to follow. With Pro, you get an alert in Folio (and on your phone, if you turn it on) as soon as a new filing shows a trade. Hedge funds report holdings each quarter (13F), up to 45 days after the quarter ends.</p>
       </div>
       <div id="ci-watch-gate" class="text-xs"></div>
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -3196,6 +3199,7 @@
           <div class="relative"><input id="ci-w-ticker" type="text" placeholder="Search a stock" autocomplete="off" class="fx-input" aria-label="Stock to watch"><div id="ci-w-dropdown" class="hidden absolute z-30 mt-1 w-full fx-card shadow-xl max-h-64 overflow-y-auto"></div></div>
           <div class="flex flex-wrap gap-2"><button id="ci-w-holdings" type="button" class="fx-chip">Add all my holdings</button><button id="ci-w-watchlist" type="button" class="fx-chip">Add my Markets watchlist</button></div>
           <div class="relative"><input id="ci-w-member" type="text" placeholder="Search a member of Congress" autocomplete="off" class="fx-input" aria-label="Member of Congress to watch"><div id="ci-w-mdrop" class="hidden absolute z-30 mt-1 w-full fx-card shadow-xl max-h-64 overflow-y-auto"></div></div>
+          <div class="relative"><input id="ci-w-fund" type="text" placeholder="Search a hedge fund" autocomplete="off" class="fx-input" aria-label="Hedge fund to follow"><div id="ci-w-fdrop" class="hidden absolute z-30 mt-1 w-full fx-card shadow-xl max-h-64 overflow-y-auto"></div></div>
         </div>
         <div id="ci-push" class="fx-card p-4 sm:p-5 text-xs space-y-3"></div>
       </div>
@@ -3213,10 +3217,11 @@
       <div class="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 class="text-xl font-bold tracking-tight text-slate-900 dark:text-white">Alerts</h1>
-          <p class="text-sm fx-muted mt-1">Insider and Congress trades you watch, watchlist price targets, dividends, tax-loss candidates and sync events.</p>
+          <p class="text-sm fx-muted mt-1">Alerts about your own portfolio (price targets, dividends, tax-loss candidates, account notices) are free. Trades by the insiders, members of Congress and hedge funds you follow are part of Pro.</p>
         </div>
         <button id="btn-mark-all-read" type="button" class="fx-chip">Mark all read</button>
       </div>
+      <div id="notif-pro" class="hidden"></div>
       <div id="notif-list" class="fx-card p-4 space-y-2.5 text-xs"></div>
     </section>
 
@@ -6348,52 +6353,85 @@
       return map;
     }
 
+    // Rebalance planner: targets are shares of (what you hold now + cash you add). Targets under 100% leave the
+    // rest as cash; over 100% can't be reached, so no orders are shown until they're fixed.
+    function planRebalance(open, targets, newCash, noSell) {
+      const pool = open.reduce((s, h) => s + h.marketValue, 0) + newCash;
+      const sum = open.reduce((s, h) => s + (Number(targets[h.ticker]) || 0), 0);
+      const rows = open.map(h => {
+        const pct = Number(targets[h.ticker]) || 0;
+        const tgtVal = pool * pct / 100;
+        return { h, pct, tgtVal, gap: tgtVal - h.marketValue, delta: tgtVal - h.marketValue };
+      });
+      let cashLeft = newCash;
+      if (noSell) {
+        // Buy only: spread the new cash over the holdings below target, in proportion to how far below they are.
+        const short = rows.reduce((s, r) => s + Math.max(0, r.gap), 0);
+        const scale = short > newCash ? newCash / short : 1;
+        rows.forEach(r => { r.delta = Math.max(0, r.gap) * scale; });
+        cashLeft = newCash - rows.reduce((s, r) => s + r.delta, 0);
+      } else {
+        cashLeft = newCash - rows.reduce((s, r) => s + r.delta, 0);
+      }
+      return { pool, sum, rows, cashLeft };
+    }
+
     function renderRebalancer(pData) {
       const open = pData.selectedOpen;
       const tbody = document.getElementById('reb-table-body');
+      const status = document.getElementById('reb-status'), footer = document.getElementById('reb-footer');
       if (!open.length) {
         tbody.innerHTML = `<tr><td colspan="6" class="py-6 text-center text-xs text-slate-400">Select open holdings above to plan rebalance orders.</td></tr>`;
+        status.innerHTML = footer.innerHTML = '';
         return;
       }
       open.forEach(h => {
         if (state.targetWeights[h.ticker] === undefined) state.targetWeights[h.ticker] = Number(h.weight.toFixed(1));
       });
-      const sumTarget = open.reduce((s, h) => s + (Number(state.targetWeights[h.ticker]) || 0), 0);
-      const pill = document.getElementById('reb-summary-pill');
-      pill.textContent = `${sumTarget.toFixed(1)}%`;
-      pill.className = Math.abs(sumTarget - 100) < 0.6
-        ? 'px-2 py-0.5 rounded-full text-[11px] font-mono font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
-        : 'px-2 py-0.5 rounded-full text-[11px] font-mono font-bold bg-amber-500/15 text-amber-700 dark:text-amber-400';
-
       const newCash = Math.max(0, parseFloat(document.getElementById('reb-cash-input').value) || 0);
-      const totalTargetPool = pData.totalSelectedMV + newCash;
-      const normDiv = sumTarget > 0 ? sumTarget : 100;
+      const noSell = document.getElementById('reb-no-sell').checked;
+      const plan = planRebalance(open, state.targetWeights, newCash, noSell);
+      const over = plan.sum > 100.5, under = plan.sum < 99.5;
+      const pill = (tone, text) => `<span class="px-2 py-0.5 rounded-full font-mono font-bold text-[11px] ${tone === 'ok' ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400' : 'bg-amber-500/15 text-amber-700 dark:text-amber-400'}">${text}</span>`;
+      status.innerHTML = over
+        ? `${pill('warn', `${plan.sum.toFixed(1)}%`)}<span class="text-amber-700 dark:text-amber-400">Your targets add up to ${plan.sum.toFixed(1)}%, ${(plan.sum - 100).toFixed(1)} points more than you have. Lower some, or</span>
+           <button type="button" onclick="window.scaleRebalanceTargets()" class="px-2 py-0.5 rounded-lg font-semibold bg-amber-500/15 text-amber-800 dark:text-amber-300 hover:bg-amber-500/25">Scale all to 100%</button>`
+        : under
+          ? `${pill('ok', `${plan.sum.toFixed(1)}%`)}<span class="text-slate-500 dark:text-slate-400">Targets add up to ${plan.sum.toFixed(1)}%. The other ${(100 - plan.sum).toFixed(1)}% (${fmtUSD(plan.pool * (100 - plan.sum) / 100)}) stays as cash.</span>`
+          : `${pill('ok', '100%')}<span class="text-slate-500 dark:text-slate-400">Targets add up to 100% of ${fmtUSD(plan.pool)}${newCash > 0 ? ` (holdings plus ${fmtUSD(newCash)} you're adding)` : ''}.</span>`;
 
-      tbody.innerHTML = open.map(h => {
-        const rawTgt = Number(state.targetWeights[h.ticker]) || 0;
-        const tgtVal = totalTargetPool * (rawTgt / normDiv);
-        const deltaUsd = tgtVal - h.marketValue;
-        const deltaShares = h.price > 0 ? deltaUsd / h.price : 0;
-        const isBuy = deltaUsd >= 25;
-        const isSell = deltaUsd <= -25;
-        const actionHtml = isBuy
-          ? `<button type="button" onclick="window.applyRebalanceOrder('${h.ticker}', 'Buy', ${Math.abs(deltaShares).toFixed(2)}, ${h.price})" class="px-2.5 py-1 rounded-lg bg-emerald-600/15 text-emerald-700 dark:text-emerald-300 font-semibold hover:bg-emerald-600/25">Buy ${Math.abs(deltaShares).toFixed(2)} sh</button>`
-          : (isSell
-            ? `<button type="button" onclick="window.applyRebalanceOrder('${h.ticker}', 'Sell', ${Math.abs(deltaShares).toFixed(2)}, ${h.price})" class="px-2.5 py-1 rounded-lg bg-rose-600/15 text-rose-600 dark:text-rose-300 font-semibold hover:bg-rose-600/25">Sell ${Math.abs(deltaShares).toFixed(2)} sh</button>`
-            : `<span class="text-slate-400">On Target</span>`);
+      tbody.innerHTML = plan.rows.map(({ h, pct, tgtVal, gap, delta }) => {
+        const shares = h.price > 0 ? Math.abs(delta) / h.price : 0;
+        const order = (action) => `<button type="button" onclick="window.applyRebalanceOrder('${escapeHtml(h.ticker)}', '${action}', ${shares.toFixed(4)}, ${h.price})" title="Log this ${action.toLowerCase()} at today's price (${fmtUSD(h.price)})" class="px-2.5 py-1 rounded-lg font-semibold ${action === 'Buy' ? 'bg-emerald-600/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600/25' : 'bg-rose-600/15 text-rose-600 dark:text-rose-300 hover:bg-rose-600/25'}">${action} ${fmtNum(shares)} sh</button>`;
+        const actionHtml = over ? '<span class="text-slate-400">—</span>'
+          : delta >= 25 ? order('Buy')
+          : delta <= -25 ? order('Sell')
+          : noSell && gap <= -25 ? '<span class="text-slate-400" title="Above target, but Don\'t sell is on">Hold</span>'
+          : noSell && gap >= 25 ? '<span class="text-slate-400">Add cash to buy</span>'
+          : '<span class="text-slate-400">On target</span>';
         return `
           <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/35">
             <td class="py-2.5 px-4 font-bold text-slate-900 dark:text-white">${escapeHtml(h.ticker)}</td>
-            <td class="py-2.5 px-4 font-mono">${h.weight.toFixed(1)}%</td>
+            <td class="py-2.5 px-4 font-mono">${h.weight.toFixed(1)}% <span class="text-slate-400">· ${fmtUSD(h.marketValue)}</span></td>
             <td class="py-2.5 px-4">
-              <input type="number" min="0" max="100" step="0.5" value="${rawTgt.toFixed(1)}" onchange="window.updateRebalanceTarget('${escapeHtml(h.ticker)}', this.value)" class="w-20 px-2 py-1 rounded-lg font-mono text-xs bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
+              <input type="number" min="0" max="100" step="0.5" value="${pct.toFixed(1)}" aria-label="Target percent for ${escapeHtml(h.ticker)}" onchange="window.updateRebalanceTarget('${escapeHtml(h.ticker)}', this.value)" class="w-20 px-2 py-1 rounded-lg font-mono text-xs bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
             </td>
-            <td class="py-2.5 px-4 font-mono">${fmtUSD(tgtVal)}</td>
-            <td class="py-2.5 px-4 font-mono font-semibold ${deltaUsd >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}">${deltaUsd >= 0 ? '+' : ''}${fmtUSD(deltaUsd)}</td>
+            <td class="py-2.5 px-4 font-mono">${over ? '—' : fmtUSD(tgtVal)}</td>
+            <td class="py-2.5 px-4 font-mono font-semibold ${over || Math.abs(delta) < 0.005 ? 'text-slate-400' : delta > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}">${over ? '—' : `${delta > 0 ? '+' : ''}${fmtUSD(delta)}`}</td>
             <td class="py-2.5 px-4 font-mono">${actionHtml}</td>
           </tr>
         `;
       }).join('');
+
+      if (over) { footer.innerHTML = ''; return; }
+      const buys = plan.rows.reduce((s, r) => s + (r.delta >= 25 ? r.delta : 0), 0);
+      const sells = plan.rows.reduce((s, r) => s + (r.delta <= -25 ? -r.delta : 0), 0);
+      const lines = [`<span class="font-semibold text-slate-700 dark:text-slate-200">Buy ${fmtUSD(buys)} · Sell ${fmtUSD(sells)}${noSell || newCash > 0 ? ` · Cash left ${fmtUSD(Math.max(0, plan.cashLeft))}` : ''}</span>`];
+      if (noSell && newCash <= 0) lines.push('Add cash above to see buys. With "Don\'t sell" on, holdings above target are left as they are.');
+      else if (noSell) lines.push('Only buys: the cash goes to holdings below target, the furthest below getting the most.');
+      if (sells > 0) lines.push('Selling in a taxable account can mean capital gains tax. Tick "Don\'t sell" to move toward your targets with new cash only.');
+      lines.push('Share counts include fractions; round down if your broker only trades whole shares. Orders use today\'s prices.');
+      footer.innerHTML = lines.map(l => `<p>${l}</p>`).join('');
     }
 
     function renderStructure(pData) {
@@ -9917,7 +9955,36 @@
       if (state.activeTab !== 'profile') window.switchTab('profile');
     };
 
+    // Free accounts: what trade alerts would cover, and how to get them.
+    function renderProAlertsCard() {
+      const box = document.getElementById('notif-pro');
+      const signedIn = Boolean(accountPlan.user);
+      const pro = isPro() || accountPlan.isAdmin === true;
+      if (signedIn && pro) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+      const W = (signedIn && window.folioCI?.watchList?.()) || [];
+      const count = (k) => W.filter(w => w.kind === k).length;
+      const names = W.slice(0, 6).map(w => escapeHtml(w.kind === 'ticker' ? w.key : (w.label || w.key)));
+      const parts = [['ticker', 'stock', 'stocks'], ['member', 'member of Congress', 'members of Congress'], ['fund', 'hedge fund', 'hedge funds']]
+        .map(([k, one, many]) => { const c = count(k); return c ? `${c} ${c === 1 ? one : many}` : ''; }).filter(Boolean);
+      box.classList.remove('hidden');
+      box.innerHTML = `<div class="fx-card p-4 sm:p-5 text-xs border border-emerald-500/30 bg-emerald-500/5 flex flex-wrap items-start justify-between gap-4">
+        <div class="space-y-1.5 max-w-2xl">
+          <div class="flex items-center gap-2"><svg aria-hidden="true" class="w-4 h-4 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+            <span class="font-semibold text-sm text-slate-900 dark:text-white">Trade alerts for Congress, insiders and hedge funds</span><span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-emerald-600 text-white">Pro</span></div>
+          <p class="text-slate-600 dark:text-slate-300">Get an alert here and on your phone when a company insider or member of Congress trades a stock you watch, or a hedge fund you follow files a new 13F showing what it bought and sold.</p>
+          <p class="fx-muted">${!signedIn ? 'Create a free account to build your watch list, then add Pro to get the alerts.'
+            : W.length ? `You're watching ${parts.join(', ')}${names.length ? ` (${names.join(', ')}${W.length > names.length ? ', …' : ''})` : ''}. With Pro, their new trades show up here.`
+            : 'Your watch list is empty. Add stocks, members of Congress or hedge funds in Congress & Insiders.'}</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          ${signedIn ? `<button type="button" onclick="window.switchTab('ci-watch')" class="fx-chip">Edit watch list</button><button type="button" onclick="window.switchTab('membership')" class="px-3 py-1.5 rounded-lg font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">See Pro</button>`
+            : `<button type="button" onclick="window.openAuthModal('signup')" class="px-3 py-1.5 rounded-lg font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Create free account</button>`}
+        </div></div>`;
+    }
+
     window.renderNotificationsModal = function renderNotificationsModal() {
+      renderProAlertsCard();
+      if (accountPlan.user && !window.folioCI?.watchList?.()) window.folioCI?.loadWatch?.().then(() => renderProAlertsCard());
       const pData = computePortfolio();
       const alerts = computeNotifications(pData);
       const list = document.getElementById('notif-list');
@@ -11520,6 +11587,16 @@
       }
     };
 
+    // Keeps the mix of targets but makes them add up to 100%.
+    window.scaleRebalanceTargets = function scaleRebalanceTargets() {
+      const open = computePortfolio().selectedOpen;
+      const sum = open.reduce((s, h) => s + (Number(state.targetWeights[h.ticker]) || 0), 0);
+      if (!(sum > 0)) return;
+      open.forEach(h => { state.targetWeights[h.ticker] = Number(((Number(state.targetWeights[h.ticker]) || 0) * 100 / sum).toFixed(1)); });
+      StorageEngine.save();
+      renderRebalancer(computePortfolio());
+    };
+
     window.updateRebalanceTarget = function updateRebalanceTarget(ticker, val) {
       state.targetWeights[ticker] = Math.max(0, Math.min(100, parseFloat(val) || 0));
       StorageEngine.save();
@@ -12391,6 +12468,7 @@
         updateAll();
       });
       document.getElementById('reb-cash-input').addEventListener('input', () => renderRebalancer(computePortfolio()));
+      document.getElementById('reb-no-sell').addEventListener('change', () => renderRebalancer(computePortfolio()));
       document.getElementById('btn-reb-equal').addEventListener('click', () => {
         const pData = computePortfolio();
         if (!pData.selectedOpen.length) return;
@@ -12410,7 +12488,7 @@
         });
         StorageEngine.save();
         renderRebalancer(pData);
-        window.showToast('Applied inverse-volatility Risk Parity target weights.');
+        window.showToast('Set targets so steadier holdings get more.');
       });
       document.getElementById('btn-reb-current').addEventListener('click', () => {
         const pData = computePortfolio();
@@ -16684,7 +16762,7 @@
         const rows = items.filter(i => i.key && !have.has(`${i.kind}:${i.key}`)).map(i => ({ user_id: userId(), kind: i.kind, key: i.key, label: i.label || null }));
         if (!rows.length) { window.showToast(items.length === 1 ? `Already watching ${items[0].label || items[0].key}.` : 'Already watching all of these.'); return; }
         const { error } = await supabaseClient.from('ci_watch').insert(rows);
-        if (error) { fail(error, 'add watch'); window.showToast(/limit|200/i.test(error.message) ? 'You can watch up to 200 stocks and members.' : 'Couldn\'t save that. Try again.', 'error'); return; }
+        if (error) { fail(error, 'add watch'); window.showToast(/limit|200/i.test(error.message) ? 'You can watch up to 200 stocks, members and funds.' : /kind_check|check constraint/i.test(error.message) ? 'Following hedge funds needs the latest database update.' : 'Couldn\'t save that. Try again.', 'error'); return; }
         window.showToast(rows.length === 1 ? `Watching ${rows[0].label || rows[0].key} for new trades.${pro() ? '' : ' Alerts need Pro.'}` : `Watching ${rows.length} more.${pro() ? '' : ' Alerts need Pro.'}`);
         await loadWatch(true);
       }
@@ -16703,8 +16781,8 @@
       function drawWatch() {
         const gate = $('ci-watch-gate'); if (!gate) return;
         const uid = userId();
-        gate.innerHTML = !uid ? `<div class="fx-card p-4 flex flex-wrap items-center justify-between gap-3"><div><div class="font-semibold text-slate-900 dark:text-white">Sign in to build a watch list</div><div class="fx-muted mt-0.5">Follow stocks and members of Congress, then get an alert when they trade.</div></div><button type="button" class="px-3 py-1.5 rounded-lg font-semibold bg-emerald-600 text-white" onclick="window.openAuthModal('signup')">Create free account</button></div>`
-          : !pro() ? `<div class="p-4 rounded-2xl border border-emerald-500/30 bg-emerald-500/5 flex flex-wrap items-center justify-between gap-3"><div><div class="font-semibold text-slate-900 dark:text-white">Trade alerts are part of Pro</div><div class="fx-muted mt-0.5">You can build your watch list now. With Pro, every new insider or Congress trade in it shows up in Alerts and on your phone.</div></div><button type="button" class="px-3 py-1.5 rounded-lg font-semibold bg-emerald-600 text-white" onclick="window.switchTab('membership')">See Pro</button></div>`
+        gate.innerHTML = !uid ? `<div class="fx-card p-4 flex flex-wrap items-center justify-between gap-3"><div><div class="font-semibold text-slate-900 dark:text-white">Sign in to build a watch list</div><div class="fx-muted mt-0.5">Follow stocks, members of Congress and hedge funds, then get an alert when they trade.</div></div><button type="button" class="px-3 py-1.5 rounded-lg font-semibold bg-emerald-600 text-white" onclick="window.openAuthModal('signup')">Create free account</button></div>`
+          : !pro() ? `<div class="p-4 rounded-2xl border border-emerald-500/30 bg-emerald-500/5 flex flex-wrap items-center justify-between gap-3"><div><div class="font-semibold text-slate-900 dark:text-white">Trade alerts are part of Pro</div><div class="fx-muted mt-0.5">You can build your watch list now. With Pro, every new insider or Congress trade in it, and every new 13F from a fund you follow, shows up in Alerts and on your phone.</div></div><button type="button" class="px-3 py-1.5 rounded-lg font-semibold bg-emerald-600 text-white" onclick="window.switchTab('membership')">See Pro</button></div>`
           : '';
         const list = $('ci-w-list');
         const W = CI.watch || [];
@@ -16712,18 +16790,45 @@
         if (CI.setupMissing) { list.innerHTML = `<p class="fx-muted">${setupMsg}</p>`; }
         else if (!uid) list.innerHTML = '<p class="fx-muted">Sign in to see your watch list.</p>';
         else if (!CI.watch) list.innerHTML = '<p class="fx-muted">Loading…</p>';
-        else if (!W.length) list.innerHTML = '<p class="fx-muted">Nothing yet. Add a stock, your holdings, or a member of Congress above.</p>';
+        else if (!W.length) list.innerHTML = '<p class="fx-muted">Nothing yet. Add a stock, your holdings, a member of Congress or a hedge fund above.</p>';
         else list.innerHTML = W.map(w => {
-          const isT = w.kind === 'ticker';
+          const isT = w.kind === 'ticker', isF = w.kind === 'fund';
           const k = `data-k="${esc(w.kind)}" data-key="${esc(w.key)}"`;
-          return `<div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200/70 dark:border-slate-800"><div class="flex items-center gap-2 min-w-0"><span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase ${isT ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300' : 'bg-violet-500/15 text-violet-700 dark:text-violet-300'}">${isT ? 'Stock' : 'Member'}</span>${isT ? `<button type="button" data-ci-sym="${esc(w.key)}" class="font-bold text-slate-900 dark:text-white hover:opacity-80">${esc(w.key)}</button>` : `<button type="button" data-ci-member="${esc(w.key)}" data-ci-name="${esc(w.label || w.key)}" class="font-semibold text-slate-900 dark:text-white hover:opacity-80 truncate">${esc(w.label || w.key)}</button>`}</div>
-            <div class="flex flex-wrap items-center gap-1.5"><select ${k} data-f="sides" class="fx-input !w-auto !py-1" aria-label="Which trades"><option value="both" ${w.sides === 'both' ? 'selected' : ''}>Buys and sells</option><option value="buy" ${w.sides === 'buy' ? 'selected' : ''}>Buys only</option><option value="sell" ${w.sides === 'sell' ? 'selected' : ''}>Sells only</option></select>
+          const tag = isT ? ['Stock', 'bg-sky-500/15 text-sky-700 dark:text-sky-300'] : isF ? ['Fund', 'bg-slate-500/15 text-slate-700 dark:text-slate-300'] : ['Member', 'bg-violet-500/15 text-violet-700 dark:text-violet-300'];
+          const nameBtn = isT ? `<button type="button" data-ci-sym="${esc(w.key)}" class="font-bold text-slate-900 dark:text-white hover:opacity-80">${esc(w.key)}</button>`
+            : isF ? `<button type="button" onclick="window.switchTab('arena')" class="font-semibold text-slate-900 dark:text-white hover:opacity-80 truncate" title="See it in the Arena">${esc(w.label || w.key)}</button>`
+            : `<button type="button" data-ci-member="${esc(w.key)}" data-ci-name="${esc(w.label || w.key)}" class="font-semibold text-slate-900 dark:text-white hover:opacity-80 truncate">${esc(w.label || w.key)}</button>`;
+          return `<div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200/70 dark:border-slate-800"><div class="flex items-center gap-2 min-w-0"><span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase ${tag[1]}">${tag[0]}</span>${nameBtn}</div>
+            <div class="flex flex-wrap items-center gap-1.5"><select ${k} data-f="sides" class="fx-input !w-auto !py-1" aria-label="Which trades"><option value="both" ${w.sides === 'both' ? 'selected' : ''}>${isF ? 'Buys and sales' : 'Buys and sells'}</option><option value="buy" ${w.sides === 'buy' ? 'selected' : ''}>${isF ? 'New and bigger positions' : 'Buys only'}</option><option value="sell" ${w.sides === 'sell' ? 'selected' : ''}>${isF ? 'Sold and cut positions' : 'Sells only'}</option></select>
             ${isT ? `<select ${k} data-f="sources" class="fx-input !w-auto !py-1" aria-label="From whom"><option value="both" ${w.sources === 'both' ? 'selected' : ''}>Insiders and Congress</option><option value="insider" ${w.sources === 'insider' ? 'selected' : ''}>Insiders only</option><option value="congress" ${w.sources === 'congress' ? 'selected' : ''}>Congress only</option></select>` : ''}
-            <select ${k} data-f="min_value" class="fx-input !w-auto !py-1" aria-label="Minimum size">${[[0, 'Any size'], [15000, '$15K+'], [50000, '$50K+'], [100000, '$100K+'], [1000000, '$1M+']].map(([v, l]) => `<option value="${v}" ${Number(w.min_value) === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+            ${isF ? '' : `<select ${k} data-f="min_value" class="fx-input !w-auto !py-1" aria-label="Minimum size">${[[0, 'Any size'], [15000, '$15K+'], [50000, '$50K+'], [100000, '$100K+'], [1000000, '$1M+']].map(([v, l]) => `<option value="${v}" ${Number(w.min_value) === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`}
             <button type="button" ${k} data-ci-unwatch class="fx-chip" aria-label="Stop watching ${esc(w.label || w.key)}">Remove</button></div></div>`;
         }).join('');
         drawAlertsList();
         window.folioPush?.draw();
+      }
+
+      // Hedge funds anyone can follow (names from the Arena job, loaded once).
+      async function fundList() {
+        if (!CI.funds && supabaseClient) {
+          const { data, error } = await supabaseClient.rpc('arena_fund_list');
+          if (error) fail(error, 'funds'); CI.funds = (data || []).sort((a, b) => a.name.localeCompare(b.name));
+        }
+        return CI.funds || [];
+      }
+      async function fundSearch(q) {
+        const drop = $('ci-w-fdrop');
+        q = q.trim().toLowerCase();
+        if (q.length < 2) { drop.classList.add('hidden'); return; }
+        const hits = (await fundList()).filter(f => `${f.name} ${f.manager || ''}`.toLowerCase().includes(q)).slice(0, 8);
+        drop.innerHTML = hits.map(f => `<button type="button" data-pick-fund="${esc(f.key)}" data-ci-name="${esc(f.name)}" class="ac-item w-full text-left px-3 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center justify-between gap-2"><span class="font-semibold text-slate-900 dark:text-white">${esc(f.name)}</span><span class="fx-muted text-[10px]">${esc(f.manager || '')}</span></button>`).join('') || `<div class="px-3 py-2 fx-muted">${CI.funds?.length ? 'No fund matches.' : 'Fund list not ready yet.'}</div>`;
+        drop.classList.remove('hidden');
+      }
+      const isFollowing = (key) => (CI.watch || []).some(w => w.kind === 'fund' && w.key === key);
+      async function toggleFund(key, name) {
+        if (!userId()) { window.openAuthModal('signup'); return; }
+        if (!CI.watch) await loadWatch(true);
+        if (isFollowing(key)) await removeWatch('fund', key); else await addWatch([{ kind: 'fund', key, label: name }]);
       }
 
       // Member search for the watch list (from the members table, loaded once).
@@ -16756,7 +16861,7 @@
         drawAlertsList();
       }
       function notifications() {
-        return CI.alerts.map(a => ({ id: `ci-${a.id}`, tone: /sell|sold/i.test(a.title) ? 'amber' : 'emerald', title: a.title, desc: a.body, at: a.created_at, actionTab: 'congress-insiders', ticker: a.ticker || null, ciTicker: a.ticker || null }));
+        return CI.alerts.map(a => ({ id: `ci-${a.id}`, tone: a.source === 'fund' ? 'sky' : /sell|sold/i.test(a.title) ? 'amber' : 'emerald', title: a.title, desc: a.body, at: a.created_at, actionTab: a.source === 'fund' ? 'arena' : 'congress-insiders', ticker: a.ticker || null, ciTicker: a.ticker || null }));
       }
       async function markRead(ids) {
         const nums = ids.filter(id => String(id).startsWith('ci-')).map(id => Number(String(id).slice(3))).filter(Number.isFinite);
@@ -16809,6 +16914,9 @@
         on('ci-w-member', 'input', (e) => debounced(() => memberSearch(e.target.value)));
         on('ci-w-mdrop', 'click', (e) => { const b = e.target.closest('[data-pick-member]'); if (!b) return; $('ci-w-mdrop').classList.add('hidden'); $('ci-w-member').value = ''; addWatch([{ kind: 'member', key: b.dataset.pickMember, label: b.dataset.ciName }]); });
         document.addEventListener('click', (e) => { if (!e.target.closest('#ci-w-member, #ci-w-mdrop')) $('ci-w-mdrop')?.classList.add('hidden'); });
+        on('ci-w-fund', 'input', (e) => debounced(() => fundSearch(e.target.value)));
+        on('ci-w-fdrop', 'click', (e) => { const b = e.target.closest('[data-pick-fund]'); if (!b) return; $('ci-w-fdrop').classList.add('hidden'); $('ci-w-fund').value = ''; addWatch([{ kind: 'fund', key: b.dataset.pickFund, label: b.dataset.ciName }]); });
+        document.addEventListener('click', (e) => { if (!e.target.closest('#ci-w-fund, #ci-w-fdrop')) $('ci-w-fdrop')?.classList.add('hidden'); });
         on('ci-w-list', 'change', (e) => { const s = e.target.closest('select[data-f]'); if (!s) return; const v = s.dataset.f === 'min_value' ? Number(s.value) : s.value; updateWatch(s.dataset.k, s.dataset.key, { [s.dataset.f]: v }); });
         // Shared clicks across the four panels.
         ['panel-congress-insiders', 'panel-ci-insiders', 'panel-ci-congress', 'panel-ci-watch'].forEach(id => on(id, 'click', (e) => {
@@ -16835,7 +16943,8 @@
         else { renderNotifBadge(); drawWatch(); }
       }
 
-      return { render, bind, openDetail, openMember, notifications, markRead, loadAlerts, userChanged, isPro: pro, refreshAlerts: () => loadAlerts(true) };
+      return { render, bind, openDetail, openMember, notifications, markRead, loadAlerts, userChanged, isPro: pro, refreshAlerts: () => loadAlerts(true),
+        toggleFund, isFollowing, loadWatch, watchList: () => CI.watch };
     })();
 
     // ---- Phone and desktop notifications (Web Push through sw.js; on iPhone, after "Add to Home Screen") ----
@@ -17253,6 +17362,15 @@
         const below = (x) => { let lo = 0, hi = n; while (lo < hi) { const m = (lo + hi) >> 1; if (v[m] < x) lo = m + 1; else hi = m; } return lo; };
         return list.map(r => ({ ...r, pctile: n > 1 ? below(r.est) / (n - 1) * 100 : 50 })).map(r => ({ ...r, stars: starsFor(r.pctile) }));
       }
+      // The dates every return on the board covers, e.g. "Past year · Dec 18, 2025 – Dec 18, 2026".
+      function boardSpan() {
+        const from = A.period === '3M' ? shiftDate(TODAY_STR, { months: -3 }) : A.period === 'YTD' ? `${TODAY_STR.slice(0, 4)}-01-01`
+          : A.period === '3Y' ? shiftDate(TODAY_STR, { years: -3 }) : shiftDate(TODAY_STR, { years: -1 });
+        const f = (iso) => new Date(iso + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+        const words = { '3M': 'Past 3 months', YTD: 'This year', '1Y': 'Past year', '3Y': 'Past 3 years, yearly rate' }[A.period] || A.period;
+        const dates = `${f(from)} – ${f(TODAY_STR)}`;
+        return { label: `${words} · ${dates}`, dates };
+      }
       function board(d, me) {
         const lock = !signedIn();
         $('ar-lock').classList.toggle('hidden', !lock);
@@ -17264,11 +17382,12 @@
         const qs = A.search.trim().toLowerCase();
         const list = qs ? full.filter(r => `${r.name} ${r.username || ''} ${r.meta?.manager || ''} ${r.meta?.state || ''}`.toLowerCase().includes(qs)) : full;
         const anyEst = list.some(r => !exact(r.kind));
-        $('ar-board-head').innerHTML = `<tr><th class="py-2 pr-2 w-10">#</th><th class="py-2 px-2">Name</th><th class="py-2 px-2 hidden sm:table-cell">Rating</th><th class="py-2 px-2 text-right">Return</th>${anyEst ? '<th class="py-2 px-2 hidden lg:table-cell">Likely range</th>' : ''}<th class="py-2 pl-2 hidden md:table-cell">Details</th></tr>`;
+        const span = boardSpan();
+        $('ar-board-span').textContent = span.label;
+        $('ar-board-span').title = span.dates;
+        $('ar-board-note').classList.toggle('hidden', !anyEst);
+        $('ar-board-head').innerHTML = `<tr><th class="py-2 pr-2 w-10">#</th><th class="py-2 px-2">Name</th><th class="py-2 px-2 hidden sm:table-cell">Rating</th><th class="py-2 px-2 text-right">${A.period === '3Y' ? 'Return per year' : 'Return'}</th>${anyEst ? '<th class="py-2 px-2 hidden lg:table-cell" title="Estimates from public filings land somewhere in this range">Likely range</th>' : ''}<th class="py-2 pl-2 hidden md:table-cell">Details</th></tr>`;
         if (!list.length) { $('ar-board').innerHTML = `<tr><td colspan="6" class="py-8 text-center fx-muted">${!d ? 'Loading…' : qs ? 'No one matches that search.' : A.missing ? 'Not connected yet.' : 'Nothing in this field yet. Estimates update daily.'}</td></tr>`; $('ar-board-more').classList.add('!hidden'); return; }
-        const vals = list.flatMap(r => [r.low, r.high]).concat(Number.isFinite(me.v) ? [me.v] : []);
-        const lo = Math.min(...vals), hi = Math.max(...vals), sx = (v) => hi > lo ? (v - lo) / (hi - lo) * 100 : 50;
-        const rangeBar = (r) => `<div class="relative h-3 w-32"><div class="absolute top-1/2 -translate-y-1/2 h-1 rounded-full bg-slate-300 dark:bg-slate-600" style="left:${sx(r.low)}%;width:${Math.max(1, sx(r.high) - sx(r.low))}%"></div><div class="absolute top-1/2 -translate-y-1/2 w-2 h-2 -ml-1 rounded-full ${r.est >= 0 ? 'bg-emerald-600 dark:bg-emerald-400' : 'bg-rose-600 dark:bg-rose-400'}" style="left:${sx(r.est)}%"></div></div>`;
         const meta = (r) => r.kind === 'congress' ? `${esc(r.meta?.chamber === 'senate' ? 'Senate' : 'House')}${r.meta?.state ? ` · ${esc(r.meta.state)}` : ''} · ${r.meta?.trades || 0} trades`
           : r.kind === 'fund' ? [r.meta?.manager ? esc(r.meta.manager) : '', r.meta?.size?.size ? `${fmtUsdShort(r.meta.size.size)} in hedge funds` : '', r.meta?.quarter ? `13F ${esc(r.meta.quarter)}` : ''].filter(Boolean).join(' · ')
           : `@${esc(r.username)}`;
@@ -17282,7 +17401,7 @@
         const isSel = (r) => A.sel && A.sel.kind === r.kind && A.sel.key === r.key;
         $('ar-board').innerHTML = rows.filter((x, j) => j < limit || x.me).map((x, j) => x.me
           ? `<tr class="bg-emerald-500/10"><td class="py-2 pr-2 font-mono fx-muted">${meAt + 1}</td><td class="py-2 px-2 font-bold text-emerald-700 dark:text-emerald-300">You</td><td class="py-2 px-2 hidden sm:table-cell">${youPct == null ? '' : starHtml(starsFor(youPct))}</td><td class="py-2 px-2 text-right font-mono font-bold ${me.v >= 0 ? 'fx-up' : 'fx-down'}">${pct(me.v)}${perYr()}</td>${anyEst ? '<td class="py-2 px-2 hidden lg:table-cell"></td>' : ''}<td class="py-2 pl-2 hidden md:table-cell fx-muted">Your portfolio</td></tr>`
-          : `<tr data-ar-pick="${x.r.kind}|${esc(x.r.key)}" class="cursor-pointer ${isSel(x.r) ? 'bg-sky-500/10' : 'hover:bg-slate-50/80 dark:hover:bg-slate-800/40'}"><td class="py-2 pr-2 font-mono fx-muted">${x.i + 1 + (meAt >= 0 && meAt <= x.i ? 1 : 0)}</td><td class="py-2 px-2"><span class="font-semibold text-slate-900 dark:text-white">${esc(x.r.name)}</span>${party(x.r)}${badge(x.r.kind)}<span class="sm:hidden block">${starHtml(x.r.stars, 'text-[11px]')}</span></td><td class="py-2 px-2 hidden sm:table-cell">${starHtml(x.r.stars)}</td><td class="py-2 px-2 text-right font-mono font-semibold ${x.r.est >= 0 ? 'fx-up' : 'fx-down'}">${!exact(x.r.kind) ? '<span class="fx-muted font-normal text-[10px]">≈</span>' : ''}${pct(x.r.est)}${perYr()}</td>${anyEst ? `<td class="py-2 px-2 hidden lg:table-cell">${exact(x.r.kind) ? '<span class="fx-muted text-[10px]">exact</span>' : `<div class="flex items-center gap-2">${rangeBar(x.r)}<span class="fx-muted font-mono text-[10px] whitespace-nowrap">${pct(x.r.low, 0)} to ${pct(x.r.high, 0)}</span></div>`}</td>` : ''}<td class="py-2 pl-2 hidden md:table-cell fx-muted truncate max-w-[16rem]">${meta(x.r)}</td></tr>`).join('');
+          : `<tr data-ar-pick="${x.r.kind}|${esc(x.r.key)}" class="cursor-pointer ${isSel(x.r) ? 'bg-sky-500/10' : 'hover:bg-slate-50/80 dark:hover:bg-slate-800/40'}"><td class="py-2 pr-2 font-mono fx-muted">${x.i + 1 + (meAt >= 0 && meAt <= x.i ? 1 : 0)}</td><td class="py-2 px-2"><span class="font-semibold text-slate-900 dark:text-white">${esc(x.r.name)}</span>${party(x.r)}${badge(x.r.kind)}<span class="sm:hidden block">${starHtml(x.r.stars, 'text-[11px]')}</span></td><td class="py-2 px-2 hidden sm:table-cell">${starHtml(x.r.stars)}</td><td class="py-2 px-2 text-right font-mono font-semibold ${x.r.est >= 0 ? 'fx-up' : 'fx-down'}">${!exact(x.r.kind) ? '<span class="fx-muted font-normal text-[10px]">≈</span>' : ''}${pct(x.r.est)}${perYr()}</td>${anyEst ? `<td class="py-2 px-2 hidden lg:table-cell">${exact(x.r.kind) ? '<span class="fx-muted text-[10px]">exact</span>' : `<span class="fx-muted font-mono text-[11px] whitespace-nowrap" title="Somewhere between these, most likely ${pct(x.r.est)}">${pct(x.r.low, 0)} to ${pct(x.r.high, 0)}${perYr()}</span>`}</td>` : ''}<td class="py-2 pl-2 hidden md:table-cell fx-muted truncate max-w-[16rem]">${meta(x.r)}</td></tr>`).join('');
         $('ar-board-more').classList.toggle('!hidden', A.all || rows.length <= 25);
         $('ar-board-more').textContent = `Show all ${fmtCount(list.length)}`;
       }
@@ -17294,6 +17413,7 @@
         const r = find(A.data[A.period], A.sel);
         A.vs = r?.radar ? 'them' : A.vs === 'them' ? 'spy' : A.vs;
         render();
+        if (kind === 'fund' && A.sel) window.folioCI?.loadWatch?.().then(() => render());
         if (A.sel) $('ar-h2h').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       }
       function h2h(d, me) {
@@ -17308,7 +17428,9 @@
           : est ? (me.v > r.high ? 'You\'re ahead, even at the top of their likely range.' : me.v < r.low ? 'They\'re ahead, even at the bottom of their likely range.' : 'Too close to call: your return sits inside their likely range.')
           : me.v > r.est ? `You're ahead by ${(me.v - r.est).toFixed(1)} points.` : me.v < r.est ? `They're ahead by ${(r.est - me.v).toFixed(1)} points.` : 'Dead even.';
         const side = (title, sub, v, extra, stars) => `<div class="flex-1 min-w-0"><div class="text-[10px] uppercase tracking-wider fx-muted truncate">${sub}</div><div class="font-semibold text-slate-900 dark:text-white truncate">${title}</div><div class="text-2xl font-bold font-mono mt-1 ${v == null ? 'fx-muted' : v >= 0 ? 'fx-up' : 'fx-down'}">${pct(v)}${v != null && A.period === '3Y' ? '<span class="text-sm font-normal fx-muted">/yr</span>' : ''}</div><div class="text-[10px] fx-muted mt-0.5">${extra}</div><div class="mt-1">${stars == null ? '' : starHtml(stars)}</div></div>`;
-        const link = exact(r.kind) ? `<button type="button" data-ar-open="user" class="fx-chip">Open profile</button>` : r.kind === 'congress' && !String(r.key).startsWith('name:') ? `<button type="button" data-ar-open="congress" class="fx-chip">See their trades</button>` : '';
+        const following = r.kind === 'fund' && window.folioCI?.isFollowing?.(r.key);
+        const link = exact(r.kind) ? `<button type="button" data-ar-open="user" class="fx-chip">Open profile</button>` : r.kind === 'congress' && !String(r.key).startsWith('name:') ? `<button type="button" data-ar-open="congress" class="fx-chip">See their trades</button>`
+          : r.kind === 'fund' ? `<button type="button" data-ar-open="follow" class="fx-chip" title="${window.folioCI?.isPro?.() ? 'Get an alert when this fund files a new 13F' : 'Alerts for new 13F filings are part of Pro'}">${following ? '✓ Following' : 'Follow for 13F alerts'}</button>` : '';
         box.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-2"><h3 class="text-sm font-semibold text-slate-900 dark:text-white">Head-to-head, ${PERIOD_WORDS[A.period]}</h3><div class="flex gap-2">${link}<button type="button" data-ar-open="clear" class="fx-chip">Clear</button></div></div>
           <div class="mt-3 flex items-stretch gap-4">${side('You', 'Your portfolio', me.v, `S&amp;P 500 ${pct(spyReturn(A.period))}`, youPct == null ? null : starsFor(youPct))}<div class="w-px bg-slate-200 dark:bg-slate-700"></div>${side(esc(r.name), GROUPS[r.kind].short, r.est, est ? `Likely ${pct(r.low)} to ${pct(r.high)}` : exact(r.kind) ? `@${esc(r.username)}` : 'Estimate', them.stars)}</div>
           <p class="mt-3 font-medium text-slate-800 dark:text-slate-100">${verdict}</p>
@@ -17393,6 +17515,7 @@
           if (b.dataset.arOpen === 'clear') { A.sel = null; if (A.vs === 'them') A.vs = 'spy'; return render(); }
           if (!r) return;
           if (b.dataset.arOpen === 'user') return window.openMember(r.username);
+          if (b.dataset.arOpen === 'follow') return window.folioCI.toggleFund(r.key, r.name).then(() => render());
           window.switchTab('ci-congress'); window.folioCI.openMember?.(r.key, r.name);
         });
         const cta = (kind) => (kind === 'auth' ? window.openAuthModal('signup') : window.switchTab('membership'));
