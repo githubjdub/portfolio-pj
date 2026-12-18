@@ -13661,14 +13661,16 @@
       let next = { name, data: null, status: 'missing', range, asVisitor };
       try {
         if (!supabaseClient) throw new Error('offline');
-        const [prof, show] = await Promise.all([
+        const [prof, show, rank] = await Promise.all([
           supabaseClient.rpc('public_profile', { name }),
-          supabaseClient.rpc('public_showcase', { name }).then(r => r, () => ({ data: null })) // optional until its migration runs
+          supabaseClient.rpc('public_showcase', { name }).then(r => r, () => ({ data: null })), // optional until its migration runs
+          supabaseClient.rpc('public_arena_badge', { name }).then(r => r, () => ({ data: null }))
         ]);
+        const badge = rank?.data && typeof rank.data === 'object' && !Array.isArray(rank.data) ? rank.data : null;
         const { data, error } = prof;
         if (error && error.code !== 'PGRST202') throw error;
         const sc = show?.data && typeof show.data === 'object' && !Array.isArray(show.data) ? show.data : null;
-        if (data?.[0]) next = { name, data: data[0], status: 'ready', range, showcase: sc, asVisitor };
+        if (data?.[0]) next = { name, data: data[0], status: 'ready', range, showcase: sc, badge, asVisitor };
       } catch { next = { name, data: null, status: 'error', range, asVisitor }; }
       if (memberView.name !== name) return; // they moved on to another profile
       memberView = next;
@@ -13732,9 +13734,54 @@
           ${own && !asVisitor && !accountPlan.isPublic ? '<p class="mt-4 text-xs text-amber-700 dark:text-amber-300">Your profile is private, so only you can see this page. Turn on "Public profile" in Profile to share it.</p>' : ''}
         </div>
       </div>
+      ${arenaBadgeHtml(sc, memberView.badge, data, own && !asVisitor)}
       ${sc ? memberShowcaseHtml(sc, memberView.range, data) : own && !asVisitor ? `<div class="fx-card p-6 text-center text-xs space-y-2"><p class="fx-muted">Your profile doesn't show any performance yet. You choose what's shared: returns, top holdings, and whether dollar amounts show.</p><button type="button" data-member-share class="px-3 py-1.5 rounded-lg font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Show my performance</button></div>` : ''}
       ${joinCard}`;
       if (sc) drawMemberChart();
+      const rEl = document.getElementById('member-radar');
+      if (rEl) window.folioArena?.badge(rEl, sc?.radar);
+    }
+
+    // "Rated in the Arena": stars against other members who share performance, how they compare with Congress
+    // and hedge funds, and their six traits. Only for members who share performance.
+    function arenaBadgeHtml(sc, b, prof, ownerView) {
+      const show = sc?.show?.performance !== false;
+      const per = b?.['1Y'] ? '1Y' : b?.YTD ? 'YTD' : null;
+      const x = per ? b[per] : null;
+      const levels = sc?.radar && typeof sc.radar === 'object' ? sc.radar : null;
+      if (!sc || !show || (!x && !levels)) {
+        return ownerView && sc ? `<div class="fx-card p-5 text-xs flex flex-wrap items-center justify-between gap-3"><div><div class="text-sm font-semibold text-slate-900 dark:text-white">Get an Arena badge</div><p class="fx-muted mt-0.5">Share your performance on your profile to show your star rating, how you rank against members of Congress and hedge funds, and your portfolio's traits.</p></div><button type="button" data-member-share class="px-3 py-1.5 rounded-lg font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Show my performance</button></div>` : '';
+      }
+      const A = window.folioArena;
+      const who = escapeHtml(prof.display_name || `@${prof.username}`);
+      const words = per === '1Y' ? 'over the past year' : 'this year';
+      const pctOf = (g) => g && g.n > 0 ? Math.round(g.beat / g.n * 100) : null;
+      const mem = pctOf(x?.members);
+      const stars = mem != null ? A?.starsFor(mem) : null;
+      const line = (label, g) => {
+        const p = pctOf(g);
+        if (p == null) return '';
+        return `<li class="flex items-center gap-3"><span class="w-36 shrink-0 text-slate-600 dark:text-slate-300">${label}</span><span class="flex-1 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><span class="block h-full rounded-full ${p >= 50 ? 'bg-emerald-600 dark:bg-emerald-400' : 'bg-amber-500'}" style="width:${Math.max(3, p)}%"></span></span><span class="w-24 text-right font-semibold text-slate-900 dark:text-white">Beats ${p}%</span></li>`;
+      };
+      const ranks = x ? [line(`Folio members (${fmtCount(x.members.n)})`, x.members), line(`Congress (${fmtCount(x.congress?.n || 0)})`, x.congress), line(`Hedge funds (${fmtCount(x.funds?.n || 0)})`, x.funds)].filter(Boolean).join('') : '';
+      const top = mem == null ? '' : mem >= 90 ? 'Top 10%' : mem >= 75 ? 'Top quartile' : mem >= 50 ? 'Top half' : '';
+      const info = levels ? A?.badge(document.createElement('div'), levels) : null;
+      const cta = !accountPlan.user ? '<button type="button" data-member-join class="fx-chip">Join to compare yourself</button>' : '<button type="button" data-page="arena" class="fx-chip">Open the Arena</button>';
+      return `<div class="fx-card p-5 sm:p-6 text-xs">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div><h2 class="text-base font-semibold text-slate-900 dark:text-white">Rated in the Arena</h2>
+            <p class="fx-muted mt-0.5">${x ? `How ${who}'s return ${words} (${signPct(Number(x.ret))}) ranks. Estimates for Congress and hedge funds come from public filings.` : `${who}'s portfolio traits, scored out of 5.`}</p></div>
+          ${ownerView ? '' : cta}
+        </div>
+        <div class="mt-4 grid sm:grid-cols-[minmax(0,15rem)_1fr] gap-6 items-center">
+          ${levels ? `<div class="flex flex-col items-center"><div id="member-radar" class="w-full flex justify-center" role="img" aria-label="${who}'s six portfolio traits, each out of 5"></div>${info?.archetype ? `<div class="mt-1 text-center"><span class="font-semibold text-slate-900 dark:text-white">${escapeHtml(info.archetype)}</span>${info.archetype === 'All-rounder' ? ' · well balanced' : ` · strongest at ${escapeHtml(info.strongest.toLowerCase())}`}</div>` : ''}</div>` : ''}
+          <div class="space-y-4 ${levels ? '' : 'sm:col-span-2'}">
+            ${stars ? `<div class="flex flex-wrap items-center gap-3">${A.starHtml(stars, 'text-2xl')}<div><div class="text-sm font-semibold text-slate-900 dark:text-white">${top || `Beats ${mem}% of members`}</div><div class="fx-muted">Among ${fmtCount(x.members.n)} Folio member${x.members.n === 1 ? '' : 's'} who share performance, ${words}${x.members.n < 10 ? ' (a small group so far)' : ''}</div></div></div>` : x ? `<p class="fx-muted">No other members share performance for this period yet, so there's no star rating.</p>` : ''}
+            ${ranks ? `<ul class="space-y-2">${ranks}</ul>` : ''}
+            ${info ? `<ul class="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-1.5">${info.list.map(t => `<li><div class="flex items-center justify-between"><span class="text-slate-600 dark:text-slate-300">${escapeHtml(t.label)}</span><span class="font-mono fx-muted">${t.level ?? '—'}/5</span></div><div class="mt-0.5 flex gap-0.5">${Array.from({ length: 5 }, (_, i) => `<span class="h-1 flex-1 rounded-full ${t.level && i < t.level ? 'bg-emerald-600 dark:bg-emerald-400' : 'bg-slate-200 dark:bg-slate-700'}"></span>`).join('')}</div></li>`).join('')}</ul>` : ''}
+          </div>
+        </div>
+      </div>`;
     }
 
     // The member's shared portfolio: returns by range, the chart, holdings by weight.
@@ -17809,8 +17856,8 @@
       }
 
       // Segmented radial chart: one wedge per trait, five rings per wedge, filled up to the level.
-      function radar(tr, vs) {
-        const el = $('ar-radar');
+      function radar(tr, vs, el = $('ar-radar'), main = true) {
+        if (!tr && !main) { el.innerHTML = ''; return; }
         if (!tr) { el.innerHTML = '<div class="py-16 text-center fx-muted">Add holdings to see your portfolio\'s traits.</div>'; $('ar-traits').innerHTML = ''; $('ar-arch').textContent = ''; return; }
         const C = palette();
         const W = Math.min(340, Math.max(240, el.clientWidth || 300)), cx = W / 2, cy = W / 2;
@@ -17829,8 +17876,9 @@
               .attr('fill', i < lvl ? C.fill : C.empty).attr('fill-opacity', i < lvl ? 0.55 + i * 0.1 : 1);
           }
           // Hit area over the whole wedge for the tooltip.
-          wedge.append('path').attr('d', arc({ innerRadius: r0, outerRadius: R + 30, startAngle: a * step - step / 2, endAngle: a * step + step / 2 })).attr('fill', 'transparent')
+          if (main) wedge.append('path').attr('d', arc({ innerRadius: r0, outerRadius: R + 30, startAngle: a * step - step / 2, endAngle: a * step + step / 2 })).attr('fill', 'transparent')
             .on('mouseenter', (ev) => focusTrait(t.k, ev)).on('mouseleave', () => focusTrait(null));
+          else wedge.append('title').text(`${t.label}: ${lvl ? `${lvl} of 5` : 'not scored'}`);
           // Comparison marker: a thin arc at the other side's level.
           const other = vs?.levels?.[t.k];
           if (Number.isFinite(other) && other > 0) {
@@ -17844,6 +17892,7 @@
         g.append('text').attr('text-anchor', 'middle').attr('y', 2).attr('font-size', Math.round(r0 * 0.62)).attr('font-weight', 800).attr('fill', C.dark ? '#ecfdf5' : '#064e3b').text(tr.overall == null ? '—' : tr.overall.toFixed(1));
         g.append('text').attr('text-anchor', 'middle').attr('y', r0 * 0.5).attr('font-size', 9).attr('font-weight', 600).attr('letter-spacing', '.06em').attr('fill', C.dark ? '#a7f3d0' : '#047857').text('OF 5');
         el.replaceChildren(svg.node());
+        if (!main) return;
         $('ar-arch').innerHTML = tr.archetype ? `<span class="font-semibold text-slate-900 dark:text-white">${esc(tr.archetype)}</span>${tr.archetype === 'All-rounder' ? ' · well balanced' : ` · strongest at ${esc(tr.strongest)}`}` : '';
         $('ar-traits').innerHTML = TRAITS.map(t => {
           const x = tr.T[t.k], o = vs?.levels?.[t.k];
@@ -18186,7 +18235,23 @@
         let t = null;
         window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => { if (state.activeTab === 'arena') render(); }, 150); });
       }
-      return { render, bind, planChanged, traits: () => traits()?.levels || null };
+      // A published set of trait levels ({ ret: 4, ... }) in the shape radar() draws.
+      function fromLevels(levels) {
+        const T = {};
+        TRAITS.forEach(t => { const v = Number(levels?.[t.k]); T[t.k] = Number.isFinite(v) && v > 0 ? { level: Math.max(0, Math.min(5, Math.round(v))) } : null; });
+        const lv = TRAITS.map(t => T[t.k]?.level).filter(Number.isFinite);
+        if (!lv.length) return null;
+        const top = TRAITS.filter(t => T[t.k]).sort((a, b) => T[b.k].level - T[a.k].level)[0];
+        const spread = Math.max(...lv) - Math.min(...lv);
+        return { T, overall: lv.reduce((x, v) => x + v, 0) / lv.length, archetype: lv.length >= 5 && spread <= 1 ? 'All-rounder' : ARCHETYPE[top.k], strongest: top.label };
+      }
+      // Profile badge: the trait chart drawn into any element, plus the words around it.
+      function badge(el, levels) {
+        const tr = fromLevels(levels);
+        radar(tr, null, el, false);
+        return tr ? { archetype: tr.archetype, strongest: tr.strongest, overall: tr.overall, list: TRAITS.map(t => ({ k: t.k, label: t.label, level: tr.T[t.k]?.level ?? null })) } : null;
+      }
+      return { render, bind, planChanged, traits: () => traits()?.levels || null, badge, starsFor, starHtml };
     })();
 
     document.addEventListener('DOMContentLoaded', () => {
