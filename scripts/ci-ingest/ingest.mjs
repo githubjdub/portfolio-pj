@@ -38,17 +38,25 @@ const SEC_UA = env.SEC_USER_AGENT || '';
 let lastSec = 0;
 async function secFetch(url, { missingOk = false } = {}) {
   if (!/@/.test(SEC_UA)) throw new Error('Set SEC_USER_AGENT to a name and contact email, e.g. "Folio Analyzer admin@example.com" (SEC requires it).');
-  for (let attempt = 0; attempt < 3; attempt++) {
+  // Waits before each retry. SEC also answers 403 when it briefly blocks a busy client, so a 403 is retried
+  // with longer pauses than a server error.
+  const backoff = [2000, 5000, 15000, 30000];
+  let status = 0;
+  for (let attempt = 0; attempt <= backoff.length; attempt++) {
     const wait = lastSec + 150 - Date.now(); if (wait > 0) await sleep(wait);
     lastSec = Date.now();
-    const r = await fetch(url, { headers: { 'User-Agent': SEC_UA, 'Accept-Encoding': 'gzip, deflate' } });
+    let r;
+    try { r = await fetch(url, { headers: { 'User-Agent': SEC_UA, 'Accept-Encoding': 'gzip, deflate' } }); }
+    catch (e) { status = e.message; if (attempt < backoff.length) await sleep(backoff[attempt]); continue; }
     if (r.ok) return r.text();
     if (r.status === 404) return null;
     // SEC answers 403 for archive files that don't exist yet (e.g. today's daily index before day end).
     if (r.status === 403 && missingOk) return null;
-    if (r.status === 429 || r.status >= 500) { await sleep(2000 * (attempt + 1)); continue; }
-    throw new Error(`SEC ${r.status} for ${url}`);
+    status = r.status;
+    if (r.status !== 403 && r.status !== 429 && r.status < 500) throw new Error(`SEC ${r.status} for ${url}`);
+    if (attempt < backoff.length) await sleep(backoff[attempt] * (r.status === 403 ? 2 : 1));
   }
+  if (status === 403) throw new Error(`SEC 403 for ${url} (still refused after ${backoff.length} retries)`);
   throw new Error(`SEC kept failing for ${url}`);
 }
 async function getText(url) { const r = await fetch(url, { headers: { 'User-Agent': 'FolioAnalyzer/1.0 (+https://folioanalyzer.com)' } }); if (!r.ok) throw new Error(`${r.status} for ${url}`); return r.text(); }
@@ -327,9 +335,23 @@ async function runArena() {
     } catch (e) { log(`arena: ${f.name}: ${e.message}`); }
   }
   log(`arena: ${funds} funds estimated (${downloaded} new 13F filings downloaded, ${fundAlerts} fund alerts)`);
-  for (let i = 0; i < rows.length; i += 500) await db.upsert('arena_perf', rows.slice(i, i + 500), 'kind,key,period');
+  // Save each period on its own, so one the database refuses (e.g. 3Y before its update is run)
+  // doesn't throw away the others.
+  const refused = [];
+  let saved = 0;
+  for (const period of [...new Set(rows.map(r => r.period))]) {
+    const part = rows.filter(r => r.period === period);
+    try {
+      for (let i = 0; i < part.length; i += 500) await db.upsert('arena_perf', part.slice(i, i + 500), 'kind,key,period');
+      saved += part.length;
+    } catch (e) {
+      refused.push(period);
+      log(`::warning::arena: couldn't save ${period} results (${e.message.slice(0, 160)}). Run the latest database update.`);
+    }
+  }
+  if (!saved && rows.length) throw new Error(`arena: no results saved (refused: ${refused.join(', ')})`);
   await db.remove('arena_perf', `updated_at=lt.${encodeURIComponent(new Date(Date.now() - 7 * 864e5).toISOString())}`);
-  await setState('arena', { last_ok: now, last_error: null, rows_added: rows.length });
+  await setState('arena', { last_ok: now, last_error: refused.length ? `Not saved: ${refused.join(', ')}` : null, rows_added: saved });
 }
 
 // ---- Fund size from Form ADV (Schedule D 7.B.(1) gross asset value) ----
@@ -402,4 +424,8 @@ for (const s of sources.length ? sources : ['sec', 'house']) {
     // The Senate site sits behind bot protection that may refuse cloud servers; report it without failing the run.
     if (s === 'senate') console.log(`::warning::Senate load failed: ${e.message}`); else { failed = true; console.error(`${s} failed:`, e.message); } await setState(s, { last_error: String(e.message).slice(0, 500) }).catch(() => {}); }
 }
+// Old alerts delete themselves: read ones after 2 weeks, unread ones after 4 (also scheduled in the database
+// with pg_cron where available; this keeps it working without it).
+try { const n = await db.rpc('ci_prune_alerts', {}); if (n) log(`alerts: removed ${n} old alerts`); }
+catch (e) { if (!/PGRST202| 404 /.test(e.message)) log(`::warning::alerts: cleanup skipped (${e.message.slice(0, 120)})`); }
 process.exit(failed ? 1 : 0);
