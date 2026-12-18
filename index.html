@@ -13547,7 +13547,7 @@
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${a.isPublic ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300'}">${a.isPublic ? 'Public' : 'Private'}</span>
-            ${a.username ? `<button type="button" data-prof-act="view" class="fx-chip">View profile</button><button type="button" data-prof-act="copy" class="fx-chip">Copy link</button>` : ''}
+            ${a.username ? `<button type="button" data-prof-act="view" class="fx-chip">View profile</button><button type="button" data-prof-act="preview" class="fx-chip" title="See your profile exactly as other people see it">View as visitor</button><button type="button" data-prof-act="copy" class="fx-chip">Copy link</button>` : ''}
           </div>
         </div>
 
@@ -13596,6 +13596,7 @@
       const a = accountPlan;
       const done = (msg, tone = 'ok') => { profEdit = { ...profEdit, busy: false, msg, tone }; renderProfileIdentity(); };
       if (act === 'view') return window.openMember(a.username);
+      if (act === 'preview') return window.openMember(a.username, { asVisitor: true });
       if (act === 'copy') {
         try { await navigator.clipboard.writeText(profileLink(a.username)); window.showToast('Profile link copied.'); }
         catch { window.prompt('Copy your profile link:', profileLink(a.username)); }
@@ -13650,12 +13651,14 @@
       }
     }
 
-    window.openMember = async function openMember(raw, { push = true } = {}) {
+    window.openMember = async function openMember(raw, opts = {}) {
+      const { push = true } = opts;
       const name = String(raw || '').trim().toLowerCase().replace(/^@/, '').slice(0, 20);
       const range = memberView.range || '1Y';
-      memberView = { name, data: null, status: 'loading', range };
+      const asVisitor = Boolean(opts.asVisitor);
+      memberView = { name, data: null, status: 'loading', range, asVisitor };
       window.switchTab('member', { push });
-      let next = { name, data: null, status: 'missing', range };
+      let next = { name, data: null, status: 'missing', range, asVisitor };
       try {
         if (!supabaseClient) throw new Error('offline');
         const [prof, show] = await Promise.all([
@@ -13665,8 +13668,8 @@
         const { data, error } = prof;
         if (error && error.code !== 'PGRST202') throw error;
         const sc = show?.data && typeof show.data === 'object' && !Array.isArray(show.data) ? show.data : null;
-        if (data?.[0]) next = { name, data: data[0], status: 'ready', range, showcase: sc };
-      } catch { next = { name, data: null, status: 'error', range }; }
+        if (data?.[0]) next = { name, data: data[0], status: 'ready', range, showcase: sc, asVisitor };
+      } catch { next = { name, data: null, status: 'error', range, asVisitor }; }
       if (memberView.name !== name) return; // they moved on to another profile
       memberView = next;
       updateAll();
@@ -13675,35 +13678,63 @@
     function renderMember() {
       const el = document.getElementById('member-body');
       const { name, data, status } = memberView;
-      if (status === 'stale') { window.openMember(name, { push: false }); return; }
+      if (status === 'stale') { window.openMember(name, { push: false, asVisitor: memberView.asVisitor }); return; }
       if (status === 'loading') { el.innerHTML = '<div class="fx-card p-8 text-center text-sm fx-muted">Loading profile…</div>'; return; }
-      if (status !== 'ready') {
+      const own = Boolean(status === 'ready' && accountPlan.username && accountPlan.username === data.username);
+      // Your own profile can be previewed exactly as a visitor sees it (signed out, so private means hidden).
+      const asVisitor = own && memberView.asVisitor;
+      const previewBar = own ? `<div class="fx-card px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs ${asVisitor ? 'ring-1 ring-sky-500/40 bg-sky-500/5' : ''}">
+          <span class="${asVisitor ? 'text-sky-800 dark:text-sky-200 font-medium' : 'fx-muted'}">${asVisitor ? (accountPlan.isPublic ? 'Previewing your profile as a visitor. This is exactly what other people see.' : 'Previewing as a visitor. Your profile is private, so visitors only see this message.') : 'This is your profile. Only you see the edit buttons.'}</span>
+          <div class="fx-seg" role="group" aria-label="View profile as"><button type="button" data-member-as="me" aria-pressed="${!asVisitor}">You</button><button type="button" data-member-as="visitor" aria-pressed="${Boolean(asVisitor)}">Visitor</button></div>
+        </div>` : '';
+      const joinCard = (!accountPlan.user || asVisitor) ? `<div class="fx-card p-6 flex flex-wrap items-center justify-between gap-4">
+        <div><div class="text-sm font-semibold text-slate-900 dark:text-white">Track your own portfolio on Folio</div><p class="text-xs fx-muted mt-1">Performance, dividends, taxes and risk in one place. Free, no card needed.</p></div>
+        <button type="button" data-member-join class="px-4 py-2 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Create a free account</button></div>` : '';
+      if (status !== 'ready' || (asVisitor && !accountPlan.isPublic)) {
         document.title = 'Profile · Folio';
-        el.innerHTML = `<div class="fx-card p-8 text-center space-y-3">
+        el.innerHTML = `${previewBar}<div class="fx-card p-8 text-center space-y-3">
           <div class="font-mono text-sm text-slate-700 dark:text-slate-200">@${escapeHtml(name)}</div>
           <p class="text-sm fx-muted">${status === 'error' ? "Couldn't load this profile. Check your connection and try again." : "This profile is private or doesn't exist."}</p>
-          <button type="button" data-page="top-holdings" class="fx-chip">Go to my portfolio</button></div>`;
+          ${asVisitor ? '<button type="button" data-page="profile" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Make my profile public</button>' : '<button type="button" data-page="top-holdings" class="fx-chip">Go to my portfolio</button>'}</div>${asVisitor ? joinCard : ''}`;
         return;
       }
-      const own = accountPlan.username && accountPlan.username === data.username;
       const joined = new Date(data.joined);
+      const sc = memberView.showcase;
       document.title = `${data.display_name || `@${data.username}`} · Folio`;
-      el.innerHTML = `<div class="fx-card p-6 sm:p-8 text-center space-y-4">
-        <span class="mx-auto w-20 h-20 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-700 dark:text-emerald-300 text-3xl font-bold flex items-center justify-center">${avatarInitial(data.display_name, data.username)}</span>
-        <div>
-          <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">${escapeHtml(data.display_name || `@${data.username}`)}</h1>
-          <div class="font-mono text-sm fx-muted mt-0.5">@${escapeHtml(data.username)}</div>
+      // Headline numbers, like a social profile's stat row.
+      const best = sc?.returns ? (sc.returns['1Y'] ? ['1Y', 'Past year'] : sc.returns.YTD ? ['YTD', 'This year'] : null) : null;
+      const stat = (v, label, cls = 'text-slate-900 dark:text-white', font = 'font-mono') => `<div><div class="text-lg font-bold ${font} ${cls}">${v}</div><div class="text-[11px] fx-muted">${label}</div></div>`;
+      const stats = [
+        best ? stat(signPct(sc.returns[best[0]].p), `Return, ${best[1].toLowerCase()}`, sc.returns[best[0]].p >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400') : '',
+        best && sc.returns[best[0]].b != null && sc.bench ? stat(signPct(sc.returns[best[0]].p - sc.returns[best[0]].b).replace('%', ' pts'), `vs ${escapeHtml(sc.bench)}`) : '',
+        sc ? stat(fmtCount(sc.positions || 0), 'Positions') : '',
+        stat(Number.isNaN(joined.getTime()) ? '—' : escapeHtml(joined.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })), 'Joined', 'text-slate-900 dark:text-white', 'font-sans')
+      ].filter(Boolean);
+      const btn = 'px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-emerald-500 hover:text-emerald-700 dark:hover:text-emerald-300 bg-white/80 dark:bg-slate-900/60';
+      const actions = own && !asVisitor
+        ? `<button type="button" data-page="profile" class="${btn}">Edit profile</button><button type="button" data-member-share class="${btn}">${sc ? 'Change what’s shown' : 'Show my performance'}</button>`
+        : `<button type="button" data-member-copy class="${btn}">Share profile</button>`;
+      el.innerHTML = `${previewBar}<div class="fx-card overflow-hidden">
+        <div class="h-24 sm:h-32 bg-gradient-to-br from-emerald-600 via-emerald-500 to-sky-500 dark:from-emerald-800 dark:via-emerald-700 dark:to-sky-800 relative" aria-hidden="true">
+          <svg class="absolute inset-0 w-full h-full opacity-25" preserveAspectRatio="none" viewBox="0 0 400 100"><path d="M0 80 L40 70 L80 74 L120 55 L160 60 L200 40 L240 46 L280 28 L320 34 L360 16 L400 20" fill="none" stroke="white" stroke-width="2"/></svg>
         </div>
-        ${data.is_pro ? '<span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">Pro member</span>' : ''}
-        ${data.bio ? `<p class="text-sm text-slate-700 dark:text-slate-300 max-w-md mx-auto whitespace-pre-line leading-relaxed">${escapeHtml(data.bio)}</p>` : ''}
-        <div class="text-xs fx-muted">Member since ${Number.isNaN(joined.getTime()) ? '—' : escapeHtml(joined.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }))}</div>
-        ${own ? `<div class="pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-center gap-2 text-xs"><span class="fx-muted">${accountPlan.isPublic ? 'This is how other people see your profile.' : 'Only you can see this. Your profile is private.'}</span><button type="button" data-page="profile" class="fx-chip">Edit profile</button><button type="button" data-member-share class="fx-chip">${memberView.showcase ? 'Change what’s shown' : 'Show my performance'}</button></div>` : ''}
+        <div class="px-5 sm:px-7 pb-6">
+          <div class="flex flex-wrap items-end justify-between gap-3 -mt-10 sm:-mt-12">
+            <span class="relative z-10 w-20 h-20 sm:w-24 sm:h-24 rounded-full ring-4 ring-white dark:ring-folio-darkCard bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 text-3xl font-bold flex items-center justify-center">${avatarInitial(data.display_name, data.username)}</span>
+            <div class="flex flex-wrap gap-2 pb-1">${actions}</div>
+          </div>
+          <div class="mt-3">
+            <div class="flex flex-wrap items-center gap-2"><h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">${escapeHtml(data.display_name || `@${data.username}`)}</h1>${data.is_pro ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">Pro</span>' : ''}</div>
+            <div class="font-mono text-sm fx-muted mt-0.5">@${escapeHtml(data.username)}</div>
+            ${data.bio ? `<p class="mt-3 text-sm text-slate-700 dark:text-slate-300 max-w-xl whitespace-pre-line leading-relaxed">${escapeHtml(data.bio)}</p>` : own && !asVisitor ? '<p class="mt-3 text-sm fx-muted">No bio yet. <button type="button" data-page="profile" class="text-emerald-700 dark:text-emerald-400 font-semibold">Add one</button> so people know how you invest.</p>' : ''}
+          </div>
+          <div class="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-wrap gap-x-8 gap-y-3">${stats.join('')}</div>
+          ${own && !asVisitor && !accountPlan.isPublic ? '<p class="mt-4 text-xs text-amber-700 dark:text-amber-300">Your profile is private, so only you can see this page. Turn on "Public profile" in Profile to share it.</p>' : ''}
+        </div>
       </div>
-      ${memberView.showcase ? memberShowcaseHtml(memberView.showcase, memberView.range, data) : ''}
-      ${!accountPlan.user ? `<div class="fx-card p-6 flex flex-wrap items-center justify-between gap-4">
-        <div><div class="text-sm font-semibold text-slate-900 dark:text-white">Track your own portfolio on Folio</div><p class="text-xs fx-muted mt-1">Performance, dividends, taxes and risk in one place. Free, no card needed.</p></div>
-        <button type="button" data-member-join class="px-4 py-2 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Create a free account</button></div>` : ''}`;
-      if (memberView.showcase) drawMemberChart();
+      ${sc ? memberShowcaseHtml(sc, memberView.range, data) : own && !asVisitor ? `<div class="fx-card p-6 text-center text-xs space-y-2"><p class="fx-muted">Your profile doesn't show any performance yet. You choose what's shared: returns, top holdings, and whether dollar amounts show.</p><button type="button" data-member-share class="px-3 py-1.5 rounded-lg font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Show my performance</button></div>` : ''}
+      ${joinCard}`;
+      if (sc) drawMemberChart();
     }
 
     // The member's shared portfolio: returns by range, the chart, holdings by weight.
@@ -16876,7 +16907,13 @@
         const r = e.target.closest('[data-member-range]')?.dataset.memberRange;
         if (r) { memberView.range = r; return renderMember(); }
         if (e.target.closest('[data-member-share]')) return window.switchTab('top-holdings'), window.openShareModal();
-        if (e.target.closest('[data-member-join]')) return window.openAuthModal('signup');
+        if (e.target.closest('[data-member-join]')) return memberView.asVisitor ? window.showToast('That button is for visitors. You already have an account.') : window.openAuthModal('signup');
+        const as = e.target.closest('[data-member-as]')?.dataset.memberAs;
+        if (as) { memberView.asVisitor = as === 'visitor'; return renderMember(); }
+        if (e.target.closest('[data-member-copy]')) {
+          const link = profileLink(memberView.name);
+          return navigator.clipboard?.writeText(link).then(() => window.showToast('Profile link copied.'), () => window.prompt('Copy this link:', link));
+        }
         const sym = e.target.closest('[data-member-sym]')?.dataset.memberSym;
         if (sym) window.openStock(sym);
       });
