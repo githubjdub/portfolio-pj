@@ -313,6 +313,7 @@
     .dark .fx-seg { border-color:#334155; background:#141d2b; }
     .fx-seg button { padding:.3rem .65rem; border-radius:.55rem; color:#64748b; font-weight:500; }
     .dark .fx-seg button { color:#94a3b8; }
+    .fx-seg button:disabled { opacity:.35; cursor:not-allowed; }
     .fx-seg button[aria-pressed="true"] { background:#fff; color:#17663f; font-weight:600; box-shadow:0 1px 2px rgba(0,0,0,.12); }
     .dark .fx-seg button[aria-pressed="true"] { background:#334155; color:#34d399; }
     .fx-switch { appearance:none; -webkit-appearance:none; flex:none; width:2.1rem; height:1.2rem; border-radius:9999px; background:#cbd5e1; position:relative; cursor:pointer; transition:background .15s; }
@@ -679,6 +680,10 @@
               <button data-tf="2y" type="button" class="stock-tf-btn px-2.5 py-1 rounded-lg text-slate-500 dark:text-slate-400">2Y</button>
               <button data-tf="5y" type="button" class="stock-tf-btn px-2.5 py-1 rounded-lg text-slate-500 dark:text-slate-400">5Y</button>
             </div>
+            <div id="stock-iv" class="fx-seg" role="group" aria-label="Bar interval" title="How much time each point covers">
+              <button type="button" data-iv="1d">Daily</button><button type="button" data-iv="1wk">Weekly</button><button type="button" data-iv="1mo">Monthly</button>
+            </div>
+            <div class="flex-1"></div>
             <div class="flex flex-wrap items-center gap-3 text-[11px] text-slate-500 dark:text-slate-400">
               <label class="inline-flex items-center gap-1.5 cursor-pointer"><input id="stock-ov-sma20" type="checkbox" checked class="accent-amber-500 rounded" /> SMA 20</label>
               <label class="inline-flex items-center gap-1.5 cursor-pointer"><input id="stock-ov-sma50" type="checkbox" class="accent-sky-500 rounded" /> SMA 50</label>
@@ -1322,6 +1327,9 @@
               <button data-wltf="2y" type="button" class="wl-tf-btn px-2.5 py-1 rounded-lg text-slate-500 dark:text-slate-400">2Y</button>
               <button data-wltf="5y" type="button" class="wl-tf-btn px-2.5 py-1 rounded-lg text-slate-500 dark:text-slate-400">5Y</button>
             </div>
+            <div id="wl-iv" class="fx-seg" role="group" aria-label="Bar interval" title="How much time each point covers">
+              <button type="button" data-iv="1d">Daily</button><button type="button" data-iv="1wk">Weekly</button><button type="button" data-iv="1mo">Monthly</button>
+            </div>
           </div>
         </div>
         <div class="flex flex-wrap items-center gap-2 text-xs">
@@ -1391,6 +1399,9 @@
               <div class="flex flex-wrap items-center gap-2">
                 <div id="rs-range" class="fx-seg" role="group" aria-label="Chart range">
                   <button type="button" data-v="1mo">1M</button><button type="button" data-v="3mo">3M</button><button type="button" data-v="6mo">6M</button><button type="button" data-v="ytd">YTD</button><button type="button" data-v="1y">1Y</button><button type="button" data-v="2y">2Y</button><button type="button" data-v="5y">5Y</button>
+                </div>
+                <div id="rs-interval" class="fx-seg" role="group" aria-label="Bar interval" title="How much time each candle or point covers">
+                  <button type="button" data-v="1d">Daily</button><button type="button" data-v="1wk">Weekly</button><button type="button" data-v="1mo">Monthly</button>
                 </div>
                 <div id="rs-type" class="fx-seg" role="group" aria-label="Chart type">
                   <button type="button" data-v="candle">Candles</button><button type="button" data-v="line">Line</button>
@@ -3877,6 +3888,8 @@
       watchlist: [],
       wlCompareTickers: ['SPY', 'QQQ'],
       wlCompareRange: '1y',
+      wlCompareInterval: null,
+      stockModalInterval: null,
       stockModalTicker: 'AAPL',
       stockModalTf: '1y',
       historyCache: {},
@@ -6303,7 +6316,8 @@
         return;
       }
 
-      const interval = state.wlCompareRange === '5y' ? '1wk' : '1d';
+      const interval = chartInterval(state.wlCompareRange, state.wlCompareInterval);
+      syncIntervalButtons(document.getElementById('wl-iv'), state.wlCompareRange, interval, 'iv');
       const histMap = await MarketClient.fetchHistory(state.wlCompareTickers, state.wlCompareRange, interval);
       if (state.activeTab !== 'watchlist') return;
 
@@ -9789,7 +9803,8 @@
 
       const chartEl = document.getElementById('chart-stock-detail');
       chartEl.innerHTML = `<div class="h-full flex items-center justify-center text-xs text-slate-400 font-mono">Loading ${escapeHtml(sym)} market history…</div>`;
-      const interval = state.stockModalTf === '5y' ? '1wk' : '1d';
+      const interval = chartInterval(state.stockModalTf, state.stockModalInterval);
+      syncIntervalButtons(document.getElementById('stock-iv'), state.stockModalTf, interval, 'iv');
       const histMap = await MarketClient.fetchHistory([sym], state.stockModalTf, interval);
       if (state.stockModalTicker !== sym || modal.classList.contains('hidden')) return;
 
@@ -10286,6 +10301,37 @@
     const pctText = (v, digits = 2) => v == null || !Number.isFinite(v) ? '—' : `${v >= 0 ? '+' : ''}${(v * 100).toFixed(digits)}%`;
     const toneCls = (v) => v == null || !Number.isFinite(v) ? 'fx-muted' : (v >= 0 ? 'fx-up' : 'fx-down');
     const fmtBig = (n) => n >= 1e9 ? `${(n / 1e9).toFixed(2)}B` : n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(0)}K` : String(Math.round(n || 0));
+    // Bar intervals each chart range offers. Weekly and monthly bars need enough of them to be worth drawing.
+    const RANGE_INTERVALS = { '1mo': ['1d'], '3mo': ['1d', '1wk'], '6mo': ['1d', '1wk'], ytd: ['1d', '1wk'], '1y': ['1d', '1wk'], '2y': ['1d', '1wk', '1mo'], '5y': ['1d', '1wk', '1mo'] };
+    const INTERVAL_UNIT = { '1d': 'sessions', '1wk': 'weeks', '1mo': 'months' };
+    // The interval to use: the one the person picked if this range offers it, else the range's default.
+    const chartInterval = (range, picked) => (RANGE_INTERVALS[range] || ['1d']).includes(picked) ? picked : (range === '5y' ? '1wk' : '1d');
+    // Mark the interval buttons: pressed for the one in use, disabled where the range doesn't offer it.
+    function syncIntervalButtons(el, range, current, attr = 'v') {
+      const ok = RANGE_INTERVALS[range] || ['1d'];
+      el.querySelectorAll(`button[data-${attr}]`).forEach(b => {
+        const v = b.dataset[attr];
+        b.disabled = !ok.includes(v);
+        b.title = b.disabled ? 'Too few bars at this range' : '';
+        b.setAttribute('aria-pressed', String(v === current));
+      });
+    }
+    // Roll daily bars up into weekly (Monday-based) or monthly bars. Each bar keeps its first trading day as
+    // date and its last as end, so trades and dividends land in the bar that contains them.
+    function aggregateBars(bars, interval) {
+      if (interval === '1d') return bars.map(b => ({ ...b, end: b.date }));
+      const keyOf = interval === '1mo' ? (d) => d.slice(0, 7) : (d) => { const t = new Date(`${d}T00:00:00Z`); t.setUTCDate(t.getUTCDate() - ((t.getUTCDay() + 6) % 7)); return t.toISOString().slice(0, 10); };
+      const out = [];
+      let cur = null, key = null;
+      bars.forEach(b => {
+        const k = keyOf(b.date);
+        if (k !== key) { key = k; cur = { ...b, end: b.date, volume: b.volume || 0 }; out.push(cur); return; }
+        cur.high = Math.max(cur.high, b.high); cur.low = Math.min(cur.low, b.low);
+        cur.close = b.close; cur.adjClose = b.adjClose; cur.end = b.date; cur.volume += b.volume || 0;
+      });
+      return out;
+    }
+
     const pressGroup = (el, value) => el.querySelectorAll('button[data-v]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === value)));
 
     function sparkSvg(closes, w = 96, h = 28) {
@@ -10429,7 +10475,7 @@
 
     // --- Research page ---
     const RS = {
-      sym: null, range: '1y', type: 'candle', pane: 'volume', table: false, side: 'Buy', dollars: false,
+      sym: null, range: '1y', interval: null, type: 'candle', pane: 'volume', table: false, side: 'Buy', dollars: false,
       ov: { sma20: false, sma50: true, sma200: true, bb: false, log: false, trades: true, divs: true },
       compare: [], bars: [], daily: null, metrics: null, real: false, cursor: null, seq: 0, view: null
     };
@@ -10460,7 +10506,7 @@
     window.openStock = function openStock(ticker, { push = true } = {}) {
       const sym = String(ticker || '').toUpperCase().replace(/[^A-Z0-9.\-^]/g, '');
       if (!sym) return;
-      if (sym !== RS.sym) { RS.sym = sym; RS.compare = []; RS.cursor = null; RS.metrics = null; RS.daily = null; RS.real = false; RS.bars = []; RS.view = null; rsEl('qty').value = ''; rsEl('px').value = ''; }
+      if (sym !== RS.sym) { RS.sym = sym; RS.compare = []; RS.cursor = null; RS.metrics = null; RS.daily = null; RS.real = false; RS.bars = []; RS.raw = []; RS.view = null; rsEl('qty').value = ''; rsEl('px').value = ''; }
       rememberTicker(sym);
       document.getElementById('stock-modal').classList.add('hidden');
       window.switchTab('research', { push });
@@ -10535,7 +10581,8 @@
       const stale = force || !meta.live || Date.now() - (meta.syncedAt || 0) > 60_000;
       const quoteJob = stale ? MarketClient.fetchQuotes([sym], { silent: !force }) : Promise.resolve();
       const daily = await MarketClient.fetchHistory([sym, 'SPY'], '2y', '1d');
-      const weekly = RS.range === '5y' ? await MarketClient.fetchHistory([sym], '5y', '1wk') : null;
+      // Five years of daily bars only when that range is open; weekly and monthly bars are rolled up from them.
+      const long = RS.range === '5y' ? await MarketClient.fetchHistory([sym], '5y', '1d') : null;
       if (!fresh()) return;
       RS.daily = daily[sym];
       RS.real = isRealSeries(RS.daily);
@@ -10552,10 +10599,11 @@
           return;
         }
       }
-      const source = weekly ? weekly[sym] : RS.daily;
+      const source = long && isRealSeries(long[sym]) ? long[sym] : RS.daily;
       RS.chartReal = isRealSeries(source);
-      RS.bars = source.bars;
-      RS.ind = computeIndicators(RS.bars);
+      RS.raw = source.bars;
+      RS.rawSpan = long ? '5y' : '2y';
+      rsRollUp();
       RS.divs = source.dividends || [];
       rsEl('modeled').classList.toggle('hidden', RS.chartReal);
       drawRsHeader();
@@ -10567,9 +10615,18 @@
       drawRsPeers(sym, fresh);
     }
 
+    function rsRollUp() {
+      const iv = chartInterval(RS.range, RS.interval);
+      syncIntervalButtons(rsEl('interval'), RS.range, iv);
+      if (RS.bars.length && RS.barsInterval === iv && RS.barsFrom === RS.raw) return;
+      RS.bars = aggregateBars(RS.raw, iv);
+      RS.barsInterval = iv; RS.barsFrom = RS.raw;
+      RS.ind = computeIndicators(RS.bars);
+    }
+
     function rsWindow() {
       const bars = RS.bars, end = bars[bars.length - 1].date;
-      const from = { '1mo': shiftDate(end, { months: -1 }), '3mo': shiftDate(end, { months: -3 }), '6mo': shiftDate(end, { months: -6 }), ytd: `${Number(end.slice(0, 4)) - 1}-12-31`, '1y': shiftDate(end, { years: -1 }) }[RS.range];
+      const from = { '1mo': shiftDate(end, { months: -1 }), '3mo': shiftDate(end, { months: -3 }), '6mo': shiftDate(end, { months: -6 }), ytd: `${Number(end.slice(0, 4)) - 1}-12-31`, '1y': shiftDate(end, { years: -1 }), '2y': shiftDate(end, { years: -2 }), '5y': shiftDate(end, { years: -5 }) }[RS.range];
       if (!from) return 0;
       const at = bars.findIndex(b => b.date >= from);
       // Year-to-date is measured from the prior year's final close.
@@ -10584,9 +10641,9 @@
       let others = {};
       if (comparing) {
         const sym = RS.sym;
-        const h = await MarketClient.fetchHistory(RS.compare, RS.range === '5y' ? '5y' : '2y', RS.range === '5y' ? '1wk' : '1d');
+        const h = await MarketClient.fetchHistory(RS.compare, RS.range === '5y' ? '5y' : '2y', '1d');
         if (RS.sym !== sym || state.activeTab !== 'research') return;
-        RS.compare.forEach(s => { if (isRealSeries(h[s])) others[s] = view.map(b => closeOnOrBefore(h[s].bars, b.date)); });
+        RS.compare.forEach(s => { if (isRealSeries(h[s])) others[s] = view.map(b => closeOnOrBefore(h[s].bars, b.end || b.date)); });
         const gone = RS.compare.filter(s => !others[s]);
         if (gone.length) { RS.compare = RS.compare.filter(s => others[s]); window.showToast(`No price history for ${gone.join(', ')}.`, 'error'); return drawRsChart(); }
       }
@@ -10626,14 +10683,16 @@
         label(g.append('text').attr('x', iw + 8).attr('y', y(t) + 3)).text(fmtY(t));
       });
       // Month or year ticks, thinned to fit.
-      const spanYears = n > (RS.range === '5y' ? 100 : 320);
+      const iv = RS.barsInterval || '1d', unit = INTERVAL_UNIT[iv];
+      const spanYears = Date.parse(view[n - 1].date) - Date.parse(view[0].date) > 330 * 86400000;
+      const dayTicks = iv === '1d' && n < 30;
       let marks = [];
-      view.forEach((b, i) => { if (!i) return; const a = view[i - 1].date; if (n < 30 ? i % 5 === 0 : b.date.slice(0, 7) !== a.slice(0, 7)) marks.push(i); });
+      view.forEach((b, i) => { if (!i) return; const a = view[i - 1].date; if (dayTicks ? i % 5 === 0 : (iv === '1mo' && spanYears ? b.date.slice(5, 7) === '01' : b.date.slice(0, 7) !== a.slice(0, 7))) marks.push(i); });
       const step = Math.ceil(marks.length / Math.max(2, Math.floor(iw / 70)));
       marks.filter((_, i) => i % step === 0).forEach(i => {
         const d = new Date(view[i].ts);
         label(g.append('text').attr('x', x(i)).attr('y', H + gap + P + 15).attr('text-anchor', x(i) < 20 ? 'start' : 'middle'))
-          .text(d.toLocaleDateString('en-US', n < 30 ? { month: 'short', day: 'numeric', timeZone: 'UTC' } : spanYears || d.getUTCMonth() === 0 ? { month: 'short', year: '2-digit', timeZone: 'UTC' } : { month: 'short', timeZone: 'UTC' }));
+          .text(d.toLocaleDateString('en-US', dayTicks ? { month: 'short', day: 'numeric', timeZone: 'UTC' } : spanYears || d.getUTCMonth() === 0 ? { month: 'short', year: '2-digit', timeZone: 'UTC' } : { month: 'short', timeZone: 'UTC' }));
       });
 
       const path = (vals, yy) => d3.line().defined(v => v != null).x((_, i) => x(i)).y(v => yy(v))(vals);
@@ -10705,7 +10764,8 @@
       let markers = null;
       const tradesAt = {};
       if (!comparing) {
-        const at = (date) => { const i = view.findIndex(b => b.date >= date); return date < view[0].date ? -1 : i; };
+        // The bar that holds this date (a weekend trade goes to the bar before it).
+        const at = (date) => { if (date < view[0].date) return -1; const i = view.findIndex(b => b.date > date); return i < 0 ? n - 1 : i - 1; };
         if (ov.trades) {
           const items = [];
           state.transactions.filter(t => (t.ticker || '').toUpperCase() === RS.sym && t.date).forEach(t => {
@@ -10723,22 +10783,23 @@
 
       // Legend
       const key = (name, c, sym) => `<span class="inline-flex items-center gap-1.5 text-slate-700 dark:text-slate-200"><span class="w-3 h-0.5 inline-block" style="background:${c}"></span>${escapeHtml(name)}${sym ? `<button type="button" data-uncompare="${escapeHtml(sym)}" aria-label="Remove ${escapeHtml(sym)}" class="fx-muted hover:text-rose-500 font-bold px-1">&times;</button>` : ''}</span>`;
-      rsEl('legend').innerHTML = (comparing ? lines.map(l => key(l.s, l.color, l.s === RS.sym ? '' : l.s)) : overlays.map(o => key(RS.range === '5y' ? `${o[0]} weeks` : o[0], o[1]))).join('') + (RS.chartReal ? '' : '<strong class="text-amber-600 dark:text-amber-300">SIMULATED</strong>');
+      rsEl('legend').innerHTML = (comparing ? lines.map(l => key(l.s, l.color, l.s === RS.sym ? '' : l.s)) : overlays.map(o => key(iv === '1d' ? o[0] : `${o[0]} ${unit}`, o[1]))).join('') + (RS.chartReal ? '' : '<strong class="text-amber-600 dark:text-amber-300">SIMULATED</strong>');
 
       // Cursor, keyboard reading and drag-to-measure
       const cur = g.append('line').attr('y1', 0).attr('y2', H + gap + P).attr('stroke', ink.text).attr('stroke-dasharray', '3,3').attr('opacity', 0);
       const sel = g.append('rect').attr('y', 0).attr('height', H).attr('fill', ink.text).attr('opacity', 0);
+      const barLabel = (b) => iv === '1wk' ? `Week of ${b.date}` : iv === '1mo' ? new Date(`${b.date}T00:00:00Z`).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }) : b.date;
       const read = (i) => {
         const b = view[i], prev = i ? view[i - 1].close : null;
         rsEl('readout').textContent = comparing
-          ? `${b.date}   ${lines.map(l => `${l.s} ${l.vals[i] == null ? '—' : `${l.vals[i] >= 0 ? '+' : ''}${l.vals[i].toFixed(2)}%`}`).join('   ')}`
-          : `${b.date}   O ${b.open.toFixed(2)}   H ${b.high.toFixed(2)}   L ${b.low.toFixed(2)}   C ${b.close.toFixed(2)}   ${prev ? pctText(b.close / prev - 1) : ''}   ${overlays.map(o => `${o[0]} ${o[2][i]?.toFixed(2) ?? '—'}`).join('   ')}   ${paneText(i)}${tradesAt[i] ? `   ${tradeLine(tradesAt[i].map(t => ({ ...t, ticker: 'sh' })))}` : ''}`;
+          ? `${barLabel(b)}   ${lines.map(l => `${l.s} ${l.vals[i] == null ? '—' : `${l.vals[i] >= 0 ? '+' : ''}${l.vals[i].toFixed(2)}%`}`).join('   ')}`
+          : `${barLabel(b)}   O ${b.open.toFixed(2)}   H ${b.high.toFixed(2)}   L ${b.low.toFixed(2)}   C ${b.close.toFixed(2)}   ${prev ? pctText(b.close / prev - 1) : ''}   ${overlays.map(o => `${o[0]} ${o[2][i]?.toFixed(2) ?? '—'}`).join('   ')}   ${paneText(i)}${tradesAt[i] ? `   ${tradeLine(tradesAt[i].map(t => ({ ...t, ticker: 'sh' })))}` : ''}`;
       };
       const moveTo = (i) => { RS.cursor = i; cur.attr('x1', x(i)).attr('x2', x(i)).attr('opacity', 1); read(i); markers?.near(x(i)); };
       const measure = (a, b) => {
         const [i, j] = a < b ? [a, b] : [b, a], A = view[i], B = view[j], d = B.close - A.close;
         sel.attr('x', x(i)).attr('width', Math.max(1, x(j) - x(i))).attr('opacity', .16);
-        rsEl('readout').textContent = `${A.date} to ${B.date}   ${d >= 0 ? '+' : ''}${fmtUSD(d)}   ${pctText(B.close / A.close - 1)}   ${j - i} ${RS.range === '5y' ? 'weeks' : 'sessions'}`;
+        rsEl('readout').textContent = `${A.date} to ${B.date}   ${d >= 0 ? '+' : ''}${fmtUSD(d)}   ${pctText(B.close / A.close - 1)}   ${j - i} ${unit}`;
       };
       let dragFrom = null;
       const idxAt = (e) => Math.max(0, Math.min(n - 1, Math.round(x.invert(d3.pointer(e, g.node())[0]))));
@@ -11417,11 +11478,18 @@
       on('rs-legend', 'click', (e) => { const b = e.target.closest('[data-uncompare]'); if (b) { RS.compare = RS.compare.filter(s => s !== b.dataset.uncompare); drawRsChart(); } });
       ['range', 'type', 'pane'].forEach(k => on('rs-' + k, 'click', (e) => {
         const b = e.target.closest('[data-v]'); if (!b) return;
-        const wasWeekly = RS.range === '5y';
         RS[k] = b.dataset.v;
         pressGroup(rsEl(k), RS[k]);
-        if (k === 'range' && wasWeekly !== (RS.range === '5y')) renderResearch(); else drawRsChart();
+        if (k !== 'range') return drawRsChart();
+        // Five years needs its own fetch; every other range is a window on the two-year daily history.
+        if ((RS.range === '5y') !== (RS.rawSpan === '5y')) return renderResearch();
+        rsRollUp(); drawRsChart();
       }));
+      on('rs-interval', 'click', (e) => {
+        const b = e.target.closest('[data-v]'); if (!b || b.disabled) return;
+        RS.interval = b.dataset.v;
+        if (RS.raw?.length) { rsRollUp(); drawRsChart(); }
+      });
       const syncOv = () => rsEl('overlays').querySelectorAll('[data-ov]').forEach(b => b.setAttribute('aria-pressed', String(RS.ov[b.dataset.ov])));
       syncOv();
       on('rs-overlays', 'click', (e) => { const b = e.target.closest('[data-ov]'); if (!b) return; RS.ov[b.dataset.ov] = !RS.ov[b.dataset.ov]; syncOv(); drawRsChart(); });
@@ -11434,7 +11502,7 @@
       on('rs-chart', 'focus', () => rsEl('readout').setAttribute('aria-live', 'polite'));
       on('rs-chart', 'blur', () => rsEl('readout').setAttribute('aria-live', 'off'));
       on('rs-table-btn', 'click', () => { RS.table = !RS.table; drawRsTable(); });
-      on('rs-csv', 'click', () => { if (RS.view) downloadCsv(`${RS.sym}_${RS.range}${RS.chartReal ? '' : '_simulated'}.csv`, ['Date', 'Open', 'High', 'Low', 'Close', 'Volume'], RS.view.rows.map(b => [b.date, b.open, b.high, b.low, b.close, b.volume])); });
+      on('rs-csv', 'click', () => { if (RS.view) downloadCsv(`${RS.sym}_${RS.range}_${RS.barsInterval || '1d'}${RS.chartReal ? '' : '_simulated'}.csv`, ['Date', 'Open', 'High', 'Low', 'Close', 'Volume'], RS.view.rows.map(b => [b.date, b.open, b.high, b.low, b.close, b.volume])); });
       on('rs-watch', 'click', () => { if (state.watchlist.some(w => w.ticker === RS.sym)) window.removeWatchlistTicker(RS.sym); else window.addWatchlistTicker(RS.sym); });
       on('rs-add-bt', 'click', () => { window.switchTab('backtester'); window.addBtTicker(RS.sym); });
       on('rs-link', 'click', async () => {
@@ -12373,7 +12441,7 @@
       document.getElementById('btn-stock-sell').addEventListener('click', () => window.quickBuyTicker(state.stockModalTicker, 'Sell'));
       document.getElementById('btn-stock-refresh').addEventListener('click', async () => {
         const sym = state.stockModalTicker;
-        delete state.historyCache[`${sym}:${state.stockModalTf}:${state.stockModalTf === '5y' ? '1wk' : '1d'}`];
+        delete state.historyCache[`${sym}:${state.stockModalTf}:${chartInterval(state.stockModalTf, state.stockModalInterval)}`];
         await MarketClient.fetchQuotes([sym], { silent: false });
         renderStockModal();
       });
@@ -12528,6 +12596,16 @@
           StorageEngine.save();
           renderWatchlist();
         });
+      });
+      document.getElementById('wl-iv').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-iv]'); if (!b || b.disabled) return;
+        state.wlCompareInterval = b.dataset.iv;
+        renderWatchlist();
+      });
+      document.getElementById('stock-iv').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-iv]'); if (!b || b.disabled) return;
+        state.stockModalInterval = b.dataset.iv;
+        renderStockModal();
       });
 
       // Transactions & Quick Trade Composer Controls
