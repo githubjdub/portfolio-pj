@@ -528,6 +528,11 @@
               </select></label>
             <label class="flex items-center justify-between gap-3 cursor-pointer"><span class="text-slate-700 dark:text-slate-200">Dollar amounts</span><input id="share-opt-values" type="checkbox" class="fx-switch" /></label>
             <p id="share-privacy-note" class="fx-muted leading-relaxed"></p>
+            <label class="flex items-center justify-between gap-3 pt-3 border-t border-slate-100 dark:border-slate-800"><span><span class="block text-slate-700 dark:text-slate-200">Delay updates</span><span class="block fx-muted mt-0.5">Like members of Congress, who have up to 45 days to report a trade.</span></span>
+              <select id="share-opt-delay" class="px-2 py-1 rounded-lg bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white">
+                <option value="0">No delay</option><option value="1">1 day</option><option value="7">1 week</option><option value="30">30 days</option><option value="45">45 days</option>
+              </select></label>
+            <p id="share-delay-note" class="fx-muted leading-relaxed"></p>
           </fieldset>
 
           <div class="space-y-2">
@@ -3119,6 +3124,7 @@
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
         <div class="lg:col-span-2 space-y-4">
         <div id="profile-identity-card" class="fx-card p-5 text-xs"></div>
+        <div id="profile-following-card" class="fx-card p-5 text-xs hidden"></div>
         <div class="fx-card p-5 space-y-4 text-xs">
           <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Preferences</h2>
           <div id="prof-local-name-row">
@@ -12637,6 +12643,12 @@
         const act = e.target.closest('[data-prof-act]')?.dataset.profAct;
         if (act) profileAction(act);
       });
+      document.getElementById('profile-following-card').addEventListener('click', (e) => {
+        const open = e.target.closest('[data-follow-open]')?.dataset.followOpen;
+        if (open) return window.openMember(open);
+        const rm = e.target.closest('[data-follow-remove]')?.dataset.followRemove;
+        if (rm) followMember(rm, false);
+      });
       document.getElementById('profile-identity-card').addEventListener('input', (e) => {
         if (e.target.id === 'prof-bio') document.getElementById('prof-bio-count').textContent = `${e.target.value.length}/280`;
       });
@@ -13441,6 +13453,7 @@
 
     function renderProfileAccount() {
       renderProfileIdentity();
+      loadFollowing().catch(() => {});
       const el = document.getElementById('profile-account-card');
       const u = accountPlan.user;
       el.innerHTML = u ? `
@@ -13651,6 +13664,74 @@
       }
     }
 
+    // ---- Following people: 10 on the free plan, 250 on Pro (checked by the database) ----
+    const FOLLOW_LIMIT = { free: 10, pro: 250 };
+    const following = { uid: null, list: null, count: 0, limit: FOLLOW_LIMIT.free, status: 'idle', unavailable: false };
+    async function loadFollowing(force = false) {
+      const uid = accountPlan.user?.id || null;
+      if (!force && uid === following.uid && following.status !== 'idle') return;
+      Object.assign(following, { uid, status: uid ? 'loading' : 'idle', list: null });
+      renderFollowing();
+      if (!uid || !supabaseClient) return;
+      const [l, c] = await Promise.all([supabaseClient.rpc('my_following'), supabaseClient.rpc('my_follow_limit')]);
+      if (following.uid !== uid) return;
+      if (l.error) { following.unavailable = l.error.code === 'PGRST202'; following.status = 'error'; return renderFollowing(); }
+      Object.assign(following, { list: l.data || [], count: c.data?.count ?? (l.data || []).length, limit: c.data?.limit ?? (isPro() ? FOLLOW_LIMIT.pro : FOLLOW_LIMIT.free), status: 'ready' });
+      renderFollowing();
+    }
+    function limitReached(limit) {
+      if (isPro()) return window.showToast(`You're following ${limit} people, the most Pro allows. Unfollow someone to add another.`, 'error');
+      window.showToast(`You're following ${limit} of ${limit} people on the free plan. Pro lets you follow up to ${FOLLOW_LIMIT.pro}.`, 'error', { label: 'See Pro', run: () => window.switchTab('membership') });
+    }
+    async function followMember(name, on) {
+      if (!accountPlan.user) return window.openAuthModal('signup');
+      if (memberView.asVisitor) return window.showToast('That button is for visitors. You can\'t follow yourself.');
+      if (following.busy) return;
+      following.busy = true;
+      try {
+        const { data, error } = await supabaseClient.rpc(on ? 'follow_member' : 'unfollow_member', { name });
+        if (error) {
+          if (error.message === 'follow_limit') return limitReached(Number(error.details) || following.limit);
+          throw new Error(error.hint || error.message);
+        }
+        Object.assign(following, { count: data.count, limit: data.limit });
+        if (memberView.name === name && memberView.follow) {
+          const f = memberView.follow;
+          if (f.i_follow !== on) memberView.follow = { ...f, i_follow: on, followers: Math.max(0, f.followers + (on ? 1 : -1)) };
+          renderMember();
+        }
+        window.showToast(on ? `Following @${name}. ${data.count} of ${data.limit} used.` : `Unfollowed @${name}.`);
+        loadFollowing(true).catch(() => {});
+      } catch (err) {
+        window.showToast(`Couldn't update that: ${err.message || err}`, 'error');
+      } finally { following.busy = false; }
+    }
+    function renderFollowing() {
+      const el = document.getElementById('profile-following-card');
+      if (!el) return;
+      const show = Boolean(accountPlan.user) && !following.unavailable;
+      el.classList.toggle('hidden', !show);
+      if (!show) return;
+      const pct = Math.min(100, Math.round(following.count / Math.max(1, following.limit) * 100));
+      const head = `<div class="flex flex-wrap items-start justify-between gap-3"><div><h2 class="text-sm font-semibold text-slate-900 dark:text-white">Following</h2>
+          <p class="fx-muted mt-0.5">People whose public profiles you follow. Their delays apply to you too.</p></div>
+          <div class="text-right"><div class="font-mono font-semibold text-slate-900 dark:text-white">${following.count} / ${following.limit}</div>
+          <div class="mt-1 w-28 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><span class="block h-full rounded-full ${pct >= 100 ? 'bg-amber-500' : 'bg-emerald-600 dark:bg-emerald-400'}" style="width:${pct}%"></span></div></div></div>`;
+      if (following.status === 'loading') { el.innerHTML = `${head}<p class="mt-4 fx-muted">Loading…</p>`; return; }
+      if (following.status === 'error') { el.innerHTML = `${head}<p class="mt-4 fx-muted">Couldn't load who you follow.</p>`; return; }
+      const list = following.list || [];
+      const row = (f) => `<li class="flex items-center gap-3 py-2.5">
+          <span class="w-8 h-8 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-bold flex items-center justify-center shrink-0">${avatarInitial(f.display_name, f.username)}</span>
+          <button type="button" data-follow-open="${escapeHtml(f.username)}" class="min-w-0 flex-1 text-left">
+            <span class="block font-semibold text-slate-900 dark:text-white truncate">${escapeHtml(f.display_name || `@${f.username}`)}</span>
+            <span class="block fx-muted truncate">${f.is_public ? `@${escapeHtml(f.username)}${f.delay_days ? ` · delayed ${DELAY_WORDS[f.delay_days] || `${f.delay_days} days`}` : ''}` : 'Profile is private now'}</span></button>
+          ${f.ret != null ? `<span class="text-right"><span class="block font-mono font-semibold ${f.ret >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${signPct(Number(f.ret))}</span><span class="block text-[10px] fx-muted">${f.period === '1Y' ? 'past year' : 'this year'}</span></span>` : ''}
+          <button type="button" data-follow-remove="${escapeHtml(f.username)}" class="fx-chip">Unfollow</button></li>`;
+      const upsell = !isPro() && following.count >= following.limit
+        ? `<div class="mt-3 p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 flex flex-wrap items-center justify-between gap-2"><span class="text-amber-800 dark:text-amber-200">You've reached the free limit of ${FOLLOW_LIMIT.free}. Pro lets you follow up to ${FOLLOW_LIMIT.pro} people.</span><button type="button" data-page="membership" class="px-3 py-1.5 rounded-lg font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">See Pro</button></div>` : '';
+      el.innerHTML = `${head}${upsell}${list.length ? `<ul class="mt-3 divide-y divide-slate-100 dark:divide-slate-800">${list.map(row).join('')}</ul>` : '<p class="mt-4 fx-muted">You aren\'t following anyone yet. Search for people at the top, then press Follow on their profile.</p>'}`;
+    }
+
     window.openMember = async function openMember(raw, opts = {}) {
       const { push = true } = opts;
       const name = String(raw || '').trim().toLowerCase().replace(/^@/, '').slice(0, 20);
@@ -13661,16 +13742,18 @@
       let next = { name, data: null, status: 'missing', range, asVisitor };
       try {
         if (!supabaseClient) throw new Error('offline');
-        const [prof, show, rank] = await Promise.all([
+        const [prof, show, rank, fol] = await Promise.all([
           supabaseClient.rpc('public_profile', { name }),
           supabaseClient.rpc('public_showcase', { name }).then(r => r, () => ({ data: null })), // optional until its migration runs
-          supabaseClient.rpc('public_arena_badge', { name }).then(r => r, () => ({ data: null }))
+          supabaseClient.rpc('public_arena_badge', { name }).then(r => r, () => ({ data: null })),
+          supabaseClient.rpc('member_follow_info', { name }).then(r => r, () => ({ data: null }))
         ]);
+        const follow = fol?.data && typeof fol.data === 'object' && !Array.isArray(fol.data) ? fol.data : null;
         const badge = rank?.data && typeof rank.data === 'object' && !Array.isArray(rank.data) ? rank.data : null;
         const { data, error } = prof;
         if (error && error.code !== 'PGRST202') throw error;
         const sc = show?.data && typeof show.data === 'object' && !Array.isArray(show.data) ? show.data : null;
-        if (data?.[0]) next = { name, data: data[0], status: 'ready', range, showcase: sc, badge, asVisitor };
+        if (data?.[0]) next = { name, data: data[0], status: 'ready', range, showcase: sc, badge, follow, asVisitor };
       } catch { next = { name, data: null, status: 'error', range, asVisitor }; }
       if (memberView.name !== name) return; // they moved on to another profile
       memberView = next;
@@ -13702,6 +13785,7 @@
       }
       const joined = new Date(data.joined);
       const sc = memberView.showcase;
+      const fol = memberView.follow;
       document.title = `${data.display_name || `@${data.username}`} · Folio`;
       // Headline numbers, like a social profile's stat row.
       const best = sc?.returns ? (sc.returns['1Y'] ? ['1Y', 'Past year'] : sc.returns.YTD ? ['YTD', 'This year'] : null) : null;
@@ -13710,12 +13794,21 @@
         best ? stat(signPct(sc.returns[best[0]].p), `Return, ${best[1].toLowerCase()}`, sc.returns[best[0]].p >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400') : '',
         best && sc.returns[best[0]].b != null && sc.bench ? stat(signPct(sc.returns[best[0]].p - sc.returns[best[0]].b).replace('%', ' pts'), `vs ${escapeHtml(sc.bench)}`) : '',
         sc ? stat(fmtCount(sc.positions || 0), 'Positions') : '',
+        fol ? stat(fmtCount(fol.followers), fol.followers === 1 ? 'Follower' : 'Followers', 'text-slate-900 dark:text-white', 'font-sans') : '',
+        fol ? stat(fmtCount(fol.following), 'Following', 'text-slate-900 dark:text-white', 'font-sans') : '',
         stat(Number.isNaN(joined.getTime()) ? '—' : escapeHtml(joined.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })), 'Joined', 'text-slate-900 dark:text-white', 'font-sans')
       ].filter(Boolean);
+      // A delay: what visitors see is older than the owner's portfolio.
+      const delayDays = Number(sc?.delay_days) || 0;
+      const asOf = sc?.updated_at ? new Date(sc.updated_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '';
+      const ownNext = own && !asVisitor && showcase.delayInfo?.next_at ? ` Your next update goes public around ${escapeHtml(whenText(showcase.delayInfo.next_at))}.` : '';
+      const delayLine = delayDays ? `<p class="mt-4 inline-flex flex-wrap items-center gap-2 text-xs fx-muted"><span class="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold">Updates delayed ${DELAY_WORDS[delayDays] || `${delayDays} days`}</span><span>Showing the portfolio as of ${escapeHtml(asOf)}.${ownNext}</span></p>` : '';
       const btn = 'px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-emerald-500 hover:text-emerald-700 dark:hover:text-emerald-300 bg-white/80 dark:bg-slate-900/60';
       const actions = own && !asVisitor
         ? `<button type="button" data-page="profile" class="${btn}">Edit profile</button><button type="button" data-member-share class="${btn}">${sc ? 'Change what’s shown' : 'Show my performance'}</button>`
-        : `<button type="button" data-member-copy class="${btn}">Share profile</button>`;
+        : `${fol ? (fol.i_follow
+            ? `<button type="button" data-member-follow="off" class="${btn}" aria-pressed="true">Following</button>`
+            : '<button type="button" data-member-follow="on" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white" aria-pressed="false">Follow</button>') : ''}<button type="button" data-member-copy class="${btn}">Share profile</button>`;
       el.innerHTML = `${previewBar}<div class="fx-card overflow-hidden">
         <div class="h-24 sm:h-32 bg-gradient-to-br from-emerald-600 via-emerald-500 to-sky-500 dark:from-emerald-800 dark:via-emerald-700 dark:to-sky-800 relative" aria-hidden="true">
           <svg class="absolute inset-0 w-full h-full opacity-25" preserveAspectRatio="none" viewBox="0 0 400 100"><path d="M0 80 L40 70 L80 74 L120 55 L160 60 L200 40 L240 46 L280 28 L320 34 L360 16 L400 20" fill="none" stroke="white" stroke-width="2"/></svg>
@@ -13731,6 +13824,7 @@
             ${data.bio ? `<p class="mt-3 text-sm text-slate-700 dark:text-slate-300 max-w-xl whitespace-pre-line leading-relaxed">${escapeHtml(data.bio)}</p>` : own && !asVisitor ? '<p class="mt-3 text-sm fx-muted">No bio yet. <button type="button" data-page="profile" class="text-emerald-700 dark:text-emerald-400 font-semibold">Add one</button> so people know how you invest.</p>' : ''}
           </div>
           <div class="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-wrap gap-x-8 gap-y-3">${stats.join('')}</div>
+          ${delayLine}
           ${own && !asVisitor && !accountPlan.isPublic ? '<p class="mt-4 text-xs text-amber-700 dark:text-amber-300">Your profile is private, so only you can see this page. Turn on "Public profile" in Profile to share it.</p>' : ''}
         </div>
       </div>
@@ -16682,31 +16776,52 @@
 
     // ---- The owner's published showcase (one per account) ----
     const showcase = { uid: null, row: null, unavailable: false, lastSent: '', lastAt: 0, sending: false };
-    const showcaseSettings = (r) => ({ perf: r?.show_performance !== false, holdings: r?.holdings || 'top', values: r?.show_values === true });
+    const SHOWCASE_COLS = 'enabled, show_performance, holdings, show_values, delay_days, snapshot, updated_at, released_at';
+    const showcaseSettings = (r) => ({ perf: r?.show_performance !== false, holdings: r?.holdings || 'top', values: r?.show_values === true, delay: r?.delay_days ?? 7 });
+    const DELAY_WORDS = { 0: 'no delay', 1: '1 day', 7: '1 week', 30: '30 days', 45: '45 days' };
+    // When the newest update goes public, for the owner (null when nothing is waiting).
+    async function loadShowcaseDelay() {
+      if (!accountPlan.user || !supabaseClient) return null;
+      const { data, error } = await supabaseClient.rpc('my_showcase_delay');
+      showcase.delayInfo = error ? null : data;
+      return showcase.delayInfo;
+    }
 
     async function loadShowcase() {
       const uid = accountPlan.user?.id || null;
       if (uid === showcase.uid) return showcase.row;
       Object.assign(showcase, { uid, row: null, unavailable: false, lastSent: '', lastAt: 0 });
       if (!uid || !supabaseClient) return null;
-      const { data, error } = await supabaseClient.from('profile_showcase').select('enabled, show_performance, holdings, show_values, snapshot, updated_at').eq('user_id', uid).maybeSingle();
+      let { data, error } = await supabaseClient.from('profile_showcase').select(SHOWCASE_COLS).eq('user_id', uid).maybeSingle();
+      if (error?.code === '42703') { // delays not set up on the server yet
+        showcase.noDelay = true;
+        ({ data, error } = await supabaseClient.from('profile_showcase').select('enabled, show_performance, holdings, show_values, snapshot, updated_at').eq('user_id', uid).maybeSingle());
+      }
       if (showcase.uid !== uid) return null;
       if (error) { showcase.unavailable = ['PGRST205', '42P01'].includes(error.code); if (!showcase.unavailable) console.warn('Showcase not loaded:', error.message); return null; }
       showcase.row = data || null;
       showcase.lastSent = data ? JSON.stringify(data.snapshot) : '';
+      loadShowcaseDelay().catch(() => {});
       return showcase.row;
     }
 
-    async function saveShowcase({ enabled = true, perf, holdings, values }) {
+    async function saveShowcase({ enabled = true, perf, holdings, values, delay = 7 }) {
       const snapshot = buildShowcase({ perf, holdings, values });
-      const { data, error } = await supabaseClient.from('profile_showcase')
-        .upsert({ enabled, show_performance: perf, holdings, show_values: values, snapshot }, { onConflict: 'user_id' })
-        .select('enabled, show_performance, holdings, show_values, snapshot, updated_at').single();
+      const row = { enabled, show_performance: perf, holdings, show_values: values, snapshot };
+      if (!showcase.noDelay) row.delay_days = delay;
+      let { data, error } = await supabaseClient.from('profile_showcase').upsert(row, { onConflict: 'user_id' }).select(SHOWCASE_COLS).single();
+      if (error && /delay_days|released_at/.test(error.message || '')) {
+        // Delays aren't set up on the server yet: save without them.
+        showcase.noDelay = true; delete row.delay_days;
+        ({ data, error } = await supabaseClient.from('profile_showcase').upsert(row, { onConflict: 'user_id' })
+          .select('enabled, show_performance, holdings, show_values, snapshot, updated_at').single());
+      }
       if (error) throw error;
-      Object.assign(showcase, { row: data, lastSent: JSON.stringify(data.snapshot), lastAt: Date.now() });
+      // With a delay, the server keeps showing the older snapshot; remember what was sent so it isn't resent.
+      Object.assign(showcase, { row: data, lastSent: JSON.stringify(snapshot), lastAt: Date.now() });
+      loadShowcaseDelay().catch(() => {});
       return data;
     }
-
     // Keeps the published snapshot current while the owner has that portfolio open.
     async function maybePublishShowcase() {
       const r = showcase.row;
@@ -16720,9 +16835,8 @@
       if (text === showcase.lastSent) return;
       showcase.sending = true;
       try {
-        const { data, error } = await supabaseClient.from('profile_showcase').update({ snapshot: snap }).eq('user_id', showcase.uid).select('enabled, show_performance, holdings, show_values, snapshot, updated_at').single();
-        if (!error && data) { showcase.row = data; showcase.lastSent = JSON.stringify(data.snapshot); }
-        showcase.lastSent = showcase.lastSent || text;
+        const { data, error } = await supabaseClient.from('profile_showcase').update({ snapshot: snap }).eq('user_id', showcase.uid).select(showcase.noDelay ? 'enabled, show_performance, holdings, show_values, snapshot, updated_at' : SHOWCASE_COLS).single();
+        if (!error && data) { showcase.row = data; showcase.lastSent = text; if ((data.delay_days ?? 0) > 0) loadShowcaseDelay().catch(() => {}); }
       } finally { showcase.sending = false; showcase.lastAt = Date.now(); }
     }
     setInterval(() => { maybePublishShowcase().catch(() => {}); }, 30_000);
@@ -16846,7 +16960,7 @@
     }
 
     // ---- The Share window ----
-    const shareUI = { range: '1Y', perf: true, holdings: 'top', values: false, busy: false, snap: null };
+    const shareUI = { range: '1Y', perf: true, holdings: 'top', values: false, delay: 7, busy: false, snap: null };
 
     function renderShareModal() {
       document.getElementById('share-opt-perf').checked = shareUI.perf;
@@ -16865,7 +16979,20 @@
       document.getElementById('share-privacy-note').textContent = shareUI.values
         ? 'Dollar amounts are visible on the card and your profile.'
         : 'Only percentages are shared. Your balance and how many shares you own stay private.';
+      document.getElementById('share-opt-delay').value = String(shareUI.delay);
+      document.getElementById('share-opt-delay').closest('label').classList.toggle('hidden', Boolean(showcase.noDelay));
+      document.getElementById('share-delay-note').innerHTML = showcase.noDelay ? '' : delayNoteHtml(shareUI.delay, showcase.row, showcase.delayInfo);
       renderShareLink();
+    }
+
+    const whenText = (iso) => { const d = new Date(iso); return Number.isFinite(+d) ? d.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''; };
+    // What a delay means for the owner, and when their next update goes public.
+    function delayNoteHtml(days, row, info) {
+      if (!days) return 'Your profile, Arena rank and badge update as your portfolio changes. Turning details off always applies right away.';
+      const saved = row?.enabled && (row.delay_days ?? 0) === days;
+      const next = saved && info?.next_at ? ` Your next update goes public around ${escapeHtml(whenText(info.next_at))}.` : '';
+      const first = saved && !row.released_at && !next ? ' Your profile shows your portfolio once the first update has waited this long.' : '';
+      return `Visitors see your portfolio as it was ${DELAY_WORDS[days]} ago, on your profile, in the Arena and on your badge.${next}${first} Turning details off always applies right away. The image you download is always current.`;
     }
 
     function renderShareLink() {
@@ -16954,6 +17081,8 @@
         const r = e.target.closest('[data-member-range]')?.dataset.memberRange;
         if (r) { memberView.range = r; return renderMember(); }
         if (e.target.closest('[data-member-share]')) return window.switchTab('top-holdings'), window.openShareModal();
+        const fb = e.target.closest('[data-member-follow]');
+        if (fb) return followMember(memberView.name, fb.dataset.memberFollow === 'on');
         if (e.target.closest('[data-member-join]')) return memberView.asVisitor ? window.showToast('That button is for visitors. You already have an account.') : window.openAuthModal('signup');
         const as = e.target.closest('[data-member-as]')?.dataset.memberAs;
         if (as) { memberView.asVisitor = as === 'visitor'; return renderMember(); }
@@ -16967,6 +17096,7 @@
       document.getElementById('share-opt-perf').addEventListener('change', (e) => { shareUI.perf = e.target.checked; renderShareModal(); });
       document.getElementById('share-opt-holdings').addEventListener('change', (e) => { shareUI.holdings = e.target.value; renderShareModal(); });
       document.getElementById('share-opt-values').addEventListener('change', (e) => { shareUI.values = e.target.checked; renderShareModal(); });
+      document.getElementById('share-opt-delay').addEventListener('change', (e) => { shareUI.delay = Number(e.target.value) || 0; renderShareModal(); });
       document.getElementById('btn-share-download').addEventListener('click', async () => {
         const blob = await shareImageBlob();
         if (!blob) return window.showToast('Couldn’t make the image in this browser.', 'error');

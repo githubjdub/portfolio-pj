@@ -445,4 +445,7 @@ for (const s of sources.length ? sources : ['sec', 'house']) {
 // with pg_cron where available; this keeps it working without it).
 try { const n = await db.rpc('ci_prune_alerts', {}); if (n) log(`alerts: removed ${n} old alerts`); }
 catch (e) { if (!/PGRST202| 404 /.test(e.message)) log(`::warning::alerts: cleanup skipped (${e.message.slice(0, 120)})`); }
+// Delayed profile updates go public once they've waited out the member's delay.
+try { const n = await db.rpc('showcase_release', {}); if (n) log(`profiles: released ${n} delayed update${n === 1 ? '' : 's'}`); }
+catch (e) { if (!/PGRST202| 404 /.test(e.message)) log(`::warning::profiles: release skipped (${e.message.slice(0, 120)})`); }
 process.exit(failed ? 1 : 0);
