@@ -13055,13 +13055,13 @@
             <label class="space-y-1"><span class="block fx-muted">Plan</span>
               <select id="studio-user-plan" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white">
                 <option value="free" ${planValue === 'free' ? 'selected' : ''}>Free</option>
-                <option value="pro-month" ${planValue !== 'free' ? 'selected' : ''}>Pro, no end date (no charge)</option>
+                <option value="pro-month" ${planValue !== 'free' ? 'selected' : ''}>Pro</option>
               </select></label>
             <button type="button" data-user-act="plan" class="fx-chip !py-2" ${studioUser.busy ? 'disabled' : ''}>Save plan</button>
             ${'username' in pr ? `<label class="space-y-1 ml-auto"><span class="block fx-muted">Username (free for admins)</span>
               <input id="studio-user-username" type="text" maxlength="20" autocapitalize="none" spellcheck="false" placeholder="${escapeHtml(pr.username || 'not set')}" class="px-3 py-2 rounded-xl font-mono bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" /></label>
             <button type="button" data-user-act="username" class="fx-chip !py-2" ${studioUser.busy ? 'disabled' : ''}>Set username</button>` : ''}
-            <span class="fx-muted">${pr.subscription_status ? 'Changing the plan here does not change their Stripe billing.' : 'Switching here never charges anyone. Only checkout on the Membership page bills a card.'}</span>
+            <span class="fx-muted max-w-sm">Choosing Pro and pressing Save plan gives them Pro at no cost, with no end date, until an admin changes it. It never charges them${pr.subscription_status ? ' and does not change their Stripe billing' : ''}; only checkout on the Membership page bills a card.</span>
           </div>
           ${'promo_until' in pr ? (PAYING_STATUSES.has(pr.subscription_status || '') ? '' : `<div class="flex flex-wrap items-end gap-2">
             <label class="space-y-1"><span class="block fx-muted">Free Pro for</span>
@@ -13071,7 +13071,7 @@
             <label id="studio-promo-date-wrap" class="space-y-1 hidden"><span class="block fx-muted">Ends on</span>
               <input id="studio-promo-date" type="date" min="${escapeHtml(new Date(Date.now() + 86_400_000).toISOString().slice(0, 10))}" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" /></label>
             <button type="button" data-user-act="promo" class="fx-chip !py-2" ${studioUser.busy ? 'disabled' : ''}>Give free Pro</button>
-            <span class="fx-muted max-w-sm">${promoRunning(pr) ? `Free until <strong class="text-slate-800 dark:text-slate-100">${escapeHtml(fmtShortDate(pr.promo_until))}</strong>. Giving more replaces that date. ` : ''}They get an email saying when it ends and that they can keep Pro for ${PRO_PRICE.month.price}/month from that day. It goes back to Free by itself. “Save plan” above gives Pro with no end date.</span>
+            <span class="fx-muted max-w-sm">${promoRunning(pr) ? `Free until <strong class="text-slate-800 dark:text-slate-100">${escapeHtml(fmtShortDate(pr.promo_until))}</strong>. Giving more replaces that date. ` : ''}They get an email saying when it ends and that they can keep Pro for ${PRO_PRICE.month.price}/month from that day. It goes back to Free by itself. “Save plan” above gives Pro at no cost with no end date.</span>
           </div>`) : ''}
           <label class="block space-y-1"><span class="block fx-muted">Message to ${escapeHtml(pr.display_name || 'them')} (optional). Sent with your next change to their account and shown in their Alerts.</span>
             <input id="studio-user-note" type="text" maxlength="200" value="${escapeHtml(studioUser.note || '')}" placeholder="e.g. Fixed BRK.B as you asked. It shows as BRK-B now." class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" /></label>
