@@ -130,3 +130,12 @@ test('Push: one per alert, summary when several', () => {
   assert.equal(p[0].payload.url, '/#/congress-insiders?t=NVDA');
   assert.equal(p[1].payload.title, '2 new Congress & insider trades');
 });
+
+test('Push: several feed alerts are summarized as feed updates', () => {
+  const p = buildPushes([
+    { alert_id: 7, user_id: 'a', title: 'Maya made 3 changes', body: 'x', url: '/#/feed' },
+    { alert_id: 8, user_id: 'a', title: 'Sam added NVDA (5%)', body: 'y', url: '/#/feed' }
+  ]);
+  assert.equal(p[0].payload.title, '2 updates from people you follow');
+  assert.equal(p[0].payload.url, '/#/feed');
+});

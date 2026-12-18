@@ -448,4 +448,7 @@ catch (e) { if (!/PGRST202| 404 /.test(e.message)) log(`::warning::alerts: clean
 // Delayed profile updates go public once they've waited out the member's delay.
 try { const n = await db.rpc('showcase_release', {}); if (n) log(`profiles: released ${n} delayed update${n === 1 ? '' : 's'}`); }
 catch (e) { if (!/PGRST202| 404 /.test(e.message)) log(`::warning::profiles: release skipped (${e.message.slice(0, 120)})`); }
+// Pro members' alerts for people they follow (made in the database when someone posts) go to their phones.
+try { const made = await db.rpc('ci_member_alerts_to_push', {}); if (made.length) { await pushAlerts(made.map(a => ({ ...a, url: '/#/feed' }))); log(`feed: ${made.length} alert${made.length === 1 ? '' : 's'} sent`); } }
+catch (e) { if (!/PGRST202| 404 /.test(e.message)) log(`::warning::feed: alerts skipped (${e.message.slice(0, 120)})`); }
 process.exit(failed ? 1 : 0);
