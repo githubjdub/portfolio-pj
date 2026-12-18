@@ -13695,6 +13695,12 @@
           throw new Error(error.hint || error.message);
         }
         Object.assign(following, { count: data.count, limit: data.limit });
+        const row = memberView.list?.people?.find(p => p.username === name);
+        if (row && row.i_follow !== on) {
+          row.i_follow = on;
+          if (memberView.follow && memberView.name === accountPlan.username) memberView.follow = { ...memberView.follow, following: Math.max(0, memberView.follow.following + (on ? 1 : -1)) };
+          renderMember();
+        }
         if (memberView.name === name && memberView.follow) {
           const f = memberView.follow;
           if (f.i_follow !== on) memberView.follow = { ...f, i_follow: on, followers: Math.max(0, f.followers + (on ? 1 : -1)) };
@@ -13730,6 +13736,46 @@
       const upsell = !isPro() && following.count >= following.limit
         ? `<div class="mt-3 p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 flex flex-wrap items-center justify-between gap-2"><span class="text-amber-800 dark:text-amber-200">You've reached the free limit of ${FOLLOW_LIMIT.free}. Pro lets you follow up to ${FOLLOW_LIMIT.pro} people.</span><button type="button" data-page="membership" class="px-3 py-1.5 rounded-lg font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">See Pro</button></div>` : '';
       el.innerHTML = `${head}${upsell}${list.length ? `<ul class="mt-3 divide-y divide-slate-100 dark:divide-slate-800">${list.map(row).join('')}</ul>` : '<p class="mt-4 fx-muted">You aren\'t following anyone yet. Search for people at the top, then press Follow on their profile.</p>'}`;
+    }
+
+    // Followers / following lists on a profile (public profiles only; private ones are counted, not named).
+    async function loadMemberList(which, more = false) {
+      const name = memberView.name;
+      const prev = memberView.list?.which === which ? memberView.list : null;
+      const people = more && prev ? prev.people : [];
+      memberView.list = { which, status: more ? 'more' : 'loading', people, total: prev?.total ?? 0, hidden: prev?.hidden ?? 0 };
+      renderMember();
+      const { data, error } = await supabaseClient.rpc('member_follow_list', { name, which, lim: 50, skip: people.length });
+      if (memberView.name !== name || memberView.list?.which !== which) return;
+      if (error || !data) { memberView.list = { ...memberView.list, status: 'error' }; return renderMember(); }
+      memberView.list = { which, status: 'ready', people: [...people, ...(data.people || [])], total: data.total, hidden: data.hidden };
+      renderMember();
+    }
+    function memberListHtml(owner) {
+      const L = memberView.list;
+      if (!L) return '';
+      const who = escapeHtml(owner.display_name || `@${owner.username}`);
+      const tab = (w, label) => `<button type="button" data-member-list="${w}" aria-pressed="${L.which === w}">${label}</button>`;
+      const row = (f) => {
+        const btn = f.is_me ? '<span class="text-[11px] fx-muted">You</span>'
+          : f.i_follow ? `<button type="button" data-list-follow="off" data-name="${escapeHtml(f.username)}" class="fx-chip">Following</button>`
+          : `<button type="button" data-list-follow="on" data-name="${escapeHtml(f.username)}" class="px-3 py-1 rounded-lg font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Follow</button>`;
+        return `<li class="flex items-center gap-3 py-2.5">
+          <span class="w-9 h-9 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-bold flex items-center justify-center shrink-0">${avatarInitial(f.display_name, f.username)}</span>
+          <button type="button" data-follow-open="${escapeHtml(f.username)}" class="min-w-0 flex-1 text-left">
+            <span class="flex items-center gap-1.5"><span class="font-semibold text-slate-900 dark:text-white truncate">${escapeHtml(f.display_name || `@${f.username}`)}</span>${f.is_pro ? '<span class="px-1.5 py-px rounded-full text-[9px] font-bold uppercase bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">Pro</span>' : ''}</span>
+            <span class="block fx-muted font-mono truncate">@${escapeHtml(f.username)}</span></button>${btn}</li>`;
+      };
+      const empty = L.which === 'followers' ? `No one with a public profile follows ${who} yet.` : `${who} isn't following anyone with a public profile yet.`;
+      const body = L.status === 'loading' ? '<p class="py-6 text-center fx-muted">Loading…</p>'
+        : L.status === 'error' ? '<p class="py-6 text-center fx-muted">Couldn\'t load this list. Try again.</p>'
+        : `${L.people.length ? `<ul class="divide-y divide-slate-100 dark:divide-slate-800">${L.people.map(row).join('')}</ul>` : `<p class="py-6 text-center fx-muted">${empty}</p>`}
+           ${L.people.length < L.total ? `<div class="pt-2 text-center"><button type="button" data-member-list-more class="fx-chip" ${L.status === 'more' ? 'disabled' : ''}>${L.status === 'more' ? 'Loading…' : `Show more (${fmtCount(L.total - L.people.length)})`}</button></div>` : ''}
+           ${L.hidden > 0 ? `<p class="pt-2 text-[11px] fx-muted">${L.which === 'followers' ? 'Also' : 'Plus'} ${fmtCount(L.hidden)} ${L.hidden === 1 ? 'person' : 'people'} with a private profile, not shown.</p>` : ''}`;
+      return `<div class="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800 text-xs">
+        <div class="flex items-center justify-between gap-3 mb-2"><div class="fx-seg" role="group" aria-label="Followers or following">${tab('followers', 'Followers')}${tab('following', 'Following')}</div>
+          <button type="button" data-member-list-close class="fx-muted hover:text-slate-900 dark:hover:text-white" aria-label="Close list">Close</button></div>
+        ${body}</div>`;
     }
 
     window.openMember = async function openMember(raw, opts = {}) {
@@ -13790,12 +13836,13 @@
       // Headline numbers, like a social profile's stat row.
       const best = sc?.returns ? (sc.returns['1Y'] ? ['1Y', 'Past year'] : sc.returns.YTD ? ['YTD', 'This year'] : null) : null;
       const stat = (v, label, cls = 'text-slate-900 dark:text-white', font = 'font-mono') => `<div><div class="text-lg font-bold ${font} ${cls}">${v}</div><div class="text-[11px] fx-muted">${label}</div></div>`;
+      const listStat = (which, n, label) => `<button type="button" data-member-list="${which}" aria-expanded="${memberView.list?.which === which}" class="text-left rounded-lg -m-1 p-1 hover:bg-slate-50 dark:hover:bg-slate-800/60 ${memberView.list?.which === which ? 'ring-1 ring-emerald-500/50' : ''}"><div class="text-lg font-bold font-sans text-slate-900 dark:text-white">${fmtCount(n)}</div><div class="text-[11px] fx-muted underline decoration-dotted underline-offset-2">${label}</div></button>`;
       const stats = [
         best ? stat(signPct(sc.returns[best[0]].p), `Return, ${best[1].toLowerCase()}`, sc.returns[best[0]].p >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400') : '',
         best && sc.returns[best[0]].b != null && sc.bench ? stat(signPct(sc.returns[best[0]].p - sc.returns[best[0]].b).replace('%', ' pts'), `vs ${escapeHtml(sc.bench)}`) : '',
         sc ? stat(fmtCount(sc.positions || 0), 'Positions') : '',
-        fol ? stat(fmtCount(fol.followers), fol.followers === 1 ? 'Follower' : 'Followers', 'text-slate-900 dark:text-white', 'font-sans') : '',
-        fol ? stat(fmtCount(fol.following), 'Following', 'text-slate-900 dark:text-white', 'font-sans') : '',
+        fol ? listStat('followers', fol.followers, fol.followers === 1 ? 'Follower' : 'Followers') : '',
+        fol ? listStat('following', fol.following, 'Following') : '',
         stat(Number.isNaN(joined.getTime()) ? '—' : escapeHtml(joined.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })), 'Joined', 'text-slate-900 dark:text-white', 'font-sans')
       ].filter(Boolean);
       // A delay: what visitors see is older than the owner's portfolio.
@@ -13825,6 +13872,7 @@
           </div>
           <div class="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-wrap gap-x-8 gap-y-3">${stats.join('')}</div>
           ${delayLine}
+          ${memberListHtml(data)}
           ${own && !asVisitor && !accountPlan.isPublic ? '<p class="mt-4 text-xs text-amber-700 dark:text-amber-300">Your profile is private, so only you can see this page. Turn on "Public profile" in Profile to share it.</p>' : ''}
         </div>
       </div>
@@ -17081,6 +17129,14 @@
         const r = e.target.closest('[data-member-range]')?.dataset.memberRange;
         if (r) { memberView.range = r; return renderMember(); }
         if (e.target.closest('[data-member-share]')) return window.switchTab('top-holdings'), window.openShareModal();
+        const lt = e.target.closest('[data-member-list]')?.dataset.memberList;
+        if (lt) return memberView.list?.which === lt && e.target.closest('[aria-expanded]') ? (memberView.list = null, renderMember()) : loadMemberList(lt);
+        if (e.target.closest('[data-member-list-more]')) return loadMemberList(memberView.list.which, true);
+        if (e.target.closest('[data-member-list-close]')) { memberView.list = null; return renderMember(); }
+        const lf = e.target.closest('[data-list-follow]');
+        if (lf) return followMember(lf.dataset.name, lf.dataset.listFollow === 'on');
+        const fo = e.target.closest('[data-follow-open]')?.dataset.followOpen;
+        if (fo) return window.openMember(fo);
         const fb = e.target.closest('[data-member-follow]');
         if (fb) return followMember(memberView.name, fb.dataset.memberFollow === 'on');
         if (e.target.closest('[data-member-join]')) return memberView.asVisitor ? window.showToast('That button is for visitors. You already have an account.') : window.openAuthModal('signup');
