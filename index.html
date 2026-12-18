@@ -3062,6 +3062,7 @@
       <div id="studio-body" class="space-y-4"></div>
       <div id="studio-traffic" class="hidden"></div>
       <div id="studio-geo" class="hidden"></div>
+      <div id="studio-recent" class="hidden"></div>
       <div id="studio-promos" class="hidden"></div>
 
       <div id="studio-mail" class="hidden space-y-4 pt-2">
@@ -10753,7 +10754,7 @@
       });
       document.querySelectorAll('[data-billing]').forEach(b => b.addEventListener('click', () => { billingPeriod = b.dataset.billing; renderMembership(); }));
       document.querySelectorAll('[data-studio-days]').forEach(b => b.addEventListener('click', () => { studioDays = Number(b.dataset.studioDays); studioError = ''; renderStudio(); }));
-      document.getElementById('btn-studio-refresh').addEventListener('click', () => { loadStudio(true); loadStudioTraffic(); loadStudioGeo(); if (PROMO_CODES_ENABLED) loadStudioPromos(); loadStudioUsers(); loadStudioAudit(); if (!studioMail.sending) loadStudioMail(); });
+      document.getElementById('btn-studio-refresh').addEventListener('click', () => { loadStudio(true); loadStudioTraffic(); loadStudioGeo(); loadStudioRecent(); if (PROMO_CODES_ENABLED) loadStudioPromos(); loadStudioUsers(); loadStudioAudit(); if (!studioMail.sending) loadStudioMail(); });
       // Newsletter composer
       document.getElementById('studio-mail-form').addEventListener('input', () => { saveMailDraft(); setMailMsg(''); renderStudioMail(); schedulePreview(); });
       document.getElementById('studio-mail-form').addEventListener('submit', (e) => e.preventDefault());
@@ -11677,6 +11678,7 @@
       if (isAccountPage(state.activeTab)) updateAll();
       window.cloudSync?.planChanged();
       window.folioShowcase?.userChanged();
+      flushPageViews();
     }
 
     const planLabel = () => accountPlan.status === 'loading' ? 'Checking…'
@@ -12262,13 +12264,26 @@
     // PAGE-VIEW COUNTING — anonymous: a random id kept in this browser, the page, and the referring site
     // =========================================================================
     let lastTrackedPath = null, trackedReferrer = false;
-    function trackPageView(path) {
-      if (!supabaseClient || location.protocol === 'file:' || navigator.doNotTrack === '1' || accountPlan.isAdmin) return;
-      const clean = String(path || '/').split('?')[0].slice(0, 120) || '/';
-      if (clean === lastTrackedPath) return;
-      lastTrackedPath = clean;
+    // Visits wait until we know who is signed in, so an admin's first page view isn't counted.
+    // A browser that has been used as an admin is never counted again, signed in or not.
+    let trackAuthKnown = false, pendingViews = [];
+    setTimeout(() => { trackAuthKnown = true; flushPageViews(); }, 10_000); // in case sign-in never reports back
+    const isStaffBrowser = () => { try { return localStorage.getItem('folio_staff') === '1'; } catch { return false; } };
+    function visitorId() {
       let vid = localStorage.getItem('folio_vid');
       if (!vid || vid.length < 8) { vid = (crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`).slice(0, 64); localStorage.setItem('folio_vid', vid); }
+      return vid;
+    }
+    function trackPageView(path) {
+      if (!supabaseClient || location.protocol === 'file:' || navigator.doNotTrack === '1' || accountPlan.isAdmin || isStaffBrowser()) return;
+      const clean = String(path || '/').split('?')[0].slice(0, 120) || '/';
+      if (!trackAuthKnown || accountPlan.status === 'loading') {
+        if (pendingViews[pendingViews.length - 1] !== clean) pendingViews = [...pendingViews, clean].slice(-5);
+        return;
+      }
+      if (clean === lastTrackedPath) return;
+      lastTrackedPath = clean;
+      const vid = visitorId();
       let referrer = null;
       if (!trackedReferrer) {
         trackedReferrer = true;
@@ -12283,6 +12298,27 @@
         return supabaseClient.from('page_views').insert({ ...row, ...place })
           .then(({ error }) => { if (error && country) return supabaseClient.from('page_views').insert(row); });
       }).then(() => {}, () => {});
+    }
+
+    // Runs once sign-in and the plan are known: drops the waiting visits for admins, records them for everyone else.
+    function flushPageViews() {
+      if (!trackAuthKnown || accountPlan.status === 'loading') return;
+      if (accountPlan.isAdmin) { pendingViews = []; markStaffBrowser(); return; }
+      const waiting = pendingViews; pendingViews = [];
+      waiting.forEach(trackPageView);
+    }
+
+    // Remembers this browser as an admin's, here and in the database (which also hides its earlier visits from Studio).
+    let staffMarking = false;
+    function markStaffBrowser() {
+      if (!supabaseClient) return;
+      try { localStorage.setItem('folio_staff', '1'); } catch { /* private mode */ }
+      const vid = visitorId();
+      if (staffMarking || localStorage.getItem('folio_staff_marked') === vid) return;
+      staffMarking = true;
+      supabaseClient.rpc('mark_staff_visitor', { p_visitor: vid })
+        .then(({ error }) => { if (!error) localStorage.setItem('folio_staff_marked', vid); }, () => {})
+        .then(() => { staffMarking = false; });
     }
 
     // Country and US state from the visitor-geo function (an IP lookup on the server; the IP isn't stored).
@@ -12316,12 +12352,18 @@
     const fmtCount = (n) => Number(n || 0).toLocaleString('en-US');
     const studioDate = (d) => new Date(`${d}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 
+    // Studio's days follow the admin's own time zone. Before that migration the functions take no time zone, so ask again without it.
+    async function studioRpc(name, args) {
+      const res = await supabaseClient.rpc(name, { ...args, p_tz: viewerTz });
+      return res.error?.code === 'PGRST202' ? supabaseClient.rpc(name, args) : res;
+    }
+
     async function loadStudio(force = false) {
       if (studioLoading || (!force && studioData?.days === studioDays && Date.now() - studioData._at < 60_000)) return;
       studioLoading = true; studioError = '';
       renderStudio();
       try {
-        const { data, error } = await supabaseClient.rpc('admin_stats', { days: studioDays });
+        const { data, error } = await studioRpc('admin_stats', { days: studioDays });
         if (error) throw error;
         studioData = { ...data, _at: Date.now() };
       } catch (err) {
@@ -12456,8 +12498,8 @@
       studioGeo.loading = true; studioGeo.error = ''; studioGeo.usError = '';
       const days = studioDays;
       const [world, us] = await Promise.all([
-        supabaseClient.rpc('admin_geo', { days }).then(r => r, error => ({ error })),
-        supabaseClient.rpc('admin_geo_regions', { days, p_country: 'US' }).then(r => r, error => ({ error }))
+        studioRpc('admin_geo', { days }).then(r => r, error => ({ error })),
+        studioRpc('admin_geo_regions', { days, p_country: 'US' }).then(r => r, error => ({ error }))
       ]);
       const why = (err, what) => err?.code === 'PGRST202' ? `Run the latest database setup (all_migrations.sql) to see ${what}.` : `${what[0].toUpperCase()}${what.slice(1)} didn't load: ${err?.message || err}`;
       studioGeo.world = world.error ? null : world.data;
@@ -12485,9 +12527,9 @@
     // Visitors/page views per day for one area, with the empty days filled in.
     function geoDaily(v, code) {
       const byDay = new Map(v.daily.filter(r => r.code === code).map(r => [r.day, r]));
-      const start = new Date(v.since);
+      const [y, mo, da] = String(v.since).slice(0, 10).split('-').map(Number); // a date, or (older setup) midnight UTC
       return d3.range(v.days).map(i => {
-        const day = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), start.getUTCDate() + i)).toISOString().slice(0, 10);
+        const day = new Date(Date.UTC(y, mo - 1, da + i)).toISOString().slice(0, 10);
         const r = byDay.get(day);
         return { day, visitors: r?.visitors || 0, views: r?.views || 0 };
       });
@@ -12508,7 +12550,7 @@
       const seg = (attr, val, text, on) => `<button type="button" ${attr}="${val}" aria-pressed="${on}" class="px-3 py-1.5 rounded-lg">${text}</button>`;
       const head = `<div class="flex flex-wrap items-end justify-between gap-3">
           <div><h2 class="text-sm font-semibold text-slate-900 dark:text-white">Where visitors are</h2>
-            <p class="fx-muted mt-0.5 max-w-2xl">Last ${studioDays} days. ${dark ? 'Brighter' : 'Darker'} means more ${m === 'visitors' ? 'visitors' : 'page views'}. Locations come from an IP lookup (a VPN can move someone), or the time zone when that isn't available. Your own visits while signed in as an admin aren't counted.</p></div>
+            <p class="fx-muted mt-0.5 max-w-2xl">Last ${studioDays} days. ${dark ? 'Brighter' : 'Darker'} means more ${m === 'visitors' ? 'visitors' : 'page views'}. Locations come from an IP lookup (a VPN can move someone), or the time zone when that isn't available. Visits from browsers you've used as an admin aren't counted, including earlier ones.</p></div>
           <div class="flex flex-wrap gap-2">
             <div role="group" aria-label="Area" class="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-800 font-semibold">${seg('data-geo-scope', 'US', 'United States', scope === 'US')}${seg('data-geo-scope', 'world', 'World', scope === 'world')}</div>
             <div role="group" aria-label="Measure" class="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-800 font-semibold">${seg('data-geo-metric', 'visitors', 'Visitors', m === 'visitors')}${seg('data-geo-metric', 'views', 'Page views', m === 'views')}</div>
@@ -12677,7 +12719,7 @@
       el.innerHTML = `<div class="fx-card p-5 space-y-4 text-xs">
         <div class="flex flex-wrap items-end justify-between gap-3">
           <div><h2 class="text-sm font-semibold text-slate-900 dark:text-white">Visits over time</h2>
-            <p class="fx-muted mt-0.5">Like Google Trends, but for your site. Your own visits while signed in as an admin aren't counted.</p></div>
+            <p class="fx-muted mt-0.5">Like Google Trends, but for your site. Visits from browsers you've used as an admin aren't counted, including earlier ones.</p></div>
           <div class="flex flex-wrap items-center gap-2">
             <label class="inline-flex items-center gap-2"><span class="sr-only">Time range</span>
               <select id="studio-traffic-range" class="${field}">
@@ -12796,6 +12838,63 @@
       return ['Active', 'text-emerald-700 dark:text-emerald-400'];
     }
 
+    // Recent visits: who is finding the site, one row per page view. Visitors show as a short tag, never their id.
+    const studioRecent = { rows: null, limit: 30, loading: false, error: '' };
+    async function loadStudioRecent() {
+      if (studioRecent.loading || !accountPlan.isAdmin) return;
+      studioRecent.loading = true; studioRecent.error = '';
+      if (studioRecent.rows) renderStudioRecent();
+      const { data, error } = await supabaseClient.rpc('admin_recent_views', { p_limit: studioRecent.limit, p_tz: viewerTz }).then(r => r, err => ({ error: err }));
+      studioRecent.loading = false;
+      if (error || !Array.isArray(data)) {
+        studioRecent.rows = [];
+        studioRecent.error = error?.code === 'PGRST202' ? 'Run the latest database setup (all_migrations.sql) to see recent visits.' : `Recent visits didn't load: ${error?.message || 'unexpected reply'}`;
+      } else studioRecent.rows = data;
+      renderStudioRecent();
+    }
+
+    function recentWhen(at) {
+      const d = new Date(at); // local time in the admin's time zone, which is this browser's
+      if (Number.isNaN(d.getTime())) return '—';
+      const time = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+      const dayDiff = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 86_400_000);
+      return dayDiff === 0 ? `Today ${time}` : dayDiff === 1 ? `Yesterday ${time}` : `${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}, ${time}`;
+    }
+
+    function renderStudioRecent() {
+      const el = document.getElementById('studio-recent');
+      el.classList.toggle('hidden', !accountPlan.isAdmin);
+      if (!accountPlan.isAdmin) return;
+      if (studioRecent.rows === null) { el.innerHTML = '<div class="fx-card p-5 text-xs fx-muted">Loading recent visits…</div>'; loadStudioRecent(); return; }
+      const rows = studioRecent.rows;
+      const people = new Set(rows.map(r => r.visitor)).size;
+      const members = new Set(rows.filter(r => r.member).map(r => r.visitor)).size;
+      const where = (r) => r.country === 'US' && r.region ? `${US_STATES[r.region] || r.region}, US` : r.country ? countryName(r.country) : 'Unknown';
+      const body = rows.map(r => `<tr class="border-t border-slate-100 dark:border-slate-800">
+          <td class="py-2 pr-3 whitespace-nowrap text-slate-700 dark:text-slate-300">${escapeHtml(recentWhen(r.at))}</td>
+          <td class="py-2 pr-3 font-mono text-slate-900 dark:text-white">${escapeHtml(r.path || '/')}</td>
+          <td class="py-2 pr-3 whitespace-nowrap">${escapeHtml(where(r))}</td>
+          <td class="py-2 pr-3 fx-muted">${escapeHtml(r.referrer || 'Direct')}</td>
+          <td class="py-2 text-right whitespace-nowrap"><span class="font-mono text-slate-900 dark:text-white" title="Same tag = same browser">${escapeHtml(r.visitor || '')}</span>${r.member ? ' <span class="ml-1 px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-semibold">Member</span>' : ''}
+            <div class="fx-muted text-[11px]">${fmtCount(r.visitor_views)} view${Number(r.visitor_views) === 1 ? '' : 's'} · since ${escapeHtml(studioDate(r.first_seen))}</div></td>
+        </tr>`).join('');
+      el.innerHTML = `<div class="fx-card p-5 text-xs space-y-3">
+        <div class="flex flex-wrap items-start justify-between gap-2">
+          <div><h2 class="text-sm font-semibold text-slate-900 dark:text-white">Recent visits</h2>
+            <p class="fx-muted mt-0.5 max-w-2xl">The latest page views, newest first, in your time zone. Each browser gets a short tag, so you can follow one visitor without seeing who they are. Member means they were signed in. Visits from browsers you've used as an admin aren't shown.</p></div>
+          <button type="button" id="btn-recent-refresh" class="fx-chip">${studioRecent.loading ? 'Loading…' : 'Refresh'}</button>
+        </div>
+        ${studioRecent.error ? `<p class="text-rose-600 dark:text-rose-400">${escapeHtml(studioRecent.error)}</p>` : !rows.length ? '<p class="fx-muted">No visits yet from anyone but you.</p>' : `
+        <p class="text-slate-700 dark:text-slate-300">${fmtCount(people)} different visitor${people === 1 ? '' : 's'} in the last ${fmtCount(rows.length)} page view${rows.length === 1 ? '' : 's'}${members ? `, ${fmtCount(members)} signed in` : ''}.</p>
+        <div class="overflow-x-auto -mx-1 px-1"><table class="w-full min-w-[560px]">
+          <thead><tr class="text-left fx-muted text-[11px]"><th scope="col" class="pb-2 font-medium">When</th><th scope="col" class="pb-2 font-medium">Page</th><th scope="col" class="pb-2 font-medium">Where</th><th scope="col" class="pb-2 font-medium">From</th><th scope="col" class="pb-2 font-medium text-right">Visitor</th></tr></thead>
+          <tbody>${body}</tbody></table></div>
+        ${rows.length >= studioRecent.limit && studioRecent.limit < 200 ? '<button type="button" id="btn-recent-more" class="fx-chip">Show more</button>' : ''}`}
+      </div>`;
+      el.querySelector('#btn-recent-refresh').addEventListener('click', loadStudioRecent);
+      el.querySelector('#btn-recent-more')?.addEventListener('click', () => { studioRecent.limit = Math.min(200, studioRecent.limit + 70); loadStudioRecent(); });
+    }
+
     function renderStudioPromos() {
       const el = document.getElementById('studio-promos');
       el.classList.toggle('hidden', !PROMO_CODES_ENABLED || !accountPlan.isAdmin);
@@ -12853,6 +12952,7 @@
       renderStudioAudit();
       renderStudioTraffic();
       renderStudioGeo();
+      renderStudioRecent();
       renderStudioPromos();
       controls.classList.toggle('hidden', !allowed);
       controls.classList.toggle('flex', allowed);
@@ -13510,6 +13610,8 @@
       const userPill = document.getElementById('auth-user-pill');
       const loadBtn = document.getElementById('btn-load-portfolio');
       if ((user?.id || null) !== (accountPlan.user?.id || null)) loadAccountPlan(user);
+      trackAuthKnown = true;
+      flushPageViews();
       window.cloudSync.setUser(user);
       if (user && user.email) {
         loggedOut.classList.add('hidden');
