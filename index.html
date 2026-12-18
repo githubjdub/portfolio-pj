@@ -714,7 +714,7 @@
             Alerts
             <span id="notif-badge" class="hidden px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-emerald-500 text-slate-950">0</span>
           </button>
-          <button id="btn-open-membership" type="button" data-page="workspace" class="hdr-link">Workspace</button>
+          <button id="btn-open-membership" type="button" data-page="workspace" class="hdr-link !hidden">Workspace</button><!-- hidden for now -->
           <button type="button" data-page="membership" class="hdr-link">Membership</button>
         </nav>
       </div>
@@ -723,10 +723,10 @@
       <div class="relative flex-1 min-w-0 max-w-xs sm:max-w-sm">
         <div class="flex items-center bg-slate-900/95 border border-slate-700/80 focus-within:border-emerald-500/60 rounded-xl px-3 py-1.5 gap-2 transition-colors">
           <svg class="w-3.5 h-3.5 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-          <input id="global-stock-search" type="text" autocomplete="off" placeholder="Search stocks" aria-label="Search stocks and ETFs" class="w-full bg-transparent text-xs text-white placeholder:text-slate-400 focus:outline-none" />
+          <input id="global-stock-search" type="text" autocomplete="off" placeholder="Search stocks or people" aria-label="Search stocks, ETFs and people" class="w-full bg-transparent text-xs text-white placeholder:text-slate-400 focus:outline-none" />
           <button id="btn-open-cmdk" type="button" title="Open Command Palette (Ctrl+K / Cmd+K)" class="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-[10px] font-mono text-slate-300 hover:text-emerald-300 shrink-0">&#8984;K</button>
         </div>
-        <div id="global-search-dropdown" class="hidden absolute left-0 right-0 mt-1.5 bg-folio-nav border border-slate-700 rounded-xl shadow-2xl overflow-hidden z-50 max-h-80 overflow-y-auto divide-y divide-slate-800"></div>
+        <div id="global-search-dropdown" class="hidden absolute left-0 right-0 min-w-[16rem] mt-1.5 bg-folio-nav border border-slate-700 rounded-xl shadow-2xl overflow-hidden z-50 max-h-80 overflow-y-auto divide-y divide-slate-800"></div>
       </div>
 
       <!-- Right: Live Market Status + Account + Theme Toggle -->
@@ -3271,7 +3271,7 @@
     <div class="w-full bg-white dark:bg-folio-darkCard rounded-t-2xl p-4 grid grid-cols-2 gap-2 text-sm">
       <button type="button" data-menu="profile" class="fx-chip !py-3">Profile</button>
       <button type="button" data-menu="alerts" class="fx-chip !py-3">Alerts</button>
-      <button type="button" data-menu="workspace" class="fx-chip !py-3">Workspace</button>
+      <button type="button" data-menu="workspace" class="!hidden fx-chip !py-3">Workspace</button><!-- hidden for now -->
       <button type="button" data-menu="membership" class="fx-chip !py-3">Membership</button>
       <button type="button" data-menu="studio" id="menu-studio" class="!hidden fx-chip !py-3">Studio</button>
       <button type="button" data-menu="import" class="fx-chip !py-3">Import screenshot or file</button>
@@ -3606,6 +3606,111 @@
     const SYNC_FIELDS = ['cloudId', 'owner', 'syncedAt', 'dirty', 'editedAt', 'localOnly'];
     const pickSyncFields = (p) => Object.fromEntries(SYNC_FIELDS.filter(k => p?.[k] !== undefined).map(k => [k, p[k]]));
 
+    // =========================================================================
+    // TOOL SETTINGS: remembered in this browser and, when signed in, saved to the account (user_settings)
+    // =========================================================================
+    // Choices kept in page state (charts, simulators) and inputs read straight from the page (retirement, Monte Carlo).
+    const PREF_FIELDS = ['perfBenchmark', 'perfRange', 'perfWeightMode', 'divRange', 'divMode', 'dripYears', 'dripDivGrowth', 'dripPriceGrowth', 'dripTaxRate',
+      'btHorizon', 'btRebalance', 'btBenchmark', 'btCapital', 'btDca', 'mclRealMode'];
+    const PREF_INPUTS = ['ret-age', 'ret-savings', 'ret-monthly', 'ret-target-age', 'ret-spend', 'ret-return', 'ret-ss', 'ret-vol',
+      'mcl-start', 'mcl-monthly', 'mcl-horizon', 'mcl-goal', 'mcl-inflation', 'mcl-use-port', 'mcl-mu', 'mcl-vol',
+      'drip-years', 'drip-div-growth', 'drip-price-growth', 'drip-tax-rate', 'bt-horizon', 'bt-rebalance', 'bt-benchmark', 'bt-capital', 'bt-dca',
+      'perf-benchmark', 'div-mode-select'];
+    const PREF_DEFAULTS = Object.fromEntries(PREF_FIELDS.map(k => [k, state[k]]));
+    state.prefInputs = {};   // only inputs the person changed; the rest keep following the portfolio
+    state.prefsMeta = { owner: null, editedAt: null, syncedAt: null };
+    const isObj = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
+
+    // Everything that follows the account. Portfolios sync on their own (CLOUD SYNC).
+    function accountPrefs() {
+      return {
+        version: 1,
+        fields: Object.fromEntries(PREF_FIELDS.map(k => [k, state[k]])),
+        inputs: state.prefInputs,
+        settings: state.settings,
+        defaultBenchmark: state.profile.defaultBenchmark,
+        watchlist: state.watchlist, wlCompareTickers: state.wlCompareTickers,
+        notes: state.notes, netWorth: state.netWorth, taxReturn: state.taxReturn
+      };
+    }
+
+    // Takes saved values, keeping only ones of the expected kind.
+    function applyPrefFields(fields, inputs) {
+      if (isObj(fields)) PREF_FIELDS.forEach(k => { if (k in fields && typeof fields[k] === typeof PREF_DEFAULTS[k]) state[k] = fields[k]; });
+      if (isObj(inputs)) state.prefInputs = Object.fromEntries(Object.entries(inputs).filter(([id, v]) => PREF_INPUTS.includes(id) && ['string', 'boolean'].includes(typeof v)));
+    }
+    function applyAccountPrefs(p) {
+      if (!isObj(p)) return;
+      applyPrefFields(p.fields, p.inputs);
+      if (isObj(p.settings)) state.settings = { ...state.settings, ...p.settings };
+      if (typeof p.defaultBenchmark === 'string') state.profile.defaultBenchmark = p.defaultBenchmark;
+      if (Array.isArray(p.watchlist)) state.watchlist = p.watchlist.filter(isObj);
+      if (Array.isArray(p.wlCompareTickers) && p.wlCompareTickers.length) state.wlCompareTickers = p.wlCompareTickers.filter(t => typeof t === 'string');
+      if (isObj(p.notes)) state.notes = p.notes;
+      state.netWorth = isObj(p.netWorth) ? p.netWorth : null;
+      state.taxReturn = isObj(p.taxReturn) ? p.taxReturn : null;
+    }
+
+    // Puts saved choices back on the page: input values and the pressed buttons.
+    function restorePrefsOnPage() {
+      Object.entries(state.prefInputs).forEach(([id, v]) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (el.type === 'checkbox') el.checked = v === true || v === 'true'; else el.value = String(v);
+        if (el.type === 'range') el.dispatchEvent(new Event('input')); // updates the value shown beside the slider
+        if (id === 'ret-savings' || id === 'mcl-start') typedValue.add(id);
+      });
+      const press = (sel, on, off, match) => document.querySelectorAll(sel).forEach(b => { b.className = match(b) ? on : off; });
+      press('.perf-range-btn', 'perf-range-btn px-2.5 py-1 rounded-lg font-semibold bg-white dark:bg-slate-700 text-emerald-600 dark:text-emerald-400 shadow-sm',
+        'perf-range-btn px-2.5 py-1 rounded-lg text-slate-500 dark:text-slate-400', b => b.dataset.range === state.perfRange);
+      press('.div-range-btn', 'div-range-btn px-3 py-1 rounded-lg font-semibold bg-white dark:bg-slate-700 text-emerald-600 dark:text-emerald-400 shadow-sm',
+        'div-range-btn px-3 py-1 rounded-lg text-slate-500 dark:text-slate-400', b => b.dataset.divrange === state.divRange);
+      press('.perf-weight-btn', 'perf-weight-btn px-3 py-1.5 rounded-lg font-semibold bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm',
+        'perf-weight-btn px-3 py-1.5 rounded-lg font-medium text-slate-500 dark:text-slate-400', b => b.dataset.weight === state.perfWeightMode);
+      const mclOn = 'px-3 py-1.5 rounded-lg font-semibold bg-white dark:bg-slate-700 text-emerald-600 dark:text-emerald-400 shadow-sm';
+      const mclOff = 'px-3 py-1.5 rounded-lg font-medium text-slate-500 dark:text-slate-400';
+      document.getElementById('btn-mcl-real').className = state.mclRealMode ? mclOn : mclOff;
+      document.getElementById('btn-mcl-nom').className = state.mclRealMode ? mclOff : mclOn;
+      [['drip-years', 'dripYears'], ['drip-div-growth', 'dripDivGrowth'], ['drip-price-growth', 'dripPriceGrowth'], ['drip-tax-rate', 'dripTaxRate'],
+       ['bt-horizon', 'btHorizon'], ['bt-rebalance', 'btRebalance'], ['bt-benchmark', 'btBenchmark'], ['bt-capital', 'btCapital'], ['bt-dca', 'btDca'], ['div-mode-select', 'divMode']]
+        .forEach(([id, k]) => { const el = document.getElementById(id); if (el && !(id in state.prefInputs)) el.value = String(state[k]); });
+    }
+
+    // Saves after the page's own handlers have run (listeners on document fire last).
+    function bindPrefTracking() {
+      const remember = (e) => {
+        const el = e.target;
+        if (!e.isTrusted || !el?.id || !PREF_INPUTS.includes(el.id)) return;
+        state.prefInputs = { ...state.prefInputs, [el.id]: el.type === 'checkbox' ? el.checked : el.value,
+          ...(el.id === 'mcl-mu' || el.id === 'mcl-vol' ? { 'mcl-use-port': false } : {}) };
+        StorageEngine.save();
+      };
+      document.addEventListener('change', remember);
+      document.addEventListener('click', (e) => {
+        if (e.target.closest?.('.perf-range-btn, .div-range-btn, .perf-weight-btn, #btn-mcl-real, #btn-mcl-nom')) setTimeout(() => StorageEngine.save(), 0);
+        // "Sync to portfolio" buttons: those inputs follow the portfolio again.
+        const sync = e.target.closest?.('#btn-mcl-sync, #btn-ret-sync');
+        if (sync) setTimeout(() => {
+          const drop = sync.id === 'btn-mcl-sync' ? ['mcl-start', 'mcl-use-port'] : ['ret-savings'];
+          state.prefInputs = Object.fromEntries(Object.entries(state.prefInputs).filter(([id]) => !drop.includes(id)));
+          typedValue.delete(drop[0]);
+          StorageEngine.save();
+        }, 0);
+      });
+    }
+
+    let lastPrefsJson = null;
+    // Called from every save: notes when the account part changed and queues it for the account.
+    function prefsSaved() {
+      const json = JSON.stringify(accountPrefs());
+      if (lastPrefsJson === null) { lastPrefsJson = json; return false; }
+      if (json === lastPrefsJson) return false;
+      lastPrefsJson = json;
+      state.prefsMeta = { ...state.prefsMeta, editedAt: new Date().toISOString() };
+      window.prefSync?.changed();
+      return true;
+    }
+
     const StorageEngine = {
       save() {
         try {
@@ -3637,7 +3742,9 @@
             notes: state.notes,
             readAlerts: Array.from(state.readAlerts),
             netWorth: state.netWorth,
-            taxReturn: state.taxReturn
+            taxReturn: state.taxReturn,
+            prefs: { fields: Object.fromEntries(PREF_FIELDS.map(k => [k, state[k]])), inputs: state.prefInputs },
+            prefsMeta: (prefsSaved(), state.prefsMeta)
           }));
         } catch (err) {
           console.warn('LocalStorage save skipped:', err);
@@ -3662,6 +3769,8 @@
           if (Array.isArray(saved.readAlerts)) state.readAlerts = new Set(saved.readAlerts);
           if (saved.netWorth && typeof saved.netWorth === 'object') state.netWorth = saved.netWorth;
           if (saved.taxReturn && typeof saved.taxReturn === 'object') state.taxReturn = saved.taxReturn;
+          if (isObj(saved.prefs)) applyPrefFields(saved.prefs.fields, saved.prefs.inputs);
+          if (isObj(saved.prefsMeta)) state.prefsMeta = { owner: null, editedAt: null, syncedAt: null, ...saved.prefsMeta };
           return true;
         } catch (err) {
           console.warn('LocalStorage load skipped:', err);
@@ -4631,11 +4740,12 @@
     window.syncQuotesUnified = (tickers, opts) => MarketClient.fetchQuotes(tickers, opts);
 
     let acSeq = 0;
-    function bindStockAutocomplete({ inputEl, dropdownEl, onSelect }) {
+    function bindStockAutocomplete({ inputEl, dropdownEl, onSelect, onPerson = null }) {
       if (!inputEl || !dropdownEl) return;
       const uid = `ac-${++acSeq}`;
       let debounceTimer = null;
       let items = [];
+      let people = []; // public profiles, when onPerson is given
       let active = -1;
 
       inputEl.setAttribute('role', 'combobox');
@@ -4657,6 +4767,8 @@
         rememberTicker(sym);
         onSelect(sym);
       };
+      const choosePerson = (username) => { clearTimeout(debounceTimer); close(); onPerson(username); };
+      const pick = (i) => i < items.length ? choose(items[i].symbol) : choosePerson(people[i - items.length].username);
       const setActive = (i) => {
         const rows = [...dropdownEl.querySelectorAll('.ac-item')];
         active = rows.length ? (i + rows.length) % rows.length : -1;
@@ -4700,36 +4812,53 @@
               </div>
             </div>`;
         }).join('');
+        const peopleRows = people.map((u, k) => `
+            <div id="${uid}-${items.length + k}" role="option" aria-selected="false" data-user="${escapeHtml(u.username)}" class="ac-item cursor-pointer w-full px-3.5 py-2 flex items-center gap-2.5 text-left">
+              <span class="w-6 h-6 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold flex items-center justify-center shrink-0" aria-hidden="true">${escapeHtml((u.display_name || u.username).charAt(0).toUpperCase())}</span>
+              <div class="min-w-0">
+                <div class="text-xs font-semibold text-slate-900 dark:text-white truncate">${mark(u.display_name || u.username, q.replace(/^@/, ''))}${u.is_pro ? ' <span class="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">Pro</span>' : ''}</div>
+                <div class="text-[11px] fx-muted truncate">@${mark(u.username, q.replace(/^@/, ''))}</div>
+              </div>
+            </div>`).join('');
+        const peopleBlock = peopleRows ? `<div class="px-3.5 pt-2.5 pb-1 text-[10px] font-semibold fx-muted">People</div>${peopleRows}` : '';
+        const stockHead = q && peopleRows && items.length ? '<div class="px-3.5 pt-2.5 pb-1 text-[10px] font-semibold fx-muted">Stocks</div>' : '';
         const foot = searching
-          ? '<div class="px-3.5 py-2 text-[11px] fx-muted">Searching all exchanges…</div>'
-          : (!items.length ? `<div class="px-3.5 py-2.5 text-[11px] fx-muted">No matches. Press Enter to look up "${escapeHtml(q.toUpperCase())}" as a ticker.</div>` : '');
-        dropdownEl.innerHTML = heading + rows + foot;
+          ? `<div class="px-3.5 py-2 text-[11px] fx-muted">${onPerson ? 'Searching stocks and people…' : 'Searching all exchanges…'}</div>`
+          : (!items.length && !people.length ? `<div class="px-3.5 py-2.5 text-[11px] fx-muted">No matches. Press Enter to look up "${escapeHtml(q.toUpperCase())}" as a ticker.</div>` : '');
+        dropdownEl.innerHTML = heading + stockHead + rows + peopleBlock + foot;
         dropdownEl.classList.remove('hidden');
         inputEl.setAttribute('aria-expanded', 'true');
         dropdownEl.querySelectorAll('.ac-item').forEach((row, idx) => {
-          row.addEventListener('mousedown', (e) => { e.preventDefault(); choose(row.dataset.sym); });
+          row.addEventListener('mousedown', (e) => { e.preventDefault(); pick(idx); });
           row.addEventListener('mousemove', () => { if (active !== idx) setActive(idx); });
         });
-        if (q && items.length) setActive(0);
+        if (q && (items.length || people.length)) setActive(0);
       };
 
       const runSearch = () => {
         const q = inputEl.value.trim();
         clearTimeout(debounceTimer);
+        people = [];
         if (!q) {
           const syms = state.recents.length ? state.recents : ['AAPL', 'MSFT', 'NVDA', 'VOO', 'SCHD'];
           items = syms.slice(0, 6).map(symbol => ({ symbol, name: getMeta(symbol).name }));
           render('', false);
           return;
         }
-        items = MarketClient.searchLocal(q);
+        // "@name" looks for people only.
+        const personOnly = Boolean(onPerson) && q.startsWith('@');
+        items = personOnly ? [] : MarketClient.searchLocal(q);
         render(q, true);
         debounceTimer = setTimeout(async () => {
-          const remote = await MarketClient.searchRemote(q);
+          const [remote, found] = await Promise.all([
+            personOnly ? [] : MarketClient.searchRemote(q),
+            onPerson ? searchPeople(q) : []
+          ]);
           if (inputEl.value.trim() !== q || dropdownEl.classList.contains('hidden')) return;
           const keep = active >= 0 ? items[active]?.symbol : null;
           const seen = new Set(items.map(x => x.symbol));
-          items = [...items, ...remote.filter(r => r.symbol && !seen.has(r.symbol))].slice(0, 10);
+          items = [...items, ...remote.filter(r => r.symbol && !seen.has(r.symbol))].slice(0, personOnly ? 0 : (found.length ? 6 : 10));
+          people = found;
           render(q, false);
           const at = items.findIndex(x => x.symbol === keep);
           if (at > 0) setActive(at);
@@ -4747,13 +4876,28 @@
           else setActive(active + (e.key === 'ArrowDown' ? 1 : -1));
         } else if (e.key === 'Enter') {
           const typed = inputEl.value.trim().toUpperCase().replace(/[^A-Z0-9.\-]/g, '');
-          if (open && active >= 0 && items[active]) { e.preventDefault(); choose(items[active].symbol); }
+          if (open && active >= 0 && active < items.length + people.length) { e.preventDefault(); pick(active); }
+          else if (onPerson && inputEl.value.trim().startsWith('@')) { e.preventDefault(); choosePerson(inputEl.value.trim().slice(1).toLowerCase()); }
           else if (typed) { e.preventDefault(); choose(typed); }
         } else if (e.key === 'Escape' && open) {
           e.stopPropagation();
           close();
         }
       });
+    }
+
+    // Public profiles whose @username starts with, or name contains, the text. Quietly empty when unavailable.
+    const peopleCache = new Map();
+    async function searchPeople(q) {
+      const s = q.trim().replace(/^@/, '').toLowerCase();
+      if (!supabaseClient || s.length < 2) return [];
+      if (peopleCache.has(s)) return peopleCache.get(s);
+      try {
+        const { data, error } = await supabaseClient.rpc('search_profiles', { q: s });
+        const out = !error && Array.isArray(data) ? data.filter(u => u && typeof u.username === 'string') : [];
+        if (!error) { peopleCache.set(s, out); if (peopleCache.size > 50) peopleCache.delete(peopleCache.keys().next().value); }
+        return out;
+      } catch { return []; }
     }
 
     function rememberTicker(sym) {
@@ -10698,6 +10842,11 @@
           document.getElementById('global-stock-search').value = '';
           document.getElementById('global-stock-search').blur();
           window.openStock(sym);
+        },
+        onPerson: (username) => {
+          document.getElementById('global-stock-search').value = '';
+          document.getElementById('global-stock-search').blur();
+          window.openMember(username);
         }
       });
       document.getElementById('btn-open-cmdk').addEventListener('click', window.openCmdk);
@@ -10835,6 +10984,7 @@
         if (metric) { studioTraffic.metric = metric; renderStudioTraffic(); }
       });
       trafficEl.addEventListener('change', (e) => {
+        if (e.target.id === 'studio-traffic-place') { studioTraffic.place = e.target.value; studioTraffic.drawn = ''; return renderStudioTraffic(); }
         if (e.target.id === 'studio-traffic-range') {
           studioTraffic.range = e.target.value;
           if (e.target.value === 'custom' && !studioTraffic.from) {
@@ -12508,6 +12658,7 @@
       studioGeo.usError = us.error ? why(us.error, 'US states') : '';
       studioGeo.days = days; studioGeo.drawn = ''; studioGeo.loading = false;
       renderStudioGeo();
+      renderStudioTraffic(); // its place list includes the countries just loaded
     }
 
     // The current scope as one shape: rows of { code, visitors, views }, names, daily rows and the empty-area count.
@@ -12643,7 +12794,15 @@
     ];
     const STEP_WORDS = { minute: 'per minute', '5min': 'per 5 minutes', '15min': 'per 15 minutes', hour: 'per hour', day: 'per day', week: 'per week', month: 'per month' };
     const viewerTz = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch { return 'UTC'; } })();
-    let studioTraffic = { range: '7d', from: '', to: '', metric: 'visitors', data: null, key: '', loading: false, error: '', drawn: '' };
+    let studioTraffic = { range: '7d', from: '', to: '', place: '', metric: 'visitors', data: null, key: '', loading: false, error: '', drawn: '' };
+
+    // Place filter: '' everywhere, 'US' a country, 'US-CA' a state. Left out of the request when not used,
+    // so the chart works before the database setup that added it.
+    function placeArgs() {
+      const [country, region] = studioTraffic.place.split('-');
+      return country ? { p_country: country, ...(region ? { p_region: region } : {}) } : {};
+    }
+    const placeName = (place) => { const [c, r] = place.split('-'); return r ? `${US_STATES[r] || r}, US` : c ? countryName(c) : 'Everywhere'; };
 
     function trafficRequest() {
       const r = studioTraffic.range;
@@ -12651,23 +12810,23 @@
         if (!studioTraffic.from || !studioTraffic.to) return null;
         const from = new Date(`${studioTraffic.from}T00:00:00`), to = new Date(`${studioTraffic.to}T00:00:00`);
         to.setDate(to.getDate() + 1); // the end date is included
-        return { label: `${fmtShortDate(from)} – ${fmtShortDate(new Date(to - 1))}`, args: { p_from: from.toISOString(), p_to: to.toISOString(), p_bucket: 'auto', p_tz: viewerTz } };
+        return { label: `${fmtShortDate(from)} – ${fmtShortDate(new Date(to - 1))}`, args: { p_from: from.toISOString(), p_to: to.toISOString(), p_bucket: 'auto', p_tz: viewerTz, ...placeArgs() } };
       }
       const [, label, ms, bucket] = TRAFFIC_RANGES.find(x => x[0] === r) || TRAFFIC_RANGES[3];
-      return { label, args: { p_from: ms ? new Date(Date.now() - ms).toISOString() : null, p_to: null, p_bucket: bucket, p_tz: viewerTz } };
+      return { label, args: { p_from: ms ? new Date(Date.now() - ms).toISOString() : null, p_to: null, p_bucket: bucket, p_tz: viewerTz, ...placeArgs() } };
     }
 
     async function loadStudioTraffic() {
       const req = trafficRequest();
       if (!req || studioTraffic.loading) return;
-      const key = `${studioTraffic.range}|${studioTraffic.from}|${studioTraffic.to}`;
+      const key = `${studioTraffic.range}|${studioTraffic.from}|${studioTraffic.to}|${studioTraffic.place}`;
       studioTraffic.loading = true; studioTraffic.error = '';
       renderStudioTraffic();
       const { data, error } = await supabaseClient.rpc('admin_traffic', req.args).then(r => r, e => ({ error: e }));
       studioTraffic.loading = false;
       if (error) {
         studioTraffic.data = null;
-        studioTraffic.error = error.code === 'PGRST202' ? 'Run the latest database setup (all_migrations.sql) to see visits over time.'
+        studioTraffic.error = error.code === 'PGRST202' ? `Run the latest database setup (all_migrations.sql) to see visits over time${studioTraffic.place ? ' for one place' : ''}.`
           : /too_many_points/.test(error.message || '') ? 'That range is too long for this step. Pick a shorter range.' : `Visits didn't load: ${error.message || error}`;
       } else if (!data || !Array.isArray(data.series) || !Array.isArray(data.heat)) {
         studioTraffic.data = null; studioTraffic.error = "Visits didn't load: the server sent an unexpected reply.";
@@ -12691,11 +12850,11 @@
       const el = document.getElementById('studio-traffic');
       el.classList.toggle('hidden', !accountPlan.isAdmin);
       if (!accountPlan.isAdmin) return;
-      const key = `${studioTraffic.range}|${studioTraffic.from}|${studioTraffic.to}`;
+      const key = `${studioTraffic.range}|${studioTraffic.from}|${studioTraffic.to}|${studioTraffic.place}`;
       if (studioTraffic.key !== key && !studioTraffic.loading && trafficRequest()) { loadStudioTraffic(); return; }
       if (el.contains(document.activeElement) && document.activeElement.matches('input[type=date]')) return; // don't redraw while picking a date
       const dark = isDarkTheme(), d = studioTraffic.data, m = studioTraffic.metric;
-      const drawKey = [key, m, dark, el.clientWidth, studioTraffic.loading, studioTraffic.error, d?.to].join('|');
+      const drawKey = [key, m, dark, el.clientWidth, studioTraffic.loading, studioTraffic.error, d?.to, studioGeo.world?.countries?.length || 0].join('|');
       if (studioTraffic.drawn === drawKey) return;
       studioTraffic.drawn = drawKey;
       const field = 'px-3 py-1.5 rounded-xl bg-white dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-medium';
@@ -12708,7 +12867,7 @@
         : `<div class="flex flex-wrap items-baseline gap-x-6 gap-y-1">
             <div><span class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">${fmtCount(d.visitors)}</span> <span class="fx-muted">visitors</span></div>
             <div><span class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">${fmtCount(d.views)}</span> <span class="fx-muted">page views</span></div>
-            <div class="fx-muted">${escapeHtml(d.label)} · ${STEP_WORDS[d.bucket] || ''} · times in ${escapeHtml(d.tz.replace(/_/g, ' '))}</div>
+            <div class="fx-muted">${studioTraffic.place ? `${escapeHtml(placeName(studioTraffic.place))} · ` : ''}${escapeHtml(d.label)} · ${STEP_WORDS[d.bucket] || ''} · times in ${escapeHtml(d.tz.replace(/_/g, ' '))}</div>
           </div>
           <div id="studio-traffic-chart" class="relative h-[220px] ${studioTraffic.loading ? 'opacity-50' : ''}"></div>
           <div class="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
@@ -12719,8 +12878,10 @@
       el.innerHTML = `<div class="fx-card p-5 space-y-4 text-xs">
         <div class="flex flex-wrap items-end justify-between gap-3">
           <div><h2 class="text-sm font-semibold text-slate-900 dark:text-white">Visits over time</h2>
-            <p class="fx-muted mt-0.5">Like Google Trends, but for your site. Visits from browsers you've used as an admin aren't counted, including earlier ones.</p></div>
+            <p class="fx-muted mt-0.5">Like Google Trends, but for your site. Pick a state or country to see just its visits. Visits from browsers you've used as an admin aren't counted, including earlier ones.</p></div>
           <div class="flex flex-wrap items-center gap-2">
+            <label class="inline-flex items-center gap-2"><span class="sr-only">Place</span>
+              <select id="studio-traffic-place" class="${field} max-w-[11rem]">${placeOptions()}</select></label>
             <label class="inline-flex items-center gap-2"><span class="sr-only">Time range</span>
               <select id="studio-traffic-range" class="${field}">
                 ${TRAFFIC_RANGES.map(([k, label]) => `<option value="${k}" ${studioTraffic.range === k ? 'selected' : ''}>${label}</option>`).join('')}
@@ -12737,6 +12898,17 @@
       if (!d || studioTraffic.error) return;
       drawTrafficLine(document.getElementById('studio-traffic-chart'), d, m, dark);
       drawTrafficHeat(document.getElementById('studio-traffic-heat'), d, m, dark);
+    }
+
+    // Everywhere, the US and each state, then the other countries visits came from (from the map's data).
+    function placeOptions() {
+      const cur = studioTraffic.place;
+      const opt = (v, label) => `<option value="${v}" ${cur === v ? 'selected' : ''}>${escapeHtml(label)}</option>`;
+      const states = Object.entries(US_STATES).sort((a, b) => a[1].localeCompare(b[1])).map(([c, n]) => opt(`US-${c}`, n)).join('');
+      const seen = Array.isArray(studioGeo.world?.countries) ? studioGeo.world.countries.map(r => r.country).filter(c => c && c !== 'US') : [];
+      if (cur && !cur.startsWith('US') && !seen.includes(cur)) seen.push(cur);
+      const countries = [...new Set(seen)].map(c => [c, countryName(c)]).sort((a, b) => a[1].localeCompare(b[1])).map(([c, n]) => opt(c, n)).join('');
+      return `${opt('', 'Everywhere')}${opt('US', 'United States')}<optgroup label="US states">${states}</optgroup>${countries ? `<optgroup label="Other countries">${countries}</optgroup>` : ''}`;
     }
 
     function drawTrafficLine(container, d, m, dark) {
@@ -13613,6 +13785,7 @@
       trackAuthKnown = true;
       flushPageViews();
       window.cloudSync.setUser(user);
+      window.prefSync.setUser(user);
       if (user && user.email) {
         loggedOut.classList.add('hidden');
         userPill.classList.remove('hidden');
@@ -13654,6 +13827,84 @@
       held.forEach(v => { if (v > 0.000001) count++; });
       return count;
     }
+
+    // Account settings sync: last change wins. Runs beside the portfolio sync.
+    window.prefSync = (() => {
+      const s = { user: null, pulled: false, timer: null, busy: false, again: false, unavailable: false };
+      const uid = () => s.user?.id || null;
+      const missing = (err) => ['PGRST205', '42P01'].includes(err?.code) || /user_settings/.test(err?.message || '') && /does not exist|schema cache/.test(err?.message || '');
+      const dirty = () => Boolean(state.prefsMeta.editedAt) && (!state.prefsMeta.syncedAt || state.prefsMeta.editedAt > state.prefsMeta.syncedAt);
+      const t = (iso) => new Date(iso || 0).getTime() || 0;
+
+      function saveLocal(meta) {
+        state.prefsMeta = { ...state.prefsMeta, ...meta };
+        lastPrefsJson = JSON.stringify(accountPrefs());
+        StorageEngine.save();
+      }
+
+      function showRemote(data) {
+        applyAccountPrefs(data);
+        restorePrefsOnPage();
+        updateAll();
+        if (state.activeTab === 'tax-estimator') renderTaxEstimator();
+        if (state.activeTab === 'retirement') renderRetirement();
+      }
+
+      async function pull(user) {
+        const id = user.id;
+        const { data: row, error } = await supabaseClient.from('user_settings').select('data, updated_at').eq('user_id', id).maybeSingle();
+        if (uid() !== id) return;
+        if (error) { s.unavailable = missing(error); if (!s.unavailable) console.warn('Account settings not loaded:', error.message); return; }
+        s.pulled = true;
+        const meta = state.prefsMeta;
+        const mine = meta.owner === id;
+        if (row && isObj(row.data)) {
+          const remoteMoved = row.updated_at !== meta.syncedAt;
+          // Local edits made since the last sync win if they are newer than the account's copy.
+          if (mine && dirty() && (!remoteMoved || t(meta.editedAt) > t(row.updated_at))) return push();
+          if (!mine || remoteMoved) { showRemote(row.data); saveLocal({ owner: id, syncedAt: row.updated_at, editedAt: null }); }
+          return;
+        }
+        if (meta.owner && !mine) {
+          // This browser holds another account's tax return, net worth and notes: start this account fresh.
+          state.netWorth = null; state.taxReturn = null; state.notes = {};
+          saveLocal({ owner: id, syncedAt: null, editedAt: new Date().toISOString() });
+          updateAll();
+        } else saveLocal({ owner: id });
+        return push();
+      }
+
+      async function push() {
+        if (!s.user || !s.pulled || s.unavailable) return;
+        if (s.busy) { s.again = true; return; }
+        s.busy = true; s.again = false;
+        const id = uid(), sentAt = state.prefsMeta.editedAt;
+        const { data: row, error } = await supabaseClient.from('user_settings')
+          .upsert({ user_id: id, data: accountPrefs() }, { onConflict: 'user_id' }).select('updated_at').maybeSingle();
+        s.busy = false;
+        if (uid() !== id) return;
+        if (error) { s.unavailable = missing(error); if (!s.unavailable) console.warn('Account settings not saved:', error.message); }
+        else if (row?.updated_at) saveLocal({ owner: id, syncedAt: row.updated_at, editedAt: state.prefsMeta.editedAt === sentAt ? null : state.prefsMeta.editedAt });
+        if (s.again) push();
+      }
+
+      return {
+        setUser(user) {
+          if ((user?.id || null) === uid()) return;
+          clearTimeout(s.timer);
+          Object.assign(s, { user: user || null, pulled: false, busy: false, again: false, unavailable: false });
+          if (user && supabaseClient) pull(user).catch(err => console.warn('Account settings not loaded:', err?.message || err));
+        },
+        changed() {
+          if (!s.user || !s.pulled || s.unavailable) return;
+          if (state.prefsMeta.owner && state.prefsMeta.owner !== uid()) return;
+          clearTimeout(s.timer);
+          s.timer = setTimeout(() => push().catch(() => { s.busy = false; }), 1500);
+        },
+        // On leaving the page, send what is waiting.
+        flush() { if (s.timer) { clearTimeout(s.timer); s.timer = null; push().catch(() => {}); } }
+      };
+    })();
 
     window.cloudSync = (() => {
       const sync = { user: null, pulled: false, pulling: null, timer: null, pending: new Set(), inflight: new Map(), again: new Set(), unavailable: false, error: null, lastPull: 0, lastTier: null };
@@ -15086,6 +15337,7 @@
 
     document.addEventListener('DOMContentLoaded', () => {
       StorageEngine.load();
+      prefsSaved(); // what was loaded is the starting point, not an edit
       syncHeaderWithState();
       renderMarketStatusPill();
       setInterval(renderMarketStatusPill, 30_000);
@@ -15098,6 +15350,9 @@
       bindImportAndShareEvents();
       bindAccounts();
       ['ret-savings', 'mcl-start'].forEach(id => document.getElementById(id).addEventListener('input', () => typedValue.add(id)));
+      restorePrefsOnPage();
+      bindPrefTracking();
+      window.addEventListener('pagehide', () => window.prefSync.flush());
       applyRoute();
       MarketClient.fetchTreasuryRate().then(r => { if (r) updateAll(); });
       // Silently check for live quotes from local proxy / Edge Function on load
