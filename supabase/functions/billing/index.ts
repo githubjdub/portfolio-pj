@@ -15,7 +15,7 @@
 //           Authorization: Bearer <the signed-in user's access token>
 // Response: { url } to send the browser to.
 
-import { json, CORS_HEADERS, signedInUser, findProfile, updateProfile, stripeClient, Stripe, db } from '../_shared/server.ts';
+import { json, CORS_HEADERS, signedInUser, findProfile, updateProfile, stripeClient, Stripe, db, promoUntil } from '../_shared/server.ts';
 
 const ACTIVE = new Set(['active', 'trialing', 'past_due']);
 const USERNAME_CHANGE_CENTS = 1000;
@@ -101,12 +101,17 @@ Deno.serve(async (req: Request) => {
       await updateProfile(user.id, { stripe_customer_id: customer });
     }
 
+    // During free Pro, the subscription starts now but the first charge waits until the free time ends.
+    // Stripe needs a trial end at least 48 hours away; closer than that, billing just starts today.
+    const promoEnd = await promoUntil(user.id);
+    const trialEnd = promoEnd && promoEnd.getTime() - Date.now() > 48 * 3_600_000 ? Math.floor(promoEnd.getTime() / 1000) : undefined;
+
     const session = await stripe.checkout.sessions.create({
       mode: 'subscription',
       customer,
       client_reference_id: user.id,
       line_items: [{ price: prices[interval]!, quantity: 1 }],
-      subscription_data: { metadata: { user_id: user.id } },
+      subscription_data: { metadata: { user_id: user.id }, ...(trialEnd ? { trial_end: trialEnd } : {}) },
       allow_promotion_codes: true,
       success_url: `${site}/?checkout=success#/membership`,
       cancel_url: `${site}/?checkout=cancelled#/membership`,

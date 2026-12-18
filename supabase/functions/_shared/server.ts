@@ -63,6 +63,15 @@ export async function updateProfile(userId: string, fields: Record<string, unkno
   if (!res.ok) throw new Error(`profile update failed: ${res.status} ${await res.text()}`);
 }
 
+// When a member's free Pro ends (an admin grant or a promo code), or null.
+// Returns null, too, on a database that doesn't have the promo column yet.
+export async function promoUntil(userId: string): Promise<Date | null> {
+  const res = await db(`profiles?id=eq.${encodeURIComponent(userId)}&select=promo_until`);
+  if (!res.ok) return null;
+  const value = (await res.json().catch(() => []))?.[0]?.promo_until;
+  return value ? new Date(value) : null;
+}
+
 export function stripeClient(): Stripe {
   return new Stripe(Deno.env.get('STRIPE_SECRET_KEY') || '', { httpClient: Stripe.createFetchHttpClient() });
 }

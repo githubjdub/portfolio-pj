@@ -72,11 +72,17 @@ function db(path: string, init: RequestInit = {}): Promise<Response> {
   });
 }
 
+const PAYING = new Set(['active', 'trialing', 'past_due']);
+
+// Pro from free time counts only until it ends. Falls back to the plain plan on a database without the promo column.
 async function planOf(userId: string): Promise<string | null> {
-  const res = await db(`profiles?id=eq.${userId}&select=plan`);
+  let res = await db(`profiles?id=eq.${userId}&select=plan,promo_until,subscription_status`);
+  if (!res.ok) res = await db(`profiles?id=eq.${userId}&select=plan`);
   if (!res.ok) return null;
-  const rows = await res.json().catch(() => []);
-  return rows?.[0]?.plan ?? 'free';
+  const row = (await res.json().catch(() => []))?.[0];
+  if (!row) return 'free';
+  const ended = row.promo_until && new Date(row.promo_until).getTime() <= Date.now() && !PAYING.has(row.subscription_status ?? '');
+  return row.plan === 'pro' && !ended ? 'pro' : 'free';
 }
 
 async function readsInLastDay(userId: string): Promise<number | null> {

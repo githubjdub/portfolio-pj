@@ -17,14 +17,20 @@
 //   set_username    { userId, username }   (free for admins; for support or a name that breaks the rules)
 //   moderate        { userId, clear: ('display_name' | 'bio')[], makePrivate?: boolean, note?: string }
 //   flagged         {}   profiles whose username, display name or bio fail the current word checks
+//   grant_promo     { userId, days?: number, until?: 'YYYY-MM-DD', note? }   Pro free until then; emails them
+//   promo_codes     {}   list codes
+//   create_promo_code { code?, days, maxUses?, expiresAt?: 'YYYY-MM-DD', note? }
+//   set_promo_code  { code, active: boolean }
 //
 // `note` is a short message the user sees in their Alerts alongside the change.
 
 import { json, CORS_HEADERS, signedInUser, db, serviceHeaders, stripeClient, Stripe } from '../_shared/server.ts';
+import { promoEmail } from './promo-email.ts';
 
 const PAGE_SIZE = 25;
 const AUDIT_PAGE_SIZE = 50;
-const AUDIT_KINDS = new Set(['view_account', 'edit_portfolio', 'set_plan', 'set_username', 'moderate_profile', 'delete_user', 'export_subscribers', 'send_newsletter']);
+const AUDIT_KINDS = new Set(['view_account', 'edit_portfolio', 'set_plan', 'grant_promo', 'set_username', 'moderate_profile', 'delete_user', 'export_subscribers', 'send_newsletter', 'create_promo_code']);
+const DAY_MS = 86_400_000;
 const VIEW_LOG_GAP_MS = 30 * 60 * 1000; // log repeat views of the same account at most every 30 minutes
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ACTIVE_SUBSCRIPTION = new Set(['active', 'trialing', 'past_due', 'unpaid', 'incomplete']);
@@ -84,6 +90,29 @@ function cleanTransactions(input: unknown): Json[] | string {
   return out;
 }
 
+// Tells the member about their free Pro. Best effort: a failed email doesn't undo the change.
+async function sendPromoEmail(profile: Json, until: Date, note: string | null): Promise<boolean> {
+  const apiKey = Deno.env.get('RESEND_API_KEY');
+  if (!apiKey || !profile.email) return false;
+  try {
+    const site = (Deno.env.get('SITE_URL') || 'https://folioanalyzer.com').replace(/\/$/, '');
+    const mail = promoEmail({ name: (profile.display_name as string) || null, until, siteUrl: site, note, monthly: '$20 a month', yearly: '$200 a year' });
+    const replyTo = Deno.env.get('EMAIL_REPLY_TO') || '';
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        from: Deno.env.get('EMAIL_FROM') || 'Folio Team <hello@folioanalyzer.com>',
+        to: [profile.email], ...(replyTo ? { reply_to: replyTo } : {}),
+        subject: mail.subject, html: mail.html, text: mail.text,
+        tags: [{ name: 'type', value: 'promo' }],
+      }),
+    });
+    if (!res.ok) { console.error('promo email failed', res.status, await res.text()); return false; }
+    return true;
+  } catch (err) { console.error('promo email failed', err); return false; }
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS_HEADERS });
   if (req.method !== 'POST') return json({ error: 'Use POST.' }, 405);
@@ -111,7 +140,7 @@ Deno.serve(async (req: Request) => {
     const body = await req.json().catch(() => ({})) as Json;
     const action = String(body.action || '');
     const userId = String(body.userId || '');
-    if (['get', 'save_portfolio', 'set_plan', 'set_username', 'moderate', 'delete_user'].includes(action) && !UUID.test(userId)) return json({ error: 'Pick a user first.' }, 400);
+    if (['get', 'save_portfolio', 'set_plan', 'grant_promo', 'set_username', 'moderate', 'delete_user'].includes(action) && !UUID.test(userId)) return json({ error: 'Pick a user first.' }, 400);
 
     if (action === 'list') {
       const q = String(body.q || '').trim().replace(/^@/, '').replace(/[%*,()]/g, '').slice(0, 80);
@@ -182,11 +211,57 @@ Deno.serve(async (req: Request) => {
       const interval = plan === 'pro' ? (body.interval === 'year' ? 'year' : 'month') : null;
       const [profile] = await rows(`profiles?id=eq.${userId}&select=id,email,plan,subscription_status`);
       if (!profile) return json({ error: 'That account no longer exists.' }, 404);
-      await rows(`profiles?id=eq.${userId}`, { method: 'PATCH', body: JSON.stringify({ plan, plan_interval: interval }) });
+      // Setting a plan by hand replaces any free-Pro end date.
+      await rows(`profiles?id=eq.${userId}`, { method: 'PATCH', body: JSON.stringify({ plan, plan_interval: interval, promo_until: null, promo_source: null }) });
       await logAction(me, profile, 'set_plan', { from: profile.plan, to: plan, interval, ...noteFrom(body) });
       // A plan set by hand doesn't touch Stripe; say so if they're still paying.
       const paying = ACTIVE_SUBSCRIPTION.has(String(profile.subscription_status || ''));
       return json({ ok: true, warning: paying && plan === 'free' ? 'They still have an active Stripe subscription. Cancel it in Stripe or it will turn Pro back on at the next renewal.' : null });
+    }
+
+    if (action === 'grant_promo') {
+      const [profile] = await rows(`profiles?id=eq.${userId}&select=id,email,display_name,plan,subscription_status,promo_until`);
+      if (!profile) return json({ error: 'That account no longer exists.' }, 404);
+      if (ACTIVE_SUBSCRIPTION.has(String(profile.subscription_status || ''))) return json({ error: 'They already pay for Pro, so there is nothing to give.' }, 409);
+      let until: Date;
+      if (typeof body.until === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.until)) until = new Date(`${body.until}T23:59:59Z`);
+      else until = new Date(Date.now() + Math.round(Number(body.days)) * DAY_MS);
+      const days = Math.ceil((until.getTime() - Date.now()) / DAY_MS);
+      if (!Number.isFinite(days) || days < 1 || days > 730) return json({ error: 'Pick an end date between tomorrow and two years from now.' }, 400);
+      await rows(`profiles?id=eq.${userId}`, { method: 'PATCH', body: JSON.stringify({ plan: 'pro', plan_interval: null, promo_until: until.toISOString(), promo_source: 'admin' }) });
+      const note = noteFrom(body);
+      await logAction(me, profile, 'grant_promo', { from: profile.plan, until: until.toISOString(), days, ...note });
+      const emailed = await sendPromoEmail(profile, until, (note.note as string | undefined) ?? null);
+      return json({ ok: true, promo_until: until.toISOString(), emailed });
+    }
+
+    if (action === 'promo_codes') {
+      const codes = await rows('promo_codes?select=code,days,max_uses,uses,expires_at,active,note,created_at&order=created_at.desc&limit=100');
+      return json({ codes });
+    }
+
+    if (action === 'create_promo_code') {
+      const days = Math.round(Number(body.days));
+      if (!(days >= 1 && days <= 730)) return json({ error: 'Free days must be between 1 and 730.' }, 400);
+      const code = String(body.code || '').trim().toUpperCase() || `PRO-${crypto.randomUUID().replace(/-/g, '').slice(0, 8).toUpperCase()}`;
+      if (!/^[A-Z0-9-]{4,32}$/.test(code)) return json({ error: 'Codes use 4-32 letters, numbers or dashes.' }, 400);
+      const maxUses = body.maxUses == null || body.maxUses === '' ? null : Math.round(Number(body.maxUses));
+      if (maxUses !== null && !(maxUses >= 1)) return json({ error: 'Max uses must be 1 or more, or blank for no limit.' }, 400);
+      const expiresAt = typeof body.expiresAt === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.expiresAt) ? `${body.expiresAt}T23:59:59Z` : null;
+      const note = String(body.note ?? '').trim().slice(0, 200) || null;
+      const res = await db('promo_codes', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ code, days, max_uses: maxUses, expires_at: expiresAt, note, created_by: me.id }) });
+      if (res.status === 409) return json({ error: 'That code already exists.' }, 409);
+      if (!res.ok) throw new Error(`create_promo_code: ${res.status} ${await res.text()}`);
+      const [created] = await res.json();
+      await logAction(me, {}, 'create_promo_code', { code, days, max_uses: maxUses, expires_at: expiresAt });
+      return json({ ok: true, code: created });
+    }
+
+    if (action === 'set_promo_code') {
+      const code = String(body.code || '').trim().toUpperCase();
+      if (!/^[A-Z0-9-]{4,32}$/.test(code)) return json({ error: 'Pick a code.' }, 400);
+      await rows(`promo_codes?code=eq.${encodeURIComponent(code)}`, { method: 'PATCH', body: JSON.stringify({ active: body.active === true }) });
+      return json({ ok: true });
     }
 
     if (action === 'set_username') {

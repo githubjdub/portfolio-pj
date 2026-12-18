@@ -313,9 +313,9 @@
     .hdr-link[aria-current="page"] { color:#fff; font-weight:600; background:rgba(255,255,255,.1); border-color:rgba(255,255,255,.1); }
     [data-billing][aria-pressed="true"] { background:#fff; color:#0f172a; box-shadow:0 1px 2px rgba(0,0,0,.08); }
     .dark [data-billing][aria-pressed="true"] { background:#1e293b; color:#fff; }
-    [data-billing][aria-pressed="false"], [data-studio-days][aria-pressed="false"], [data-mail-width][aria-pressed="false"] { color:#64748b; }
-    [data-studio-days][aria-pressed="true"], [data-mail-width][aria-pressed="true"] { background:#fff; color:#0f172a; box-shadow:0 1px 2px rgba(0,0,0,.08); }
-    .dark [data-studio-days][aria-pressed="true"], .dark [data-mail-width][aria-pressed="true"] { background:#1e293b; color:#fff; }
+    [data-billing][aria-pressed="false"], [data-studio-days][aria-pressed="false"], [data-mail-width][aria-pressed="false"], [data-geo-metric][aria-pressed="false"] { color:#64748b; }
+    [data-studio-days][aria-pressed="true"], [data-mail-width][aria-pressed="true"], [data-geo-metric][aria-pressed="true"] { background:#fff; color:#0f172a; box-shadow:0 1px 2px rgba(0,0,0,.08); }
+    .dark [data-studio-days][aria-pressed="true"], .dark [data-mail-width][aria-pressed="true"], .dark [data-geo-metric][aria-pressed="true"] { background:#1e293b; color:#fff; }
     .plan-row { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr); }
     .plan-cell { display:flex; align-items:center; justify-content:center; text-align:center; padding:.7rem .75rem; min-width:0; }
     .plan-cell:first-child { justify-content:flex-start; text-align:left; }
@@ -3007,6 +3007,14 @@
         </div>
       </div>
 
+      <div id="plan-promo" class="hidden fx-card p-4 flex flex-wrap items-center gap-x-4 gap-y-2" role="status"></div>
+      <form id="promo-form" class="fx-card p-4 flex flex-wrap items-center gap-3" novalidate>
+        <label for="promo-code" class="text-xs font-semibold text-slate-800 dark:text-slate-200">Have a promo code?</label>
+        <input id="promo-code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="32" placeholder="e.g. PRO-2027" class="fx-input font-mono uppercase placeholder:normal-case placeholder:font-sans !w-48">
+        <button id="btn-promo-redeem" type="submit" class="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-emerald-500 hover:text-emerald-700 dark:hover:text-emerald-300 disabled:opacity-60">Redeem</button>
+        <p id="promo-msg" class="text-xs fx-muted basis-full sm:basis-auto" aria-live="polite"></p>
+      </form>
+
       <div class="fx-card overflow-clip" role="table" aria-label="Compare Free and Pro">
         <!-- Plan header row: stays visible while scrolling the features -->
         <div role="row" class="plan-row sticky top-14 z-10 bg-white/95 dark:bg-folio-darkCard/95 backdrop-blur border-b border-slate-200 dark:border-slate-800">
@@ -3052,6 +3060,8 @@
         </div>
       </div>
       <div id="studio-body" class="space-y-4"></div>
+      <div id="studio-geo" class="hidden"></div>
+      <div id="studio-promos" class="hidden"></div>
 
       <div id="studio-mail" class="hidden space-y-4 pt-2">
         <div class="flex flex-wrap items-end justify-between gap-3">
@@ -3170,6 +3180,8 @@
               <option value="view_account">Viewed account</option>
               <option value="edit_portfolio">Edited portfolio</option>
               <option value="set_plan">Changed plan</option>
+              <option value="grant_promo">Gave free Pro</option>
+              <option value="create_promo_code">Created promo code</option>
               <option value="set_username">Changed username</option>
               <option value="moderate_profile">Moderated profile</option>
               <option value="delete_user">Deleted account</option>
@@ -5022,6 +5034,19 @@
     let accountActivity = []; // admin changes to the signed-in account, from my_account_activity()
     function computeNotifications(pData) {
       const alerts = [];
+      // Free Pro: when it ends and how to keep it
+      // promoInfo lives with the account code; the engine tests load this part on its own.
+      const promo = typeof promoInfo === 'function' ? promoInfo() : {};
+      if (promo.active) {
+        const soon = promo.daysLeft <= 7;
+        alerts.push({ id: `promo-${promo.until.slice(0, 10)}${soon ? '-soon' : ''}`, tone: soon ? 'amber' : 'emerald',
+          title: soon ? `Your free Pro ends ${promo.daysLeft <= 1 ? 'tomorrow' : `in ${promo.daysLeft} days`}` : `You have Pro free until ${promo.date}`,
+          desc: `To keep Pro after ${promo.date}, subscribe for ${PRO_PRICE.month.price}/month or ${PRO_PRICE.year.price}/year before then. Your first payment is on ${promo.date}. Otherwise you go back to Free and nothing is charged.`,
+          actionTab: 'membership' });
+      } else if (promo.ended) {
+        alerts.push({ id: `promo-ended-${promo.until.slice(0, 10)}`, tone: 'amber', title: `Your free Pro ended on ${promo.date}`,
+          desc: `You're on the Free plan now. Keep Pro for ${PRO_PRICE.month.price}/month or ${PRO_PRICE.year.price}/year from Membership.`, actionTab: 'membership' });
+      }
       // 0. Changes the Folio team made to this account, newest first
       accountActivity.slice(0, 10).forEach(a => {
         const d = a.detail || {};
@@ -9753,6 +9778,8 @@
       let sym = '';
       try { sym = stock ? decodeURIComponent(stock[1]) : ''; } catch { /* malformed link */ }
       if (sym) return window.openStock(sym, { push: false });
+      const redeem = location.hash.match(/^#\/redeem\/([^/?]+)/);
+      if (redeem) { try { return openRedeemLink(decodeURIComponent(redeem[1])); } catch { /* malformed link */ } }
       const member = location.hash.match(/^#\/u\/([^/?]+)/);
       if (member) { try { return window.openMember(decodeURIComponent(member[1]), { push: false }); } catch { /* malformed link */ } }
       const tab = location.hash.startsWith('#/') ? location.hash.slice(2) : '';
@@ -10725,7 +10752,7 @@
       });
       document.querySelectorAll('[data-billing]').forEach(b => b.addEventListener('click', () => { billingPeriod = b.dataset.billing; renderMembership(); }));
       document.querySelectorAll('[data-studio-days]').forEach(b => b.addEventListener('click', () => { studioDays = Number(b.dataset.studioDays); studioError = ''; renderStudio(); }));
-      document.getElementById('btn-studio-refresh').addEventListener('click', () => { loadStudio(true); loadStudioUsers(); loadStudioAudit(); if (!studioMail.sending) loadStudioMail(); });
+      document.getElementById('btn-studio-refresh').addEventListener('click', () => { loadStudio(true); loadStudioGeo(); loadStudioPromos(); loadStudioUsers(); loadStudioAudit(); if (!studioMail.sending) loadStudioMail(); });
       // Newsletter composer
       document.getElementById('studio-mail-form').addEventListener('input', () => { saveMailDraft(); setMailMsg(''); renderStudioMail(); schedulePreview(); });
       document.getElementById('studio-mail-form').addEventListener('submit', (e) => e.preventDefault());
@@ -10785,6 +10812,7 @@
         if (act) studioUserAction(act);
       });
       document.getElementById('studio-users').addEventListener('change', (e) => {
+        if (e.target.id === 'studio-promo-len') { document.getElementById('studio-promo-date-wrap').classList.toggle('hidden', e.target.value !== 'date'); return; }
         if (e.target.id !== 'studio-user-pf' || !studioUser) return;
         if (studioUser.dirty && !window.confirm('Switch portfolios without saving your changes to this one?')) { e.target.value = studioUser.data.portfolioId; return; }
         openStudioUser(studioUser.id, e.target.value);
@@ -10799,13 +10827,38 @@
         if (!studioUser.dirty) { studioUser.dirty = true; document.querySelector('[data-user-act="save"]').disabled = false; }
       });
       document.getElementById('studio-body').addEventListener('click', (e) => { const sym = e.target.closest('[data-studio-sym]')?.dataset.studioSym; if (sym) window.openStock(sym); });
+      document.getElementById('studio-geo').addEventListener('click', (e) => {
+        const metric = e.target.closest('[data-geo-metric]')?.dataset.geoMetric;
+        if (metric) { studioGeo.metric = metric; return renderStudioGeo(); }
+        const cc = e.target.closest('[data-geo-cc]')?.dataset.geoCc;
+        if (cc) { studioGeo.selected = cc; renderStudioGeo(); }
+      });
+      const promosEl = document.getElementById('studio-promos');
+      promosEl.addEventListener('submit', (e) => { if (e.target.id === 'studio-promo-form') { e.preventDefault(); createStudioPromo(e.target); } });
+      promosEl.addEventListener('click', async (e) => {
+        const copy = e.target.closest('[data-promo-copy]')?.dataset.promoCopy;
+        if (copy) {
+          try { await navigator.clipboard.writeText(promoLink(copy)); window.showToast('Link copied. Anyone who opens it can redeem the code.'); }
+          catch { window.prompt('Copy this link:', promoLink(copy)); }
+          return;
+        }
+        const btn = e.target.closest('[data-promo-toggle]');
+        if (!btn) return;
+        const code = btn.dataset.promoToggle, active = btn.dataset.active !== 'true';
+        btn.disabled = true;
+        try { await adminCall('set_promo_code', { code, active }); const c = studioPromos.list.find(x => x.code === code); if (c) c.active = active; studioPromos.msg = ''; }
+        catch (err) { studioPromos.msg = err.message; studioPromos.tone = 'error'; }
+        renderStudioPromos();
+      });
+      document.getElementById('promo-form').addEventListener('submit', (e) => { e.preventDefault(); redeemPromo(document.getElementById('promo-code').value); });
+      document.getElementById('plan-promo').addEventListener('click', (e) => { if (e.target.closest('[data-promo-keep]')) openBilling('checkout'); });
       document.getElementById('btn-plan-free').addEventListener('click', () => {
         if (!accountPlan.user) window.openAuthModal('signup'); else window.switchTab('top-holdings');
       });
       document.getElementById('btn-plan-pro').addEventListener('click', () => {
         if (!accountPlan.user) return window.openAuthModal('signup');
         if (accountPlan.status === 'loading') return;
-        if (!isPro()) return openBilling('checkout');
+        if (!isPro() || promoInfo().active) return openBilling('checkout');
         if (accountPlan.hasBilling) return openBilling('portal');
         window.openImportModal({ screenshot: true });
       });
@@ -11530,11 +11583,13 @@
       renderPlanEverywhere();
       let data = null, error = null;
       try {
+        // Free Pro that has run out goes back to Free now, even where the scheduled clean-up isn't on.
+        await supabaseClient.rpc('refresh_my_plan').then(() => {}, () => {});
         // Newer columns arrive with later migrations; fall back until each one has been run.
         const base = 'plan, plan_interval, pro_since, display_name';
         const billing = `${base}, stripe_customer_id, subscription_status, current_period_end, cancel_at_period_end`;
         const profileCols = 'username, username_credits, bio, is_public, display_name_changed_at';
-        for (const cols of [`${billing}, is_admin, marketing_opt_in, ${profileCols}`, `${billing}, is_admin, marketing_opt_in`, `${billing}, is_admin`, billing, base]) {
+        for (const cols of [`${billing}, is_admin, marketing_opt_in, ${profileCols}, promo_until, promo_source`, `${billing}, is_admin, marketing_opt_in, ${profileCols}`, `${billing}, is_admin, marketing_opt_in`, `${billing}, is_admin`, billing, base]) {
           ({ data, error } = await supabaseClient.from('profiles').select(cols).eq('id', uid).maybeSingle());
           if (!error) break;
         }
@@ -11551,7 +11606,8 @@
         isAdmin: data?.is_admin === true,
         marketingOptIn: data?.marketing_opt_in === true, hasEmailPrefs: typeof data?.marketing_opt_in === 'boolean',
         hasProfile: typeof data?.is_public === 'boolean', username: data?.username || '', usernameCredits: Number(data?.username_credits) || 0,
-        bio: data?.bio || '', isPublic: data?.is_public !== false, nameChangedAt: data?.display_name_changed_at || null
+        bio: data?.bio || '', isPublic: data?.is_public !== false, nameChangedAt: data?.display_name_changed_at || null,
+        promoUntil: data?.promo_until || null, promoSource: data?.promo_source || null
       };
       // The cloud profile is the source of truth for the name and @username shown around the app.
       const name = accountPlan.displayName || state.profile.displayName;
@@ -11559,6 +11615,7 @@
       if (name !== state.profile.displayName || handle !== state.profile.handle) { state.profile.displayName = name; state.profile.handle = handle; StorageEngine.save(); }
       renderPlanEverywhere();
       loadAccountActivity(uid);
+      redeemPendingPromo();
     }
 
     // Changes the Folio team made to this account (plan, saved trades). Shown in Alerts; which admin did it stays private.
@@ -11982,10 +12039,117 @@
       freeBtn.classList.toggle('opacity-60', signedIn);
       const proBtn = document.getElementById('btn-plan-pro');
       if (!proBtn.dataset.busy) proBtn.textContent = !signedIn || !isPro() ? 'Get Pro' : accountPlan.hasBilling ? 'Manage billing' : 'Import screenshot';
+      const promo = promoInfo();
+      if (!proBtn.dataset.busy && promo.active) proBtn.textContent = 'Keep Pro';
       const end = accountPlan.periodEnd ? fmtShortDate(accountPlan.periodEnd) : '';
       document.getElementById('plan-pro-note').textContent = !signedIn ? 'Sign in required'
+        : promo.active ? `Free until ${promo.date}`
         : isPro() ? (accountPlan.cancelAtPeriodEnd && end ? `Ends ${end}` : end ? `Renews ${end}` : accountPlan.proSince ? `Since ${fmtShortDate(accountPlan.proSince)}` : '')
         : accountPlan.status === 'unavailable' ? "Couldn't check your plan" : 'Cancel anytime';
+      renderPromoPanel(promo);
+    }
+
+    // ---- Free Pro (admin grants and promo codes) ----
+    const PAYING_STATUSES = new Set(['active', 'trialing', 'past_due']);
+    // active: free Pro is running and they aren't paying yet. ended: it ran out in the last 30 days and they're on Free.
+    function promoInfo() {
+      const none = { active: false, ended: false };
+      const until = accountPlan.promoUntil;
+      if (!accountPlan.user || accountPlan.status !== 'ready' || !until) return none;
+      const t = new Date(until).getTime();
+      if (!Number.isFinite(t) || PAYING_STATUSES.has(accountPlan.subStatus || '')) return none;
+      const now = Date.now(), date = fmtShortDate(until);
+      if (t > now && accountPlan.plan === 'pro') return { active: true, ended: false, until, date, daysLeft: Math.ceil((t - now) / 86_400_000) };
+      if (t <= now && accountPlan.plan !== 'pro' && now - t < 30 * 86_400_000) return { active: false, ended: true, until, date };
+      return none;
+    }
+
+    function renderPromoPanel(promo = promoInfo()) {
+      const box = document.getElementById('plan-promo');
+      box.classList.toggle('hidden', !promo.active && !promo.ended);
+      if (promo.active || promo.ended) {
+        const soon = promo.active && promo.daysLeft <= 7;
+        const dot = promo.active && !soon ? 'bg-emerald-500' : 'bg-amber-500';
+        box.innerHTML = `<span class="w-2 h-2 rounded-full ${dot} shrink-0" aria-hidden="true"></span>
+          <div class="flex-1 min-w-[220px]">
+            <div class="text-sm font-semibold text-slate-900 dark:text-white">${promo.active ? `Pro is free until ${escapeHtml(promo.date)}${soon ? ` · ${promo.daysLeft <= 1 ? 'ends tomorrow' : `${promo.daysLeft} days left`}` : ''}` : `Your free Pro ended on ${escapeHtml(promo.date)}`}</div>
+            <p class="text-xs fx-muted mt-0.5">${promo.active
+              ? `Subscribe now to keep Pro at ${PRO_PRICE.month.price}/month or ${PRO_PRICE.year.price}/year. You won't be charged until ${escapeHtml(promo.date)}. If you do nothing, you go back to Free and nothing is charged.`
+              : `You're on Free now. Pick monthly or yearly above to get Pro back.`}</p>
+          </div>
+          <button type="button" data-promo-keep class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">${promo.active ? 'Keep Pro' : 'Get Pro'}</button>`;
+      }
+      // Paying members have nothing to redeem.
+      document.getElementById('promo-form').classList.toggle('hidden', PAYING_STATUSES.has(accountPlan.subStatus || '') && isPro());
+    }
+
+    const PROMO_ERRORS = {
+      sign_in: 'Sign in to redeem a code.',
+      invalid_code: "That code isn't valid. Check the spelling, or it may have expired.",
+      used_up: 'That code has been used as many times as it allows.',
+      already_redeemed: "You've already used this code.",
+      already_paying: 'You already pay for Pro, so a free-time code has nothing to add.',
+      already_pro: 'You already have Pro with no end date.'
+    };
+    const PENDING_PROMO_KEY = 'folio_pending_promo';
+    let promoBusy = false;
+
+    async function redeemPromo(raw) {
+      const code = String(raw || '').trim().toUpperCase();
+      const msg = document.getElementById('promo-msg');
+      const say = (text, tone = 'muted') => { msg.textContent = text; msg.className = `text-xs basis-full sm:basis-auto ${tone === 'error' ? 'text-rose-600 dark:text-rose-400' : tone === 'ok' ? 'text-emerald-700 dark:text-emerald-400' : 'fx-muted'}`; };
+      if (!/^[A-Z0-9-]{4,32}$/.test(code)) return say('Codes are 4-32 letters, numbers or dashes.', 'error');
+      if (!accountPlan.user) {
+        try { sessionStorage.setItem(PENDING_PROMO_KEY, code); } catch { /* private mode */ }
+        say('Sign in or create a free account, and the code is applied right after.');
+        return window.openAuthModal('signup');
+      }
+      if (promoBusy) return;
+      promoBusy = true;
+      const btn = document.getElementById('btn-promo-redeem');
+      btn.disabled = true; btn.textContent = 'Checking…';
+      try {
+        const { data, error } = await supabaseClient.rpc('redeem_promo', { p_code: code });
+        if (error) {
+          const key = Object.keys(PROMO_ERRORS).find(k => (error.message || '').includes(k));
+          if (!key && error.code === 'PGRST202') throw new Error('Promo codes are not set up on the server yet.');
+          throw new Error(PROMO_ERRORS[key] || error.message || "Couldn't redeem that code.");
+        }
+        document.getElementById('promo-code').value = '';
+        const date = fmtShortDate(data?.promo_until);
+        say(`Done. You have Pro free until ${date}.`, 'ok');
+        window.showToast(`Pro is yours, free until ${date}.`);
+        await loadAccountPlan(accountPlan.user);
+      } catch (err) {
+        say(err instanceof TypeError ? "Couldn't reach Folio. Check your connection and try again." : err.message, 'error');
+      } finally {
+        promoBusy = false; btn.disabled = false; btn.textContent = 'Redeem';
+      }
+    }
+
+    // A code from a #/redeem/<CODE> link, or typed before signing in, is applied once the account loads.
+    function redeemPendingPromo() {
+      if (!accountPlan.user || accountPlan.status !== 'ready') return;
+      let code = '';
+      try { code = sessionStorage.getItem(PENDING_PROMO_KEY) || ''; sessionStorage.removeItem(PENDING_PROMO_KEY); } catch { /* private mode */ }
+      if (!code) return;
+      document.getElementById('promo-code').value = code;
+      if (state.activeTab !== 'membership') window.switchTab('membership');
+      redeemPromo(code);
+    }
+
+    function openRedeemLink(code) {
+      const clean = String(code || '').trim().toUpperCase().slice(0, 32);
+      try { history.replaceState(null, '', '#/membership'); } catch { /* file:// */ }
+      window.switchTab('membership', { push: false });
+      document.getElementById('promo-code').value = clean;
+      if (!clean) return;
+      if (accountPlan.user && accountPlan.status === 'ready') return redeemPromo(clean);
+      try { sessionStorage.setItem(PENDING_PROMO_KEY, clean); } catch { /* private mode */ }
+      if (!accountPlan.user) {
+        document.getElementById('promo-msg').textContent = 'Sign in or create a free account, and this code is applied right after.';
+        window.openAuthModal('signup');
+      } // still loading: redeemPendingPromo picks it up
     }
 
     // Sends the browser to Stripe Checkout (action 'checkout') or the billing portal (action 'portal').
@@ -12082,7 +12246,11 @@
         try { const host = new URL(document.referrer).hostname.replace(/^www\./, ''); if (host && host !== location.hostname.replace(/^www\./, '')) referrer = host.slice(0, 120); } catch { /* no referrer */ }
       }
       // Counting must never get in the way of the page, so failures are ignored.
-      supabaseClient.from('page_views').insert({ visitor_id: vid, path: clean, referrer, user_id: accountPlan.user?.id || null }).then(() => {}, () => {});
+      const row = { visitor_id: vid, path: clean, referrer, user_id: accountPlan.user?.id || null };
+      const country = visitorCountry();
+      // Before the countries migration there's no country column; record the visit without it.
+      supabaseClient.from('page_views').insert(country ? { ...row, country } : row)
+        .then(({ error }) => { if (error && country) return supabaseClient.from('page_views').insert(row); }).then(() => {}, () => {});
     }
 
     // =========================================================================
@@ -12158,6 +12326,249 @@
         .on('mouseleave', () => tip.style('opacity', 0));
     }
 
+
+    // ---- Visitor country: from the browser's time zone, so no IP address or location request is needed ----
+    // Format: CC|zone,zone;... with ~A America/, ~E Europe/, ~S Asia/, ~F Africa/, ~P Pacific/, ~U Australia/, ~I Indian/, ~T Atlantic/, ~N Antarctica/
+    const TZ_COUNTRIES = 'AD|~EAndorra;AE|~SDubai;AF|~SKabul;AG|~AAntigua;AI|~AAnguilla;AL|~ETirane;AM|~SYerevan;AO|~FLuanda;AQ|~NCasey,~NDavis,~NDumontDUrville,~NMawson,~NMcMurdo,~NPalmer,~NRothera,~NSouth_Pole,~NSyowa,~NTroll,~NVostok;AR|~AArgentina/Buenos_Aires,~AArgentina/Catamarca,~AArgentina/ComodRivadavia,~AArgentina/Cordoba,~AArgentina/Jujuy,~AArgentina/La_Rioja,~AArgentina/Mendoza,~AArgentina/Rio_Gallegos,~AArgentina/Salta,~AArgentina/San_Juan,~AArgentina/San_Luis,~AArgentina/Tucuman,~AArgentina/Ushuaia,~ABuenos_Aires,~ACatamarca,~ACordoba,~AJujuy,~AMendoza,~ARosario;AS|~PPago_Pago,~PSamoa,US/Samoa;AT|~EVienna;AU|~NMacquarie,~UACT,~UAdelaide,~UBrisbane,~UBroken_Hill,~UCanberra,~UCurrie,~UDarwin,~UEucla,~UHobart,~ULHI,~ULindeman,~ULord_Howe,~UMelbourne,~UNSW,~UNorth,~UPerth,~UQueensland,~USouth,~USydney,~UTasmania,~UVictoria,~UWest,~UYancowinna;AW|~AAruba;AX|~EMariehamn;AZ|~SBaku;BA|~ESarajevo;BB|~ABarbados;BD|~SDacca,~SDhaka;BE|~EBrussels;BF|~FOuagadougou;BG|~ESofia;BH|~SBahrain;BI|~FBujumbura;BJ|~FPorto-Novo;BL|~ASt_Barthelemy;BM|~TBermuda;BN|~SBrunei;BO|~ALa_Paz;BQ|~AKralendijk;BR|~AAraguaina,~ABahia,~ABelem,~ABoa_Vista,~ACampo_Grande,~ACuiaba,~AEirunepe,~AFortaleza,~AMaceio,~AManaus,~ANoronha,~APorto_Acre,~APorto_Velho,~ARecife,~ARio_Branco,~ASantarem,~ASao_Paulo,Brazil/Acre,Brazil/DeNoronha,Brazil/East,Brazil/West;BS|~ANassau;BT|~SThimbu,~SThimphu;BW|~FGaborone;BY|~EMinsk;BZ|~ABelize;CA|~AAtikokan,~ABlanc-Sablon,~ACambridge_Bay,~ACoral_Harbour,~ACreston,~ADawson,~ADawson_Creek,~AEdmonton,~AFort_Nelson,~AGlace_Bay,~AGoose_Bay,~AHalifax,~AInuvik,~AIqaluit,~AMoncton,~AMontreal,~ANipigon,~APangnirtung,~ARainy_River,~ARankin_Inlet,~ARegina,~AResolute,~ASt_Johns,~ASwift_Current,~AThunder_Bay,~AToronto,~AVancouver,~AWhitehorse,~AWinnipeg,~AYellowknife,Canada/Atlantic,Canada/Central,Canada/Eastern,Canada/Mountain,Canada/Newfoundland,Canada/Pacific,Canada/Saskatchewan,Canada/Yukon;CC|~ICocos;CD|~FKinshasa,~FLubumbashi;CF|~FBangui;CG|~FBrazzaville;CH|~EZurich;CI|~FAbidjan;CK|~PRarotonga;CL|~ACoyhaique,~APunta_Arenas,~ASantiago,Chile/Continental,Chile/EasterIsland,~PEaster;CM|~FDouala;CN|~SChongqing,~SChungking,~SHarbin,~SKashgar,~SShanghai,~SUrumqi;CO|~ABogota;CR|~ACosta_Rica;CU|~AHavana;CV|~TCape_Verde;CW|~ACuracao;CX|~IChristmas;CY|~SFamagusta,~SNicosia,~ENicosia;CZ|~EPrague;DE|~EBerlin,~EBusingen;DJ|~FDjibouti;DK|~ECopenhagen;DM|~ADominica;DO|~ASanto_Domingo;DZ|~FAlgiers;EC|~AGuayaquil,~PGalapagos;EE|~ETallinn;EG|~FCairo;EH|~FEl_Aaiun;ER|~FAsmara,~FAsmera;ES|~FCeuta,~TCanary,~EMadrid;ET|~FAddis_Ababa;FI|~EHelsinki;FJ|~PFiji;FK|~TStanley;FM|~PChuuk,~PKosrae,~PPohnpei,~PPonape,~PTruk,~PYap;FO|~TFaeroe,~TFaroe;FR|~EParis;GA|~FLibreville;GB|~EBelfast,~ELondon;GD|~AGrenada;GE|~STbilisi;GF|~ACayenne;GG|~EGuernsey;GH|~FAccra;GI|~EGibraltar;GL|~ADanmarkshavn,~AGodthab,~ANuuk,~AScoresbysund,~AThule;GM|~FBanjul;GN|~FConakry;GP|~AGuadeloupe;GQ|~FMalabo;GR|~EAthens;GS|~TSouth_Georgia;GT|~AGuatemala;GU|~PGuam;GW|~FBissau;GY|~AGuyana;HK|~SHong_Kong;HN|~ATegucigalpa;HR|~EZagreb;HT|~APort-au-Prince;HU|~EBudapest;ID|~SJakarta,~SJayapura,~SMakassar,~SPontianak,~SUjung_Pandang;IE|~EDublin;IL|~SJerusalem,~STel_Aviv;IM|~EIsle_of_Man;IN|~SCalcutta,~SKolkata;IO|~IChagos;IQ|~SBaghdad;IR|~STehran;IS|~TReykjavik;IT|~ERome;JE|~EJersey;JM|~AJamaica;JO|~SAmman;JP|~STokyo;KE|~FNairobi;KG|~SBishkek;KH|~SPhnom_Penh;KI|~PEnderbury,~PKanton,~PKiritimati,~PTarawa;KM|~IComoro;KN|~ASt_Kitts;KP|~SPyongyang;KR|~SSeoul;KW|~SKuwait;KY|~ACayman;KZ|~SAlmaty,~SAqtau,~SAqtobe,~SAtyrau,~SOral,~SQostanay,~SQyzylorda;LA|~SVientiane;LB|~SBeirut;LC|~ASt_Lucia;LI|~EVaduz;LK|~SColombo;LR|~FMonrovia;LS|~FMaseru;LT|~EVilnius;LU|~ELuxembourg;LV|~ERiga;LY|~FTripoli;MA|~FCasablanca;MC|~EMonaco;MD|~EChisinau,~ETiraspol;ME|~EPodgorica;MF|~AMarigot;MG|~IAntananarivo;MH|~PKwajalein,~PMajuro;MK|~ESkopje;ML|~FBamako,~FTimbuktu;MM|~SRangoon,~SYangon;MN|~SChoibalsan,~SHovd,~SUlaanbaatar,~SUlan_Bator;MO|~SMacao,~SMacau;MP|~PSaipan;MQ|~AMartinique;MR|~FNouakchott;MS|~AMontserrat;MT|~EMalta;MU|~IMauritius;MV|~IMaldives;MW|~FBlantyre;MX|~ABahia_Banderas,~ACancun,~AChihuahua,~ACiudad_Juarez,~AEnsenada,~AHermosillo,~AMatamoros,~AMazatlan,~AMerida,~AMexico_City,~AMonterrey,~AOjinaga,~ASanta_Isabel,~ATijuana,Mexico/BajaNorte,Mexico/BajaSur,Mexico/General;MY|~SKuala_Lumpur,~SKuching;MZ|~FMaputo;NA|~FWindhoek;NC|~PNoumea;NE|~FNiamey;NF|~PNorfolk;NG|~FLagos;NI|~AManagua;NL|~EAmsterdam;NO|~TJan_Mayen,~EOslo;NP|~SKathmandu,~SKatmandu;NR|~PNauru;NU|~PNiue;NZ|~PAuckland,~PChatham;OM|~SMuscat;PA|~APanama;PE|~ALima;PF|~PGambier,~PMarquesas,~PTahiti;PG|~PBougainville,~PPort_Moresby;PH|~SManila;PK|~SKarachi;PL|~EWarsaw;PM|~AMiquelon;PN|~PPitcairn;PR|~APuerto_Rico;PS|~SGaza,~SHebron;PT|~TAzores,~TMadeira,~ELisbon;PW|~PPalau;PY|~AAsuncion;QA|~SQatar;RE|~IReunion;RO|~EBucharest;RS|~EBelgrade;RU|~SAnadyr,~SBarnaul,~SChita,~SIrkutsk,~SKamchatka,~SKhandyga,~SKrasnoyarsk,~SMagadan,~SNovokuznetsk,~SNovosibirsk,~SOmsk,~SSakhalin,~SSrednekolymsk,~STomsk,~SUst-Nera,~SVladivostok,~SYakutsk,~SYekaterinburg,~EAstrakhan,~EKaliningrad,~EKirov,~EMoscow,~ESamara,~ESaratov,~EUlyanovsk,~EVolgograd;RW|~FKigali;SA|~SRiyadh;SB|~PGuadalcanal;SC|~IMahe;SD|~FKhartoum;SE|~EStockholm;SG|~SSingapore;SH|~TSt_Helena;SI|~ELjubljana;SJ|Arctic/Longyearbyen;SK|~EBratislava;SL|~FFreetown;SM|~ESan_Marino;SN|~FDakar;SO|~FMogadishu;SR|~AParamaribo;SS|~FJuba;ST|~FSao_Tome;SV|~AEl_Salvador;SX|~ALower_Princes;SY|~SDamascus;SZ|~FMbabane;TC|~AGrand_Turk;TD|~FNdjamena;TF|~IKerguelen;TG|~FLome;TH|~SBangkok;TJ|~SDushanbe;TK|~PFakaofo;TL|~SDili;TM|~SAshgabat,~SAshkhabad;TN|~FTunis;TO|~PTongatapu;TR|~SIstanbul,~EIstanbul;TT|~APort_of_Spain;TV|~PFunafuti;TW|~STaipei;TZ|~FDar_es_Salaam;UA|~EKiev,~EKyiv,~ESimferopol,~EUzhgorod,~EZaporozhye;UG|~FKampala;UM|~PMidway,~PWake;US|~AAdak,~AAnchorage,~AAtka,~ABoise,~AChicago,~ADenver,~ADetroit,~AFort_Wayne,~AIndiana/Indianapolis,~AIndiana/Knox,~AIndiana/Marengo,~AIndiana/Petersburg,~AIndiana/Tell_City,~AIndiana/Vevay,~AIndiana/Vincennes,~AIndiana/Winamac,~AIndianapolis,~AJuneau,~AKentucky/Louisville,~AKentucky/Monticello,~AKnox_IN,~ALos_Angeles,~ALouisville,~AMenominee,~AMetlakatla,~ANew_York,~ANome,~ANorth_Dakota/Beulah,~ANorth_Dakota/Center,~ANorth_Dakota/New_Salem,~APhoenix,~AShiprock,~ASitka,~AYakutat,~PHonolulu,~PJohnston,US/Alaska,US/Aleutian,US/Arizona,US/Central,US/East-Indiana,US/Eastern,US/Hawaii,US/Indiana-Starke,US/Michigan,US/Mountain,US/Pacific;UY|~AMontevideo;UZ|~SSamarkand,~STashkent;VA|~EVatican;VC|~ASt_Vincent;VE|~ACaracas;VG|~ATortola;VI|~ASt_Thomas,~AVirgin;VN|~SHo_Chi_Minh,~SSaigon;VU|~PEfate;WF|~PWallis;WS|~PApia;YE|~SAden;YT|~IMayotte;ZA|~FJohannesburg;ZM|~FLusaka;ZW|~FHarare';
+    let tzCountryMap = null;
+    function visitorCountry() {
+      try {
+        if (!tzCountryMap) {
+          const pre = { A: 'America/', E: 'Europe/', S: 'Asia/', F: 'Africa/', P: 'Pacific/', U: 'Australia/', I: 'Indian/', T: 'Atlantic/', N: 'Antarctica/' };
+          tzCountryMap = new Map();
+          TZ_COUNTRIES.split(';').forEach(entry => {
+            const [cc, zones] = entry.split('|');
+            zones.split(',').forEach(z => tzCountryMap.set(z.replace(/^~(.)/, (_, k) => pre[k]), cc));
+          });
+        }
+        const cc = tzCountryMap.get(Intl.DateTimeFormat().resolvedOptions().timeZone || '');
+        if (cc) return cc;
+      } catch { /* very old browser */ }
+      // UTC and other zones with no country: fall back to the region in the browser language (en-GB → GB).
+      const region = (navigator.language || '').match(/[-_]([A-Za-z]{2})$/)?.[1]?.toUpperCase();
+      return region && /^[A-Z]{2}$/.test(region) ? region : null;
+    }
+
+    // ---- Studio: visitors by country (map, ranking and trend, like Google Trends' "interest by region") ----
+    const ISO_NUM = '533:AW,4:AF,24:AO,660:AI,248:AX,8:AL,20:AD,784:AE,32:AR,51:AM,16:AS,10:AQ,260:TF,28:AG,36:AU,40:AT,31:AZ,108:BI,56:BE,204:BJ,535:BQ,854:BF,50:BD,100:BG,48:BH,44:BS,70:BA,652:BL,112:BY,84:BZ,60:BM,68:BO,76:BR,52:BB,96:BN,64:BT,74:BV,72:BW,140:CF,124:CA,166:CC,756:CH,152:CL,156:CN,384:CI,120:CM,180:CD,178:CG,184:CK,170:CO,174:KM,132:CV,188:CR,192:CU,531:CW,162:CX,136:KY,196:CY,203:CZ,276:DE,262:DJ,212:DM,208:DK,214:DO,12:DZ,218:EC,818:EG,232:ER,732:EH,724:ES,233:EE,231:ET,246:FI,242:FJ,238:FK,250:FR,234:FO,583:FM,266:GA,826:GB,268:GE,831:GG,288:GH,292:GI,324:GN,312:GP,270:GM,624:GW,226:GQ,300:GR,308:GD,304:GL,320:GT,254:GF,316:GU,328:GY,344:HK,334:HM,340:HN,191:HR,332:HT,348:HU,360:ID,833:IM,356:IN,86:IO,372:IE,364:IR,368:IQ,352:IS,376:IL,380:IT,388:JM,832:JE,400:JO,392:JP,398:KZ,404:KE,417:KG,116:KH,296:KI,659:KN,410:KR,414:KW,418:LA,422:LB,430:LR,434:LY,662:LC,438:LI,144:LK,426:LS,440:LT,442:LU,428:LV,446:MO,663:MF,504:MA,492:MC,498:MD,450:MG,462:MV,484:MX,584:MH,807:MK,466:ML,470:MT,104:MM,499:ME,496:MN,580:MP,508:MZ,478:MR,500:MS,474:MQ,480:MU,454:MW,458:MY,175:YT,516:NA,540:NC,562:NE,574:NF,566:NG,558:NI,570:NU,528:NL,578:NO,524:NP,520:NR,554:NZ,512:OM,586:PK,591:PA,612:PN,604:PE,608:PH,585:PW,598:PG,616:PL,630:PR,408:KP,620:PT,600:PY,275:PS,258:PF,634:QA,638:RE,642:RO,643:RU,646:RW,682:SA,729:SD,686:SN,702:SG,239:GS,654:SH,744:SJ,90:SB,694:SL,222:SV,674:SM,706:SO,666:PM,688:RS,728:SS,678:ST,740:SR,703:SK,705:SI,752:SE,748:SZ,534:SX,690:SC,760:SY,796:TC,148:TD,768:TG,764:TH,762:TJ,772:TK,795:TM,626:TL,776:TO,780:TT,788:TN,792:TR,798:TV,158:TW,834:TZ,800:UG,804:UA,581:UM,858:UY,840:US,860:UZ,336:VA,670:VC,862:VE,92:VG,850:VI,704:VN,548:VU,876:WF,882:WS,887:YE,710:ZA,894:ZM,716:ZW'; // world-atlas numeric id → two-letter code
+    const WORLD_URL = 'https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json';
+    const TOPOJSON_URL = 'https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js';
+    // Sequential single-hue ramp, light to dark (light mode) and dark to light (dark mode); "none" is the empty-country fill.
+    const GEO_RAMP = { light: ['#d1fae5', '#a7f3d0', '#34d399', '#059669', '#065f46'], dark: ['#064e3b', '#047857', '#10b981', '#34d399', '#a7f3d0'] };
+    const GEO_NONE = { light: '#e9eef3', dark: '#1e293b' };
+    let studioGeo = { days: 0, data: null, loading: false, error: '', metric: 'visitors', selected: '', drawn: '' };
+    let worldShapes = null, worldLoading = null;
+    let countryNamer = null;
+    const countryName = (cc) => {
+      try { countryNamer = countryNamer || new Intl.DisplayNames(['en'], { type: 'region' }); return countryNamer.of(cc) || cc; } catch { return cc; }
+    };
+
+    function loadWorldShapes() {
+      if (worldShapes) return Promise.resolve(worldShapes);
+      if (worldLoading) return worldLoading;
+      const lib = window.topojson ? Promise.resolve() : new Promise((resolve, reject) => {
+        const el = document.createElement('script');
+        el.src = TOPOJSON_URL; el.async = true; el.onload = resolve; el.onerror = () => reject(new Error('Map library did not load.'));
+        document.head.appendChild(el);
+      });
+      worldLoading = Promise.all([lib, fetch(WORLD_URL).then(r => { if (!r.ok) throw new Error('World map did not load.'); return r.json(); })])
+        .then(([, topo]) => {
+          const codes = new Map(ISO_NUM.split(',').map(p => { const [n, cc] = p.split(':'); return [Number(n), cc]; }));
+          const features = window.topojson.feature(topo, topo.objects.countries).features
+            .filter(f => f.id !== '010') // Antarctica: no visitors, lots of space
+            .map(f => ({ ...f, cc: codes.get(Number(f.id)) || '' }));
+          worldShapes = { features, borders: window.topojson.mesh(topo, topo.objects.countries, (a, b) => a !== b) };
+          return worldShapes;
+        })
+        .catch(err => { worldLoading = null; throw err; });
+      return worldLoading;
+    }
+
+    async function loadStudioGeo() {
+      if (studioGeo.loading) return;
+      studioGeo.loading = true; studioGeo.error = '';
+      const days = studioDays;
+      try {
+        const { data, error } = await supabaseClient.rpc('admin_geo', { days });
+        if (error) throw error;
+        studioGeo.data = data; studioGeo.days = days; studioGeo.drawn = '';
+        if (!data.countries.some(c => c.country === studioGeo.selected)) studioGeo.selected = data.countries[0]?.country || '';
+      } catch (err) {
+        studioGeo.data = null; studioGeo.days = days;
+        studioGeo.error = err?.code === 'PGRST202' ? 'Run the latest database setup (all_migrations.sql) to see countries.' : `Countries didn't load: ${err?.message || err}`;
+      } finally { studioGeo.loading = false; }
+      renderStudioGeo();
+    }
+
+    // Visitors/page views per day for one country, with the empty days filled in.
+    function geoDaily(cc) {
+      const d = studioGeo.data, byDay = new Map(d.daily.filter(r => r.country === cc).map(r => [r.day, r]));
+      const start = new Date(d.since);
+      return d3.range(d.days).map(i => {
+        const day = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), start.getUTCDate() + i)).toISOString().slice(0, 10);
+        const r = byDay.get(day);
+        return { day, visitors: r?.visitors || 0, views: r?.views || 0 };
+      });
+    }
+
+    function renderStudioGeo() {
+      const el = document.getElementById('studio-geo');
+      el.classList.toggle('hidden', !accountPlan.isAdmin);
+      if (!accountPlan.isAdmin) return;
+      if (studioGeo.days !== studioDays && !studioGeo.loading) { el.innerHTML = '<div class="fx-card p-8 text-center text-sm fx-muted">Loading countries…</div>'; studioGeo.drawn = ''; loadStudioGeo(); return; }
+      if (!studioGeo.data) { if (studioGeo.error) { el.innerHTML = `<div class="fx-card p-5 text-xs text-rose-600 dark:text-rose-400">${escapeHtml(studioGeo.error)}</div>`; studioGeo.drawn = ''; } return; }
+      const dark = isDarkTheme();
+      const key = [studioGeo.days, studioGeo.metric, studioGeo.selected, dark, el.clientWidth].join('|');
+      if (studioGeo.drawn === key) return;
+      studioGeo.drawn = key;
+      const d = studioGeo.data, m = studioGeo.metric, label = m === 'visitors' ? 'Visitors' : 'Page views';
+      const rows = [...d.countries].sort((a, b) => b[m] - a[m] || b.visitors - a.visitors);
+      const total = rows.reduce((t, r) => t + r[m], 0) + (d.unknown?.[m] || 0);
+      const max = rows[0]?.[m] || 0;
+      const share = (v) => total ? `${(v / total * 100).toFixed(v / total < 0.1 ? 1 : 0)}%` : '0%';
+      const sel = rows.find(r => r.country === studioGeo.selected);
+      const inTop = d.daily.some(r => r.country === studioGeo.selected);
+      el.innerHTML = `<div class="fx-card p-5 space-y-4 text-xs">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+          <div><h2 class="text-sm font-semibold text-slate-900 dark:text-white">Visitors by country</h2>
+            <p class="fx-muted mt-0.5">Last ${d.days} days. ${dark ? 'Brighter' : 'Darker'} means more ${m === 'visitors' ? 'visitors' : 'page views'}. Country comes from the visitor's time zone, so a VPN or travel can shift it.</p></div>
+          <div role="group" aria-label="Measure" class="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-800 font-semibold">
+            <button type="button" data-geo-metric="visitors" aria-pressed="${m === 'visitors'}" class="px-3 py-1.5 rounded-lg">Visitors</button>
+            <button type="button" data-geo-metric="views" aria-pressed="${m === 'views'}" class="px-3 py-1.5 rounded-lg">Page views</button>
+          </div>
+        </div>
+        ${rows.length ? `<div class="grid grid-cols-1 lg:grid-cols-5 gap-5">
+          <div class="lg:col-span-3 space-y-2">
+            <div id="studio-geo-map" class="relative w-full aspect-[2/1]" role="img" aria-label="World map of ${label.toLowerCase()} by country"></div>
+            <div class="flex items-center gap-2 fx-muted" aria-hidden="true"><span>Fewer</span><span class="flex">${GEO_RAMP[dark ? 'dark' : 'light'].map(c => `<span class="w-6 h-2 first:rounded-l last:rounded-r" style="background:${c}"></span>`).join('')}</span><span>More</span><span class="ml-3 inline-flex items-center gap-1"><span class="w-3 h-2 rounded-sm" style="background:${GEO_NONE[dark ? 'dark' : 'light']}"></span>None</span></div>
+          </div>
+          <div class="lg:col-span-2">
+            <table class="w-full"><caption class="sr-only">${label} by country</caption>
+              <thead><tr class="text-left fx-muted text-[11px]"><th scope="col" class="pb-2 font-medium w-6">#</th><th scope="col" class="pb-2 font-medium">Country</th><th scope="col" class="pb-2 font-medium w-[34%]"><span class="sr-only">Share</span></th><th scope="col" class="pb-2 font-medium text-right">${label}</th></tr></thead>
+              <tbody>${rows.slice(0, 12).map((r, i) => `<tr class="border-t border-slate-100 dark:border-slate-800/80 ${r.country === studioGeo.selected ? 'bg-emerald-500/5' : ''}">
+                <td class="py-1.5 fx-muted font-mono">${i + 1}</td>
+                <td class="py-1.5 pr-2"><button type="button" data-geo-cc="${escapeHtml(r.country)}" aria-pressed="${r.country === studioGeo.selected}" class="text-left font-medium ${r.country === studioGeo.selected ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-800 dark:text-slate-100 hover:text-emerald-700 dark:hover:text-emerald-400'}">${escapeHtml(countryName(r.country))}</button></td>
+                <td class="py-1.5 pr-3"><span class="block h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><span class="block h-full rounded-full bg-emerald-600 dark:bg-emerald-400" style="width:${max ? (r[m] / max * 100).toFixed(1) : 0}%"></span></span></td>
+                <td class="py-1.5 text-right font-mono whitespace-nowrap text-slate-700 dark:text-slate-300">${fmtCount(r[m])} <span class="fx-muted">· ${share(r[m])}</span></td></tr>`).join('')}</tbody>
+            </table>
+            ${rows.length > 12 ? `<p class="fx-muted mt-2">${fmtCount(rows.length - 12)} more countr${rows.length - 12 === 1 ? 'y' : 'ies'} on the map.</p>` : ''}
+            ${d.unknown?.[m] ? `<p class="fx-muted mt-2">${fmtCount(d.unknown[m])} ${m === 'visitors' ? 'visitor' : 'view'}${d.unknown[m] === 1 ? '' : 's'} (${share(d.unknown[m])}) with no country, mostly from before this was added.</p>` : ''}
+          </div>
+        </div>
+        ${sel ? `<div class="pt-4 border-t border-slate-100 dark:border-slate-800">
+          <div class="flex items-baseline justify-between"><h3 class="text-sm font-semibold text-slate-900 dark:text-white">${escapeHtml(countryName(sel.country))} over time</h3><span class="fx-muted">${fmtCount(sel[m])} ${label.toLowerCase()} · ${share(sel[m])} of all</span></div>
+          ${inTop ? '<div id="studio-geo-trend" class="relative h-[160px] mt-3"></div>' : '<p class="fx-muted py-6 text-center">Day-by-day numbers are kept for the top 10 countries.</p>'}
+        </div>` : ''}`
+        : `<p class="fx-muted py-10 text-center">No visits with a country yet. New visits are counted from now on.</p>`}
+      </div>`;
+      if (!rows.length) return;
+      if (sel && inTop) drawDailyBars(document.getElementById('studio-geo-trend'), geoDaily(sel.country), m,
+        p => `<div class="font-semibold">${escapeHtml(studioDate(p.day))}</div><div class="font-mono">${fmtCount(p.visitors)} visitors · ${fmtCount(p.views)} views</div>`);
+      const mapEl = document.getElementById('studio-geo-map');
+      loadWorldShapes().then(world => drawGeoMap(mapEl, world, rows, m, total, dark))
+        .catch(err => { mapEl.innerHTML = `<p class="absolute inset-0 grid place-items-center fx-muted">${escapeHtml(err.message)} The list still works.</p>`; });
+    }
+
+    function drawGeoMap(container, world, rows, m, total, dark) {
+      if (!container.isConnected) return;
+      container.innerHTML = '';
+      const width = container.clientWidth || 600, height = container.clientHeight || width / 2;
+      const values = new Map(rows.map(r => [r.country, r]));
+      const max = d3.max(rows, r => r[m]) || 1;
+      // Five steps on a square-root scale, so countries with a handful of visits still stand apart from none.
+      const steps = d3.scaleQuantize().domain([0, Math.sqrt(max)]).range(GEO_RAMP[dark ? 'dark' : 'light']);
+      const color = (v) => steps(Math.sqrt(v));
+      const projection = d3.geoNaturalEarth1().fitSize([width, height], { type: 'FeatureCollection', features: world.features });
+      const path = d3.geoPath(projection);
+      const svg = d3.select(container).append('svg').attr('width', width).attr('height', height).attr('class', 'block');
+      const surface = dark ? '#0f1621' : '#ffffff'; // the card background, so borders read as gaps
+      const shapes = svg.append('g').selectAll('path').data(world.features).enter().append('path')
+        .attr('d', path)
+        .attr('fill', f => { const v = values.get(f.cc)?.[m]; return v ? color(v) : GEO_NONE[dark ? 'dark' : 'light']; })
+        .attr('stroke', f => f.cc && f.cc === studioGeo.selected ? (dark ? '#f8fafc' : '#0f172a') : 'none')
+        .attr('stroke-width', 1.2)
+        .style('cursor', f => values.has(f.cc) ? 'pointer' : 'default');
+      svg.append('path').datum(world.borders).attr('d', path).attr('fill', 'none').attr('stroke', surface).attr('stroke-width', 0.5).attr('pointer-events', 'none');
+      // Keep the selected country's outline on top of the borders.
+      shapes.filter(f => f.cc && f.cc === studioGeo.selected).raise();
+      const tip = d3.select(container).append('div').attr('class', 'folio-chart-tip').style('opacity', 0);
+      shapes.on('mousemove', (event, f) => {
+        const r = values.get(f.cc), [mx, my] = d3.pointer(event, container);
+        const name = f.cc ? countryName(f.cc) : (f.properties?.name || 'Unknown');
+        tip.style('opacity', 1).style('left', `${Math.min(mx + 12, width - 170)}px`).style('top', `${Math.max(0, my - 44)}px`)
+          .html(`<div class="font-semibold">${escapeHtml(name)}</div><div class="font-mono">${r ? `${fmtCount(r.visitors)} visitors · ${fmtCount(r.views)} views${total ? ` · ${(r[m] / total * 100).toFixed(1)}%` : ''}` : 'No visits'}</div>`);
+      }).on('mouseleave', () => tip.style('opacity', 0))
+        .on('click', (_e, f) => { if (values.has(f.cc)) { studioGeo.selected = f.cc; renderStudioGeo(); } });
+    }
+
+    // ---- Studio: promo codes (free Pro for N days; put the code or its link in a newsletter) ----
+    let studioPromos = { list: null, loading: false, error: '', msg: '', tone: 'ok', busy: false };
+    const promoLink = (code) => `${location.origin}${location.pathname}#/redeem/${encodeURIComponent(code)}`;
+
+    async function loadStudioPromos() {
+      if (studioPromos.loading) return;
+      studioPromos.loading = true;
+      try { studioPromos.list = (await adminCall('promo_codes')).codes || []; studioPromos.error = ''; }
+      catch (err) { studioPromos.list = []; studioPromos.error = /promo_codes|relation|PGRST205|does not exist/i.test(err.message) ? 'Run the latest database setup (all_migrations.sql) and redeploy the admin function to use promo codes.' : err.message; }
+      finally { studioPromos.loading = false; }
+      renderStudioPromos();
+    }
+
+    function promoStatus(c) {
+      if (!c.active) return ['Off', 'fx-muted'];
+      if (c.expires_at && new Date(c.expires_at).getTime() < Date.now()) return ['Expired', 'fx-muted'];
+      if (c.max_uses != null && c.uses >= c.max_uses) return ['Used up', 'fx-muted'];
+      return ['Active', 'text-emerald-700 dark:text-emerald-400'];
+    }
+
+    function renderStudioPromos() {
+      const el = document.getElementById('studio-promos');
+      el.classList.toggle('hidden', !accountPlan.isAdmin);
+      if (!accountPlan.isAdmin) return;
+      if (studioPromos.list === null) { if (!studioPromos.loading) loadStudioPromos(); el.innerHTML = '<div class="fx-card p-5 text-xs fx-muted">Loading promo codes…</div>'; return; }
+      if (el.contains(document.activeElement) && document.activeElement.matches('input, select')) return; // don't wipe a half-filled form
+      const field = 'px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white';
+      const list = studioPromos.list;
+      el.innerHTML = `<div class="fx-card p-5 space-y-4 text-xs">
+        <div><h2 class="text-sm font-semibold text-slate-900 dark:text-white">Promo codes</h2>
+          <p class="fx-muted mt-0.5">Each code gives free Pro for the days you set, once per person. Put the code or its link in a newsletter. When the free time ends, members are told they can keep Pro for ${PRO_PRICE.month.price}/month, and they go back to Free if they don't.</p></div>
+        <form id="studio-promo-form" class="flex flex-wrap items-end gap-2" novalidate>
+          <label class="space-y-1"><span class="block fx-muted">Code</span><input name="code" maxlength="32" autocomplete="off" spellcheck="false" placeholder="Blank for a random one" class="${field} font-mono uppercase placeholder:normal-case placeholder:font-sans w-48"></label>
+          <label class="space-y-1"><span class="block fx-muted">Free Pro</span><select name="days" class="${field}"><option value="7">7 days</option><option value="14">14 days</option><option value="30" selected>1 month</option><option value="91">3 months</option><option value="182">6 months</option><option value="365">12 months</option></select></label>
+          <label class="space-y-1"><span class="block fx-muted">Max uses</span><input name="maxUses" type="number" min="1" step="1" placeholder="No limit" class="${field} w-28"></label>
+          <label class="space-y-1"><span class="block fx-muted">Code expires</span><input name="expiresAt" type="date" min="${new Date().toISOString().slice(0, 10)}" class="${field}"></label>
+          <label class="space-y-1 flex-1 min-w-[160px]"><span class="block fx-muted">Note (only admins see it)</span><input name="note" maxlength="200" placeholder="e.g. January newsletter" class="${field} w-full"></label>
+          <button type="submit" class="px-3 py-2 rounded-xl font-semibold bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50" ${studioPromos.busy ? 'disabled' : ''}>Create code</button>
+        </form>
+        ${studioPromos.msg ? `<p class="${studioPromos.tone === 'error' ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}" role="status">${escapeHtml(studioPromos.msg)}</p>` : ''}
+        ${studioPromos.error ? `<p class="text-rose-600 dark:text-rose-400">${escapeHtml(studioPromos.error)}</p>` : ''}
+        ${list.length ? `<div class="overflow-x-auto"><table class="w-full min-w-[640px]"><thead><tr class="text-left fx-muted text-[11px]">
+            <th scope="col" class="pb-2 font-medium">Code</th><th scope="col" class="pb-2 font-medium">Free Pro</th><th scope="col" class="pb-2 font-medium">Used</th><th scope="col" class="pb-2 font-medium">Code expires</th><th scope="col" class="pb-2 font-medium">Status</th><th scope="col" class="pb-2"><span class="sr-only">Actions</span></th></tr></thead><tbody>
+          ${list.map(c => { const [st, cls] = promoStatus(c); return `<tr class="border-t border-slate-100 dark:border-slate-800/80">
+            <td class="py-2 pr-2"><div class="font-mono font-semibold text-slate-800 dark:text-slate-100">${escapeHtml(c.code)}</div>${c.note ? `<div class="fx-muted">${escapeHtml(c.note)}</div>` : ''}</td>
+            <td class="py-2 pr-2">${fmtCount(c.days)} day${c.days === 1 ? '' : 's'}</td>
+            <td class="py-2 pr-2 font-mono">${fmtCount(c.uses)}${c.max_uses != null ? ` / ${fmtCount(c.max_uses)}` : ''}</td>
+            <td class="py-2 pr-2">${c.expires_at ? escapeHtml(fmtShortDate(c.expires_at)) : 'Never'}</td>
+            <td class="py-2 pr-2 font-semibold ${cls}">${st}</td>
+            <td class="py-2 text-right whitespace-nowrap"><button type="button" data-promo-copy="${escapeHtml(c.code)}" class="fx-chip">Copy link</button> <button type="button" data-promo-toggle="${escapeHtml(c.code)}" data-active="${c.active}" class="fx-chip">${c.active ? 'Turn off' : 'Turn on'}</button></td></tr>`; }).join('')}
+          </tbody></table></div>` : studioPromos.error ? '' : '<p class="fx-muted py-4 text-center">No codes yet.</p>'}
+      </div>`;
+    }
+
+    async function createStudioPromo(form) {
+      const f = new FormData(form);
+      studioPromos.busy = true; studioPromos.msg = ''; renderStudioPromos();
+      try {
+        const out = await adminCall('create_promo_code', { code: String(f.get('code') || '').trim().toUpperCase(), days: Number(f.get('days')), maxUses: f.get('maxUses') || null, expiresAt: f.get('expiresAt') || null, note: f.get('note') || '' });
+        studioPromos.msg = `Created ${out.code.code}. Link: ${promoLink(out.code.code)}`; studioPromos.tone = 'ok';
+        studioPromos.list = [out.code, ...(studioPromos.list || [])];
+        loadStudioAudit();
+      } catch (err) { studioPromos.msg = err.message; studioPromos.tone = 'error'; }
+      studioPromos.busy = false;
+      document.activeElement?.blur();
+      renderStudioPromos();
+    }
+
     function renderStudio() {
       const body = document.getElementById('studio-body');
       const controls = document.getElementById('studio-controls');
@@ -12165,6 +12576,8 @@
       renderStudioMail();
       renderStudioUsers();
       renderStudioAudit();
+      renderStudioGeo();
+      renderStudioPromos();
       controls.classList.toggle('hidden', !allowed);
       controls.classList.toggle('flex', allowed);
       if (!allowed) {
@@ -12254,8 +12667,9 @@
       renderStudioUsers();
     }
 
+    const promoRunning = (u) => Boolean(u.promo_until && new Date(u.promo_until).getTime() > Date.now() && !PAYING_STATUSES.has(u.subscription_status || ''));
     const planChip = (u) => u.plan === 'pro'
-      ? '<span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">Pro</span>'
+      ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" ${promoRunning(u) ? `title="Free until ${escapeHtml(fmtShortDate(u.promo_until))}"` : ''}>${promoRunning(u) ? 'Pro · free' : 'Pro'}</span>`
       : '<span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300">Free</span>';
 
     function renderStudioUsers() {
@@ -12374,6 +12788,16 @@
             <button type="button" data-user-act="username" class="fx-chip !py-2" ${studioUser.busy ? 'disabled' : ''}>Set username</button>` : ''}
             ${pr.subscription_status ? '<span class="fx-muted">Changing the plan here does not change their Stripe billing.</span>' : ''}
           </div>
+          ${'promo_until' in pr ? (PAYING_STATUSES.has(pr.subscription_status || '') ? '' : `<div class="flex flex-wrap items-end gap-2">
+            <label class="space-y-1"><span class="block fx-muted">Free Pro for</span>
+              <select id="studio-promo-len" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white">
+                <option value="30">1 month</option><option value="91">3 months</option><option value="182">6 months</option><option value="365">12 months</option><option value="date">Until a date…</option>
+              </select></label>
+            <label id="studio-promo-date-wrap" class="space-y-1 hidden"><span class="block fx-muted">Ends on</span>
+              <input id="studio-promo-date" type="date" min="${escapeHtml(new Date(Date.now() + 86_400_000).toISOString().slice(0, 10))}" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" /></label>
+            <button type="button" data-user-act="promo" class="fx-chip !py-2" ${studioUser.busy ? 'disabled' : ''}>Give free Pro</button>
+            <span class="fx-muted max-w-sm">${promoRunning(pr) ? `Free until <strong class="text-slate-800 dark:text-slate-100">${escapeHtml(fmtShortDate(pr.promo_until))}</strong>. Giving more replaces that date. ` : ''}They get an email saying when it ends and that they can keep Pro for ${PRO_PRICE.month.price}/month from that day. It goes back to Free by itself. “Save plan” above gives Pro with no end date.</span>
+          </div>`) : ''}
           <label class="block space-y-1"><span class="block fx-muted">Message to ${escapeHtml(pr.display_name || 'them')} (optional). Sent with your next change to their account and shown in their Alerts.</span>
             <input id="studio-user-note" type="text" maxlength="200" value="${escapeHtml(studioUser.note || '')}" placeholder="e.g. Fixed BRK.B as you asked. It shows as BRK-B now." class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" /></label>
         </div>
@@ -12438,6 +12862,21 @@
           studioUsers.list = null; // refresh the list's plan chips next time
           if (u.id === accountPlan.user?.id) loadAccountPlan(accountPlan.user); // your own plan: update the badge and limits now
           done(out.warning || `Plan set to ${plan === 'pro' ? `Pro (${interval === 'year' ? 'yearly' : 'monthly'})` : 'Free'}.`, out.warning ? 'error' : 'ok');
+        } catch (err) { done(err.message, 'error'); }
+        return;
+      }
+      if (act === 'promo') {
+        const len = document.getElementById('studio-promo-len').value;
+        const until = len === 'date' ? document.getElementById('studio-promo-date').value : '';
+        if (len === 'date' && !until) return done('Pick the date free Pro ends.', 'error');
+        u.busy = true; renderStudioUserDetail();
+        try {
+          const out = await adminCall('grant_promo', { userId: u.id, ...(until ? { until } : { days: Number(len) }), note: u.note || '' });
+          u.note = ''; loadStudioAudit();
+          u.data = await adminCall('get', { userId: u.id, ...(u.data.portfolioId ? { portfolioId: u.data.portfolioId } : {}) });
+          studioUsers.list = null;
+          if (u.id === accountPlan.user?.id) loadAccountPlan(accountPlan.user);
+          done(`Pro is free for them until ${fmtShortDate(out.promo_until)}. ${out.emailed ? 'They were emailed.' : "The email didn't send (check RESEND_API_KEY); they'll still see it in Alerts."}`, out.emailed ? 'ok' : 'error');
         } catch (err) { done(err.message, 'error'); }
         return;
       }
@@ -12723,12 +13162,14 @@
     }
 
     // ---- Studio: admin log (every admin's actions; read through the admin edge function) ----
-    const AUDIT_LABELS = { view_account: 'Viewed account', edit_portfolio: 'Edited portfolio', set_plan: 'Changed plan', set_username: 'Changed username', moderate_profile: 'Moderated profile', delete_user: 'Deleted account', export_subscribers: 'Downloaded subscribers', send_newsletter: 'Sent newsletter' };
+    const AUDIT_LABELS = { view_account: 'Viewed account', edit_portfolio: 'Edited portfolio', set_plan: 'Changed plan', grant_promo: 'Gave free Pro', create_promo_code: 'Created promo code', set_username: 'Changed username', moderate_profile: 'Moderated profile', delete_user: 'Deleted account', export_subscribers: 'Downloaded subscribers', send_newsletter: 'Sent newsletter' };
     const planName = (plan, interval) => plan === 'pro' ? `Pro${interval === 'year' ? ' yearly' : interval === 'month' ? ' monthly' : ''}` : 'Free';
     function auditDetail(e) {
       const d = e.detail || {};
       const parts = [];
       if (e.action === 'set_plan') parts.push(`${planName(d.from)} → ${planName(d.to, d.interval)}`);
+      if (e.action === 'grant_promo' && d.until) parts.push(`until ${fmtShortDate(d.until)}`);
+      if (e.action === 'create_promo_code' && d.code) parts.push(`${d.code} · ${d.days} days`);
       if (e.action === 'moderate_profile') parts.push([...(d.cleared || []).map(f => f === 'bio' ? 'removed bio' : 'removed display name'), d.made_private ? 'made private' : ''].filter(Boolean).join(', '));
       if (e.action === 'set_username') parts.push(`${d.from ? `@${d.from}` : 'none'} → @${d.to}`);
       if (e.action === 'edit_portfolio' && d.trades_after != null) parts.push(`${fmtCount(d.trades_before)} → ${fmtCount(d.trades_after)} trades`);
