@@ -338,6 +338,28 @@
     .dark .ar-pill[data-locked="true"]::after { color:#fcd34d; }
     .dark .ar-pill { border-color:#334155; background:#141d2b; color:#cbd5e1; }
     .dark .ar-pill[aria-pressed="true"] { border-color:#34d399; background:rgba(52,211,153,.12); color:#6ee7b7; }
+    /* Add a holding, one question at a time (default) or all fields (classic). */
+    #holding-form:not(.hd-steps) .hd-step-only { display:none !important; }
+    #holding-form.hd-steps .hd-classic-only { display:none; }
+    #holding-form.hd-steps [data-hd-step]:not(.hd-on) { display:none; }
+    #holding-form.hd-steps:not(.hd-last) .hd-final { display:none; }
+    #holding-form.hd-steps.hd-last #hd-next { display:none; }
+    #holding-form.hd-steps.hd-first #hd-back { visibility:hidden; }
+    /* Compact header (trial): one line for the portfolio name, accounts and actions. */
+    .compact-only { display:none; }
+    html.compact-chrome .compact-only { display:inline-flex; }
+    html.compact-chrome #command-header { padding:.6rem .9rem; row-gap:.5rem; }
+    html.compact-chrome #command-header > * + * { margin-top:.5rem; }
+    html.compact-chrome #header-logo, html.compact-chrome #header-subline, html.compact-chrome #accounting-method-pill { display:none; }
+    html.compact-chrome #header-portfolio-title { font-size:1.05rem; line-height:1.5rem; }
+    html.compact-chrome #command-header > div:first-child { flex-direction:row; flex-wrap:wrap; align-items:center; gap:.5rem .75rem; }
+    html.compact-chrome #btn-refresh .btn-label { display:none; }
+    html.compact-chrome #btn-refresh { padding:.4rem; }
+    html.compact-chrome #account-strip { padding-top:.5rem; }
+    html.compact-chrome #account-chips > * { padding:.35rem .6rem !important; min-width:0 !important; }
+    html.compact-chrome #account-chips > * .text-\[10px\], html.compact-chrome #account-chips > * .text-\[11px\]:last-child { display:none; }
+    html.compact-chrome #portfolio-ribbon:not([open]) { display:none; }
+    html.compact-chrome #portfolio-ribbon { padding-top:.5rem; }
     /* Save status: changes save on their own, so this reports state and offers a retry. */
     .save-chip { display:inline-flex; align-items:center; gap:.4rem; padding:.3rem .7rem; border-radius:.6rem; font-size:11px; font-weight:600; border:1px solid #e2e8f0; background:#f8fafc; color:#475569; transition:border-color .2s, color .2s, background-color .2s; white-space:nowrap; }
     .dark .save-chip { border-color:#334155; background:#141d2b; color:#94a3b8; }
@@ -504,14 +526,15 @@
       <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800/90 flex items-center justify-between gap-3">
         <div>
           <h2 id="share-modal-title" class="text-base font-bold text-slate-900 dark:text-white">Share your portfolio</h2>
-          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Show how you're doing without showing what you're worth. You choose what's visible.</p>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Show how you're doing without showing what you're worth. You choose what's visible. <button id="btn-share-steps" type="button" class="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">Walk me through it</button></p>
         </div>
         <button id="btn-close-share" type="button" aria-label="Close" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
         </button>
       </div>
 
-      <div class="grid md:grid-cols-[1fr_15rem] gap-0">
+      <div id="share-steps" class="hidden p-5 sm:p-8"></div>
+      <div id="share-main" class="grid md:grid-cols-[1fr_15rem] gap-0">
         <!-- Live preview of the card -->
         <div class="p-5 sm:p-6 bg-slate-50 dark:bg-folio-darkSurface/60 border-b md:border-b-0 md:border-r border-slate-100 dark:border-slate-800/90">
           <div id="share-card" class="rounded-2xl overflow-hidden shadow-xl ring-1 ring-black/5" aria-live="polite"></div>
@@ -862,13 +885,14 @@
       <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <!-- Identity -->
         <div class="flex items-center gap-3.5 min-w-0">
-          <img src="favicon.svg" alt="" width="44" height="44" class="w-11 h-11 shrink-0" />
+          <img id="header-logo" src="favicon.svg" alt="" width="44" height="44" class="w-11 h-11 shrink-0" />
           <div class="min-w-0">
             <div class="flex items-center gap-2 flex-wrap">
               <h1 id="header-portfolio-title" class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white truncate">My portfolio</h1>
+              <button id="btn-title-switch" type="button" aria-label="Switch, rename or add a portfolio" title="Switch, rename or add a portfolio" class="compact-only p-1 rounded-md fx-muted hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg></button>
               <span id="accounting-method-pill" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">FIFO</span>
             </div>
-            <div class="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+            <div id="header-subline" class="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
               <span id="profile-display-line" class="hidden"></span>
               <span id="last-refreshed-label">Prices update automatically</span>
               <span>&middot;</span>
@@ -898,7 +922,7 @@
           </button>
           <button id="btn-refresh" type="button" class="fx-chip">
             <svg id="refresh-icon" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
-            Update prices
+            <span class="btn-label">Update prices</span>
           </button>
         </div>
       </div>
@@ -914,7 +938,7 @@
       </div>
 
       <!-- Compact Portfolio Switcher & Rename Ribbon -->
-      <details class="pt-3 border-t border-slate-100 dark:border-slate-800/80 text-xs">
+      <details id="portfolio-ribbon" class="pt-3 border-t border-slate-100 dark:border-slate-800/80 text-xs">
         <summary class="cursor-pointer fx-muted font-medium">Switch, rename or add a portfolio</summary>
         <div class="flex flex-wrap items-center gap-2 pt-3">
           <div class="flex items-center gap-2">
@@ -950,7 +974,7 @@
         <div class="p-3.5 sm:p-4 bg-white dark:bg-folio-darkCard col-span-2 lg:col-span-1">
           <dt id="kpi-value-label" class="text-xs fx-muted">Total value</dt>
           <dd id="kpi-value" class="text-2xl font-bold font-mono tracking-tight text-slate-900 dark:text-white mt-1">$0.00</dd>
-          <dd id="kpi-value-sub" class="text-[11px] font-mono mt-1 fx-muted"></dd>
+          <dd id="kpi-value-sub" class="text-[11px] mt-1 fx-muted"></dd>
         </div>
         <div class="p-3.5 sm:p-4 bg-white dark:bg-folio-darkCard">
           <dt class="text-xs fx-muted">Total gain or loss</dt>
@@ -979,7 +1003,7 @@
          HORIZONTAL WORKSPACE NAVIGATION BAR
          ========================================================================= -->
     <section id="workspace-nav" class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl overflow-hidden">
-      <div class="flex items-center justify-between gap-2 px-2 sm:px-4 pt-2 text-xs"><div id="nav-groups" role="group" aria-label="Workspace sections" class="flex items-center gap-1 overflow-x-auto no-scrollbar"></div><button id="btn-advanced" type="button" class="fx-chip shrink-0 !hidden sm:!inline-flex" aria-pressed="false"></button></div>
+      <div class="flex items-center justify-between gap-2 px-2 sm:px-4 pt-2 text-xs"><div id="nav-groups" role="group" aria-label="Workspace sections" class="flex items-center gap-1 overflow-x-auto no-scrollbar"></div><div class="flex items-center gap-1.5 shrink-0"><button id="btn-advanced" type="button" class="fx-chip shrink-0 !hidden sm:!inline-flex" aria-pressed="false"></button><button id="btn-toggle-settings" type="button" aria-expanded="false" aria-controls="analysis-settings-drawer" title="Analysis settings" aria-label="Analysis settings" class="p-1.5 rounded-lg fx-muted hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M10.3 4.3c.4-1.8 3-1.8 3.4 0a1.7 1.7 0 002.6 1.1c1.6-1 3.4.8 2.4 2.4a1.7 1.7 0 001.1 2.6c1.8.4 1.8 3 0 3.4a1.7 1.7 0 00-1.1 2.6c1 1.6-.8 3.4-2.4 2.4a1.7 1.7 0 00-2.6 1.1c-.4 1.8-3 1.8-3.4 0a1.7 1.7 0 00-2.6-1.1c-1.6 1-3.4-.8-2.4-2.4a1.7 1.7 0 00-1.1-2.6c-1.8-.4-1.8-3 0-3.4a1.7 1.7 0 001.1-2.6c-1-1.6.8-3.4 2.4-2.4a1.7 1.7 0 002.6-1.1z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div>
       <div class="border-b border-slate-200/80 dark:border-slate-800/90 px-2 sm:px-4 overflow-x-auto no-scrollbar">
         <div id="workspace-tabs" class="flex items-center gap-1 min-w-max text-xs">
           <button data-tab="top-holdings" type="button" class="tab-btn px-3.5 py-3 font-semibold border-b-2 border-emerald-500 text-slate-900 dark:text-white flex items-center gap-1.5 transition-colors">
@@ -1081,16 +1105,18 @@
       </div>
 
       <!-- Analysis Settings Sub-Bar & Drawer -->
-      <div class="px-4 sm:px-5 py-2.5 bg-slate-50/70 dark:bg-folio-darkSurface/60 flex flex-wrap items-center justify-between gap-2 text-[11px]">
-        <div class="flex items-center gap-3">
-          <button id="btn-toggle-settings" type="button" class="font-semibold text-slate-700 dark:text-slate-200 hover:text-emerald-600 dark:hover:text-emerald-400 flex items-center gap-1 transition-colors">
-            <span id="settings-arrow">&#9656;</span> Analysis settings
-          </button>
-          <span id="settings-summary-text" class="text-slate-400">Dividends included &middot; FIFO cost basis &middot; Rf 4.00%</span>
+      <div class="hidden">
+        <div>
+          <span id="settings-arrow"></span>
+          <span id="settings-summary-text">Dividends included &middot; FIFO cost basis &middot; Rf 4.00%</span>
         </div>
-        <div id="tab-context-summary" class="font-mono text-slate-500 dark:text-slate-400">Top Holdings &middot; 6 of 6 securities selected</div>
+        <div id="tab-context-summary" class="text-slate-500 dark:text-slate-400">Top Holdings &middot; 6 of 6 securities selected</div>
       </div>
       <div id="analysis-settings-drawer" class="hidden px-4 sm:px-5 py-3 border-t border-slate-200/80 dark:border-slate-800 bg-white dark:bg-folio-darkCard text-xs flex flex-wrap items-center gap-5">
+        <span class="w-full text-[11px] font-bold uppercase tracking-wider fx-muted">Analysis settings</span>
+        <label class="inline-flex items-center gap-2 text-slate-700 dark:text-slate-300 cursor-pointer">
+          <input id="setting-compact" type="checkbox" class="accent-emerald-600 rounded" /> Compact header <span class="fx-muted">(trial)</span>
+        </label>
         <label class="inline-flex items-center gap-2 text-slate-700 dark:text-slate-300 cursor-pointer">
           <input id="setting-include-divs" type="checkbox" checked class="accent-emerald-600 rounded" /> Include dividends in total return
         </label>
@@ -1117,6 +1143,7 @@
          ========================================================================= -->
     <!-- Shown instead of any tab that needs holdings -->
     <section id="empty-state" class="hidden">
+      <div id="gs-flow" class="hidden"></div>
       <div id="getting-started" class="fx-card p-5 sm:p-8 space-y-7">
         <div class="max-w-2xl space-y-2">
           <h2 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">See all your investments in one place</h2>
@@ -1144,7 +1171,7 @@
             <button type="button" data-example="sample" class="fx-chip">Open the steady income example</button>
             <button type="button" data-example="growth" class="fx-chip">Open the tech growth example</button>
           </div>
-          <button id="gs-restore" type="button" class="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">Restore a backup</button>
+          <span class="flex items-center gap-4"><button id="gs-guided" type="button" class="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">Set up step by step</button><button id="gs-restore" type="button" class="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">Restore a backup</button></span>
         </div>
         <p class="text-[11px] fx-muted">Your holdings are saved in this browser. Create a free account and they also save to your account automatically, so you can open them on any device.</p>
       </div>
@@ -1159,6 +1186,21 @@
     </section>
 
     <section id="panel-top-holdings" class="tab-panel space-y-4">
+      <div class="grid lg:grid-cols-3 gap-4 items-start">
+        <div class="fx-card p-4 sm:p-5 lg:col-span-2">
+          <h2 class="text-sm font-bold text-slate-900 dark:text-white">In plain English</h2>
+          <p id="ov-story" class="mt-2 text-sm leading-relaxed text-slate-700 dark:text-slate-200 max-w-3xl"></p>
+          <ul id="ov-notes" class="mt-3 space-y-2 text-xs"></ul>
+          <div id="ov-backers" class="hidden mt-4 pt-4 border-t border-slate-100 dark:border-slate-800"></div>
+        </div>
+        <div class="fx-card p-4 sm:p-5 min-w-0">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-bold text-slate-900 dark:text-white">Where it's held</h3>
+            <button type="button" data-open-accounts class="text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">Edit accounts</button>
+          </div>
+          <div id="ov-accounts" class="mt-3 space-y-3"></div>
+        </div>
+      </div>
       <!-- Holdings map + this quarter's activity -->
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
         <div class="fx-card p-3 sm:p-4 lg:col-span-8 xl:col-span-9 min-w-0 flex flex-col">
@@ -1171,20 +1213,21 @@
         <aside class="fx-card p-4 sm:p-5 lg:col-span-4 xl:col-span-3 min-w-0">
           <div class="flex items-baseline justify-between">
             <h3 class="text-sm font-bold text-slate-900 dark:text-white">This quarter</h3>
-            <span id="ov-activity-quarter" class="text-[11px] font-mono fx-muted"></span>
+            <span id="ov-activity-quarter" class="text-[11px] fx-muted"></span>
           </div>
           <div id="ov-holdings" class="mt-2 divide-y divide-slate-100 dark:divide-slate-800/80"></div>
         </aside>
       </div>
 
-      <!-- Sector allocation: current mix + quarterly history -->
-      <div class="space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <h2 class="text-base font-bold tracking-tight text-slate-900 dark:text-white">Sector allocation</h2>
-          <button type="button" onclick="window.switchTab('structure')" class="text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">Full breakdown &rarr;</button>
-        </div>
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          <div class="fx-card p-4 sm:p-5 lg:col-span-4 min-w-0">
+      <!-- Sector allocation: current mix + quarterly history, folded until opened -->
+      <details id="ov-sector-details" class="fx-card group">
+        <summary class="flex flex-wrap items-center justify-between gap-2 p-4 sm:p-5 cursor-pointer list-none">
+          <span class="flex items-center gap-2 min-w-0"><svg class="w-3.5 h-3.5 fx-muted transition-transform group-open:rotate-90" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+            <span class="text-sm font-bold text-slate-900 dark:text-white">Sector allocation</span><span id="ov-sector-teaser" class="text-xs fx-muted truncate"></span></span>
+          <button type="button" onclick="event.preventDefault(); window.switchTab('structure')" class="text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">Full breakdown &rarr;</button>
+        </summary>
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 px-4 pb-4 sm:px-5 sm:pb-5">
+          <div class="lg:col-span-4 min-w-0">
             <div class="flex items-center justify-between pb-2 text-[11px] fx-muted border-b border-slate-100 dark:border-slate-800">
               <span id="ov-sectors-quarter" class="font-semibold text-slate-700 dark:text-slate-200"></span>
               <span class="flex gap-6"><span>Weight</span><span class="w-10 text-right">Change</span></span>
@@ -1192,26 +1235,12 @@
             <div id="ov-sectors" class="divide-y divide-slate-100 dark:divide-slate-800/70"></div>
             <p class="pt-3 text-[11px] fx-muted">Change in percentage points since the end of last quarter.</p>
           </div>
-          <div class="fx-card p-4 sm:p-5 lg:col-span-8 min-w-0">
+          <div class="lg:col-span-8 min-w-0">
             <div id="ov-sector-stacked" class="w-full h-[260px] sm:h-[320px] relative"></div>
           </div>
         </div>
-      </div>
+      </details>
 
-      <div class="grid lg:grid-cols-3 gap-4 items-start">
-        <div class="fx-card p-4 sm:p-5 lg:col-span-2">
-          <h2 class="text-sm font-bold text-slate-900 dark:text-white">In plain English</h2>
-          <p id="ov-story" class="mt-2 text-sm leading-relaxed text-slate-700 dark:text-slate-200 max-w-3xl"></p>
-          <ul id="ov-notes" class="mt-3 space-y-2 text-xs"></ul>
-        </div>
-        <div class="fx-card p-4 sm:p-5 min-w-0">
-          <div class="flex items-center justify-between gap-2">
-            <h3 class="text-sm font-bold text-slate-900 dark:text-white">Where it's held</h3>
-            <button type="button" data-open-accounts class="text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">Edit accounts</button>
-          </div>
-          <div id="ov-accounts" class="mt-3 space-y-3"></div>
-        </div>
-      </div>
 
       <div class="fx-card p-4 sm:p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -2308,6 +2337,8 @@
         </div>
         <div class="flex items-center gap-3"><span id="nw-asof" class="text-xs font-mono text-slate-400"></span><span data-local-save role="status" aria-live="polite" data-save-tone="ok" class="save-chip"><span class="save-chip-icon" aria-hidden="true"></span><span class="save-chip-label">Saved in this browser</span></span></div>
       </div>
+      <div id="nw-intro" class="hidden"></div>
+      <div id="nw-main" class="space-y-4">
 
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div class="col-span-2 lg:col-span-1 inst-card fx-card p-4">
@@ -2354,7 +2385,8 @@
       </div>
 
       <div id="nw-sections" class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start"></div>
-      <p class="text-[11px] fx-muted">Saved in this browser only. Values you type are estimates you control; Folio doesn't connect to your bank.</p>
+      <p class="text-[11px] fx-muted">Saved in this browser only. Values you type are estimates you control; Folio doesn't connect to your bank. <button id="btn-nw-intro" type="button" class="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">Answer the questions again</button></p>
+      </div>
     </section>
 
     <!-- =========================================================================
@@ -2456,98 +2488,18 @@
          TAB 9B (ANVIL PORT): HEDGE FUND 13F COMPARISON & INSIDER WATCH
          ========================================================================= -->
     <section id="panel-hedge-funds" class="tab-panel hidden space-y-4">
-      <div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <div class="flex items-center gap-2">
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-sky-500/15 text-sky-600 dark:text-sky-300 border border-sky-500/25">Fund Benchmark &amp; Overlap</span>
-            <span class="text-[11px] font-mono text-slate-400"><strong class="text-amber-600 dark:text-amber-300">Sample data, not actual SEC filings</strong></span>
-          </div>
-          <h2 class="text-xl font-bold text-slate-900 dark:text-white mt-1">Hedge Fund Comparison</h2>
-          <p class="text-xs text-slate-500 dark:text-slate-400">Benchmark your portfolio directly against top hedge fund superinvestors, inspect shared conviction holdings, and monitor Form 4 insider activity.</p>
+          <h2 class="text-xl font-bold text-slate-900 dark:text-white">Hedge funds</h2>
+          <p class="text-xs fx-muted mt-0.5 max-w-2xl">What the hedge funds Folio tracks reported owning in their latest quarterly filings (Form 13F), starting with the ones that own your stocks. Funds file up to 45 days after each quarter ends, and only US-listed stocks and options are included.</p>
         </div>
         <div class="flex items-center gap-2 text-xs">
-          <label for="hf-select" class="text-[11px] font-medium text-slate-400">Compare vs.</label>
-          <select id="hf-select" class="px-3 py-1.5 rounded-xl font-semibold bg-white dark:bg-folio-darkCard border border-slate-200 dark:border-folio-darkBorder text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40"></select>
+          <label for="hf-select" class="text-[11px] font-medium fx-muted">Fund</label>
+          <select id="hf-select" class="fx-input !w-auto max-w-[16rem]"></select>
         </div>
       </div>
-
-      <!-- 4-Card 13F Comparison KPI Strip -->
-      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-        <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4">
-          <div class="text-[10px] uppercase tracking-wider text-slate-400">Your Rank vs. Funds</div>
-          <div id="hf-rank-kpi" class="text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1">#1 of 7</div>
-          <div class="text-[10px] text-slate-400 mt-0.5">Available-period TWR</div>
-        </div>
-        <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4">
-          <div class="text-[10px] uppercase tracking-wider text-slate-400">Outperformance Spread</div>
-          <div id="hf-alpha-spread" class="text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1">+-- pp</div>
-          <div id="hf-alpha-sub" class="text-[10px] text-slate-400 mt-0.5">vs. selected fund manager</div>
-        </div>
-        <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4">
-          <div class="text-[10px] uppercase tracking-wider text-slate-400">Portfolio Overlap</div>
-          <div id="hf-overlap-kpi" class="text-xl font-bold font-mono text-sky-600 dark:text-sky-400 mt-1">-- shared</div>
-          <div id="hf-overlap-sub" class="text-[10px] text-slate-400 mt-0.5">Matching tickers in open book</div>
-        </div>
-        <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4">
-          <div class="text-[10px] uppercase tracking-wider text-slate-400">Fund Reported US Stock Holdings</div>
-          <div id="hf-fund-aum" class="text-xl font-bold font-mono text-slate-900 dark:text-white mt-1">$--</div>
-          <div id="hf-fund-conc" class="text-[10px] text-slate-400 mt-0.5">Top 10 concentration</div>
-        </div>
-      </div>
-
-      <!-- Head-to-Head Chart + Superinvestor Leaderboard -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div class="lg:col-span-7 inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4 sm:p-5 space-y-2">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200">Head-to-Head Cumulative Return</h3>
-              <p class="text-[11px] text-slate-400">2-Year trajectory: Your Folio vs. selected fund manager &amp; S&amp;P 500</p>
-            </div>
-            <div class="flex items-center gap-3 text-[11px] text-slate-400">
-              <span class="inline-flex items-center gap-1.5"><span class="w-3 h-0.5 bg-emerald-400 inline-block"></span>Your Folio</span>
-              <span class="inline-flex items-center gap-1.5"><span class="w-3 h-0.5 bg-sky-400 inline-block"></span><span id="hf-chart-legend">Fund</span></span>
-              <span class="inline-flex items-center gap-1.5"><span class="w-3 h-0.5 bg-slate-500 inline-block"></span>S&amp;P 500</span>
-            </div>
-          </div>
-          <div id="chart-hf-compare" class="w-full h-[290px] relative"></div>
-        </div>
-
-        <div class="lg:col-span-5 inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4 sm:p-5 space-y-3">
-          <div class="flex items-center justify-between">
-            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200">Superinvestor Leaderboard</h3>
-            <span class="text-[10px] text-slate-400">Click row to compare</span>
-          </div>
-          <div class="overflow-x-auto border border-slate-200/80 dark:border-slate-800 rounded-xl">
-            <table class="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr class="bg-slate-50/90 dark:bg-folio-darkSurface border-b border-slate-200 dark:border-slate-800 text-[10px] uppercase tracking-wider text-slate-400">
-                  <th class="py-2 px-3">#</th>
-                  <th class="py-2 px-3">Manager / Portfolio</th>
-                  <th class="py-2 px-3 text-right">Q3 '26</th>
-                  <th class="py-2 px-3 text-right">2Y TWR</th>
-                </tr>
-              </thead>
-              <tbody id="hf-leaderboard-body" class="divide-y divide-slate-100 dark:divide-slate-800/80"></tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-
-      <!-- Fund Holdings / Recent 13F Moves / Form 4 Insider Watch -->
-      <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4 sm:p-5 space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h3 id="hf-selected-title" class="text-sm font-bold text-slate-900 dark:text-white">Berkshire Hathaway</h3>
-            <p id="hf-selected-meta" class="text-[11px] text-slate-400">Manager · Style · Latest holdings report</p>
-          </div>
-          <div class="inline-flex rounded-xl border border-slate-200 dark:border-slate-700 p-0.5 bg-slate-100/70 dark:bg-folio-darkSurface text-xs">
-            <button id="btn-hf-sub-holdings" type="button" onclick="window.setHfSubView('holdings')" class="px-3 py-1.5 rounded-lg font-semibold bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm transition-all">Top 13F Holdings</button>
-            <button id="btn-hf-sub-trades" type="button" onclick="window.setHfSubView('trades')" class="px-3 py-1.5 rounded-lg font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all">Recent Quarterly Moves</button>
-            <button id="btn-hf-sub-insiders" type="button" onclick="window.setHfSubView('insiders')" class="px-3 py-1.5 rounded-lg font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all">Insider Watch (Form 4)</button>
-          </div>
-        </div>
-        <div id="hf-sub-content"></div>
-      </div>
+      <div id="hf-overlap" class="fx-card p-4 sm:p-5 text-xs"></div>
+      <div id="hf-book" class="fx-card p-4 sm:p-5 text-xs"></div>
     </section>
 
     <!-- =========================================================================
@@ -3283,6 +3235,8 @@
         <h2 class="text-xl font-bold text-slate-900 dark:text-white">Your holdings, first</h2>
         <p class="text-xs fx-muted mt-0.5">When an insider or a member of Congress trades a stock you own, it shows up here, and with Pro you get an alert in Folio (and on your phone, if you turn it on). You can also follow other stocks, members of Congress and hedge funds below.</p>
       </div>
+      <div id="ci-intro" class="hidden"></div>
+      <div id="ci-watch-main" class="space-y-4">
       <div id="ci-watch-gate" class="text-xs"></div>
       <div id="ci-holdings" class="fx-card p-4 sm:p-5 text-xs"></div>
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -3302,6 +3256,7 @@
       <div class="fx-card p-4 sm:p-5 text-xs space-y-3">
         <div class="flex items-center justify-between gap-2"><h3 class="text-sm font-semibold text-slate-900 dark:text-white">Recent trade alerts</h3><button type="button" class="fx-chip" onclick="window.switchTab('alerts')">Open Alerts</button></div>
         <div id="ci-w-alerts" class="space-y-2"></div>
+      </div>
       </div>
     </section>
 
@@ -3566,37 +3521,46 @@
         <h2 id="holding-title" class="text-base font-bold text-slate-900 dark:text-white">Add a holding</h2>
         <button type="button" data-close-modal class="fx-chip" aria-label="Close">Close</button>
       </div>
-      <div class="relative">
-        <label for="hd-ticker" class="block mb-1 font-semibold text-slate-700 dark:text-slate-200">Stock or fund</label>
-        <input id="hd-ticker" type="text" autocomplete="off" placeholder="Company name or symbol, like Apple or VOO" class="fx-input !text-sm" />
-        <div id="hd-dropdown" class="hidden absolute left-0 right-0 mt-1 bg-white dark:bg-folio-nav border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl z-30 max-h-60 overflow-y-auto"></div>
-        <p id="hd-picked" class="mt-1 fx-muted min-h-[1rem]" aria-live="polite"></p>
+      <div class="hd-step-only space-y-1.5">
+        <div class="flex items-center justify-between text-[11px] fx-muted"><span id="hd-step-label">Step 1 of 4</span><button id="hd-classic" type="button" class="hover:underline">Show all fields at once</button></div>
+        <div class="h-1 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><div id="hd-step-bar" class="h-full bg-emerald-500 transition-all" style="width:25%"></div></div>
       </div>
-      <div>
-        <label for="hd-account" class="block mb-1 font-semibold text-slate-700 dark:text-slate-200">Account</label>
-        <select id="hd-account" class="fx-input !text-sm"></select>
-      </div>
-      <div class="grid grid-cols-2 gap-3">
-        <div>
-          <label for="hd-shares" class="block mb-1 font-semibold text-slate-700 dark:text-slate-200">Shares</label>
-          <input id="hd-shares" type="number" inputmode="decimal" min="0" step="any" class="fx-input !text-sm font-mono" />
+      <div data-hd-step="1" class="space-y-4">
+        <div class="relative">
+          <label for="hd-ticker" class="block mb-1 font-semibold text-slate-700 dark:text-slate-200"><span class="hd-step-only text-base font-bold text-slate-900 dark:text-white">Which stock or fund?</span><span class="hd-classic-only">Stock or fund</span></label>
+          <input id="hd-ticker" type="text" autocomplete="off" placeholder="Company name or symbol, like Apple or VOO" class="fx-input !text-sm" />
+          <div id="hd-dropdown" class="hidden absolute left-0 right-0 mt-1 bg-white dark:bg-folio-nav border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl z-30 max-h-60 overflow-y-auto"></div>
+          <p id="hd-picked" class="mt-1 fx-muted min-h-[1rem]" aria-live="polite"></p>
         </div>
-        <div>
-          <label for="hd-price" class="block mb-1 font-semibold text-slate-700 dark:text-slate-200">Average price paid</label>
-          <input id="hd-price" type="number" inputmode="decimal" min="0" step="any" placeholder="Per share" class="fx-input !text-sm font-mono" />
+        <div id="hd-account-wrap">
+          <label for="hd-account" class="block mb-1 font-semibold text-slate-700 dark:text-slate-200">Account</label>
+          <select id="hd-account" class="fx-input !text-sm"></select>
         </div>
       </div>
-      <div>
-        <label for="hd-date" class="block mb-1 font-semibold text-slate-700 dark:text-slate-200">Date bought <span class="font-normal fx-muted">(optional)</span></label>
+      <div data-hd-step="2">
+        <label for="hd-shares" class="block mb-1 font-semibold text-slate-700 dark:text-slate-200"><span class="hd-step-only text-base font-bold text-slate-900 dark:text-white">How many shares do you own?</span><span class="hd-classic-only">Shares</span></label>
+        <input id="hd-shares" type="number" inputmode="decimal" min="0" step="any" class="fx-input !text-sm font-mono" />
+        <p class="hd-step-only mt-1 fx-muted">Your broker's positions page shows this. Partial shares are fine.</p>
+      </div>
+      <div data-hd-step="3">
+        <label for="hd-date" class="block mb-1 font-semibold text-slate-700 dark:text-slate-200"><span class="hd-step-only text-base font-bold text-slate-900 dark:text-white">When did you buy it?</span><span class="hd-classic-only">Date bought <span class="font-normal fx-muted">(optional)</span></span></label>
         <input id="hd-date" type="date" class="fx-input !text-sm font-mono" />
         <p class="mt-1 fx-muted">Adding it gives you a performance chart, past dividends and better tax estimates.</p>
-        <button id="hd-guess-btn" type="button" class="mt-1.5 font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">Don't remember? Estimate it from your price</button>
+        <button id="hd-nodate" type="button" class="hd-step-only mt-1.5 font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">I don't remember. Estimate it from what I paid</button>
+      </div>
+      <div data-hd-step="4">
+        <label for="hd-price" class="block mb-1 font-semibold text-slate-700 dark:text-slate-200"><span class="hd-step-only text-base font-bold text-slate-900 dark:text-white">What did you pay per share?</span><span class="hd-classic-only">Average price paid</span></label>
+        <input id="hd-price" type="number" inputmode="decimal" min="0" step="any" placeholder="Per share" class="fx-input !text-sm font-mono" />
+        <p id="hd-price-hint" class="hd-step-only mt-1 fx-muted">Optional. Leave it blank and Folio uses the closing price on the day you bought, or today's price.</p>
+        <button id="hd-guess-btn" type="button" class="mt-1.5 font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">Don't remember the date? Estimate it from your price</button>
         <div id="hd-guess" class="hidden mt-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 p-3" aria-live="polite"></div>
       </div>
       <div id="hd-err" role="alert" class="hidden fx-down font-medium"></div>
-      <div class="flex flex-wrap justify-end gap-2">
-        <button id="hd-another" type="submit" value="another" class="px-4 py-2.5 rounded-xl font-semibold border border-slate-300 dark:border-slate-600 text-slate-800 dark:text-slate-100 hover:border-emerald-500">Save and add another</button>
-        <button id="hd-save" type="submit" value="done" class="px-4 py-2.5 rounded-xl font-semibold bg-emerald-700 hover:bg-emerald-600 text-white">Save</button>
+      <div class="flex flex-wrap items-center justify-end gap-2">
+        <button id="hd-back" type="button" class="hd-step-only fx-chip mr-auto">Back</button>
+        <button id="hd-next" type="button" class="hd-step-only px-5 py-2.5 rounded-xl font-semibold bg-emerald-700 hover:bg-emerald-600 text-white">Continue</button>
+        <button id="hd-another" type="submit" value="another" class="hd-final px-4 py-2.5 rounded-xl font-semibold border border-slate-300 dark:border-slate-600 text-slate-800 dark:text-slate-100 hover:border-emerald-500">Save and add another</button>
+        <button id="hd-save" type="submit" value="done" class="hd-final px-4 py-2.5 rounded-xl font-semibold bg-emerald-700 hover:bg-emerald-600 text-white">Save</button>
       </div>
     </form>
   </div>
@@ -4328,158 +4292,7 @@
     // =========================================================================
     // 3A. HEDGE FUND 13F & FORM 4 INSIDER REFERENCE DATA (ANVIL PORT)
     // =========================================================================
-    const HEDGE_FUNDS_DATA = [
-      {
-        id: 'berkshire',
-        name: 'Berkshire Hathaway',
-        manager: 'Warren Buffett & Greg Abel',
-        style: 'Concentrated Quality Value',
-        aum: '$284.5B',
-        top10Conc: '88.4%',
-        q3Return: 5.82,
-        twr2Y: 31.40,
-        curve: [0, 3.2, 7.1, 6.4, 11.8, 16.5, 22.9, 27.6, 31.4],
-        holdings: [
-          { ticker: 'AAPL', name: 'Apple Inc.', sector: 'Technology', weight: 26.2, value: '$74.5B', activity: '-10% TRIMMED' },
-          { ticker: 'AXP',  name: 'American Express Co.', sector: 'Financial', weight: 15.1, value: '$43.0B', activity: 'HELD' },
-          { ticker: 'BAC',  name: 'Bank of America Corp.', sector: 'Financial', weight: 11.4, value: '$32.4B', activity: '-14% TRIMMED' },
-          { ticker: 'KO',   name: 'The Coca-Cola Co.', sector: 'Consumer Defensive', weight: 9.8, value: '$27.9B', activity: 'HELD' },
-          { ticker: 'CVX',  name: 'Chevron Corp.', sector: 'Energy', weight: 6.3, value: '$17.9B', activity: 'HELD' },
-          { ticker: 'OXY',  name: 'Occidental Petroleum', sector: 'Energy', weight: 4.8, value: '$13.7B', activity: '+4% ADDED' },
-          { ticker: 'SIRI', name: 'Sirius XM Holdings Inc.', sector: 'Communication Services', weight: 1.4, value: '$3.9B', activity: '+12% ADDED' }
-        ],
-        trades: [
-          { date: 'Q3 2026', ticker: 'SIRI', action: 'Added', delta: '+12.4% shares', note: 'Increased stake past 33% ownership threshold' },
-          { date: 'Q3 2026', ticker: 'DPZ',  action: 'New',   delta: 'New $610M stake', note: 'Initiated consumer franchise position' },
-          { date: 'Q3 2026', ticker: 'BAC',  action: 'Trimmed', delta: '-14.2% shares', note: 'Continued financial sector rebalancing' },
-          { date: 'Q3 2026', ticker: 'AAPL', action: 'Trimmed', delta: '-10.0% shares', note: 'Tax-rate management & cash reserve build' }
-        ]
-      },
-      {
-        id: 'pershing',
-        name: 'Pershing Square Capital',
-        manager: 'Bill Ackman',
-        style: 'Activist High-Conviction',
-        aum: '$12.8B',
-        top10Conc: '100.0%',
-        q3Return: 6.45,
-        twr2Y: 36.85,
-        curve: [0, 4.5, 9.2, 5.1, 14.3, 21.0, 26.8, 31.9, 36.85],
-        holdings: [
-          { ticker: 'BN',    name: 'Brookfield Corp.', sector: 'Financial', weight: 19.4, value: '$2.48B', activity: '+18% ADDED' },
-          { ticker: 'GOOGL', name: 'Alphabet Inc.', sector: 'Communication Services', weight: 17.8, value: '$2.28B', activity: 'HELD' },
-          { ticker: 'HLT',   name: 'Hilton Worldwide', sector: 'Consumer Defensive', weight: 16.5, value: '$2.11B', activity: '-5% TRIMMED' },
-          { ticker: 'QSR',   name: 'Restaurant Brands Intl', sector: 'Consumer Defensive', weight: 14.2, value: '$1.82B', activity: 'HELD' },
-          { ticker: 'CMG',   name: 'Chipotle Mexican Grill', sector: 'Consumer Defensive', weight: 13.6, value: '$1.74B', activity: '-8% TRIMMED' },
-          { ticker: 'HHH',   name: 'Howard Hughes Holdings', sector: 'Real Estate', weight: 10.9, value: '$1.40B', activity: '+9% ADDED' }
-        ],
-        trades: [
-          { date: 'Q3 2026', ticker: 'BN',  action: 'Added', delta: '+18.0% shares', note: 'Expanded alternative asset manager allocation' },
-          { date: 'Q3 2026', ticker: 'NKE', action: 'New',   delta: 'New $490M stake', note: 'Turnaround thesis under new leadership' },
-          { date: 'Q3 2026', ticker: 'CMG', action: 'Trimmed', delta: '-8.1% shares', note: 'Locked in multi-year valuation gains' }
-        ]
-      },
-      {
-        id: 'greenlight',
-        name: 'Greenlight Capital',
-        manager: 'David Einhorn',
-        style: 'Deep Value & Macro',
-        aum: '$2.4B',
-        top10Conc: '71.2%',
-        q3Return: 8.12,
-        twr2Y: 42.15,
-        curve: [0, 2.8, 6.4, 11.2, 16.0, 24.5, 31.2, 37.4, 42.15],
-        holdings: [
-          { ticker: 'GRBK', name: 'Green Brick Partners', sector: 'Real Estate', weight: 28.4, value: '$682M', activity: 'HELD' },
-          { ticker: 'MRP',  name: 'Millrose Properties, Inc.', sector: 'Real Estate', weight: 11.2, value: '$269M', activity: 'NEW' },
-          { ticker: 'DELL', name: 'Dell Technologies Inc.', sector: 'Technology', weight: 9.6, value: '$230M', activity: '+15% ADDED' },
-          { ticker: 'BHF',  name: 'Brighthouse Financial', sector: 'Financial', weight: 8.1, value: '$194M', activity: 'HELD' },
-          { ticker: 'VTRS', name: 'Viatris Inc.', sector: 'Healthcare', weight: 6.4, value: '$154M', activity: '+6% ADDED' }
-        ],
-        trades: [
-          { date: 'Q3 2026', ticker: 'MRP',  action: 'New',   delta: 'New $269M stake', note: 'Land-banking REIT spin-off value play' },
-          { date: 'Q3 2026', ticker: 'DELL', action: 'Added', delta: '+15.0% shares', note: 'AI server backlog at value multiple' },
-          { date: 'Q3 2026', ticker: 'HPQ',  action: 'Sold',  delta: '-100% exited', note: 'Rotated hardware capital into DELL' }
-        ]
-      },
-      {
-        id: 'scion',
-        name: 'Scion Asset Management',
-        manager: 'Michael Burry',
-        style: 'Contrarian Deep Value',
-        aum: '$165M',
-        top10Conc: '94.5%',
-        q3Return: 9.34,
-        twr2Y: 44.60,
-        curve: [0, -4.5, 3.8, 9.5, 14.8, 22.1, 33.4, 38.9, 44.60],
-        holdings: [
-          { ticker: 'BABA', name: 'Alibaba Group', sector: 'Communication Services', weight: 21.5, value: '$35.5M', activity: '+10% ADDED' },
-          { ticker: 'MOS',  name: 'The Mosaic Company', sector: 'Basic Materials', weight: 14.8, value: '$24.4M', activity: '+22% ADDED' },
-          { ticker: 'GBX',  name: 'The Greenbrier Companies, Inc.', sector: 'Industrials', weight: 12.1, value: '$20.0M', activity: 'NEW' },
-          { ticker: 'JD',   name: 'JD.com Inc.', sector: 'Consumer Defensive', weight: 11.4, value: '$18.8M', activity: 'HELD' },
-          { ticker: 'MOH',  name: 'Molina Healthcare', sector: 'Healthcare', weight: 10.2, value: '$16.8M', activity: 'HELD' }
-        ],
-        trades: [
-          { date: 'Q3 2026', ticker: 'GBX', action: 'New',   delta: 'New $20M stake', note: 'Railcar leasing fleet trading below book' },
-          { date: 'Q3 2026', ticker: 'MOS', action: 'Added', delta: '+22.0% shares', note: 'Contrarian agricultural commodities bet' },
-          { date: 'Q3 2026', ticker: 'C',   action: 'Sold',  delta: '-100% exited', note: 'Closed banking position post-rally' }
-        ]
-      },
-      {
-        id: 'baupost',
-        name: 'The Baupost Group',
-        manager: 'Seth Klarman',
-        style: 'Margin-of-Safety Value',
-        aum: '$5.1B',
-        top10Conc: '79.0%',
-        q3Return: 4.10,
-        twr2Y: 22.80,
-        curve: [0, 1.8, 4.2, 5.9, 8.8, 12.4, 16.5, 19.7, 22.80],
-        holdings: [
-          { ticker: 'EG',    name: 'Everest Group, Ltd.', sector: 'Financial', weight: 14.5, value: '$740M', activity: '+8% ADDED' },
-          { ticker: 'WTW',   name: 'Willis Towers Watson', sector: 'Financial', weight: 13.2, value: '$673M', activity: 'HELD' },
-          { ticker: 'SIRI',  name: 'Sirius XM Holdings Inc.', sector: 'Communication Services', weight: 10.6, value: '$541M', activity: 'HELD' },
-          { ticker: 'GOOG',  name: 'Alphabet Inc.', sector: 'Communication Services', weight: 10.1, value: '$515M', activity: '-6% TRIMMED' },
-          { ticker: 'LBTYK', name: 'Liberty Global', sector: 'Communication Services', weight: 9.4, value: '$479M', activity: 'HELD' }
-        ],
-        trades: [
-          { date: 'Q3 2026', ticker: 'EG',   action: 'Added', delta: '+8.2% shares', note: 'Reinsurance underwriting cycle strength' },
-          { date: 'Q3 2026', ticker: 'GOOG', action: 'Trimmed', delta: '-6.0% shares', note: 'Position size discipline' }
-        ]
-      },
-      {
-        id: 'appaloosa',
-        name: 'Appaloosa Management',
-        manager: 'David Tepper',
-        style: 'Opportunistic Equity & Tech',
-        aum: '$6.9B',
-        top10Conc: '76.8%',
-        q3Return: 7.85,
-        twr2Y: 51.20,
-        curve: [0, 5.4, 12.6, 10.8, 21.4, 30.2, 39.8, 46.1, 51.20],
-        holdings: [
-          { ticker: 'BABA', name: 'Alibaba Group', sector: 'Communication Services', weight: 16.4, value: '$1.13B', activity: '+5% ADDED' },
-          { ticker: 'AMZN', name: 'Amazon.com Inc.', sector: 'Consumer Defensive', weight: 13.8, value: '$952M', activity: 'HELD' },
-          { ticker: 'DELL', name: 'Dell Technologies Inc.', sector: 'Technology', weight: 11.2, value: '$773M', activity: '+19% ADDED' },
-          { ticker: 'MSFT', name: 'Microsoft Corp.', sector: 'Technology', weight: 10.5, value: '$725M', activity: '-4% TRIMMED' },
-          { ticker: 'META', name: 'Meta Platforms', sector: 'Communication Services', weight: 9.1, value: '$628M', activity: 'HELD' }
-        ],
-        trades: [
-          { date: 'Q3 2026', ticker: 'DELL', action: 'Added', delta: '+19.4% shares', note: 'Data-center infrastructure buildout' },
-          { date: 'Q3 2026', ticker: 'ORCL', action: 'New',   delta: 'New $310M stake', note: 'Cloud GPU capacity demand' }
-        ]
-      }
-    ];
 
-    const INSIDER_FILINGS_DATA = [
-      { date: '2026-12-09', ticker: 'MRP',  insider: 'Darren Hicks (CEO)',           type: 'Open Market Buy', shares: 15000, price: 23.80, value: 357000, signal: 'Cluster Buy' },
-      { date: '2026-12-04', ticker: 'GBX',  insider: 'Lorie Tekorius (CEO)',         type: 'Open Market Buy', shares: 6500,  price: 33.10, value: 215150, signal: 'Bullish Buy' },
-      { date: '2026-11-26', ticker: 'SIRI', insider: 'Berkshire Hathaway (10% Own)', type: 'Open Market Buy', shares: 820000, price: 31.45, value: 25789000, signal: '10% Owner Buy' },
-      { date: '2026-11-19', ticker: 'EG',   insider: 'Juan Andrade (Director)',      type: 'Open Market Buy', shares: 1200,  price: 388.40, value: 466080, signal: 'Bullish Buy' },
-      { date: '2026-11-14', ticker: 'MOS',  insider: 'Bruce Bodine (CEO)',           type: 'Open Market Buy', shares: 12000, price: 20.95, value: 251400, signal: 'Bullish Buy' },
-      { date: '2026-11-08', ticker: 'DELL', insider: 'Jeff Clarke (COO)',            type: '10b5-1 Sale',     shares: 18500, price: 312.00, value: 5772000, signal: 'Planned Sale' },
-      { date: '2026-10-29', ticker: 'AAPL', insider: 'Luca Maestri (VP)',            type: '10b5-1 Sale',     shares: 24000, price: 239.20, value: 5740800, signal: 'Planned Sale' }
-    ];
 
     // =========================================================================
     // 3B. MULTI-FACTOR MONTHLY RETURN ENGINE (DRIVES BACKTESTER, RISK & MC LAB)
@@ -5958,7 +5771,7 @@
       const dayPnl = quoted.reduce((sum, h) => sum + h.shares * (getMeta(h.ticker).price - getMeta(h.ticker).prevClose), 0);
       const dayBase = quoted.reduce((sum, h) => sum + h.shares * getMeta(h.ticker).prevClose, 0);
       set('kpi-value-sub', dayBase > 0 ? `${signed(dayPnl)} (${fmtPct(dayPnl / dayBase, true)}) today` : pData.selectedOpen.length ? 'Waiting for live prices' : '');
-      document.getElementById('kpi-value-sub').className = `text-[11px] font-mono mt-1 ${dayBase > 0 ? (dayPnl >= 0 ? 'fx-up' : 'fx-down') : 'fx-muted'}`;
+      document.getElementById('kpi-value-sub').className = `text-[11px] ${dayBase > 0 ? 'font-mono ' : ''}mt-1 ${dayBase > 0 ? (dayPnl >= 0 ? 'fx-up' : 'fx-down') : 'fx-muted'}`;
 
       set('kpi-gain', signed(pData.investmentProfit));
       tone('kpi-gain', pData.investmentProfit, 'text-lg sm:text-xl font-bold font-mono tracking-tight mt-1');
@@ -6098,7 +5911,72 @@
       const text = hist.map((v, i) => `${QUARTER_LABELS[4 + i]}: ${v > 1e-9 ? fmtNum(v) : 'not held'}`).join(', ');
       return `<span tabindex="0" data-qh="${escapeHtml(h.ticker)}" role="img" aria-label="Shares owned by quarter. ${escapeHtml(text)}" class="h-7 px-1 flex items-end gap-1 rounded cursor-default focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">${bars}</span>`;
     }
+    // ---- Who backs your stocks: tracked hedge funds, Congress and insiders, per ticker (public filings) ----
+    const backers = { key: '', data: null, missing: false, listeners: new Set() };
+    function loadBackers(tickers) {
+      if (!supabaseClient || backers.missing) return;
+      const list = [...new Set(tickers.map(t => String(t || '').toUpperCase()).filter(Boolean))].sort();
+      const key = list.join(',');
+      if (!key || backers.key === key) return;
+      backers.key = key;
+      supabaseClient.rpc('portfolio_backers', { p_tickers: list }).then(({ data, error }) => {
+        if (backers.key !== key) return;
+        if (error) { if (/portfolio_backers|function|schema cache/i.test(error.message || '')) backers.missing = true; backers.data = null; return; }
+        backers.data = data || {};
+        backers.listeners.forEach(fn => { try { fn(); } catch (err) { console.warn(err); } });
+      });
+    }
+    const backerOf = (t) => backers.data?.[String(t || '').toUpperCase()] || null;
+    // Small tags under a holding: funds that hold it, Congress trades, insider buying or selling.
+    function backerChips(t) {
+      const b = backerOf(t);
+      if (!b) return '';
+      const chip = (cls, text, title) => `<span class="inline-flex items-center gap-1 px-1.5 py-px rounded-md text-[10px] font-semibold ${cls}" title="${escapeHtml(title)}">${text}</span>`;
+      const out = [];
+      const f = b.funds || [];
+      if (f.length) {
+        const added = f.filter(x => x.new || x.chg > 0).length, cut = f.filter(x => x.chg < 0).length;
+        out.push(chip('bg-sky-500/10 text-sky-700 dark:text-sky-300', `${f.length} fund${f.length === 1 ? '' : 's'}${added ? ` · ${added} added` : ''}${cut && !added ? ` · ${cut} trimmed` : ''}`,
+          `A top holding of: ${f.slice(0, 8).map(x => x.name).join(', ')}${f.length > 8 ? '…' : ''} (latest 13F filings)`));
+      }
+      const c = b.congress;
+      if (c && (c.buys || c.sells)) out.push(chip('bg-violet-500/10 text-violet-700 dark:text-violet-300', `Congress ${[c.buys ? `${c.buys} buy${c.buys === 1 ? '' : 's'}` : '', c.sells ? `${c.sells} sale${c.sells === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ')}`,
+        `Reported by ${(c.members || []).slice(0, 6).map(m => m.name).join(', ')} in the last 6 months`));
+      const i = b.insiders;
+      if (i && (i.buyers || i.sellers)) out.push(i.buyers >= i.sellers
+        ? chip('bg-emerald-500/10 text-emerald-700 dark:text-emerald-300', `Insiders buying${i.buyers > 1 ? ` (${i.buyers})` : ''}`, `${i.buyers} insider${i.buyers === 1 ? '' : 's'} bought on the open market in the last 90 days${i.sellers ? `, ${i.sellers} sold` : ''}`)
+        : chip('bg-amber-500/10 text-amber-700 dark:text-amber-300', `Insiders selling${i.sellers > 1 ? ` (${i.sellers})` : ''}`, `${i.sellers} insider${i.sellers === 1 ? '' : 's'} sold in the last 90 days${i.buyers ? `, ${i.buyers} bought` : ''}`));
+      return out.length ? `<button type="button" data-backer-sym="${escapeHtml(t)}" class="mt-1 flex flex-wrap gap-1 text-left hover:opacity-80">${out.join('')}</button>` : '';
+    }
+    // The portfolio-level summary in the "In plain English" card.
+    function renderBackersSummary(p) {
+      const el = document.getElementById('ov-backers');
+      const open = p.selectedOpen.filter(h => h.sector !== 'Cash');
+      if (!el) return;
+      if (!backers.data || !open.length) { el.classList.add('hidden'); return; }
+      const total = open.reduce((s, h) => s + h.marketValue, 0) || 1;
+      const funded = open.filter(h => backerOf(h.ticker)?.funds?.length);
+      const share = funded.reduce((s, h) => s + h.marketValue, 0) / total * 100;
+      const fundCount = new Map();
+      funded.forEach(h => backerOf(h.ticker).funds.forEach(f => fundCount.set(f.name, (fundCount.get(f.name) || 0) + 1)));
+      const topFunds = [...fundCount.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3);
+      const con = open.filter(h => backerOf(h.ticker)?.congress);
+      const buys = con.reduce((s, h) => s + (backerOf(h.ticker).congress.buys || 0), 0), sells = con.reduce((s, h) => s + (backerOf(h.ticker).congress.sells || 0), 0);
+      const lines = [];
+      lines.push(funded.length
+        ? `<strong>${funded.length} of your ${open.length} holdings</strong> (${share.toFixed(0)}% of your money) are among the largest positions of hedge funds Folio tracks${topFunds.length ? `, most often ${topFunds.map(([n, c]) => `${escapeHtml(n)} (${c})`).join(', ')}` : ''}.`
+        : 'None of your holdings are among the largest positions of the hedge funds Folio tracks. Funds like those usually hold individual stocks rather than ETFs.');
+      if (con.length) lines.push(`Members of Congress reported <strong>${buys} buy${buys === 1 ? '' : 's'} and ${sells} sale${sells === 1 ? '' : 's'}</strong> of ${con.length} of your stocks in the last 6 months.`);
+      el.innerHTML = `<div class="flex items-center justify-between gap-2 mb-1.5"><h3 class="text-xs font-bold uppercase tracking-wider fx-muted">Who else owns your stocks</h3>
+        <button type="button" onclick="window.switchTab('ci-watch')" class="text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">See who &rarr;</button></div>
+        <p class="text-sm leading-relaxed text-slate-700 dark:text-slate-200">${lines.join(' ')}</p>`;
+      el.classList.remove('hidden');
+    }
+    backers.listeners.add(() => { if (state.activeTab === 'top-holdings') renderTopHoldings(computePortfolio()); });
+
     function renderTopHoldings(pData) {
+      loadBackers(pData.selectedOpen.map(h => h.ticker));
+      renderBackersSummary(pData);
       const qi = QUARTER_LABELS.indexOf(state.thQuarter);
       const asOf = qi >= 0 && qi < 8 ? QUARTER_END_DATES[qi] : null;
       const viewData = asOf ? computePortfolio(asOf) : pData;
@@ -6132,7 +6010,7 @@
         return `
           <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
             <td class="py-3 px-4 min-w-[170px]">
-              <button type="button" data-sym="${escapeHtml(h.ticker)}" class="text-left hover:opacity-80"><span class="block font-bold text-sm text-slate-900 dark:text-white">${escapeHtml(h.ticker)}</span><span class="block fx-muted truncate max-w-[200px]">${escapeHtml(h.name)}</span></button>
+              <button type="button" data-sym="${escapeHtml(h.ticker)}" class="text-left hover:opacity-80"><span class="block font-bold text-sm text-slate-900 dark:text-white">${escapeHtml(h.ticker)}</span><span class="block fx-muted truncate max-w-[200px]">${escapeHtml(h.name)}</span></button>${open ? backerChips(h.ticker) : ''}
             </td>
             <td class="py-3 px-4"><div class="font-mono font-semibold text-slate-900 dark:text-white">${h.weight.toFixed(1)}%</div><div class="w-20 h-1 rounded-full bg-slate-100 dark:bg-slate-800 mt-1.5 overflow-hidden"><div class="h-full rounded-full bg-[#5b7cab]" style="width:${Math.min(100, h.weight)}%"></div></div></td>
             <td class="py-3 px-4 font-mono"><div class="font-semibold text-slate-900 dark:text-white">${fmtUSD(open ? h.costBasis : h.boughtDollars)}</div><div class="text-[11px] fx-muted">${perShare > 0 ? `${fmtPx(perShare)} / share` : ''}</div></td>
@@ -6147,14 +6025,69 @@
 
     const NEEDS_HOLDINGS = new Set(['top-holdings', 'structure', 'performance', 'dividends', 'passive-income', 'drip-sim', 'tax-estimator', 'tax-harvester', 'retrospective', 'backtester', 'risk-corr', 'mc-lab']);
     // Swaps in the getting-started view when the open tab has nothing to work with.
+    function applyCompactHeader() {
+      document.documentElement.classList.toggle('compact-chrome', state.settings.compactHeader !== false);
+    }
+    // What matters most decides which tool group sits next to Portfolio in the menu.
+    const FOCUS_GROUP = { growth: 'Markets', income: 'Income & tax', retirement: 'Planning & risk', taxes: 'Income & tax' };
+    function renderNavGroups() {
+      const first = FOCUS_GROUP[state.settings.focus];
+      const order = ['Portfolio', ...(first ? [first] : []), ...Object.keys(NAV_GROUPS).filter(g => g !== 'Portfolio' && g !== first)];
+      document.getElementById('nav-groups').innerHTML = order.map(g => `<button type="button" class="nav-group-btn px-3 py-1.5 rounded-lg font-semibold fx-muted whitespace-nowrap" data-group="${escapeHtml(g)}">${escapeHtml(g)}</button>`).join('');
+      if (state.activeTab) syncNavigation(state.activeTab);
+    }
+    const setupFlow = { running: false };
+    function drawSetupFlow() {
+      if (setupFlow.running) return;
+      setupFlow.running = true;
+      const host = document.getElementById('gs-flow');
+      const finish = (a) => {
+        const want = new Set(a.accounts);
+        want.forEach(type => { if (!state.accounts.some(x => x.type === type)) addAccount(type); });
+        // Nothing has been added yet, so unpicked accounts can go (keep at least one).
+        const keep = state.accounts.filter(x => want.has(x.type));
+        if (keep.length) state.accounts = keep;
+        state.settings = { ...state.settings, focus: a.focus, setupDone: true };
+        window.markPortfolioUnsaved();
+        StorageEngine.save();
+        renderNavGroups();
+        setupFlow.running = false;
+        updateAll();
+        ({ type: () => window.openHoldingModal(), shot: () => window.openImportModal({ screenshot: true }), file: () => window.openImportModal(),
+           example: () => document.querySelector('[data-example="sample"]')?.click() })[a.how]?.();
+      };
+      window.stepFlow(host, {
+        intro: 'Let’s set up your portfolio', skipLabel: 'Show everything on one page', doneLabel: 'Continue',
+        answers: { accounts: [...new Set(state.accounts.map(x => x.type))] },
+        onSkip: () => { state.settings = { ...state.settings, setupSteps: false }; StorageEngine.save(); setupFlow.running = false; updateAll(); },
+        onDone: finish,
+        steps: [
+          { id: 'accounts', type: 'multi', min: true, minMsg: 'Pick at least one account.', q: 'Which kinds of accounts do you have?',
+            hint: 'Pick every one that applies. You can rename them or add more later.',
+            opts: Object.entries(ACCOUNT_TYPES).filter(([k]) => k !== 'other').map(([k, t]) => [k, t.label]) },
+          { id: 'focus', type: 'choice', q: 'What matters most to you right now?', hint: 'Folio puts the tools for it right next to your portfolio. Everything else stays one tap away.',
+            opts: [['growth', 'Growing my money', 'Returns, how you compare, stocks to watch'], ['income', 'Income from dividends', 'What you’ll be paid and when'],
+                   ['retirement', 'Retiring comfortably', 'Whether your savings will last'], ['taxes', 'Paying less tax', 'Estimates and losses you could use']] },
+          { id: 'how', type: 'choice', q: 'How would you like to add what you own?', hint: 'You can mix these later.',
+            opts: [['type', 'Type them in', 'One at a time: the stock, shares, when you bought, the price'], ['shot', 'Upload a screenshot', 'From your broker’s app or website; Folio reads it'],
+                   ['file', 'Import a file', 'A spreadsheet or CSV export from your broker'], ['example', 'Just look around first', 'Open an example portfolio']] }
+        ]
+      });
+    }
     function syncEmptyState() {
+      applyCompactHeader();
       const noTrades = !state.transactions.length;
       const empty = NEEDS_HOLDINGS.has(state.activeTab) && !viewTransactions().length;
       document.getElementById(`panel-${state.activeTab}`).classList.toggle('is-empty', empty);
       document.getElementById('empty-state').classList.toggle('hidden', !empty);
-      document.getElementById('getting-started').classList.toggle('hidden', !noTrades);
+      // Trial: a brand-new portfolio starts with three questions instead of the one-page card.
+      const guided = empty && noTrades && !window.isExamplePortfolio() && state.settings.setupSteps !== false && !state.settings.setupDone;
+      document.getElementById('getting-started').classList.toggle('hidden', !noTrades || guided);
+      document.getElementById('gs-flow').classList.toggle('hidden', !guided);
+      if (guided) drawSetupFlow(); else setupFlow.running = false;
       document.getElementById('empty-account').classList.toggle('hidden', noTrades);
-      document.getElementById('kpi-strip').classList.toggle('hidden', noTrades);
+      // The numbers strip belongs to Overview; other tabs have their own headline numbers.
+      document.getElementById('kpi-strip').classList.toggle('hidden', noTrades || state.activeTab !== 'top-holdings');
       if (empty && noTrades) document.getElementById('gs-accounts').innerHTML = Object.entries(ACCOUNT_TYPES).filter(([k]) => k !== 'other').map(([k, t]) => `<button type="button" data-type="${k}" aria-pressed="${state.accounts.some(a => a.type === k)}" class="fx-chip !text-xs !px-3 !py-2">${t.label}</button>`).join('');
       if (empty && !noTrades) document.getElementById('empty-account-title').textContent = `Nothing in ${accountById(state.accountView).name} yet`;
       return empty;
@@ -6360,8 +6293,11 @@
       const snapshots = QUARTER_LABELS.map((_, i) => i === 8 ? live : weightsOn(QUARTER_END_DATES[i], true));
       const prev = snapshots[7] || {};
       document.getElementById('ov-sectors-quarter').textContent = `${QUARTER_LABELS[8]} · today`;
-      document.getElementById('ov-sectors').innerHTML = Object.entries(live).sort((a, b) => b[1] - a[1])
-        .map(([k, w]) => allocationRowHtml(k, w, w - (prev[k] || 0), sectorColor(k))).join('');
+      const ranked = Object.entries(live).sort((a, b) => b[1] - a[1]);
+      document.getElementById('ov-sectors').innerHTML = ranked.map(([k, w]) => allocationRowHtml(k, w, w - (prev[k] || 0), sectorColor(k))).join('');
+      document.getElementById('ov-sector-teaser').textContent = ranked.length ? `· ${ranked.slice(0, 3).map(([k, w]) => `${k} ${w.toFixed(0)}%`).join(' · ')}` : '';
+      // The quarterly chart is drawn when the section is open (a closed one has no width).
+      if (!document.getElementById('ov-sector-details').open) return;
 
       // Start the history at the first quarter that held anything.
       const first = Math.max(0, snapshots.findIndex(sn => Object.keys(sn).length));
@@ -7370,20 +7306,34 @@
         })
         .on('mouseleave', () => tip.style('opacity', 0));
 
-      document.getElementById('div-payments-list').innerHTML = filtered.map((p, idx) => `
-        <div class="py-3 flex items-start justify-between gap-3 text-xs">
-          <div>
-            <button type="button" onclick="window.openStockModal('${escapeHtml(p.ticker)}')" class="font-bold text-slate-900 dark:text-white hover:text-emerald-500">${escapeHtml(p.ticker)}</button>
-            <div class="text-[11px] text-slate-400 mt-0.5">Ex-dividend date ${p.exDate}${p.estimated ? ' &middot; estimated' : ''}</div>
-            <div class="text-[11px] text-slate-500 dark:text-slate-400 font-mono">$${p.rate.toFixed(4)} per share</div>
-            <button type="button" onclick="window.toggleDivDetail(${idx})" class="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 mt-1 hover:underline">&#9656; Details &amp; source</button>
-            <div id="div-detail-${idx}" class="hidden mt-1.5 text-[11px] text-slate-400 font-mono">
-              ${fmtNum(p.shares)} eligible shares &times; $${p.rate.toFixed(4)} = ${fmtUSD(p.amount)}
-            </div>
-          </div>
-          <div class="font-mono font-bold text-sm text-emerald-600 dark:text-emerald-400">${fmtUSD(p.amount)}</div>
-        </div>
-      `).join('') || `<div class="py-6 text-center text-xs text-slate-400">No dividends in this period.</div>`;
+      // Compact ledger: one collapsible group per month, newest first; the latest month starts open.
+      const groups = new Map();
+      filtered.forEach((p, idx) => {
+        const k = String(p.exDate || '').slice(0, 7);
+        if (!groups.has(k)) groups.set(k, []);
+        groups.get(k).push({ ...p, idx });
+      });
+      const monthLabel = (k) => { const d = new Date(`${k}-01T00:00:00`); return isNaN(d) ? k : d.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }); };
+      const keys = [...groups.keys()].sort().reverse();
+      document.getElementById('div-payments-list').innerHTML = keys.map((k, gi) => {
+        const rows = groups.get(k);
+        const sum = rows.reduce((s, r) => s + r.amount, 0);
+        return `<details class="group py-1"${gi === 0 ? ' open' : ''}>
+          <summary class="list-none cursor-pointer flex items-center justify-between gap-3 py-2 text-xs">
+            <span class="flex items-center gap-2 font-semibold text-slate-800 dark:text-slate-100"><svg class="w-3 h-3 fx-muted transition-transform group-open:rotate-90" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>${escapeHtml(monthLabel(k))} <span class="font-normal fx-muted">${rows.length} payment${rows.length === 1 ? '' : 's'}</span></span>
+            <span class="font-mono font-bold text-emerald-600 dark:text-emerald-400">${fmtUSD(sum)}</span>
+          </summary>
+          <table class="w-full text-xs mb-2"><tbody>
+            ${rows.map(p => `<tr class="border-t border-slate-100 dark:border-slate-800/80 align-top">
+              <td class="py-2 pl-5 pr-2"><button type="button" onclick="window.openStockModal('${escapeHtml(p.ticker)}')" class="font-bold text-slate-900 dark:text-white hover:text-emerald-500">${escapeHtml(p.ticker)}</button></td>
+              <td class="py-2 pr-2 fx-muted text-[11px]">Ex-div <span class="font-mono">${p.exDate}</span>${p.estimated ? ' · estimated' : ''}
+                <button type="button" onclick="window.toggleDivDetail(${p.idx})" class="ml-1 font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">How?</button>
+                <div id="div-detail-${p.idx}" class="hidden mt-1 font-mono">${fmtNum(p.shares)} shares &times; $${p.rate.toFixed(4)} = ${fmtUSD(p.amount)}</div></td>
+              <td class="py-2 text-right font-mono font-semibold text-slate-800 dark:text-slate-100 whitespace-nowrap">${fmtUSD(p.amount)}</td>
+            </tr>`).join('')}
+          </tbody></table>
+        </details>`;
+      }).join('') || `<div class="py-6 text-center text-xs text-slate-400">No dividends in this period.</div>`;
     }
 
     // --- TAB 6: PASSIVE INCOME + 12M CALENDAR ---
@@ -7579,7 +7529,55 @@
       });
     }
 
+    // First visit: a short questionnaire fills the sections, then the full layout appears.
+    const nwIntro = { manual: false, running: false };
+    const nwIsEmpty = (nw) => NW_SECTIONS.every(sec => !nw[sec.key].length) && !Object.keys(nw.history).length;
+    function drawNetWorthIntro() {
+      const host = document.getElementById('nw-intro');
+      host.classList.remove('hidden');
+      document.getElementById('nw-main').classList.add('hidden');
+      if (nwIntro.running) return;
+      nwIntro.running = true;
+      const folio = folioPortfolioValue();
+      const close = (apply, a) => {
+        const nw = netWorthState();
+        if (apply) {
+          const add = (key, row) => { nw[key].push({ id: nwId(), ...row }); };
+          // Re-answering replaces what the questions wrote; rows typed by hand stay.
+          NW_SECTIONS.forEach(sec => { nw[sec.key] = nw[sec.key].filter(r => !r.fromIntro); });
+          if (a.cash > 0) add('cash', { name: 'Cash & savings', amount: a.cash, fromIntro: true });
+          if (a.invest > 0) add('investments', { name: 'Outside Folio', amount: a.invest, fromIntro: true });
+          if (a.home === 'yes' && (a.homeValue > 0 || a.mortgage > 0)) add('realEstate', { name: 'Home', value: a.homeValue || 0, mortgage: a.mortgage || 0, fromIntro: true });
+          if (a.other > 0) add('other', { name: 'Other assets', amount: a.other, fromIntro: true });
+          if (a.debts > 0) add('debts', { name: 'Other debts', amount: a.debts, fromIntro: true });
+          markLocalEdit();
+        }
+        state.settings = { ...state.settings, nwIntroDone: true };
+        StorageEngine.save();
+        Object.assign(nwIntro, { manual: false, running: false });
+        host.classList.add('hidden'); host.innerHTML = '';
+        document.getElementById('nw-main').classList.remove('hidden');
+        renderNetWorth();
+        if (apply) window.showToast('Here’s your net worth. Change any amount below; a snapshot is saved each month.');
+      };
+      window.stepFlow(host, {
+        intro: 'A few quick questions', skipLabel: 'Skip, show me the full page', doneLabel: 'See my net worth',
+        onSkip: () => close(false), onDone: (a) => close(true, a),
+        steps: [
+          { id: 'cash', type: 'money', q: 'How much do you have in cash and savings?', hint: 'Checking, savings, money market and CDs, all together. A round number is fine.' },
+          { id: 'invest', type: 'money', q: 'Anything invested outside Folio?',
+            hint: folio > 0 ? `Your Folio portfolio (${fmtUSD0(folio)}) is already counted. Add a 401(k) at work, crypto or an old account. Leave blank if none.` : 'A 401(k) at work, IRAs, crypto, an old brokerage account. Leave blank if none.' },
+          { id: 'home', type: 'choice', q: 'Do you own a home or other property?', opts: [['yes', 'Yes', 'A home, a rental or land'], ['no', 'No', 'Skip the property questions']] },
+          { id: 'homeValue', type: 'money', when: a => a.home === 'yes', q: 'About what would it sell for today?', hint: 'A recent estimate from a home-value site is fine. Add more properties later.' },
+          { id: 'mortgage', type: 'money', when: a => a.home === 'yes', q: 'How much is left on the mortgage?', hint: 'Leave blank if it’s paid off.' },
+          { id: 'other', type: 'money', q: 'Anything else worth a lot?', hint: 'Cars, a business, valuables. What they would sell for today. Leave blank if none.' },
+          { id: 'debts', type: 'money', q: 'Any other debts?', hint: 'Credit cards, car loans, student loans. Leave blank if none.' }
+        ]
+      });
+    }
     function renderNetWorth() {
+      const nw0 = netWorthState();
+      if (nwIntro.manual || (!state.settings.nwIntroDone && nwIsEmpty(nw0))) return drawNetWorthIntro();
       const nw = netWorthState();
       const t = netWorthTotals(nw);
       recordNetWorthSnapshot(t);
@@ -7764,6 +7762,7 @@
     }
 
     function bindNetWorth() {
+      document.getElementById('btn-nw-intro').addEventListener('click', () => { nwIntro.manual = true; nwIntro.running = false; renderNetWorth(); document.getElementById('panel-net-worth').scrollIntoView({ block: 'start', behavior: 'smooth' }); });
       setLocalSaveChips('idle');
       const sections = document.getElementById('nw-sections');
       sections.addEventListener('input', (e) => {
@@ -8716,6 +8715,84 @@
       el.value = Math.round(value);
     }
 
+    // One question at a time. Used by first visits (net worth, alerts) and setup flows.
+    // Step: { id, q, hint?, type: 'choice'|'multi'|'money'|'custom', when?(a), opts?, chips?, html?(a), read?(box, a) }
+    // choice opts: [[value, title, description]]; multi opts: [[value, label]]; money chips: [[value, label]].
+    window.stepFlow = function stepFlow(host, cfg) {
+      const f = { i: 0, a: cfg.answers || {} };
+      const qs = () => cfg.steps.filter(st => !st.when || st.when(f.a));
+      const txt = (v) => typeof v === 'function' ? v(f.a) : (v || '');
+      function draw() {
+        const list = qs();
+        f.i = Math.min(f.i, list.length - 1);
+        const st = list[f.i], n = list.length, i = f.i, val = f.a[st.id];
+        let body = '';
+        if (st.type === 'choice') {
+          body = `<div class="grid grid-cols-1 ${st.opts.length > 2 ? 'sm:grid-cols-2' : 'sm:grid-cols-2'} gap-3">${st.opts.map(([v, t, d]) => `<button type="button" data-sf-choice="${escapeHtml(v)}" aria-pressed="${val === v}"
+            class="text-left p-4 rounded-xl border transition-colors ${val === v ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-500/10' : 'border-slate-200 dark:border-slate-700 hover:border-emerald-500/60'}">
+            <div class="text-sm font-semibold text-slate-900 dark:text-white">${escapeHtml(t)}</div>${d ? `<div class="text-xs fx-muted mt-0.5">${escapeHtml(d)}</div>` : ''}</button>`).join('')}</div>`;
+        } else if (st.type === 'multi') {
+          const sel = new Set(val || []);
+          body = `<div class="flex flex-wrap gap-2" role="group">${st.opts.map(([v, t]) => `<button type="button" data-sf-multi="${escapeHtml(v)}" aria-pressed="${sel.has(v)}" class="fx-chip !text-sm !px-3.5 !py-2 ${sel.has(v) ? '!border-emerald-500 !bg-emerald-50 dark:!bg-emerald-500/10 !text-emerald-800 dark:!text-emerald-200' : ''}">${sel.has(v) ? '✓ ' : ''}${escapeHtml(t)}</button>`).join('')}</div>`;
+        } else if (st.type === 'money') {
+          body = `<div class="flex items-center gap-2 max-w-xs"><span class="text-lg fx-muted">$</span>
+            <input data-sf-input type="number" inputmode="decimal" min="0" step="any" value="${val ?? ''}" placeholder="0" aria-label="${escapeHtml(txt(st.q))}"
+              class="w-full px-4 py-3 rounded-xl text-lg font-mono bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40" /></div>
+            ${st.chips ? `<div class="flex flex-wrap gap-2">${txt(st.chips).map(([v, t]) => `<button type="button" data-sf-chip="${v}" class="fx-chip">${escapeHtml(t)}</button>`).join('')}</div>` : ''}`;
+        } else body = st.html(f.a);
+        const last = i === n - 1;
+        host.innerHTML = `<div class="${cfg.bare ? '' : 'fx-card p-6 sm:p-8 '}max-w-2xl mx-auto space-y-5">
+          <div class="space-y-2">
+            <div class="flex items-center justify-between gap-3 text-[11px] fx-muted"><span>${i === 0 && cfg.intro ? escapeHtml(cfg.intro) : `Question ${i + 1} of ${n}`}</span>${cfg.skipLabel ? `<button type="button" data-sf-skip class="hover:underline text-right">${escapeHtml(cfg.skipLabel)}</button>` : ''}</div>
+            <div class="h-1 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><div class="h-full bg-emerald-500 transition-all" style="width:${Math.round((i + 1) / n * 100)}%"></div></div>
+          </div>
+          <div><h3 class="text-lg font-bold text-slate-900 dark:text-white">${escapeHtml(txt(st.q))}</h3>${st.hint ? `<p class="text-xs fx-muted mt-1">${escapeHtml(txt(st.hint))}</p>` : ''}</div>
+          <div class="space-y-3 text-xs">${body}</div>
+          <p data-sf-error class="text-xs text-rose-600 dark:text-rose-400 min-h-[1rem]" role="alert"></p>
+          <div class="flex items-center justify-between gap-3">
+            ${i > 0 ? '<button type="button" data-sf-back class="fx-chip">Back</button>' : '<span></span>'}
+            ${st.type === 'choice' ? '' : `<button type="button" data-sf-next class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">${last ? escapeHtml(cfg.doneLabel || 'Done') : 'Continue'}</button>`}
+          </div>
+        </div>`;
+        host.querySelector('[data-sf-input]')?.focus({ preventScroll: true });
+      }
+      async function next() {
+        if (f.busy) return;
+        const list = qs(), st = list[f.i];
+        const err = (m) => { host.querySelector('[data-sf-error]').textContent = m; };
+        if (st.type === 'money') {
+          const raw = host.querySelector('[data-sf-input]').value.trim(), v = raw === '' ? 0 : Number(raw);
+          if (!Number.isFinite(v) || v < 0) return err('Enter an amount, or leave it blank for 0.');
+          f.a[st.id] = v;
+        } else if (st.type === 'multi' && st.min && !(f.a[st.id] || []).length) return err(st.minMsg || 'Pick at least one.');
+        else if (st.type === 'custom' && st.read) {
+          f.busy = true; host.querySelector('[data-sf-next]')?.setAttribute('disabled', '');
+          let bad = '';
+          try { bad = await st.read(host, f.a); } finally { f.busy = false; host.querySelector('[data-sf-next]')?.removeAttribute('disabled'); }
+          if (bad) return err(bad);
+        }
+        if (f.i >= qs().length - 1) return cfg.onDone(f.a);
+        f.i++;
+        draw();
+      }
+      host.onclick = (e) => {
+        const t = (sel) => e.target.closest(sel);
+        if (t('[data-sf-choice]')) { f.a[qs()[f.i].id] = t('[data-sf-choice]').dataset.sfChoice; next(); }
+        else if (t('[data-sf-multi]')) {
+          const id = qs()[f.i].id, v = t('[data-sf-multi]').dataset.sfMulti, cur = new Set(f.a[id] || []);
+          cur.has(v) ? cur.delete(v) : cur.add(v); f.a[id] = [...cur]; draw();
+        }
+        else if (t('[data-sf-chip]')) { host.querySelector('[data-sf-input]').value = t('[data-sf-chip]').dataset.sfChip; next(); }
+        else if (t('[data-sf-next]')) next();
+        else if (t('[data-sf-back]')) { f.i = Math.max(0, f.i - 1); draw(); }
+        else if (t('[data-sf-skip]')) cfg.onSkip?.(f.a);
+        else qs()[f.i]?.onClick?.(e, f.a, draw);
+      };
+      host.onkeydown = (e) => { if (e.key === 'Enter' && e.target.matches('[data-sf-input]')) { e.preventDefault(); next(); } };
+      draw();
+      return f;
+    };
+
     // First visit: a few plain questions, one at a time, before the full planner appears.
     const RET_QUESTIONS = [
       { id: 'status', type: 'choice', q: () => 'Have you retired yet?', hint: () => 'This shapes the questions that follow.',
@@ -8971,235 +9048,85 @@
     }
 
     // --- TAB 9B (ANVIL PORT): HEDGE FUND 13F COMPARISON & INSIDER WATCH ---
+    // Markets > Hedge funds: real 13F holdings for the funds the Arena job tracks.
+    const hf = { list: null, books: new Map(), loadingList: false };
+    function hfLoadList() {
+      if (hf.list || hf.loadingList || !supabaseClient) return;
+      hf.loadingList = true;
+      supabaseClient.rpc('arena_fund_list').then(({ data }) => {
+        hf.list = (data || []).sort((a, b) => a.name.localeCompare(b.name));
+        hf.loadingList = false;
+        if (state.activeTab === 'hedge-funds') renderHedgeFunds(computePortfolio());
+      }, () => { hf.list = []; hf.loadingList = false; });
+    }
+    function hfLoadBook(key) {
+      if (!key || hf.books.has(key) || !supabaseClient) return;
+      hf.books.set(key, null);
+      supabaseClient.rpc('fund_book', { p_key: key, p_lim: 40 }).then(({ data, error }) => {
+        hf.books.set(key, error ? { error: true, missing: /fund_book|function|schema cache/i.test(error.message || '') } : (data || { empty: true }));
+        if (state.activeTab === 'hedge-funds') renderHedgeFunds(computePortfolio());
+      });
+    }
+    backers.listeners.add(() => { if (state.activeTab === 'hedge-funds') renderHedgeFunds(computePortfolio()); });
     function renderHedgeFunds(pData) {
-      const selEl = document.getElementById('hf-select');
-      if (selEl && selEl.options.length !== HEDGE_FUNDS_DATA.length) {
-        selEl.innerHTML = HEDGE_FUNDS_DATA.map(f => `<option value="${f.id}">${f.name} (${f.manager.split(' ')[0]})</option>`).join('');
-      }
-      if (selEl) selEl.value = state.selectedHfId;
-
-      const fund = HEDGE_FUNDS_DATA.find(f => f.id === state.selectedHfId) || HEDGE_FUNDS_DATA[0];
-      const userTickers = new Set(pData.selectedOpen.map(h => h.ticker));
-      const user2YTwr = Number(((pData.totalReturnPct || 0) * 100).toFixed(2));
-      const perfPts = computeDynamicPerformanceSeries().pts;
-      const idxOn = (date, k) => { const p = perfPts.filter(d => d.date.toISOString().slice(0, 10) <= date).pop(); return p ? p[k] : 100; };
-      const userQ3 = perfPts.length ? Number(((perfPts[perfPts.length - 1].portIdx / idxOn(QUARTER_END_DATES[7], 'portIdx') - 1) * 100).toFixed(2)) : 0;
-
-      // Leaderboard combining Your Portfolio + 6 Funds
-      const board = [
-        { id: '__user__', name: document.getElementById('input-portfolio-name').value || DEFAULT_NAME, manager: `Your Folio (${state.settings.accountingMethod})`, q3Return: userQ3, twr2Y: user2YTwr, isUser: true },
-        ...HEDGE_FUNDS_DATA.map(f => ({ id: f.id, name: f.name, manager: f.manager, q3Return: f.q3Return, twr2Y: f.twr2Y, isUser: false }))
-      ].sort((a, b) => b.twr2Y - a.twr2Y);
-
-      const userRank = board.findIndex(r => r.isUser) + 1;
-      const overlap = fund.holdings.filter(h => userTickers.has(h.ticker));
-      const spread = user2YTwr - fund.twr2Y;
-
-      document.getElementById('hf-rank-kpi').textContent = `#${userRank} of ${board.length}`;
-      document.getElementById('hf-alpha-spread').textContent = `${spread >= 0 ? '+' : ''}${spread.toFixed(2)} pp`;
-      document.getElementById('hf-alpha-spread').className = `text-xl font-bold font-mono mt-1 ${spread >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}`;
-      document.getElementById('hf-alpha-sub').textContent = `vs. ${fund.name}`;
-      document.getElementById('hf-overlap-kpi').textContent = `${overlap.length} shared`;
-      document.getElementById('hf-overlap-sub').textContent = overlap.length ? `Matches: ${overlap.map(o => o.ticker).join(', ')}` : 'Zero direct ticker overlap';
-      document.getElementById('hf-fund-aum').textContent = fund.aum;
-      document.getElementById('hf-fund-conc').textContent = `Top 10 conc: ${fund.top10Conc}`;
-      document.getElementById('hf-chart-legend').textContent = fund.name;
-      document.getElementById('hf-selected-title').textContent = fund.name;
-      document.getElementById('hf-selected-meta').textContent = `${fund.manager} · ${fund.style} · Reported stock holdings ${fund.aum}`;
-
-      // Render Leaderboard Table
-      document.getElementById('hf-leaderboard-body').innerHTML = board.map((row, idx) => {
-        const isSel = row.id === fund.id;
-        const rowCls = row.isUser
-          ? 'bg-emerald-500/10 dark:bg-emerald-500/15 font-semibold'
-          : (isSel ? 'bg-sky-500/10 dark:bg-sky-500/15 cursor-pointer' : 'hover:bg-slate-50 dark:hover:bg-slate-800/40 cursor-pointer');
-        const clickAttr = row.isUser ? '' : `onclick="window.selectHedgeFund('${row.id}')"`;
-        return `
-          <tr ${clickAttr} class="${rowCls} transition-colors">
-            <td class="py-2.5 px-3 font-mono font-bold ${idx === 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}">${idx + 1}</td>
-            <td class="py-2.5 px-3">
-              <div class="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                <span class="truncate max-w-[140px]">${escapeHtml(row.name)}</span>
-                ${row.isUser ? '<span class="px-1.5 py-0.2 rounded text-[9px] bg-emerald-500/20 text-emerald-700 dark:text-emerald-300">YOU</span>' : ''}
-              </div>
-              <div class="text-[10px] text-slate-400 truncate max-w-[165px]">${escapeHtml(row.manager)}</div>
-            </td>
-            <td class="py-2.5 px-3 text-right font-mono ${row.q3Return >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}">${row.q3Return >= 0 ? '+' : ''}${row.q3Return.toFixed(2)}%</td>
-            <td class="py-2.5 px-3 text-right font-mono font-bold text-slate-900 dark:text-white">${row.twr2Y >= 0 ? '+' : ''}${row.twr2Y.toFixed(1)}%</td>
-          </tr>
-        `;
-      }).join('');
-
-      // Render Head-to-Head D3 Chart (Quarterly points Q4 '24 -> Q4 '26 scaled dynamically to live portfolio return)
-      const userCurve = QUARTER_END_DATES.map(d => Number((idxOn(d, 'portIdx') - 100).toFixed(2)));
-      const spCurve = QUARTER_END_DATES.map(d => Number((idxOn(d, 'spIdx') - 100).toFixed(2)));
-      const chartData = QUARTER_LABELS.map((q, i) => ({
-        q,
-        idx: i,
-        user: userCurve[i],
-        fund: fund.curve[i],
-        sp: spCurve[i]
+      hfLoadList();
+      const mine = pData.selectedOpen.map(h => h.ticker.toUpperCase());
+      loadBackers(mine);
+      // Funds ranked by how many of your stocks are among their largest positions.
+      const overlap = new Map();
+      mine.forEach(t => (backerOf(t)?.funds || []).forEach(f => {
+        const x = overlap.get(f.key) || { key: f.key, name: f.name, manager: f.manager, style: f.style, stocks: [] };
+        x.stocks.push({ t, w: f.w, new: f.new, chg: f.chg });
+        overlap.set(f.key, x);
       }));
+      const ranked = [...overlap.values()].sort((a, b) => b.stocks.length - a.stocks.length || b.stocks.reduce((s, x) => s + x.w, 0) - a.stocks.reduce((s, x) => s + x.w, 0));
+      const list = hf.list || [];
+      if (!list.some(f => f.key === state.selectedHfId)) state.selectedHfId = ranked[0]?.key || list.find(f => /berkshire/i.test(f.name))?.key || list[0]?.key || '';
+      const sel = document.getElementById('hf-select');
+      const opts = list.map(f => `<option value="${escapeHtml(f.key)}">${escapeHtml(f.name)}${f.manager ? ` (${escapeHtml(f.manager.split(' (')[0])})` : ''}</option>`).join('');
+      if (sel.dataset.opts !== String(list.length)) { sel.innerHTML = opts || '<option value="">Loading funds…</option>'; sel.dataset.opts = String(list.length); }
+      sel.value = state.selectedHfId;
 
-      const container = document.getElementById('chart-hf-compare');
-      container.innerHTML = '';
-      const w = container.clientWidth || 640, h = 290, m = { top: 16, right: 18, bottom: 28, left: 46 };
-      const iw = w - m.left - m.right, ih = h - m.top - m.bottom;
-      const isDark = document.documentElement.classList.contains('dark');
-      const gridColor = isDark ? '#1e293b' : '#e2e8f0';
-      const textColor = isDark ? '#94a3b8' : '#64748b';
+      const ov = document.getElementById('hf-overlap');
+      const head = '<h3 class="text-sm font-semibold text-slate-900 dark:text-white">Funds that own your stocks</h3>';
+      if (backers.missing) ov.innerHTML = `${head}<p class="fx-muted mt-1">This needs the latest database update.</p>`;
+      else if (!mine.length) ov.innerHTML = `${head}<p class="fx-muted mt-1">Add holdings in Portfolio to see which funds own the same stocks.</p>`;
+      else if (!backers.data) ov.innerHTML = `${head}<p class="fx-muted mt-1">Checking ${mine.length} stocks…</p>`;
+      else if (!ranked.length) ov.innerHTML = `${head}<p class="fx-muted mt-1">None of your stocks are among the largest positions of the funds Folio tracks. These funds mostly hold individual companies, not index funds.</p>`;
+      else ov.innerHTML = `${head}<p class="fx-muted mt-0.5 mb-3">Ranked by how many of your stocks each fund holds among its largest positions. Choose one to see everything it owns.</p>
+        <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">${ranked.slice(0, 9).map(f => `<button type="button" data-hf-pick="${escapeHtml(f.key)}" class="text-left p-3 rounded-xl border transition-colors ${f.key === state.selectedHfId ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-500/10' : 'border-slate-200 dark:border-slate-700 hover:border-emerald-500/60'}">
+          <div class="flex items-baseline justify-between gap-2"><span class="font-semibold text-slate-900 dark:text-white truncate">${escapeHtml(f.name)}</span><span class="fx-muted shrink-0">${f.stocks.length} of yours</span></div>
+          <div class="fx-muted truncate">${escapeHtml(f.manager || '')}</div>
+          <div class="mt-1.5 flex flex-wrap gap-1">${f.stocks.slice(0, 6).map(x => `<span class="px-1.5 py-px rounded-md font-mono text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200" title="${x.w}% of the fund${x.new ? ', new this quarter' : x.chg ? `, ${x.chg > 0 ? '+' : ''}${x.chg} points since last quarter` : ''}">${escapeHtml(x.t)}${x.new ? ' ★' : x.chg > 0 ? ' ▲' : x.chg < 0 ? ' ▼' : ''}</span>`).join('')}</div>
+        </button>`).join('')}</div>`;
 
-      const x = d3.scalePoint().domain(QUARTER_LABELS).range([0, iw]).padding(0.15);
-      const xLinear = d3.scaleLinear().domain([0, QUARTER_LABELS.length - 1]).range([x(QUARTER_LABELS[0]), x(QUARTER_LABELS[QUARTER_LABELS.length - 1])]);
-      const yMin = Math.min(-10, d3.min(chartData, d => Math.min(d.user, d.fund, d.sp)) - 5);
-      const yMax = Math.max(35, d3.max(chartData, d => Math.max(d.user, d.fund, d.sp)) + 8);
-      const y = d3.scaleLinear().domain([yMin, yMax]).range([ih, 0]);
-
-      const svg = d3.select(container).append('svg').attr('width', w).attr('height', h);
-      const g = svg.append('g').attr('transform', `translate(${m.left},${m.top})`);
-
-      g.append('g').call(d3.axisLeft(y).ticks(5).tickSize(-iw).tickFormat(''))
-        .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').attr('stroke', gridColor));
-      g.append('g').call(d3.axisLeft(y).ticks(5).tickFormat(d => d + '%'))
-        .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').remove())
-        .call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '10px').attr('font-family', 'JetBrains Mono, monospace'));
-      g.append('g').attr('transform', `translate(0,${ih})`).call(d3.axisBottom(x))
-        .call(s => s.select('.domain').attr('stroke', gridColor)).call(s => s.selectAll('line').remove())
-        .call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '10px'));
-
-      g.append('line').attr('x1', 0).attr('x2', iw).attr('y1', y(0)).attr('y2', y(0))
-        .attr('stroke', isDark ? '#475569' : '#94a3b8').attr('stroke-width', 1);
-
-      const mkLine = (key) => d3.line().x(d => x(d.q)).y(d => y(d[key])).curve(d3.curveMonotoneX);
-      g.append('path').datum(chartData).attr('fill', 'none').attr('stroke', '#64748b').attr('stroke-width', 1.4).attr('stroke-dasharray', '4,3').attr('d', mkLine('sp'));
-      g.append('path').datum(chartData).attr('fill', 'none').attr('stroke', '#38bdf8').attr('stroke-width', 2.2).attr('d', mkLine('fund'));
-      g.append('path').datum(chartData).attr('fill', 'none').attr('stroke', isDark ? '#34d399' : '#1e7e4f').attr('stroke-width', 2.6).attr('d', mkLine('user'));
-
-      // Endpoint dots
-      const lastPt = chartData[chartData.length - 1];
-      [{ k: 'user', c: '#34d399' }, { k: 'fund', c: '#38bdf8' }, { k: 'sp', c: '#64748b' }].forEach(s => {
-        g.append('circle').attr('cx', x(lastPt.q)).attr('cy', y(lastPt[s.k])).attr('r', 4).attr('fill', s.c).attr('stroke', isDark ? '#0f1621' : '#ffffff').attr('stroke-width', 1.4);
-      });
-
-      attachD3Crosshair({
-        container, g, width: iw, height: ih, xScale: xLinear, data: chartData, getX: d => d.idx,
-        renderTipHtml: (pt) =>
-          `<div class="text-slate-400 font-mono mb-0.5">${pt.q}</div>` +
-          `<div class="font-mono text-emerald-400 font-bold">Your Folio: ${pt.user >= 0 ? '+' : ''}${pt.user.toFixed(1)}%</div>` +
-          `<div class="font-mono text-sky-400">${escapeHtml(fund.name.split(' ')[0])}: ${pt.fund >= 0 ? '+' : ''}${pt.fund.toFixed(1)}%</div>` +
-          `<div class="font-mono text-slate-300">S&P 500: +${pt.sp.toFixed(1)}%</div>`
-      });
-
-      // Sub-view buttons active state
-      const onCls = 'px-3 py-1.5 rounded-lg font-semibold bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm transition-all';
-      const offCls = 'px-3 py-1.5 rounded-lg font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all';
-      document.getElementById('btn-hf-sub-holdings').className = state.hfSubView === 'holdings' ? onCls : offCls;
-      document.getElementById('btn-hf-sub-trades').className = state.hfSubView === 'trades' ? onCls : offCls;
-      document.getElementById('btn-hf-sub-insiders').className = state.hfSubView === 'insiders' ? onCls : offCls;
-
-      // Render Sub-View Content
-      const subEl = document.getElementById('hf-sub-content');
-      if (state.hfSubView === 'holdings') {
-        subEl.innerHTML = `
-          <div class="overflow-x-auto border border-slate-200/80 dark:border-slate-800 rounded-xl">
-            <table class="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr class="bg-slate-50/90 dark:bg-folio-darkSurface border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                  <th class="py-2.5 px-4">Security</th>
-                  <th class="py-2.5 px-4">Sector</th>
-                  <th class="py-2.5 px-4">Fund Weight</th>
-                  <th class="py-2.5 px-4">Reported Value</th>
-                  <th class="py-2.5 px-4">Latest Quarter Activity</th>
-                  <th class="py-2.5 px-4">Your Portfolio</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-slate-100 dark:divide-slate-800/80">
-                ${fund.holdings.map(h => {
-                  const userH = pData.selectedOpen.find(u => u.ticker === h.ticker);
-                  const actCls = h.activity.includes('NEW') || h.activity.includes('ADDED')
-                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                    : (h.activity.includes('TRIMMED') ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300' : 'bg-slate-500/10 text-slate-500 dark:text-slate-400');
-                  return `
-                    <tr onclick="window.openStockModal('${escapeHtml(h.ticker)}')" class="cursor-pointer hover:bg-slate-50/70 dark:hover:bg-slate-800/35 ${userH ? 'bg-emerald-500/5' : ''}">
-                      <td class="py-3 px-4">
-                        <div class="font-bold text-slate-900 dark:text-white hover:text-emerald-500">${escapeHtml(h.ticker)}</div>
-                        <div class="text-[11px] text-slate-400">${escapeHtml(h.name)}</div>
-                      </td>
-                      <td class="py-3 px-4 text-slate-500 dark:text-slate-400">${escapeHtml(h.sector)}</td>
-                      <td class="py-3 px-4 font-mono font-semibold text-slate-900 dark:text-white">${h.weight.toFixed(1)}%</td>
-                      <td class="py-3 px-4 font-mono">${escapeHtml(h.value)}</td>
-                      <td class="py-3 px-4"><span class="px-2 py-0.5 rounded text-[10px] font-bold ${actCls}">${escapeHtml(h.activity)}</span></td>
-                      <td class="py-3 px-4 font-mono">
-                        ${userH
-                          ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/25">SHARED &middot; ${userH.weight.toFixed(1)}%</span>`
-                          : '<span class="text-slate-400">&mdash;</span>'}
-                      </td>
-                    </tr>
-                  `;
-                }).join('')}
-              </tbody>
-            </table>
-          </div>`;
-      } else if (state.hfSubView === 'trades') {
-        subEl.innerHTML = `
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-            ${fund.trades.map(t => {
-              const isPos = t.action === 'New' || t.action === 'Added';
-              const badgeCls = isPos ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400' : 'bg-rose-500/15 text-rose-600 dark:text-rose-400';
-              return `
-                <div onclick="window.openStockModal('${escapeHtml(t.ticker)}')" class="cursor-pointer hover:border-emerald-500/40 p-3.5 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200/80 dark:border-slate-800 space-y-1.5 transition-colors">
-                  <div class="flex items-center justify-between gap-2">
-                    <div class="flex items-center gap-2">
-                      <span class="font-bold text-sm text-slate-900 dark:text-white hover:text-emerald-500">${escapeHtml(t.ticker)}</span>
-                      <span class="px-2 py-0.5 rounded text-[10px] font-bold ${badgeCls}">${escapeHtml(t.action)}</span>
-                    </div>
-                    <span class="font-mono text-[11px] text-slate-400">${escapeHtml(t.date)}</span>
-                  </div>
-                  <div class="font-mono font-semibold text-slate-800 dark:text-slate-200">${escapeHtml(t.delta)}</div>
-                  <div class="text-[11px] text-slate-500 dark:text-slate-400">${escapeHtml(t.note)}</div>
-                </div>
-              `;
-            }).join('')}
-          </div>`;
-      } else {
-        const relevant = INSIDER_FILINGS_DATA.filter(f => userTickers.has(f.ticker));
-        const list = relevant.length ? relevant : INSIDER_FILINGS_DATA;
-        subEl.innerHTML = `
-          <div class="space-y-2.5">
-            <div class="text-[11px] text-slate-400">Showing recent SEC Form 4 insider filings matching your open Folio holdings.</div>
-            <div class="overflow-x-auto border border-slate-200/80 dark:border-slate-800 rounded-xl">
-              <table class="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr class="bg-slate-50/90 dark:bg-folio-darkSurface border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                    <th class="py-2.5 px-4">Filing Date</th>
-                    <th class="py-2.5 px-4">Ticker</th>
-                    <th class="py-2.5 px-4">Insider &amp; Role</th>
-                    <th class="py-2.5 px-4">Transaction</th>
-                    <th class="py-2.5 px-4">Shares &amp; Price</th>
-                    <th class="py-2.5 px-4">Total Value</th>
-                    <th class="py-2.5 px-4">Signal</th>
-                  </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100 dark:divide-slate-800/80">
-                  ${list.map(f => {
-                    const isBuy = f.type.includes('Buy');
-                    return `
-                      <tr onclick="window.openStockModal('${escapeHtml(f.ticker)}')" class="cursor-pointer hover:bg-slate-50/70 dark:hover:bg-slate-800/35">
-                        <td class="py-3 px-4 font-mono text-slate-400">${escapeHtml(f.date)}</td>
-                        <td class="py-3 px-4 font-bold text-slate-900 dark:text-white hover:text-emerald-500">${escapeHtml(f.ticker)}</td>
-                        <td class="py-3 px-4 text-slate-700 dark:text-slate-200">${escapeHtml(f.insider)}</td>
-                        <td class="py-3 px-4 font-semibold ${isBuy ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}">${escapeHtml(f.type)}</td>
-                        <td class="py-3 px-4 font-mono">${fmtNum(f.shares)} @ ${fmtPx(f.price)}</td>
-                        <td class="py-3 px-4 font-mono font-semibold text-slate-900 dark:text-white">${fmtUSD(f.value)}</td>
-                        <td class="py-3 px-4"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${isBuy ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400' : 'bg-slate-500/15 text-slate-500 dark:text-slate-300'}">${escapeHtml(f.signal)}</span></td>
-                      </tr>
-                    `;
-                  }).join('')}
-                </tbody>
-              </table>
-            </div>
-          </div>`;
-      }
+      const bookEl = document.getElementById('hf-book');
+      const key = state.selectedHfId;
+      hfLoadBook(key);
+      const book = hf.books.get(key);
+      const fund = list.find(f => f.key === key);
+      if (!key) { bookEl.innerHTML = '<p class="fx-muted">No funds yet. They appear after the nightly Arena job runs.</p>'; return; }
+      if (!book) { bookEl.innerHTML = `<p class="fx-muted">Loading ${escapeHtml(fund?.name || 'fund')}…</p>`; return; }
+      if (book.error || book.empty) { bookEl.innerHTML = `<p class="fx-muted">${book.missing ? 'This needs the latest database update.' : book.empty ? 'No holdings saved for this fund yet. They fill in after the next nightly run.' : 'Couldn\'t load this fund. Try again.'}</p>`; return; }
+      const mineSet = new Set(mine);
+      const q = (d) => d ? new Date(`${d}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '—';
+      const watching = window.folioCI?.isFollowing?.(key);
+      bookEl.innerHTML = `<div class="flex flex-wrap items-start justify-between gap-3 mb-3">
+          <div><h3 class="text-base font-bold text-slate-900 dark:text-white">${escapeHtml(book.name || fund?.name || '')}</h3>
+            <p class="fx-muted mt-0.5">${escapeHtml(book.manager || '')}${book.manager ? ' · ' : ''}Quarter ended ${q(book.quarter)}, filed ${q(book.filed)}${book.positions ? ` · ${fmtCount(book.positions)} positions in all` : ''}</p></div>
+          <button type="button" data-hf-follow="${escapeHtml(key)}" data-hf-name="${escapeHtml(book.name || '')}" class="fx-chip">${watching ? 'Following' : 'Follow for alerts'}</button>
+        </div>
+        <div class="overflow-x-auto"><table class="w-full text-left"><thead class="text-[10px] uppercase tracking-wider fx-muted"><tr><th class="py-2 pr-3">Stock</th><th class="py-2 px-3 text-right">Share of fund</th><th class="py-2 pl-3">Since last quarter</th></tr></thead>
+        <tbody class="divide-y divide-slate-100 dark:divide-slate-800">${book.holdings.map(h => {
+          const chg = h.chg == null ? (book.has_prev ? '<span class="font-semibold text-emerald-700 dark:text-emerald-400">New</span>' : '<span class="fx-muted">—</span>')
+            : Math.abs(h.chg) < 0.05 ? '<span class="fx-muted">About the same</span>' : `<span class="font-mono ${h.chg > 0 ? 'fx-up' : 'fx-down'}">${h.chg > 0 ? '+' : '−'}${Math.abs(h.chg).toFixed(1)} pts</span>`;
+          const own = h.ticker && mineSet.has(h.ticker) ? ' <span class="ml-1 px-1.5 py-px rounded-md text-[9px] font-bold uppercase bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">You own</span>' : '';
+          return `<tr><td class="py-2 pr-3">${h.ticker ? `<button type="button" data-sym="${escapeHtml(h.ticker)}" class="font-mono font-bold text-slate-900 dark:text-white hover:opacity-80">${escapeHtml(h.ticker)}</button>` : ''}${own}<div class="fx-muted truncate max-w-[18rem]">${escapeHtml(h.name || '')}</div></td>
+            <td class="py-2 px-3 text-right"><div class="font-mono font-semibold text-slate-900 dark:text-white">${Number(h.w).toFixed(1)}%</div><div class="ml-auto w-20 h-1 rounded-full bg-slate-100 dark:bg-slate-800 mt-1 overflow-hidden"><div class="h-full bg-sky-500" style="width:${Math.min(100, h.w * 3)}%"></div></div></td>
+            <td class="py-2 pl-3">${chg}</td></tr>`;
+        }).join('')}</tbody></table></div>
+        ${book.sold?.length ? `<p class="fx-muted mt-3"><span class="font-semibold text-slate-700 dark:text-slate-200">Sold or no longer among its largest:</span> ${book.sold.slice(0, 12).map(x => escapeHtml(x.ticker)).join(', ')}${book.sold.length > 12 ? '…' : ''}</p>` : ''}
+        <p class="fx-muted mt-3">"Share of fund" is each stock's value as a share of everything in the filing. Changes compare with the fund's previous filing, so a price move alone can shift them.</p>`;
     }
 
     // --- TAB 9C (ANVIL PORT): DRIP COMPOUNDING SIMULATOR ---
@@ -10359,34 +10286,27 @@
         ` : `<div class="p-3 rounded-xl bg-slate-50 dark:bg-folio-darkSurface text-slate-500 dark:text-slate-400">No open shares in your active portfolio. Click <strong>+ Buy</strong> above to log a position in ${escapeHtml(sym)}.</div>`}
       `;
 
-      // Institutional 13F / Insider Intel
-      const hfMatches = [];
-      HEDGE_FUNDS_DATA.forEach(f => {
-        const hit = f.holdings.find(h => h.ticker === sym);
-        if (hit) hfMatches.push({ fund: f.name, manager: f.manager, weight: hit.weight, activity: hit.activity });
-      });
-      const insiderMatches = INSIDER_FILINGS_DATA.filter(f => f.ticker === sym);
+      // Who else owns or trades this stock (public filings).
+      const intel = document.getElementById('stock-modal-intel');
       const swapPeer = harvestSwaps(sym).map(x => x[0]).join(' / ');
-      document.getElementById('stock-modal-intel').innerHTML = `
-        <div class="flex items-center justify-between">
-          <h3 class="font-bold text-slate-900 dark:text-white">Funds &amp; insiders <span class="font-normal text-amber-600 dark:text-amber-300">(sample data)</span></h3>
-          ${swapPeer ? `<span class="text-[10px] font-mono text-slate-400">TLH Peer Swap: <strong class="text-sky-400">${escapeHtml(swapPeer)}</strong></span>` : ''}
-        </div>
-        <div class="space-y-2 text-[11px]">
-          ${hfMatches.length ? hfMatches.map(m => `
-            <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200/70 dark:border-slate-800 flex items-center justify-between gap-2">
-              <div><div class="font-bold text-slate-900 dark:text-white">${escapeHtml(m.fund)}</div><div class="text-slate-400">${escapeHtml(m.manager)}</div></div>
-              <div class="text-right font-mono"><div class="font-bold text-emerald-500">${m.weight.toFixed(1)}% weight</div><div class="text-[10px] text-slate-400">${escapeHtml(m.activity)}</div></div>
-            </div>
-          `).join('') : `<div class="p-2.5 rounded-xl bg-slate-50 dark:bg-folio-darkSurface text-slate-400">No top-holding matches tracked among the 6 benchmark superinvestors.</div>`}
-          ${insiderMatches.map(f => `
-            <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200/70 dark:border-slate-800 flex items-center justify-between gap-2">
-              <div><div class="font-semibold text-slate-800 dark:text-slate-200">${escapeHtml(f.insider)}</div><div class="text-slate-400">${escapeHtml(f.date)} &middot; ${escapeHtml(f.type)}</div></div>
-              <div class="text-right font-mono"><div class="font-bold">${fmtUSD(f.value)}</div><div class="text-[10px] text-emerald-500">${escapeHtml(f.signal)}</div></div>
-            </div>
-          `).join('')}
-        </div>
-      `;
+      const intelHead = `<div class="flex items-center justify-between"><h3 class="font-bold text-slate-900 dark:text-white">Funds, Congress &amp; insiders</h3>${swapPeer ? `<span class="text-[10px] font-mono text-slate-400">Tax-loss swap idea: <strong class="text-sky-400">${escapeHtml(swapPeer)}</strong></span>` : ''}</div>`;
+      intel.innerHTML = `${intelHead}<p class="text-[11px] fx-muted">Checking filings…</p>`;
+      intel.dataset.sym = sym;
+      (supabaseClient ? supabaseClient.rpc('portfolio_backers', { p_tickers: [sym] }) : Promise.resolve({ error: true })).then(({ data, error }) => {
+        if (intel.dataset.sym !== sym) return;
+        const b = !error && data ? data[sym.toUpperCase()] : null;
+        if (!b) { intel.innerHTML = `${intelHead}<p class="text-[11px] fx-muted">${error ? 'Fund and Congress data isn\'t available right now.' : 'Nothing on file.'}</p>`; return; }
+        const row = (l, r) => `<div class="p-2.5 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200/70 dark:border-slate-800 flex items-center justify-between gap-2">${l}${r}</div>`;
+        const funds = (b.funds || []).slice(0, 6).map(f => row(`<div><div class="font-bold text-slate-900 dark:text-white">${escapeHtml(f.name)}</div><div class="text-slate-400">${escapeHtml(f.manager || '')}</div></div>`,
+          `<div class="text-right font-mono"><div class="font-bold text-sky-600 dark:text-sky-400">${Number(f.w).toFixed(1)}% of fund</div><div class="text-[10px] text-slate-400">${f.new ? 'New last quarter' : f.chg > 0 ? `+${f.chg} pts` : f.chg < 0 ? `${f.chg} pts` : ''}</div></div>`)).join('');
+        const c = b.congress, i = b.insiders;
+        intel.innerHTML = `${intelHead}<div class="space-y-2 text-[11px]">
+          ${funds || '<div class="p-2.5 rounded-xl bg-slate-50 dark:bg-folio-darkSurface text-slate-400">Not among the largest positions of the hedge funds Folio tracks.</div>'}
+          ${(b.funds || []).length > 6 ? `<div class="text-slate-400">and ${b.funds.length - 6} more funds</div>` : ''}
+          ${c ? row(`<div><div class="font-semibold text-slate-800 dark:text-slate-200">Congress, last 6 months</div><div class="text-slate-400 truncate max-w-[16rem]">${(c.members || []).slice(0, 4).map(m => escapeHtml(m.name)).join(', ')}</div></div>`, `<div class="text-right font-mono font-bold">${c.buys} buy${c.buys === 1 ? '' : 's'} · ${c.sells} sale${c.sells === 1 ? '' : 's'}</div>`) : ''}
+          ${i ? row('<div class="font-semibold text-slate-800 dark:text-slate-200">Company insiders, last 90 days</div>', `<div class="text-right font-mono font-bold">${i.buyers} buying · ${i.sellers} selling</div>`) : ''}
+        </div>`;
+      });
     }
 
     window.openStockModal = function openStockModal(ticker) {
@@ -10789,8 +10709,6 @@
       const tags = tagsStr.split(',').map(s => s.trim()).filter(Boolean).slice(0, 5);
       const top = [...pData.selectedOpen].sort((a, b) => b.weight - a.weight).slice(0, 5);
       const portName = document.getElementById('input-portfolio-name').value || DEFAULT_NAME;
-      const user2YTwr = pData.totalReturnPct * 100;
-      const better = HEDGE_FUNDS_DATA.filter(f => f.twr2Y > user2YTwr).length;
 
       document.getElementById('creator-preview-card').innerHTML = `
         <div class="flex items-center justify-between gap-2">
@@ -10798,7 +10716,6 @@
             <div class="font-bold text-sm text-white">${escapeHtml(state.profile.displayName || 'Your name')} <span class="text-slate-400 font-mono text-xs">${escapeHtml(state.profile.handle)}</span></div>
             <div class="text-[11px] text-emerald-400 font-semibold">${escapeHtml(portName)}</div>
           </div>
-          ${verified ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">#${better + 1} of 7 vs. sample funds</span>` : ''}
         </div>
         <p class="text-[11px] text-slate-300 leading-relaxed">${escapeHtml(bio)}</p>
         <div class="flex flex-wrap gap-1.5">${tags.map(t => `<span class="px-2 py-0.5 rounded-md bg-white/10 text-[10px] text-sky-300">${escapeHtml(t)}</span>`).join('')}</div>
@@ -11702,25 +11619,55 @@
         <div class="mt-2 grid gap-1.5">${g.spans.map(x => `<button type="button" data-hd-pick="${x.pick}" class="w-full text-left px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-emerald-500 flex items-center justify-between gap-3"><span><span class="font-semibold text-slate-900 dark:text-white">${x.from.slice(0, 7) === x.to.slice(0, 7) ? monthLabel(x.from) : `${monthLabel(x.from)} – ${monthLabel(x.to)}`}</span>${x.raw ? ' <span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 font-semibold">before split</span>' : ''}<span class="block fx-muted">${x.weeks} week${x.weeks === 1 ? '' : 's'} · traded ${fmtPx(x.low)}–${fmtPx(x.high)}</span></span><span class="font-mono fx-muted whitespace-nowrap">${dayLabel(x.pick)}</span></button>`).join('')}</div>
         <p class="mt-2 fx-muted">If you bought in several rounds, pick when you bought the most.</p>${splitNote}`);
     }
+    // Steps: 1 stock (+account), 2 shares, 3 date, 4 price. "Show all fields" switches to the classic form.
+    const hdStep = { on: true, i: 1 };
+    function hdShowStep(i) {
+      const f = document.getElementById('holding-form');
+      hdStep.on = state.settings.holdingSteps !== false;
+      hdStep.i = Math.min(4, Math.max(1, i));
+      f.classList.toggle('hd-steps', hdStep.on);
+      f.classList.toggle('hd-first', hdStep.i === 1);
+      f.classList.toggle('hd-last', hdStep.i === 4);
+      f.querySelectorAll('[data-hd-step]').forEach(el => el.classList.toggle('hd-on', Number(el.dataset.hdStep) === hdStep.i));
+      document.getElementById('hd-step-label').textContent = `Step ${hdStep.i} of 4`;
+      document.getElementById('hd-step-bar').style.width = `${hdStep.i * 25}%`;
+      hd('save').textContent = hdStep.on ? 'Save holding' : 'Save';
+      hd('err').classList.add('hidden');
+      if (hdStep.on) setTimeout(() => hd(['ticker', 'shares', 'date', 'price'][hdStep.i - 1]).focus(), 20);
+    }
+    function hdNext() {
+      const fail = (msg, at) => { hd('err').textContent = msg; hd('err').classList.remove('hidden'); hd(at).focus(); };
+      if (hdStep.i === 1) {
+        const t = hd('ticker').value.trim();
+        if (!t || /\s/.test(t)) return fail('Choose a stock or fund from the list, or type its symbol.', 'ticker');
+        if (!hdTicker || hdTicker !== t.toUpperCase()) pickHolding(t.toUpperCase().replace(/[^A-Z0-9.\-]/g, ''));
+      }
+      if (hdStep.i === 2 && !(parseFloat(hd('shares').value) > 0)) return fail('Enter how many shares you own.', 'shares');
+      if (hdStep.i === 3 && hd('date').value > TODAY_STR) return fail('The date bought can\'t be in the future.', 'date');
+      hdShowStep(hdStep.i + 1);
+    }
     window.openHoldingModal = function openHoldingModal(sym = '') {
       hdGuessSeq++;
       hd('guess').classList.add('hidden'); hd('guess').innerHTML = '';
       ['ticker', 'shares', 'price', 'date'].forEach(k => { hd(k).value = ''; });
       hdTicker = '';
+      hd('price-hint').textContent = 'Optional. Leave it blank and Folio uses the closing price on the day you bought, or today\'s price.';
       hd('picked').textContent = '';
       hd('err').classList.add('hidden');
       hd('date').max = TODAY_STR;
       hd('account').innerHTML = accountOptions(defaultAccountId());
+      document.getElementById('hd-account-wrap').classList.toggle('hidden', state.accounts.length < 2 && state.settings.holdingSteps !== false);
       document.getElementById('holding-modal').classList.remove('hidden');
       if (sym) pickHolding(sym);
-      setTimeout(() => hd(sym ? 'shares' : 'ticker').focus(), 30);
+      hdShowStep(sym ? 2 : 1);
+      if (state.settings.holdingSteps === false) setTimeout(() => hd(sym ? 'shares' : 'ticker').focus(), 30);
     };
     let hdBusy = false;
     async function submitHolding(again) {
       if (hdBusy) return;
       const ticker = hd('ticker').value.trim().toUpperCase().replace(/[^A-Z0-9.\-]/g, '');
       const shares = parseFloat(hd('shares').value), typed = parseFloat(hd('price').value), date = hd('date').value;
-      const fail = (msg, at) => { hd('err').textContent = msg; hd('err').classList.remove('hidden'); hd(at).focus(); };
+      const fail = (msg, at) => { if (hdStep.on) hdShowStep({ ticker: 1, shares: 2, date: 3, price: 4 }[at]); hd('err').textContent = msg; hd('err').classList.remove('hidden'); hd(at).focus(); };
       if (!ticker || /\s/.test(hd('ticker').value.trim())) return fail('Choose a stock or fund from the list, or type its symbol.', 'ticker');
       if (!(shares > 0)) return fail('Enter how many shares you own.', 'shares');
       if (hd('price').value && !(typed > 0)) return fail('Enter a price above zero, or leave it blank.', 'price');
@@ -11917,7 +11864,20 @@
         accountsChanged();
       });
 
-      bindStockAutocomplete({ inputEl: hd('ticker'), dropdownEl: hd('dropdown'), onSelect: (s) => { pickHolding(s); hd('shares').focus(); } });
+      bindStockAutocomplete({ inputEl: hd('ticker'), dropdownEl: hd('dropdown'), onSelect: (s) => {
+        pickHolding(s);
+        // With one account there's nothing else on step 1, so move straight on.
+        if (hdStep.on && hdStep.i === 1 && state.accounts.length < 2) hdShowStep(2); else hd('shares').focus();
+      } });
+      on('hd-next', 'click', hdNext);
+      on('hd-back', 'click', () => hdShowStep(hdStep.i - 1));
+      on('hd-nodate', 'click', () => { hd('date').value = ''; hdShowStep(4); hd('price-hint').textContent = 'Enter roughly what you paid, then tap the link below to estimate when you bought it.'; });
+      on('hd-classic', 'click', () => {
+        state.settings = { ...state.settings, holdingSteps: false };
+        StorageEngine.save();
+        document.getElementById('hd-account-wrap').classList.remove('hidden');
+        hdShowStep(1); hd('ticker').focus();
+      });
       hd('account').closest('form').addEventListener('input', () => hd('err').classList.add('hidden'));
       hd('ticker').addEventListener('input', () => { hdTicker = ''; hd('picked').textContent = ''; });
       on('hd-guess-btn', 'click', guessBuyDate);
@@ -11930,7 +11890,12 @@
         if (!n) { n = document.createElement('p'); n.dataset.hdNote = ''; n.className = 'mt-2 font-medium text-emerald-700 dark:text-emerald-400'; hd('guess').appendChild(n); }
         n.textContent = `Date set to ${dayLabel(b.dataset.hdPick)}, an estimate. You can change it any time in Transactions.`;
       });
-      on('holding-form', 'submit', (e) => { e.preventDefault(); submitHolding(e.submitter?.value === 'another'); });
+      on('holding-form', 'submit', (e) => {
+        e.preventDefault();
+        // Enter on an earlier step means "Continue", not "Save".
+        if (hdStep.on && hdStep.i < 4) return hdNext();
+        submitHolding(e.submitter?.value === 'another');
+      });
 
       on('btn-advanced', 'click', () => {
         state.settings.advanced = !state.settings.advanced;
@@ -11945,7 +11910,8 @@
       document.querySelectorAll('.tab-btn').forEach(b => {
         b.dataset.label = [...b.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent.trim()).join(' ').trim();
       });
-      document.getElementById('nav-groups').innerHTML = Object.keys(NAV_GROUPS).map(g => `<button type="button" class="nav-group-btn px-3 py-1.5 rounded-lg font-semibold fx-muted whitespace-nowrap" data-group="${escapeHtml(g)}">${escapeHtml(g)}</button>`).join('');
+      renderNavGroups();
+      on('gs-guided', 'click', () => { state.settings = { ...state.settings, setupSteps: true, setupDone: false }; StorageEngine.save(); updateAll(); });
       on('nav-groups', 'click', (e) => {
         const b = e.target.closest('[data-group]');
         if (b && b.getAttribute('aria-pressed') !== 'true') window.switchTab(NAV_GROUPS[b.dataset.group][0]);
@@ -12627,10 +12593,12 @@
       renderHedgeFunds(computePortfolio());
     };
 
-    window.setHfSubView = function setHfSubView(view) {
-      state.hfSubView = view;
-      renderHedgeFunds(computePortfolio());
-    };
+    document.addEventListener('click', (e) => {
+      const pick = e.target.closest('[data-hf-pick]')?.dataset.hfPick;
+      if (pick) return window.selectHedgeFund(pick);
+      const fol = e.target.closest('[data-hf-follow]');
+      if (fol) window.folioCI?.toggleFund(fol.dataset.hfFollow, fol.dataset.hfName).then(() => renderHedgeFunds(computePortfolio()));
+    });
 
     window.setRetroFilter = function setRetroFilter(filter) {
       state.retroFilter = filter;
@@ -12996,7 +12964,18 @@
       document.getElementById('btn-toggle-settings').addEventListener('click', () => {
         const d = document.getElementById('analysis-settings-drawer');
         const hidden = d.classList.toggle('hidden');
-        document.getElementById('settings-arrow').innerHTML = hidden ? '&#9656;' : '&#9662;';
+        document.getElementById('btn-toggle-settings').setAttribute('aria-expanded', String(!hidden));
+        document.getElementById('btn-toggle-settings').classList.toggle('!text-emerald-600', !hidden);
+      });
+      document.getElementById('setting-compact').checked = state.settings.compactHeader !== false;
+      document.getElementById('setting-compact').addEventListener('change', (e) => {
+        state.settings = { ...state.settings, compactHeader: e.target.checked };
+        StorageEngine.save();
+        applyCompactHeader();
+      });
+      document.getElementById('btn-title-switch').addEventListener('click', () => {
+        const d = document.getElementById('portfolio-ribbon'); d.open = !d.open;
+        if (d.open) document.getElementById('select-saved-portfolio').focus();
       });
       document.getElementById('setting-include-divs').addEventListener('change', (e) => {
         state.settings.includeDividends = e.target.checked;
@@ -13367,6 +13346,11 @@
       });
 
       bindNetWorth();
+      document.getElementById('ov-sector-details').addEventListener('toggle', (e) => { if (e.target.open) renderOverviewSectors(computePortfolio()); });
+      document.getElementById('panel-top-holdings').addEventListener('click', (e) => {
+        const sym = e.target.closest('[data-backer-sym]')?.dataset.backerSym;
+        if (sym) { e.stopPropagation(); window.switchTab('ci-watch'); window.folioCI?.openDetail(sym); }
+      });
 
       // Retirement Controls
       bindRetIntro();
@@ -14111,7 +14095,21 @@
       </article>`;
     }
 
-    const feedView = { uid: null, status: 'idle', posts: [], more: false, suggestions: null, unavailable: false };
+    const feedView = { uid: null, status: 'idle', posts: [], more: false, suggestions: null, unavailable: false, events: [], mode: 'all' };
+    // One trade by an insider or a member of Congress in a stock you own.
+    function stockEventHtml(e) {
+      const tk = `<button type="button" data-feed-stock="${escapeHtml(e.ticker)}" class="font-mono font-semibold text-slate-900 dark:text-white hover:text-emerald-600 dark:hover:text-emerald-400">${escapeHtml(e.ticker)}</button>`;
+      const buy = e.side === 'buy';
+      const who = e.src === 'congress' ? `${e.role === 'Senator' ? 'Sen.' : 'Rep.'} ${escapeHtml(e.who)}${e.party ? ` (${escapeHtml(e.party)})` : ''}` : `${escapeHtml(e.who)}${e.role ? `, ${escapeHtml(e.role)}` : ''}`;
+      const size = e.src === 'congress' ? (e.amount ? ` · ${escapeHtml(e.amount)}` : '') : (Number(e.value) > 0 ? ` · about $${Number(e.value) >= 1e6 ? `${(e.value / 1e6).toFixed(1)}M` : `${Math.max(1, Math.round(e.value / 1e3))}K`}` : '');
+      const when = e.trade_date ? ` · traded ${new Date(`${e.trade_date}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : '';
+      return `<article class="fx-card p-4 text-xs flex items-start gap-3">
+        <span class="w-9 h-9 rounded-full ${e.src === 'congress' ? 'bg-violet-500/15 text-violet-700 dark:text-violet-300' : 'bg-sky-500/15 text-sky-700 dark:text-sky-300'} font-bold flex items-center justify-center shrink-0 text-[10px] uppercase">${e.src === 'congress' ? 'Gov' : 'Ins'}</span>
+        <div class="min-w-0 flex-1 space-y-1">
+          <div class="fx-muted">${e.src === 'congress' ? 'Congress' : 'Company insider'} · in a stock you own · ${escapeHtml(timeAgo(e.at_))}</div>
+          <div class="text-slate-700 dark:text-slate-200"><span class="font-semibold">${who}</span> ${buy ? '<span class="font-semibold text-emerald-700 dark:text-emerald-400">bought</span>' : e.side === 'exchange' ? 'exchanged' : '<span class="font-semibold text-rose-600 dark:text-rose-400">sold</span>'} ${tk}<span class="fx-muted">${size}${when}</span></div>
+        </div></article>`;
+    }
     async function loadFeed(more = false) {
       const uid = accountPlan.user?.id || null;
       if (!uid || !supabaseClient) { Object.assign(feedView, { uid, status: 'idle' }); return renderFeed(); }
@@ -14119,10 +14117,16 @@
       else feedView.status = 'more';
       renderFeed();
       const before = more ? feedView.posts[feedView.posts.length - 1]?.id : null;
-      const [f, sug] = await Promise.all([
+      // Trades by insiders and members of Congress in the stocks you own, mixed in with posts.
+      const mine = [...new Set(computePortfolio(null, 'all').openHoldings.map(h => h.ticker.toUpperCase()))];
+      const ev = more || !mine.length ? Promise.resolve({ data: more ? feedView.events : [] })
+        : supabaseClient.rpc('stock_events', { p_tickers: mine, p_lim: 40 }).then(r => r, () => ({ data: [] }));
+      const [f, sug, evs] = await Promise.all([
         supabaseClient.rpc('my_feed', { before_id: before, lim: 30 }),
-        more ? Promise.resolve({ data: feedView.suggestions }) : supabaseClient.rpc('feed_suggestions', { lim: 6 }).then(r => r, () => ({ data: null }))
+        more ? Promise.resolve({ data: feedView.suggestions }) : supabaseClient.rpc('feed_suggestions', { lim: 6 }).then(r => r, () => ({ data: null })),
+        ev
       ]);
+      feedView.events = Array.isArray(evs.data) ? evs.data : [];
       if (feedView.uid !== uid) return;
       if (f.error) { Object.assign(feedView, { status: 'error', unavailable: f.error.code === 'PGRST202' }); return renderFeed(); }
       Object.assign(feedView, { status: 'ready', posts: [...(more ? feedView.posts : []), ...(f.data || [])], more: (f.data || []).length === 30, suggestions: sug.data || [] });
@@ -14147,9 +14151,16 @@
             <button type="button" data-follow-open="${escapeHtml(u.username)}" class="min-w-0 flex-1 text-left"><span class="block font-semibold text-slate-900 dark:text-white truncate">${escapeHtml(u.display_name || `@${u.username}`)}</span><span class="block fx-muted truncate">@${escapeHtml(u.username)} · ${fmtCount(u.followers)} follower${Number(u.followers) === 1 ? '' : 's'}</span></button>
             ${u.ret != null ? `<span class="font-mono font-semibold ${u.ret >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${signPct(Number(u.ret))}</span>` : ''}
             <button type="button" data-feed-follow="${escapeHtml(u.username)}" class="px-3 py-1 rounded-lg font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Follow</button></li>`).join('')}</ul></div>` : '';
-      const posts = feedView.posts.map(p => postHtml(p, p)).join('');
+      const mode = feedView.mode;
+      const items = [
+        ...(mode === 'stocks' ? [] : feedView.posts.map(p => ({ at: p.created_at, html: postHtml(p, p) }))),
+        ...(mode === 'people' ? [] : feedView.events.map(e => ({ at: e.at_, html: stockEventHtml(e) })))
+      ].sort((a, b) => String(b.at).localeCompare(String(a.at)));
+      const tabs = `<div class="fx-seg text-xs" role="group" aria-label="Show">${[['all', 'Everything'], ['people', 'People you follow'], ['stocks', `Your stocks${feedView.events.length ? ` (${feedView.events.length})` : ''}`]]
+        .map(([k, l]) => `<button type="button" data-feed-mode="${k}" aria-pressed="${mode === k}">${l}</button>`).join('')}</div>`;
+      const posts = items.map(i => i.html).join('');
       const empty = !feedView.posts.length ? `<div class="fx-card p-8 text-center text-sm fx-muted">${following.count ? 'No posts yet from the people you follow. Posts appear when they change their portfolio.' : 'You aren\'t following anyone yet. Follow people to see their changes here.'}</div>` : '';
-      el.innerHTML = `${mine}${empty}${posts}${feedView.more ? `<div class="text-center"><button type="button" data-feed-act="more" class="fx-chip" ${feedView.status === 'more' ? 'disabled' : ''}>${feedView.status === 'more' ? 'Loading…' : 'Show older posts'}</button></div>` : ''}${sugg}`;
+      el.innerHTML = `${tabs}${mine}${items.length ? '' : empty}${posts}${feedView.more ? `<div class="text-center"><button type="button" data-feed-act="more" class="fx-chip" ${feedView.status === 'more' ? 'disabled' : ''}>${feedView.status === 'more' ? 'Loading…' : 'Show older posts'}</button></div>` : ''}${sugg}`;
     }
     function bindFeed() {
       document.getElementById('feed-body').addEventListener('click', (e) => {
@@ -14160,6 +14171,8 @@
         if (open) return window.openMember(open);
         const fol = e.target.closest('[data-feed-follow]')?.dataset.feedFollow;
         if (fol) return followMember(fol, true).then(() => { feedView.suggestions = (feedView.suggestions || []).filter(u => u.username !== fol); loadFeed().catch(() => {}); });
+        const mode = e.target.closest('[data-feed-mode]')?.dataset.feedMode;
+        if (mode) { feedView.mode = mode; return renderFeed(); }
         const act = e.target.closest('[data-feed-act]')?.dataset.feedAct;
         if (act === 'more') return loadFeed(true);
         if (act === 'share') return window.switchTab('top-holdings'), window.openShareModal();
@@ -17532,6 +17545,52 @@
       } finally { shareUI.busy = false; renderShareLink(); }
     }
 
+    // First share: a few questions in order (username, what to show, delay, posting), then the full window.
+    function shareSteps(show) {
+      const host = document.getElementById('share-steps'), main = document.getElementById('share-main');
+      host.classList.toggle('hidden', !show); main.classList.toggle('hidden', show);
+      if (!show) { host.innerHTML = ''; return; }
+      const signedIn = Boolean(accountPlan.user) && !showcase.unavailable;
+      const finish = (a, skipped) => {
+        if (!skipped) {
+          Object.assign(shareUI, { perf: true, holdings: a.show === 'returns' ? 'none' : a.show, values: a.values === 'yes' });
+          if (signedIn) Object.assign(shareUI, { delay: Number(a.delay) || 0, activity: a.post !== 'no', detail: a.post === 'range' ? 'range' : 'percent' });
+        }
+        state.settings = { ...state.settings, shareIntroDone: true };
+        StorageEngine.save();
+        shareSteps(false);
+        renderShareModal();
+        if (!skipped && a.go === 'link') shareAction('link');
+      };
+      window.stepFlow(host, {
+        bare: true, intro: 'A few quick choices', skipLabel: 'Skip, show every option', doneLabel: 'Show my card',
+        onSkip: (a) => finish(a, true), onDone: (a) => finish(a, false),
+        steps: [
+          { id: 'username', type: 'custom', when: () => signedIn && !accountPlan.username, q: 'Pick a username for your profile link',
+            hint: `${USERNAME_HINT} People will find you at ${SHARE_SITE}/u/yourname.`,
+            html: () => `<div class="relative max-w-xs"><span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-mono">@</span><input data-sf-username maxlength="20" autocapitalize="none" spellcheck="false" placeholder="yourname" class="w-full pl-8 pr-3 py-3 rounded-xl text-base font-mono bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40" aria-label="Username" /></div>`,
+            read: async (box) => {
+              const name = (box.querySelector('[data-sf-username]').value || '').trim().toLowerCase().replace(/^@/, '');
+              const check = await checkUsername(name);
+              if (check.status !== 'ok' && check.status !== 'error') return check.message;
+              const { error } = await supabaseClient.rpc('set_username', { name });
+              if (error) return error.message || 'Couldn’t save that username.';
+              await loadAccountPlan(accountPlan.user);
+              return '';
+            } },
+          { id: 'show', type: 'choice', q: 'What should people see?', hint: 'Your returns are always shown as percentages.',
+            opts: [['returns', 'Just my returns', 'No holdings at all'], ['top', 'Returns and my top 5 holdings', 'As a share of the portfolio'], ['all', 'Returns and every holding', 'As a share of the portfolio']] },
+          { id: 'values', type: 'choice', q: 'Show dollar amounts?', hint: 'Most people keep these private.',
+            opts: [['no', 'No, percentages only', 'Your balance and share counts stay private'], ['yes', 'Yes, show dollar amounts', 'Visible on the card and your profile']] },
+          { id: 'delay', type: 'choice', when: () => signedIn && !showcase.noDelay, q: 'Wait before your profile updates?', hint: 'Like members of Congress, who report trades weeks later. The image you download is always current.',
+            opts: [['0', 'No delay', 'Updates as your portfolio changes'], ['7', 'One week', 'A good middle ground'], ['30', '30 days', 'Others see last month'], ['45', '45 days', 'The same wait Congress gets']] },
+          { id: 'post', type: 'choice', when: () => signedIn && !showcase.noActivity, q: 'Post your trades to people who follow you?', hint: 'They see a short note in their feed when you buy or sell, after the delay you picked.',
+            opts: [['percent', 'Yes, as a percent change', 'Like “added 25% to AAPL”'], ['range', 'Yes, as a dollar range', 'Like Congress: “$1K–$15K”'], ['no', 'No, keep trades private', 'Only your profile updates']] },
+          { id: 'go', type: 'choice', when: () => signedIn && accountPlan.username, q: 'Ready to share?',
+            opts: [['link', 'Turn on my profile and copy the link', 'Makes your profile public with these choices'], ['image', 'Just make the image for now', 'Nothing changes on your profile']] }
+        ]
+      });
+    }
     window.openShareModal = async function openShareModal() {
       if (window.isExamplePortfolio()) { window.showToast('This is an example portfolio. Open your own to share it.', 'error'); return; }
       // Start from what the profile shows now, if anything.
@@ -17540,6 +17599,7 @@
       document.getElementById('btn-share-native').classList.toggle('inline-flex', typeof navigator.share === 'function');
       document.getElementById('share-modal').classList.remove('hidden');
       renderShareModal();
+      shareSteps(!state.settings.shareIntroDone && !showcase.row?.enabled);
       if (!getRealPerformance()) setTimeout(() => { if (!document.getElementById('share-modal').classList.contains('hidden')) renderShareModal(); }, 2500);
     };
 
@@ -17547,6 +17607,7 @@
       const modal = document.getElementById('share-modal');
       const close = () => modal.classList.add('hidden');
       document.getElementById('btn-close-share').addEventListener('click', close);
+      document.getElementById('btn-share-steps').addEventListener('click', () => shareSteps(true));
       modal.addEventListener('click', (e) => {
         if (e.target === modal) return close();
         const r = e.target.closest('[data-share-range]');
@@ -17876,6 +17937,7 @@
         window.showToast(on ? `Watching your holdings for insider and Congress trades.${pro() ? '' : ' Alerts need Pro.'}` : 'Stopped watching your holdings automatically. Stocks you added yourself stay.');
       }
 
+      backers.listeners.add(() => { if (state.activeTab === 'ci-watch') drawHoldings(); });
       function drawHoldings() {
         const el = $('ci-holdings'); if (!el) return;
         const mine = myTickers();
@@ -17886,7 +17948,32 @@
         const active = [...CI.hold].sort((a, b) => Math.abs(b.s.total) - Math.abs(a.s.total));
         const quiet = mine.filter(t => !active.some(r => r.ticker === t));
         el.innerHTML = head + (active.length ? `<div class="overflow-x-auto"><table class="w-full text-left"><thead class="text-[10px] uppercase tracking-wider fx-muted"><tr><th class="py-2 pr-3">Stock</th><th class="py-2 px-3">Score</th><th class="py-2 px-3">Insiders</th><th class="py-2 px-3">Congress</th><th class="py-2 px-3">Why</th><th class="py-2 pl-3 text-right">Last trade</th></tr></thead><tbody class="divide-y divide-slate-100 dark:divide-slate-800">${active.map(r => sigRow(r, true)).join('')}</tbody></table></div>` : '<p class="fx-muted">No insider or Congress trades in your stocks in this window.</p>')
-          + (quiet.length && active.length ? `<p class="fx-muted mt-2">No activity: ${quiet.slice(0, 20).map(esc).join(', ')}${quiet.length > 20 ? '…' : ''}</p>` : '');
+          + (quiet.length && active.length ? `<p class="fx-muted mt-2">No activity: ${quiet.slice(0, 20).map(esc).join(', ')}${quiet.length > 20 ? '…' : ''}</p>` : '')
+          + suggestHtml(mine);
+      }
+      // Funds and members of Congress who own or trade the most of your stocks, to follow in one tap.
+      function suggestHtml(mine) {
+        if (!backers.data) return '';
+        const funds = new Map(), members = new Map();
+        mine.forEach(t => {
+          const b = backerOf(t); if (!b) return;
+          (b.funds || []).forEach(f => { const x = funds.get(f.key) || { key: f.key, name: f.name, manager: f.manager, stocks: [] }; x.stocks.push(t); funds.set(f.key, x); });
+          (b.congress?.members || []).forEach(m => { if (!m.bioguide) return; const x = members.get(m.bioguide) || { ...m, stocks: [] }; x.stocks.push(t); members.set(m.bioguide, x); });
+        });
+        const watched = (kind, key) => (CI.watch || []).some(w => w.kind === kind && w.key === key);
+        const pick = (map) => [...map.values()].sort((a, b) => b.stocks.length - a.stocks.length).slice(0, 4);
+        const f = pick(funds), m = pick(members);
+        if (!f.length && !m.length) return '';
+        const card = (label, sub, stocks, btn) => `<div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200/70 dark:border-slate-800">
+            <div class="min-w-0"><div class="font-semibold text-slate-900 dark:text-white truncate">${label}</div><div class="fx-muted truncate">${sub}</div><div class="mt-0.5 text-[11px] text-slate-600 dark:text-slate-300 truncate">Your stocks: <span class="font-mono">${stocks.slice(0, 5).map(esc).join(', ')}${stocks.length > 5 ? '…' : ''}</span></div></div>${btn}</div>`;
+        const followBtn = (attr, on) => `<button type="button" ${attr} class="fx-chip shrink-0 ${on ? '' : '!border-emerald-500/50 !text-emerald-700 dark:!text-emerald-300'}">${on ? 'Following' : 'Follow'}</button>`;
+        return `<div class="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800">
+          <h4 class="text-sm font-semibold text-slate-900 dark:text-white">Who else is in your stocks</h4>
+          <p class="fx-muted mt-0.5 mb-3">Hedge funds with your stocks among their largest positions, and members of Congress who traded them in the last 6 months. Follow them to see their next moves.</p>
+          <div class="grid sm:grid-cols-2 gap-2">
+            ${f.map(x => card(esc(x.name), esc(x.manager || 'Hedge fund'), x.stocks, followBtn(`data-ci-follow-fund="${esc(x.key)}" data-ci-name="${esc(x.name)}"`, watched('fund', x.key)))).join('')}
+            ${m.map(x => card(esc(x.name), `${x.chamber === 'senate' ? 'Senator' : 'Representative'}${x.party ? ` · ${esc(x.party)}` : ''}`, x.stocks, followBtn(`data-ci-watch-member="${esc(x.bioguide)}" data-ci-name="${esc(x.name)}"`, watched('member', x.bioguide)))).join('')}
+          </div></div>`;
       }
 
       // ---- One stock: every trade from both sources, with the price move since ----
@@ -18192,13 +18279,67 @@
           || `<p class="fx-muted">${pro() ? 'No trade alerts yet. They arrive here as soon as a stock or member you watch shows up in a new filing.' : 'Trade alerts start once you have Pro.'}</p>`;
       }
 
+      // ---- First visit: three plain questions before the full page ----
+      const intro = { running: false };
+      function introSuggestions() {
+        if (!backers.data) return [];
+        const out = new Map();
+        myTickers().forEach(t => {
+          const b = backerOf(t); if (!b) return;
+          (b.funds || []).forEach(f => { const k = `fund:${f.key}`; const x = out.get(k) || { kind: 'fund', key: f.key, name: f.name, sub: f.manager || 'Hedge fund', n: 0 }; x.n++; out.set(k, x); });
+          (b.congress?.members || []).forEach(m => { if (!m.bioguide) return; const k = `member:${m.bioguide}`; const x = out.get(k) || { kind: 'member', key: m.bioguide, name: m.name, sub: m.chamber === 'senate' ? 'Senator' : 'Representative', n: 0 }; x.n++; out.set(k, x); });
+        });
+        return [...out.values()].sort((a, b) => b.n - a.n).slice(0, 6);
+      }
+      function ciIntro() {
+        const host = $('ci-intro'), main = $('ci-watch-main');
+        const due = !state.settings.ciIntroDone && myTickers().length > 0 && !window.isExamplePortfolio();
+        if (!due) { host.classList.add('hidden'); main.classList.remove('hidden'); return false; }
+        host.classList.remove('hidden'); main.classList.add('hidden');
+        loadBackers(myTickers());
+        if (intro.running) return true;
+        intro.running = true;
+        const close = async (a) => {
+          state.settings = { ...state.settings, ciIntroDone: true };
+          StorageEngine.save();
+          intro.running = false;
+          host.classList.add('hidden'); host.innerHTML = '';
+          main.classList.remove('hidden');
+          render('ci-watch');
+          if (!a) return;
+          if (a.watch !== 'yes') { state.settings = { ...state.settings, autoWatchHoldings: false }; StorageEngine.save(); }
+          else if (!userId()) { state.settings = { ...state.settings, autoWatchHoldings: true }; StorageEngine.save(); window.showToast('Create a free account and Folio starts watching your stocks.'); window.openAuthModal('signup'); return; }
+          else await setAutoWatch(true);
+          const picks = (a.follow || []).map(k => introSuggestions().find(x => `${x.kind}:${x.key}` === k)).filter(Boolean);
+          if (picks.length) await addWatch(picks.map(x => ({ kind: x.kind, key: x.key, label: x.name })));
+          if (a.phone === 'yes') window.folioPush?.enable();
+        };
+        window.stepFlow(host, {
+          intro: 'Three quick questions', skipLabel: 'Skip, show me everything', doneLabel: 'Finish',
+          onSkip: () => close(null), onDone: close,
+          steps: [
+            { id: 'watch', type: 'choice', q: 'Want a heads-up when insiders or members of Congress trade a stock you own?',
+              hint: 'Company executives and members of Congress have to report their trades. Folio checks those reports every day.',
+              opts: [['yes', 'Yes, watch my stocks', `Folio watches your ${myTickers().length} stock${myTickers().length === 1 ? '' : 's'} and keeps up as you buy and sell`], ['no', 'Not now', 'You can turn it on any time on this page']] },
+            { id: 'phone', type: 'choice', when: a => a.watch === 'yes', q: 'Should alerts reach your phone too?',
+              hint: pro() ? 'Notifications are free and need no phone number.' : 'Trade alerts and phone notifications are part of Pro. You’ll still see the activity here for free.',
+              opts: [['yes', 'Yes, send notifications', 'Your browser will ask for permission'], ['no', 'Just show them in Folio', 'Change this any time']] },
+            { id: 'follow', type: 'multi', when: () => introSuggestions().length > 0, q: 'Follow anyone who’s in your stocks?',
+              hint: 'Hedge funds that hold your stocks among their largest positions, and members of Congress who traded them recently. Pick any, or none.',
+              get opts() { return introSuggestions().map(x => [`${x.kind}:${x.key}`, `${x.name} · ${x.n} of your stocks`]); } }
+          ]
+        });
+        return true;
+      }
+
       // ---- Rendering entry point (called by updateAll for this group's tabs) ----
       function render(tab) {
         loadStatus();
         if (tab === 'congress-insiders') { drawStatus(); drawKpis(); drawSignals(); drawDetail(); loadSignals(); if (userId()) loadWatch(); }
         if (tab === 'ci-insiders') loadInsiders();
         if (tab === 'ci-congress') { loadCongress(); loadTraders(); }
-        if (tab === 'ci-watch') { drawHoldings(); drawDetail(); loadSignals(); loadWatch(); loadAlerts(); drawWatch(); syncAutoWatch(); }
+        if (tab === 'ci-watch' && ciIntro()) return;
+        if (tab === 'ci-watch') { loadBackers(myTickers()); drawHoldings(); drawDetail(); loadSignals(); loadWatch(); loadAlerts(); drawWatch(); syncAutoWatch(); }
       }
 
       function bind() {
@@ -18239,6 +18380,7 @@
           if (b('[data-ci-watch]')) return toggleTicker(b('[data-ci-watch]').dataset.ciWatch);
           if (b('[data-ci-watch-member]')) { const x = b('[data-ci-watch-member]'); const on2 = (CI.watch || []).some(w => w.kind === 'member' && w.key === x.dataset.ciWatchMember); return (on2 ? removeWatch('member', x.dataset.ciWatchMember) : addWatch([{ kind: 'member', key: x.dataset.ciWatchMember, label: x.dataset.ciName }])).then(() => openMember(x.dataset.ciWatchMember, x.dataset.ciName)); }
           if (b('[data-ci-watch-holdings]')) return $('ci-w-holdings').click();
+          if (b('[data-ci-follow-fund]')) { const x = b('[data-ci-follow-fund]'); return toggleFund(x.dataset.ciFollowFund, x.dataset.ciName).then(drawHoldings); }
           if (b('[data-ci-autowatch]')) return setAutoWatch(b('[data-ci-autowatch]').checked);
           if (b('[data-ci-close]')) { CI.detail = null; return drawDetail(); }
           if (b('[data-ci-member-close]')) return $('ci-con-clear').click();
@@ -18347,7 +18489,7 @@
       // New alerts may have arrived by push while the page was in the background.
       document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && accountPlan.user) window.folioCI.refreshAlerts(); });
       setInterval(() => { if (document.visibilityState === 'visible' && accountPlan.user) window.folioCI.loadAlerts(); }, 5 * 60_000);
-      return { init, draw, refresh };
+      return { init, draw, refresh, enable };
     })();
 
     // =========================================================================
