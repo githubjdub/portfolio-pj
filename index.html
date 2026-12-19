@@ -2187,6 +2187,7 @@
           <p class="text-xs text-slate-500 dark:text-slate-400">Answer a few plain questions and see your refund or amount owed update as you go. Your Folio trades and dividends are filled in for you.</p>
         </div>
         <div class="flex items-center gap-2 text-xs">
+          <span data-local-save role="status" aria-live="polite" data-save-tone="ok" class="save-chip"><span class="save-chip-icon" aria-hidden="true"></span><span class="save-chip-label">Saved in this browser</span></span>
           <button id="btn-tx-print" type="button" class="fx-chip">Print summary</button>
           <button id="btn-tx-reset" type="button" class="fx-chip">Start over</button>
         </div>
@@ -2305,7 +2306,7 @@
           <h2 class="text-2xl font-bold text-slate-900 dark:text-white mt-0.5">Net worth</h2>
           <p class="text-xs text-slate-500 dark:text-slate-400">Add your cash, home and debts once. Your Folio portfolio is brought in automatically, and a snapshot is kept each month so you can watch the trend.</p>
         </div>
-        <span id="nw-asof" class="text-xs font-mono text-slate-400"></span>
+        <div class="flex items-center gap-3"><span id="nw-asof" class="text-xs font-mono text-slate-400"></span><span data-local-save role="status" aria-live="polite" data-save-tone="ok" class="save-chip"><span class="save-chip-icon" aria-hidden="true"></span><span class="save-chip-label">Saved in this browser</span></span></div>
       </div>
 
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -4126,6 +4127,42 @@
       return true;
     }
 
+    // Save chips for pages kept only in this browser (Net worth, Tax return). An edit marks them
+    // "Saving…"; the next successful write shows "Saved" for a moment, then the resting label.
+    const LOCAL_SAVE_ICONS = {
+      ok: '<svg fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>',
+      busy: '<svg class="animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path></svg>',
+      warn: '<svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.3 3.9L2.4 17.5A2 2 0 004.1 20.5h15.8a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></svg>'
+    };
+    const localSave = { pending: false, at: null, timer: null };
+    function setLocalSaveChips(mode) {
+      const label = { busy: 'Saving…', ok: 'Saved', warn: 'Not saved', idle: 'Saved in this browser' }[mode];
+      const at = localSave.at ? localSave.at.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : '';
+      const title = mode === 'warn' ? 'This browser’s storage is full or blocked, so the last change wasn’t saved. Free up space or allow site storage, then edit again.'
+        : `Saved in this browser as you type${at ? ` · last saved ${at}` : ''}. Folio doesn't send these numbers anywhere.`;
+      document.querySelectorAll('[data-local-save]').forEach(chip => {
+        chip.dataset.saveTone = mode === 'busy' ? 'busy' : mode === 'warn' ? 'warn' : 'ok';
+        chip.querySelector('.save-chip-icon').innerHTML = LOCAL_SAVE_ICONS[mode === 'idle' ? 'ok' : mode];
+        chip.querySelector('.save-chip-label').textContent = label;
+        chip.title = title;
+        if (mode === 'ok') { chip.classList.remove('save-chip-pop'); void chip.offsetWidth; chip.classList.add('save-chip-pop'); }
+      });
+    }
+    function markLocalEdit() {
+      localSave.pending = true;
+      clearTimeout(localSave.timer);
+      setLocalSaveChips('busy');
+    }
+    function localSaveDone(ok) {
+      if (!localSave.pending) return;
+      localSave.pending = false;
+      clearTimeout(localSave.timer);
+      if (!ok) return setLocalSaveChips('warn');
+      localSave.at = new Date();
+      setLocalSaveChips('ok');
+      localSave.timer = setTimeout(() => setLocalSaveChips('idle'), 2500);
+    }
+
     const StorageEngine = {
       save() {
         try {
@@ -4164,8 +4201,10 @@
             prefs: { fields: Object.fromEntries(PREF_FIELDS.map(k => [k, state[k]])), inputs: state.prefInputs },
             prefsMeta: (prefsSaved(), state.prefsMeta)
           }));
+          localSaveDone(true);
         } catch (err) {
           console.warn('LocalStorage save skipped:', err);
+          localSaveDone(false);
         }
       },
       load() {
@@ -7605,6 +7644,7 @@
       const row = nw[el.dataset.nwSec]?.find(r => r.id === el.dataset.nwRow);
       if (!row) return;
       row[el.dataset.nwField] = el.type === 'number' ? (el.value === '' ? '' : Math.max(0, Number(el.value) || 0)) : el.value.slice(0, 60);
+      markLocalEdit();
       const t = netWorthTotals(nw);
       clearTimeout(nwSaveTimer);
       nwSaveTimer = setTimeout(() => { recordNetWorthSnapshot(t); StorageEngine.save(); renderNetWorthChart(); }, 400);
@@ -7720,13 +7760,14 @@
     }
 
     function bindNetWorth() {
+      setLocalSaveChips('idle');
       const sections = document.getElementById('nw-sections');
       sections.addEventListener('input', (e) => {
         if (e.target.id === 'nw-include-folio') return;
         if (e.target.dataset.nwField) onNetWorthInput(e.target);
       });
       sections.addEventListener('change', (e) => {
-        if (e.target.id === 'nw-include-folio') { netWorthState().includePortfolio = e.target.checked; StorageEngine.save(); renderNetWorth(); }
+        if (e.target.id === 'nw-include-folio') { netWorthState().includePortfolio = e.target.checked; markLocalEdit(); StorageEngine.save(); renderNetWorth(); }
       });
       sections.addEventListener('click', (e) => {
         const add = e.target.closest('[data-nw-add]')?.dataset.nwAdd;
@@ -7734,13 +7775,13 @@
         const nw = netWorthState();
         if (add) {
           nw[add].push({ id: nwId() });
-          StorageEngine.save();
+          markLocalEdit(); StorageEngine.save();
           renderNetWorthSections(netWorthTotals());
           const inputs = document.querySelectorAll(`[data-nw-sec="${add}"][data-nw-field="name"]`);
           inputs[inputs.length - 1]?.focus();
         } else if (del) {
           nw[del.dataset.nwDel] = nw[del.dataset.nwDel].filter(r => r.id !== del.dataset.nwRow);
-          StorageEngine.save();
+          markLocalEdit(); StorageEngine.save();
           renderNetWorth();
         }
       });
@@ -7750,7 +7791,7 @@
         const key = e.target.closest('[data-nw-del-month]')?.dataset.nwDelMonth;
         if (!key) return;
         delete netWorthState().history[key];
-        StorageEngine.save();
+        markLocalEdit(); StorageEngine.save();
         renderNetWorthSummary(); renderNetWorthChart();
       });
       const form = document.getElementById('nw-backfill');
@@ -7772,7 +7813,7 @@
         NW_SERIES.forEach(s => { snap[s.key] = money(document.getElementById(`nwb-${s.key}`).value); });
         if (!NW_SERIES.some(s => snap[s.key])) { msg.textContent = 'Enter at least one amount.'; return; }
         netWorthState().history[key] = snap;
-        StorageEngine.save();
+        markLocalEdit(); StorageEngine.save();
         msg.textContent = '';
         NW_SERIES.forEach(s => { document.getElementById(`nwb-${s.key}`).value = ''; });
         form.classList.add('hidden');
@@ -8409,6 +8450,7 @@
         taxReturnState()[key] = e.target.value === '' ? (TX_FOLIO.includes(key) ? 0 : '') : Number(e.target.value);
         const src = document.getElementById(`tx-${key}-src`);
         if (src && !src.querySelector('button')) src.innerHTML = txSource(key, false);
+        markLocalEdit();
         clearTimeout(saveTimer); saveTimer = setTimeout(() => StorageEngine.save(), 400);
         renderTaxResults();
       });
@@ -8420,7 +8462,7 @@
         else if (e.target.type === 'checkbox') r[key] = e.target.checked;
         else if (e.target.tagName === 'SELECT') r[key] = e.target.value;
         else return;
-        StorageEngine.save();
+        markLocalEdit(); StorageEngine.save();
         renderTaxForm(); renderTaxResults();
       });
       form.addEventListener('submit', (e) => e.preventDefault());
@@ -8428,7 +8470,7 @@
         const step = e.target.closest('[data-tx-step]')?.dataset.txStep;
         if (step != null) return go(Number(step));
         const folio = e.target.closest('[data-tx-folio]')?.dataset.txFolio;
-        if (folio) { taxReturnState()[folio] = null; StorageEngine.save(); renderTaxForm(); renderTaxResults(); return; }
+        if (folio) { taxReturnState()[folio] = null; markLocalEdit(); StorageEngine.save(); renderTaxForm(); renderTaxResults(); return; }
         const tab = e.target.closest('[data-tx-tab]')?.dataset.txTab;
         if (tab) window.switchTab(tab);
       });
@@ -8436,7 +8478,7 @@
       document.getElementById('btn-tx-next').addEventListener('click', () => { const s = taxReturnState().step; go(s === TX_STEPS.length - 1 ? 0 : s + 1); });
       document.getElementById('btn-tx-reset').addEventListener('click', () => {
         if (!window.confirm('Clear every answer and start over?')) return;
-        state.taxReturn = null; StorageEngine.save(); renderTaxEstimator();
+        state.taxReturn = null; markLocalEdit(); StorageEngine.save(); renderTaxEstimator();
       });
       document.getElementById('btn-tx-print').addEventListener('click', () => { go(TX_STEPS.length - 1); setTimeout(() => window.print(), 50); });
     }
