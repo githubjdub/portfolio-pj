@@ -5934,15 +5934,23 @@
       const chip = (cls, text, title) => `<span class="inline-flex items-center gap-1 px-1.5 py-px rounded-md text-[10px] font-semibold ${cls}" title="${escapeHtml(title)}">${text}</span>`;
       const out = [];
       const f = b.funds || [];
+      // Free sees who is in the stock (counts); Pro also sees which way they traded.
+      const pro = isPro();
       if (f.length) {
-        const added = f.filter(x => x.new || x.chg > 0).length, cut = f.filter(x => x.chg < 0).length;
+        const added = pro ? f.filter(x => x.new || x.chg > 0).length : 0, cut = pro ? f.filter(x => x.chg < 0).length : 0;
         out.push(chip('bg-sky-500/10 text-sky-700 dark:text-sky-300', `${f.length} fund${f.length === 1 ? '' : 's'}${added ? ` · ${added} added` : ''}${cut && !added ? ` · ${cut} trimmed` : ''}`,
           `A top holding of: ${f.slice(0, 8).map(x => x.name).join(', ')}${f.length > 8 ? '…' : ''} (latest 13F filings)`));
       }
-      const c = b.congress;
+      const c = b.congress, i = b.insiders;
+      const lockNote = ' Pro shows whether they bought or sold.';
+      if (!pro) {
+        const nm = (c?.members || []).length || (c && (c.buys || c.sells) ? 1 : 0), ni = (i?.buyers || 0) + (i?.sellers || 0);
+        if (nm) out.push(chip('bg-violet-500/10 text-violet-700 dark:text-violet-300', `${nm} in Congress`, `${nm} member${nm === 1 ? '' : 's'} of Congress traded it in the last 6 months.${lockNote}`));
+        if (ni) out.push(chip('bg-slate-500/10 text-slate-700 dark:text-slate-300', `${ni} insider${ni === 1 ? '' : 's'}`, `${ni} company insider${ni === 1 ? '' : 's'} traded it in the last 90 days.${lockNote}`));
+        return out.length ? `<button type="button" data-backer-sym="${escapeHtml(t)}" class="mt-1 flex flex-wrap gap-1 text-left hover:opacity-80">${out.join('')}</button>` : '';
+      }
       if (c && (c.buys || c.sells)) out.push(chip('bg-violet-500/10 text-violet-700 dark:text-violet-300', `Congress ${[c.buys ? `${c.buys} buy${c.buys === 1 ? '' : 's'}` : '', c.sells ? `${c.sells} sale${c.sells === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ')}`,
         `Reported by ${(c.members || []).slice(0, 6).map(m => m.name).join(', ')} in the last 6 months`));
-      const i = b.insiders;
       if (i && (i.buyers || i.sellers)) out.push(i.buyers >= i.sellers
         ? chip('bg-emerald-500/10 text-emerald-700 dark:text-emerald-300', `Insiders buying${i.buyers > 1 ? ` (${i.buyers})` : ''}`, `${i.buyers} insider${i.buyers === 1 ? '' : 's'} bought on the open market in the last 90 days${i.sellers ? `, ${i.sellers} sold` : ''}`)
         : chip('bg-amber-500/10 text-amber-700 dark:text-amber-300', `Insiders selling${i.sellers > 1 ? ` (${i.sellers})` : ''}`, `${i.sellers} insider${i.sellers === 1 ? '' : 's'} sold in the last 90 days${i.buyers ? `, ${i.buyers} bought` : ''}`));
@@ -5966,7 +5974,8 @@
       lines.push(funded.length
         ? `<strong>${funded.length} of your ${open.length} holdings</strong> (${share.toFixed(0)}% of your money) are among the largest positions of hedge funds Folio tracks${topFunds.length ? `, most often ${topFunds.map(([n, c]) => `${escapeHtml(n)} (${c})`).join(', ')}` : ''}.`
         : 'None of your holdings are among the largest positions of the hedge funds Folio tracks. Funds like those usually hold individual stocks rather than ETFs.');
-      if (con.length) lines.push(`Members of Congress reported <strong>${buys} buy${buys === 1 ? '' : 's'} and ${sells} sale${sells === 1 ? '' : 's'}</strong> of ${con.length} of your stocks in the last 6 months.`);
+      if (con.length && !isPro()) lines.push(`Members of Congress traded <strong>${con.length} of your stocks</strong> in the last 6 months. <button type="button" onclick="window.switchTab('membership')" class="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">Pro</button> shows whether they bought or sold, and alerts you when it happens.`);
+      else if (con.length) lines.push(`Members of Congress reported <strong>${buys} buy${buys === 1 ? '' : 's'} and ${sells} sale${sells === 1 ? '' : 's'}</strong> of ${con.length} of your stocks in the last 6 months.`);
       el.innerHTML = `<div class="flex items-center justify-between gap-2 mb-1.5"><h3 class="text-xs font-bold uppercase tracking-wider fx-muted">Who else owns your stocks</h3>
         <button type="button" onclick="window.switchTab('ci-watch')" class="text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">See who &rarr;</button></div>
         <p class="text-sm leading-relaxed text-slate-700 dark:text-slate-200">${lines.join(' ')}</p>`;
@@ -9114,7 +9123,7 @@
       bookEl.innerHTML = `<div class="flex flex-wrap items-start justify-between gap-3 mb-3">
           <div><h3 class="text-base font-bold text-slate-900 dark:text-white">${escapeHtml(book.name || fund?.name || '')}</h3>
             <p class="fx-muted mt-0.5">${escapeHtml(book.manager || '')}${book.manager ? ' · ' : ''}Quarter ended ${q(book.quarter)}, filed ${q(book.filed)}${book.positions ? ` · ${fmtCount(book.positions)} positions in all` : ''}</p></div>
-          <button type="button" data-hf-follow="${escapeHtml(key)}" data-hf-name="${escapeHtml(book.name || '')}" class="fx-chip">${watching ? 'Following' : 'Follow for alerts'}</button>
+          <button type="button" data-hf-follow="${escapeHtml(key)}" data-hf-name="${escapeHtml(book.name || '')}" class="fx-chip">${watching ? 'Following' : isPro() ? 'Follow for alerts' : 'Follow for alerts · Pro'}</button>
         </div>
         <div class="overflow-x-auto"><table class="w-full text-left"><thead class="text-[10px] uppercase tracking-wider fx-muted"><tr><th class="py-2 pr-3">Stock</th><th class="py-2 px-3 text-right">Share of fund</th><th class="py-2 pl-3">Since last quarter</th></tr></thead>
         <tbody class="divide-y divide-slate-100 dark:divide-slate-800">${book.holdings.map(h => {
@@ -17974,7 +17983,7 @@
         if (!f.length && !m.length) return '';
         const card = (label, sub, stocks, btn) => `<div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200/70 dark:border-slate-800">
             <div class="min-w-0"><div class="font-semibold text-slate-900 dark:text-white truncate">${label}</div><div class="fx-muted truncate">${sub}</div><div class="mt-0.5 text-[11px] text-slate-600 dark:text-slate-300 truncate">Your stocks: <span class="font-mono">${stocks.slice(0, 5).map(esc).join(', ')}${stocks.length > 5 ? '…' : ''}</span></div></div>${btn}</div>`;
-        const followBtn = (attr, on) => `<button type="button" ${attr} class="fx-chip shrink-0 ${on ? '' : '!border-emerald-500/50 !text-emerald-700 dark:!text-emerald-300'}">${on ? 'Following' : 'Follow'}</button>`;
+        const followBtn = (attr, on) => `<button type="button" ${attr} class="fx-chip shrink-0 ${on ? '' : '!border-emerald-500/50 !text-emerald-700 dark:!text-emerald-300'}">${on ? 'Following' : pro() ? 'Follow' : 'Follow · Pro'}</button>`;
         return `<div class="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800">
           <h4 class="text-sm font-semibold text-slate-900 dark:text-white">Who else is in your stocks</h4>
           <p class="fx-muted mt-0.5 mb-3">Hedge funds with your stocks among their largest positions, and members of Congress who traded them in the last 6 months. Follow them to see their next moves.</p>
@@ -18146,6 +18155,11 @@
       }
       async function addWatch(items) {
         if (!userId()) { window.openAuthModal('signup'); return; }
+        // Following hedge funds and members of Congress is part of Pro; watching stocks is not.
+        if (!pro() && items.some(i => i.kind === 'fund' || i.kind === 'member')) {
+          window.showToast('Following hedge funds and members of Congress is part of Pro.', 'info', { label: 'See Pro', run: () => window.switchTab('membership') });
+          return;
+        }
         const have = new Set((CI.watch || []).map(w => `${w.kind}:${w.key}`));
         const rows = items.filter(i => i.key && !have.has(`${i.kind}:${i.key}`)).map(i => ({ user_id: userId(), kind: i.kind, key: i.key, label: i.label || null }));
         if (!rows.length) { window.showToast(items.length === 1 ? `Already watching ${items[0].label || items[0].key}.` : 'Already watching all of these.'); return; }
@@ -18332,7 +18346,7 @@
             { id: 'phone', type: 'choice', when: a => a.watch === 'yes', q: 'Should alerts reach your phone too?',
               hint: pro() ? 'Notifications are free and need no phone number.' : 'Trade alerts and phone notifications are part of Pro. You’ll still see the activity here for free.',
               opts: [['yes', 'Yes, send notifications', 'Your browser will ask for permission'], ['no', 'Just show them in Folio', 'Change this any time']] },
-            { id: 'follow', type: 'multi', when: () => introSuggestions().length > 0, q: 'Follow anyone who’s in your stocks?',
+            { id: 'follow', type: 'multi', when: () => pro() && introSuggestions().length > 0, q: 'Follow anyone who’s in your stocks?',
               hint: 'Hedge funds that hold your stocks among their largest positions, and members of Congress who traded them recently. Pick any, or none.',
               get opts() { return introSuggestions().map(x => [`${x.kind}:${x.key}`, `${x.name} · ${x.n} of your stocks`]); } }
           ]
