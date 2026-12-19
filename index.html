@@ -1044,6 +1044,11 @@
             Monte Carlo Lab
             <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">Exp</span>
           </button>
+          <button data-tab="ci-watch" type="button" class="tab-btn px-3.5 py-3 font-medium border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white flex items-center gap-1.5 transition-colors">
+            <svg class="w-3.5 h-3.5 opacity-80" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 00-4-5.7V5a2 2 0 10-4 0v.3A6 6 0 006 11v3.2c0 .5-.2 1-.6 1.4L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+            My holdings
+            <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">Pro</span>
+          </button>
           <button data-tab="congress-insiders" type="button" class="tab-btn px-3.5 py-3 font-medium border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white flex items-center gap-1.5 transition-colors">
             <svg class="w-3.5 h-3.5 opacity-80" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
             Signals
@@ -1056,11 +1061,6 @@
           <button data-tab="ci-congress" type="button" class="tab-btn px-3.5 py-3 font-medium border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white flex items-center gap-1.5 transition-colors">
             <svg class="w-3.5 h-3.5 opacity-80" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 21h18M5 21V10m4 11V10m6 11V10m4 11V10M2 10l10-6 10 6"/></svg>
             Congress Trades
-          </button>
-          <button data-tab="ci-watch" type="button" class="tab-btn px-3.5 py-3 font-medium border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white flex items-center gap-1.5 transition-colors">
-            <svg class="w-3.5 h-3.5 opacity-80" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 00-4-5.7V5a2 2 0 10-4 0v.3A6 6 0 006 11v3.2c0 .5-.2 1-.6 1.4L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
-            Alerts &amp; Watch
-            <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">Pro</span>
           </button>
           <button data-tab="watchlist" type="button" class="tab-btn px-3.5 py-3 font-medium border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white flex items-center gap-1.5 transition-colors">
             <svg class="w-3.5 h-3.5 opacity-80" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
@@ -3205,7 +3205,6 @@
       </div>
       <div id="ci-status" class="text-[11px] fx-muted"></div>
       <div id="ci-kpis" class="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs"></div>
-      <div id="ci-holdings" class="fx-card p-4 sm:p-5 text-xs"></div>
       <div id="ci-detail" class="hidden fx-card p-4 sm:p-5 text-xs"></div>
       <div class="fx-card p-4 sm:p-5 text-xs space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -3281,10 +3280,11 @@
 
     <section id="panel-ci-watch" class="tab-panel hidden space-y-4">
       <div>
-        <h2 class="text-xl font-bold text-slate-900 dark:text-white">Alerts &amp; Watch</h2>
-        <p class="text-xs fx-muted mt-0.5">Pick stocks, members of Congress and hedge funds to follow. With Pro, you get an alert in Folio (and on your phone, if you turn it on) as soon as a new filing shows a trade. Hedge funds report their holdings each quarter, up to 45 days after the quarter ends.</p>
+        <h2 class="text-xl font-bold text-slate-900 dark:text-white">Your holdings, first</h2>
+        <p class="text-xs fx-muted mt-0.5">When an insider or a member of Congress trades a stock you own, it shows up here, and with Pro you get an alert in Folio (and on your phone, if you turn it on). You can also follow other stocks, members of Congress and hedge funds below.</p>
       </div>
       <div id="ci-watch-gate" class="text-xs"></div>
+      <div id="ci-holdings" class="fx-card p-4 sm:p-5 text-xs"></div>
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div class="fx-card p-4 sm:p-5 text-xs space-y-3">
           <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Add to your watch list</h3>
@@ -10555,7 +10555,7 @@
           <p class="text-slate-600 dark:text-slate-300">Get an alert here and on your phone when a company insider or member of Congress trades a stock you watch, or a hedge fund you follow reports new holdings showing what it bought and sold.</p>
           <p class="fx-muted">${!signedIn ? 'Create a free account to build your watch list, then add Pro to get the alerts.'
             : W.length ? `You're watching ${parts.join(', ')}${names.length ? ` (${names.join(', ')}${W.length > names.length ? ', …' : ''})` : ''}. With Pro, their new trades show up here.`
-            : 'Your watch list is empty. Add stocks, members of Congress or hedge funds in Congress & Insiders.'}</p>
+            : 'Your watch list is empty. Add stocks, members of Congress or hedge funds in Alerts & Watch.'}</p>
         </div>
         <div class="flex flex-wrap gap-2">
           ${signedIn ? `<button type="button" onclick="window.switchTab('ci-watch')" class="fx-chip">Edit watch list</button><button type="button" onclick="window.switchTab('membership')" class="px-3 py-1.5 rounded-lg font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">See Pro</button>`
@@ -11498,7 +11498,7 @@
       Portfolio: ['top-holdings', 'transactions', 'structure', 'performance', 'arena', 'retrospective'],
       'Income & tax': ['dividends', 'passive-income', 'drip-sim', 'tax-estimator', 'tax-harvester'],
       'Planning & risk': ['net-worth', 'retirement', 'backtester', 'risk-corr', 'mc-lab'],
-      'Congress & Insiders': ['congress-insiders', 'ci-insiders', 'ci-congress', 'ci-watch'],
+      'Alerts & Watch': ['ci-watch', 'congress-insiders', 'ci-insiders', 'ci-congress'],
       Markets: ['watchlist', 'research', 'screener', 'hedge-funds']
     };
     const groupOf = (tab) => Object.keys(NAV_GROUPS).find(g => NAV_GROUPS[g].includes(tab));
@@ -12165,7 +12165,7 @@
         if (state.activeTab === 'net-worth') renderNetWorth();
         if (state.activeTab === 'retirement') renderRetirement();
         if (state.activeTab === 'hedge-funds') renderHedgeFunds(pData);
-        if (groupOf(state.activeTab) === 'Congress & Insiders') window.folioCI.render(state.activeTab);
+        if (groupOf(state.activeTab) === 'Alerts & Watch') window.folioCI.render(state.activeTab);
         if (state.activeTab === 'drip-sim') renderDripSimulator(pData);
         if (state.activeTab === 'retrospective') renderRetrospective();
         if (state.activeTab === 'backtester') renderBacktester(pData);
@@ -17830,10 +17830,56 @@
         body.innerHTML = rows.slice(0, 40).map(r => sigRow(r)).join('') || emptyRow(6, 'No trades in this window yet.');
       }
 
+      // Holdings are watched for alerts automatically (on unless turned off). Rows added this way carry
+      // AUTO_LABEL, so selling a stock removes only what Folio added, never what the person added.
+      const AUTO_LABEL = 'From my portfolio';
+      const autoWatchOn = () => state.settings.autoWatchHoldings !== false;
+      const holdingTickers = () => window.isExamplePortfolio() ? null
+        : [...new Set(computePortfolio(null, 'all').openHoldings.map(h => cleanTicker(h.ticker)).filter(Boolean))];
+      function autoWatchHtml() {
+        if (!userId()) return '<button type="button" class="fx-chip" data-ci-watch-holdings>Get alerts for my holdings</button>';
+        const n = (CI.watch || []).filter(w => w.kind === 'ticker' && w.label === AUTO_LABEL).length;
+        return `<label class="flex items-center gap-2 cursor-pointer" title="Adds the stocks you own to your watch list and keeps it in step as you buy and sell.">
+          <span class="text-right"><span class="block font-semibold text-slate-700 dark:text-slate-200">Alert me about my holdings</span><span class="block fx-muted">${autoWatchOn() ? (pro() ? 'On · kept in step as you trade' : 'On · alerts need Pro') : 'Off'}</span></span>
+          <input type="checkbox" class="fx-switch" data-ci-autowatch ${autoWatchOn() ? 'checked' : ''} aria-label="Alert me about trades in my holdings${n ? ` (${n} stocks)` : ''}" /></label>`;
+      }
+      async function syncAutoWatch() {
+        if (CI.autoSyncing || !userId() || !CI.watch || CI.setupMissing || !supabaseClient) return;
+        const held = holdingTickers();
+        if (!held) return; // example portfolios don't change your alerts
+        const auto = CI.watch.filter(w => w.kind === 'ticker' && w.label === AUTO_LABEL);
+        const watched = new Set(CI.watch.filter(w => w.kind === 'ticker').map(w => w.key));
+        const add = autoWatchOn() ? held.filter(t => !watched.has(t)).slice(0, Math.max(0, 200 - CI.watch.length)) : [];
+        // An empty portfolio is often one still loading, so only "off" clears everything.
+        const drop = !autoWatchOn() ? auto.map(w => w.key) : held.length ? auto.filter(w => !held.includes(w.key)).map(w => w.key) : [];
+        const sig = `${userId()}|${autoWatchOn()}|${add.join(',')}|${drop.join(',')}`;
+        if ((!add.length && !drop.length) || CI.autoSig === sig) return;
+        CI.autoSig = sig; CI.autoSyncing = true;
+        try {
+          if (add.length) {
+            const { error } = await supabaseClient.from('ci_watch').insert(add.map(key => ({ user_id: userId(), kind: 'ticker', key, label: AUTO_LABEL })));
+            if (error) fail(error, 'auto watch');
+          }
+          if (drop.length) {
+            const { error } = await supabaseClient.from('ci_watch').delete().eq('user_id', userId()).eq('kind', 'ticker').eq('label', AUTO_LABEL).in('key', drop);
+            if (error) fail(error, 'auto watch');
+          }
+        } finally { CI.autoSyncing = false; }
+        await loadWatch(true);
+      }
+      async function setAutoWatch(on) {
+        state.settings = { ...state.settings, autoWatchHoldings: on };
+        StorageEngine.save();
+        CI.autoSig = '';
+        if (!CI.watch) await loadWatch(true); else await syncAutoWatch();
+        drawHoldings();
+        window.showToast(on ? `Watching your holdings for insider and Congress trades.${pro() ? '' : ' Alerts need Pro.'}` : 'Stopped watching your holdings automatically. Stocks you added yourself stay.');
+      }
+
       function drawHoldings() {
         const el = $('ci-holdings'); if (!el) return;
         const mine = myTickers();
-        const head = `<div class="flex flex-wrap items-center justify-between gap-2 mb-3"><div><h3 class="text-sm font-semibold text-slate-900 dark:text-white">Your holdings</h3><p class="fx-muted mt-0.5">Insider and Congress activity in the stocks you own, last ${CI.days} days.</p></div><button type="button" class="fx-chip" data-ci-watch-holdings>Get alerts for my holdings</button></div>`;
+        const head = `<div class="flex flex-wrap items-center justify-between gap-2 mb-3"><div><h3 class="text-sm font-semibold text-slate-900 dark:text-white">Your holdings</h3><p class="fx-muted mt-0.5">Insider and Congress activity in the stocks you own, last ${CI.days} days.</p></div>${autoWatchHtml()}</div>`;
         if (!mine.length) { el.innerHTML = `${head}<p class="fx-muted">Add your holdings in Portfolio to see which ones insiders or members of Congress are trading.</p>`; return; }
         if (CI.setupMissing) { el.innerHTML = `${head}<p class="fx-muted">${setupMsg}</p>`; return; }
         if (CI.hold === null) { el.innerHTML = `${head}<p class="fx-muted">Checking ${mine.length} stocks…</p>`; return; }
@@ -17846,7 +17892,9 @@
       // ---- One stock: every trade from both sources, with the price move since ----
       async function openDetail(sym) {
         sym = cleanTicker(sym); if (!sym || !supabaseClient) return;
-        if (state.activeTab !== 'congress-insiders') window.switchTab('congress-insiders');
+        if (!['congress-insiders', 'ci-watch'].includes(state.activeTab)) window.switchTab('congress-insiders');
+        // The stock's trades open under the card that was clicked: your holdings, or the market-wide signals.
+        (state.activeTab === 'ci-watch' ? $('ci-holdings') : $('ci-kpis')).after($('ci-detail'));
         CI.detail = { ticker: sym, ins: null, con: null, hist: null };
         drawDetail();
         $('ci-detail').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -17998,7 +18046,8 @@
         CI.watchUser = uid;
         const { data, error } = await supabaseClient.from('ci_watch').select('kind,key,label,sides,sources,min_value,created_at').order('created_at', { ascending: false });
         if (error) { fail(error, 'watch list'); CI.watch = []; } else CI.watch = data || [];
-        drawWatch(); drawDetail();
+        drawWatch(); drawDetail(); drawHoldings();
+        syncAutoWatch();
       }
       async function addWatch(items) {
         if (!userId()) { window.openAuthModal('signup'); return; }
@@ -18038,7 +18087,7 @@
         else list.innerHTML = W.map(w => {
           const isT = w.kind === 'ticker', isF = w.kind === 'fund';
           const k = `data-k="${esc(w.kind)}" data-key="${esc(w.key)}"`;
-          const tag = isT ? ['Stock', 'bg-sky-500/15 text-sky-700 dark:text-sky-300'] : isF ? ['Fund', 'bg-slate-500/15 text-slate-700 dark:text-slate-300'] : ['Member', 'bg-violet-500/15 text-violet-700 dark:text-violet-300'];
+          const tag = isT && w.label === AUTO_LABEL ? ['You own', 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'] : isT ? ['Stock', 'bg-sky-500/15 text-sky-700 dark:text-sky-300'] : isF ? ['Fund', 'bg-slate-500/15 text-slate-700 dark:text-slate-300'] : ['Member', 'bg-violet-500/15 text-violet-700 dark:text-violet-300'];
           const nameBtn = isT ? `<button type="button" data-ci-sym="${esc(w.key)}" class="font-bold text-slate-900 dark:text-white hover:opacity-80">${esc(w.key)}</button>`
             : isF ? `<button type="button" onclick="window.switchTab('arena')" class="font-semibold text-slate-900 dark:text-white hover:opacity-80 truncate" title="See it in the Arena">${esc(w.label || w.key)}</button>`
             : `<button type="button" data-ci-member="${esc(w.key)}" data-ci-name="${esc(w.label || w.key)}" class="font-semibold text-slate-900 dark:text-white hover:opacity-80 truncate">${esc(w.label || w.key)}</button>`;
@@ -18146,10 +18195,10 @@
       // ---- Rendering entry point (called by updateAll for this group's tabs) ----
       function render(tab) {
         loadStatus();
-        if (tab === 'congress-insiders') { drawStatus(); drawKpis(); drawSignals(); drawHoldings(); drawDetail(); loadSignals(); if (userId()) loadWatch(); }
+        if (tab === 'congress-insiders') { drawStatus(); drawKpis(); drawSignals(); drawDetail(); loadSignals(); if (userId()) loadWatch(); }
         if (tab === 'ci-insiders') loadInsiders();
         if (tab === 'ci-congress') { loadCongress(); loadTraders(); }
-        if (tab === 'ci-watch') { loadWatch(); loadAlerts(); drawWatch(); }
+        if (tab === 'ci-watch') { drawHoldings(); drawDetail(); loadSignals(); loadWatch(); loadAlerts(); drawWatch(); syncAutoWatch(); }
       }
 
       function bind() {
@@ -18190,6 +18239,7 @@
           if (b('[data-ci-watch]')) return toggleTicker(b('[data-ci-watch]').dataset.ciWatch);
           if (b('[data-ci-watch-member]')) { const x = b('[data-ci-watch-member]'); const on2 = (CI.watch || []).some(w => w.kind === 'member' && w.key === x.dataset.ciWatchMember); return (on2 ? removeWatch('member', x.dataset.ciWatchMember) : addWatch([{ kind: 'member', key: x.dataset.ciWatchMember, label: x.dataset.ciName }])).then(() => openMember(x.dataset.ciWatchMember, x.dataset.ciName)); }
           if (b('[data-ci-watch-holdings]')) return $('ci-w-holdings').click();
+          if (b('[data-ci-autowatch]')) return setAutoWatch(b('[data-ci-autowatch]').checked);
           if (b('[data-ci-close]')) { CI.detail = null; return drawDetail(); }
           if (b('[data-ci-member-close]')) return $('ci-con-clear').click();
           if (b('[data-ci-member]')) { const x = b('[data-ci-member]'); return openMember(x.dataset.ciMember, x.dataset.ciName); }
@@ -18203,7 +18253,7 @@
         if (uid === lastUid) { if (state.activeTab === 'ci-watch') drawWatch(); return; } // plan change only
         lastUid = uid;
         CI.watch = null; CI.watchUser = null; CI.alerts = []; CI.alertsUser = null;
-        if (userId()) { loadAlerts(true); if (['congress-insiders', 'ci-watch'].includes(state.activeTab)) loadWatch(true); }
+        if (userId()) { loadAlerts(true); loadWatch(true); }
         else { renderNotifBadge(); drawWatch(); }
       }
 
