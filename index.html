@@ -10460,7 +10460,7 @@
     function renderProAlertsCard() {
       const box = document.getElementById('notif-pro');
       const signedIn = Boolean(accountPlan.user);
-      const pro = isPro() || accountPlan.isAdmin === true;
+      const pro = isPro();
       if (signedIn && pro) { box.classList.add('hidden'); box.innerHTML = ''; return; }
       const W = (signedIn && window.folioCI?.watchList?.()) || [];
       const count = (k) => W.filter(w => w.kind === k).length;
@@ -11427,7 +11427,8 @@
     function syncNavigation(tab) {
       const adv = document.getElementById('btn-advanced');
       adv.setAttribute('aria-pressed', String(Boolean(state.settings.advanced)));
-      adv.textContent = state.settings.advanced ? 'Show fewer tools' : 'Show all tools';
+      adv.textContent = state.settings.advanced ? 'Fewer tools' : `More tools (${ADVANCED_TABS.size})`;
+      adv.title = `${state.settings.advanced ? 'Hide' : 'Show'} the extra tools: ${[...ADVANCED_TABS].map(t => document.querySelector(`.tab-btn[data-tab="${t}"]`)?.dataset.label || t).join(', ')}`;
       const group = groupOf(tab);
       document.querySelectorAll('.nav-group-btn').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.group === group)));
       document.querySelectorAll('.tab-btn').forEach(b => {
@@ -11470,7 +11471,7 @@
     // =========================================================================
     // 11. ACCOUNTS, ADD-A-HOLDING, BACKUPS
     // =========================================================================
-    const ADVANCED_TABS = new Set(['retrospective', 'screener', 'hedge-funds', 'passive-income', 'drip-sim', 'tax-harvester', 'backtester', 'risk-corr', 'mc-lab']);
+    const ADVANCED_TABS = new Set(['retrospective', 'screener', 'passive-income', 'drip-sim', 'tax-harvester', 'backtester', 'risk-corr', 'mc-lab']);
     const accountOptions = (selected) => state.accounts.map(a => `<option value="${escapeHtml(a.id)}" ${a.id === selected ? 'selected' : ''}>${escapeHtml(a.name)}</option>`).join('');
     function syncAccountSelects() {
       ['rs-acct', 'txq-acct'].forEach(id => {
@@ -13596,7 +13597,10 @@
         ['Hedge fund holdings', true, true]
       ]]
     ];
-    const isPro = () => accountPlan.status === 'ready' && accountPlan.plan === 'pro';
+    // The plan alone decides Pro (admin unlocks staff tools only). A free-Pro promo that has run out
+    // counts as Free at once; the server tidies the row within 15 minutes.
+    const isPro = () => accountPlan.status === 'ready' && accountPlan.plan === 'pro'
+      && (!accountPlan.promoUntil || new Date(accountPlan.promoUntil) > new Date() || ['active', 'trialing', 'past_due'].includes(accountPlan.subStatus));
     const fmtShortDate = (iso) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '—' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); };
 
     async function loadAccountPlan(user) {
@@ -14469,7 +14473,7 @@
       if (!Number.isFinite(t) || PAYING_STATUSES.has(accountPlan.subStatus || '')) return none;
       const now = Date.now(), date = fmtShortDate(until);
       if (t > now && accountPlan.plan === 'pro') return { active: true, ended: false, until, date, daysLeft: Math.ceil((t - now) / 86_400_000) };
-      if (t <= now && accountPlan.plan !== 'pro' && now - t < 30 * 86_400_000) return { active: false, ended: true, until, date };
+      if (t <= now && !isPro() && now - t < 30 * 86_400_000) return { active: false, ended: true, until, date };
       return none;
     }
 
@@ -16136,7 +16140,7 @@
     window.cloudSync = (() => {
       const sync = { user: null, pulled: false, pulling: null, timer: null, pending: new Set(), inflight: new Map(), again: new Set(), unavailable: false, error: null, lastPull: 0, lastTier: null };
       const me = () => sync.user?.id || null;
-      const tier = () => (accountPlan.plan === 'pro' || accountPlan.isAdmin) ? 'pro' : 'free';
+      const tier = () => isPro() ? 'pro' : 'free';
       const limits = () => CLOUD_LIMITS[tier()];
       const planKnown = () => accountPlan.status === 'ready' && accountPlan.user?.id === me();
       const inAccount = (p) => Boolean(p?.cloudId && p.owner === me());
@@ -17785,7 +17789,7 @@
       const missing = (err) => /does not exist|Could not find|schema cache|PGRST20[25]|42P01|42883/i.test(`${err?.message || ''} ${err?.code || ''}`);
       const fail = (err, where) => { if (missing(err)) CI.setupMissing = true; else console.warn(`Congress & Insiders: ${where}`, err?.message || err); };
       const userId = () => accountPlan.user?.id || null;
-      const pro = () => isPro() || accountPlan.isAdmin === true;
+      const pro = () => isPro();
       const myTickers = () => [...new Set(computePortfolio().selectedOpen.map(h => h.ticker.toUpperCase()))];
       const cleanTicker = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9.\-]/g, '').slice(0, 12);
       const money = (v) => { const n = Math.abs(Number(v) || 0); const s = n >= 1e9 ? `$${(n / 1e9).toFixed(1)}B` : n >= 1e6 ? `$${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `$${(n / 1e3).toFixed(0)}K` : `$${n.toFixed(0)}`; return (v < 0 ? '-' : '') + s; };
@@ -18474,17 +18478,18 @@
         const head = '<div class="flex items-center justify-between gap-2"><h3 class="text-sm font-semibold text-slate-900 dark:text-white">Phone notifications</h3>' + (P.status === 'on' ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">On for this device</span>' : '') + '</div>';
         const steps = (items) => `<ol class="list-decimal pl-4 space-y-1 fx-muted">${items.map(s => `<li>${s}</li>`).join('')}</ol>`;
         let body;
-        if (P.status === 'ios-install') body = `<p class="fx-muted">On iPhone and iPad, notifications work once Folio is on your Home Screen (iOS 16.4 or later):</p>${steps(['Open folioanalyzer.com in Safari.', 'Tap the Share button, then <b>Add to Home Screen</b>.', 'Open Folio from your Home Screen, come back here and tap <b>Turn on notifications</b>.'])}`;
+        if (P.status !== 'on' && !window.folioCI?.isPro()) body = `<p class="fx-muted">Phone notifications for trade alerts are part of Pro. On Free, trades in your stocks still show on this page and in your feed.</p><div>${btn('pro', 'See Pro', true)}</div>`;
+        else if (P.status === 'ios-install') body = `<p class="fx-muted">On iPhone and iPad, notifications work once Folio is on your Home Screen (iOS 16.4 or later):</p>${steps(['Open folioanalyzer.com in Safari.', 'Tap the Share button, then <b>Add to Home Screen</b>.', 'Open Folio from your Home Screen, come back here and tap <b>Turn on notifications</b>.'])}`;
         else if (P.status === 'unsupported') body = '<p class="fx-muted">This browser can\'t show notifications. Try Chrome, Edge, Firefox or Safari, or add Folio to your phone\'s home screen.</p>';
         else if (P.status === 'denied') body = '<p class="fx-muted">Notifications are blocked for Folio in this browser. Allow them in your browser or phone settings for folioanalyzer.com, then come back.</p>';
         else if (P.status === 'checking') body = '<p class="fx-muted">Checking this device…</p>';
         else if (P.status === 'on') body = `<p class="fx-muted">You'll get a notification here whenever a stock or member you watch shows up in a new filing. They also appear in Alerts.</p><div class="flex flex-wrap gap-2">${btn('test', 'Send a test')}${btn('off', 'Turn off on this device')}</div>`;
-        else body = `<p class="fx-muted">Get trade alerts on this device the moment a new filing comes in${window.folioCI?.isPro() ? '' : ' (Pro)'}.${isIOS() ? '' : ' On a phone, add Folio to your home screen for an app-like experience.'}</p><div>${btn('on', P.busy ? 'Turning on…' : 'Turn on notifications', true)}</div>`;
+        else body = `<p class="fx-muted">Get trade alerts on this device the moment a new filing comes in.${isIOS() ? '' : ' On a phone, add Folio to your home screen for an app-like experience.'}</p><div>${btn('on', P.busy ? 'Turning on…' : 'Turn on notifications', true)}</div>`;
         el.innerHTML = head + body + (P.msg ? `<p class="text-rose-600 dark:text-rose-400">${escapeHtml(P.msg)}</p>` : '') + '<p class="text-[11px] fx-muted">Text messages aren\'t offered: push notifications are free, instant and need no phone number.</p>';
       }
       document.addEventListener('click', (e) => {
         const b = e.target.closest('[data-push]'); if (!b) return;
-        ({ on: () => enable(), off: disable, test })[b.dataset.push]?.();
+        ({ on: () => enable(), off: disable, test, pro: () => window.switchTab('membership') })[b.dataset.push]?.();
       });
       // New alerts may have arrived by push while the page was in the background.
       document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && accountPlan.user) window.folioCI.refreshAlerts(); });
@@ -18518,7 +18523,7 @@
       const quarterName = (iso) => { const [y, m] = String(iso).split('-').map(Number); return y && m ? `Q${Math.ceil(m / 3)} ${y}` : esc(iso); };
       const FUND_NOTE = 'Estimated from the US stocks each fund reports owning at quarter-end. Short bets, cash, bonds and fees aren\'t included, and reports come out up to 45 days late.';
       const fmtUsdShort = (n) => n >= 1e12 ? `$${(n / 1e12).toFixed(2)}T` : n >= 1e9 ? `$${(n / 1e9).toFixed(1)}B` : `$${Math.max(1, Math.round(n / 1e6))}M`;
-      const pro = () => isPro() || Boolean(accountPlan.isAdmin);
+      const pro = () => isPro();
       const missErr = (e) => e && /does not exist|Could not find|schema cache|PGRST20[25]|42P01|42883/i.test(`${e.message} ${e.code}`);
 
       // Signed-in members get free members who share performance; Pro members also get Pro members,
