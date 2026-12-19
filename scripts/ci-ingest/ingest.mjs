@@ -271,7 +271,7 @@ async function runArena() {
   // Hedge funds: their 13F snapshots, rebalanced at quarter-end and again on filing day.
   let cacheOk = true;
   const figi = figiMapper({ apiKey: env.OPENFIGI_API_KEY || '', log });
-  let funds = 0, downloaded = 0, cache13fOk = true, fundAlerts = 0, fundAlertsOk = true;
+  let funds = 0, downloaded = 0, cache13fOk = true, fundAlerts = 0, fundAlertsOk = true, fundTagOk = true;
   // A followed fund's new 13F becomes an alert only while it's news (not when a fund is first loaded).
   const alertSince = new Date(Date.parse(`${asOf}T00:00:00Z`) - 14 * 864e5).toISOString().slice(0, 10);
   const readFull = async (fl) => {
@@ -311,6 +311,11 @@ async function runArena() {
         filings.push({ ...fl, holdings: tf.fromCache(top.holdings, top.total), positions: top.positions });
         downloaded++;
         if (cache13fOk) await db.upsert('arena_13f', [{ accession: fl.accession, cik: fl.cik, period: fl.period, filed: fl.filed, ...top }], 'accession').catch(e => { cache13fOk = false; log(`::warning::arena: couldn't save to the 13F cache: ${e.message.slice(0, 120)}`); });
+      }
+      // Tag this fund's cached filings so the site can tell which fund they belong to (one fund can use several CIKs).
+      if (cache13fOk && fundTagOk && wanted.length) {
+        await db.update('arena_13f', `accession=in.(${wanted.map(x => x.accession).join(',')})&or=(fund.is.null,fund.neq.${key})`, { fund: key })
+          .catch(e => { fundTagOk = false; log(`::warning::arena: couldn't tag 13F filings by fund (${e.message.slice(0, 120)}). Run the latest database update.`); });
       }
       if (!filings.length) { log(`arena: no 13F holdings for ${f.name}`); continue; }
       const cusips = [...new Set(filings.flatMap(x => x.holdings.slice(0, 60).map(h => h.cusip)))];
