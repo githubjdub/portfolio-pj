@@ -2369,11 +2369,14 @@
         <span class="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-indigo-500/15 text-indigo-600 dark:text-indigo-300">Retirement &middot; Beta</span>
       </div>
 
+      <div id="ret-intro" class="hidden"></div>
+      <div id="ret-main" class="space-y-4">
       <!-- Starting Point & Assumptions Card -->
       <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h3 class="text-sm font-bold text-slate-900 dark:text-white">Your starting point &amp; plan assumptions</h3>
           <div class="flex flex-wrap items-center gap-3">
+          <button id="btn-ret-intro" type="button" class="text-xs font-semibold text-slate-500 dark:text-slate-400 hover:underline">Answer the questions again</button>
           <button id="btn-ret-typical" type="button" class="text-xs font-semibold text-slate-500 dark:text-slate-400 hover:underline">Fill in typical return &amp; volatility</button>
           <button id="btn-ret-sync" type="button" class="text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">Use selected portfolio value</button>
           </div>
@@ -2382,7 +2385,7 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 text-xs">
           <div>
             <label for="ret-age" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Your current age</label>
-            <input id="ret-age" type="number" placeholder="e.g. 35" min="18" max="80" class="w-full px-3 py-2 rounded-xl font-mono bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
+            <input id="ret-age" type="number" placeholder="Your age" min="18" max="100" class="w-full px-3 py-2 rounded-xl font-mono bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
           </div>
           <div>
             <label for="ret-savings" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Retirement savings &middot; USD</label>
@@ -2393,8 +2396,8 @@
             <input id="ret-monthly" type="number" placeholder="0 if none" min="0" step="100" class="w-full px-3 py-2 rounded-xl font-mono bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
           </div>
           <div>
-            <label for="ret-target-age" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Target retirement age</label>
-            <input id="ret-target-age" type="number" placeholder="e.g. 65" min="40" max="85" class="w-full px-3 py-2 rounded-xl font-mono bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
+            <label for="ret-target-age" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Retirement age <span class="font-normal">(your age if already retired)</span></label>
+            <input id="ret-target-age" type="number" placeholder="Age you stop working" min="18" max="100" class="w-full px-3 py-2 rounded-xl font-mono bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
           </div>
           <div>
             <label for="ret-spend" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Annual retirement spending &middot; USD</label>
@@ -2426,15 +2429,15 @@
       <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-5 space-y-4">
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200/80 dark:border-slate-800">
-            <div class="text-[11px] text-slate-400">Success probability (to age 90)</div>
+            <div id="mc-success-label" class="text-[11px] text-slate-400">Success probability (to age 90)</div>
             <div id="mc-success" class="text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1">--%</div>
           </div>
           <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200/80 dark:border-slate-800">
-            <div class="text-[11px] text-slate-400">Median wealth at retirement</div>
+            <div id="mc-ret-median-label" class="text-[11px] text-slate-400">Median wealth at retirement</div>
             <div id="mc-ret-median" class="text-2xl font-bold font-mono text-slate-900 dark:text-white mt-1">$--</div>
           </div>
           <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200/80 dark:border-slate-800">
-            <div class="text-[11px] text-slate-400">10th percentile at retirement</div>
+            <div id="mc-ret-p10-label" class="text-[11px] text-slate-400">10th percentile at retirement</div>
             <div id="mc-ret-p10" class="text-2xl font-bold font-mono text-amber-600 dark:text-amber-400 mt-1">$--</div>
           </div>
         </div>
@@ -2445,6 +2448,7 @@
           </div>
           <div id="chart-mc-fan" class="w-full h-[300px] relative"></div>
         </div>
+      </div>
       </div>
     </section>
 
@@ -8712,7 +8716,143 @@
       el.value = Math.round(value);
     }
 
+    // First visit: a few plain questions, one at a time, before the full planner appears.
+    const RET_QUESTIONS = [
+      { id: 'status', type: 'choice', q: () => 'Have you retired yet?', hint: () => 'This shapes the questions that follow.',
+        opts: [['working', 'Not yet', 'I’m still working or saving'], ['retired', 'Yes, I’m retired', 'I’m living on my savings and income']] },
+      { id: 'age', type: 'num', q: () => 'How old are you?', min: 18, max: 100, unit: 'years old' },
+      { id: 'target', type: 'num', when: a => a.status !== 'retired', q: () => 'At what age would you like to retire?', hint: () => 'A rough guess is fine. You can change it any time.',
+        chips: [55, 60, 62, 65, 67, 70], min: 19, max: 100, unit: 'years old', check: (v, a) => v > a.age ? '' : 'Pick an age older than you are now.' },
+      { id: 'savings', type: 'money', folio: true,
+        q: a => a.status === 'retired' ? 'About how much do you have in savings and investments?' : 'About how much have you saved for retirement so far?',
+        hint: () => 'Count 401(k)s, IRAs, brokerage and savings you’ll live on. A round number is fine.' },
+      { id: 'monthly', type: 'money', when: a => a.status !== 'retired', q: () => 'How much do you put away each month?', hint: () => 'Enter 0 if nothing right now.' },
+      { id: 'spend', type: 'money', positive: true,
+        q: a => a.status === 'retired' ? 'How much do you spend in a typical year?' : 'How much do you expect to spend each year once retired?',
+        hint: a => a.status === 'retired' ? 'Everything: housing, food, travel, health care.' : 'Many people plan on 70–80% of what they spend now.' },
+      { id: 'ss', type: 'money',
+        q: a => a.status === 'retired' ? 'How much do you get each year from Social Security or a pension?' : 'How much do you expect each year from Social Security or a pension?',
+        hint: () => 'Your Social Security statement at ssa.gov has an estimate. Enter 0 if you’re not sure; you can add it later.' }
+    ];
+    const retIntro = { manual: false, step: 0, a: {}, drawn: '' };
+    const retIntroQuestions = () => RET_QUESTIONS.filter(q => !q.when || q.when(retIntro.a));
+    function retIntroActive() {
+      // Live check, so answers synced from the account later still skip it; "Answer again" forces it.
+      return retIntro.manual || (!state.settings.retIntroDone && inputNumber('ret-age') == null);
+    }
+    function startRetIntro() {
+      const age = inputNumber('ret-age'), target = inputNumber('ret-target-age');
+      retIntro.a = {
+        ...(age != null && target != null ? { status: target <= age ? 'retired' : 'working' } : {}),
+        age, target: target != null && age != null && target > age ? target : null, savings: inputNumber('ret-savings'),
+        monthly: inputNumber('ret-monthly'), spend: inputNumber('ret-spend'), ss: inputNumber('ret-ss')
+      };
+      Object.assign(retIntro, { manual: true, step: 0, drawn: '' });
+      renderRetirement();
+      document.getElementById('panel-retirement').scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }
+    function closeRetIntro(apply) {
+      const a = retIntro.a;
+      if (apply) {
+        const retired = a.status === 'retired';
+        rememberInput('ret-age', a.age);
+        rememberInput('ret-target-age', retired ? a.age : a.target);
+        rememberInput('ret-savings', a.savings ?? 0);
+        rememberInput('ret-monthly', retired ? 0 : (a.monthly ?? 0));
+        rememberInput('ret-spend', a.spend);
+        rememberInput('ret-ss', a.ss ?? 0);
+        // Long-run stock/bond mix after inflation, unless the person already set their own.
+        if (inputNumber('ret-return') == null) rememberInput('ret-return', '6.5');
+        if (inputNumber('ret-vol') == null) rememberInput('ret-vol', '15');
+      }
+      state.settings = { ...state.settings, retIntroDone: true };
+      StorageEngine.save();
+      Object.assign(retIntro, { manual: false, drawn: '' });
+      document.getElementById('ret-intro').classList.add('hidden');
+      document.getElementById('ret-main').classList.remove('hidden');
+      renderRetirement();
+      if (apply) {
+        document.getElementById('mc-success').closest('.inst-card')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        window.showToast('Here’s your plan. Change any number above to see how it moves.');
+      }
+    }
+    function drawRetIntro() {
+      const qs = retIntroQuestions();
+      retIntro.step = Math.min(retIntro.step, qs.length - 1);
+      const q = qs[retIntro.step], a = retIntro.a, n = qs.length, i = retIntro.step;
+      const key = `${q.id}:${i}/${n}`;
+      const box = document.getElementById('ret-intro');
+      box.classList.remove('hidden');
+      document.getElementById('ret-main').classList.add('hidden');
+      if (retIntro.drawn === key) return;
+      retIntro.drawn = key;
+      const val = a[q.id];
+      let body = '';
+      if (q.type === 'choice') {
+        body = `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">${q.opts.map(([v, t, d]) => `<button type="button" data-ret-choice="${v}" aria-pressed="${val === v}"
+          class="text-left p-4 rounded-xl border transition-colors ${val === v ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-500/10' : 'border-slate-200 dark:border-slate-700 hover:border-emerald-500/60'}">
+          <div class="text-sm font-semibold text-slate-900 dark:text-white">${t}</div><div class="text-xs fx-muted mt-0.5">${d}</div></button>`).join('')}</div>`;
+      } else {
+        const money = q.type === 'money';
+        const folioMV = q.folio ? computePortfolio().totalSelectedMV : 0;
+        body = `<div class="flex items-center gap-2 max-w-xs">
+            ${money ? '<span class="text-lg fx-muted">$</span>' : ''}
+            <input id="ret-q-input" type="number" inputmode="${money ? 'decimal' : 'numeric'}" min="${q.min ?? 0}" ${q.max ? `max="${q.max}"` : ''} step="${money ? 'any' : '1'}" value="${val ?? ''}" aria-label="${escapeHtml(q.q(a))}"
+              class="w-full px-4 py-3 rounded-xl text-lg font-mono bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40" />
+            ${q.unit ? `<span class="text-sm fx-muted whitespace-nowrap">${q.unit}</span>` : ''}
+          </div>
+          ${q.chips ? `<div class="flex flex-wrap gap-2">${q.chips.filter(c => !(a.age >= c)).map(c => `<button type="button" data-ret-chip="${c}" class="fx-chip">${c}</button>`).join('')}</div>` : ''}
+          ${folioMV > 0 ? `<button type="button" data-ret-chip="${Math.round(folioMV)}" class="fx-chip">Use my Folio portfolio · ${fmtUSD0(folioMV)}</button>` : ''}`;
+      }
+      box.innerHTML = `<div class="fx-card p-6 sm:p-8 max-w-2xl mx-auto space-y-5">
+        <div class="space-y-2">
+          <div class="flex items-center justify-between text-[11px] fx-muted"><span>${i === 0 && !a.status ? 'A few quick questions' : `Question ${i + 1} of ${n}`}</span><button type="button" data-ret-skip class="hover:underline">Skip, show me the full planner</button></div>
+          <div class="h-1 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><div class="h-full bg-emerald-500 transition-all" style="width:${Math.round((i + 1) / n * 100)}%"></div></div>
+        </div>
+        <div><h3 class="text-lg font-bold text-slate-900 dark:text-white">${escapeHtml(q.q(a))}</h3>${q.hint ? `<p class="text-xs fx-muted mt-1">${escapeHtml(q.hint(a))}</p>` : ''}</div>
+        <div class="space-y-3">${body}</div>
+        <p id="ret-q-error" class="text-xs text-rose-600 dark:text-rose-400 min-h-[1rem]" role="alert"></p>
+        <div class="flex items-center justify-between gap-3">
+          ${i > 0 ? '<button type="button" data-ret-back class="fx-chip">Back</button>' : '<span></span>'}
+          ${q.type === 'choice' ? '' : `<button type="button" data-ret-next class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">${i === n - 1 ? 'See my plan' : 'Continue'}</button>`}
+        </div>
+      </div>`;
+      document.getElementById('ret-q-input')?.focus({ preventScroll: true });
+    }
+    function retIntroNext() {
+      const qs = retIntroQuestions(), q = qs[retIntro.step], a = retIntro.a;
+      const err = (m) => { document.getElementById('ret-q-error').textContent = m; document.getElementById('ret-q-input')?.focus(); };
+      if (q.type !== 'choice') {
+        const raw = document.getElementById('ret-q-input').value.trim();
+        const v = Number(raw);
+        if (!raw || !Number.isFinite(v) || v < 0) return err(q.type === 'money' ? 'Enter an amount (0 is fine).' : 'Enter a number.');
+        if (q.min != null && v < q.min || q.max != null && v > q.max) return err(`Enter a number from ${q.min} to ${q.max}.`);
+        if (q.positive && v <= 0) return err('Enter an amount above 0.');
+        const bad = q.check?.(v, a);
+        if (bad) return err(bad);
+        a[q.id] = q.type === 'num' ? Math.round(v) : v;
+      }
+      if (retIntro.step >= qs.length - 1) return closeRetIntro(true);
+      retIntro.step++;
+      drawRetIntro();
+    }
+    function bindRetIntro() {
+      const box = document.getElementById('ret-intro');
+      box.addEventListener('click', (e) => {
+        const choice = e.target.closest('[data-ret-choice]')?.dataset.retChoice;
+        const chip = e.target.closest('[data-ret-chip]')?.dataset.retChip;
+        if (choice) { retIntro.a.status = choice; retIntroNext(); }
+        else if (chip) { document.getElementById('ret-q-input').value = chip; retIntroNext(); }
+        else if (e.target.closest('[data-ret-next]')) retIntroNext();
+        else if (e.target.closest('[data-ret-back]')) { retIntro.step = Math.max(0, retIntro.step - 1); drawRetIntro(); }
+        else if (e.target.closest('[data-ret-skip]')) closeRetIntro(false);
+      });
+      box.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'ret-q-input') { e.preventDefault(); retIntroNext(); } });
+      document.getElementById('btn-ret-intro').addEventListener('click', startRetIntro);
+    }
+
     function renderRetirement() {
+      if (retIntroActive()) { drawRetIntro(); return false; }
       const v = {};
       const missing = [];
       [['ret-age', 'your age'], ['ret-savings', 'savings'], ['ret-target-age', 'retirement age'], ['ret-spend', 'yearly spending'],
@@ -8724,17 +8864,19 @@
         showRetirementEmpty(missing);
         return false;
       }
-      const age = Math.min(80, Math.max(18, Math.round(v['ret-age'])));
+      const age = Math.min(100, Math.max(18, Math.round(v['ret-age'])));
       const startVal = Math.max(0, v['ret-savings']);
-      const monthly = Math.max(0, inputNumber('ret-monthly') ?? 0);
-      const retAge = Math.max(age + 1, Math.round(v['ret-target-age']));
+      // A retirement age at or below today's age means already retired: withdrawals start now.
+      const retAge = Math.max(age, Math.round(v['ret-target-age']));
+      const retired = retAge <= age;
+      const monthly = retired ? 0 : Math.max(0, inputNumber('ret-monthly') ?? 0);
       const annualSpend = Math.max(0, v['ret-spend']);
       const ssIncome = Math.max(0, inputNumber('ret-ss') ?? 0);
       const mu = v['ret-return'] / 100;
       const sigma = Math.max(0.02, v['ret-vol'] / 100);
       document.getElementById('ret-paths-note').textContent = `2,000 simulated paths · ${(sigma * 100).toFixed(sigma * 100 % 1 ? 1 : 0)}% real vol`;
-      const endAge = 90;
-      const years = Math.max(5, endAge - age);
+      const endAge = Math.max(90, age + 10);
+      const years = endAge - age;
       const paths = 2000;
 
       const byYear = Array.from({ length: years + 1 }, () => new Float64Array(paths));
@@ -8774,7 +8916,12 @@
         p90: pct(arr, 0.90)
       }));
 
-      const retIdx = Math.min(series.length - 1, Math.max(0, retAge - age));
+      // Already retired: show what's likely left 20 years out instead of "at retirement" (which is today).
+      const checkAge = retired ? Math.min(endAge, age + 20) : retAge;
+      const retIdx = Math.min(series.length - 1, Math.max(0, checkAge - age));
+      document.getElementById('mc-success-label').textContent = `Chance your money lasts to age ${endAge}`;
+      document.getElementById('mc-ret-median-label').textContent = retired ? `Typical amount left at age ${checkAge}` : `Median wealth at retirement (${retAge})`;
+      document.getElementById('mc-ret-p10-label').textContent = retired ? `Bad-luck case at age ${checkAge} (10th percentile)` : 'Bad-luck case at retirement (10th percentile)';
       document.getElementById('mc-success').textContent = `${((survived / paths) * 100).toFixed(1)}%`;
       document.getElementById('mc-ret-median').textContent = fmtUSD(series[retIdx].p50);
       document.getElementById('mc-ret-p10').textContent = fmtUSD(series[retIdx].p10);
@@ -8807,9 +8954,11 @@
       g.append('path').datum(series).attr('fill', 'rgba(16,185,129,0.22)').attr('d', band50);
       g.append('path').datum(series).attr('fill', 'none').attr('stroke', isDark ? '#34d399' : '#1e7e4f').attr('stroke-width', 2.4).attr('d', medLine);
 
-      g.append('line').attr('x1', x(retAge)).attr('x2', x(retAge)).attr('y1', 0).attr('y2', innerH)
-        .attr('stroke', '#38bdf8').attr('stroke-width', 1.5).attr('stroke-dasharray', '4,4');
-      g.append('text').attr('x', x(retAge) + 6).attr('y', 14).attr('fill', '#38bdf8').attr('font-size', '11px').text(`Retire (${retAge})`);
+      if (!retired) {
+        g.append('line').attr('x1', x(retAge)).attr('x2', x(retAge)).attr('y1', 0).attr('y2', innerH)
+          .attr('stroke', '#38bdf8').attr('stroke-width', 1.5).attr('stroke-dasharray', '4,4');
+        g.append('text').attr('x', x(retAge) + 6).attr('y', 14).attr('fill', '#38bdf8').attr('font-size', '11px').text(`Retire (${retAge})`);
+      }
 
       attachD3Crosshair({
         container, g, width: innerW, height: innerH, xScale: x, data: series, getX: d => d.age,
@@ -13220,6 +13369,7 @@
       bindNetWorth();
 
       // Retirement Controls
+      bindRetIntro();
       document.getElementById('btn-ret-sync').addEventListener('click', () => {
         const pData = computePortfolio();
         rememberInput('ret-savings', pData.totalSelectedMV.toFixed(2));
