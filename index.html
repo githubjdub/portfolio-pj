@@ -11419,6 +11419,10 @@
       Markets: ['watchlist', 'research', 'screener', 'hedge-funds']
     };
     const groupOf = (tab) => Object.keys(NAV_GROUPS).find(g => NAV_GROUPS[g].includes(tab));
+    // Market-wide insider and Congress pages are off the menu for now: Alerts & Watch is about
+    // your own holdings. They still open from a link (a member or stock you clicked), and show
+    // in the menu only while open.
+    const LINK_ONLY_TABS = new Set(['congress-insiders', 'ci-insiders', 'ci-congress']);
     // Header pages that sit outside the portfolio workspace (no KPI strip or tool tabs).
     const ACCOUNT_PAGES = { profile: 'Profile', feed: 'Feed', alerts: 'Alerts', workspace: 'Workspace', membership: 'Membership', studio: 'Studio', member: 'Profile' };
     let memberView = { name: '', data: null, status: 'idle' }; // the public profile at #/u/<username>
@@ -11432,7 +11436,7 @@
       const group = groupOf(tab);
       document.querySelectorAll('.nav-group-btn').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.group === group)));
       document.querySelectorAll('.tab-btn').forEach(b => {
-        b.classList.toggle('!hidden', groupOf(b.dataset.tab) !== group || (!state.settings.advanced && ADVANCED_TABS.has(b.dataset.tab) && b.dataset.tab !== tab));
+        b.classList.toggle('!hidden', groupOf(b.dataset.tab) !== group || ((LINK_ONLY_TABS.has(b.dataset.tab) || (!state.settings.advanced && ADVANCED_TABS.has(b.dataset.tab))) && b.dataset.tab !== tab));
         b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false');
         if (b.dataset.tab === tab) { const strip = b.parentElement.parentElement; strip.scrollLeft = b.offsetLeft - 40; }
       });
@@ -11462,7 +11466,7 @@
       const member = location.hash.match(/^#\/u\/([^/?]+)/);
       if (member) { try { return window.openMember(decodeURIComponent(member[1]), { push: false }); } catch { /* malformed link */ } }
       const ci = location.hash.match(/^#\/congress-insiders\?t=([A-Za-z0-9.\-]{1,12})/);
-      if (ci) { window.switchTab('congress-insiders', { push: false }); return window.folioCI.openDetail(ci[1]); }
+      if (ci) { window.switchTab('ci-watch', { push: false }); return window.folioCI.openDetail(ci[1]); }
       const tab = location.hash.startsWith('#/') ? location.hash.slice(2).split('?')[0] : '';
       if (groupOf(tab) || isAccountPage(tab)) window.switchTab(tab, { push: false });
       else if (ownsHash()) window.switchTab('top-holdings', { push: false });
@@ -17983,7 +17987,7 @@
       // ---- One stock: every trade from both sources, with the price move since ----
       async function openDetail(sym) {
         sym = cleanTicker(sym); if (!sym || !supabaseClient) return;
-        if (!['congress-insiders', 'ci-watch'].includes(state.activeTab)) window.switchTab('congress-insiders');
+        if (!['congress-insiders', 'ci-watch'].includes(state.activeTab)) window.switchTab('ci-watch');
         // The stock's trades open under the card that was clicked: your holdings, or the market-wide signals.
         (state.activeTab === 'ci-watch' ? $('ci-holdings') : $('ci-kpis')).after($('ci-detail'));
         CI.detail = { ticker: sym, ins: null, con: null, hist: null };
@@ -18245,7 +18249,7 @@
         drawAlertsList();
       }
       function notifications() {
-        return CI.alerts.map(a => ({ id: `ci-${a.id}`, tone: a.source === 'fund' || a.source === 'member' ? 'sky' : /sell|sold/i.test(a.title) ? 'amber' : 'emerald', title: a.title, desc: a.body, at: a.created_at, actionTab: a.source === 'fund' ? 'arena' : a.source === 'member' ? 'feed' : 'congress-insiders', ticker: a.ticker || null, ciTicker: a.source === 'member' ? null : a.ticker || null }));
+        return CI.alerts.map(a => ({ id: `ci-${a.id}`, tone: a.source === 'fund' || a.source === 'member' ? 'sky' : /sell|sold/i.test(a.title) ? 'amber' : 'emerald', title: a.title, desc: a.body, at: a.created_at, actionTab: a.source === 'fund' ? 'arena' : a.source === 'member' ? 'feed' : 'ci-watch', ticker: a.ticker || null, ciTicker: a.source === 'member' ? null : a.ticker || null }));
       }
       async function markRead(ids) {
         const nums = ids.filter(id => String(id).startsWith('ci-')).map(id => Number(String(id).slice(3))).filter(Number.isFinite);
