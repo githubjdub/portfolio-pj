@@ -331,6 +331,25 @@
     /* ---- Research, markets & screener components ---- */
     .fx-card { background:#fff; border:1px solid rgba(226,232,240,.9); border-radius:1rem; }
     .dark .fx-card { background:#0f1621; border-color:#1e293b; box-shadow:0 1px 0 0 rgba(255,255,255,.04) inset, 0 8px 24px -12px rgba(0,0,0,.65); }
+    /* Question flows (first-visit surveys): each question eases in, title first, answers a beat later. */
+    @keyframes fxQIn { from { opacity:0; transform:translateY(var(--q-dy, 10px)); } to { opacity:1; transform:none; } }
+    @keyframes fxQCard { from { opacity:0; transform:translateY(14px) scale(.985); } to { opacity:1; transform:none; } }
+    @keyframes fxQFade { from { opacity:0; } to { opacity:1; } }
+    @keyframes fxQPick { 0% { transform:scale(1); } 40% { transform:scale(.97); } 100% { transform:scale(1); } }
+    .fx-q-first { animation: fxQCard .55s cubic-bezier(.22,.8,.36,1) both; }
+    .fx-q-enter [data-q] { animation: fxQIn .38s cubic-bezier(.22,.8,.36,1) both; animation-delay: calc(var(--q-i, 0) * 45ms + var(--q-base, 0ms)); }
+    .fx-q-first [data-q] { --q-base: 120ms; }
+    .fx-q-rev { --q-dy: -10px; }
+    .fx-q-leave [data-q] { transition: opacity .15s ease, transform .15s ease; opacity:0; transform:translateY(-6px); }
+    .fx-q-leave.fx-q-rev [data-q] { transform:translateY(6px); }
+    .fx-q-bar { transition: width .5s cubic-bezier(.22,.8,.36,1); }
+    .fx-q-picked { animation: fxQPick .22s ease; border-color:#10b981 !important; background-color:rgba(16,185,129,.08) !important; }
+    @media (prefers-reduced-motion: reduce) {
+      .fx-q-first, .fx-q-enter [data-q] { animation: fxQFade .2s ease both; animation-delay: 0ms; }
+      .fx-q-leave [data-q] { transition: none; transform:none; }
+      .fx-q-picked { animation: none; }
+      .fx-q-bar { transition: none; }
+    }
     .fx-seg { display:inline-flex; flex-wrap:wrap; padding:2px; border-radius:.75rem; border:1px solid #e2e8f0; background:rgba(241,245,249,.7); font-size:11px; }
     .dark .fx-seg { border-color:#334155; background:#141d2b; }
     .fx-seg button { padding:.3rem .65rem; border-radius:.55rem; color:#64748b; font-weight:500; }
@@ -8817,20 +8836,43 @@
       el.value = Math.round(value);
     }
 
+    // Motion for question flows: the old question fades out, the next eases in (title, then answers), and Back
+    // reverses the direction. Redraws on the same question (toggling a chip) don't animate.
+    const qMotion = {
+      reduce: () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
+      wait: (ms) => new Promise(r => setTimeout(r, ms)),
+      async leave(card, dir = 1) {
+        if (!card || qMotion.reduce()) return;
+        card.classList.toggle('fx-q-rev', dir < 0); card.classList.add('fx-q-leave');
+        await qMotion.wait(150);
+      },
+      enter(card, dir = 1, first = false) {
+        if (!card) return;
+        card.classList.add('fx-q-enter'); card.classList.toggle('fx-q-rev', dir < 0); if (first) card.classList.add('fx-q-first');
+        setTimeout(() => card.classList.remove('fx-q-enter', 'fx-q-rev', 'fx-q-first'), 1100);
+      },
+      // The progress bar is redrawn with the card; start it at the old width so it glides to the new one.
+      bar(card, from, to) {
+        const el = card?.querySelector('.fx-q-bar'); if (!el || from === to) return;
+        el.style.width = `${from}%`; void el.offsetWidth; requestAnimationFrame(() => { el.style.width = `${to}%`; });
+      },
+      async pick(btn) { btn?.classList.add('fx-q-picked'); await qMotion.wait(qMotion.reduce() ? 60 : 200); }
+    };
+
     // One question at a time. Used by first visits (net worth, alerts) and setup flows.
     // Step: { id, q, hint?, type: 'choice'|'multi'|'money'|'custom', when?(a), opts?, chips?, html?(a), read?(box, a) }
     // choice opts: [[value, title, description]]; multi opts: [[value, label]]; money chips: [[value, label]].
     window.stepFlow = function stepFlow(host, cfg) {
-      const f = { i: 0, a: cfg.answers || {} };
+      const f = { i: 0, a: cfg.answers || {}, shown: null, pct: 0 };
       const qs = () => cfg.steps.filter(st => !st.when || st.when(f.a));
       const txt = (v) => typeof v === 'function' ? v(f.a) : (v || '');
-      function draw() {
+      function draw(dir = 1) {
         const list = qs();
         f.i = Math.min(f.i, list.length - 1);
         const st = list[f.i], n = list.length, i = f.i, val = f.a[st.id];
         let body = '';
         if (st.type === 'choice') {
-          body = `<div class="grid grid-cols-1 ${st.opts.length > 2 ? 'sm:grid-cols-2' : 'sm:grid-cols-2'} gap-3">${st.opts.map(([v, t, d]) => `<button type="button" data-sf-choice="${escapeHtml(v)}" aria-pressed="${val === v}"
+          body = `<div class="grid grid-cols-1 ${st.opts.length > 2 ? 'sm:grid-cols-2' : 'sm:grid-cols-2'} gap-3">${st.opts.map(([v, t, d], k) => `<button type="button" data-q style="--q-i:${2 + k}" data-sf-choice="${escapeHtml(v)}" aria-pressed="${val === v}"
             class="text-left p-4 rounded-xl border transition-colors ${val === v ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-500/10' : 'border-slate-200 dark:border-slate-700 hover:border-emerald-500/60'}">
             <div class="text-sm font-semibold text-slate-900 dark:text-white">${escapeHtml(t)}</div>${d ? `<div class="text-xs fx-muted mt-0.5">${escapeHtml(d)}</div>` : ''}</button>`).join('')}</div>`;
         } else if (st.type === 'multi') {
@@ -8843,20 +8885,29 @@
             ${st.chips ? `<div class="flex flex-wrap gap-2">${txt(st.chips).map(([v, t]) => `<button type="button" data-sf-chip="${v}" class="fx-chip">${escapeHtml(t)}</button>`).join('')}</div>` : ''}`;
         } else body = st.html(f.a);
         const last = i === n - 1;
-        host.innerHTML = `<div class="${cfg.bare ? '' : 'fx-card p-6 sm:p-8 '}max-w-2xl mx-auto space-y-5">
-          <div class="space-y-2">
+        const pct = Math.round((i + 1) / n * 100), key = `${st.id}:${i}`, fresh = f.shown !== key, first = f.shown === null;
+        host.innerHTML = `<div data-sf-card class="${cfg.bare ? '' : 'fx-card p-6 sm:p-8 '}max-w-2xl mx-auto space-y-5">
+          <div class="space-y-2" data-q style="--q-i:0">
             <div class="flex items-center justify-between gap-3 text-[11px] fx-muted"><span>${i === 0 && cfg.intro ? escapeHtml(cfg.intro) : `Question ${i + 1} of ${n}`}</span>${cfg.skipLabel ? `<button type="button" data-sf-skip class="hover:underline text-right">${escapeHtml(cfg.skipLabel)}</button>` : ''}</div>
-            <div class="h-1 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><div class="h-full bg-emerald-500 transition-all" style="width:${Math.round((i + 1) / n * 100)}%"></div></div>
+            <div class="h-1 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><div class="fx-q-bar h-full bg-emerald-500" style="width:${pct}%"></div></div>
           </div>
-          <div><h3 class="text-lg font-bold text-slate-900 dark:text-white">${escapeHtml(txt(st.q))}</h3>${st.hint ? `<p class="text-xs fx-muted mt-1">${escapeHtml(txt(st.hint))}</p>` : ''}</div>
-          <div class="space-y-3 text-xs">${body}</div>
+          <div data-q style="--q-i:1"><h3 class="text-lg font-bold text-slate-900 dark:text-white">${escapeHtml(txt(st.q))}</h3>${st.hint ? `<p class="text-xs fx-muted mt-1">${escapeHtml(txt(st.hint))}</p>` : ''}</div>
+          <div class="space-y-3 text-xs" ${st.type === 'choice' ? '' : 'data-q style="--q-i:2"'}>${body}</div>
           <p data-sf-error class="text-xs text-rose-600 dark:text-rose-400 min-h-[1rem]" role="alert"></p>
-          <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center justify-between gap-3" data-q style="--q-i:${st.type === 'choice' ? 2 + st.opts.length : 3}">
             ${i > 0 ? '<button type="button" data-sf-back class="fx-chip">Back</button>' : '<span></span>'}
             ${st.type === 'choice' ? '' : `<button type="button" data-sf-next class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">${last ? escapeHtml(cfg.doneLabel || 'Done') : 'Continue'}</button>`}
           </div>
         </div>`;
+        const card = host.querySelector('[data-sf-card]');
+        if (fresh) { qMotion.enter(card, dir, first); qMotion.bar(card, first ? 0 : f.pct, pct); }
+        f.shown = key; f.pct = pct;
         host.querySelector('[data-sf-input]')?.focus({ preventScroll: true });
+      }
+      // Fades the current question out, then draws the next (dir 1) or previous (dir -1) one.
+      async function go(dir, move) {
+        f.busy = true;
+        try { await qMotion.leave(host.querySelector('[data-sf-card]'), dir); move(); draw(dir); } finally { f.busy = false; }
       }
       async function next() {
         if (f.busy) return;
@@ -8874,19 +8925,22 @@
           if (bad) return err(bad);
         }
         if (f.i >= qs().length - 1) return cfg.onDone(f.a);
-        f.i++;
-        draw();
+        return go(1, () => { f.i++; });
       }
       host.onclick = (e) => {
         const t = (sel) => e.target.closest(sel);
-        if (t('[data-sf-choice]')) { f.a[qs()[f.i].id] = t('[data-sf-choice]').dataset.sfChoice; next(); }
+        if (f.busy) return;
+        if (t('[data-sf-choice]')) {
+          const b = t('[data-sf-choice]'); f.a[qs()[f.i].id] = b.dataset.sfChoice;
+          f.busy = true; qMotion.pick(b).then(() => { f.busy = false; next(); });
+        }
         else if (t('[data-sf-multi]')) {
           const id = qs()[f.i].id, v = t('[data-sf-multi]').dataset.sfMulti, cur = new Set(f.a[id] || []);
           cur.has(v) ? cur.delete(v) : cur.add(v); f.a[id] = [...cur]; draw();
         }
         else if (t('[data-sf-chip]')) { host.querySelector('[data-sf-input]').value = t('[data-sf-chip]').dataset.sfChip; next(); }
         else if (t('[data-sf-next]')) next();
-        else if (t('[data-sf-back]')) { f.i = Math.max(0, f.i - 1); draw(); }
+        else if (t('[data-sf-back]')) go(-1, () => { f.i = Math.max(0, f.i - 1); });
         else if (t('[data-sf-skip]')) cfg.onSkip?.(f.a);
         else qs()[f.i]?.onClick?.(e, f.a, draw);
       };
@@ -8955,7 +9009,7 @@
         window.showToast('Here’s your plan. Change any number above to see how it moves.');
       }
     }
-    function drawRetIntro() {
+    function drawRetIntro(dir = 1) {
       const qs = retIntroQuestions();
       retIntro.step = Math.min(retIntro.step, qs.length - 1);
       const q = qs[retIntro.step], a = retIntro.a, n = qs.length, i = retIntro.step;
@@ -8964,11 +9018,12 @@
       box.classList.remove('hidden');
       document.getElementById('ret-main').classList.add('hidden');
       if (retIntro.drawn === key) return;
+      const first = !retIntro.drawn;
       retIntro.drawn = key;
       const val = a[q.id];
       let body = '';
       if (q.type === 'choice') {
-        body = `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">${q.opts.map(([v, t, d]) => `<button type="button" data-ret-choice="${v}" aria-pressed="${val === v}"
+        body = `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">${q.opts.map(([v, t, d], k) => `<button type="button" data-q style="--q-i:${2 + k}" data-ret-choice="${v}" aria-pressed="${val === v}"
           class="text-left p-4 rounded-xl border transition-colors ${val === v ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-500/10' : 'border-slate-200 dark:border-slate-700 hover:border-emerald-500/60'}">
           <div class="text-sm font-semibold text-slate-900 dark:text-white">${t}</div><div class="text-xs fx-muted mt-0.5">${d}</div></button>`).join('')}</div>`;
       } else {
@@ -8983,20 +9038,30 @@
           ${q.chips ? `<div class="flex flex-wrap gap-2">${q.chips.filter(c => !(a.age >= c)).map(c => `<button type="button" data-ret-chip="${c}" class="fx-chip">${c}</button>`).join('')}</div>` : ''}
           ${folioMV > 0 ? `<button type="button" data-ret-chip="${Math.round(folioMV)}" class="fx-chip">Use my Folio portfolio · ${fmtUSD0(folioMV)}</button>` : ''}`;
       }
-      box.innerHTML = `<div class="fx-card p-6 sm:p-8 max-w-2xl mx-auto space-y-5">
-        <div class="space-y-2">
+      const pct = Math.round((i + 1) / n * 100);
+      box.innerHTML = `<div data-ret-card class="fx-card p-6 sm:p-8 max-w-2xl mx-auto space-y-5">
+        <div class="space-y-2" data-q style="--q-i:0">
           <div class="flex items-center justify-between text-[11px] fx-muted"><span>${i === 0 && !a.status ? 'A few quick questions' : `Question ${i + 1} of ${n}`}</span><button type="button" data-ret-skip class="hover:underline">Skip, show me the full planner</button></div>
-          <div class="h-1 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><div class="h-full bg-emerald-500 transition-all" style="width:${Math.round((i + 1) / n * 100)}%"></div></div>
+          <div class="h-1 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><div class="fx-q-bar h-full bg-emerald-500" style="width:${pct}%"></div></div>
         </div>
-        <div><h3 class="text-lg font-bold text-slate-900 dark:text-white">${escapeHtml(q.q(a))}</h3>${q.hint ? `<p class="text-xs fx-muted mt-1">${escapeHtml(q.hint(a))}</p>` : ''}</div>
-        <div class="space-y-3">${body}</div>
+        <div data-q style="--q-i:1"><h3 class="text-lg font-bold text-slate-900 dark:text-white">${escapeHtml(q.q(a))}</h3>${q.hint ? `<p class="text-xs fx-muted mt-1">${escapeHtml(q.hint(a))}</p>` : ''}</div>
+        <div class="space-y-3" ${q.type === 'choice' ? '' : 'data-q style="--q-i:2"'}>${body}</div>
         <p id="ret-q-error" class="text-xs text-rose-600 dark:text-rose-400 min-h-[1rem]" role="alert"></p>
-        <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center justify-between gap-3" data-q style="--q-i:${q.type === 'choice' ? 2 + q.opts.length : 3}">
           ${i > 0 ? '<button type="button" data-ret-back class="fx-chip">Back</button>' : '<span></span>'}
           ${q.type === 'choice' ? '' : `<button type="button" data-ret-next class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">${i === n - 1 ? 'See my plan' : 'Continue'}</button>`}
         </div>
       </div>`;
+      const card = box.querySelector('[data-ret-card]');
+      qMotion.enter(card, dir, first); qMotion.bar(card, first ? 0 : retIntro.pct || 0, pct);
+      retIntro.pct = pct;
       document.getElementById('ret-q-input')?.focus({ preventScroll: true });
+    }
+    // Fades the current question out before moving to the next (dir 1) or previous (dir -1) one.
+    async function retIntroGo(dir, move) {
+      if (retIntro.moving) return;
+      retIntro.moving = true;
+      try { await qMotion.leave(document.querySelector('[data-ret-card]'), dir); move(); drawRetIntro(dir); } finally { retIntro.moving = false; }
     }
     function retIntroNext() {
       const qs = retIntroQuestions(), q = qs[retIntro.step], a = retIntro.a;
@@ -9012,18 +9077,18 @@
         a[q.id] = q.type === 'num' ? Math.round(v) : v;
       }
       if (retIntro.step >= qs.length - 1) return closeRetIntro(true);
-      retIntro.step++;
-      drawRetIntro();
+      retIntroGo(1, () => { retIntro.step++; });
     }
     function bindRetIntro() {
       const box = document.getElementById('ret-intro');
       box.addEventListener('click', (e) => {
         const choice = e.target.closest('[data-ret-choice]')?.dataset.retChoice;
         const chip = e.target.closest('[data-ret-chip]')?.dataset.retChip;
-        if (choice) { retIntro.a.status = choice; retIntroNext(); }
+        if (retIntro.moving) return;
+        if (choice) { retIntro.a.status = choice; retIntro.moving = true; qMotion.pick(e.target.closest('[data-ret-choice]')).then(() => { retIntro.moving = false; retIntroNext(); }); }
         else if (chip) { document.getElementById('ret-q-input').value = chip; retIntroNext(); }
         else if (e.target.closest('[data-ret-next]')) retIntroNext();
-        else if (e.target.closest('[data-ret-back]')) { retIntro.step = Math.max(0, retIntro.step - 1); drawRetIntro(); }
+        else if (e.target.closest('[data-ret-back]')) retIntroGo(-1, () => { retIntro.step = Math.max(0, retIntro.step - 1); });
         else if (e.target.closest('[data-ret-skip]')) closeRetIntro(false);
       });
       box.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'ret-q-input') { e.preventDefault(); retIntroNext(); } });
