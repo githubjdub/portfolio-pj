@@ -288,6 +288,12 @@
       background: rgba(9,14,22,.96); color: #f8fafc; border: 1px solid rgba(51,65,85,.85); box-shadow: 0 14px 30px -8px rgba(0,0,0,.55);
       backdrop-filter: blur(8px); pointer-events: none; opacity: 0; transform: translateY(4px); transition: opacity 140ms ease, transform 140ms ease; }
     .tmk-card.is-on { opacity: 1; transform: none; }
+    /* The same dark card, for tags anywhere on the page (fixed to the viewport). */
+    .hc-card { position: fixed; z-index: 60; min-width: 240px; max-width: 300px; }
+    .hc-card .hc-row { display: grid; grid-template-columns: 1fr auto; gap: .6rem; align-items: baseline; padding: .25rem 0; }
+    .hc-card .hc-row + .hc-row { border-top: 1px solid rgba(51,65,85,.6); }
+    .hc-tag { transition: transform 120ms ease, box-shadow 120ms ease, background-color 120ms ease; cursor: pointer; }
+    .hc-tag:hover, .hc-tag:focus-visible { transform: translateY(-1px); box-shadow: 0 4px 12px -4px rgba(15,23,42,.25); }
     .tmk-card.is-pinned { pointer-events: auto; }
     .tmk-card .tmk-row { display: grid; grid-template-columns: auto auto 1fr auto; gap: .5rem; align-items: baseline; padding: .2rem 0; }
     .tmk-card .tmk-row + .tmk-row { border-top: 1px solid rgba(51,65,85,.6); }
@@ -5931,7 +5937,8 @@
     function backerChips(t) {
       const b = backerOf(t);
       if (!b) return '';
-      const chip = (cls, text, title) => `<span class="inline-flex items-center gap-1 px-1.5 py-px rounded-md text-[10px] font-semibold ${cls}" title="${escapeHtml(title)}">${text}</span>`;
+      // The third argument is the kind of hover card (funds, congress or insiders) the tag opens.
+      const chip = (cls, text, kind) => `<span data-hc="${kind}" data-hc-sym="${escapeHtml(t)}" class="hc-tag inline-flex items-center gap-1 px-1.5 py-px rounded-md text-[10px] font-semibold ${cls}">${text}</span>`;
       const out = [];
       const f = b.funds || [];
       // Free sees who is in the stock (counts); Pro also sees which way they traded.
@@ -5939,23 +5946,73 @@
       if (f.length) {
         const added = pro ? f.filter(x => x.new || x.chg > 0).length : 0, cut = pro ? f.filter(x => x.chg < 0).length : 0;
         out.push(chip('bg-sky-500/10 text-sky-700 dark:text-sky-300', `${f.length} fund${f.length === 1 ? '' : 's'}${added ? ` · ${added} added` : ''}${cut && !added ? ` · ${cut} trimmed` : ''}`,
-          `A top holding of: ${f.slice(0, 8).map(x => x.name).join(', ')}${f.length > 8 ? '…' : ''} (latest 13F filings)`));
+          'funds'));
       }
       const c = b.congress, i = b.insiders;
-      const lockNote = ' Pro shows whether they bought or sold.';
       if (!pro) {
         const nm = (c?.members || []).length || (c && (c.buys || c.sells) ? 1 : 0), ni = (i?.buyers || 0) + (i?.sellers || 0);
-        if (nm) out.push(chip('bg-violet-500/10 text-violet-700 dark:text-violet-300', `${nm} in Congress`, `${nm} member${nm === 1 ? '' : 's'} of Congress traded it in the last 6 months.${lockNote}`));
-        if (ni) out.push(chip('bg-slate-500/10 text-slate-700 dark:text-slate-300', `${ni} insider${ni === 1 ? '' : 's'}`, `${ni} company insider${ni === 1 ? '' : 's'} traded it in the last 90 days.${lockNote}`));
-        return out.length ? `<button type="button" data-backer-sym="${escapeHtml(t)}" class="mt-1 flex flex-wrap gap-1 text-left hover:opacity-80">${out.join('')}</button>` : '';
+        if (nm) out.push(chip('bg-violet-500/10 text-violet-700 dark:text-violet-300', `${nm} in Congress`, 'congress'));
+        if (ni) out.push(chip('bg-amber-500/10 text-amber-700 dark:text-amber-300', `${ni} insider${ni === 1 ? '' : 's'}`, 'insiders'));
+        return out.length ? `<button type="button" data-backer-sym="${escapeHtml(t)}" class="mt-1 flex flex-wrap gap-1 text-left">${out.join('')}</button>` : '';
       }
       if (c && (c.buys || c.sells)) out.push(chip('bg-violet-500/10 text-violet-700 dark:text-violet-300', `Congress ${[c.buys ? `${c.buys} buy${c.buys === 1 ? '' : 's'}` : '', c.sells ? `${c.sells} sale${c.sells === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ')}`,
-        `Reported by ${(c.members || []).slice(0, 6).map(m => m.name).join(', ')} in the last 6 months`));
+        'congress'));
       if (i && (i.buyers || i.sellers)) out.push(i.buyers >= i.sellers
-        ? chip('bg-emerald-500/10 text-emerald-700 dark:text-emerald-300', `Insiders buying${i.buyers > 1 ? ` (${i.buyers})` : ''}`, `${i.buyers} insider${i.buyers === 1 ? '' : 's'} bought on the open market in the last 90 days${i.sellers ? `, ${i.sellers} sold` : ''}`)
-        : chip('bg-amber-500/10 text-amber-700 dark:text-amber-300', `Insiders selling${i.sellers > 1 ? ` (${i.sellers})` : ''}`, `${i.sellers} insider${i.sellers === 1 ? '' : 's'} sold in the last 90 days${i.buyers ? `, ${i.buyers} bought` : ''}`));
-      return out.length ? `<button type="button" data-backer-sym="${escapeHtml(t)}" class="mt-1 flex flex-wrap gap-1 text-left hover:opacity-80">${out.join('')}</button>` : '';
+        ? chip('bg-emerald-500/10 text-emerald-700 dark:text-emerald-300', `▲ Insiders buying${i.buyers > 1 ? ` (${i.buyers})` : ''}`, 'insiders')
+        : chip('bg-amber-500/10 text-amber-700 dark:text-amber-300', `▼ Insiders selling${i.sellers > 1 ? ` (${i.sellers})` : ''}`, 'insiders'));
+      return out.length ? `<button type="button" data-backer-sym="${escapeHtml(t)}" class="mt-1 flex flex-wrap gap-1 text-left">${out.join('')}</button>` : '';
     }
+    // Hover card for the fund / Congress / insider tags: the dark trade-card look used on the charts.
+    // Pro sees which way each one traded (▲ ▼); Free sees who, with a note that Pro shows the direction.
+    const hc = { el: null, anchor: null, timer: 0 };
+    function backerCardHtml(kind, sym) {
+      const b = backerOf(sym); if (!b) return '';
+      const pro = isPro(), up = '#34d399', down = '#fb7185';
+      const arrow = (v) => v > 0 ? `<span style="color:${up}">▲</span>` : v < 0 ? `<span style="color:${down}">▼</span>` : '';
+      const head = (title, sub) => `<div class="flex items-baseline justify-between gap-3 pb-1.5 mb-1 border-b border-slate-700/70"><span class="font-semibold">${title}</span><span class="text-[10px] text-slate-400">${sub}</span></div>`;
+      const lock = pro ? '' : '<div class="pt-1.5 mt-1 border-t border-slate-700/70 text-slate-300"><span class="px-1 py-px mr-1 rounded text-[9px] font-bold bg-emerald-500/20 text-emerald-300">PRO</span>See whether they bought or sold, and get alerts.</div>';
+      const foot = `<div class="text-[10px] text-slate-500 pt-1">${pro ? 'Click to see the trades' : 'Click for details'}</div>`;
+      let body = '';
+      if (kind === 'funds') {
+        const f = b.funds || [];
+        body = head(`Hedge funds in ${escapeHtml(sym)}`, `${f.length} fund${f.length === 1 ? '' : 's'} · latest filings`) + f.slice(0, 6).map(x => {
+          const move = !pro ? '' : x.new ? `<span style="color:${up}">▲ New</span>` : x.chg ? `${arrow(x.chg)} <span style="color:${x.chg > 0 ? up : down}">${x.chg > 0 ? '+' : '−'}${Math.abs(x.chg).toFixed(1)} pts</span>` : '<span class="text-slate-500">Held</span>';
+          return `<div class="hc-row"><span class="min-w-0"><span class="font-semibold text-slate-100">${escapeHtml(x.name)}</span><br><span class="text-[10px] text-slate-400">${escapeHtml(x.manager || '')}${x.manager ? ' · ' : ''}${Number(x.w).toFixed(1)}% of fund</span></span><span class="font-mono text-right whitespace-nowrap">${move}</span></div>`;
+        }).join('') + (f.length > 6 ? `<div class="text-slate-400 pt-1">+${f.length - 6} more</div>` : '');
+      } else if (kind === 'congress') {
+        const c = b.congress || {}, m = c.members || [];
+        const party = (p) => p ? `<span class="px-1 rounded text-[9px] font-bold ${p === 'D' ? 'bg-sky-500/20 text-sky-300' : p === 'R' ? 'bg-rose-500/20 text-rose-300' : 'bg-slate-500/20 text-slate-300'}">${escapeHtml(p)}</span>` : '';
+        body = head('Congress', 'last 6 months') + m.slice(0, 6).map(x => `<div class="hc-row"><span class="font-semibold text-slate-100">${escapeHtml(x.name)} ${party(x.party)}</span><span class="text-[10px] text-slate-400">${x.chamber === 'senate' ? 'Senate' : 'House'}</span></div>`).join('')
+          + (m.length > 6 ? `<div class="text-slate-400 pt-1">+${m.length - 6} more</div>` : '')
+          + (pro ? `<div class="pt-1.5 mt-1 border-t border-slate-700/70 text-slate-300 flex gap-3">${c.buys ? `<span><span style="color:${up}">▲</span> <b class="font-mono" style="color:${up}">${c.buys}</b> buy${c.buys === 1 ? '' : 's'}</span>` : ''}${c.sells ? `<span><span style="color:${down}">▼</span> <b class="font-mono" style="color:${down}">${c.sells}</b> sale${c.sells === 1 ? '' : 's'}</span>` : ''}</div>` : '');
+      } else {
+        const i = b.insiders || {}, n = (i.buyers || 0) + (i.sellers || 0);
+        body = head('Company insiders', 'last 90 days')
+          + `<div class="text-slate-300">${n} executive${n === 1 ? '' : 's'} or director${n === 1 ? '' : 's'} traded ${escapeHtml(sym)} on the open market.</div>`
+          + (pro ? `<div class="pt-1.5 mt-1 border-t border-slate-700/70 text-slate-300 flex gap-3">${i.buyers ? `<span><span style="color:${up}">▲</span> <b class="font-mono" style="color:${up}">${i.buyers}</b> buying</span>` : ''}${i.sellers ? `<span><span style="color:${down}">▼</span> <b class="font-mono" style="color:${down}">${i.sellers}</b> selling</span>` : ''}</div>` : '');
+      }
+      return body + lock + foot;
+    }
+    function showBackerCard(tag) {
+      const html = backerCardHtml(tag.dataset.hc, tag.dataset.hcSym); if (!html) return;
+      if (!hc.el) { hc.el = document.createElement('div'); hc.el.className = 'tmk-card hc-card'; hc.el.setAttribute('role', 'tooltip'); document.body.appendChild(hc.el); }
+      hc.anchor = tag;
+      hc.el.innerHTML = html;
+      const r = tag.getBoundingClientRect(), w = hc.el.offsetWidth, h = hc.el.offsetHeight;
+      const left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left));
+      const top = r.bottom + 8 + h > window.innerHeight ? r.top - h - 8 : r.bottom + 8;
+      hc.el.style.left = `${left}px`; hc.el.style.top = `${Math.max(8, top)}px`;
+      hc.el.classList.add('is-on');
+    }
+    function hideBackerCard() { hc.anchor = null; hc.el?.classList.remove('is-on'); }
+    document.addEventListener('mouseover', (e) => {
+      const tag = e.target.closest?.('[data-hc]');
+      if (tag && tag !== hc.anchor) showBackerCard(tag); else if (!tag && hc.anchor) hideBackerCard();
+    });
+    document.addEventListener('focusin', (e) => { const tag = e.target.closest?.('[data-hc]'); if (tag) showBackerCard(tag); });
+    document.addEventListener('focusout', hideBackerCard);
+    window.addEventListener('scroll', hideBackerCard, { passive: true });
+
     // The portfolio-level summary in the "In plain English" card.
     function renderBackersSummary(p) {
       const el = document.getElementById('ov-backers');
