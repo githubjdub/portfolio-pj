@@ -3114,6 +3114,7 @@
         <div class="lg:col-span-2 space-y-4">
         <div id="profile-identity-card" class="fx-card p-5 text-xs"></div>
         <div id="profile-badges-card" class="fx-card p-5 text-xs hidden"></div>
+        <div id="profile-broker-card" class="fx-card p-5 text-xs hidden"></div>
         <div id="profile-following-card" class="fx-card p-5 text-xs hidden"></div>
         <div class="fx-card p-5 space-y-4 text-xs">
           <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Preferences</h2>
@@ -13820,6 +13821,7 @@
       loadAccountActivity(uid);
       redeemPendingPromo();
       window.folioBadges?.refresh();
+      window.folioBroker?.load({ sync: true });
       window.folioBadges?.note('deadline');
     }
 
@@ -14030,8 +14032,16 @@
     }
 
     // Trade-history honesty line for profiles: how long the portfolio has been on Folio, and edits to past trades.
+    // Brokerage check for profiles: verified, or how many holdings match, and how many the member hid.
+    function brokerLine(b) {
+      if (!b) return '';
+      const hid = Number(b.hidden) || 0;
+      const hidTxt = hid ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300" title="Holdings this member chose not to show. Folio still checks them against their brokerage.">${fmtCount(hid)} ${hid === 1 ? 'security' : 'securities'} hidden</span>` : '';
+      const main = b.verified ? '' : `<span class="fx-muted" title="This member linked a brokerage. Holdings that check out match it in shares and buy dates.">Brokerage linked · ${fmtCount(b.checked)} of ${fmtCount(b.total)} holdings check out</span>`;
+      return main + hidTxt;
+    }
     function tradeRecordHtml(rec, own = false) {
-      if (!rec?.since) return '';
+      if (!rec?.since) return rec?.broker ? `<div class="mt-3 inline-flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">${brokerLine(rec.broker)}</div>` : '';
       const since = new Date(`${rec.since}T12:00:00`).toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
       const n = Number(rec.edits_90) || 0;
       const last = rec.last_edit ? new Date(`${rec.last_edit}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '';
@@ -14042,6 +14052,7 @@
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3l7.5 3v5.5c0 4.6-3.2 8.3-7.5 9.5-4.3-1.2-7.5-4.9-7.5-9.5V6z"/>${clean ? '<path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4"/>' : '<path stroke-linecap="round" d="M12 8v4.5M12 16h.01"/>'}</svg>
           ${clean ? 'No edits to past trades' : `${fmtCount(n)} edit${n === 1 ? '' : 's'} to past trades`}<span class="font-normal opacity-80">· last 90 days</span></span>
         <span class="fx-muted">Tracked on Folio since ${escapeHtml(since)}${!clean && last ? ` · last edit ${escapeHtml(last)}` : ''}</span>
+        ${brokerLine(rec.broker)}
         ${own && !clean ? '<span class="fx-muted">Visitors see this too.</span>' : ''}
       </div>`;
     }
@@ -14127,8 +14138,231 @@
           <ul class="grid grid-cols-1 sm:grid-cols-2 gap-2">${BADGES.filter(b => b.group === g.id).sort((x, y) => Boolean(earned(y.id)) - Boolean(earned(x.id))).map(tile).join('')}</ul>`).join('')}`;
     }
 
+    // ---- Brokerage verification (Pro): Plaid links a brokerage read-only; the database checks the typed-in
+    // portfolio against it. Access tokens never reach the page; it only sees Plaid's one-time link token.
+    const PLAID_URL = `${SUPABASE_URL}/functions/v1/plaid`;
+    const PLAID_SCRIPT = 'https://cdn.plaid.com/link/v2/stable/link-initialize.js';
+    const broker = { status: 'idle', uid: null, items: [], hidden: new Set(), check: null, busy: '', msg: '', tone: '', missing: false, autoSynced: false };
+    const BROKER_STATUS = {
+      verified: { label: 'Matches', cls: 'text-emerald-700 dark:text-emerald-400', tip: 'Shares and buy dates match your brokerage.' },
+      shares_differ: { label: 'Shares differ', cls: 'text-amber-700 dark:text-amber-400', tip: 'Folio and your brokerage show a different number of shares. Fix the trades in Folio.' },
+      dates_differ: { label: 'Buy dates differ', cls: 'text-amber-700 dark:text-amber-400', tip: 'At least one buy date in Folio has no matching buy at your brokerage within 3 days.' },
+      not_at_broker: { label: 'Not at linked brokerages', cls: 'text-rose-600 dark:text-rose-400', tip: 'Folio shows this holding but none of your linked brokerages hold it. Link the account that holds it, or remove it from Folio.' },
+      missing: { label: 'Only at your brokerage', cls: 'text-sky-700 dark:text-sky-400', tip: 'Your brokerage holds this but Folio doesn’t. Add it to Folio, or hide it.' }
+    };
+
+    async function callPlaid(action, extra = {}) {
+      const session = supabaseClient ? (await supabaseClient.auth.getSession()).data.session : null;
+      if (!session) throw new Error('Sign in first.');
+      let res;
+      try {
+        res = await fetch(PLAID_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}`, apikey: SUPABASE_KEY }, body: JSON.stringify({ action, ...extra }) });
+      } catch { throw new Error("Couldn't reach Folio. Check your connection and try again."); }
+      const out = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const err = new Error(out.error || (res.status === 404 ? 'Brokerage linking is not set up yet.' : 'Something went wrong. Try again.'));
+        err.code = out.code || (res.status === 404 ? 'not_configured' : ''); throw err;
+      }
+      return out;
+    }
+
+    async function loadBroker({ sync = false } = {}) {
+      const uid = accountPlan.user?.id;
+      if (!uid || !supabaseClient || broker.missing) return;
+      if (broker.uid !== uid) Object.assign(broker, { uid, status: 'loading', items: [], hidden: new Set(), check: null, msg: '', autoSynced: false });
+      const { data, error } = await supabaseClient.rpc('my_broker');
+      if (accountPlan.user?.id !== uid) return;
+      if (error) { if (/my_broker|function|schema cache/i.test(error.message || '')) broker.missing = true; broker.status = 'error'; return renderProfileBroker(); }
+      Object.assign(broker, { status: 'ready', items: data?.items || [], hidden: new Set(data?.hidden || []), check: data?.check || null });
+      renderProfileBroker();
+      // Keep the check fresh: visitors only see Verified while Folio has checked in the last 7 days.
+      const stale = broker.items.some(i => i.status === 'ok' && (!i.synced_at || Date.now() - Date.parse(i.synced_at) > 12 * 3600_000));
+      if (sync && stale && isPro() && !broker.autoSynced) { broker.autoSynced = true; syncBroker({ quiet: true }); }
+    }
+
+    function brokerSay(msg, tone = 'ok') { broker.msg = msg; broker.tone = tone; renderProfileBroker(); }
+
+    async function syncBroker({ quiet = false } = {}) {
+      if (broker.busy) return;
+      broker.busy = 'sync'; if (!quiet) brokerSay('');
+      try {
+        const out = await callPlaid('sync');
+        broker.busy = '';
+        await loadBroker();
+        if (out.errors?.length) brokerSay(out.errors[0], 'error');
+        else if (!quiet) brokerSay(out.synced ? 'Synced with your brokerage.' : 'Already up to date. You can sync again in an hour.');
+      } catch (err) { broker.busy = ''; if (!quiet) brokerSay(err.message, 'error'); else renderProfileBroker(); }
+    }
+
+    let plaidScript = null;
+    function loadPlaidScript() {
+      if (window.Plaid) return Promise.resolve();
+      plaidScript ||= new Promise((resolve, reject) => {
+        const s = document.createElement('script'); s.src = PLAID_SCRIPT; s.async = true;
+        s.onload = () => resolve(); s.onerror = () => { plaidScript = null; reject(new Error("Couldn't load Plaid. Check your connection or ad blocker and try again.")); };
+        document.head.appendChild(s);
+      });
+      return plaidScript;
+    }
+
+    // Opens Plaid Link to add a brokerage, or (with itemId) to sign in to one again.
+    async function linkBrokerage(itemId = null) {
+      if (broker.busy) return;
+      if (!isPro()) return window.switchTab('membership');
+      broker.busy = itemId ? `fix:${itemId}` : 'link'; brokerSay('');
+      try {
+        const [{ link_token }] = await Promise.all([callPlaid('link_token', itemId ? { item: itemId } : {}), loadPlaidScript()]);
+        const handler = window.Plaid.create({
+          token: link_token,
+          onSuccess: async (publicToken, meta) => {
+            try {
+              let warn = '';
+              broker.busy = 'link'; brokerSay(itemId ? 'Syncing your brokerage…' : 'Checking your holdings against Folio…');
+              if (itemId) warn = (await callPlaid('sync')).errors?.[0] || '';
+              else {
+                const out = await callPlaid('exchange', { public_token: publicToken, institution: meta?.institution ? { name: meta.institution.name, institution_id: meta.institution.institution_id } : null });
+                warn = out.warning || '';
+              }
+              broker.busy = '';
+              await loadBroker();
+              brokerSay(warn || (itemId ? 'Signed in again and synced.' : 'Brokerage linked. Here’s how your portfolio checks out.'), warn ? 'error' : 'ok');
+              window.folioShowcase?.republish?.();
+            } catch (err) { broker.busy = ''; brokerSay(err.message, 'error'); }
+          },
+          // Closing Plaid without linking: clear the busy state (onSuccess handles its own).
+          onExit: (err) => { broker.busy = ''; brokerSay(err?.display_message || err?.error_message || ''); }
+        });
+        handler.open();
+      } catch (err) {
+        broker.busy = '';
+        brokerSay(err.code === 'pro' ? 'Linking a brokerage is part of Folio Pro.' : err.code === 'not_configured' ? 'Brokerage linking is coming soon. It isn’t switched on yet.' : err.message, 'error');
+      }
+    }
+
+    async function unlinkBrokerage(itemId) {
+      const it = broker.items.find(i => i.id === itemId);
+      const ok = await window.folioAsk({
+        title: `Unlink ${it?.institution || 'this brokerage'}?`,
+        body: '<p>Folio deletes its copy of this brokerage’s holdings and trades, and Plaid stops sharing them. Your portfolio in Folio doesn’t change.</p><p class="mt-2">If it was your only brokerage, your profile stops showing <strong>Verified</strong>.</p>',
+        confirm: 'Unlink', cancel: 'Keep it linked', tone: 'warn'
+      });
+      if (!ok) return;
+      broker.busy = `unlink:${itemId}`; brokerSay('');
+      try { await callPlaid('unlink', { item: itemId }); broker.busy = ''; await loadBroker(); brokerSay('Brokerage unlinked.'); }
+      catch (err) { broker.busy = ''; brokerSay(err.message, 'error'); }
+    }
+
+    async function setHidden(ticker, hide) {
+      const had = broker.hidden.has(ticker);
+      if (had === hide) return;
+      hide ? broker.hidden.add(ticker) : broker.hidden.delete(ticker);
+      renderProfileBroker();
+      const { error } = await supabaseClient.rpc('set_holding_hidden', { p_ticker: ticker, p_hidden: hide });
+      if (error) { hide ? broker.hidden.delete(ticker) : broker.hidden.add(ticker); return brokerSay("Couldn't save that. Try again.", 'error'); }
+      await loadBroker();
+      window.folioShowcase?.republish?.();
+      window.showToast(hide ? `${ticker} is hidden from your profile. Visitors see that you hid ${broker.hidden.size === 1 ? 'a security' : `${broker.hidden.size} securities`}, not which.` : `${ticker} shows on your profile again.`, 'success');
+    }
+
+    const brokerAgo = (iso) => {
+      if (!iso) return 'not yet';
+      const m = Math.round((Date.now() - Date.parse(iso)) / 60000);
+      return m < 2 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    };
+    const shieldIcon = (cls = 'w-4 h-4') => `<svg class="${cls}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3l7.5 3v5.5c0 4.6-3.2 8.3-7.5 9.5-4.3-1.2-7.5-4.9-7.5-9.5V6z"/><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4"/></svg>`;
+
+    function renderProfileBroker() {
+      const el = document.getElementById('profile-broker-card'); if (!el) return;
+      const signedIn = Boolean(accountPlan.user);
+      el.classList.toggle('hidden', !signedIn || broker.missing);
+      if (!signedIn || broker.missing) return;
+      const head = (extra = '') => `<div class="flex flex-wrap items-start justify-between gap-3"><div class="flex items-start gap-3 min-w-0">
+          <span class="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">${shieldIcon('w-5 h-5')}</span>
+          <div><h2 class="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">Verify with your brokerage <span class="px-1.5 py-px rounded-md text-[9px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">Pro</span></h2>
+          <p class="fx-muted mt-0.5 max-w-xl">Link your brokerage and Folio checks each holding and buy date you entered against it. When everything matches, your profile shows <strong class="text-slate-700 dark:text-slate-200">Verified</strong>.</p></div></div>${extra}</div>`;
+      const msg = broker.msg ? `<p role="status" class="mt-3 ${broker.tone === 'error' ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}">${escapeHtml(broker.msg)}</p>` : '';
+      const safety = '<p class="mt-3 flex items-start gap-1.5 fx-muted"><svg class="w-3.5 h-3.5 mt-px shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path stroke-linecap="round" d="M8 11V8a4 4 0 018 0v3"/></svg><span>Read-only, through Plaid. Folio never sees your brokerage password and can’t place trades or move money. Unlink any time.</span></p>';
+
+      if (!isPro()) {
+        el.innerHTML = `${head()}<ul class="mt-4 grid sm:grid-cols-3 gap-2">${[
+          ['Holdings', 'Shares in Folio match your account'], ['Buy dates', 'Each buy matches a real trade within 3 days'], ['Verified', 'A check mark on your profile visitors can trust']
+        ].map(([t, d]) => `<li class="p-3 rounded-xl border border-dashed border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-900/30"><div class="font-semibold text-slate-700 dark:text-slate-200">${t}</div><div class="fx-muted mt-0.5">${d}</div></li>`).join('')}</ul>
+          <div class="mt-4 flex flex-wrap items-center gap-3"><button type="button" data-page="membership" class="px-3 py-2 rounded-xl font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">See Pro</button><span class="fx-muted">Brokerage verification is part of Folio Pro.</span></div>`;
+        return;
+      }
+      if (broker.status !== 'ready') { el.innerHTML = `${head()}<p class="fx-muted mt-3">${broker.status === 'error' ? 'Couldn’t load your brokerage links. Try again later.' : 'Loading…'}</p>`; return; }
+
+      const busy = broker.busy;
+      const linkBtn = (label = 'Link a brokerage') => `<button type="button" data-broker-act="link" ${busy ? 'disabled' : ''} class="px-3 py-2 rounded-xl font-semibold bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-60">${busy === 'link' ? 'Opening Plaid…' : label}</button>`;
+      if (!broker.items.length) {
+        el.innerHTML = `${head()}<ol class="mt-4 grid sm:grid-cols-3 gap-2">${[
+          ['Link', 'Pick your brokerage and sign in with Plaid.'], ['Check', 'Folio compares every holding and buy date.'], ['Fix or hide', 'Fix what’s off, or hide holdings you’d rather keep private.']
+        ].map(([t, d], i) => `<li class="p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-folio-darkSurface"><div class="flex items-center gap-2 font-semibold text-slate-800 dark:text-slate-100"><span class="w-5 h-5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold flex items-center justify-center">${i + 1}</span>${t}</div><div class="fx-muted mt-1">${d}</div></li>`).join('')}</ol>
+          <div class="mt-4">${linkBtn()}</div>${safety}${msg}`;
+        return;
+      }
+
+      const c = broker.check;
+      const items = broker.items.map(i => {
+        const accts = (i.accounts || []).map(a => `${escapeHtml(a.name || a.subtype || 'Account')}${a.mask ? ` ••${escapeHtml(a.mask)}` : ''}`).join(', ');
+        const needsLogin = i.status === 'login_required';
+        return `<li class="flex flex-wrap items-center justify-between gap-2 py-2.5">
+          <div class="min-w-0"><div class="font-semibold text-slate-800 dark:text-slate-100">${escapeHtml(i.institution || 'Brokerage')}</div>
+            <div class="fx-muted truncate">${accts || 'Investment accounts'} · ${needsLogin ? '<span class="text-amber-700 dark:text-amber-400 font-medium">Needs you to sign in again</span>' : i.status === 'error' ? `<span class="text-rose-600 dark:text-rose-400">${escapeHtml(i.error || 'Sync failed')}</span>` : `synced ${escapeHtml(brokerAgo(i.synced_at))}`}</div></div>
+          <div class="flex gap-2">${needsLogin ? `<button type="button" data-broker-act="fix" data-broker-item="${escapeHtml(i.id)}" ${busy ? 'disabled' : ''} class="px-2.5 py-1.5 rounded-lg font-semibold bg-amber-500 hover:bg-amber-400 text-white disabled:opacity-60">${busy === `fix:${i.id}` ? 'Opening…' : 'Sign in again'}</button>` : ''}
+            <button type="button" data-broker-act="unlink" data-broker-item="${escapeHtml(i.id)}" ${busy ? 'disabled' : ''} class="fx-chip">${busy === `unlink:${i.id}` ? 'Unlinking…' : 'Unlink'}</button></div></li>`;
+      }).join('');
+
+      let verdict = '', table = '';
+      if (c) {
+        const s = c.summary || {};
+        const issues = Number(s.issues) || 0;
+        verdict = c.verified
+          ? `<div class="mt-4 flex items-start gap-3 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30"><span class="text-emerald-600 dark:text-emerald-400">${shieldIcon('w-5 h-5')}</span><div><div class="font-semibold text-emerald-800 dark:text-emerald-200">Verified</div><div class="text-emerald-800/80 dark:text-emerald-200/80">All ${fmtCount(s.total)} holdings in “${escapeHtml(c.portfolio || 'your portfolio')}” match your brokerage. Your profile shows a Verified check.</div></div></div>`
+          : `<div class="mt-4 p-3 rounded-xl bg-amber-500/10 border border-amber-500/30"><div class="font-semibold text-amber-900 dark:text-amber-200">${fmtCount(s.verified)} of ${fmtCount(s.total)} holdings check out${issues ? ` · ${fmtCount(issues)} to fix` : ''}</div><div class="text-amber-900/80 dark:text-amber-200/80 mt-0.5">${(Number(s.total) || 0) === 0 ? 'Add your holdings to Folio, then sync.' : c.synced_at && Date.now() - Date.parse(c.synced_at) > 7 * 86400_000 ? 'Your last sync is over a week old. Sync to check again.' : 'Fix the rows below in Folio, or hide holdings that are only at your brokerage. Your profile shows Verified once every row matches.'}</div></div>`;
+        const rows = [...(c.rows || [])].sort((a, b) => (a.status === 'verified') - (b.status === 'verified') || String(a.ticker).localeCompare(b.ticker));
+        const num = (v) => v == null ? '<span class="fx-muted">—</span>' : Number(v).toLocaleString('en-US', { maximumFractionDigits: 4 });
+        table = `<div class="mt-4 overflow-x-auto"><table class="w-full text-left">
+          <thead class="text-[10px] uppercase tracking-wider fx-muted"><tr><th class="py-1.5 pr-3 font-semibold">Holding</th><th class="py-1.5 pr-3 font-semibold text-right">In Folio</th><th class="py-1.5 pr-3 font-semibold text-right">At brokerage</th><th class="py-1.5 pr-3 font-semibold">Buy dates</th><th class="py-1.5 pr-3 font-semibold">Check</th><th class="py-1.5 font-semibold text-right">On profile</th></tr></thead>
+          <tbody class="divide-y divide-slate-100 dark:divide-slate-800">${rows.map(r => {
+            const st = BROKER_STATUS[r.status] || BROKER_STATUS.not_at_broker;
+            const hidden = broker.hidden.has(r.ticker);
+            const dates = r.lots ? `${fmtCount(Math.min(r.lots, r.dates_ok + r.dates_old))} of ${fmtCount(r.lots)} match${r.dates_old ? ` <span class="fx-muted" title="Bought before your brokerage’s trade history starts${c.history_from ? ` (${escapeHtml(c.history_from)})` : ''}. These pass when the brokerage already held that many shares then.">(${fmtCount(r.dates_old)} older)</span>` : ''}` : '<span class="fx-muted">—</span>';
+            return `<tr class="${hidden ? 'opacity-60' : ''}">
+              <td class="py-2 pr-3 font-mono font-semibold text-slate-800 dark:text-slate-100">${escapeHtml(r.ticker)}</td>
+              <td class="py-2 pr-3 text-right font-mono">${num(r.folio)}</td><td class="py-2 pr-3 text-right font-mono">${num(r.broker)}</td>
+              <td class="py-2 pr-3">${dates}</td>
+              <td class="py-2 pr-3"><span class="inline-flex items-center gap-1 font-semibold ${st.cls}" title="${escapeHtml(st.tip)}">${r.status === 'verified' ? '✓' : '•'} ${st.label}</span></td>
+              <td class="py-2 text-right"><button type="button" data-broker-hide="${escapeHtml(r.ticker)}" aria-pressed="${!hidden}" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-semibold ${hidden ? 'border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400' : 'border-emerald-500/40 text-emerald-700 dark:text-emerald-300'}" title="${hidden ? 'Hidden from visitors. Click to show it again.' : 'Shown to visitors. Click to hide it from your profile.'}">${hidden ? 'Hidden' : 'Shown'}</button></td></tr>`;
+          }).join('')}</tbody></table></div>
+          <p class="mt-3 fx-muted">Hidden holdings stay in your portfolio and are still checked; your returns don’t change. Visitors don’t see which ones you hid, only how many${broker.hidden.size ? ` (now ${fmtCount(broker.hidden.size)})` : ''}.</p>`;
+      } else {
+        verdict = '<p class="mt-4 fx-muted">Save a portfolio with trades to your account and Folio checks it here. The portfolio on your public profile is the one checked.</p>';
+      }
+
+      el.innerHTML = `${head(`<div class="flex flex-wrap gap-2"><button type="button" data-broker-act="sync" ${busy ? 'disabled' : ''} class="fx-chip">${busy === 'sync' ? 'Syncing…' : 'Sync now'}</button>${broker.items.length < 5 ? `<button type="button" data-broker-act="link" ${busy ? 'disabled' : ''} class="fx-chip">${busy === 'link' ? 'Opening Plaid…' : 'Add another'}</button>` : ''}</div>`)}
+        <ul class="mt-3 divide-y divide-slate-100 dark:divide-slate-800 border-y border-slate-100 dark:border-slate-800">${items}</ul>
+        ${msg}${verdict}${table}${safety}`;
+    }
+
+    document.addEventListener('click', (e) => {
+      const act = e.target.closest('[data-broker-act]');
+      if (act && !act.disabled) {
+        const a = act.dataset.brokerAct, id = act.dataset.brokerItem;
+        if (a === 'link') linkBrokerage();
+        else if (a === 'fix') linkBrokerage(id);
+        else if (a === 'sync') syncBroker();
+        else if (a === 'unlink') unlinkBrokerage(id);
+        return;
+      }
+      const hide = e.target.closest('[data-broker-hide]');
+      if (hide) setHidden(hide.dataset.brokerHide, hide.getAttribute('aria-pressed') === 'true');
+    });
+    window.folioBroker = { load: loadBroker, get hidden() { return broker.hidden; } };
+
     function renderProfileIdentity() {
       renderProfileBadges();
+      renderProfileBroker();
       const el = document.getElementById('profile-identity-card');
       const a = accountPlan;
       document.getElementById('prof-local-name-row').classList.toggle('hidden', Boolean(a.user));
@@ -14658,7 +14892,7 @@
             <div class="flex flex-wrap gap-2 pb-1">${actions}</div>
           </div>
           <div class="mt-3">
-            <div class="flex flex-wrap items-center gap-2"><h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">${escapeHtml(data.display_name || `@${data.username}`)}</h1>${data.is_pro ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">Pro</span>' : ''}</div>
+            <div class="flex flex-wrap items-center gap-2"><h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">${escapeHtml(data.display_name || `@${data.username}`)}</h1>${data.is_pro ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">Pro</span>' : ''}${memberView.record?.broker?.verified ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-sky-500/15 text-sky-700 dark:text-sky-300" title="Holdings and buy dates match a brokerage linked through Plaid${memberView.record.broker.synced_at ? `, checked ${escapeHtml(new Date(memberView.record.broker.synced_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))}` : ''}">${shieldIcon('w-3 h-3')}Verified</span>` : ''}</div>
             <div class="font-mono text-sm fx-muted mt-0.5">@${escapeHtml(data.username)}</div>
             ${data.bio ? `<p class="mt-3 text-sm text-slate-700 dark:text-slate-300 max-w-xl whitespace-pre-line leading-relaxed">${escapeHtml(data.bio)}</p>` : own && !asVisitor ? '<p class="mt-3 text-sm fx-muted">No bio yet. <button type="button" data-page="profile" class="text-emerald-700 dark:text-emerald-400 font-semibold">Add one</button> so people know how you invest.</p>' : ''}
           </div>
@@ -17656,11 +17890,12 @@
         }
       }
       if (holdings !== 'none') {
-        const list = [...pData.selectedOpen].sort((a, b) => b.weight - a.weight).slice(0, holdings === 'all' ? 50 : 5);
+        const hide = window.folioBroker?.hidden || new Set();
+        const list = [...pData.selectedOpen].filter(h => !hide.has(String(h.ticker).toUpperCase())).sort((a, b) => b.weight - a.weight).slice(0, holdings === 'all' ? 50 : 5);
         snap.holdings = list.map(h => ({ t: h.ticker, w: r1(h.weight), r: r1((h.priceReturn || 0) * 100), ...(h.sector ? { s: String(h.sector).slice(0, 40) } : {}), ...(values ? { v: Math.round(h.marketValue) } : {}) }));
       }
       if (values) { snap.value = Math.round(pData.totalSelectedMV); snap.gain = Math.round(pData.totalUnrealizedPnL); }
-      if (activity) snap.trades = recentTrades();
+      if (activity) { const hide = window.folioBroker?.hidden || new Set(); snap.trades = recentTrades().filter(x => !hide.has(String(x.t).toUpperCase())); }
       return snap;
     }
 
@@ -17739,7 +17974,7 @@
       } finally { showcase.sending = false; showcase.lastAt = Date.now(); }
     }
     setInterval(() => { maybePublishShowcase().catch(() => {}); }, 30_000);
-    window.folioShowcase = { userChanged: () => { loadShowcase().then(() => { if (!document.getElementById('share-modal').classList.contains('hidden')) renderShareModal(); }).catch(() => {}); } };
+    window.folioShowcase = { republish: () => { showcase.lastAt = 0; showcase.lastSent = ''; maybePublishShowcase().catch(() => {}); }, userChanged: () => { loadShowcase().then(() => { if (!document.getElementById('share-modal').classList.contains('hidden')) renderShareModal(); }).catch(() => {}); } };
 
     // ---- Card model shared by the preview, the image and the profile page ----
     function cardModel(snap, range) {
