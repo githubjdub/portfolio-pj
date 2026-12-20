@@ -12870,8 +12870,8 @@
         }
         const rm = e.target.closest('[data-tx-remove]')?.dataset.txRemove;
         if (rm != null && studioUser) { studioUser.draft.splice(Number(rm), 1); studioUser.dirty = true; return renderStudioUserDetail(); }
-        const act = e.target.closest('[data-user-act]')?.dataset.userAct;
-        if (act) studioUserAction(act);
+        const actEl = e.target.closest('[data-user-act]');
+        if (actEl) studioUserAction(actEl.dataset.userAct, actEl);
       });
       document.getElementById('studio-users').addEventListener('change', (e) => {
         if (e.target.id === 'studio-promo-len') { document.getElementById('studio-promo-date-wrap').classList.toggle('hidden', e.target.value !== 'date'); return; }
@@ -13886,29 +13886,31 @@
     const BADGES = [
       { id: 'founding', group: 'start', name: 'Founding Member', earned: 'Joined Folio in its first year.', how: 'Join in Folio’s first year or be one of the first 1,000 members.', c: ['#fcd34d', '#d97706', '#92400e'],
         icon: '<path d="M4 9l4 3.5L12 6l4 6.5L20 9l-1.6 9H5.6z"/><path d="M6 21h12"/>' },
-      { id: 'skin', group: 'start', name: 'Skin in the Game', earned: 'Logged a first trade.', how: 'Add your first holding or trade to a saved portfolio.', c: ['#6ee7b7', '#059669', '#065f46'],
+      { id: 'skin', group: 'start', name: 'Skin in the Game', earned: 'Has real holdings on Folio.', how: 'Add your first holding or trade to a saved portfolio.', unit: n => `${fmtCount(n)} days invested on Folio`, c: ['#6ee7b7', '#059669', '#065f46'],
         icon: '<path d="M12 21v-9"/><path d="M12 12C12 8 9.5 6 5 6c0 4 2.5 6 7 6z"/><path d="M12 10c0-3.5 2-5.5 7-5.5 0 3.5-2 5.5-7 5.5z"/>' },
-      { id: 'full_house', group: 'start', name: 'Full House', earned: 'Filled in a complete profile.', how: 'Set a username, display name and bio, and follow someone (a fund, a member of Congress or another investor).', c: ['#5eead4', '#0d9488', '#115e59'],
+      { id: 'full_house', group: 'start', name: 'Full House', earned: 'Filled in a complete profile.', how: 'Set a username, display name and bio, and follow someone (a fund, a member of Congress or another investor).', unit: n => `${fmtCount(n)} followers`, c: ['#5eead4', '#0d9488', '#115e59'],
         icon: '<path d="M3.5 11L12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M9 14.5l2.2 2.2L15.5 12"/>' },
-      { id: 'capitol', group: 'research', name: 'Capitol Watcher', earned: 'Keeps an eye on Congress trades.', how: 'Check Congress trades 7 days in a row, or follow 5 members of Congress (Pro).', c: ['#a5b4fc', '#4f46e5', '#3730a3'],
+      { id: 'capitol', group: 'research', name: 'Capitol Watcher', earned: 'Keeps an eye on Congress trades.', how: 'Check Congress trades 7 days in a row, or follow 5 members of Congress (Pro).', unit: n => `${fmtCount(n)} days in a row`, c: ['#a5b4fc', '#4f46e5', '#3730a3'],
         icon: '<path d="M4 20.5h16"/><path d="M5.5 13h13"/><path d="M7 13a5 5 0 0110 0"/><path d="M12 8V4.5"/><path d="M7 20.5V13M10.3 20.5V13M13.7 20.5V13M17 20.5V13"/>' },
-      { id: 'whale', group: 'research', name: 'Whale Tracker', earned: 'Studies what hedge funds hold.', how: 'Open the holdings of 5 different hedge funds, or follow 3 funds (Pro).', c: ['#7dd3fc', '#0284c7', '#075985'],
+      { id: 'whale', group: 'research', name: 'Whale Tracker', earned: 'Studies what hedge funds hold.', how: 'Open the holdings of 5 different hedge funds, or follow 3 funds (Pro).', unit: n => `${fmtCount(n)} funds opened`, c: ['#7dd3fc', '#0284c7', '#075985'],
         icon: '<path d="M6.5 14c0-2.6 3-4.5 6.8-4.5s6.7 1.9 6.7 4.5-3 4.5-6.7 4.5-6.8-1.9-6.8-4.5z"/><path d="M6.5 14L3 10.8l.6 3.2-.6 3.2z"/><circle cx="16.4" cy="13.2" r=".9" fill="#fff" stroke="none"/><path d="M13.6 9.5V7M13.6 7c-.5-.9-1.4-1.3-2.3-1.2M13.6 7c.5-.9 1.4-1.3 2.3-1.2"/>' },
-      { id: 'insider', group: 'research', name: 'Insider Sleuth', earned: 'Digs into insider trades.', how: 'Look into insider trades for 10 different stocks or filings.', c: ['#c4b5fd', '#7c3aed', '#5b21b6'],
+      { id: 'insider', group: 'research', name: 'Insider Sleuth', earned: 'Digs into insider trades.', how: 'Look into insider trades for 10 different stocks.', unit: n => `${fmtCount(n)} stocks looked into`, c: ['#c4b5fd', '#7c3aed', '#5b21b6'],
         icon: '<circle cx="10.5" cy="10.5" r="6"/><path d="M20 20l-5.2-5.2"/><path d="M7.8 12l1.8-1.8 1.4 1.4 2.3-2.6"/>' },
-      { id: 'filing_nerd', group: 'research', name: 'Filing Nerd', earned: 'Showed up on a 13F deadline day.', how: 'Visit Folio on a 13F deadline day, when hedge funds publish their quarterly holdings (around Feb 14, May 15, Aug 14 and Nov 14).', c: ['#93c5fd', '#2563eb', '#1e40af'],
+      { id: 'filing_nerd', group: 'research', name: 'Filing Nerd', earned: 'Showed up on a 13F deadline day.', how: 'Visit Folio on a 13F deadline day, when hedge funds publish their quarterly holdings (around Feb 14, May 15, Aug 14 and Nov 14).', unit: n => `${n} deadline day${n === 1 ? '' : 's'}`, c: ['#93c5fd', '#2563eb', '#1e40af'],
         icon: '<path d="M7 3.5h7l4 4V20.5H7z"/><path d="M14 3.5v4h4"/><path d="M9.8 12h5.4M9.8 15h5.4M9.8 18h3"/>' },
-      { id: 'diamond', group: 'style', name: 'Diamond Hands', earned: 'Held a stock for a year without selling.', how: 'Hold one position for 365 days without selling any of it.', c: ['#f5d0fe', '#c026d3', '#86198f'],
+      { id: 'diamond', group: 'style', name: 'Diamond Hands', earned: 'Held a stock for a year without selling.', how: 'Hold one position for a year without selling any of it. The clock starts when it’s first saved to your Folio portfolio.', unit: n => `${Math.round(n / 365)} year${n >= 730 ? 's' : ''} without selling`, c: ['#f5d0fe', '#c026d3', '#86198f'],
         icon: '<path d="M7 4.5h10l3.5 5L12 20 3.5 9.5z"/><path d="M3.5 9.5h17"/><path d="M9.5 4.5L12 9.5l2.5-5"/><path d="M12 9.5V20"/>' },
-      { id: 'diversifier', group: 'style', name: 'Diversifier', earned: 'Spreads money across many stocks.', how: 'Hold 10 different securities, or stocks in 5 different sectors.', c: ['#fde68a', '#ca8a04', '#854d0e'],
+      { id: 'diversifier', group: 'style', name: 'Diversifier', earned: 'Spreads money across many stocks.', how: 'Hold 10 different securities (or stocks in 5 sectors) for at least 30 days.', unit: n => `${fmtCount(n)} securities held 30+ days`, c: ['#fde68a', '#ca8a04', '#854d0e'],
         icon: '<circle cx="12" cy="12" r="8"/><path d="M12 4v8h8"/><path d="M12 12l-5.7 5.6"/>' },
-      { id: 'copycat', group: 'style', name: 'Smart Money', earned: 'Owns what the pros own.', how: 'Own 3 stocks that one hedge fund or member of Congress also owns: a fund you follow, one of Folio’s most-followed funds, or a member you follow.', c: ['#fda4af', '#e11d48', '#9f1239'],
-        icon: '<path d="M5 20.5v-9L4 4.5l4.6 3h6.8l4.6-3-1 7v9z"/><circle cx="9.3" cy="13" r=".9" fill="#fff" stroke="none"/><circle cx="14.7" cy="13" r=".9" fill="#fff" stroke="none"/><path d="M11 16.3l1 .8 1-.8"/>' },
-      { id: 'dividends', group: 'style', name: 'Dividend Collector', earned: 'Collects dividends from 5+ holdings.', how: 'Hold 5 stocks or funds that pay a dividend.', c: ['#d9f99d', '#65a30d', '#3f6212'],
+      { id: 'copycat', group: 'style', name: 'Mr Parrot', earned: 'Owns what the pros own.', how: 'Own 3 stocks (for 30+ days) that one hedge fund or member of Congress also owns: a fund you follow, one of Folio’s most-followed funds, or a member you follow.', unit: n => `${fmtCount(n)} stocks in common`, c: ['#fda4af', '#e11d48', '#9f1239'],
+        icon: '<path d="M8.6 20.5C6.9 18.6 6 16.2 6 13.4 6 8.9 8.9 5 13.1 5c2.5 0 4.4 1.4 5.1 3.4"/><path d="M18.2 8.4c1.7.1 2.9 1.5 2.9 3.3 0 1-.4 1.8-1.1 2.4-.2-1.4-1.2-2.4-2.6-2.4"/><path d="M17.4 11.7c-.5 3.9-3.1 6.9-7 8.8"/><path d="M9.6 12.6c1.6 1.6 3.6 2.1 5.6 1.6"/><circle cx="14.4" cy="8.5" r="1" fill="#fff" stroke="none"/><path d="M8.6 20.5L7.4 22"/>' },
+      { id: 'dividends', group: 'style', name: 'Dividend Collector', earned: 'Collects dividends from 5+ holdings.', how: 'Hold 5 stocks or funds that pay a dividend, each for at least 30 days.', unit: n => `${fmtCount(n)} dividend payers held 30+ days`, c: ['#d9f99d', '#65a30d', '#3f6212'],
         icon: '<ellipse cx="12" cy="6.5" rx="6.5" ry="2.5"/><path d="M5.5 6.5v5c0 1.4 2.9 2.5 6.5 2.5s6.5-1.1 6.5-2.5v-5"/><path d="M5.5 11.5v5c0 1.4 2.9 2.5 6.5 2.5s6.5-1.1 6.5-2.5v-5"/>' },
-      { id: 'trendsetter', group: 'community', name: 'Trendsetter', earned: 'Spotted a favorite before everyone else.', how: 'Be one of the first 10 people on Folio to follow a fund or member of Congress that 15 or more people follow now.', c: ['#fdba74', '#ea580c', '#9a3412'],
+      { id: 'set_forget', group: 'style', name: 'Set & Forget', earned: 'Keeps a steady portfolio.', how: 'Go a full month changing your holdings on 4 days or fewer. Steady portfolios are honest portfolios.', unit: n => `${n} calm month${n === 1 ? '' : 's'} in a row`, c: ['#a5f3fc', '#0891b2', '#155e75'],
+        icon: '<circle cx="12" cy="5" r="1.8"/><path d="M12 6.8v13.7"/><path d="M8.5 10h7"/><path d="M4.5 13.5c.4 4 3.6 7 7.5 7s7.1-3 7.5-7"/><path d="M3 15l1.5-1.5L6 15M18 15l1.5-1.5L21 15"/>' },
+      { id: 'trendsetter', group: 'community', name: 'Trendsetter', earned: 'Spotted a favorite before everyone else.', how: 'Be one of the first 10 people on Folio to follow a fund or member of Congress that 15 or more people follow now.', unit: n => `${n} early follow${n === 1 ? '' : 's'}`, c: ['#fdba74', '#ea580c', '#9a3412'],
         icon: '<path d="M12 21c-3.6 0-6-2.5-6-5.8 0-3.7 2.6-5.6 3.8-9.2 1.1 1.8 1.9 2.7 3 3.1.2-2.3 1.2-4.3 2.6-5.6.8 3.2 4.6 6 4.6 11.4 0 3.6-2.8 6.1-8 6.1z"/><path d="M12 21c-1.6 0-2.6-1.1-2.6-2.5 0-1.8 1.4-2.7 2.1-4.3 1.4 1.1 3.1 2.3 3.1 4.3 0 1.4-1 2.5-2.6 2.5z"/>' },
-      { id: 'bug_hunter', group: 'community', name: 'Bug Hunter', earned: 'Reported a bug that got fixed.', how: 'Report a bug or rough edge that we fix. The Folio team hands this one out.', c: ['#cbd5e1', '#475569', '#1e293b'],
+      { id: 'bug_hunter', group: 'community', name: 'Bug Hunter', earned: 'Reported a bug that got fixed.', how: 'Report a bug or rough edge that we fix. The Folio team hands this one out, one level per bug.', c: ['#cbd5e1', '#475569', '#1e293b'],
         icon: '<path d="M8.5 8.5a3.5 3.5 0 017 0"/><path d="M7 10.5h10v3.5a5 5 0 01-10 0z"/><path d="M12 10.5V19"/><path d="M3.5 12.5H7M17 12.5h3.5M4.5 7.5l2.8 2M19.5 7.5l-2.8 2M4.5 19l2.8-2M19.5 19l-2.8-2"/>' }
     ];
     const BADGE_BY_ID = Object.fromEntries(BADGES.map(b => [b.id, b]));
@@ -13922,7 +13924,10 @@
       })()
     };
     let badgeArtSeq = 0;
-    function badgeArt(id, { size = 56, locked = false } = {}) {
+    // Level pill colors: bronze, silver, gold, platinum, ruby, then obsidian.
+    const BADGE_TIERS = [['#f59e0b', '#92400e', '#fff'], ['#e2e8f0', '#64748b', '#0f172a'], ['#fde047', '#ca8a04', '#422006'], ['#cffafe', '#0e7490', '#083344'], ['#fda4af', '#be123c', '#fff'], ['#64748b', '#020617', '#fde68a']];
+    const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+    function badgeArt(id, { size = 56, locked = false, level = 1 } = {}) {
       const b = BADGE_BY_ID[id]; if (!b) return '';
       const shape = BADGE_SHAPES[BADGE_GROUPS.find(g => g.id === b.group).shape];
       const n = ++badgeArtSeq;
@@ -13936,17 +13941,22 @@
         <g clip-path="url(#bc${n})"><rect x="0" y="0" width="64" height="34" fill="url(#bs${n})"/></g>
         <g fill="none" stroke="#fff" stroke-opacity=".38" stroke-width="1.2" stroke-linejoin="round">${ring}</g>
         <g transform="translate(18.4 18.4) scale(1.15)" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" ${locked ? 'opacity=".85"' : 'style="filter:drop-shadow(0 1px 1px rgba(0,0,0,.25))"'}>${b.icon}</g>
+        ${!locked && level >= 2 ? (() => { const [t1, t2, tx] = BADGE_TIERS[Math.min(level, BADGE_TIERS.length + 1) - 2]; const w = level > 10 ? 26 : 22;
+          return `<defs><linearGradient id="bt${n}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${t1}"/><stop offset="1" stop-color="${t2}"/></linearGradient></defs><rect x="${32 - w / 2}" y="51.5" width="${w}" height="11.5" rx="5.75" fill="url(#bt${n})" stroke="#fff" stroke-width="1.5"/><text x="32" y="60.2" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="8" font-weight="800" fill="${tx}">${ROMAN[level] || level}</text>`; })() : ''}
         ${locked ? `<g transform="translate(43 43)"><circle cx="8" cy="8" r="8.5" fill="${c3}" stroke="#fff" stroke-width="2"/><rect x="4.6" y="7.4" width="6.8" height="5.2" rx="1" fill="#fff"/><path d="M6 7.4V6a2 2 0 014 0v1.4" fill="none" stroke="#fff" stroke-width="1.4"/></g>` : ''}
       </svg>`;
     }
+    // Earned badges arrive as { id: { at, level } } (older servers sent { id: date }).
+    const badgeInfo = (v) => (v && typeof v === 'object') ? { at: v.at, level: Math.max(1, Number(v.level) || 1) } : v ? { at: v, level: 1 } : null;
+    const badgeTitle = (b, lv) => lv >= 2 ? `${b.name} · Level ${lv}` : b.name;
     const badgeDate = (iso) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); };
     // A row of earned badges for a profile header. Hover or focus shows what each one means.
     function badgeRowHtml(earned, { size = 40, own = false } = {}) {
       const ids = BADGES.map(b => b.id).filter(id => earned?.[id]);
       if (!ids.length) return own ? '<p class="mt-4 text-xs fx-muted">No badges yet. <button type="button" data-page="profile" data-badges-jump class="text-emerald-700 dark:text-emerald-400 font-semibold">See how to earn them</button></p>' : '';
       return `<div class="mt-4 flex flex-wrap items-center gap-2" aria-label="Badges">${ids.map(id => {
-        const b = BADGE_BY_ID[id];
-        return `<span class="bdg" tabindex="0">${badgeArt(id, { size })}<span class="bdg-tip" role="tooltip"><span class="block font-semibold text-slate-900 dark:text-white">${escapeHtml(b.name)}</span><span class="block fx-muted mt-0.5">${escapeHtml(b.earned)}</span><span class="block text-[10px] fx-muted mt-1">Earned ${escapeHtml(badgeDate(earned[id]))}</span></span></span>`;
+        const b = BADGE_BY_ID[id]; const e = badgeInfo(earned[id]);
+        return `<span class="bdg" tabindex="0">${badgeArt(id, { size, level: e.level })}<span class="bdg-tip" role="tooltip"><span class="block font-semibold text-slate-900 dark:text-white">${escapeHtml(badgeTitle(b, e.level))}</span><span class="block fx-muted mt-0.5">${escapeHtml(b.earned)}</span><span class="block text-[10px] fx-muted mt-1">Earned ${escapeHtml(badgeDate(e.at))}</span></span></span>`;
       }).join('')}${own ? '<button type="button" data-page="profile" data-badges-jump class="ml-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">All badges</button>' : ''}</div>`;
     }
 
@@ -13962,10 +13972,11 @@
       Object.assign(myBadges, { status: 'ready', earned: data?.earned || {}, progress: data?.progress || {} });
       renderProfileBadges();
       if (memberView.name && memberView.name === accountPlan.username && memberView.status === 'ready') { memberView.badges = myBadges.earned; if (state.activeTab === 'member') renderMember(); }
-      const fresh = (data?.new || []).filter(id => BADGE_BY_ID[id]);
+      const fresh = (data?.new || []).map(x => typeof x === 'string' ? { badge: x, level: 1, from: 0 } : x).filter(x => BADGE_BY_ID[x.badge]);
       if (announce && fresh.length) {
-        const first = BADGE_BY_ID[fresh[0]];
-        window.showToast(fresh.length === 1 ? `New badge: ${first.name}. ${first.earned}` : `You earned ${fresh.length} badges, including ${first.name}.`, 'success', { label: 'See badges', run: () => { window.switchTab('profile'); setTimeout(() => document.getElementById('profile-badges-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60); } });
+        const f = fresh[0], first = BADGE_BY_ID[f.badge];
+        const one = f.from > 0 ? `Level up! ${first.name} is now level ${f.level}.` : `New badge: ${badgeTitle(first, f.level)}. ${first.earned}`;
+        window.showToast(fresh.length === 1 ? one : `${fresh.length} badge updates, including ${badgeTitle(first, f.level)}.`, 'success', { label: 'See badges', run: () => { window.switchTab('profile'); setTimeout(() => document.getElementById('profile-badges-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60); } });
       }
     }
     const queueBadgeRefresh = () => { clearTimeout(badgeRefreshTimer); badgeRefreshTimer = setTimeout(() => refreshBadges(), 2500); };
@@ -13982,26 +13993,24 @@
       if (!accountPlan.user || !supabaseClient || myBadges.missing || isExamplePortfolio()) return;
       const held = (pData?.selectedOpen || []).map(h => h.ticker.toUpperCase());
       if (held.length < 5) return;
-      const payers = held.filter(t => (getMeta(t).annualDiv || 0) > 0).length;
+      const payers = held.filter(t => (getMeta(t).annualDiv || 0) > 0).sort();
       const sectors = new Set(held.map(t => getMeta(t).sector).filter(s => s && s !== 'Funds / ETFs')).size;
-      const sig = `${accountPlan.user.id}:${payers >= 5}:${sectors >= 5}`;
-      if ((payers < 5 && sectors < 5) || badgeClaimSent === sig || myBadges.status !== 'ready') return;
-      if ((payers < 5 || myBadges.earned.dividends) && (sectors < 5 || myBadges.earned.diversifier)) return;
+      const sig = `${accountPlan.user.id}:${payers.join(',')}:${Math.min(sectors, 5)}`;
+      if ((payers.length < 5 && sectors < 5) || badgeClaimSent === sig || myBadges.status !== 'ready') return;
       badgeClaimSent = sig;
-      supabaseClient.rpc('claim_badges', { p_dividend_payers: payers, p_sectors: sectors }).then(({ error }) => { if (!error) queueBadgeRefresh(); }, () => {});
+      supabaseClient.rpc('claim_badges', { p_dividend_tickers: payers.slice(0, 500), p_sectors: sectors }).then(({ error }) => { if (!error) queueBadgeRefresh(); }, () => {});
     }
 
     window.folioBadges = { note: noteBadge, refresh: refreshBadges, queue: queueBadgeRefresh, claim: claimQuoteBadges, row: badgeRowHtml, art: badgeArt, mine: myBadges };
 
-    function badgeProgressText(b, p) {
-      if (!p) return '';
-      if (b.id === 'capitol') return `${Math.min(p.streak || 0, 7)} of 7 days in a row${p.members ? ` · following ${p.members} of 5` : ''}`;
-      if (b.id === 'whale') return `${Math.min(p.seen || 0, 5)} of 5 funds opened${p.funds ? ` · following ${p.funds} of 3` : ''}`;
-      if (b.id === 'insider') return `${p.have} of 10 looked into`;
-      if (b.id === 'full_house') return `${p.have} of 4 done`;
-      if (b.id === 'diversifier') return `${p.have} of 10 securities`;
-      if (b.id === 'copycat') return `${p.have} of 3 in common, best match`;
-      return '';
+    // What's next for one badge: only the next target, never the whole ladder.
+    function badgeNext(b, e, p) {
+      if (!p) return null;
+      if (b.id === 'full_house' && !e) return { pct: ((p.steps || 0) / 4) * 100, label: `${p.steps || 0} of 4 done` };
+      if (p.next == null || !b.unit) return null;
+      const v = Math.max(0, Number(p.value) || 0);
+      const nums = b.id === 'diamond' ? `${fmtCount(v)} / ${fmtCount(p.next)} days` : `${fmtCount(v)} / ${fmtCount(p.next)}`;
+      return { pct: Math.min(100, (v / p.next) * 100), label: `${e ? `Level ${e.level + 1}` : 'Unlocks'} at ${b.unit(p.next)}`, nums };
     }
     function renderProfileBadges() {
       const el = document.getElementById('profile-badges-card'); if (!el) return;
@@ -14009,25 +14018,27 @@
       el.classList.toggle('hidden', !signedIn || myBadges.missing);
       if (!signedIn || myBadges.missing) return;
       if (myBadges.status !== 'ready') { el.innerHTML = '<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Badges</h2><p class="fx-muted mt-2">Loading your badges…</p>'; return; }
-      const got = BADGES.filter(b => myBadges.earned[b.id]).length;
+      const earned = (id) => badgeInfo(myBadges.earned[id]);
+      const got = BADGES.filter(b => earned(b.id)).length;
+      const levels = BADGES.reduce((n, b) => n + (earned(b.id)?.level || 0), 0);
       const tile = (b) => {
-        const at = myBadges.earned[b.id]; const p = myBadges.progress[b.id];
-        const pct = p && p.need ? Math.max(0, Math.min(100, (p.have / p.need) * 100)) : 0;
-        const prog = !at && b.id !== 'founding' && b.id !== 'bug_hunter' && p && p.need > 1
-          ? `<div class="mt-2"><div class="h-1 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden"><div class="h-full rounded-full bg-emerald-500" style="width:${pct.toFixed(0)}%"></div></div><div class="mt-1 text-[10px] fx-muted">${escapeHtml(badgeProgressText(b, p))}</div></div>` : '';
-        return `<li class="bdg-tile ${at ? 'is-earned' : ''} flex gap-3 p-3 rounded-xl border ${at ? 'border-slate-200 dark:border-slate-700 bg-white dark:bg-folio-darkSurface' : 'border-dashed border-slate-200 dark:border-slate-700/80 bg-slate-50/60 dark:bg-slate-900/30'}">
-          <span class="shrink-0">${badgeArt(b.id, { size: 52, locked: !at })}</span>
-          <span class="min-w-0"><span class="block text-[13px] font-semibold ${at ? 'text-slate-900 dark:text-white' : 'text-slate-600 dark:text-slate-300'}">${escapeHtml(b.name)}</span>
-          <span class="block fx-muted mt-0.5 leading-snug">${escapeHtml(at ? b.earned : b.how)}</span>
-          ${at ? `<span class="block mt-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">Earned ${escapeHtml(badgeDate(at))}</span>` : ''}${prog}</span></li>`;
+        const e = earned(b.id); const p = myBadges.progress[b.id];
+        const nx = badgeNext(b, e, p);
+        const top = e && p && p.next == null && b.unit;
+        const prog = nx ? `<div class="mt-2"><div class="h-1 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden"><div class="h-full rounded-full bg-emerald-500" style="width:${nx.pct.toFixed(0)}%"></div></div><div class="mt-1 flex justify-between gap-2 text-[10px] fx-muted"><span>${escapeHtml(nx.label)}</span>${nx.nums ? `<span class="font-mono shrink-0">${escapeHtml(nx.nums)}</span>` : ''}</div></div>` : '';
+        return `<li class="bdg-tile ${e ? 'is-earned' : ''} flex gap-3 p-3 rounded-xl border ${e ? 'border-slate-200 dark:border-slate-700 bg-white dark:bg-folio-darkSurface' : 'border-dashed border-slate-200 dark:border-slate-700/80 bg-slate-50/60 dark:bg-slate-900/30'}">
+          <span class="shrink-0">${badgeArt(b.id, { size: 52, locked: !e, level: e?.level || 1 })}</span>
+          <span class="min-w-0 flex-1"><span class="flex flex-wrap items-center gap-1.5"><span class="text-[13px] font-semibold ${e ? 'text-slate-900 dark:text-white' : 'text-slate-600 dark:text-slate-300'}">${escapeHtml(b.name)}</span>${e ? `<span class="px-1.5 py-px rounded-md text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">Level ${e.level}</span>` : ''}</span>
+          <span class="block fx-muted mt-0.5 leading-snug">${escapeHtml(e ? b.earned : b.how)}</span>
+          ${e ? `<span class="block mt-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">Earned ${escapeHtml(badgeDate(e.at))}${top ? ' · Top level reached' : ''}</span>` : ''}${prog}</span></li>`;
       };
       el.innerHTML = `<div class="flex flex-wrap items-end justify-between gap-3">
-          <div><h2 class="text-sm font-semibold text-slate-900 dark:text-white">Badges</h2><p class="fx-muted mt-0.5">${accountPlan.isPublic ? 'Badges you earn show on your public profile.' : 'Badges show on your profile when it’s public.'} Once earned, they’re yours to keep.</p></div>
-          <div class="text-right"><div class="text-lg font-bold text-slate-900 dark:text-white">${got}<span class="text-sm fx-muted font-semibold"> / ${BADGES.length}</span></div><div class="text-[10px] fx-muted">earned</div></div>
+          <div><h2 class="text-sm font-semibold text-slate-900 dark:text-white">Badges</h2><p class="fx-muted mt-0.5">${accountPlan.isPublic ? 'Badges you earn show on your public profile.' : 'Badges show on your profile when it’s public.'} Each one levels up as you go, and what you earn is yours to keep. Holdings count once they’ve been in your portfolio for 30 days.</p></div>
+          <div class="flex gap-5 text-right"><div><div class="text-lg font-bold text-slate-900 dark:text-white">${got}<span class="text-sm fx-muted font-semibold"> / ${BADGES.length}</span></div><div class="text-[10px] fx-muted">badges</div></div><div><div class="text-lg font-bold text-slate-900 dark:text-white">${levels}</div><div class="text-[10px] fx-muted">levels</div></div></div>
         </div>
         <div class="mt-2 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><div class="h-full rounded-full bg-gradient-to-r from-emerald-500 to-sky-500" style="width:${(got / BADGES.length * 100).toFixed(0)}%"></div></div>
         ${BADGE_GROUPS.map(g => `<h3 class="mt-5 mb-2 text-[11px] font-bold uppercase tracking-wider fx-muted">${escapeHtml(g.name)}</h3>
-          <ul class="grid grid-cols-1 sm:grid-cols-2 gap-2">${BADGES.filter(b => b.group === g.id).sort((a, b) => Boolean(myBadges.earned[b.id]) - Boolean(myBadges.earned[a.id])).map(tile).join('')}</ul>`).join('')}`;
+          <ul class="grid grid-cols-1 sm:grid-cols-2 gap-2">${BADGES.filter(b => b.group === g.id).sort((x, y) => Boolean(earned(y.id)) - Boolean(earned(x.id))).map(tile).join('')}</ul>`).join('')}`;
     }
 
     function renderProfileIdentity() {
@@ -15849,9 +15860,9 @@
             ${pr.is_public ? `<button type="button" data-user-act="mod-private" class="fx-chip" ${studioUser.busy ? 'disabled' : ''}>Make profile private</button>` : ''}
             <span class="fx-muted">They're told in their Alerts, with your message if you write one.</span></div>` : ''}
           ${studioUser.badges ? `<div class="flex flex-wrap items-center gap-2"><span class="fx-muted mr-1">Badges:</span>
-            ${Object.keys(studioUser.badges).length ? Object.keys(studioUser.badges).map(id => `<span title="${escapeHtml(BADGE_BY_ID[id]?.name || id)}">${badgeArt(id, { size: 26 })}</span>`).join('') : '<span class="fx-muted">None yet</span>'}
-            <button type="button" data-user-act="badge-bug" class="fx-chip ml-1" ${studioUser.busy ? 'disabled' : ''}>${studioUser.badges.bug_hunter ? 'Remove Bug Hunter badge' : 'Give Bug Hunter badge'}</button>
-            <span class="fx-muted">For someone who reported a bug we fixed.</span></div>` : ''}
+            ${Object.keys(studioUser.badges).length ? Object.keys(studioUser.badges).map(id => { const e = badgeInfo(studioUser.badges[id]); return `<span title="${escapeHtml(BADGE_BY_ID[id] ? badgeTitle(BADGE_BY_ID[id], e.level) : id)}">${badgeArt(id, { size: 28, level: e.level })}</span>`; }).join('') : '<span class="fx-muted">None yet</span>'}
+            ${(() => { const lv = badgeInfo(studioUser.badges.bug_hunter)?.level || 0; return `<button type="button" data-user-act="badge-bug" data-lv="${lv + 1}" class="fx-chip ml-1" ${studioUser.busy ? 'disabled' : ''}>${lv ? `Bug Hunter level ${lv + 1}` : 'Give Bug Hunter badge'}</button>${lv ? `<button type="button" data-user-act="badge-bug" data-lv="${lv - 1}" class="fx-chip" ${studioUser.busy ? 'disabled' : ''}>${lv === 1 ? 'Remove Bug Hunter' : `Back to level ${lv - 1}`}</button>` : ''}`; })()}
+            <span class="fx-muted">One level per bug they reported that we fixed.</span></div>` : ''}
           <div class="flex flex-wrap items-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
             <label class="space-y-1"><span class="block fx-muted">Plan</span>
               <select id="studio-user-plan" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white">
@@ -15906,7 +15917,7 @@
       </div>`;
     }
 
-    async function studioUserAction(act) {
+    async function studioUserAction(act, actEl = null) {
       const u = studioUser;
       if (!u?.data || u.busy) return;
       const done = (msg, tone = 'ok') => { if (studioUser === u) { u.busy = false; u.msg = msg; u.tone = tone; renderStudioUserDetail(); } };
@@ -15970,13 +15981,13 @@
         return;
       }
       if (act === 'badge-bug') {
-        const on = !u.badges?.bug_hunter;
-        if (!window.confirm(on ? `Give ${u.data.profile.email} the Bug Hunter badge?` : `Remove the Bug Hunter badge from ${u.data.profile.email}?`)) return;
+        const lv = Math.max(0, Number(actEl?.dataset.lv) || 0);
+        if (!window.confirm(lv ? `Set ${u.data.profile.email}'s Bug Hunter badge to level ${lv}?` : `Remove the Bug Hunter badge from ${u.data.profile.email}?`)) return;
         u.busy = true; renderStudioUserDetail();
-        const { data, error } = await supabaseClient.rpc('admin_set_badge', { p_user: u.id, p_badge: 'bug_hunter', p_on: on });
+        const { data, error } = await supabaseClient.rpc('admin_set_badge', { p_user: u.id, p_badge: 'bug_hunter', p_level: lv });
         if (error) return done(error.message || "Couldn't change the badge.", 'error');
         u.badges = data || {}; loadStudioAudit();
-        done(on ? 'Bug Hunter badge given. It shows on their profile.' : 'Bug Hunter badge removed.');
+        done(lv ? `Bug Hunter is now level ${lv}. It shows on their profile.` : 'Bug Hunter badge removed.');
         return;
       }
       if (act === 'username') {
