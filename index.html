@@ -13898,7 +13898,7 @@
         icon: '<circle cx="10.5" cy="10.5" r="6"/><path d="M20 20l-5.2-5.2"/><path d="M7.8 12l1.8-1.8 1.4 1.4 2.3-2.6"/>' },
       { id: 'filing_nerd', group: 'research', name: 'Filing Nerd', earned: 'Showed up on a 13F deadline day.', how: 'Visit Folio on a 13F deadline day, when hedge funds publish their quarterly holdings (around Feb 14, May 15, Aug 14 and Nov 14).', unit: n => `${n} deadline day${n === 1 ? '' : 's'}`, c: ['#93c5fd', '#2563eb', '#1e40af'],
         icon: '<path d="M7 3.5h7l4 4V20.5H7z"/><path d="M14 3.5v4h4"/><path d="M9.8 12h5.4M9.8 15h5.4M9.8 18h3"/>' },
-      { id: 'diamond', group: 'style', name: 'Diamond Hands', earned: 'Held a stock for a year without selling.', how: 'Hold one position for a year without selling any of it. The clock starts when it’s first saved to your Folio portfolio.', unit: n => `${Math.round(n / 365)} year${n >= 730 ? 's' : ''} without selling`, c: ['#f5d0fe', '#c026d3', '#86198f'],
+      { id: 'diamond', group: 'style', name: 'Diamond Hands', earned: 'Holds on without selling.', how: 'Hold one position for a month without selling any of it. The clock starts when it’s first saved to your Folio portfolio.', unit: n => n < 365 ? `${Math.round(n / 30)} month${n >= 60 ? 's' : ''} without selling` : `${Math.round(n / 365)} year${n >= 730 ? 's' : ''} without selling`, c: ['#f5d0fe', '#c026d3', '#86198f'],
         icon: '<path d="M7 4.5h10l3.5 5L12 20 3.5 9.5z"/><path d="M3.5 9.5h17"/><path d="M9.5 4.5L12 9.5l2.5-5"/><path d="M12 9.5V20"/>' },
       { id: 'diversifier', group: 'style', name: 'Diversifier', earned: 'Spreads money across many stocks.', how: 'Hold 10 different securities (or stocks in 5 sectors) for at least 30 days.', unit: n => `${fmtCount(n)} securities held 30+ days`, c: ['#fde68a', '#ca8a04', '#854d0e'],
         icon: '<circle cx="12" cy="12" r="8"/><path d="M12 4v8h8"/><path d="M12 12l-5.7 5.6"/>' },
@@ -13906,8 +13906,8 @@
         icon: '<path d="M8.6 20.5C6.9 18.6 6 16.2 6 13.4 6 8.9 8.9 5 13.1 5c2.5 0 4.4 1.4 5.1 3.4"/><path d="M18.2 8.4c1.7.1 2.9 1.5 2.9 3.3 0 1-.4 1.8-1.1 2.4-.2-1.4-1.2-2.4-2.6-2.4"/><path d="M17.4 11.7c-.5 3.9-3.1 6.9-7 8.8"/><path d="M9.6 12.6c1.6 1.6 3.6 2.1 5.6 1.6"/><circle cx="14.4" cy="8.5" r="1" fill="#fff" stroke="none"/><path d="M8.6 20.5L7.4 22"/>' },
       { id: 'dividends', group: 'style', name: 'Dividend Collector', earned: 'Collects dividends from 5+ holdings.', how: 'Hold 5 stocks or funds that pay a dividend, each for at least 30 days.', unit: n => `${fmtCount(n)} dividend payers held 30+ days`, c: ['#d9f99d', '#65a30d', '#3f6212'],
         icon: '<ellipse cx="12" cy="6.5" rx="6.5" ry="2.5"/><path d="M5.5 6.5v5c0 1.4 2.9 2.5 6.5 2.5s6.5-1.1 6.5-2.5v-5"/><path d="M5.5 11.5v5c0 1.4 2.9 2.5 6.5 2.5s6.5-1.1 6.5-2.5v-5"/>' },
-      { id: 'set_forget', group: 'style', name: 'Set & Forget', earned: 'Keeps a steady portfolio.', how: 'Go a full month changing your holdings on 4 days or fewer. Steady portfolios are honest portfolios.', unit: n => `${n} calm month${n === 1 ? '' : 's'} in a row`, c: ['#a5f3fc', '#0891b2', '#155e75'],
-        icon: '<circle cx="12" cy="5" r="1.8"/><path d="M12 6.8v13.7"/><path d="M8.5 10h7"/><path d="M4.5 13.5c.4 4 3.6 7 7.5 7s7.1-3 7.5-7"/><path d="M3 15l1.5-1.5L6 15M18 15l1.5-1.5L21 15"/>' },
+      { id: 'clean_books', group: 'style', name: 'Clean Books', earned: 'Doesn’t rewrite past trades.', how: 'Go a full month without changing the date, price or size of earlier trades, or adding or deleting old ones. New buys and sells are always fine.', unit: n => `${n} clean month${n === 1 ? '' : 's'} in a row`, c: ['#a5f3fc', '#0891b2', '#155e75'],
+        icon: '<path d="M5.5 4.5h10.5a2.5 2.5 0 012.5 2.5v13.5H8a2.5 2.5 0 01-2.5-2.5z"/><path d="M5.5 18a2.5 2.5 0 012.5-2.5h10.5"/><path d="M9.3 9.2l1.9 1.9 3.6-3.6"/>' },
       { id: 'trendsetter', group: 'community', name: 'Trendsetter', earned: 'Spotted a favorite before everyone else.', how: 'Be one of the first 10 people on Folio to follow a fund or member of Congress that 15 or more people follow now.', unit: n => `${n} early follow${n === 1 ? '' : 's'}`, c: ['#fdba74', '#ea580c', '#9a3412'],
         icon: '<path d="M12 21c-3.6 0-6-2.5-6-5.8 0-3.7 2.6-5.6 3.8-9.2 1.1 1.8 1.9 2.7 3 3.1.2-2.3 1.2-4.3 2.6-5.6.8 3.2 4.6 6 4.6 11.4 0 3.6-2.8 6.1-8 6.1z"/><path d="M12 21c-1.6 0-2.6-1.1-2.6-2.5 0-1.8 1.4-2.7 2.1-4.3 1.4 1.1 3.1 2.3 3.1 4.3 0 1.4-1 2.5-2.6 2.5z"/>' },
       { id: 'bug_hunter', group: 'community', name: 'Bug Hunter', earned: 'Reported a bug that got fixed.', how: 'Report a bug or rough edge that we fix. The Folio team hands this one out, one level per bug.', c: ['#cbd5e1', '#475569', '#1e293b'],
@@ -13958,6 +13958,23 @@
         const b = BADGE_BY_ID[id]; const e = badgeInfo(earned[id]);
         return `<span class="bdg" tabindex="0">${badgeArt(id, { size, level: e.level })}<span class="bdg-tip" role="tooltip"><span class="block font-semibold text-slate-900 dark:text-white">${escapeHtml(badgeTitle(b, e.level))}</span><span class="block fx-muted mt-0.5">${escapeHtml(b.earned)}</span><span class="block text-[10px] fx-muted mt-1">Earned ${escapeHtml(badgeDate(e.at))}</span></span></span>`;
       }).join('')}${own ? '<button type="button" data-page="profile" data-badges-jump class="ml-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">All badges</button>' : ''}</div>`;
+    }
+
+    // Trade-history honesty line for profiles: how long the portfolio has been on Folio, and edits to past trades.
+    function tradeRecordHtml(rec, own = false) {
+      if (!rec?.since) return '';
+      const since = new Date(`${rec.since}T12:00:00`).toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+      const n = Number(rec.edits_90) || 0;
+      const last = rec.last_edit ? new Date(`${rec.last_edit}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '';
+      const clean = n === 0;
+      const tip = 'Members type in their own trades. Folio notes when someone later changes the date, price or size of an earlier trade, or adds or deletes old ones. New buys and sells don’t count, and neither does a portfolio’s first 14 days of setup.';
+      return `<div class="mt-3 inline-flex flex-wrap items-center gap-x-2 gap-y-1 text-xs" title="${escapeHtml(tip)}">
+        <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full font-semibold ${clean ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : 'bg-amber-500/15 text-amber-800 dark:text-amber-300'}">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3l7.5 3v5.5c0 4.6-3.2 8.3-7.5 9.5-4.3-1.2-7.5-4.9-7.5-9.5V6z"/>${clean ? '<path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4"/>' : '<path stroke-linecap="round" d="M12 8v4.5M12 16h.01"/>'}</svg>
+          ${clean ? 'No edits to past trades' : `${fmtCount(n)} edit${n === 1 ? '' : 's'} to past trades`}<span class="font-normal opacity-80">· last 90 days</span></span>
+        <span class="fx-muted">Tracked on Folio since ${escapeHtml(since)}${!clean && last ? ` · last edit ${escapeHtml(last)}` : ''}</span>
+        ${own && !clean ? '<span class="fx-muted">Visitors see this too.</span>' : ''}
+      </div>`;
     }
 
     const myBadges = { status: 'idle', earned: {}, progress: {}, missing: false, uid: null };
@@ -14488,13 +14505,14 @@
       let next = { name, data: null, status: 'missing', range, asVisitor };
       try {
         if (!supabaseClient) throw new Error('offline');
-        const [prof, show, rank, fol, act, bdg] = await Promise.all([
+        const [prof, show, rank, fol, act, bdg, rec] = await Promise.all([
           supabaseClient.rpc('public_profile', { name }),
           supabaseClient.rpc('public_showcase', { name }).then(r => r, () => ({ data: null })), // optional until its migration runs
           supabaseClient.rpc('public_arena_badge', { name }).then(r => r, () => ({ data: null })),
           supabaseClient.rpc('member_follow_info', { name }).then(r => r, () => ({ data: null })),
           supabaseClient.rpc('member_activity', { name, lim: 10 }).then(r => r, () => ({ data: null })),
-          supabaseClient.rpc('public_badges', { name }).then(r => r, () => ({ data: null }))
+          supabaseClient.rpc('public_badges', { name }).then(r => r, () => ({ data: null })),
+          supabaseClient.rpc('public_record', { name }).then(r => r, () => ({ data: null }))
         ]);
         const activity = act?.data && typeof act.data === 'object' && !Array.isArray(act.data) ? act.data : null;
         const follow = fol?.data && typeof fol.data === 'object' && !Array.isArray(fol.data) ? fol.data : null;
@@ -14503,7 +14521,8 @@
         if (error && error.code !== 'PGRST202') throw error;
         const sc = show?.data && typeof show.data === 'object' && !Array.isArray(show.data) ? show.data : null;
         const badges = bdg?.data && typeof bdg.data === 'object' && !Array.isArray(bdg.data) ? bdg.data : null;
-        if (data?.[0]) next = { name, data: data[0], status: 'ready', range, showcase: sc, badge, follow, activity, badges, asVisitor };
+        const record = rec?.data && typeof rec.data === 'object' && !Array.isArray(rec.data) ? rec.data : null;
+        if (data?.[0]) next = { name, data: data[0], status: 'ready', range, showcase: sc, badge, follow, activity, badges, record, asVisitor };
       } catch { next = { name, data: null, status: 'error', range, asVisitor }; }
       if (memberView.name !== name) return; // they moved on to another profile
       memberView = next;
@@ -14575,6 +14594,7 @@
             ${data.bio ? `<p class="mt-3 text-sm text-slate-700 dark:text-slate-300 max-w-xl whitespace-pre-line leading-relaxed">${escapeHtml(data.bio)}</p>` : own && !asVisitor ? '<p class="mt-3 text-sm fx-muted">No bio yet. <button type="button" data-page="profile" class="text-emerald-700 dark:text-emerald-400 font-semibold">Add one</button> so people know how you invest.</p>' : ''}
           </div>
           ${memberView.badges ? badgeRowHtml(memberView.badges, { own: own && !asVisitor }) : ''}
+          ${tradeRecordHtml(memberView.record, own && !asVisitor)}
           <div class="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-wrap gap-x-8 gap-y-3">${stats.join('')}</div>
           ${delayLine}
           ${memberListHtml(data)}
