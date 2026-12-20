@@ -14142,7 +14142,7 @@
     // portfolio against it. Access tokens never reach the page; it only sees Plaid's one-time link token.
     const PLAID_URL = `${SUPABASE_URL}/functions/v1/plaid`;
     const PLAID_SCRIPT = 'https://cdn.plaid.com/link/v2/stable/link-initialize.js';
-    const broker = { status: 'idle', uid: null, items: [], hidden: new Set(), check: null, mfa: null, busy: '', msg: '', tone: '', missing: false, autoSynced: false, prompted: false };
+    const broker = { status: 'idle', uid: null, items: [], hidden: new Set(), check: null, mfa: null, access: null, busy: '', msg: '', tone: '', missing: false, autoSynced: false, prompted: false };
     const BROKER_STATUS = {
       verified: { label: 'Matches', cls: 'text-emerald-700 dark:text-emerald-400', tip: 'Shares and buy dates match your brokerage.' },
       shares_differ: { label: 'Shares differ', cls: 'text-amber-700 dark:text-amber-400', tip: 'Folio and your brokerage show a different number of shares. Fix the trades in Folio.' },
@@ -14362,11 +14362,16 @@
     async function loadBroker({ sync = false } = {}) {
       const uid = accountPlan.user?.id;
       if (!uid || !supabaseClient || broker.missing) return;
-      if (broker.uid !== uid) { Object.assign(broker, { uid, status: 'loading', items: [], hidden: new Set(), check: null, mfa: null, msg: '', autoSynced: false, prompted: false }); twoStep.factors = null; twoStep.setup = null; }
+      if (broker.uid !== uid) { Object.assign(broker, { uid, status: 'loading', items: [], hidden: new Set(), check: null, mfa: null, access: null, msg: '', autoSynced: false, prompted: false }); twoStep.factors = null; twoStep.setup = null; }
       const { data, error } = await supabaseClient.rpc('my_broker');
       if (accountPlan.user?.id !== uid) return;
       if (error) { if (/my_broker|function|schema cache/i.test(error.message || '')) broker.missing = true; broker.status = 'error'; return renderProfileBroker(); }
       Object.assign(broker, { status: 'ready', items: data?.items || [], hidden: new Set(data?.hidden || []), check: data?.check || null, mfa: data?.mfa || { verified: true, required: false } });
+      // Whether linking is open: with Plaid's sandbox keys only admins can link (to test).
+      if (!broker.access && (isPro() || accountPlan.isAdmin)) {
+        broker.access = { env: null, open: false, loading: true };
+        callPlaid('status').then(a => { broker.access = { env: a.env, open: Boolean(a.open) }; }, () => { broker.access = { env: null, open: false }; }).then(() => renderProfileBroker());
+      }
       if (twoStep.factors === null && isPro()) appFactors().then(() => renderProfileBroker()).catch(() => {});
       renderProfileBroker();
       // Brokerage linked but this sign-in isn't confirmed yet: ask once after signing in.
@@ -14411,7 +14416,8 @@
     // Opens Plaid Link to add a brokerage, or (with itemId) to sign in to one again.
     async function linkBrokerage(itemId = null) {
       if (broker.busy) return;
-      if (!isPro()) return window.switchTab('membership');
+      if (!isPro() && !(accountPlan.isAdmin && broker.access?.env === 'sandbox')) return window.switchTab('membership');
+      if (broker.access && !broker.access.open) return brokerSay('Brokerage linking opens soon.', 'error');
       if (!(await withTwoStep(itemId ? 'Signing in to your brokerage again needs a second step.' : 'Plaid asks for a second step before you link a brokerage.'))) return;
       broker.busy = itemId ? `fix:${itemId}` : 'link'; brokerSay('');
       try {
@@ -14488,7 +14494,8 @@
       const msg = broker.msg ? `<p role="status" class="mt-3 ${broker.tone === 'error' ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}">${escapeHtml(broker.msg)}</p>` : '';
       const safety = '<p class="mt-3 flex items-start gap-1.5 fx-muted"><svg class="w-3.5 h-3.5 mt-px shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path stroke-linecap="round" d="M8 11V8a4 4 0 018 0v3"/></svg><span>Read-only, through Plaid. Folio never sees your brokerage password and can’t place trades or move money. Unlink any time.</span></p>';
 
-      if (!isPro()) {
+      const tester = accountPlan.isAdmin && broker.access?.env === 'sandbox';
+      if (!isPro() && !tester) {
         el.innerHTML = `${head()}<ul class="mt-4 grid sm:grid-cols-3 gap-2">${[
           ['Holdings', 'Shares in Folio match your account'], ['Buy dates', 'Each buy matches a real trade within 3 days'], ['Verified', 'A check mark on your profile visitors can trust']
         ].map(([t, d]) => `<li class="p-3 rounded-xl border border-dashed border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-900/30"><div class="font-semibold text-slate-700 dark:text-slate-200">${t}</div><div class="fx-muted mt-0.5">${d}</div></li>`).join('')}</ul>
@@ -14504,12 +14511,16 @@
         return;
       }
       const busy = broker.busy;
-      const linkBtn = (label = 'Link a brokerage') => `<button type="button" data-broker-act="link" ${busy ? 'disabled' : ''} class="px-3 py-2 rounded-xl font-semibold bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-60">${busy === 'link' ? 'Opening Plaid…' : label}</button>`;
+      const closed = !broker.access || !broker.access.open;
+      const testBanner = tester ? '<div class="mt-4 p-3 rounded-xl border border-sky-500/30 bg-sky-500/10 text-sky-900 dark:text-sky-100"><span class="font-semibold">Test mode (Plaid sandbox).</span> Only admins can link right now, and members see “Coming soon”. Pick any test bank and sign in with <span class="font-mono font-semibold">user_good</span> / <span class="font-mono font-semibold">pass_good</span>. Test links never count toward Verified.</div>' : '';
+      const linkBtn = (label = 'Link a brokerage') => closed
+        ? `<button type="button" disabled class="px-3 py-2 rounded-xl font-semibold bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-400 cursor-not-allowed">${broker.access?.loading ? 'Checking…' : 'Coming soon'}</button>${broker.access?.loading ? '' : '<span class="ml-3 fx-muted">Brokerage linking opens once Folio’s Plaid connection is approved.</span>'}`
+        : `<button type="button" data-broker-act="link" ${busy ? 'disabled' : ''} class="px-3 py-2 rounded-xl font-semibold bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-60">${busy === 'link' ? 'Opening Plaid…' : label}</button>`;
       if (!broker.items.length) {
         el.innerHTML = `${head()}<ol class="mt-4 grid sm:grid-cols-3 gap-2">${[
           ['Link', 'Pick your brokerage and sign in with Plaid.'], ['Check', 'Folio compares every holding and buy date.'], ['Fix or hide', 'Fix what’s off, or hide holdings you’d rather keep private.']
         ].map(([t, d], i) => `<li class="p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-folio-darkSurface"><div class="flex items-center gap-2 font-semibold text-slate-800 dark:text-slate-100"><span class="w-5 h-5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold flex items-center justify-center">${i + 1}</span>${t}</div><div class="fx-muted mt-1">${d}</div></li>`).join('')}</ol>
-          <div class="mt-4">${linkBtn()}</div>${safety}${msg}${twoStepSection()}`;
+          ${testBanner}<div class="mt-4">${linkBtn()}</div>${safety}${msg}${twoStepSection()}`;
         return;
       }
 
@@ -14528,7 +14539,9 @@
       if (c) {
         const s = c.summary || {};
         const issues = Number(s.issues) || 0;
-        verdict = c.verified
+        verdict = c.sandbox && !issues && (Number(s.total) || 0) > 0
+          ? `<div class="mt-4 p-3 rounded-xl bg-sky-500/10 border border-sky-500/30 text-sky-900 dark:text-sky-100"><div class="font-semibold">All ${fmtCount(s.total)} holdings match this test connection</div><div class="opacity-80 mt-0.5">This is Plaid’s sandbox with made-up accounts, so your profile doesn’t show Verified. Real brokerages count once Folio is approved for production.</div></div>`
+          : c.verified
           ? `<div class="mt-4 flex items-start gap-3 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30"><span class="text-emerald-600 dark:text-emerald-400">${shieldIcon('w-5 h-5')}</span><div><div class="font-semibold text-emerald-800 dark:text-emerald-200">Verified</div><div class="text-emerald-800/80 dark:text-emerald-200/80">All ${fmtCount(s.total)} holdings in “${escapeHtml(c.portfolio || 'your portfolio')}” match your brokerage. Your profile shows a Verified check.</div></div></div>`
           : `<div class="mt-4 p-3 rounded-xl bg-amber-500/10 border border-amber-500/30"><div class="font-semibold text-amber-900 dark:text-amber-200">${fmtCount(s.verified)} of ${fmtCount(s.total)} holdings check out${issues ? ` · ${fmtCount(issues)} to fix` : ''}</div><div class="text-amber-900/80 dark:text-amber-200/80 mt-0.5">${(Number(s.total) || 0) === 0 ? 'Add your holdings to Folio, then sync.' : c.synced_at && Date.now() - Date.parse(c.synced_at) > 7 * 86400_000 ? 'Your last sync is over a week old. Sync to check again.' : 'Fix the rows below in Folio, or hide holdings that are only at your brokerage. Your profile shows Verified once every row matches.'}</div></div>`;
         const rows = [...(c.rows || [])].sort((a, b) => (a.status === 'verified') - (b.status === 'verified') || String(a.ticker).localeCompare(b.ticker));
@@ -14551,8 +14564,8 @@
         verdict = '<p class="mt-4 fx-muted">Save a portfolio with trades to your account and Folio checks it here. The portfolio on your public profile is the one checked.</p>';
       }
 
-      el.innerHTML = `${head(`<div class="flex flex-wrap gap-2"><button type="button" data-broker-act="sync" ${busy ? 'disabled' : ''} class="fx-chip">${busy === 'sync' ? 'Syncing…' : 'Sync now'}</button>${broker.items.length < 5 ? `<button type="button" data-broker-act="link" ${busy ? 'disabled' : ''} class="fx-chip">${busy === 'link' ? 'Opening Plaid…' : 'Add another'}</button>` : ''}</div>`)}
-        <ul class="mt-3 divide-y divide-slate-100 dark:divide-slate-800 border-y border-slate-100 dark:border-slate-800">${items}</ul>
+      el.innerHTML = `${head(`<div class="flex flex-wrap gap-2"><button type="button" data-broker-act="sync" ${busy ? 'disabled' : ''} class="fx-chip">${busy === 'sync' ? 'Syncing…' : 'Sync now'}</button>${broker.items.length < 5 && !closed ? `<button type="button" data-broker-act="link" ${busy ? 'disabled' : ''} class="fx-chip">${busy === 'link' ? 'Opening Plaid…' : 'Add another'}</button>` : ''}</div>`)}
+        ${testBanner}<ul class="mt-3 divide-y divide-slate-100 dark:divide-slate-800 border-y border-slate-100 dark:border-slate-800">${items}</ul>
         ${msg}${verdict}${table}${safety}${twoStepSection()}`;
     }
 

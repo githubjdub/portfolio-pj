@@ -11,11 +11,13 @@
 // Deploy: supabase functions deploy plaid
 //
 // Requests (POST, Authorization: Bearer <the signed-in user's access token>):
+//   { action: "status" }                           -> { env, open }   (open: this member may link now)
 //   { action: "link_token" }                       -> { link_token }  (add item: <id> to fix a broker's login)
 //   { action: "exchange", public_token, institution } -> { ok }        then syncs
 //   { action: "sync" }                             -> { ok, synced, errors }
 //   { action: "unlink", item }                     -> { ok }
-// Every action needs a sign-in that passed two-step verification (see the two-step function); else 403 two_step.
+// With sandbox keys only admins may link, sync or exchange (others get 403 sandbox), and sandbox links never
+// count toward Verified (plaid_items.env). Every other action needs a sign-in that passed two-step verification (see the two-step function); else 403 two_step.
 
 import { json, CORS_HEADERS, signedInUser, db, sessionVerified } from '../_shared/server.ts';
 
@@ -23,8 +25,12 @@ const HISTORY_DAYS = 730;      // Plaid returns up to 24 months of investment tr
 const MIN_SYNC_HOURS = 1;      // a member can press Sync now at most this often per brokerage
 const MAX_ITEMS = 5;
 
+// Anything but "production" means Plaid's sandbox: made-up test banks only.
+function plaidEnv(): 'sandbox' | 'production' {
+  return Deno.env.get('PLAID_ENV') === 'production' ? 'production' : 'sandbox';
+}
 function plaidBase(): string {
-  return (Deno.env.get('PLAID_ENV') || 'sandbox') === 'production' ? 'https://production.plaid.com' : 'https://sandbox.plaid.com';
+  return plaidEnv() === 'production' ? 'https://production.plaid.com' : 'https://sandbox.plaid.com';
 }
 
 class PlaidError extends Error {
@@ -51,6 +57,11 @@ async function rows(path: string): Promise<any[]> {
 async function write(path: string, method: string, body?: unknown, prefer = 'return=minimal'): Promise<void> {
   const res = await db(path, { method, body: body === undefined ? undefined : JSON.stringify(body), headers: { Prefer: prefer } });
   if (!res.ok) throw new Error(`db ${method} ${res.status} ${await res.text()}`);
+}
+
+async function isAdmin(userId: string): Promise<boolean> {
+  const res = await db(`profiles?id=eq.${userId}&select=is_admin`);
+  return res.ok && (await res.json())?.[0]?.is_admin === true;
 }
 
 async function hasPro(userId: string): Promise<boolean> {
@@ -146,6 +157,14 @@ Deno.serve(async (req: Request) => {
   const action = String(body?.action || '');
 
   try {
+    // Sandbox guard: with sandbox keys, only admins link (to test); members see "coming soon". Unlinking stays open.
+    const sandbox = plaidEnv() === 'sandbox';
+    const admin = sandbox ? await isAdmin(user.id) : false;
+    if (action === 'status') return json({ env: plaidEnv(), open: !sandbox || admin });
+    if (sandbox && !admin && action !== 'unlink') {
+      return json({ error: 'Brokerage linking opens soon.', code: 'sandbox' }, 403);
+    }
+
     // Plaid requires a second step before members link or manage financial accounts.
     if (!(await sessionVerified(req, user.id))) return json({ error: 'Confirm it’s you first.', code: 'two_step' }, 403);
     const items: Item[] = await rows(`plaid_items?user_id=eq.${user.id}&select=id,user_id,item_id,access_token,status,last_synced_at&order=created_at`);
@@ -159,7 +178,7 @@ Deno.serve(async (req: Request) => {
       return json({ ok: true });
     }
 
-    if (!(await hasPro(user.id))) return json({ error: 'Linking a brokerage is part of Folio Pro.', code: 'pro' }, 402);
+    if (!(sandbox && admin) && !(await hasPro(user.id))) return json({ error: 'Linking a brokerage is part of Folio Pro.', code: 'pro' }, 402);
 
     if (action === 'link_token') {
       const fix = body?.item ? items.find((i) => i.id === body.item) : null;
@@ -185,7 +204,7 @@ Deno.serve(async (req: Request) => {
         method: 'POST',
         headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
         body: JSON.stringify({
-          user_id: user.id, item_id: ex.item_id, access_token: ex.access_token, status: 'ok', error: null,
+          user_id: user.id, item_id: ex.item_id, access_token: ex.access_token, status: 'ok', error: null, env: plaidEnv(),
           institution_id: typeof inst.institution_id === 'string' ? inst.institution_id.slice(0, 80) : null,
           institution_name: typeof inst.name === 'string' ? inst.name.slice(0, 80) : null,
         }),
