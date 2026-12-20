@@ -13886,7 +13886,10 @@
             </div>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${a.isPublic ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300'}">${a.isPublic ? 'Public' : 'Private'}</span>
+            <div role="group" aria-label="Who can see your profile" class="inline-flex p-0.5 rounded-xl bg-slate-100 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-xs font-semibold">
+              <button type="button" data-prof-act="vis-public" aria-pressed="${a.isPublic}" ${profEdit.busy ? 'disabled' : ''} class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-colors ${a.isPublic ? 'bg-white dark:bg-slate-700 text-emerald-700 dark:text-emerald-300 shadow-sm' : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white'}"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/></svg>Public</button>
+              <button type="button" data-prof-act="vis-private" aria-pressed="${!a.isPublic}" ${profEdit.busy ? 'disabled' : ''} class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-colors ${!a.isPublic ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white'}"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path stroke-linecap="round" d="M8 11V8a4 4 0 018 0v3"/></svg>Private</button>
+            </div>
             ${a.username ? `<button type="button" data-prof-act="view" class="fx-chip">View profile</button><button type="button" data-prof-act="preview" class="fx-chip" title="See your profile exactly as other people see it">View as visitor</button><button type="button" data-prof-act="copy" class="fx-chip inline-flex items-center gap-1.5 !border-emerald-500/50 !text-emerald-700 dark:!text-emerald-300" title="Send your profile link to friends"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M8.7 10.7l6.6-3.4M8.7 13.3l6.6 3.4M18 8a3 3 0 100-6 3 3 0 000 6zM6 15a3 3 0 100-6 3 3 0 000 6zm12 7a3 3 0 100-6 3 3 0 000 6z"/></svg>Share profile</button>` : ''}
           </div>
         </div>
@@ -13913,10 +13916,12 @@
             <input id="prof-display-name" type="text" maxlength="50" value="${escapeHtml(a.displayName)}" placeholder="How your name appears" class="${fieldCls}" ${locked ? 'disabled' : ''} />
             <p class="mt-1 text-[11px] fx-muted">${locked ? `You can change it again on ${escapeHtml(fmtShortDate(nameUnlocksAt()))}.` : `Doesn't have to be unique. You can change it once every ${NAME_LOCK_DAYS} days.`}</p>
           </div>
-          <label class="flex items-start justify-between gap-3 p-3 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200/80 dark:border-slate-800 cursor-pointer self-start">
-            <span><span class="block font-semibold text-slate-900 dark:text-white">Public profile</span><span class="block fx-muted mt-0.5">Anyone with the link sees your display name, username, bio and join date. Your portfolio shows only if you choose to share it.</span></span>
-            <input id="prof-public" type="checkbox" ${a.isPublic ? 'checked' : ''} class="mt-1 w-4 h-4 rounded accent-emerald-600 shrink-0" />
-          </label>
+          <div class="p-3 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200/80 dark:border-slate-800 self-start">
+            <span class="block font-semibold text-slate-900 dark:text-white">${a.isPublic ? 'Your profile is public' : 'Your profile is private'}</span>
+            <span class="block fx-muted mt-0.5">${a.isPublic
+              ? 'Anyone with the link sees your display name, username, bio and join date, and people can find and follow you. Your portfolio shows only if you choose to share it.'
+              : 'Only you can see it. People can\'t open your link, find you in search or the Arena, or start following you. Switch to Public above any time.'}</span>
+          </div>
           <div class="sm:col-span-2">
             <div class="flex items-center justify-between mb-1"><label for="prof-bio" class="font-medium text-slate-700 dark:text-slate-200">Bio</label><span id="prof-bio-count" class="text-[11px] fx-muted font-mono">${a.bio.length}/280</span></div>
             <textarea id="prof-bio" rows="3" maxlength="280" placeholder="A line or two about you and how you invest" class="${fieldCls} resize-y">${escapeHtml(a.bio)}</textarea>
@@ -13978,14 +13983,24 @@
         return;
       }
 
+      if (act === 'vis-public' || act === 'vis-private') {
+        const isPublic = act === 'vis-public';
+        if (isPublic === a.isPublic) return;
+        profEdit = { ...profEdit, busy: true, msg: '' }; renderProfileIdentity();
+        const { error } = await supabaseClient.from('profiles').update({ is_public: isPublic }).eq('id', a.user.id);
+        if (error) return done(error.message || "Couldn't change who can see your profile.", 'error');
+        profEdit = { ...profEdit, busy: false, msg: '' };
+        await loadAccountPlan(a.user);
+        if (memberView.name && memberView.name === a.username) memberView.status = 'stale';
+        window.showToast?.(isPublic ? 'Your profile is public. Anyone with the link can see it.' : 'Your profile is private. Only you can see it now.');
+        return;
+      }
       if (act === 'save') {
         const name = (document.getElementById('prof-display-name')?.value || '').replace(/\s+/g, ' ').trim();
         const bio = (document.getElementById('prof-bio')?.value || '').trim();
-        const isPublic = document.getElementById('prof-public')?.checked !== false;
         const patch = {};
         if (!nameLocked() && name !== (a.displayName || '')) patch.display_name = name || null;
         if (bio !== (a.bio || '')) patch.bio = bio || null;
-        if (isPublic !== a.isPublic) patch.is_public = isPublic;
         if (!Object.keys(patch).length) return done('Nothing to save.', 'ok');
         if ('display_name' in patch && !window.confirm(`Save "${name || 'no display name'}"? You won't be able to change your display name again for ${NAME_LOCK_DAYS} days.`)) return;
         profEdit = { ...profEdit, busy: true, msg: '' }; renderProfileIdentity();
@@ -14372,7 +14387,7 @@
           <div class="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-wrap gap-x-8 gap-y-3">${stats.join('')}</div>
           ${delayLine}
           ${memberListHtml(data)}
-          ${own && !asVisitor && !accountPlan.isPublic ? '<p class="mt-4 text-xs text-amber-700 dark:text-amber-300">Your profile is private, so only you can see this page. Turn on "Public profile" in Profile to share it.</p>' : ''}
+          ${own && !asVisitor && !accountPlan.isPublic ? '<p class="mt-4 text-xs text-amber-700 dark:text-amber-300">Your profile is private, so only you can see this page. Switch it to Public in Profile to share it.</p>' : ''}
         </div>
       </div>
       ${arenaBadgeHtml(sc, memberView.badge, data, own && !asVisitor)}
