@@ -3654,6 +3654,28 @@
     // =========================================================================
     // 1. GLOBAL TOAST & FORMATTING HELPERS
     // =========================================================================
+    // A small yes/no dialog that matches the app. Resolves true on confirm. body is trusted HTML.
+    window.folioAsk = function folioAsk({ title, body = '', confirm = 'Continue', cancel = 'Cancel', tone = 'ok' } = {}) {
+      return new Promise(resolve => {
+        const prev = document.activeElement;
+        const wrap = document.createElement('div');
+        wrap.className = 'fixed inset-0 z-[300] flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-sm';
+        wrap.innerHTML = `<div role="alertdialog" aria-modal="true" aria-labelledby="fa-title" class="w-full max-w-md rounded-2xl bg-white dark:bg-folio-darkCard border border-slate-200 dark:border-slate-700 shadow-2xl p-5 text-xs text-slate-700 dark:text-slate-200">
+          <h2 id="fa-title" class="text-base font-bold text-slate-900 dark:text-white">${title}</h2>
+          <div class="mt-2 leading-relaxed">${body}</div>
+          <div class="mt-5 flex flex-wrap justify-end gap-2">
+            <button type="button" data-fa="no" class="px-3 py-2 rounded-xl font-semibold border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600">${cancel}</button>
+            <button type="button" data-fa="yes" class="px-3 py-2 rounded-xl font-semibold text-white ${tone === 'warn' ? 'bg-amber-600 hover:bg-amber-500' : 'bg-emerald-600 hover:bg-emerald-500'}">${confirm}</button>
+          </div></div>`;
+        const done = (v) => { wrap.remove(); document.removeEventListener('keydown', onKey, true); try { prev?.focus?.({ preventScroll: true }); } catch (_) {} resolve(v); };
+        const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(false); } };
+        wrap.addEventListener('click', (e) => { const b = e.target.closest('[data-fa]'); if (b) done(b.dataset.fa === 'yes'); else if (e.target === wrap) done(false); });
+        document.addEventListener('keydown', onKey, true);
+        document.body.appendChild(wrap);
+        wrap.querySelector('[data-fa="no"]').focus();
+      });
+    };
+
     window.showToast = function showToast(message, type = 'info', action = null) {
       const container = document.getElementById('toast-container');
       if (!container) return;
@@ -12549,6 +12571,39 @@
       if (box) { box.textContent = msg; box.classList.toggle('hidden', !msg); }
     }
     const txEditTimers = new Map();
+    // Mirrors the database rule for "edits to past trades": a saved portfolio older than 14 days,
+    // and the trade's old or new date more than 7 days back.
+    let pastEditAsking = false;
+    function pastEditCounts(tx, newDate) {
+      if (!accountPlan.user || window.isExamplePortfolio()) return false;
+      const p = state.portfolios[state.activePortfolioId];
+      const created = Date.parse(p?.cloudCreatedAt || '');
+      if (!p?.cloudId || !created || Date.now() - created < 14 * 864e5) return false;
+      const cutoff = new Date(Date.parse(`${TODAY_STR}T12:00:00`) - 7 * 864e5).toISOString().slice(0, 10);
+      return [tx.dateUnknown ? null : tx.date, newDate].some(d => d && d < cutoff);
+    }
+    function askPastDateChange(tx, newDate) {
+      const fmt = (d) => new Date(`${d}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+      const from = tx.dateUnknown ? null : tx.date;
+      const days = from ? Math.round((Date.parse(`${newDate}T12:00:00`) - Date.parse(`${from}T12:00:00`)) / 864e5) : null;
+      const span = (n) => { const a = Math.abs(n); return a >= 365 ? `${(a / 365).toFixed(a >= 730 ? 0 : 1)} years` : a >= 60 ? `${Math.round(a / 30)} months` : `${a} day${a === 1 ? '' : 's'}`; };
+      const major = days == null || Math.abs(days) > 30;
+      const clean = window.folioBadges?.mine?.progress?.clean_books?.value || 0;
+      const side = String(tx.action || 'trade').toLowerCase();
+      const points = [
+        `Your public profile shows how often past trades are edited. This counts as one edit for the next 90 days.`,
+        clean ? `It ends your Clean Books streak (${clean} clean month${clean === 1 ? '' : 's'} in a row) at this month.` : `This month won’t count toward the Clean Books badge.`,
+        `Returns, charts and badges are worked out again from the new date, including what visitors see if you share your performance.`
+      ];
+      return window.folioAsk({
+        title: `Change the date of this ${escapeHtml(tx.ticker || '')} ${escapeHtml(side)}?`,
+        body: `<p>${from ? `From <b>${escapeHtml(fmt(from))}</b> to <b>${escapeHtml(fmt(newDate))}</b>${days ? ` (${escapeHtml(span(days))} ${days < 0 ? 'earlier' : 'later'})` : ''}.` : `To <b>${escapeHtml(fmt(newDate))}</b>.`}</p>
+          ${major ? '<p class="mt-2 px-3 py-2 rounded-lg bg-amber-500/10 text-amber-800 dark:text-amber-200">That’s a big change. If you’re fixing a typo or a wrong statement date, go ahead. Moving a trade to a better price shows up as an edit on your profile.</p>' : ''}
+          <ul class="mt-3 space-y-1.5 list-disc pl-4 fx-muted">${points.map(t => `<li>${escapeHtml(t)}</li>`).join('')}</ul>`,
+        confirm: 'Change date', cancel: 'Keep the old date', tone: major ? 'warn' : 'ok'
+      });
+    }
+
     function commitTxEdit(el) {
       const id = Number(el.dataset.txId), f = el.dataset.f;
       clearTimeout(txEditTimers.get(`${id}:${f}`));
@@ -12559,6 +12614,20 @@
       if (err) { if (txEditStatus.get(id)?.kind === 'pending') { txEditStatus.delete(id); const s = document.querySelector(`[data-tx-status="${id}"]`); if (s) s.innerHTML = ''; } return; }
       const current = f === 'account' ? accountOf(tx) : f === 'date' && tx.dateUnknown ? '' : tx[f];
       if (String(current ?? '') === String(v)) { if (txEditStatus.get(id)?.kind === 'pending') setTxStatus(id, 'saved'); return; }
+      // Moving an older trade's date shows on the public profile, so ask first.
+      if (f === 'date' && !el.dataset.pastOk && pastEditCounts(tx, v)) {
+        if (pastEditAsking) return;
+        pastEditAsking = true;
+        askPastDateChange(tx, v).then(ok => {
+          pastEditAsking = false;
+          if (ok) { el.dataset.pastOk = '1'; commitTxEdit(el); delete el.dataset.pastOk; return; }
+          const t0 = state.transactions.find(t => t.id === id);
+          const box = txInput(id, f) || el; box.value = t0?.dateUnknown ? '' : (t0?.date || '');
+          showTxError(id, box, '');
+          if (txEditStatus.get(id)?.kind === 'pending') { txEditStatus.delete(id); const st = document.querySelector(`[data-tx-status="${id}"]`); if (st) st.innerHTML = ''; }
+        });
+        return;
+      }
       // Keep the edited field focused (and what was typed) through the re-render.
       const focused = document.activeElement === el, raw = el.value;
       const caret = focused && el.type === 'text' ? [el.selectionStart, el.selectionEnd] : null;
@@ -16544,7 +16613,7 @@
         sync.pulling = (async () => {
           render();
           const { data: rows, error } = await supabaseClient.from('saved_portfolios')
-            .select('id, local_id, name, data, updated_at').order('updated_at', { ascending: false });
+            .select('id, local_id, name, data, updated_at, created_at').order('updated_at', { ascending: false });
           if (me() !== uid) return null;
           sync.lastPull = Date.now();
           if (error) {
@@ -16582,7 +16651,7 @@
               local = null;
             }
             if (local) {
-              local.cloudId = row.id;
+              local.cloudId = row.id; local.cloudCreatedAt = row.created_at;
               if (local.syncedAt === row.updated_at) { if (local.dirty) toPush.push(id); return; }
               if (local.dirty && local.editedAt && Date.parse(local.editedAt) > Date.parse(row.updated_at)) { toPush.push(id); return; }
             }
@@ -16593,7 +16662,7 @@
               transactions: Array.isArray(d.transactions) ? d.transactions : [],
               selectedTickers: Array.isArray(d.selectedTickers) ? d.selectedTickers : [...new Set((d.transactions || []).map(t => String(t.ticker || '').toUpperCase()).filter(Boolean))],
               customSectors: d.customSectors || {}, targetWeights: d.targetWeights || {},
-              cloudId: row.id, owner: uid, syncedAt: row.updated_at, dirty: false, updatedAt: row.updated_at
+              cloudId: row.id, cloudCreatedAt: row.created_at, owner: uid, syncedAt: row.updated_at, dirty: false, updatedAt: row.updated_at
             };
             if (id === state.activePortfolioId) activeReplaced = true;
           });
@@ -16663,7 +16732,7 @@
           const editedAt = p.editedAt;
           const { data, error } = await supabaseClient.from('saved_portfolios')
             .upsert({ local_id: id, name: cleanName(p.name), data: payload(p) }, { onConflict: 'user_id,local_id' })
-            .select('id, updated_at').single();
+            .select('id, updated_at, created_at').single();
           if (me() !== uid) return { skipped: true };
           const cur = state.portfolios[id];
           if (!cur) { // deleted while it was saving
@@ -16679,7 +16748,7 @@
           }
           sync.error = null;
           window.folioBadges?.queue();
-          Object.assign(cur, { cloudId: data.id, owner: uid, syncedAt: data.updated_at });
+          Object.assign(cur, { cloudId: data.id, cloudCreatedAt: cur.cloudCreatedAt || data.created_at, owner: uid, syncedAt: data.updated_at });
           delete cur.localOnly;
           if (cur.editedAt === editedAt) cur.dirty = false;
           return { ok: true };
