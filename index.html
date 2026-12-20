@@ -13887,7 +13887,7 @@
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${a.isPublic ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300'}">${a.isPublic ? 'Public' : 'Private'}</span>
-            ${a.username ? `<button type="button" data-prof-act="view" class="fx-chip">View profile</button><button type="button" data-prof-act="preview" class="fx-chip" title="See your profile exactly as other people see it">View as visitor</button><button type="button" data-prof-act="copy" class="fx-chip">Copy link</button>` : ''}
+            ${a.username ? `<button type="button" data-prof-act="view" class="fx-chip">View profile</button><button type="button" data-prof-act="preview" class="fx-chip" title="See your profile exactly as other people see it">View as visitor</button><button type="button" data-prof-act="copy" class="fx-chip inline-flex items-center gap-1.5 !border-emerald-500/50 !text-emerald-700 dark:!text-emerald-300" title="Send your profile link to friends"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M8.7 10.7l6.6-3.4M8.7 13.3l6.6 3.4M18 8a3 3 0 100-6 3 3 0 000 6zM6 15a3 3 0 100-6 3 3 0 000 6zm12 7a3 3 0 100-6 3 3 0 000 6z"/></svg>Share profile</button>` : ''}
           </div>
         </div>
 
@@ -13914,7 +13914,7 @@
             <p class="mt-1 text-[11px] fx-muted">${locked ? `You can change it again on ${escapeHtml(fmtShortDate(nameUnlocksAt()))}.` : `Doesn't have to be unique. You can change it once every ${NAME_LOCK_DAYS} days.`}</p>
           </div>
           <label class="flex items-start justify-between gap-3 p-3 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200/80 dark:border-slate-800 cursor-pointer self-start">
-            <span><span class="block font-semibold text-slate-900 dark:text-white">Public profile</span><span class="block fx-muted mt-0.5">Anyone with the link sees your display name, username, bio and join date. Never your holdings.</span></span>
+            <span><span class="block font-semibold text-slate-900 dark:text-white">Public profile</span><span class="block fx-muted mt-0.5">Anyone with the link sees your display name, username, bio and join date. Your portfolio shows only if you choose to share it.</span></span>
             <input id="prof-public" type="checkbox" ${a.isPublic ? 'checked' : ''} class="mt-1 w-4 h-4 rounded accent-emerald-600 shrink-0" />
           </label>
           <div class="sm:col-span-2">
@@ -13938,8 +13938,14 @@
       if (act === 'view') return window.openMember(a.username);
       if (act === 'preview') return window.openMember(a.username, { asVisitor: true });
       if (act === 'copy') {
-        try { await navigator.clipboard.writeText(profileLink(a.username)); window.showToast('Profile link copied.'); }
-        catch { window.prompt('Copy your profile link:', profileLink(a.username)); }
+        const link = profileLink(a.username);
+        // Phones open the share sheet; elsewhere the link is copied, ready to paste.
+        if (typeof navigator.share === 'function') {
+          try { await navigator.share({ title: `${a.displayName || a.username} on Folio`, url: link }); return; }
+          catch (err) { if (err?.name === 'AbortError') return; }
+        }
+        try { await navigator.clipboard.writeText(link); window.showToast('Link to your profile copied. Paste it in a message or post to share it.'); }
+        catch { window.prompt('Copy your profile link:', link); }
         return;
       }
       if (act === 'username-open') { profEdit = { ...profEdit, usernameOpen: true, draft: '', msg: '' }; renderProfileIdentity(); document.getElementById('prof-username')?.focus(); return; }
