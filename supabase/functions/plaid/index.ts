@@ -15,8 +15,9 @@
 //   { action: "exchange", public_token, institution } -> { ok }        then syncs
 //   { action: "sync" }                             -> { ok, synced, errors }
 //   { action: "unlink", item }                     -> { ok }
+// Every action needs a sign-in that passed two-step verification (see the two-step function); else 403 two_step.
 
-import { json, CORS_HEADERS, signedInUser, db } from '../_shared/server.ts';
+import { json, CORS_HEADERS, signedInUser, db, sessionVerified } from '../_shared/server.ts';
 
 const HISTORY_DAYS = 730;      // Plaid returns up to 24 months of investment transactions
 const MIN_SYNC_HOURS = 1;      // a member can press Sync now at most this often per brokerage
@@ -145,6 +146,8 @@ Deno.serve(async (req: Request) => {
   const action = String(body?.action || '');
 
   try {
+    // Plaid requires a second step before members link or manage financial accounts.
+    if (!(await sessionVerified(req, user.id))) return json({ error: 'Confirm it’s you first.', code: 'two_step' }, 403);
     const items: Item[] = await rows(`plaid_items?user_id=eq.${user.id}&select=id,user_id,item_id,access_token,status,last_synced_at&order=created_at`);
 
     if (action === 'unlink') {
