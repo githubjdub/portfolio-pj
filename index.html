@@ -437,6 +437,13 @@
     .dark .plan-pro { background:rgba(16,185,129,.06); }
     @media (min-width:640px) { .plan-cell { padding:.8rem 1.25rem; } }
     .fx-muted { color:#64748b; } .dark .fx-muted { color:#94a3b8; }
+    /* Studio recent visitors: place | pages | time, stacked on phones */
+    .rv-row { display:flex; flex-direction:column; gap:.375rem; }
+    .rv-who, .rv-pages { min-width:0; }
+    @media (min-width:640px) {
+      .rv-row { flex-direction:row; align-items:flex-start; gap:1rem; }
+      .rv-who { flex:0 0 13rem; } .rv-pages { flex:1 1 auto; padding-top:.125rem; } .rv-when { flex:0 0 auto; text-align:right; }
+    }
     .nav-group-btn[aria-pressed="true"] { color:#0f172a; background:rgba(148,163,184,.18); }
     .dark .nav-group-btn[aria-pressed="true"] { color:#fff; background:rgba(148,163,184,.16); }
     .ac-item.is-active { background:#f1f5f9; } .dark .ac-item.is-active { background:rgba(30,41,59,.9); }
@@ -15727,9 +15734,12 @@
       visitorGeo().then(geo => {
         const country = geo.country || visitorCountry();
         const place = country ? { country, ...(country === 'US' && geo.region ? { region: geo.region } : {}) } : {};
-        // Before the location migrations there are no country/region columns; record the visit without them.
-        return supabaseClient.from('page_views').insert({ ...row, ...place })
-          .then(({ error }) => { if (error && country) return supabaseClient.from('page_views').insert(row); });
+        const withCity = geo.city && country === geo.country ? { ...place, city: geo.city } : place;
+        // Before the location migrations there are no country/region/city columns; retry with less.
+        const insert = (r) => supabaseClient.from('page_views').insert(r).then(({ error }) => error);
+        return insert({ ...row, ...withCity })
+          .then(err => err && withCity !== place ? insert({ ...row, ...place }) : err)
+          .then(err => { if (err && country) return insert(row); });
       }).then(() => {}, () => {});
     }
 
@@ -15757,21 +15767,22 @@
     // Country and US state from the visitor-geo function (an IP lookup on the server; the IP isn't stored).
     // Asked at most once a day per browser; a failed lookup is retried after an hour.
     const VISITOR_GEO_URL = `${SUPABASE_URL}/functions/v1/visitor-geo`;
-    const GEO_CACHE_KEY = 'folio_geo';
+    const GEO_CACHE_KEY = 'folio_geo2'; // v2 adds the city
     let visitorGeoPromise = null;
     function visitorGeo() {
       if (visitorGeoPromise) return visitorGeoPromise;
       const code = (v) => typeof v === 'string' && /^[A-Z]{2}$/.test(v) ? v : null;
+      const cityName = (v) => typeof v === 'string' && v.trim() && v.trim().length <= 60 && !/[\u0000-\u001f<>]/.test(v) ? v.trim() : null;
       try {
         const c = JSON.parse(localStorage.getItem(GEO_CACHE_KEY) || 'null');
-        if (c && Date.now() - c.at < (c.country ? 86_400_000 : 3_600_000)) return (visitorGeoPromise = Promise.resolve({ country: code(c.country), region: code(c.region) }));
+        if (c && Date.now() - c.at < (c.country ? 86_400_000 : 3_600_000)) return (visitorGeoPromise = Promise.resolve({ country: code(c.country), region: code(c.region), city: cityName(c.city) }));
       } catch { /* bad cache: ask again */ }
       const ctrl = new AbortController();
       setTimeout(() => ctrl.abort(), 4000);
       visitorGeoPromise = fetch(VISITOR_GEO_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY }, body: '{}', signal: ctrl.signal })
         .then(r => r.ok ? r.json() : {}).catch(() => ({}))
         .then(g => {
-          const out = { country: code(g?.country), region: code(g?.region) };
+          const out = { country: code(g?.country), region: code(g?.region), city: cityName(g?.city) };
           try { localStorage.setItem(GEO_CACHE_KEY, JSON.stringify({ ...out, at: Date.now() })); } catch { /* private mode */ }
           return out;
         });
@@ -16291,18 +16302,35 @@
       return ['Active', 'text-emerald-700 dark:text-emerald-400'];
     }
 
-    // Recent visits: who is finding the site, one row per page view. Visitors show as a short tag, never their id.
-    const studioRecent = { rows: null, limit: 30, loading: false, error: '' };
+    // Recent visitors: who is finding the site, one row per visitor (newest first), and the top cities.
+    // Visitors show as a short tag, never their id. Cities come from an IP lookup and are approximate.
+    const studioRecent = { data: null, limit: 25, loading: false, error: '', note: '' };
+    // Before the cities migration only the per-view list exists; group it here so the card still works.
+    function groupRecentViews(rows) {
+      const by = new Map();
+      rows.forEach(r => {
+        const v = by.get(r.visitor) || { visitor: r.visitor, last_at: r.at, first_seen: r.first_seen, member: false, views: Number(r.visitor_views) || 0, country: r.country, region: r.region, city: null, referrer: null, paths: [] };
+        v.member ||= !!r.member; v.referrer = r.referrer || v.referrer;
+        if (v.paths[v.paths.length - 1] !== r.path && v.paths.length < 8) v.paths.push(r.path);
+        by.set(r.visitor, v);
+      });
+      return { visitors: [...by.values()], cities: [], unknown_city: 0, days: 30 };
+    }
     async function loadStudioRecent() {
       if (studioRecent.loading || !accountPlan.isAdmin) return;
-      studioRecent.loading = true; studioRecent.error = '';
-      if (studioRecent.rows) renderStudioRecent();
-      const { data, error } = await supabaseClient.rpc('admin_recent_views', { p_limit: studioRecent.limit, p_tz: viewerTz }).then(r => r, err => ({ error: err }));
+      studioRecent.loading = true; studioRecent.error = ''; studioRecent.note = '';
+      if (studioRecent.data) renderStudioRecent();
+      let { data, error } = await supabaseClient.rpc('admin_recent_visitors', { p_limit: studioRecent.limit, p_tz: viewerTz, p_days: 30 }).then(r => r, err => ({ error: err }));
+      if (error?.code === 'PGRST202') {
+        const old = await supabaseClient.rpc('admin_recent_views', { p_limit: 200, p_tz: viewerTz }).then(r => r, err => ({ error: err }));
+        error = old.error; data = Array.isArray(old.data) ? groupRecentViews(old.data) : null;
+        studioRecent.note = 'Run the latest database setup (all_migrations.sql) to see cities.';
+      }
       studioRecent.loading = false;
-      if (error || !Array.isArray(data)) {
-        studioRecent.rows = [];
+      if (error || !data || !Array.isArray(data.visitors)) {
+        studioRecent.data = { visitors: [], cities: [] };
         studioRecent.error = error?.code === 'PGRST202' ? 'Run the latest database setup (all_migrations.sql) to see recent visits.' : `Recent visits didn't load: ${error?.message || 'unexpected reply'}`;
-      } else studioRecent.rows = data;
+      } else studioRecent.data = data;
       renderStudioRecent();
     }
 
@@ -16314,38 +16342,51 @@
       return dayDiff === 0 ? `Today ${time}` : dayDiff === 1 ? `Yesterday ${time}` : `${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}, ${time}`;
     }
 
+    const recentPlace = (r) => {
+      const st = r.country === 'US' && r.region ? r.region : null;
+      if (r.city) return `${r.city}, ${st || (r.country ? countryName(r.country) : '')}`.replace(/, $/, '');
+      return st ? (US_STATES[st] || st) : r.country ? countryName(r.country) : 'Unknown';
+    };
+
     function renderStudioRecent() {
       const el = document.getElementById('studio-recent');
       el.classList.toggle('hidden', !accountPlan.isAdmin);
       if (!accountPlan.isAdmin) return;
-      if (studioRecent.rows === null) { el.innerHTML = '<div class="fx-card p-5 text-xs fx-muted">Loading recent visits…</div>'; loadStudioRecent(); return; }
-      const rows = studioRecent.rows;
-      const people = new Set(rows.map(r => r.visitor)).size;
-      const members = new Set(rows.filter(r => r.member).map(r => r.visitor)).size;
-      const where = (r) => r.country === 'US' && r.region ? `${US_STATES[r.region] || r.region}, US` : r.country ? countryName(r.country) : 'Unknown';
-      const body = rows.map(r => `<tr class="border-t border-slate-100 dark:border-slate-800">
-          <td class="py-2 pr-3 whitespace-nowrap text-slate-700 dark:text-slate-300">${escapeHtml(recentWhen(r.at))}</td>
-          <td class="py-2 pr-3 font-mono text-slate-900 dark:text-white">${escapeHtml(r.path || '/')}</td>
-          <td class="py-2 pr-3 whitespace-nowrap">${escapeHtml(where(r))}</td>
-          <td class="py-2 pr-3 fx-muted">${escapeHtml(r.referrer || 'Direct')}</td>
-          <td class="py-2 text-right whitespace-nowrap"><span class="font-mono text-slate-900 dark:text-white" title="Same tag = same browser">${escapeHtml(r.visitor || '')}</span>${r.member ? ' <span class="ml-1 px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-semibold">Member</span>' : ''}
-            <div class="fx-muted text-[11px]">${fmtCount(r.visitor_views)} view${Number(r.visitor_views) === 1 ? '' : 's'} · since ${escapeHtml(studioDate(r.first_seen))}</div></td>
-        </tr>`).join('');
-      el.innerHTML = `<div class="fx-card p-5 text-xs space-y-3">
+      if (studioRecent.data === null) { el.innerHTML = '<div class="fx-card p-5 text-xs fx-muted">Loading recent visitors…</div>'; loadStudioRecent(); return; }
+      const { visitors = [], cities = [], unknown_city: unknown = 0, days = 30 } = studioRecent.data;
+      const members = visitors.filter(v => v.member).length;
+      const pill = 'inline-block px-1.5 py-0.5 rounded bg-slate-100 dark:bg-folio-darkSurface font-mono text-[11px] text-slate-700 dark:text-slate-300';
+      const row = (v) => {
+        const paths = (Array.isArray(v.paths) ? v.paths : []).slice().reverse(); // oldest to newest, so it reads as a visit
+        const views = Number(v.views) || 0;
+        return `<li class="rv-row py-3">
+          <div class="rv-who">
+            <div class="font-semibold text-sm text-slate-900 dark:text-white truncate">${escapeHtml(recentPlace(v))}</div>
+            <div class="fx-muted mt-0.5 flex flex-wrap items-center gap-1.5"><span class="font-mono" title="Same tag = same browser">${escapeHtml(v.visitor || '')}</span>${v.member ? '<span class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-semibold">Member</span>' : ''}${v.referrer ? `<span>via ${escapeHtml(v.referrer)}</span>` : ''}</div>
+          </div>
+          <div class="rv-pages flex flex-wrap items-center gap-1">${paths.length > 5 ? `<span class="fx-muted">${paths.length - 5} earlier ·</span>` : ''}${paths.slice(-5).map(x => `<span class="${pill}">${escapeHtml(x || '/')}</span>`).join('<span class="fx-muted" aria-hidden="true">→</span>')}</div>
+          <div class="rv-when whitespace-nowrap">
+            <div class="text-slate-800 dark:text-slate-200">${escapeHtml(recentWhen(v.last_at))}</div>
+            <div class="fx-muted text-[11px]">${fmtCount(views)} view${views === 1 ? '' : 's'}${v.first_seen ? ` · since ${escapeHtml(studioDate(v.first_seen))}` : ''}</div>
+          </div>
+        </li>`;
+      };
+      const cityChips = cities.map(c => `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200">${escapeHtml(recentPlace(c))}<span class="font-mono fx-muted">${fmtCount(c.visitors)}</span></span>`).join('');
+      el.innerHTML = `<div class="fx-card p-5 text-xs space-y-4">
         <div class="flex flex-wrap items-start justify-between gap-2">
-          <div><h2 class="text-sm font-semibold text-slate-900 dark:text-white">Recent visits</h2>
-            <p class="fx-muted mt-0.5 max-w-2xl">The latest page views, newest first, in your time zone. Each browser gets a short tag, so you can follow one visitor without seeing who they are. Member means they were signed in. Visits from browsers you've used as an admin aren't shown.</p></div>
+          <div><h2 class="text-sm font-semibold text-slate-900 dark:text-white">Recent visitors</h2>
+            <p class="fx-muted mt-0.5 max-w-2xl">Newest first, in your time zone. Cities are approximate. Your own visits aren't shown.</p></div>
           <button type="button" id="btn-recent-refresh" class="fx-chip">${studioRecent.loading ? 'Loading…' : 'Refresh'}</button>
         </div>
-        ${studioRecent.error ? `<p class="text-rose-600 dark:text-rose-400">${escapeHtml(studioRecent.error)}</p>` : !rows.length ? '<p class="fx-muted">No visits yet from anyone but you.</p>' : `
-        <p class="text-slate-700 dark:text-slate-300">${fmtCount(people)} different visitor${people === 1 ? '' : 's'} in the last ${fmtCount(rows.length)} page view${rows.length === 1 ? '' : 's'}${members ? `, ${fmtCount(members)} signed in` : ''}.</p>
-        <div class="overflow-x-auto -mx-1 px-1"><table class="w-full min-w-[560px]">
-          <thead><tr class="text-left fx-muted text-[11px]"><th scope="col" class="pb-2 font-medium">When</th><th scope="col" class="pb-2 font-medium">Page</th><th scope="col" class="pb-2 font-medium">Where</th><th scope="col" class="pb-2 font-medium">From</th><th scope="col" class="pb-2 font-medium text-right">Visitor</th></tr></thead>
-          <tbody>${body}</tbody></table></div>
-        ${rows.length >= studioRecent.limit && studioRecent.limit < 200 ? '<button type="button" id="btn-recent-more" class="fx-chip">Show more</button>' : ''}`}
+        ${studioRecent.error ? `<p class="text-rose-600 dark:text-rose-400">${escapeHtml(studioRecent.error)}</p>` : !visitors.length ? '<p class="fx-muted">No visits yet from anyone but you.</p>' : `
+        ${cities.length ? `<div><div class="fx-muted mb-1.5">Top cities, last ${fmtCount(days)} days (visitors)</div><div class="flex flex-wrap gap-1.5">${cityChips}${unknown ? `<span class="self-center fx-muted">+ ${fmtCount(unknown)} without a city</span>` : ''}</div></div>` : studioRecent.note ? '' : '<p class="fx-muted">Cities show up for new visits from now on.</p>'}
+        ${studioRecent.note ? `<p class="text-amber-700 dark:text-amber-300">${escapeHtml(studioRecent.note)}</p>` : ''}
+        <div><div class="text-slate-700 dark:text-slate-300">${fmtCount(visitors.length)} most recent visitor${visitors.length === 1 ? '' : 's'}${members ? `, ${fmtCount(members)} signed in` : ''}</div>
+        <ul class="divide-y divide-slate-100 dark:divide-slate-800">${visitors.map(row).join('')}</ul></div>
+        ${visitors.length >= studioRecent.limit && studioRecent.limit < 200 ? '<button type="button" id="btn-recent-more" class="fx-chip">Show more</button>' : ''}`}
       </div>`;
       el.querySelector('#btn-recent-refresh').addEventListener('click', loadStudioRecent);
-      el.querySelector('#btn-recent-more')?.addEventListener('click', () => { studioRecent.limit = Math.min(200, studioRecent.limit + 70); loadStudioRecent(); });
+      el.querySelector('#btn-recent-more')?.addEventListener('click', () => { studioRecent.limit = Math.min(200, studioRecent.limit + 50); loadStudioRecent(); });
     }
 
     function renderStudioPromos() {

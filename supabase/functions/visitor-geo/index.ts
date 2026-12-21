@@ -1,7 +1,8 @@
 // Supabase Edge Function: visitor-geo
-// Tells the browser which country (and, in the US, which state) a visit comes from, so Studio can show
-// visitors by state. It looks the caller's IP address up at ipinfo.io and returns only
-// { country, region }. The IP address is not stored or returned.
+// Tells the browser which country, US state and city a visit comes from, so Studio can show where
+// visitors are. It looks the caller's IP address up at ipinfo.io and returns only
+// { country, region, city }. The IP address is not stored or returned. The city is approximate
+// (often the visitor's internet provider's city).
 //
 // Secret:  IPINFO_TOKEN (free account at ipinfo.io; its free API allows about 50,000 lookups a month)
 // Deploy:  supabase functions deploy visitor-geo --no-verify-jwt
@@ -41,20 +42,22 @@ Deno.serve(async (req: Request) => {
   if (req.method !== 'POST') return reply({ error: 'Use POST.' }, 405);
   const token = Deno.env.get('IPINFO_TOKEN');
   const ip = clientIp(req);
-  if (!token || !ip) return reply({ country: null, region: null });
+  if (!token || !ip) return reply({ country: null, region: null, city: null });
   try {
     const res = await fetch(`https://ipinfo.io/${encodeURIComponent(ip)}/json?token=${encodeURIComponent(token)}`, { signal: AbortSignal.timeout(3000) });
     if (!res.ok) {
       // 429 means this month's free lookups are used up; the site falls back to the time zone.
       console.warn('ipinfo lookup failed', res.status);
-      return reply({ country: null, region: null });
+      return reply({ country: null, region: null, city: null });
     }
     const info = await res.json();
     const country = typeof info?.country === 'string' && /^[A-Z]{2}$/.test(info.country) ? info.country : null;
     const region = country === 'US' ? US_STATES[String(info?.region || '')] ?? null : null;
-    return reply({ country, region });
+    const rawCity = typeof info?.city === 'string' ? info.city.trim() : '';
+    const city = country && rawCity && rawCity.length <= 60 && !/[\u0000-\u001f<>]/.test(rawCity) ? rawCity : null;
+    return reply({ country, region, city });
   } catch (err) {
     console.warn('ipinfo lookup failed', (err as Error).message);
-    return reply({ country: null, region: null });
+    return reply({ country: null, region: null, city: null });
   }
 });
