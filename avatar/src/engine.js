@@ -1,0 +1,194 @@
+// Puts a figure together from a saved avatar, lights it, and renders it: a still picture or a live 3D view.
+import { THREE, mat, mesh, group, at, squ, ball, disc, canvasTex, shade, lerp, clamp } from './core.js';
+import * as B from './body.js';
+import { HATS, HAT_KEEPS_HAIR, HAT_HIDES_HAIR } from './hats.js';
+import { EYEWEAR } from './eyewear.js';
+import { TOPS, BOTTOMS, SHOES, NECK, BACKS, BARE_LEGS } from './clothes.js';
+import { HANDS, CRITTERS, SCENES } from './props.js';
+import { ITEMS, SKINS, HAIR_COLORS, DEFAULT_AVATAR, normalize } from './catalog.js';
+
+const MAKERS = { hat: HATS, eyewear: EYEWEAR, neck: NECK, top: TOPS, bottom: BOTTOMS, shoes: SHOES, hand: HANDS, back: BACKS, pet: CRITTERS, scene: SCENES };
+const pick = (slot, v) => { const it = typeof v === 'object' ? v : ITEMS[slot]?.[v]; return it && MAKERS[slot][it.s] ? it : null; };
+const make = (slot, v, ...a) => { const it = pick(slot, v); return it ? MAKERS[slot][it.s](it.p || {}, ...a) : null; };
+
+// Builds the whole figure. Returns the group plus the parts that move.
+export function build(cfg) {
+  const root = group(), skin = SKINS[cfg.skin] || SKINS[0], hair = HAIR_COLORS[cfg.hairColor] || HAIR_COLORS[0];
+  B.setInk(skin.ink || '#14171c', skin.lip || skin.ink);
+  const c = { skin: skin.c, hair, hairInk: shade(hair, .8), eye: '#3a7d5f', accent: '#10b981' };
+  const sm = mat(skin.c, 'vinyl'), hat = pick('hat', cfg.hat), pose = pick('hand', cfg.hand) ? 'hold' : 'rest';
+  const hides = hat && HAT_HIDES_HAIR.has(hat.s), pressed = Boolean(hat && !HAT_KEEPS_HAIR.has(hat.s));
+
+  const eyes = (B.EYES[cfg.eyes] || B.EYES.classic), eyeG = group(eyes.make(c));
+  const head = group(
+    mesh(B.shell(() => 0, 80, 56), sm), B.both(s => mesh(squ(.075, .095, .06, 2.2), sm, [s * .625, -.06, -.02])),
+    eyeG, (B.MOUTHS[cfg.mouth] || B.MOUTHS.smile).make(c), (B.EXTRAS[cfg.extra] || B.EXTRAS.none).make(c), (B.FACIAL[cfg.facial] || B.FACIAL.none).make(c),
+    hides ? null : (B.HAIR[cfg.hair] || B.HAIR.none).make(c, pressed), make('hat', hat), make('eyewear', cfg.eyewear));
+  head.position.y = B.HEAD_Y;
+
+  const bottom = pick('bottom', cfg.bottom) || pick('bottom', DEFAULT_AVATAR.bottom);
+  const torso = group(make('top', cfg.top, pose) || make('top', DEFAULT_AVATAR.top, pose), make('neck', cfg.neck), make('back', cfg.back),
+    B.both(s => { const po = s < 0 ? pose : 'rest'; return group(B.sleeve(s, po, 1, 0, sm), mesh(ball(.093), sm, B.armPts(s, po)[3])); }));
+  const legs = group(make('bottom', bottom), BARE_LEGS.has(bottom.s) && B.both(s => B.leg(s, 0, sm, .1)), make('shoes', cfg.shoes) || make('shoes', DEFAULT_AVATAR.shoes));
+  const held = make('hand', cfg.hand);
+  if (held) { const h = B.armPts(-1, 'hold')[3]; torso.add(at(group(held), [h[0], h[1] + .015, h[2] + .035])); }
+  const pet = make('pet', cfg.pet);
+  root.add(head, torso, legs);
+  if (pet) { const pg = group(pet); pg.scale.setScalar(.95); root.add(pg); root.userData.pet = pg; pg.position.set(.92, 0, .18); pg.rotation.y = -.3; }
+  Object.assign(root.userData, { head, torso, eyes: eyes.still ? null : eyeG, held: Boolean(held) });
+  const spin = []; root.traverse(o => { if (o.userData.spin || o.userData.spinZ) spin.push(o); }); root.userData.spinners = spin;
+  return root;
+}
+export function dispose(o) {
+  o.traverse(m => { if (m.isMesh) { m.geometry.dispose(); if (!m.material.userData.shared && !m.material.map) m.material.dispose(); } });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Light
+// ---------------------------------------------------------------------------------------------
+function studio(renderer) {
+  const s = new THREE.Scene(); s.background = new THREE.Color('#99a1ab');
+  const box = (w, h, i, pos) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(i, i, i), side: THREE.DoubleSide })); m.position.set(...pos); m.lookAt(0, 0, 0); s.add(m); };
+  box(5, 5, 7, [-5, 5, 5]); box(3, 7, 3.2, [7, 1.5, 2]); box(9, 5, 3.4, [0, 8, -1]); box(3, 6, 4, [-5, 1, -6]); box(4, 6, 4, [5, 2, -6]);
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(9, 24), new THREE.MeshBasicMaterial({ color: '#b3aea8' })); floor.rotation.x = -Math.PI / 2; floor.position.y = -4; s.add(floor);
+  const pm = new THREE.PMREMGenerator(renderer), rt = pm.fromScene(s, .035); pm.dispose();
+  return rt.texture;
+}
+class Stage {
+  constructor(canvas, { shadow = 1024, ...opts } = {}) {
+    const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, ...opts });
+    r.toneMapping = THREE.NeutralToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
+    const s = this.scene = new THREE.Scene(); s.environment = studio(r); s.environmentIntensity = .72;
+    const key = new THREE.DirectionalLight('#fff4e6', 2.1); key.position.set(-2.4, 4.6, 4.2); key.target.position.set(0, 1.1, 0); key.castShadow = true;
+    key.shadow.mapSize.set(shadow, shadow); key.shadow.radius = 4; key.shadow.normalBias = .02; key.shadow.bias = -.0004;
+    Object.assign(key.shadow.camera, { left: -2, right: 2, top: 2.3, bottom: -1.9, near: 1, far: 12 });
+    const rim = new THREE.DirectionalLight('#e2f5ff', 1.6); rim.position.set(3, 3, -4); rim.target.position.set(0, 1.2, 0);
+    s.add(key, key.target, rim, rim.target);
+    this.cam = new THREE.PerspectiveCamera(15, 1, .1, 60);
+  }
+  setScene(v) {
+    if (this.props) { this.scene.remove(this.props); dispose(this.props); this.props = null; }
+    const it = pick('scene', v) || pick('scene', DEFAULT_AVATAR.scene), d = SCENES[it.s](it.p || {});
+    this.scene.background = canvasTex(`sky|${it.s}|${JSON.stringify(it.p || {})}`, 512, 512, (g, w, h) => {
+      const q = d.radial ? g.createRadialGradient(w / 2, h * .42, 0, w / 2, h * .42, h * .78) : g.createLinearGradient(0, 0, 0, h * .8);
+      d.sky.forEach((c, i) => q.addColorStop(i / (d.sky.length - 1), c)); g.fillStyle = q; g.fillRect(0, 0, w, h); d.draw?.(g, w, h);
+    });
+    this.sceneInfo = d;
+    if (d.make) { this.props = d.make(); this.props.traverse(m => { m.castShadow = false; }); this.scene.add(this.props); }
+  }
+}
+// Frames the head, headwear and anything held, whatever their size.
+function frameBust(fig, cam, yaw) {
+  const box = new THREE.Box3(), v = new THREE.Vector3(), inv = new THREE.Matrix4();
+  cam.position.set(Math.sin(yaw) * 7.2, 1.62, Math.cos(yaw) * 7.2); cam.lookAt(0, 1.45, 0); cam.updateMatrixWorld(); inv.copy(cam.matrixWorld).invert();
+  fig.updateMatrixWorld(true);
+  const add = (o) => o.traverse(m => { if (!m.isMesh || m.userData.noframe) return; const P = m.geometry.attributes.position, step = Math.max(1, Math.floor(P.count / 160)); for (let i = 0; i < P.count; i += step) box.expandByPoint(v.fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld).applyMatrix4(inv)); });
+  add(fig.userData.head);
+  const top = Math.min(box.max.y, .62 + .95), half = clamp((top + .72) / 2 + .09, .84, 1.16), cy = top + .1 - half, cx = clamp((box.min.x + box.max.x) / 2, -.12, .12);
+  cam.fov = 2 * Math.atan(half / 7.2) * 180 / Math.PI;
+  const e = cam.matrixWorld.elements; // slide the camera in its own plane
+  cam.position.x += e[0] * cx + e[4] * cy; cam.position.y += e[1] * cx + e[5] * cy; cam.position.z += e[2] * cx + e[6] * cy;
+  cam.updateProjectionMatrix();
+}
+const FULL = { y: 1.04, d: 10.2, h: .5, fov: 15.4 };
+function frameFull(cam, yaw = 0, zoom = 1, y = FULL.y) {
+  cam.position.set(Math.sin(yaw) * FULL.d, y + FULL.h, Math.cos(yaw) * FULL.d); cam.lookAt(0, y, 0); cam.fov = FULL.fov / zoom; cam.updateProjectionMatrix();
+}
+function podium(info) {
+  const g = group(mesh(disc(1.18, .1, .03, 96), mat(info.floor, 'vinyl'), [0, -.055, 0]));
+  g.children[0].castShadow = false; return g;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Still pictures. One hidden renderer is shared by every avatar on the page.
+// ---------------------------------------------------------------------------------------------
+let still = null;
+export function snapshot(cfg, { size = 192, view = 'bust', yaw = -.34, type = 'image/webp', quality = .9, clear = false, pose = null } = {}) {
+  still ||= new Stage(document.createElement('canvas'), { preserveDrawingBuffer: true });
+  const { r, scene, cam } = still, a = typeof cfg.hat === 'object' || pose === 'raw' ? cfg : normalize(cfg);
+  if (still.size !== size) { r.setPixelRatio(2); r.setSize(size, size, false); still.size = size; }   // drawn at 2x, then scaled down for clean edges
+  const fig = build(a);
+  still.setScene(a.scene);
+  if (clear) { scene.background = null; if (still.props) still.props.visible = false; }
+  let floor = null;
+  if (view === 'bust') { if (fig.userData.pet) { fig.userData.pet.position.set(.74, .8, .42); fig.userData.pet.scale.setScalar(.8); } scene.add(fig); frameBust(fig, cam, yaw); }
+  else { scene.add(fig); if (!clear) { floor = podium(still.sceneInfo); scene.add(floor); } frameFull(cam, yaw); }
+  r.toneMappingExposure = 1; r.render(scene, cam);
+  scene.remove(fig); dispose(fig); if (floor) { scene.remove(floor); dispose(floor); }
+  const out = document.createElement('canvas'); out.width = out.height = size;
+  const g = out.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(r.domElement, 0, 0, size, size);
+  return new Promise((ok) => out.toBlob(ok, type, quality));
+}
+
+// ---------------------------------------------------------------------------------------------
+// Live view: drag to turn, idle breathing and blinking, eyes follow the pointer
+// ---------------------------------------------------------------------------------------------
+export class Viewer {
+  constructor(host, cfg, { zoom = 1, auto = true } = {}) {
+    this.host = host; this.canvas = document.createElement('canvas');
+    this.canvas.style.cssText = 'width:100%;height:100%;display:block;touch-action:pan-y;cursor:grab;outline:none';
+    this.canvas.tabIndex = 0; this.canvas.setAttribute('role', 'img'); this.canvas.setAttribute('aria-label', 'Your avatar in 3D. Drag, or use the left and right arrow keys, to turn it.');
+    host.appendChild(this.canvas);
+    this.stage = new Stage(this.canvas, { shadow: 2048 });
+    this.yaw = -.34; this.vel = 0; this.zoom = zoom; this.look = [0, 0]; this.aim = [0, 0]; this.pop = 0; this.auto = auto;
+    this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.wire(); this.set(cfg); this.size();
+    this.ro = new ResizeObserver(() => this.size()); this.ro.observe(host);
+    this.seen = true; this.io = new IntersectionObserver(([e]) => { this.seen = e.isIntersecting; if (this.seen) this.kick(); }); this.io.observe(host);
+    this.onVis = () => this.kick(); document.addEventListener('visibilitychange', this.onVis);
+    this.kick();
+  }
+  wire() {
+    const c = this.canvas; let last = null;
+    c.addEventListener('pointerdown', (e) => { last = e.clientX; this.drag = true; this.vel = 0; c.setPointerCapture(e.pointerId); c.style.cursor = 'grabbing'; });
+    c.addEventListener('pointermove', (e) => {
+      const b = c.getBoundingClientRect(); this.aim = [clamp((e.clientX - b.left) / b.width * 2 - 1, -1, 1), clamp((e.clientY - b.top) / b.height * 2 - 1, -1, 1)];
+      if (this.drag) { const d = (e.clientX - last) * .011; last = e.clientX; this.yaw += d; this.vel = d; this.touched = true; } this.kick();
+    });
+    const up = () => { this.drag = false; c.style.cursor = 'grab'; }; c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
+    c.addEventListener('pointerleave', () => { this.aim = [0, 0]; });
+    c.addEventListener('keydown', (e) => { const d = { ArrowLeft: -.3, ArrowRight: .3 }[e.key]; if (d) { e.preventDefault(); this.target = (this.target ?? this.yaw) + d; this.kick(); } });
+  }
+  size() { const w = this.host.clientWidth, h = this.host.clientHeight; if (!w || !h) return; const { r, cam } = this.stage; r.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); r.setSize(w, h, false); cam.aspect = w / h; this.fit = Math.min(1, w / h); this.kick(); }
+  set(cfg, { pop = false } = {}) {
+    const a = this.cfg = normalize(cfg), s = this.stage;
+    const fig = build(a), turn = group(fig);
+    if (this.turn) { s.scene.remove(this.turn); dispose(this.turn); }
+    this.fig = fig; this.turn = turn; s.scene.add(turn);
+    if (a.scene !== this.sceneId) { this.sceneId = a.scene; s.setScene(a.scene); if (this.floor) { s.scene.remove(this.floor); dispose(this.floor); } this.floor = podium(s.sceneInfo); s.scene.add(this.floor); }
+    if (pop) this.pop = 1; this.kick();
+  }
+  turnTo(yaw) { this.target = yaw; this.kick(); }
+  setZoom(z) { this.zoomTo = clamp(z, 1, 2.2); this.kick(); }
+  kick() { if (!this.raf && !this.dead) this.raf = requestAnimationFrame((t) => this.frame(t)); }
+  frame(now) {
+    this.raf = 0; if (this.dead || !this.seen || document.hidden) return;
+    const dt = Math.min(.05, (now - (this.t0 || now)) / 1000); this.t0 = now; const t = this.t = (this.t || 0) + dt;
+    if (this.target != null) { this.yaw = lerp(this.yaw, this.target, 1 - Math.exp(-dt * 7)); if (Math.abs(this.yaw - this.target) < .003) this.target = null; }
+    else if (!this.drag) { this.yaw += this.vel; this.vel *= Math.exp(-dt * 5); }
+    this.zoom = lerp(this.zoom, this.zoomTo ?? this.zoom, 1 - Math.exp(-dt * 8));
+    const sway = this.calm || !this.auto || this.touched ? 0 : Math.sin(t * .55) * .16;
+    this.turn.rotation.y = this.yaw + sway;
+    const u = this.fig.userData, facing = Math.cos(this.turn.rotation.y) > .1 && !this.drag ? 1 : 0, k = 1 - Math.exp(-dt * 6);
+    this.look[0] = lerp(this.look[0], this.aim[0] * facing, k); this.look[1] = lerp(this.look[1], this.aim[1] * facing, k);
+    const b = this.calm ? 0 : Math.sin(t * 2.1);
+    u.head.rotation.set(this.look[1] * .16 + b * .008, this.look[0] * .32, this.calm ? 0 : Math.sin(t * 1.05) * .014); u.head.position.y = B.HEAD_Y + b * .007;
+    u.torso.scale.set(1 + b * .004, 1 + b * .006, 1 + b * .008);
+    if (u.eyes) { const bl = t % 4.2; u.eyes.scale.y = !this.calm && bl < .15 ? Math.max(.08, Math.abs(bl - .075) / .075) : 1; u.eyes.position.y = -.055 * (1 - u.eyes.scale.y); }
+    if (u.pet && !this.calm) { u.pet.position.y = Math.abs(Math.sin(t * 2.4)) * .035; u.pet.rotation.y = -.3 + Math.sin(t * .9) * .14; }
+    if (!this.calm) for (const o of u.spinners) { if (o.userData.spin) o.rotation.y += o.userData.spin * dt; else o.rotation.z += o.userData.spinZ * dt; }
+    if (this.pop > 0 && !this.calm) { this.pop = Math.max(0, this.pop - dt * 2.4); const q = this.pop, w = Math.sin((1 - q) * Math.PI * 2.5) * q * .09; this.turn.scale.set(1 - w, 1 + w, 1 - w); } else this.turn.scale.setScalar(1);
+    const y = lerp(FULL.y, 1.45, (this.zoom - 1) / 1.2);
+    frameFull(this.stage.cam, 0, this.zoom * (this.fit || 1), y);
+    this.stage.r.render(this.stage.scene, this.stage.cam);
+    this.frames = (this.frames || 0) + 1;
+    if (!this.calm || this.drag || Math.abs(this.vel) > .0005 || this.target != null || this.frames < 4 || Math.abs((this.zoomTo ?? this.zoom) - this.zoom) > .002 || Math.abs(this.look[0] - this.aim[0] * facing) > .01) this.kick();
+  }
+  destroy() {
+    this.dead = true; cancelAnimationFrame(this.raf); this.ro.disconnect(); this.io.disconnect(); document.removeEventListener('visibilitychange', this.onVis);
+    dispose(this.stage.scene); this.stage.r.dispose(); this.stage.r.forceContextLoss?.(); this.canvas.remove();
+  }
+}
+export { MAKERS, THREE };
+export * from './catalog.js';
+export const FACE = { hair: B.HAIR, eyes: B.EYES, mouth: B.MOUTHS, facial: B.FACIAL, extra: B.EXTRAS };
