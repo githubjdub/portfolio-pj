@@ -1012,6 +1012,7 @@
           <dt id="kpi-value-label" class="text-xs fx-muted">Total value</dt>
           <dd id="kpi-value" class="text-2xl font-bold font-mono tracking-tight text-slate-900 dark:text-white mt-1">$0.00</dd>
           <dd id="kpi-value-sub" class="text-[11px] mt-1 fx-muted"></dd>
+          <dd><button type="button" id="kpi-cash" data-cash-open class="hidden mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-sky-700 dark:text-sky-300 hover:underline" title="Estimated from your sales. Click for details."></button></dd>
         </div>
         <div class="p-3.5 sm:p-4 bg-white dark:bg-folio-darkCard">
           <dt class="text-xs fx-muted">Total gain or loss</dt>
@@ -5424,6 +5425,39 @@
       return events.sort((a, b) => b.payDate.localeCompare(a.payDate));
     }
 
+    // Estimated cash in each account: sale proceeds land as cash, and later buys in that account spend it first.
+    // Only the part of a buy the cash can't cover is new money. Members can record cash they took out or added
+    // (accounts[].cash = [{ d: 'YYYY-MM-DD', amt }]), since Folio can't see transfers. Same-day sales count before
+    // buys, so selling one stock to buy another reads as reinvesting.
+    function computeCashLedger(txs, account = state.accountView, asOfDate = null) {
+      const events = [];
+      txs.forEach(t => {
+        const sh = Number(t.shares) || 0;
+        if (!t.ticker || !(sh > 0)) return;
+        const px = Number(t.price) || getMeta(t.ticker.toUpperCase().trim()).price || 0;
+        events.push({ d: t.date || TODAY_STR, k: t.action === 'Sell' ? 0 : 2, acct: accountOf(t), amt: sh * px, ticker: t.ticker.toUpperCase().trim() });
+      });
+      (account === 'all' ? state.accounts : [accountById(account)]).forEach(a => (Array.isArray(a.cash) ? a.cash : []).forEach(m => {
+        const amt = Number(m?.amt);
+        if (Number.isFinite(amt) && amt !== 0 && /^\d{4}-\d{2}-\d{2}$/.test(m?.d || '')) events.push({ d: m.d, k: 1, acct: a.id, amt });
+      }));
+      const byAccount = {};
+      const acc = (id) => (byAccount[id] ||= { cash: 0, fromSales: 0, reused: 0, newMoney: 0, out: 0, added: 0, lastSale: null });
+      events.filter(e => !asOfDate || e.d <= asOfDate)
+        .sort((a, b) => a.d.localeCompare(b.d) || a.k - b.k)
+        .forEach(e => {
+          const r = acc(e.acct);
+          if (e.k === 0) { r.cash += e.amt; r.fromSales += e.amt; r.lastSale = e.d; }
+          else if (e.k === 2) { const use = Math.min(r.cash, e.amt); r.cash -= use; r.reused += use; r.newMoney += e.amt - use; }
+          else if (e.amt > 0) { r.cash += e.amt; r.added += e.amt; }
+          else { const take = Math.min(r.cash, -e.amt); r.cash -= take; r.out += take; } // can't take out more than is there
+        });
+      const sum = (k) => Object.values(byAccount).reduce((s, r) => s + r[k], 0);
+      const total = Math.max(0, sum('cash'));
+      return { total: total < 0.005 ? 0 : total, byAccount, fromSales: sum('fromSales'), reused: sum('reused'), newMoney: sum('newMoney'), out: sum('out'), added: sum('added') };
+    }
+    const cashInTotal = () => state.settings.cashInTotal !== false;
+
     function computePortfolio(asOfDate = null, account = state.accountView) {
       const method = state.settings.accountingMethod || 'FIFO';
       const sortedTx = [...viewTransactions(account)]
@@ -5604,7 +5638,11 @@
       const stUnrealized = taxLots.filter(l => l.term === 'Short-term').reduce((s, l) => s + l.pnl, 0);
       const ltUnrealized = taxLots.filter(l => l.term === 'Long-term').reduce((s, l) => s + l.pnl, 0);
 
+      const cash = computeCashLedger(sortedTx, account, asOfDate);
       return {
+        cash,
+        // Holdings plus estimated cash (when counted). Weights and returns stay on holdings alone.
+        totalWithCash: totalSelectedMV + (cashInTotal() ? cash.total : 0),
         allHoldings,
         openHoldings,
         selectedOpen,
@@ -5827,7 +5865,11 @@
       const signed = (v) => `${v > 0 ? '+' : ''}${fmtUSD(v)}`;
 
       set('kpi-value-label', state.accountView === 'all' ? 'Total value' : `${accountById(state.accountView).name} value`);
-      set('kpi-value', fmtUSD(pData.totalSelectedMV));
+      set('kpi-value', fmtUSD(pData.totalWithCash));
+      const cashBtn = document.getElementById('kpi-cash'), c = pData.cash;
+      const showCash = c.total > 0 || c.fromSales > 0;
+      cashBtn.classList.toggle('hidden', !showCash);
+      if (showCash) cashBtn.innerHTML = `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg>${cashInTotal() ? 'Includes' : 'Plus'} ~${escapeHtml(fmtUSD(c.total))} cash${cashInTotal() ? '' : ' (not counted)'}`;
       const quoted = pData.selectedOpen.filter(h => getMeta(h.ticker).live && getMeta(h.ticker).prevClose > 0);
       const dayPnl = quoted.reduce((sum, h) => sum + h.shares * (getMeta(h.ticker).price - getMeta(h.ticker).prevClose), 0);
       const dayBase = quoted.reduce((sum, h) => sum + h.shares * getMeta(h.ticker).prevClose, 0);
@@ -5876,9 +5918,106 @@
       renderAccountStrip();
     }
 
+    // ---- Cash estimate window: per-account cash from sales, what buys spent, and corrections the member records.
+    const cashUi = { el: null, form: null, msg: '' };
+    function cashModalHtml() {
+      const p = computePortfolio(null, 'all'), c = p.cash;
+      const rows = state.accounts.map(a => ({ a, r: c.byAccount[a.id] })).filter(x => x.r || (x.a.cash || []).length);
+      const fmtD = (d) => new Date(`${d}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+      const field = 'px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40';
+      const acctRow = ({ a, r }) => {
+        r ||= { cash: 0, fromSales: 0, reused: 0, newMoney: 0, out: 0, added: 0 };
+        const parts = [r.fromSales > 0 && `${fmtUSD(r.fromSales)} from sales`, r.reused > 0 && `${fmtUSD(r.reused)} spent on buys`, r.out > 0 && `${fmtUSD(r.out)} taken out`, r.added > 0 && `${fmtUSD(r.added)} added`].filter(Boolean);
+        const moves = (a.cash || []).map((m, i) => ({ ...m, i })).sort((x, y) => y.d.localeCompare(x.d));
+        const open = cashUi.form?.acct === a.id;
+        return `<li class="py-3">
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <div class="min-w-0"><div class="font-semibold text-slate-800 dark:text-slate-100">${escapeHtml(a.name)}</div><div class="fx-muted mt-0.5">${parts.length ? parts.join(' · ') : 'No sales yet'}</div></div>
+            <div class="text-right"><div class="font-mono font-bold text-sm text-slate-900 dark:text-white">~${fmtUSD(r.cash)}</div>
+              ${open ? '' : `<div class="mt-1 flex gap-1.5 justify-end">${r.cash > 0 ? `<button type="button" data-cash-form="out" data-cash-acct="${escapeHtml(a.id)}" class="fx-chip !py-1">Took cash out</button>` : ''}<button type="button" data-cash-form="in" data-cash-acct="${escapeHtml(a.id)}" class="fx-chip !py-1">Added cash</button></div>`}</div>
+          </div>
+          ${open ? `<form data-cash-save class="mt-2 p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-900/30 flex flex-wrap items-end gap-2">
+            <label class="flex-1 min-w-[120px]"><span class="block fx-muted mb-1">${cashUi.form.kind === 'out' ? 'Amount you took out' : 'Amount you added'}</span>
+              <span class="relative block"><span class="absolute left-3 top-1/2 -translate-y-1/2 fx-muted">$</span><input name="amt" type="number" min="0.01" step="any" inputmode="decimal" required value="${cashUi.form.kind === 'out' ? (Math.round(r.cash * 100) / 100 || '') : ''}" class="${field} w-full pl-6 font-mono" /></span></label>
+            <label><span class="block fx-muted mb-1">On</span><input name="d" type="date" max="${TODAY_STR}" value="${TODAY_STR}" required class="${field}" /></label>
+            <button type="submit" class="px-3 py-2 rounded-xl font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Save</button>
+            <button type="button" data-cash-cancel class="fx-chip">Cancel</button>
+            ${cashUi.msg ? `<p role="alert" class="w-full text-rose-600 dark:text-rose-400">${escapeHtml(cashUi.msg)}</p>` : ''}
+          </form>` : ''}
+          ${moves.length ? `<ul class="mt-2 space-y-1">${moves.map(m => `<li class="flex items-center justify-between gap-2 fx-muted"><span>${m.amt < 0 ? 'Took out' : 'Added'} ${fmtUSD(Math.abs(m.amt))} · ${escapeHtml(fmtD(m.d))}</span><button type="button" data-cash-del="${m.i}" data-cash-acct="${escapeHtml(a.id)}" class="hover:text-rose-600 dark:hover:text-rose-400" aria-label="Remove this entry">Remove</button></li>`).join('')}</ul>` : ''}
+        </li>`;
+      };
+      return `<div role="dialog" aria-modal="true" aria-labelledby="cash-title" class="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-white dark:bg-folio-darkCard border border-slate-200 dark:border-slate-700 shadow-2xl p-5 text-xs text-slate-700 dark:text-slate-200">
+        <div class="flex items-start justify-between gap-3">
+          <div><h2 id="cash-title" class="text-base font-bold text-slate-900 dark:text-white">Estimated cash</h2>
+            <p class="fx-muted mt-1 leading-relaxed">When you sell, Folio keeps the money as cash in that account. Your next buys there spend it first, and only what's left over counts as new money you put in.</p></div>
+          <button type="button" data-cash-close class="fx-muted hover:text-slate-900 dark:hover:text-white text-lg leading-none" aria-label="Close">×</button>
+        </div>
+        <div class="mt-4 grid grid-cols-3 gap-2 text-center">
+          <div class="p-3 rounded-xl bg-sky-500/10"><div class="font-mono font-bold text-base text-sky-800 dark:text-sky-200">~${fmtUSD(c.total)}</div><div class="fx-muted mt-0.5">Cash now</div></div>
+          <div class="p-3 rounded-xl bg-slate-100 dark:bg-folio-darkSurface"><div class="font-mono font-bold text-base text-slate-900 dark:text-white">${fmtUSD(c.reused)}</div><div class="fx-muted mt-0.5">Sale cash reinvested</div></div>
+          <div class="p-3 rounded-xl bg-slate-100 dark:bg-folio-darkSurface"><div class="font-mono font-bold text-base text-slate-900 dark:text-white">${fmtUSD(c.newMoney + c.added)}</div><div class="fx-muted mt-0.5">New money put in</div></div>
+        </div>
+        <label class="mt-4 flex items-start gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-700 cursor-pointer">
+          <input type="checkbox" data-cash-total ${cashInTotal() ? 'checked' : ''} class="mt-0.5 accent-emerald-600" />
+          <span><span class="font-semibold text-slate-800 dark:text-slate-100">Count cash in Total value</span><span class="block fx-muted mt-0.5">Total value becomes holdings ${fmtUSD(p.totalSelectedMV)} + cash ~${fmtUSD(c.total)} = ${fmtUSD(p.totalSelectedMV + c.total)}. Returns and weights stay on your holdings.</span></span>
+        </label>
+        ${rows.length ? `<ul class="mt-3 divide-y divide-slate-100 dark:divide-slate-800">${rows.map(acctRow).join('')}</ul>` : '<p class="mt-4 fx-muted">Cash shows up here after your first sale.</p>'}
+        <p class="mt-3 fx-muted leading-relaxed">This is an estimate from your trades. Folio can’t see transfers, dividends paid as cash, interest or fees, so use <strong class="text-slate-700 dark:text-slate-200">Took cash out</strong> or <strong class="text-slate-700 dark:text-slate-200">Added cash</strong> to match your broker.</p>
+      </div>`;
+    }
+    function drawCashModal() { if (cashUi.el) { cashUi.el.innerHTML = cashModalHtml(); cashUi.el.querySelector('[data-cash-save] input[name="amt"]')?.focus(); } }
+    function closeCashModal() { cashUi.el?.remove(); cashUi.el = null; cashUi.form = null; cashUi.msg = ''; document.removeEventListener('keydown', cashKey, true); }
+    function cashKey(e) { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cashUi.form ? (cashUi.form = null, drawCashModal()) : closeCashModal(); } }
+    function cashChanged(msg) {
+      window.markPortfolioUnsaved?.();
+      StorageEngine.save();
+      updateAll();
+      drawCashModal();
+      if (msg) window.showToast(msg, 'success');
+    }
+    window.openCashModal = function openCashModal() {
+      if (cashUi.el) return;
+      const wrap = document.createElement('div');
+      wrap.className = 'fixed inset-0 z-[250] flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-sm';
+      cashUi.el = wrap;
+      wrap.addEventListener('click', (e) => {
+        const t = (sel) => e.target.closest(sel);
+        if (e.target === wrap || t('[data-cash-close]')) return closeCashModal();
+        if (t('[data-cash-cancel]')) { cashUi.form = null; cashUi.msg = ''; return drawCashModal(); }
+        const f = t('[data-cash-form]');
+        if (f && !f.disabled) { cashUi.form = { acct: f.dataset.cashAcct, kind: f.dataset.cashForm }; cashUi.msg = ''; return drawCashModal(); }
+        const del = t('[data-cash-del]');
+        if (del) {
+          const a = state.accounts.find(x => x.id === del.dataset.cashAcct);
+          if (a?.cash) { a.cash.splice(Number(del.dataset.cashDel), 1); if (!a.cash.length) delete a.cash; cashChanged('Entry removed.'); }
+        }
+      });
+      wrap.addEventListener('change', (e) => {
+        if (e.target.matches('[data-cash-total]')) { state.settings = { ...state.settings, cashInTotal: e.target.checked }; StorageEngine.save(); updateAll(); drawCashModal(); }
+      });
+      wrap.addEventListener('submit', (e) => {
+        if (!e.target.matches('[data-cash-save]')) return;
+        e.preventDefault();
+        const fd = new FormData(e.target), amt = Number(fd.get('amt')), d = String(fd.get('d') || '');
+        if (!(amt > 0)) { cashUi.msg = 'Enter an amount above $0.'; return drawCashModal(); }
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || d > TODAY_STR) { cashUi.msg = 'Pick a date that isn’t in the future.'; return drawCashModal(); }
+        const a = state.accounts.find(x => x.id === cashUi.form.acct); if (!a) return;
+        const kind = cashUi.form.kind;
+        a.cash = [...(Array.isArray(a.cash) ? a.cash : []), { d, amt: Math.round((kind === 'out' ? -amt : amt) * 100) / 100 }];
+        cashUi.form = null; cashUi.msg = '';
+        cashChanged(kind === 'out' ? `Recorded ${fmtUSD(amt)} taken out of ${a.name}.` : `Recorded ${fmtUSD(amt)} added to ${a.name}.`);
+      });
+      document.addEventListener('keydown', cashKey, true);
+      document.body.appendChild(wrap);
+      drawCashModal();
+      wrap.querySelector('[data-cash-close]')?.focus();
+    };
+    document.addEventListener('click', (e) => { if (e.target.closest('[data-cash-open]')) window.openCashModal(); });
+
     const accountTotals = () => state.accounts.map(a => {
       const p = computePortfolio(null, a.id);
-      return { ...a, value: p.totalSelectedMV, gain: p.investmentProfit, pct: p.totalReturnPct, count: p.selectedOpen.length, trades: viewTransactions(a.id).length };
+      return { ...a, value: p.totalWithCash, cash: p.cash.total, gain: p.investmentProfit, pct: p.totalReturnPct, count: p.selectedOpen.length, trades: viewTransactions(a.id).length };
     });
 
     function renderAccountStrip() {
