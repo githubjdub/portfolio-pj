@@ -71,7 +71,7 @@ export function sleeve(side, pose, to, thick, material, cuff = null) {
   return g;
 }
 export function leg(side, thick, material, to = .1) {
-  return mesh(taper([[side * .135, .5, 0], [side * .145, .32, 0], [side * .15, to, 0]], t => lerp(.125, .105, t) + thick, 16, 24), material);
+  return mesh(taper([[side * .135, .5, 0], [side * .145, (.5 + to) / 2, 0], [side * .15, to, 0]], t => lerp(.125, .105, t) + thick, 16, 24), material);
 }
 const legCap = (side, thick, material, y) => mesh(ball(.105 + thick, 20, 14), material, [side * .15, y, 0], null, [1, .35, 1]);
 
@@ -82,7 +82,7 @@ const EX = .215, EY = -.055;
 let ink = INK;
 export const setInk = (c, l = '#3a1d1f') => { ink = c; lipInk = l; };
 const eyeMat = () => mat(ink, 'gloss');
-const white = () => mat(ink === INK ? '#ffffff' : '#20242b', 'glow');
+const white = () => mat('#ffffff', 'glow');   // sparkle; disappears on Onyx's white eyes, which reads as clean pills
 function onFace(o, x, y, off = 0, spin = 0) { const s = headSpot(x, y, off); const g = group(o); g.position.set(...s.pos); g.rotation.set(s.rot[0], s.rot[1], 0); if (spin) o.rotation.z += spin; return g; }
 function pill(w, h, sparkle = true, iris = null) {
   const g = group(mesh(squ(w, h, .032, 2.2, 30, 24), eyeMat()));

@@ -72,6 +72,7 @@ export function mat(color, finish = 'vinyl', extra = null) {
   const m = new THREE.MeshPhysicalMaterial({ color, ...p, ...(extra || {}) });
   if (sheenTint) m.sheenColor = new THREE.Color(color).lerp(new THREE.Color('#ffffff'), .35).multiplyScalar(sheenTint);
   if (bump) { m.bumpMap = bump[0](); m.bumpScale = bump[1]; }
+  if (p.metalness === 1 && !bump) { m.emissive = new THREE.Color(color); m.emissiveIntensity = .2; }   // keeps flat metal faces from going muddy
   if (glow) { m.emissive = new THREE.Color(color); m.emissiveIntensity = glow; }
   if (key) { m.userData.shared = true; matCache.set(key, m); }
   return m;
@@ -202,6 +203,8 @@ export function textTex(txt, { color = '#fff', size = 120, w = 512, h = 256, fon
   return canvasTex(`t|${txt}|${color}|${size}|${w}|${h}|${family}`, w, h, (g) => {
     g.fillStyle = color; g.font = `${font} ${size}px ${family}`; g.textAlign = 'center'; g.textBaseline = 'middle';
     try { g.letterSpacing = spacing; } catch { /* older browsers */ }
-    const lines = txt.split('\n'); lines.forEach((l, i) => g.fillText(l, w / 2, h / 2 + (i - (lines.length - 1) / 2) * size * .98));
+    const lines = txt.split('\n'), wide = Math.max(...lines.map(l => g.measureText(l).width));
+    if (wide > w * .88) { size *= w * .88 / wide; g.font = `${font} ${size}px ${family}`; }   // shrink long words to fit
+    lines.forEach((l, i) => g.fillText(l, w / 2, h / 2 + (i - (lines.length - 1) / 2) * size * .98));
   });
 }
