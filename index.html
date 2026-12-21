@@ -3375,6 +3375,17 @@
       </div>
     </section>
 
+    <section id="panel-cred-guide" class="tab-panel account-page hidden space-y-4">
+      <div class="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 class="text-xl font-bold tracking-tight text-slate-900 dark:text-white">How Cred works</h1>
+          <p class="text-sm fx-muted mt-1 max-w-2xl">Every rule that adds or takes away Cred, the limits that keep it fair, and what it unlocks. Nothing here is hidden or weighted behind the scenes.</p>
+        </div>
+        <button type="button" data-page="profile" class="fx-chip">Your Cred on Profile</button>
+      </div>
+      <div id="cred-guide-body" class="space-y-4 text-xs"></div>
+    </section>
+
     <section id="panel-membership" class="tab-panel account-page hidden space-y-5">
       <div class="flex flex-wrap items-end justify-between gap-4">
         <div>
@@ -3699,7 +3710,7 @@
   <!-- Footer -->
   <footer class="max-w-[1380px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 text-[11px] text-slate-400 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/60 dark:border-slate-800/60 mt-6">
     <div>&copy; <span id="footer-year">2026</span> Folio Portfolio Analyzer</div>
-    <div>Illustrative FIFO, dividend, and tax modeling &middot; Not investment or tax advice &middot; <button id="btn-open-shortcuts" type="button" class="underline">Keyboard shortcuts</button></div>
+    <div>Illustrative FIFO, dividend, and tax modeling &middot; Not investment or tax advice &middot; <button type="button" data-page="cred-guide" class="underline">How Cred works</button> &middot; <button id="btn-open-shortcuts" type="button" class="underline">Keyboard shortcuts</button></div>
   </footer>
 
   <!-- =========================================================================
@@ -3781,6 +3792,73 @@
       '"': '&quot;',
       "'": '&#39;'
     }[c]));
+
+    // ---- Links in member bios. Same rules as public.bio_link_problem (20270203000000_bio_links.sql), which has
+    // the final say; this copy only gives instant feedback while typing. Rendered links go through the outbound warning.
+    const BIO_LINK_RE = /(?:https?:\/\/|www\.)[^\s<>"']+/gi;
+    const BIO_MAX_LINKS = 3;
+    const BIO_HELP = 'You can add up to 3 links (https://…). Visitors see a “You’re leaving Folio” notice before they open one. No link shorteners, adult sites or offensive words.';
+    const LINK_SHORTENERS = new Set(['bit.ly', 'bitly.com', 'tinyurl.com', 't.co', 'goo.gl', 'ow.ly', 'is.gd', 'v.gd', 'buff.ly', 'rebrand.ly', 'cutt.ly', 'shorturl.at', 'tiny.cc', 'rb.gy', 't.ly', 's.id', 'lnkd.in', 'shorte.st', 'adf.ly', 'bl.ink']);
+    // Splits a matched link into the URL and any sentence punctuation stuck to its end ("see https://x.com).").
+    function splitLinkTail(raw) {
+      let url = raw, tail = '';
+      while (/[.,;:!?'")\]]$/.test(url)) {
+        if (url.endsWith(')') && (url.match(/\(/g) || []).length >= (url.match(/\)/g) || []).length) break; // wikipedia_(x)
+        tail = url.slice(-1) + tail; url = url.slice(0, -1);
+      }
+      return [url, tail];
+    }
+    function bioLinkProblem(text) {
+      const t = String(text || '').toLowerCase();
+      if (/(javascript|vbscript|data|file|blob)\s*:/.test(t)) return 'Bios can only link to websites (https://…).';
+      const links = t.match(BIO_LINK_RE) || [];
+      if (links.length > BIO_MAX_LINKS) return `Bios can have up to ${BIO_MAX_LINKS} links.`;
+      for (const raw of links) {
+        const authority = raw.replace(/^https?:\/\//, '').split(/[/?#]/)[0];
+        if (authority.includes('@')) return 'Links can\'t have a name and @ before the website.';
+        const host = authority.split(':')[0].replace(/[.,;:!?)\]]+$/, '');
+        if (/^[0-9.]+$/.test(host) || host.startsWith('[')) return 'Links need a website name, not an IP address.';
+        if (!/^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(host)) return 'One of the links doesn\'t look like a website address.';
+        if ([...LINK_SHORTENERS].some(d => host === d || host.endsWith(`.${d}`))) return 'Link shorteners hide where a link goes. Please use the full address.';
+      }
+      return '';
+    }
+    // Escaped text with http(s) and www. links turned into outbound links. Everything else stays plain text.
+    function richBio(text) {
+      const s = String(text || '');
+      let out = '', last = 0;
+      for (const m of s.matchAll(BIO_LINK_RE)) {
+        const [raw, tail] = splitLinkTail(m[0]);
+        let url;
+        try { url = new URL(/^www\./i.test(raw) ? `https://${raw}` : raw); } catch { url = null; }
+        out += escapeHtml(s.slice(last, m.index));
+        if (url && /^https?:$/.test(url.protocol) && !url.username && !url.password) {
+          const shown = (url.host + url.pathname.replace(/\/$/, '') + url.search).replace(/^www\./, '');
+          out += `<a href="${escapeHtml(url.href)}" data-outbound target="_blank" rel="nofollow noopener noreferrer ugc" class="font-medium text-emerald-700 dark:text-emerald-400 underline decoration-emerald-500/40 underline-offset-2 hover:decoration-emerald-500 break-all">${escapeHtml(shown.length > 48 ? `${shown.slice(0, 46)}…` : shown)}</a>${escapeHtml(tail)}`;
+        } else out += escapeHtml(m[0]);
+        last = m.index + m[0].length;
+      }
+      return out + escapeHtml(s.slice(last));
+    }
+    // "You're leaving Folio": every link members wrote asks first, like Reddit does for links off the site.
+    document.addEventListener('click', async (e) => {
+      const a = e.target.closest?.('a[data-outbound]');
+      if (!a || e.defaultPrevented) return;
+      e.preventDefault();
+      let url;
+      try { url = new URL(a.href); } catch { return; }
+      if (!/^https?:$/.test(url.protocol)) return;
+      if (url.origin === location.origin) { location.href = url.href; return; }
+      const host = url.hostname.replace(/^www\./, '');
+      const ok = await window.folioAsk({
+        title: 'You’re leaving Folio',
+        body: `<p>This link goes to <strong class="text-slate-900 dark:text-white">${escapeHtml(host)}</strong>, a site Folio doesn’t run or check.</p>
+          <p class="mt-2 p-2 rounded-lg bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 font-mono text-[11px] break-all">${escapeHtml(url.href)}</p>
+          <p class="mt-2 fx-muted">Never enter your Folio password, bank or card details on a site you reached from a link. Folio will never ask you to.</p>`,
+        confirm: `Continue to ${escapeHtml(host.length > 28 ? `${host.slice(0, 26)}…` : host)}`, cancel: 'Go back', tone: 'warn'
+      });
+      if (ok) window.open(url.href, '_blank', 'noopener,noreferrer');
+    });
 
     // Current US trading-calendar date (Eastern), YYYY-MM-DD
     const TODAY_STR = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -11777,7 +11855,7 @@
     // in the menu only while open.
     const LINK_ONLY_TABS = new Set(['congress-insiders', 'ci-insiders', 'ci-congress']);
     // Header pages that sit outside the portfolio workspace (no KPI strip or tool tabs).
-    const ACCOUNT_PAGES = { profile: 'Profile', feed: 'Feed', alerts: 'Alerts', workspace: 'Workspace', membership: 'Membership', studio: 'Studio', member: 'Profile' };
+    const ACCOUNT_PAGES = { profile: 'Profile', feed: 'Feed', alerts: 'Alerts', workspace: 'Workspace', membership: 'Membership', studio: 'Studio', member: 'Profile', 'cred-guide': 'How Cred works' };
     let memberView = { name: '', data: null, status: 'idle' }; // the public profile at #/u/<username>
     const isAccountPage = (tab) => Object.hasOwn(ACCOUNT_PAGES, tab);
 
@@ -12570,6 +12648,7 @@
       syncNavigation(tabId);
       updateAll();
       if (tabId === 'research') renderResearch();
+      if (tabId === 'cred-guide') renderCredGuide();
       writeRoute(tabId, push);
       trackPageView(routeFor(tabId).slice(1));
     };
@@ -13353,7 +13432,13 @@
         if (rm) followMember(rm, false);
       });
       document.getElementById('profile-identity-card').addEventListener('input', (e) => {
-        if (e.target.id === 'prof-bio') document.getElementById('prof-bio-count').textContent = `${e.target.value.length}/280`;
+        if (e.target.id !== 'prof-bio') return;
+        document.getElementById('prof-bio-count').textContent = `${e.target.value.length}/280`;
+        const problem = bioLinkProblem(e.target.value), help = document.getElementById('prof-bio-help');
+        help.textContent = problem || BIO_HELP;
+        help.classList.toggle('fx-muted', !problem);
+        help.classList.toggle('text-rose-600', Boolean(problem));
+        help.classList.toggle('dark:text-rose-400', Boolean(problem));
       });
       document.getElementById('profile-identity-card').addEventListener('keydown', (e) => {
         if (e.key === 'Enter' && e.target.id === 'prof-username') { e.preventDefault(); profileAction('username-save'); }
@@ -14506,6 +14591,7 @@
       renderProfileCred();
     }
     function renderProfileCred() {
+      renderCredGuide(); // only paints while the guide is open
       const el = document.getElementById('profile-cred-card'); if (!el) return;
       const signedIn = Boolean(accountPlan.user);
       el.classList.toggle('hidden', !signedIn || myCred.missing);
@@ -14538,7 +14624,7 @@
           <span class="block mt-1 text-slate-700 dark:text-slate-200">${escapeHtml(T.perk)}</span></span></li>`;
       };
       el.innerHTML = `<div class="flex flex-wrap items-start justify-between gap-3">
-          <div class="max-w-xl"><h2 class="text-sm font-semibold text-slate-900 dark:text-white inline-flex items-center gap-1.5">${credIcon('w-4 h-4 text-amber-500')}Cred</h2>
+          <div class="max-w-xl"><div class="flex flex-wrap items-center gap-2"><h2 class="text-sm font-semibold text-slate-900 dark:text-white inline-flex items-center gap-1.5">${credIcon('w-4 h-4 text-amber-500')}Cred</h2><button type="button" data-page="cred-guide" class="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">How Cred works →</button></div>
             <p class="fx-muted mt-0.5">Your reputation on Folio, shown on your profile next to your badges. You earn it when members upvote your posts and reports, follow you, and when you keep clean books. It can't be bought, sold or cashed out.</p></div>
           <div class="flex gap-6 text-right">
             <div><div class="text-2xl font-bold font-mono text-slate-900 dark:text-white">${fmtCount(Number(d.cred) || 0)}</div><div class="text-[10px] fx-muted">lifetime</div></div>
@@ -14557,7 +14643,118 @@
           <div><h3 class="text-[11px] font-bold uppercase tracking-wider fx-muted">Tiers</h3><ul class="mt-2 space-y-2">${tiers.map(tierRow).join('')}</ul>
             ${recent.length ? `<h3 class="mt-4 text-[11px] font-bold uppercase tracking-wider fx-muted">Latest</h3><ul class="mt-1 divide-y divide-slate-100 dark:divide-slate-800">${recent.map(recentLine).join('')}</ul>` : ''}</div>
         </div>
-        <p class="mt-4 text-[11px] fx-muted">Fair play: upvotes count from members with a username, a week-old account and at least one trade. One member can give you at most 10 Cred a month, and upvotes add at most 100 a day. Upvoting your own posts isn't possible.</p>`;
+        <p class="mt-4 text-[11px] fx-muted">Fair play: upvotes count from members with a username, a week-old account and at least one trade. One member can give you at most 10 Cred a month, and upvotes add at most 100 a day. Upvoting your own posts isn't possible. <button type="button" data-page="cred-guide" class="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">See every rule</button></p>`;
+    }
+
+    // ---- How Cred works (#/cred-guide): every rule from cred_ledger_rows in plain words, live tier numbers, and the
+    // signed-in member's own month with next steps. Keep the rules here in step with 20270130000000_cred.sql.
+    const CRED_DEFAULT_TIERS = [{ tier: 'contributor', min: 25, top: 0.5 }, { tier: 'trusted', min: 75, top: 0.15 }, { tier: 'top_voice', min: 200, top: 0.03 }];
+    const CRED_GUIDE_EARN = [
+      ['upvote', '+1', 'Each upvote on your posts and quarterly reports', 'From members with a username, an account at least a week old and one trade or more.'],
+      ['follower', '+2', 'Each new follower', 'Real follows only: the automatic follow a new member makes at sign-up doesn’t count.'],
+      ['report', '+10', 'Each quarterly report filed on time', 'Filed within 46 days of the quarter’s end, the same deadline big funds get.'],
+      ['clean_month', '+5', 'Each Clean Books month', 'A full calendar month with no edits, backdated adds or deletions of past trades. Added when the month ends.'],
+      ['badge', '+5', 'Each badge you earn', 'Every badge on your profile counts once.'],
+      ['broker', '+25', 'Linking a brokerage', 'Once, the first time a linked brokerage account connects. Part of Pro.']
+    ];
+    function renderCredGuide() {
+      const el = document.getElementById('cred-guide-body');
+      if (!el || state.activeTab !== 'cred-guide') return;
+      const signedIn = Boolean(accountPlan.user);
+      if (signedIn) refreshCred(); // at most once a minute; repaints this page when it lands
+      const d = signedIn && myCred.uid === accountPlan.user.id ? myCred.data : null;
+      const order = ['contributor', 'trusted', 'top_voice'];
+      const tiers = Array.isArray(d?.tiers) && d.tiers.length ? d.tiers : CRED_DEFAULT_TIERS;
+      const by = d?.by_kind || {};
+      const h2 = (t, sub = '') => `<h2 class="text-sm font-semibold text-slate-900 dark:text-white">${t}</h2>${sub ? `<p class="fx-muted mt-0.5 max-w-2xl">${sub}</p>` : ''}`;
+      const amt = (v, neg) => `<span class="inline-flex justify-center min-w-[2.75rem] px-1.5 py-0.5 rounded-md font-mono font-bold text-[11px] ${neg ? 'bg-rose-500/10 text-rose-700 dark:text-rose-300' : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'}">${v}</span>`;
+      const mine = (k) => { const v = by[k]; const mo = Number(v?.month) || 0; return d && mo ? `<span class="block font-mono text-[10px] ${mo < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}">${mo > 0 ? '+' : '−'}${fmtCount(Math.abs(mo))} for you in 30 days</span>` : ''; };
+      const ruleRow = ([k, v, what, detail], neg = false) => `<li class="flex items-start gap-3 py-2.5">${amt(v, neg)}<span class="min-w-0 flex-1"><span class="block font-medium text-slate-800 dark:text-slate-100">${what}</span><span class="block fx-muted mt-0.5">${detail}</span></span>${mine(k) ? `<span class="shrink-0 text-right">${mine(k)}</span>` : ''}</li>`;
+
+      // You, this month
+      let you;
+      if (!signedIn) {
+        you = `<div class="fx-card p-5 flex flex-wrap items-center justify-between gap-3"><div>${h2('Your Cred', 'Sign in to see your Cred, your tier and exactly what would raise it.')}</div>
+          <button type="button" onclick="window.openAuthModal('login')" class="px-3 py-2 rounded-xl font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Sign in</button></div>`;
+      } else if (!d) {
+        you = `<div class="fx-card p-5">${h2('Your Cred')}<p class="fx-muted mt-2">${myCred.status === 'error' || myCred.missing ? 'Couldn’t load your Cred right now. The rules below still apply.' : 'Loading your Cred…'}</p></div>`;
+      } else {
+        const month = Number(d.month) || 0;
+        const nextT = tiers.find(t => order.indexOf(t.tier) > order.indexOf(d.tier || ''));
+        const need = nextT ? Math.max(Number(nextT.needs) || Number(nextT.min) || 0, 1) : 0;
+        const pct = nextT ? Math.min(100, Math.max(0, month / need * 100)) : 100;
+        const got = (k) => (Number(by[k]?.total) || 0) > 0;
+        const steps = [
+          [Boolean(accountPlan.username), 'Pick a username', 'Members can only upvote and follow people with one.', 'profile'],
+          [Boolean(accountPlan.isPublic), 'Make your profile public', 'Private profiles can’t be found, followed or upvoted.', 'profile'],
+          [(Number(by.upvote?.month) || 0) > 0, 'Post something worth upvoting', 'Trades, notes and quarterly reports in the Feed collect upvotes (+1 each).', 'feed'],
+          [(Number(by.report?.month) || 0) > 0, 'File your quarterly report on time', '+10 each quarter, if it’s in within 46 days of the quarter’s end.', 'profile'],
+          [got('broker'), 'Link a brokerage', '+25 once, and it can earn you the verified mark. Part of Pro.', 'profile'],
+          [(Number(by.edit?.month) || 0) === 0, 'Keep your books clean', 'Get trades right when you add them: edits after the 7-day grace period cost 5 each.', '']
+        ];
+        const step = ([done, title, why, page]) => `<li class="flex items-start gap-3 py-2.5">
+          <span class="mt-0.5 w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${done ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'border border-slate-300 dark:border-slate-600'}">${done ? '<svg class="w-3 h-3" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg>' : ''}</span>
+          <span class="min-w-0 flex-1"><span class="block font-medium ${done ? 'text-slate-500 dark:text-slate-400' : 'text-slate-800 dark:text-slate-100'}">${title}</span><span class="block fx-muted mt-0.5">${why}</span></span>
+          ${!done && page ? `<button type="button" data-page="${page}" class="fx-chip shrink-0">${page === 'feed' ? 'Open Feed' : 'Go to Profile'}</button>` : ''}</li>`;
+        you = `<div class="fx-card p-5">
+          <div class="flex flex-wrap items-start justify-between gap-4">
+            <div>${h2('Your Cred')}<div class="mt-2 flex items-center gap-2">${d.tier ? credTierChip(d.tier) : '<span class="font-semibold text-slate-800 dark:text-slate-100">No tier yet</span>'}${d.rank && d.active ? `<span class="fx-muted">#${fmtCount(d.rank)} of ${fmtCount(d.active)} this month</span>` : ''}</div></div>
+            <div class="flex gap-6 text-right">
+              <div><div class="text-2xl font-bold font-mono ${month < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-white'}">${month < 0 ? '−' : ''}${fmtCount(Math.abs(month))}</div><div class="text-[10px] fx-muted">past 30 days</div></div>
+              <div><div class="text-2xl font-bold font-mono text-slate-900 dark:text-white">${fmtCount(Number(d.cred) || 0)}</div><div class="text-[10px] fx-muted">lifetime</div></div>
+            </div>
+          </div>
+          <div class="mt-4"><div class="flex justify-between gap-2 fx-muted"><span>${nextT ? `${fmtCount(Math.max(0, need - month))} more Cred in 30 days to reach ${escapeHtml(CRED_TIERS[nextT.tier].name)}` : 'You’re at the top tier. Keep earning to stay there.'}</span><span class="font-mono">${fmtCount(month)}${nextT ? ` / ${fmtCount(need)}` : ''}</span></div>
+            <div class="mt-1.5 h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden"><div class="h-full rounded-full" style="width:${pct.toFixed(0)}%;background:${nextT ? CRED_TIERS[nextT.tier].color : '#f59e0b'}"></div></div></div>
+          ${d.can_vote === false ? '<p class="mt-3 text-amber-700 dark:text-amber-300">You can upvote others once you have a username, your account is a week old and you’ve added a trade.</p>' : ''}
+          <h3 class="mt-5 text-[11px] font-bold uppercase tracking-wider fx-muted">What to do next</h3>
+          <ul class="mt-1 divide-y divide-slate-100 dark:divide-slate-800">${steps.map(step).join('')}</ul>
+        </div>`;
+      }
+
+      const tierCard = (t) => {
+        const T = CRED_TIERS[t.tier]; if (!T) return '';
+        const here = d && order.indexOf(d.tier || '') >= order.indexOf(t.tier);
+        return `<div class="p-4 rounded-xl border ${here ? 'border-slate-300 dark:border-slate-600' : 'border-slate-200 dark:border-slate-800'} bg-white dark:bg-folio-darkSurface">
+          <div class="flex items-center justify-between gap-2">${credTierChip(t.tier)}${here ? '<span class="text-[10px] font-bold text-emerald-700 dark:text-emerald-400">You’re here</span>' : ''}</div>
+          <div class="mt-3 font-mono text-lg font-bold text-slate-900 dark:text-white">${fmtCount(t.min)}+</div>
+          <div class="fx-muted">Cred in 30 days, and the top ${Math.round(t.top * 100)}% of members${Number(t.needs) > Number(t.min) ? `. About <strong class="text-slate-700 dark:text-slate-200">${fmtCount(t.needs)}</strong> right now` : ''}</div>
+          <div class="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 text-slate-700 dark:text-slate-200">${escapeHtml(T.perk)}</div></div>`;
+      };
+      const bars = [[5000, 'Under 5,000 members'], [50000, '5,000 to 50,000'], [Infinity, 'Over 50,000']].map(([n, label], i) => {
+        const b = coinsBar(i === 0 ? 0 : i === 1 ? 5000 : 50000);
+        return `<li class="flex justify-between gap-3 py-1.5"><span>${label}</span><span class="font-mono text-slate-800 dark:text-slate-100">${b.min}+ Cred and top ${Math.round(b.top * 100)}%</span></li>`;
+      }).join('');
+
+      el.innerHTML = `${you}
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+          <div class="fx-card p-5">${h2('Ways to earn', 'Each one is counted automatically from what happens on Folio. Your Profile lists every entry with its date.')}
+            <ul class="mt-2 divide-y divide-slate-100 dark:divide-slate-800">${CRED_GUIDE_EARN.map(r => ruleRow(r)).join('')}</ul></div>
+          <div class="space-y-4">
+            <div class="fx-card p-5">${h2('Ways to lose it')}
+              <ul class="mt-2 divide-y divide-slate-100 dark:divide-slate-800">
+                ${ruleRow(['edit', '−5', 'Each change to a past trade', 'Editing, backdating or deleting a trade after its 7-day grace period. At most −25 in one day, so a big clean-up can’t sink you.'], true)}
+                ${ruleRow(['adjustment', '±', 'Adjustments by the Folio team', 'Rare, for things like removed spam or abuse. Each one shows in your history with the reason.'], true)}
+              </ul></div>
+            <div class="fx-card p-5">${h2('The 30-day window')}
+              <p class="mt-2 leading-relaxed text-slate-700 dark:text-slate-200">You have two numbers. <strong>Lifetime Cred</strong> only grows with what you’ve earned and shows on your profile. <strong>30-day Cred</strong> counts just the past 30 days and decides your tier, so a tier reflects what you’re doing now. As each day’s Cred turns 31 days old, it drops out of the window.</p></div>
+          </div>
+        </div>
+        <div class="fx-card p-5">${h2('Tiers', 'A tier needs both a minimum and a rank, so it means the same thing as Folio grows. The rank part always lets the top member through, so tiers work while Folio is small.')}
+          <div class="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-3">${tiers.map(tierCard).join('')}</div></div>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+          <div class="fx-card p-5">${h2('Fair play', 'Limits that stop anyone from farming Cred.')}
+            <ul class="mt-2 space-y-2 list-disc pl-4 text-slate-700 dark:text-slate-200">
+              <li>Upvotes only count from members with a username, an account at least a week old and at least one trade.</li>
+              <li>One upvote per post or report, and you can’t upvote your own.</li>
+              <li>One member can give you at most <strong>10 Cred a month</strong>, so a friend can’t carry you.</li>
+              <li>Upvotes add at most <strong>100 Cred a day</strong>, and each member can cast at most 200 upvotes a day.</li>
+              <li>Cred can’t be bought, sold, transferred or cashed out. Coin awards don’t add Cred.</li>
+            </ul></div>
+          <div class="fx-card p-5">${h2('Cred and Coins', 'Cashing out Coins you’ve been awarded needs a steady record, so new or throwaway accounts can’t pull money out.')}
+            <ul class="mt-2 divide-y divide-slate-100 dark:divide-slate-800">${bars}</ul>
+            <p class="mt-2 fx-muted">The bar uses 30-day Cred and rises as Folio grows. Cash-out also needs Pro, an account older than a week and Stripe payouts set up. Your Coins card on Profile shows what you still need.</p></div>
+        </div>`;
     }
 
     // ---- Coins: awards members give each other on posts and quarterly reports. Pro members get Coins to give each
@@ -15418,6 +15615,8 @@
       const key = JSON.stringify([a.user?.id, a.status, a.hasProfile, a.username, a.usernameCredits, a.displayName, a.bio, a.isPublic, a.nameChangedAt, profEdit.usernameOpen, profEdit.busy, profEdit.msg, profEdit.pendingPublic]);
       if (el.dataset.key === key) return;
       el.dataset.key = key;
+      // Keep what the person typed across redraws (say, a save error), unless the saved value itself changed.
+      const drafts = ['prof-display-name', 'prof-bio'].map(id => [id, document.getElementById(id)?.value, document.getElementById(id)?.dataset.base]);
       if (!a.user) {
         el.innerHTML = `<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Your profile</h2>
           <p class="fx-muted mt-1">Create a free account to pick a username and get a profile page you can share.</p>
@@ -15481,11 +15680,17 @@
           </div>
           <div class="sm:col-span-2">
             <div class="flex items-center justify-between mb-1"><label for="prof-bio" class="font-medium text-slate-700 dark:text-slate-200">Bio</label><span id="prof-bio-count" class="text-[11px] fx-muted font-mono">${a.bio.length}/280</span></div>
-            <textarea id="prof-bio" rows="3" maxlength="280" placeholder="A line or two about you and how you invest" class="${fieldCls} resize-y">${escapeHtml(a.bio)}</textarea>
+            <textarea id="prof-bio" rows="3" maxlength="280" placeholder="A line or two about you and how you invest" aria-describedby="prof-bio-help" class="${fieldCls} resize-y">${escapeHtml(a.bio)}</textarea>
+            <p id="prof-bio-help" class="mt-1 text-[11px] ${bioLinkProblem(a.bio) ? 'text-rose-600 dark:text-rose-400' : 'fx-muted'}">${escapeHtml(bioLinkProblem(a.bio) || BIO_HELP)}</p>
           </div>
         </div>
         <div class="flex flex-wrap items-center justify-end gap-3">${msg}<button type="button" data-prof-act="save" class="px-4 py-2 rounded-xl font-semibold bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50" ${profEdit.busy ? 'disabled' : ''}>Save profile</button></div>
       </div>`;
+      drafts.forEach(([id, val, base]) => {
+        const f = document.getElementById(id); if (!f) return;
+        f.dataset.base = id === 'prof-bio' ? a.bio || '' : a.displayName || '';
+        if (val != null && base === f.dataset.base && val !== f.value && !f.disabled) { f.value = val; f.dispatchEvent(new Event('input', { bubbles: true })); }
+      });
       const uIn = document.getElementById('prof-username');
       if (uIn) {
         watchUsernameInput(uIn, document.getElementById('prof-username-status'), v => v === a.username);
@@ -15560,6 +15765,7 @@
         if (!nameLocked() && name !== (a.displayName || '')) patch.display_name = name || null;
         if (bio !== (a.bio || '')) patch.bio = bio || null;
         if (!Object.keys(patch).length) return done('Nothing to save.', 'ok');
+        if (patch.bio && bioLinkProblem(patch.bio)) return done('Your bio needs a change first. See the note under it.', 'error');
         if ('display_name' in patch && !window.confirm(`Save "${name || 'no display name'}"? You won't be able to change your display name again for ${NAME_LOCK_DAYS} days.`)) return;
         profEdit = { ...profEdit, busy: true, msg: '' }; renderProfileIdentity();
         const { error } = await supabaseClient.from('profiles').update(patch).eq('id', a.user.id);
@@ -15927,7 +16133,7 @@
       const stat = (v, label, cls = 'text-slate-900 dark:text-white', font = 'font-mono') => `<div><div class="text-lg font-bold ${font} ${cls}">${v}</div><div class="text-[11px] fx-muted">${label}</div></div>`;
       const listStat = (which, n, label) => `<button type="button" data-member-list="${which}" aria-expanded="${memberView.list?.which === which}" class="text-left rounded-lg -m-1 p-1 hover:bg-slate-50 dark:hover:bg-slate-800/60 ${memberView.list?.which === which ? 'ring-1 ring-emerald-500/50' : ''}"><div class="text-lg font-bold font-sans text-slate-900 dark:text-white">${fmtCount(n)}</div><div class="text-[11px] fx-muted underline decoration-dotted underline-offset-2">${label}</div></button>`;
       const cr = memberView.cred;
-      const credStat = cr ? `<div title="Cred: reputation from upvotes, followers, on-time reports and clean books. ${fmtCount(Math.max(0, Number(cr.month) || 0))} earned in the past 30 days."><div class="text-lg font-bold font-mono text-slate-900 dark:text-white inline-flex items-center gap-1">${credIcon('w-4 h-4 text-amber-500')}${fmtCount(Number(cr.cred) || 0)}</div><div class="text-[11px] fx-muted">Cred</div></div>` : '';
+      const credStat = cr ? `<button type="button" data-page="cred-guide" class="text-left rounded-lg hover:opacity-80" title="Cred: reputation from upvotes, followers, on-time reports and clean books. ${fmtCount(Math.max(0, Number(cr.month) || 0))} earned in the past 30 days. Click to see how it works."><div class="text-lg font-bold font-mono text-slate-900 dark:text-white inline-flex items-center gap-1">${credIcon('w-4 h-4 text-amber-500')}${fmtCount(Number(cr.cred) || 0)}</div><div class="text-[11px] fx-muted underline decoration-dotted underline-offset-2">Cred</div></button>` : '';
       const stats = sc ? [
         fol ? listStat('followers', fol.followers, fol.followers === 1 ? 'Follower' : 'Followers') : '',
         fol ? listStat('following', fol.following, 'Following') : '',
@@ -15978,9 +16184,9 @@
             <div class="flex flex-wrap gap-2 pb-1">${actions}</div>
           </div>
           <div class="mt-3">
-            <div class="flex flex-wrap items-center gap-2"><h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">${escapeHtml(data.display_name || `@${data.username}`)}</h1>${credTierChip(memberView.cred?.tier)}${data.is_pro ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">Pro</span>' : ''}${memberView.record?.broker?.verified ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-sky-500/15 text-sky-700 dark:text-sky-300" title="Holdings and buy dates match a brokerage linked through Plaid${memberView.record.broker.synced_at ? `, checked ${escapeHtml(new Date(memberView.record.broker.synced_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))}` : ''}">${shieldIcon('w-3 h-3')}Verified</span>` : ''}</div>
+            <div class="flex flex-wrap items-center gap-2"><h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">${escapeHtml(data.display_name || `@${data.username}`)}</h1>${memberView.cred?.tier ? `<button type="button" data-page="cred-guide" class="hover:opacity-80" aria-label="${escapeHtml(CRED_TIERS[memberView.cred.tier]?.name || 'Cred')} tier: how Cred works">${credTierChip(memberView.cred.tier)}</button>` : ''}${data.is_pro ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">Pro</span>' : ''}${memberView.record?.broker?.verified ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-sky-500/15 text-sky-700 dark:text-sky-300" title="Holdings and buy dates match a brokerage linked through Plaid${memberView.record.broker.synced_at ? `, checked ${escapeHtml(new Date(memberView.record.broker.synced_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))}` : ''}">${shieldIcon('w-3 h-3')}Verified</span>` : ''}</div>
             <div class="font-mono text-sm fx-muted mt-0.5">@${escapeHtml(data.username)}</div>
-            ${data.bio ? `<p class="mt-3 text-sm text-slate-700 dark:text-slate-300 max-w-xl whitespace-pre-line leading-relaxed">${escapeHtml(data.bio)}</p>` : own && !asVisitor ? '<p class="mt-3 text-sm fx-muted">No bio yet. <button type="button" data-page="profile" class="text-emerald-700 dark:text-emerald-400 font-semibold">Add one</button> so people know how you invest.</p>' : ''}
+            ${data.bio ? `<p class="mt-3 text-sm text-slate-700 dark:text-slate-300 max-w-xl whitespace-pre-line leading-relaxed break-words">${richBio(data.bio)}</p>` : own && !asVisitor ? '<p class="mt-3 text-sm fx-muted">No bio yet. <button type="button" data-page="profile" class="text-emerald-700 dark:text-emerald-400 font-semibold">Add one</button> so people know how you invest.</p>' : ''}
           </div>
           ${memberView.badges ? badgeRowHtml(memberView.badges, { own: own && !asVisitor }) : ''}
           ${tradeRecordHtml(memberView.record, own && !asVisitor)}
