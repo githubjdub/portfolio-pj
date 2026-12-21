@@ -3841,7 +3841,7 @@
       return out + escapeHtml(s.slice(last));
     }
     // "You're leaving Folio": every link members wrote asks first, like Reddit does for links off the site.
-    document.addEventListener('click', async (e) => {
+    document.addEventListener?.('click', async (e) => { // ?. : the unit tests load this script with a stub document
       const a = e.target.closest?.('a[data-outbound]');
       if (!a || e.defaultPrevented) return;
       e.preventDefault();
@@ -3859,6 +3859,10 @@
       });
       if (ok) window.open(url.href, '_blank', 'noopener,noreferrer');
     });
+
+    // Monthly report state (used by Profile, the Cred guide and the publisher further down).
+    const monthly = { uid: null, status: 'idle', data: null, missing: false, filing: false, triedAt: 0 };
+    const reportMonth = (d) => new Date(`${d}T12:00:00`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
 
     // Current US trading-calendar date (Eastern), YYYY-MM-DD
     const TODAY_STR = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -13130,7 +13134,7 @@
       el.innerHTML = `<div class="flex flex-wrap items-start justify-between gap-3 mb-3">
           <div><h3 class="text-sm font-semibold text-slate-900 dark:text-white">Member portfolios</h3>
             <p class="fx-muted mt-0.5 max-w-xl">Folio members who share their holdings. Quarterly members report like a fund: holdings as of each quarter end, shown 45 days later. Each member picks what's visible.</p></div>
-          <div class="flex flex-wrap gap-2">${seg('sort', [['followers', 'Most followed'], ['cred', 'Top Cred'], ['return', 'Top return'], ['recent', 'Recently updated']], hfMembers.sort, 'Sort members')}${seg('q', [['false', 'All'], ['true', 'Quarterly']], hfMembers.quarterly, 'Reporting')}</div>
+          <div class="flex flex-wrap gap-2">${seg('sort', [['followers', 'Most followed'], ['return', 'Top return'], ['recent', 'Recently updated']], hfMembers.sort, 'Sort members')}${seg('q', [['false', 'All'], ['true', 'Quarterly']], hfMembers.quarterly, 'Reporting')}</div>
         </div>
         ${hfMembers.error ? '<p class="fx-muted py-6 text-center">Member portfolios couldn’t load. <button type="button" data-hfm-retry class="underline">Try again</button></p>'
           : !hfMembers.data ? '<p class="fx-muted py-6 text-center">Loading members…</p>'
@@ -14514,7 +14518,8 @@
     };
     const CRED_KINDS = {
       upvote: ['Upvotes', '+1 each'], follower: ['Followers', '+2 each'], report: ['Quarterly reports on time', '+10 each'],
-      clean_month: ['Clean Books months', '+5 each'], badge: ['Badges', '+5 each'], broker: ['Brokerage linked', '+25 once'],
+      monthly_report: ['Monthly reports on time', '+10 each'], welcome: ['Welcome bonus', '+10 once'],
+      clean_month: ['Clean Books months', '+10 each'], badge: ['Badges', '+5 each'], broker: ['Brokerage linked', '+25 once'],
       edit: ['Edits to past trades', '−5 each, at most −25 a day'], adjustment: ['Adjustments by the Folio team', '']
     };
     const credIcon = (cls = 'w-3.5 h-3.5') => `<svg class="${cls}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.8l1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z"/></svg>`;
@@ -14620,7 +14625,7 @@
         return `<li class="flex items-start gap-3 p-3 rounded-xl border ${got ? 'border-slate-200 dark:border-slate-700 bg-white dark:bg-folio-darkSurface' : 'border-dashed border-slate-200 dark:border-slate-700/80'}">
           <span class="mt-0.5 w-7 h-7 rounded-full flex items-center justify-center shrink-0" style="color:${T.color};background:${T.bg}">${credIcon('w-4 h-4')}</span>
           <span class="min-w-0"><span class="flex flex-wrap items-center gap-2"><span class="text-[13px] font-semibold text-slate-900 dark:text-white">${escapeHtml(T.name)}</span>${got ? '<span class="text-[10px] font-bold text-emerald-700 dark:text-emerald-400">You’re here</span>' : ''}</span>
-          <span class="block fx-muted mt-0.5">${fmtCount(t.min)}+ Cred in 30 days and the top ${Math.round(t.top * 100)}% of members${Number(t.needs) > Number(t.min) ? ` (about ${fmtCount(t.needs)} right now)` : ''}</span>
+          <span class="block fx-muted mt-0.5">${fmtCount(t.min)}+ Cred in the past 30 days${t.top ? ` and the top ${Math.round(t.top * 100)}% of members${Number(t.needs) > Number(t.min) ? ` (about ${fmtCount(t.needs)} right now)` : ''}` : ''}</span>
           <span class="block mt-1 text-slate-700 dark:text-slate-200">${escapeHtml(T.perk)}</span></span></li>`;
       };
       el.innerHTML = `<div class="flex flex-wrap items-start justify-between gap-3">
@@ -14633,9 +14638,9 @@
         </div>
         <div class="mt-4 p-3 rounded-xl bg-slate-50 dark:bg-folio-darkSurface">
           <div class="flex flex-wrap items-center justify-between gap-2"><span class="flex items-center gap-2">${d.tier ? credTierChip(d.tier) : '<span class="font-semibold text-slate-800 dark:text-slate-100">No tier yet</span>'}${d.rank && d.active ? `<span class="fx-muted">#${fmtCount(d.rank)} of ${fmtCount(d.active)} members this month</span>` : ''}</span>
-            <span class="fx-muted">${nextT ? `${fmtCount(Math.max(0, need - month))} more to ${escapeHtml(CRED_TIERS[nextT.tier].name)}` : 'Top tier reached'}</span></div>
+            <span class="fx-muted">${nextT ? `${fmtCount(month)} of ${fmtCount(need)} Cred for ${escapeHtml(CRED_TIERS[nextT.tier].name)}` : 'Top tier reached'}</span></div>
           <div class="mt-2 h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden"><div class="h-full rounded-full" style="width:${pct.toFixed(0)}%;background:${nextT ? CRED_TIERS[nextT.tier].color : '#f59e0b'}"></div></div>
-          <p class="mt-2 text-[11px] fx-muted">Tiers use the past 30 days, so keep earning to keep yours. Checked again every time you look.</p>
+          <p class="mt-2 text-[11px] fx-muted">Tiers count Cred from the past 30 days, so they renew as you go: a monthly report or a Clean Books month on its own keeps you a Contributor.</p>
         </div>
         ${d.can_vote === false ? '<p class="mt-3 text-amber-700 dark:text-amber-300">You can upvote others once you have a username, your account is a week old and you’ve added a trade.</p>' : ''}
         <div class="mt-4 grid grid-cols-1 lg:grid-cols-2 gap-x-6 gap-y-4">
@@ -14648,12 +14653,14 @@
 
     // ---- How Cred works (#/cred-guide): every rule from cred_ledger_rows in plain words, live tier numbers, and the
     // signed-in member's own month with next steps. Keep the rules here in step with 20270130000000_cred.sql.
-    const CRED_DEFAULT_TIERS = [{ tier: 'contributor', min: 25, top: 0.5 }, { tier: 'trusted', min: 75, top: 0.15 }, { tier: 'top_voice', min: 200, top: 0.03 }];
+    const CRED_DEFAULT_TIERS = [{ tier: 'contributor', min: 10, top: null }, { tier: 'trusted', min: 40, top: null }, { tier: 'top_voice', min: 100, top: null }];
     const CRED_GUIDE_EARN = [
       ['upvote', '+1', 'Each upvote on your posts and quarterly reports', 'From members with a username, an account at least a week old and one trade or more.'],
       ['follower', '+2', 'Each new follower', 'Real follows only: the automatic follow a new member makes at sign-up doesn’t count.'],
+      ['welcome', '+10', 'Finishing your profile', 'Once, when you have a username, a bio and a public profile.'],
+      ['monthly_report', '+10', 'Each monthly report', 'Switch on monthly reports in Profile and your holdings at each month end are filed for you when you open Folio. Public two weeks later. Counts if filed within 45 days.'],
       ['report', '+10', 'Each quarterly report filed on time', 'Filed within 46 days of the quarter’s end, the same deadline big funds get.'],
-      ['clean_month', '+5', 'Each Clean Books month', 'A full calendar month with no edits, backdated adds or deletions of past trades. Added when the month ends.'],
+      ['clean_month', '+10', 'Each Clean Books month', 'A full calendar month with no edits, backdated adds or deletions of past trades. Added when the month ends.'],
       ['badge', '+5', 'Each badge you earn', 'Every badge on your profile counts once.'],
       ['broker', '+25', 'Linking a brokerage', 'Once, the first time a linked brokerage account connects. Part of Pro.']
     ];
@@ -14661,7 +14668,7 @@
       const el = document.getElementById('cred-guide-body');
       if (!el || state.activeTab !== 'cred-guide') return;
       const signedIn = Boolean(accountPlan.user);
-      if (signedIn) refreshCred(); // at most once a minute; repaints this page when it lands
+      if (signedIn) { refreshCred(); if (monthly.status === 'idle') loadMonthly().then(renderCredGuide); } // repaint when they land
       const d = signedIn && myCred.uid === accountPlan.user.id ? myCred.data : null;
       const order = ['contributor', 'trusted', 'top_voice'];
       const tiers = Array.isArray(d?.tiers) && d.tiers.length ? d.tiers : CRED_DEFAULT_TIERS;
@@ -14685,12 +14692,11 @@
         const pct = nextT ? Math.min(100, Math.max(0, month / need * 100)) : 100;
         const got = (k) => (Number(by[k]?.total) || 0) > 0;
         const steps = [
-          [Boolean(accountPlan.username), 'Pick a username', 'Members can only upvote and follow people with one.', 'profile'],
-          [Boolean(accountPlan.isPublic), 'Make your profile public', 'Private profiles can’t be found, followed or upvoted.', 'profile'],
+          [got('welcome'), 'Finish your profile', '+10 once: a username, a short bio and a public profile, so members can find, follow and upvote you.', 'profile'],
+          [(Number(by.monthly_report?.month) || 0) > 0 || Boolean(monthly.data?.enabled), 'Switch on monthly reports', '+10 every month, filed for you. Find it under What visitors see in Profile.', 'profile'],
           [(Number(by.upvote?.month) || 0) > 0, 'Post something worth upvoting', 'Trades, notes and quarterly reports in the Feed collect upvotes (+1 each).', 'feed'],
-          [(Number(by.report?.month) || 0) > 0, 'File your quarterly report on time', '+10 each quarter, if it’s in within 46 days of the quarter’s end.', 'profile'],
           [got('broker'), 'Link a brokerage', '+25 once, and it can earn you the verified mark. Part of Pro.', 'profile'],
-          [(Number(by.edit?.month) || 0) === 0, 'Keep your books clean', 'Get trades right when you add them: edits after the 7-day grace period cost 5 each.', '']
+          [(Number(by.edit?.month) || 0) === 0, 'Keep your books clean', '+10 for each month with no edits to past trades. Edits after the 7-day grace period also cost 5 each.', '']
         ];
         const step = ([done, title, why, page]) => `<li class="flex items-start gap-3 py-2.5">
           <span class="mt-0.5 w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${done ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'border border-slate-300 dark:border-slate-600'}">${done ? '<svg class="w-3 h-3" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg>' : ''}</span>
@@ -14704,7 +14710,7 @@
               <div><div class="text-2xl font-bold font-mono text-slate-900 dark:text-white">${fmtCount(Number(d.cred) || 0)}</div><div class="text-[10px] fx-muted">lifetime</div></div>
             </div>
           </div>
-          <div class="mt-4"><div class="flex justify-between gap-2 fx-muted"><span>${nextT ? `${fmtCount(Math.max(0, need - month))} more Cred in 30 days to reach ${escapeHtml(CRED_TIERS[nextT.tier].name)}` : 'You’re at the top tier. Keep earning to stay there.'}</span><span class="font-mono">${fmtCount(month)}${nextT ? ` / ${fmtCount(need)}` : ''}</span></div>
+          <div class="mt-4"><div class="flex justify-between gap-2 fx-muted"><span>${nextT ? `${fmtCount(Math.max(0, need - month))} more Cred in the next 30 days to reach ${escapeHtml(CRED_TIERS[nextT.tier].name)}` : 'You’re at the top tier. Keep earning to stay there.'}</span><span class="font-mono">${fmtCount(month)}${nextT ? ` of ${fmtCount(need)} Cred` : ''}</span></div>
             <div class="mt-1.5 h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden"><div class="h-full rounded-full" style="width:${pct.toFixed(0)}%;background:${nextT ? CRED_TIERS[nextT.tier].color : '#f59e0b'}"></div></div></div>
           ${d.can_vote === false ? '<p class="mt-3 text-amber-700 dark:text-amber-300">You can upvote others once you have a username, your account is a week old and you’ve added a trade.</p>' : ''}
           <h3 class="mt-5 text-[11px] font-bold uppercase tracking-wider fx-muted">What to do next</h3>
@@ -14718,7 +14724,7 @@
         return `<div class="p-4 rounded-xl border ${here ? 'border-slate-300 dark:border-slate-600' : 'border-slate-200 dark:border-slate-800'} bg-white dark:bg-folio-darkSurface">
           <div class="flex items-center justify-between gap-2">${credTierChip(t.tier)}${here ? '<span class="text-[10px] font-bold text-emerald-700 dark:text-emerald-400">You’re here</span>' : ''}</div>
           <div class="mt-3 font-mono text-lg font-bold text-slate-900 dark:text-white">${fmtCount(t.min)}+</div>
-          <div class="fx-muted">Cred in 30 days, and the top ${Math.round(t.top * 100)}% of members${Number(t.needs) > Number(t.min) ? `. About <strong class="text-slate-700 dark:text-slate-200">${fmtCount(t.needs)}</strong> right now` : ''}</div>
+          <div class="fx-muted">Cred in the past 30 days${t.top ? `, and the top ${Math.round(t.top * 100)}% of members${Number(t.needs) > Number(t.min) ? `. About <strong class="text-slate-700 dark:text-slate-200">${fmtCount(t.needs)}</strong> right now` : ''}` : ''}</div>
           <div class="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 text-slate-700 dark:text-slate-200">${escapeHtml(T.perk)}</div></div>`;
       };
       const bars = [[5000, 'Under 5,000 members'], [50000, '5,000 to 50,000'], [Infinity, 'Over 50,000']].map(([n, label], i) => {
@@ -14740,7 +14746,7 @@
               <p class="mt-2 leading-relaxed text-slate-700 dark:text-slate-200">You have two numbers. <strong>Lifetime Cred</strong> only grows with what you’ve earned and shows on your profile. <strong>30-day Cred</strong> counts just the past 30 days and decides your tier, so a tier reflects what you’re doing now. As each day’s Cred turns 31 days old, it drops out of the window.</p></div>
           </div>
         </div>
-        <div class="fx-card p-5">${h2('Tiers', 'A tier needs both a minimum and a rank, so it means the same thing as Folio grows. The rank part always lets the top member through, so tiers work while Folio is small.')}
+        <div class="fx-card p-5">${h2('Tiers', tiers.some(t => t.top) ? 'A tier needs both a minimum and a rank, so it means the same thing as Folio grows. The rank part always lets the top member through.' : 'Reach the number in any 30 days and the tier is yours. It renews as long as you keep earning, so it reflects what you’re doing now.')}
           <div class="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-3">${tiers.map(tierCard).join('')}</div></div>
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
           <div class="fx-card p-5">${h2('Fair play', 'Limits that stop anyone from farming Cred.')}
@@ -15526,7 +15532,8 @@
       if (!show) return;
       if (showcase.uid !== a.user.id && !visUI.loading) { visUI.loading = true; loadShowcase().finally(() => { visUI.loading = false; renderProfileVisibility(); }); }
       const row = showcase.row, on = Boolean(row?.enabled), set = showcaseSettings(row);
-      const key = JSON.stringify([a.user.id, a.isPublic, a.username, showcase.uid, showcase.unavailable, on, set, row?.snapshot?.asOf, visUI.busy, visUI.msg, Boolean(showcase.noDelay), Boolean(showcase.noActivity), window.isExamplePortfolio()]);
+      if (monthly.status === 'idle' && !monthly.missing) loadMonthly().then(() => renderProfileVisibility());
+      const key = JSON.stringify([a.user.id, a.isPublic, a.username, showcase.uid, showcase.unavailable, on, set, row?.snapshot?.asOf, visUI.busy, visUI.msg, monthly.data, monthly.missing, Boolean(showcase.noDelay), Boolean(showcase.noActivity), window.isExamplePortfolio()]);
       if (el.dataset.key === key && el.contains(document.activeElement)) return;
       el.dataset.key = key;
       if (showcase.uid !== a.user.id) { el.innerHTML = '<p class="py-4 text-center fx-muted">Loading what visitors see…</p>'; return; }
@@ -15545,6 +15552,7 @@
           ${switchRow('values', 'Exact dollar amounts', set.values ? 'Your balance, gain and each position’s value are shown.' : 'Off: only percentages. Your balance stays private.', set.values)}
           ${showcase.noSize || set.values ? '' : switchRow('size', 'Portfolio size as a range', set.size ? `Visitors see a range like ${escapeHtml(sizeRange(computePortfolio(null, 'all').totalSelectedMV) || '$100K–$250K')}, never the exact amount.` : 'A middle ground: show roughly how big your portfolio is, like “$100K–$250K”.', set.size)}
           ${showcase.noDelay ? '' : `<div class="py-3 space-y-2"><div class="flex flex-wrap items-center justify-between gap-3"><span><span class="block font-medium text-slate-800 dark:text-slate-100">When it updates</span><span class="block fx-muted mt-0.5">Quarterly works like a hedge fund’s 13F.</span></span>${seg('delay', 'When your profile updates', VIS_DELAYS, set.delay)}</div><p class="fx-muted leading-relaxed">${delayNoteHtml(set.delay, row, showcase.delayInfo).replace(/ The image you download is always current\.$/, '')}</p></div>`}
+          ${monthly.missing || set.holdings === 'none' ? '' : switchRow('monthly', 'Monthly reports <span class="ml-1 px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[9px] font-bold uppercase tracking-wider align-middle">+10 Cred a month</span>', monthly.data?.enabled ? `Each month your holdings at month end are filed for you when you open Folio, and made public two weeks later.${monthly.data.filed?.[0] ? ` Last: ${escapeHtml(reportMonth(monthly.data.filed[0].period))}.` : ''}` : 'Also publish your holdings at each month end, two weeks later. Works with any setting above and earns +10 Cred a month.', Boolean(monthly.data?.enabled))}
           ${showcase.noActivity ? '' : switchRow('activity', 'Share my trades', set.activity ? (quarterly ? 'Your buys and sells show in your profile’s trade history and followers’ feeds, up to the quarter end.' : 'Your buys and sells show in your profile’s trade history and followers’ feeds, after your delay.') : 'Off: your trades stay private. Turning this off later only hides them; nothing is deleted.', set.activity)}
           ${showcase.noActivity || showcase.noWindow || !set.activity ? '' : `<div class="py-3 space-y-2"><div class="flex flex-wrap items-center justify-between gap-3"><span><span class="block font-medium text-slate-800 dark:text-slate-100">How far back</span><span class="block fx-muted mt-0.5">${set.window === 'start' ? `Trades from ${escapeHtml(fmtShortDate(`${activitySince('start')}T12:00:00`))}, when you started sharing.` : set.window === 'all' ? 'Your whole trade history.' : `Trades from the last ${set.window === '365' ? 'year' : `${set.window} days`}.`} Only new trades are posted to followers.</span></span>${seg('window', 'Trades shown from', [['start', 'Since I started'], ['30', '30 days'], ['90', '90 days'], ['365', '1 year'], ['all', 'All']], set.window)}</div></div>`}` : '';
       el.innerHTML = `<div class="space-y-4">
@@ -15591,6 +15599,13 @@
     document.getElementById('profile-visibility-card')?.addEventListener('change', (e) => {
       const k = e.target.dataset?.vis; if (!k) return;
       const v = e.target.checked;
+      if (k === 'monthly') {
+        visUI.busy = true; visUI.msg = ''; renderProfileVisibility();
+        setMonthly(v).then(() => { visUI.msg = v ? 'Monthly reports are on. This month’s report files itself once prices load.' : 'Monthly reports are off. Past reports stay on your profile.'; visUI.tone = 'ok'; },
+          (err) => { visUI.msg = `Couldn't save: ${err.message || err}`; visUI.tone = 'error'; })
+          .finally(() => { visUI.busy = false; renderProfileVisibility(); renderCredGuide(); });
+        return;
+      }
       changeVisibility(k === 'on' ? { enabled: v } : k === 'perf' ? { perf: v } : k === 'values' ? { values: v } : k === 'size' ? { size: v } : k === 'activity' ? { activity: v } : {});
     });
     document.getElementById('profile-visibility-card')?.addEventListener('click', (e) => {
@@ -16073,7 +16088,7 @@
       let next = { name, data: null, status: 'missing', range, asVisitor };
       try {
         if (!supabaseClient) throw new Error('offline');
-        const [prof, show, rank, fol, act, bdg, rec, fil, trd, crd] = await Promise.all([
+        const [prof, show, rank, fol, act, bdg, rec, fil, trd, crd, mon] = await Promise.all([
           supabaseClient.rpc('public_profile', { name }),
           supabaseClient.rpc('public_showcase', { name }).then(r => r, () => ({ data: null })), // optional until its migration runs
           supabaseClient.rpc('public_arena_badge', { name }).then(r => r, () => ({ data: null })),
@@ -16083,7 +16098,8 @@
           supabaseClient.rpc('public_record', { name }).then(r => r, () => ({ data: null })),
           supabaseClient.rpc('public_filings', { name }).then(r => r, () => ({ data: null })), // optional until its migration runs
           supabaseClient.rpc('public_trades', { name }).then(r => r, () => ({ data: null })),
-          supabaseClient.rpc('member_cred', { name }).then(r => r, () => ({ data: null })) // optional until its migration runs
+          supabaseClient.rpc('member_cred', { name }).then(r => r, () => ({ data: null })), // optional until its migration runs
+          supabaseClient.rpc('public_monthly_reports', { name }).then(r => r, () => ({ data: null }))
         ]);
         const activity = act?.data && typeof act.data === 'object' && !Array.isArray(act.data) ? act.data : null;
         const follow = fol?.data && typeof fol.data === 'object' && !Array.isArray(fol.data) ? fol.data : null;
@@ -16094,7 +16110,7 @@
         const badges = bdg?.data && typeof bdg.data === 'object' && !Array.isArray(bdg.data) ? bdg.data : null;
         const record = rec?.data && typeof rec.data === 'object' && !Array.isArray(rec.data) ? rec.data : null;
         const filings = Array.isArray(fil?.data) ? fil.data.filter(f => f && /^\d{4}-\d{2}-\d{2}$/.test(f.period) && Array.isArray(f.snapshot?.holdings)) : [];
-        if (data?.[0]) next = { name, data: data[0], status: 'ready', range, showcase: sc, badge, follow, activity, badges, record, asVisitor, filings, tab, filing: null, trades: trd?.data && Array.isArray(trd.data.trades) ? trd.data : null, tradeFilter: 'all', tradeAll: false, cred: crd?.data && typeof crd.data === 'object' && !Array.isArray(crd.data) ? crd.data : null };
+        if (data?.[0]) next = { name, data: data[0], status: 'ready', range, showcase: sc, badge, follow, activity, badges, record, asVisitor, filings, tab, filing: null, trades: trd?.data && Array.isArray(trd.data.trades) ? trd.data : null, tradeFilter: 'all', tradeAll: false, cred: crd?.data && typeof crd.data === 'object' && !Array.isArray(crd.data) ? crd.data : null, monthly: Array.isArray(mon?.data) ? mon.data.filter(m => m && /^\d{4}-\d{2}-\d{2}$/.test(m.period)) : [] };
       } catch { next = { name, data: null, status: 'error', range, asVisitor }; }
       if (memberView.name !== name) return; // they moved on to another profile
       memberView = next;
@@ -16201,6 +16217,7 @@
       ${sc ? memberKpisHtml(sc, rep) : ''}
       ${sc ? memberTabsHtml(sc, rep) : ''}
       ${body}
+      ${!sc || memberView.tab === 'holdings' ? memberMonthlyHtml(memberView.monthly, ownerView) : ''}
       ${joinCard}`;
       if (sc && memberView.tab === 'performance') drawMemberChart();
       if (sc && memberView.tab === 'holdings') drawMemberMap(rep);
@@ -20111,8 +20128,8 @@
       const i = SIZE_STEPS.findIndex(x => v < x);
       return i === 0 ? `Under ${sizeK(SIZE_STEPS[0])}` : i < 0 ? `${sizeK(SIZE_STEPS[SIZE_STEPS.length - 1])}+` : `${sizeK(SIZE_STEPS[i - 1])}–${sizeK(SIZE_STEPS[i])}`;
     }
-    function buildShowcase({ perf = true, holdings = 'top', values = false, activity = false, delay = 0, size = false, window: win = 'start' } = {}) {
-      const qEnd = Number(delay) === 90 ? showcaseReportDate() : null;
+    function buildShowcase({ perf = true, holdings = 'top', values = false, activity = false, delay = 0, size = false, window: win = 'start', asOf = null } = {}) {
+      const qEnd = asOf || (Number(delay) === 90 ? showcaseReportDate() : null);
       const pData = computePortfolio(qEnd, 'all');
       const p = state.portfolios[state.activePortfolioId];
       // Quarterly: value each position at its quarter-end close, so weights are as of that day.
@@ -20124,7 +20141,7 @@
         const tot = open.reduce((s, h) => s + h.marketValue, 0);
         open.forEach(h => { h.weight = tot > 0 ? h.marketValue / tot * 100 : 0; });
       }
-      const snap = { v: 1, asOf: qEnd || TODAY_STR, ...(qEnd ? { quarter: quarterLabel(qEnd) } : {}), pid: state.activePortfolioId, portfolio: String(p?.name || DEFAULT_NAME).slice(0, 80), positions: open.length };
+      const snap = { v: 1, asOf: qEnd || TODAY_STR, ...(qEnd && !asOf ? { quarter: quarterLabel(qEnd) } : {}), pid: state.activePortfolioId, portfolio: String(p?.name || DEFAULT_NAME).slice(0, 80), positions: open.length };
       if (perf) {
         snap.total = r2((pData.totalReturnPct || 0) * 100);
         const pts = (state.accountView === 'all' ? (getRealPerformance()?.pts || []) : []).filter(d => !qEnd || d.date.toISOString().slice(0, 10) <= qEnd);
@@ -20157,6 +20174,69 @@
       if (values) { snap.value = Math.round(open.reduce((t, h) => t + h.marketValue, 0)); snap.gain = Math.round(open.reduce((t, h) => t + h.unrealizedPnL, 0)); }
       if (activity) { const hide = window.folioBroker?.hidden || new Set(); snap.trades = recentTrades(win).filter(x => !hide.has(String(x.t).toUpperCase()) && (!qEnd || x.d <= qEnd)); }
       return snap;
+    }
+
+    // ---- Monthly reports: an opt-in report of your holdings at each month end, public 14 days later, +10 Cred if
+    // filed within 45 days. Separate from the live/delayed/quarterly profile. Server: 20270204000000_cred_easier.sql.
+    async function loadMonthly(force = false) {
+      const uid = accountPlan.user?.id || null;
+      if (!uid || !supabaseClient || monthly.missing) return null;
+      if (!force && monthly.uid === uid && monthly.status !== 'idle') return monthly.data;
+      Object.assign(monthly, { uid, status: 'loading' });
+      const { data, error } = await supabaseClient.rpc('my_monthly_reports');
+      if (monthly.uid !== uid) return null;
+      if (error) { if (/my_monthly_reports|function|schema cache/i.test(error.message || '')) monthly.missing = true; monthly.status = 'error'; return null; }
+      Object.assign(monthly, { status: 'ready', data });
+      return data;
+    }
+    async function setMonthly(on) {
+      const { data, error } = await supabaseClient.rpc('set_monthly_reports', { on_off: on });
+      if (error) throw error;
+      monthly.data = data;
+      if (on) { monthly.triedAt = 0; maybeFileMonthly().catch(() => {}); }
+    }
+    // Files the newest month end that's still open and not filed yet, from the portfolio shown on the profile.
+    async function maybeFileMonthly() {
+      const d = monthly.data, r = showcase.row;
+      if (!d?.enabled || monthly.filing || !r?.enabled || r.holdings === 'none' || !accountPlan.user) return;
+      if ((r.snapshot?.pid && r.snapshot.pid !== state.activePortfolioId) || state.accountView !== 'all' || window.isExamplePortfolio()) return;
+      if (Date.now() - monthly.triedAt < 60_000) return;
+      const filed = new Set((d.filed || []).map(f => f.period));
+      const period = (d.open || []).find(p => !filed.has(p));
+      if (!period) return;
+      monthly.triedAt = Date.now();
+      const set = showcaseSettings(r);
+      const snap = buildShowcase({ ...set, perf: false, values: false, activity: false, asOf: period });
+      // Weights use month-end closes; wait until price history for every holding has loaded.
+      if (!snap.holdings?.length || snap.holdings.some(h => cachedCloseOn(h.t, period) == null)) return;
+      snap.month = reportMonth(period);
+      monthly.filing = true;
+      try {
+        const { data, error } = await supabaseClient.rpc('file_monthly_report', { p_snapshot: snap });
+        if (error) { console.warn('Monthly report not filed:', error.message); return; }
+        monthly.data = data;
+        const f = (data.filed || []).find(x => x.period === period);
+        window.showToast(`Your ${reportMonth(period)} report is filed${f?.on_time ? ': +10 Cred' : ''}. Visitors see it from ${fmtShortDate(`${f?.public_at || period}T12:00:00`)}.`, 'success');
+        refreshCred(true);
+        renderProfileVisibility();
+        if (memberView.name === accountPlan.username) memberView.status = 'stale';
+      } finally { monthly.filing = false; }
+    }
+    // Member page: the latest monthly reports.
+    function memberMonthlyHtml(list, ownerView) {
+      if (!Array.isArray(list) || !list.length) return '';
+      const today = TODAY_STR;
+      const row = (m) => {
+        const hs = Array.isArray(m.snapshot?.holdings) ? m.snapshot.holdings : [];
+        const pending = m.public_at > today;
+        return `<li class="py-3 flex flex-wrap items-start justify-between gap-3">
+          <div class="min-w-0"><div class="font-semibold text-slate-900 dark:text-white">${escapeHtml(reportMonth(m.period))}${pending ? ` <span class="ml-1 px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[9px] font-bold uppercase tracking-wider align-middle">Public ${escapeHtml(fmtShortDate(`${m.public_at}T12:00:00`))}</span>` : ''}</div>
+            <div class="fx-muted mt-0.5">Holdings on ${escapeHtml(fmtShortDate(`${m.period}T12:00:00`))} · filed ${escapeHtml(fmtShortDate(m.filed_at))}${m.amended_at ? ' · corrected' : ''}</div></div>
+          <div class="flex flex-wrap gap-1.5 justify-end">${hs.slice(0, 6).map(h => `<span class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 font-mono text-[11px] text-slate-700 dark:text-slate-200">${escapeHtml(h.t)} <span class="fx-muted">${Number(h.w).toFixed(1)}%</span></span>`).join('')}${hs.length > 6 ? `<span class="fx-muted text-[11px] self-center">+${hs.length - 6} more</span>` : ''}</div></li>`;
+      };
+      return `<div class="fx-card p-5 text-xs mt-4"><h2 class="text-sm font-semibold text-slate-900 dark:text-white">Monthly reports</h2>
+        <p class="fx-muted mt-0.5">Holdings at each month end, made public two weeks later.${ownerView ? ' Only you can see reports that aren’t public yet.' : ''}</p>
+        <ul class="mt-2 divide-y divide-slate-100 dark:divide-slate-800">${list.slice(0, 6).map(row).join('')}</ul></div>`;
     }
 
     // ---- The owner's published showcase (one per account) ----
@@ -20255,7 +20335,7 @@
         if (!error && data) { showcase.row = data; showcase.lastSent = text; if ((data.delay_days ?? 0) > 0) loadShowcaseDelay().catch(() => {}); }
       } finally { showcase.sending = false; showcase.lastAt = Date.now(); }
     }
-    setInterval(() => { maybePublishShowcase().catch(() => {}); }, 30_000);
+    setInterval(() => { maybePublishShowcase().catch(() => {}); loadMonthly().then(() => maybeFileMonthly()).catch(() => {}); }, 30_000);
     window.folioShowcase = { republish: () => { showcase.lastAt = 0; showcase.lastSent = ''; maybePublishShowcase().catch(() => {}); }, userChanged: () => { loadShowcase().then(() => { if (!document.getElementById('share-modal').classList.contains('hidden')) renderShareModal(); }).catch(() => {}); } };
 
     // ---- Card model shared by the preview, the image and the profile page ----
