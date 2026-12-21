@@ -15739,7 +15739,16 @@
     function memberKpisHtml(sc, rep) {
       const tone = (v) => v >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400';
       const cells = [];
-      const cell = (label, value, sub = '', cls = 'text-slate-900 dark:text-white') => cells.push(`<div class="px-4 py-3 min-w-0"><div class="text-[11px] fx-muted truncate">${label}</div><div class="mt-1 text-lg sm:text-xl font-bold font-mono tracking-tight whitespace-nowrap ${cls}">${value}</div>${sub ? `<div class="text-[11px] fx-muted font-mono truncate">${sub}</div>` : ''}</div>`);
+      const cell = (label, value, sub = '', cls = 'text-slate-900 dark:text-white', tip = '') => cells.push(`<div class="px-4 py-3 min-w-0"${tip ? ` title="${tip}"` : ''}><div class="text-[11px] fx-muted truncate">${label}</div><div class="mt-1 text-lg sm:text-xl font-bold font-mono tracking-tight whitespace-nowrap ${cls}">${value}</div>${sub ? `<div class="mt-0.5 text-[11px] fx-muted leading-snug">${sub}</div>` : ''}</div>`);
+      // Two short lines that fit a narrow tile: "+8.4 pts vs SPY" / "SPY −4.2%" (full name in the tooltip).
+      const benchFull = sc.bench || 'Index';
+      const benchShort = escapeHtml((benchFull.match(/\(([^)]+)\)/) || [])[1] || benchFull);
+      const vsSub = (p, b) => {
+        if (b == null) return '';
+        const d = p - b;
+        return `<span class="block whitespace-nowrap font-semibold ${d >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}"><span class="font-mono">${d >= 0 ? '+' : '−'}${Math.abs(d).toFixed(1)}</span> pts vs ${benchShort}</span><span class="block whitespace-nowrap">${benchShort} <span class="font-mono">${escapeHtml(signPct(b))}</span></span>`;
+      };
+      const vsTip = (p, b) => b == null ? '' : escapeHtml(`${benchFull} returned ${signPct(b)} over the same period; ${p - b >= 0 ? 'ahead' : 'behind'} by ${Math.abs(p - b).toFixed(1)} percentage points.`);
       const snap = rep.snap;
       if (Number.isFinite(Number(snap.value))) cell('Portfolio value', escapeHtml(fmtUSD(Number(snap.value))));
       else if (typeof snap.size === 'string' && snap.size) cell('Portfolio size', escapeHtml(snap.size));
@@ -15747,10 +15756,10 @@
       if (sc.show?.performance !== false) {
         const q = sc.delay_days === 90 ? memberQuarterReturn(sc) : null;
         const r3m = sc.returns?.['3M'];
-        if (q) cell(`${escapeHtml(quarterLabel(sc.asOf))} return`, escapeHtml(signPct(q.p)), q.b == null ? '' : `${escapeHtml(sc.bench || 'Index')} ${escapeHtml(signPct(q.b))}`, tone(q.p));
-        else if (r3m) cell('3-month return', escapeHtml(signPct(r3m.p)), r3m.b == null ? '' : `${escapeHtml(sc.bench || 'Index')} ${escapeHtml(signPct(r3m.b))}`, tone(r3m.p));
+        if (q) cell(`${escapeHtml(quarterLabel(sc.asOf))} return`, escapeHtml(signPct(q.p)), vsSub(q.p, q.b), tone(q.p), vsTip(q.p, q.b));
+        else if (r3m) cell('3-month return', escapeHtml(signPct(r3m.p)), vsSub(r3m.p, r3m.b), tone(r3m.p), vsTip(r3m.p, r3m.b));
         const y1 = sc.returns?.['1Y'] || sc.returns?.YTD;
-        if (y1) cell(sc.returns?.['1Y'] ? '1-year return' : 'Return this year', escapeHtml(signPct(y1.p)), y1.b == null ? '' : `${y1.p - y1.b >= 0 ? '+' : '−'}${Math.abs(y1.p - y1.b).toFixed(1)} pts vs ${escapeHtml(sc.bench || 'index')}`, tone(y1.p));
+        if (y1) cell(sc.returns?.['1Y'] ? '1-year return' : 'Return this year', escapeHtml(signPct(y1.p)), vsSub(y1.p, y1.b), tone(y1.p), vsTip(y1.p, y1.b));
         const y3 = sc.returns?.['3Y'];
         if (y3) cell('3-year return', `${escapeHtml(signPct(y3.p))}<span class="text-xs font-normal fx-muted">/yr</span>`, '', tone(y3.p));
       }
