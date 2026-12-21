@@ -357,10 +357,34 @@
     .fx-seg button:disabled { opacity:.35; cursor:not-allowed; }
     .fx-seg button[aria-pressed="true"] { background:#fff; color:#17663f; font-weight:600; box-shadow:0 1px 2px rgba(0,0,0,.12); }
     .dark .fx-seg button[aria-pressed="true"] { background:#334155; color:#34d399; }
-    .fx-switch { appearance:none; -webkit-appearance:none; flex:none; width:2.1rem; height:1.2rem; border-radius:9999px; background:#cbd5e1; position:relative; cursor:pointer; transition:background .15s; }
-    .fx-switch::after { content:""; position:absolute; top:2px; left:2px; width:calc(1.2rem - 4px); height:calc(1.2rem - 4px); border-radius:9999px; background:#fff; box-shadow:0 1px 2px rgba(0,0,0,.2); transition:transform .15s; }
+    /* A sliding thumb (added by fxSegThumbs) moves between options instead of the highlight jumping. */
+    .fx-seg { position:relative; }
+    .fx-seg > button { position:relative; z-index:1; transition:color .25s ease; }
+    .fx-seg-thumb { position:absolute; top:0; left:0; z-index:0; border-radius:.55rem; background:#fff; box-shadow:0 1px 3px rgba(15,23,42,.16), 0 0 0 .5px rgba(15,23,42,.05);
+      pointer-events:none; will-change:transform,width; }
+    .fx-seg-thumb.fx-moving { transition:transform .38s cubic-bezier(.34,1.3,.5,1), width .38s cubic-bezier(.34,1.3,.5,1), height .38s ease, opacity .2s; }
+    .dark .fx-seg-thumb { background:#334155; box-shadow:0 1px 3px rgba(0,0,0,.4); }
+    .fx-seg.has-thumb > button[aria-pressed="true"] { background:transparent; box-shadow:none; }
+    .fx-seg-lg { padding:3px; border-radius:.85rem; font-size:12px; }
+    .fx-seg-lg > button { display:inline-flex; align-items:center; gap:.4rem; padding:.4rem .8rem; border-radius:.65rem; font-weight:600; }
+    .fx-seg-lg .fx-seg-thumb { border-radius:.65rem; }
+    .fx-seg > button[aria-pressed="true"][data-tone="public"] { color:#047857; }
+    .dark .fx-seg > button[aria-pressed="true"][data-tone="public"] { color:#6ee7b7; }
+    .fx-seg > button:not([aria-pressed="true"]):not(:disabled):hover { color:#0f172a; }
+    .dark .fx-seg > button:not([aria-pressed="true"]):not(:disabled):hover { color:#fff; }
+    .fx-seg > button:disabled[aria-pressed="true"] { opacity:1; cursor:progress; }
+    @media (prefers-reduced-motion: reduce) { .fx-seg-thumb.fx-moving, .fx-switch::after { transition:none; } }
+    /* Switches slide like a physical toggle: the knob travels with a little spring and stretches while pressed. */
+    .fx-switch { appearance:none; -webkit-appearance:none; flex:none; width:2.3rem; height:1.3rem; border-radius:9999px; background:#cbd5e1; position:relative; cursor:pointer;
+      box-shadow:inset 0 1px 2px rgba(15,23,42,.18); transition:background-color .25s ease; }
+    .fx-switch::after { content:""; position:absolute; top:2px; left:2px; width:calc(1.3rem - 4px); height:calc(1.3rem - 4px); border-radius:9999px;
+      background:linear-gradient(#fff,#f1f5f9); box-shadow:0 1px 3px rgba(15,23,42,.3), 0 0 0 .5px rgba(15,23,42,.06);
+      transition:left .32s cubic-bezier(.34,1.45,.55,1), width .18s ease; }
+    .fx-switch:active:not(:disabled)::after { width:calc(1.3rem + 2px); }
     .fx-switch:checked { background:#059669; }
-    .fx-switch:checked::after { transform:translateX(.9rem); }
+    .fx-switch:checked::after { left:calc(100% - 1.3rem + 2px); }
+    .fx-switch:checked:active:not(:disabled)::after { left:calc(100% - 1.3rem - 4px); }
+    .fx-switch:disabled { opacity:.5; cursor:not-allowed; }
     .fx-switch:focus-visible { outline:2px solid #10b981; outline-offset:2px; }
     .dark .fx-switch { background:#334155; }
     .dark .fx-switch:checked { background:#10b981; }
@@ -601,7 +625,7 @@
             <p id="share-privacy-note" class="fx-muted leading-relaxed"></p>
             <label class="flex items-center justify-between gap-3 pt-3 border-t border-slate-100 dark:border-slate-800"><span><span class="block text-slate-700 dark:text-slate-200">Delay updates</span><span class="block fx-muted mt-0.5">Like members of Congress, who have up to 45 days to report a trade.</span></span>
               <select id="share-opt-delay" class="px-2 py-1 rounded-lg bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white">
-                <option value="0">No delay</option><option value="1">1 day</option><option value="7">1 week</option><option value="30">30 days</option><option value="45">45 days</option>
+                <option value="0">No delay</option><option value="1">1 day</option><option value="7">1 week</option><option value="30">30 days</option><option value="45">45 days</option><option value="90">Quarterly (like a 13F)</option>
               </select></label>
             <p id="share-delay-note" class="fx-muted leading-relaxed"></p>
             <label id="share-activity-row" class="flex items-center justify-between gap-3 cursor-pointer pt-3 border-t border-slate-100 dark:border-slate-800"><span><span class="block text-slate-700 dark:text-slate-200">Post my trades to followers</span><span class="block fx-muted mt-0.5">Each buy and sell you record appears in your followers' feeds, after your delay. Price moves are never posted.</span></span><input id="share-opt-activity" type="checkbox" class="fx-switch" /></label>
@@ -3140,6 +3164,7 @@
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
         <div class="lg:col-span-2 space-y-4">
         <div id="profile-identity-card" class="fx-card p-5 text-xs"></div>
+        <div id="profile-visibility-card" class="fx-card p-5 text-xs hidden"></div>
         <div id="profile-badges-card" class="fx-card p-5 text-xs hidden"></div>
         <div id="profile-broker-card" class="fx-card p-5 text-xs hidden"></div>
         <div id="profile-following-card" class="fx-card p-5 text-xs hidden"></div>
@@ -14796,14 +14821,155 @@
     });
     window.folioBroker = { load: loadBroker, get hidden() { return broker.hidden; } };
 
+
+
+    // Segmented controls get a thumb that slides to the chosen option, including across redraws: the last
+    // position is remembered per control (data-seg-key or aria-label) and the new thumb starts there.
+    (function fxSegThumbs() {
+      const last = new Map(), seen = new WeakSet();
+      const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(entries => entries.forEach(e => place(e.target, false))) : null;
+      function place(seg, animate = true) {
+        let thumb = seg.querySelector(':scope > .fx-seg-thumb');
+        const on = seg.querySelector(':scope > button[aria-pressed="true"]');
+        if (!thumb) {
+          thumb = document.createElement('span'); thumb.className = 'fx-seg-thumb'; thumb.setAttribute('aria-hidden', 'true');
+          seg.prepend(thumb); seg.classList.add('has-thumb');
+        }
+        if (!seen.has(seg)) { seen.add(seg); ro?.observe(seg); }
+        if (!on || !on.offsetWidth) { thumb.style.opacity = '0'; return; }
+        const pos = { x: on.offsetLeft, y: on.offsetTop, w: on.offsetWidth, h: on.offsetHeight };
+        const key = seg.dataset.segKey || seg.getAttribute('aria-label') || '';
+        const prev = thumb._move || (key && last.get(key));
+        // Where the thumb is right now. A redraw mid-slide replaces the element, so estimate how far the
+        // old one got and carry on from there instead of jumping.
+        let from = null, left = DUR;
+        if (prev) {
+          const k = Math.min(1, (performance.now() - prev.t0) / prev.dur);
+          from = k >= 1 ? prev.to : lerp(prev.from, prev.to, ease(k));
+          if (k < 1 && same(prev.to, pos)) left = Math.max(120, prev.dur * (1 - k));
+        }
+        const set = (p) => { thumb.style.transform = `translate(${p.x}px, ${p.y}px)`; thumb.style.width = `${p.w}px`; thumb.style.height = `${p.h}px`; thumb.style.opacity = '1'; };
+        if (animate && from && !same(from, pos)) {
+          thumb.classList.remove('fx-moving'); set(from);
+          thumb.getBoundingClientRect(); // commit the start position before moving
+          thumb.style.transitionDuration = `${Math.round(left)}ms`;
+          thumb.classList.add('fx-moving'); set(pos);
+          thumb._move = { from, to: pos, t0: performance.now(), dur: left };
+        } else {
+          if (!thumb._move || !same(thumb._move.to, pos) || thumb.style.opacity !== '1') { thumb.classList.remove('fx-moving'); set(pos); }
+          thumb._move = thumb._move && same(thumb._move.to, pos) ? thumb._move : { from: pos, to: pos, t0: 0, dur: 1 };
+        }
+        if (key) last.set(key, thumb._move);
+      }
+      const DUR = 380;
+      const same = (a, b) => a && b && Math.abs(a.x - b.x) < .5 && Math.abs(a.y - b.y) < .5 && Math.abs(a.w - b.w) < .5 && Math.abs(a.h - b.h) < .5;
+      const lerp = (a, b, k) => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, w: a.w + (b.w - a.w) * k, h: a.h + (b.h - a.h) * k });
+      const ease = (k) => 1 - Math.pow(1 - k, 3); // close enough to the CSS curve to pick up where it left off
+      let queued = false;
+      const all = () => { queued = false; document.querySelectorAll('.fx-seg').forEach(seg => place(seg)); };
+      const queue = () => { if (!queued) { queued = true; requestAnimationFrame(all); } };
+      new MutationObserver(muts => { if (muts.some(m => m.type === 'childList' ? [...m.addedNodes].some(n => n.nodeType === 1 && !n.classList?.contains('fx-seg-thumb')) : true)) queue(); })
+        .observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-pressed'] });
+      window.addEventListener('resize', queue);
+      queue();
+    })();
+
+    // ---- What visitors see: everything a public profile shows, item by item, with its controls ----
+    const visUI = { busy: false, msg: '', tone: '', loading: false };
+    const VIS_DELAYS = [[0, 'Live'], [1, '1 day'], [7, '1 week'], [30, '30 days'], [45, '45 days'], [90, 'Quarterly']];
+    const visCheck = '<svg class="w-3.5 h-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>';
+    const visCross = '<svg class="w-3.5 h-3.5 shrink-0 text-slate-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>';
+    function renderProfileVisibility() {
+      const el = document.getElementById('profile-visibility-card'); if (!el) return;
+      const a = accountPlan;
+      const show = Boolean(a.user && a.hasProfile && a.username && supabaseClient);
+      el.classList.toggle('hidden', !show);
+      if (!show) return;
+      if (showcase.uid !== a.user.id && !visUI.loading) { visUI.loading = true; loadShowcase().finally(() => { visUI.loading = false; renderProfileVisibility(); }); }
+      const row = showcase.row, on = Boolean(row?.enabled), set = showcaseSettings(row);
+      const key = JSON.stringify([a.user.id, a.isPublic, a.username, showcase.uid, showcase.unavailable, on, set, row?.snapshot?.asOf, visUI.busy, visUI.msg, Boolean(showcase.noDelay), Boolean(showcase.noActivity), window.isExamplePortfolio()]);
+      if (el.dataset.key === key && el.contains(document.activeElement)) return;
+      el.dataset.key = key;
+      if (showcase.uid !== a.user.id) { el.innerHTML = '<p class="py-4 text-center fx-muted">Loading what visitors see…</p>'; return; }
+      if (showcase.unavailable) { el.innerHTML = '<h2 class="text-sm font-semibold text-slate-900 dark:text-white">What visitors see</h2><p class="fx-muted mt-1">Portfolio sharing isn’t set up on the server yet.</p>'; return; }
+      const dis = visUI.busy ? 'disabled' : '';
+      const item = (ok, label, note = '') => `<li class="flex items-start gap-2">${ok ? visCheck : visCross}<span><span class="${ok ? 'text-slate-800 dark:text-slate-100' : 'fx-muted line-through decoration-slate-300 dark:decoration-slate-600'}">${label}</span>${note ? `<span class="block fx-muted">${note}</span>` : ''}</span></li>`;
+      const switchRow = (id, label, note, checked, extra = '') => `<label class="flex items-start justify-between gap-4 py-3 cursor-pointer ${extra}"><span><span class="block font-medium text-slate-800 dark:text-slate-100">${label}</span><span class="block fx-muted mt-0.5">${note}</span></span><input type="checkbox" class="fx-switch mt-0.5" data-vis="${id}" ${checked ? 'checked' : ''} ${dis} /></label>`;
+      const seg = (id, label, opts, val) => `<div class="fx-seg" role="group" aria-label="${escapeHtml(label)}" data-seg-key="vis-${id}">${opts.map(([v, t]) => `<button type="button" data-vis-seg="${id}" data-v="${v}" aria-pressed="${String(v) === String(val)}" ${dis}>${t}</button>`).join('')}</div>`;
+      const pid = row?.snapshot?.portfolio || state.portfolios[state.activePortfolioId]?.name || DEFAULT_NAME;
+      const asOf = row?.snapshot?.asOf;
+      const quarterly = set.delay === 90;
+      const timing = !on ? '' : quarterly ? `as of ${fmtShortDate(`${showcaseReportDate()}T12:00:00`)} (${quarterLabel(showcaseReportDate())})` : set.delay ? `${DELAY_WORDS[set.delay]} behind` : 'live';
+      const portfolioRows = on ? `
+          ${switchRow('perf', 'Performance chart and returns', 'Your return over time next to the S&P 500. Also how you’re ranked in the Arena.', set.perf)}
+          <div class="flex flex-wrap items-center justify-between gap-3 py-3"><span><span class="block font-medium text-slate-800 dark:text-slate-100">Holdings</span><span class="block fx-muted mt-0.5">Tickers with their weight and return.</span></span>${seg('holdings', 'Holdings shown', [['none', 'Hidden'], ['top', 'Top 5'], ['all', 'All']], set.holdings)}</div>
+          ${switchRow('values', 'Dollar amounts', set.values ? 'Your balance, gain and each position’s value are shown.' : 'Off: only percentages. Your balance stays private.', set.values)}
+          ${showcase.noDelay ? '' : `<div class="py-3 space-y-2"><div class="flex flex-wrap items-center justify-between gap-3"><span><span class="block font-medium text-slate-800 dark:text-slate-100">When it updates</span><span class="block fx-muted mt-0.5">Quarterly works like a hedge fund’s 13F.</span></span>${seg('delay', 'When your profile updates', VIS_DELAYS, set.delay)}</div><p class="fx-muted leading-relaxed">${delayNoteHtml(set.delay, row, showcase.delayInfo).replace(/ The image you download is always current\.$/, '')}</p></div>`}
+          ${showcase.noActivity ? '' : switchRow('activity', 'Post my trades to followers', quarterly ? 'With quarterly updates, only trades up to the quarter end are posted.' : 'Each buy and sell appears in followers’ feeds, after your delay.', set.activity)}` : '';
+      el.innerHTML = `<div class="space-y-4">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div><h2 class="text-sm font-semibold text-slate-900 dark:text-white">What visitors see</h2>
+            <p class="fx-muted mt-0.5 max-w-xl">${a.isPublic ? 'Exactly what anyone opening your profile sees. Changes apply right away.' : 'Your profile is private, so nobody sees any of this yet. Set it up now; it shows once you switch to Public.'}</p></div>
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${a.isPublic ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300'}">${a.isPublic ? 'Public' : 'Private'}</span>
+        </div>
+        <div class="grid sm:grid-cols-2 gap-4">
+          <div class="p-3 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200/80 dark:border-slate-800">
+            <div class="text-[11px] font-semibold uppercase tracking-wider fx-muted mb-2">Always shown</div>
+            <ul class="space-y-1.5">${item(true, 'Display name and @username')}${item(true, 'Bio and join date')}${item(true, 'Follower and following counts')}${item(true, 'Badges you’ve earned')}${item(true, 'Verified mark', 'Only if a linked brokerage matches your holdings')}</ul>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200/80 dark:border-slate-800">
+            <div class="text-[11px] font-semibold uppercase tracking-wider fx-muted mb-2">Your portfolio${on ? `: ${escapeHtml(pid)}, ${escapeHtml(timing)}` : ''}</div>
+            <ul class="space-y-1.5">${item(on && set.perf, 'Performance and Arena rank')}${item(on && set.holdings !== 'none', set.holdings === 'all' ? 'All holdings' : 'Top 5 holdings', on && set.holdings !== 'none' ? 'Weights and returns' : '')}${item(on && set.values, 'Dollar amounts')}${item(on && set.activity && !showcase.noActivity, 'Trades posted to followers')}</ul>
+            <p class="fx-muted mt-2">Never shown: share counts, cost basis, account names, cash, notes, other portfolios, and holdings you hide.</p>
+          </div>
+        </div>
+        <div class="divide-y divide-slate-100 dark:divide-slate-800 border-t border-slate-100 dark:border-slate-800">
+          ${switchRow('on', 'Show my portfolio on my profile', on ? `Showing ${escapeHtml(pid)}${asOf && quarterly ? ` as of ${escapeHtml(fmtShortDate(`${asOf}T12:00:00`))}` : ''}.` : window.isExamplePortfolio() ? 'Open one of your own portfolios to share it. Example portfolios can’t be shown.' : `Off: visitors see only your name, bio and badges. Turning it on shares ${escapeHtml(pid)}.`, on, window.isExamplePortfolio() && !on ? 'opacity-60 pointer-events-none' : '')}
+          ${portfolioRows}
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <span role="status" class="${visUI.tone === 'error' ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}">${escapeHtml(visUI.msg)}</span>
+          <button type="button" data-prof-act="preview" class="fx-chip">Preview as a visitor</button>
+        </div>
+      </div>`;
+    }
+    async function changeVisibility(patch) {
+      if (visUI.busy) return;
+      const cur = { enabled: Boolean(showcase.row?.enabled), ...showcaseSettings(showcase.row) };
+      const next = { ...cur, ...patch };
+      if (next.enabled && window.isExamplePortfolio()) { visUI.msg = 'Open one of your own portfolios to share it.'; visUI.tone = 'error'; return renderProfileVisibility(); }
+      visUI.busy = true; visUI.msg = ''; renderProfileVisibility();
+      try {
+        await saveShowcase(next);
+        visUI.msg = !next.enabled ? 'Your portfolio is no longer on your profile.' : accountPlan.isPublic ? 'Saved. Visitors see this now.' : 'Saved. It shows once your profile is public.';
+        visUI.tone = 'ok';
+        if (memberView.name === accountPlan.username) memberView.status = 'stale';
+      } catch (err) { visUI.msg = `Couldn't save: ${err.message || err}`; visUI.tone = 'error'; }
+      visUI.busy = false; renderProfileVisibility();
+    }
+    document.getElementById('profile-visibility-card')?.addEventListener('change', (e) => {
+      const k = e.target.dataset?.vis; if (!k) return;
+      const v = e.target.checked;
+      changeVisibility(k === 'on' ? { enabled: v } : k === 'perf' ? { perf: v } : k === 'values' ? { values: v } : k === 'activity' ? { activity: v } : {});
+    });
+    document.getElementById('profile-visibility-card')?.addEventListener('click', (e) => {
+      if (e.target.closest('[data-prof-act="preview"]')) return profileAction('preview');
+      const b = e.target.closest('[data-vis-seg]'); if (!b || b.disabled || b.getAttribute('aria-pressed') === 'true') return;
+      // Slide the thumb now; the save follows.
+      b.parentElement.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+      const k = b.dataset.visSeg, v = b.dataset.v;
+      setTimeout(() => changeVisibility(k === 'holdings' ? { holdings: v } : { delay: Number(v) }), 220);
+    });
+
     function renderProfileIdentity() {
       renderProfileBadges();
+      renderProfileVisibility();
       renderProfileBroker();
       const el = document.getElementById('profile-identity-card');
       const a = accountPlan;
       document.getElementById('prof-local-name-row').classList.toggle('hidden', Boolean(a.user));
       // Redraw only when something it shows changes, so typing is never interrupted by background updates.
-      const key = JSON.stringify([a.user?.id, a.status, a.hasProfile, a.username, a.usernameCredits, a.displayName, a.bio, a.isPublic, a.nameChangedAt, profEdit.usernameOpen, profEdit.busy, profEdit.msg]);
+      const key = JSON.stringify([a.user?.id, a.status, a.hasProfile, a.username, a.usernameCredits, a.displayName, a.bio, a.isPublic, a.nameChangedAt, profEdit.usernameOpen, profEdit.busy, profEdit.msg, profEdit.pendingPublic]);
       if (el.dataset.key === key) return;
       el.dataset.key = key;
       if (!a.user) {
@@ -14816,6 +14982,7 @@
       if (!a.hasProfile) { el.innerHTML = '<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Your profile</h2><p class="fx-muted mt-1">Profiles are being set up. Check back soon.</p>'; return; }
 
       const locked = nameLocked();
+      const shownPublic = profEdit.pendingPublic ?? a.isPublic; // while saving, show where the switch is going
       const needsName = !a.username;
       const editing = needsName || profEdit.usernameOpen;
       const saveLabel = needsName ? 'Save username' : a.usernameCredits > 0 ? 'Use paid change' : 'Pay $10 and change';
@@ -14830,9 +14997,9 @@
             </div>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <div role="group" aria-label="Who can see your profile" class="inline-flex p-0.5 rounded-xl bg-slate-100 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-xs font-semibold">
-              <button type="button" data-prof-act="vis-public" aria-pressed="${a.isPublic}" ${profEdit.busy ? 'disabled' : ''} class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-colors ${a.isPublic ? 'bg-white dark:bg-slate-700 text-emerald-700 dark:text-emerald-300 shadow-sm' : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white'}"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/></svg>Public</button>
-              <button type="button" data-prof-act="vis-private" aria-pressed="${!a.isPublic}" ${profEdit.busy ? 'disabled' : ''} class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-colors ${!a.isPublic ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white'}"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path stroke-linecap="round" d="M8 11V8a4 4 0 018 0v3"/></svg>Private</button>
+            <div role="group" aria-label="Who can see your profile" data-seg-key="profile-visibility" class="fx-seg fx-seg-lg">
+              <button type="button" data-prof-act="vis-public" data-tone="public" aria-pressed="${shownPublic}" ${profEdit.busy ? 'disabled' : ''}><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/></svg>Public</button>
+              <button type="button" data-prof-act="vis-private" aria-pressed="${!shownPublic}" ${profEdit.busy ? 'disabled' : ''}><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path stroke-linecap="round" d="M8 11V8a4 4 0 018 0v3"/></svg>Private</button>
             </div>
             ${a.username ? `<button type="button" data-prof-act="view" class="fx-chip">View profile</button><button type="button" data-prof-act="preview" class="fx-chip" title="See your profile exactly as other people see it">View as visitor</button><button type="button" data-prof-act="copy" class="fx-chip inline-flex items-center gap-1.5 !border-emerald-500/50 !text-emerald-700 dark:!text-emerald-300" title="Send your profile link to friends"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M8.7 10.7l6.6-3.4M8.7 13.3l6.6 3.4M18 8a3 3 0 100-6 3 3 0 000 6zM6 15a3 3 0 100-6 3 3 0 000 6zm12 7a3 3 0 100-6 3 3 0 000 6z"/></svg>Share profile</button>` : ''}
           </div>
@@ -14863,7 +15030,7 @@
           <div class="p-3 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200/80 dark:border-slate-800 self-start">
             <span class="block font-semibold text-slate-900 dark:text-white">${a.isPublic ? 'Your profile is public' : 'Your profile is private'}</span>
             <span class="block fx-muted mt-0.5">${a.isPublic
-              ? 'Anyone with the link sees your display name, username, bio and join date, and people can find and follow you. Your portfolio shows only if you choose to share it.'
+              ? 'Anyone with the link can see it, and people can find and follow you. What they see is listed under What visitors see, below.'
               : 'Only you can see it. People can\'t open your link, find you in search or the Arena, or start following you. Switch to Public above any time.'}</span>
           </div>
           <div class="sm:col-span-2">
@@ -14930,11 +15097,12 @@
       if (act === 'vis-public' || act === 'vis-private') {
         const isPublic = act === 'vis-public';
         if (isPublic === a.isPublic) return;
-        profEdit = { ...profEdit, busy: true, msg: '' }; renderProfileIdentity();
+        profEdit = { ...profEdit, busy: true, msg: '', pendingPublic: isPublic }; renderProfileIdentity();
         const { error } = await supabaseClient.from('profiles').update({ is_public: isPublic }).eq('id', a.user.id);
-        if (error) return done(error.message || "Couldn't change who can see your profile.", 'error');
-        profEdit = { ...profEdit, busy: false, msg: '' };
+        if (error) { profEdit.pendingPublic = undefined; return done(error.message || "Couldn't change who can see your profile.", 'error'); }
         await loadAccountPlan(a.user);
+        profEdit = { ...profEdit, busy: false, msg: '', pendingPublic: undefined };
+        renderProfileIdentity();
         if (memberView.name && memberView.name === a.username) memberView.status = 'stale';
         window.showToast?.(isPublic ? 'Your profile is public. Anyone with the link can see it.' : 'Your profile is private. Only you can see it now.');
         return;
@@ -15311,7 +15479,11 @@
       const delayDays = Number(sc?.delay_days) || 0;
       const asOf = sc?.updated_at ? new Date(sc.updated_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '';
       const ownNext = own && !asVisitor && showcase.delayInfo?.next_at ? ` Your next update goes public around ${escapeHtml(whenText(showcase.delayInfo.next_at))}.` : '';
-      const delayLine = delayDays ? `<p class="mt-4 inline-flex flex-wrap items-center gap-2 text-xs fx-muted"><span class="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold">Updates delayed ${DELAY_WORDS[delayDays] || `${delayDays} days`}</span><span>Showing the portfolio as of ${escapeHtml(asOf)}.${ownNext}</span></p>` : '';
+      const quarterly = delayDays === 90 && /^\d{4}-\d{2}-\d{2}$/.test(sc?.asOf || '');
+      const qNext = quarterly && own && !asVisitor ? (() => { const n = showcaseNextReport(); return ` ${quarterLabel(n.end)} goes public on ${escapeHtml(fmtShortDate(`${n.at}T12:00:00`))}.`; })() : '';
+      const delayLine = quarterly
+        ? `<p class="mt-4 inline-flex flex-wrap items-center gap-2 text-xs fx-muted"><span class="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold">Reported quarterly · ${escapeHtml(quarterLabel(sc.asOf))}</span><span>Holdings as of ${escapeHtml(fmtShortDate(`${sc.asOf}T12:00:00`))}, shared 45 days after the quarter ends, like a hedge fund's 13F.${qNext}</span></p>`
+        : delayDays ? `<p class="mt-4 inline-flex flex-wrap items-center gap-2 text-xs fx-muted"><span class="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold">Updates delayed ${DELAY_WORDS[delayDays] || `${delayDays} days`}</span><span>Showing the portfolio as of ${escapeHtml(asOf)}.${ownNext}</span></p>` : '';
       const btn = 'px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-emerald-500 hover:text-emerald-700 dark:hover:text-emerald-300 bg-white/80 dark:bg-slate-900/60';
       const actions = own && !asVisitor
         ? `<button type="button" data-page="profile" class="${btn}">Edit profile</button><button type="button" data-member-share class="${btn}">${sc ? 'Change what’s shown' : 'Show my performance'}</button>`
@@ -18374,13 +18546,50 @@
       return out.reverse().slice(0, 30);
     }
 
-    function buildShowcase({ perf = true, holdings = 'top', values = false, activity = false } = {}) {
-      const pData = computePortfolio(null, 'all');
+    // Quarterly sharing works like a hedge fund's 13F: the portfolio as of the newest quarter end that is
+    // at least 45 days old (the database checks the same date). On Dec 21 that's Sep 30.
+    function showcaseReportDate(today = TODAY_STR) {
+      const d = new Date(`${today}T00:00:00Z`); d.setUTCDate(d.getUTCDate() - 44);
+      const qStart = new Date(Date.UTC(d.getUTCFullYear(), Math.floor(d.getUTCMonth() / 3) * 3, 1));
+      return new Date(qStart - 864e5).toISOString().slice(0, 10);
+    }
+    // When the next quarter becomes reportable, for the owner's note.
+    function showcaseNextReport(today = TODAY_STR) {
+      const cur = showcaseReportDate(today), [y, m] = cur.split('-').map(Number);
+      const end = new Date(Date.UTC(y, m + 3, 0)); // next quarter's last day
+      return { end: end.toISOString().slice(0, 10), at: new Date(+end + 45 * 864e5).toISOString().slice(0, 10) };
+    }
+    const quarterLabel = (d) => { const [y, m] = String(d).split('-').map(Number); return `Q${Math.ceil(m / 3)} ${y}`; };
+    // A cached daily close on or before a date, from any history range already loaded; null when none is.
+    function cachedCloseOn(sym, date) {
+      let best = null;
+      Object.entries(state.historyCache || {}).forEach(([k, c]) => {
+        if (!k.startsWith(`${sym}:`) || !k.endsWith(':1d') || !Array.isArray(c?.data?.bars) || c.data.source === 'modeled') return;
+        if (c.data.bars[0]?.date > date) return;
+        const px = closeOnOrBefore(c.data.bars, date);
+        if (px > 0 && (!best || c.data.bars.length > best.n)) best = { px, n: c.data.bars.length };
+      });
+      return best?.px ?? null;
+    }
+    let quarterHistAsked = '';
+    function buildShowcase({ perf = true, holdings = 'top', values = false, activity = false, delay = 0 } = {}) {
+      const qEnd = Number(delay) === 90 ? showcaseReportDate() : null;
+      const pData = computePortfolio(qEnd, 'all');
       const p = state.portfolios[state.activePortfolioId];
-      const snap = { v: 1, asOf: TODAY_STR, pid: state.activePortfolioId, portfolio: String(p?.name || DEFAULT_NAME).slice(0, 80), positions: pData.selectedOpen.length };
+      // Quarterly: value each position at its quarter-end close, so weights are as of that day.
+      let open = pData.selectedOpen;
+      if (qEnd) {
+        const missing = open.map(h => h.ticker).filter(t => cachedCloseOn(t, qEnd) == null);
+        if (missing.length && quarterHistAsked !== missing.join()) { quarterHistAsked = missing.join(); MarketClient.fetchHistory(missing, '2y', '1d').catch(() => {}); }
+        open = open.map(h => { const px = cachedCloseOn(h.ticker, qEnd) ?? h.price, mv = h.shares * px; return { ...h, marketValue: mv, priceReturn: h.costBasis > 0 ? mv / h.costBasis - 1 : 0, unrealizedPnL: mv - h.costBasis }; });
+        const tot = open.reduce((s, h) => s + h.marketValue, 0);
+        open.forEach(h => { h.weight = tot > 0 ? h.marketValue / tot * 100 : 0; });
+      }
+      const snap = { v: 1, asOf: qEnd || TODAY_STR, ...(qEnd ? { quarter: quarterLabel(qEnd) } : {}), pid: state.activePortfolioId, portfolio: String(p?.name || DEFAULT_NAME).slice(0, 80), positions: open.length };
       if (perf) {
         snap.total = r2((pData.totalReturnPct || 0) * 100);
-        const pts = state.accountView === 'all' ? (getRealPerformance()?.pts || []) : [];
+        const pts = (state.accountView === 'all' ? (getRealPerformance()?.pts || []) : []).filter(d => !qEnd || d.date.toISOString().slice(0, 10) <= qEnd);
+        if (qEnd && pts.length > 1 && pts[0].portIdx > 0) snap.total = r2((pts[pts.length - 1].portIdx / pts[0].portIdx - 1) * 100);
         if (pts.length > 2 && pts[0].portIdx > 0) {
           const key = state.perfBenchmark || 'SPY';
           snap.bench = (BENCHMARK_PROFILES[key] || BENCHMARK_PROFILES.SPY).name;
@@ -18402,11 +18611,11 @@
       }
       if (holdings !== 'none') {
         const hide = window.folioBroker?.hidden || new Set();
-        const list = [...pData.selectedOpen].filter(h => !hide.has(String(h.ticker).toUpperCase())).sort((a, b) => b.weight - a.weight).slice(0, holdings === 'all' ? 50 : 5);
+        const list = [...open].filter(h => !hide.has(String(h.ticker).toUpperCase())).sort((a, b) => b.weight - a.weight).slice(0, holdings === 'all' ? 50 : 5);
         snap.holdings = list.map(h => ({ t: h.ticker, w: r1(h.weight), r: r1((h.priceReturn || 0) * 100), ...(h.sector ? { s: String(h.sector).slice(0, 40) } : {}), ...(values ? { v: Math.round(h.marketValue) } : {}) }));
       }
-      if (values) { snap.value = Math.round(pData.totalSelectedMV); snap.gain = Math.round(pData.totalUnrealizedPnL); }
-      if (activity) { const hide = window.folioBroker?.hidden || new Set(); snap.trades = recentTrades().filter(x => !hide.has(String(x.t).toUpperCase())); }
+      if (values) { snap.value = Math.round(open.reduce((t, h) => t + h.marketValue, 0)); snap.gain = Math.round(open.reduce((t, h) => t + h.unrealizedPnL, 0)); }
+      if (activity) { const hide = window.folioBroker?.hidden || new Set(); snap.trades = recentTrades().filter(x => !hide.has(String(x.t).toUpperCase()) && (!qEnd || x.d <= qEnd)); }
       return snap;
     }
 
@@ -18423,7 +18632,7 @@
       return true;
     };
     const showcaseSettings = (r) => ({ perf: r?.show_performance !== false, holdings: r?.holdings || 'top', values: r?.show_values === true, delay: r?.delay_days ?? 7, activity: r?.post_activity === true, detail: r?.activity_detail === 'range' ? 'range' : 'percent' });
-    const DELAY_WORDS = { 0: 'no delay', 1: '1 day', 7: '1 week', 30: '30 days', 45: '45 days' };
+    const DELAY_WORDS = { 0: 'no delay', 1: '1 day', 7: '1 week', 30: '30 days', 45: '45 days', 90: 'quarterly' };
     // When the newest update goes public, for the owner (null when nothing is waiting).
     async function loadShowcaseDelay() {
       if (!accountPlan.user || !supabaseClient) return null;
@@ -18451,7 +18660,7 @@
     }
 
     async function saveShowcase({ enabled = true, perf, holdings, values, delay = 7, activity = false, detail = 'percent' }) {
-      const snapshot = buildShowcase({ perf, holdings, values, activity: activity && !showcase.noActivity });
+      const snapshot = buildShowcase({ perf, holdings, values, activity: activity && !showcase.noActivity, delay });
       let data, error;
       for (let i = 0; i < 3; i++) {
         const row = { enabled, show_performance: perf, holdings, show_values: values, snapshot };
@@ -18611,7 +18820,7 @@
       document.getElementById('share-opt-perf').checked = shareUI.perf;
       document.getElementById('share-opt-holdings').value = shareUI.holdings;
       document.getElementById('share-opt-values').checked = shareUI.values;
-      shareUI.snap = buildShowcase(shareUI);
+      shareUI.snap = buildShowcase({ ...shareUI, delay: 0 }); // the card and image are always current
       const m = cardModel(shareUI.snap, shareUI.range);
       document.getElementById('share-card').innerHTML = shareCardHtml(m, shareUI);
       const ranges = shareUI.snap.returns || {};
@@ -18638,6 +18847,7 @@
     // What a delay means for the owner, and when their next update goes public.
     function delayNoteHtml(days, row, info) {
       if (!days) return 'Your profile, Arena rank and badge update as your portfolio changes. Turning details off always applies right away.';
+      if (days === 90) { const n = showcaseNextReport(); return `Like a hedge fund's 13F: visitors see your portfolio as of the end of the last quarter, 45 days after it ends. Right now that's ${escapeHtml(fmtShortDate(`${showcaseReportDate()}T12:00:00`))} (${quarterLabel(showcaseReportDate())}); ${quarterLabel(n.end)} goes public on ${escapeHtml(fmtShortDate(`${n.at}T12:00:00`))}. Turning details off always applies right away. The image you download is always current.`; }
       const saved = row?.enabled && (row.delay_days ?? 0) === days;
       const next = saved && info?.next_at ? ` Your next update goes public around ${escapeHtml(whenText(info.next_at))}.` : '';
       const first = saved && !row.released_at && !next ? ' Your profile shows your portfolio once the first update has waited this long.' : '';
