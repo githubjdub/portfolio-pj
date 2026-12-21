@@ -15198,7 +15198,7 @@
     }
 
     // ---- Following people: 200 on the free plan, 250 on Pro (checked by the database) ----
-    const FOLLOW_LIMIT = { free: 200, pro: 250 };
+    const FOLLOW_LIMIT = { free: 10, pro: 250 };
     const following = { uid: null, list: null, count: 0, limit: FOLLOW_LIMIT.free, status: 'idle', unavailable: false };
     async function loadFollowing(force = false) {
       const uid = accountPlan.user?.id || null;
@@ -15214,7 +15214,7 @@
     }
     function limitReached(limit) {
       if (isPro()) return window.showToast(`You're following ${limit} people, the most Pro allows. Unfollow someone to add another.`, 'error');
-      window.showToast(`You're following ${limit} of ${limit} people on the free plan. Pro lets you follow up to ${FOLLOW_LIMIT.pro}.`, 'error', { label: 'See Pro', run: () => window.switchTab('membership') });
+      window.showToast(`You're following ${Math.max(limit, following.count || 0)} people; the free plan allows ${limit}. Pro lets you follow up to ${FOLLOW_LIMIT.pro}.`, 'error', { label: 'See Pro', run: () => window.switchTab('membership') });
     }
     async function followMember(name, on) {
       if (!accountPlan.user) return window.openAuthModal('signup');
@@ -15267,7 +15267,7 @@
           ${f.ret != null ? `<span class="text-right"><span class="block font-mono font-semibold ${f.ret >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${signPct(Number(f.ret))}</span><span class="block text-[10px] fx-muted">${f.period === '1Y' ? 'past year' : 'this year'}</span></span>` : ''}
           <button type="button" data-follow-remove="${escapeHtml(f.username)}" class="fx-chip">Unfollow</button></li>`;
       const upsell = !isPro() && following.count >= following.limit
-        ? `<div class="mt-3 p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 flex flex-wrap items-center justify-between gap-2"><span class="text-amber-800 dark:text-amber-200">You've reached the free limit of ${FOLLOW_LIMIT.free}. Pro lets you follow up to ${FOLLOW_LIMIT.pro} people.</span><button type="button" data-page="membership" class="px-3 py-1.5 rounded-lg font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">See Pro</button></div>` : '';
+        ? `<div class="mt-3 p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 flex flex-wrap items-center justify-between gap-2"><span class="text-amber-800 dark:text-amber-200">${following.count > following.limit ? `You're following ${following.count} people. The free plan now allows ${following.limit}, so you can keep these but can't add more.` : `You've reached the free limit of ${following.limit}.`} Pro lets you follow up to ${FOLLOW_LIMIT.pro} people.</span><button type="button" data-page="membership" class="px-3 py-1.5 rounded-lg font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">See Pro</button></div>` : '';
       el.innerHTML = `${head}${upsell}${list.length ? `<ul class="mt-3 divide-y divide-slate-100 dark:divide-slate-800">${list.map(row).join('')}</ul>` : '<p class="mt-4 fx-muted">You aren\'t following anyone yet. Search for people at the top, then press Follow on their profile.</p>'}`;
     }
 
