@@ -3166,6 +3166,7 @@
         <div class="lg:col-span-2 space-y-4">
         <div id="profile-identity-card" class="fx-card p-5 text-xs"></div>
         <div id="profile-visibility-card" class="fx-card p-5 text-xs hidden"></div>
+        <div id="profile-cred-card" class="fx-card p-5 text-xs hidden"></div>
         <div id="profile-badges-card" class="fx-card p-5 text-xs hidden"></div>
         <div id="profile-broker-card" class="fx-card p-5 text-xs hidden"></div>
         <div id="profile-following-card" class="fx-card p-5 text-xs hidden"></div>
@@ -13032,7 +13033,7 @@
         const size = Number.isFinite(Number(m.value)) ? fmtUSD(Number(m.value)) : m.size || '';
         return `<button type="button" data-hfm-open="${escapeHtml(m.username)}" class="text-left p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-emerald-500/60 transition-colors flex flex-col gap-2 min-w-0">
           <div class="flex items-start justify-between gap-2 min-w-0">
-            <div class="min-w-0"><div class="font-semibold text-slate-900 dark:text-white truncate">${name}${m.is_pro ? ' <span class="ml-1 px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[9px] font-bold uppercase tracking-wider align-middle">Pro</span>' : ''}</div>
+            <div class="min-w-0"><div class="font-semibold text-slate-900 dark:text-white truncate">${name}${m.tier ? ` ${credTierChip(m.tier)}` : ''}${m.is_pro ? ' <span class="ml-1 px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[9px] font-bold uppercase tracking-wider align-middle">Pro</span>' : ''}</div>
               <div class="fx-muted truncate">${m.display_name ? `@${escapeHtml(m.username)} · ` : ''}${reports(m)}</div></div>
             ${Number.isFinite(ret) ? `<div class="text-right shrink-0"><div class="font-mono font-semibold ${tone(ret)}">${escapeHtml(signPct(ret))}</div><div class="text-[10px] fx-muted">1 year</div></div>` : ''}
           </div>
@@ -13041,6 +13042,7 @@
             ${m.positions ? `<span>${fmtCount(m.positions)} positions</span>` : ''}
             ${size ? `<span>${escapeHtml(size)}</span>` : ''}
             <span>${fmtCount(m.followers || 0)} follower${m.followers === 1 ? '' : 's'}</span>
+            ${m.cred ? `<span class="inline-flex items-center gap-0.5">${credIcon('w-3 h-3 text-amber-500')}${fmtCount(m.cred)} Cred</span>` : ''}
             ${m.filings ? `<span>${fmtCount(m.filings)} filing${m.filings === 1 ? '' : 's'}</span>` : ''}
           </div>
         </button>`;
@@ -13048,7 +13050,7 @@
       el.innerHTML = `<div class="flex flex-wrap items-start justify-between gap-3 mb-3">
           <div><h3 class="text-sm font-semibold text-slate-900 dark:text-white">Member portfolios</h3>
             <p class="fx-muted mt-0.5 max-w-xl">Folio members who share their holdings. Quarterly members report like a fund: holdings as of each quarter end, shown 45 days later. Each member picks what's visible.</p></div>
-          <div class="flex flex-wrap gap-2">${seg('sort', [['followers', 'Most followed'], ['return', 'Top return'], ['recent', 'Recently updated']], hfMembers.sort, 'Sort members')}${seg('q', [['false', 'All'], ['true', 'Quarterly']], hfMembers.quarterly, 'Reporting')}</div>
+          <div class="flex flex-wrap gap-2">${seg('sort', [['followers', 'Most followed'], ['cred', 'Top Cred'], ['return', 'Top return'], ['recent', 'Recently updated']], hfMembers.sort, 'Sort members')}${seg('q', [['false', 'All'], ['true', 'Quarterly']], hfMembers.quarterly, 'Reporting')}</div>
         </div>
         ${hfMembers.error ? '<p class="fx-muted py-6 text-center">Member portfolios couldn’t load. <button type="button" data-hfm-retry class="underline">Try again</button></p>'
           : !hfMembers.data ? '<p class="fx-muted py-6 text-center">Loading members…</p>'
@@ -14417,6 +14419,145 @@
       const nums = b.id === 'diamond' ? `${fmtCount(v)} / ${fmtCount(p.next)} days` : `${fmtCount(v)} / ${fmtCount(p.next)}`;
       return { pct: Math.min(100, (v / p.next) * 100), label: `${e ? `Level ${e.level + 1}` : 'Unlocks'} at ${b.unit(p.next)}`, nums };
     }
+    // ---- Cred: reputation earned from upvotes, followers, on-time reports, clean books, badges and a linked
+    // brokerage. The database works it all out (cred_ledger); the page only reads it and casts upvotes.
+    const CRED_TIERS = {
+      contributor: { name: 'Contributor', perk: 'Contributor flair on your profile', color: '#0284c7', bg: 'rgba(14,165,233,.14)' },
+      trusted: { name: 'Trusted', perk: 'Listed higher in Member portfolios', color: '#7c3aed', bg: 'rgba(139,92,246,.15)' },
+      top_voice: { name: 'Top voice', perk: 'Featured first in Member portfolios, gold ring on your avatar', color: '#b45309', bg: 'rgba(245,158,11,.18)' }
+    };
+    const CRED_KINDS = {
+      upvote: ['Upvotes', '+1 each'], follower: ['Followers', '+2 each'], report: ['Quarterly reports on time', '+10 each'],
+      clean_month: ['Clean Books months', '+5 each'], badge: ['Badges', '+5 each'], broker: ['Brokerage linked', '+25 once'],
+      edit: ['Edits to past trades', '−5 each, at most −25 a day'], adjustment: ['Adjustments by the Folio team', '']
+    };
+    const credIcon = (cls = 'w-3.5 h-3.5') => `<svg class="${cls}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.8l1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z"/></svg>`;
+    function credTierChip(tier) {
+      const t = CRED_TIERS[tier]; if (!t) return '';
+      return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider" style="color:${t.color};background:${t.bg}" title="${escapeHtml(`${t.name}: earned from Cred over the past 30 days`)}">${credIcon('w-3 h-3')}${escapeHtml(t.name)}</span>`;
+    }
+
+    // Upvotes. Buttons carry data-cred-vote, data-u (author's username) and data-t (p:<post id> or f:<quarter end>).
+    const credVotes = new Map(); // "u|t" -> { count, mine }
+    const arrowUp = '<svg class="w-3.5 h-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13V3.5M3.5 8 8 3.5 12.5 8"/></svg>';
+    function credVoteBtn(u, t, label = '') {
+      if (!u || !t) return '';
+      return `<button type="button" data-cred-vote data-u="${escapeHtml(u)}" data-t="${escapeHtml(t)}" aria-pressed="false" class="cred-vote inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-semibold transition-colors">${arrowUp}<span data-cred-n class="font-mono">·</span>${label ? `<span>${escapeHtml(label)}</span>` : ''}</button>`;
+    }
+    function paintCredVotes(root = document) {
+      root.querySelectorAll('[data-cred-vote]').forEach(b => {
+        const v = credVotes.get(`${b.dataset.u}|${b.dataset.t}`);
+        const own = accountPlan.username && b.dataset.u === accountPlan.username;
+        const on = Boolean(v?.mine);
+        b.setAttribute('aria-pressed', String(on));
+        b.querySelector('[data-cred-n]').textContent = v ? fmtCount(v.count) : '·';
+        b.title = own ? 'Upvotes on your post. Each one is +1 Cred.' : on ? 'You upvoted this. Click to take it back.' : 'Upvote: gives the author +1 Cred';
+        b.style.color = on ? '#059669' : '';
+        b.style.borderColor = on ? 'rgba(16,185,129,.55)' : '';
+        b.style.background = on ? 'rgba(16,185,129,.12)' : '';
+        if (own) b.dataset.own = '1'; else delete b.dataset.own;
+      });
+    }
+    let credHydrating = false;
+    async function hydrateCredVotes() {
+      if (!supabaseClient || credHydrating) return;
+      const want = [...document.querySelectorAll('[data-cred-vote]')].map(b => ({ u: b.dataset.u, t: b.dataset.t }))
+        .filter((x, i, a) => !credVotes.has(`${x.u}|${x.t}`) && a.findIndex(y => y.u === x.u && y.t === x.t) === i).slice(0, 100);
+      if (!want.length) { paintCredVotes(); return; }
+      credHydrating = true;
+      try {
+        const { data, error } = await supabaseClient.rpc('cred_vote_counts', { items: want });
+        if (error) throw error;
+        want.forEach(x => credVotes.set(`${x.u}|${x.t}`, { count: 0, mine: false }));
+        (Array.isArray(data) ? data : []).forEach(r => credVotes.set(`${r.u}|${r.t}`, { count: Number(r.count) || 0, mine: Boolean(r.mine) }));
+      } catch { document.querySelectorAll('[data-cred-vote]').forEach(b => b.classList.add('hidden')); } // migration not run yet
+      finally { credHydrating = false; }
+      paintCredVotes();
+    }
+    async function toggleCredVote(b) {
+      if (!accountPlan.user) return window.openAuthModal('signup');
+      if (b.dataset.own) return window.showToast('That’s your own post. Upvotes from other members give you Cred.');
+      const key = `${b.dataset.u}|${b.dataset.t}`;
+      const was = credVotes.get(key) || { count: 0, mine: false };
+      const on = !was.mine;
+      credVotes.set(key, { count: Math.max(0, was.count + (on ? 1 : -1)), mine: on }); paintCredVotes();
+      const { data, error } = await supabaseClient.rpc('cred_vote', { name: b.dataset.u, target: b.dataset.t, on_off: on });
+      if (error) {
+        credVotes.set(key, was); paintCredVotes();
+        return window.showToast(error.hint || 'Couldn’t save your upvote. Try again.', 'error');
+      }
+      credVotes.set(key, { count: Number(data?.count) || 0, mine: on }); paintCredVotes();
+    }
+    document.addEventListener('click', (e) => { const b = e.target.closest('[data-cred-vote]'); if (b) { e.preventDefault(); e.stopPropagation(); toggleCredVote(b); } }, true);
+
+    // Your own Cred (Profile page).
+    const myCred = { status: 'idle', uid: null, data: null, at: 0, missing: false };
+    async function refreshCred(force = false) {
+      const uid = accountPlan.user?.id;
+      if (!uid || !supabaseClient || myCred.missing) return;
+      if (!force && myCred.uid === uid && (myCred.status === 'loading' || Date.now() - myCred.at < 60e3)) return;
+      Object.assign(myCred, { uid, status: myCred.uid === uid && myCred.data ? 'ready' : 'loading', at: Date.now() });
+      const { data, error } = await supabaseClient.rpc('my_cred');
+      if (accountPlan.user?.id !== uid) return;
+      if (error) { if (/my_cred|function|schema cache/i.test(error.message || '')) myCred.missing = true; myCred.status = 'error'; renderProfileCred(); return; }
+      Object.assign(myCred, { status: 'ready', data });
+      renderProfileCred();
+    }
+    function renderProfileCred() {
+      const el = document.getElementById('profile-cred-card'); if (!el) return;
+      const signedIn = Boolean(accountPlan.user);
+      el.classList.toggle('hidden', !signedIn || myCred.missing);
+      if (!signedIn || myCred.missing) return;
+      refreshCred(); // at most once a minute
+      const d = myCred.uid === accountPlan.user.id ? myCred.data : null;
+      if (!d) { el.innerHTML = `<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Cred</h2><p class="fx-muted mt-2">${myCred.status === 'error' ? 'Couldn’t load your Cred. It’ll try again shortly.' : 'Loading your Cred…'}</p>`; return; }
+      const tiers = Array.isArray(d.tiers) ? d.tiers : [];
+      const order = ['contributor', 'trusted', 'top_voice'];
+      const nextT = tiers.find(t => order.indexOf(t.tier) > order.indexOf(d.tier || ''));
+      const month = Number(d.month) || 0;
+      const need = nextT ? Math.max(Number(nextT.needs) || Number(nextT.min) || 0, 1) : 0;
+      const pct = nextT ? Math.min(100, Math.max(0, month / need * 100)) : 100;
+      const by = d.by_kind || {};
+      const row = (k) => {
+        const v = by[k]; const [label, rate] = CRED_KINDS[k];
+        const tot = Number(v?.total) || 0, mo = Number(v?.month) || 0;
+        return `<li class="flex items-center justify-between gap-3 py-2"><span class="min-w-0"><span class="block text-slate-800 dark:text-slate-100 font-medium">${escapeHtml(label)}</span>${rate ? `<span class="block fx-muted text-[11px]">${escapeHtml(rate)}</span>` : ''}</span>
+          <span class="text-right shrink-0"><span class="block font-mono font-semibold ${tot < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-white'}">${tot > 0 ? '+' : tot < 0 ? '−' : ''}${fmtCount(Math.abs(tot))}</span><span class="block fx-muted text-[10px] font-mono">${mo ? `${mo > 0 ? '+' : '−'}${fmtCount(Math.abs(mo))} in 30 days` : '&nbsp;'}</span></span></li>`;
+      };
+      const kinds = Object.keys(CRED_KINDS).filter(k => k !== 'adjustment' || by.adjustment);
+      const recent = (Array.isArray(d.recent) ? d.recent : []).slice(0, 8);
+      const recentLine = (r) => `<li class="flex items-center justify-between gap-3 py-1.5"><span class="min-w-0 truncate">${escapeHtml((CRED_KINDS[r.kind] || [r.kind])[0])}${r.kind === 'adjustment' && r.ref ? ` · ${escapeHtml(r.ref)}` : ''}</span><span class="shrink-0 flex items-center gap-3"><span class="fx-muted">${escapeHtml(timeAgo(r.at))}</span><span class="w-10 text-right font-mono font-semibold ${r.amount < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}">${r.amount > 0 ? '+' : '−'}${Math.abs(r.amount)}</span></span></li>`;
+      const tierRow = (t) => {
+        const T = CRED_TIERS[t.tier]; const got = order.indexOf(d.tier || '') >= order.indexOf(t.tier);
+        return `<li class="flex items-start gap-3 p-3 rounded-xl border ${got ? 'border-slate-200 dark:border-slate-700 bg-white dark:bg-folio-darkSurface' : 'border-dashed border-slate-200 dark:border-slate-700/80'}">
+          <span class="mt-0.5 w-7 h-7 rounded-full flex items-center justify-center shrink-0" style="color:${T.color};background:${T.bg}">${credIcon('w-4 h-4')}</span>
+          <span class="min-w-0"><span class="flex flex-wrap items-center gap-2"><span class="text-[13px] font-semibold text-slate-900 dark:text-white">${escapeHtml(T.name)}</span>${got ? '<span class="text-[10px] font-bold text-emerald-700 dark:text-emerald-400">You’re here</span>' : ''}</span>
+          <span class="block fx-muted mt-0.5">${fmtCount(t.min)}+ Cred in 30 days and the top ${Math.round(t.top * 100)}% of members${Number(t.needs) > Number(t.min) ? ` (about ${fmtCount(t.needs)} right now)` : ''}</span>
+          <span class="block mt-1 text-slate-700 dark:text-slate-200">${escapeHtml(T.perk)}</span></span></li>`;
+      };
+      el.innerHTML = `<div class="flex flex-wrap items-start justify-between gap-3">
+          <div class="max-w-xl"><h2 class="text-sm font-semibold text-slate-900 dark:text-white inline-flex items-center gap-1.5">${credIcon('w-4 h-4 text-amber-500')}Cred</h2>
+            <p class="fx-muted mt-0.5">Your reputation on Folio, shown on your profile next to your badges. You earn it when members upvote your posts and reports, follow you, and when you keep clean books. It can't be bought, sold or cashed out.</p></div>
+          <div class="flex gap-6 text-right">
+            <div><div class="text-2xl font-bold font-mono text-slate-900 dark:text-white">${fmtCount(Number(d.cred) || 0)}</div><div class="text-[10px] fx-muted">lifetime</div></div>
+            <div><div class="text-2xl font-bold font-mono ${month < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-white'}">${month < 0 ? '−' : ''}${fmtCount(Math.abs(month))}</div><div class="text-[10px] fx-muted">past 30 days</div></div>
+          </div>
+        </div>
+        <div class="mt-4 p-3 rounded-xl bg-slate-50 dark:bg-folio-darkSurface">
+          <div class="flex flex-wrap items-center justify-between gap-2"><span class="flex items-center gap-2">${d.tier ? credTierChip(d.tier) : '<span class="font-semibold text-slate-800 dark:text-slate-100">No tier yet</span>'}${d.rank && d.active ? `<span class="fx-muted">#${fmtCount(d.rank)} of ${fmtCount(d.active)} members this month</span>` : ''}</span>
+            <span class="fx-muted">${nextT ? `${fmtCount(Math.max(0, need - month))} more to ${escapeHtml(CRED_TIERS[nextT.tier].name)}` : 'Top tier reached'}</span></div>
+          <div class="mt-2 h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden"><div class="h-full rounded-full" style="width:${pct.toFixed(0)}%;background:${nextT ? CRED_TIERS[nextT.tier].color : '#f59e0b'}"></div></div>
+          <p class="mt-2 text-[11px] fx-muted">Tiers use the past 30 days, so keep earning to keep yours. Checked again every time you look.</p>
+        </div>
+        ${d.can_vote === false ? '<p class="mt-3 text-amber-700 dark:text-amber-300">You can upvote others once you have a username, your account is a week old and you’ve added a trade.</p>' : ''}
+        <div class="mt-4 grid grid-cols-1 lg:grid-cols-2 gap-x-6 gap-y-4">
+          <div><h3 class="text-[11px] font-bold uppercase tracking-wider fx-muted">Where it comes from</h3><ul class="mt-1 divide-y divide-slate-100 dark:divide-slate-800">${kinds.map(row).join('')}</ul></div>
+          <div><h3 class="text-[11px] font-bold uppercase tracking-wider fx-muted">Tiers</h3><ul class="mt-2 space-y-2">${tiers.map(tierRow).join('')}</ul>
+            ${recent.length ? `<h3 class="mt-4 text-[11px] font-bold uppercase tracking-wider fx-muted">Latest</h3><ul class="mt-1 divide-y divide-slate-100 dark:divide-slate-800">${recent.map(recentLine).join('')}</ul>` : ''}</div>
+        </div>
+        <p class="mt-4 text-[11px] fx-muted">Fair play: upvotes count from members with a username, a week-old account and at least one trade. One member can give you at most 10 Cred a month, and upvotes add at most 100 a day. Upvoting your own posts isn't possible.</p>`;
+    }
+
     function renderProfileBadges() {
       const el = document.getElementById('profile-badges-card'); if (!el) return;
       const signedIn = Boolean(accountPlan.user);
@@ -15035,6 +15176,7 @@
     });
 
     function renderProfileIdentity() {
+      renderProfileCred();
       renderProfileBadges();
       renderProfileVisibility();
       renderProfileBroker();
@@ -15393,6 +15535,7 @@
         ${changes >= 3 ? `<div class="font-semibold text-slate-900 dark:text-white">Made ${changes} ${trades ? 'trades' : 'changes'}</div>` : ''}
         <ul class="space-y-1.5 text-slate-700 dark:text-slate-200">${first}</ul>
         ${rest ? `<details class="group"><summary class="cursor-pointer text-emerald-700 dark:text-emerald-400 font-semibold list-none">Show ${items.length - 4} more</summary><ul class="mt-1.5 space-y-1.5 text-slate-700 dark:text-slate-200">${rest}</ul></details>` : ''}
+        ${p.id != null && (author?.username || memberView.data?.username) ? `<div class="pt-1">${credVoteBtn(author?.username || memberView.data.username, `p:${p.id}`)}</div>` : ''}
       </article>`;
     }
 
@@ -15463,6 +15606,7 @@
       const posts = items.map(i => i.html).join('');
       const empty = !feedView.posts.length ? `<div class="fx-card p-8 text-center text-sm fx-muted">${following.count ? 'No posts yet from the people you follow. Posts appear when they change their portfolio.' : 'You aren\'t following anyone yet. Follow people to see their changes here.'}</div>` : '';
       el.innerHTML = `${tabs}${mine}${items.length ? '' : empty}${posts}${feedView.more ? `<div class="text-center"><button type="button" data-feed-act="more" class="fx-chip" ${feedView.status === 'more' ? 'disabled' : ''}>${feedView.status === 'more' ? 'Loading…' : 'Show older posts'}</button></div>` : ''}${sugg}`;
+      hydrateCredVotes();
     }
     function bindFeed() {
       document.getElementById('feed-body').addEventListener('click', (e) => {
@@ -15492,7 +15636,7 @@
       let next = { name, data: null, status: 'missing', range, asVisitor };
       try {
         if (!supabaseClient) throw new Error('offline');
-        const [prof, show, rank, fol, act, bdg, rec, fil, trd] = await Promise.all([
+        const [prof, show, rank, fol, act, bdg, rec, fil, trd, crd] = await Promise.all([
           supabaseClient.rpc('public_profile', { name }),
           supabaseClient.rpc('public_showcase', { name }).then(r => r, () => ({ data: null })), // optional until its migration runs
           supabaseClient.rpc('public_arena_badge', { name }).then(r => r, () => ({ data: null })),
@@ -15501,7 +15645,8 @@
           supabaseClient.rpc('public_badges', { name }).then(r => r, () => ({ data: null })),
           supabaseClient.rpc('public_record', { name }).then(r => r, () => ({ data: null })),
           supabaseClient.rpc('public_filings', { name }).then(r => r, () => ({ data: null })), // optional until its migration runs
-          supabaseClient.rpc('public_trades', { name }).then(r => r, () => ({ data: null }))
+          supabaseClient.rpc('public_trades', { name }).then(r => r, () => ({ data: null })),
+          supabaseClient.rpc('member_cred', { name }).then(r => r, () => ({ data: null })) // optional until its migration runs
         ]);
         const activity = act?.data && typeof act.data === 'object' && !Array.isArray(act.data) ? act.data : null;
         const follow = fol?.data && typeof fol.data === 'object' && !Array.isArray(fol.data) ? fol.data : null;
@@ -15512,7 +15657,7 @@
         const badges = bdg?.data && typeof bdg.data === 'object' && !Array.isArray(bdg.data) ? bdg.data : null;
         const record = rec?.data && typeof rec.data === 'object' && !Array.isArray(rec.data) ? rec.data : null;
         const filings = Array.isArray(fil?.data) ? fil.data.filter(f => f && /^\d{4}-\d{2}-\d{2}$/.test(f.period) && Array.isArray(f.snapshot?.holdings)) : [];
-        if (data?.[0]) next = { name, data: data[0], status: 'ready', range, showcase: sc, badge, follow, activity, badges, record, asVisitor, filings, tab, filing: null, trades: trd?.data && Array.isArray(trd.data.trades) ? trd.data : null, tradeFilter: 'all', tradeAll: false };
+        if (data?.[0]) next = { name, data: data[0], status: 'ready', range, showcase: sc, badge, follow, activity, badges, record, asVisitor, filings, tab, filing: null, trades: trd?.data && Array.isArray(trd.data.trades) ? trd.data : null, tradeFilter: 'all', tradeAll: false, cred: crd?.data && typeof crd.data === 'object' && !Array.isArray(crd.data) ? crd.data : null };
       } catch { next = { name, data: null, status: 'error', range, asVisitor }; }
       if (memberView.name !== name) return; // they moved on to another profile
       memberView = next;
@@ -15550,9 +15695,12 @@
       const best = sc?.returns ? (sc.returns['1Y'] ? ['1Y', 'Past year'] : sc.returns.YTD ? ['YTD', 'This year'] : null) : null;
       const stat = (v, label, cls = 'text-slate-900 dark:text-white', font = 'font-mono') => `<div><div class="text-lg font-bold ${font} ${cls}">${v}</div><div class="text-[11px] fx-muted">${label}</div></div>`;
       const listStat = (which, n, label) => `<button type="button" data-member-list="${which}" aria-expanded="${memberView.list?.which === which}" class="text-left rounded-lg -m-1 p-1 hover:bg-slate-50 dark:hover:bg-slate-800/60 ${memberView.list?.which === which ? 'ring-1 ring-emerald-500/50' : ''}"><div class="text-lg font-bold font-sans text-slate-900 dark:text-white">${fmtCount(n)}</div><div class="text-[11px] fx-muted underline decoration-dotted underline-offset-2">${label}</div></button>`;
+      const cr = memberView.cred;
+      const credStat = cr ? `<div title="Cred: reputation from upvotes, followers, on-time reports and clean books. ${fmtCount(Math.max(0, Number(cr.month) || 0))} earned in the past 30 days."><div class="text-lg font-bold font-mono text-slate-900 dark:text-white inline-flex items-center gap-1">${credIcon('w-4 h-4 text-amber-500')}${fmtCount(Number(cr.cred) || 0)}</div><div class="text-[11px] fx-muted">Cred</div></div>` : '';
       const stats = sc ? [
         fol ? listStat('followers', fol.followers, fol.followers === 1 ? 'Follower' : 'Followers') : '',
         fol ? listStat('following', fol.following, 'Following') : '',
+        credStat,
         stat(Number.isNaN(joined.getTime()) ? '—' : escapeHtml(joined.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })), 'Joined', 'text-slate-900 dark:text-white', 'font-sans')
       ].filter(Boolean) : [
         best ? stat(signPct(sc.returns[best[0]].p), `Return, ${best[1].toLowerCase()}`, sc.returns[best[0]].p >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400') : '',
@@ -15560,6 +15708,7 @@
         sc ? stat(fmtCount(sc.positions || 0), 'Positions') : '',
         fol ? listStat('followers', fol.followers, fol.followers === 1 ? 'Follower' : 'Followers') : '',
         fol ? listStat('following', fol.following, 'Following') : '',
+        credStat,
         stat(Number.isNaN(joined.getTime()) ? '—' : escapeHtml(joined.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })), 'Joined', 'text-slate-900 dark:text-white', 'font-sans')
       ].filter(Boolean);
       // A delay: what visitors see is older than the owner's portfolio.
@@ -15594,11 +15743,11 @@
         </div>
         <div class="px-5 sm:px-7 pb-6">
           <div class="flex flex-wrap items-end justify-between gap-3 -mt-10 sm:-mt-12">
-            <span class="relative z-10 w-20 h-20 sm:w-24 sm:h-24 rounded-full ring-4 ring-white dark:ring-folio-darkCard bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 text-3xl font-bold flex items-center justify-center">${avatarInitial(data.display_name, data.username)}</span>
+            <span class="relative z-10 w-20 h-20 sm:w-24 sm:h-24 rounded-full ring-4 ring-white dark:ring-folio-darkCard bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 text-3xl font-bold flex items-center justify-center"${memberView.cred?.tier === 'top_voice' ? ' style="box-shadow:0 0 0 7px #f59e0b" title="Top voice"' : ''}>${avatarInitial(data.display_name, data.username)}</span>
             <div class="flex flex-wrap gap-2 pb-1">${actions}</div>
           </div>
           <div class="mt-3">
-            <div class="flex flex-wrap items-center gap-2"><h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">${escapeHtml(data.display_name || `@${data.username}`)}</h1>${data.is_pro ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">Pro</span>' : ''}${memberView.record?.broker?.verified ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-sky-500/15 text-sky-700 dark:text-sky-300" title="Holdings and buy dates match a brokerage linked through Plaid${memberView.record.broker.synced_at ? `, checked ${escapeHtml(new Date(memberView.record.broker.synced_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))}` : ''}">${shieldIcon('w-3 h-3')}Verified</span>` : ''}</div>
+            <div class="flex flex-wrap items-center gap-2"><h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">${escapeHtml(data.display_name || `@${data.username}`)}</h1>${credTierChip(memberView.cred?.tier)}${data.is_pro ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">Pro</span>' : ''}${memberView.record?.broker?.verified ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-sky-500/15 text-sky-700 dark:text-sky-300" title="Holdings and buy dates match a brokerage linked through Plaid${memberView.record.broker.synced_at ? `, checked ${escapeHtml(new Date(memberView.record.broker.synced_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))}` : ''}">${shieldIcon('w-3 h-3')}Verified</span>` : ''}</div>
             <div class="font-mono text-sm fx-muted mt-0.5">@${escapeHtml(data.username)}</div>
             ${data.bio ? `<p class="mt-3 text-sm text-slate-700 dark:text-slate-300 max-w-xl whitespace-pre-line leading-relaxed">${escapeHtml(data.bio)}</p>` : own && !asVisitor ? '<p class="mt-3 text-sm fx-muted">No bio yet. <button type="button" data-page="profile" class="text-emerald-700 dark:text-emerald-400 font-semibold">Add one</button> so people know how you invest.</p>' : ''}
           </div>
@@ -15617,6 +15766,7 @@
       ${joinCard}`;
       if (sc && memberView.tab === 'performance') drawMemberChart();
       if (sc && memberView.tab === 'holdings') drawMemberMap(rep);
+      hydrateCredVotes();
       const rEl = document.getElementById('member-radar');
       if (rEl) window.folioArena?.badge(rEl, sc?.radar);
     }
@@ -15796,7 +15946,7 @@
         : `${sc.delay_days ? `As of ${escapeHtml(asOf)}` : 'Live'}${rep.scope === 'top' ? ' · top 5 only' : ''}`;
       return `<div class="flex flex-wrap items-center justify-between gap-2 text-xs">
         <p class="fx-muted">${line}${rep.pick ? ` · ${who} reports quarterly, 45 days after each quarter ends, like a fund's 13F` : ''}</p>
-        ${filings.length > 1 ? `<div class="fx-seg" role="group" aria-label="Report" data-seg-key="member-filing">${filings.slice(0, 8).map(f => `<button type="button" data-member-filing="${f.period}" aria-pressed="${f === rep.pick}">${escapeHtml(quarterLabel(f.period))}</button>`).join('')}</div>` : ''}
+        <div class="flex flex-wrap items-center gap-2">${rep.pick ? credVoteBtn(memberView.data?.username, `f:${rep.pick.period}`, 'Upvote report') : ''}${filings.length > 1 ? `<div class="fx-seg" role="group" aria-label="Report" data-seg-key="member-filing">${filings.slice(0, 8).map(f => `<button type="button" data-member-filing="${f.period}" aria-pressed="${f === rep.pick}">${escapeHtml(quarterLabel(f.period))}</button>`).join('')}</div>` : ''}</div>
       </div>`;
     }
 
