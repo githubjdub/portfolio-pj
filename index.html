@@ -14658,7 +14658,7 @@
       ['upvote', '+1', 'Each upvote on your posts and quarterly reports', 'From members with a username, an account at least a week old and one trade or more.'],
       ['follower', '+2', 'Each new follower', 'Real follows only: the automatic follow a new member makes at sign-up doesn’t count.'],
       ['welcome', '+10', 'Finishing your profile', 'Once, when you have a username, a bio and a public profile.'],
-      ['monthly_report', '+10', 'Each monthly report', 'Switch on monthly reports in Profile and your holdings at each month end are filed for you when you open Folio. Public two weeks later. Counts if filed within 45 days.'],
+      ['monthly_report', '+10', 'Each monthly report', 'Switch on monthly reports in Profile and your holdings at each month end are filed for you when you open Folio. Public three weeks later. Counts if filed within 45 days.'],
       ['report', '+10', 'Each quarterly report filed on time', 'Filed within 46 days of the quarter’s end, the same deadline big funds get.'],
       ['clean_month', '+10', 'Each Clean Books month', 'A full calendar month with no edits, backdated adds or deletions of past trades. Added when the month ends.'],
       ['badge', '+5', 'Each badge you earn', 'Every badge on your profile counts once.'],
@@ -15552,7 +15552,7 @@
           ${switchRow('values', 'Exact dollar amounts', set.values ? 'Your balance, gain and each position’s value are shown.' : 'Off: only percentages. Your balance stays private.', set.values)}
           ${showcase.noSize || set.values ? '' : switchRow('size', 'Portfolio size as a range', set.size ? `Visitors see a range like ${escapeHtml(sizeRange(computePortfolio(null, 'all').totalSelectedMV) || '$100K–$250K')}, never the exact amount.` : 'A middle ground: show roughly how big your portfolio is, like “$100K–$250K”.', set.size)}
           ${showcase.noDelay ? '' : `<div class="py-3 space-y-2"><div class="flex flex-wrap items-center justify-between gap-3"><span><span class="block font-medium text-slate-800 dark:text-slate-100">When it updates</span><span class="block fx-muted mt-0.5">Quarterly works like a hedge fund’s 13F.</span></span>${seg('delay', 'When your profile updates', VIS_DELAYS, set.delay)}</div><p class="fx-muted leading-relaxed">${delayNoteHtml(set.delay, row, showcase.delayInfo).replace(/ The image you download is always current\.$/, '')}</p></div>`}
-          ${monthly.missing || set.holdings === 'none' ? '' : switchRow('monthly', 'Monthly reports <span class="ml-1 px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[9px] font-bold uppercase tracking-wider align-middle">+10 Cred a month</span>', monthly.data?.enabled ? `Each month your holdings at month end are filed for you when you open Folio, and made public two weeks later.${monthly.data.filed?.[0] ? ` Last: ${escapeHtml(reportMonth(monthly.data.filed[0].period))}.` : ''}` : 'Also publish your holdings at each month end, two weeks later. Works with any setting above and earns +10 Cred a month.', Boolean(monthly.data?.enabled))}
+          ${monthly.missing || set.holdings === 'none' ? '' : switchRow('monthly', 'Monthly reports <span class="ml-1 px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[9px] font-bold uppercase tracking-wider align-middle">+10 Cred a month</span>', monthly.data?.enabled ? `Each month your holdings at month end are filed for you when you open Folio, and made public three weeks later. Switch it off any time: past reports are hidden again.${monthly.data.filed?.[0] ? ` Last: ${escapeHtml(reportMonth(monthly.data.filed[0].period))}.` : ''}` : 'Also publish your holdings at each month end, three weeks later. Works with any setting above and earns +10 Cred a month.', Boolean(monthly.data?.enabled))}
           ${showcase.noActivity ? '' : switchRow('activity', 'Share my trades', set.activity ? (quarterly ? 'Your buys and sells show in your profile’s trade history and followers’ feeds, up to the quarter end.' : 'Your buys and sells show in your profile’s trade history and followers’ feeds, after your delay.') : 'Off: your trades stay private. Turning this off later only hides them; nothing is deleted.', set.activity)}
           ${showcase.noActivity || showcase.noWindow || !set.activity ? '' : `<div class="py-3 space-y-2"><div class="flex flex-wrap items-center justify-between gap-3"><span><span class="block font-medium text-slate-800 dark:text-slate-100">How far back</span><span class="block fx-muted mt-0.5">${set.window === 'start' ? `Trades from ${escapeHtml(fmtShortDate(`${activitySince('start')}T12:00:00`))}, when you started sharing.` : set.window === 'all' ? 'Your whole trade history.' : `Trades from the last ${set.window === '365' ? 'year' : `${set.window} days`}.`} Only new trades are posted to followers.</span></span>${seg('window', 'Trades shown from', [['start', 'Since I started'], ['30', '30 days'], ['90', '90 days'], ['365', '1 year'], ['all', 'All']], set.window)}</div></div>`}` : '';
       el.innerHTML = `<div class="space-y-4">
@@ -15601,7 +15601,7 @@
       const v = e.target.checked;
       if (k === 'monthly') {
         visUI.busy = true; visUI.msg = ''; renderProfileVisibility();
-        setMonthly(v).then(() => { visUI.msg = v ? 'Monthly reports are on. This month’s report files itself once prices load.' : 'Monthly reports are off. Past reports stay on your profile.'; visUI.tone = 'ok'; },
+        setMonthly(v).then(() => { visUI.msg = v ? 'Monthly reports are on. This month’s report files itself once prices load.' : 'Monthly reports are off. Past reports are hidden from visitors.'; visUI.tone = 'ok'; },
           (err) => { visUI.msg = `Couldn't save: ${err.message || err}`; visUI.tone = 'error'; })
           .finally(() => { visUI.busy = false; renderProfileVisibility(); renderCredGuide(); });
         return;
@@ -16214,6 +16214,7 @@
       </div>
       ${ownerNote}
       ${sc ? memberStrengthsHtml(sc, data, ownerView) : ''}
+      ${sc && sc.show?.performance !== false ? window.folioArena?.memberCard(sc, data.display_name || `@${data.username}`, memberView.traitsVs || 'spy') || '' : ''}
       ${sc ? memberKpisHtml(sc, rep) : ''}
       ${sc ? memberTabsHtml(sc, rep) : ''}
       ${body}
@@ -16224,6 +16225,8 @@
       hydrateCredVotes();
       const rEl = document.getElementById('member-radar');
       if (rEl) window.folioArena?.badge(rEl, sc?.radar);
+      const tEl = document.getElementById('member-traits-radar');
+      if (tEl) window.folioArena?.drawMember(tEl, sc, memberView.traitsVs || 'spy');
     }
 
     // "Rated in the Arena": stars against other members who share performance, how they compare with Congress
@@ -16232,7 +16235,8 @@
       const show = sc?.show?.performance !== false;
       const per = b?.['1Y'] ? '1Y' : b?.YTD ? 'YTD' : null;
       const x = per ? b[per] : null;
-      const levels = sc?.radar && typeof sc.radar === 'object' ? sc.radar : null;
+      // The traits card near the top of the page draws the trait chart now, so the badge doesn't repeat it.
+      const levels = null;
       if (!sc || !show || (!x && !levels)) {
         return ownerView && sc ? `<div class="fx-card p-5 text-xs flex flex-wrap items-center justify-between gap-3"><div><div class="text-sm font-semibold text-slate-900 dark:text-white">Get an Arena badge</div><p class="fx-muted mt-0.5">Share your performance on your profile to show your star rating, how you rank against members of Congress and hedge funds, and your portfolio's traits.</p></div><button type="button" data-member-share class="px-3 py-1.5 rounded-lg font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Show my performance</button></div>` : '';
       }
@@ -20151,8 +20155,9 @@
           snap.bench = (BENCHMARK_PROFILES[key] || BENCHMARK_PROFILES.SPY).name;
           const p0 = pts[0].portIdx, b0 = pts[0].spIdx || 1;
           const daily = pts.map(d => [d.date.toISOString().slice(0, 10), d.portIdx / p0 * 100, d.spIdx / b0 * 100]);
-          const radar = window.folioArena?.traits();
-          if (radar && Object.keys(radar).length) snap.radar = radar;
+          // Traits of the portfolio as published (quarter end for quarterly), with levels kept in radar for the Arena.
+          const tc = window.folioArena?.compact(qEnd);
+          if (tc) { snap.traits = tc; snap.radar = Object.fromEntries(Object.entries(tc).map(([k, x]) => [k, x.l])); }
           snap.returns = {};
           SHOW_RANGES.forEach(([k]) => { const s = showcaseRange(daily, k); if (s.length > 1) { const e = s[s.length - 1]; snap.returns[k] = { p: r2(e.p), b: e.b == null ? null : r2(e.b) }; } });
           // 3 years as a yearly rate, for the Arena (not one of the card's ranges).
@@ -20176,7 +20181,7 @@
       return snap;
     }
 
-    // ---- Monthly reports: an opt-in report of your holdings at each month end, public 14 days later, +10 Cred if
+    // ---- Monthly reports: an opt-in report of your holdings at each month end, public 21 days later, +10 Cred if
     // filed within 45 days. Separate from the live/delayed/quarterly profile. Server: 20270204000000_cred_easier.sql.
     async function loadMonthly(force = false) {
       const uid = accountPlan.user?.id || null;
@@ -20235,7 +20240,7 @@
           <div class="flex flex-wrap gap-1.5 justify-end">${hs.slice(0, 6).map(h => `<span class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 font-mono text-[11px] text-slate-700 dark:text-slate-200">${escapeHtml(h.t)} <span class="fx-muted">${Number(h.w).toFixed(1)}%</span></span>`).join('')}${hs.length > 6 ? `<span class="fx-muted text-[11px] self-center">+${hs.length - 6} more</span>` : ''}</div></li>`;
       };
       return `<div class="fx-card p-5 text-xs mt-4"><h2 class="text-sm font-semibold text-slate-900 dark:text-white">Monthly reports</h2>
-        <p class="fx-muted mt-0.5">Holdings at each month end, made public two weeks later.${ownerView ? ' Only you can see reports that aren’t public yet.' : ''}</p>
+        <p class="fx-muted mt-0.5">Holdings at each month end, made public three weeks later.${ownerView ? ' Only you can see reports that aren’t public yet.' : ''}</p>
         <ul class="mt-2 divide-y divide-slate-100 dark:divide-slate-800">${list.slice(0, 6).map(row).join('')}</ul></div>`;
     }
 
@@ -20635,6 +20640,8 @@
         if (e.target.closest('[data-member-share-trades]')) return shareMemberTrades();
         const hf = e.target.closest('[data-member-hfilter]')?.dataset.memberHfilter;
         if (hf) { memberView.holdFilter = hf; return renderMember(); }
+        const tv = e.target.closest('[data-member-traits-vs]')?.dataset.memberTraitsVs;
+        if (tv) { if (tv !== (memberView.traitsVs || 'spy')) { memberView.traitsVs = tv; renderMember(); } return; }
         const tb = e.target.closest('[data-member-tab]')?.dataset.memberTab;
         if (tb) { if (tb !== memberView.tab) { memberView.tab = tb; renderMember(); } return; }
         const fp = e.target.closest('[data-member-filing]')?.dataset.memberFiling;
@@ -21665,13 +21672,14 @@
       // Level 1-5 from how many cut points a value clears.
       const band = (v, cuts) => 1 + cuts.filter(c => v >= c).length;
       let traitCache = { key: '', val: null };
-      function traits() {
-        const pd = computePortfolio();
+      // asOf (yyyy-mm-dd): score the portfolio as it was that day, for a delayed or quarterly public profile.
+      function traits(asOf = null) {
+        const pd = computePortfolio(asOf || null);
         const open = pd.selectedOpen || [];
         if (!open.length) return null;
-        const pts = getRealPerformance()?.pts || [];
-        const key = `${state.transactions.length}:${pts.length}:${pts[pts.length - 1]?.portIdx}:${pd.totalSelectedMV.toFixed(0)}:${state.settings.rfRate}`;
-        if (traitCache.key === key) return traitCache.val;
+        const pts = (getRealPerformance()?.pts || []).filter(d => !asOf || d.date.toISOString().slice(0, 10) <= asOf);
+        const key = `${asOf}:${state.transactions.length}:${pts.length}:${pts[pts.length - 1]?.portIdx}:${pd.totalSelectedMV.toFixed(0)}:${state.settings.rfRate}`;
+        if (!asOf && traitCache.key === key) return traitCache.val;
         const T = {};
         let win = null;
         if (pts.length > 20) { const end = pts[pts.length - 1].date.getTime(); win = pts.filter(p => p.date.getTime() >= end - 365 * 864e5); }
@@ -21704,7 +21712,7 @@
         const top = TRAITS.filter(t => T[t.k]).sort((a, b) => T[b.k].level - T[a.k].level)[0];
         const spread = lv.length ? Math.max(...lv) - Math.min(...lv) : 0;
         const val = { T, overall: lv.length ? lv.reduce((s, v) => s + v, 0) / lv.length : null, archetype: lv.length >= 5 && spread <= 1 ? 'All-rounder' : top ? ARCHETYPE[top.k] : null, strongest: top?.label || null, levels: Object.fromEntries(TRAITS.filter(t => T[t.k]).map(t => [t.k, T[t.k].level])) };
-        traitCache = { key, val };
+        if (!asOf) traitCache = { key, val };
         return val;
       }
 
@@ -22104,13 +22112,59 @@
         const spread = Math.max(...lv) - Math.min(...lv);
         return { T, overall: lv.reduce((x, v) => x + v, 0) / lv.length, archetype: lv.length >= 5 && spread <= 1 ? 'All-rounder' : ARCHETYPE[top.k], strongest: top.label };
       }
+
+      // ---- Public profiles: traits stored with the published snapshot (sc.traits, or levels only in sc.radar) ----
+      // Compact form for the snapshot: level, S&P level and the short value line per trait.
+      function compact(asOf = null) {
+        const tr = traits(asOf);
+        if (!tr) return null;
+        const out = {};
+        TRAITS.forEach(t => { const x = tr.T[t.k]; if (x) out[t.k] = { l: x.level, ...(Number.isFinite(x.bench) ? { b: x.bench } : {}), v: String(x.value || '').slice(0, 60) }; });
+        return Object.keys(out).length ? out : null;
+      }
+      function fromSnapshot(sc) {
+        const c = sc?.traits && typeof sc.traits === 'object' ? sc.traits : null;
+        const tr = fromLevels(c ? Object.fromEntries(Object.entries(c).map(([k, x]) => [k, x?.l])) : sc?.radar);
+        if (!tr) return null;
+        if (c) TRAITS.forEach(t => { if (tr.T[t.k] && c[t.k]) Object.assign(tr.T[t.k], { bench: Number(c[t.k].b), value: String(c[t.k].v || '') }); });
+        return tr;
+      }
+      function memberCard(sc, who, vsPick = 'spy') {
+        const tr = fromSnapshot(sc);
+        if (!tr) return '';
+        const hasBench = TRAITS.some(t => Number.isFinite(tr.T[t.k]?.bench));
+        const vs = hasBench && vsPick === 'spy' ? Object.fromEntries(TRAITS.map(t => [t.k, tr.T[t.k]?.bench])) : null;
+        const C = palette();
+        const rows = TRAITS.map(t => {
+          const x = tr.T[t.k], o = vs?.[t.k];
+          const bars = Array.from({ length: 5 }, (_, i) => `<span class="h-1.5 flex-1 rounded-full ${x && i < x.level ? 'bg-emerald-600 dark:bg-emerald-400' : 'bg-slate-200 dark:bg-slate-700'}"></span>`).join('');
+          return `<li><div class="flex items-center justify-between gap-2"><span class="flex items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-100"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${t.icon}"/></svg>${t.label}</span><span class="font-mono fx-muted">${x ? `${x.level}/5` : '—'}${Number.isFinite(o) ? ` <span style="color:${C.spy}">· ${o}</span>` : ''}</span></div><div class="mt-1 flex gap-1">${bars}</div>${x?.value ? `<div class="mt-0.5 fx-muted text-[10px] truncate">${esc(x.value)}</div>` : !x ? '<div class="mt-0.5 fx-muted text-[10px]">Not scored yet</div>' : ''}</li>`;
+        }).join('');
+        const asOf = /^\d{4}-\d{2}-\d{2}$/.test(sc.asOf || '') && sc.asOf < TODAY_STR ? new Date(`${sc.asOf}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
+        return `<div class="fx-card p-5 sm:p-6 text-xs mt-4">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div><h2 class="text-base font-semibold text-slate-900 dark:text-white">${esc(who)}’s portfolio traits</h2>
+              <p class="mt-0.5 fx-muted">${tr.archetype ? `<span class="font-semibold text-slate-900 dark:text-white">${esc(tr.archetype)}</span>${tr.archetype === 'All-rounder' ? ' · well balanced' : ` · strongest at ${esc(tr.strongest)}`}` : 'Scored out of 5'}</p></div>
+            ${hasBench ? `<div class="flex items-center gap-2"><span class="fx-muted">Outline</span><div class="fx-seg" role="group" aria-label="Outline on the chart">${[['spy', 'S&P 500'], ['none', 'Nothing']].map(([v, l]) => `<button type="button" data-member-traits-vs="${v}" aria-pressed="${vsPick === v}">${l}</button>`).join('')}</div></div>` : ''}
+          </div>
+          <div class="mt-3 flex justify-center"><div id="member-traits-radar" class="w-full max-w-[340px] flex justify-center" role="img" aria-label="Six portfolio traits, each scored out of 5"></div></div>
+          <ul class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3">${rows}</ul>
+          <p class="mt-4 fx-muted">Scored from the 12 months up to ${asOf ? `${asOf}, the date of the portfolio shown on this profile` : 'the portfolio shown on this profile'}, so it can differ from what they hold today.</p>
+        </div>`;
+      }
+      function drawMember(el, sc, vsPick = 'spy') {
+        const tr = fromSnapshot(sc);
+        if (!el || !tr) return;
+        const levels = vsPick === 'spy' ? Object.fromEntries(TRAITS.map(t => [t.k, tr.T[t.k]?.bench])) : null;
+        radar(tr, levels ? { levels, color: palette().spy } : null, el, false);
+      }
       // Profile badge: the trait chart drawn into any element, plus the words around it.
       function badge(el, levels) {
         const tr = fromLevels(levels);
         radar(tr, null, el, false);
         return tr ? { archetype: tr.archetype, strongest: tr.strongest, overall: tr.overall, list: TRAITS.map(t => ({ k: t.k, label: t.label, level: tr.T[t.k]?.level ?? null })) } : null;
       }
-      return { render, bind, planChanged, traits: () => traits()?.levels || null, badge, starsFor, starHtml };
+      return { render, bind, planChanged, traits: () => traits()?.levels || null, compact, memberCard, drawMember, badge, starsFor, starHtml };
     })();
 
     document.addEventListener('DOMContentLoaded', () => {
