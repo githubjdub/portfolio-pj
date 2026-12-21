@@ -15193,8 +15193,8 @@
       }
     }
 
-    // ---- Following people: 10 on the free plan, 250 on Pro (checked by the database) ----
-    const FOLLOW_LIMIT = { free: 10, pro: 250 };
+    // ---- Following people: 200 on the free plan, 250 on Pro (checked by the database) ----
+    const FOLLOW_LIMIT = { free: 200, pro: 250 };
     const following = { uid: null, list: null, count: 0, limit: FOLLOW_LIMIT.free, status: 'idle', unavailable: false };
     async function loadFollowing(force = false) {
       const uid = accountPlan.user?.id || null;
@@ -15476,7 +15476,7 @@
       const name = String(raw || '').trim().toLowerCase().replace(/^@/, '').slice(0, 20);
       const range = memberView.range || '1Y';
       const asVisitor = Boolean(opts.asVisitor);
-      const tab = opts.tab || (memberView.name === name ? memberView.tab : null) || 'overview';
+      const tab = opts.tab || (memberView.name === name ? memberView.tab : null) || 'holdings';
       memberView = { name, data: null, status: 'loading', range, asVisitor, tab };
       window.switchTab('member', { push });
       let next = { name, data: null, status: 'missing', range, asVisitor };
@@ -15539,7 +15539,11 @@
       const best = sc?.returns ? (sc.returns['1Y'] ? ['1Y', 'Past year'] : sc.returns.YTD ? ['YTD', 'This year'] : null) : null;
       const stat = (v, label, cls = 'text-slate-900 dark:text-white', font = 'font-mono') => `<div><div class="text-lg font-bold ${font} ${cls}">${v}</div><div class="text-[11px] fx-muted">${label}</div></div>`;
       const listStat = (which, n, label) => `<button type="button" data-member-list="${which}" aria-expanded="${memberView.list?.which === which}" class="text-left rounded-lg -m-1 p-1 hover:bg-slate-50 dark:hover:bg-slate-800/60 ${memberView.list?.which === which ? 'ring-1 ring-emerald-500/50' : ''}"><div class="text-lg font-bold font-sans text-slate-900 dark:text-white">${fmtCount(n)}</div><div class="text-[11px] fx-muted underline decoration-dotted underline-offset-2">${label}</div></button>`;
-      const stats = [
+      const stats = sc ? [
+        fol ? listStat('followers', fol.followers, fol.followers === 1 ? 'Follower' : 'Followers') : '',
+        fol ? listStat('following', fol.following, 'Following') : '',
+        stat(Number.isNaN(joined.getTime()) ? '—' : escapeHtml(joined.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })), 'Joined', 'text-slate-900 dark:text-white', 'font-sans')
+      ].filter(Boolean) : [
         best ? stat(signPct(sc.returns[best[0]].p), `Return, ${best[1].toLowerCase()}`, sc.returns[best[0]].p >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400') : '',
         best && sc.returns[best[0]].b != null && sc.bench ? stat(signPct(sc.returns[best[0]].p - sc.returns[best[0]].b).replace('%', ' pts'), `vs ${escapeHtml(sc.bench)}`) : '',
         sc ? stat(fmtCount(sc.positions || 0), 'Positions') : '',
@@ -15562,6 +15566,17 @@
         : `${fol ? (fol.i_follow
             ? `<button type="button" data-member-follow="off" class="${btn}" aria-pressed="true">Following</button>${fol.posting ? `<button type="button" data-member-notify="${fol.notify ? 'off' : 'on'}" class="${btn} ${fol.notify ? '!border-emerald-500 !text-emerald-700 dark:!text-emerald-300' : ''}" aria-pressed="${Boolean(fol.notify)}" title="${isPro() ? (fol.notify ? 'Alerts are on: you hear about each post' : 'Get an alert in Alerts and on your phone when they post') : 'Alerts for people you follow are part of Pro'}">${fol.notify ? 'Alerts on' : 'Get alerts'}${isPro() ? '' : ' · Pro'}</button>` : ''}`
             : '<button type="button" data-member-follow="on" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white" aria-pressed="false">Follow</button>') : ''}<button type="button" data-member-copy class="${btn}">Share profile</button>`;
+      const rep = sc ? memberReport(sc, memberView.filings || []) : null;
+      if (sc) memberTabsHtml(sc, rep); // settles which tab is open before the body is built
+      const ownerView = own && !asVisitor;
+      const perfOn = sc && sc.show?.performance !== false && sc.returns;
+      const body = !sc ? arenaBadgeHtml(sc, memberView.badge, data, ownerView) + memberActivityHtml(data, ownerView)
+        : memberView.tab === 'holdings' ? memberTopHoldingsHtml(sc, rep, memberView.filings || [])
+        : memberView.tab === 'changes' ? memberChangesHtml(sc, rep, memberView.filings || [], data, ownerView)
+        : memberView.tab === 'structure' ? memberStructureHtml(sc, rep, memberView.filings || [])
+        : perfOn ? memberShowcaseHtml(sc, memberView.range, data, { holdings: false }) + memberReturnsHtml(sc) + arenaBadgeHtml(sc, memberView.badge, data, ownerView)
+        : memberActivityHtml(data, ownerView);
+      const ownerNote = own ? memberOwnerNote(sc, rep) : '';
       el.innerHTML = `${previewBar}<div class="fx-card overflow-hidden">
         <div class="h-24 sm:h-32 bg-gradient-to-br from-emerald-600 via-emerald-500 to-sky-500 dark:from-emerald-800 dark:via-emerald-700 dark:to-sky-800 relative" aria-hidden="true">
           <svg class="absolute inset-0 w-full h-full opacity-25" preserveAspectRatio="none" viewBox="0 0 400 100"><path d="M0 80 L40 70 L80 74 L120 55 L160 60 L200 40 L240 46 L280 28 L320 34 L360 16 L400 20" fill="none" stroke="white" stroke-width="2"/></svg>
@@ -15584,14 +15599,13 @@
           ${own && !asVisitor && !accountPlan.isPublic ? '<p class="mt-4 text-xs text-amber-700 dark:text-amber-300">Your profile is private, so only you can see this page. Switch it to Public in Profile to share it.</p>' : ''}
         </div>
       </div>
-      ${sc ? memberTabsHtml(sc) : ''}
-      ${!sc || memberView.tab === 'overview' ? arenaBadgeHtml(sc, memberView.badge, data, own && !asVisitor) : ''}
-      ${sc ? (memberView.tab === 'holdings' ? memberHoldingsHtml(sc, memberView.filings || [], data)
-            : memberView.tab === 'performance' ? memberShowcaseHtml(sc, memberView.range, data, { holdings: false }) + memberReturnsHtml(sc) + arenaBadgeHtml(sc, memberView.badge, data, own && !asVisitor)
-            : memberShowcaseHtml(sc, memberView.range, data)) : own && !asVisitor ? `<div class="fx-card p-6 text-center text-xs space-y-2"><p class="fx-muted">Your profile doesn't show any performance yet. You choose what's shared: returns, top holdings, and whether dollar amounts show.</p><button type="button" data-member-share class="px-3 py-1.5 rounded-lg font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Show my performance</button></div>` : ''}
-      ${!sc || memberView.tab === 'overview' ? memberActivityHtml(data, own && !asVisitor) : ''}
+      ${ownerNote}
+      ${sc ? memberKpisHtml(sc, rep) : ''}
+      ${sc ? memberTabsHtml(sc, rep) : ''}
+      ${body}
       ${joinCard}`;
-      if (sc) drawMemberChart();
+      if (sc && memberView.tab === 'performance') drawMemberChart();
+      if (sc && memberView.tab === 'holdings') drawMemberMap(rep);
       const rEl = document.getElementById('member-radar');
       if (rEl) window.folioArena?.badge(rEl, sc?.radar);
     }
@@ -15677,79 +15691,256 @@
 
 
     // ---- Member page sections: Overview, Holdings (with quarterly filings), Performance ----
-    function memberTabsHtml(sc) {
-      const n = Array.isArray(sc.holdings) ? sc.holdings.length : 0;
-      const tabs = [['overview', 'Overview'], ...(n ? [['holdings', `Holdings <span class="font-mono opacity-60">${fmtCount(n)}</span>`]] : []), ...(sc.show?.performance !== false && sc.returns ? [['performance', 'Performance']] : [])];
-      if (!tabs.some(([k]) => k === memberView.tab)) memberView.tab = 'overview';
-      if (tabs.length < 2) return '';
-      return `<div class="fx-seg fx-seg-lg" role="group" aria-label="Profile sections" data-seg-key="member-tabs">${tabs.map(([k, label]) => `<button type="button" data-member-tab="${k}" aria-pressed="${k === memberView.tab}">${label}</button>`).join('')}</div>`;
+    // ---- Member report (HedgeFollow-style): what visitors see on a profile ----
+    // The holdings being shown (a quarterly filing or the live showcase), the filing before it, and what changed.
+    function memberReport(sc, filings) {
+      const pick = filings.length ? (filings.find(f => f.period === memberView.filing) || filings[0]) : null;
+      const prev = pick ? filings[filings.indexOf(pick) + 1] || null : null;
+      const snap = pick ? pick.snapshot : sc;
+      const scope = sc.show?.holdings === 'all' ? 'all' : 'top';
+      const hold = (snap.holdings || []).map(h => ({ ...h, w: Number(h.w) || 0, r: Number.isFinite(Number(h.r)) ? Number(h.r) : null }));
+      const before = new Map((prev?.snapshot?.holdings || []).map(h => [String(h.t), Number(h.w) || 0]));
+      const rows = hold.map(h => { const was = before.get(String(h.t)); return { ...h, was: was ?? null, chg: !prev ? null : was == null ? 'new' : Math.round((h.w - was) * 10) / 10 }; });
+      const gone = prev ? [...before.entries()].filter(([t]) => !hold.some(h => String(h.t) === t)).map(([t, w]) => ({ t, w: 0, was: w, r: null, chg: 'gone' })) : [];
+      const isUp = (r) => typeof r.chg === 'number' && r.chg >= 0.5, isDown = (r) => typeof r.chg === 'number' && r.chg <= -0.5;
+      const groups = prev ? {
+        new: rows.filter(r => r.chg === 'new').sort((a, b) => b.w - a.w),
+        up: rows.filter(isUp).sort((a, b) => b.chg - a.chg),
+        down: rows.filter(isDown).sort((a, b) => a.chg - b.chg),
+        gone: gone.sort((a, b) => b.was - a.was)
+      } : null;
+      return { pick, prev, snap, scope, rows, gone, groups, isUp, isDown };
     }
 
-    // Holdings as a table. With quarterly filings, pick a quarter and see what changed since the one before,
-    // like a fund's 13F history. Changes are in weight (share counts are never shared).
-    function memberHoldingsHtml(sc, filings, prof) {
-      const who = escapeHtml(prof.display_name || `@${prof.username}`);
-      const pick = filings.length ? (filings.find(f => f.period === memberView.filing) || filings[0]) : null;
-      const idx = pick ? filings.indexOf(pick) : -1;
-      const prev = idx >= 0 ? filings[idx + 1] || null : null;
-      const snap = pick ? pick.snapshot : sc;
-      const hold = (snap.holdings || []).map(h => ({ ...h, w: Number(h.w) || 0 }));
-      const scope = sc.show?.holdings === 'all' ? 'all' : 'top';
-      const before = new Map((prev?.snapshot?.holdings || []).map(h => [String(h.t), Number(h.w) || 0]));
-      const rows = hold.map(h => {
-        const was = before.get(String(h.t));
-        const chg = !prev ? null : was == null ? 'new' : Math.round((h.w - was) * 10) / 10;
-        return { ...h, chg };
-      });
-      const gone = prev ? [...before.entries()].filter(([t]) => !hold.some(h => String(h.t) === t)).map(([t, w]) => ({ t, w: 0, was: w, chg: 'gone' })) : [];
-      const counts = prev ? { new: rows.filter(r => r.chg === 'new').length, up: rows.filter(r => typeof r.chg === 'number' && r.chg >= 0.5).length, down: rows.filter(r => typeof r.chg === 'number' && r.chg <= -0.5).length, gone: gone.length } : null;
-      const maxW = Math.max(1, ...hold.map(h => h.w));
-      const hasR = hold.some(h => Number.isFinite(Number(h.r))), hasV = hold.some(h => Number.isFinite(Number(h.v))), hasS = hold.some(h => h.s);
+    // Return over the reported quarter, from the shared daily series (null when the series doesn't cover it).
+    function memberQuarterReturn(sc) {
+      const s = Array.isArray(sc.series) ? sc.series : [];
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(sc.asOf || '') || s.length < 2) return null;
+      const [y, m] = sc.asOf.split('-').map(Number);
+      const start = new Date(Date.UTC(y, m - 3, 0)).toISOString().slice(0, 10); // the previous quarter's last day
+      const at = (d) => { let best = null; for (const x of s) { if (x[0] <= d) best = x; else break; } return best; };
+      const a = at(start), b = at(sc.asOf);
+      if (!a || !b || a === b || !(a[1] > 0)) return null;
+      return { p: (b[1] / a[1] - 1) * 100, b: a[2] > 0 && b[2] != null ? (b[2] / a[2] - 1) * 100 : null };
+    }
+
+    // The headline strip: size, holdings, returns, concentration and the Arena rating.
+    function memberKpisHtml(sc, rep) {
+      const tone = (v) => v >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400';
+      const cells = [];
+      const cell = (label, value, sub = '', cls = 'text-slate-900 dark:text-white') => cells.push(`<div class="px-4 py-3 min-w-0"><div class="text-[11px] fx-muted truncate">${label}</div><div class="mt-1 text-lg sm:text-xl font-bold font-mono tracking-tight whitespace-nowrap ${cls}">${value}</div>${sub ? `<div class="text-[11px] fx-muted font-mono truncate">${sub}</div>` : ''}</div>`);
+      const snap = rep.snap;
+      if (Number.isFinite(Number(snap.value))) cell('Portfolio value', escapeHtml(fmtUSD(Number(snap.value))));
+      else if (typeof snap.size === 'string' && snap.size) cell('Portfolio size', escapeHtml(snap.size));
+      cell('Holdings', fmtCount(snap.positions || rep.rows.length));
+      if (sc.show?.performance !== false) {
+        const q = sc.delay_days === 90 ? memberQuarterReturn(sc) : null;
+        const r3m = sc.returns?.['3M'];
+        if (q) cell(`${escapeHtml(quarterLabel(sc.asOf))} return`, escapeHtml(signPct(q.p)), q.b == null ? '' : `${escapeHtml(sc.bench || 'Index')} ${escapeHtml(signPct(q.b))}`, tone(q.p));
+        else if (r3m) cell('3-month return', escapeHtml(signPct(r3m.p)), r3m.b == null ? '' : `${escapeHtml(sc.bench || 'Index')} ${escapeHtml(signPct(r3m.b))}`, tone(r3m.p));
+        const y1 = sc.returns?.['1Y'] || sc.returns?.YTD;
+        if (y1) cell(sc.returns?.['1Y'] ? '1-year return' : 'Return this year', escapeHtml(signPct(y1.p)), y1.b == null ? '' : `${y1.p - y1.b >= 0 ? '+' : '−'}${Math.abs(y1.p - y1.b).toFixed(1)} pts vs ${escapeHtml(sc.bench || 'index')}`, tone(y1.p));
+        const y3 = sc.returns?.['3Y'];
+        if (y3) cell('3-year return', `${escapeHtml(signPct(y3.p))}<span class="text-xs font-normal fx-muted">/yr</span>`, '', tone(y3.p));
+      }
+      const n = Math.min(rep.scope === 'top' ? 5 : 10, rep.rows.length);
+      if (rep.rows.length >= 3) cell(`Top ${n} weight`, `${rep.rows.slice(0, n).reduce((t, r) => t + r.w, 0).toFixed(1)}%`);
+      const x = memberView.badge?.['1Y'] || memberView.badge?.YTD;
+      const mem = x?.members?.n > 0 ? Math.round(x.members.beat / x.members.n * 100) : null;
+      if (mem != null && window.folioArena?.starHtml) cells.push(`<div class="px-4 py-3 min-w-0"><div class="text-[11px] fx-muted">Arena rating</div><div class="mt-1">${window.folioArena.starHtml(window.folioArena.starsFor(mem), 'text-xl')}</div></div>`);
+      if (cells.length < 2) return '';
+      return `<div class="fx-card grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-${Math.min(6, cells.length)} divide-x divide-y lg:divide-y-0 divide-slate-100 dark:divide-slate-800 overflow-hidden">${cells.join('')}</div>`;
+    }
+
+    function memberTabsHtml(sc, rep) {
+      const n = rep.rows.length;
+      const perf = sc.show?.performance !== false && sc.returns;
+      const posts = memberView.activity?.posting && (memberView.activity.posts || []).length;
+      const tabs = [
+        ...(n ? [['holdings', 'Top holdings'], ['changes', rep.prev ? 'Largest changes' : 'Activity'], ['structure', 'Portfolio structure']] : posts ? [['changes', 'Activity']] : []),
+        ...(perf ? [['performance', 'Performance history']] : [])
+      ];
+      if (!tabs.some(([k]) => k === memberView.tab)) memberView.tab = tabs[0]?.[0] || 'performance';
+      if (tabs.length < 2) return '';
+      const icon = { holdings: '<path d="M3 3h8v8H3zM13 3h8v5h-8zM13 10h8v11h-8zM3 13h8v8H3z"/>', changes: '<path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/>', structure: '<path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M14 3.2A9 9 0 0 1 20.8 10H14z"/>', performance: '<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>' };
+      return `<div class="fx-seg fx-seg-lg overflow-x-auto max-w-full" style="flex-wrap:nowrap" role="group" aria-label="Profile sections" data-seg-key="member-tabs">${tabs.map(([k, label]) => `<button type="button" data-member-tab="${k}" aria-pressed="${k === memberView.tab}" class="inline-flex items-center gap-1.5 whitespace-nowrap"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">${icon[k]}</svg>${label}</button>`).join('')}</div>`;
+    }
+
+    // Quarter picker and the "as of" line shared by the holdings tabs.
+    function memberAsOfHtml(sc, rep, filings) {
+      const who = escapeHtml(memberView.data?.display_name || `@${memberView.data?.username}`);
+      const asOf = rep.snap.asOf ? fmtShortDate(`${rep.snap.asOf}T12:00:00`) : sc.updated_at ? fmtShortDate(sc.updated_at) : '';
+      const line = rep.pick
+        ? `${escapeHtml(quarterLabel(rep.pick.period))} report · holdings as of ${escapeHtml(asOf)}${rep.pick.amended_at ? ' · <span class="text-amber-700 dark:text-amber-300 font-semibold">Amended</span>' : ''}`
+        : `${sc.delay_days ? `As of ${escapeHtml(asOf)}` : 'Live'}${rep.scope === 'top' ? ' · top 5 only' : ''}`;
+      return `<div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <p class="fx-muted">${line}${rep.pick ? ` · ${who} reports quarterly, 45 days after each quarter ends, like a fund's 13F` : ''}</p>
+        ${filings.length > 1 ? `<div class="fx-seg" role="group" aria-label="Report" data-seg-key="member-filing">${filings.slice(0, 8).map(f => `<button type="button" data-member-filing="${f.period}" aria-pressed="${f === rep.pick}">${escapeHtml(quarterLabel(f.period))}</button>`).join('')}</div>` : ''}
+      </div>`;
+    }
+
+    // Holdings map + changes panel + full table: the first thing a visitor sees.
+    function memberTopHoldingsHtml(sc, rep, filings) {
+      const chip = (cls) => (r) => `<button type="button" data-member-sym="${escapeHtml(r.t)}" class="px-1.5 py-0.5 rounded font-mono text-[11px] font-semibold ${cls}">${escapeHtml(r.t)}</button>`;
+      const group = (title, list, cls) => `<div class="py-3 first:pt-0 last:pb-0"><div class="flex items-baseline justify-between"><span class="text-sm font-semibold text-slate-900 dark:text-white">${title}</span><span class="font-mono fx-muted">${list.length}</span></div>${list.length ? `<div class="mt-2 flex flex-wrap gap-1.5">${list.slice(0, 10).map(chip(cls)).join('')}</div>` : ''}</div>`;
+      const g = rep.groups;
+      const green = 'bg-emerald-500/10 text-emerald-800 dark:text-emerald-300', red = 'bg-rose-500/10 text-rose-700 dark:text-rose-300';
+      const aside = g
+        ? `<div class="divide-y divide-slate-100 dark:divide-slate-800">${group('New positions', g.new, green)}${group('Added to', g.up, green)}${group('Trimmed', g.down, red)}${group(rep.scope === 'all' ? 'Sold out' : 'Left the top 5', g.gone, red)}</div><p class="mt-3 text-[11px] fx-muted">Since the ${escapeHtml(quarterLabel(rep.prev.period))} report, by change in weight.</p>`
+        : `<div class="text-sm font-semibold text-slate-900 dark:text-white">Changes</div><p class="mt-1 fx-muted">${rep.pick ? 'Quarter-over-quarter changes appear from the second report.' : 'Members who report quarterly show what they bought, added, trimmed and sold here, report by report.'}</p>
+           <div class="mt-4 space-y-2">${rep.rows.slice(0, 5).map(r => `<div class="flex items-center gap-2"><span class="w-12 font-mono font-semibold text-slate-800 dark:text-slate-200">${escapeHtml(r.t)}</span><span class="flex-1 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><span class="block h-full rounded-full bg-emerald-600 dark:bg-emerald-400" style="width:${Math.min(100, r.w).toFixed(1)}%"></span></span><span class="w-12 text-right font-mono">${r.w}%</span></div>`).join('')}</div>`;
+      return `${memberAsOfHtml(sc, rep, filings)}
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+          <div class="fx-card p-3 sm:p-4 lg:col-span-8 min-w-0 flex flex-col">
+            <div class="flex flex-wrap items-baseline justify-between gap-2 px-1 pb-3"><h2 class="text-sm font-bold text-slate-900 dark:text-white">Top holdings</h2><p class="text-[11px] fx-muted">Tile size = share of portfolio · color = gain or loss since bought</p></div>
+            <div id="member-map" role="img" aria-label="Holdings map" class="relative w-full flex-1 min-h-[280px] sm:min-h-[360px] rounded-xl overflow-hidden"></div>
+          </div>
+          <aside class="fx-card p-4 sm:p-5 lg:col-span-4 min-w-0 text-xs">${aside}</aside>
+        </div>
+        ${memberHoldingsTableHtml(sc, rep)}`;
+    }
+
+    function memberHoldingsTableHtml(sc, rep) {
+      const who = escapeHtml(memberView.data?.display_name || `@${memberView.data?.username}`);
+      const f = rep.prev ? (memberView.holdFilter || 'any') : 'any';
+      const all = [...rep.rows, ...rep.gone];
+      const list = f === 'up' ? all.filter(rep.isUp) : f === 'down' ? all.filter(rep.isDown) : f === 'new' ? all.filter(r => r.chg === 'new') : f === 'gone' ? rep.gone : rep.rows;
+      const maxW = Math.max(1, ...rep.rows.map(h => h.w));
+      const hasR = rep.rows.some(h => h.r != null), hasV = rep.rows.some(h => Number.isFinite(Number(h.v))), hasS = rep.rows.some(h => h.s);
       const tone = (v) => v >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400';
       const chgCell = (r) => r.chg == null ? '' : r.chg === 'new' ? '<span class="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-700 dark:text-sky-300 text-[10px] font-bold uppercase tracking-wider">New</span>'
-        : r.chg === 'gone' ? `<span class="px-1.5 py-0.5 rounded bg-rose-500/10 text-rose-700 dark:text-rose-300 text-[10px] font-bold uppercase tracking-wider">${scope === 'all' ? 'Sold out' : 'Left top 5'}</span>`
-        : Math.abs(r.chg) < 0.05 ? '<span class="fx-muted">—</span>' : `<span class="font-mono ${tone(r.chg)}">${r.chg > 0 ? '+' : '−'}${Math.abs(r.chg).toFixed(1)} pts</span>`;
+        : r.chg === 'gone' ? `<span class="px-1.5 py-0.5 rounded bg-rose-500/10 text-rose-700 dark:text-rose-300 text-[10px] font-bold uppercase tracking-wider">${rep.scope === 'all' ? 'Sold out' : 'Left top 5'}</span>`
+        : Math.abs(r.chg) < 0.05 ? '<span class="fx-muted">—</span>' : `<span class="font-mono ${tone(r.chg)}">${r.chg > 0 ? '▲' : '▼'} ${Math.abs(r.chg).toFixed(1)} pts</span>`;
       const row = (r) => `<tr class="border-t border-slate-100 dark:border-slate-800 ${r.chg === 'gone' ? 'opacity-70' : ''}">
-          <td class="py-2 pr-3"><button type="button" data-member-sym="${escapeHtml(r.t)}" class="font-mono font-semibold text-slate-800 dark:text-slate-100 hover:text-emerald-600">${escapeHtml(r.t)}</button></td>
-          ${hasS ? `<td class="py-2 pr-3 fx-muted truncate max-w-[10rem]">${escapeHtml(r.s || '')}</td>` : ''}
-          <td class="py-2 pr-3"><div class="flex items-center gap-2"><span class="hidden sm:block w-24 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><span class="block h-full rounded-full bg-emerald-600 dark:bg-emerald-400" style="width:${r.chg === 'gone' ? 0 : Math.max(2, r.w / maxW * 100).toFixed(1)}%"></span></span><span class="font-mono text-slate-800 dark:text-slate-200">${r.chg === 'gone' ? `<span class="fx-muted">was ${r.was}%</span>` : `${r.w}%`}</span></div></td>
-          ${prev ? `<td class="py-2 pr-3 text-right">${chgCell(r)}</td>` : ''}
-          ${hasR ? `<td class="py-2 pr-3 text-right font-mono ${tone(Number(r.r) || 0)}">${Number.isFinite(Number(r.r)) ? escapeHtml(signPct(Number(r.r))) : ''}</td>` : ''}
-          ${hasV ? `<td class="py-2 text-right font-mono text-slate-700 dark:text-slate-300">${Number.isFinite(Number(r.v)) ? escapeHtml(fmtUSD(Number(r.v))) : ''}</td>` : ''}
+          <td class="py-2.5 pr-3"><button type="button" data-member-sym="${escapeHtml(r.t)}" class="font-mono font-semibold text-slate-800 dark:text-slate-100 hover:text-emerald-600">${escapeHtml(r.t)}</button>${hasS && r.s ? `<div class="fx-muted text-[11px] truncate max-w-[11rem]">${escapeHtml(r.s)}</div>` : ''}</td>
+          <td class="py-2.5 pr-3"><div class="flex items-center gap-2"><span class="font-mono w-12 text-slate-800 dark:text-slate-200">${r.chg === 'gone' ? '0%' : `${r.w}%`}</span><span class="hidden sm:block w-24 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><span class="block h-full rounded-full bg-emerald-600 dark:bg-emerald-400" style="width:${r.chg === 'gone' ? 0 : Math.max(2, r.w / maxW * 100).toFixed(1)}%"></span></span></div></td>
+          ${rep.prev ? `<td class="py-2.5 pr-3">${chgCell(r)}</td><td class="py-2.5 pr-3 text-right font-mono fx-muted">${r.was == null ? '—' : `${r.was}%`}</td>` : ''}
+          ${hasR ? `<td class="py-2.5 pr-3 text-right font-mono ${r.r == null ? 'fx-muted' : tone(r.r)}">${r.r == null ? '—' : escapeHtml(signPct(r.r))}</td>` : ''}
+          ${hasV ? `<td class="py-2.5 text-right font-mono text-slate-700 dark:text-slate-300">${Number.isFinite(Number(r.v)) ? escapeHtml(fmtUSD(Number(r.v))) : ''}</td>` : ''}
         </tr>`;
-      // Sector mix from the holdings shown.
-      const sectors = {};
-      hold.forEach(h => { const k = h.s || 'Other'; sectors[k] = (sectors[k] || 0) + h.w; });
-      const secList = Object.entries(sectors).sort((a, b) => b[1] - a[1]);
-      const secTop = secList.slice(0, 6), secRest = secList.slice(6).reduce((t, [, w]) => t + w, 0);
-      const SEC_COLORS = ['#1e7e4f', '#0ea5e9', '#a855f7', '#f59e0b', '#ef4444', '#14b8a6', '#94a3b8'];
-      const secs = [...secTop, ...(secRest > 0 ? [['Other', secRest]] : [])];
-      const secTotal = secs.reduce((t, [, w]) => t + w, 0) || 1;
-      const sectorBar = hasS && secs.length > 1 ? `<div><div class="flex h-2.5 rounded-full overflow-hidden gap-[2px]">${secs.map(([k, w], i) => `<span title="${escapeHtml(k)} ${(w / secTotal * 100).toFixed(0)}%" style="width:${(w / secTotal * 100).toFixed(2)}%;background:${SEC_COLORS[i % SEC_COLORS.length]}"></span>`).join('')}</div>
-          <div class="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-[11px]">${secs.map(([k, w], i) => `<span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-sm" style="background:${SEC_COLORS[i % SEC_COLORS.length]}"></span><span class="text-slate-700 dark:text-slate-300">${escapeHtml(k)}</span><span class="font-mono fx-muted">${(w / secTotal * 100).toFixed(0)}%</span></span>`).join('')}</div></div>` : '';
-      const asOf = snap.asOf ? fmtShortDate(`${snap.asOf}T12:00:00`) : '';
-      const head = pick
-        ? `Holdings as of ${escapeHtml(asOf)} · ${escapeHtml(quarterLabel(pick.period))} filing${pick.amended_at ? ' <span class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[10px] font-semibold">Amended</span>' : ''}`
-        : `Holdings ${sc.delay_days ? `as of ${escapeHtml(fmtShortDate(sc.updated_at || sc.asOf))}` : 'today'}`;
-      const sizeKpi = Number.isFinite(Number(snap.value)) ? fmtUSD(Number(snap.value)) : typeof snap.size === 'string' ? snap.size : '';
-      return `<div class="fx-card p-5 sm:p-6 space-y-5 text-xs">
-        <div class="flex flex-wrap items-start justify-between gap-3">
-          <div><h2 class="text-base font-semibold text-slate-900 dark:text-white">${head}</h2>
-            <p class="fx-muted mt-0.5">${pick ? `${who} reports quarterly, like a hedge fund's 13F: holdings as of each quarter end, shared 45 days later.` : `What ${who} shares from ${escapeHtml(sc.portfolio || 'their portfolio')}.`}${scope === 'all' ? '' : ' Top 5 holdings only.'} Weights are percent of the portfolio.</p></div>
-          ${filings.length > 1 ? `<div class="fx-seg" role="group" aria-label="Quarter" data-seg-key="member-filing">${filings.slice(0, 8).map(f => `<button type="button" data-member-filing="${f.period}" aria-pressed="${f === pick}">${escapeHtml(quarterLabel(f.period))}</button>`).join('')}</div>` : ''}
+      const filters = rep.prev ? `<div class="fx-seg" role="group" aria-label="Filter holdings" data-seg-key="member-hold-filter">${[['any', 'Any'], ['up', 'Increased'], ['down', 'Decreased'], ['new', 'New'], ['gone', rep.scope === 'all' ? 'Closed' : 'Left top 5']].map(([k, t]) => `<button type="button" data-member-hfilter="${k}" aria-pressed="${k === f}">${t}</button>`).join('')}</div>` : '';
+      return `<div class="fx-card p-5 sm:p-6 text-xs space-y-4">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+          <div><h2 class="text-base font-semibold text-slate-900 dark:text-white">${rep.scope === 'all' ? `${who}'s holdings` : `${who}'s top 5 holdings`}</h2><p class="fx-muted mt-0.5">Weights are percent of the portfolio. Share counts are never shown.</p></div>
+          ${filters}
         </div>
-        <div class="flex flex-wrap gap-2">
-          <span class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-folio-darkSurface"><span class="fx-muted">Positions</span> <span class="font-mono font-semibold text-slate-900 dark:text-white">${fmtCount(snap.positions || hold.length)}</span></span>
-          ${sizeKpi ? `<span class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-folio-darkSurface"><span class="fx-muted">${Number.isFinite(Number(snap.value)) ? 'Value' : 'Size'}</span> <span class="font-mono font-semibold text-slate-900 dark:text-white">${escapeHtml(sizeKpi)}</span></span>` : ''}
-          ${hold[0] ? `<span class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-folio-darkSurface"><span class="fx-muted">Top holding</span> <span class="font-mono font-semibold text-slate-900 dark:text-white">${escapeHtml(hold[0].t)} ${hold[0].w}%</span></span>` : ''}
-          ${counts ? `<span class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-folio-darkSurface"><span class="fx-muted">Since ${escapeHtml(quarterLabel(prev.period))}</span> <span class="font-semibold text-slate-900 dark:text-white">${[counts.new && `${counts.new} new`, counts.up && `${counts.up} up`, counts.down && `${counts.down} down`, counts.gone && `${counts.gone} ${scope === 'all' ? 'sold out' : 'out of top 5'}`].filter(Boolean).join(' · ') || 'no changes'}</span></span>` : ''}
-        </div>
-        ${sectorBar}
-        <div class="overflow-x-auto -mx-1 px-1"><table class="w-full min-w-[420px]">
-          <thead><tr class="text-left fx-muted text-[11px]"><th scope="col" class="pb-2 font-medium">Ticker</th>${hasS ? '<th scope="col" class="pb-2 font-medium">Sector</th>' : ''}<th scope="col" class="pb-2 font-medium">Weight</th>${prev ? `<th scope="col" class="pb-2 font-medium text-right">vs ${escapeHtml(quarterLabel(prev.period))}</th>` : ''}${hasR ? '<th scope="col" class="pb-2 font-medium text-right">Return</th>' : ''}${hasV ? '<th scope="col" class="pb-2 font-medium text-right">Value</th>' : ''}</tr></thead>
-          <tbody>${rows.map(row).join('')}${gone.map(row).join('')}</tbody></table></div>
-        ${!pick && sc.delay_days !== 90 ? '' : filings.length === 1 ? `<p class="fx-muted">This is ${who}'s first filing. Quarter-over-quarter changes appear from the next one.</p>` : ''}
+        ${list.length ? `<div class="overflow-x-auto -mx-1 px-1"><table class="w-full min-w-[440px]">
+          <thead><tr class="text-left fx-muted text-[11px]"><th scope="col" class="pb-2 font-medium">Stock</th><th scope="col" class="pb-2 font-medium">% of portfolio</th>${rep.prev ? `<th scope="col" class="pb-2 font-medium">Latest activity</th><th scope="col" class="pb-2 font-medium text-right">${escapeHtml(quarterLabel(rep.prev.period))}</th>` : ''}${hasR ? '<th scope="col" class="pb-2 font-medium text-right">Gain since bought</th>' : ''}${hasV ? '<th scope="col" class="pb-2 font-medium text-right">Value</th>' : ''}</tr></thead>
+          <tbody>${list.map(row).join('')}</tbody></table></div>` : '<p class="fx-muted py-4 text-center">Nothing matches this filter.</p>'}
       </div>`;
+    }
+
+    // Largest moves since the previous report, as a diverging bar list; then any posted trades.
+    function memberChangesHtml(sc, rep, filings, prof, ownerView) {
+      let top = '';
+      if (rep.prev) {
+        const moves = [...rep.rows.filter(r => r.chg === 'new').map(r => ({ ...r, d: r.w })), ...rep.rows.filter(r => typeof r.chg === 'number' && Math.abs(r.chg) >= 0.1).map(r => ({ ...r, d: r.chg })), ...rep.gone.map(r => ({ ...r, d: -r.was }))]
+          .sort((a, b) => Math.abs(b.d) - Math.abs(a.d)).slice(0, 15);
+        const max = Math.max(1, ...moves.map(m => Math.abs(m.d)));
+        const label = (m) => m.chg === 'new' ? 'New' : m.chg === 'gone' ? (rep.scope === 'all' ? 'Sold out' : 'Left top 5') : m.d > 0 ? 'Added' : 'Trimmed';
+        top = `<div class="fx-card p-5 sm:p-6 text-xs">
+          <h2 class="text-base font-semibold text-slate-900 dark:text-white">Largest changes</h2>
+          <p class="fx-muted mt-0.5">Change in weight from ${escapeHtml(quarterLabel(rep.prev.period))} to ${escapeHtml(quarterLabel(rep.pick.period))}, in percentage points.</p>
+          ${moves.length ? `<ul class="mt-4 space-y-2">${moves.map(m => `<li class="grid items-center gap-2" style="grid-template-columns:4rem minmax(0,1fr) minmax(0,1fr) 6.5rem">
+              <button type="button" data-member-sym="${escapeHtml(m.t)}" class="text-left font-mono font-semibold text-slate-800 dark:text-slate-100 hover:text-emerald-600">${escapeHtml(m.t)}</button>
+              <span class="flex justify-end" style="height:12px">${m.d < 0 ? `<span class="block rounded-l" style="background:#f43f5e;opacity:.85;height:12px;width:${(Math.abs(m.d) / max * 100).toFixed(1)}%"></span>` : ''}</span>
+              <span class="flex border-l border-slate-300 dark:border-slate-600" style="height:12px">${m.d > 0 ? `<span class="block rounded-r" style="background:#10b981;opacity:.85;height:12px;width:${(m.d / max * 100).toFixed(1)}%"></span>` : ''}</span>
+              <span class="text-right font-mono ${m.d >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${m.d >= 0 ? '+' : '−'}${Math.abs(m.d).toFixed(1)}<span class="fx-muted font-sans text-[10px] ml-1">${label(m)}</span></span></li>`).join('')}</ul>`
+            : '<p class="fx-muted mt-4">No changes of note between these reports.</p>'}
+        </div>`;
+      }
+      return `${rep.prev ? memberAsOfHtml(sc, rep, filings) : ''}${top}${memberActivityHtml(prof, ownerView) || (rep.prev ? '' : `<div class="fx-card p-6 text-xs text-center fx-muted">${escapeHtml(prof.display_name || `@${prof.username}`)} doesn't post trades. Changes between quarterly reports show here for members who report quarterly.</div>`)}`;
+    }
+
+    // Sector mix, with each sector's change since the previous report, and how concentrated it is.
+    function memberStructureHtml(sc, rep, filings) {
+      const SEC = ['#1e7e4f', '#0ea5e9', '#a855f7', '#f59e0b', '#ef4444', '#14b8a6', '#94a3b8'];
+      const sum = (list) => { const o = {}; list.forEach(h => { const k = h.s || 'Other'; o[k] = (o[k] || 0) + (Number(h.w) || 0); }); return o; };
+      const now = sum(rep.rows), was = rep.prev ? sum(rep.prev.snapshot.holdings || []) : null;
+      const wasTotal = was ? Object.values(was).reduce((t, v) => t + v, 0) || 1 : 1;
+      const list = Object.entries(now).sort((a, b) => b[1] - a[1]);
+      const total = list.reduce((t, [, w]) => t + w, 0) || 1;
+      const top = list.slice(0, 6), rest = list.slice(6).reduce((t, [, w]) => t + w, 0);
+      const segs = [...top, ...(rest > 0 ? [['Other sectors', rest]] : [])];
+      const shown = rep.scope === 'top' ? ' Based on the top 5 holdings only.' : '';
+      const w = (k) => k / total * 100;
+      const conc = [[1, 'Largest holding'], [5, 'Top 5'], [10, 'Top 10']].filter(([n]) => rep.rows.length >= n && (n === 1 || rep.rows.length > n - 1))
+        .map(([n, label]) => [label, rep.rows.slice(0, n).reduce((t, r) => t + r.w, 0)]);
+      return `${memberAsOfHtml(sc, rep, filings)}
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div class="fx-card p-5 sm:p-6 text-xs lg:col-span-8">
+            <h2 class="text-base font-semibold text-slate-900 dark:text-white">Sectors</h2>
+            <p class="fx-muted mt-0.5">Share of the holdings shown, by sector.${shown}</p>
+            <div class="flex h-3 rounded-full overflow-hidden gap-[2px] mt-4">${segs.map(([k, v], i) => `<span title="${escapeHtml(k)} ${w(v).toFixed(0)}%" style="width:${w(v).toFixed(2)}%;background:${SEC[i % SEC.length]}"></span>`).join('')}</div>
+            <table class="w-full mt-4"><thead><tr class="text-left fx-muted text-[11px]"><th scope="col" class="pb-2 font-medium">Sector</th><th scope="col" class="pb-2 font-medium text-right">Weight</th>${was ? `<th scope="col" class="pb-2 font-medium text-right">vs ${escapeHtml(quarterLabel(rep.prev.period))}</th>` : ''}</tr></thead>
+              <tbody>${list.map(([k, v], i) => { const d = was ? w(v) - (was[k] || 0) / wasTotal * 100 : null; return `<tr class="border-t border-slate-100 dark:border-slate-800"><td class="py-2"><span class="inline-flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-sm" style="background:${SEC[Math.min(i, 6) % SEC.length]}"></span><span class="text-slate-800 dark:text-slate-200">${escapeHtml(k)}</span></span></td><td class="py-2 text-right font-mono">${w(v).toFixed(1)}%</td>${was ? `<td class="py-2 text-right font-mono ${d == null || Math.abs(d) < 0.05 ? 'fx-muted' : d > 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${Math.abs(d) < 0.05 ? '—' : `${d > 0 ? '+' : '−'}${Math.abs(d).toFixed(1)} pts`}</td>` : ''}</tr>`; }).join('')}</tbody></table>
+          </div>
+          <div class="fx-card p-5 sm:p-6 text-xs lg:col-span-4 space-y-4">
+            <div><h2 class="text-base font-semibold text-slate-900 dark:text-white">Concentration</h2><p class="fx-muted mt-0.5">How much rides on the biggest positions.</p></div>
+            ${conc.map(([label, v]) => `<div><div class="flex justify-between"><span class="text-slate-700 dark:text-slate-300">${label}</span><span class="font-mono font-semibold text-slate-900 dark:text-white">${v.toFixed(1)}%</span></div><div class="mt-1 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><span class="block h-full rounded-full bg-emerald-600 dark:bg-emerald-400" style="width:${Math.min(100, v).toFixed(1)}%"></span></div></div>`).join('')}
+            <div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex justify-between"><span class="text-slate-700 dark:text-slate-300">Positions</span><span class="font-mono font-semibold text-slate-900 dark:text-white">${fmtCount(rep.snap.positions || rep.rows.length)}</span></div>
+          </div>
+        </div>`;
+    }
+
+    // The holdings map, drawn after the page renders (same look as the owner's Overview map).
+    function drawMemberMap(rep) {
+      const box = document.getElementById('member-map');
+      if (!box || !window.d3) return;
+      box.innerHTML = '';
+      const rows = rep.rows.filter(r => r.w > 0);
+      if (!rows.length) { box.innerHTML = '<div class="absolute inset-0 flex items-center justify-center text-xs fx-muted">No holdings in this report.</div>'; return; }
+      const width = box.clientWidth || 700, height = box.clientHeight || 360;
+      const root = d3.hierarchy({ children: rows }).sum(d => d.w || 0).sort((a, b) => b.value - a.value);
+      d3.treemap().tile(d3.treemapSquarify.ratio(1.4)).size([width, height]).paddingInner(3).round(true)(root);
+      const svg = d3.select(box).append('svg').attr('width', width).attr('height', height).attr('class', 'absolute inset-0 block');
+      const tip = d3.select(box).append('div').attr('class', 'folio-chart-tip').style('opacity', 0);
+      const chgText = (r) => r.chg === 'new' ? 'New' : typeof r.chg === 'number' && Math.abs(r.chg) >= 0.1 ? `${r.chg > 0 ? '▲' : '▼'}${Math.abs(r.chg).toFixed(1)}` : r.r != null ? signPct(r.r) : '';
+      const leaf = svg.selectAll('g').data(root.leaves()).enter().append('g')
+        .attr('transform', d => `translate(${d.x0},${d.y0})`).attr('class', 'cursor-pointer').attr('tabindex', 0).attr('role', 'button')
+        .attr('aria-label', d => `${d.data.t}, ${d.data.w}% of portfolio${d.data.r != null ? `, ${signPct(d.data.r)}` : ''}`)
+        .on('click', (_, d) => window.openStock(d.data.t))
+        .on('keydown', (e, d) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); window.openStock(d.data.t); } })
+        .on('mousemove', (event, d) => {
+          const r = d.data, [mx, my] = d3.pointer(event, box);
+          tip.style('opacity', 1).style('left', `${Math.min(mx + 14, width - 210)}px`).style('top', `${Math.min(my + 14, height - 70)}px`)
+            .html(`<div class="font-bold">${escapeHtml(r.t)}${r.s ? ` <span class="font-normal text-slate-300">${escapeHtml(r.s)}</span>` : ''}</div><div class="font-mono mt-0.5">${r.w}% of portfolio${r.r != null ? ` · ${escapeHtml(signPct(r.r))}` : ''}</div>${r.chg === 'new' ? '<div class="text-emerald-300">New this report</div>' : typeof r.chg === 'number' && Math.abs(r.chg) >= 0.1 ? `<div>${r.chg > 0 ? 'Added' : 'Trimmed'} ${Math.abs(r.chg).toFixed(1)} pts</div>` : ''}`);
+        })
+        .on('mouseleave', () => tip.style('opacity', 0));
+      leaf.append('rect').attr('width', d => Math.max(0, d.x1 - d.x0)).attr('height', d => Math.max(0, d.y1 - d.y0)).attr('rx', 3)
+        .attr('fill', d => d.data.r == null ? '#64748b' : returnTileColor(d.data.r / 100)).attr('class', 'transition-[filter] duration-150 hover:brightness-110');
+      leaf.each(function (d) {
+        const w = d.x1 - d.x0, h = d.y1 - d.y0;
+        if (w < 30 || h < 20) return;
+        const g = d3.select(this);
+        const big = Math.max(10, Math.min(24, w / 4.2, h / 3)), small = Math.max(9, Math.min(13, big * 0.58));
+        const two = h >= big + small + 10 && w >= 54;
+        const cy = h / 2 - (two ? small * 0.7 : 0);
+        g.append('text').attr('x', w / 2).attr('y', cy).attr('dy', '0.35em').attr('text-anchor', 'middle').attr('fill', '#fff').attr('font-weight', 700).attr('font-size', `${big}px`).attr('pointer-events', 'none').text(d.data.t);
+        if (!two) return;
+        const line = g.append('text').attr('x', w / 2).attr('y', cy + big * 0.62 + small * 0.9).attr('dy', '0.35em').attr('text-anchor', 'middle').attr('font-size', `${small}px`).attr('pointer-events', 'none');
+        line.append('tspan').attr('fill', 'rgba(255,255,255,.92)').text(`${d.data.w}%  `);
+        const c = chgText(d.data);
+        if (c) line.append('tspan').attr('fill', d.data.chg === 'new' || (typeof d.data.chg === 'number' ? d.data.chg > 0 : (d.data.r || 0) >= 0) ? '#bbf7d0' : '#fecaca').attr('font-weight', 600).text(c);
+      });
+    }
+
+    // For the owner only: why visitors see little or nothing, and the one step that fixes it.
+    function memberOwnerNote(sc, rep) {
+      const row = showcase.row;
+      const btn = (label, attr = 'data-page="profile"') => `<button type="button" ${attr} class="px-3 py-1.5 rounded-lg font-semibold bg-emerald-600 hover:bg-emerald-500 text-white whitespace-nowrap">${label}</button>`;
+      let msg = '', action = btn('Choose what visitors see');
+      if (showcase.unavailable) return '';
+      if (!row) msg = "You haven't chosen what visitors see yet, so they only get your name, bio and badges.";
+      else if (!row.enabled) msg = 'Sharing is off, so visitors only get your name, bio and badges.';
+      else if (Number(row.delay_days) === 90 && !(rep?.rows.length)) {
+        const n = showcaseNextReport();
+        msg = `You report quarterly. Your ${escapeHtml(quarterLabel(showcaseReportDate()))} report (holdings as of ${escapeHtml(fmtShortDate(`${showcaseReportDate()}T12:00:00`))}) has no holdings, usually because your buys in Folio are dated after that day. ${escapeHtml(quarterLabel(n.end))} goes public on ${escapeHtml(fmtShortDate(`${n.at}T12:00:00`))}. Pick a shorter delay to show something sooner.`;
+        action = btn('Change the delay');
+      } else if (!sc) msg = "Your first update hasn't gone public yet because of the delay you picked.";
+      else if (row.holdings === 'none' && sc.show?.performance === false) msg = 'Visitors see no holdings or returns because both are turned off.';
+      else return '';
+      return `<div class="fx-card p-4 text-xs flex flex-wrap items-center justify-between gap-3 ring-1 ring-amber-500/40 bg-amber-500/5"><p class="text-amber-900 dark:text-amber-200 max-w-2xl"><span class="font-semibold">Only you see this.</span> ${msg}</p>${action}</div>`;
     }
 
     // Every shared range at once: the member, the benchmark, and the difference.
@@ -16062,6 +16253,40 @@
       } catch { return 'desktop'; }
     }
 
+    // Time on page: counts only while the page is on screen, and reports when the visitor moves to
+    // another page, hides the tab or leaves. Uses a keepalive request so it still goes out on close.
+    const pageTimer = {
+      view: null, visitor: null, shown: 0, since: 0, sent: 0,
+      start(visitor) {
+        this.flush();
+        if (!globalThis.crypto?.randomUUID) { this.view = null; return null; }
+        this.view = crypto.randomUUID(); this.visitor = visitor; this.shown = 0; this.sent = 0;
+        this.since = document.visibilityState === 'visible' ? Date.now() : 0;
+        return this.view;
+      },
+      seconds() { return Math.round((this.shown + (this.since ? Date.now() - this.since : 0)) / 1000); },
+      pause() { if (this.since) { this.shown += Date.now() - this.since; this.since = 0; } },
+      resume() { if (this.view && !this.since) this.since = Date.now(); },
+      // Sends the time so far; the database keeps the larger of what it has and what's sent.
+      flush() {
+        if (!this.view || !supabaseClient) return;
+        const secs = Math.min(1800, this.seconds());
+        if (secs < 1 || secs === this.sent) return;
+        this.sent = secs;
+        try {
+          fetch(`${SUPABASE_URL}/rest/v1/rpc/record_view_time`, {
+            method: 'POST', keepalive: true,
+            headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ p_view: this.view, p_visitor: this.visitor, p_seconds: secs })
+          }).catch(() => {});
+        } catch { /* counting must never get in the way */ }
+      }
+    };
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') { pageTimer.pause(); pageTimer.flush(); } else pageTimer.resume();
+    });
+    addEventListener('pagehide', () => { pageTimer.pause(); pageTimer.flush(); });
+
     function trackPageView(path) {
       if (!supabaseClient || location.protocol === 'file:' || navigator.doNotTrack === '1' || accountPlan.isAdmin || isStaffBrowser()) return;
       const clean = String(path || '/').split('?')[0].slice(0, 120) || '/';
@@ -16072,21 +16297,22 @@
       if (clean === lastTrackedPath) return;
       lastTrackedPath = clean;
       const vid = visitorId();
+      const viewId = pageTimer.start(vid);
       let referrer = null;
       if (!trackedReferrer) {
         trackedReferrer = true;
         try { const host = new URL(document.referrer).hostname.replace(/^www\./, ''); if (host && host !== location.hostname.replace(/^www\./, '')) referrer = host.slice(0, 120); } catch { /* no referrer */ }
       }
       // Counting must never get in the way of the page, so failures are ignored.
-      const row = { visitor_id: vid, path: clean, referrer, user_id: accountPlan.user?.id || null, device: deviceKind() };
+      const row = { visitor_id: vid, path: clean, referrer, user_id: accountPlan.user?.id || null, device: deviceKind(), ...(viewId ? { view_id: viewId } : {}) };
       visitorGeo().then(geo => {
         const country = geo.country || visitorCountry();
         const place = country ? { country, ...(country === 'US' && geo.region ? { region: geo.region } : {}) } : {};
         const withCity = geo.city && country === geo.country ? { ...place, city: geo.city } : place;
         // Before the location migrations there are no country/region/city columns; retry with less.
         // Before the device migration there's no device column either: drop it and retry once.
-        const insert = (r) => supabaseClient.from('page_views').insert(r).then(({ error }) => error && r.device && /device/i.test(error.message || '')
-          ? supabaseClient.from('page_views').insert((({ device, ...rest }) => rest)(r)).then(({ error: e2 }) => e2) : error);
+        const insert = (r) => supabaseClient.from('page_views').insert(r).then(({ error }) => error && (r.device || r.view_id) && /device|view_id/i.test(error.message || '')
+          ? supabaseClient.from('page_views').insert((({ device, view_id, ...rest }) => (/view_id/i.test(error.message) ? { device, ...rest } : rest))(r)).then(({ error: e2 }) => e2) : error);
         return insert({ ...row, ...withCity })
           .then(err => err && withCity !== place ? insert({ ...row, ...place }) : err)
           .then(err => { if (err && country) return insert(row); });
@@ -16157,15 +16383,24 @@
       studioLoading = true; studioError = '';
       renderStudio();
       try {
-        const { data, error } = await studioRpc('admin_stats', { days: studioDays });
+        const [{ data, error }, pt] = await Promise.all([studioRpc('admin_stats', { days: studioDays }),
+          supabaseClient.rpc('admin_page_time', { days: studioDays }).then(r => r, () => ({ data: null }))]); // optional until its migration runs
         if (error) throw error;
-        studioData = { ...data, _at: Date.now() };
+        studioData = { ...data, pageTime: pt?.data && Array.isArray(pt.data.pages) ? pt.data : null, _at: Date.now() };
       } catch (err) {
         studioError = err?.code === '42501' ? 'This account is not an admin.' : err?.code === 'PGRST202' ? 'Run the creator dashboard migration in Supabase first.' : (err?.message || 'Could not load stats.');
       }
       studioLoading = false;
       renderStudio();
     }
+
+    // 75 -> "1m 15s", 3700 -> "1h 2m".
+    const fmtDuration = (sec) => {
+      const n = Math.max(0, Math.round(Number(sec) || 0));
+      if (n < 60) return `${n}s`;
+      if (n < 3600) return `${Math.floor(n / 60)}m${n % 60 ? ` ${n % 60}s` : ''}`;
+      return `${Math.floor(n / 3600)}h${Math.floor(n % 3600 / 60) ? ` ${Math.floor(n % 3600 / 60)}m` : ''}`;
+    };
 
     function studioTile(label, value, sub = '') {
       return `<div class="fx-card p-4"><div class="text-[11px] fx-muted">${escapeHtml(label)}</div><div class="text-xl font-bold font-mono tracking-tight text-slate-900 dark:text-white mt-1">${escapeHtml(value)}</div>${sub ? `<div class="text-[11px] fx-muted mt-0.5">${escapeHtml(sub)}</div>` : ''}</div>`;
@@ -16733,7 +16968,7 @@
           <div class="rv-pages flex flex-wrap items-center gap-1">${paths.length > 5 ? `<span class="fx-muted">${paths.length - 5} earlier ·</span>` : ''}${paths.slice(-5).map(x => `<span class="${pill}" title="${escapeHtml(x || '/')}">${escapeHtml(pageName(x))}</span>`).join('<span class="fx-muted" aria-hidden="true">→</span>')}</div>
           <div class="rv-when whitespace-nowrap">
             <div class="text-slate-800 dark:text-slate-200">${escapeHtml(recentWhen(v.last_at))}</div>
-            <div class="fx-muted text-[11px]">${fmtCount(views)} view${views === 1 ? '' : 's'}${v.first_seen ? ` · since ${escapeHtml(studioDate(v.first_seen))}` : ''}</div>
+            <div class="fx-muted text-[11px]">${fmtCount(views)} view${views === 1 ? '' : 's'}${Number(v.timed) ? ` · ${escapeHtml(fmtDuration(v.seconds))} on site` : ''}${v.first_seen ? ` · since ${escapeHtml(studioDate(v.first_seen))}` : ''}</div>
           </div>
         </li>`;
       };
@@ -16836,7 +17071,7 @@
         ${studioError ? `<p class="text-xs text-rose-600 dark:text-rose-400">${escapeHtml(studioError)}</p>` : ''}
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
           ${studioTile('Visitors', fmtCount(v.visitors), `${fmtCount(v.visitors_today)} today · ${range.toLowerCase()}`)}
-          ${studioTile('Page views', fmtCount(v.views), `${fmtCount(v.views_today)} today`)}
+          ${studioTile('Page views', fmtCount(v.views), `${fmtCount(v.views_today)} today${d.pageTime?.timed ? ` · ${fmtDuration(d.pageTime.per_visit)} per visit` : ''}`)}
           ${studioTile('New sign-ups', fmtCount(u.new), `${fmtCount(u.total)} accounts in all`)}
           ${studioTile('Pro members', fmtCount(u.pro), `${fmtCount(u.paying)} paying${u.canceling ? ` · ${fmtCount(u.canceling)} canceling` : ''}`)}
           ${studioTile('Monthly revenue', fmtUSD(d.mrr), 'Estimate at list price')}
@@ -16849,7 +17084,13 @@
           <div class="fx-card p-5"><div class="flex items-baseline justify-between"><h2 class="text-sm font-semibold text-slate-900 dark:text-white">Sign-ups per day</h2><span class="text-[11px] fx-muted">${range}</span></div><div id="studio-signups-chart" class="relative h-[180px] mt-3"></div></div>
         </div>
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          ${studioTable('Top pages', ['Page', 'Views', 'Visitors'], v.top_pages.map(p => [pageName(p.path) + (pageName(p.path).startsWith("/") ? "" : ` (${p.path})`), fmtCount(p.views), fmtCount(p.visitors)]), 'No visits recorded yet.')}
+          ${(() => {
+            const times = new Map((d.pageTime?.pages || []).map(t => [t.path, t]));
+            const label = (path) => { const n = pageName(path); return n.startsWith('/') ? n : `${n} (${path})`; };
+            return d.pageTime
+              ? studioTable('Top pages', ['Page', 'Views', 'Visitors', 'Avg. time'], v.top_pages.map(p => [label(p.path), fmtCount(p.views), fmtCount(p.visitors), times.get(p.path) ? fmtDuration(times.get(p.path).avg) : '—']), 'No visits recorded yet.')
+              : studioTable('Top pages', ['Page', 'Views', 'Visitors'], v.top_pages.map(p => [label(p.path), fmtCount(p.views), fmtCount(p.visitors)]), 'No visits recorded yet.');
+          })()}
           ${studioTable('Where visitors come from', ['Site', 'Views'], v.top_referrers.map(r => [r.referrer, fmtCount(r.views)]), 'No outside referrers yet. Direct visits and bookmarks are not listed.')}
         </div>
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -18884,8 +19125,26 @@
       loadShowcaseDelay().catch(() => {});
       return data;
     }
+    // New public accounts start out sharing something, like a fund's public report: returns and top 5
+    // holdings as percentages, quarterly (45 days after each quarter ends), no dollar amounts. Accounts
+    // from before this existed keep whatever they chose. Runs once per account; Profile changes it.
+    const SHOWCASE_DEFAULT_FROM = '2026-12-21';
+    async function maybeDefaultShowcase() {
+      const u = accountPlan.user;
+      if (!u || showcase.row || showcase.unavailable || showcase.uid !== u.id || accountPlan.status !== 'ready') return false;
+      if (!accountPlan.isPublic || !accountPlan.username || String(u.created_at || '').slice(0, 10) < SHOWCASE_DEFAULT_FROM) return false;
+      if (window.isExamplePortfolio() || !(state.transactions || []).length) return false;
+      const key = `folio_sc_default_${u.id}`;
+      if (localStorage.getItem(key)) return false;
+      localStorage.setItem(key, '1');
+      await saveShowcase({ enabled: true, perf: true, holdings: 'top', values: false, delay: 90, activity: false });
+      window.showToast('Your public profile now shows your returns and top 5 holdings, as percentages, each quarter. Change it in Profile.', 'success', { label: 'Profile', run: () => window.switchTab('profile') });
+      return true;
+    }
+
     // Keeps the published snapshot current while the owner has that portfolio open.
     async function maybePublishShowcase() {
+      if (await maybeDefaultShowcase().catch(() => false)) return;
       const r = showcase.row;
       if (!r?.enabled || showcase.sending || !accountPlan.user || showcase.uid !== accountPlan.user.id) return;
       if ((r.snapshot?.pid && r.snapshot.pid !== state.activePortfolioId) || state.accountView !== 'all' || window.isExamplePortfolio()) return;
@@ -19195,6 +19454,8 @@
       document.getElementById('member-body').addEventListener('click', (e) => {
         const r = e.target.closest('[data-member-range]')?.dataset.memberRange;
         if (r) { memberView.range = r; return renderMember(); }
+        const hf = e.target.closest('[data-member-hfilter]')?.dataset.memberHfilter;
+        if (hf) { memberView.holdFilter = hf; return renderMember(); }
         const tb = e.target.closest('[data-member-tab]')?.dataset.memberTab;
         if (tb) { if (tb !== memberView.tab) { memberView.tab = tb; renderMember(); } return; }
         const fp = e.target.closest('[data-member-filing]')?.dataset.memberFiling;
