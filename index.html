@@ -15761,6 +15761,7 @@
         </div>
       </div>
       ${ownerNote}
+      ${sc ? memberStrengthsHtml(sc, data, ownerView) : ''}
       ${sc ? memberKpisHtml(sc, rep) : ''}
       ${sc ? memberTabsHtml(sc, rep) : ''}
       ${body}
@@ -15887,6 +15888,77 @@
     }
 
     // The headline strip: size, holdings, returns, concentration and the Arena rating.
+    // "In plain English" for profiles: a compliment from the areas a member has done best in, using only the
+    // holdings and returns visitors can already see (return since bought, weight, sector).
+    const STRENGTH_THEMES = {
+      chips: { title: 'Chip whisperer', area: 'chip stocks', tickers: 'NVDA AMD AVGO TSM ASML QCOM MU INTC TXN AMAT LRCX KLAC MRVL ARM SMCI ADI NXPI ON MCHP MPWR' },
+      banks: { title: 'Banking master', area: 'banks', tickers: 'JPM BAC WFC C GS MS USB PNC TFC SCHW COF BK STT FITB MTB HBAN RF KEY CFG NU HSBC RY TD' },
+      insurance: { title: 'Insurance understander', area: 'insurers', tickers: 'PGR ALL TRV CB AIG MET PRU AFL MKL HIG ACGL CINF WRB L ERIE AJG MMC AON BRO BRK.B BRK-B BRK.A' },
+      payments: { title: 'Payments pro', area: 'payments', tickers: 'V MA PYPL AXP FI FIS GPN XYZ SQ SOFI AFRM TOST' },
+      tech: { title: 'Tech guru', area: 'tech', sectors: ['Technology'] },
+      cyclical: { title: 'Cyclical beast', area: 'cyclicals', sectors: ['Industrials', 'Basic Materials', 'Energy', 'Consumer Cyclical'] },
+      health: { title: 'Healthcare sage', area: 'healthcare', sectors: ['Healthcare'] },
+      media: { title: 'Media maven', area: 'media and telecom', sectors: ['Communication Services'] },
+      property: { title: 'Real estate mogul', area: 'real estate', sectors: ['Real Estate'] },
+      staples: { title: 'Steady-hand staples pro', area: 'consumer staples', sectors: ['Consumer Defensive'] },
+      utilities: { title: 'Utility tycoon', area: 'utilities', sectors: ['Utilities'] },
+      finance: { title: 'Finance whiz', area: 'financials', sectors: ['Financial', 'Financial Services'] },
+      funds: { title: 'Patient index investor', area: 'funds and ETFs', sectors: ['Funds / ETFs', 'ETF'] }
+    };
+    const STRENGTH_BY_TICKER = new Map();
+    Object.entries(STRENGTH_THEMES).forEach(([k, t]) => (t.tickers || '').split(' ').filter(Boolean).forEach(x => STRENGTH_BY_TICKER.set(x, k)));
+    function strengthTheme(h) {
+      const t = String(h.t || '').toUpperCase();
+      if (STRENGTH_BY_TICKER.has(t)) return STRENGTH_BY_TICKER.get(t);
+      const s = String(h.s || SECURITY_META[t]?.sector || '');
+      return Object.entries(STRENGTH_THEMES).find(([, v]) => (v.sectors || []).includes(s))?.[0] || null;
+    }
+    // Areas that clear the bar, best first: weighted return 15%+ with a 25%+ winner, and either two holdings or 8%+ of the portfolio.
+    function memberStrengths(sc) {
+      if (!sc || sc.show?.performance === false || !Array.isArray(sc.holdings)) return [];
+      const rows = sc.holdings.filter(h => h && h.t && Number.isFinite(Number(h.r)) && Number(h.w) > 0);
+      const by = new Map();
+      rows.forEach(h => { const k = strengthTheme(h); if (!k) return; (by.get(k) || by.set(k, []).get(k)).push({ t: String(h.t).toUpperCase(), w: Number(h.w), r: Number(h.r) }); });
+      return [...by.entries()].map(([k, list]) => {
+        const W = list.reduce((a, h) => a + h.w, 0);
+        const avg = list.reduce((a, h) => a + h.w * h.r, 0) / W;
+        const best = [...list].sort((a, b) => b.r - a.r);
+        return { k, ...STRENGTH_THEMES[k], list: best, W, avg, score: avg * Math.sqrt(W) };
+      }).filter(x => x.avg >= 15 && x.list[0].r >= 25 && (x.list.length >= 2 || x.W >= 8))
+        .sort((a, b) => (a.k === 'funds') - (b.k === 'funds') || b.score - a.score);
+    }
+    function memberStrengthsHtml(sc, prof, ownerView) {
+      const found = memberStrengths(sc);
+      const rows = (sc?.holdings || []).filter(h => Number.isFinite(Number(h.r)));
+      const star = [...rows].sort((a, b) => Number(b.r) - Number(a.r))[0];
+      if (!found.length && !(star && Number(star.r) >= 50 && sc?.show?.performance !== false)) return '';
+      const who = ownerView ? 'You' : escapeHtml(prof.display_name || `@${prof.username}`);
+      const isAre = ownerView ? 'are' : 'is';
+      const pct = (v) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(0)}%`;
+      const names = (list) => { const l = list.slice(0, 3).map(h => `<strong class="font-mono">${escapeHtml(h.t)}</strong> (${pct(h.r)})`); return l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}` : l[0]; };
+      const art = (t) => /^[aeiou]/i.test(t) ? 'an' : 'a';
+      let story, chips = [];
+      if (found.length) {
+        const [top, ...rest] = found;
+        const one = top.list.length === 1, h0 = top.list[0];
+        story = `<strong>${who} ${isAre} ${art(top.title)} ${escapeHtml(top.title.toLowerCase())}.</strong> `
+          + (one ? `In ${escapeHtml(top.area)}, <strong class="font-mono">${escapeHtml(h0.t)}</strong> is up ${pct(h0.r).replace('+', '')} since bought and makes up about ${Math.round(top.W)}% of the portfolio.`
+                 : `In ${escapeHtml(top.area)}, ${names(top.list)} have done the heavy lifting: up ${pct(top.avg).replace('+', '')} on average, about ${Math.round(top.W)}% of the portfolio.`);
+        if (rest.length) story += ` Also strong in ${rest.slice(0, 2).map(x => `${escapeHtml(x.area)}, led by <strong class="font-mono">${escapeHtml(x.list[0].t)}</strong> (${pct(x.list[0].r)})`).join('; and in ')}.`;
+        chips = found.slice(0, 3).map(x => x.title);
+      } else {
+        story = `<strong>${who} ${isAre} a sharp stock picker.</strong> ${names([{ t: String(star.t).toUpperCase(), r: Number(star.r) }])} is the standout so far.`;
+        chips = ['Sharp stock picker'];
+      }
+      if (star && Number(star.r) >= 50 && !found.some(x => x.list[0].t === String(star.t).toUpperCase())) story += ` Best pick: <strong class="font-mono">${escapeHtml(String(star.t).toUpperCase())}</strong>, ${pct(Number(star.r))} since bought.`;
+      const chipHtml = chips.map((c, i) => `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold" style="${i ? 'background:rgba(100,116,139,.12)' : 'background:rgba(16,185,129,.14);color:#047857'}">${i ? '' : credIcon('w-3 h-3')}${escapeHtml(c)}</span>`).join('');
+      return `<div class="fx-card p-4 sm:p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2"><h2 class="text-sm font-bold text-slate-900 dark:text-white">In plain English</h2><div class="flex flex-wrap gap-1.5">${chipHtml}</div></div>
+        <p class="mt-2 text-sm leading-relaxed text-slate-700 dark:text-slate-200 max-w-3xl">${story}</p>
+        <p class="mt-2 text-[11px] fx-muted">From the return since bought of the holdings shown on this profile. Past results don’t predict future ones.</p>
+      </div>`;
+    }
+
     function memberKpisHtml(sc, rep) {
       const tone = (v) => v >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400';
       const cells = [];
