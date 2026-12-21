@@ -3506,6 +3506,7 @@
             <button id="btn-studio-export" type="button" class="fx-chip">Download subscribers</button>
           </div>
         </div>
+        <div id="studio-autofollow" class="fx-card p-4 text-xs hidden"></div>
         <div id="studio-user-detail" class="hidden"></div>
         <div id="studio-user-list" class="fx-card p-4 space-y-3 text-xs">
           <form id="studio-user-search" class="flex gap-2" role="search">
@@ -16479,7 +16480,48 @@
       return out;
     }
 
+
+    // New members follow the creator: an admin switch for their own account (profiles.auto_follow).
+    const autoFollow = { me: null, busy: false, msg: '', tone: '' };
+    function renderAutoFollow() {
+      const el = document.getElementById('studio-autofollow'); if (!el) return;
+      const me = autoFollow.me;
+      if (!me) { el.classList.add('hidden'); return; }
+      el.classList.remove('hidden');
+      const ready = me.username && me.is_public;
+      el.innerHTML = `<label class="flex items-start gap-3 ${ready || me.auto_follow ? 'cursor-pointer' : ''}">
+          <input type="checkbox" data-autofollow ${me.auto_follow ? 'checked' : ''} ${autoFollow.busy || (!ready && !me.auto_follow) ? 'disabled' : ''} class="mt-0.5 accent-emerald-600" />
+          <span class="min-w-0"><span class="font-semibold text-slate-800 dark:text-slate-100">New members follow me</span>
+            <span class="block fx-muted mt-0.5 leading-relaxed">${ready
+              ? `Everyone who signs up from now on starts out following <strong class="text-slate-700 dark:text-slate-200">@${escapeHtml(me.username)}</strong>. They can unfollow anytime. Existing accounts aren't changed.${me.followers != null ? ` You have ${me.followers.toLocaleString('en-US')} follower${me.followers === 1 ? '' : 's'}.` : ''}`
+              : 'Pick a username and make your profile public first, so new members have someone to follow.'}</span>
+            ${autoFollow.msg ? `<span role="status" class="block mt-1 ${autoFollow.tone === 'bad' ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}">${escapeHtml(autoFollow.msg)}</span>` : ''}</span>
+        </label>`;
+    }
+    async function loadAutoFollow() {
+      const uid = accountPlan.user?.id;
+      if (!supabaseClient || !uid || !accountPlan.isAdmin) { autoFollow.me = null; return renderAutoFollow(); }
+      const { data, error } = await supabaseClient.from('profiles').select('username, is_public, auto_follow').eq('id', uid).maybeSingle();
+      if (error || !data || typeof data.auto_follow !== 'boolean') { autoFollow.me = null; return renderAutoFollow(); } // migration not applied yet
+      autoFollow.me = { ...data, followers: null };
+      renderAutoFollow();
+      if (data.username) {
+        const r = await supabaseClient.rpc('member_follow_info', { name: data.username }).then(x => x, () => ({}));
+        if (autoFollow.me && Number.isFinite(Number(r.data?.followers))) { autoFollow.me.followers = Number(r.data.followers); renderAutoFollow(); }
+      }
+    }
+    document.getElementById('studio-autofollow')?.addEventListener('change', async (e) => {
+      if (!e.target.matches('[data-autofollow]') || autoFollow.busy || !autoFollow.me) return;
+      const on = e.target.checked;
+      autoFollow.busy = true; autoFollow.msg = ''; renderAutoFollow();
+      const { error } = await supabaseClient.rpc('set_auto_follow', { on_off: on });
+      autoFollow.busy = false;
+      if (error) { autoFollow.msg = error.hint || error.message || 'Couldn’t save. Try again.'; autoFollow.tone = 'bad'; }
+      else { autoFollow.me.auto_follow = on; autoFollow.msg = on ? 'On. New members will follow you.' : 'Off. New members start with no follows.'; autoFollow.tone = 'ok'; }
+      renderAutoFollow();
+    });
     async function loadStudioUsers() {
+      loadAutoFollow();
       studioUsers.loading = true; studioUsers.error = '';
       renderStudioUsers();
       try {
