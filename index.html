@@ -11816,8 +11816,8 @@
       if (sym) return window.openStock(sym, { push: false });
       const redeem = location.hash.match(/^#\/redeem\/([^/?]+)/);
       if (redeem) { try { return openRedeemLink(decodeURIComponent(redeem[1])); } catch { /* malformed link */ } }
-      const member = location.hash.match(/^#\/u\/([^/?]+)/);
-      if (member) { try { return window.openMember(decodeURIComponent(member[1]), { push: false }); } catch { /* malformed link */ } }
+      const member = location.hash.match(/^#\/u\/([^/?]+)(\/activity)?/);
+      if (member) { try { return window.openMember(decodeURIComponent(member[1]), { push: false, ...(member[2] ? { tab: 'changes' } : {}) }); } catch { /* malformed link */ } }
       const ci = location.hash.match(/^#\/congress-insiders\?t=([A-Za-z0-9.\-]{1,12})/);
       if (ci) { window.switchTab('ci-watch', { push: false }); return window.folioCI.openDetail(ci[1]); }
       const tab = location.hash.startsWith('#/') ? location.hash.slice(2).split('?')[0] : '';
@@ -14977,7 +14977,8 @@
           ${switchRow('values', 'Exact dollar amounts', set.values ? 'Your balance, gain and each position’s value are shown.' : 'Off: only percentages. Your balance stays private.', set.values)}
           ${showcase.noSize || set.values ? '' : switchRow('size', 'Portfolio size as a range', set.size ? `Visitors see a range like ${escapeHtml(sizeRange(computePortfolio(null, 'all').totalSelectedMV) || '$100K–$250K')}, never the exact amount.` : 'A middle ground: show roughly how big your portfolio is, like “$100K–$250K”.', set.size)}
           ${showcase.noDelay ? '' : `<div class="py-3 space-y-2"><div class="flex flex-wrap items-center justify-between gap-3"><span><span class="block font-medium text-slate-800 dark:text-slate-100">When it updates</span><span class="block fx-muted mt-0.5">Quarterly works like a hedge fund’s 13F.</span></span>${seg('delay', 'When your profile updates', VIS_DELAYS, set.delay)}</div><p class="fx-muted leading-relaxed">${delayNoteHtml(set.delay, row, showcase.delayInfo).replace(/ The image you download is always current\.$/, '')}</p></div>`}
-          ${showcase.noActivity ? '' : switchRow('activity', 'Post my trades to followers', quarterly ? 'With quarterly updates, only trades up to the quarter end are posted.' : 'Each buy and sell appears in followers’ feeds, after your delay.', set.activity)}` : '';
+          ${showcase.noActivity ? '' : switchRow('activity', 'Share my trades', set.activity ? (quarterly ? 'Your buys and sells show in your profile’s trade history and followers’ feeds, up to the quarter end.' : 'Your buys and sells show in your profile’s trade history and followers’ feeds, after your delay.') : 'Off: your trades stay private. Turning this off later only hides them; nothing is deleted.', set.activity)}
+          ${showcase.noActivity || showcase.noWindow || !set.activity ? '' : `<div class="py-3 space-y-2"><div class="flex flex-wrap items-center justify-between gap-3"><span><span class="block font-medium text-slate-800 dark:text-slate-100">How far back</span><span class="block fx-muted mt-0.5">${set.window === 'start' ? `Trades from ${escapeHtml(fmtShortDate(`${activitySince('start')}T12:00:00`))}, when you started sharing.` : set.window === 'all' ? 'Your whole trade history.' : `Trades from the last ${set.window === '365' ? 'year' : `${set.window} days`}.`} Only new trades are posted to followers.</span></span>${seg('window', 'Trades shown from', [['start', 'Since I started'], ['30', '30 days'], ['90', '90 days'], ['365', '1 year'], ['all', 'All']], set.window)}</div></div>`}` : '';
       el.innerHTML = `<div class="space-y-4">
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div><h2 class="text-sm font-semibold text-slate-900 dark:text-white">What visitors see</h2>
@@ -15030,7 +15031,7 @@
       // Slide the thumb now; the save follows.
       b.parentElement.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
       const k = b.dataset.visSeg, v = b.dataset.v;
-      setTimeout(() => changeVisibility(k === 'holdings' ? { holdings: v } : { delay: Number(v) }), 220);
+      setTimeout(() => changeVisibility(k === 'holdings' ? { holdings: v } : k === 'window' ? { window: v } : { delay: Number(v) }), 220);
     });
 
     function renderProfileIdentity() {
@@ -15314,10 +15315,16 @@
       const a = memberView.activity;
       if (!a) return '';
       if (!a.posting) return ownerView && !showcase.noActivity ? `<div class="fx-card p-5 text-xs flex flex-wrap items-center justify-between gap-3"><div><div class="text-sm font-semibold text-slate-900 dark:text-white">Activity</div><p class="fx-muted mt-0.5">Your changes aren't posted. Turn on "Post changes to followers" to show them here and in your followers' feeds.</p></div><button type="button" data-member-share class="fx-chip">Turn on posting</button></div>` : '';
-      const posts = (a.posts || []).map(p => postHtml(p, null)).join('');
-      return `<div class="fx-card p-5 sm:p-6 text-xs"><h2 class="text-base font-semibold text-slate-900 dark:text-white">Activity</h2>
-        <p class="fx-muted mt-0.5">Changes ${escapeHtml(prof.display_name || `@${prof.username}`)} has posted, in percentages${Number(memberView.showcase?.delay_days) ? `, delayed ${DELAY_WORDS[memberView.showcase.delay_days] || ''}` : ''}.</p>
-        ${posts ? `<div class="mt-2 divide-y divide-slate-100 dark:divide-slate-800">${posts}</div>` : '<p class="mt-3 fx-muted">Nothing posted yet. Posts appear when their portfolio changes.</p>'}</div>`;
+      const isStart = (p) => Array.isArray(p.items) && p.items.length && p.items.every(i => i.k === 'started');
+      const all = a.posts || [];
+      const starts = all.filter(isStart);
+      const posts = all.filter(p => !isStart(p)).map(p => postHtml(p, null)).join('');
+      const first = starts[starts.length - 1]; // oldest: when they first started sharing
+      const marker = first ? `<div class="flex items-center gap-2 pt-3 fx-muted"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Started sharing trades ${escapeHtml(new Date(first.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }))}</div>` : '';
+      if (!posts && (memberView.trades?.trades || []).length) return marker ? `<div class="px-1 text-xs">${marker}</div>` : '';
+      return `<div class="fx-card p-5 sm:p-6 text-xs"><h2 class="text-base font-semibold text-slate-900 dark:text-white">Posts</h2>
+        <p class="fx-muted mt-0.5">What ${escapeHtml(prof.display_name || `@${prof.username}`)}'s followers were sent, in percentages${Number(memberView.showcase?.delay_days) ? `, delayed ${DELAY_WORDS[memberView.showcase.delay_days] || ''}` : ''}.</p>
+        ${posts ? `<div class="mt-2 divide-y divide-slate-100 dark:divide-slate-800">${posts}</div>` : '<p class="mt-3 fx-muted">Nothing posted yet. Posts appear when they buy or sell.</p>'}${marker}</div>`;
     }
     async function setNotify(name, on) {
       if (!isPro()) return window.showToast('Alerts for people you follow are part of Pro.', 'error', { label: 'See Pro', run: () => window.switchTab('membership') });
@@ -15485,7 +15492,7 @@
       let next = { name, data: null, status: 'missing', range, asVisitor };
       try {
         if (!supabaseClient) throw new Error('offline');
-        const [prof, show, rank, fol, act, bdg, rec, fil] = await Promise.all([
+        const [prof, show, rank, fol, act, bdg, rec, fil, trd] = await Promise.all([
           supabaseClient.rpc('public_profile', { name }),
           supabaseClient.rpc('public_showcase', { name }).then(r => r, () => ({ data: null })), // optional until its migration runs
           supabaseClient.rpc('public_arena_badge', { name }).then(r => r, () => ({ data: null })),
@@ -15493,7 +15500,8 @@
           supabaseClient.rpc('member_activity', { name, lim: 10 }).then(r => r, () => ({ data: null })),
           supabaseClient.rpc('public_badges', { name }).then(r => r, () => ({ data: null })),
           supabaseClient.rpc('public_record', { name }).then(r => r, () => ({ data: null })),
-          supabaseClient.rpc('public_filings', { name }).then(r => r, () => ({ data: null })) // optional until its migration runs
+          supabaseClient.rpc('public_filings', { name }).then(r => r, () => ({ data: null })), // optional until its migration runs
+          supabaseClient.rpc('public_trades', { name }).then(r => r, () => ({ data: null }))
         ]);
         const activity = act?.data && typeof act.data === 'object' && !Array.isArray(act.data) ? act.data : null;
         const follow = fol?.data && typeof fol.data === 'object' && !Array.isArray(fol.data) ? fol.data : null;
@@ -15504,7 +15512,7 @@
         const badges = bdg?.data && typeof bdg.data === 'object' && !Array.isArray(bdg.data) ? bdg.data : null;
         const record = rec?.data && typeof rec.data === 'object' && !Array.isArray(rec.data) ? rec.data : null;
         const filings = Array.isArray(fil?.data) ? fil.data.filter(f => f && /^\d{4}-\d{2}-\d{2}$/.test(f.period) && Array.isArray(f.snapshot?.holdings)) : [];
-        if (data?.[0]) next = { name, data: data[0], status: 'ready', range, showcase: sc, badge, follow, activity, badges, record, asVisitor, filings, tab, filing: null };
+        if (data?.[0]) next = { name, data: data[0], status: 'ready', range, showcase: sc, badge, follow, activity, badges, record, asVisitor, filings, tab, filing: null, trades: trd?.data && Array.isArray(trd.data.trades) ? trd.data : null, tradeFilter: 'all', tradeAll: false };
       } catch { next = { name, data: null, status: 'error', range, asVisitor }; }
       if (memberView.name !== name) return; // they moved on to another profile
       memberView = next;
@@ -15758,9 +15766,10 @@
     function memberTabsHtml(sc, rep) {
       const n = rep.rows.length;
       const perf = sc.show?.performance !== false && sc.returns;
-      const posts = memberView.activity?.posting && (memberView.activity.posts || []).length;
+      const posts = memberView.activity?.posting && ((memberView.activity.posts || []).length || (memberView.trades?.trades || []).length);
+      const act = rep.prev ? 'Changes & trades' : 'Activity';
       const tabs = [
-        ...(n ? [['holdings', 'Top holdings'], ['changes', rep.prev ? 'Largest changes' : 'Activity'], ['structure', 'Portfolio structure']] : posts ? [['changes', 'Activity']] : []),
+        ...(n ? [['holdings', 'Top holdings'], ['changes', act], ['structure', 'Portfolio structure']] : posts ? [['changes', act]] : []),
         ...(perf ? [['performance', 'Performance history']] : [])
       ];
       if (!tabs.some(([k]) => k === memberView.tab)) memberView.tab = tabs[0]?.[0] || 'performance';
@@ -15852,7 +15861,75 @@
             : '<p class="fx-muted mt-4">No changes of note between these reports.</p>'}
         </div>`;
       }
-      return `${rep.prev ? memberAsOfHtml(sc, rep, filings) : ''}${top}${memberActivityHtml(prof, ownerView) || (rep.prev ? '' : `<div class="fx-card p-6 text-xs text-center fx-muted">${escapeHtml(prof.display_name || `@${prof.username}`)} doesn't post trades. Changes between quarterly reports show here for members who report quarterly.</div>`)}`;
+      return `${rep.prev ? memberAsOfHtml(sc, rep, filings) : ''}${top}${memberTradesHtml(prof, ownerView)}${memberActivityHtml(prof, ownerView) || (rep.prev ? '' : `<div class="fx-card p-6 text-xs text-center fx-muted">${escapeHtml(prof.display_name || `@${prof.username}`)} doesn't post trades. Changes between quarterly reports show here for members who report quarterly.</div>`)}`;
+    }
+
+
+    // A member's shared buys and sells, newest first and grouped by month, with a link that opens right here.
+    function memberTradesHtml(prof, ownerView) {
+      const t = memberView.trades;
+      const list = Array.isArray(t?.trades) ? t.trades.filter(x => x && x.t && /^\d{4}-\d{2}-\d{2}$/.test(x.d || '')) : [];
+      if (!list.length) return ownerView && t ? `<div class="fx-card p-5 text-xs"><div class="text-sm font-semibold text-slate-900 dark:text-white">Trade history</div><p class="fx-muted mt-1">No trades to show yet for the period you picked. Choose how far back in Profile → What visitors see.</p></div>` : '';
+      const who = escapeHtml(prof.display_name || `@${prof.username}`);
+      const f = memberView.tradeFilter || 'all';
+      const buys = list.filter(x => x.s !== 'sell').length, sells = list.length - buys;
+      const shown = list.filter(x => f === 'all' || (f === 'buy' ? x.s !== 'sell' : x.s === 'sell'));
+      const cap = memberView.tradeAll ? shown.length : Math.min(shown.length, 25);
+      const counts = {}; list.forEach(x => { counts[x.t] = (counts[x.t] || 0) + 1; });
+      const busiest = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
+      const oldest = list.reduce((m, x) => x.d < m ? x.d : m, list[0].d);
+      const span = t.window === 'all' ? 'all of their history' : t.window === 'start' ? `since they started sharing${t.started ? ` (${fmtShortDate(t.started)})` : ''}` : `the last ${t.window === '365' ? 'year' : `${t.window} days`}`;
+      const what = (x) => {
+        if (x.s === 'sell') return x.all ? 'Sold the whole position' : Number.isFinite(Number(x.chg)) ? `Trimmed ${Math.abs(Number(x.chg))}%` : 'Sold some';
+        return x.new ? 'Opened a new position' : Number.isFinite(Number(x.chg)) ? `Added ${Number(x.chg)}%` : 'Bought more';
+      };
+      const row = (x) => {
+        const sell = x.s === 'sell';
+        return `<li class="flex items-center gap-3 py-2.5">
+          <span class="w-12 shrink-0 font-mono fx-muted">${escapeHtml(new Date(`${x.d}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))}</span>
+          <span class="w-11 shrink-0 text-center px-1.5 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider ${sell ? 'bg-rose-500/10 text-rose-700 dark:text-rose-300' : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'}">${sell ? 'Sell' : 'Buy'}</span>
+          <button type="button" data-member-sym="${escapeHtml(x.t)}" class="w-14 shrink-0 text-left font-mono font-semibold text-slate-900 dark:text-white hover:text-emerald-600">${escapeHtml(x.t)}</button>
+          <span class="min-w-0 flex-1 truncate text-slate-700 dark:text-slate-300">${what(x)}${x.new && !sell ? ' <span class="ml-1 px-1.5 py-px rounded bg-sky-500/15 text-sky-700 dark:text-sky-300 text-[9px] font-bold uppercase">New</span>' : ''}</span>
+          ${x.rng ? `<span class="shrink-0 font-mono fx-muted text-[11px]">${escapeHtml(x.rng)}</span>` : ''}
+        </li>`;
+      };
+      let month = '', body = '';
+      shown.slice(0, cap).forEach(x => {
+        const m = new Date(`${x.d}T12:00:00`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+        if (m !== month) { body += `${month ? '</ul>' : ''}<div class="mt-4 first:mt-0 text-[11px] font-semibold uppercase tracking-wider fx-muted">${m}</div><ul class="divide-y divide-slate-100 dark:divide-slate-800">`; month = m; }
+        body += row(x);
+      });
+      if (month) body += '</ul>';
+      const stat = (label, v, cls = 'text-slate-900 dark:text-white') => `<div class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-100 dark:border-slate-800"><div class="text-[10px] fx-muted">${label}</div><div class="font-mono font-semibold ${cls}">${v}</div></div>`;
+      return `<div class="fx-card p-5 sm:p-6 text-xs">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div><h2 class="text-base font-semibold text-slate-900 dark:text-white">Trade history</h2>
+            <p class="fx-muted mt-0.5 max-w-xl">Every buy and sell ${who} shares, from ${escapeHtml(span)}${Number(t.delay_days) ? `, shown ${t.delay_days === 90 ? 'up to the last reported quarter' : `${escapeHtml(DELAY_WORDS[t.delay_days] || '')} late`}` : ''}. ${t.detail === 'range' ? 'Sizes are dollar ranges, like Congress reports.' : 'Sizes are percent of the position.'} Share counts and prices are never shown.</p></div>
+          <button type="button" data-member-share-trades class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold bg-emerald-600 hover:bg-emerald-500 text-white"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15V3m0 0L8 7m4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>Share</button>
+        </div>
+        <div class="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2">
+          ${stat('Trades', fmtCount(list.length))}${stat('Buys', fmtCount(buys), 'text-emerald-700 dark:text-emerald-400')}${stat('Sells', fmtCount(sells), 'text-rose-600 dark:text-rose-400')}${stat('Most traded', busiest ? `${escapeHtml(busiest[0])} <span class="fx-muted font-normal">×${busiest[1]}</span>` : '—')}
+        </div>
+        <div class="mt-4 flex flex-wrap items-center justify-between gap-2">
+          <div class="fx-seg" role="group" aria-label="Show trades" data-seg-key="member-trade-filter">${[['all', 'All'], ['buy', 'Buys'], ['sell', 'Sells']].map(([k, l]) => `<button type="button" data-member-tfilter="${k}" aria-pressed="${k === f}">${l}</button>`).join('')}</div>
+          <span class="fx-muted">Since ${escapeHtml(fmtShortDate(`${oldest}T12:00:00`))}</span>
+        </div>
+        <div class="mt-3">${body || '<p class="fx-muted py-4 text-center">No trades of this kind.</p>'}</div>
+        ${shown.length > cap ? `<div class="mt-3 text-center"><button type="button" data-member-tmore class="fx-chip">Show all ${fmtCount(shown.length)}</button></div>` : ''}
+        ${ownerView ? '<p class="mt-3 fx-muted">Only you see this: turning off “Share my trades” hides this list and your posts, it doesn’t delete them.</p>' : ''}
+      </div>`;
+    }
+
+    // Shares a link that opens this member's trade history (the system share sheet on phones, else copied).
+    async function shareMemberTrades() {
+      const name = memberView.data?.username; if (!name) return;
+      const url = `${location.origin}${location.pathname}#/u/${encodeURIComponent(name)}/activity`;
+      const title = `${memberView.data.display_name || `@${name}`}'s trades on Folio`;
+      try {
+        if (navigator.share && matchMedia('(pointer: coarse)').matches) return await navigator.share({ title, url });
+        await navigator.clipboard.writeText(url);
+        window.showToast('Link to the trade history copied.');
+      } catch (err) { if (err?.name !== 'AbortError') window.showToast(url, 'success'); }
     }
 
     // Sector mix, with each sector's change since the previous report, and how concentrated it is.
@@ -18969,8 +19046,13 @@
     const tradeRange = (usd) => TRADE_RANGES.find(([hi]) => usd <= hi)[1];
     // Recent trades (last 60 days) for activity posts: ticker, buy or sell, how much the position changed,
     // and a dollar range. The database keeps only what the member chose to show.
-    function recentTrades() {
-      const since = new Date(Date.now() - 60 * 864e5).toISOString().slice(0, 10);
+    // The first trade date visitors may see for a window choice (the database applies the same rule).
+    function activitySince(win, started = showcase.row?.activity_started_at) {
+      const ago = (d) => new Date(Date.now() - d * 864e5).toISOString().slice(0, 10);
+      return win === 'all' ? '1900-01-01' : win === '30' ? ago(30) : win === '90' ? ago(90) : win === '365' ? ago(365) : (started ? String(started).slice(0, 10) : TODAY_STR);
+    }
+    function recentTrades(win = 'start') {
+      const since = activitySince(win);
       const txs = state.transactions.filter(t => t.date && !t.dateUnknown && Number(t.shares) > 0)
         .slice().sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
       const held = new Map(), out = [];
@@ -18984,7 +19066,7 @@
           chg: before > 1e-9 ? Math.round((sell ? -sh : sh) / before * 100) : (sell ? 0 : 100),
           rng: tradeRange(sh * (Number(t.price) || 0)) });
       }
-      return out.reverse().slice(0, 30);
+      return out.reverse().slice(0, 300);
     }
 
     // Quarterly sharing works like a hedge fund's 13F: the portfolio as of the newest quarter end that is
@@ -19021,7 +19103,7 @@
       const i = SIZE_STEPS.findIndex(x => v < x);
       return i === 0 ? `Under ${sizeK(SIZE_STEPS[0])}` : i < 0 ? `${sizeK(SIZE_STEPS[SIZE_STEPS.length - 1])}+` : `${sizeK(SIZE_STEPS[i - 1])}–${sizeK(SIZE_STEPS[i])}`;
     }
-    function buildShowcase({ perf = true, holdings = 'top', values = false, activity = false, delay = 0, size = false } = {}) {
+    function buildShowcase({ perf = true, holdings = 'top', values = false, activity = false, delay = 0, size = false, window: win = 'start' } = {}) {
       const qEnd = Number(delay) === 90 ? showcaseReportDate() : null;
       const pData = computePortfolio(qEnd, 'all');
       const p = state.portfolios[state.activePortfolioId];
@@ -19065,24 +19147,25 @@
       }
       if (size && !values) { const r = sizeRange(open.reduce((t, h) => t + h.marketValue, 0)); if (r) snap.size = r; }
       if (values) { snap.value = Math.round(open.reduce((t, h) => t + h.marketValue, 0)); snap.gain = Math.round(open.reduce((t, h) => t + h.unrealizedPnL, 0)); }
-      if (activity) { const hide = window.folioBroker?.hidden || new Set(); snap.trades = recentTrades().filter(x => !hide.has(String(x.t).toUpperCase()) && (!qEnd || x.d <= qEnd)); }
+      if (activity) { const hide = window.folioBroker?.hidden || new Set(); snap.trades = recentTrades(win).filter(x => !hide.has(String(x.t).toUpperCase()) && (!qEnd || x.d <= qEnd)); }
       return snap;
     }
 
     // ---- The owner's published showcase (one per account) ----
     const showcase = { uid: null, row: null, unavailable: false, lastSent: '', lastAt: 0, sending: false };
     // Columns depend on which database updates have run (delays, then activity posting).
-    const showcaseCols = () => `enabled, show_performance, holdings, show_values, snapshot, updated_at${showcase.noDelay ? '' : ', delay_days, released_at'}${showcase.noActivity ? '' : ', post_activity'}${showcase.noDetail ? '' : ', activity_detail'}${showcase.noSize ? '' : ', show_size'}`;
+    const showcaseCols = () => `enabled, show_performance, holdings, show_values, snapshot, updated_at${showcase.noDelay ? '' : ', delay_days, released_at'}${showcase.noActivity ? '' : ', post_activity'}${showcase.noDetail ? '' : ', activity_detail'}${showcase.noSize ? '' : ', show_size'}${showcase.noWindow ? '' : ', activity_window, activity_started_at'}`;
     // A missing column means an older database: note what's missing so the next try leaves it out.
     const showcaseMissing = (error) => {
-      if (error?.code !== '42703' && !/delay_days|released_at|post_activity|activity_detail|show_size/.test(error?.message || '')) return false;
-      if (/show_size/.test(error.message || '') && !showcase.noSize) showcase.noSize = true;
+      if (error?.code !== '42703' && !/delay_days|released_at|post_activity|activity_detail|show_size|activity_window|activity_started_at/.test(error?.message || '')) return false;
+      if (/activity_window|activity_started_at/.test(error.message || '') && !showcase.noWindow) showcase.noWindow = true;
+      else if (/show_size/.test(error.message || '') && !showcase.noSize) showcase.noSize = true;
       else if (/activity_detail/.test(error.message || '') && !showcase.noDetail) showcase.noDetail = showcase.noSize = true;
       else if (/post_activity/.test(error.message || '') && !showcase.noActivity) showcase.noActivity = showcase.noDetail = showcase.noSize = true;
       else { showcase.noDelay = true; showcase.noActivity = true; showcase.noDetail = true; showcase.noSize = true; }
       return true;
     };
-    const showcaseSettings = (r) => ({ perf: r?.show_performance !== false, holdings: r?.holdings || 'top', values: r?.show_values === true, delay: r?.delay_days ?? 7, activity: r?.post_activity === true, detail: r?.activity_detail === 'range' ? 'range' : 'percent', size: r?.show_size === true });
+    const showcaseSettings = (r) => ({ perf: r?.show_performance !== false, holdings: r?.holdings || 'top', values: r?.show_values === true, delay: r?.delay_days ?? 7, activity: r?.post_activity === true, detail: r?.activity_detail === 'range' ? 'range' : 'percent', size: r?.show_size === true, window: ['start', '30', '90', '365', 'all'].includes(r?.activity_window) ? r.activity_window : 'start' });
     const DELAY_WORDS = { 0: 'no delay', 1: '1 day', 7: '1 week', 30: '30 days', 45: '45 days', 90: 'quarterly' };
     // When the newest update goes public, for the owner (null when nothing is waiting).
     async function loadShowcaseDelay() {
@@ -19110,8 +19193,8 @@
       return showcase.row;
     }
 
-    async function saveShowcase({ enabled = true, perf, holdings, values, delay = 7, activity = false, detail = 'percent', size = Boolean(showcase.row?.show_size) }) {
-      const snapshot = buildShowcase({ perf, holdings, values, activity: activity && !showcase.noActivity, delay, size });
+    async function saveShowcase({ enabled = true, perf, holdings, values, delay = 7, activity = false, detail = 'percent', size = Boolean(showcase.row?.show_size), window: win = showcase.row?.activity_window || 'start' }) {
+      const snapshot = buildShowcase({ perf, holdings, values, activity: activity && !showcase.noActivity, delay, size, window: win });
       let data, error;
       for (let i = 0; i < 3; i++) {
         const row = { enabled, show_performance: perf, holdings, show_values: values, snapshot };
@@ -19119,6 +19202,7 @@
         if (!showcase.noActivity) row.post_activity = activity;
         if (!showcase.noDetail) row.activity_detail = detail;
         if (!showcase.noSize) row.show_size = Boolean(size);
+        if (!showcase.noWindow) row.activity_window = win;
         ({ data, error } = await supabaseClient.from('profile_showcase').upsert(row, { onConflict: 'user_id' }).select(showcaseCols()).single());
         if (!showcaseMissing(error)) break;
       }
@@ -19457,6 +19541,10 @@
       document.getElementById('member-body').addEventListener('click', (e) => {
         const r = e.target.closest('[data-member-range]')?.dataset.memberRange;
         if (r) { memberView.range = r; return renderMember(); }
+        const tf = e.target.closest('[data-member-tfilter]')?.dataset.memberTfilter;
+        if (tf) { memberView.tradeFilter = tf; memberView.tradeAll = false; return renderMember(); }
+        if (e.target.closest('[data-member-tmore]')) { memberView.tradeAll = true; return renderMember(); }
+        if (e.target.closest('[data-member-share-trades]')) return shareMemberTrades();
         const hf = e.target.closest('[data-member-hfilter]')?.dataset.memberHfilter;
         if (hf) { memberView.holdFilter = hf; return renderMember(); }
         const tb = e.target.closest('[data-member-tab]')?.dataset.memberTab;
