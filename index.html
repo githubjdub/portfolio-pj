@@ -14342,7 +14342,7 @@
       if (!b) return '';
       const hid = Number(b.hidden) || 0;
       const hidTxt = hid ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300" title="Holdings this member chose not to show. Folio still checks them against their brokerage.">${fmtCount(hid)} ${hid === 1 ? 'security' : 'securities'} hidden</span>` : '';
-      const main = b.verified ? '' : `<span class="fx-muted" title="This member linked a brokerage. Holdings that check out match it in shares and buy dates.">Brokerage linked · ${fmtCount(b.checked)} of ${fmtCount(b.total)} holdings check out</span>`;
+      const main = b.verified ? '' : `<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-violet-500/10 text-violet-800 dark:text-violet-200" title="This member linked a brokerage. Holdings that check out match it in shares and buy dates."><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 10h16M5.5 10v7M10 10v7M14 10v7M18.5 10v7M3.5 20h17M12 3.5 20 8H4z"/></svg><span class="opacity-80">Brokerage linked</span><span class="font-semibold">${fmtCount(b.checked)} of ${fmtCount(b.total)} check out</span></span>`;
       return main + hidTxt;
     }
     function tradeRecordHtml(rec, own = false) {
@@ -14356,7 +14356,10 @@
         <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full font-semibold ${clean ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : 'bg-amber-500/15 text-amber-800 dark:text-amber-300'}">
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3l7.5 3v5.5c0 4.6-3.2 8.3-7.5 9.5-4.3-1.2-7.5-4.9-7.5-9.5V6z"/>${clean ? '<path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4"/>' : '<path stroke-linecap="round" d="M12 8v4.5M12 16h.01"/>'}</svg>
           ${clean ? 'No edits to past trades' : `${fmtCount(n)} edit${n === 1 ? '' : 's'} to past trades`}<span class="font-normal opacity-80">· last 90 days</span></span>
-        <span class="fx-muted">Tracked on Folio since ${escapeHtml(since)}${!clean && last ? ` · last edit ${escapeHtml(last)}` : ''}</span>
+        <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-sky-500/10 text-sky-800 dark:text-sky-200">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path stroke-linecap="round" d="M3.5 9.5h17M8 3v4M16 3v4"/></svg>
+          <span class="opacity-80">Tracked since</span><span class="font-semibold">${escapeHtml(since)}</span></span>
+        ${!clean && last ? `<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-slate-500/10 text-slate-700 dark:text-slate-300"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path stroke-linecap="round" d="M12 7.5V12l3 2"/></svg><span class="opacity-80">Last edit</span><span class="font-semibold">${escapeHtml(last)}</span></span>` : ''}
         ${brokerLine(rec.broker)}
         ${own && !clean ? '<span class="fx-muted">Visitors see this too.</span>' : ''}
       </div>`;
