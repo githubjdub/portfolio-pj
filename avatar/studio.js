@@ -90,7 +90,7 @@ export function mountAvatarStudio(el, ctx) {
     const total = LIST.length, have = LIST.filter(open).length;
     $('av-count').textContent = `Drag to turn. ${S.status === 'loading' ? `${total} items to collect.` : `You've unlocked ${n(have)} of ${total} items. Tap any locked one to try it on.`}`;
     $('av-tabs').innerHTML = TABS.map(t => `<button type="button" data-tab-id="${t.id}" aria-pressed="${!S.q && S.tab === t.id}" class="fx-chip whitespace-nowrap">${t.name}</button>`).join('');
-    const showFilters = S.tab !== 'face' || S.q; $('av-filters').classList.toggle('hidden', !showFilters);
+    const showFilters = S.tab !== 'face' || S.q; $('av-filters').style.display = showFilters ? '' : 'none';
     $('av-filters').innerHTML = FILTERS.map(([id, t]) => `<button type="button" data-filter="${id}" aria-pressed="${S.filter === id}">${t}</button>`).join('');
     if (grid) $('av-grid').innerHTML = gridHtml();
     else el.querySelectorAll('[data-pick]').forEach(b => { const [k, id] = b.dataset.pick.split(':'); if (b.hasAttribute('aria-pressed')) b.setAttribute('aria-pressed', String((S.look[k] || '') === id)); });

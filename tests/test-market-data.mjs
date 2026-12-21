@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { stripTypeScriptTypes } from 'node:module';
@@ -716,4 +717,20 @@ test('index.html price analytics: daily change, trailing returns and ledger-base
   assert.ok(Math.abs(perf.pts.at(-1).spIdx - 102) < 1e-9);
   assert.deepEqual(perf.missing, ['SIM'], 'Simulated prices never enter the real curve');
   assert.equal(eng.buildRealPerformance(ledger, new Set(['AAA']), { AAA: map.AAA }, [['SPY', 1]]), null);
+});
+
+test('Avatar catalogue, engine and database agree', async () => {
+  const cat = await import('../avatar/src/catalog.js');
+  const { itemsSql } = await import('../scripts/build-avatar-sql.mjs');
+  const eng = await import('../avatar/avatar3d.js'); // the built file the site loads
+  assert.equal(cat.LIST.length, 420);
+  assert.equal(new Set(cat.LIST.map(i => `${i.slot}:${i.id}`)).size, 420, 'item ids are unique');
+  assert.deepEqual(eng.LIST.map(i => i.id), cat.LIST.map(i => i.id), 'run avatar/build.mjs after changing the catalogue');
+  for (const i of cat.LIST) assert.ok(eng.MAKERS[i.slot]?.[i.s], `${i.slot}:${i.id} has a shape`);
+  for (const [kind, ids] of Object.entries(cat.FACE_OPTIONS)) for (const id of ids) if (id !== 'none') assert.ok(eng.FACE[kind][id], `${kind}:${id} has a shape`);
+  const std = cat.DEFAULT_AVATAR;
+  for (const s of cat.SLOTS) if (std[s.id]) assert.equal(cat.ITEMS[s.id][std[s.id]].unlock.type, 'free', 'everything the standard Foo wears is free');
+  const sql = readFileSync(new URL('../supabase/migrations/20270206000000_avatars.sql', import.meta.url), 'utf8');
+  assert.ok(sql.includes(itemsSql()), 'run npm run build:avatars after changing the catalogue');
+  for (const s of cat.SLOTS) assert.ok(existsSync(new URL(`../avatar/items/${s.id}.webp`, import.meta.url)), `${s.id} pictures exist`);
 });
