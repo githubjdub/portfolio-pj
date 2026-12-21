@@ -3841,7 +3841,7 @@
       return out + escapeHtml(s.slice(last));
     }
     // "You're leaving Folio": every link members wrote asks first, like Reddit does for links off the site.
-    document.addEventListener('click', async (e) => {
+    document.addEventListener?.('click', async (e) => { // ?. : the unit tests load this script with a stub document
       const a = e.target.closest?.('a[data-outbound]');
       if (!a || e.defaultPrevented) return;
       e.preventDefault();
