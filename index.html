@@ -2569,6 +2569,7 @@
       </div>
       <div id="hf-overlap" class="fx-card p-4 sm:p-5 text-xs"></div>
       <div id="hf-book" class="fx-card p-4 sm:p-5 text-xs"></div>
+      <div id="hf-members" class="fx-card p-4 sm:p-5 text-xs"></div>
     </section>
 
     <!-- =========================================================================
@@ -9410,6 +9411,8 @@
     backers.listeners.add(() => { if (state.activeTab === 'hedge-funds') renderHedgeFunds(computePortfolio()); });
     function renderHedgeFunds(pData) {
       hfLoadList();
+      renderHfMembers();
+      loadHfMembers();
       const mine = pData.selectedOpen.map(h => h.ticker.toUpperCase());
       loadBackers(mine);
       // Funds ranked by how many of your stocks are among their largest positions.
@@ -12998,6 +13001,71 @@
       renderBacktester(computePortfolio());
     };
 
+    // ---- Member portfolios: Folio members who share holdings, listed like funds ----
+    const hfMembers = { sort: 'followers', quarterly: false, data: null, key: '', at: 0, loading: false, error: false };
+    async function loadHfMembers(force = false) {
+      const key = `${hfMembers.sort}|${hfMembers.quarterly}`;
+      if (!supabaseClient || hfMembers.loading || (!force && hfMembers.key === key && Date.now() - hfMembers.at < 5 * 60000)) return;
+      hfMembers.loading = true; hfMembers.error = false;
+      if (hfMembers.key !== key) hfMembers.data = null;
+      hfMembers.key = key;
+      renderHfMembers();
+      try {
+        const { data, error } = await supabaseClient.rpc('member_portfolios', { p_sort: hfMembers.sort, p_limit: 24, p_offset: 0, p_quarterly: hfMembers.quarterly });
+        if (error) throw error;
+        if (hfMembers.key === key) { hfMembers.data = data && Array.isArray(data.members) ? data : { total: 0, members: [] }; hfMembers.at = Date.now(); }
+      } catch { hfMembers.error = true; }
+      hfMembers.loading = false;
+      renderHfMembers();
+    }
+
+    function renderHfMembers() {
+      const el = document.getElementById('hf-members');
+      if (!el) return;
+      const seg = (attr, items, cur, label) => `<div class="fx-seg" role="group" aria-label="${label}" data-seg-key="hf-${attr}">${items.map(([k, t]) => `<button type="button" data-hfm-${attr}="${k}" aria-pressed="${String(k) === String(cur)}">${t}</button>`).join('')}</div>`;
+      const list = hfMembers.data?.members || [];
+      const tone = (v) => v >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400';
+      const reports = (m) => m.delay_days === 90 ? (m.quarter ? `Quarterly · ${escapeHtml(m.quarter)}` : 'Quarterly') : m.delay_days ? `Delayed ${escapeHtml(DELAY_WORDS[m.delay_days] || `${m.delay_days} days`)}` : 'Live';
+      const card = (m) => {
+        const name = escapeHtml(m.display_name || `@${m.username}`);
+        const ret = Number(m.ret_1y);
+        const size = Number.isFinite(Number(m.value)) ? fmtUSD(Number(m.value)) : m.size || '';
+        return `<button type="button" data-hfm-open="${escapeHtml(m.username)}" class="text-left p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-emerald-500/60 transition-colors flex flex-col gap-2 min-w-0">
+          <div class="flex items-start justify-between gap-2 min-w-0">
+            <div class="min-w-0"><div class="font-semibold text-slate-900 dark:text-white truncate">${name}${m.is_pro ? ' <span class="ml-1 px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[9px] font-bold uppercase tracking-wider align-middle">Pro</span>' : ''}</div>
+              <div class="fx-muted truncate">${m.display_name ? `@${escapeHtml(m.username)} · ` : ''}${reports(m)}</div></div>
+            ${Number.isFinite(ret) ? `<div class="text-right shrink-0"><div class="font-mono font-semibold ${tone(ret)}">${escapeHtml(signPct(ret))}</div><div class="text-[10px] fx-muted">1 year</div></div>` : ''}
+          </div>
+          <div class="flex flex-wrap gap-1">${(m.top || []).slice(0, 5).map(h => `<span class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-folio-darkSurface font-mono text-[11px] text-slate-700 dark:text-slate-300">${escapeHtml(h.t)}${Number.isFinite(Number(h.w)) ? ` <span class="fx-muted">${Number(h.w)}%</span>` : ''}</span>`).join('') || '<span class="fx-muted">Returns only</span>'}</div>
+          <div class="flex flex-wrap gap-x-3 gap-y-0.5 fx-muted text-[11px]">
+            ${m.positions ? `<span>${fmtCount(m.positions)} positions</span>` : ''}
+            ${size ? `<span>${escapeHtml(size)}</span>` : ''}
+            <span>${fmtCount(m.followers || 0)} follower${m.followers === 1 ? '' : 's'}</span>
+            ${m.filings ? `<span>${fmtCount(m.filings)} filing${m.filings === 1 ? '' : 's'}</span>` : ''}
+          </div>
+        </button>`;
+      };
+      el.innerHTML = `<div class="flex flex-wrap items-start justify-between gap-3 mb-3">
+          <div><h3 class="text-sm font-semibold text-slate-900 dark:text-white">Member portfolios</h3>
+            <p class="fx-muted mt-0.5 max-w-xl">Folio members who share their holdings. Quarterly members report like a fund: holdings as of each quarter end, shown 45 days later. Each member picks what's visible.</p></div>
+          <div class="flex flex-wrap gap-2">${seg('sort', [['followers', 'Most followed'], ['return', 'Top return'], ['recent', 'Recently updated']], hfMembers.sort, 'Sort members')}${seg('q', [['false', 'All'], ['true', 'Quarterly']], hfMembers.quarterly, 'Reporting')}</div>
+        </div>
+        ${hfMembers.error ? '<p class="fx-muted py-6 text-center">Member portfolios couldn’t load. <button type="button" data-hfm-retry class="underline">Try again</button></p>'
+          : !hfMembers.data ? '<p class="fx-muted py-6 text-center">Loading members…</p>'
+          : !list.length ? `<p class="fx-muted py-6 text-center">${hfMembers.quarterly ? 'No members report quarterly yet.' : 'No members share their holdings yet.'} Share yours from your Profile.</p>`
+          : `<div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">${list.map(card).join('')}</div>${hfMembers.data.total > list.length ? `<p class="fx-muted mt-3">Showing ${list.length} of ${fmtCount(hfMembers.data.total)} members.</p>` : ''}`}`;
+    }
+
+    document.addEventListener('click', (e) => {
+      const open = e.target.closest('[data-hfm-open]')?.dataset.hfmOpen;
+      if (open) return window.openMember(open);
+      const so = e.target.closest('[data-hfm-sort]')?.dataset.hfmSort;
+      if (so) { if (so !== hfMembers.sort) { hfMembers.sort = so; loadHfMembers(); } return; }
+      const q = e.target.closest('[data-hfm-q]')?.dataset.hfmQ;
+      if (q) { const v = q === 'true'; if (v !== hfMembers.quarterly) { hfMembers.quarterly = v; loadHfMembers(); } return; }
+      if (e.target.closest('[data-hfm-retry]')) loadHfMembers(true);
+    });
+
     window.selectHedgeFund = function selectHedgeFund(id) {
       state.selectedHfId = id;
       renderHedgeFunds(computePortfolio());
@@ -14903,7 +14971,8 @@
       const portfolioRows = on ? `
           ${switchRow('perf', 'Performance chart and returns', 'Your return over time next to the S&P 500. Also how you’re ranked in the Arena.', set.perf)}
           <div class="flex flex-wrap items-center justify-between gap-3 py-3"><span><span class="block font-medium text-slate-800 dark:text-slate-100">Holdings</span><span class="block fx-muted mt-0.5">Tickers with their weight and return.</span></span>${seg('holdings', 'Holdings shown', [['none', 'Hidden'], ['top', 'Top 5'], ['all', 'All']], set.holdings)}</div>
-          ${switchRow('values', 'Dollar amounts', set.values ? 'Your balance, gain and each position’s value are shown.' : 'Off: only percentages. Your balance stays private.', set.values)}
+          ${switchRow('values', 'Exact dollar amounts', set.values ? 'Your balance, gain and each position’s value are shown.' : 'Off: only percentages. Your balance stays private.', set.values)}
+          ${showcase.noSize || set.values ? '' : switchRow('size', 'Portfolio size as a range', set.size ? `Visitors see a range like ${escapeHtml(sizeRange(computePortfolio(null, 'all').totalSelectedMV) || '$100K–$250K')}, never the exact amount.` : 'A middle ground: show roughly how big your portfolio is, like “$100K–$250K”.', set.size)}
           ${showcase.noDelay ? '' : `<div class="py-3 space-y-2"><div class="flex flex-wrap items-center justify-between gap-3"><span><span class="block font-medium text-slate-800 dark:text-slate-100">When it updates</span><span class="block fx-muted mt-0.5">Quarterly works like a hedge fund’s 13F.</span></span>${seg('delay', 'When your profile updates', VIS_DELAYS, set.delay)}</div><p class="fx-muted leading-relaxed">${delayNoteHtml(set.delay, row, showcase.delayInfo).replace(/ The image you download is always current\.$/, '')}</p></div>`}
           ${showcase.noActivity ? '' : switchRow('activity', 'Post my trades to followers', quarterly ? 'With quarterly updates, only trades up to the quarter end are posted.' : 'Each buy and sell appears in followers’ feeds, after your delay.', set.activity)}` : '';
       el.innerHTML = `<div class="space-y-4">
@@ -14919,7 +14988,7 @@
           </div>
           <div class="p-3 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200/80 dark:border-slate-800">
             <div class="text-[11px] font-semibold uppercase tracking-wider fx-muted mb-2">Your portfolio${on ? `: ${escapeHtml(pid)}, ${escapeHtml(timing)}` : ''}</div>
-            <ul class="space-y-1.5">${item(on && set.perf, 'Performance and Arena rank')}${item(on && set.holdings !== 'none', set.holdings === 'all' ? 'All holdings' : 'Top 5 holdings', on && set.holdings !== 'none' ? 'Weights and returns' : '')}${item(on && set.values, 'Dollar amounts')}${item(on && set.activity && !showcase.noActivity, 'Trades posted to followers')}</ul>
+            <ul class="space-y-1.5">${item(on && set.perf, 'Performance and Arena rank')}${item(on && set.holdings !== 'none', set.holdings === 'all' ? 'All holdings' : 'Top 5 holdings', on && set.holdings !== 'none' ? 'Weights and returns' : '')}${item(on && (set.values || set.size), set.values ? 'Exact dollar amounts' : set.size ? 'Portfolio size as a range' : 'Dollar amounts')}${item(on && set.activity && !showcase.noActivity, 'Trades posted to followers')}</ul>
             <p class="fx-muted mt-2">Never shown: share counts, cost basis, account names, cash, notes, other portfolios, and holdings you hide.</p>
           </div>
         </div>
@@ -14950,7 +15019,7 @@
     document.getElementById('profile-visibility-card')?.addEventListener('change', (e) => {
       const k = e.target.dataset?.vis; if (!k) return;
       const v = e.target.checked;
-      changeVisibility(k === 'on' ? { enabled: v } : k === 'perf' ? { perf: v } : k === 'values' ? { values: v } : k === 'activity' ? { activity: v } : {});
+      changeVisibility(k === 'on' ? { enabled: v } : k === 'perf' ? { perf: v } : k === 'values' ? { values: v } : k === 'size' ? { size: v } : k === 'activity' ? { activity: v } : {});
     });
     document.getElementById('profile-visibility-card')?.addEventListener('click', (e) => {
       if (e.target.closest('[data-prof-act="preview"]')) return profileAction('preview');
@@ -15407,19 +15476,21 @@
       const name = String(raw || '').trim().toLowerCase().replace(/^@/, '').slice(0, 20);
       const range = memberView.range || '1Y';
       const asVisitor = Boolean(opts.asVisitor);
-      memberView = { name, data: null, status: 'loading', range, asVisitor };
+      const tab = opts.tab || (memberView.name === name ? memberView.tab : null) || 'overview';
+      memberView = { name, data: null, status: 'loading', range, asVisitor, tab };
       window.switchTab('member', { push });
       let next = { name, data: null, status: 'missing', range, asVisitor };
       try {
         if (!supabaseClient) throw new Error('offline');
-        const [prof, show, rank, fol, act, bdg, rec] = await Promise.all([
+        const [prof, show, rank, fol, act, bdg, rec, fil] = await Promise.all([
           supabaseClient.rpc('public_profile', { name }),
           supabaseClient.rpc('public_showcase', { name }).then(r => r, () => ({ data: null })), // optional until its migration runs
           supabaseClient.rpc('public_arena_badge', { name }).then(r => r, () => ({ data: null })),
           supabaseClient.rpc('member_follow_info', { name }).then(r => r, () => ({ data: null })),
           supabaseClient.rpc('member_activity', { name, lim: 10 }).then(r => r, () => ({ data: null })),
           supabaseClient.rpc('public_badges', { name }).then(r => r, () => ({ data: null })),
-          supabaseClient.rpc('public_record', { name }).then(r => r, () => ({ data: null }))
+          supabaseClient.rpc('public_record', { name }).then(r => r, () => ({ data: null })),
+          supabaseClient.rpc('public_filings', { name }).then(r => r, () => ({ data: null })) // optional until its migration runs
         ]);
         const activity = act?.data && typeof act.data === 'object' && !Array.isArray(act.data) ? act.data : null;
         const follow = fol?.data && typeof fol.data === 'object' && !Array.isArray(fol.data) ? fol.data : null;
@@ -15429,7 +15500,8 @@
         const sc = show?.data && typeof show.data === 'object' && !Array.isArray(show.data) ? show.data : null;
         const badges = bdg?.data && typeof bdg.data === 'object' && !Array.isArray(bdg.data) ? bdg.data : null;
         const record = rec?.data && typeof rec.data === 'object' && !Array.isArray(rec.data) ? rec.data : null;
-        if (data?.[0]) next = { name, data: data[0], status: 'ready', range, showcase: sc, badge, follow, activity, badges, record, asVisitor };
+        const filings = Array.isArray(fil?.data) ? fil.data.filter(f => f && /^\d{4}-\d{2}-\d{2}$/.test(f.period) && Array.isArray(f.snapshot?.holdings)) : [];
+        if (data?.[0]) next = { name, data: data[0], status: 'ready', range, showcase: sc, badge, follow, activity, badges, record, asVisitor, filings, tab, filing: null };
       } catch { next = { name, data: null, status: 'error', range, asVisitor }; }
       if (memberView.name !== name) return; // they moved on to another profile
       memberView = next;
@@ -15512,9 +15584,12 @@
           ${own && !asVisitor && !accountPlan.isPublic ? '<p class="mt-4 text-xs text-amber-700 dark:text-amber-300">Your profile is private, so only you can see this page. Switch it to Public in Profile to share it.</p>' : ''}
         </div>
       </div>
-      ${arenaBadgeHtml(sc, memberView.badge, data, own && !asVisitor)}
-      ${sc ? memberShowcaseHtml(sc, memberView.range, data) : own && !asVisitor ? `<div class="fx-card p-6 text-center text-xs space-y-2"><p class="fx-muted">Your profile doesn't show any performance yet. You choose what's shared: returns, top holdings, and whether dollar amounts show.</p><button type="button" data-member-share class="px-3 py-1.5 rounded-lg font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Show my performance</button></div>` : ''}
-      ${memberActivityHtml(data, own && !asVisitor)}
+      ${sc ? memberTabsHtml(sc) : ''}
+      ${!sc || memberView.tab === 'overview' ? arenaBadgeHtml(sc, memberView.badge, data, own && !asVisitor) : ''}
+      ${sc ? (memberView.tab === 'holdings' ? memberHoldingsHtml(sc, memberView.filings || [], data)
+            : memberView.tab === 'performance' ? memberShowcaseHtml(sc, memberView.range, data, { holdings: false }) + memberReturnsHtml(sc) + arenaBadgeHtml(sc, memberView.badge, data, own && !asVisitor)
+            : memberShowcaseHtml(sc, memberView.range, data)) : own && !asVisitor ? `<div class="fx-card p-6 text-center text-xs space-y-2"><p class="fx-muted">Your profile doesn't show any performance yet. You choose what's shared: returns, top holdings, and whether dollar amounts show.</p><button type="button" data-member-share class="px-3 py-1.5 rounded-lg font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Show my performance</button></div>` : ''}
+      ${!sc || memberView.tab === 'overview' ? memberActivityHtml(data, own && !asVisitor) : ''}
       ${joinCard}`;
       if (sc) drawMemberChart();
       const rEl = document.getElementById('member-radar');
@@ -15564,7 +15639,7 @@
     }
 
     // The member's shared portfolio: returns by range, the chart, holdings by weight.
-    function memberShowcaseHtml(sc, range, prof) {
+    function memberShowcaseHtml(sc, range, prof, { holdings: withHoldings = true } = {}) {
       const show = sc.show || {};
       const ranges = SHOW_RANGES.filter(([k]) => sc.returns?.[k]);
       const key = sc.returns?.[range] ? range : ranges.some(([k]) => k === '1Y') ? '1Y' : ranges[ranges.length - 1]?.[0];
@@ -15578,8 +15653,9 @@
         if (ret.b != null && sc.bench) kpis.push(kpi(sc.bench, signPct(ret.b), tone(ret.b)));
       } else if (Number.isFinite(sc.total)) kpis.push(kpi('Total return', signPct(sc.total), tone(sc.total)));
       if (Number.isFinite(sc.value)) kpis.push(kpi('Value', fmtUSD(sc.value)));
+      else if (typeof sc.size === 'string' && sc.size) kpis.push(kpi('Portfolio size', sc.size));
       kpis.push(kpi('Positions', fmtCount(sc.positions || 0)));
-      const hold = Array.isArray(sc.holdings) ? sc.holdings : [];
+      const hold = withHoldings && Array.isArray(sc.holdings) ? sc.holdings.slice(0, memberView.tab === 'overview' && sc.holdings.length > 10 ? 10 : 50) : [];
       const maxW = Math.max(1, ...hold.map(h => Number(h.w) || 0));
       const updated = sc.updated_at || sc.asOf;
       return `<div class="fx-card p-5 sm:p-6 space-y-5">
@@ -15596,6 +15672,96 @@
             <span class="h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><span class="block h-full rounded-full bg-emerald-600 dark:bg-emerald-400" style="width:${Math.max(2, (Number(h.w) || 0) / maxW * 100).toFixed(1)}%"></span></span>
             <span class="text-right font-mono text-slate-700 dark:text-slate-300">${escapeHtml(String(h.w))}%</span>
             <span class="text-right font-mono ${tone(Number(h.r) || 0)}" title="Return on cost">${Number.isFinite(Number(h.r)) ? escapeHtml(signPct(Number(h.r))) : ''}</span></li>`).join('')}</ul></div>` : ''}
+      </div>`;
+    }
+
+
+    // ---- Member page sections: Overview, Holdings (with quarterly filings), Performance ----
+    function memberTabsHtml(sc) {
+      const n = Array.isArray(sc.holdings) ? sc.holdings.length : 0;
+      const tabs = [['overview', 'Overview'], ...(n ? [['holdings', `Holdings <span class="font-mono opacity-60">${fmtCount(n)}</span>`]] : []), ...(sc.show?.performance !== false && sc.returns ? [['performance', 'Performance']] : [])];
+      if (!tabs.some(([k]) => k === memberView.tab)) memberView.tab = 'overview';
+      if (tabs.length < 2) return '';
+      return `<div class="fx-seg fx-seg-lg" role="group" aria-label="Profile sections" data-seg-key="member-tabs">${tabs.map(([k, label]) => `<button type="button" data-member-tab="${k}" aria-pressed="${k === memberView.tab}">${label}</button>`).join('')}</div>`;
+    }
+
+    // Holdings as a table. With quarterly filings, pick a quarter and see what changed since the one before,
+    // like a fund's 13F history. Changes are in weight (share counts are never shared).
+    function memberHoldingsHtml(sc, filings, prof) {
+      const who = escapeHtml(prof.display_name || `@${prof.username}`);
+      const pick = filings.length ? (filings.find(f => f.period === memberView.filing) || filings[0]) : null;
+      const idx = pick ? filings.indexOf(pick) : -1;
+      const prev = idx >= 0 ? filings[idx + 1] || null : null;
+      const snap = pick ? pick.snapshot : sc;
+      const hold = (snap.holdings || []).map(h => ({ ...h, w: Number(h.w) || 0 }));
+      const scope = sc.show?.holdings === 'all' ? 'all' : 'top';
+      const before = new Map((prev?.snapshot?.holdings || []).map(h => [String(h.t), Number(h.w) || 0]));
+      const rows = hold.map(h => {
+        const was = before.get(String(h.t));
+        const chg = !prev ? null : was == null ? 'new' : Math.round((h.w - was) * 10) / 10;
+        return { ...h, chg };
+      });
+      const gone = prev ? [...before.entries()].filter(([t]) => !hold.some(h => String(h.t) === t)).map(([t, w]) => ({ t, w: 0, was: w, chg: 'gone' })) : [];
+      const counts = prev ? { new: rows.filter(r => r.chg === 'new').length, up: rows.filter(r => typeof r.chg === 'number' && r.chg >= 0.5).length, down: rows.filter(r => typeof r.chg === 'number' && r.chg <= -0.5).length, gone: gone.length } : null;
+      const maxW = Math.max(1, ...hold.map(h => h.w));
+      const hasR = hold.some(h => Number.isFinite(Number(h.r))), hasV = hold.some(h => Number.isFinite(Number(h.v))), hasS = hold.some(h => h.s);
+      const tone = (v) => v >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400';
+      const chgCell = (r) => r.chg == null ? '' : r.chg === 'new' ? '<span class="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-700 dark:text-sky-300 text-[10px] font-bold uppercase tracking-wider">New</span>'
+        : r.chg === 'gone' ? `<span class="px-1.5 py-0.5 rounded bg-rose-500/10 text-rose-700 dark:text-rose-300 text-[10px] font-bold uppercase tracking-wider">${scope === 'all' ? 'Sold out' : 'Left top 5'}</span>`
+        : Math.abs(r.chg) < 0.05 ? '<span class="fx-muted">—</span>' : `<span class="font-mono ${tone(r.chg)}">${r.chg > 0 ? '+' : '−'}${Math.abs(r.chg).toFixed(1)} pts</span>`;
+      const row = (r) => `<tr class="border-t border-slate-100 dark:border-slate-800 ${r.chg === 'gone' ? 'opacity-70' : ''}">
+          <td class="py-2 pr-3"><button type="button" data-member-sym="${escapeHtml(r.t)}" class="font-mono font-semibold text-slate-800 dark:text-slate-100 hover:text-emerald-600">${escapeHtml(r.t)}</button></td>
+          ${hasS ? `<td class="py-2 pr-3 fx-muted truncate max-w-[10rem]">${escapeHtml(r.s || '')}</td>` : ''}
+          <td class="py-2 pr-3"><div class="flex items-center gap-2"><span class="hidden sm:block w-24 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><span class="block h-full rounded-full bg-emerald-600 dark:bg-emerald-400" style="width:${r.chg === 'gone' ? 0 : Math.max(2, r.w / maxW * 100).toFixed(1)}%"></span></span><span class="font-mono text-slate-800 dark:text-slate-200">${r.chg === 'gone' ? `<span class="fx-muted">was ${r.was}%</span>` : `${r.w}%`}</span></div></td>
+          ${prev ? `<td class="py-2 pr-3 text-right">${chgCell(r)}</td>` : ''}
+          ${hasR ? `<td class="py-2 pr-3 text-right font-mono ${tone(Number(r.r) || 0)}">${Number.isFinite(Number(r.r)) ? escapeHtml(signPct(Number(r.r))) : ''}</td>` : ''}
+          ${hasV ? `<td class="py-2 text-right font-mono text-slate-700 dark:text-slate-300">${Number.isFinite(Number(r.v)) ? escapeHtml(fmtUSD(Number(r.v))) : ''}</td>` : ''}
+        </tr>`;
+      // Sector mix from the holdings shown.
+      const sectors = {};
+      hold.forEach(h => { const k = h.s || 'Other'; sectors[k] = (sectors[k] || 0) + h.w; });
+      const secList = Object.entries(sectors).sort((a, b) => b[1] - a[1]);
+      const secTop = secList.slice(0, 6), secRest = secList.slice(6).reduce((t, [, w]) => t + w, 0);
+      const SEC_COLORS = ['#1e7e4f', '#0ea5e9', '#a855f7', '#f59e0b', '#ef4444', '#14b8a6', '#94a3b8'];
+      const secs = [...secTop, ...(secRest > 0 ? [['Other', secRest]] : [])];
+      const secTotal = secs.reduce((t, [, w]) => t + w, 0) || 1;
+      const sectorBar = hasS && secs.length > 1 ? `<div><div class="flex h-2.5 rounded-full overflow-hidden gap-[2px]">${secs.map(([k, w], i) => `<span title="${escapeHtml(k)} ${(w / secTotal * 100).toFixed(0)}%" style="width:${(w / secTotal * 100).toFixed(2)}%;background:${SEC_COLORS[i % SEC_COLORS.length]}"></span>`).join('')}</div>
+          <div class="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-[11px]">${secs.map(([k, w], i) => `<span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-sm" style="background:${SEC_COLORS[i % SEC_COLORS.length]}"></span><span class="text-slate-700 dark:text-slate-300">${escapeHtml(k)}</span><span class="font-mono fx-muted">${(w / secTotal * 100).toFixed(0)}%</span></span>`).join('')}</div></div>` : '';
+      const asOf = snap.asOf ? fmtShortDate(`${snap.asOf}T12:00:00`) : '';
+      const head = pick
+        ? `Holdings as of ${escapeHtml(asOf)} · ${escapeHtml(quarterLabel(pick.period))} filing${pick.amended_at ? ' <span class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[10px] font-semibold">Amended</span>' : ''}`
+        : `Holdings ${sc.delay_days ? `as of ${escapeHtml(fmtShortDate(sc.updated_at || sc.asOf))}` : 'today'}`;
+      const sizeKpi = Number.isFinite(Number(snap.value)) ? fmtUSD(Number(snap.value)) : typeof snap.size === 'string' ? snap.size : '';
+      return `<div class="fx-card p-5 sm:p-6 space-y-5 text-xs">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div><h2 class="text-base font-semibold text-slate-900 dark:text-white">${head}</h2>
+            <p class="fx-muted mt-0.5">${pick ? `${who} reports quarterly, like a hedge fund's 13F: holdings as of each quarter end, shared 45 days later.` : `What ${who} shares from ${escapeHtml(sc.portfolio || 'their portfolio')}.`}${scope === 'all' ? '' : ' Top 5 holdings only.'} Weights are percent of the portfolio.</p></div>
+          ${filings.length > 1 ? `<div class="fx-seg" role="group" aria-label="Quarter" data-seg-key="member-filing">${filings.slice(0, 8).map(f => `<button type="button" data-member-filing="${f.period}" aria-pressed="${f === pick}">${escapeHtml(quarterLabel(f.period))}</button>`).join('')}</div>` : ''}
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <span class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-folio-darkSurface"><span class="fx-muted">Positions</span> <span class="font-mono font-semibold text-slate-900 dark:text-white">${fmtCount(snap.positions || hold.length)}</span></span>
+          ${sizeKpi ? `<span class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-folio-darkSurface"><span class="fx-muted">${Number.isFinite(Number(snap.value)) ? 'Value' : 'Size'}</span> <span class="font-mono font-semibold text-slate-900 dark:text-white">${escapeHtml(sizeKpi)}</span></span>` : ''}
+          ${hold[0] ? `<span class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-folio-darkSurface"><span class="fx-muted">Top holding</span> <span class="font-mono font-semibold text-slate-900 dark:text-white">${escapeHtml(hold[0].t)} ${hold[0].w}%</span></span>` : ''}
+          ${counts ? `<span class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-folio-darkSurface"><span class="fx-muted">Since ${escapeHtml(quarterLabel(prev.period))}</span> <span class="font-semibold text-slate-900 dark:text-white">${[counts.new && `${counts.new} new`, counts.up && `${counts.up} up`, counts.down && `${counts.down} down`, counts.gone && `${counts.gone} ${scope === 'all' ? 'sold out' : 'out of top 5'}`].filter(Boolean).join(' · ') || 'no changes'}</span></span>` : ''}
+        </div>
+        ${sectorBar}
+        <div class="overflow-x-auto -mx-1 px-1"><table class="w-full min-w-[420px]">
+          <thead><tr class="text-left fx-muted text-[11px]"><th scope="col" class="pb-2 font-medium">Ticker</th>${hasS ? '<th scope="col" class="pb-2 font-medium">Sector</th>' : ''}<th scope="col" class="pb-2 font-medium">Weight</th>${prev ? `<th scope="col" class="pb-2 font-medium text-right">vs ${escapeHtml(quarterLabel(prev.period))}</th>` : ''}${hasR ? '<th scope="col" class="pb-2 font-medium text-right">Return</th>' : ''}${hasV ? '<th scope="col" class="pb-2 font-medium text-right">Value</th>' : ''}</tr></thead>
+          <tbody>${rows.map(row).join('')}${gone.map(row).join('')}</tbody></table></div>
+        ${!pick && sc.delay_days !== 90 ? '' : filings.length === 1 ? `<p class="fx-muted">This is ${who}'s first filing. Quarter-over-quarter changes appear from the next one.</p>` : ''}
+      </div>`;
+    }
+
+    // Every shared range at once: the member, the benchmark, and the difference.
+    function memberReturnsHtml(sc) {
+      const rows = [...SHOW_RANGES, ['3Y', '3Y a year']].filter(([k]) => sc.returns?.[k]);
+      if (!rows.length) return '';
+      const tone = (v) => v >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400';
+      return `<div class="fx-card p-5 sm:p-6 text-xs">
+        <h2 class="text-base font-semibold text-slate-900 dark:text-white">Returns by period</h2>
+        <p class="fx-muted mt-0.5">${sc.delay_days === 90 && sc.asOf ? `Through ${escapeHtml(fmtShortDate(`${sc.asOf}T12:00:00`))}, the end of the last reported quarter.` : 'Time-weighted, so deposits and withdrawals don’t count as gains.'}</p>
+        <table class="w-full mt-3"><thead><tr class="text-left fx-muted text-[11px]"><th scope="col" class="pb-2 font-medium">Period</th><th scope="col" class="pb-2 font-medium text-right">Portfolio</th>${sc.bench ? `<th scope="col" class="pb-2 font-medium text-right">${escapeHtml(sc.bench)}</th><th scope="col" class="pb-2 font-medium text-right">Difference</th>` : ''}</tr></thead>
+          <tbody>${rows.map(([k, label]) => { const r = sc.returns[k], d = r.b == null ? null : r.p - r.b; return `<tr class="border-t border-slate-100 dark:border-slate-800"><td class="py-2 text-slate-700 dark:text-slate-300">${escapeHtml(label)}</td><td class="py-2 text-right font-mono font-semibold ${tone(r.p)}">${escapeHtml(signPct(r.p))}</td>${sc.bench ? `<td class="py-2 text-right font-mono fx-muted">${r.b == null ? '—' : escapeHtml(signPct(r.b))}</td><td class="py-2 text-right font-mono ${d == null ? 'fx-muted' : tone(d)}">${d == null ? '—' : `${d >= 0 ? '+' : '−'}${Math.abs(d).toFixed(1)} pts`}</td>` : ''}</tr>`; }).join('')}</tbody></table>
       </div>`;
     }
 
@@ -15886,6 +16052,16 @@
       if (!vid || vid.length < 8) { vid = (crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`).slice(0, 64); localStorage.setItem('folio_vid', vid); }
       return vid;
     }
+    // Phone, tablet or computer, from what the browser says about itself. No fingerprinting: just the kind.
+    function deviceKind() {
+      try {
+        const ua = navigator.userAgent || '';
+        if (/iPad|Tablet|PlayBook|Silk|Kindle/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) || (/Android/i.test(ua) && !/Mobile/i.test(ua))) return 'tablet';
+        if (navigator.userAgentData?.mobile || /Mobi|iPhone|iPod|Android/i.test(ua)) return 'mobile';
+        return 'desktop';
+      } catch { return 'desktop'; }
+    }
+
     function trackPageView(path) {
       if (!supabaseClient || location.protocol === 'file:' || navigator.doNotTrack === '1' || accountPlan.isAdmin || isStaffBrowser()) return;
       const clean = String(path || '/').split('?')[0].slice(0, 120) || '/';
@@ -15902,13 +16078,15 @@
         try { const host = new URL(document.referrer).hostname.replace(/^www\./, ''); if (host && host !== location.hostname.replace(/^www\./, '')) referrer = host.slice(0, 120); } catch { /* no referrer */ }
       }
       // Counting must never get in the way of the page, so failures are ignored.
-      const row = { visitor_id: vid, path: clean, referrer, user_id: accountPlan.user?.id || null };
+      const row = { visitor_id: vid, path: clean, referrer, user_id: accountPlan.user?.id || null, device: deviceKind() };
       visitorGeo().then(geo => {
         const country = geo.country || visitorCountry();
         const place = country ? { country, ...(country === 'US' && geo.region ? { region: geo.region } : {}) } : {};
         const withCity = geo.city && country === geo.country ? { ...place, city: geo.city } : place;
         // Before the location migrations there are no country/region/city columns; retry with less.
-        const insert = (r) => supabaseClient.from('page_views').insert(r).then(({ error }) => error);
+        // Before the device migration there's no device column either: drop it and retry once.
+        const insert = (r) => supabaseClient.from('page_views').insert(r).then(({ error }) => error && r.device && /device/i.test(error.message || '')
+          ? supabaseClient.from('page_views').insert((({ device, ...rest }) => rest)(r)).then(({ error: e2 }) => e2) : error);
         return insert({ ...row, ...withCity })
           .then(err => err && withCity !== place ? insert({ ...row, ...place }) : err)
           .then(err => { if (err && country) return insert(row); });
@@ -16520,12 +16698,28 @@
       return st ? (US_STATES[st] || st) : r.country ? countryName(r.country) : 'Unknown';
     };
 
+    // Routes are short ids (e.g. /top-holdings); Studio shows the tab name people actually see.
+    const PAGE_NAMES = { 'top-holdings': 'Overview', transactions: 'Transactions', structure: 'Diversification', performance: 'Performance', arena: 'In the Arena', dividends: 'Dividends', 'passive-income': 'Passive Income', 'tax-estimator': 'Tax Return', 'tax-harvester': 'Tax Harvester', 'net-worth': 'Net Worth', retirement: 'Retirement', 'drip-sim': 'DRIP Simulator', retrospective: 'Retrospective', backtester: 'Backtester', 'risk-corr': 'Risk & Correlation', 'mc-lab': 'Monte Carlo Lab', 'ci-watch': 'My holdings (Signals)', 'congress-insiders': 'Signals', 'ci-insiders': 'Insider Trades', 'ci-congress': 'Congress Trades', watchlist: 'Markets & Watchlist', research: 'Research', screener: 'Screener', 'hedge-funds': 'Hedge Funds', profile: 'Profile', membership: 'Membership', studio: 'Studio', alerts: 'Alerts', '': 'Home' };
+    function pageName(path) {
+      const p = String(path || '/').replace(/^#?\/*/, '').split(/[?#]/)[0];
+      const m = p.match(/^u\/([^/]+)/);
+      if (m) { try { return `@${decodeURIComponent(m[1])}`; } catch { return `@${m[1]}`; } }
+      const first = p.split('/')[0];
+      return PAGE_NAMES[first] || PAGE_NAMES[p] || `/${p}`;
+    }
+    const DEVICE_ICONS = {
+      mobile: '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg>',
+      tablet: '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M11 18h2"/></svg>',
+      desktop: '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>'
+    };
+    const DEVICE_WORDS = { mobile: 'Phone', tablet: 'Tablet', desktop: 'Computer' };
+
     function renderStudioRecent() {
       const el = document.getElementById('studio-recent');
       el.classList.toggle('hidden', !accountPlan.isAdmin);
       if (!accountPlan.isAdmin) return;
       if (studioRecent.data === null) { el.innerHTML = '<div class="fx-card p-5 text-xs fx-muted">Loading recent visitors…</div>'; loadStudioRecent(); return; }
-      const { visitors = [], cities = [], unknown_city: unknown = 0, days = 30 } = studioRecent.data;
+      const { visitors = [], cities = [], unknown_city: unknown = 0, days = 30, devices = null } = studioRecent.data;
       const members = visitors.filter(v => v.member).length;
       const pill = 'inline-block px-1.5 py-0.5 rounded bg-slate-100 dark:bg-folio-darkSurface font-mono text-[11px] text-slate-700 dark:text-slate-300';
       const row = (v) => {
@@ -16534,15 +16728,17 @@
         return `<li class="rv-row py-3">
           <div class="rv-who">
             <div class="font-semibold text-sm text-slate-900 dark:text-white truncate">${escapeHtml(recentPlace(v))}</div>
-            <div class="fx-muted mt-0.5 flex flex-wrap items-center gap-1.5"><span class="font-mono" title="Same tag = same browser">${escapeHtml(v.visitor || '')}</span>${v.member ? '<span class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-semibold">Member</span>' : ''}${v.referrer ? `<span>via ${escapeHtml(v.referrer)}</span>` : ''}</div>
+            <div class="fx-muted mt-0.5 flex flex-wrap items-center gap-1.5">${DEVICE_ICONS[v.device] ? `<span class="inline-flex items-center gap-1 text-slate-600 dark:text-slate-300" title="${DEVICE_WORDS[v.device]}">${DEVICE_ICONS[v.device]}<span class="sr-only">${DEVICE_WORDS[v.device]}</span></span>` : ''}<span class="font-mono" title="Same tag = same browser">${escapeHtml(v.visitor || '')}</span>${v.member ? '<span class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-semibold">Member</span>' : ''}${v.referrer ? `<span>via ${escapeHtml(v.referrer)}</span>` : ''}</div>
           </div>
-          <div class="rv-pages flex flex-wrap items-center gap-1">${paths.length > 5 ? `<span class="fx-muted">${paths.length - 5} earlier ·</span>` : ''}${paths.slice(-5).map(x => `<span class="${pill}">${escapeHtml(x || '/')}</span>`).join('<span class="fx-muted" aria-hidden="true">→</span>')}</div>
+          <div class="rv-pages flex flex-wrap items-center gap-1">${paths.length > 5 ? `<span class="fx-muted">${paths.length - 5} earlier ·</span>` : ''}${paths.slice(-5).map(x => `<span class="${pill}" title="${escapeHtml(x || '/')}">${escapeHtml(pageName(x))}</span>`).join('<span class="fx-muted" aria-hidden="true">→</span>')}</div>
           <div class="rv-when whitespace-nowrap">
             <div class="text-slate-800 dark:text-slate-200">${escapeHtml(recentWhen(v.last_at))}</div>
             <div class="fx-muted text-[11px]">${fmtCount(views)} view${views === 1 ? '' : 's'}${v.first_seen ? ` · since ${escapeHtml(studioDate(v.first_seen))}` : ''}</div>
           </div>
         </li>`;
       };
+      const devTotal = devices ? ['mobile', 'tablet', 'desktop'].reduce((t, k) => t + (Number(devices[k]) || 0), 0) : 0;
+      const deviceLine = devTotal ? `<div><div class="fx-muted mb-1.5">Devices, last ${fmtCount(days)} days (visitors)</div><div class="flex flex-wrap gap-1.5">${['desktop', 'mobile', 'tablet'].filter(k => Number(devices[k])).map(k => `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200">${DEVICE_ICONS[k]}${DEVICE_WORDS[k]}<span class="font-mono fx-muted">${fmtCount(devices[k])} · ${Math.round(devices[k] / devTotal * 100)}%</span></span>`).join('')}${Number(devices.unknown) ? `<span class="self-center fx-muted">+ ${fmtCount(devices.unknown)} from before device tracking</span>` : ''}</div></div>` : '';
       const cityChips = cities.map(c => `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200">${escapeHtml(recentPlace(c))}<span class="font-mono fx-muted">${fmtCount(c.visitors)}</span></span>`).join('');
       el.innerHTML = `<div class="fx-card p-5 text-xs space-y-4">
         <div class="flex flex-wrap items-start justify-between gap-2">
@@ -16552,6 +16748,7 @@
         </div>
         ${studioRecent.error ? `<p class="text-rose-600 dark:text-rose-400">${escapeHtml(studioRecent.error)}</p>` : !visitors.length ? '<p class="fx-muted">No visits yet from anyone but you.</p>' : `
         ${cities.length ? `<div><div class="fx-muted mb-1.5">Top cities, last ${fmtCount(days)} days (visitors)</div><div class="flex flex-wrap gap-1.5">${cityChips}${unknown ? `<span class="self-center fx-muted">+ ${fmtCount(unknown)} without a city</span>` : ''}</div></div>` : studioRecent.note ? '' : '<p class="fx-muted">Cities show up for new visits from now on.</p>'}
+        ${deviceLine}
         ${studioRecent.note ? `<p class="text-amber-700 dark:text-amber-300">${escapeHtml(studioRecent.note)}</p>` : ''}
         <div><div class="text-slate-700 dark:text-slate-300">${fmtCount(visitors.length)} most recent visitor${visitors.length === 1 ? '' : 's'}${members ? `, ${fmtCount(members)} signed in` : ''}</div>
         <ul class="divide-y divide-slate-100 dark:divide-slate-800">${visitors.map(row).join('')}</ul></div>
@@ -16652,7 +16849,7 @@
           <div class="fx-card p-5"><div class="flex items-baseline justify-between"><h2 class="text-sm font-semibold text-slate-900 dark:text-white">Sign-ups per day</h2><span class="text-[11px] fx-muted">${range}</span></div><div id="studio-signups-chart" class="relative h-[180px] mt-3"></div></div>
         </div>
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          ${studioTable('Top pages', ['Page', 'Views', 'Visitors'], v.top_pages.map(p => [p.path, fmtCount(p.views), fmtCount(p.visitors)]), 'No visits recorded yet.')}
+          ${studioTable('Top pages', ['Page', 'Views', 'Visitors'], v.top_pages.map(p => [pageName(p.path) + (pageName(p.path).startsWith("/") ? "" : ` (${p.path})`), fmtCount(p.views), fmtCount(p.visitors)]), 'No visits recorded yet.')}
           ${studioTable('Where visitors come from', ['Site', 'Views'], v.top_referrers.map(r => [r.referrer, fmtCount(r.views)]), 'No outside referrers yet. Direct visits and bookmarks are not listed.')}
         </div>
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -18572,7 +18769,15 @@
       return best?.px ?? null;
     }
     let quarterHistAsked = '';
-    function buildShowcase({ perf = true, holdings = 'top', values = false, activity = false, delay = 0 } = {}) {
+    // Portfolio size as a range, for members who'd rather not show an exact amount.
+    const SIZE_STEPS = [1e4, 2.5e4, 5e4, 1e5, 2.5e5, 5e5, 1e6, 2.5e6, 5e6, 1e7];
+    const sizeK = (v) => v >= 1e6 ? `$${v / 1e6}M` : `$${v / 1e3}K`;
+    function sizeRange(v) {
+      if (!(v > 0)) return null;
+      const i = SIZE_STEPS.findIndex(x => v < x);
+      return i === 0 ? `Under ${sizeK(SIZE_STEPS[0])}` : i < 0 ? `${sizeK(SIZE_STEPS[SIZE_STEPS.length - 1])}+` : `${sizeK(SIZE_STEPS[i - 1])}–${sizeK(SIZE_STEPS[i])}`;
+    }
+    function buildShowcase({ perf = true, holdings = 'top', values = false, activity = false, delay = 0, size = false } = {}) {
       const qEnd = Number(delay) === 90 ? showcaseReportDate() : null;
       const pData = computePortfolio(qEnd, 'all');
       const p = state.portfolios[state.activePortfolioId];
@@ -18614,6 +18819,7 @@
         const list = [...open].filter(h => !hide.has(String(h.ticker).toUpperCase())).sort((a, b) => b.weight - a.weight).slice(0, holdings === 'all' ? 50 : 5);
         snap.holdings = list.map(h => ({ t: h.ticker, w: r1(h.weight), r: r1((h.priceReturn || 0) * 100), ...(h.sector ? { s: String(h.sector).slice(0, 40) } : {}), ...(values ? { v: Math.round(h.marketValue) } : {}) }));
       }
+      if (size && !values) { const r = sizeRange(open.reduce((t, h) => t + h.marketValue, 0)); if (r) snap.size = r; }
       if (values) { snap.value = Math.round(open.reduce((t, h) => t + h.marketValue, 0)); snap.gain = Math.round(open.reduce((t, h) => t + h.unrealizedPnL, 0)); }
       if (activity) { const hide = window.folioBroker?.hidden || new Set(); snap.trades = recentTrades().filter(x => !hide.has(String(x.t).toUpperCase()) && (!qEnd || x.d <= qEnd)); }
       return snap;
@@ -18622,16 +18828,17 @@
     // ---- The owner's published showcase (one per account) ----
     const showcase = { uid: null, row: null, unavailable: false, lastSent: '', lastAt: 0, sending: false };
     // Columns depend on which database updates have run (delays, then activity posting).
-    const showcaseCols = () => `enabled, show_performance, holdings, show_values, snapshot, updated_at${showcase.noDelay ? '' : ', delay_days, released_at'}${showcase.noActivity ? '' : ', post_activity'}${showcase.noDetail ? '' : ', activity_detail'}`;
+    const showcaseCols = () => `enabled, show_performance, holdings, show_values, snapshot, updated_at${showcase.noDelay ? '' : ', delay_days, released_at'}${showcase.noActivity ? '' : ', post_activity'}${showcase.noDetail ? '' : ', activity_detail'}${showcase.noSize ? '' : ', show_size'}`;
     // A missing column means an older database: note what's missing so the next try leaves it out.
     const showcaseMissing = (error) => {
-      if (error?.code !== '42703' && !/delay_days|released_at|post_activity|activity_detail/.test(error?.message || '')) return false;
-      if (/activity_detail/.test(error.message || '') && !showcase.noDetail) showcase.noDetail = true;
-      else if (/post_activity/.test(error.message || '') && !showcase.noActivity) showcase.noActivity = showcase.noDetail = true;
-      else { showcase.noDelay = true; showcase.noActivity = true; showcase.noDetail = true; }
+      if (error?.code !== '42703' && !/delay_days|released_at|post_activity|activity_detail|show_size/.test(error?.message || '')) return false;
+      if (/show_size/.test(error.message || '') && !showcase.noSize) showcase.noSize = true;
+      else if (/activity_detail/.test(error.message || '') && !showcase.noDetail) showcase.noDetail = showcase.noSize = true;
+      else if (/post_activity/.test(error.message || '') && !showcase.noActivity) showcase.noActivity = showcase.noDetail = showcase.noSize = true;
+      else { showcase.noDelay = true; showcase.noActivity = true; showcase.noDetail = true; showcase.noSize = true; }
       return true;
     };
-    const showcaseSettings = (r) => ({ perf: r?.show_performance !== false, holdings: r?.holdings || 'top', values: r?.show_values === true, delay: r?.delay_days ?? 7, activity: r?.post_activity === true, detail: r?.activity_detail === 'range' ? 'range' : 'percent' });
+    const showcaseSettings = (r) => ({ perf: r?.show_performance !== false, holdings: r?.holdings || 'top', values: r?.show_values === true, delay: r?.delay_days ?? 7, activity: r?.post_activity === true, detail: r?.activity_detail === 'range' ? 'range' : 'percent', size: r?.show_size === true });
     const DELAY_WORDS = { 0: 'no delay', 1: '1 day', 7: '1 week', 30: '30 days', 45: '45 days', 90: 'quarterly' };
     // When the newest update goes public, for the owner (null when nothing is waiting).
     async function loadShowcaseDelay() {
@@ -18659,14 +18866,15 @@
       return showcase.row;
     }
 
-    async function saveShowcase({ enabled = true, perf, holdings, values, delay = 7, activity = false, detail = 'percent' }) {
-      const snapshot = buildShowcase({ perf, holdings, values, activity: activity && !showcase.noActivity, delay });
+    async function saveShowcase({ enabled = true, perf, holdings, values, delay = 7, activity = false, detail = 'percent', size = Boolean(showcase.row?.show_size) }) {
+      const snapshot = buildShowcase({ perf, holdings, values, activity: activity && !showcase.noActivity, delay, size });
       let data, error;
       for (let i = 0; i < 3; i++) {
         const row = { enabled, show_performance: perf, holdings, show_values: values, snapshot };
         if (!showcase.noDelay) row.delay_days = delay;
         if (!showcase.noActivity) row.post_activity = activity;
         if (!showcase.noDetail) row.activity_detail = detail;
+        if (!showcase.noSize) row.show_size = Boolean(size);
         ({ data, error } = await supabaseClient.from('profile_showcase').upsert(row, { onConflict: 'user_id' }).select(showcaseCols()).single());
         if (!showcaseMissing(error)) break;
       }
@@ -18987,6 +19195,10 @@
       document.getElementById('member-body').addEventListener('click', (e) => {
         const r = e.target.closest('[data-member-range]')?.dataset.memberRange;
         if (r) { memberView.range = r; return renderMember(); }
+        const tb = e.target.closest('[data-member-tab]')?.dataset.memberTab;
+        if (tb) { if (tb !== memberView.tab) { memberView.tab = tb; renderMember(); } return; }
+        const fp = e.target.closest('[data-member-filing]')?.dataset.memberFiling;
+        if (fp) { memberView.filing = fp; return renderMember(); }
         if (e.target.closest('[data-member-share]')) return window.switchTab('top-holdings'), window.openShareModal();
         const nt = e.target.closest('[data-member-notify]')?.dataset.memberNotify;
         if (nt) return setNotify(memberView.name, nt === 'on');
