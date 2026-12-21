@@ -41,10 +41,16 @@ if (what !== 'bundle') {
     list.forEach((it, i) => g.drawImage(E.itemPicture(slot, it.id, S), (i % cols) * S, Math.floor(i / cols) * S));
     return c.toDataURL('image/webp', .86).split(',')[1];
   }, slot));
+  const faces = async () => save('items/face.webp', await run(async () => {   // every face and hair choice, in FACE_OPTIONS order
+    const E = await import('/avatar3d.js'), list = Object.entries(E.FACE_OPTIONS).flatMap(([k, v]) => v.map(id => [k, id])), S = E.SHEET.size, cols = E.SHEET.cols;
+    const c = document.createElement('canvas'); c.width = S * cols; c.height = S * Math.ceil(list.length / cols); const g = c.getContext('2d');
+    list.forEach(([k, id], i) => g.drawImage(E.facePicture(k, id, S), (i % cols) * S, Math.floor(i / cols) * S));
+    return c.toDataURL('image/webp', .86).split(',')[1];
+  }));
   const foo = async ([name, opts]) => save(name, await run(async (opts) => {
     const E = await import('/avatar3d.js'), b = await E.snapshot(E.DEFAULT_AVATAR, opts), a = new Uint8Array(await b.arrayBuffer()); let s = ''; for (const x of a) s += String.fromCharCode(x); return btoa(s);
   }, opts));
-  const jobs = [...SLOTS.map(s => () => sheet(s.id)), ...[['foo.webp', { size: 256 }], ['foo-full.webp', { size: 640, view: 'full' }]].map(f => () => foo(f))];
+  const jobs = [faces, ...SLOTS.map(s => () => sheet(s.id)), ...[['foo.webp', { size: 256 }], ['foo-full.webp', { size: 640, view: 'full' }]].map(f => () => foo(f))];
   await Promise.all(Array.from({ length: Math.min(6, availableParallelism()) }).map(async () => { while (jobs.length) await jobs.shift()(); }));
   await browser.close(); srv.close();
 }

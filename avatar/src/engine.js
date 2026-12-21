@@ -154,6 +154,17 @@ export function itemPicture(slot, id, size) {
   scene.remove(fig); dispose(fig); if (floor) { scene.remove(floor); dispose(floor); }
   return out;
 }
+// One face or hair choice, drawn on a plain head, for the picker.
+export function facePicture(kind, id, size) {
+  still ||= new Stage(document.createElement('canvas'), { preserveDrawingBuffer: true });
+  const { r, scene, cam } = still; if (still.size !== size) { r.setPixelRatio(2); r.setSize(size, size, false); still.size = size; }
+  still.setScene(null); scene.background = null; if (still.props) still.props.visible = false;
+  const fig = build({ ...DEFAULT_AVATAR, skin: 3, hairColor: 1, mouth: 'smile', ...(kind === 'mouth' || kind === 'facial' ? { eyes: 'dot' } : {}), [kind]: id }), u = fig.userData;
+  u.torso.visible = u.legs.visible = false; scene.add(fig);
+  if (kind === 'hair') frameParts([u.head], cam, -.42, .06, 1.06, .78);
+  else aim(cam, 0, 0, B.HEAD_Y, 0, { eyes: -.06, mouth: -.24, facial: -.2, extra: -.1 }[kind], { eyes: .42, mouth: .34, facial: .58, extra: .52 }[kind]);
+  r.render(scene, cam); const out = shrink(r.domElement, size); scene.remove(fig); dispose(fig); return out;
+}
 
 // ---------------------------------------------------------------------------------------------
 // Live view: drag to turn, idle breathing and blinking, eyes follow the pointer

@@ -446,6 +446,26 @@
     .fx-stat dd { font-family:'JetBrains Mono',ui-monospace,monospace; font-weight:600; text-align:right; }
     .fx-up { color:#047857; } .dark .fx-up { color:#34d399; }
     .fx-down { color:#be123c; } .dark .fx-down { color:#fb7185; }
+    /* Avatars: member banner, wardrobe tiles, 3D controls */
+    .av-banner { --av-tint:#d9dde4; background:linear-gradient(120deg, color-mix(in srgb, var(--av-tint) 85%, #fff), color-mix(in srgb, var(--av-tint) 45%, #fff)); transition:background .4s; }
+    .dark .av-banner { --av-tint:#334155; background:linear-gradient(120deg, color-mix(in srgb, var(--av-tint) 60%, #0f1621), color-mix(in srgb, var(--av-tint) 22%, #0f1621)); }
+    .av-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(88px, 1fr)); gap:.5rem; }
+    .av-tile { display:flex; flex-direction:column; align-items:center; gap:.15rem; min-width:0; padding:.5rem .4rem .35rem; border-radius:.9rem; font-size:11px; text-align:center; border:1px solid transparent; background:#f8fafc; transition:background .15s, border-color .15s, transform .15s; }
+    .av-tile:hover { background:#f1f5f9; } .av-tile:active { transform:scale(.97); }
+    .dark .av-tile { background:#141d2b; } .dark .av-tile:hover { background:#1a2536; }
+    .av-tile[aria-pressed="true"] { border-color:#10b981; background:rgba(16,185,129,.08); }
+    .av-pic { display:flex; align-items:center; justify-content:center; width:100%; max-width:88px; aspect-ratio:1; border-radius:.6rem; background-repeat:no-repeat; }
+    .av-swatch { width:2rem; height:2rem; border-radius:9999px; box-shadow:inset 0 0 0 1px rgba(15,23,42,.12); outline-offset:2px; } .dark .av-swatch { box-shadow:inset 0 0 0 1px rgba(255,255,255,.18); }
+    .av-swatch[aria-pressed="true"] { outline:2px solid #10b981; }
+    .av-ctl { display:flex; align-items:center; justify-content:center; width:2.1rem; height:2.1rem; border-radius:9999px; background:rgba(255,255,255,.85); color:#334155; backdrop-filter:blur(8px); box-shadow:0 1px 3px rgba(15,23,42,.18); }
+    .av-ctl:hover { background:#fff; color:#0f172a; }
+    .av-dialog { width:min(92vw, 560px); padding:0; overflow:hidden; border:0; border-radius:1.25rem; background:#fff; } .dark .av-dialog { background:#0f1621; }
+    .av-dialog::backdrop { background:rgba(2,6,23,.7); backdrop-filter:blur(4px); }
+    /* Grey shapes while something loads */
+    .fx-skel { border-radius:.6rem; background:linear-gradient(90deg, #eef2f6 25%, #e2e8f0 50%, #eef2f6 75%); background-size:200% 100%; animation:fxSkel 1.4s ease-in-out infinite; }
+    .dark .fx-skel { background-image:linear-gradient(90deg, #16202e 25%, #1f2b3d 50%, #16202e 75%); }
+    @keyframes fxSkel { from { background-position:200% 0; } to { background-position:-200% 0; } }
+    @media (prefers-reduced-motion: reduce) { .fx-skel { animation:none; } .av-tile, .av-banner { transition:none; } }
     .hdr-link { display:inline-flex; align-items:center; gap:.375rem; white-space:nowrap; padding:.375rem .625rem; border-radius:.5rem; font-weight:500; color:#94a3b8; border:1px solid transparent; transition:color .15s, background-color .15s; }
     .hdr-link:hover { color:#fff; background:rgba(255,255,255,.05); }
     .hdr-link[aria-current="page"] { color:#fff; font-weight:600; background:rgba(255,255,255,.1); border-color:rgba(255,255,255,.1); }
@@ -919,14 +939,21 @@
         </div>
 
         <!-- Auth Controls: Logged In -->
-        <div id="auth-user-pill" class="hidden items-center gap-2 pl-2 pr-1.5 py-1 rounded-lg bg-slate-900/95 border border-emerald-500/30 text-xs">
-          <span id="auth-user-avatar" class="w-5 h-5 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[10px] font-bold flex items-center justify-center uppercase shrink-0">U</span>
-          <span id="auth-user-email" class="hidden xl:block text-slate-200 font-medium max-w-[140px] truncate"></span>
-          <button id="auth-plan-badge" type="button" data-page="membership" class="hidden px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider"></button>
-          <button id="auth-studio-link" type="button" data-page="studio" title="Studio" aria-label="Studio" class="hidden p-1 rounded-md text-slate-400 hover:text-white hover:bg-white/5"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 19V9m6 10V5m6 14v-7m4 7H3"/></svg></button>
-          <button id="btn-logout" type="button" class="hidden sm:block px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-800 hover:bg-rose-500/20 hover:text-rose-300 text-slate-300 border border-slate-700/80 transition-colors">
-            Log Out
+        <div id="auth-user-pill" class="hidden relative">
+          <button id="btn-user-menu" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="user-menu" aria-label="Your account" class="block w-9 h-9 rounded-full ring-1 ring-white/15 hover:ring-emerald-400/70 transition-shadow">
+            <img id="auth-user-avatar" src="avatar/foo.webp?v=1" alt="" width="36" height="36" class="w-full h-full rounded-full object-cover" />
           </button>
+          <div id="user-menu" role="menu" class="hidden absolute right-0 mt-2 w-60 p-1.5 rounded-2xl bg-folio-nav border border-slate-700/80 shadow-2xl text-xs z-50">
+            <div class="flex items-center justify-between gap-2 px-3 py-2"><div class="min-w-0"><div id="user-menu-name" class="font-semibold text-white truncate"></div><div id="user-menu-handle" class="text-slate-400 truncate"></div></div>
+              <button id="auth-plan-badge" type="button" role="menuitem" data-page="membership" class="hidden"></button></div>
+            <div class="my-1 border-t border-slate-800"></div>
+            <button type="button" role="menuitem" data-user-menu="mypage" class="flex w-full items-center gap-2.5 px-3 py-2 rounded-lg text-left text-slate-200 hover:bg-white/5 hover:text-white"><svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>My page</button>
+            <button type="button" role="menuitem" data-page="avatar" class="flex w-full items-center gap-2.5 px-3 py-2 rounded-lg text-left text-slate-200 hover:bg-white/5 hover:text-white"><svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="12" rx="5"/><path d="M9.5 9.5v1.5M14.5 9.5v1.5M9 16v4M15 16v4"/></svg>Customize avatar</button>
+            <button type="button" role="menuitem" data-page="profile" class="flex w-full items-center gap-2.5 px-3 py-2 rounded-lg text-left text-slate-200 hover:bg-white/5 hover:text-white"><svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Profile and settings</button>
+            <button id="auth-studio-link" type="button" role="menuitem" data-page="studio" class="hidden flex w-full items-center gap-2.5 px-3 py-2 rounded-lg text-left text-slate-200 hover:bg-white/5 hover:text-white"><svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V9m6 10V5m6 14v-7m4 7H3"/></svg>Studio</button>
+            <div class="my-1 border-t border-slate-800"></div>
+            <button id="btn-logout" type="button" role="menuitem" class="flex w-full items-center gap-2.5 px-3 py-2 rounded-lg text-left text-slate-200 hover:bg-white/5 hover:text-white"><svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M9 16l-4-4 4-4M5 12h11"/></svg>Log out</button>
+          </div>
         </div>
 
         <button id="btn-privacy-toggle" type="button" aria-pressed="false" title="Hide amounts (H)" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800/90 text-slate-100 border border-slate-700/80 hover:bg-slate-700/90 transition-all">
@@ -3375,6 +3402,8 @@
       </div>
     </section>
 
+    <section id="panel-avatar" class="tab-panel account-page hidden space-y-4"></section>
+
     <section id="panel-cred-guide" class="tab-panel account-page hidden space-y-4">
       <div class="flex flex-wrap items-end justify-between gap-3">
         <div>
@@ -3679,6 +3708,7 @@
   <div id="menu-modal" role="dialog" aria-modal="true" aria-label="Menu" class="hidden fixed inset-0 z-50 flex items-end justify-center bg-slate-950/75">
     <div class="w-full bg-white dark:bg-folio-darkCard rounded-t-2xl p-4 grid grid-cols-2 gap-2 text-sm">
       <button type="button" data-menu="profile" class="fx-chip !py-3">Profile</button>
+      <button type="button" data-menu="avatar" class="fx-chip !py-3">Your avatar</button>
       <button type="button" data-menu="activity" class="fx-chip !py-3">Activity</button>
       <button type="button" data-menu="workspace" class="!hidden fx-chip !py-3">Workspace</button><!-- hidden for now -->
       <button type="button" data-menu="membership" class="fx-chip !py-3">Membership</button>
@@ -5393,7 +5423,7 @@
         }).join('');
         const peopleRows = people.map((u, k) => `
             <div id="${uid}-${items.length + k}" role="option" aria-selected="false" data-user="${escapeHtml(u.username)}" class="ac-item cursor-pointer w-full px-3.5 py-2 flex items-center gap-2.5 text-left">
-              <span class="w-6 h-6 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold flex items-center justify-center shrink-0" aria-hidden="true">${escapeHtml((u.display_name || u.username).charAt(0).toUpperCase())}</span>
+              ${avatarImg(u.username, 'w-7 h-7')}
               <div class="min-w-0">
                 <div class="text-xs font-semibold text-slate-900 dark:text-white truncate">${mark(u.display_name || u.username, q.replace(/^@/, ''))}${u.is_pro ? ' <span class="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">Pro</span>' : ''}</div>
                 <div class="text-[11px] fx-muted truncate">@${mark(u.username, q.replace(/^@/, ''))}</div>
@@ -11859,7 +11889,7 @@
     // in the menu only while open.
     const LINK_ONLY_TABS = new Set(['congress-insiders', 'ci-insiders', 'ci-congress']);
     // Header pages that sit outside the portfolio workspace (no KPI strip or tool tabs).
-    const ACCOUNT_PAGES = { profile: 'Profile', feed: 'Feed', alerts: 'Alerts', workspace: 'Workspace', membership: 'Membership', studio: 'Studio', member: 'Profile', 'cred-guide': 'How Cred works' };
+    const ACCOUNT_PAGES = { profile: 'Profile', feed: 'Feed', alerts: 'Alerts', workspace: 'Workspace', membership: 'Membership', studio: 'Studio', member: 'Profile', 'cred-guide': 'How Cred works', avatar: 'Your avatar' };
     let memberView = { name: '', data: null, status: 'idle' }; // the public profile at #/u/<username>
     const isAccountPage = (tab) => Object.hasOwn(ACCOUNT_PAGES, tab);
 
@@ -12653,6 +12683,7 @@
       updateAll();
       if (tabId === 'research') renderResearch();
       if (tabId === 'cred-guide') renderCredGuide();
+      if (tabId === 'avatar') window.folioAvatars.openStudio();
       writeRoute(tabId, push);
       trackPageView(routeFor(tabId).slice(1));
     };
@@ -13117,7 +13148,7 @@
         const size = Number.isFinite(Number(m.value)) ? fmtUSD(Number(m.value)) : m.size || '';
         return `<button type="button" data-hfm-open="${escapeHtml(m.username)}" class="text-left p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-emerald-500/60 transition-colors flex flex-col gap-2 min-w-0">
           <div class="flex items-start justify-between gap-2 min-w-0">
-            <div class="min-w-0"><div class="font-semibold text-slate-900 dark:text-white truncate">${name}${m.tier ? ` ${credTierChip(m.tier)}` : ''}${m.is_pro ? ' <span class="ml-1 px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[9px] font-bold uppercase tracking-wider align-middle">Pro</span>' : ''}</div>
+            ${avatarImg(m.username, 'w-9 h-9')}<div class="min-w-0 flex-1"><div class="font-semibold text-slate-900 dark:text-white truncate">${name}${m.tier ? ` ${credTierChip(m.tier)}` : ''}${m.is_pro ? ' <span class="ml-1 px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[9px] font-bold uppercase tracking-wider align-middle">Pro</span>' : ''}</div>
               <div class="fx-muted truncate">${m.display_name ? `@${escapeHtml(m.username)} · ` : ''}${reports(m)}</div></div>
             ${Number.isFinite(ret) ? `<div class="text-right shrink-0"><div class="font-mono font-semibold ${tone(ret)}">${escapeHtml(signPct(ret))}</div><div class="text-[10px] fx-muted">1 year</div></div>` : ''}
           </div>
@@ -14253,7 +14284,10 @@
       badge.title = isPro() ? 'Folio Pro' : 'Free plan · see Pro';
       document.getElementById('auth-studio-link').classList.toggle('hidden', !accountPlan.isAdmin);
       document.getElementById('menu-studio').classList.toggle('!hidden', !accountPlan.isAdmin);
-      badge.className = `${showBadge ? '' : 'hidden '}px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider ${isPro() ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-800 text-slate-400 hover:text-white'}`;
+      badge.className = `${showBadge ? '' : 'hidden '}px-2 py-0.5 rounded-full text-[11px] font-semibold ${isPro() ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-800 text-slate-300 hover:text-white'}`;
+      document.getElementById('user-menu-name').textContent = accountPlan.displayName || (accountPlan.username ? `@${accountPlan.username}` : 'Your account');
+      document.getElementById('user-menu-handle').textContent = accountPlan.username ? (accountPlan.displayName ? `@${accountPlan.username}` : '') : 'No username yet';
+      window.folioAvatars?.userChanged();
       if (isAccountPage(state.activeTab)) updateAll();
       window.cloudSync?.planChanged();
       window.folioArena?.planChanged();
@@ -14274,7 +14308,7 @@
       el.innerHTML = u ? `
         <div class="text-sm font-semibold text-slate-900 dark:text-white">Account</div>
         <div class="flex items-center gap-3">
-          <span class="w-9 h-9 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-700 dark:text-emerald-300 text-sm font-bold flex items-center justify-center uppercase shrink-0">${escapeHtml((u.email || 'U').charAt(0))}</span>
+          ${avatarImg('@me', 'w-9 h-9')}
           <div class="min-w-0"><div class="font-semibold text-slate-800 dark:text-slate-100 truncate">${escapeHtml(u.email || '')}</div><div class="fx-muted">Member since ${escapeHtml(fmtShortDate(u.created_at))}</div></div>
         </div>
         <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200/80 dark:border-slate-800">
@@ -14339,7 +14373,121 @@
     const nameUnlocksAt = () => accountPlan.nameChangedAt ? new Date(new Date(accountPlan.nameChangedAt).getTime() + NAME_LOCK_DAYS * 864e5) : null;
     const nameLocked = () => { const t = nameUnlocksAt(); return Boolean(t && t > new Date()); };
     const profileLink = (u) => `${location.origin}${location.pathname}#/u/${encodeURIComponent(u)}`;
-    const avatarInitial = (...xs) => escapeHtml((xs.find(Boolean) || 'U').replace(/^@/, '').charAt(0).toUpperCase());
+    // ---- Avatars ("Foo") --------------------------------------------------------------------------
+    // Every member picture is <img data-av="username">. It starts as the standard Foo, a small file on the site. Looks are
+    // fetched in one batch; only when someone has a custom one is the 3D engine loaded, once, to draw it. The drawing is
+    // kept in memory and in IndexedDB, so each look is drawn once per device. Source: avatar/src.
+    window.folioAvatars = (() => {
+      const V = '1', BASE = 'avatar/', STANDARD = `${BASE}foo.webp?v=${V}`, FRESH = 10 * 60e3;
+      const looks = new Map(), pics = new Map(), jobs = new Map(); // username → { look, at }, look key → { url, tint }, look key → promise
+      const want = new Set(); let timer = 0, chain = Promise.resolve(), engine = null, off = false, studio = null, uid = null;
+      const keyOf = (look) => `${V}|${Object.keys(look).sort().map(k => `${k}:${look[k]}`).join('|')}`;
+      const load = () => engine ||= import(new URL(`${BASE}avatar3d.js?v=${V}`, document.baseURI).href).catch(e => { engine = null; throw e; });
+      const html = (name, cls = 'w-9 h-9') => {
+        const n = String(name || '').toLowerCase(), look = looks.get(n)?.look, pic = look && pics.get(keyOf(look));
+        return `<img data-av="${escapeHtml(n)}" src="${pic ? pic.url : STANDARD}" alt="" loading="lazy" decoding="async" class="${cls} rounded-full object-cover shrink-0 bg-slate-200 dark:bg-slate-700" />`;
+      };
+
+      // Drawings on this device: a tiny key → image store. Cleared when it grows past a few hundred.
+      const db = () => new Promise((ok) => {
+        try {
+          const r = indexedDB.open('folio-avatars', 1);
+          r.onupgradeneeded = () => r.result.createObjectStore('pics');
+          r.onsuccess = () => ok(r.result); r.onerror = r.onblocked = () => ok(null);
+        } catch { ok(null); }
+      });
+      let store = null;
+      const run = async (mode, fn) => { const d = await (store ||= db()); if (!d) return null; return new Promise(ok => { try { const q = fn(d.transaction('pics', mode).objectStore('pics')); q.onsuccess = () => ok(q.result); q.onerror = () => ok(null); } catch { ok(null); } }); };
+      async function draw(key, look) {
+        let blob = await run('readonly', o => o.get(key));
+        if (!(blob instanceof Blob)) {
+          const E = await load();
+          blob = await E.snapshot(look, { size: 256 });
+          if (await run('readonly', o => o.count()) > 400) await run('readwrite', o => o.clear());
+          run('readwrite', o => o.put(blob, key));
+        }
+        return { url: URL.createObjectURL(blob), tint: await tintOf(blob) };
+      }
+      // The scene colour behind the head, for the banner on a member's page.
+      async function tintOf(blob) {
+        try {
+          const b = await createImageBitmap(blob), c = document.createElement('canvas'); c.width = c.height = 1;
+          const g = c.getContext('2d'); g.drawImage(b, b.width * .02, b.height * .04, b.width * .1, b.height * .3, 0, 0, 1, 1);
+          return `rgb(${[...g.getImageData(0, 0, 1, 1).data].slice(0, 3).join(' ')})`;
+        } catch { return ''; }
+      }
+      const picture = (look) => {
+        const key = keyOf(look); if (pics.has(key)) return Promise.resolve(pics.get(key));
+        if (!jobs.has(key)) jobs.set(key, chain = chain.catch(() => {}).then(() => draw(key, look)).then(p => { pics.set(key, p); return p; }).finally(() => jobs.delete(key)));
+        return jobs.get(key);
+      };
+      async function paint(name) {
+        const look = looks.get(name)?.look, sel = CSS.escape(name);
+        let pic = null; if (look) { try { pic = await picture(look); } catch (err) { console.warn('Avatar not drawn:', err?.message || err); pics.set(keyOf(look), { url: STANDARD, tint: '' }); } } // no 3D here: keep the standard Foo
+        document.querySelectorAll(`img[data-av="${sel}"]`).forEach(i => { const src = pic ? pic.url : STANDARD; if (i.getAttribute('src') !== src) i.src = src; });
+        document.querySelectorAll(`[data-av-tint="${sel}"]`).forEach(b => pic?.tint ? b.style.setProperty('--av-tint', pic.tint) : b.style.removeProperty('--av-tint'));
+        if (name === '@me') { const h = document.getElementById('auth-user-avatar'), src = pic ? pic.url : STANDARD; if (h.getAttribute('src') !== src) h.src = src; }
+      }
+      const known = (n) => looks.has(n) && Date.now() - looks.get(n).at < FRESH;
+      async function fetchLooks() {
+        const names = [...want].slice(0, 200); names.forEach(n => want.delete(n)); if (!names.length || !supabaseClient || off) return;
+        const mine = names.includes('@me'), others = names.filter(n => n !== '@me'), at = Date.now();
+        try {
+          if (mine) {
+            const { data, error } = accountPlan.user ? await supabaseClient.rpc('my_avatar') : { data: null, error: null };
+            if (error) throw error; looks.set('@me', { look: data?.look || null, at });
+            if (accountPlan.username) looks.set(accountPlan.username.toLowerCase(), { look: data?.look || null, at });
+          }
+          if (others.length) {
+            const { data, error } = await supabaseClient.rpc('avatars_for', { names: others });
+            if (error) throw error; others.forEach(n => looks.set(n, { look: data?.[n] || null, at }));
+          }
+        } catch (err) { if (err?.code === 'PGRST202' || err?.code === '42883') off = true; return; } // database update not run yet: everyone stays on the standard Foo
+        names.forEach(n => paint(n)); if (mine && accountPlan.username) paint(accountPlan.username.toLowerCase());
+        if (want.size) queue();
+      }
+      const queue = () => { clearTimeout(timer); timer = setTimeout(fetchLooks, 60); };
+      function scan() {
+        let more = false;
+        document.querySelectorAll('img[data-av], [data-av-tint]').forEach(i => {
+          const n = i.dataset.av ?? i.dataset.avTint; if (!n) return;
+          if (known(n)) { const l = looks.get(n).look; if (l && (i.dataset.avTint ? !i.style.getPropertyValue('--av-tint') : i.getAttribute('src') === STANDARD)) paint(n); }
+          else if (!off && !want.has(n)) { want.add(n); more = true; }
+        });
+        if (more) queue();
+      }
+      let pending = 0;
+      const watch = () => new MutationObserver(() => { if (!pending) pending = requestAnimationFrame(() => { pending = 0; scan(); }); }).observe(document.body, { childList: true, subtree: true });
+
+      const ctx = (own) => ({
+        base: BASE, version: V, escapeHtml, own, rpc: (n, a) => supabaseClient ? supabaseClient.rpc(n, a) : Promise.resolve({ data: null, error: new Error('Offline') }),
+        signedIn: () => Boolean(accountPlan.user), signUp: () => window.openAuthModal('signup'), toast: (m, t) => window.showToast(m, t),
+        message: (e, fallback) => e?.code === 'PGRST202' ? 'Avatars aren’t switched on in the database yet.' : e?.hint || fallback,
+        go: (p) => window.switchTab(p), onCoins: () => refreshCoins(true),
+        onSaved: (look) => { const e = { look, at: Date.now() }; looks.set('@me', e); paint('@me'); if (accountPlan.username) { const n = accountPlan.username.toLowerCase(); looks.set(n, e); paint(n); } }
+      });
+      const code = () => import(new URL(`${BASE}studio.js?v=${V}`, document.baseURI).href);
+      async function openStudio() {
+        const el = document.getElementById('panel-avatar'); if (studio) return;
+        el.innerHTML = skeletonHtml('page');
+        try { const m = await code(); if (!studio) studio = m.mountAvatarStudio(el, ctx(true)); }
+        catch (err) { console.warn('Avatar page failed:', err); el.innerHTML = '<div class="fx-card p-8 text-center text-sm fx-muted">The avatar page couldn’t load. Check your connection and <button type="button" data-page="avatar" class="font-semibold text-emerald-700 dark:text-emerald-400">try again</button>.</div>'; }
+      }
+      function userChanged() {
+        const id = accountPlan.user?.id || null; if (accountPlan.user && accountPlan.status !== 'ready' && accountPlan.status !== 'unavailable') return;
+        if (id === uid) return; uid = id; looks.delete('@me'); if (id) { want.add('@me'); queue(); } else paint('@me');
+        studio?.reload();
+      }
+      document.addEventListener?.('click', async (e) => {
+        const b = e.target.closest?.('[data-avatar-3d]'); if (!b) return;
+        const n = b.dataset.avatar3d.toLowerCase(), own = n === (accountPlan.username || '').toLowerCase();
+        b.setAttribute('aria-busy', 'true');
+        try { (await code()).openAvatarViewer(looks.get(n)?.look, b.dataset.title, ctx(own)); } catch { window.showToast('The 3D view couldn’t load. Try again.', 'error'); } finally { b.removeAttribute('aria-busy'); }
+      });
+      if (typeof MutationObserver === 'function' && document.body) { watch(); scan(); }
+      return { html, openStudio, userChanged };
+    })();
+    const avatarImg = (name, cls) => window.folioAvatars.html(name, cls);
     const fieldCls = 'w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white disabled:opacity-60';
 
     // ---- Profile badges ----
@@ -14768,7 +14916,7 @@
     const COINS_URL = `${SUPABASE_URL}/functions/v1/coins`;
     const COIN_COLOR = '#d97706';
     const coinIcon = (cls = 'w-3.5 h-3.5') => `<svg class="${cls}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M10 6.2a2.5 2.5 0 1 0 0 3.6"/></svg>`;
-    const COIN_KINDS = { stipend: 'Monthly Pro Coins', award_sent: 'You awarded', award_received: 'Award from', cashout: 'Cashed out', refund: 'Cash-out returned to you', expire: 'Unused Coins expired', adjust: 'Adjustment by Folio' };
+    const COIN_KINDS = { stipend: 'Monthly Pro Coins', award_sent: 'You awarded', award_received: 'Award from', cashout: 'Cashed out', refund: 'Cash-out returned to you', expire: 'Unused Coins expired', adjust: 'Adjustment by Folio', item: 'Avatar item' };
     const coinDollars = (cents) => `$${(Math.max(0, cents) / 100).toLocaleString('en-US', { minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
     // What a cash-out of n Coins pays, after Folio's fee (same rounding as coin_cashout_begin).
     function coinPayout(n, s) {
@@ -15650,7 +15798,7 @@
       el.innerHTML = `<div class="space-y-5">
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div class="flex items-center gap-3 min-w-0">
-            <span class="w-12 h-12 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-700 dark:text-emerald-300 text-lg font-bold flex items-center justify-center shrink-0">${avatarInitial(a.displayName, a.username, a.user.email)}</span>
+            <button type="button" data-page="avatar" title="Customize your avatar" aria-label="Customize your avatar" class="relative shrink-0 group">${avatarImg('@me', 'w-16 h-16')}<span class="absolute -bottom-0.5 -right-0.5 w-6 h-6 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-200 group-hover:text-emerald-600" aria-hidden="true"><svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19z"/></svg></span></button>
             <div class="min-w-0">
               <div class="text-base font-semibold text-slate-900 dark:text-white truncate">${escapeHtml(a.displayName || (a.username ? `@${a.username}` : 'Your profile'))}</div>
               <div class="${a.displayName ? 'font-mono ' : ''}fx-muted truncate">${!a.username ? 'No username yet' : a.displayName ? `@${escapeHtml(a.username)}` : 'No display name yet'}</div>
@@ -15854,7 +16002,7 @@
       if (following.status === 'error') { el.innerHTML = `${head}<p class="mt-4 fx-muted">Couldn't load who you follow.</p>`; return; }
       const list = following.list || [];
       const row = (f) => `<li class="flex items-center gap-3 py-2.5">
-          <span class="w-8 h-8 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-bold flex items-center justify-center shrink-0">${avatarInitial(f.display_name, f.username)}</span>
+          ${avatarImg(f.username, 'w-8 h-8')}
           <button type="button" data-follow-open="${escapeHtml(f.username)}" class="min-w-0 flex-1 text-left">
             <span class="block font-semibold text-slate-900 dark:text-white truncate">${escapeHtml(f.display_name || `@${f.username}`)}</span>
             <span class="block fx-muted truncate">${f.is_public ? `@${escapeHtml(f.username)}${f.delay_days ? ` · delayed ${DELAY_WORDS[f.delay_days] || `${f.delay_days} days`}` : ''}` : 'Profile is private now'}</span></button>
@@ -15888,7 +16036,7 @@
           : f.i_follow ? `<button type="button" data-list-follow="off" data-name="${escapeHtml(f.username)}" class="fx-chip">Following</button>`
           : `<button type="button" data-list-follow="on" data-name="${escapeHtml(f.username)}" class="px-3 py-1 rounded-lg font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Follow</button>`;
         return `<li class="flex items-center gap-3 py-2.5">
-          <span class="w-9 h-9 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-bold flex items-center justify-center shrink-0">${avatarInitial(f.display_name, f.username)}</span>
+          ${avatarImg(f.username, 'w-9 h-9')}
           <button type="button" data-follow-open="${escapeHtml(f.username)}" class="min-w-0 flex-1 text-left">
             <span class="flex items-center gap-1.5"><span class="font-semibold text-slate-900 dark:text-white truncate">${escapeHtml(f.display_name || `@${f.username}`)}</span>${f.is_pro ? '<span class="px-1.5 py-px rounded-full text-[9px] font-bold uppercase bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">Pro</span>' : ''}</span>
             <span class="block fx-muted font-mono truncate">@${escapeHtml(f.username)}</span></button>${btn}</li>`;
@@ -15978,7 +16126,7 @@
       const asOf = p.as_of && Math.abs(new Date(p.created_at) - new Date(p.as_of)) > 36e5 * 12
         ? ` · <span title="This member delays their updates">as of ${escapeHtml(new Date(p.as_of).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))}</span>` : '';
       const head = author ? `<div class="flex items-center gap-3">
-          <button type="button" data-follow-open="${escapeHtml(author.username)}" class="w-9 h-9 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-bold flex items-center justify-center shrink-0">${avatarInitial(author.display_name, author.username)}</button>
+          <button type="button" data-follow-open="${escapeHtml(author.username)}" aria-label="${escapeHtml(author.display_name || author.username)}" class="shrink-0">${avatarImg(author.username, 'w-10 h-10')}</button>
           <div class="min-w-0 flex-1"><button type="button" data-follow-open="${escapeHtml(author.username)}" class="font-semibold text-slate-900 dark:text-white hover:underline">${escapeHtml(author.display_name || `@${author.username}`)}</button>${author.is_pro ? ' <span class="px-1.5 py-px rounded-full text-[9px] font-bold uppercase bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">Pro</span>' : ''}
             <div class="fx-muted"><span class="font-mono">@${escapeHtml(author.username)}</span> · ${escapeHtml(timeAgo(p.created_at))}${asOf}</div></div></div>`
         : `<div class="fx-muted">${escapeHtml(timeAgo(p.created_at))}${asOf}</div>`;
@@ -16044,7 +16192,7 @@
         ? `<div class="fx-card p-4 flex flex-wrap items-center justify-between gap-3 text-xs"><span class="fx-muted">Your changes aren't posted to your followers. It's off unless you turn it on.</span><button type="button" data-feed-act="share" class="fx-chip">Post my changes</button></div>` : '';
       const sugg = (feedView.suggestions || []).length ? `<div class="fx-card p-4 text-xs"><h2 class="text-sm font-semibold text-slate-900 dark:text-white">People to follow</h2>
           <ul class="mt-2 divide-y divide-slate-100 dark:divide-slate-800">${feedView.suggestions.map(u => `<li class="flex items-center gap-3 py-2.5">
-            <span class="w-8 h-8 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-bold flex items-center justify-center shrink-0">${avatarInitial(u.display_name, u.username)}</span>
+            ${avatarImg(u.username, 'w-8 h-8')}
             <button type="button" data-follow-open="${escapeHtml(u.username)}" class="min-w-0 flex-1 text-left"><span class="block font-semibold text-slate-900 dark:text-white truncate">${escapeHtml(u.display_name || `@${u.username}`)}</span><span class="block fx-muted truncate">@${escapeHtml(u.username)} · ${fmtCount(u.followers)} follower${Number(u.followers) === 1 ? '' : 's'}</span></button>
             ${u.ret != null ? `<span class="font-mono font-semibold ${u.ret >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${signPct(Number(u.ret))}</span>` : ''}
             <button type="button" data-feed-follow="${escapeHtml(u.username)}" class="px-3 py-1 rounded-lg font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Follow</button></li>`).join('')}</ul></div>` : '';
@@ -16175,7 +16323,7 @@
         : delayDays ? `<p class="mt-4 inline-flex flex-wrap items-center gap-2 text-xs fx-muted"><span class="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold">Updates delayed ${DELAY_WORDS[delayDays] || `${delayDays} days`}</span><span>Showing the portfolio as of ${escapeHtml(asOf)}.${ownNext}</span></p>` : '';
       const btn = 'px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-emerald-500 hover:text-emerald-700 dark:hover:text-emerald-300 bg-white/80 dark:bg-slate-900/60';
       const actions = own && !asVisitor
-        ? `<button type="button" data-page="profile" class="${btn}">Edit profile</button><button type="button" data-member-share class="${btn}">${sc ? 'Change what’s shown' : 'Show my performance'}</button>`
+        ? `<button type="button" data-page="profile" class="${btn}">Edit profile</button><button type="button" data-page="avatar" class="${btn}">Edit avatar</button><button type="button" data-member-share class="${btn}">${sc ? 'Change what’s shown' : 'Show my performance'}</button>`
         : `${fol ? (fol.i_follow
             ? `<button type="button" data-member-follow="off" class="${btn}" aria-pressed="true">Following</button>${fol.posting ? `<button type="button" data-member-notify="${fol.notify ? 'off' : 'on'}" class="${btn} ${fol.notify ? '!border-emerald-500 !text-emerald-700 dark:!text-emerald-300' : ''}" aria-pressed="${Boolean(fol.notify)}" title="${isPro() ? (fol.notify ? 'Alerts are on: you hear about each post' : 'Get an alert in Alerts and on your phone when they post') : 'Alerts for people you follow are part of Pro'}">${fol.notify ? 'Alerts on' : 'Get alerts'}${isPro() ? '' : ' · Pro'}</button>` : ''}`
             : '<button type="button" data-member-follow="on" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white" aria-pressed="false">Follow</button>') : ''}<button type="button" data-member-copy class="${btn}">Share profile</button>`;
@@ -16191,12 +16339,10 @@
         : memberActivityHtml(data, ownerView);
       const ownerNote = own ? memberOwnerNote(sc, rep) : '';
       el.innerHTML = `${previewBar}<div class="fx-card overflow-hidden">
-        <div class="h-24 sm:h-32 bg-gradient-to-br from-emerald-600 via-emerald-500 to-sky-500 dark:from-emerald-800 dark:via-emerald-700 dark:to-sky-800 relative" aria-hidden="true">
-          <svg class="absolute inset-0 w-full h-full opacity-25" preserveAspectRatio="none" viewBox="0 0 400 100"><path d="M0 80 L40 70 L80 74 L120 55 L160 60 L200 40 L240 46 L280 28 L320 34 L360 16 L400 20" fill="none" stroke="white" stroke-width="2"/></svg>
-        </div>
+        <div class="av-banner h-24 sm:h-32" data-av-tint="${escapeHtml(data.username)}" aria-hidden="true"></div>
         <div class="px-5 sm:px-7 pb-6">
-          <div class="flex flex-wrap items-end justify-between gap-3 -mt-10 sm:-mt-12">
-            <span class="relative z-10 w-20 h-20 sm:w-24 sm:h-24 rounded-full ring-4 ring-white dark:ring-folio-darkCard bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 text-3xl font-bold flex items-center justify-center"${memberView.cred?.tier === 'top_voice' ? ' style="box-shadow:0 0 0 7px #f59e0b" title="Top voice"' : ''}>${avatarInitial(data.display_name, data.username)}</span>
+          <div class="flex flex-wrap items-end justify-between gap-3 -mt-12 sm:-mt-16">
+            <button type="button" data-avatar-3d="${escapeHtml(data.username)}" data-title="${escapeHtml(data.display_name || `@${data.username}`)}" title="${memberView.cred?.tier === 'top_voice' ? 'Top voice. ' : ''}See in 3D" aria-label="See this avatar in 3D" class="relative z-10 w-24 h-24 sm:w-32 sm:h-32 rounded-full ring-4 ring-white dark:ring-folio-darkCard transition-transform hover:scale-[1.03]"${memberView.cred?.tier === 'top_voice' ? ' style="box-shadow:0 0 0 7px #f59e0b"' : ''}>${avatarImg(data.username, 'w-full h-full')}<span class="absolute bottom-0 right-0 px-1.5 py-0.5 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10px] font-semibold text-slate-700 dark:text-slate-200" aria-hidden="true">3D</span></button>
             <div class="flex flex-wrap gap-2 pb-1">${actions}</div>
           </div>
           <div class="mt-3">
@@ -18897,13 +19043,10 @@
       if (user && user.email) {
         loggedOut.classList.add('hidden');
         userPill.classList.remove('hidden');
-        userPill.classList.add('flex');
-        document.getElementById('auth-user-email').textContent = user.email;
-        document.getElementById('auth-user-avatar').textContent = user.email.charAt(0).toUpperCase();
+        
       } else {
         loggedOut.classList.remove('hidden');
         userPill.classList.add('hidden');
-        userPill.classList.remove('flex');
       }
     };
 
@@ -19461,6 +19604,22 @@
 
       // Account actions
       document.getElementById('btn-logout').addEventListener('click', () => signOutUser());
+      // Account menu behind the header avatar
+      const userMenu = document.getElementById('user-menu'), userBtn = document.getElementById('btn-user-menu');
+      const showUserMenu = (on) => { userMenu.classList.toggle('hidden', !on); userBtn.setAttribute('aria-expanded', String(on)); if (on) userMenu.querySelector('[data-user-menu]').focus({ preventScroll: true }); };
+      userBtn.addEventListener('click', (e) => { e.stopPropagation(); showUserMenu(userMenu.classList.contains('hidden')); });
+      document.addEventListener('click', (e) => {
+        if (userMenu.classList.contains('hidden')) return;
+        if (e.target.closest('[data-user-menu="mypage"]')) { if (accountPlan.username) window.openMember(accountPlan.username); else window.switchTab('profile'); }
+        if (!userMenu.contains(e.target) || e.target.closest('button')) showUserMenu(false);
+      });
+      userMenu.parentElement.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') { showUserMenu(false); userBtn.focus(); return; }
+        if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+        e.preventDefault();
+        const items = [...userMenu.querySelectorAll('[role="menuitem"]')].filter(b => b.offsetParent), i = items.indexOf(document.activeElement);
+        items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus();
+      });
       document.getElementById('btn-save-portfolio').addEventListener('click', () => saveUserPortfolio());
       // Ctrl/Cmd+S saves right away instead of opening the browser's "Save page" dialog.
       document.addEventListener('keydown', (e) => {
@@ -21959,7 +22118,7 @@
         const isSel = (r) => A.sel && A.sel.kind === r.kind && A.sel.key === r.key;
         $('ar-board').innerHTML = rows.filter((x, j) => j < limit || x.me).map((x, j) => x.me
           ? `<tr class="bg-emerald-500/10"><td class="py-2 pr-2 font-mono fx-muted">${meAt + 1}</td><td class="py-2 px-2 font-bold text-emerald-700 dark:text-emerald-300">You</td><td class="py-2 px-2 hidden sm:table-cell">${youPct == null ? '' : starHtml(starsFor(youPct))}</td><td class="py-2 px-2 text-right font-mono font-bold ${me.v >= 0 ? 'fx-up' : 'fx-down'}">${pct(me.v)}${perYr()}</td>${anyEst ? '<td class="py-2 px-2 hidden lg:table-cell"></td>' : ''}<td class="py-2 pl-2 hidden md:table-cell fx-muted">Your portfolio</td></tr>`
-          : `<tr data-ar-pick="${x.r.kind}|${esc(x.r.key)}" class="cursor-pointer ${isSel(x.r) ? 'bg-sky-500/10' : 'hover:bg-slate-50/80 dark:hover:bg-slate-800/40'}"><td class="py-2 pr-2 font-mono fx-muted">${x.i + 1 + (meAt >= 0 && meAt <= x.i ? 1 : 0)}</td><td class="py-2 px-2"><span class="font-semibold text-slate-900 dark:text-white">${esc(x.r.name)}</span>${party(x.r)}${badge(x.r.kind)}<span class="sm:hidden block">${starHtml(x.r.stars, 'text-[11px]')}</span></td><td class="py-2 px-2 hidden sm:table-cell">${starHtml(x.r.stars)}</td><td class="py-2 px-2 text-right font-mono font-semibold ${x.r.est >= 0 ? 'fx-up' : 'fx-down'}">${!exact(x.r.kind) ? '<span class="fx-muted font-normal text-[10px]">≈</span>' : ''}${pct(x.r.est)}${perYr()}</td>${anyEst ? `<td class="py-2 px-2 hidden lg:table-cell">${exact(x.r.kind) ? '<span class="fx-muted text-[10px]">exact</span>' : `<span class="fx-muted font-mono text-[11px] whitespace-nowrap" title="Somewhere between these, most likely ${pct(x.r.est)}">${pct(x.r.low, 0)} to ${pct(x.r.high, 0)}${perYr()}</span>`}</td>` : ''}<td class="py-2 pl-2 hidden md:table-cell fx-muted truncate max-w-[16rem]">${meta(x.r)}</td></tr>`).join('');
+          : `<tr data-ar-pick="${x.r.kind}|${esc(x.r.key)}" class="cursor-pointer ${isSel(x.r) ? 'bg-sky-500/10' : 'hover:bg-slate-50/80 dark:hover:bg-slate-800/40'}"><td class="py-2 pr-2 font-mono fx-muted">${x.i + 1 + (meAt >= 0 && meAt <= x.i ? 1 : 0)}</td><td class="py-2 px-2">${x.r.username ? `<span class="inline-block align-middle mr-2">${avatarImg(x.r.username, 'w-6 h-6')}</span>` : ''}<span class="font-semibold text-slate-900 dark:text-white">${esc(x.r.name)}</span>${party(x.r)}${badge(x.r.kind)}<span class="sm:hidden block">${starHtml(x.r.stars, 'text-[11px]')}</span></td><td class="py-2 px-2 hidden sm:table-cell">${starHtml(x.r.stars)}</td><td class="py-2 px-2 text-right font-mono font-semibold ${x.r.est >= 0 ? 'fx-up' : 'fx-down'}">${!exact(x.r.kind) ? '<span class="fx-muted font-normal text-[10px]">≈</span>' : ''}${pct(x.r.est)}${perYr()}</td>${anyEst ? `<td class="py-2 px-2 hidden lg:table-cell">${exact(x.r.kind) ? '<span class="fx-muted text-[10px]">exact</span>' : `<span class="fx-muted font-mono text-[11px] whitespace-nowrap" title="Somewhere between these, most likely ${pct(x.r.est)}">${pct(x.r.low, 0)} to ${pct(x.r.high, 0)}${perYr()}</span>`}</td>` : ''}<td class="py-2 pl-2 hidden md:table-cell fx-muted truncate max-w-[16rem]">${meta(x.r)}</td></tr>`).join('');
         $('ar-board-more').classList.toggle('!hidden', A.all || rows.length <= 25);
         $('ar-board-more').textContent = `Show all ${fmtCount(list.length)}`;
       }
