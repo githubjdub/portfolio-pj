@@ -1,0 +1,174 @@
+// The figure itself: head, face, hair, body, arms and legs.
+// Units: about 2.1 tall. Head centre is at y 1.5; hats, hair and glasses are built around the head's own origin.
+import { THREE, mat, mesh, group, at, ballGeo, squR, squ, ball, tube, taper, rope, torus, canvasTex, extrude, starShape, heartShape, textTex, clamp, lerp, smooth, shade } from './core.js';
+
+const V3 = THREE.Vector3;
+export const HEAD_Y = 1.5, BODY_Y = .71;
+export const HEAD = { a: .64, b: .565, c: .565, n: 2.75 };
+export const TORSO = { a: .325, b: .37, c: .25, n: 2.5 };
+const INK = '#14171c';
+
+// ---------------------------------------------------------------------------------------------
+// Surfaces
+// ---------------------------------------------------------------------------------------------
+const pinch = (y) => 1 - .075 * (y / HEAD.b);                 // slightly fuller cheeks than crown
+export const headAt = (d, p, off = 0) => { const r = squR(d.x, d.y, d.z, HEAD.a, HEAD.b, HEAD.c, HEAD.n) + off; p.copy(d).multiplyScalar(r); p.x *= pinch(p.y); return p; };
+export function headZ(x, y) { const q = 1 - Math.pow(Math.abs(x / pinch(y) / HEAD.a), HEAD.n) - Math.pow(Math.abs(y / HEAD.b), HEAD.n); return q > 0 ? HEAD.c * Math.pow(q, 1 / HEAD.n) : 0; }
+export function headSpot(x, y, off = 0) {                       // point + rotation that faces outward from the face
+  const e = .004, z = headZ(x, y), nx = -(headZ(x + e, y) - headZ(x - e, y)) / (2 * e), ny = -(headZ(x, y + e) - headZ(x, y - e)) / (2 * e);
+  const n = new V3(nx, ny, 1).normalize();
+  return { pos: [x + n.x * off, y + n.y * off, z + n.z * off], rot: [-Math.asin(clamp(n.y, -1, 1)), Math.atan2(n.x, n.z), 0], n };
+}
+const facePts = (pts, off) => pts.map(([x, y]) => headSpot(x, y, off).pos);
+// A layer over the head: fn(direction, |azimuth| 0 front..1 back, signed azimuth) returns thickness (negative = hidden inside)
+export const shell = (fn, U = 208, V = 120) => ballGeo((d, p) => { const az = Math.atan2(d.x, d.z); headAt(d, p, fn(d, Math.abs(az) / Math.PI, az)); }, U, V);
+// A patch of the head's front surface carrying a texture (blush, face paint)
+function facePatch(x, y, w, h, tex, off = .003, extra = {}) {
+  const g = new THREE.PlaneGeometry(w, h, 10, 10), P = g.attributes.position;
+  for (let i = 0; i < P.count; i++) { const px = x + P.getX(i), py = y + P.getY(i); const s = headSpot(px, py, off); P.setXYZ(i, ...s.pos); }
+  g.computeVertexNormals();
+  const m = mesh(g, new THREE.MeshPhysicalMaterial({ map: tex, transparent: true, depthWrite: false, roughness: .6, ...extra }));
+  m.castShadow = false; return m;
+}
+
+const tz = (y, shrink = 1) => 1 - .2 * (y / TORSO.b) * shrink;   // torso narrows toward the shoulders
+export const torsoAt = (d, p, off = 0) => { const r = squR(d.x, d.y, d.z, TORSO.a, TORSO.b, TORSO.c, TORSO.n) + off; p.copy(d).multiplyScalar(r); p.x *= tz(p.y); p.z *= tz(p.y, .55); return p; };
+export const torsoShell = (fn, U = 72, V = 56) => ballGeo((d, p) => torsoAt(d, p, fn(d, Math.abs(Math.atan2(d.x, d.z)) / Math.PI, Math.atan2(d.x, d.z))), U, V);
+export function torsoZ(x, y) { const q = 1 - Math.pow(Math.abs(x / tz(y) / TORSO.a), TORSO.n) - Math.pow(Math.abs(y / TORSO.b), TORSO.n); return q > 0 ? TORSO.c * Math.pow(q, 1 / TORSO.n) * tz(y, .55) : 0; }
+export function torsoSpot(x, y, off = 0) {
+  const e = .004, z = torsoZ(x, y), nx = -(torsoZ(x + e, y) - torsoZ(x - e, y)) / (2 * e), ny = -(torsoZ(x, y + e) - torsoZ(x, y - e)) / (2 * e);
+  const n = new V3(nx, ny, 1).normalize();
+  return { pos: [x + n.x * off, y + n.y * off, z + n.z * off], rot: [-Math.asin(clamp(n.y, -1, 1)), Math.atan2(n.x, n.z), 0] };
+}
+// A curved patch of the chest (or back) carrying a texture
+export function torsoPatch(x, y, w, h, tex, off = .03, back = false, extra = {}) {
+  const g = new THREE.PlaneGeometry(w, h, 14, 14), P = g.attributes.position;
+  for (let i = 0; i < P.count; i++) { const s = torsoSpot((back ? -1 : 1) * (x + P.getX(i)), y + P.getY(i), off); P.setXYZ(i, (back ? 1 : 1) * s.pos[0], s.pos[1], back ? -s.pos[2] : s.pos[2]); }
+  g.computeVertexNormals();
+  const m = mesh(g, new THREE.MeshPhysicalMaterial({ map: tex, transparent: true, roughness: .65, depthWrite: false, ...extra }));
+  m.castShadow = false; return m;
+}
+export const torsoLine = (pts, r, material, off = .02) => rope(pts.map(([x, y]) => torsoSpot(x, y, off).pos), r, material);
+
+// ---------------------------------------------------------------------------------------------
+// Limbs
+// ---------------------------------------------------------------------------------------------
+export function armPts(side, pose) {
+  if (pose === 'hold') return [[side * .235, .92, .01], [side * .4, .8, .07], [side * .54, .73, .18], [side * .63, .79, .28]];
+  if (pose === 'wave') return [[side * .235, .92, .01], [side * .4, .86, .04], [side * .54, .92, .1], [side * .64, 1.06, .14]];
+  if (pose === 'hug') return [[side * .235, .92, .01], [side * .4, .78, .08], [side * .38, .68, .26], [side * .2, .67, .36]];
+  return [[side * .235, .92, .0], [side * .355, .8, .015], [side * .42, .67, .05], [side * .435, .545, .1]];
+}
+const armR = (t) => lerp(.092, .078, t);
+// Part of an arm, slightly thicker: a sleeve. to = how far down the arm it reaches (0..1)
+export function sleeve(side, pose, to, thick, material, cuff = null) {
+  const c = new THREE.CatmullRomCurve3(armPts(side, pose).map(p => new V3(...p)));
+  const pts = Array.from({ length: 10 }, (_, i) => c.getPointAt(to * i / 9).toArray());
+  const g = group(mesh(taper(pts, t => armR(t * to) + thick + (to < .6 ? .012 * t : 0), 24, 20), material), mesh(ball(armR(0) + thick, 18, 14), material, pts[0]));
+  const end = new V3(...pts[9]), dir = c.getTangentAt(to);
+  const ring = mesh(torus(armR(to) + thick * .55 + (to < .6 ? .012 : 0), thick * .75 + .006, undefined, 10, 28), cuff || material);
+  ring.position.copy(end); ring.quaternion.setFromUnitVectors(new V3(0, 0, 1), dir); g.add(ring);
+  return g;
+}
+export function leg(side, thick, material, to = .1) {
+  return mesh(taper([[side * .135, .5, 0], [side * .145, (.5 + to) / 2, 0], [side * .15, to, 0]], t => lerp(.125, .105, t) + thick, 16, 24), material);
+}
+const legCap = (side, thick, material, y) => mesh(ball(.105 + thick, 20, 14), material, [side * .15, y, 0], null, [1, .35, 1]);
+
+// ---------------------------------------------------------------------------------------------
+// Face
+// ---------------------------------------------------------------------------------------------
+const EX = .215, EY = -.055;
+let ink = INK;
+export const setInk = (c, l = '#3a1d1f') => { ink = c; lipInk = l; };
+const eyeMat = () => mat(ink, 'gloss');
+const white = () => mat('#ffffff', 'glow');   // sparkle; disappears on Onyx's white eyes, which reads as clean pills
+function onFace(o, x, y, off = 0, spin = 0) { const s = headSpot(x, y, off); const g = group(o); g.position.set(...s.pos); g.rotation.set(s.rot[0], s.rot[1], 0); if (spin) o.rotation.z += spin; return g; }
+function pill(w, h, sparkle = true, iris = null) {
+  const g = group(mesh(squ(w, h, .032, 2.2, 30, 24), eyeMat()));
+  if (iris) g.add(mesh(squ(w * .74, h * .66, .0325, 2.1, 26, 20), mat(iris, 'gloss'), [0, -h * .16, .003]), mesh(squ(w * .42, h * .42, .033, 2, 22, 16), eyeMat(), [0, -h * .06, .005]));
+  if (sparkle) g.add(mesh(ball(w * .27, 14, 10), white(), [w * .3, h * .42, .027], null, [1, 1.1, .4]), mesh(ball(w * .13, 10, 8), white(), [-w * .34, -h * .38, .028], null, [1, 1, .4]));
+  g.traverse(m => { m.castShadow = false; });
+  return g;
+}
+const arc = (x, y, w, h, r, m, off = .004) => rope(facePts(Array.from({ length: 9 }, (_, i) => { const t = i / 8 * 2 - 1; return [x + t * w, y + h * (1 - t * t)]; }), off), r, m, 22);
+const both = (f) => group(f(-1), f(1));
+const flat = (geo, color, finish = 'gloss') => { const m = mesh(geo, mat(color, finish)); m.castShadow = false; return m; };
+
+export const EYES = {
+  classic: { name: 'Classic', make: () => both(s => onFace(pill(.062, .092), s * EX, EY)) },
+  bright: { name: 'Bright', make: (c) => both(s => onFace(pill(.082, .105, true, c.eye), s * EX, EY)) },
+  dot: { name: 'Dots', make: () => both(s => onFace(pill(.046, .05), s * EX, EY)) },
+  happy: { name: 'Happy', still: true, make: () => both(s => arc(s * EX, EY - .03, .075, .07, .018, eyeMat())) },
+  sleepy: { name: 'Sleepy', still: true, make: () => both(s => arc(s * EX, EY, .075, -.045, .018, eyeMat())) },
+  wink: { name: 'Wink', still: true, make: () => group(onFace(pill(.062, .092), -EX, EY), arc(EX, EY - .03, .075, .07, .018, eyeMat())) },
+  focused: { name: 'Focused', make: (c) => both(s => group(onFace(pill(.066, .078), s * EX, EY - .01), rope(facePts([[s * (EX - .085), EY + .075], [s * EX, EY + .098], [s * (EX + .085), EY + .13]], .012), .019, mat(c.hairInk)))) },
+  curious: { name: 'Curious', make: (c) => group(onFace(pill(.062, .092), -EX, EY), onFace(pill(.072, .106), EX, EY), arc(-EX, EY + .13, .07, .015, .017, mat(c.hairInk), .01), arc(EX, EY + .175, .075, .035, .017, mat(c.hairInk), .01)) },
+  lashes: { name: 'Lashes', make: () => both(s => group(onFace(pill(.064, .094), s * EX, EY), ...[0, 1, 2].map(i => rope(facePts([[s * (EX + .045 + i * .008), EY + .055 - i * .035], [s * (EX + .1 + i * .008), EY + .095 - i * .045]], .006), .011, eyeMat(), 6)))) },
+  star: { name: 'Starry', still: true, make: () => both(s => onFace(flat(extrude(starShape(.105, .52), .02, .012), '#f7b731'), s * EX, EY, .012)) },
+  heart: { name: 'Smitten', still: true, make: () => both(s => onFace(flat(extrude(heartShape(.085), .02, .014), '#ef4668'), s * EX, EY, .012)) },
+  dollar: { name: 'Bullish', still: true, make: () => both(s => onFace(group(flat(squ(.088, .1, .026, 2.1), '#0ea271'), Object.assign(mesh(new THREE.PlaneGeometry(.17, .17), new THREE.MeshBasicMaterial({ map: textTex('$', { size: 200, w: 256, h: 256 }), transparent: true }), [0, 0, .031]), { castShadow: false })), s * EX, EY)) }
+};
+let lipInk = '#3a1d1f';
+const lip = () => mat(lipInk, 'vinyl');
+export const MOUTHS = {
+  none: { name: 'None', make: () => null },
+  smile: { name: 'Smile', make: () => arc(0, -.215, .07, -.036, .0145, lip()) },
+  grin: { name: 'Grin', make: () => { const s = new THREE.Shape(); s.moveTo(-.098, .03); s.quadraticCurveTo(0, .012, .098, .03); s.bezierCurveTo(.085, -.075, -.085, -.075, -.098, .03); const t = new THREE.Shape(); t.moveTo(-.076, .02); t.quadraticCurveTo(0, .008, .076, .02); t.quadraticCurveTo(.07, -.004, .062, -.008); t.quadraticCurveTo(0, -.02, -.062, -.008); t.quadraticCurveTo(-.07, -.004, -.076, .02); return onFace(group(flat(extrude(s, .006, .006), '#5b1f27', 'vinyl'), at(flat(extrude(t, .006, .004), '#ffffff', 'vinyl'), [0, 0, .008]), at(flat(squ(.04, .018, .008, 2), '#f0707f', 'vinyl'), [0, -.034, .006])), 0, -.215, .004); } },
+  calm: { name: 'Calm', make: () => arc(0, -.225, .05, 0, .0145, lip()) },
+  smirk: { name: 'Smirk', make: () => rope(facePts([[-.06, -.232], [0, -.238], [.05, -.222], [.082, -.19]], .004), .0145, lip(), 20) },
+  cat: { name: 'Whisker smile', make: () => group(arc(-.042, -.205, .042, -.032, .013, lip()), arc(.042, -.205, .042, -.032, .013, lip())) },
+  o: { name: 'Wow', make: () => onFace(group(flat(squ(.042, .052, .014, 2), '#5b1f27', 'vinyl')), 0, -.23) },
+  tongue: { name: 'Cheeky', make: () => group(arc(0, -.205, .08, -.04, .0145, lip()), onFace(flat(squ(.036, .044, .02, 2.3), '#f0707f', 'vinyl'), .02, -.268)) },
+  flat: { name: 'Unimpressed', make: () => arc(0, -.24, .06, .02, .0145, lip()) }
+};
+const beardShell = (line, low, T) => (c) => mesh(shell((d, f) => { const edge = lerp(-.5, .1, smooth(.05, .4, f)); return (T + .02) * Math.sqrt(smooth(edge + .05, edge - .1, d.y) * smooth(.6, .44, f)) - .02; }), mat(c.hair, 'vinyl'));
+export const FACIAL = {
+  none: { name: 'None', make: () => null },
+  stubble: { name: 'Stubble', make: (c) => { const m = mesh(shell((d, f) => { const e = lerp(-.2, .1, smooth(.04, .42, f)); return .006 * smooth(e + .06, e - .06, d.y) * smooth(.52, .47, f) - .004; }), mat(c.hair, 'matte', { transparent: true, opacity: .3, depthWrite: false })); m.castShadow = false; return m; } },
+  mustache: { name: 'Mustache', make: (c) => both(s => mesh(taper(facePts([[s * .004, -.15], [s * .06, -.155], [s * .12, -.175], [s * .165, -.15]], .014), t => .034 * Math.sqrt(1 - t * .94) + .004, 24, 14), mat(c.hair))) },
+  goatee: { name: 'Goatee', make: (c) => group(FACIAL.mustache.make(c), mesh(squ(.1, .085, .06, 2.2), mat(c.hair), [0, -.41, .44])) },
+  beard: { name: 'Full beard', make: (c) => group(beardShell(0, 0, .055)(c)) },
+  sage: { name: 'Long beard', make: (c) => group(beardShell(0, 0, .055)(c), mesh(taper([[0, -.42, .42], [0, -.58, .5], [0, -.78, .47]], t => .2 * Math.sqrt(1 - t * .97) + .01, 26, 24), mat(c.hair)), FACIAL.mustache.make(c)) }
+};
+export const EXTRAS = {
+  none: { name: 'None', make: () => null },
+  blush: { name: 'Blush', make: (c) => both(s => facePatch(s * .345, -.165, .2, .15, blushTex(c.skin))) },
+  freckles: { name: 'Freckles', make: () => both(s => group([[.29, -.13], [.335, -.15], [.375, -.125], [.31, -.175], [.36, -.18]].map(([x, y]) => onFace(flat(ball(.0095, 8, 6), '#a8643f', 'vinyl'), s * x, y, -.003)))) }
+};
+const blushTex = (skin) => canvasTex(`blush${skin}`, 64, 64, (g) => { const k = new THREE.Color(skin), l = .3 * k.r + .6 * k.g + .1 * k.b, o = l > .45 ? .42 : .3; const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, `rgba(${l > .2 ? '250,88,104' : '205,70,70'},${o})`); r.addColorStop(1, 'rgba(240,90,100,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });
+
+// ---------------------------------------------------------------------------------------------
+// Hair. A layer grown out of the scalp; "hat" keeps it low on top so headwear always fits.
+// ---------------------------------------------------------------------------------------------
+const cut = (front, side, back, k = .085) => (d, f) => { const line = f < .5 ? lerp(front, side, smooth(.13, .42, f)) : lerp(side, back, smooth(.5, .72, f)); return smooth(line - k * .4, line + k, d.y); };
+const low = (hat, d, t) => (hat ? Math.min(t, lerp(.055, .018, smooth(.05, .4, d.y))) : t);
+const H = (c, fn, hat, fin = 'vinyl') => mesh(shell((d, f, az) => low(hat, d, fn(d, f, az))), mat(c.hair, fin));
+const opening = (d, az, half, top, skew = 0) => 1 - smooth(half + .1, half - .06, Math.abs(az)) * smooth(top + skew * az + .07, top + skew * az - .09, d.y);
+const puff = (m, t, dip = .035) => Math.sqrt(clamp(m)) * (t + dip) - dip;
+const bobble = (c, list) => group(list.map(([x, y, z, r]) => mesh(ball(r, 20, 16), mat(c.hair), [x, y, z])));
+export const HAIR = {
+  none: { name: 'Bald', make: () => null },
+  crop: { name: 'Crop', make: (c, h) => { const m = cut(.44, .3, -.12); return H(c, (d, f, az) => puff(m(d, f), .068 + .03 * smooth(.3, 1, d.y) + .007 * Math.sin(az * 9 + d.y * 7)), h); } },
+  buzz: { name: 'Buzz', make: (c, h) => { const m = cut(.47, .28, -.12, .05); return H(c, (d, f) => puff(m(d, f), .02, .012), h, 'fuzzy'); } },
+  sidepart: { name: 'Side part', make: (c, h) => H(c, (d, f, az) => { const l = .5 - .16 * smooth(-.6, 1.1, az) + .06 * smooth(-.5, -1.2, az); const line = f < .5 ? lerp(l, .26, smooth(.2, .44, f)) : lerp(.26, -.16, smooth(.5, .72, f)); const part = Math.exp(-(((d.x + .24) / .05) ** 2)) * smooth(-.3, .5, d.z) * smooth(.4, .7, d.y); return puff(smooth(line - .03, line + .085, d.y), .085 + .055 * smooth(-.2, .5, d.x) * smooth(.3, .9, d.y) - .045 * part); }, h) },
+  quiff: { name: 'Quiff', make: (c, h) => { const m = cut(.5, .3, -.14); return H(c, (d, f, az) => puff(m(d, f), .06 + .2 * smooth(.42, .82, d.y) * smooth(-.25, .55, d.z) + .012 * Math.sin(d.x * 26)), h); } },
+  spiky: { name: 'Spiky', make: (c, h) => { const m = cut(.45, .28, -.1); const g = group(H(c, (d, f) => puff(m(d, f), .06), h)); if (!h) for (let i = 0; i < 24; i++) { const a = i * 2.4, r = Math.sqrt(i / 24) * .86, d = new V3(Math.sin(a) * r, 0, Math.cos(a) * r * .92); d.y = Math.sqrt(Math.max(.08, 1 - d.lengthSq())); d.normalize(); const p = headAt(d, new V3(), -.02), q = headAt(d, new V3(), .2); g.add(mesh(taper([p.toArray(), p.clone().lerp(q, .5).add(new V3(0, .02, .0)).toArray(), q.add(new V3(0, .035, -.02)).toArray()], t => .15 * Math.pow(1 - t, .8) + .008, 12, 14), mat(c.hair))); } return g; } },
+  bangs: { name: 'Bangs', make: (c, h) => { const m = cut(.2, -.28, -.4, .07); return H(c, (d, f, az) => puff(m(d, f), .085 + .012 * Math.sin(az * 14) * smooth(.8, .3, d.y)), h); } },
+  bob: { name: 'Bob', make: (c, h) => H(c, (d, f, az) => puff(opening(d, az, .78, .44, .1) * smooth(-.74, -.6, d.y), .09 + .075 * smooth(.25, -.45, d.y) + .006 * Math.sin(az * 12) * smooth(.9, 1.4, Math.abs(az))), h) },
+  long: { name: 'Long', make: (c, h) => group(H(c, (d, f, az) => puff(opening(d, az, .74, .5, -.12), .085 + .03 * smooth(.2, -.4, d.y) + .006 * Math.sin(az * 13) * smooth(.9, 1.4, Math.abs(az))), h), mesh(ballGeo((d, p) => { p.set(d.x * .56, d.y * .52, d.z * .2); const k = smooth(.5, -.9, d.y); p.x *= 1 - .1 * k + .015 * Math.sin(Math.atan2(d.x, d.z) * 11); p.z *= 1 - .2 * k; }, 60, 40), mat(c.hair), [0, -.52, -.36])) },
+  wavy: { name: 'Wavy', make: (c, h) => group(H(c, (d, f, az) => { return puff(opening(d, az, .78, .46, .08), .105 + .026 * Math.sin(d.y * 13 + az * 2) + .03 * smooth(.2, -.4, d.y)); }, h), mesh(ballGeo((d, p) => { p.set(d.x * .6, d.y * .44, d.z * .24); const w = .035 * Math.sin(d.y * 11); p.x += Math.sign(d.x) * w * Math.abs(d.x); p.z -= w * .6; }, 60, 44), mat(c.hair), [0, -.44, -.34])) },
+  curls: { name: 'Curls', make: (c, h) => { const g = group(H(c, (d, f) => puff(cut(.42, .05, -.35)(d, f), .06), h)); const n = 120; for (let i = 0; i < n; i++) { const y = 1 - 1.55 * (i + .5) / n, r = Math.sqrt(1 - y * y), a = i * 2.39996, d = new V3(Math.sin(a) * r, y, Math.cos(a) * r), f = Math.abs(a % (Math.PI * 2) > Math.PI ? 2 * Math.PI - a % (Math.PI * 2) : a % (Math.PI * 2)) / Math.PI; if (cut(.36, 0, -.42)(d, f) < .7 || (h && y > .12)) continue; const p = headAt(d, new V3(), .045); g.add(mesh(ball(.118 + .02 * Math.sin(i * 5), 16, 12), mat(c.hair), p.toArray())); } return g; } },
+  afro: { name: 'Afro', make: (c, h) => H(c, (d, f, az) => { const m = cut(.38, -.12, -.5, .16)(d, f); return h ? puff(m, .1 + .12 * smooth(.2, -.2, d.y)) : puff(m, .22 + .012 * Math.sin(d.x * 40) * Math.sin(d.y * 40 + 1) * Math.sin(d.z * 40)); }, false, 'fuzzy') },
+  bun: { name: 'Top bun', make: (c, h) => { const m = cut(.46, .12, -.4); return group(H(c, (d, f, az) => puff(m(d, f), .055 + .006 * Math.sin(az * 16)), h), !h && [mesh(squ(.19, .16, .19, 2.1), mat(c.hair), [0, .72, -.05]), mesh(torus(.105, .03), mat(c.accent, 'soft'), [0, .6, -.045], [Math.PI / 2, 0, 0])]); } },
+  ponytail: { name: 'Ponytail', make: (c, h) => { const m = cut(.45, .1, -.35); return group(H(c, (d, f, az) => puff(m(d, f), .06 + .006 * Math.sin(az * 16)), h), mesh(taper([[0, h ? .02 : .3, -.52], [.03, h ? .0 : .34, -.74], [.1, -.12, -.84], [.13, -.46, -.72]], t => .05 + .11 * Math.sin(Math.PI * Math.min(1, t * .95 + .06)) , 34, 20), mat(c.hair)), mesh(torus(.07, .03), mat(c.accent, 'soft'), [0, h ? .02 : .31, -.6], [0, 0, 0])); } },
+  pigtails: { name: 'Pigtails', make: (c, h) => { const m = cut(.34, 0, -.35); return group(H(c, (d, f, az) => puff(m(d, f), .07 + .008 * Math.sin(az * 14)), h), both(s => group(mesh(taper([[s * .58, .04, -.1], [s * .78, .06, -.12], [s * .88, -.18, -.1], [s * .84, -.42, -.06]], t => .045 + .1 * Math.sin(Math.PI * Math.min(1, t * .94 + .07)), 30, 18), mat(c.hair)), mesh(torus(.065, .028), mat(c.accent, 'soft'), [s * .66, .055, -.11], [0, Math.PI / 2, 0])))); } },
+  braids: { name: 'Braids', make: (c, h) => { const m = cut(.44, 0, -.35); return group(H(c, (d, f, az) => puff(m(d, f), .05 + .014 * Math.abs(Math.sin(az * 7))), h), both(s => group(Array.from({ length: 7 }, (_, i) => mesh(squ(.088 - i * .005, .072, .08 - i * .004, 2.2, 22, 16), mat(c.hair), [s * (.57 + .035 * Math.sin(i * .5)), -.12 - i * .098, .14 + .02 * i], [0, 0, (i % 2 ? .35 : -.35)])), mesh(torus(.045, .02), mat(c.accent, 'soft'), [s * .6, -.78, .27], [Math.PI / 2, 0, 0]), mesh(ball(.05), mat(c.hair), [s * .6, -.83, .28])))); } },
+  locs: { name: 'Locs', make: (c, h) => { const g = group(H(c, (d, f) => puff(cut(.44, .1, -.3)(d, f), .055), h)); for (let i = 0; i < 34; i++) { const az = lerp(.27, 1.73, i / 33) * Math.PI, d0 = new V3(Math.sin(az) * .6, .72, Math.cos(az) * .6).normalize(), d1 = new V3(Math.sin(az), .1, Math.cos(az)).normalize(), p0 = headAt(d0, new V3(), .035), p1 = headAt(d1, new V3(), .075), len = .62 + .12 * Math.sin(i * 2.7), e = p1.clone().multiplyScalar(.98); e.y = -len * .82; g.add(mesh(tube([p0.toArray(), p1.toArray(), [p1.x * 1.01, -.24, p1.z * 1.01], e.toArray()], .052, 20, 10), mat(c.hair, 'fuzzy')), mesh(ball(.052, 12, 10), mat(c.hair, 'fuzzy'), e.toArray())); } return g; } },
+  mohawk: { name: 'Mohawk', make: (c, h) => group(H(c, (d, f) => puff(cut(.47, .28, -.12, .05)(d, f), .016, .012), h, 'fuzzy'), !h && Array.from({ length: 9 }, (_, i) => { const a = lerp(-.55, 1.45, i / 8), d = new V3(0, Math.cos(a), -Math.sin(a)), p = headAt(d, new V3(), -.03), q = headAt(d, new V3(), .27 - .1 * Math.abs(i / 8 - .4)); return mesh(taper([p.toArray(), p.clone().lerp(q, .5).toArray(), q.toArray()], t => .1 * Math.pow(1 - t, .6) + .012, 12, 14), mat(c.hair)); })) },
+  halfup: { name: 'Space buns', make: (c, h) => { const m = cut(.4, -.02, -.4); return group(H(c, (d, f, az) => puff(m(d, f), .06 + .006 * Math.sin(az * 16)), h), !h && both(s => group(mesh(squ(.165, .155, .165, 2.1), mat(c.hair), [s * .4, .59, -.06]), mesh(torus(.095, .026), mat(c.accent, 'soft'), [s * .345, .49, -.055], [Math.PI / 2, s * -.55, 0])))); } },
+  swoop: { name: 'Swoop', make: (c, h) => H(c, (d, f, az) => { const l = lerp(.12, .56, smooth(.75, -.7, az)); const line = f < .5 ? lerp(l, .12, smooth(.26, .46, f)) : lerp(.12, -.25, smooth(.5, .72, f)); return puff(smooth(line - .03, line + .085, d.y), .09 + .05 * smooth(-.5, .6, d.x) * smooth(.1, .8, d.y) + .009 * Math.sin((d.x * 1.4 + d.y) * 17)); }, h) },
+  mullet: { name: 'Mullet', make: (c, h) => group(H(c, (d, f, az) => puff(cut(.42, .2, -.9)(d, f), .075 + .012 * Math.sin(az * 10) + .04 * smooth(.4, 1, d.y)), h), mesh(ballGeo((d, p) => p.set(d.x * .42 * (1 - .3 * smooth(.2, -1, d.y)), d.y * .3, d.z * .15), 40, 28), mat(c.hair), [0, -.5, -.42])) }
+};
+
+export { THREE, mat, mesh, group, at, onFace, facePatch, facePts, both, flat, INK };
