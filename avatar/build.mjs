@@ -36,15 +36,15 @@ if (what !== 'bundle') {
   const save = (name, b64) => { const b = Buffer.from(b64, 'base64'); writeFileSync(join(HERE, name), b); console.log(name, Math.round(b.length / 1024), 'KB'); };
   const { SLOTS } = await import('./src/catalog.js');
   const sheet = async (slot) => save(`items/${slot}.webp`, await run(async (slot) => {
-    const E = await import('/avatar3d.js'), list = E.LIST.filter(i => i.slot === slot), S = E.SHEET.size, cols = E.SHEET.cols;
+    const E = await import('/avatar3d.js'), list = E.LIST.filter(i => i.slot === slot), S = E.SHEET.size, cols = E.SHEET.cols, pad = 3; // the gap stops a neighbour showing when the sheet is scaled
     const c = document.createElement('canvas'); c.width = S * cols; c.height = S * Math.ceil(list.length / cols); const g = c.getContext('2d');
-    list.forEach((it, i) => g.drawImage(E.itemPicture(slot, it.id, S), (i % cols) * S, Math.floor(i / cols) * S));
+    list.forEach((it, i) => g.drawImage(E.itemPicture(slot, it.id, S), (i % cols) * S + pad, Math.floor(i / cols) * S + pad, S - pad * 2, S - pad * 2));
     return c.toDataURL('image/webp', .86).split(',')[1];
   }, slot));
   const faces = async () => save('items/face.webp', await run(async () => {   // every face and hair choice, in FACE_OPTIONS order
-    const E = await import('/avatar3d.js'), list = Object.entries(E.FACE_OPTIONS).flatMap(([k, v]) => v.map(id => [k, id])), S = E.SHEET.size, cols = E.SHEET.cols;
+    const E = await import('/avatar3d.js'), list = Object.entries(E.FACE_OPTIONS).flatMap(([k, v]) => v.map(id => [k, id])), S = E.SHEET.size, cols = E.SHEET.cols, pad = 3; // the gap stops a neighbour showing when the sheet is scaled
     const c = document.createElement('canvas'); c.width = S * cols; c.height = S * Math.ceil(list.length / cols); const g = c.getContext('2d');
-    list.forEach(([k, id], i) => g.drawImage(E.facePicture(k, id, S), (i % cols) * S, Math.floor(i / cols) * S));
+    list.forEach(([k, id], i) => g.drawImage(E.facePicture(k, id, S), (i % cols) * S + pad, Math.floor(i / cols) * S + pad, S - pad * 2, S - pad * 2));
     return c.toDataURL('image/webp', .86).split(',')[1];
   }));
   const foo = async ([name, opts]) => save(name, await run(async (opts) => {

@@ -35,14 +35,14 @@ export function mountAvatarStudio(el, ctx) {
   const sprite = (sheet, idx, total) => { const c = SHEET.cols, rows = Math.ceil(total / c), x = idx % c, y = Math.floor(idx / c); return `background-image:url('${base}items/${sheet}.webp?v=${v}');background-size:${c * 100}% ${rows * 100}%;background-position:${x / (c - 1) * 100}% ${rows > 1 ? y / (rows - 1) * 100 : 0}%`; };
   const tile = ({ key, on, style, name, note, shut, blank }) => `<button type="button" data-pick="${e(key)}" aria-pressed="${on}" class="av-tile" ${note ? `title="${e(name)} · ${e(note)}"` : `title="${e(name)}"`}>
       <span class="av-pic" style="${style || ''}">${blank ? svg('<circle cx="12" cy="12" r="8"/><path d="M6.5 6.5l11 11"/>', 'w-6 h-6 text-slate-300 dark:text-slate-600') : ''}</span>
-      <span class="block w-full truncate font-medium text-slate-800 dark:text-slate-100">${e(name)}</span>
+      <span class="line-clamp-2 w-full leading-tight font-medium text-slate-800 dark:text-slate-100">${e(name)}</span>
       <span class="flex items-center justify-center gap-1 w-full h-4 text-[10px] fx-muted">${note ? `${shut ? svg(ICON.lock, 'w-2.5 h-2.5 shrink-0') : ''}<span class="truncate">${e(note)}</span>` : ''}</span></button>`;
   const swatches = (key, list, now, label) => `<div><h3 class="font-semibold text-slate-900 dark:text-white mb-2">${label}</h3><div class="flex flex-wrap gap-2">${list.map((c, i) => `<button type="button" data-set="${key}:${i}" aria-pressed="${now === i}" aria-label="${e(c.name || `${label} ${i + 1}`)}" title="${e(c.name || '')}" class="av-swatch" style="background:${c.c || c}"></button>`).join('')}</div></div>`;
   function gridHtml() {
     const q = S.q.trim().toLowerCase();
     if (S.tab === 'face' && !q) {
       const row = (k) => `<div><h3 class="font-semibold text-slate-900 dark:text-white mb-2">${FACE_TITLES[k]}</h3><div class="av-grid">${FACE_OPTIONS[k].map(id => tile({ key: `${k}:${id}`, on: S.look[k] === id, name: cap(id), style: sprite('face', FACES.indexOf(`${k}:${id}`), FACES.length) })).join('')}</div></div>`;
-      return `<div class="space-y-6">${swatches('skin', SKINS, S.look.skin, 'Skin')}${row('hair')}${swatches('hairColor', HAIR_COLORS, S.look.hairColor, 'Hair colour')}${['eyes', 'mouth', 'facial', 'extra'].map(row).join('')}</div>`;
+      return `<div class="space-y-6">${swatches('skin', SKINS, S.look.skin, 'Skin')}${row('hair')}${swatches('hairColor', HAIR_COLORS, S.look.hairColor, 'Hair color')}${['eyes', 'mouth', 'facial', 'extra'].map(row).join('')}</div>`;
     }
     const slot = SLOTS.find(s => s.id === S.tab), all = LIST.filter(i => q ? `${i.name} ${SLOTS.find(s => s.id === i.slot).name}`.toLowerCase().includes(q) : i.slot === S.tab);
     const list = all.filter(i => S.filter === 'all' ? true : S.filter === 'mine' ? open(i) : i.unlock.type === S.filter);
@@ -60,24 +60,23 @@ export function mountAvatarStudio(el, ctx) {
       else { const short = m && m.coins < u.need; why = `${n(u.need)} Coins, yours to keep${m ? `. You have ${n(m.coins)}` : ''}`; act = m && !short ? `<button type="button" data-buy="${e(key)}" ${S.busy ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg font-semibold bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-60">${S.buying === key ? `Confirm, spend ${n(u.need)}` : 'Buy'}</button>` : short ? '<button type="button" data-go="profile" class="fx-chip">About Coins</button>' : ''; }
       return `<li class="flex items-center gap-3 py-2"><span class="min-w-0 flex-1"><span class="block font-semibold text-slate-900 dark:text-white truncate">${e(i.name)}</span><span class="block fx-muted">${e(why)}</span></span>${act}<button type="button" data-pick="${e(i.slot)}:" aria-label="Take off ${e(i.name)}" class="fx-chip">Take off</button></li>`;
     };
-    return `<div class="fx-card p-4"><h2 class="font-semibold text-slate-900 dark:text-white">Trying on</h2><ul class="mt-1 divide-y divide-slate-100 dark:divide-slate-800">${l.map(line).join('')}</ul></div>`;
+    return `<div class="fx-card px-3 py-1 lg:p-4 shadow-lg lg:shadow-none"><h2 class="sr-only lg:not-sr-only font-semibold text-slate-900 dark:text-white">Trying on</h2><ul class="lg:mt-1 max-h-24 lg:max-h-none overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">${l.map(line).join('')}</ul></div>`;
   }
   const saveLabel = () => S.busy ? 'Saving…' : !dirty() ? 'Saved' : !S.me ? 'Sign up to keep it' : 'Save';
   el.innerHTML = `<div class="flex flex-wrap items-end justify-between gap-3"><div><h1 class="text-xl font-bold tracking-tight text-slate-900 dark:text-white">Your Foo</h1><p id="av-count" class="text-sm fx-muted mt-1"></p></div></div>
     <div class="grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-4 items-start text-xs">
       <div class="sticky top-16 z-10 space-y-3 min-w-0">
         <div class="fx-card overflow-hidden relative">
-          <div id="av-stage" class="h-[42vh] min-h-[250px] lg:h-[min(60vh,560px)] bg-slate-100 dark:bg-slate-900"><img src="${base}foo-full.webp?v=${v}" alt="" class="w-full h-full object-cover"></div>
+          <div id="av-stage" class="h-[31vh] min-h-[230px] lg:h-[min(60vh,560px)] bg-slate-100 dark:bg-slate-900"><img src="${base}foo-full.webp?v=${v}" alt="" class="w-full h-full object-cover"></div>
           <div class="absolute top-3 right-3 flex flex-col gap-1.5">${[['zoom', 'Zoom in or out', 'zoom'], ['left', 'Turn left', 'left'], ['right', 'Turn right', 'right']].map(([k, t, i]) => `<button type="button" data-act="${k}" title="${t}" aria-label="${t}" class="av-ctl">${svg(ICON[i])}</button>`).join('')}</div>
           <div class="flex items-center gap-1.5 p-2.5 border-t border-slate-200 dark:border-slate-800">
             ${[['undo', 'Undo'], ['shuffle', 'Shuffle'], ['reset', 'Reset'], ['save', 'Download']].map(([k, t]) => `<button type="button" data-act="${k === 'save' ? 'download' : k}" title="${t}" aria-label="${t}" class="fx-chip">${svg(ICON[k], 'w-3.5 h-3.5')}<span class="hidden sm:inline">${t}</span></button>`).join('')}
             <button type="button" id="av-save" class="ml-auto px-4 py-1.5 rounded-lg font-semibold bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50 disabled:hover:bg-emerald-600"></button>
           </div>
         </div>
-        <div id="av-tray" class="hidden lg:block"></div>
+        <div id="av-tray"></div>
       </div>
-      <div class="space-y-3 min-w-0">
-        <div id="av-tray-m" class="lg:hidden"></div>
+      <div class="min-w-0">
         <div class="fx-card p-4 space-y-4">
           <div class="flex gap-1.5 overflow-x-auto no-scrollbar -mx-1 px-1 pb-0.5" role="group" aria-label="Parts" id="av-tabs"></div>
           <div class="flex flex-wrap items-center gap-2"><div class="fx-seg" role="group" aria-label="Filter" id="av-filters"></div>
@@ -96,7 +95,7 @@ export function mountAvatarStudio(el, ctx) {
     if (grid) $('av-grid').innerHTML = gridHtml();
     else el.querySelectorAll('[data-pick]').forEach(b => { const [k, id] = b.dataset.pick.split(':'); if (b.hasAttribute('aria-pressed')) b.setAttribute('aria-pressed', String((S.look[k] || '') === id)); });
     el.querySelectorAll('[data-set]').forEach(b => { const [k, i] = b.dataset.set.split(':'); b.setAttribute('aria-pressed', String(S.look[k] === Number(i))); });
-    $('av-tray').innerHTML = $('av-tray-m').innerHTML = trayHtml();
+    $('av-tray').innerHTML = trayHtml();
     const s = $('av-save'); s.textContent = saveLabel(); s.disabled = S.busy || !dirty() || (Boolean(S.me) && locked().length > 0); s.title = S.me && locked().length ? 'Take off or unlock the items you are trying on first' : '';
     el.querySelector('[data-act="undo"]').disabled = !S.past.length;
   }
