@@ -924,7 +924,7 @@
           <span id="auth-user-email" class="hidden xl:block text-slate-200 font-medium max-w-[140px] truncate"></span>
           <button id="auth-plan-badge" type="button" data-page="membership" class="hidden px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider"></button>
           <button id="auth-studio-link" type="button" data-page="studio" title="Studio" aria-label="Studio" class="hidden p-1 rounded-md text-slate-400 hover:text-white hover:bg-white/5"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 19V9m6 10V5m6 14v-7m4 7H3"/></svg></button>
-          <button id="btn-logout" type="button" class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-800 hover:bg-rose-500/20 hover:text-rose-300 text-slate-300 border border-slate-700/80 transition-colors">
+          <button id="btn-logout" type="button" class="hidden sm:block px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-800 hover:bg-rose-500/20 hover:text-rose-300 text-slate-300 border border-slate-700/80 transition-colors">
             Log Out
           </button>
         </div>
@@ -980,11 +980,7 @@
             <svg class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/></svg>
             Share
           </button>
-          <button id="btn-load-portfolio" type="button" title="Get the latest portfolios saved to your account" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700/80 text-slate-700 dark:text-slate-200 hover:border-sky-500/40 transition-colors">
-            <svg class="w-3.5 h-3.5 text-sky-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
-            Sync
-          </button>
-          <button id="btn-save-portfolio" type="button" data-save-tone="ok" aria-live="polite" title="Changes save automatically" class="save-chip">
+          <button id="btn-save-portfolio" type="button" data-save-tone="ok" aria-live="polite" title="Changes save automatically" class="save-chip !hidden">
             <span id="save-chip-icon" class="save-chip-icon" aria-hidden="true"></span>
             <span id="save-portfolio-label">Saved on this device</span>
           </button>
@@ -3405,14 +3401,14 @@
           <div role="columnheader" class="plan-cell !items-end !justify-start text-xs fx-muted"><span class="hidden sm:inline">Choose the plan that fits</span></div>
           <div role="columnheader" class="plan-cell flex-col gap-1">
             <div class="flex items-center gap-1.5"><span class="text-sm font-semibold text-slate-900 dark:text-white">Free</span><span data-plan-current="free" class="hidden px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300">Yours</span></div>
-            <div class="flex items-baseline gap-1"><span class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">$0</span><span class="text-[11px] fx-muted">forever</span></div>
-            <button id="btn-plan-free" type="button" class="mt-1 w-full max-w-[160px] px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-slate-400 dark:hover:border-slate-500"></button>
+            <div class="flex items-baseline gap-1"><span class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">$0</span><span class="text-[11px] fx-muted whitespace-nowrap">forever</span></div>
+            <button id="btn-plan-free" type="button" class="mt-1 w-full max-w-[160px] whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-slate-400 dark:hover:border-slate-500"></button>
           </div>
           <div role="columnheader" class="plan-cell plan-pro flex-col gap-1">
             <div class="flex items-center gap-1.5"><span class="text-sm font-semibold text-emerald-700 dark:text-emerald-400">Pro</span><span data-plan-current="pro" class="hidden px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">Yours</span></div>
-            <div class="flex items-baseline gap-1"><span id="pro-price" class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">$20</span><span id="pro-price-unit" class="text-[11px] fx-muted">/ month</span></div>
+            <div class="flex items-baseline gap-1"><span id="pro-price" class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">$20</span><span id="pro-price-unit" class="text-[11px] fx-muted whitespace-nowrap">/ month</span></div>
             <p id="pro-price-sub" class="text-[10px] fx-muted -mt-1">Billed monthly</p>
-            <button id="btn-plan-pro" type="button" class="mt-1 w-full max-w-[160px] px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-60"></button>
+            <button id="btn-plan-pro" type="button" class="mt-1 w-full max-w-[160px] whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-60"></button>
             <p id="plan-pro-note" class="hidden sm:block text-[10px] fx-muted text-center"></p>
           </div>
         </div>
@@ -12036,6 +12032,8 @@
       if (date && date > TODAY_STR) return fail('The date bought can\'t be in the future.', 'date');
       hd('err').classList.add('hidden');
       hdBusy = true;
+      const saveBtn = hd('save'), saveLabel = saveBtn.textContent;
+      saveBtn.disabled = true; saveBtn.textContent = 'Saving…';
       let price = typed, note = '';
       try {
         if (!getMeta(ticker).live) await MarketClient.fetchQuotes([ticker], { silent: true });
@@ -12046,7 +12044,7 @@
             if (bar) { price = bar.close; note = ` Used the closing price on ${bar.date}, ${fmtPx(price)}, as what you paid.`; }
           } else if (getMeta(ticker).live) { price = getMeta(ticker).price; note = ` Used today's price, ${fmtPx(price)}, as what you paid.`; }
         }
-      } finally { hdBusy = false; }
+      } finally { hdBusy = false; saveBtn.disabled = false; saveBtn.textContent = saveLabel; }
       if (!(price > 0)) return fail('We couldn\'t find a price. Enter what you paid per share.', 'price');
       state.lastAccount = hd('account').value;
       logTrade({ ticker, action: 'Buy', shares, price: Number(price.toFixed(4)), date: date || TODAY_STR, dateUnknown: !date, account: hd('account').value, message: `Added ${fmtNum(shares)} ${ticker}.${note}` });
@@ -15441,7 +15439,7 @@
             <span class="w-12 h-12 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-700 dark:text-emerald-300 text-lg font-bold flex items-center justify-center shrink-0">${avatarInitial(a.displayName, a.username, a.user.email)}</span>
             <div class="min-w-0">
               <div class="text-base font-semibold text-slate-900 dark:text-white truncate">${escapeHtml(a.displayName || (a.username ? `@${a.username}` : 'Your profile'))}</div>
-              <div class="font-mono fx-muted truncate">${a.username ? `@${escapeHtml(a.username)}` : 'No username yet'}</div>
+              <div class="${a.displayName ? 'font-mono ' : ''}fx-muted truncate">${!a.username ? 'No username yet' : a.displayName ? `@${escapeHtml(a.username)}` : 'No display name yet'}</div>
             </div>
           </div>
           <div class="flex flex-wrap items-center gap-2">
@@ -15449,7 +15447,7 @@
               <button type="button" data-prof-act="vis-public" data-tone="public" aria-pressed="${shownPublic}" ${profEdit.busy ? 'disabled' : ''}><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/></svg>Public</button>
               <button type="button" data-prof-act="vis-private" aria-pressed="${!shownPublic}" ${profEdit.busy ? 'disabled' : ''}><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path stroke-linecap="round" d="M8 11V8a4 4 0 018 0v3"/></svg>Private</button>
             </div>
-            ${a.username ? `<button type="button" data-prof-act="view" class="fx-chip">View profile</button><button type="button" data-prof-act="preview" class="fx-chip" title="See your profile exactly as other people see it">View as visitor</button><button type="button" data-prof-act="copy" class="fx-chip inline-flex items-center gap-1.5 !border-emerald-500/50 !text-emerald-700 dark:!text-emerald-300" title="Send your profile link to friends"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M8.7 10.7l6.6-3.4M8.7 13.3l6.6 3.4M18 8a3 3 0 100-6 3 3 0 000 6zM6 15a3 3 0 100-6 3 3 0 000 6zm12 7a3 3 0 100-6 3 3 0 000 6z"/></svg>Share profile</button>` : ''}
+            ${a.username ? `<button type="button" data-prof-act="view" class="fx-chip">View profile</button><button type="button" data-prof-act="copy" class="fx-chip inline-flex items-center gap-1.5 !border-emerald-500/50 !text-emerald-700 dark:!text-emerald-300" title="Send your profile link to friends"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M8.7 10.7l6.6-3.4M8.7 13.3l6.6 3.4M18 8a3 3 0 100-6 3 3 0 000 6zM6 15a3 3 0 100-6 3 3 0 000 6zm12 7a3 3 0 100-6 3 3 0 000 6z"/></svg>Share profile</button>` : ''}
           </div>
         </div>
 
@@ -16573,7 +16571,7 @@
       document.querySelector('[data-plan-current="free"]').classList.toggle('hidden', !(signedIn && ready && !isPro()));
       document.querySelector('[data-plan-current="pro"]').classList.toggle('hidden', !isPro());
       const freeBtn = document.getElementById('btn-plan-free');
-      freeBtn.textContent = !signedIn ? 'Get Free' : isPro() ? 'Included' : 'Current plan';
+      freeBtn.textContent = !signedIn ? 'Get Free' : isPro() ? 'Included' : 'Current';
       freeBtn.disabled = signedIn;
       freeBtn.classList.toggle('opacity-60', signedIn);
       const proBtn = document.getElementById('btn-plan-pro');
@@ -18664,7 +18662,6 @@
     window.updateAuthUI = function updateAuthUI(user) {
       const loggedOut = document.getElementById('auth-logged-out-group');
       const userPill = document.getElementById('auth-user-pill');
-      const loadBtn = document.getElementById('btn-load-portfolio');
       if ((user?.id || null) !== (accountPlan.user?.id || null)) loadAccountPlan(user);
       trackAuthKnown = true;
       flushPageViews();
@@ -18676,14 +18673,10 @@
         userPill.classList.add('flex');
         document.getElementById('auth-user-email').textContent = user.email;
         document.getElementById('auth-user-avatar').textContent = user.email.charAt(0).toUpperCase();
-        loadBtn.classList.remove('hidden');
-        loadBtn.classList.add('inline-flex');
       } else {
         loggedOut.classList.remove('hidden');
         userPill.classList.add('hidden');
         userPill.classList.remove('flex');
-        loadBtn.classList.add('hidden');
-        loadBtn.classList.remove('inline-flex');
       }
     };
 
@@ -19148,6 +19141,8 @@
         const btn = document.getElementById('btn-save-portfolio');
         if (!btn) return;
         const c = chipState(p);
+        // All's well: the quiet line under the title says so. The chip only shows when a save needs attention.
+        btn.classList.toggle('!hidden', c.tone !== 'warn');
         const key = c.icon + c.label;
         if (key === chipPrev) { btn.title = c.title || 'Changes save automatically'; return; }
         // A short pop when a save lands, so the change is noticed without a toast.
@@ -19243,9 +19238,6 @@
       // Ctrl/Cmd+S saves right away instead of opening the browser's "Save page" dialog.
       document.addEventListener('keydown', (e) => {
         if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 's') { e.preventDefault(); saveUserPortfolio(); }
-      });
-      document.getElementById('btn-load-portfolio').addEventListener('click', () => {
-        loadUserPortfolio(true);
       });
 
       // Restore existing Supabase session & listen for auth changes
