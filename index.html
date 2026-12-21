@@ -3167,6 +3167,7 @@
         <div id="profile-identity-card" class="fx-card p-5 text-xs"></div>
         <div id="profile-visibility-card" class="fx-card p-5 text-xs hidden"></div>
         <div id="profile-cred-card" class="fx-card p-5 text-xs hidden"></div>
+        <div id="profile-coins-card" class="fx-card p-5 text-xs hidden"></div>
         <div id="profile-badges-card" class="fx-card p-5 text-xs hidden"></div>
         <div id="profile-broker-card" class="fx-card p-5 text-xs hidden"></div>
         <div id="profile-following-card" class="fx-card p-5 text-xs hidden"></div>
@@ -3452,6 +3453,7 @@
       <div id="studio-recent" class="hidden"></div>
       <div id="studio-promos" class="hidden"></div>
       <div id="studio-cred" class="hidden"></div>
+      <div id="studio-coins" class="hidden"></div>
 
       <div id="studio-mail" class="hidden space-y-4 pt-2">
         <div class="flex flex-wrap items-end justify-between gap-3">
@@ -14443,7 +14445,7 @@
     const arrowUp = '<svg class="w-3.5 h-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13V3.5M3.5 8 8 3.5 12.5 8"/></svg>';
     function credVoteBtn(u, t, label = '') {
       if (!u || !t) return '';
-      return `<button type="button" data-cred-vote data-u="${escapeHtml(u)}" data-t="${escapeHtml(t)}" aria-pressed="false" class="cred-vote inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-semibold transition-colors">${arrowUp}<span data-cred-n class="font-mono">·</span>${label ? `<span>${escapeHtml(label)}</span>` : ''}</button>`;
+      return `<span class="inline-flex items-center gap-1.5"><button type="button" data-cred-vote data-u="${escapeHtml(u)}" data-t="${escapeHtml(t)}" aria-pressed="false" class="cred-vote inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-semibold transition-colors">${arrowUp}<span data-cred-n class="font-mono">·</span>${label ? `<span>${escapeHtml(label)}</span>` : ''}</button>${coinAwardBtn(u, t)}</span>`;
     }
     function paintCredVotes(root = document) {
       root.querySelectorAll('[data-cred-vote]').forEach(b => {
@@ -14458,6 +14460,7 @@
         b.style.background = on ? 'rgba(16,185,129,.12)' : '';
         if (own) b.dataset.own = '1'; else delete b.dataset.own;
       });
+      paintCoinAwards(root);
     }
     let credHydrating = false;
     async function hydrateCredVotes() {
@@ -14470,8 +14473,8 @@
         const { data, error } = await supabaseClient.rpc('cred_vote_counts', { items: want });
         if (error) throw error;
         want.forEach(x => credVotes.set(`${x.u}|${x.t}`, { count: 0, mine: false }));
-        (Array.isArray(data) ? data : []).forEach(r => credVotes.set(`${r.u}|${r.t}`, { count: Number(r.count) || 0, mine: Boolean(r.mine) }));
-      } catch { document.querySelectorAll('[data-cred-vote]').forEach(b => b.classList.add('hidden')); } // migration not run yet
+        (Array.isArray(data) ? data : []).forEach(r => credVotes.set(`${r.u}|${r.t}`, { count: Number(r.count) || 0, mine: Boolean(r.mine), coins: r.coins, awards: Number(r.awards) || 0 }));
+      } catch { document.querySelectorAll('[data-cred-vote],[data-coin-award]').forEach(b => b.classList.add('hidden')); } // migration not run yet
       finally { credHydrating = false; }
       paintCredVotes();
     }
@@ -14481,13 +14484,13 @@
       const key = `${b.dataset.u}|${b.dataset.t}`;
       const was = credVotes.get(key) || { count: 0, mine: false };
       const on = !was.mine;
-      credVotes.set(key, { count: Math.max(0, was.count + (on ? 1 : -1)), mine: on }); paintCredVotes();
+      credVotes.set(key, { ...was, count: Math.max(0, was.count + (on ? 1 : -1)), mine: on }); paintCredVotes();
       const { data, error } = await supabaseClient.rpc('cred_vote', { name: b.dataset.u, target: b.dataset.t, on_off: on });
       if (error) {
         credVotes.set(key, was); paintCredVotes();
         return window.showToast(error.hint || 'Couldn’t save your upvote. Try again.', 'error');
       }
-      credVotes.set(key, { count: Number(data?.count) || 0, mine: on }); paintCredVotes();
+      credVotes.set(key, { ...was, count: Number(data?.count) || 0, mine: on }); paintCredVotes();
     }
     document.addEventListener('click', (e) => { const b = e.target.closest('[data-cred-vote]'); if (b) { e.preventDefault(); e.stopPropagation(); toggleCredVote(b); } }, true);
 
@@ -14557,6 +14560,234 @@
             ${recent.length ? `<h3 class="mt-4 text-[11px] font-bold uppercase tracking-wider fx-muted">Latest</h3><ul class="mt-1 divide-y divide-slate-100 dark:divide-slate-800">${recent.map(recentLine).join('')}</ul>` : ''}</div>
         </div>
         <p class="mt-4 text-[11px] fx-muted">Fair play: upvotes count from members with a username, a week-old account and at least one trade. One member can give you at most 10 Cred a month, and upvotes add at most 100 a day. Upvoting your own posts isn't possible.</p>`;
+    }
+
+    // ---- Coins: awards members give each other on posts and quarterly reports. Pro members get Coins to give each
+    // month; Coins received from others can be cashed out through Stripe Connect once the rules in coin_cashout_checks pass.
+    const COINS_URL = `${SUPABASE_URL}/functions/v1/coins`;
+    const COIN_COLOR = '#d97706';
+    const coinIcon = (cls = 'w-3.5 h-3.5') => `<svg class="${cls}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M10 6.2a2.5 2.5 0 1 0 0 3.6"/></svg>`;
+    const COIN_KINDS = { stipend: 'Monthly Pro Coins', award_sent: 'You awarded', award_received: 'Award from', cashout: 'Cashed out', refund: 'Cash-out returned to you', expire: 'Unused Coins expired', adjust: 'Adjustment by Folio' };
+    const coinDollars = (cents) => `$${(Math.max(0, cents) / 100).toLocaleString('en-US', { minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
+    // What a cash-out of n Coins pays, after Folio's fee (same rounding as coin_cashout_begin).
+    function coinPayout(n, s) {
+      const gross = Math.floor(n * (Number(s?.coin_cents) || 1));
+      const fee = Math.round(gross * (Number(s?.fee_pct) || 0) / 100);
+      return { gross, fee, net: gross - fee };
+    }
+    function coinAwardBtn(u, t) {
+      if (!u || !t) return '';
+      return `<button type="button" data-coin-award data-u="${escapeHtml(u)}" data-t="${escapeHtml(t)}" aria-haspopup="dialog" class="cred-vote inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-semibold transition-colors">${coinIcon()}<span data-coin-n>Award</span></button>`;
+    }
+    function paintCoinAwards(root = document) {
+      root.querySelectorAll('[data-coin-award]').forEach(b => {
+        const v = credVotes.get(`${b.dataset.u}|${b.dataset.t}`);
+        if (v && v.coins === undefined) { b.classList.add('hidden'); return; } // Coins migration not run yet
+        const own = accountPlan.username && b.dataset.u === accountPlan.username;
+        const coins = Number(v?.coins) || 0;
+        b.querySelector('[data-coin-n]').textContent = coins ? fmtCount(coins) : 'Award';
+        b.classList.toggle('font-mono', coins > 0);
+        b.style.color = coins ? COIN_COLOR : '';
+        b.style.borderColor = coins ? 'rgba(217,119,6,.45)' : '';
+        b.title = coins ? `${fmtCount(coins)} Coins from ${fmtCount(v.awards || 0)} award${v.awards === 1 ? '' : 's'}${own ? '' : '. Click to award Coins.'}` : own ? 'Coins members award you land in your wallet.' : 'Award Coins to the author';
+        if (own) b.dataset.own = '1'; else delete b.dataset.own;
+      });
+    }
+
+    // Your wallet (Profile page and the award popover).
+    const myCoins = { status: 'idle', uid: null, data: null, at: 0, missing: false, busy: '', msg: '', tone: '' };
+    async function refreshCoins(force = false) {
+      const uid = accountPlan.user?.id;
+      if (!uid || !supabaseClient || myCoins.missing) return;
+      if (!force && myCoins.uid === uid && (myCoins.status === 'loading' || Date.now() - myCoins.at < 60e3)) return;
+      Object.assign(myCoins, { uid, status: myCoins.uid === uid && myCoins.data ? 'ready' : 'loading', at: Date.now() });
+      const { data, error } = await supabaseClient.rpc('my_coins');
+      if (accountPlan.user?.id !== uid) return;
+      if (error) { if (/my_coins|function|schema cache/i.test(error.message || '')) myCoins.missing = true; myCoins.status = 'error'; renderProfileCoins(); return; }
+      Object.assign(myCoins, { status: 'ready', data });
+      renderProfileCoins();
+      if (coinPop.el) paintCoinPop();
+    }
+
+    async function callCoins(action, extra = {}, retry = true) {
+      const session = supabaseClient ? (await supabaseClient.auth.getSession()).data.session : null;
+      if (!session) throw new Error('Sign in first.');
+      let res;
+      try {
+        res = await fetch(COINS_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}`, apikey: SUPABASE_KEY }, body: JSON.stringify({ action, ...extra }) });
+      } catch { throw new Error("Couldn't reach Folio. Check your connection and try again."); }
+      const out = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const err = new Error(out.error || (res.status === 404 ? 'Payouts are not set up yet.' : 'Something went wrong. Try again.'));
+        err.code = out.code || '';
+        if (err.code === 'two_step' && retry && await askTwoStep({ reason: 'Cashing out sends money to your bank, so confirm it’s you first.' })) return callCoins(action, extra, false);
+        throw err;
+      }
+      return out;
+    }
+
+    // Award popover: pick a size; stipend Coins are spent first.
+    const coinPop = { el: null, btn: null, busy: false, msg: '' };
+    function closeCoinPop() { coinPop.el?.remove(); Object.assign(coinPop, { el: null, btn: null, busy: false, msg: '' }); }
+    function placeCoinPop() {
+      const { el, btn } = coinPop; if (!el || !btn) return;
+      const r = btn.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight;
+      const left = Math.min(Math.max(8, r.left), window.innerWidth - w - 8);
+      const below = r.bottom + 6 + h < window.innerHeight - 8;
+      el.style.left = `${left}px`; el.style.top = `${below ? r.bottom + 6 : Math.max(8, r.top - h - 6)}px`;
+    }
+    function paintCoinPop() {
+      const { el, btn } = coinPop; if (!el || !btn) return;
+      const d = myCoins.data, s = d?.settings || {};
+      const give = (Number(d?.gift) || 0) + (Number(d?.earned) || 0);
+      const sizes = Array.isArray(s.sizes) && s.sizes.length ? s.sizes : [25, 100, 300];
+      const pro = isPro();
+      let body;
+      if (!d) body = `<p class="fx-muted">${myCoins.status === 'error' ? 'Couldn’t load your Coins. Try again shortly.' : 'Loading your Coins…'}</p>`;
+      else if (s.awards_enabled === false) body = '<p class="fx-muted">Coin awards are paused right now.</p>';
+      else body = `<div class="grid grid-cols-3 gap-1.5">${sizes.map(n => `<button type="button" data-coin-give="${n}" ${n > give || coinPop.busy ? 'disabled' : ''} class="flex flex-col items-center gap-0.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-amber-500 disabled:opacity-40 disabled:hover:border-slate-200 dark:disabled:hover:border-slate-700 transition-colors"><span style="color:${COIN_COLOR}">${coinIcon('w-4 h-4')}</span><span class="font-mono font-bold text-slate-900 dark:text-white">${fmtCount(n)}</span></button>`).join('')}</div>
+          <p class="mt-2 fx-muted">${give ? `You have <span class="font-mono font-semibold text-slate-800 dark:text-slate-100">${fmtCount(give)}</span> Coins to give.` : pro ? 'You’ve given all your Coins this month. More arrive next month.' : `Pro members get ${fmtCount(s.stipend || 0)} Coins a month to award.`}</p>
+          ${!give && !pro ? '<button type="button" data-coin-pro class="mt-1 font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">See Pro</button>' : ''}`;
+      el.innerHTML = `<div class="flex items-center justify-between gap-2"><span class="text-[13px] font-semibold text-slate-900 dark:text-white inline-flex items-center gap-1.5"><span style="color:${COIN_COLOR}">${coinIcon('w-4 h-4')}</span>Award @${escapeHtml(btn.dataset.u)}</span>
+          <button type="button" data-coin-close aria-label="Close" class="p-1 rounded-lg fx-muted hover:text-slate-900 dark:hover:text-white"><svg class="w-3.5 h-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></div>
+        <div class="mt-2">${body}</div>
+        ${coinPop.msg ? `<p class="mt-2 text-rose-600 dark:text-rose-400">${escapeHtml(coinPop.msg)}</p>` : ''}
+        <p class="mt-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-[10px] fx-muted">100 Coins = $1. Members can cash out Coins they receive. Awards don’t add Cred.</p>`;
+      placeCoinPop();
+    }
+    function openCoinPop(b) {
+      if (!accountPlan.user) return window.openAuthModal('signup');
+      if (b.dataset.own) return window.showToast('Coins members award you land in your wallet on your Profile.');
+      if (coinPop.btn === b) return closeCoinPop();
+      closeCoinPop();
+      const el = document.createElement('div');
+      el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Award Coins');
+      el.className = 'fx-card fixed z-[80] w-64 p-3 text-xs shadow-xl';
+      document.body.appendChild(el);
+      Object.assign(coinPop, { el, btn: b });
+      paintCoinPop();
+      refreshCoins(!myCoins.data);
+    }
+    async function giveCoins(n) {
+      const b = coinPop.btn; if (!b || coinPop.busy) return;
+      coinPop.busy = true; coinPop.msg = ''; paintCoinPop();
+      const { data, error } = await supabaseClient.rpc('coin_award', { name: b.dataset.u, target: b.dataset.t, amount: n });
+      coinPop.busy = false;
+      if (error) { coinPop.msg = error.hint || 'Couldn’t send the award. Try again.'; paintCoinPop(); return; }
+      const key = `${b.dataset.u}|${b.dataset.t}`;
+      credVotes.set(key, { ...(credVotes.get(key) || { count: 0, mine: false }), coins: Number(data?.coins) || 0, awards: Number(data?.awards) || 0 });
+      paintCoinAwards();
+      closeCoinPop();
+      window.showToast(`Awarded ${fmtCount(n)} Coins to @${b.dataset.u}.`, 'success');
+      refreshCoins(true);
+    }
+    document.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-coin-award]');
+      if (b) { e.preventDefault(); e.stopPropagation(); openCoinPop(b); return; }
+      if (!coinPop.el) return;
+      if (!coinPop.el.contains(e.target)) { closeCoinPop(); return; }
+      const g = e.target.closest('[data-coin-give]');
+      if (g) giveCoins(Number(g.dataset.coinGive));
+      else if (e.target.closest('[data-coin-close]')) closeCoinPop();
+      else if (e.target.closest('[data-coin-pro]')) { closeCoinPop(); window.switchTab('membership'); }
+    }, true);
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && coinPop.el) closeCoinPop(); });
+    window.addEventListener('resize', () => placeCoinPop());
+    window.addEventListener('scroll', () => placeCoinPop(), { passive: true, capture: true });
+
+    function renderProfileCoins() {
+      const el = document.getElementById('profile-coins-card'); if (!el) return;
+      const signedIn = Boolean(accountPlan.user);
+      el.classList.toggle('hidden', !signedIn || myCoins.missing);
+      if (!signedIn || myCoins.missing) return;
+      refreshCoins(); // at most once a minute
+      const d = myCoins.uid === accountPlan.user.id ? myCoins.data : null;
+      const title = `<h2 class="text-sm font-semibold text-slate-900 dark:text-white inline-flex items-center gap-1.5"><span style="color:${COIN_COLOR}">${coinIcon('w-4 h-4')}</span>Coins</h2>`;
+      if (!d) { el.innerHTML = `${title}<p class="fx-muted mt-2">${myCoins.status === 'error' ? 'Couldn’t load your Coins. It’ll try again shortly.' : 'Loading your Coins…'}</p>`; return; }
+      const s = d.settings || {}, c = d.checks || {}, bar = c.bar || {};
+      const give = (Number(d.gift) || 0) + (Number(d.earned) || 0);
+      const earned = Number(d.earned) || 0, pending = Number(d.pending) || 0;
+      const pay = coinPayout(earned, s);
+      const minPay = coinPayout(Number(s.min_cashout) || 0, s);
+      const conn = d.connect;
+      const stat = (v, label, sub = '') => `<div class="p-3 rounded-xl bg-slate-50 dark:bg-folio-darkSurface min-w-0"><div class="text-lg font-bold font-mono text-slate-900 dark:text-white">${v}</div><div class="text-[11px] fx-muted">${label}</div>${sub ? `<div class="text-[10px] fx-muted mt-0.5">${sub}</div>` : ''}</div>`;
+      const fmtDate = (iso) => iso ? new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '';
+      const check = (ok, text, sub = '') => `<li class="flex items-start gap-2 py-1.5"><span class="mt-px w-4 h-4 rounded-full flex items-center justify-center shrink-0 ${ok ? 'bg-emerald-500 text-white' : 'border border-slate-300 dark:border-slate-600'}">${ok ? '<svg class="w-2.5 h-2.5" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.2 5 8.6l4.5-5"/></svg>' : ''}</span>
+          <span class="min-w-0"><span class="block ${ok ? 'text-slate-800 dark:text-slate-100' : 'text-slate-600 dark:text-slate-300'}">${text}</span>${sub ? `<span class="block text-[11px] fx-muted">${sub}</span>` : ''}</span></li>`;
+      const checks = [
+        s.require_pro !== false ? check(c.pro, 'Pro member', c.pro ? '' : '<button type="button" onclick="window.switchTab(\'membership\')" class="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">See Pro</button>') : '',
+        check(c.age, `Account over ${fmtCount(s.min_age_days || 7)} days old`, c.age ? '' : `From ${escapeHtml(fmtDate(c.age_ok_at))}`),
+        check(c.cred, `30-day Cred of ${fmtCount(bar.min || 0)}+ and in the top ${Math.round((Number(bar.top) || 0) * 100)}%`, `You: ${fmtCount(Number(bar.month) || 0)}${bar.rank && bar.active ? ` · #${fmtCount(bar.rank)} of ${fmtCount(bar.active)}` : ''}. The bar rises as Folio grows.`),
+        check(c.payouts, 'Payouts set up with Stripe', c.payouts ? '' : conn?.details_submitted ? 'Stripe is checking your details.' : 'Stripe checks your identity and bank account. Folio never sees them.'),
+        check(c.amount, `At least ${fmtCount(s.min_cashout || 0)} Coins ready (${coinDollars(minPay.gross)})`, c.amount ? '' : `${fmtCount(Math.max(0, (s.min_cashout || 0) - earned))} to go`)
+      ].join('');
+      const busy = myCoins.busy;
+      const btn = (act, label, primary = false, disabled = false) => `<button type="button" data-coins-act="${act}" ${disabled || busy ? 'disabled' : ''} class="px-3 py-2 rounded-xl font-semibold disabled:opacity-50 ${primary ? 'bg-emerald-600 hover:bg-emerald-500 text-white' : 'border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800'}">${busy === act ? 'Working…' : label}</button>`;
+      const stripeBtn = !conn ? btn('onboard', 'Set up payouts') : !conn.payouts_enabled ? btn('onboard', 'Finish Stripe setup') : btn('dashboard', 'Stripe dashboard');
+      const recent = (Array.isArray(d.recent) ? d.recent : []).slice(0, 10);
+      const line = (r) => {
+        const who = r.who ? ` @${escapeHtml(r.who)}` : '';
+        const label = r.kind === 'award_sent' ? `You awarded${who}` : r.kind === 'award_received' ? `Award from${who || ' a member'}` : escapeHtml(COIN_KINDS[r.kind] || r.kind);
+        const held = r.kind === 'award_received' && new Date(r.available_at) > new Date();
+        return `<li class="flex items-center justify-between gap-3 py-1.5"><span class="min-w-0 truncate">${label}${r.kind === 'adjust' && r.ref ? ` · ${escapeHtml(r.ref)}` : ''}${held ? ` <span class="fx-muted">· ready ${escapeHtml(fmtDate(r.available_at))}</span>` : ''}</span><span class="shrink-0 flex items-center gap-3"><span class="fx-muted">${escapeHtml(timeAgo(r.at))}</span><span class="w-14 text-right font-mono font-semibold ${r.amount < 0 ? 'text-slate-500 dark:text-slate-400' : 'text-emerald-700 dark:text-emerald-400'}">${r.amount > 0 ? '+' : '−'}${fmtCount(Math.abs(r.amount))}</span></span></li>`;
+      };
+      const cashouts = Array.isArray(d.cashouts) ? d.cashouts : [];
+      const ST = { paid: ['Paid', 'text-emerald-700 dark:text-emerald-400'], pending: ['On its way', 'text-amber-700 dark:text-amber-300'], failed: ['Returned', 'text-rose-600 dark:text-rose-400'] };
+      el.innerHTML = `<div class="flex flex-wrap items-start justify-between gap-3">
+          <div class="max-w-xl">${title}
+            <p class="fx-muted mt-0.5">Members award Coins on posts and quarterly reports they find useful. Pro members get ${fmtCount(s.stipend || 0)} Coins a month to give away. Coins you receive from others can be cashed out.</p></div>
+        </div>
+        <div class="mt-3 grid gap-2" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr))">
+          ${stat(fmtCount(give), 'To give', d.gift ? `${fmtCount(d.gift)} from Pro` : '')}
+          ${stat(fmtCount(earned), 'Ready to cash out', earned ? `About ${coinDollars(pay.net)} after the fee` : '')}
+          ${stat(fmtCount(pending), 'On hold', pending && d.next_release ? `Next ready ${escapeHtml(fmtDate(d.next_release))}` : `Held ${fmtCount(s.hold_days || 0)} days`)}
+          ${stat(fmtCount(Number(d.received) || 0), 'Received, all time', `${fmtCount(Number(d.given) || 0)} given`)}
+        </div>
+        <div class="mt-4 grid gap-x-6 gap-y-4" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))">
+          <div class="min-w-0">
+            <h3 class="text-[11px] font-bold uppercase tracking-wider fx-muted">Cash out</h3>
+            ${s.cashout_enabled ? '' : '<p class="mt-2 p-2.5 rounded-xl bg-amber-50 dark:bg-amber-500/10 text-amber-800 dark:text-amber-200">Cash-out opens soon. Coins you receive are kept here until then, and you can set up payouts now.</p>'}
+            <ul class="mt-1">${checks}</ul>
+            <div class="mt-2 flex flex-wrap gap-2">${btn('cashout', earned >= (s.min_cashout || 0) ? `Cash out ${coinDollars(pay.net)}` : 'Cash out', true, !c.ok)}${stripeBtn}</div>
+            ${myCoins.msg ? `<p class="mt-2 ${myCoins.tone === 'error' ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}">${escapeHtml(myCoins.msg)}</p>` : ''}
+            ${cashouts.length ? `<ul class="mt-3 divide-y divide-slate-100 dark:divide-slate-800">${cashouts.map(x => `<li class="flex items-center justify-between gap-3 py-1.5"><span class="min-w-0 truncate">${coinDollars(x.net_cents)} <span class="fx-muted">· ${fmtCount(x.coins)} Coins · ${escapeHtml(timeAgo(x.at))}</span></span><span class="shrink-0 font-semibold ${(ST[x.status] || ['', ''])[1]}" ${x.error ? `title="${escapeHtml(x.error)}"` : ''}>${(ST[x.status] || [x.status])[0]}</span></li>`).join('')}</ul>` : ''}
+          </div>
+          <div class="min-w-0">
+            <h3 class="text-[11px] font-bold uppercase tracking-wider fx-muted">Latest</h3>
+            ${recent.length ? `<ul class="mt-1 divide-y divide-slate-100 dark:divide-slate-800">${recent.map(line).join('')}</ul>` : '<p class="mt-2 fx-muted">No Coins yet. Awards show up here.</p>'}
+          </div>
+        </div>
+        <p class="mt-4 text-[11px] fx-muted">100 Coins = $1. Folio keeps ${Number(s.fee_pct) || 0}% of each cash-out to cover payment costs. Coins you receive are held ${fmtCount(s.hold_days || 0)} days first. Pro Coins can only be given away; unused ones roll over ${s.rollover_months === 1 ? 'one month' : `${s.rollover_months || 0} months`}, then expire. You can give one member up to ${fmtCount(s.pair_cap || 0)} Coins a month. Coins don’t add Cred.</p>`;
+    }
+    async function coinsAction(act) {
+      if (myCoins.busy) return;
+      const d = myCoins.data, s = d?.settings || {};
+      if (act === 'cashout') {
+        const n = Number(d?.earned) || 0, p = coinPayout(n, s);
+        if (!window.confirm(`Cash out ${fmtCount(n)} Coins?\n\nYou get ${coinDollars(p.net)} (Folio keeps ${coinDollars(p.fee)}). Stripe sends it to your bank, usually within a few days.`)) return;
+      }
+      Object.assign(myCoins, { busy: act, msg: '' }); renderProfileCoins();
+      try {
+        const out = await callCoins(act);
+        if (out.url) { location.href = out.url; return; }
+        if (act === 'cashout') {
+          myCoins.msg = out.status === 'paid' ? `${coinDollars(out.net_cents)} is on its way to your bank.` : 'Your cash-out is being confirmed with Stripe. It shows here once it’s done.';
+          myCoins.tone = 'success';
+        }
+      } catch (err) { Object.assign(myCoins, { msg: err.message, tone: 'error' }); }
+      myCoins.busy = '';
+      await refreshCoins(true);
+      renderProfileCoins();
+    }
+    document.addEventListener('click', (e) => { const b = e.target.closest('[data-coins-act]'); if (b) coinsAction(b.dataset.coinsAct); });
+    // Back from Stripe's payout setup: ?payouts=done|retry#/profile
+    async function handlePayoutsReturn(result) {
+      if (result === 'retry') { window.showToast('That Stripe link expired. Open it again from Coins on your Profile.'); return; }
+      try {
+        const st = await callCoins('status');
+        window.showToast(st.payouts_enabled ? 'Payouts are set up. You can cash out Coins you receive.' : 'Thanks. Stripe is still checking your details; this can take a few minutes.', st.payouts_enabled ? 'success' : undefined);
+      } catch (err) { window.showToast(err.message, 'error'); }
+      refreshCoins(true);
     }
 
     function renderProfileBadges() {
@@ -15178,6 +15409,7 @@
 
     function renderProfileIdentity() {
       renderProfileCred();
+      renderProfileCoins();
       renderProfileBadges();
       renderProfileVisibility();
       renderProfileBroker();
@@ -16490,6 +16722,14 @@
     // Back from Stripe: ?checkout=success|cancelled#/membership. The webhook may take a few seconds to mark Pro.
     function handleCheckoutReturn() {
       const params = new URLSearchParams(location.search);
+      // Back from Stripe's payout setup for Coins: ?payouts=done|retry#/profile
+      const payouts = params.get('payouts');
+      if (payouts) {
+        params.delete('payouts');
+        const qs = params.toString();
+        try { history.replaceState(null, '', `${location.pathname}${qs ? `?${qs}` : ''}${location.hash}`); } catch { /* file:// */ }
+        handlePayoutsReturn(payouts);
+      }
       // Back from a $10 username change: ?username=paid|cancelled#/profile
       const nameResult = params.get('username');
       if (nameResult) {
@@ -17460,6 +17700,133 @@
 
     // Studio redraws all its cards often; only touch this one when its content changed, so typing isn't lost.
     let studioCredHtml = '';
+    // Studio: Coins. Money owed, awards, Stripe accounts, cash-outs, and the settings behind them.
+    const studioCoins = { data: null, loading: false, error: '', at: 0, msg: '', tone: '', busy: false };
+    let studioCoinsHtml = '';
+    async function loadStudioCoins(force = false) {
+      if (studioCoins.loading || (!force && studioCoins.data && Date.now() - studioCoins.at < 60e3)) return;
+      studioCoins.loading = true;
+      try {
+        const { data, error } = await supabaseClient.rpc('admin_coin_stats');
+        if (error) throw error;
+        Object.assign(studioCoins, { data, error: '', at: Date.now() });
+      } catch (err) {
+        studioCoins.error = err?.code === 'PGRST202' || /admin_coin_stats|schema cache/i.test(err?.message || '') ? 'Run the latest database setup (all_migrations.sql) to see Coins.' : (err?.message || 'Couldn’t load Coins.');
+      } finally { studioCoins.loading = false; }
+      renderStudioCoins();
+    }
+    function renderStudioCoins() {
+      const el = document.getElementById('studio-coins'); if (!el) return;
+      el.classList.toggle('hidden', !accountPlan.isAdmin);
+      if (!accountPlan.isAdmin) return;
+      const paint = (html) => { if (html !== studioCoinsHtml || el.innerHTML === '') { el.innerHTML = html; studioCoinsHtml = html; } };
+      if (!studioCoins.data && !studioCoins.error) { loadStudioCoins(); paint('<div class="fx-card p-5 text-xs fx-muted">Loading Coins…</div>'); return; }
+      if (el.contains(document.activeElement) && document.activeElement.matches('input, select')) return; // don't wipe a half-filled form
+      if (studioCoins.error) { paint(`<div class="fx-card p-5 text-xs"><h2 class="text-sm font-semibold text-slate-900 dark:text-white">Coins</h2><p class="mt-2 text-rose-600 dark:text-rose-400">${escapeHtml(studioCoins.error)}</p></div>`); return; }
+      const d = studioCoins.data, s = d.settings || {};
+      const cents = (coins) => coinDollars(Math.floor((Number(coins) || 0) * (Number(s.coin_cents) || 1)));
+      const tile = (v, label, sub = '') => `<div class="p-3 rounded-xl bg-slate-50 dark:bg-folio-darkSurface"><div class="text-lg font-bold font-mono text-slate-900 dark:text-white">${v}</div><div class="text-[11px] fx-muted">${label}</div>${sub ? `<div class="text-[10px] fx-muted mt-0.5">${sub}</div>` : ''}</div>`;
+      const field = 'px-2 py-1.5 rounded-lg bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-mono';
+      const num = (k, label, extra = '', value = s[k]) => `<label class="flex items-center justify-between gap-3 py-1"><span class="text-slate-700 dark:text-slate-200">${label}</span><input name="${k}" inputmode="decimal" value="${value ?? ''}" ${extra} class="${field} ${k === 'sizes' ? 'w-32' : 'w-24'} text-right"></label>`;
+      const tog = (k, label, sub) => `<label class="flex items-start justify-between gap-3 py-1.5"><span><span class="block text-slate-800 dark:text-slate-100 font-medium">${label}</span><span class="block text-[11px] fx-muted">${sub}</span></span><input type="checkbox" name="${k}" ${s[k] ? 'checked' : ''} class="mt-1 w-4 h-4 accent-emerald-600"></label>`;
+      const ST = { paid: 'text-emerald-700 dark:text-emerald-400', pending: 'text-amber-700 dark:text-amber-300', failed: 'text-rose-600 dark:text-rose-400' };
+      const html = `<div class="fx-card p-5 space-y-5 text-xs">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div><h2 class="text-sm font-semibold text-slate-900 dark:text-white inline-flex items-center gap-1.5"><span style="color:${COIN_COLOR}">${coinIcon('w-4 h-4')}</span>Coins</h2>
+            <p class="fx-muted mt-0.5 max-w-2xl">Awards members give each other, and what Folio owes. Only received Coins can be cashed out; Pro Coins can only be given away. Cash-outs are Stripe transfers from Folio’s balance to members’ Stripe accounts.</p></div>
+          <div class="flex items-center gap-2"><span class="px-2 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${s.cashout_enabled ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}">Cash-out ${s.cashout_enabled ? 'on' : 'off'}</span><button type="button" data-scoins-refresh class="fx-chip">${studioCoins.loading ? 'Loading…' : 'Refresh'}</button></div>
+        </div>
+        <div class="grid gap-2" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
+          ${tile(fmtCount(d.earned), 'Ready to cash out', `${cents(d.earned)} before fees`)}
+          ${tile(fmtCount(d.pending), 'On hold', `${cents(d.pending)} · ${fmtCount(s.hold_days)} day hold`)}
+          ${tile(fmtCount(d.gift), 'Pro Coins unspent', `${fmtCount(d.stipends_month)} handed out this month`)}
+          ${tile(fmtCount(d.awards_30d), 'Awards, 30 days', `${fmtCount(d.coins_30d)} Coins from ${fmtCount(d.givers_30d)} members`)}
+          ${tile(coinDollars(Number(d.paid_cents) || 0), 'Paid out', `${coinDollars(Number(d.fees_cents) || 0)} kept in fees`)}
+          ${tile(`${fmtCount(d.connect?.payouts || 0)}<span class="text-sm fx-muted"> / ${fmtCount(d.connect?.accounts || 0)}</span>`, 'Stripe accounts ready', `${fmtCount(d.ready)} members could cash out now`)}
+        </div>
+        <div class="grid gap-x-6 gap-y-4" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))">
+          <form id="studio-coins-form" class="min-w-0" novalidate>
+            <h3 class="text-[11px] font-bold uppercase tracking-wider fx-muted">Settings</h3>
+            <div class="mt-1 divide-y divide-slate-100 dark:divide-slate-800">
+              ${tog('awards_enabled', 'Awards on', 'Members can award Coins on posts and reports.')}
+              ${tog('cashout_enabled', 'Cash-out on', 'Members who pass every check can send received Coins to their bank.')}
+              ${tog('require_pro', 'Cash-out needs Pro', 'Only Pro members can cash out.')}
+            </div>
+            <div class="mt-2 grid gap-x-6" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))">
+              <div>
+                ${num('stipend', 'Pro Coins a month')}
+                ${num('rollover_months', 'Rollover, months')}
+                ${num('sizes', 'Award sizes', 'inputmode="text"', (s.sizes || []).join(', '))}
+                ${num('pair_cap', 'Per member a month')}
+                ${num('daily_awards', 'Awards a day')}
+              </div>
+              <div>
+                ${num('hold_days', 'Hold, days')}
+                ${num('min_cashout', 'Min cash-out, Coins')}
+                ${num('fee_pct', 'Folio fee, %')}
+                ${num('min_age_days', 'Account age, days')}
+                ${num('cred_min', 'Cred bar', 'placeholder="auto"')}
+                ${num('cred_top', 'Top share, %', 'placeholder="auto"', s.cred_top == null ? '' : Math.round(s.cred_top * 1000) / 10)}
+              </div>
+            </div>
+            <p class="mt-1 text-[10px] fx-muted">Leave the Cred bar blank to let it grow with Folio (40+ and top 10% under 5,000 members, then 100+ and 5%, then 250+ and 2%). 100 Coins = $1.</p>
+            <div class="mt-2 flex items-center gap-3"><button type="submit" ${studioCoins.busy ? 'disabled' : ''} class="px-3 py-2 rounded-xl font-semibold bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50">Save settings</button>
+              ${studioCoins.msg ? `<span class="${studioCoins.tone === 'error' ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}">${escapeHtml(studioCoins.msg)}</span>` : ''}</div>
+          </form>
+          <div class="space-y-4 min-w-0">
+            <div><h3 class="text-[11px] font-bold uppercase tracking-wider fx-muted">Most awarded, 30 days</h3>
+              ${(d.top || []).length ? `<ul class="mt-1 divide-y divide-slate-100 dark:divide-slate-800">${d.top.map(r => `<li class="flex items-center justify-between gap-3 py-1.5"><button type="button" data-follow-open="${escapeHtml(r.username)}" class="min-w-0 truncate text-left font-semibold text-slate-800 dark:text-slate-100 hover:underline">${escapeHtml(r.display_name || `@${r.username}`)}</button><span class="shrink-0 font-mono"><span class="fx-muted">${fmtCount(r.awards)} awards</span> <span class="font-semibold" style="color:${COIN_COLOR}">${fmtCount(r.received)}</span></span></li>`).join('')}</ul>` : '<p class="mt-2 fx-muted">No awards yet.</p>'}</div>
+            <div><h3 class="text-[11px] font-bold uppercase tracking-wider fx-muted">Cash-outs</h3>
+              ${(d.cashouts || []).length ? `<ul class="mt-1 divide-y divide-slate-100 dark:divide-slate-800">${d.cashouts.map(c => `<li class="flex items-center justify-between gap-3 py-1.5"><span class="min-w-0 truncate"><span class="font-mono">@${escapeHtml(c.username || '?')}</span> · ${coinDollars(c.net_cents)} <span class="fx-muted">(${coinDollars(c.fee_cents)} fee) · ${escapeHtml(timeAgo(c.at))}</span></span><span class="shrink-0 font-semibold ${ST[c.status] || ''}" title="${escapeHtml(c.error || c.transfer || '')}">${escapeHtml(c.status)}</span></li>`).join('')}</ul>` : '<p class="mt-2 fx-muted">None yet.</p>'}</div>
+            <form id="studio-coins-adjust" class="space-y-2" novalidate>
+              <h3 class="text-[11px] font-bold uppercase tracking-wider fx-muted">Give or take Coins</h3>
+              <div class="flex gap-2"><input name="name" placeholder="@username" autocomplete="off" spellcheck="false" class="${field} flex-1 min-w-0"><input name="amount" inputmode="numeric" placeholder="100" class="${field} w-20 text-right">
+                <select name="bucket" class="${field} w-28"><option value="gift">Pro Coins</option><option value="earned">Cashable</option></select></div>
+              <div class="flex gap-2"><input name="reason" maxlength="200" placeholder="Reason, e.g. Launch bonus" class="${field} flex-1 min-w-0 font-sans"><button type="submit" ${studioCoins.busy ? 'disabled' : ''} class="px-3 py-2 rounded-xl font-semibold bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50">Save</button></div>
+            </form>
+          </div>
+        </div>
+      </div>`;
+      paint(html);
+    }
+    document.addEventListener('click', (e) => { if (e.target.closest('[data-scoins-refresh]')) loadStudioCoins(true); });
+    document.addEventListener('submit', async (e) => {
+      const f = e.target;
+      if (f.id !== 'studio-coins-form' && f.id !== 'studio-coins-adjust') return;
+      e.preventDefault();
+      const say = (msg, tone = 'error') => { Object.assign(studioCoins, { msg, tone }); document.activeElement?.blur(); renderStudioCoins(); };
+      const v = (k) => (f.elements[k]?.value ?? '').trim();
+      if (f.id === 'studio-coins-adjust') {
+        const name = v('name').replace(/^@/, ''), amount = Math.trunc(Number(v('amount'))), reason = v('reason');
+        if (!name || !amount || reason.length < 3) return say('Give a username, an amount and a reason.');
+        studioCoins.busy = true; renderStudioCoins();
+        const { error } = await supabaseClient.rpc('admin_adjust_coins', { name, amount, reason, p_bucket: v('bucket') });
+        studioCoins.busy = false;
+        if (error) return say(error.hint || error.message);
+        f.reset(); say(`${amount > 0 ? 'Gave' : 'Took'} ${fmtCount(Math.abs(amount))} Coins ${amount > 0 ? 'to' : 'from'} @${name}.`, 'success');
+        return loadStudioCoins(true);
+      }
+      const intOf = (k) => { const n = Number(v(k)); return Number.isFinite(n) && v(k) !== '' ? Math.trunc(n) : undefined; };
+      const sizes = v('sizes').split(/[\s,]+/).map(Number).filter(n => Number.isInteger(n) && n > 0);
+      const patch = {
+        awards_enabled: f.elements.awards_enabled.checked, cashout_enabled: f.elements.cashout_enabled.checked, require_pro: f.elements.require_pro.checked,
+        stipend: intOf('stipend'), rollover_months: intOf('rollover_months'), pair_cap: intOf('pair_cap'), daily_awards: intOf('daily_awards'),
+        hold_days: intOf('hold_days'), min_cashout: intOf('min_cashout'), min_age_days: intOf('min_age_days'),
+        fee_pct: v('fee_pct') === '' ? undefined : Number(v('fee_pct')),
+        cred_min: v('cred_min') === '' ? null : intOf('cred_min'),
+        cred_top: v('cred_top') === '' ? null : Number(v('cred_top')) / 100,
+        ...(sizes.length ? { sizes } : {})
+      };
+      if (patch.cashout_enabled && !studioCoins.data?.settings?.cashout_enabled
+        && !window.confirm('Turn on cash-out?\n\nMembers who pass every check will be able to send received Coins to their bank as Stripe transfers from Folio’s balance. Keep enough in that balance to cover them.')) return;
+      studioCoins.busy = true; renderStudioCoins();
+      const { error } = await supabaseClient.rpc('admin_coin_settings', { patch });
+      studioCoins.busy = false;
+      if (error) return say(/check constraint|violates/i.test(error.message || '') ? 'One of the numbers is out of range.' : (error.hint || error.message));
+      say('Saved.', 'success');
+      loadStudioCoins(true);
+    });
+
     function paintStudioCred(el, html) { if (html !== studioCredHtml || el.innerHTML === '') { el.innerHTML = html; studioCredHtml = html; } }
     function renderStudioCred() {
       const el = document.getElementById('studio-cred'); if (!el) return;
@@ -17574,6 +17941,7 @@
       renderStudioRecent();
       renderStudioPromos();
       renderStudioCred();
+      renderStudioCoins();
       controls.classList.toggle('hidden', !allowed);
       controls.classList.toggle('flex', allowed);
       if (!allowed) {
