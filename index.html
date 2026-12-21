@@ -3451,6 +3451,7 @@
       <div id="studio-geo" class="hidden"></div>
       <div id="studio-recent" class="hidden"></div>
       <div id="studio-promos" class="hidden"></div>
+      <div id="studio-cred" class="hidden"></div>
 
       <div id="studio-mail" class="hidden space-y-4 pt-2">
         <div class="flex flex-wrap items-end justify-between gap-3">
@@ -17280,6 +17281,127 @@
       renderStudioPromos();
     }
 
+    // Studio: Cred across members, a Coins model built on it, and manual adjustments.
+    const studioCred = { data: null, loading: false, error: '', at: 0, msg: '', tone: '', busy: false, stipend: 300 };
+    async function loadStudioCred(force = false) {
+      if (studioCred.loading || (!force && studioCred.data && Date.now() - studioCred.at < 60e3)) return;
+      studioCred.loading = true;
+      try {
+        const { data, error } = await supabaseClient.rpc('admin_cred_stats');
+        if (error) throw error;
+        Object.assign(studioCred, { data, error: '', at: Date.now() });
+      } catch (err) {
+        studioCred.error = err?.code === 'PGRST202' || /admin_cred_stats|schema cache/i.test(err?.message || '') ? 'Run the latest database setup (all_migrations.sql) to see Cred stats.' : (err?.message || 'Couldn’t load Cred stats.');
+      } finally { studioCred.loading = false; }
+      renderStudioCred();
+    }
+    // The cash-out bar from the Coins plan: a minimum and a top share, both growing with the number of members.
+    function coinsBar(members) {
+      return members < 5000 ? { min: 40, top: 0.10 } : members < 50000 ? { min: 100, top: 0.05 } : { min: 250, top: 0.02 };
+    }
+    // Studio redraws all its cards often; only touch this one when its content changed, so typing isn't lost.
+    let studioCredHtml = '';
+    function paintStudioCred(el, html) { if (html !== studioCredHtml || el.innerHTML === '') { el.innerHTML = html; studioCredHtml = html; } }
+    function renderStudioCred() {
+      const el = document.getElementById('studio-cred'); if (!el) return;
+      el.classList.toggle('hidden', !accountPlan.isAdmin);
+      if (!accountPlan.isAdmin) return;
+      if (!studioCred.data && !studioCred.error) { loadStudioCred(); paintStudioCred(el, '<div class="fx-card p-5 text-xs fx-muted">Loading Cred…</div>'); return; }
+      if (el.contains(document.activeElement) && document.activeElement.matches('input')) return; // don't wipe a half-filled form
+      if (studioCred.error) { paintStudioCred(el, `<div class="fx-card p-5 text-xs"><h2 class="text-sm font-semibold text-slate-900 dark:text-white">Cred</h2><p class="mt-2 text-rose-600 dark:text-rose-400">${escapeHtml(studioCred.error)}</p></div>`); return; }
+      const d = studioCred.data, m = d.marks || {}, months = Array.isArray(d.months) ? d.months : [];
+      const tile = (v, label, sub = '') => `<div class="p-3 rounded-xl bg-slate-50 dark:bg-folio-darkSurface"><div class="text-lg font-bold font-mono text-slate-900 dark:text-white">${v}</div><div class="text-[11px] fx-muted">${label}</div>${sub ? `<div class="text-[10px] fx-muted mt-0.5">${sub}</div>` : ''}</div>`;
+      const mark = (k, label) => `<div class="text-center"><div class="font-mono font-semibold text-slate-900 dark:text-white">${m[k] == null ? '—' : fmtCount(m[k])}</div><div class="text-[10px] fx-muted">${label}</div></div>`;
+      // Coins model
+      const bar = coinsBar(Number(d.members) || 0);
+      const slots = Math.max(1, Math.ceil(months.length * bar.top));
+      const rankCut = months.length ? months[Math.min(months.length, slots) - 1] : null;
+      const needs = Math.max(bar.min, rankCut ?? bar.min);
+      const qualify = months.filter((v, i) => v >= bar.min && i < slots).length;
+      const owe = (Number(d.pro) || 0) * studioCred.stipend / 100;
+      const T = (k) => `${credTierChip(k)} <span class="font-mono font-semibold text-slate-900 dark:text-white ml-1">${fmtCount(d.tiers?.[k] || 0)}</span>`;
+      const field = 'px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white';
+      const html = `<div class="fx-card p-5 space-y-5 text-xs">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div><h2 class="text-sm font-semibold text-slate-900 dark:text-white inline-flex items-center gap-1.5">${credIcon('w-4 h-4 text-amber-500')}Cred</h2>
+            <p class="fx-muted mt-0.5 max-w-2xl">How reputation is spread across members over the past 30 days. Use it to set tier and cash-out bars from real numbers.</p></div>
+          <button type="button" data-scred-refresh class="fx-chip">${studioCred.loading ? 'Loading…' : 'Refresh'}</button>
+        </div>
+        <div class="grid gap-2" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
+          ${tile(fmtCount(d.earning), 'Earned Cred this month', `of ${fmtCount(d.members)} members with a username`)}
+          ${tile(fmtCount(d.with_cred), 'Have any Cred')}
+          ${tile(fmtCount(d.upvotes_30d), 'Upvotes, 30 days')}
+          ${tile(fmtCount(d.voters_30d), 'Upvoted something', '30 days')}
+          ${tile(fmtCount(d.can_vote), 'Allowed to upvote', 'username, week-old, a trade')}
+          ${tile(fmtCount(d.pro), 'Pro members')}
+        </div>
+        <div class="grid gap-4" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))">
+          <div class="p-4 rounded-xl border border-slate-200 dark:border-slate-700">
+            <h3 class="font-semibold text-slate-900 dark:text-white">30-day Cred at each mark</h3>
+            <p class="fx-muted mt-0.5">Among the ${fmtCount(d.earning)} members who earned any this month. “Top 15%” is what a member needs to be ahead of 85% of them.</p>
+            <div class="mt-3 grid gap-2" style="grid-template-columns:repeat(auto-fit,minmax(64px,1fr))">${mark('p50', 'Middle')}${mark('p85', 'Top 15%')}${mark('p90', 'Top 10%')}${mark('p95', 'Top 5%')}${mark('p98', 'Top 2%')}${mark('max', 'Highest')}</div>
+            <div class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2"><span class="fx-muted">Tiers now:</span>${T('contributor')}${T('trusted')}${T('top_voice')}</div>
+          </div>
+          <div class="p-4 rounded-xl border border-amber-500/30 bg-amber-500/5">
+            <h3 class="font-semibold text-slate-900 dark:text-white">Coins preview <span class="fx-muted font-normal">· not live</span></h3>
+            <p class="fx-muted mt-0.5">The plan: Pro members get a monthly stipend to award; only Coins received from others can be cashed out, by members whose 30-day Cred clears the bar and whose account is over a week old.</p>
+            <dl class="mt-3 grid grid-cols-2 gap-x-4 gap-y-2">
+              <dt class="fx-muted">Cash-out bar at ${fmtCount(d.members)} members</dt><dd class="text-right font-mono font-semibold text-slate-900 dark:text-white">${fmtCount(bar.min)}+ and top ${Math.round(bar.top * 100)}%</dd>
+              <dt class="fx-muted">Cred that clears it today</dt><dd class="text-right font-mono font-semibold text-slate-900 dark:text-white">${fmtCount(needs)}</dd>
+              <dt class="fx-muted">Members who’d qualify today</dt><dd class="text-right font-mono font-semibold text-slate-900 dark:text-white">${fmtCount(qualify)}</dd>
+              <dt class="fx-muted">Stipend per Pro member</dt><dd class="text-right"><input type="number" min="0" max="5000" step="25" value="${studioCred.stipend}" data-scred-stipend class="w-20 px-2 py-1 rounded-lg text-right font-mono bg-white dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700"> Coins</dd>
+              <dt class="fx-muted">Most Folio could owe a month</dt><dd class="text-right font-mono font-semibold text-slate-900 dark:text-white">${escapeHtml(fmtUSD(owe))}</dd>
+              <dt class="fx-muted">As a share of Pro revenue</dt><dd class="text-right font-mono font-semibold ${studioCred.stipend / 100 / Number(String(PRO_PRICE.month.price).replace(/[^0-9.]/g, '') || 20) > 0.15 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-white'}">${(studioCred.stipend / 100 / (Number(String(PRO_PRICE.month.price).replace(/[^0-9.]/g, '')) || 20) * 100).toFixed(0)}%</dd>
+            </dl>
+            <p class="mt-2 text-[11px] fx-muted">100 Coins = $1. Assumes every Pro member gives away the whole stipend; the real figure will be lower.</p>
+          </div>
+        </div>
+        <div class="grid gap-x-6 gap-y-4" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))">
+          <div class="min-w-0">
+            <h3 class="font-semibold text-slate-900 dark:text-white">Top this month</h3>
+            ${(d.top || []).length ? `<div class="overflow-x-auto mt-2"><table class="w-full min-w-[420px]"><thead><tr class="text-left fx-muted text-[11px]"><th scope="col" class="pb-2 font-medium">Member</th><th scope="col" class="pb-2 font-medium">Tier</th><th scope="col" class="pb-2 font-medium text-right">30 days</th><th scope="col" class="pb-2 font-medium text-right">Lifetime</th></tr></thead><tbody>
+              ${d.top.map(r => `<tr class="border-t border-slate-100 dark:border-slate-800/80"><td class="py-2 pr-2"><button type="button" data-follow-open="${escapeHtml(r.username)}" class="font-semibold text-slate-800 dark:text-slate-100 hover:underline">${escapeHtml(r.display_name || `@${r.username}`)}</button>${r.pro ? ' <span class="text-[9px] font-bold uppercase text-emerald-700 dark:text-emerald-300">Pro</span>' : ''}</td><td class="py-2 pr-2">${credTierChip(r.tier) || '<span class="fx-muted">—</span>'}</td><td class="py-2 pr-2 text-right font-mono">${fmtCount(r.month)}</td><td class="py-2 text-right font-mono">${fmtCount(r.cred)}</td></tr>`).join('')}</tbody></table></div>`
+              : '<p class="fx-muted mt-2">Nobody has Cred yet. It starts with upvotes, follows and on-time reports.</p>'}
+          </div>
+          <div class="space-y-3 min-w-0">
+            <h3 class="font-semibold text-slate-900 dark:text-white">Adjust a member’s Cred</h3>
+            <p class="fx-muted">For content you removed (−20 is the guide) or a correction. The reason is kept and the member sees it.</p>
+            <form id="studio-cred-form" class="space-y-2" novalidate>
+              <div class="flex gap-2"><input name="name" placeholder="@username" autocomplete="off" spellcheck="false" class="${field} flex-1 min-w-0 font-mono"><input name="amount" type="number" min="-1000" max="1000" step="1" placeholder="−20" class="${field} w-24 font-mono"></div>
+              <div class="flex gap-2"><input name="reason" maxlength="200" placeholder="Reason, e.g. Removed misleading post" class="${field} flex-1 min-w-0"><button type="submit" class="px-3 py-2 rounded-xl font-semibold bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50" ${studioCred.busy ? 'disabled' : ''}>Save</button></div>
+            </form>
+            ${studioCred.msg ? `<p class="${studioCred.tone === 'error' ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}" role="status">${escapeHtml(studioCred.msg)}</p>` : ''}
+            ${(d.adjustments || []).length ? `<ul class="divide-y divide-slate-100 dark:divide-slate-800">${d.adjustments.map(a => `<li class="py-1.5 flex items-center justify-between gap-3"><span class="min-w-0 truncate"><span class="font-mono">@${escapeHtml(a.username)}</span> · ${escapeHtml(a.reason)}</span><span class="shrink-0 font-mono font-semibold ${a.amount < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}">${a.amount > 0 ? '+' : '−'}${Math.abs(a.amount)}</span></li>`).join('')}</ul>` : ''}
+          </div>
+        </div>
+      </div>`;
+      paintStudioCred(el, html);
+    }
+    document.addEventListener('click', (e) => { if (e.target.closest('[data-scred-refresh]')) loadStudioCred(true); });
+    document.addEventListener('change', (e) => {
+      const i = e.target.closest('[data-scred-stipend]'); if (!i) return;
+      studioCred.stipend = Math.min(5000, Math.max(0, Math.round(Number(i.value) || 0)));
+      i.blur(); renderStudioCred();
+    });
+    document.addEventListener('submit', async (e) => {
+      if (e.target.id !== 'studio-cred-form') return;
+      e.preventDefault();
+      const f = new FormData(e.target);
+      const name = String(f.get('name') || '').trim().replace(/^@/, '').toLowerCase();
+      const amount = Math.round(Number(f.get('amount')));
+      const reason = String(f.get('reason') || '').trim();
+      const say = (msg, tone = 'error') => { Object.assign(studioCred, { msg, tone }); document.activeElement?.blur(); renderStudioCred(); };
+      if (!name) return say('Enter a username.');
+      if (!Number.isFinite(amount) || amount === 0 || Math.abs(amount) > 1000) return say('Enter an amount between −1000 and 1000, not 0.');
+      if (reason.length < 3) return say('Add a short reason. The member sees it.');
+      studioCred.busy = true; say('');
+      const { error } = await supabaseClient.rpc('admin_adjust_cred', { name, amount, reason });
+      studioCred.busy = false;
+      if (error) return say(error.hint || error.message || 'Couldn’t save that.');
+      say(`Saved: ${amount > 0 ? '+' : '−'}${Math.abs(amount)} Cred for @${name}.`, 'ok');
+      loadStudioCred(true);
+    });
+
     function renderStudio() {
       const body = document.getElementById('studio-body');
       const controls = document.getElementById('studio-controls');
@@ -17291,6 +17413,7 @@
       renderStudioGeo();
       renderStudioRecent();
       renderStudioPromos();
+      renderStudioCred();
       controls.classList.toggle('hidden', !allowed);
       controls.classList.toggle('flex', allowed);
       if (!allowed) {
