@@ -734,3 +734,61 @@ test('Avatar catalogue, engine and database agree', async () => {
   assert.ok(sql.includes(itemsSql()), 'run npm run build:avatars after changing the catalogue');
   for (const s of cat.SLOTS) assert.ok(existsSync(new URL(`../avatar/items/${s.id}.webp`, import.meta.url)), `${s.id} pictures exist`);
 });
+
+test('Published figures: the server works them out like the page does, and spots impossible ones', async () => {
+  const R = await import('../supabase/functions/_shared/record.mjs');
+  const html = readFileSync(path.join(ROOT_DIR, 'index.html'), 'utf8');
+  const cut = (a, b) => { const i = html.indexOf(a), j = html.indexOf(b, i); assert.ok(i > 0 && j > i, `Expected ${a}`); return html.slice(i, j); };
+  const page = new Function('TODAY_STR', `${cut('const isRealSeries = (ser) =>', 'function sharesHeldOn(')}
+    const SHOW_DAYS = { '1M': 30, '3M': 91, '1Y': 365 };
+    ${cut('function showcaseRange(series, key)', '// Builds the snapshot of the open portfolio')}
+    ${cut('function computeRiskMetrics(series, rfPct)', 'function renderRiskScorecard(')}
+    return { buildRealPerformance, showcaseRange, showcaseCagr, computeRiskMetrics };`);
+  // Four years of made-up daily prices; AAA pays a dividend and splits 2 for 1.
+  const days = [];
+  for (let t = Date.UTC(2022, 11, 1); t <= Date.UTC(2026, 11, 18); t += 864e5) { const d = new Date(t); if (d.getUTCDay() % 6) days.push(d.toISOString().slice(0, 10)); }
+  const asOf = days.at(-1);
+  const make = (seed, drift) => { let c = 50 + seed, x = seed * 7919; return days.map((date, i) => { x = (x * 1103515245 + 12345) % 2147483648; c *= 1 + drift + (x / 2147483648 - 0.5) * 0.03; return { date, close: c, adjClose: c * (0.96 + 0.04 * i / days.length), low: c * 0.99, high: c * 1.01 }; }); };
+  const series = { SPY: { bars: make(3, 0.0004) }, BND: { bars: make(5, 0.0001) }, AAA: { bars: make(7, 0.0009), splits: [{ date: '2024-06-10', ratio: 2 }] }, BBB: { bars: make(11, -0.0003) } };
+  const at = (s, d) => series[s].bars.find(b => b.date >= d);
+  const tx = [['AAA', '2023-02-01', 'Buy', 20], ['BBB', '2023-08-01', 'Buy', 30], ['AAA', '2025-03-03', 'Sell', 5], ['BBB', '2026-05-04', 'Buy', 10]]
+    .map(([ticker, date, action, shares]) => ({ ticker, date: at(ticker, date).date, action, shares, price: at(ticker, date).close }));
+
+  // Same trades, same prices, same answer as the page, for every range and the yearly rate.
+  const eng = page(asOf), pts = eng.buildRealPerformance(tx, new Set(['AAA', 'BBB']), series, [['SPY', 1]]).pts;
+  const mine = pts.map(d => [d.date.toISOString().slice(0, 10), d.portIdx, d.spIdx]);
+  const facts = { transactions: tx, hidden: ['BBB'], broker: false, log: [] };
+  const daily = R.dailyIndex(R.cleanTrades(tx, asOf), series, 'S&P 500 (SPY)', asOf), ret = R.returnsOf(daily);
+  for (const k of ['1M', '3M', 'YTD', '1Y', 'ALL']) { const s = eng.showcaseRange(mine, k).at(-1); assert.ok(Math.abs(ret[k].p - s.p) < 0.006 && Math.abs(ret[k].b - s.b) < 0.006, `${k} differs`); }
+  assert.ok(Math.abs(ret['3Y'].p - eng.showcaseCagr(mine).p) < 0.006);
+  const m = eng.computeRiskMetrics(pts.filter(p => p.date.getTime() >= pts.at(-1).date.getTime() - 365 * 864e5), 4);
+  assert.equal(R.traitsOf(daily).risk.v, `Sharpe ${m.port.sharpe.toFixed(2)}`);
+
+  // Forged figures are replaced, a hidden stock stays hidden, and holdings nobody owns are dropped.
+  const forged = { pid: 'p', asOf, bench: 'S&P 500 (SPY)', returns: { '1Y': { p: 900, b: 1 } }, total: 900, positions: 40, holdings: [{ t: 'ZZZ', w: 90, r: 500 }, { t: 'AAA', w: 10, r: 9999 }], traits: { ret: { l: 5 }, div: { l: 2 } }, radar: { ret: 5, div: 2 } };
+  const c = R.check(forged, facts, series, asOf);
+  assert.deepEqual(c.returns, ret); assert.equal(c.total, ret.ALL.p); assert.equal(c.positions, 2);
+  assert.deepEqual(c.holdings.map(h => h.t), ['AAA']); assert.equal(c.holdings[0].r, undefined, 'An impossible return on cost is dropped');
+  assert.equal(c.radar.div, 2); assert.equal(c.radar.ret, R.traitsOf(daily).ret.l);
+  assert.equal(c.checked.src, 'typed'); assert.equal(c.checked.odd, undefined);
+  // An honest pre-split price is fine; buying at a tenth of the market price is flagged.
+  const pre = { ...tx[0], price: tx[0].price * 2 }, cheap = { ...tx[1], price: tx[1].price / 10 };
+  assert.equal(R.positionsOf(R.cleanTrades([pre], asOf), series, asOf).odd, 0);
+  assert.equal(R.positionsOf(R.cleanTrades([cheap], asOf), series, asOf).odd, 1);
+  // With returns kept private, nothing about performance leaks through the check.
+  assert.equal(R.check({ asOf, holdings: [] }, { ...facts, log: [['2026-01-05', { AAA: 1 }]] }, series, asOf).checked.live, undefined);
+
+  // The daily record ignores typed dates: a big winner added today, dated years ago, changes nothing before today.
+  const steady = [['2026-06-01', { BBB: 10 }]], cheat = [['2026-06-01', { BBB: 10 }], [asOf, { BBB: 10, AAA: 1e6 }]];
+  assert.deepEqual(R.liveRecord(steady, series, '', asOf), R.liveRecord(cheat, series, '', asOf));
+  const only = R.liveRecord(steady, series, '', asOf), b0 = at('BBB', '2026-06-01'), b1 = series.BBB.bars.at(-1);
+  assert.ok(Math.abs(only.p - (b1.adjClose / b0.adjClose - 1) * 100) < 0.01); assert.equal(only.since, '2026-06-01');
+  // A split while held isn't a loss.
+  const whole = R.liveRecord([['2024-06-03', { AAA: 10, BBB: 10 }]], series, '', '2024-06-28'), after = R.liveRecord([['2024-06-03', { AAA: 10, BBB: 10 }], ['2024-06-10', { AAA: 20, BBB: 10 }]], series, '', '2024-06-28');
+  assert.deepEqual(whole, after);
+
+  // A card keeps only the range it shows and never more than four holdings.
+  const card = R.cardOf(c, '3M', { username: 'ana' });
+  assert.deepEqual(Object.keys(card.snap.returns), ['3M']); assert.equal(card.who, '@ana'); assert.equal(card.snap.pid, undefined);
+  assert.ok(card.snap.series.length < c.series.length);
+});
