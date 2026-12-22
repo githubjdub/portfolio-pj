@@ -82,7 +82,7 @@ function recentTrades(win = 'start') {
       chg: before > 1e-9 ? Math.round((sell ? -sh : sh) / before * 100) : (sell ? 0 : 100),
       rng: tradeRange(sh * (Number(t.price) || 0)) });
   }
-  return out.reverse().slice(0, 300);
+  return out.reverse().slice(0, 1000);
 }
 
 // Quarterly sharing works like a hedge fund's 13F: the portfolio as of the newest quarter end that is
@@ -329,11 +329,11 @@ function showcaseTradesOnly(r, set) {
 }
 // After publishing: if that made a post, say so and refresh the pages that show it.
 async function notePosted(before) {
-  const { data } = await supabaseClient.rpc('member_activity', { name: accountPlan.username, lim: 1 }).then(r => r, () => ({}));
-  const p = data?.posts?.[0];
-  if (!p || new Date(p.created_at).getTime() < before) return postsChanged();
-  const items = (p.items || []).filter(i => i.k === 'buy' || i.k === 'sell'), one = items[0];
-  if (items.length && accountPlan.isPublic) window.showToast(`Posted to your profile: ${items.length === 1 ? `${itemSold(one) ? 'sold' : 'bought'} ${one.t}` : `${items.length} trades`}.`, 'success', postState.missing ? undefined : { label: 'See it', run: () => window.openPost(p.id) });
+  const { data } = await supabaseClient.rpc('member_activity', { name: accountPlan.username, lim: 20 }).then(r => r, () => ({}));
+  const fresh = (data?.posts || []).filter(x => !x.quiet && new Date(x.created_at).getTime() >= before), p = fresh[0];
+  if (!p) return postsChanged();
+  const items = fresh.flatMap(x => x.items || []).filter(i => i.k === 'buy' || i.k === 'sell'), one = items[0];
+  if (items.length && accountPlan.isPublic) window.showToast(`Posted to your profile: ${items.length === 1 ? `${itemSold(one) ? 'sold' : 'bought'} ${one.t}` : `${items.length} trades`}.`, 'success', postState.missing ? undefined : { label: 'See it', run: () => items.length > 1 && fresh.length > 1 ? window.openMember(accountPlan.username, { tab: 'changes' }) : window.openPost(p.id) });
   postsChanged();
 }
 

@@ -309,7 +309,7 @@ const RAW = {
     rocketpad: [['launch_pad', 'Launch pad', '$700', {}]]
   }
 };
-export const BADGE_NAMES = { founding: 'Founding Member', skin: 'Skin in the Game', full_house: 'Full House', capitol: 'Capitol Watcher', whale: 'Whale Tracker', insider: 'Insider Sleuth', filing_nerd: 'Filing Nerd', diamond: 'Diamond Hands', diversifier: 'Diversifier', copycat: 'Mr Parrot', dividends: 'Dividend Collector', clean_books: 'Clean Books', trendsetter: 'Trendsetter', bug_hunter: 'Bug Hunter' };
+export const BADGE_NAMES = { founding: 'Early Member', skin: 'Skin in the Game', full_house: 'Full House', capitol: 'Capitol Watcher', whale: 'Whale Tracker', insider: 'Insider Sleuth', filing_nerd: 'Filing Nerd', diamond: 'Diamond Hands', diversifier: 'Diversifier', copycat: 'Mr Parrot', dividends: 'Dividend Collector', clean_books: 'Clean Books', trendsetter: 'Trendsetter', bug_hunter: 'Bug Hunter' };
 // Seasons repeat every year, in New York time. Both days are included; a season may run past New Year.
 export const SEASONS = { winter: { name: 'Winter', from: [12, 1], to: [2, 28] } };
 export function seasonOpen(id, now = new Date()) {

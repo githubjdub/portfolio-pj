@@ -318,6 +318,7 @@ function renderStudioCoins() {
       ${tile(fmtCount(d.earned), 'Ready to cash out', `${cents(d.earned)} before fees`)}
       ${tile(fmtCount(d.pending), 'On hold', `${cents(d.pending)} · ${fmtCount(s.hold_days)} day hold`)}
       ${tile(fmtCount(d.gift), 'Pro Coins unspent', `${fmtCount(d.stipends_month)} handed out this month`)}
+      ${d.promo == null ? '' : tile(fmtCount(d.promo), 'Launch Coins unspent', `${fmtCount(d.founding || 0)} founding members · never cashable`)}
       ${tile(fmtCount(d.awards_30d), 'Awards, 30 days', `${fmtCount(d.coins_30d)} Coins from ${fmtCount(d.givers_30d)} members`)}
       ${tile(coinDollars(Number(d.paid_cents) || 0), 'Paid out', `${coinDollars(Number(d.fees_cents) || 0)} kept in fees`)}
       ${tile(`${fmtCount(d.connect?.payouts || 0)}<span class="text-sm fx-muted"> / ${fmtCount(d.connect?.accounts || 0)}</span>`, 'Stripe accounts ready', `${fmtCount(d.ready)} members could cash out now`)}
@@ -333,6 +334,7 @@ function renderStudioCoins() {
         <div class="mt-2 grid gap-x-6" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))">
           <div>
             ${num('stipend', 'Pro Coins a month')}
+            ${s.promo_coins == null ? '' : num('promo_coins', 'Founding 2026 Coins')}
             ${num('rollover_months', 'Rollover, months')}
             ${num('sizes', 'Award sizes', 'inputmode="text"', (s.sizes || []).join(', '))}
             ${num('pair_cap', 'Per member a month')}
@@ -387,6 +389,7 @@ document.addEventListener('submit', async (e) => {
   const intOf = (k) => { const n = Number(v(k)); return Number.isFinite(n) && v(k) !== '' ? Math.trunc(n) : undefined; };
   const sizes = v('sizes').split(/[\s,]+/).map(Number).filter(n => Number.isInteger(n) && n > 0);
   const patch = {
+    ...(f.elements.promo_coins ? { promo_coins: intOf('promo_coins') } : {}),
     awards_enabled: f.elements.awards_enabled.checked, cashout_enabled: f.elements.cashout_enabled.checked, require_pro: f.elements.require_pro.checked,
     stipend: intOf('stipend'), rollover_months: intOf('rollover_months'), pair_cap: intOf('pair_cap'), daily_awards: intOf('daily_awards'),
     hold_days: intOf('hold_days'), min_cashout: intOf('min_cashout'), min_age_days: intOf('min_age_days'),

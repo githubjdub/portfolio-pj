@@ -117,7 +117,7 @@ const MEMBER_TAB_OF = { changes: 'holdings', activity: 'holdings', structure: 's
 function memberTabsHtml(sc, rep) {
   const n = rep.rows.length;
   const perf = sc.show?.performance !== false && sc.returns;
-  const posts = memberView.activity?.posting && ((memberView.activity.posts || []).length || (memberView.trades?.trades || []).length);
+  const posts = memberView.activity?.posting && ((memberView.activity.posts || []).length || (memberView.trades?.trades || []).length || memberView.activity.locked || memberView.activity.hidden);
   const tabs = [
     ...(n || posts ? [['holdings', n ? posts || rep.prev ? 'Holdings & trades' : 'Holdings' : 'Trades']] : []),
     ...(perf ? [['performance', 'Performance']] : []),
@@ -165,7 +165,7 @@ function memberTopHoldingsHtml(sc, rep, filings) {
     ${memberHoldingsTableHtml(sc, rep)}`;
 }
 // Beside the map: the newest trades, or how concentrated the portfolio is when trades aren't shared.
-const memberTradeList = () => (Array.isArray(memberView.trades?.trades) ? memberView.trades.trades : []).filter(x => x && x.t && /^\d{4}-\d{2}-\d{2}$/.test(x.d || ''));
+const memberTradeList = () => (Array.isArray(memberView.trades?.trades) && !(memberView.asVisitor && memberView.activity?.audience === 'pro') ? memberView.trades.trades : []).filter(x => x && x.t && /^\d{4}-\d{2}-\d{2}$/.test(x.d || ''));
 const tradeWords = (x) => {
   const n = Number(x.chg), size = x.chg != null && Number.isFinite(n) && n !== 0 ? `${Math.abs(n)}%` : '';
   return x.s === 'sell' ? (x.all ? 'Sold all' : size ? `Trimmed ${size}` : 'Sold some') : x.new ? 'New position' : size ? `Added ${size}` : 'Bought more';
@@ -231,6 +231,7 @@ function memberChangesHtml(rep, prof, ownerView) {
         : '<p class="fx-muted mt-4">No changes of note between these reports.</p>'}
     </div>`;
   }
+  if (memberView.activity?.v >= 2) return `${top}<div id="member-trades">${memberActivityHtml(prof, ownerView)}</div>`;
   return `${top}<div id="member-trades">${memberTradesHtml(prof, ownerView)}</div>${memberActivityHtml(prof, ownerView)}`;
 }
 

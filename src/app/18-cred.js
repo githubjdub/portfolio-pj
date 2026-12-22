@@ -26,14 +26,16 @@ function credVoteBtn(u, t, label = '', mid = '') {
   if (!u || !t) return '';
   return `<span class="inline-flex items-center gap-1.5"><button type="button" data-cred-vote data-u="${escapeHtml(u)}" data-t="${escapeHtml(t)}" aria-pressed="false" class="cred-vote inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-semibold transition-colors">${arrowUp}<span data-cred-n class="font-mono">·</span>${label ? `<span>${escapeHtml(label)}</span>` : ''}</button>${mid}${coinAwardBtn(u, t)}</span>`;
 }
+// A post starts at 1: its author's own upvote. It only shows; Cred and the leaderboard count other people's.
+const ownUpvote = (t) => String(t).startsWith('p:') ? 1 : 0;
 function paintCredVotes(root = document) {
   root.querySelectorAll('[data-cred-vote]').forEach(b => {
     const v = credVotes.get(`${b.dataset.u}|${b.dataset.t}`);
     const own = accountPlan.username && b.dataset.u === accountPlan.username;
-    const on = Boolean(v?.mine);
+    const base = ownUpvote(b.dataset.t), on = Boolean(v?.mine) || Boolean(own && base);
     b.setAttribute('aria-pressed', String(on));
-    b.querySelector('[data-cred-n]').textContent = v ? fmtCount(v.count) : '·';
-    b.title = own ? 'Upvotes you got. Each one is +1 Cred.' : on ? 'You upvoted this. Click to take it back.' : 'Upvote: gives the author +1 Cred';
+    b.querySelector('[data-cred-n]').textContent = v ? fmtCount(v.count + base) : '·';
+    setTip(b, 'up', own ? 'Your upvotes' : on ? 'You upvoted this' : 'Upvote', own ? `${base ? 'Yours starts it at 1. ' : ''}Each one from another member gives you 1 Cred.` : on ? 'Press again to take it back.' : `Gives @${b.dataset.u} 1 Cred.`);
     b.style.color = on ? '#059669' : '';
     b.style.borderColor = on ? 'rgba(16,185,129,.55)' : '';
     b.style.background = on ? 'rgba(16,185,129,.12)' : '';

@@ -3,7 +3,7 @@
 const COINS_URL = `${SUPABASE_URL}/functions/v1/coins`;
 const COIN_COLOR = '#d97706';
 const coinIcon = (cls = 'w-3.5 h-3.5') => `<svg class="${cls}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M10 6.2a2.5 2.5 0 1 0 0 3.6"/></svg>`;
-const COIN_KINDS = { stipend: 'Monthly Pro Coins', award_sent: 'You awarded', award_received: 'Award from', cashout: 'Cashed out', refund: 'Cash-out returned to you', expire: 'Unused Coins expired', adjust: 'Adjustment by Folio', item: 'Avatar item' };
+const COIN_KINDS = { promo: 'Founding 2026 Coins', stipend: 'Monthly Pro Coins', award_sent: 'You awarded', award_received: 'Award from', cashout: 'Cashed out', refund: 'Cash-out returned to you', expire: 'Unused Coins expired', adjust: 'Adjustment by Folio', item: 'Avatar item' };
 const coinDollars = (cents) => `$${(Math.max(0, cents) / 100).toLocaleString('en-US', { minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
 // What a cash-out of n Coins pays, after Folio's fee (same rounding as coin_cashout_begin).
 function coinPayout(n, s) {
@@ -26,7 +26,7 @@ function paintCoinAwards(root = document) {
     b.classList.toggle('font-mono', coins > 0);
     b.style.color = coins ? COIN_COLOR : '';
     b.style.borderColor = coins ? 'rgba(217,119,6,.45)' : '';
-    b.title = coins ? `${fmtCount(coins)} Coins from ${fmtCount(v.awards || 0)} award${v.awards === 1 ? '' : 's'}${own ? '' : '. Click to award Coins.'}` : own ? 'Coins members award you land in your wallet.' : 'Award Coins to the author';
+    setTip(b, 'award', coins ? `${fmtCount(coins)} Coins awarded` : own ? 'Awards' : 'Award Coins', coins ? `From ${fmtCount(v.awards || 0)} award${v.awards === 1 ? '' : 's'}.${own ? ' They’re in your wallet.' : ' Press to add yours.'}` : own ? 'Coins that members award you land in your wallet.' : `Thank @${b.dataset.u} with some of your Coins.`);
     if (own) b.dataset.own = '1'; else delete b.dataset.own;
   });
 }
@@ -146,7 +146,7 @@ function renderProfileCoins() {
   if (!d) { el.innerHTML = `${title}<p class="fx-muted mt-2">${myCoins.status === 'error' ? 'Couldn’t load your Coins. It’ll try again shortly.' : 'Loading your Coins…'}</p>`; return; }
   const s = d.settings || {}, c = d.checks || {}, bar = c.bar || {};
   const give = (Number(d.gift) || 0) + (Number(d.earned) || 0);
-  const earned = Number(d.earned) || 0, pending = Number(d.pending) || 0;
+  const earned = Number(d.earned) || 0, pending = Number(d.pending) || 0, promo = Math.max(0, Number(d.promo) || 0), fromPro = Math.max(0, (Number(d.gift) || 0) - promo);
   const pay = coinPayout(earned, s);
   const minPay = coinPayout(Number(s.min_cashout) || 0, s);
   const conn = d.connect;
@@ -179,7 +179,7 @@ function renderProfileCoins() {
       <button type="button" data-page="avatar" class="fx-chip">Spend on your Foo</button>
     </div>
     <div class="mt-3 grid gap-2" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr))">
-      ${stat(fmtCount(give), 'To give or spend', d.gift ? `${fmtCount(d.gift)} from Pro` : '')}
+      ${stat(fmtCount(give), 'To give or spend', [fromPro ? `${fmtCount(fromPro)} from Pro` : '', promo ? `${fmtCount(promo)} never expire` : ''].filter(Boolean).join(' · '))}
       ${open ? stat(fmtCount(earned), 'Ready to cash out', earned ? `About ${coinDollars(pay.net)} after the fee` : '') : ''}
       ${stat(fmtCount(pending), 'On hold', pending && d.next_release ? `Next ready ${escapeHtml(fmtDate(d.next_release))}` : `Held ${fmtCount(s.hold_days || 0)} days`)}
       ${stat(fmtCount(Number(d.received) || 0), 'Received, all time', `${fmtCount(Number(d.given) || 0)} given`)}
@@ -189,7 +189,7 @@ function renderProfileCoins() {
         <h3 class="text-[11px] font-semibold fx-muted">Cash out${open ? '' : ' <span class="ml-1 px-1.5 py-0.5 rounded-full bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200">Coming soon</span>'}</h3>
         ${open ? `<ul class="mt-1">${checks}</ul>
         <div class="mt-2 flex flex-wrap gap-2">${btn('cashout', earned >= (s.min_cashout || 0) ? `Cash out ${coinDollars(pay.net)}` : 'Cash out', true, !c.ok)}${stripeBtn}</div>`
-        : `<p class="mt-2 text-slate-700 dark:text-slate-200 leading-relaxed">We’re still working on turning Coins you receive into money, and there’s no date yet. They stay in your balance until then, and you can spend them on your Foo today.</p>${conn ? `<div class="mt-2">${stripeBtn}</div>` : ''}`}
+        : `<p class="mt-2 text-slate-700 dark:text-slate-200 leading-relaxed">We’re still working on cash-out. There’s no date yet, and the rules for which Coins qualify will come with it. Until then, you can award your Coins or spend them on your Foo.</p>${conn ? `<div class="mt-2">${stripeBtn}</div>` : ''}`}
         ${myCoins.msg ? `<p class="mt-2 ${myCoins.tone === 'error' ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}">${escapeHtml(myCoins.msg)}</p>` : ''}
         ${cashouts.length ? `<ul class="mt-3 divide-y divide-slate-100 dark:divide-slate-800">${cashouts.map(x => `<li class="flex items-center justify-between gap-3 py-1.5"><span class="min-w-0 truncate">${coinDollars(x.net_cents)} <span class="fx-muted">· ${fmtCount(x.coins)} Coins · ${escapeHtml(timeAgo(x.at))}</span></span><span class="shrink-0 font-semibold ${(ST[x.status] || ['', ''])[1]}" ${x.error ? `title="${escapeHtml(x.error)}"` : ''}>${(ST[x.status] || [x.status])[0]}</span></li>`).join('')}</ul>` : ''}
       </div>
@@ -238,7 +238,9 @@ function renderProfileBadges() {
   if (!signedIn || myBadges.missing) return;
   if (myBadges.status !== 'ready') { el.innerHTML = '<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Badges</h2>' + skeletonHtml('lines', 3); return; }
   const earned = (id) => badgeInfo(myBadges.earned[id]);
-  const got = BADGES.filter(b => earned(b.id)).length;
+  // A badge nobody can earn anymore only shows for members who have it.
+  const all = BADGES.filter(b => !b.limited || earned(b.id) || window.folioFounding.open());
+  const got = all.filter(b => earned(b.id)).length;
   const levels = BADGES.reduce((n, b) => n + (earned(b.id)?.level || 0), 0);
   const tile = (b) => {
     const e = earned(b.id); const p = myBadges.progress[b.id];
@@ -247,17 +249,17 @@ function renderProfileBadges() {
     const prog = nx ? `<div class="mt-2"><div class="h-1 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden"><div class="h-full rounded-full bg-slate-700 dark:bg-slate-300" style="width:${nx.pct.toFixed(0)}%"></div></div><div class="mt-1 flex justify-between gap-2 text-[11px] fx-muted"><span>${escapeHtml(nx.label)}</span>${nx.nums ? `<span class="font-mono shrink-0">${escapeHtml(nx.nums)}</span>` : ''}</div></div>` : '';
     return `<li class="bdg-tile ${e ? 'is-earned' : ''} flex gap-3 p-3 rounded-xl border ${e ? 'border-slate-200 dark:border-slate-700 bg-white dark:bg-folio-darkSurface' : 'border-dashed border-slate-200 dark:border-slate-700/80 bg-slate-50/60 dark:bg-slate-900/30'}">
       <span class="shrink-0">${badgeArt(b.id, { size: 52, locked: !e, level: e?.level || 1 })}</span>
-      <span class="min-w-0 flex-1"><span class="flex flex-wrap items-center gap-1.5"><span class="text-[13px] font-semibold ${e ? 'text-slate-900 dark:text-white' : 'text-slate-600 dark:text-slate-300'}">${escapeHtml(b.name)}</span>${e ? `<span class="px-1.5 py-px rounded-md text-[11px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">Level ${e.level}</span>` : ''}</span>
+      <span class="min-w-0 flex-1"><span class="flex flex-wrap items-center gap-1.5"><span class="text-[13px] font-semibold ${e ? 'text-slate-900 dark:text-white' : 'text-slate-600 dark:text-slate-300'}">${escapeHtml(b.name)}</span>${e && !b.limited ? `<span class="px-1.5 py-px rounded-md text-[11px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">Level ${e.level}</span>` : ''}</span>
       <span class="block fx-muted mt-0.5 leading-snug">${escapeHtml(e ? b.earned : b.how)}</span>
       ${e ? `<span class="block mt-1 text-[11px] font-semibold text-slate-900 dark:text-white">Earned ${escapeHtml(badgeDate(e.at))}${top ? ' · Top level reached' : ''}</span>` : ''}${prog}</span></li>`;
   };
   el.innerHTML = `<div class="flex flex-wrap items-end justify-between gap-3">
       <div><h2 class="text-sm font-semibold text-slate-900 dark:text-white">Badges</h2><p class="fx-muted mt-0.5">${accountPlan.isPublic ? 'Badges you earn show on your public profile.' : 'Badges show on your profile when it’s public.'} Each one levels up as you go, and what you earn is yours to keep. Holdings count once they’ve been in your portfolio for 30 days.</p></div>
-      <div class="flex gap-5 text-right"><div><div class="text-lg font-bold text-slate-900 dark:text-white">${got}<span class="text-sm fx-muted font-semibold"> / ${BADGES.length}</span></div><div class="text-[11px] fx-muted">badges</div></div><div><div class="text-lg font-bold text-slate-900 dark:text-white">${levels}</div><div class="text-[11px] fx-muted">levels</div></div></div>
+      <div class="flex gap-5 text-right"><div><div class="text-lg font-bold text-slate-900 dark:text-white">${got}<span class="text-sm fx-muted font-semibold"> / ${all.length}</span></div><div class="text-[11px] fx-muted">badges</div></div><div><div class="text-lg font-bold text-slate-900 dark:text-white">${levels}</div><div class="text-[11px] fx-muted">levels</div></div></div>
     </div>
-    <div class="mt-2 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><div class="h-full rounded-full bg-slate-700 dark:bg-slate-300" style="width:${(got / BADGES.length * 100).toFixed(0)}%"></div></div>
+    <div class="mt-2 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><div class="h-full rounded-full bg-slate-700 dark:bg-slate-300" style="width:${(got / all.length * 100).toFixed(0)}%"></div></div>
     ${BADGE_GROUPS.map(g => `<h3 class="mt-5 mb-2 text-[11px] font-semibold fx-muted">${escapeHtml(g.name)}</h3>
-      <ul class="grid grid-cols-1 sm:grid-cols-2 gap-2">${BADGES.filter(b => b.group === g.id).sort((x, y) => Boolean(earned(y.id)) - Boolean(earned(x.id))).map(tile).join('')}</ul>`).join('')}`;
+      <ul class="grid grid-cols-1 sm:grid-cols-2 gap-2">${all.filter(b => b.group === g.id).sort((x, y) => Boolean(earned(y.id)) - Boolean(earned(x.id))).map(tile).join('')}</ul>`).join('')}`;
 }
 
 function coinsBar(members) {

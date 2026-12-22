@@ -41,6 +41,7 @@ function setAuthMode(mode) {
   document.getElementById('auth-username-row').classList.toggle('hidden', !isSignup);
   document.getElementById('auth-username').required = isSignup;
   window.setAuthMessage('');
+  window.folioFounding.mode();
 }
 
 window.openAuthModal = function openAuthModal(mode = 'login') {
@@ -77,6 +78,7 @@ const PLAN_CARDS = {
   pro: [
     ['See who bought and who sold', 'Every trade by funds, Congress and insiders'],
     ['Get told when they trade', 'Alerts for your stocks, in Folio and on your phone'],
+    ['Pro-only posts', 'Keep your trades between Pro members, and see theirs'],
     ['Compare with all of them', 'Your returns next to Congress and every fund Folio tracks'],
     ['Skip the typing', 'Add positions from a screenshot'],
     ['More room, more Foo', '50 portfolios, 250 people to follow, Pro outfits']
@@ -91,13 +93,15 @@ const PLAN_DIFFERENCES = [
   ['Follow hedge funds and members of Congress', false, true],
   ['Trade alerts and phone notifications', false, true],
   ['Alerts when people you follow post', false, true],
+  ['See trades shared with Pro members only', false, true],
+  ['Share your own trades with Pro members only', false, true],
   ['Screenshot import', false, '50 a day'],
   ['Saved portfolios', '1', '50'],
   ['Securities in each portfolio', '20', '500'],
   ['People you can follow', '10', '250'],
   ['Saved outfits', '2', '8'],
   ['Pro clothes, companions and scenes', false, true],
-  ['Coins to give or spend', false, '300 a month']
+  ['Coins every month', false, '300']
 ];
 // The plan alone decides Pro (admin unlocks staff tools only). A free-Pro promo that has run out
 // counts as Free at once; the server tidies the row within 15 minutes.

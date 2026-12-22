@@ -32,9 +32,9 @@
 
   <link rel="preload" href="app/fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
   <!-- Built from src/ by "npm run build", which also fills in the versions. Edit the source, not app/. -->
-  <link rel="stylesheet" href="app/app.css?v=1574afd70a" />
+  <link rel="stylesheet" href="app/app.css?v=0aa16aa281" />
   <script defer src="app/vendor.js?v=9913acb02b"></script>
-  <script defer src="app/core.js?v=97f4568b67"></script>
+  <script defer src="app/core.js?v=7a0c09fd7e"></script>
 </head>
 <body class="bg-white dark:bg-folio-darkBg text-slate-900 dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col overflow-x-hidden tabular-nums">
 
@@ -195,7 +195,7 @@
        SUPABASE AUTH MODAL (Institutional Sign Up / Log In)
        ========================================================================= -->
   <div id="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
-    <div id="auth-modal-card" class="w-full max-w-md bg-white dark:bg-folio-darkCard border border-slate-200 dark:border-slate-700/80 rounded-2xl shadow-2xl overflow-hidden inst-glow">
+    <div id="auth-modal-card" class="w-full max-w-md max-h-full overflow-y-auto bg-white dark:bg-folio-darkCard border border-slate-200 dark:border-slate-700/80 rounded-2xl shadow-2xl inst-glow">
       <!-- Modal Header -->
       <div class="px-6 pt-5 pb-4 border-b border-slate-100 dark:border-slate-800/90 flex items-center justify-between">
         <div class="flex items-center gap-2.5">
@@ -245,6 +245,7 @@
           </label>
         </div>
 
+        <div id="auth-founding" class="hidden"></div>
         <button id="btn-auth-submit" type="submit" class="w-full py-2.5 px-4 rounded-xl text-xs font-semibold bg-slate-900 dark:bg-white hover:bg-slate-700 dark:hover:bg-slate-200 disabled:opacity-60 text-white dark:text-slate-900  transition-all flex items-center justify-center gap-2">
           <svg id="auth-submit-spinner" class="hidden w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path></svg>
           <span id="auth-submit-label">Log In</span>
@@ -399,6 +400,8 @@
   <!-- =========================================================================
        TOP DARK NAVIGATION BAR (Institutional Obsidian Header)
        ========================================================================= -->
+  <!-- Launch offer (src/app/17b-founding.js); empty and hidden unless the offer is open -->
+  <div id="founding-bar" class="f26-bar hidden" role="region" aria-label="Launch offer"></div>
   <header class="sticky top-0 z-40 bg-white/90 dark:bg-folio-nav/95 backdrop-blur-md text-slate-900 dark:text-white border-b border-slate-200 dark:border-slate-800/80" style="padding-top:env(safe-area-inset-top);padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)">
     <div class="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-3">
       <!-- Left: Brand + Primary Nav -->
@@ -2967,7 +2970,7 @@
         <details class="plan-more"><summary>Do I need Pro to use Folio?</summary><p class="pb-4 text-sm fx-muted leading-relaxed max-w-2xl">No. Every tool for your own portfolio is free, and you can always type trades in or import a CSV or spreadsheet.</p></details>
         <details class="plan-more"><summary>How do I cancel?</summary><p class="pb-4 text-sm fx-muted leading-relaxed max-w-2xl">Use Manage billing on this page. Pro stays on until the end of the period you've paid for. Outfits you saved in Pro slots aren't deleted: they stay locked and open again if you come back.</p></details>
         <details class="plan-more"><summary>How fresh are the trades?</summary><p class="pb-4 text-sm fx-muted leading-relaxed max-w-2xl">As fresh as the filings. Company insiders usually file within 2 business days, members of Congress have up to 45 days, and hedge funds report once a quarter. Folio checks for new filings through the day. None of it is advice.</p></details>
-        <details class="plan-more"><summary>What happens to a screenshot?</summary><p class="pb-4 text-sm fx-muted leading-relaxed max-w-2xl">It's sent to Claude, Anthropic's AI model, to read the symbols, shares and cost. Folio doesn't keep the image. You check every row before anything is added.</p></details>
+        <details class="plan-more"><summary>What happens to a screenshot?</summary><p class="pb-4 text-sm fx-muted leading-relaxed max-w-2xl">It goes over an encrypted connection to an outside service that reads the symbols, shares and cost automatically. Folio doesn't keep the image. You check every row before anything is added.</p></details>
         <details class="plan-more"><summary>How does payment work?</summary><p class="pb-4 text-sm fx-muted leading-relaxed max-w-2xl">Stripe handles every payment. Your card details go straight to Stripe and never touch Folio's servers.</p></details>
       </div>
     </section>

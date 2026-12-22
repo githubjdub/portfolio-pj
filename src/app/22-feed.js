@@ -31,14 +31,14 @@ async function loadFeedMoves(list = feedView.posts) {
 // Posts from the server carry the side in k ('buy' or 'sell').
 const itemSold = (i) => (i.s || i.k) === 'sell';
 function itemNote(i) {
-  const t = String(i.t || '').toUpperCase(), m = feedMoves.moves.get(moveKey(i)), own = feedMoves.owned.get(t), notes = [];
-  if (m != null) notes.push(Math.abs(m) < 0.05 ? 'No change in price since' : `<span class="${m > 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'} font-semibold">${m > 0 ? 'Up' : 'Down'} ${pctTxt(Math.abs(m))}</span> since ${itemSold(i) ? 'they sold' : 'they bought'}`);
+  const t = String(i.t || '').toUpperCase(), m = feedMoves.moves.get(moveKey(i)), mine = state.activeTab === 'member' && memberView.name === accountPlan.username && !memberView.asVisitor, own = mine ? null : feedMoves.owned.get(t), notes = [];
+  if (m != null) notes.push(Math.abs(m) < 0.05 ? 'No change in price since' : `<span class="${m > 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'} font-semibold">${m > 0 ? 'Up' : 'Down'} ${pctTxt(Math.abs(m))}</span> since ${mine ? 'you' : 'they'} ${itemSold(i) ? 'sold' : 'bought'}`);
   if (own != null) notes.push(`You own it too${own >= 0.1 ? `, ${pctTxt(own)} of your portfolio` : ''}`);
-  else if (feedMoves.watched.has(t)) notes.push('On your watchlist');
+  else if (!mine && feedMoves.watched.has(t)) notes.push('On your watchlist');
   return notes.length ? `<span class="block text-xs fx-muted">${notes.join(' · ')}</span>` : '';
 }
 // One line per change in a post. Tickers open the stock page.
-function postItemHtml(i) {
+function postItemHtml(i, dated = true) {
   const tk = i.t ? `<button type="button" data-feed-stock="${escapeHtml(i.t)}" class="font-ticker font-semibold text-slate-900 dark:text-white hover:text-slate-900 dark:hover:text-white">${escapeHtml(i.t)}</button>` : '';
   const dot = (c) => `<span class="w-1.5 h-1.5 rounded-full shrink-0 mt-1.5 ${c}" aria-hidden="true"></span>`;
   const line = (c, html) => `<li class="flex items-start gap-2">${dot(c)}<span>${html}</span></li>`;
@@ -52,7 +52,7 @@ function postItemHtml(i) {
       const chg = Number(i.chg);
       const extra = i.rng ? escapeHtml(i.rng)
         : (!i.new && !i.all && Number.isFinite(chg) && chg !== 0) ? `position ${pctTxt(Math.abs(chg))} ${chg > 0 ? 'bigger' : 'smaller'}` : '';
-      const when = i.d ? new Date(`${i.d}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '';
+      const when = dated && i.d ? new Date(`${i.d}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(i.d.slice(0, 4) === TODAY_STR.slice(0, 4) ? {} : { year: 'numeric' }) }) : '';
       const meta = [extra, when].filter(Boolean).join(' · ');
       return line(sell ? down : up, `${verb}${meta ? ` <span class="fx-muted">· ${meta}</span>` : ''}${itemNote(i)}`);
     }
@@ -79,28 +79,29 @@ function reportItemHtml(i) {
     <ul class="mt-3 space-y-2">${top.map(h => `<li class="post-bar">${tk(h.t)}<span><span style="width:${Math.max(2, (Number(h.w) || 0) / max * 100).toFixed(1)}%"></span></span><span class="font-mono text-right">${pctTxt(h.w)}</span></li>`).join('')}</ul>
     ${moves.length ? `<div class="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs">${moves.join('')}</div>` : i.since ? '<div class="mt-3 text-xs fx-muted">Same stocks as the report before.</div>' : ''}</li>`;
 }
-function postHtml(p, author) {
+// under: the post sits under a date heading on a profile, so it doesn't repeat the date.
+function postHtml(p, author, { under = false } = {}) {
   const items = Array.isArray(p.items) ? p.items : [];
-  const first = items.slice(0, 4).map(postItemHtml).join('');
-  const rest = items.slice(4).map(postItemHtml).join('');
+  const first = items.slice(0, 4).map(i => postItemHtml(i, !under)).join('');
+  const rest = items.slice(4).map(i => postItemHtml(i, !under)).join('');
   const trades = items.filter(i => i.k === 'buy' || i.k === 'sell').length, bought = items.filter(i => i.k === 'buy').length, sold = trades - bought;
   const changes = trades || items.filter(i => ['new', 'sold', 'top_in', 'top_out', 'up', 'down'].includes(i.k)).length;
   const asOf = p.as_of && Math.abs(new Date(p.created_at) - new Date(p.as_of)) > 36e5 * 12
-    ? ` · <span title="This member delays their updates">as of ${escapeHtml(new Date(p.as_of).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))}</span>` : '';
-  const when = `<span class="fx-muted whitespace-nowrap">${escapeHtml(timeAgo(p.created_at))}${asOf}</span>`;
+    ? ` · <span ${pillNote('Shared later', 'This member waits before their updates show.')}>as of ${escapeHtml(new Date(p.as_of).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))}</span>` : '';
+  const when = p.quiet ? '' : `<span class="fx-muted whitespace-nowrap">${escapeHtml(timeAgo(p.created_at))}${asOf}</span>`; // history: its own date is enough
   const title = items[0]?.recap ? 'Recent trades' : changes >= 3 ? (trades ? [bought ? `Bought ${bought}` : '', sold ? `${bought ? 'sold' : 'Sold'} ${sold}` : ''].filter(Boolean).join(', ') : `Made ${changes} changes`) : '';
   const body = `${title ? `<div class="text-sm font-semibold text-slate-900 dark:text-white">${title}</div>` : ''}
     <ul class="space-y-1.5 text-sm text-slate-700 dark:text-slate-200">${first}</ul>
     ${rest ? `<details class="group"><summary class="cursor-pointer text-slate-900 dark:text-white font-semibold list-none">Show ${items.length - 4} more</summary><ul class="mt-1.5 space-y-1.5 text-sm text-slate-700 dark:text-slate-200">${rest}</ul></details>` : ''}
-    ${postActionsHtml(author?.username || memberView.data?.username, p.id)}`;
-  if (!author) return `<article class="py-3 text-xs space-y-1.5"><div>${when}</div>${body}</article>`;
+    ${postActionsHtml(author?.username || memberView.data?.username, p.id, p.hidden)}`;
+  if (!author) return `<article class="${under ? 'pf-post' : 'py-3'} text-xs space-y-1.5">${under ? '' : `<div>${when}</div>`}${body}</article>`;
   const u = escapeHtml(author.username), name = escapeHtml(author.display_name || `@${author.username}`);
   return `<article class="fx-card post text-xs"><button type="button" data-follow-open="${u}" aria-label="${name}" class="shrink-0">${avatarImg(author.username, 'w-9 h-9')}</button>
-    <div class="min-w-0 flex-1 space-y-1"><div class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5"><button type="button" data-follow-open="${u}" class="text-[13px] font-semibold text-slate-900 dark:text-white hover:underline">${name}</button>${author.is_pro ? '<span class="px-1.5 py-px rounded-full text-[11px] font-semibold bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200" data-pill="pro">Pro</span>' : ''}${trustTag(author.username)}${author.display_name ? `<span class="fx-muted">@${u}</span>` : ''}<span class="fx-muted" aria-hidden="true">·</span>${when}</div>
+    <div class="min-w-0 flex-1 space-y-1"><div class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5"><button type="button" data-follow-open="${u}" class="text-[13px] font-semibold text-slate-900 dark:text-white hover:underline">${name}</button>${author.is_pro ? '<span class="px-1.5 py-px rounded-full text-[11px] font-semibold bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200" data-pill="pro">Pro</span>' : ''}${trustTag(author.username)}${author.display_name ? `<span class="fx-muted">@${u}</span>` : ''}${when ? `<span class="fx-muted" aria-hidden="true">·</span>${when}` : ''}</div>
     ${body}</div></article>`;
 }
 
-const feedView = { uid: null, status: 'idle', posts: [], more: false, suggestions: null, unavailable: false, events: [], mode: 'all' };
+const feedView = { uid: null, status: 'idle', posts: [], more: false, suggestions: null, unavailable: false, events: [], mode: 'all', open: new Set() }; // open: bursts of posts someone unfolded
 // One trade by an insider or a member of Congress in a stock you own.
 function stockEventHtml(e) {
   const tk = `<button type="button" data-feed-stock="${escapeHtml(e.ticker)}" class="font-ticker font-semibold text-slate-900 dark:text-white hover:text-slate-900 dark:hover:text-white">${escapeHtml(e.ticker)}</button>`;
@@ -116,7 +117,21 @@ function stockEventHtml(e) {
       ${pro ? '' : `<div class="text-[11px] fx-muted"><button type="button" onclick="window.switchTab('membership')" class="font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Pro</button> shows whether they bought or sold.</div>`}
     </div></article>`;
 }
+// More than three posts from one person at one moment: the first two show, the rest fold behind a button.
+function foldBursts(items) {
+  const out = [];
+  for (let i = 0; i < items.length;) {
+    const p = items[i].post; let j = i + 1;
+    if (p) while (items[j]?.post && items[j].post.username === p.username && Math.abs(new Date(items[j].at) - new Date(p.created_at)) < 6e4) j++;
+    const run = items.slice(i, j).map(x => x.html), fold = run.length > 3 && !feedView.open.has(p.id);
+    out.push(...(fold ? run.slice(0, 2) : run));
+    if (fold) out.push(`<div class="post-fold"><button type="button" data-feed-unfold="${Number(p.id)}" class="fx-chip">Show ${run.length - 2} more trades from ${escapeHtml(p.display_name || `@${p.username}`)}</button></div>`);
+    i = j;
+  }
+  return out.join('');
+}
 async function loadFeed(more = false) {
+  loadCommentPrefs().catch(() => {});
   const uid = accountPlan.user?.id || null;
   if (!uid || !supabaseClient) { Object.assign(feedView, { uid, status: 'idle' }); return renderFeed(); }
   if (!more) Object.assign(feedView, { uid, status: 'loading', posts: [], more: false });
@@ -162,12 +177,12 @@ function renderFeed() {
   const mode = feedView.mode;
   feedMine();
   const items = [
-    ...(mode === 'stocks' ? [] : feedView.posts.map(p => ({ at: p.created_at, html: postHtml(p, p) }))),
+    ...(mode === 'stocks' ? [] : feedView.posts.map(p => ({ at: p.created_at, post: p, html: postHtml(p, p) }))),
     ...(mode === 'people' ? [] : feedView.events.map(e => ({ at: e.at_, html: stockEventHtml(e) })))
   ].sort((a, b) => String(b.at).localeCompare(String(a.at)));
   const tabs = `<div class="fx-seg text-xs" role="group" aria-label="Show">${[['all', 'Everything'], ['people', 'People you follow'], ['stocks', `Your stocks${feedView.events.length ? ` (${feedView.events.length})` : ''}`]]
     .map(([k, l]) => `<button type="button" data-feed-mode="${k}" aria-pressed="${mode === k}">${l}</button>`).join('')}</div>`;
-  const posts = items.length ? `<div>${items.map(i => i.html).join('')}</div>` : '';
+  const posts = items.length ? `<div>${foldBursts(items)}</div>` : '';
   const empty = !feedView.posts.length ? `<div class="fx-card p-8 text-center text-sm fx-muted">${following.count ? 'No posts yet from the people you follow. Posts appear when they trade or a monthly report comes out.' : 'You aren\'t following anyone yet. Follow people to see their changes here.'}</div>` : '';
   el.innerHTML = `${tabs}${mine}${items.length ? '' : empty}${posts}${feedView.more ? `<div class="text-center"><button type="button" data-feed-act="more" class="fx-chip" ${feedView.status === 'more' ? 'disabled' : ''}>${feedView.status === 'more' ? 'Loading…' : 'Show older posts'}</button></div>` : ''}${sugg}`;
   hydrateCredVotes();
@@ -182,6 +197,8 @@ function bindFeed() {
     if (open) return window.openMember(open);
     const fol = e.target.closest('[data-feed-follow]')?.dataset.feedFollow;
     if (fol) return followMember(fol, true).then(() => { feedView.suggestions = (feedView.suggestions || []).filter(u => u.username !== fol); loadFeed().catch(() => {}); });
+    const fold = e.target.closest('[data-feed-unfold]')?.dataset.feedUnfold;
+    if (fold) { feedView.open.add(Number(fold)); return renderFeed(); }
     const mode = e.target.closest('[data-feed-mode]')?.dataset.feedMode;
     if (mode) { feedView.mode = mode; return renderFeed(); }
     const act = e.target.closest('[data-feed-act]')?.dataset.feedAct;
@@ -206,7 +223,7 @@ window.openMember = async function openMember(raw, opts = {}) {
       supabaseClient.rpc('public_showcase', { name }).then(r => r, () => ({ data: null })), // optional until its migration runs
       supabaseClient.rpc('public_arena_badge', { name }).then(r => r, () => ({ data: null })),
       supabaseClient.rpc('member_follow_info', { name }).then(r => r, () => ({ data: null })),
-      supabaseClient.rpc('member_activity', { name, lim: 10 }).then(r => r, () => ({ data: null })),
+      supabaseClient.rpc('member_activity', { name, lim: 20 }).then(r => r, () => ({ data: null })),
       supabaseClient.rpc('public_badges', { name }).then(r => r, () => ({ data: null })),
       supabaseClient.rpc('public_record', { name }).then(r => r, () => ({ data: null })),
       supabaseClient.rpc('public_filings', { name }).then(r => r, () => ({ data: null })), // optional until its migration runs
@@ -215,6 +232,7 @@ window.openMember = async function openMember(raw, opts = {}) {
       supabaseClient.rpc('public_monthly_reports', { name }).then(r => r, () => ({ data: null }))
     ]);
     const activity = act?.data && typeof act.data === 'object' && !Array.isArray(act.data) ? act.data : null;
+    if (activity?.v >= 2) postState.v2 = true;
     const follow = fol?.data && typeof fol.data === 'object' && !Array.isArray(fol.data) ? fol.data : null;
     const badge = rank?.data && typeof rank.data === 'object' && !Array.isArray(rank.data) ? rank.data : null;
     const { data, error } = prof;
@@ -228,6 +246,7 @@ window.openMember = async function openMember(raw, opts = {}) {
   if (memberView.name !== name) return; // they moved on to another profile
   memberView = next;
   updateAll();
+  loadPostMoves();
 };
 
 function renderMember() {

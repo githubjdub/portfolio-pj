@@ -51,7 +51,7 @@ grant all on public.avatar_items, public.avatar_seasons, public.avatar_owned, pu
 -- Buying an item is a new kind of line in the Coins ledger.
 alter table public.coin_ledger drop constraint if exists coin_ledger_kind_check;
 alter table public.coin_ledger add constraint coin_ledger_kind_check
-  check (kind in ('stipend', 'award_sent', 'award_received', 'cashout', 'refund', 'expire', 'adjust', 'item'));
+  check (kind in ('stipend', 'promo', 'award_sent', 'award_received', 'cashout', 'refund', 'expire', 'adjust', 'item'));
 
 -- BEGIN GENERATED ITEMS
 insert into public.avatar_seasons (id, name, starts, ends) values
