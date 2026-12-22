@@ -332,18 +332,21 @@ export const unlockText = (u) => ({ free: 'Free', season: `Free in ${SEASONS[u.s
 export const LIST = [];
 export const ITEMS = Object.fromEntries(Object.entries(RAW).map(([slot, shapes]) => [slot, Object.fromEntries(Object.entries(shapes).flatMap(([s, rows]) => rows.map(([id, name, u, p]) => { const it = { slot, id, name, s, p, unlock: unlock(u) }; LIST.push(it); return [id, it]; })))]));
 
-export const DEFAULT_AVATAR = Object.freeze({ skin: 0, hairColor: 0, hair: 'none', eyes: 'classic', mouth: 'none', facial: 'none', extra: 'none', hat: null, eyewear: null, neck: null, top: 'blank_ink', bottom: 'pants_ink', shoes: 'sneaker_white', hand: null, back: null, pet: null, scene: 'plain_mist', grip: null });
+export const DEFAULT_AVATAR = Object.freeze({ skin: 0, hairColor: 0, hair: 'none', eyes: 'classic', mouth: 'none', facial: 'none', extra: 'none', hat: null, eyewear: null, neck: null, top: 'blank_ink', bottom: 'pants_ink', shoes: 'sneaker_white', hand: null, back: null, pet: null, scene: 'plain_mist', grip: null, hand2: null });
 // Things that can be held in one hand or both, with the way each is held unless the member picks the other. Saved as `grip`.
 // Things worn on the back are shown from behind, unless they're meant to be seen from the front.
 export const seenFromBehind = (slot, id) => slot === 'back' && Boolean(id) && !ITEMS.back[id]?.p?.front;
 export const GRIPS = { coffee: 'one', mug: 'one', cocoa: 'one', boba: 'one', gingerbread: 'one', popcorn: 'both', bouquet: 'both', teddy: 'both' };
-export const gripOf = (a) => { const it = typeof a.hand === 'object' ? a.hand : ITEMS.hand[a.hand], usual = it && GRIPS[it.s]; return usual ? (a.grip === 'one' || a.grip === 'both' ? a.grip : usual) : null; };
+// `hand2` is a second thing from the same shelf, held in the other hand. Each thing then has one hand to itself.
+export const gripOf = (a) => { if (a.hand2) return null; const it = typeof a.hand === 'object' ? a.hand : ITEMS.hand[a.hand], usual = it && GRIPS[it.s]; return usual ? (a.grip === 'one' || a.grip === 'both' ? a.grip : usual) : null; };
 // Keeps only values this version knows; anything else falls back to the standard look.
 export function normalize(a) {
   const o = { ...DEFAULT_AVATAR }; if (!a || typeof a !== 'object') return o;
   if (SKINS[a.skin]) o.skin = +a.skin; if (HAIR_COLORS[a.hairColor]) o.hairColor = +a.hairColor;
   for (const k in FACE_OPTIONS) if (FACE_OPTIONS[k].includes(a[k])) o[k] = a[k];
   for (const { id } of SLOTS) if (typeof a[id] === 'string' && Object.hasOwn(ITEMS[id], a[id])) o[id] = a[id];
+  const other = typeof a.hand2 === 'string' && Object.hasOwn(ITEMS.hand, a.hand2) && a.hand2 !== o.hand ? a.hand2 : null;
+  if (o.hand) o.hand2 = other; else o.hand = other;   // an empty first hand takes it over
   if (gripOf(o) && a.grip && gripOf({ ...o, grip: a.grip }) !== gripOf(o)) o.grip = a.grip;   // kept only when it changes something
   return o;
 }
@@ -357,6 +360,8 @@ export function canWear(i, me) {
 // Really theirs, not just wearable: admins may wear everything, but still collect like everyone else.
 export const owns = (i, me) => canWear(i, me && { ...me, admin: false });
 export const isReady = (i, me) => Boolean(me?.ready?.some(r => r.slot === i.slot && r.id === i.id));
+// Everything from the wardrobe that this look has on, with the part of the look it sits in.
+export const wornItems = (a) => [...SLOTS.map(s => [s.id, ITEMS[s.id][a[s.id]]]), ['hand2', ITEMS.hand[a.hand2]]].filter(x => x[1]).map(([at, i]) => ({ at, i }));
 export const avatarKey = (a) => { const o = normalize(a); return Object.keys(DEFAULT_AVATAR).map(k => o[k] ?? '').join('.'); };
 export const isStandard = (a) => avatarKey(a) === avatarKey(DEFAULT_AVATAR);
 export const SHEET = { size: 176, cols: 10 };   // layout of the item picture sheets in avatar/items

@@ -16,7 +16,7 @@ export function mountItemPage(el, ctx) {
   const ready = (i) => isReady(i, S.me) || (Boolean(S.me) && !S.me.ready && !mine(i) && i.unlock.type === 'season' && seasonOpen(i.unlock.season));
   const price = ({ unlock: u }) => ({ free: 'Free', season: SEASONS[u.season]?.name, pro: 'Pro', cred: `${n(u.need)} Cred`, coins: `${n(u.need)} Coins`, badge: `${BADGE_NAMES[u.badge]} badge${u.need > 1 ? `, level ${u.need}` : ''}` }[u.type]);
   const sprite = (i) => { const all = Object.keys(ITEMS[i.slot]), at = all.indexOf(i.id), c = SHEET.cols, rows = Math.ceil(all.length / c); return `background-image:url('${ctx.base}items/${i.slot}.webp?v=${ctx.version}');background-size:${c * 100}% ${rows * 100}%;background-position:${at % c / (c - 1) * 100}% ${rows > 1 ? Math.floor(at / c) / (rows - 1) * 100 : 0}%`; };
-  const worn = (i) => Boolean(S.me) && normalize(S.me.look)[i.slot] === i.id;
+  const mineNow = () => normalize(S.me?.look), at = (i) => mineNow()[i.slot] === i.id ? i.slot : i.slot === 'hand' && mineNow().hand2 === i.id ? 'hand2' : null, worn = (i) => Boolean(S.me) && Boolean(at(i)); // where Foo has it on
   // The nearest relatives first: other versions of the same thing, then others got the same way.
   function related(i) {
     const same = LIST.filter(x => x.slot === i.slot && x.id !== i.id), rank = (x) => (x.s === i.s ? 0 : 2) + (x.unlock.type === i.unlock.type ? 0 : 1);
@@ -44,12 +44,14 @@ export function mountItemPage(el, ctx) {
     if (!ctx.signedIn()) return u.type === 'season' && seasonOpen(u.season) ? `<button type="button" data-act="signup" class="${PRIMARY}">Sign up free to get it</button>${wardrobe(PLAIN, 'Try it on')}` : `${wardrobe(PRIMARY, 'Try it on')}<button type="button" data-act="signup" class="${PLAIN}">Sign up free</button>`;
     if (!m) return wardrobe(PRIMARY, 'Try it on');
     const next = S.got && m.ready?.find(r => r.slot !== i.slot || r.id !== i.id), onward = next ? `<a href="#/item/${e(next.slot)}/${e(next.id)}" class="${PLAIN}">Next: ${e(next.name)}</a>` : wardrobe(PLAIN, 'Open wardrobe');
+    // Something else is in one hand and the other is free: hold both.
+    const too = ok && !worn(i) && i.slot === 'hand' && m.hands === 2 && mineNow().hand && !mineNow().hand2 ? `<button type="button" data-act="too" ${S.busy ? 'disabled' : ''} class="${PLAIN}">Hold it in the other hand</button>` : '';
     if (ready(i) && !mine(i)) return `<button type="button" data-act="get" ${S.busy ? 'disabled' : ''} class="${PRIMARY} av-get-big">${S.busy ? 'Getting it…' : 'Get it'}</button>${wardrobe(PLAIN, 'Try it on')}`;
-    if (S.got && !worn(i)) return `<button type="button" data-act="wear" ${S.busy ? 'disabled' : ''} class="${PRIMARY}">${S.busy ? 'Saving…' : 'Wear it now'}</button>${onward}`;
+    if (S.got && !worn(i)) return `<button type="button" data-act="wear" ${S.busy ? 'disabled' : ''} class="${PRIMARY}">${S.busy ? 'Saving…' : 'Wear it now'}</button>${too}${onward}`;
     const off = i.id === DEFAULT_AVATAR[i.slot] ? `<button type="button" disabled class="${PRIMARY}">You’re wearing it</button>` : `<button type="button" data-act="off" ${S.busy ? 'disabled' : ''} class="${PRIMARY}">${S.busy ? 'Saving…' : DEFAULT_AVATAR[i.slot] ? 'Back to standard' : 'Take it off'}</button>`;
     if (worn(i) && next) return `${off}${onward}`;
     if (worn(i)) return `${off}${wardrobe(PLAIN, 'Open wardrobe')}`;
-    if (ok) return `<button type="button" data-act="wear" ${S.busy ? 'disabled' : ''} class="${PRIMARY}">${S.busy ? 'Saving…' : 'Wear it'}</button>${wardrobe(PLAIN, 'Try it with other things')}`;
+    if (ok) return `<button type="button" data-act="wear" ${S.busy ? 'disabled' : ''} class="${PRIMARY}">${S.busy ? 'Saving…' : 'Wear it'}</button>${too || wardrobe(PLAIN, 'Try it with other things')}`;
     if (u.type === 'coins' && m.coins >= u.need) return `<button type="button" data-act="buy" ${S.busy ? 'disabled' : ''} class="${PRIMARY}">${S.busy ? 'Buying…' : S.confirm ? `Confirm, spend ${n(u.need)} Coins` : `Buy for ${n(u.need)} Coins`}</button>${wardrobe(PLAIN, 'Try it on')}`;
     if (u.type === 'pro') return `<button type="button" data-go="membership" class="${PRIMARY}">See Pro</button>${wardrobe(PLAIN, 'Try it on')}`;
     return wardrobe(PRIMARY, 'Try it on');
@@ -63,7 +65,7 @@ export function mountItemPage(el, ctx) {
     el.querySelector('[data-state]').textContent = ready(i) && !mine(i) ? 'Unlocked. Go ahead, get it.' : worn(i) ? 'You’re wearing it' : S.got ? 'It’s yours!' : mine(i) ? (i.unlock.type === 'free' ? '' : 'Yours') : open(i) ? 'Not yours yet. You can wear it as an admin.' : S.me ? 'Not yours yet' : '';
     el.querySelector('[data-pic]').classList.toggle('is-gray', Boolean(gray(i))); el.querySelector('[data-more]').innerHTML = related(i).map(card).join('');
   }
-  const dress = () => { const i = S.item; stage.set(normalize({ ...normalize(S.me?.look), [i.slot]: i.id }), { yaw: seenFromBehind(i.slot, i.id) ? 2.7 : FRONT }); };
+  const dress = () => { const i = S.item; stage.set(worn(i) ? mineNow() : normalize({ ...mineNow(), [i.slot]: i.id }), { yaw: seenFromBehind(i.slot, i.id) ? 2.7 : FRONT }); };
   function build(i) {
     stage?.destroy();
     el.innerHTML = `<nav class="text-xs fx-muted" aria-label="You are here"><a href="#/avatar" class="hover:text-slate-900 dark:hover:text-white">Wardrobe</a><span aria-hidden="true" class="mx-1.5">/</span><button type="button" data-act="part" class="hover:text-slate-900 dark:hover:text-white">${e(slotName(i.slot))}</button></nav>
@@ -113,16 +115,16 @@ export function mountItemPage(el, ctx) {
     }
     if (S.item === i) { paint(); if (!error) el.querySelector('[data-actions] button')?.focus({ preventScroll: true }); }
   }
-  async function wear(on = true) {
+  async function wear(on = true, place = null) {
     const i = S.item; if (S.busy) return; S.busy = true; paint();
-    const look = Object.fromEntries(Object.entries(normalize({ ...normalize(S.me.look), [i.slot]: on ? i.id : DEFAULT_AVATAR[i.slot] })).filter(([, v]) => v != null)), { error } = await ctx.rpc('save_avatar', { look }); S.busy = false;
+    const look = Object.fromEntries(Object.entries(normalize({ ...mineNow(), [on ? place || i.slot : at(i)]: on ? i.id : DEFAULT_AVATAR[i.slot] })).filter(([, v]) => v != null)), { error } = await ctx.rpc('save_avatar', { look }); S.busy = false;
     if (error) ctx.toast(ctx.message(error, 'Couldn’t save your avatar. Try again.'), 'error');
-    else { S.me.look = look; ctx.onSaved(look); ctx.changed(); ctx.toast(on ? `You’re wearing ${i.name} across Folio now.` : `You took off ${i.name}.`, 'success'); }
+    else { S.me.look = look; ctx.onSaved(look); ctx.changed(); ctx.toast(on ? `You’re wearing ${i.name} across Folio now.` : `You took off ${i.name}.`, 'success'); if (S.item === i) dress(); }
     if (S.item === i) paint();
   }
   el.addEventListener('click', (ev) => {
     const b = ev.target.closest('button'); if (!b || !S.item) return; const { act, go } = b.dataset;
-    if (go) ctx.go(go); else if (act === 'signup') ctx.signUp(); else if (act === 'buy') buy(); else if (act === 'wear') wear(); else if (act === 'off') wear(false); else if (act === 'get') get();
+    if (go) ctx.go(go); else if (act === 'signup') ctx.signUp(); else if (act === 'buy') buy(); else if (act === 'wear') wear(); else if (act === 'too') wear(true, 'hand2'); else if (act === 'off') wear(false); else if (act === 'get') get();
     else if (act === 'try') ctx.tryOn(S.item.slot, S.item.id); else if (act === 'part') ctx.tryOn(S.item.slot, null);
   });
   return { show, stale: () => { S.at = 0; }, reload: async () => { S.at = 0; const mine = turn; await load(true); if (mine === turn && S.item && stage) { paint(); dress(); } }, leave: () => { turn++; stage?.destroy(); stage = null; S.item = null; el.replaceChildren(); } };
