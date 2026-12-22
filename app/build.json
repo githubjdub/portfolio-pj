@@ -1,12 +1,12 @@
 {
-  "source": "94670039dc16a633",
+  "source": "acbd8d34514f6189",
   "versions": {
     "tools": "2546ca7b1a",
     "arena": "ebd0507234",
     "member": "cf1b585b1c",
-    "studio": "8b5befd99b",
-    "core": "82449acc63",
+    "studio": "63ba1c3ad9",
+    "core": "d1018dcbe4",
     "vendor": "9913acb02b",
-    "app": "5e20827fe8"
+    "app": "955c699b8c"
   }
 }

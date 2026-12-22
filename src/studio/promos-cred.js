@@ -132,16 +132,16 @@ function renderStudioPromos() {
   if (!PROMO_CODES_ENABLED || !accountPlan.isAdmin) return;
   if (studioPromos.list === null) { if (!studioPromos.loading) loadStudioPromos(); el.innerHTML = '<div class="fx-card p-5 text-xs fx-muted">Loading promo codes…</div>'; return; }
   if (el.contains(document.activeElement) && document.activeElement.matches('input, select')) return; // don't wipe a half-filled form
-  const field = 'fx-input w-auto';
+  const field = 'fx-input';
   const list = studioPromos.list;
   el.innerHTML = `<div class="fx-card p-5 space-y-4 text-xs">
     <div><h2 class="sec-title">Promo codes</h2>
       <p class="fx-muted mt-0.5">Each code gives free Pro for the days you set, once per person. Put the code or its link in a newsletter. When the free time ends, members are told they can keep Pro for ${PRO_PRICE.month.price}/month, and they go back to Free if they don't.</p></div>
     <form id="studio-promo-form" class="flex flex-wrap items-end gap-2" novalidate>
       <label class="space-y-1"><span class="block fx-muted">Code</span><input name="code" maxlength="32" autocomplete="off" spellcheck="false" placeholder="Blank for a random one" class="${field} font-ticker uppercase placeholder:normal-case placeholder:font-sans w-48"></label>
-      <label class="space-y-1"><span class="block fx-muted">Free Pro</span><select name="days" class="${field}"><option value="7">7 days</option><option value="14">14 days</option><option value="30" selected>1 month</option><option value="91">3 months</option><option value="182">6 months</option><option value="365">12 months</option></select></label>
+      <label class="space-y-1"><span class="block fx-muted">Free Pro</span><select name="days" class="${field} w-auto"><option value="7">7 days</option><option value="14">14 days</option><option value="30" selected>1 month</option><option value="91">3 months</option><option value="182">6 months</option><option value="365">12 months</option></select></label>
       <label class="space-y-1"><span class="block fx-muted">Max uses</span><input name="maxUses" type="number" min="1" step="1" placeholder="No limit" class="${field} w-28"></label>
-      <label class="space-y-1"><span class="block fx-muted">Code expires</span><input name="expiresAt" type="date" min="${new Date().toISOString().slice(0, 10)}" class="${field}"></label>
+      <label class="space-y-1"><span class="block fx-muted">Code expires</span><input name="expiresAt" type="date" min="${new Date().toISOString().slice(0, 10)}" class="${field} w-auto"></label>
       <label class="space-y-1 flex-1 min-w-[160px]"><span class="block fx-muted">Note (only admins see it)</span><input name="note" maxlength="200" placeholder="e.g. January newsletter" class="${field} w-full"></label>
       <button type="submit" class="btn btn-main" ${studioPromos.busy ? 'disabled' : ''}>Create code</button>
     </form>
@@ -200,7 +200,7 @@ const credTrendCharts = new Map(); // id -> { rows, series, bars }
 function credTrendSvg(id, rows, { series = null, bar = null, unit = '' } = {}) {
   const dark = document.documentElement.classList.contains('dark');
   const narrow = window.innerWidth < 640; // draw smaller on phones so the text stays readable
-  const W = narrow ? 340 : 560, H = narrow ? 150 : 170, L = 30, R = series ? 64 : 8, T = 10, B = 22, iw = W - L - R, ih = H - T - B;
+  const W = narrow ? 340 : 560, H = narrow ? 150 : 170, L = 30, R = series ? 74 : 8, T = 10, B = 22, iw = W - L - R, ih = H - T - B;
   const n = rows.length;
   const vals = series ? rows.flatMap(r => series.map(s => r[s.k]).filter(v => v != null)) : rows.map(r => Number(r[bar]) || 0);
   const max = Math.max(1, ...vals);
@@ -304,8 +304,8 @@ function renderStudioCoins() {
   const d = studioCoins.data, s = d.settings || {};
   const cents = (coins) => coinDollars(Math.floor((Number(coins) || 0) * (Number(s.coin_cents) || 1)));
   const tile = (v, label, sub = '') => `<div class="p-3 rounded-xl bg-slate-50 dark:bg-folio-darkSurface"><div class="text-lg font-bold font-mono text-slate-900 dark:text-white">${v}</div><div class="text-[11px] fx-muted">${label}</div>${sub ? `<div class="text-[11px] fx-muted mt-0.5">${sub}</div>` : ''}</div>`;
-  const field = 'fx-input w-auto !px-2 font-mono';
-  const num = (k, label, extra = '', value = s[k]) => `<label class="flex items-center justify-between gap-3 py-1"><span class="text-slate-700 dark:text-slate-200">${label}</span><input name="${k}" inputmode="decimal" value="${value ?? ''}" ${extra} class="${field} ${k === 'sizes' ? 'w-32' : 'w-24'} text-right"></label>`;
+  const field = 'fx-input font-mono';
+  const num = (k, label, extra = '', value = s[k]) => `<label class="flex items-center justify-between gap-3 py-1"><span class="text-slate-700 dark:text-slate-200">${label}</span><input name="${k}" inputmode="decimal" value="${value ?? ''}" ${extra} class="${field} ${k === 'sizes' ? 'w-32' : 'w-24'} shrink-0 text-right"></label>`;
   const tog = (k, label, sub) => `<label class="flex items-start justify-between gap-3 py-1.5"><span><span class="block text-slate-800 dark:text-slate-100 font-medium">${label}</span><span class="block text-[11px] fx-muted">${sub}</span></span><input type="checkbox" name="${k}" ${s[k] ? 'checked' : ''} class="mt-1"></label>`;
   const ST = { paid: 'text-emerald-700 dark:text-emerald-400', pending: 'text-amber-700 dark:text-amber-300', failed: 'text-rose-600 dark:text-rose-400' };
   const html = `<div class="fx-card p-5 space-y-5 text-xs">
@@ -360,8 +360,8 @@ function renderStudioCoins() {
           ${(d.cashouts || []).length ? `<ul class="mt-1 divide-y divide-slate-100 dark:divide-slate-800">${d.cashouts.map(c => `<li class="flex items-center justify-between gap-3 py-1.5"><span class="min-w-0 truncate"><span class="font-mono">@${escapeHtml(c.username || '?')}</span> · ${coinDollars(c.net_cents)} <span class="fx-muted">(${coinDollars(c.fee_cents)} fee) · ${escapeHtml(timeAgo(c.at))}</span></span><span class="shrink-0 font-semibold ${ST[c.status] || ''}" title="${escapeHtml(c.error || c.transfer || '')}">${escapeHtml(c.status)}</span></li>`).join('')}</ul>` : '<p class="mt-2 fx-muted">None yet.</p>'}</div>
         <form id="studio-coins-adjust" class="space-y-2" novalidate>
           <h3 class="text-[11px] font-semibold fx-muted">Give or take Coins</h3>
-          <div class="flex gap-2"><input name="name" placeholder="@username" autocomplete="off" spellcheck="false" class="${field} flex-1 min-w-0"><input name="amount" inputmode="numeric" placeholder="100" class="${field} w-20 text-right">
-            <select name="bucket" class="${field} w-28"><option value="gift">Pro Coins</option><option value="earned">Cashable</option></select></div>
+          <div class="flex gap-2"><input name="name" placeholder="@username" autocomplete="off" spellcheck="false" class="${field} flex-1 min-w-0"><input name="amount" inputmode="numeric" placeholder="100" class="${field} w-20 shrink-0 text-right">
+            <select name="bucket" class="fx-input w-32 shrink-0"><option value="gift">Pro Coins</option><option value="earned">Cashable</option></select></div>
           <div class="flex gap-2"><input name="reason" maxlength="200" placeholder="Reason, e.g. Launch bonus" class="${field} flex-1 min-w-0 font-sans"><button type="submit" ${studioCoins.busy ? 'disabled' : ''} class="btn btn-main">Save</button></div>
         </form>
       </div>
@@ -426,8 +426,8 @@ function renderStudioCred() {
   const needs = Math.max(bar.min, rankCut ?? bar.min);
   const qualify = months.filter((v, i) => v >= bar.min && i < slots).length;
   const owe = (Number(d.pro) || 0) * studioCred.stipend / 100;
-  const T = (k) => `${credTierChip(k)} <span class="font-mono font-semibold text-slate-900 dark:text-white ml-1">${fmtCount(d.tiers?.[k] || 0)}</span>`;
-  const field = 'fx-input w-auto';
+  const T = (k) => `<span class="inline-flex items-center gap-1.5">${credTierChip(k)}<span class="font-mono font-semibold text-slate-900 dark:text-white">${fmtCount(d.tiers?.[k] || 0)}</span></span>`;
+  const field = 'fx-input';
   const html = `<div class="fx-card p-5 space-y-5 text-xs">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div><h2 class="sec-title inline-flex items-center gap-1.5">${credIcon('w-4 h-4 text-amber-500')}Cred</h2>
@@ -475,7 +475,7 @@ function renderStudioCred() {
         <h3 class="font-semibold text-slate-900 dark:text-white">Adjust a member’s Cred</h3>
         <p class="fx-muted">For content you removed (−20 is the guide) or a correction. The reason is kept and the member sees it.</p>
         <form id="studio-cred-form" class="space-y-2" novalidate>
-          <div class="flex gap-2"><input name="name" placeholder="@username" autocomplete="off" spellcheck="false" class="${field} flex-1 min-w-0 font-mono"><input name="amount" type="number" min="-1000" max="1000" step="1" placeholder="−20" class="${field} w-24 font-mono"></div>
+          <div class="flex gap-2"><input name="name" placeholder="@username" autocomplete="off" spellcheck="false" class="${field} flex-1 min-w-0 font-mono"><input name="amount" type="number" min="-1000" max="1000" step="1" placeholder="−20" class="${field} w-24 shrink-0 font-mono"></div>
           <div class="flex gap-2"><input name="reason" maxlength="200" placeholder="Reason, e.g. Removed misleading post" class="${field} flex-1 min-w-0"><button type="submit" class="btn btn-main" ${studioCred.busy ? 'disabled' : ''}>Save</button></div>
         </form>
         ${studioCred.msg ? `<p class="${studioCred.tone === 'error' ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}" role="status">${escapeHtml(studioCred.msg)}</p>` : ''}

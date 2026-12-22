@@ -202,7 +202,7 @@ function renderStudioUserDetail() {
             <option value="pro-month" ${planValue !== 'free' ? 'selected' : ''}>Pro</option>
           </select></label>
         <button type="button" data-user-act="plan" class="fx-chip !py-2" ${studioUser.busy ? 'disabled' : ''}>Save plan</button>
-        ${'username' in pr ? `<label class="space-y-1 ml-auto"><span class="block fx-muted">Username (free for admins)</span>
+        ${'username' in pr ? `<label class="space-y-1 sm:ml-auto"><span class="block fx-muted">Username (free for admins)</span>
           <input id="studio-user-username" type="text" maxlength="20" autocapitalize="none" spellcheck="false" placeholder="${escapeHtml(pr.username || 'not set')}" class="fx-input font-mono" /></label>
         <button type="button" data-user-act="username" class="fx-chip !py-2" ${studioUser.busy ? 'disabled' : ''}>Set username</button>` : ''}
         <span class="fx-muted max-w-sm">Choosing Pro and pressing Save plan gives them Pro at no cost, with no end date, until an admin changes it. It never charges them${pr.subscription_status ? ' and does not change their Stripe billing' : ''}; only checkout on the Membership page bills a card.</span>

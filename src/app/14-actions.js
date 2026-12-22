@@ -535,10 +535,13 @@ window.updateBtWeight = function updateBtWeight(ticker, val) {
 window.addBtTicker = function addBtTicker(sym) {
   const t = String(sym || '').toUpperCase().replace(/[^A-Z0-9.\-]/g, '');
   if (!t) return;
-  const pData = computePortfolio();
-  if (!ensureBacktestWeights(pData).some(i => i.ticker === t)) (state.btCustomWeights ||= {})[t] = 10;
-  renderBacktester(pData);
-  window.showToast(`Added ${t} to the mix.`);
+  // The stock page can ask for this before the mix page's code has been downloaded.
+  needPage('tools').then(() => {
+    const pData = computePortfolio(), there = ensureBacktestWeights(pData).some(i => i.ticker === t);
+    if (!there) (state.btCustomWeights ||= {})[t] = 10;
+    renderBacktester(pData);
+    window.showToast(there ? `${t} is already in the mix.` : `Added ${t} to the mix.`);
+  }, () => {}); // the page itself offers to try again
 };
 
 window.removeBtTicker = function removeBtTicker(ticker) {

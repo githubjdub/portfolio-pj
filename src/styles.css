@@ -236,6 +236,7 @@ svg [font-family="sans-serif"] { font-family:inherit; } /* chart axes: the page'
 @media (max-width:639px) { .pf-sheet > div { width:100%; } .pf-sheet .fx-input { width:auto; flex:1; min-width:0; } }
 /* The pages of the open section. */
 .tools-bar { display:flex; flex-wrap:wrap; align-items:center; column-gap:.6rem; } #account-strip { flex:0 0 100%; min-width:0; order:-1; padding-bottom:.35rem; }
+#panel-studio .overflow-x-auto { position:relative; } /* keeps labels for screen readers inside the scrolling box */
 .chip-row { display:flex; flex-wrap:wrap; gap:.375rem; } .chip-row > * { flex:none; white-space:nowrap; } .tools-tabs { flex:1 1 0; min-width:0; overflow-x:auto; } #workspace-tabs { display:flex; align-items:center; min-width:max-content; }
 @media (max-width:639px) { .tools-tabs, .chip-row { -webkit-mask-image:linear-gradient(90deg, #000 calc(100% - 1.75rem), transparent); mask-image:linear-gradient(90deg, #000 calc(100% - 1.75rem), transparent); } #workspace-tabs { padding-right:1.25rem; }
   .chip-row { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; padding-right:1.5rem; } }
