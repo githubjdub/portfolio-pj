@@ -1,18 +1,35 @@
 // ---- Posts people can talk about: the row of buttons under each post, how many comments it has, and the link to its page.
-// The page itself (comments, replies, sorting) is src/member/thread.js. Server: 20270218000000_posts_and_comments.sql.
+// The page itself (comments, replies, sorting) is src/member/thread.js. Server: 20270218000000_posts_and_comments.sql, 20270220000000_trade_posts.sql.
 const commentCounts = new Map(); // post id -> comments shown
-const postState = { missing: false, loading: false };
+const postState = { missing: false, loading: false, v2: false }; // v2: one post per trade, hiding, Pro-only (20270220)
 const commentIcon = '<svg class="w-3 h-3" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3.5h11v7.6H7.4L4.6 13.6v-2.5H2.5z"/></svg>';
 const linkIcon = '<svg class="w-3 h-3" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 9.8V2.2M5 5l3-3 3 3M3 8.6v5.2h10V8.6"/></svg>';
 const commentWords = (n) => n ? `${fmtCount(n)} comment${n === 1 ? '' : 's'}` : 'Comment';
 
-// Upvote, comments, award, share.
-function postActionsHtml(username, id) {
+const hideIcon = '<svg class="w-3.5 h-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.3 4.2A6 6 0 0 1 8 4c3.8 0 6 4 6 4a10 10 0 0 1-1.7 2.1M4.3 5.3A10 10 0 0 0 2 8s2.2 4 6 4a6 6 0 0 0 2.6-.6M2.8 2.8l10.4 10.4"/></svg>';
+const showIcon = '<svg class="w-3.5 h-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M2 8s2.2-4 6-4 6 4 6 4-2.2 4-6 4-6-4-6-4z"/><circle cx="8" cy="8" r="1.8"/></svg>';
+
+// Upvote, comments, award, share, and hide: your own post from everyone, someone else's from your feed.
+function postActionsHtml(username, id, hidden = false) {
   if (!username || id == null) return '';
-  const pid = Number(id), n = commentCounts.get(pid);
-  const talk = `<button type="button" data-post-open="${pid}" class="cred-vote inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-semibold transition-colors ${n == null ? 'hidden' : ''}">${commentIcon}<span data-post-n>${commentWords(n)}</span></button>`;
-  const share = `<button type="button" data-post-share="${pid}" class="cred-vote inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-semibold transition-colors ${n == null ? 'hidden' : ''}">${linkIcon}Share</button>`;
-  return `<div class="post-acts flex flex-wrap items-center gap-0.5">${credVoteBtn(username, `p:${pid}`, '', talk)}${share}</div>`;
+  const pid = Number(id), n = commentCounts.get(pid), cls = 'cred-vote inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-semibold transition-colors';
+  const own = username === accountPlan.username && !(memberView.asVisitor && state.activeTab === 'member');
+  const talk = `<button type="button" data-post-open="${pid}" class="${cls} ${n == null ? 'hidden' : ''}" ${tipAttrs('comment', n ? 'Read the comments' : 'Comment', n ? 'Join in, or upvote a good one.' : 'Say what you think, or ask about it.')}>${commentIcon}<span data-post-n>${commentWords(n)}</span></button>`;
+  const share = `<button type="button" data-post-share="${pid}" class="${cls} ${n == null ? 'hidden' : ''}" ${tipAttrs('share', 'Share', 'Copies a link that opens this post.')}>${linkIcon}Share</button>`;
+  const hide = !postState.v2 || !accountPlan.user || !(own || state.activeTab === 'feed') ? '' : hidden
+    ? `<button type="button" data-post-hide="${pid}" data-on="0" class="${cls}" ${tipAttrs('show', 'Show again', 'Puts it back on your profile.')}>${showIcon}Show again</button>`
+    : `<button type="button" data-post-hide="${pid}" data-on="1" aria-label="${own ? 'Hide this post' : 'Hide from my feed'}" class="${cls}" ${own ? tipAttrs('hide', 'Hide this post', 'Nobody else sees it or this trade. You can bring it back any time.') : tipAttrs('hide', 'Hide from my feed', `Only for you. @${username} won’t know.`)}>${hideIcon}</button>`;
+  return `<div class="post-acts flex flex-wrap items-center gap-0.5">${credVoteBtn(username, `p:${pid}`, '', talk)}${share}${hide}</div>`;
+}
+async function hidePost(id, on) {
+  const { data, error } = await supabaseClient.rpc('post_hide', { p_post: id, p_on: on });
+  if (error) return window.showToast(error.hint || 'Couldn’t change that. Try again.', 'error');
+  const undo = { label: 'Undo', run: () => hidePost(id, !on) };
+  window.showToast(data === 'feed' ? (on ? 'Hidden from your feed.' : 'Back in your feed.') : on ? 'Hidden. Only you can find it, under Hidden.' : 'Showing on your profile again.', 'success', undo);
+  feedView.uid = null;
+  if (data === 'mine' && memberView.name === accountPlan.username && memberView.activity) await loadMemberPosts();
+  if (state.activeTab === 'post' && threadView.id === id) window.openPost(id, { push: false });
+  if (state.activeTab === 'feed') updateAll();
 }
 // Fills in the counts for posts on screen. Until the database update has run the comment buttons stay out of sight.
 async function hydrateComments() {
@@ -55,36 +72,53 @@ document.addEventListener('click', (e) => {
   if (open) { e.preventDefault(); return window.openPost(open.dataset.postOpen); }
   const share = e.target.closest('[data-post-share]');
   if (share) { e.preventDefault(); return sharePost(share.dataset.postShare); }
-  if (e.target.closest('[data-post-recent]')) { e.preventDefault(); postRecentTrades(); }
 });
 
-// ---- Trades that didn't become posts by themselves ----
-// Made in the last 30 days and past their wait, but not in a post: mostly ones from before sharing began.
-function unpostedTrades() {
-  const r = showcase.row, set = showcaseSettings(r), a = memberView.activity;
-  if (!r?.enabled || !set.activity || set.delay === 90 || postState.missing || !Array.isArray(a?.posts)) return [];
-  if (window.isExamplePortfolio() || (r.snapshot?.pid && r.snapshot.pid !== state.activePortfolioId)) return [];
-  const hide = window.folioBroker?.hidden || new Set(), wait = tradeWait(set.delay, set.tradeDelay);
-  const from = visAddDays(TODAY_STR, -30 - wait), to = visAddDays(TODAY_STR, -wait);
-  const posted = new Set(a.posts.flatMap(p => Array.isArray(p.items) ? p.items : []).map(i => `${i.t}|${i.k}|${i.d}`));
-  const list = recentTrades('90').filter(t => t.d >= from && t.d <= to && !hide.has(String(t.t).toUpperCase()) && !posted.has(`${String(t.t).toUpperCase()}|${t.s}|${t.d}`));
-  // Trades just added are on their way; only offer what the page has already sent, or what sharing leaves out.
-  const sent = new Set((r.snapshot?.trades || []).map(t => t.k)), since = activitySince(set.window);
-  return list.filter(t => t.d < since || sent.has(t.k));
+// ---- The posts on a profile: by date, filtered, page by page ----
+// postView: side (all, buy, sell, hidden) and year. Server: member_activity.
+async function loadMemberPosts({ more = false } = {}) {
+  const v = memberView, pv = v.postView || (v.postView = { side: 'all', year: '' });
+  const last = more ? v.activity.posts[v.activity.posts.length - 1]?.id : null;
+  pv.busy = more ? 'more' : 'list'; renderMember();
+  const { data, error } = await supabaseClient.rpc('member_activity', { name: v.name, lim: 20, ...(last ? { before_id: last } : {}),
+    ...(['buy', 'sell'].includes(pv.side) ? { p_side: pv.side } : {}), ...(pv.side === 'hidden' ? { p_hidden: true } : {}), ...(pv.year ? { p_to: `${pv.year}-12-31` } : {}) }).then(r => r, (err) => ({ error: err }));
+  if (memberView !== v) return; // they moved on
+  pv.busy = '';
+  if (error || !data) { renderMember(); return window.showToast('Couldn’t load those posts. Try again.', 'error'); }
+  v.activity = { ...data, posts: [...(more ? v.activity.posts : []), ...(data.posts || [])] };
+  if (pv.side === 'hidden' && !data.hidden) { pv.side = 'all'; return loadMemberPosts(); }
+  renderMember(); loadPostMoves();
 }
-async function postRecentTrades() {
-  const list = unpostedTrades().slice(0, 12);
-  if (!list.length) return window.showToast('Every recent trade is posted already.');
-  const line = (t) => `<li class="flex items-center gap-2 py-1"><span class="w-1.5 h-1.5 rounded-full shrink-0 ${t.s === 'sell' ? 'bg-rose-500' : 'bg-emerald-500'}" aria-hidden="true"></span><span class="font-ticker font-semibold text-slate-900 dark:text-white">${escapeHtml(t.t)}</span><span class="fx-muted">${t.s === 'sell' ? 'Sold' : 'Bought'} · ${escapeHtml(visDay(t.d))}</span></li>`;
-  const ok = await window.folioAsk({
-    title: list.length === 1 ? 'Post this trade?' : `Post these ${list.length} trades?`,
-    body: `<ul class="max-h-60 overflow-y-auto text-xs">${list.map(line).join('')}</ul><p class="mt-2 fx-muted">They go out as one post, in ${showcaseSettings(showcase.row).detail === 'range' ? 'dollar ranges' : 'percentages'}, on your profile and in your followers’ feeds.</p>`,
-    confirm: 'Post', cancel: 'Not now'
-  });
+// "Up 4% since they bought", as in the feed.
+function loadPostMoves() {
+  const v = memberView, before = feedMoves.moves.size;
+  if (v.activity?.posts?.length) loadFeedMoves(v.activity.posts).then(() => { if (memberView === v && state.activeTab === 'member' && feedMoves.moves.size > before) renderMember(); }).catch(() => {});
+}
+document.addEventListener('click', (e) => {
+  const hit = (s) => e.target.closest(s);
+  const h = hit('[data-post-hide]'); if (h) { e.preventDefault(); h.disabled = true; return hidePost(Number(h.dataset.postHide), h.dataset.on === '1').finally(() => { h.disabled = false; }); }
+  const side = hit('[data-post-side]')?.dataset.postSide; if (side) { memberView.postView = { ...memberView.postView, side }; return loadMemberPosts(); }
+  if (hit('[data-post-more]')) return loadMemberPosts({ more: true });
+  if (hit('[data-post-history]')) return showFullHistory();
+});
+document.addEventListener('change', (e) => { if (e.target.id === 'post-year') { memberView.postView = { ...memberView.postView, year: e.target.value }; loadMemberPosts(); } });
+
+// The owner's trades from before the day they picked under "How far back".
+function olderTrades() {
+  const r = showcase.row, set = showcaseSettings(r);
+  if (!r?.enabled || !set.activity || set.window === 'all' || showcase.noWindow || window.isExamplePortfolio() || (r.snapshot?.pid && r.snapshot.pid !== state.activePortfolioId)) return [];
+  const hide = window.folioBroker?.hidden || new Set(), since = activitySince(set.window);
+  return recentTrades('all').filter(t => t.d < since && !hide.has(String(t.t).toUpperCase()));
+}
+async function showFullHistory() {
+  const list = olderTrades(); if (!list.length) return;
+  const set = showcaseSettings(showcase.row), first = list.reduce((m, t) => t.d < m ? t.d : m, list[0].d);
+  const ok = await window.folioAsk({ title: 'Share your whole trade history?', confirm: 'Share it all', cancel: 'Not now',
+    body: `<p>${fmtCount(list.length)} older trade${list.length === 1 ? '' : 's'}, back to ${escapeHtml(fmtShortDate(`${first}T12:00:00`))}, will show on your profile as posts${set.detail === 'range' ? ', in dollar ranges' : '. Percentages only: no share counts or prices'}.</p><p class="mt-2 fx-muted">Followers aren’t notified. You can hide any post, or change this in Profile, under Sharing.</p>` });
   if (!ok) return;
-  const { error } = await supabaseClient.rpc('post_recent_trades', { trades: list });
-  if (error) return window.showToast(error.hint || 'Couldn’t post them. Try again.', 'error');
-  window.showToast('Posted to your profile.', 'success');
+  await changeVisibility({ window: 'all' });
+  if (visUI.tone === 'error') return window.showToast(visUI.msg, 'error');
+  window.showToast(set.delay ? 'Done. It shows with your next update.' : 'Your whole trade history is on your profile.', 'success');
   postsChanged();
 }
 // Something new was posted: reload it wherever it shows.
@@ -95,13 +129,13 @@ function postsChanged() {
 }
 
 // ---- Who can comment on my posts (Profile, Sharing) ----
-const commentPrefs = { uid: null, who: null };
+const commentPrefs = { uid: null, who: null, audience: null }; // audience: who sees my trades, everyone or pro
 async function loadCommentPrefs() {
   const uid = accountPlan.user?.id || null;
   if (!uid || !supabaseClient || commentPrefs.uid === uid) return;
-  Object.assign(commentPrefs, { uid, who: null });
+  Object.assign(commentPrefs, { uid, who: null, audience: null });
   const { data, error } = await supabaseClient.rpc('my_comment_settings').then(r => r, (err) => ({ error: err }));
-  if (commentPrefs.uid === uid && !error && data?.who) { commentPrefs.who = data.who; renderProfileVisibility(); }
+  if (commentPrefs.uid === uid && !error && data?.who) { commentPrefs.who = data.who; commentPrefs.audience = data.trades_for || null; if (data.trades_for) postState.v2 = true; renderProfileVisibility(); if (state.activeTab === 'feed') renderFeed(); }
 }
 // ---- On the leaderboard or not (Profile, Sharing) ----
 const boardPref = { uid: null, on: null, changed: 0 };
@@ -116,6 +150,11 @@ async function setBoardPref(on) {
   const { data, error } = await supabaseClient.rpc('set_leaderboard', { p_on: on });
   if (error) throw new Error(error.hint || error.message);
   boardPref.on = data?.on ?? on; boardPref.changed = Date.now();
+}
+async function setTradeAudience(who) {
+  const { data, error } = await supabaseClient.rpc('set_trade_audience', { p_who: who });
+  if (error) throw new Error(error.hint || error.message);
+  commentPrefs.audience = data?.trades_for || who; postsChanged();
 }
 async function setCommentPrefs(who) {
   const { data, error } = await supabaseClient.rpc('set_comment_settings', { p_who: who });

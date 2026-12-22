@@ -26,7 +26,7 @@ function paintCoinAwards(root = document) {
     b.classList.toggle('font-mono', coins > 0);
     b.style.color = coins ? COIN_COLOR : '';
     b.style.borderColor = coins ? 'rgba(217,119,6,.45)' : '';
-    b.title = coins ? `${fmtCount(coins)} Coins from ${fmtCount(v.awards || 0)} award${v.awards === 1 ? '' : 's'}${own ? '' : '. Click to award Coins.'}` : own ? 'Coins members award you land in your wallet.' : 'Award Coins to the author';
+    setTip(b, 'award', coins ? `${fmtCount(coins)} Coins awarded` : own ? 'Awards' : 'Award Coins', coins ? `From ${fmtCount(v.awards || 0)} award${v.awards === 1 ? '' : 's'}.${own ? ' They’re in your wallet.' : ' Press to add yours.'}` : own ? 'Coins that members award you land in your wallet.' : `Thank @${b.dataset.u} with some of your Coins.`);
     if (own) b.dataset.own = '1'; else delete b.dataset.own;
   });
 }
