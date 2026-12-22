@@ -79,7 +79,7 @@ function renderDividends(pData) {
       <table class="w-full text-xs mb-2"><tbody>
         ${rows.map(p => `<tr class="border-t border-slate-100 dark:border-slate-800/80 align-top">
           <td class="py-2 pl-5 pr-2"><button type="button" onclick="window.openStockModal('${escapeHtml(p.ticker)}')" class="font-bold text-slate-900 dark:text-white hover:text-slate-900 dark:hover:text-white">${escapeHtml(p.ticker)}</button></td>
-          <td class="py-2 pr-2 fx-muted text-[11px]">Ex-div <span class="font-mono">${p.exDate}</span>${p.estimated ? ' · estimated' : ''}
+          <td class="py-2 pr-2 fx-muted text-[11px]">Ex-div ${fullDate(p.exDate)}${p.estimated ? ' · estimated' : ''}
             <button type="button" onclick="window.toggleDivDetail(${p.idx})" class="ml-1 font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">How?</button>
             <div id="div-detail-${p.idx}" class="hidden mt-1 font-mono">${fmtNum(p.shares)} shares &times; $${p.rate.toFixed(4)} = ${fmtUSD(p.amount)}</div></td>
           <td class="py-2 text-right font-mono font-semibold text-slate-800 dark:text-slate-100 whitespace-nowrap">${fmtUSD(p.amount)}</td>

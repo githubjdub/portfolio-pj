@@ -35,7 +35,7 @@ function itemNote(i) {
   if (m != null) notes.push(Math.abs(m) < 0.05 ? 'No change in price since' : `<span class="${m > 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'} font-semibold">${m > 0 ? 'Up' : 'Down'} ${pctTxt(Math.abs(m))}</span> since ${itemSold(i) ? 'they sold' : 'they bought'}`);
   if (own != null) notes.push(`You own it too${own >= 0.1 ? `, ${pctTxt(own)} of your portfolio` : ''}`);
   else if (feedMoves.watched.has(t)) notes.push('On your watchlist');
-  return notes.length ? `<span class="block mt-0.5 fx-muted">${notes.join(' · ')}</span>` : '';
+  return notes.length ? `<span class="block text-xs fx-muted">${notes.join(' · ')}</span>` : '';
 }
 // One line per change in a post. Tickers open the stock page.
 function postItemHtml(i) {
@@ -87,18 +87,17 @@ function postHtml(p, author) {
   const changes = trades || items.filter(i => ['new', 'sold', 'top_in', 'top_out', 'up', 'down'].includes(i.k)).length;
   const asOf = p.as_of && Math.abs(new Date(p.created_at) - new Date(p.as_of)) > 36e5 * 12
     ? ` · <span title="This member delays their updates">as of ${escapeHtml(new Date(p.as_of).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))}</span>` : '';
-  const head = author ? `<div class="flex items-center gap-3">
-      <button type="button" data-follow-open="${escapeHtml(author.username)}" aria-label="${escapeHtml(author.display_name || author.username)}" class="shrink-0">${avatarImg(author.username, 'w-10 h-10')}</button>
-      <div class="min-w-0 flex-1"><button type="button" data-follow-open="${escapeHtml(author.username)}" class="font-semibold text-slate-900 dark:text-white hover:underline">${escapeHtml(author.display_name || `@${author.username}`)}</button>${author.is_pro ? ' <span class="px-1.5 py-px rounded-full text-[11px] font-semibold bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200">Pro</span>' : ''} ${trustTag(author.username)}
-        <div class="fx-muted"><span class="font-mono">@${escapeHtml(author.username)}</span> · ${escapeHtml(timeAgo(p.created_at))}${asOf}</div></div></div>`
-    : `<div class="fx-muted">${escapeHtml(timeAgo(p.created_at))}${asOf}</div>`;
-  return `<article class="${author ? 'fx-card p-4' : 'py-3'} text-xs space-y-2">
-    ${head}
-    ${items[0]?.recap ? '<div class="text-sm font-semibold text-slate-900 dark:text-white">Recent trades</div>' : changes >= 3 ? `<div class="text-sm font-semibold text-slate-900 dark:text-white">${trades ? [bought ? `Bought ${bought}` : '', sold ? `${bought ? 'sold' : 'Sold'} ${sold}` : ''].filter(Boolean).join(', ') : `Made ${changes} changes`}</div>` : ''}
-    <ul class="space-y-2.5 text-sm text-slate-700 dark:text-slate-200">${first}</ul>
-    ${rest ? `<details class="group"><summary class="cursor-pointer text-slate-900 dark:text-white font-semibold list-none">Show ${items.length - 4} more</summary><ul class="mt-2.5 space-y-2.5 text-sm text-slate-700 dark:text-slate-200">${rest}</ul></details>` : ''}
-    ${postActionsHtml(author?.username || memberView.data?.username, p.id)}
-  </article>`;
+  const when = `<span class="fx-muted whitespace-nowrap">${escapeHtml(timeAgo(p.created_at))}${asOf}</span>`;
+  const title = items[0]?.recap ? 'Recent trades' : changes >= 3 ? (trades ? [bought ? `Bought ${bought}` : '', sold ? `${bought ? 'sold' : 'Sold'} ${sold}` : ''].filter(Boolean).join(', ') : `Made ${changes} changes`) : '';
+  const body = `${title ? `<div class="text-sm font-semibold text-slate-900 dark:text-white">${title}</div>` : ''}
+    <ul class="space-y-1.5 text-sm text-slate-700 dark:text-slate-200">${first}</ul>
+    ${rest ? `<details class="group"><summary class="cursor-pointer text-slate-900 dark:text-white font-semibold list-none">Show ${items.length - 4} more</summary><ul class="mt-1.5 space-y-1.5 text-sm text-slate-700 dark:text-slate-200">${rest}</ul></details>` : ''}
+    ${postActionsHtml(author?.username || memberView.data?.username, p.id)}`;
+  if (!author) return `<article class="py-3 text-xs space-y-1.5"><div>${when}</div>${body}</article>`;
+  const u = escapeHtml(author.username), name = escapeHtml(author.display_name || `@${author.username}`);
+  return `<article class="fx-card post text-xs"><button type="button" data-follow-open="${u}" aria-label="${name}" class="shrink-0">${avatarImg(author.username, 'w-9 h-9')}</button>
+    <div class="min-w-0 flex-1 space-y-1"><div class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5"><button type="button" data-follow-open="${u}" class="text-[13px] font-semibold text-slate-900 dark:text-white hover:underline">${name}</button>${author.is_pro ? '<span class="px-1.5 py-px rounded-full text-[11px] font-semibold bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200">Pro</span>' : ''}${trustTag(author.username)}${author.display_name ? `<span class="fx-muted">@${u}</span>` : ''}<span class="fx-muted" aria-hidden="true">·</span>${when}</div>
+    ${body}</div></article>`;
 }
 
 const feedView = { uid: null, status: 'idle', posts: [], more: false, suggestions: null, unavailable: false, events: [], mode: 'all' };
@@ -109,7 +108,7 @@ function stockEventHtml(e) {
   const who = e.src === 'congress' ? `${e.role === 'Senator' ? 'Sen.' : 'Rep.'} ${escapeHtml(e.who)}${e.party ? ` (${escapeHtml(e.party)})` : ''}` : `${escapeHtml(e.who)}${e.role ? `, ${escapeHtml(e.role)}` : ''}`;
   const size = e.src === 'congress' ? (e.amount ? ` · ${escapeHtml(e.amount)}` : '') : (Number(e.value) > 0 ? ` · about $${Number(e.value) >= 1e6 ? `${(e.value / 1e6).toFixed(1)}M` : `${Math.max(1, Math.round(e.value / 1e3))}K`}` : '');
   const when = e.trade_date ? ` · traded ${new Date(`${e.trade_date}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : '';
-  return `<article class="fx-card p-4 text-xs flex items-start gap-3">
+  return `<article class="fx-card post text-xs">
     <span class="w-9 h-9 rounded-full ${e.src === 'congress' ? 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200'} font-semibold flex items-center justify-center shrink-0 text-[11px]">${e.src === 'congress' ? 'Gov' : 'Ins'}</span>
     <div class="min-w-0 flex-1 space-y-1">
       <div class="fx-muted">${e.src === 'congress' ? 'Congress' : 'Company insider'} · in a stock you own · ${escapeHtml(timeAgo(e.at_))}</div>
@@ -152,7 +151,7 @@ function renderFeed() {
   if (feedView.status === 'loading') { el.innerHTML = `<div class="fx-card p-4">${skeletonHtml('people', 4)}</div>`; return; }
   if (feedView.status === 'error') { el.innerHTML = `<div class="fx-card p-8 text-center text-sm fx-muted">${feedView.unavailable ? 'The feed isn\'t set up on the server yet.' : 'Couldn\'t load your feed. Check your connection and try again.'}</div>`; return; }
   const mine = showcase.noActivity ? '' : !showcase.row?.enabled || !showcase.row?.post_activity
-    ? `<div class="fx-card p-4 flex flex-wrap items-center justify-between gap-3 text-xs"><span class="fx-muted">Your changes aren't posted to your followers. It's off unless you turn it on.</span><button type="button" data-feed-act="share" class="fx-chip">Post my changes</button></div>` : '';
+    ? `<div class="fx-card fx-first flex flex-wrap items-center justify-between gap-x-3 gap-y-2 text-xs !pt-0"><span class="fx-muted">Your own trades aren’t shared here yet.</span><button type="button" data-feed-act="share" class="fx-chip">Share my trades</button></div>` : '';
   const sugg = (feedView.suggestions || []).length ? `<div class="fx-card p-4 text-xs"><h2 class="text-sm font-semibold text-slate-900 dark:text-white">People to follow</h2>
       <ul class="mt-2 divide-y divide-slate-100 dark:divide-slate-800">${feedView.suggestions.map(u => `<li class="flex items-center gap-3 py-2.5">
         ${avatarImg(u.username, 'w-8 h-8')}
@@ -168,7 +167,7 @@ function renderFeed() {
   ].sort((a, b) => String(b.at).localeCompare(String(a.at)));
   const tabs = `<div class="fx-seg text-xs" role="group" aria-label="Show">${[['all', 'Everything'], ['people', 'People you follow'], ['stocks', `Your stocks${feedView.events.length ? ` (${feedView.events.length})` : ''}`]]
     .map(([k, l]) => `<button type="button" data-feed-mode="${k}" aria-pressed="${mode === k}">${l}</button>`).join('')}</div>`;
-  const posts = items.map(i => i.html).join('');
+  const posts = items.length ? `<div>${items.map(i => i.html).join('')}</div>` : '';
   const empty = !feedView.posts.length ? `<div class="fx-card p-8 text-center text-sm fx-muted">${following.count ? 'No posts yet from the people you follow. Posts appear when they trade or a monthly report comes out.' : 'You aren\'t following anyone yet. Follow people to see their changes here.'}</div>` : '';
   el.innerHTML = `${tabs}${mine}${items.length ? '' : empty}${posts}${feedView.more ? `<div class="text-center"><button type="button" data-feed-act="more" class="fx-chip" ${feedView.status === 'more' ? 'disabled' : ''}>${feedView.status === 'more' ? 'Loading…' : 'Show older posts'}</button></div>` : ''}${sugg}`;
   hydrateCredVotes();
@@ -239,7 +238,7 @@ function renderMember() {
   const own = Boolean(status === 'ready' && accountPlan.username && accountPlan.username === data.username);
   // Your own profile can be previewed exactly as a visitor sees it (signed out, so private means hidden).
   const asVisitor = own && memberView.asVisitor;
-  const previewBar = own ? `<div class="fx-card px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs ${asVisitor ? 'ring-1 ring-slate-300 dark:ring-slate-600 bg-sky-500/5' : ''}">
+  const previewBar = own ? `<div class="fx-card fx-first px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs ${asVisitor ? 'ring-1 ring-slate-300 dark:ring-slate-600 bg-sky-500/5' : ''}">
       <span class="${asVisitor ? 'text-slate-900 dark:text-white font-medium' : 'fx-muted'}">${asVisitor ? (accountPlan.isPublic ? 'Previewing your profile as a visitor. This is exactly what other people see.' : 'Previewing as a visitor. Your profile is private, so visitors only see this message.') : 'This is your profile. Only you see the edit buttons.'}</span>
       <div class="fx-seg" role="group" aria-label="View profile as"><button type="button" data-member-as="me" aria-pressed="${!asVisitor}">You</button><button type="button" data-member-as="visitor" aria-pressed="${Boolean(asVisitor)}">Visitor</button></div>
     </div>` : '';
@@ -287,7 +286,7 @@ function renderMember() {
     : perfOn ? memberShowcaseHtml(sc, memberView.range, data, { holdings: false }) + memberReturnsHtml(sc) + arenaBadgeHtml(sc, memberView.badge, data, ownerView) + (record ? `<div class="fx-card px-5 pt-4 pb-5"><h2 class="text-base font-semibold text-slate-900 dark:text-white">Track record</h2>${record}</div>` : '')
     : memberActivityHtml(data, ownerView);
   const ownerNote = own ? memberOwnerNote(sc, rep) : '';
-  el.innerHTML = `${previewBar}<div class="fx-card overflow-hidden">
+  el.innerHTML = `${previewBar}<div class="fx-card fx-first !pt-0">
     <button type="button" class="av-banner av-stand" data-av-tint="${escapeHtml(data.username)}" data-avatar-3d="${escapeHtml(data.username)}" data-title="${escapeHtml(who)}" aria-label="See ${escapeHtml(who)}’s Foo in 3D">${window.folioAvatars.banner(data.username)}<span class="av-3d" aria-hidden="true">View in 3D</span></button>
     <div class="px-5 sm:px-7 pt-4 pb-5">
       <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
@@ -295,11 +294,11 @@ function renderMember() {
           <div class="font-mono text-sm fx-muted mt-0.5">@${escapeHtml(data.username)}</div></div>
         <div class="flex flex-wrap gap-2">${actions}</div>
       </div>
-      ${sc ? memberHeadlineHtml(sc, rep) : ''}
-      <div class="mt-3 flex flex-wrap items-center gap-2">${trustTag(data.username, 'full')}${delayLine}</div>
-      ${data.bio ? `<p class="mt-3 text-sm text-slate-700 dark:text-slate-300 max-w-xl whitespace-pre-line leading-relaxed break-words">${richBio(data.bio)}</p>` : ownerView ? '<p class="mt-3 text-sm fx-muted">No bio yet. <button type="button" data-page="profile" data-ptab="profile" class="text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current font-semibold">Add one</button> so people know how you invest.</p>' : ''}
+      ${data.bio ? `<p class="mt-2.5 text-sm text-slate-700 dark:text-slate-300 max-w-xl whitespace-pre-line leading-relaxed break-words">${richBio(data.bio)}</p>` : ownerView ? '<p class="mt-3 text-sm fx-muted">No bio yet. <button type="button" data-page="profile" data-ptab="profile" class="text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current font-semibold">Add one</button> so people know how you invest.</p>' : ''}
       <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1">${fol ? followPop.stats(data.username, fol.followers, fol.following) : ''}${credStat}${since}</div>
       ${memberView.badges ? badgeRowHtml(memberView.badges, { own: ownerView, size: 34 }) : ''}
+      ${sc ? memberHeadlineHtml(sc, rep) : ''}
+      <div class="mt-3 flex flex-wrap items-center gap-2">${trustTag(data.username, 'full')}${delayLine}</div>
       ${sc && perfOn ? '' : record}
       ${ownerView && !accountPlan.isPublic ? '<p class="mt-4 text-xs text-amber-700 dark:text-amber-300">Your profile is private, so only you can see this page. Switch it to Public in Profile to share it.</p>' : ''}
     </div>

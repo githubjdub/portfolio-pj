@@ -143,6 +143,8 @@ document.addEventListener?.('click', async (e) => { // ?. : the unit tests load 
 
 // Monthly report state (used by Profile, the Cred guide and the publisher further down).
 const monthly = { uid: null, status: 'idle', data: null, missing: false, filing: false, triedAt: 0 };
+// "Dec 22, 2026" from a date or YYYY-MM-DD.
+const fullDate = (d) => (d instanceof Date ? d : new Date(`${String(d).slice(0, 10)}T12:00:00Z`)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 const reportMonth = (d) => new Date(`${d}T12:00:00`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
 
 // Current US trading-calendar date (Eastern), YYYY-MM-DD

@@ -682,16 +682,10 @@ const isDarkTheme = () => document.documentElement.classList.contains('dark');
 const sectorColor = (k) => SECTOR_COLORS[k] || '#94a3b8';
 const isNewThisQuarter = (h) => h.shares > 1e-9 && (h.qHistory[3] || 0) <= 1e-9;
 
-// Green for gains, red for losses; deeper the further from break-even.
-const returnTileColor = (r) => {
-  if (!Number.isFinite(r)) return '#64748b';
-  if (r >= 0.25) return '#3f9a3a';
-  if (r >= 0.08) return '#4aa443';
-  if (r >= 0) return '#5d9e58';
-  if (r > -0.08) return '#c2453b';
-  if (r > -0.25) return '#b3261e';
-  return '#931c16';
-};
+// Green for gains, red for losses; deeper the further from break-even. Colors are in the stylesheet, so they follow the theme.
+const returnTile = (r) => !Number.isFinite(r) ? 'tile' : `tile tile-${r >= 0 ? 'up' : 'dn'}${Math.abs(r) >= 0.25 ? 3 : Math.abs(r) >= 0.08 ? 2 : 1}`;
+// A few holdings don't need a tall map.
+const mapHeight = (el, n) => { el.style.minHeight = n <= 2 ? '180px' : n <= 4 ? '240px' : ''; };
 
 function renderOverviewTreemap(pData) {
   const container = document.getElementById('ov-treemap');
@@ -701,6 +695,7 @@ function renderOverviewTreemap(pData) {
     container.innerHTML = '<div class="absolute inset-0 flex items-center justify-center text-xs fx-muted">No open holdings to show.</div>';
     return;
   }
+  mapHeight(container, valid.length);
   const width = container.clientWidth || 800;
   const height = container.clientHeight || 400;
   const root = d3.hierarchy({ children: valid }).sum(d => d.marketValue || 0).sort((a, b) => b.value - a.value);
@@ -713,7 +708,7 @@ function renderOverviewTreemap(pData) {
 
   const leaf = svg.selectAll('g').data(root.leaves()).enter().append('g')
     .attr('transform', d => `translate(${d.x0},${d.y0})`)
-    .attr('class', 'cursor-pointer')
+    .attr('class', d => `${returnTile(d.data.priceReturn)} cursor-pointer`)
     .attr('tabindex', 0)
     .attr('role', 'button')
     .attr('aria-label', d => `${d.data.ticker}, ${d.data.weight.toFixed(1)}% of portfolio, ${fmtPct(d.data.priceReturn, true)}`)
@@ -734,9 +729,7 @@ function renderOverviewTreemap(pData) {
   leaf.append('rect')
     .attr('width', d => Math.max(0, d.x1 - d.x0))
     .attr('height', d => Math.max(0, d.y1 - d.y0))
-    .attr('rx', 3)
-    .attr('fill', d => returnTileColor(d.data.priceReturn))
-    .attr('class', 'transition-[filter] duration-150 hover:brightness-110');
+    .attr('rx', 6);
 
   leaf.each(function (d) {
     const w = d.x1 - d.x0, h = d.y1 - d.y0;
@@ -748,7 +741,7 @@ function renderOverviewTreemap(pData) {
     const cy = h / 2 - (twoLines ? small * 0.7 : 0);
     g.append('text')
       .attr('x', w / 2).attr('y', cy).attr('dy', '0.35em')
-      .attr('text-anchor', 'middle').attr('fill', '#fff').attr('font-weight', 700)
+      .attr('text-anchor', 'middle').attr('font-weight', 700)
       .attr('font-size', `${big}px`).attr('pointer-events', 'none')
       .text(d.data.ticker);
     if (!twoLines) return;
@@ -756,9 +749,9 @@ function renderOverviewTreemap(pData) {
     const line = g.append('text')
       .attr('x', w / 2).attr('y', cy + big * 0.62 + small * 0.9).attr('dy', '0.35em')
       .attr('text-anchor', 'middle').attr('font-size', `${small}px`).attr('pointer-events', 'none');
-    line.append('tspan').attr('fill', 'rgba(255,255,255,.92)').text(`${d.data.weight.toFixed(1)}%  `);
-    if (isNewThisQuarter(d.data)) line.append('tspan').attr('fill', '#bbf7d0').attr('font-weight', 600).text('New');
-    else if (w >= 84) line.append('tspan').attr('fill', r >= 0 ? '#bbf7d0' : '#fecaca').attr('font-weight', 600)
+    line.append('tspan').text(`${d.data.weight.toFixed(1)}%  `);
+    if (isNewThisQuarter(d.data)) line.append('tspan').attr('font-weight', 600).text('New');
+    else if (w >= 84) line.append('tspan').attr('font-weight', 600)
       .text(`${r >= 0 ? '▲' : '▼'} ${Math.abs(r * 100).toFixed(1)}%`);
   });
 }
@@ -774,7 +767,7 @@ function renderOverviewActivity(pData) {
     { label: 'Trimmed', tone: 'down', items: open.filter(h => prevShares(h) > 1e-9 && h.shares < prevShares(h) - 1e-6) },
     { label: 'Sold out', tone: 'down', items: pData.allHoldings.filter(h => h.shares <= 1e-9 && prevShares(h) > 1e-9) }
   ];
-  document.getElementById('ov-activity-quarter').textContent = `since ${QUARTER_END_DATES[7]}`;
+  document.getElementById('ov-activity-quarter').textContent = `since ${fullDate(QUARTER_END_DATES[7])}`;
   const chipCls = {
     up: 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:border-slate-400 dark:hover:border-slate-500 dark:bg-emerald-500/10 dark:text-emerald-300 dark:border-emerald-500/25',
     down: 'bg-rose-50 text-rose-800 border-rose-200 hover:border-rose-500 dark:bg-rose-500/10 dark:text-rose-300 dark:border-rose-500/25'

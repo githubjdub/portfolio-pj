@@ -186,7 +186,8 @@ function renderTransactions() {
     const sells = items.filter(t => t.action === 'Sell').length;
     const secCnt = new Set(items.map(t => (t.ticker || '').toUpperCase())).size;
     const dates = items.map(t => t.date).filter(Boolean).sort();
-    const rangeStr = dates.length > 1 ? `${dates[0]} – ${dates[dates.length - 1]}` : (dates[0] || '');
+    const ends = [...new Set([dates[0], dates[dates.length - 1]])].filter(Boolean), rangeStr = ends.map(fullDate).join(' – ');
+    const n = (k, one, many = `${one}s`) => `${fmtCount(k)} ${k === 1 ? one : many}`;
 
     const cardsHtml = items.map(tx => {
       const meta = getMeta(tx.ticker);
@@ -203,7 +204,7 @@ function renderTransactions() {
                 <span class="${actionCls}">${escapeHtml(tx.action)}</span>
                 <span>&middot; ${fmtNum(tx.shares)} shares</span>
               </div>
-              <div class="text-[11px] text-slate-400 font-mono">${tx.dateUnknown ? 'No purchase date' : escapeHtml(tx.date || 'Choose date')} &middot; ${escapeHtml(accountById(accountOf(tx)).name)} &middot; ${fmtPx(px)}/sh &middot; ${fmtUSD(val)} trade value</div>
+              <div class="text-[11px] text-slate-400 font-mono">${tx.dateUnknown ? 'No purchase date' : tx.date ? escapeHtml(fullDate(tx.date)) : 'Choose date'} &middot; ${escapeHtml(accountById(accountOf(tx)).name)} &middot; ${fmtPx(px)}/sh &middot; ${fmtUSD(val)} trade value</div>
             </div>
             <div class="flex items-center gap-3 text-xs">
               <span data-tx-status="${tx.id}" aria-live="polite">${txStatusPill(tx.id)}</span>
@@ -256,7 +257,7 @@ function renderTransactions() {
           <span class="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-2">
             <span>${isOpen ? '&#9662;' : '&#9656;'}</span> ${label}
           </span>
-          <span class="text-[11px] text-slate-400 font-mono">${items.length} tx &middot; ${secCnt} sec &middot; ${buys} buys &middot; ${sells} sells ${rangeStr ? '· ' + rangeStr : ''}</span>
+          <span class="text-[11px] fx-muted">${[buys ? n(buys, 'buy') : '', sells ? n(sells, 'sell') : ''].filter(Boolean).join(', ')} in ${n(secCnt, 'stock')}${rangeStr ? ` &middot; ${rangeStr}` : ''}</span>
         </button>
         ${isOpen ? `<div class="p-3 space-y-2.5 border-t border-slate-200/70 dark:border-slate-800">${cardsHtml}</div>` : ''}
       </div>
@@ -475,7 +476,7 @@ function renderAttribution(pData) {
     .sort((a, b) => b.contribPP - a.contribPP);
 
   const totalPP = items.reduce((s, x) => s + x.contribPP, 0);
-  document.getElementById('perf-attr-total').textContent = `Net equity attribution: ${totalPP >= 0 ? '+' : ''}${totalPP.toFixed(2)} pp`;
+  document.getElementById('perf-attr-total').textContent = `Net equity attribution: ${totalPP >= 0 ? '+' : ''}${totalPP.toFixed(2)} pts`;
   const maxAbs = Math.max(1, ...items.map(i => Math.abs(i.contribPP)));
 
   const attr = document.getElementById('perf-attribution-list'), attrAll = attr.dataset.all === '1', attrMore = document.getElementById('perf-attr-more');
@@ -494,7 +495,7 @@ function renderAttribution(pData) {
           <div class="flex items-center gap-2.5 shrink-0 font-mono">
             <span class="text-[11px] text-slate-500 dark:text-slate-400">${pos ? '+' : ''}${fmtUSD(item.pnl)}</span>
             <span class="px-1.5 py-0.5 rounded text-[11px] font-bold ${pos ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400' : 'bg-rose-500/15 text-rose-700 dark:text-rose-400'}">
-              ${pos ? '+' : ''}${item.contribPP.toFixed(2)} pp
+              ${pos ? '+' : ''}${item.contribPP.toFixed(2)} pts
             </span>
           </div>
         </div>
@@ -798,7 +799,7 @@ function renderPerformance(pData) {
 
   document.getElementById('perf-kpi-port').textContent = `${last.portRel >= 0 ? '+' : ''}${last.portRel.toFixed(2)}%`;
   document.getElementById('perf-kpi-sp').textContent = `${last.spRel >= 0 ? '+' : ''}${last.spRel.toFixed(2)}%`;
-  document.getElementById('perf-kpi-diff').textContent = `${diff >= 0 ? '+' : ''}${diff.toFixed(2)} pp`;
+  document.getElementById('perf-kpi-diff').textContent = `${diff >= 0 ? '+' : ''}${diff.toFixed(2)} pts`;
   document.getElementById('perf-kpi-ann').textContent = ann == null ? '—' : `${ann >= 0 ? '+' : ''}${ann.toFixed(2)}%`;
   renderRiskScorecard(data, bmName);
 
@@ -858,7 +859,7 @@ function renderPerformance(pData) {
     onLeave: () => markers?.near(null),
     renderTipHtml: (pt) => {
       const here = markers ? markers.near(x(pt.date)) : [];
-      return `<div class="text-slate-400 font-mono">${pt.date.toISOString().slice(0, 10)}</div>` +
+      return `<div class="text-slate-400 font-mono">${fullDate(pt.date)}</div>` +
         `<div class="font-mono text-emerald-400">Folio: ${pt.portRel >= 0 ? '+' : ''}${pt.portRel.toFixed(2)}%</div>` +
         `<div class="font-mono text-sky-400">${escapeHtml(bmName)}: ${pt.spRel >= 0 ? '+' : ''}${pt.spRel.toFixed(2)}%</div>` +
         (here.length ? `<div class="mt-1 pt-1 border-t border-slate-700/70 text-slate-200">${escapeHtml(tradeLine(here.slice(0, 3)))}${here.length > 3 ? ` +${here.length - 3} more` : ''}</div>` : '');
