@@ -1,3 +1,21 @@
+// ---- The Profile page's own tabs: Profile, Sharing, Cred & Coins, Account ----
+const PROFILE_TABS = [['profile', 'Profile'], ['sharing', 'Sharing'], ['rewards', 'Cred & Coins'], ['account', 'Account']];
+let profileTab = 'profile';
+function showProfileTab(tab) {
+  profileTab = PROFILE_TABS.some(([k]) => k === tab) ? tab : 'profile';
+  document.querySelectorAll('[data-ppane]').forEach(p => p.classList.toggle('hidden', p.dataset.ppane !== profileTab));
+  document.querySelectorAll('#profile-tabs [data-ptab]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.ptab === profileTab)));
+}
+// Opens the page on the tab that holds a card, and brings the card into view.
+window.openProfileCard = function openProfileCard(id) {
+  if (state.activeTab !== 'profile') window.openProfileModal();
+  const card = document.getElementById(id); if (!card) return;
+  showProfileTab(card.closest('[data-ppane]')?.dataset.ppane);
+  setTimeout(() => card.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }), 60);
+};
+// Any link can name the tab it wants with data-ptab.
+document.addEventListener('click', (e) => { const t = e.target.closest('[data-ptab]')?.dataset.ptab; if (t) showProfileTab(t); }, true);
+
 // ---- What visitors see: everything a public profile shows, item by item, with its controls ----
 const visUI = { busy: false, msg: '', tone: '', loading: false };
 const VIS_DELAYS = [[0, 'Live'], [1, '1 day'], [7, '1 week'], [30, '30 days'], [45, '45 days'], [90, 'Quarterly']];
@@ -159,7 +177,10 @@ function renderProfileIdentity() {
   renderProfileVisibility();
   renderProfileBroker();
   const el = document.getElementById('profile-identity-card');
-  const a = accountPlan;
+  const a = accountPlan, out = document.getElementById('profile-sharing-out');
+  out.classList.toggle('hidden', !document.getElementById('profile-visibility-card').classList.contains('hidden'));
+  if (a.user) out.textContent = 'Pick a username on the Profile tab first. Then choose here what people can see.';
+  document.getElementById('profile-rewards-out').classList.toggle('hidden', Boolean(a.user));
   document.getElementById('prof-local-name-row').classList.toggle('hidden', Boolean(a.user));
   // Redraw only when something it shows changes, so typing is never interrupted by background updates.
   const key = JSON.stringify([a.user?.id, a.status, a.hasProfile, a.username, a.usernameCredits, a.displayName, a.bio, a.isPublic, a.nameChangedAt, profEdit.usernameOpen, profEdit.busy, profEdit.msg, profEdit.pendingPublic, following.followers, following.status === 'ready' && following.count]);
@@ -193,7 +214,7 @@ function renderProfileIdentity() {
           ${a.username ? `<div class="mt-1.5">${trustTag(a.username, 'full')}</div>` : ''}
         </div>
       </div>
-      ${a.username && !following.unavailable ? followPop.stats(a.username, following.followers, following.status === 'ready' ? following.count : null) : ''}
+      ${a.username && !following.unavailable ? `<div class="mt-2.5">${followPop.stats(a.username, following.followers, following.status === 'ready' ? following.count : null)}</div>` : ''}
       </div>
       <div class="flex flex-wrap items-center gap-2">
         <div role="group" aria-label="Who can see your profile" data-seg-key="profile-visibility" class="fx-seg fx-seg-lg">
@@ -229,7 +250,7 @@ function renderProfileIdentity() {
       <div class="p-3 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200/80 dark:border-slate-800 self-start">
         <span class="block font-semibold text-slate-900 dark:text-white">${a.isPublic ? 'Your profile is public' : 'Your profile is private'}</span>
         <span class="block fx-muted mt-0.5">${a.isPublic
-          ? 'Anyone with the link can see it, and people can find and follow you. What they see is listed under What visitors see, below.'
+          ? 'Anyone with the link can see it, and people can find and follow you. Choose what they see in the Sharing tab.'
           : 'Only you can see it. People can\'t open your link, find you in search or the Arena, or start following you. Switch to Public above any time.'}</span>
       </div>
       <div class="sm:col-span-2">
@@ -410,7 +431,7 @@ function renderFollowing() {
         <span class="block font-semibold text-slate-900 dark:text-white truncate">${escapeHtml(f.display_name || `@${f.username}`)}</span>
         <span class="block fx-muted truncate">${f.is_public ? `@${escapeHtml(f.username)}${f.delay_days ? ` · delayed ${DELAY_WORDS[f.delay_days] || `${f.delay_days} days`}` : ''}` : 'Profile is private now'}</span></button>
       ${trustTag(f.username, 'icon')}
-      ${f.ret != null ? `<span class="text-right"><span class="block font-mono font-semibold ${f.ret >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${signPct(Number(f.ret))}</span><span class="block text-[10px] fx-muted">${f.period === '1Y' ? 'past year' : 'this year'}</span></span>` : ''}
+      ${f.ret != null ? `<span class="text-right"><span class="block font-mono font-semibold ${f.ret >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${signPct(Number(f.ret))}</span><span class="block text-[11px] fx-muted">${f.period === '1Y' ? 'past year' : 'this year'}</span></span>` : ''}
       <button type="button" data-follow-remove="${escapeHtml(f.username)}" class="fx-chip">Unfollow</button></li>`;
   const upsell = !isPro() && following.count >= following.limit
     ? `<div class="mt-3 p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 flex flex-wrap items-center justify-between gap-2"><span class="text-amber-800 dark:text-amber-200">${following.count > following.limit ? `You're following ${following.count} people. The free plan now allows ${following.limit}, so you can keep these but can't add more.` : `You've reached the free limit of ${following.limit}.`} Pro lets you follow up to ${FOLLOW_LIMIT.pro} people.</span><button type="button" data-page="membership" class="px-3 py-1.5 rounded-lg font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900">See Pro</button></div>` : '';

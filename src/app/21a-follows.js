@@ -38,7 +38,7 @@ const followPop = (() => {
     : `<button type="button" class="fp-btn" data-fp-follow="on" data-name="${escapeHtml(p.username)}" aria-label="Follow @${escapeHtml(p.username)}">Follow</button>`;
   const row = (p, i) => `<li class="fp-row" style="--i:${Math.min(i, 8)}">
       <button type="button" class="fp-who" data-follow-open="${escapeHtml(p.username)}">${avatarImg(p.username, 'w-10 h-10 shrink-0')}
-        <span class="min-w-0"><span class="flex items-center gap-1.5"><span class="font-semibold text-slate-900 dark:text-white truncate">${escapeHtml(p.display_name || p.username)}</span>${p.is_pro ? '<span class="px-1.5 py-px rounded-full text-[10px] font-semibold bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200">Pro</span>' : ''}</span>
+        <span class="min-w-0"><span class="flex items-center gap-1.5"><span class="font-semibold text-slate-900 dark:text-white truncate">${escapeHtml(p.display_name || p.username)}</span>${p.is_pro ? '<span class="px-1.5 py-px rounded-full text-[11px] font-semibold bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200">Pro</span>' : ''}</span>
         <span class="block fx-muted truncate">@${escapeHtml(p.username)}</span></span></button>${button(p)}</li>`;
   function foot(L) {
     if (L.status === 'error') return '<p class="py-4 text-center fx-muted">Couldn’t load this list. <button type="button" class="font-semibold underline underline-offset-4" data-fp-retry>Try again</button></p>';

@@ -61,14 +61,14 @@ function drawDailyBars(container, points, valueKey, tipHtml) {
     .attr('stroke', dark ? '#1e293b' : '#eef2f6');
   svg.append('g').selectAll('text').data(y.ticks(4)).enter().append('text')
     .attr('x', m.l - 6).attr('y', d => y(d)).attr('dy', '0.32em').attr('text-anchor', 'end')
-    .attr('font-size', 10).attr('fill', dark ? '#64748b' : '#94a3b8').text(d => fmtCount(d));
+    .attr('font-size', 11).attr('fill', dark ? '#64748b' : '#94a3b8').text(d => fmtCount(d));
   // A few evenly spaced dates, always including the first and last; end labels anchor inward so they never clip.
   const n = points.length, k = Math.min(n, width < 400 ? 4 : 6);
   const ticks = [...new Set(d3.range(k).map(i => Math.round(i * (n - 1) / Math.max(1, k - 1))))];
   svg.append('g').selectAll('text').data(ticks).enter().append('text')
     .attr('x', i => i === 0 ? x(points[i].day) : i === n - 1 ? x(points[i].day) + x.bandwidth() : x(points[i].day) + x.bandwidth() / 2)
     .attr('y', height - 5).attr('text-anchor', i => i === 0 && n > 1 ? 'start' : i === n - 1 && n > 1 ? 'end' : 'middle')
-    .attr('font-size', 10).attr('fill', dark ? '#64748b' : '#94a3b8').text(i => studioDate(points[i].day));
+    .attr('font-size', 11).attr('fill', dark ? '#64748b' : '#94a3b8').text(i => studioDate(points[i].day));
   const r = Math.min(4, x.bandwidth() / 2);
   const bar = (p) => { const h = Math.max(0, y(0) - y(p[valueKey])); if (!h) return ''; const x0 = x(p.day), w = x.bandwidth(), top = y(0) - h, rr = Math.min(r, h);
     return `M${x0},${y(0)}V${top + rr}Q${x0},${top} ${x0 + rr},${top}H${x0 + w - rr}Q${x0 + w},${top} ${x0 + w},${top + rr}V${y(0)}Z`; };

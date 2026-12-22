@@ -202,10 +202,10 @@ export function itemPicture(slot, id, size) {
   return out;
 }
 // One face or hair choice, drawn on a plain head, for the picker.
-export function facePicture(kind, id, size) {
+export function facePicture(kind, id, size, { skin = 3, hairColor = 1 } = {}) {
   const { r, scene, cam } = stillStage(size);
   still.setScene(null); scene.background = null; if (still.props) still.props.visible = false;
-  const fig = build({ ...DEFAULT_AVATAR, skin: 3, hairColor: 1, mouth: 'smile', ...(kind === 'mouth' || kind === 'facial' ? { eyes: 'dot' } : {}), [kind]: id }), u = fig.userData;
+  const fig = build({ ...DEFAULT_AVATAR, skin, hairColor, mouth: 'smile', ...(kind === 'mouth' || kind === 'facial' ? { eyes: 'dot' } : {}), [kind]: id }), u = fig.userData;
   u.torso.visible = u.legs.visible = false; scene.add(fig);
   if (kind === 'hair') frameParts([u.head], cam, -.42, .06, 1.06, .78);
   else aim(cam, 0, 0, B.HEAD_Y, 0, { eyes: -.06, mouth: -.24, facial: -.2, extra: -.1 }[kind], { eyes: .42, mouth: .34, facial: .58, extra: .52 }[kind]);

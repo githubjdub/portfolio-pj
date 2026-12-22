@@ -172,7 +172,7 @@ function renderPassiveIncome(pData) {
       <div class="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
         <div class="h-full rounded-full bg-slate-700 dark:bg-slate-300" style="width:${Math.round((b.total / maxMo) * 100)}%"></div>
       </div>
-      <div class="text-[10px] font-mono text-slate-400 truncate">${b.payers.length ? [...new Set(b.payers)].join(', ') : '—'}</div>
+      <div class="text-[11px] font-mono text-slate-400 truncate">${b.payers.length ? [...new Set(b.payers)].join(', ') : '—'}</div>
     </div>
   `).join('');
 
@@ -187,15 +187,15 @@ function renderPassiveIncome(pData) {
         </div>
         <div class="grid grid-cols-3 gap-2 text-xs">
           <div>
-            <div class="text-[10px] text-slate-400">Annual est.</div>
+            <div class="text-[11px] text-slate-400">Annual est.</div>
             <div class="font-mono font-bold text-slate-900 dark:text-white mt-0.5">${fmtUSD(secAnn)}</div>
           </div>
           <div>
-            <div class="text-[10px] text-slate-400">Avg quarter</div>
+            <div class="text-[11px] text-slate-400">Avg quarter</div>
             <div class="font-mono font-bold text-slate-900 dark:text-white mt-0.5">${fmtUSD(secAnn / 4)}</div>
           </div>
           <div>
-            <div class="text-[10px] text-slate-400">Yield on cost</div>
+            <div class="text-[11px] text-slate-400">Yield on cost</div>
             <div class="font-mono font-bold text-slate-900 dark:text-white mt-0.5">${fmtPct(secYoc, false)}</div>
           </div>
         </div>

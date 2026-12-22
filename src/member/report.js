@@ -20,19 +20,6 @@ function memberReport(sc, filings) {
   return { pick, prev, snap, scope, rows, gone, groups, isUp, isDown };
 }
 
-// Return over the reported quarter, from the shared daily series (null when the series doesn't cover it).
-function memberQuarterReturn(sc) {
-  const s = Array.isArray(sc.series) ? sc.series : [];
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(sc.asOf || '') || s.length < 2) return null;
-  const [y, m] = sc.asOf.split('-').map(Number);
-  const start = new Date(Date.UTC(y, m - 3, 0)).toISOString().slice(0, 10); // the previous quarter's last day
-  const at = (d) => { let best = null; for (const x of s) { if (x[0] <= d) best = x; else break; } return best; };
-  const a = at(start), b = at(sc.asOf);
-  if (!a || !b || a === b || !(a[1] > 0)) return null;
-  return { p: (b[1] / a[1] - 1) * 100, b: a[2] > 0 && b[2] != null ? (b[2] / a[2] - 1) * 100 : null };
-}
-
-// The headline strip: size, holdings, returns, concentration and the Arena rating.
 // "In plain English" for profiles: a compliment from the areas a member has done best in, using only the
 // holdings and returns visitors can already see (return since bought, weight, sector).
 const STRENGTH_THEMES = {
@@ -104,71 +91,60 @@ function memberStrengthsHtml(sc, prof, ownerView) {
   </div>`;
 }
 
-function memberKpisHtml(sc, rep) {
+// The numbers right under the name: the past year, how that compares, three years a year, and the biggest holdings.
+function memberHeadlineHtml(sc, rep) {
   const tone = (v) => v >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400';
-  const cells = [];
-  const cell = (label, value, sub = '', cls = 'text-slate-900 dark:text-white', tip = '') => cells.push(`<div class="px-4 py-3 min-w-0"${tip ? ` title="${tip}"` : ''}><div class="text-[11px] fx-muted truncate">${label}</div><div class="mt-1 text-lg sm:text-xl font-bold font-mono tracking-tight whitespace-nowrap ${cls}">${value}</div>${sub ? `<div class="mt-0.5 text-[11px] fx-muted leading-snug">${sub}</div>` : ''}</div>`);
-  // Two short lines that fit a narrow tile: "+8.4 pts vs SPY" / "SPY −4.2%" (full name in the tooltip).
-  const benchFull = sc.bench || 'Index';
-  const benchShort = escapeHtml((benchFull.match(/\(([^)]+)\)/) || [])[1] || benchFull);
-  const vsSub = (p, b) => {
-    if (b == null) return '';
-    const d = p - b;
-    return `<span class="block whitespace-nowrap font-semibold ${d >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}"><span class="font-mono">${d >= 0 ? '+' : '−'}${Math.abs(d).toFixed(1)}</span> pts vs ${benchShort}</span><span class="block whitespace-nowrap">${benchShort} <span class="font-mono">${escapeHtml(signPct(b))}</span></span>`;
-  };
-  const vsTip = (p, b) => b == null ? '' : escapeHtml(`${benchFull} returned ${signPct(b)} over the same period; ${p - b >= 0 ? 'ahead' : 'behind'} by ${Math.abs(p - b).toFixed(1)} percentage points.`);
-  const snap = rep.snap;
-  if (Number.isFinite(Number(snap.value))) cell('Portfolio value', escapeHtml(fmtUSD(Number(snap.value))));
-  else if (typeof snap.size === 'string' && snap.size) cell('Portfolio size', escapeHtml(snap.size));
-  cell('Holdings', fmtCount(snap.positions || rep.rows.length));
-  if (sc.show?.performance !== false) {
-    const q = sc.delay_days === 90 ? memberQuarterReturn(sc) : null;
-    const r3m = sc.returns?.['3M'];
-    if (q) cell(`${escapeHtml(quarterLabel(sc.asOf))} return`, escapeHtml(signPct(q.p)), vsSub(q.p, q.b), tone(q.p), vsTip(q.p, q.b));
-    else if (r3m) cell('3-month return', escapeHtml(signPct(r3m.p)), vsSub(r3m.p, r3m.b), tone(r3m.p), vsTip(r3m.p, r3m.b));
-    const y1 = sc.returns?.['1Y'] || sc.returns?.YTD;
-    if (y1) cell(sc.returns?.['1Y'] ? '1-year return' : 'Return this year', escapeHtml(signPct(y1.p)), vsSub(y1.p, y1.b), tone(y1.p), vsTip(y1.p, y1.b));
-    const y3 = sc.returns?.['3Y'];
-    if (y3) cell('3-year return', `${escapeHtml(signPct(y3.p))}<span class="text-xs font-normal fx-muted">/yr</span>`, '', tone(y3.p));
+  const tile = (label, value, sub, cls = 'text-slate-900 dark:text-white', tip = '') => `<div class="mh-tile"${tip ? ` title="${escapeHtml(tip)}"` : ''}><div class="mh-label">${label}</div><div class="mh-value ${cls}">${value}</div><div class="mh-sub">${sub}</div></div>`;
+  const cells = [], bench = escapeHtml(String(sc.bench || 'the index').replace(/\s*\(.*\)$/, ''));
+  if (sc.show?.performance !== false && sc.returns) {
+    const key = sc.returns['1Y'] ? '1Y' : sc.returns.YTD ? 'YTD' : null, y = key && sc.returns[key];
+    if (y) {
+      const d = y.b == null ? null : y.p - y.b;
+      cells.push(tile(key === '1Y' ? '1-year return' : 'Return this year', escapeHtml(signPct(y.p)), key === '1Y' ? 'Past 12 months' : 'Since January 1', tone(y.p)));
+      if (d != null) cells.push(tile(`vs ${bench}`, `${d >= 0 ? '+' : '−'}${Math.abs(d).toFixed(1)}<span class="mh-unit"> pts</span>`, `${bench} ${escapeHtml(signPct(y.b))}`, tone(d), `${d >= 0 ? 'Ahead' : 'Behind'} by ${Math.abs(d).toFixed(1)} percentage points over the same period.`));
+    }
+    const c = sc.returns['3Y'], tip = 'Compound annual growth rate: the steady yearly return that would give the same result over three years.';
+    if (c || y) cells.push(c ? tile('3-year CAGR', `${escapeHtml(signPct(c.p))}<span class="mh-unit">/yr</span>`, c.b == null ? 'Average per year' : `${bench} ${escapeHtml(signPct(c.b))}`, tone(c.p), tip)
+      : tile('3-year CAGR', '—', 'Needs 3 years of history', 'fx-muted', tip));
   }
-  const n = Math.min(rep.scope === 'top' ? 5 : 10, rep.rows.length);
-  if (rep.rows.length >= 3) cell(`Top ${n} weight`, `${rep.rows.slice(0, n).reduce((t, r) => t + r.w, 0).toFixed(1)}%`);
-  const x = memberView.badge?.['1Y'] || memberView.badge?.YTD;
-  const mem = x?.members?.n >= MEMBERS_TO_RANK ? Math.round(x.members.beat / x.members.n * 100) : null;
-  if (mem != null && window.folioArena?.starHtml) cells.push(`<div class="px-4 py-3 min-w-0"><div class="text-[11px] fx-muted">Arena rating</div><div class="mt-1">${window.folioArena.starHtml(window.folioArena.starsFor(mem), 'text-xl')}</div></div>`);
-  if (cells.length < 2) return '';
-  return `<div class="fx-card grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-${Math.min(6, cells.length)} divide-x divide-y lg:divide-y-0 divide-slate-100 dark:divide-slate-800 overflow-hidden">${cells.join('')}</div>`;
+  const top = rep.rows.slice(0, 3);
+  if (!cells.length && !top.length) return '';
+  return `<div class="mh ${cells.length ? '' : 'mh-solo'}">${cells.length ? `<div class="mh-tiles" style="--n:${cells.length}">${cells.join('')}</div>` : ''}${top.length ? `<div class="mh-top"><div class="mh-label">Top holdings</div><div class="mh-chips">${top.map(r => `<button type="button" data-member-sym="${escapeHtml(r.t)}" title="See ${escapeHtml(r.t)}"><span class="font-ticker">${escapeHtml(r.t)}</span><span>${r.w}%</span></button>`).join('')}</div></div>` : ''}</div>`;
 }
 
+const MEMBER_TAB_OF = { changes: 'holdings', activity: 'holdings', structure: 'style' }; // older names, still used by links
 function memberTabsHtml(sc, rep) {
   const n = rep.rows.length;
   const perf = sc.show?.performance !== false && sc.returns;
   const posts = memberView.activity?.posting && ((memberView.activity.posts || []).length || (memberView.trades?.trades || []).length);
-  const act = rep.prev ? 'Changes & trades' : 'Activity';
   const tabs = [
-    ...(n ? [['holdings', 'Top holdings'], ['changes', act], ['structure', 'Portfolio structure']] : posts ? [['changes', act]] : []),
-    ...(perf ? [['performance', 'Performance history']] : [])
+    ...(n || posts ? [['holdings', n ? posts || rep.prev ? 'Holdings & trades' : 'Holdings' : 'Trades']] : []),
+    ...(perf ? [['performance', 'Performance']] : []),
+    ...(n ? [['style', 'Style']] : [])
   ];
+  memberView.tab = MEMBER_TAB_OF[memberView.tab] || memberView.tab;
   if (!tabs.some(([k]) => k === memberView.tab)) memberView.tab = tabs[0]?.[0] || 'performance';
   if (tabs.length < 2) return '';
-  const icon = { holdings: '<path d="M3 3h8v8H3zM13 3h8v5h-8zM13 10h8v11h-8zM3 13h8v8H3z"/>', changes: '<path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/>', structure: '<path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M14 3.2A9 9 0 0 1 20.8 10H14z"/>', performance: '<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>' };
-  return `<div class="fx-seg fx-seg-lg overflow-x-auto max-w-full" style="flex-wrap:nowrap" role="group" aria-label="Profile sections" data-seg-key="member-tabs">${tabs.map(([k, label]) => `<button type="button" data-member-tab="${k}" aria-pressed="${k === memberView.tab}" class="inline-flex items-center gap-1.5 whitespace-nowrap"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">${icon[k]}</svg>${label}</button>`).join('')}</div>`;
+  const icon = { holdings: '<path d="M3 3h8v8H3zM13 3h8v5h-8zM13 10h8v11h-8zM3 13h8v8H3z"/>', style: '<path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M14 3.2A9 9 0 0 1 20.8 10H14z"/>', performance: '<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>' };
+  return `<div class="fx-seg fx-seg-lg fx-seg-fill" role="group" aria-label="Profile sections" data-seg-key="member-tabs">${tabs.map(([k, label]) => `<button type="button" data-member-tab="${k}" aria-pressed="${k === memberView.tab}" class="inline-flex items-center justify-center gap-1.5 whitespace-nowrap"><svg class="hidden sm:block w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">${icon[k]}</svg>${label}</button>`).join('')}</div>`;
 }
 
 // Quarter picker and the "as of" line shared by the holdings tabs.
 function memberAsOfHtml(sc, rep, filings) {
-  const who = escapeHtml(memberView.data?.display_name || `@${memberView.data?.username}`);
   const asOf = rep.snap.asOf ? fmtShortDate(`${rep.snap.asOf}T12:00:00`) : sc.updated_at ? fmtShortDate(sc.updated_at) : '';
+  const size = Number.isFinite(Number(rep.snap.value)) && rep.snap.value != null ? fmtUSD(Number(rep.snap.value)) : typeof rep.snap.size === 'string' ? rep.snap.size : '';
+  const total = rep.snap.positions || rep.rows.length;
+  const facts = [`${fmtCount(total)} holding${total === 1 ? '' : 's'}`, size ? escapeHtml(size) : ''].filter(Boolean).join(' · ');
   const line = rep.pick
     ? `${escapeHtml(quarterLabel(rep.pick.period))} report · holdings as of ${escapeHtml(asOf)}${rep.pick.amended_at ? ' · <span class="text-amber-700 dark:text-amber-300 font-semibold">Amended</span>' : ''}`
     : `${sc.delay_days ? `As of ${escapeHtml(asOf)}` : 'Live'}${rep.scope === 'top' ? ' · top 5 only' : ''}`;
   return `<div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-    <p class="fx-muted">${line}${rep.pick ? ` · ${who} reports quarterly, 45 days after each quarter ends, like a fund's 13F` : ''}</p>
+    <p class="fx-muted"><span class="font-semibold text-slate-900 dark:text-white">${facts}</span> · ${line}</p>
     <div class="flex flex-wrap items-center gap-2">${rep.pick ? credVoteBtn(memberView.data?.username, `f:${rep.pick.period}`, 'Upvote report') : ''}${filings.length > 1 ? `<div class="fx-seg" role="group" aria-label="Report" data-seg-key="member-filing">${filings.slice(0, 8).map(f => `<button type="button" data-member-filing="${f.period}" aria-pressed="${f === rep.pick}">${escapeHtml(quarterLabel(f.period))}</button>`).join('')}</div>` : ''}</div>
   </div>`;
 }
 
-// Holdings map + changes panel + full table: the first thing a visitor sees.
+// Holdings map + newest changes + full table: the first thing a visitor sees.
 function memberTopHoldingsHtml(sc, rep, filings) {
   const chip = (cls) => (r) => `<button type="button" data-member-sym="${escapeHtml(r.t)}" class="px-1.5 py-0.5 rounded font-ticker text-[11px] font-semibold ${cls}">${escapeHtml(r.t)}</button>`;
   const group = (title, list, cls) => `<div class="py-3 first:pt-0 last:pb-0"><div class="flex items-baseline justify-between"><span class="text-sm font-semibold text-slate-900 dark:text-white">${title}</span><span class="font-mono fx-muted">${list.length}</span></div>${list.length ? `<div class="mt-2 flex flex-wrap gap-1.5">${list.slice(0, 10).map(chip(cls)).join('')}</div>` : ''}</div>`;
@@ -176,8 +152,7 @@ function memberTopHoldingsHtml(sc, rep, filings) {
   const green = 'bg-emerald-500/10 text-emerald-800 dark:text-emerald-300', red = 'bg-rose-500/10 text-rose-700 dark:text-rose-300';
   const aside = g
     ? `<div class="divide-y divide-slate-100 dark:divide-slate-800">${group('New positions', g.new, green)}${group('Added to', g.up, green)}${group('Trimmed', g.down, red)}${group(rep.scope === 'all' ? 'Sold out' : 'Left the top 5', g.gone, red)}</div><p class="mt-3 text-[11px] fx-muted">Since the ${escapeHtml(quarterLabel(rep.prev.period))} report, by change in weight.</p>`
-    : `<div class="text-sm font-semibold text-slate-900 dark:text-white">Changes</div><p class="mt-1 fx-muted">${rep.pick ? 'Quarter-over-quarter changes appear from the second report.' : 'Members who report quarterly show what they bought, added, trimmed and sold here, report by report.'}</p>
-       <div class="mt-4 space-y-2">${rep.rows.slice(0, 5).map(r => `<div class="flex items-center gap-2"><span class="w-12 font-ticker font-semibold text-slate-800 dark:text-slate-200">${escapeHtml(r.t)}</span><span class="flex-1 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><span class="block h-full rounded-full bg-slate-700 dark:bg-slate-300" style="width:${Math.min(100, r.w).toFixed(1)}%"></span></span><span class="w-12 text-right font-mono">${r.w}%</span></div>`).join('')}</div>`;
+    : memberLatestHtml(rep);
   return `${memberAsOfHtml(sc, rep, filings)}
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
       <div class="fx-card p-3 sm:p-4 lg:col-span-8 min-w-0 flex flex-col">
@@ -188,6 +163,19 @@ function memberTopHoldingsHtml(sc, rep, filings) {
     </div>
     ${memberHoldingsTableHtml(sc, rep)}`;
 }
+// Beside the map: the newest trades, or how concentrated the portfolio is when trades aren't shared.
+const memberTradeList = () => (Array.isArray(memberView.trades?.trades) ? memberView.trades.trades : []).filter(x => x && x.t && /^\d{4}-\d{2}-\d{2}$/.test(x.d || ''));
+const tradeWords = (x) => {
+  const n = Number(x.chg), size = x.chg != null && Number.isFinite(n) && n !== 0 ? `${Math.abs(n)}%` : '';
+  return x.s === 'sell' ? (x.all ? 'Sold all' : size ? `Trimmed ${size}` : 'Sold some') : x.new ? 'New position' : size ? `Added ${size}` : 'Bought more';
+};
+const dayText = (d) => escapeHtml(new Date(`${d}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }));
+function memberLatestHtml(rep) {
+  const list = memberTradeList(), title = (t) => `<h3 class="text-sm font-semibold text-slate-900 dark:text-white">${t}</h3>`;
+  if (list.length) return `${title('Latest trades')}<ul class="mt-2 divide-y divide-slate-100 dark:divide-slate-800">${list.slice(0, 6).map(x => `<li class="flex items-center gap-2 py-2"><span class="w-2 h-2 rounded-full shrink-0 ${x.s === 'sell' ? 'bg-rose-500' : 'bg-emerald-500'}" aria-hidden="true"></span><button type="button" data-member-sym="${escapeHtml(x.t)}" class="font-ticker font-semibold text-slate-900 dark:text-white">${escapeHtml(x.t)}</button><span class="min-w-0 flex-1 truncate text-slate-700 dark:text-slate-300">${tradeWords(x)}</span><span class="fx-muted whitespace-nowrap">${dayText(x.d)}</span></li>`).join('')}</ul>${list.length > 6 ? `<button type="button" data-member-jump="member-trades" class="mt-3 fx-chip">See all ${fmtCount(list.length)} trades</button>` : ''}`;
+  const conc = [[1, 'Largest holding'], [3, 'Top 3'], [5, 'Top 5'], [10, 'Top 10']].filter(([n]) => rep.rows.length >= n).map(([n, l]) => [l, rep.rows.slice(0, n).reduce((t, r) => t + r.w, 0)]);
+  return `${title('How concentrated it is')}<div class="mt-3 space-y-3">${conc.map(([l, v]) => `<div><div class="flex justify-between"><span class="text-slate-700 dark:text-slate-300">${l}</span><span class="font-mono font-semibold text-slate-900 dark:text-white">${v.toFixed(1)}%</span></div><div class="mt-1 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><span class="block h-full rounded-full bg-emerald-600 dark:bg-emerald-400" style="width:${Math.min(100, v).toFixed(1)}%"></span></div></div>`).join('')}</div>`;
+}
 
 function memberHoldingsTableHtml(sc, rep) {
   const who = escapeHtml(memberView.data?.display_name || `@${memberView.data?.username}`);
@@ -196,6 +184,9 @@ function memberHoldingsTableHtml(sc, rep) {
   const list = f === 'up' ? all.filter(rep.isUp) : f === 'down' ? all.filter(rep.isDown) : f === 'new' ? all.filter(r => r.chg === 'new') : f === 'gone' ? rep.gone : rep.rows;
   const maxW = Math.max(1, ...rep.rows.map(h => h.w));
   const hasR = rep.rows.some(h => h.r != null), hasV = rep.rows.some(h => Number.isFinite(Number(h.v))), hasS = rep.rows.some(h => h.s);
+  const last = new Map(); if (!rep.prev) memberTradeList().forEach(x => { if (!last.has(x.t)) last.set(x.t, x); }); // newest first, so the first one wins
+  const hasT = rep.rows.some(h => last.has(h.t));
+  const lastCell = (r) => { const x = last.get(r.t); return x ? `<span class="${x.s === 'sell' ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'} font-medium">${tradeWords(x)}</span><span class="block fx-muted text-[11px]">${dayText(x.d)}</span>` : '<span class="fx-muted">—</span>'; };
   const tone = (v) => v >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400';
   const chgCell = (r) => r.chg == null ? '' : r.chg === 'new' ? '<span class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-[11px] font-semibold">New</span>'
     : r.chg === 'gone' ? `<span class="px-1.5 py-0.5 rounded bg-rose-500/10 text-rose-700 dark:text-rose-300 text-[11px] font-semibold">${rep.scope === 'all' ? 'Sold out' : 'Left top 5'}</span>`
@@ -203,7 +194,8 @@ function memberHoldingsTableHtml(sc, rep) {
   const row = (r) => `<tr class="border-t border-slate-100 dark:border-slate-800 ${r.chg === 'gone' ? 'opacity-70' : ''}">
       <td class="py-2.5 pr-3"><button type="button" data-member-sym="${escapeHtml(r.t)}" class="font-ticker font-semibold text-slate-800 dark:text-slate-100 hover:text-slate-900 dark:hover:text-white">${escapeHtml(r.t)}</button>${hasS && r.s ? `<div class="fx-muted text-[11px] truncate max-w-[11rem]">${escapeHtml(r.s)}</div>` : ''}</td>
       <td class="py-2.5 pr-3"><div class="flex items-center gap-2"><span class="font-mono w-12 text-slate-800 dark:text-slate-200">${r.chg === 'gone' ? '0%' : `${r.w}%`}</span><span class="hidden sm:block w-24 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><span class="block h-full rounded-full bg-slate-700 dark:bg-slate-300" style="width:${r.chg === 'gone' ? 0 : Math.max(2, r.w / maxW * 100).toFixed(1)}%"></span></span></div></td>
-      ${rep.prev ? `<td class="py-2.5 pr-3">${chgCell(r)}</td><td class="py-2.5 pr-3 text-right font-mono fx-muted">${r.was == null ? '—' : `${r.was}%`}</td>` : ''}
+      ${rep.prev ? `<td class="py-2.5 pr-3">${chgCell(r)}</td><td class="hidden sm:table-cell py-2.5 pr-3 text-right font-mono fx-muted">${r.was == null ? '—' : `${r.was}%`}</td>` : ''}
+      ${hasT ? `<td class="py-2.5 pr-3 whitespace-nowrap">${lastCell(r)}</td>` : ''}
       ${hasR ? `<td class="py-2.5 pr-3 text-right font-mono ${r.r == null ? 'fx-muted' : tone(r.r)}">${r.r == null ? '—' : escapeHtml(signPct(r.r))}</td>` : ''}
       ${hasV ? `<td class="py-2.5 text-right font-mono text-slate-700 dark:text-slate-300">${Number.isFinite(Number(r.v)) ? escapeHtml(fmtUSD(Number(r.v))) : ''}</td>` : ''}
     </tr>`;
@@ -213,14 +205,14 @@ function memberHoldingsTableHtml(sc, rep) {
       <div><h2 class="text-base font-semibold text-slate-900 dark:text-white">${rep.scope === 'all' ? `${who}'s holdings` : `${who}'s top 5 holdings`}</h2><p class="fx-muted mt-0.5">Weights are percent of the portfolio. Share counts are never shown.</p></div>
       ${filters}
     </div>
-    ${list.length ? `<div class="overflow-x-auto -mx-1 px-1"><table class="w-full min-w-[440px]">
-      <thead><tr class="text-left fx-muted text-[11px]"><th scope="col" class="pb-2 font-medium">Stock</th><th scope="col" class="pb-2 font-medium">% of portfolio</th>${rep.prev ? `<th scope="col" class="pb-2 font-medium">Latest activity</th><th scope="col" class="pb-2 font-medium text-right">${escapeHtml(quarterLabel(rep.prev.period))}</th>` : ''}${hasR ? '<th scope="col" class="pb-2 font-medium text-right">Gain since bought</th>' : ''}${hasV ? '<th scope="col" class="pb-2 font-medium text-right">Value</th>' : ''}</tr></thead>
+    ${list.length ? `<div class="overflow-x-auto -mx-1 px-1"><table class="w-full sm:min-w-[440px]">
+      <thead><tr class="text-left fx-muted text-[11px]"><th scope="col" class="pb-2 font-medium">Stock</th><th scope="col" class="pb-2 font-medium">% of portfolio</th>${rep.prev ? `<th scope="col" class="pb-2 font-medium">Latest activity</th><th scope="col" class="hidden sm:table-cell pb-2 font-medium text-right">${escapeHtml(quarterLabel(rep.prev.period))}</th>` : ''}${hasT ? '<th scope="col" class="pb-2 font-medium">Last trade</th>' : ''}${hasR ? '<th scope="col" class="pb-2 font-medium text-right">Gain since bought</th>' : ''}${hasV ? '<th scope="col" class="pb-2 font-medium text-right">Value</th>' : ''}</tr></thead>
       <tbody>${list.map(row).join('')}</tbody></table></div>` : '<p class="fx-muted py-4 text-center">Nothing matches this filter.</p>'}
   </div>`;
 }
 
 // Largest moves since the previous report, as a diverging bar list; then any posted trades.
-function memberChangesHtml(sc, rep, filings, prof, ownerView) {
+function memberChangesHtml(rep, prof, ownerView) {
   let top = '';
   if (rep.prev) {
     const moves = [...rep.rows.filter(r => r.chg === 'new').map(r => ({ ...r, d: r.w })), ...rep.rows.filter(r => typeof r.chg === 'number' && Math.abs(r.chg) >= 0.1).map(r => ({ ...r, d: r.chg })), ...rep.gone.map(r => ({ ...r, d: -r.was }))]
@@ -234,39 +226,35 @@ function memberChangesHtml(sc, rep, filings, prof, ownerView) {
           <button type="button" data-member-sym="${escapeHtml(m.t)}" class="text-left font-ticker font-semibold text-slate-800 dark:text-slate-100 hover:text-slate-900 dark:hover:text-white">${escapeHtml(m.t)}</button>
           <span class="flex justify-end" style="height:12px">${m.d < 0 ? `<span class="block rounded-l" style="background:#f43f5e;opacity:.85;height:12px;width:${(Math.abs(m.d) / max * 100).toFixed(1)}%"></span>` : ''}</span>
           <span class="flex border-l border-slate-300 dark:border-slate-600" style="height:12px">${m.d > 0 ? `<span class="block rounded-r" style="background:#10b981;opacity:.85;height:12px;width:${(m.d / max * 100).toFixed(1)}%"></span>` : ''}</span>
-          <span class="text-right font-mono ${m.d >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${m.d >= 0 ? '+' : '−'}${Math.abs(m.d).toFixed(1)}<span class="fx-muted font-sans text-[10px] ml-1">${label(m)}</span></span></li>`).join('')}</ul>`
+          <span class="text-right font-mono ${m.d >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${m.d >= 0 ? '+' : '−'}${Math.abs(m.d).toFixed(1)}<span class="fx-muted font-sans text-[11px] ml-1">${label(m)}</span></span></li>`).join('')}</ul>`
         : '<p class="fx-muted mt-4">No changes of note between these reports.</p>'}
     </div>`;
   }
-  return `${rep.prev ? memberAsOfHtml(sc, rep, filings) : ''}${top}${memberTradesHtml(prof, ownerView)}${memberActivityHtml(prof, ownerView) || (rep.prev ? '' : `<div class="fx-card p-6 text-xs text-center fx-muted">${escapeHtml(prof.display_name || `@${prof.username}`)} doesn't post trades. Changes between quarterly reports show here for members who report quarterly.</div>`)}`;
+  return `${top}<div id="member-trades">${memberTradesHtml(prof, ownerView)}</div>${memberActivityHtml(prof, ownerView)}`;
 }
 
 
 // A member's shared buys and sells, newest first and grouped by month, with a link that opens right here.
 function memberTradesHtml(prof, ownerView) {
   const t = memberView.trades;
-  const list = Array.isArray(t?.trades) ? t.trades.filter(x => x && x.t && /^\d{4}-\d{2}-\d{2}$/.test(x.d || '')) : [];
+  const list = memberTradeList();
   if (!list.length) return ownerView && t ? `<div class="fx-card p-5 text-xs"><div class="text-sm font-semibold text-slate-900 dark:text-white">Trade history</div><p class="fx-muted mt-1">${tradeWait(t.delay_days, t.trade_delay_days) ? 'No trades to show yet. New ones show once the wait you picked is over.' : 'No trades to show yet for the period you picked.'} You can change both in Profile → What visitors see.</p></div>` : '';
   const who = escapeHtml(prof.display_name || `@${prof.username}`);
   const f = memberView.tradeFilter || 'all', wait = tradeWait(t.delay_days, t.trade_delay_days);
   const buys = list.filter(x => x.s !== 'sell').length, sells = list.length - buys;
   const shown = list.filter(x => f === 'all' || (f === 'buy' ? x.s !== 'sell' : x.s === 'sell'));
-  const cap = memberView.tradeAll ? shown.length : Math.min(shown.length, 25);
+  const cap = memberView.tradeAll ? shown.length : Math.min(shown.length, 10);
   const counts = {}; list.forEach(x => { counts[x.t] = (counts[x.t] || 0) + 1; });
   const busiest = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
   const oldest = list.reduce((m, x) => x.d < m ? x.d : m, list[0].d);
   const span = t.window === 'all' ? 'all of their history' : t.window === 'start' ? `since they started sharing${t.started ? ` (${fmtShortDate(t.started)})` : ''}` : `the last ${t.window === '365' ? 'year' : `${t.window} days`}`;
-  const what = (x) => {
-    if (x.s === 'sell') return x.all ? 'Sold the whole position' : Number.isFinite(Number(x.chg)) ? `Trimmed ${Math.abs(Number(x.chg))}%` : 'Sold some';
-    return x.new ? 'Opened a new position' : Number.isFinite(Number(x.chg)) ? `Added ${Number(x.chg)}%` : 'Bought more';
-  };
   const row = (x) => {
     const sell = x.s === 'sell';
     return `<li class="flex items-center gap-3 py-2.5">
       <span class="w-12 shrink-0 font-mono fx-muted">${escapeHtml(new Date(`${x.d}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))}</span>
       <span class="w-11 shrink-0 text-center px-1.5 py-0.5 rounded-md text-[11px] font-semibold ${sell ? 'bg-rose-500/10 text-rose-700 dark:text-rose-300' : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'}">${sell ? 'Sell' : 'Buy'}</span>
       <button type="button" data-member-sym="${escapeHtml(x.t)}" class="w-14 shrink-0 text-left font-ticker font-semibold text-slate-900 dark:text-white hover:text-slate-900 dark:hover:text-white">${escapeHtml(x.t)}</button>
-      <span class="min-w-0 flex-1 truncate text-slate-700 dark:text-slate-300">${what(x)}${x.new && !sell ? ' <span class="ml-1 px-1.5 py-px rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-[11px] font-semibold">New</span>' : ''}</span>
+      <span class="min-w-0 flex-1 truncate text-slate-700 dark:text-slate-300">${tradeWords(x)}</span>
       ${x.rng ? `<span class="shrink-0 font-mono fx-muted text-[11px]">${escapeHtml(x.rng)}</span>` : ''}
     </li>`;
   };
@@ -277,7 +265,7 @@ function memberTradesHtml(prof, ownerView) {
     body += row(x);
   });
   if (month) body += '</ul>';
-  const stat = (label, v, cls = 'text-slate-900 dark:text-white') => `<div class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-100 dark:border-slate-800"><div class="text-[10px] fx-muted">${label}</div><div class="font-mono font-semibold ${cls}">${v}</div></div>`;
+  const stat = (label, v, cls = 'text-slate-900 dark:text-white') => `<div class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-100 dark:border-slate-800"><div class="text-[11px] fx-muted">${label}</div><div class="font-mono font-semibold ${cls}">${v}</div></div>`;
   return `<div class="fx-card p-5 sm:p-6 text-xs">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div><h2 class="text-base font-semibold text-slate-900 dark:text-white">Trade history</h2>
@@ -310,7 +298,7 @@ async function shareMemberTrades() {
 }
 
 // Sector mix, with each sector's change since the previous report, and how concentrated it is.
-function memberStructureHtml(sc, rep, filings) {
+function memberStructureHtml(rep) {
   const SEC = ['#1e7e4f', '#0ea5e9', '#a855f7', '#f59e0b', '#ef4444', '#14b8a6', '#94a3b8'];
   const sum = (list) => { const o = {}; list.forEach(h => { const k = h.s || 'Other'; o[k] = (o[k] || 0) + (Number(h.w) || 0); }); return o; };
   const now = sum(rep.rows), was = rep.prev ? sum(rep.prev.snapshot.holdings || []) : null;
@@ -323,8 +311,7 @@ function memberStructureHtml(sc, rep, filings) {
   const w = (k) => k / total * 100;
   const conc = [[1, 'Largest holding'], [5, 'Top 5'], [10, 'Top 10']].filter(([n]) => rep.rows.length >= n && (n === 1 || rep.rows.length > n - 1))
     .map(([n, label]) => [label, rep.rows.slice(0, n).reduce((t, r) => t + r.w, 0)]);
-  return `${memberAsOfHtml(sc, rep, filings)}
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+  return `<div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
       <div class="fx-card p-5 sm:p-6 text-xs lg:col-span-8">
         <h2 class="text-base font-semibold text-slate-900 dark:text-white">Sectors</h2>
         <p class="fx-muted mt-0.5">Share of the holdings shown, by sector.${shown}</p>
@@ -385,7 +372,7 @@ function drawMemberMap(rep) {
 // For the owner only: why visitors see little or nothing, and the one step that fixes it.
 function memberOwnerNote(sc, rep) {
   const row = showcase.row;
-  const btn = (label, attr = 'data-page="profile"') => `<button type="button" ${attr} class="px-3 py-1.5 rounded-lg font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900 whitespace-nowrap">${label}</button>`;
+  const btn = (label, attr = 'data-page="profile" data-ptab="sharing"') => `<button type="button" ${attr} class="px-3 py-1.5 rounded-lg font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900 whitespace-nowrap">${label}</button>`;
   let msg = '', action = btn('Choose what visitors see');
   if (showcase.unavailable) return '';
   if (!row) msg = "You haven't chosen what visitors see yet, so they only get your name, bio and badges.";
@@ -402,7 +389,7 @@ function memberOwnerNote(sc, rep) {
 
 // Every shared range at once: the member, the benchmark, and the difference.
 function memberReturnsHtml(sc) {
-  const rows = [...SHOW_RANGES, ['3Y', '3Y a year']].filter(([k]) => sc.returns?.[k]);
+  const rows = [...SHOW_RANGES, ['3Y', '3Y CAGR']].filter(([k]) => sc.returns?.[k]);
   if (!rows.length) return '';
   const tone = (v) => v >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400';
   return `<div class="fx-card p-5 sm:p-6 text-xs">

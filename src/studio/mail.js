@@ -92,10 +92,10 @@ function renderStudioMail() {
 
   const list = st?.campaigns || [];
   const statusChip = (c) => c.status === 'sent'
-    ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">Sent</span>'
+    ? '<span class="px-1.5 py-0.5 rounded text-[11px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">Sent</span>'
     : c.status === 'paused'
-      ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300">Paused</span>'
-      : '<span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">Sending</span>';
+      ? '<span class="px-1.5 py-0.5 rounded text-[11px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300">Paused</span>'
+      : '<span class="px-1.5 py-0.5 rounded text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">Sending</span>';
   document.getElementById('studio-mail-history').innerHTML = !list.length
     ? `<p class="py-4 text-center fx-muted">${studioMail.loading ? 'Loading…' : 'Nothing sent yet. Your first newsletter will show here.'}</p>`
     : `<div class="overflow-x-auto"><table class="w-full min-w-[560px]"><thead><tr class="text-left fx-muted text-[11px]"><th scope="col" class="pb-2 font-medium">Subject</th><th scope="col" class="pb-2 font-medium">Sent</th><th scope="col" class="pb-2 font-medium">By</th><th scope="col" class="pb-2 font-medium text-right">Delivered</th><th scope="col" class="pb-2 font-medium text-right">Status</th></tr></thead><tbody>

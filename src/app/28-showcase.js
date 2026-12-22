@@ -299,7 +299,7 @@ async function maybeDefaultShowcase() {
   if (localStorage.getItem(key)) return false;
   localStorage.setItem(key, '1');
   await saveShowcase({ enabled: true, perf: true, holdings: 'top', values: false, delay: 90, activity: false });
-  window.showToast('Your public profile now shows your returns and top 5 holdings, as percentages, each quarter. Change it in Profile.', 'success', { label: 'Profile', run: () => window.switchTab('profile') });
+  window.showToast('Your public profile now shows your returns and top 5 holdings, as percentages, each quarter. Change it in Profile.', 'success', { label: 'Change it', run: () => window.openProfileCard('profile-visibility-card') });
   return true;
 }
 

@@ -57,7 +57,7 @@ function renderHarvestExplain(lots, pData, rates, allLots, example) {
   const sellIds = new Set(lots.map(l => l.lotId));
   const tickers = [...new Set(lots.map(l => l.ticker))];
   const pct = (x) => `${(x * 100).toFixed(x * 100 % 1 ? 1 : 0)}%`;
-  const step = (n, title, body) => `<li class="flex gap-3"><span class="shrink-0 w-5 h-5 rounded-full grid place-items-center text-[10px] font-bold bg-slate-900 dark:bg-white text-white dark:text-slate-900">${n}</span><div class="space-y-1"><div class="font-semibold text-slate-900 dark:text-white">${title}</div><div class="text-slate-500 dark:text-slate-400 space-y-1">${body}</div></div></li>`;
+  const step = (n, title, body) => `<li class="flex gap-3"><span class="shrink-0 w-5 h-5 rounded-full grid place-items-center text-[11px] font-bold bg-slate-900 dark:bg-white text-white dark:text-slate-900">${n}</span><div class="space-y-1"><div class="font-semibold text-slate-900 dark:text-white">${title}</div><div class="text-slate-500 dark:text-slate-400 space-y-1">${body}</div></div></li>`;
 
   const lossLines = lots.map(l => `${escapeHtml(l.ticker)} bought ${harvDate(l.date)}: paid ${fmtUSD(l.basis)}, worth ${fmtUSD(l.mv)} now, so a <span class="text-rose-500 font-semibold">${fmtUSD(-l.pnl)}</span> loss. ${l.term === 'Long-term' ? 'Held over a year, so it is a long-term loss.' : 'Held a year or less, so it is a short-term loss.'}`).join('<br>');
 
@@ -95,7 +95,7 @@ function renderHarvestExplain(lots, pData, rates, allLots, example) {
   box.innerHTML = `
     <div class="flex flex-wrap items-baseline justify-between gap-2">
       <h4 class="text-xs font-bold text-slate-900 dark:text-white">How this is worked out${example ? ` <span class="font-normal text-slate-400">· example with your biggest loss; tick lots to see your own pick</span>` : ''}</h4>
-      <span class="text-[10px] text-slate-400">Estimates, not tax advice</span>
+      <span class="text-[11px] text-slate-400">Estimates, not tax advice</span>
     </div>
     <ol class="space-y-3 text-[11px] leading-relaxed">
       ${step(1, 'The loss', lossLines)}
@@ -175,7 +175,7 @@ function renderTaxHarvester(pData) {
           </div>
         </td>
         <td class="py-3 px-4">
-          <span class="px-2 py-0.5 rounded text-[10px] font-semibold ${l.term === 'Long-term' ? 'bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200' : 'bg-slate-500/15 text-slate-600 dark:text-slate-300'}">${l.term}</span>
+          <span class="px-2 py-0.5 rounded text-[11px] font-semibold ${l.term === 'Long-term' ? 'bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200' : 'bg-slate-500/15 text-slate-600 dark:text-slate-300'}">${l.term}</span>
         </td>
         <td class="py-3 px-4 font-mono">${fmtNum(l.shares)}</td>
         <td class="py-3 px-4 font-mono">${fmtUSD(l.basis)}</td>
@@ -188,9 +188,9 @@ function renderTaxHarvester(pData) {
             ? `<span class="text-[11px] text-slate-400">Tax-sheltered account</span>`
             : (isLoss
               ? `<div class="flex flex-wrap items-center gap-1.5">
-                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${saved != null ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400' : 'bg-slate-500/10 text-slate-500'}">${saved != null ? `Saves ~${fmtUSD(saved)}` : 'Pick bracket for $'}</span>
-                  <span class="text-[10px] text-slate-400" title="${escapeHtml(swaps.map(([sym, why]) => `${sym}: ${why}`).join('\n'))}">Swap: ${swaps.length ? escapeHtml(swaps.map(x => x[0]).join(' / ')) : 'none suggested'}</span>
-                  ${wash ? `<span class="text-[10px] font-semibold text-amber-600 dark:text-amber-400">⚠ Wash sale: other ${escapeHtml(l.ticker)} bought ≤30d</span>` : ''}
+                  <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${saved != null ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400' : 'bg-slate-500/10 text-slate-500'}">${saved != null ? `Saves ~${fmtUSD(saved)}` : 'Pick bracket for $'}</span>
+                  <span class="text-[11px] text-slate-400" title="${escapeHtml(swaps.map(([sym, why]) => `${sym}: ${why}`).join('\n'))}">Swap: ${swaps.length ? escapeHtml(swaps.map(x => x[0]).join(' / ')) : 'none suggested'}</span>
+                  ${wash ? `<span class="text-[11px] font-semibold text-amber-600 dark:text-amber-400">⚠ Wash sale: other ${escapeHtml(l.ticker)} bought ≤30d</span>` : ''}
                 </div>`
               : `<span class="text-[11px] text-slate-400">Gain lot</span>`)}
         </td>

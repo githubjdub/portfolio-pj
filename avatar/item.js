@@ -14,7 +14,7 @@ export function mountItemPage(el, ctx) {
   const open = (i) => canWear(i, S.me), has = (i) => Boolean(S.me?.owned.has(key(i))), mine = (i) => owns(i, S.me), gray = (i) => Boolean(S.me) && !mine(i) ? 'is-gray' : ''; // gray = not theirs yet
   // Ready to collect. Without an answer from the database about it, a running season is offered and the server decides.
   const ready = (i) => isReady(i, S.me) || (Boolean(S.me) && !S.me.ready && !mine(i) && i.unlock.type === 'season' && seasonOpen(i.unlock.season));
-  const price = ({ unlock: u }) => ({ free: 'Free', season: SEASONS[u.season]?.name, pro: 'Pro', cred: `${n(u.need)} Cred`, coins: `${n(u.need)} Coins`, badge: `${BADGE_NAMES[u.badge]} badge${u.need > 1 ? `, level ${u.need}` : ''}` }[u.type]);
+  const price = ({ unlock: u }) => ({ free: 'Yours', season: SEASONS[u.season]?.name, pro: 'Pro', cred: `${n(u.need)} Cred`, coins: `${n(u.need)} Coins`, badge: `${BADGE_NAMES[u.badge]} badge${u.need > 1 ? `, level ${u.need}` : ''}` }[u.type]);
   const sprite = (i) => { const all = Object.keys(ITEMS[i.slot]), at = all.indexOf(i.id), c = SHEET.cols, rows = Math.ceil(all.length / c); return `background-image:url('${ctx.base}items/${i.slot}.webp?v=${ctx.version}');background-size:${c * 100}% ${rows * 100}%;background-position:${at % c / (c - 1) * 100}% ${rows > 1 ? Math.floor(at / c) / (rows - 1) * 100 : 0}%`; };
   const mineNow = () => normalize(S.me?.look), at = (i) => mineNow()[i.slot] === i.id ? i.slot : i.slot === 'hand' && mineNow().hand2 === i.id ? 'hand2' : null, worn = (i) => Boolean(S.me) && Boolean(at(i)); // where Foo has it on
   // The nearest relatives first: other versions of the same thing, then others got the same way.
@@ -28,7 +28,7 @@ export function mountItemPage(el, ctx) {
   function howHtml(i) {
     const u = i.unlock, m = S.me, link = (go, text) => `<button type="button" data-go="${go}" class="font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">${text}</button>`;
     const box = (title, text, more = '', art = '') => `<div class="flex items-start gap-4">${art}<div class="min-w-0 flex-1"><p class="text-lg font-semibold text-slate-900 dark:text-white">${title}</p><p class="mt-1 text-sm fx-muted leading-relaxed">${text}</p>${more}</div></div>`;
-    if (u.type === 'free') return box('Free', 'Everyone can wear it.');
+    if (u.type === 'free') return box('Yours already', 'It’s on us. Every Foo has it from day one.');
     if (u.type === 'season') {
       const name = SEASONS[u.season].name, on = seasonOpen(u.season);
       return box(`${name} item`, has(i) ? `You got it, so it’s yours to keep all year. It’s only given out in ${name.toLowerCase()}.` : on ? `Free until ${seasonDay(u.season, 'to')}. Get it once and it’s yours to keep all year.` : `It’s free every ${name.toLowerCase()} and comes back ${seasonDay(u.season, 'from')}. Get it then and it’s yours to keep.`);
@@ -56,7 +56,7 @@ export function mountItemPage(el, ctx) {
     if (u.type === 'pro') return `<button type="button" data-go="membership" class="${PRIMARY}">See Pro</button>${wardrobe(PLAIN, 'Try it on')}`;
     return wardrobe(PRIMARY, 'Try it on');
   }
-  const card = (i) => `<a href="#/item/${i.slot}/${i.id}" class="av-tile ${gray(i)}"><span class="av-pic" style="${sprite(i)}"></span><span class="line-clamp-2 w-full leading-tight font-medium text-slate-800 dark:text-slate-100">${e(i.name)}</span><span class="truncate w-full text-[10px] fx-muted">${ready(i) && !mine(i) ? 'Ready to get' : mine(i) && i.unlock.type !== 'free' ? 'Yours' : e(price(i))}</span></a>`;
+  const card = (i) => `<a href="#/item/${i.slot}/${i.id}" class="av-tile ${gray(i)}"><span class="av-pic" style="${sprite(i)}"></span><span class="line-clamp-2 w-full leading-tight font-medium text-slate-800 dark:text-slate-100">${e(i.name)}</span><span class="truncate w-full text-[11px] fx-muted">${ready(i) && !mine(i) ? 'Ready to get' : mine(i) && i.unlock.type !== 'free' ? 'Yours' : e(price(i))}</span></a>`;
 
   // ---- drawing the page --------------------------------------------------------------------------
   function paint() {   // everything that depends on the member; the stage keeps its own state

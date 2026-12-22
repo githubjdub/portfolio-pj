@@ -17,11 +17,11 @@ async function renderWatchlist() {
       let alertBadge = '<span class="text-slate-400">No target</span>';
       if (tgt > 0) {
         if (m.price <= tgt) {
-          alertBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25">Buy Triggered</span>`;
+          alertBadge = `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25">Buy Triggered</span>`;
         } else if (diffPct <= 5) {
-          alertBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/25">${diffPct.toFixed(1)}% away</span>`;
+          alertBadge = `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/25">${diffPct.toFixed(1)}% away</span>`;
         } else {
-          alertBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-500/10 text-slate-500 dark:text-slate-400">+${diffPct.toFixed(1)}% above</span>`;
+          alertBadge = `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-500/10 text-slate-500 dark:text-slate-400">+${diffPct.toFixed(1)}% above</span>`;
         }
       }
       return `
@@ -29,14 +29,14 @@ async function renderWatchlist() {
           <td class="py-3 px-4 cursor-pointer" onclick="window.openStock('${escapeHtml(w.ticker)}')">
             <div class="font-bold text-slate-900 dark:text-white hover:text-slate-900 dark:hover:text-white">${escapeHtml(w.ticker)}</div>
             <div class="text-[11px] text-slate-400">${escapeHtml(m.name)}</div>
-            <div class="text-[10px] text-slate-400">${escapeHtml(m.sector)}</div>
+            <div class="text-[11px] text-slate-400">${escapeHtml(m.sector)}</div>
           </td>
           <td class="py-3 px-4 font-mono">
             <div class="font-bold text-slate-900 dark:text-white">${fmtPx(m.price)}</div>
-            <div class="text-[10px] ${chg == null ? 'fx-muted' : chg >= 0 ? 'text-emerald-500' : 'text-rose-500'}">${chg == null ? '—' : `${chg >= 0 ? '+' : ''}${chg.toFixed(2)}%`}</div>
+            <div class="text-[11px] ${chg == null ? 'fx-muted' : chg >= 0 ? 'text-emerald-500' : 'text-rose-500'}">${chg == null ? '—' : `${chg >= 0 ? '+' : ''}${chg.toFixed(2)}%`}</div>
           </td>
           <td class="py-3 px-4 min-w-[140px]">
-            <div class="flex justify-between text-[10px] font-mono text-slate-400 mb-1">
+            <div class="flex justify-between text-[11px] font-mono text-slate-400 mb-1">
               <span>${fmtPx(lo)}</span><span>${fmtPx(hi)}</span>
             </div>
             <div class="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 relative">
@@ -243,7 +243,7 @@ function renderTransactions() {
                 <select aria-label="Account" data-tx-id="${tx.id}" data-f="account" class="fx-input">${accountOptions(accountOf(tx))}</select>
               </div>
               <p data-tx-err="${tx.id}" role="alert" class="hidden sm:col-span-3 fx-down font-medium"></p>
-              <p class="sm:col-span-3 text-[10px] fx-muted">Changes save as you type. Enter applies, Esc undoes.</p>
+              <p class="sm:col-span-3 text-[11px] fx-muted">Changes save as you type. Enter applies, Esc undoes.</p>
             </div>
           `}
         </div>
@@ -451,7 +451,7 @@ function renderSnapshotTable(pData) {
         <td class="py-3 px-4 font-mono">${fmtNum(h.shares)}</td>
         <td class="py-3 px-4 font-mono">
           <div class="font-semibold text-slate-900 dark:text-white">${fmtUSD(h.marketValue)}</div>
-          <div class="text-[10px] text-slate-400">${h.weight.toFixed(1)}% of snapshot</div>
+          <div class="text-[11px] text-slate-400">${h.weight.toFixed(1)}% of snapshot</div>
         </td>
         <td class="py-3 px-4 font-mono font-semibold ${h.totalPnL >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}">
           ${h.totalPnL >= 0 ? '+' : ''}${fmtUSD(h.totalPnL)}
@@ -478,7 +478,10 @@ function renderAttribution(pData) {
   document.getElementById('perf-attr-total').textContent = `Net equity attribution: ${totalPP >= 0 ? '+' : ''}${totalPP.toFixed(2)} pp`;
   const maxAbs = Math.max(1, ...items.map(i => Math.abs(i.contribPP)));
 
-  document.getElementById('perf-attribution-list').innerHTML = items.map(item => {
+  const attr = document.getElementById('perf-attribution-list'), attrAll = attr.dataset.all === '1', attrMore = document.getElementById('perf-attr-more');
+  attrMore.classList.toggle('hidden', items.length <= 6); attrMore.textContent = attrAll ? 'Show fewer' : `Show all ${items.length} holdings`;
+  attrMore.onclick = () => { attr.dataset.all = attrAll ? '' : '1'; updateAll(); };
+  attr.innerHTML = (attrAll ? items : items.slice(0, 6)).map(item => {
     const pos = item.contribPP >= 0;
     const barW = Math.max(4, Math.round((Math.abs(item.contribPP) / maxAbs) * 100));
     return `
@@ -486,7 +489,7 @@ function renderAttribution(pData) {
         <div class="flex items-center justify-between gap-2 text-xs">
           <div class="flex items-center gap-2 min-w-0">
             <span class="font-bold text-slate-900 dark:text-white">${escapeHtml(item.ticker)}</span>
-            <span class="text-[10px] text-slate-400 truncate">${escapeHtml(item.sector)}</span>
+            <span class="text-[11px] text-slate-400 truncate">${escapeHtml(item.sector)}</span>
           </div>
           <div class="flex items-center gap-2.5 shrink-0 font-mono">
             <span class="text-[11px] text-slate-500 dark:text-slate-400">${pos ? '+' : ''}${fmtUSD(item.pnl)}</span>
@@ -587,6 +590,7 @@ function renderRiskScorecard(series, bmName) {
   const m = series ? computeRiskMetrics(series, state.settings.rfRate) : null;
   document.getElementById('rk-period').textContent = m ? `${m.days} trading days · risk-free ${Number(state.settings.rfRate).toFixed(2)}%` : '';
   if (!m) {
+    document.getElementById('rk-more').classList.add('hidden');
     grid.innerHTML = '<div class="sm:col-span-2 xl:col-span-4 rounded-xl border border-dashed border-slate-200 dark:border-slate-700 p-6 text-center text-xs fx-muted">The scorecard needs about three weeks of daily price history. Pick a longer range above, or add purchase dates on the Transactions page.</div>';
     note.textContent = '';
     return;
@@ -632,11 +636,16 @@ function renderRiskScorecard(series, bmName) {
       sub: `Up on ${Math.round(m.upDays * 100)}% of days`,
       help: `Share of ${bmName}'s gains you kept on its up days, and of its losses you took on its down days. Up above down is what you want.` }
   ];
-  grid.innerHTML = tiles.map(t => `
+  // Four to start with: how good, how bumpy, how bad it got, and what your picks added. The rest is one tap away.
+  const KEY = ['Sharpe ratio', 'Volatility', 'Max drawdown', 'Alpha (per year)'], all = grid.dataset.all === '1';
+  const shown = [...KEY.map(k => tiles.find(t => t.label === k)), ...(all ? tiles.filter(t => !KEY.includes(t.label)) : [])];
+  const more = document.getElementById('rk-more'); more.classList.remove('hidden'); more.setAttribute('aria-expanded', String(all));
+  more.textContent = all ? 'Show fewer' : `Show all ${tiles.length} measures`; more.onclick = () => { grid.dataset.all = all ? '' : '1'; renderRiskScorecard(series, bmName); };
+  grid.innerHTML = shown.map(t => `
     <div class="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-folio-darkSurface/60 p-3.5 flex flex-col gap-1.5" title="${escapeHtml(t.help)}">
       <div class="flex items-center justify-between gap-2">
         <span class="text-[11px] font-medium fx-muted">${t.label}</span>
-        <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold whitespace-nowrap ${TONES[t.chip[0]]}">${escapeHtml(t.chip[1])}</span>
+        <span class="px-1.5 py-0.5 rounded text-[11px] font-semibold whitespace-nowrap ${TONES[t.chip[0]]}">${escapeHtml(t.chip[1])}</span>
       </div>
       <div class="text-xl font-bold font-mono tracking-tight text-slate-900 dark:text-white">${t.value}</div>
       <div class="text-[11px] font-mono fx-muted">${escapeHtml(t.sub)}</div>
@@ -672,7 +681,7 @@ function renderRiskHow(series, m, bmName) {
       <p class="leading-snug">${what}</p>
       <div class="font-mono text-slate-800 dark:text-slate-100 bg-slate-100/80 dark:bg-slate-800/60 rounded px-2 py-1">${formula}</div>
       ${lines.join('')}
-      ${sheet ? `<div class="pt-1 text-[10px] fx-muted">Spreadsheet: <code class="font-mono select-all break-all text-slate-700 dark:text-slate-300">${escapeHtml(sheet)}</code></div>` : ''}
+      ${sheet ? `<div class="pt-1 text-[11px] fx-muted">Spreadsheet: <code class="font-mono select-all break-all text-slate-700 dark:text-slate-300">${escapeHtml(sheet)}</code></div>` : ''}
     </div>`;
   const ddLine = (s) => s.parts.ddAt ? `${pc(s.maxDD)} (high on ${day(s.parts.ddAt.from)}, low on ${day(s.parts.ddAt.to)})` : pc(s.maxDD);
   const cap = (p, b) => p == null || b == null || !b ? '—' : `${pc(p, 3)} ÷ ${pc(b, 3)} = ${Math.round(p / b * 100)}%`;
@@ -755,7 +764,7 @@ function renderPerformance(pData) {
   const srcBadge = document.getElementById('perf-source-badge');
   if (srcBadge) {
     srcBadge.textContent = real ? 'Real price history' : (pending ? 'Loading price history' : 'Not enough history yet');
-    srcBadge.className = `px-2 py-0.5 rounded-full text-[10px] font-bold ${real ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'}`;
+    srcBadge.className = `px-2 py-0.5 rounded-full text-[11px] font-bold ${real ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'}`;
   }
   document.getElementById('perf-method-note').textContent = real
     ? `Time-weighted return from your ledger and daily closes. Trades take effect at the close on the trade date.${missing.length ? ` Excludes ${missing.join(', ')}: no price history.` : ''}`
@@ -874,7 +883,7 @@ function renderPerformance(pData) {
       onTicker: (sym) => window.openStockModal(sym),
       extra: (col) => {
         const pt = col.items[0].pt;
-        return `<div class="text-[10px] text-slate-400 pt-1">Chart on that day: you ${pt.portRel >= 0 ? '+' : ''}${pt.portRel.toFixed(1)}% · ${escapeHtml(bmName)} ${pt.spRel >= 0 ? '+' : ''}${pt.spRel.toFixed(1)}%</div>`;
+        return `<div class="text-[11px] text-slate-400 pt-1">Chart on that day: you ${pt.portRel >= 0 ? '+' : ''}${pt.portRel.toFixed(1)}% · ${escapeHtml(bmName)} ${pt.spRel >= 0 ? '+' : ''}${pt.spRel.toFixed(1)}%</div>`;
       }
     });
   }
@@ -907,8 +916,8 @@ function renderQRDCharts(data) {
   const y1 = d3.scaleLinear().domain([yMin1, yMax1]).range([h1 - m1.top - m1.bottom, 0]);
   const svg1 = d3.select(c1).append('svg').attr('width', w1).attr('height', h1);
   const g1 = svg1.append('g').attr('transform', `translate(${m1.left},${m1.top})`);
-  g1.append('g').call(d3.axisLeft(y1).ticks(4).tickFormat(d => d + '%')).call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '10px'));
-  g1.append('g').attr('transform', `translate(0,${h1 - m1.top - m1.bottom})`).call(d3.axisBottom(x1)).call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '10px'));
+  g1.append('g').call(d3.axisLeft(y1).ticks(4).tickFormat(d => d + '%')).call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '11px'));
+  g1.append('g').attr('transform', `translate(0,${h1 - m1.top - m1.bottom})`).call(d3.axisBottom(x1)).call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '11px'));
   g1.selectAll('rect').data(qData).enter().append('rect')
     .attr('x', d => x1(d.q)).attr('width', x1.bandwidth())
     .attr('y', d => d.v >= 0 ? y1(d.v) : y1(0))
@@ -929,8 +938,8 @@ function renderQRDCharts(data) {
   const y2 = d3.scaleLinear().domain([Math.min(-15, d3.min(dd, d => d.dd) - 2), 0]).range([h2 - m2.top - m2.bottom, 0]);
   const svg2 = d3.select(c2).append('svg').attr('width', w2).attr('height', h2);
   const g2 = svg2.append('g').attr('transform', `translate(${m2.left},${m2.top})`);
-  g2.append('g').call(d3.axisLeft(y2).ticks(4).tickFormat(d => d + '%')).call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '10px'));
-  g2.append('g').attr('transform', `translate(0,${h2 - m2.top - m2.bottom})`).call(d3.axisBottom(x2).ticks(5)).call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '10px'));
+  g2.append('g').call(d3.axisLeft(y2).ticks(4).tickFormat(d => d + '%')).call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '11px'));
+  g2.append('g').attr('transform', `translate(0,${h2 - m2.top - m2.bottom})`).call(d3.axisBottom(x2).ticks(5)).call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '11px'));
   const ddArea = d3.area().x(d => x2(d.date)).y0(y2(0)).y1(d => y2(d.dd));
   g2.append('path').datum(dd).attr('fill', 'rgba(244,63,94,0.22)').attr('stroke', '#f43f5e').attr('stroke-width', 1.5).attr('d', ddArea);
 }

@@ -74,6 +74,7 @@ async function toggleCredVote(b) {
 document.addEventListener('click', (e) => {
   if (!e.target.closest('[data-cred-monthly]')) return;
   const card = document.getElementById('profile-visibility-card'), sw = card?.querySelector('[data-vis="monthly"]') || card?.querySelector('[data-vis="on"]'); if (!sw) return;
+  showProfileTab('sharing');
   const row = sw.closest('label'); row.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   sw.focus({ preventScroll: true }); row.classList.add('fx-point'); setTimeout(() => row.classList.remove('fx-point'), 2400);
 });
@@ -112,7 +113,7 @@ function renderProfileCred() {
     const v = by[k]; const [label, rate] = CRED_KINDS[k];
     const tot = Number(v?.total) || 0, mo = Number(v?.month) || 0;
     return `<li class="flex items-center justify-between gap-3 py-2"><span class="min-w-0"><span class="block text-slate-800 dark:text-slate-100 font-medium">${escapeHtml(label)}</span>${rate ? `<span class="block fx-muted text-[11px]">${escapeHtml(rate)}${k === 'monthly_report' && monthly.status === 'ready' && !monthly.data?.enabled ? ' · <button type="button" data-cred-monthly class="font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Turn on</button>' : ''}</span>` : ''}</span>
-      <span class="text-right shrink-0"><span class="block font-mono font-semibold ${tot < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-white'}">${tot > 0 ? '+' : tot < 0 ? '−' : ''}${fmtCount(Math.abs(tot))}</span><span class="block fx-muted text-[10px] font-mono">${mo ? `${mo > 0 ? '+' : '−'}${fmtCount(Math.abs(mo))} in 30 days` : '&nbsp;'}</span></span></li>`;
+      <span class="text-right shrink-0"><span class="block font-mono font-semibold ${tot < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-white'}">${tot > 0 ? '+' : tot < 0 ? '−' : ''}${fmtCount(Math.abs(tot))}</span><span class="block fx-muted text-[11px] font-mono">${mo ? `${mo > 0 ? '+' : '−'}${fmtCount(Math.abs(mo))} in 30 days` : '&nbsp;'}</span></span></li>`;
   };
   const kinds = Object.keys(CRED_KINDS).filter(k => !['adjustment', 'report'].includes(k) || by[k]);
   const recent = (Array.isArray(d.recent) ? d.recent : []).slice(0, 8);
@@ -121,7 +122,7 @@ function renderProfileCred() {
     const T = CRED_TIERS[t.tier]; const got = order.indexOf(d.tier || '') >= order.indexOf(t.tier);
     return `<li class="flex items-start gap-3 p-3 rounded-xl border ${got ? 'border-slate-200 dark:border-slate-700 bg-white dark:bg-folio-darkSurface' : 'border-dashed border-slate-200 dark:border-slate-700/80'}">
       <span class="mt-0.5 w-7 h-7 rounded-full flex items-center justify-center shrink-0" style="color:${T.color};background:${T.bg}">${credIcon('w-4 h-4')}</span>
-      <span class="min-w-0"><span class="flex flex-wrap items-center gap-2"><span class="text-[13px] font-semibold text-slate-900 dark:text-white">${escapeHtml(T.name)}</span>${got ? '<span class="text-[10px] font-bold text-emerald-700 dark:text-emerald-400">You’re here</span>' : ''}</span>
+      <span class="min-w-0"><span class="flex flex-wrap items-center gap-2"><span class="text-[13px] font-semibold text-slate-900 dark:text-white">${escapeHtml(T.name)}</span>${got ? '<span class="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">You’re here</span>' : ''}</span>
       <span class="block fx-muted mt-0.5">${fmtCount(t.min)}+ Cred in the past 30 days${t.top ? ` and the top ${Math.round(t.top * 100)}% of members${Number(t.needs) > Number(t.min) ? ` (about ${fmtCount(t.needs)} right now)` : ''}` : ''}</span>
       <span class="block mt-1 text-slate-700 dark:text-slate-200">${escapeHtml(T.perk)}</span></span></li>`;
   };
@@ -129,8 +130,8 @@ function renderProfileCred() {
       <div class="max-w-xl"><div class="flex flex-wrap items-center gap-2"><h2 class="text-sm font-semibold text-slate-900 dark:text-white inline-flex items-center gap-1.5">${credIcon('w-4 h-4 text-amber-500')}Cred</h2><button type="button" data-page="cred-guide" class="text-[11px] font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">How Cred works →</button></div>
         <p class="fx-muted mt-0.5">Your reputation on Folio, shown on your profile next to your badges. You earn it when members upvote your posts and reports, follow you, and when you keep clean books. It can't be bought, sold or cashed out.</p></div>
       <div class="flex gap-6 text-right">
-        <div><div class="text-2xl font-bold font-mono text-slate-900 dark:text-white">${fmtCount(Number(d.cred) || 0)}</div><div class="text-[10px] fx-muted">lifetime</div></div>
-        <div><div class="text-2xl font-bold font-mono ${month < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-white'}">${month < 0 ? '−' : ''}${fmtCount(Math.abs(month))}</div><div class="text-[10px] fx-muted">past 30 days</div></div>
+        <div><div class="text-2xl font-bold font-mono text-slate-900 dark:text-white">${fmtCount(Number(d.cred) || 0)}</div><div class="text-[11px] fx-muted">lifetime</div></div>
+        <div><div class="text-2xl font-bold font-mono ${month < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-white'}">${month < 0 ? '−' : ''}${fmtCount(Math.abs(month))}</div><div class="text-[11px] fx-muted">past 30 days</div></div>
       </div>
     </div>
     <div class="mt-4 p-3 rounded-xl bg-slate-50 dark:bg-folio-darkSurface">

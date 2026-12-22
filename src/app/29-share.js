@@ -131,8 +131,8 @@ async function copyText(text) {
 async function shareAction(act) {
   if (act === 'signup') { document.getElementById('share-modal').classList.add('hidden'); return window.openAuthModal('signup'); }
   if (act === 'recheck') { shareUI.checkKey = ''; return renderShareModal(); }
-  if (act === 'broker') { document.getElementById('share-modal').classList.add('hidden'); window.switchTab('profile'); return setTimeout(() => document.getElementById('profile-broker-card')?.scrollIntoView({ behavior: 'smooth' }), 60); }
-  if (act === 'profile') { document.getElementById('share-modal').classList.add('hidden'); return window.switchTab('profile'); }
+  if (act === 'broker') { document.getElementById('share-modal').classList.add('hidden'); return window.openProfileCard('profile-broker-card'); }
+  if (act === 'profile') { document.getElementById('share-modal').classList.add('hidden'); return window.openProfileCard('profile-visibility-card'); }
   if (shareUI.busy) return;
   shareUI.busy = true; renderShareLink();
   try {
@@ -234,6 +234,8 @@ function bindShare() {
     if (tf) { memberView.tradeFilter = tf; memberView.tradeAll = false; return renderMember(); }
     if (e.target.closest('[data-member-tmore]')) { memberView.tradeAll = true; return renderMember(); }
     if (e.target.closest('[data-member-share-trades]')) return shareMemberTrades();
+    const jump = e.target.closest('[data-member-jump]')?.dataset.memberJump;
+    if (jump) return document.getElementById(jump)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     const hf = e.target.closest('[data-member-hfilter]')?.dataset.memberHfilter;
     if (hf) { memberView.holdFilter = hf; return renderMember(); }
     const tv = e.target.closest('[data-member-traits-vs]')?.dataset.memberTraitsVs;
@@ -242,7 +244,7 @@ function bindShare() {
     if (tb) { if (tb !== memberView.tab) { memberView.tab = tb; renderMember(); } return; }
     const fp = e.target.closest('[data-member-filing]')?.dataset.memberFiling;
     if (fp) { memberView.filing = fp; return renderMember(); }
-    if (e.target.closest('[data-member-share]')) return window.switchTab('top-holdings'), window.openShareModal();
+    if (e.target.closest('[data-member-share]')) return window.openProfileCard('profile-visibility-card');
     const nt = e.target.closest('[data-member-notify]')?.dataset.memberNotify;
     if (nt) return setNotify(memberView.name, nt === 'on');
     const fs = e.target.closest('[data-feed-stock]')?.dataset.feedStock;
@@ -317,7 +319,7 @@ function renderCardCheck() {
   if (status === 'idle') { el.innerHTML = ''; return; }
   if (status === 'loading') { el.innerHTML = '<div class="fx-skel aspect-[1200/630] w-full !rounded-2xl"></div>'; return; }
   if (status !== 'ready') {
-    el.innerHTML = `<div class="fx-card p-6"><div class="font-semibold text-slate-900 dark:text-white">${status === 'error' ? 'Couldn’t check that code' : 'No card has this code'}</div><p class="fx-muted mt-1 leading-relaxed">${status === 'error' ? 'Check your connection and try again.' : 'Check the code for typos. If it’s right, the member deleted the card, or the image didn’t come from Folio.'}</p></div>`;
+    el.innerHTML = `<div class="fx-card p-6"><div class="font-semibold text-slate-900 dark:text-white">${status === 'error' ? 'Couldn’t check that code' : 'No card has this code'}</div><p class="fx-muted mt-1 leading-relaxed">${status === 'error' ? 'Check your connection and try again.' : 'Check the code for typos. If it’s right, the member deleted the card, nobody opened it for a year, or the image didn’t come from Folio.'}</p></div>`;
     return;
   }
   const c = card.snap.checked || {}, when = new Date(card.created_at);
@@ -326,7 +328,7 @@ function renderCardCheck() {
   el.innerHTML = `<div id="verify-card" class="rounded-2xl overflow-hidden shadow-xl ring-1 ring-black/5 aspect-[1200/630] bg-[#0b1220]"></div>
     <div class="fx-card p-5 sm:p-6">
       <h2 class="font-semibold text-slate-900 dark:text-white">This is the original</h2>
-      <p class="fx-muted mt-1 leading-relaxed">Folio saved it on ${escapeHtml(when.toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }))}. If the image you saw shows anything different, it was edited.</p>
+      <p class="fx-muted mt-1 leading-relaxed">Folio saved it on ${escapeHtml(when.toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }))}. If the image you saw shows anything different, it was edited.${card.until ? ` This code works until ${escapeHtml(fmtShortDate(`${card.until}T12:00:00`))}, and each check keeps it going for another year.` : ''}</p>
       <dl class="mt-3 divide-y divide-slate-100 dark:divide-slate-800 text-xs">
         ${row('Numbers', 'Calculated by Folio with real closing prices')}
         ${row('Trades', c.src === 'broker' ? 'Match a linked brokerage' : 'Typed in by the member, not confirmed by a brokerage', c.src !== 'broker')}

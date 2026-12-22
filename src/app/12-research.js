@@ -32,14 +32,14 @@ async function renderStockModal() {
   document.getElementById('stock-modal-name').textContent = meta.name || `${sym} Equity`;
 
   const badges = [
-    `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">${escapeHtml(meta.sector)}</span>`,
-    `<span class="px-2 py-0.5 rounded-full text-[10px] font-mono bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">${escapeHtml(meta.exchange || 'US')}</span>`
+    `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">${escapeHtml(meta.sector)}</span>`,
+    `<span class="px-2 py-0.5 rounded-full text-[11px] font-mono bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">${escapeHtml(meta.exchange || 'US')}</span>`
   ];
   if (holding && holding.shares > 0) {
-    badges.push(`<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">HELD &middot; ${fmtNum(holding.shares)} sh</span>`);
+    badges.push(`<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">HELD &middot; ${fmtNum(holding.shares)} sh</span>`);
   }
   if (inWatchlist) {
-    badges.push(`<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/25">WATCHING</span>`);
+    badges.push(`<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/25">WATCHING</span>`);
   }
   document.getElementById('stock-modal-badges').innerHTML = badges.join('');
 
@@ -124,10 +124,10 @@ async function renderStockModal() {
       .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').attr('stroke', gridColor));
     g.append('g').call(d3.axisLeft(y).ticks(5).tickFormat(d => '$' + d.toFixed(d >= 100 ? 0 : 2)))
       .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').remove())
-      .call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '10px').attr('font-family', 'Inter, system-ui, sans-serif'));
+      .call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '11px').attr('font-family', 'Inter, system-ui, sans-serif'));
     g.append('g').attr('transform', `translate(0,${ih})`).call(d3.axisBottom(x).ticks(6))
       .call(s => s.select('.domain').attr('stroke', gridColor)).call(s => s.selectAll('line').remove())
-      .call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '10px'));
+      .call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '11px'));
 
     // Subtle volume bars
     const bw = Math.max(1, Math.min(6, iw / Math.max(20, pts.length) - 1));
@@ -191,7 +191,7 @@ async function renderStockModal() {
       renderTipHtml: (pt) =>
         `<div class="text-slate-400 font-mono">${pt.date.toISOString().slice(0, 10)}</div>` +
         `<div class="font-mono font-bold text-white">${fmtPx(pt.close)}</div>` +
-        `<div class="font-mono text-[10px] text-slate-300">H: ${fmtPx(pt.high)} · L: ${fmtPx(pt.low)}</div>`
+        `<div class="font-mono text-[11px] text-slate-300">H: ${fmtPx(pt.high)} · L: ${fmtPx(pt.low)}</div>`
     });
 
     const firstClose = pts[0].close;
@@ -243,7 +243,7 @@ async function renderStockModal() {
   // Who else owns or trades this stock (public filings).
   const intel = document.getElementById('stock-modal-intel');
   const swapPeer = harvestSwaps(sym).map(x => x[0]).join(' / ');
-  const intelHead = `<div class="flex items-center justify-between"><h3 class="font-bold text-slate-900 dark:text-white">Funds, Congress &amp; insiders</h3>${swapPeer ? `<span class="text-[10px] font-mono text-slate-400">Tax-loss swap idea: <strong>${escapeHtml(swapPeer)}</strong></span>` : ''}</div>`;
+  const intelHead = `<div class="flex items-center justify-between"><h3 class="font-bold text-slate-900 dark:text-white">Funds, Congress &amp; insiders</h3>${swapPeer ? `<span class="text-[11px] font-mono text-slate-400">Tax-loss swap idea: <strong>${escapeHtml(swapPeer)}</strong></span>` : ''}</div>`;
   intel.innerHTML = `${intelHead}<p class="text-[11px] fx-muted">Checking filings…</p>`;
   intel.dataset.sym = sym;
   (supabaseClient ? supabaseClient.rpc('portfolio_backers', { p_tickers: [sym] }) : Promise.resolve({ error: true })).then(({ data, error }) => {
@@ -252,7 +252,7 @@ async function renderStockModal() {
     if (!b) { intel.innerHTML = `${intelHead}<p class="text-[11px] fx-muted">${error ? 'Fund and Congress data isn\'t available right now.' : 'Nothing on file.'}</p>`; return; }
     const row = (l, r) => `<div class="p-2.5 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200/70 dark:border-slate-800 flex items-center justify-between gap-2">${l}${r}</div>`;
     const funds = (b.funds || []).slice(0, 6).map(f => row(`<div><div class="font-bold text-slate-900 dark:text-white">${escapeHtml(f.name)}</div><div class="text-slate-400">${escapeHtml(f.manager || '')}</div></div>`,
-      `<div class="text-right font-mono"><div class="font-bold text-slate-900 dark:text-white">${Number(f.w).toFixed(1)}% of fund</div><div class="text-[10px] text-slate-400">${!isPro() ? '' : f.new ? 'New last quarter' : f.chg > 0 ? `+${f.chg} pts` : f.chg < 0 ? `${f.chg} pts` : ''}</div></div>`)).join('');
+      `<div class="text-right font-mono"><div class="font-bold text-slate-900 dark:text-white">${Number(f.w).toFixed(1)}% of fund</div><div class="text-[11px] text-slate-400">${!isPro() ? '' : f.new ? 'New last quarter' : f.chg > 0 ? `+${f.chg} pts` : f.chg < 0 ? `${f.chg} pts` : ''}</div></div>`)).join('');
     const c = b.congress, i = b.insiders;
     if (!isPro()) {
       const nm = (c?.members || []).length, ni = (i?.buyers || 0) + (i?.sellers || 0);
@@ -390,7 +390,7 @@ function renderCmdk(remoteExtras = []) {
           <div class="font-semibold text-slate-900 dark:text-white truncate">${escapeHtml(it.title)}</div>
           <div class="text-[11px] text-slate-400 truncate">${escapeHtml(it.sub)}</div>
         </div>
-        <span class="px-2 py-0.5 rounded text-[9px] font-mono font-bold shrink-0 ${badgeCls}">${it.kind}</span>
+        <span class="px-2 py-0.5 rounded text-[11px] font-mono font-bold shrink-0 ${badgeCls}">${it.kind}</span>
       </button>
     `;
   }).join('');
@@ -497,9 +497,9 @@ window.renderNotificationsModal = function renderNotificationsModal() {
         <div class="text-[11px] mt-0.5 ${unread ? 'text-slate-600 dark:text-slate-300' : 'text-slate-500 dark:text-slate-400'} line-clamp-2">${escapeHtml(a.desc)}</div>
       </button>
       <div class="shrink-0 flex flex-col items-end gap-1">
-        ${w ? `<time datetime="${escapeHtml(a.at)}" title="${escapeHtml(w.full)}" class="text-[10px] whitespace-nowrap ${unread ? 'font-bold text-slate-700 dark:text-slate-200' : 'text-slate-400'}">${escapeHtml(w.label)}</time>` : ''}
+        ${w ? `<time datetime="${escapeHtml(a.at)}" title="${escapeHtml(w.full)}" class="text-[11px] whitespace-nowrap ${unread ? 'font-bold text-slate-700 dark:text-slate-200' : 'text-slate-400'}">${escapeHtml(w.label)}</time>` : ''}
         <div class="flex items-center gap-0.5 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100 transition-opacity">
-          ${a.ticker ? `<button type="button" data-alert-act="research" data-id="${escapeHtml(a.ticker)}" class="px-2 py-1 rounded-lg text-[10px] font-semibold text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-700/60">Research</button>` : ''}
+          ${a.ticker ? `<button type="button" data-alert-act="research" data-id="${escapeHtml(a.ticker)}" class="px-2 py-1 rounded-lg text-[11px] font-semibold text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-700/60">Research</button>` : ''}
           ${unread ? iconBtn('read-one', a.id, 'read', 'Mark read') : iconBtn('unread-one', a.id, 'unread', 'Mark unread')}
           ${iconBtn('remove-one', a.id, 'trash', 'Remove')}
         </div>
@@ -682,11 +682,11 @@ window.renderCreatorPreview = function renderCreatorPreview() {
       </div>
     </div>
     <p class="text-[11px] text-slate-300 leading-relaxed">${escapeHtml(bio)}</p>
-    <div class="flex flex-wrap gap-1.5">${tags.map(t => `<span class="px-2 py-0.5 rounded-md bg-white/10 text-[10px] text-slate-200">${escapeHtml(t)}</span>`).join('')}</div>
+    <div class="flex flex-wrap gap-1.5">${tags.map(t => `<span class="px-2 py-0.5 rounded-md bg-white/10 text-[11px] text-slate-200">${escapeHtml(t)}</span>`).join('')}</div>
     <div class="grid grid-cols-3 gap-2 pt-2 border-t border-slate-800 text-[11px] font-mono">
-      <div><span class="text-slate-400 block text-[10px]">Total Return</span><span class="font-bold text-emerald-400">${fmtPct(pData.totalReturnPct, true)}</span></div>
-      <div><span class="text-slate-400 block text-[10px]">Annualized</span><span class="font-bold text-white">${pData.annualizedReturnPct == null ? '—' : fmtPct(pData.annualizedReturnPct, true)}</span></div>
-      <div><span class="text-slate-400 block text-[10px]">Top Holdings</span><span class="font-bold">${top.map(h => h.ticker).slice(0, 3).join(', ') || '—'}</span></div>
+      <div><span class="text-slate-400 block text-[11px]">Total Return</span><span class="font-bold text-emerald-400">${fmtPct(pData.totalReturnPct, true)}</span></div>
+      <div><span class="text-slate-400 block text-[11px]">Annualized</span><span class="font-bold text-white">${pData.annualizedReturnPct == null ? '—' : fmtPct(pData.annualizedReturnPct, true)}</span></div>
+      <div><span class="text-slate-400 block text-[11px]">Top Holdings</span><span class="font-bold">${top.map(h => h.ticker).slice(0, 3).join(', ') || '—'}</span></div>
     </div>
   `;
 };
@@ -767,7 +767,7 @@ function drawMarketOverview() {
       <div class="text-[11px] fx-muted truncate">${escapeHtml(n)}</div>
       <div class="font-mono font-bold text-sm text-slate-900 dark:text-white mt-0.5">${r ? fmtPx(r.m.price) : '—'}</div>
       <div class="font-mono text-[11px] font-semibold ${toneCls(r?.m.d1)}">${r ? `${pctText(r.m.d1)} 1D` : 'Unavailable'}</div>
-      <div class="mt-1.5" title="Last 30 sessions">${r ? sparkSvg(r.closes) : ''}</div><div class="text-[10px] fx-muted">30 sessions</div>
+      <div class="mt-1.5" title="Last 30 sessions">${r ? sparkSvg(r.closes) : ''}</div><div class="text-[11px] fx-muted">30 sessions</div>
     </button>`;
   }).join('');
   const rows = SECTOR_FUNDS.map(([s, n]) => ({ s, n, v: mkMetrics[s]?.m[mkSectorKey] }))
@@ -778,7 +778,7 @@ function drawMarketOverview() {
     const w = Math.abs(r.v) / max * 50;
     const bar = r.v >= 0 ? `left:50%;width:${w}%;border-radius:0 4px 4px 0` : `right:50%;width:${w}%;border-radius:4px 0 0 4px`;
     return `<button type="button" data-sym="${r.s}" class="w-full grid grid-cols-[104px_1fr_64px] sm:grid-cols-[150px_1fr_72px] items-center gap-3 py-1 px-1 rounded-lg hover:bg-slate-500/10 text-xs text-left">
-      <span class="truncate text-slate-700 dark:text-slate-200">${escapeHtml(r.n)} <span class="font-mono text-[10px] fx-muted">${r.s}</span></span>
+      <span class="truncate text-slate-700 dark:text-slate-200">${escapeHtml(r.n)} <span class="font-mono text-[11px] fx-muted">${r.s}</span></span>
       <span class="relative h-3.5"><span class="absolute left-1/2 -top-1 -bottom-1 w-px bg-slate-300 dark:bg-slate-700"></span><span class="absolute inset-y-0 ${r.v >= 0 ? 'bg-emerald-600' : 'bg-rose-500'}" style="${bar}"></span></span>
       <span class="font-mono font-semibold text-right ${toneCls(r.v)}">${pctText(r.v)}</span>
     </button>`;
@@ -927,7 +927,7 @@ function drawRsHeader() {
   rsEl('sym').textContent = sym;
   rsEl('name').textContent = m.name === `${sym} Equity` ? '' : m.name;
   rsEl('badges').innerHTML = [m.placeholder ? null : m.sector, m.placeholder ? null : m.exchange, held > 1e-9 ? `${fmtNum(held)} shares held` : null]
-    .filter(Boolean).map(t => `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-500/10 text-slate-600 dark:text-slate-300">${escapeHtml(t)}</span>`).join('');
+    .filter(Boolean).map(t => `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-500/10 text-slate-600 dark:text-slate-300">${escapeHtml(t)}</span>`).join('');
   rsEl('price').textContent = px ? fmtPx(px) : '—';
   const dollars = chg == null || !px ? null : (prev ? px - prev : px - px / (1 + chg));
   rsEl('change').textContent = chg == null ? '' : `${dollars >= 0 ? '+' : ''}${fmtPx(dollars)} (${pctText(chg)}) today`;
@@ -1083,7 +1083,7 @@ async function drawRsChart() {
   host.innerHTML = '';
   const svg = d3.select(host).append('svg').attr('width', W).attr('height', M.t + H + gap + P + M.b).style('display', 'block').attr('aria-hidden', 'true');
   const g = svg.append('g').attr('transform', `translate(${M.l},${M.t})`);
-  const label = (sel) => sel.attr('fill', ink.text).attr('font-size', 10).attr('font-family', 'Inter, system-ui, sans-serif');
+  const label = (sel) => sel.attr('fill', ink.text).attr('font-size', 11).attr('font-family', 'Inter, system-ui, sans-serif');
   const ticks = useLog ? d3.ticks(lo, hi, 5) : y.ticks(6);
   const fmtY = (v) => comparing ? `${v > 0 ? '+' : ''}${v}%` : v >= 1000 ? d3.format(',.0f')(v) : v.toFixed(hi - lo < 5 ? 2 : hi >= 100 ? 0 : 1);
   ticks.forEach(t => {
@@ -1186,7 +1186,7 @@ async function drawRsChart() {
         nowPrice: () => view[n - 1].close
       });
     }
-    if (ov.divs) RS.divs.forEach(d => { const i = at(d.date); if (i < 0) return; g.append('text').attr('x', x(i)).attr('y', H - 4).attr('text-anchor', 'middle').attr('font-size', 10).attr('font-weight', 700).attr('fill', ink.text).text('D').append('title').text(`Dividend ${fmtUSD(d.amount)}, ${d.date}`); });
+    if (ov.divs) RS.divs.forEach(d => { const i = at(d.date); if (i < 0) return; g.append('text').attr('x', x(i)).attr('y', H - 4).attr('text-anchor', 'middle').attr('font-size', 11).attr('font-weight', 700).attr('fill', ink.text).text('D').append('title').text(`Dividend ${fmtUSD(d.amount)}, ${d.date}`); });
   }
 
   // Legend

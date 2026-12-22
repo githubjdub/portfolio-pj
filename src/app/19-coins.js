@@ -88,7 +88,7 @@ function paintCoinPop() {
       <button type="button" data-coin-close aria-label="Close" class="p-1 rounded-lg fx-muted hover:text-slate-900 dark:hover:text-white"><svg class="w-3.5 h-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></div>
     <div class="mt-2">${body}</div>
     ${coinPop.msg ? `<p class="mt-2 text-rose-600 dark:text-rose-400">${escapeHtml(coinPop.msg)}</p>` : ''}
-    <p class="mt-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-[10px] fx-muted">${cashoutOpen() ? '100 Coins = $1. Members can cash out Coins they receive.' : 'Members can spend Coins on their Foo.'} Awards don’t add Cred.</p>`;
+    <p class="mt-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-[11px] fx-muted">${cashoutOpen() ? '100 Coins = $1. Members can cash out Coins they receive.' : 'Members can spend Coins on their Foo.'} Awards don’t add Cred.</p>`;
   placeCoinPop();
 }
 function openCoinPop(b) {
@@ -149,7 +149,7 @@ function renderProfileCoins() {
   const pay = coinPayout(earned, s);
   const minPay = coinPayout(Number(s.min_cashout) || 0, s);
   const conn = d.connect;
-  const stat = (v, label, sub = '') => `<div class="p-3 rounded-xl bg-slate-50 dark:bg-folio-darkSurface min-w-0"><div class="text-lg font-bold font-mono text-slate-900 dark:text-white">${v}</div><div class="text-[11px] fx-muted">${label}</div>${sub ? `<div class="text-[10px] fx-muted mt-0.5">${sub}</div>` : ''}</div>`;
+  const stat = (v, label, sub = '') => `<div class="p-3 rounded-xl bg-slate-50 dark:bg-folio-darkSurface min-w-0"><div class="text-lg font-bold font-mono text-slate-900 dark:text-white">${v}</div><div class="text-[11px] fx-muted">${label}</div>${sub ? `<div class="text-[11px] fx-muted mt-0.5">${sub}</div>` : ''}</div>`;
   const fmtDate = (iso) => iso ? new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '';
   const check = (ok, text, sub = '') => `<li class="flex items-start gap-2 py-1.5"><span class="mt-px w-4 h-4 rounded-full flex items-center justify-center shrink-0 ${ok ? 'bg-emerald-500 text-white' : 'border border-slate-300 dark:border-slate-600'}">${ok ? '<svg class="w-2.5 h-2.5" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.2 5 8.6l4.5-5"/></svg>' : ''}</span>
       <span class="min-w-0"><span class="block ${ok ? 'text-slate-800 dark:text-slate-100' : 'text-slate-600 dark:text-slate-300'}">${text}</span>${sub ? `<span class="block text-[11px] fx-muted">${sub}</span>` : ''}</span></li>`;
@@ -243,16 +243,16 @@ function renderProfileBadges() {
     const e = earned(b.id); const p = myBadges.progress[b.id];
     const nx = badgeNext(b, e, p);
     const top = e && p && p.next == null && b.unit;
-    const prog = nx ? `<div class="mt-2"><div class="h-1 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden"><div class="h-full rounded-full bg-slate-700 dark:bg-slate-300" style="width:${nx.pct.toFixed(0)}%"></div></div><div class="mt-1 flex justify-between gap-2 text-[10px] fx-muted"><span>${escapeHtml(nx.label)}</span>${nx.nums ? `<span class="font-mono shrink-0">${escapeHtml(nx.nums)}</span>` : ''}</div></div>` : '';
+    const prog = nx ? `<div class="mt-2"><div class="h-1 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden"><div class="h-full rounded-full bg-slate-700 dark:bg-slate-300" style="width:${nx.pct.toFixed(0)}%"></div></div><div class="mt-1 flex justify-between gap-2 text-[11px] fx-muted"><span>${escapeHtml(nx.label)}</span>${nx.nums ? `<span class="font-mono shrink-0">${escapeHtml(nx.nums)}</span>` : ''}</div></div>` : '';
     return `<li class="bdg-tile ${e ? 'is-earned' : ''} flex gap-3 p-3 rounded-xl border ${e ? 'border-slate-200 dark:border-slate-700 bg-white dark:bg-folio-darkSurface' : 'border-dashed border-slate-200 dark:border-slate-700/80 bg-slate-50/60 dark:bg-slate-900/30'}">
       <span class="shrink-0">${badgeArt(b.id, { size: 52, locked: !e, level: e?.level || 1 })}</span>
-      <span class="min-w-0 flex-1"><span class="flex flex-wrap items-center gap-1.5"><span class="text-[13px] font-semibold ${e ? 'text-slate-900 dark:text-white' : 'text-slate-600 dark:text-slate-300'}">${escapeHtml(b.name)}</span>${e ? `<span class="px-1.5 py-px rounded-md text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">Level ${e.level}</span>` : ''}</span>
+      <span class="min-w-0 flex-1"><span class="flex flex-wrap items-center gap-1.5"><span class="text-[13px] font-semibold ${e ? 'text-slate-900 dark:text-white' : 'text-slate-600 dark:text-slate-300'}">${escapeHtml(b.name)}</span>${e ? `<span class="px-1.5 py-px rounded-md text-[11px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">Level ${e.level}</span>` : ''}</span>
       <span class="block fx-muted mt-0.5 leading-snug">${escapeHtml(e ? b.earned : b.how)}</span>
-      ${e ? `<span class="block mt-1 text-[10px] font-semibold text-slate-900 dark:text-white">Earned ${escapeHtml(badgeDate(e.at))}${top ? ' · Top level reached' : ''}</span>` : ''}${prog}</span></li>`;
+      ${e ? `<span class="block mt-1 text-[11px] font-semibold text-slate-900 dark:text-white">Earned ${escapeHtml(badgeDate(e.at))}${top ? ' · Top level reached' : ''}</span>` : ''}${prog}</span></li>`;
   };
   el.innerHTML = `<div class="flex flex-wrap items-end justify-between gap-3">
       <div><h2 class="text-sm font-semibold text-slate-900 dark:text-white">Badges</h2><p class="fx-muted mt-0.5">${accountPlan.isPublic ? 'Badges you earn show on your public profile.' : 'Badges show on your profile when it’s public.'} Each one levels up as you go, and what you earn is yours to keep. Holdings count once they’ve been in your portfolio for 30 days.</p></div>
-      <div class="flex gap-5 text-right"><div><div class="text-lg font-bold text-slate-900 dark:text-white">${got}<span class="text-sm fx-muted font-semibold"> / ${BADGES.length}</span></div><div class="text-[10px] fx-muted">badges</div></div><div><div class="text-lg font-bold text-slate-900 dark:text-white">${levels}</div><div class="text-[10px] fx-muted">levels</div></div></div>
+      <div class="flex gap-5 text-right"><div><div class="text-lg font-bold text-slate-900 dark:text-white">${got}<span class="text-sm fx-muted font-semibold"> / ${BADGES.length}</span></div><div class="text-[11px] fx-muted">badges</div></div><div><div class="text-lg font-bold text-slate-900 dark:text-white">${levels}</div><div class="text-[11px] fx-muted">levels</div></div></div>
     </div>
     <div class="mt-2 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><div class="h-full rounded-full bg-slate-700 dark:bg-slate-300" style="width:${(got / BADGES.length * 100).toFixed(0)}%"></div></div>
     ${BADGE_GROUPS.map(g => `<h3 class="mt-5 mb-2 text-[11px] font-semibold fx-muted">${escapeHtml(g.name)}</h3>

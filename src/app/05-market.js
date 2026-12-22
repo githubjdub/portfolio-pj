@@ -50,20 +50,20 @@ function drawTradeMarkers({ host, g, offset, items, height, dark, nowPrice, onTi
         <span style="color:${b ? ink.up : ink.down}">${b ? '▲' : '▼'}</span>
         <button type="button" class="tmk-sym font-ticker" data-tmk-sym="${escapeHtml(t.ticker)}">${escapeHtml(t.ticker)}</button>
         <span class="text-slate-300">${b ? 'Bought' : 'Sold'} ${fmtNum(Number(t.shares))} × ${money(px)}${d0 !== d1 ? ` <span class="text-slate-500">· ${day(t.date).replace(/, \d{4}$/, '')}</span>` : ''}
-          ${ch == null ? '' : `<br><span class="text-[10px]" style="color:${good ? '#34d399' : '#fb7185'}">Now ${money(now)} · ${ch >= 0 ? '+' : ''}${(ch * 100).toFixed(1)}% since you ${b ? 'bought' : 'sold'}</span>`}</span>
+          ${ch == null ? '' : `<br><span class="text-[11px]" style="color:${good ? '#34d399' : '#fb7185'}">Now ${money(now)} · ${ch >= 0 ? '+' : ''}${(ch * 100).toFixed(1)}% since you ${b ? 'bought' : 'sold'}</span>`}</span>
         <span class="font-mono text-right">${money(Number(t.shares) * px)}</span>
       </div>`;
     }).join('');
     const more = trades.length > 6 ? `<div class="text-slate-400 pt-1">+${trades.length - 6} more</div>` : '';
     return `<div class="flex items-baseline justify-between gap-3 pb-1.5 mb-1 border-b border-slate-700/70">
         <span class="font-semibold">${d0 === d1 ? day(d0) : `${day(d0)} – ${day(d1)}`}</span>
-        <span class="text-[10px] text-slate-400">${[nb ? `${nb} buy${nb === 1 ? '' : 's'}` : '', ns ? `${ns} sale${ns === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ')}</span>
+        <span class="text-[11px] text-slate-400">${[nb ? `${nb} buy${nb === 1 ? '' : 's'}` : '', ns ? `${ns} sale${ns === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ')}</span>
       </div>${rows}${more}
       <div class="pt-1.5 mt-1 border-t border-slate-700/70 text-slate-300 flex flex-wrap gap-x-3">
         ${nb ? `<span>Bought <b class="font-mono" style="color:${ink.up}">${money(sum(isBuy))}</b></span>` : ''}
         ${ns ? `<span>Sold <b class="font-mono" style="color:${ink.down}">${money(sum(t => !isBuy(t)))}</b></span>` : ''}
       </div>${extra ? extra(col) : ''}
-      <div class="text-[10px] text-slate-500 pt-1">${pinned ? 'Click a ticker to open it · click outside to close' : 'Click to pin'}</div>`;
+      <div class="text-[11px] text-slate-500 pt-1">${pinned ? 'Click a ticker to open it · click outside to close' : 'Click to pin'}</div>`;
   };
   const place = (m) => {
     const el = card.node(), w = el.offsetWidth, h = el.offsetHeight;
@@ -705,7 +705,7 @@ function bindStockAutocomplete({ inputEl, dropdownEl, onSelect, onPerson = null 
   const render = (q, searching) => {
     const held = new Set(state.transactions.map(t => (t.ticker || '').toUpperCase()).filter(t => sharesHeldOn(t) > 1e-9));
     const watching = new Set(state.watchlist.map(w => w.ticker));
-    const heading = q ? '' : `<div class="px-3.5 pt-2.5 pb-1 text-[10px] font-semibold fx-muted">${state.recents.length ? 'Recent' : 'Popular'}</div>`;
+    const heading = q ? '' : `<div class="px-3.5 pt-2.5 pb-1 text-[11px] font-semibold fx-muted">${state.recents.length ? 'Recent' : 'Popular'}</div>`;
     const rows = items.map((item, idx) => {
       const m = getMeta(item.symbol);
       const tag = held.has(item.symbol) ? 'Held' : (watching.has(item.symbol) ? 'Watching' : '');
@@ -715,14 +715,14 @@ function bindStockAutocomplete({ inputEl, dropdownEl, onSelect, onPerson = null 
           <div class="min-w-0">
             <div class="flex items-center gap-2">
               <span class="font-ticker font-bold text-xs text-slate-900 dark:text-white">${mark(item.symbol, q)}</span>
-              <span class="text-[10px] fx-muted">${escapeHtml(item.exchange || m.exchange || '')}</span>
-              ${tag ? `<span class="text-[10px] font-semibold fx-muted">${tag}</span>` : ''}
+              <span class="text-[11px] fx-muted">${escapeHtml(item.exchange || m.exchange || '')}</span>
+              ${tag ? `<span class="text-[11px] font-semibold fx-muted">${tag}</span>` : ''}
             </div>
             <div class="text-[11px] fx-muted truncate">${mark(item.name || m.name, q)}</div>
           </div>
           <div class="text-right font-mono shrink-0 text-xs text-slate-900 dark:text-white">
             ${m.live ? fmtPx(m.price) : ''}
-            ${m.live && Number.isFinite(chg) ? `<div class="text-[10px] ${chg >= 0 ? 'fx-up' : 'fx-down'}">${chg >= 0 ? '+' : ''}${chg.toFixed(2)}%</div>` : ''}
+            ${m.live && Number.isFinite(chg) ? `<div class="text-[11px] ${chg >= 0 ? 'fx-up' : 'fx-down'}">${chg >= 0 ? '+' : ''}${chg.toFixed(2)}%</div>` : ''}
           </div>
         </div>`;
     }).join('');
@@ -730,12 +730,12 @@ function bindStockAutocomplete({ inputEl, dropdownEl, onSelect, onPerson = null 
         <div id="${uid}-${items.length + k}" role="option" aria-selected="false" data-user="${escapeHtml(u.username)}" class="ac-item cursor-pointer w-full px-3.5 py-2 flex items-center gap-2.5 text-left">
           ${avatarImg(u.username, 'w-7 h-7')}
           <div class="min-w-0">
-            <div class="text-xs font-semibold text-slate-900 dark:text-white truncate">${mark(u.display_name || u.username, q.replace(/^@/, ''))}${u.is_pro ? ' <span class="text-[10px] font-semibold fx-muted">Pro</span>' : ''}</div>
+            <div class="text-xs font-semibold text-slate-900 dark:text-white truncate">${mark(u.display_name || u.username, q.replace(/^@/, ''))}${u.is_pro ? ' <span class="text-[11px] font-semibold fx-muted">Pro</span>' : ''}</div>
             <div class="text-[11px] fx-muted truncate">@${mark(u.username, q.replace(/^@/, ''))}</div>
           </div>
         </div>`).join('');
-    const peopleBlock = peopleRows ? `<div class="px-3.5 pt-2.5 pb-1 text-[10px] font-semibold fx-muted">People</div>${peopleRows}` : '';
-    const stockHead = q && peopleRows && items.length ? '<div class="px-3.5 pt-2.5 pb-1 text-[10px] font-semibold fx-muted">Stocks</div>' : '';
+    const peopleBlock = peopleRows ? `<div class="px-3.5 pt-2.5 pb-1 text-[11px] font-semibold fx-muted">People</div>${peopleRows}` : '';
+    const stockHead = q && peopleRows && items.length ? '<div class="px-3.5 pt-2.5 pb-1 text-[11px] font-semibold fx-muted">Stocks</div>' : '';
     const foot = searching
       ? `<div class="px-3.5 py-2 text-[11px] fx-muted">${onPerson ? 'Searching stocks and people…' : 'Searching all exchanges…'}</div>`
       : (!items.length && !people.length ? `<div class="px-3.5 py-2.5 text-[11px] fx-muted">No matches. Press Enter to look up "${escapeHtml(q.toUpperCase())}" as a ticker.</div>` : '');
