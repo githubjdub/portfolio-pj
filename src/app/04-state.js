@@ -74,6 +74,7 @@ const state = {
   dripPriceGrowth: '',
   dripTaxRate: '',
   retroFilter: 'all',
+  retroMore: false,
   // Experimental Lab State
   btHorizon: 5,
   btRebalance: 'quarterly',

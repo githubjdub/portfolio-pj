@@ -145,6 +145,47 @@ function renderDripSimulator(pData) {
   `).join('') || `<tr><td colspan="7" class="py-8 text-center text-slate-400">No holdings selected.</td></tr>`;
 }
 
+// One row per trade: what it was, a bar from the zero line, and what it did. Long lists show the best and worst few first.
+const RETRO_EDGE = 6;
+const retroDay = (iso) => { const d = new Date(`${iso}T12:00:00`); return iso && !Number.isNaN(+d) ? d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : ''; };
+function renderRetroBars(trades) {
+  const box = document.getElementById('chart-retro-impact');
+  if (!trades.length) { box.innerHTML = '<div class="py-10 text-center text-xs text-slate-400">No trades match this filter.</div>'; box.dataset.key = ''; return; }
+  const rows = [...trades].sort((a, b) => b.impactUSD - a.impactUSD);
+  const lo = Math.min(0, rows[rows.length - 1].impactUSD), hi = Math.max(0, rows[0].impactUSD), span = hi - lo || 1, zero = -lo / span * 100;
+  const row = (d, i) => {
+    const up = d.impactUSD >= 0, buy = d.action === 'Buy', day = retroDay(d.date), len = Math.abs(d.impactUSD) / span * 100;
+    return `<button type="button" class="rt-row" data-i="${i}">
+      <span class="rt-name"><span class="rt-top"><b>${escapeHtml(d.ticker)}</b><span class="rt-tag${buy ? '' : ' is-sell'}"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="${buy ? 'M6 2.5v7M2.5 6h7' : 'M2.5 6h7'}"/></svg>${escapeHtml(d.action)}</span></span>
+        <span class="rt-sub">${fmtNum(Number(d.shares))} ${Number(d.shares) === 1 ? 'share' : 'shares'}${day ? ` · ${day}` : ''}</span></span>
+      <span class="rt-track" aria-hidden="true"><span class="rt-bar ${up ? 'is-up' : 'is-down'}" style="left:${(up ? zero : zero - len).toFixed(2)}%;width:${len.toFixed(2)}%"></span></span>
+      <span class="rt-val"><b class="${up ? 'fx-up' : 'fx-down'}">${up ? '+' : ''}${fmtUSD(d.impactUSD)}</b><span class="rt-sub">${fmtPct(d.impactPct, true)}</span></span>
+    </button>`;
+  };
+  const long = rows.length > RETRO_EDGE * 2 + 3, hidden = long && !state.retroMore ? rows.length - RETRO_EDGE * 2 : 0, all = rows.map(row); // folding away a row or three isn't worth a button
+  const more = (text) => `<button type="button" class="rt-more" data-more>${text}</button>`;
+  // Bars only grow in when the list itself changed, not each time prices refresh.
+  const key = `${state.retroFilter}:${rows.length}`, fresh = box.dataset.key !== key; box.dataset.key = key;
+  box.innerHTML = `<div class="rt${fresh ? ' rt-in' : ''}" style="--zero:${zero.toFixed(2)}%">${hidden ? all.slice(0, RETRO_EDGE).join('') + more(`Show ${hidden} more in between`) + all.slice(-RETRO_EDGE).join('') : all.join('') + (long ? more('Show fewer') : '')}</div><div class="folio-chart-tip rt-tip" style="opacity:0" aria-hidden="true"></div>`;
+
+  const tip = box.querySelector('.rt-tip'), hide = () => { tip.style.opacity = 0; };
+  const show = (el, x) => {
+    const d = rows[el.dataset.i], up = d.impactUSD >= 0, day = retroDay(d.date);
+    tip.innerHTML = `<div class="font-semibold text-white">${d.action === 'Buy' ? 'Bought' : 'Sold'} ${escapeHtml(d.ticker)}${day ? ` on ${day}` : ''}</div>`
+      + `<div class="text-slate-300 mt-0.5">${fmtPx(d.tradePx)} then, ${fmtPx(d.curPx)} now</div><div class="${up ? 'text-emerald-400' : 'text-rose-400'} mt-0.5">${escapeHtml(d.insight)}</div>`;
+    const r = el.getBoundingClientRect(), b = box.getBoundingClientRect(), top = r.top - b.top - tip.offsetHeight - 6;
+    tip.style.left = `${Math.max(0, Math.min((x ?? r.left + r.width / 2) - b.left + 14, b.width - tip.offsetWidth))}px`;
+    tip.style.top = `${r.top - tip.offsetHeight - 6 < 70 ? r.bottom - b.top + 6 : top}px`; tip.style.opacity = 1;
+  };
+  box.onpointermove = (e) => { const el = e.pointerType === 'mouse' && e.target.closest('.rt-row'); if (el) show(el, e.clientX); else hide(); };
+  box.onpointerleave = hide; box.onfocusout = hide;
+  box.onfocusin = (e) => { if (e.target.matches('.rt-row:focus-visible')) show(e.target); };
+  box.onclick = (e) => {
+    if (e.target.closest('[data-more]')) { state.retroMore = !state.retroMore; return renderRetroBars(trades); }
+    const el = e.target.closest('.rt-row'); if (el) window.openStockModal(rows[el.dataset.i].ticker);
+  };
+}
+
 // --- TAB 9D (ANVIL PORT): TRADE RETROSPECTIVE & DECISION SCORECARD ---
 function renderRetrospective() {
   const evaluated = viewTransactions()
@@ -192,50 +233,7 @@ function renderRetrospective() {
 
   const filtered = state.retroFilter === 'all' ? evaluated : evaluated.filter(e => e.action === state.retroFilter);
 
-  // Diverging Horizontal Bar Chart (D3)
-  const container = document.getElementById('chart-retro-impact');
-  container.innerHTML = '';
-  if (!filtered.length) {
-    container.innerHTML = `<div class="h-full flex items-center justify-center text-xs text-slate-400">No trades match filter.</div>`;
-  } else {
-    const sortedChart = [...filtered].sort((a, b) => b.impactUSD - a.impactUSD);
-    const w = container.clientWidth || 860, h = 270, m = { top: 10, right: 24, bottom: 26, left: 118 };
-    const iw = w - m.left - m.right, ih = h - m.top - m.bottom;
-    const isDark = document.documentElement.classList.contains('dark');
-    const gridColor = isDark ? '#1e293b' : '#e2e8f0';
-    const textColor = isDark ? '#94a3b8' : '#64748b';
-
-    const maxAbs = Math.max(500, d3.max(sortedChart, d => Math.abs(d.impactUSD)) * 1.12);
-    const x = d3.scaleLinear().domain([-maxAbs, maxAbs]).range([0, iw]);
-    const labels = sortedChart.map(d => `${d.ticker} ${d.action} (${(d.date || '').slice(2, 7)}) #${d.id}`);
-    const y = d3.scaleBand().domain(labels).range([0, ih]).padding(0.26);
-
-    const svg = d3.select(container).append('svg').attr('width', w).attr('height', h);
-    const g = svg.append('g').attr('transform', `translate(${m.left},${m.top})`);
-
-    g.append('g').attr('transform', `translate(0,${ih})`).call(d3.axisBottom(x).ticks(6).tickFormat(maskAxis(d => (d < 0 ? '-$' : '$') + Math.abs(d / 1e3).toFixed(1) + 'k')))
-      .call(s => s.select('.domain').attr('stroke', gridColor)).call(s => s.selectAll('line').attr('stroke', gridColor))
-      .call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '10px').attr('font-family', 'Inter, system-ui, sans-serif'));
-
-    g.append('line').attr('x1', x(0)).attr('x2', x(0)).attr('y1', 0).attr('y2', ih)
-      .attr('stroke', isDark ? '#475569' : '#94a3b8').attr('stroke-width', 1.2);
-
-    g.selectAll('.r-lbl').data(sortedChart).enter().append('text')
-      .attr('x', -8).attr('y', (d, i) => y(labels[i]) + y.bandwidth() / 2 + 3.5).attr('text-anchor', 'end')
-      .attr('fill', isDark ? '#cbd5e1' : '#334155').attr('font-size', '10px').attr('font-family', 'Inter, system-ui, sans-serif')
-      .text(d => `${d.ticker} · ${d.action} ${fmtNum(d.shares)}`);
-
-    g.selectAll('rect').data(sortedChart).enter().append('rect')
-      .attr('y', (_, i) => y(labels[i]))
-      .attr('height', y.bandwidth())
-      .attr('x', d => d.impactUSD >= 0 ? x(0) : x(d.impactUSD))
-      .attr('width', d => Math.max(2, Math.abs(x(d.impactUSD) - x(0))))
-      .attr('rx', 3)
-      .attr('fill', d => d.impactUSD >= 0 ? '#10b981' : '#f43f5e')
-      .style('cursor', 'pointer')
-      .on('click', (_, d) => window.openStockModal(d.ticker))
-      .append('title').text(d => `${d.date} · ${d.action} ${d.shares} ${d.ticker}: ${d.impactUSD >= 0 ? '+' : ''}${fmtUSD(d.impactUSD)} (${d.verdict})`);
-  }
+  renderRetroBars(filtered);
 
   // Scorecard Table
   document.getElementById('retro-table-body').innerHTML = filtered.map(e => {

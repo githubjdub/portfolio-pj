@@ -637,6 +637,6 @@ document.addEventListener('click', (e) => {
 });
 
 window.setRetroFilter = function setRetroFilter(filter) {
-  state.retroFilter = filter;
+  state.retroFilter = filter; state.retroMore = false;
   renderRetrospective();
 };
