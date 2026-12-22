@@ -1,6 +1,6 @@
 // One wardrobe item on its own page (#/item/<part>/<id>): what it is, your Foo wearing it, and what it takes to get it.
 const q = new URL(import.meta.url).search;
-const [{ ITEMS, LIST, SLOTS, BADGE_NAMES, SEASONS, SHEET, DEFAULT_AVATAR, canWear, isReady, seasonOpen, seasonDay, seenFromBehind, normalize }, { STORIES }, { createStage, celebrate, FRONT }] = await Promise.all([import(`./src/catalog.js${q}`), import(`./src/stories.js${q}`), import(`./studio.js${q}`)]);
+const [{ ITEMS, LIST, SLOTS, BADGE_NAMES, SEASONS, SHEET, DEFAULT_AVATAR, canWear, owns, isReady, seasonOpen, seasonDay, seenFromBehind, normalize }, { STORIES }, { createStage, celebrate, FRONT }] = await Promise.all([import(`./src/catalog.js${q}`), import(`./src/stories.js${q}`), import(`./studio.js${q}`)]);
 
 const n = (x) => Number(x).toLocaleString('en-US');
 const PRIMARY = 'px-4 py-2 rounded-lg font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900 disabled:opacity-50';
@@ -11,9 +11,9 @@ export function mountItemPage(el, ctx) {
   const e = ctx.escapeHtml, S = { item: null, me: null, at: 0, busy: false, confirm: false, got: false };
   let stage = null, turn = 0;
   const key = (i) => `${i.slot}:${i.id}`, slotName = (id) => SLOTS.find(s => s.id === id).name;
-  const open = (i) => canWear(i, S.me), has = (i) => Boolean(S.me?.owned.has(key(i)));
+  const open = (i) => canWear(i, S.me), has = (i) => Boolean(S.me?.owned.has(key(i))), mine = (i) => owns(i, S.me), gray = (i) => Boolean(S.me) && !mine(i) ? 'is-gray' : ''; // gray = not theirs yet
   // Ready to collect. Without an answer from the database about it, a running season is offered and the server decides.
-  const ready = (i) => isReady(i, S.me) || (Boolean(S.me) && !S.me.ready && !open(i) && i.unlock.type === 'season' && seasonOpen(i.unlock.season));
+  const ready = (i) => isReady(i, S.me) || (Boolean(S.me) && !S.me.ready && !mine(i) && i.unlock.type === 'season' && seasonOpen(i.unlock.season));
   const price = ({ unlock: u }) => ({ free: 'Free', season: SEASONS[u.season]?.name, pro: 'Pro', cred: `${n(u.need)} Cred`, coins: `${n(u.need)} Coins`, badge: `${BADGE_NAMES[u.badge]} badge${u.need > 1 ? `, level ${u.need}` : ''}` }[u.type]);
   const sprite = (i) => { const all = Object.keys(ITEMS[i.slot]), at = all.indexOf(i.id), c = SHEET.cols, rows = Math.ceil(all.length / c); return `background-image:url('${ctx.base}items/${i.slot}.webp?v=${ctx.version}');background-size:${c * 100}% ${rows * 100}%;background-position:${at % c / (c - 1) * 100}% ${rows > 1 ? Math.floor(at / c) / (rows - 1) * 100 : 0}%`; };
   const worn = (i) => Boolean(S.me) && normalize(S.me.look)[i.slot] === i.id;
@@ -36,7 +36,7 @@ export function mountItemPage(el, ctx) {
     if (u.type === 'pro') return box('Pro', `Included with Pro, along with every other Pro item. You can wear it for as long as you’re on Pro. ${m?.pro ? '' : link('membership', 'See Pro')}`);
     if (u.type === 'cred') return box(`${n(u.need)} Cred`, has(i) ? 'You got it, so it’s yours to keep.' : `Reach ${n(u.need)} Cred, then come back and get it here. Cred isn’t spent. ${link('cred-guide', 'How to earn Cred')}`, m && !has(i) ? meter(m.cred, u.need, 'Your Cred') : '');
     if (u.type === 'coins') return box(`${n(u.need)} Coins`, m?.owned.has(key(i)) ? 'You bought it, so it’s yours to keep.' : `Buy it once and keep it, on any plan. ${link('profile', 'How to get Coins')}`, m && !m.owned.has(key(i)) ? meter(m.coins, u.need, 'Your Coins') : '');
-    const b = ctx.badge(u.badge, u.need, open(i)), lv = m?.badges?.[u.badge] || 0;
+    const b = ctx.badge(u.badge, u.need, mine(i)), lv = m?.badges?.[u.badge] || 0;
     return box(`${e(BADGE_NAMES[u.badge])} badge${u.need > 1 ? `, level ${u.need}` : ''}`, `${e(b.how)}${u.need > 1 ? ' Keep going and the badge levels up.' : ''} ${link('profile', 'See your badges')}`, m ? `<p class="mt-3 text-xs fx-muted">${lv >= u.need ? 'You have this badge.' : lv ? `You’re at level ${lv} of ${u.need}.` : 'You don’t have this badge yet.'}</p>` : '', b.art);
   }
   function actionsHtml(i) {
@@ -44,7 +44,7 @@ export function mountItemPage(el, ctx) {
     if (!ctx.signedIn()) return u.type === 'season' && seasonOpen(u.season) ? `<button type="button" data-act="signup" class="${PRIMARY}">Sign up free to get it</button>${wardrobe(PLAIN, 'Try it on')}` : `${wardrobe(PRIMARY, 'Try it on')}<button type="button" data-act="signup" class="${PLAIN}">Sign up free</button>`;
     if (!m) return wardrobe(PRIMARY, 'Try it on');
     const next = S.got && m.ready?.find(r => r.slot !== i.slot || r.id !== i.id), onward = next ? `<a href="#/item/${e(next.slot)}/${e(next.id)}" class="${PLAIN}">Next: ${e(next.name)}</a>` : wardrobe(PLAIN, 'Open wardrobe');
-    if (ready(i) && !ok) return `<button type="button" data-act="get" ${S.busy ? 'disabled' : ''} class="${PRIMARY} av-get-big">${S.busy ? 'Getting it…' : 'Get it'}</button>${wardrobe(PLAIN, 'Try it on')}`;
+    if (ready(i) && !mine(i)) return `<button type="button" data-act="get" ${S.busy ? 'disabled' : ''} class="${PRIMARY} av-get-big">${S.busy ? 'Getting it…' : 'Get it'}</button>${wardrobe(PLAIN, 'Try it on')}`;
     if (S.got && !worn(i)) return `<button type="button" data-act="wear" ${S.busy ? 'disabled' : ''} class="${PRIMARY}">${S.busy ? 'Saving…' : 'Wear it now'}</button>${onward}`;
     const off = i.id === DEFAULT_AVATAR[i.slot] ? `<button type="button" disabled class="${PRIMARY}">You’re wearing it</button>` : `<button type="button" data-act="off" ${S.busy ? 'disabled' : ''} class="${PRIMARY}">${S.busy ? 'Saving…' : DEFAULT_AVATAR[i.slot] ? 'Back to standard' : 'Take it off'}</button>`;
     if (worn(i) && next) return `${off}${onward}`;
@@ -54,13 +54,14 @@ export function mountItemPage(el, ctx) {
     if (u.type === 'pro') return `<button type="button" data-go="membership" class="${PRIMARY}">See Pro</button>${wardrobe(PLAIN, 'Try it on')}`;
     return wardrobe(PRIMARY, 'Try it on');
   }
-  const card = (i) => `<a href="#/item/${i.slot}/${i.id}" class="av-tile"><span class="av-pic" style="${sprite(i)}"></span><span class="line-clamp-2 w-full leading-tight font-medium text-slate-800 dark:text-slate-100">${e(i.name)}</span><span class="truncate w-full text-[10px] fx-muted">${ready(i) && !open(i) ? 'Ready to get' : open(i) && i.unlock.type !== 'free' ? 'Unlocked' : e(price(i))}</span></a>`;
+  const card = (i) => `<a href="#/item/${i.slot}/${i.id}" class="av-tile ${gray(i)}"><span class="av-pic" style="${sprite(i)}"></span><span class="line-clamp-2 w-full leading-tight font-medium text-slate-800 dark:text-slate-100">${e(i.name)}</span><span class="truncate w-full text-[10px] fx-muted">${ready(i) && !mine(i) ? 'Ready to get' : mine(i) && i.unlock.type !== 'free' ? 'Yours' : e(price(i))}</span></a>`;
 
   // ---- drawing the page --------------------------------------------------------------------------
   function paint() {   // everything that depends on the member; the stage keeps its own state
     const i = S.item; if (!i) return;
     el.querySelector('[data-how]').innerHTML = howHtml(i); el.querySelector('[data-actions]').innerHTML = actionsHtml(i);
-    el.querySelector('[data-state]').textContent = worn(i) ? 'You’re wearing it' : S.got ? 'It’s yours!' : has(i) ? 'Yours' : ready(i) && !open(i) ? 'Unlocked. Go ahead, get it.' : open(i) && i.unlock.type !== 'free' ? 'Unlocked' : ''; el.querySelector('[data-more]').innerHTML = related(i).map(card).join('');
+    el.querySelector('[data-state]').textContent = ready(i) && !mine(i) ? 'Unlocked. Go ahead, get it.' : worn(i) ? 'You’re wearing it' : S.got ? 'It’s yours!' : mine(i) ? (i.unlock.type === 'free' ? '' : 'Yours') : open(i) ? 'Not yours yet. You can wear it as an admin.' : S.me ? 'Not yours yet' : '';
+    el.querySelector('[data-pic]').classList.toggle('is-gray', Boolean(gray(i))); el.querySelector('[data-more]').innerHTML = related(i).map(card).join('');
   }
   const dress = () => { const i = S.item; stage.set(normalize({ ...normalize(S.me?.look), [i.slot]: i.id }), { yaw: seenFromBehind(i.slot, i.id) ? 2.7 : FRONT }); };
   function build(i) {
@@ -69,7 +70,7 @@ export function mountItemPage(el, ctx) {
       <div class="grid lg:grid-cols-2 gap-6 lg:gap-10 items-start">
         <div data-stage class="h-[42vh] min-h-[300px] lg:h-[min(66vh,600px)] rounded-2xl bg-slate-100 dark:bg-slate-900"></div>
         <div class="min-w-0">
-          <div class="flex items-center gap-4"><span class="av-pic !w-20 shrink-0 bg-slate-100 dark:bg-slate-800/60" style="${sprite(i)}" role="img" aria-label="${e(i.name)}"></span>
+          <div class="flex items-center gap-4"><span data-pic class="av-pic !w-20 shrink-0 bg-slate-100 dark:bg-slate-800/60" style="${sprite(i)}" role="img" aria-label="${e(i.name)}"></span>
             <div class="min-w-0"><h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">${e(i.name)}</h1><p class="flex items-center gap-2 text-sm fx-muted mt-0.5">${e(slotName(i.slot))}${i.unlock.type === 'season' ? `<span class="av-season">${e(SEASONS[i.unlock.season].name)}</span>` : ''}</p></div></div>
           <p class="mt-5 text-[15px] leading-relaxed text-slate-700 dark:text-slate-200">${e(STORIES[i.id] || '')}</p>
           <div data-actions class="mt-5 flex flex-wrap gap-2 text-sm"></div>
