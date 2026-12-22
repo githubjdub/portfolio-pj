@@ -61,7 +61,7 @@ function renderShareModal() {
   document.getElementById('share-opt-detail').value = shareUI.detail;
   document.getElementById('share-detail-row').classList.toggle('hidden', Boolean(showcase.noActivity || showcase.noDetail || !shareUI.activity));
   document.getElementById('share-opt-delay').closest('label').classList.toggle('hidden', Boolean(showcase.noDelay));
-  document.getElementById('share-delay-note').innerHTML = showcase.noDelay ? '' : delayNoteHtml(shareUI.delay, showcase.row, showcase.delayInfo);
+  document.getElementById('share-delay-note').innerHTML = showcase.noDelay ? '' : delayNoteHtml(shareUI.delay, showcase.row, showcase.delayInfo) + (shareUI.activity && tradeWait(shareUI.delay, showcase.row?.trade_delay_days) > shareUI.delay ? ` Your trades wait ${DELAY_WORDS[showcase.row.trade_delay_days]}, set in your profile.` : '');
   renderShareLink();
 }
 
