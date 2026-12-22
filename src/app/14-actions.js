@@ -598,6 +598,7 @@ function renderHfMembers() {
         ${size ? `<span>${escapeHtml(size)}</span>` : ''}
         <span>${fmtCount(m.followers || 0)} follower${m.followers === 1 ? '' : 's'}</span>
         ${m.cred ? `<span class="inline-flex items-center gap-0.5">${credIcon('w-3 h-3 text-amber-500')}${fmtCount(m.cred)} Cred</span>` : ''}
+        ${trustTag(m.username, '', true)}
         ${m.filings ? `<span>${fmtCount(m.filings)} filing${m.filings === 1 ? '' : 's'}</span>` : ''}
       </div>
     </button>`;

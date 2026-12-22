@@ -1,0 +1,113 @@
+# Publishes folioanalyzer.com with a link preview for each public member (scripts/link-previews), so a profile link
+# pasted into a chat shows that person's Foo and numbers.
+#
+# To turn it on, once: repository Settings > Pages > Build and deployment > Source > "GitHub Actions". Then open the
+# Actions tab, pick this workflow and choose Run workflow. Until then it does nothing, and GitHub keeps publishing the main branch itself.
+# To turn it off: set Source back to "Deploy from a branch" (main, / root). The site stays up, without previews.
+# Uses the SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY secrets the filings job already has.
+name: Publish the site
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '38 * * * *'   # hourly: new members, new numbers, and removing people who went private
+  workflow_dispatch:
+
+concurrency:
+  group: publish-site
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      pages: read
+    outputs:
+      publish: ${{ steps.news.outputs.publish }}
+    steps:
+      - name: Check that Pages publishes from Actions
+        id: setup
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          kind=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type)
+          echo "on=$([ "$kind" = workflow ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          [ "$kind" = workflow ] || echo "::notice::Skipped: set Settings > Pages > Source to GitHub Actions to turn on link previews."
+      - uses: actions/checkout@v7
+        if: steps.setup.outputs.on == 'true'
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Copy the site
+        if: steps.setup.outputs.on == 'true'
+        run: |
+          mkdir -p "$RUNNER_TEMP/site"
+          git archive HEAD | tar -x -C "$RUNNER_TEMP/site"
+
+      # Previews are an extra: if any of this fails, the site is still published, and profile links still open.
+      - uses: actions/setup-node@v7
+        if: steps.setup.outputs.on == 'true'
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: scripts/ci-ingest/package-lock.json
+      - name: Pictures drawn before
+        if: steps.setup.outputs.on == 'true'
+        continue-on-error: true
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/previews
+          key: previews-${{ github.run_id }}
+          restore-keys: previews-
+      - name: Draw link previews
+        id: previews
+        if: steps.setup.outputs.on == 'true'
+        continue-on-error: true
+        timeout-minutes: 30
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          npm ci --prefix scripts/ci-ingest
+          (cd scripts/ci-ingest && npx playwright install --with-deps --only-shell chromium)
+          node scripts/link-previews/build.mjs "$RUNNER_TEMP/site" "$RUNNER_TEMP/previews"
+      - name: Leave out half-made previews
+        if: steps.setup.outputs.on == 'true' && steps.previews.outcome != 'success'
+        run: |
+          rm -rf "$RUNNER_TEMP/site/u"
+          echo "::warning::Publishing without link previews. The step above says why."
+
+      - name: Anything new?
+        id: news
+        if: steps.setup.outputs.on == 'true'
+        run: |
+          git rev-parse HEAD > "$RUNNER_TEMP/site/version.txt"
+          same=true
+          for f in version.txt u/version.txt; do
+            [ "$(curl -sf --max-time 20 "https://folioanalyzer.com/$f?$GITHUB_RUN_ID" || true)" = "$(cat "$RUNNER_TEMP/site/$f" 2>/dev/null || true)" ] || same=false
+          done
+          if [ "$GITHUB_EVENT_NAME" = schedule ] && [ "$same" = true ]; then echo "publish=false" >> "$GITHUB_OUTPUT"; else echo "publish=true" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/upload-pages-artifact@v5
+        if: steps.news.outputs.publish == 'true'
+        with:
+          path: ${{ runner.temp }}/site
+          retention-days: 1
+
+  # Kept apart, so the code that draws pictures never runs with permission to publish.
+  deploy:
+    needs: build
+    if: needs.build.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5
