@@ -15,7 +15,7 @@ const CRED_KINDS = {
 const credIcon = (cls = 'w-3.5 h-3.5') => `<svg class="${cls}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.8l1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z"/></svg>`;
 function credTierChip(tier) {
   const t = CRED_TIERS[tier]; if (!t) return '';
-  return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200" title="${escapeHtml(`${t.name}: earned from Cred over the past 30 days`)}"><span style="color:${t.color}">${credIcon('w-3 h-3')}</span>${escapeHtml(t.name)}</span>`;
+  return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200" ${pillTip(`tier:${tier}`)}><span style="color:${t.color}">${credIcon('w-3 h-3')}</span>${escapeHtml(t.name)}</span>`;
 }
 
 // Upvotes. Buttons carry data-cred-vote, data-u (author's username) and data-t (p:<post id> or f:<quarter end>).

@@ -182,7 +182,7 @@ function renderPlanEverywhere() {
   const showBadge = accountPlan.user && accountPlan.status === 'ready';
   badge.classList.toggle('hidden', !showBadge);
   badge.textContent = isPro() ? 'Pro' : 'Free';
-  badge.title = isPro() ? 'Folio Pro' : 'Free plan · see Pro';
+  badge.dataset.pill = isPro() ? 'pro' : 'free';
   document.getElementById('auth-studio-link').classList.toggle('hidden', !accountPlan.isAdmin);
   document.getElementById('menu-studio').classList.toggle('!hidden', !accountPlan.isAdmin);
   badge.className = `${showBadge ? '' : 'hidden '}px-2 py-0.5 rounded-full text-[11px] font-semibold ${isPro() ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}`;

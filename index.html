@@ -32,9 +32,9 @@
 
   <link rel="preload" href="app/fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
   <!-- Built from src/ by "npm run build", which also fills in the versions. Edit the source, not app/. -->
-  <link rel="stylesheet" href="app/app.css?v=d1e2bf5152" />
+  <link rel="stylesheet" href="app/app.css?v=1574afd70a" />
   <script defer src="app/vendor.js?v=9913acb02b"></script>
-  <script defer src="app/core.js?v=114bd3cff2"></script>
+  <script defer src="app/core.js?v=97f4568b67"></script>
 </head>
 <body class="bg-white dark:bg-folio-darkBg text-slate-900 dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col overflow-x-hidden tabular-nums">
 
@@ -423,6 +423,7 @@
             <span id="notif-badge" class="hidden px-1.5 py-0.2 rounded-full text-[11px] font-bold bg-slate-900 dark:bg-white text-white dark:text-slate-900">0</span>
           </button>
           <button id="btn-open-membership" type="button" data-page="workspace" class="hdr-link !hidden">Workspace</button><!-- hidden for now -->
+          <button type="button" data-page="leaderboard" class="hdr-link">Leaderboard</button>
           <button type="button" data-page="membership" class="hdr-link">Membership</button>
         </nav>
       </div>
@@ -2894,13 +2895,20 @@
     <section id="panel-avatar" class="tab-panel account-page hidden space-y-4"></section>
     <section id="panel-item" class="tab-panel account-page hidden space-y-5"></section>
 
+    <section id="panel-leaderboard" class="tab-panel account-page hidden">
+      <div class="max-w-2xl mx-auto space-y-4 text-xs">
+        <div><h1 class="text-xl font-bold tracking-tight text-slate-900 dark:text-white">Leaderboard</h1>
+          <p class="text-sm fx-muted mt-1">See who’s doing well on Folio, and learn from how they invest.</p></div>
+        <div id="leaderboard-body" class="space-y-4"></div>
+      </div>
+    </section>
     <section id="panel-cred-guide" class="tab-panel account-page hidden space-y-4">
       <div class="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 class="text-xl font-bold tracking-tight text-slate-900 dark:text-white">How Cred works</h1>
           <p class="text-sm fx-muted mt-1 max-w-2xl">Every rule that adds or takes away Cred, the limits that keep it fair, and what it unlocks. Nothing here is hidden or weighted behind the scenes.</p>
         </div>
-        <button type="button" data-page="profile" data-ptab="rewards" class="fx-chip">Your Cred on Profile</button>
+        <div class="flex flex-wrap gap-2"><button type="button" data-page="leaderboard" class="fx-chip">Leaderboard</button><button type="button" data-page="profile" data-ptab="rewards" class="fx-chip">Your Cred on Profile</button></div>
       </div>
       <div id="cred-guide-body" class="space-y-4 text-xs"></div>
     </section>
@@ -3208,6 +3216,7 @@
       <button type="button" data-menu="profile" class="fx-chip !py-3">Profile</button>
       <button type="button" data-menu="avatar" class="fx-chip !py-3">Your avatar<span data-foo-ready class="hidden px-1.5 rounded-full text-[11px] font-bold bg-emerald-600 text-white">0</span></button>
       <button type="button" data-menu="activity" class="fx-chip !py-3">Activity</button>
+      <button type="button" data-menu="leaderboard" class="fx-chip !py-3">Leaderboard</button>
       <button type="button" data-menu="workspace" class="!hidden fx-chip !py-3">Workspace</button><!-- hidden for now -->
       <button type="button" data-menu="membership" class="fx-chip !py-3">Membership</button>
       <button type="button" data-menu="studio" id="menu-studio" class="!hidden fx-chip !py-3">Studio</button>

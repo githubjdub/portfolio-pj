@@ -255,6 +255,7 @@ export function mountAvatarStudio(el, ctx) {
             <button type="button" id="av-save" class="ml-auto px-4 py-1.5 rounded-lg font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900 disabled:opacity-50 "></button>
           </div>
         </div>
+        <div id="av-draft" class="hidden av-draft"><span>You’re trying this on. Everyone still sees your saved Foo.</span><button type="button" data-act="saved" class="fx-chip">Back to saved</button></div>
         <div id="av-tray"></div>
       </div>
       <div class="min-w-0">
@@ -281,6 +282,7 @@ export function mountAvatarStudio(el, ctx) {
     $('av-tray').innerHTML = trayHtml();
     const s = $('av-save'); s.textContent = saveLabel(); s.disabled = S.busy || !dirty() || (Boolean(S.me) && locked().length > 0); s.title = S.me && locked().length ? 'Take off or unlock the items you are trying on first' : '';
     el.querySelector('[data-act="undo"]').disabled = !S.past.length;
+    $('av-draft').classList.toggle('hidden', !S.me || S.busy || !dirty());
   }
   function wear(next, { grid = false, pop = true, keep = true, yaw = null } = {}) {
     if (keep) { S.past.push(S.look); if (S.past.length > 60) S.past.shift(); }
@@ -407,6 +409,7 @@ export function mountAvatarStudio(el, ctx) {
     else if (d.act === 'undo') { const last = S.past.pop(); if (last) wear(last, { keep: false }); }
     else if (d.act === 'shuffle') shuffle();
     else if (d.act === 'reset') wear({ ...DEFAULT_AVATAR });
+    else if (d.act === 'saved') wear({ ...S.saved }, { grid: true });
     else if (d.act === 'download') download();
     else if (d.act === 'signup') ctx.signUp();
     else if (d.act === 'retry') load();

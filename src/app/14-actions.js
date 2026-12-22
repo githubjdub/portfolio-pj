@@ -17,6 +17,7 @@ function updateAll() {
       if (state.activeTab === 'member') renderMember();
       if (state.activeTab === 'feed') renderFeed();
       if (state.activeTab === 'cred-guide') renderCredGuide();
+      if (state.activeTab === 'leaderboard') renderLeaderboard();
       if (state.activeTab === 'post') renderThread();
       return;
     }
@@ -590,7 +591,7 @@ function renderHfMembers() {
     const size = Number.isFinite(Number(m.value)) ? fmtUSD(Number(m.value)) : m.size || '';
     return `<button type="button" data-hfm-open="${escapeHtml(m.username)}" class="text-left p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-500 transition-colors flex flex-col gap-2 min-w-0">
       <div class="flex items-start justify-between gap-2 min-w-0">
-        ${avatarImg(m.username, 'w-9 h-9')}<div class="min-w-0 flex-1"><div class="font-semibold text-slate-900 dark:text-white truncate">${name}${m.tier ? ` ${credTierChip(m.tier)}` : ''}${m.is_pro ? ' <span class="ml-1 px-1.5 py-0.5 rounded bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200 text-[11px] font-semibold align-middle">Pro</span>' : ''}</div>
+        ${avatarImg(m.username, 'w-9 h-9')}<div class="min-w-0 flex-1"><div class="font-semibold text-slate-900 dark:text-white truncate">${name}${m.tier ? ` ${credTierChip(m.tier)}` : ''}${m.is_pro ? ' <span class="ml-1 px-1.5 py-0.5 rounded bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200 text-[11px] font-semibold align-middle" data-pill="pro">Pro</span>' : ''}</div>
           <div class="fx-muted truncate">${m.display_name ? `@${escapeHtml(m.username)} · ` : ''}${reports(m)}</div></div>
         ${Number.isFinite(ret) ? `<div class="text-right shrink-0"><div class="font-mono font-semibold ${tone(ret)}">${escapeHtml(signPct(ret))}</div><div class="text-[11px] fx-muted">1 year</div></div>` : ''}
       </div>
