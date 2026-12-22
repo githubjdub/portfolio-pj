@@ -1,6 +1,6 @@
 # State income tax data
 
-The Tax Return tab's state estimates (`STATE_TAX_2026` and `stateIncomeTax` in `index.html`) come from
+The Tax Return tab's state estimates (`STATE_TAX_2026` and `stateIncomeTax` in `src/tools/tax.js`) come from
 [PolicyEngine US](https://github.com/PolicyEngine/policyengine-us), an open-source tax model whose parameters cite each
 state's tax forms and statutes.
 

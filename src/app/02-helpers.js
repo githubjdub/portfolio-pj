@@ -1,0 +1,151 @@
+// =========================================================================
+// 1. GLOBAL TOAST & FORMATTING HELPERS
+// =========================================================================
+// A small yes/no dialog that matches the app. Resolves true on confirm. body is trusted HTML.
+window.folioAsk = function folioAsk({ title, body = '', confirm = 'Continue', cancel = 'Cancel', tone = 'ok' } = {}) {
+  return new Promise(resolve => {
+    const prev = document.activeElement;
+    const wrap = document.createElement('div');
+    wrap.className = 'fixed inset-0 z-[300] flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-sm';
+    wrap.innerHTML = `<div role="alertdialog" aria-modal="true" aria-labelledby="fa-title" class="w-full max-w-md rounded-2xl bg-white dark:bg-folio-darkCard border border-slate-200 dark:border-slate-700 shadow-2xl p-5 text-xs text-slate-700 dark:text-slate-200">
+      <h2 id="fa-title" class="text-base font-bold text-slate-900 dark:text-white">${title}</h2>
+      <div class="mt-2 leading-relaxed">${body}</div>
+      <div class="mt-5 flex flex-wrap justify-end gap-2">
+        <button type="button" data-fa="no" class="px-3 py-2 rounded-xl font-semibold border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600">${cancel}</button>
+        <button type="button" data-fa="yes" class="px-3 py-2 rounded-xl font-semibold text-white ${tone === 'warn' ? 'bg-amber-600 hover:bg-amber-500' : 'bg-emerald-600 hover:bg-emerald-500'}">${confirm}</button>
+      </div></div>`;
+    const done = (v) => { wrap.remove(); document.removeEventListener('keydown', onKey, true); try { prev?.focus?.({ preventScroll: true }); } catch (_) {} resolve(v); };
+    const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(false); } };
+    wrap.addEventListener('click', (e) => { const b = e.target.closest('[data-fa]'); if (b) done(b.dataset.fa === 'yes'); else if (e.target === wrap) done(false); });
+    document.addEventListener('keydown', onKey, true);
+    document.body.appendChild(wrap);
+    wrap.querySelector('[data-fa="no"]').focus();
+  });
+};
+
+window.showToast = function showToast(message, type = 'info', action = null) {
+  const container = document.getElementById('toast-container');
+  if (!container) return;
+  const el = document.createElement('div');
+  const tone = type === 'error'
+    ? 'bg-rose-950/95 border-rose-500/40 text-rose-100'
+    : 'bg-folio-nav/95 border-emerald-500/40 text-slate-100';
+  el.className = `pointer-events-auto px-4 py-2.5 rounded-xl border text-xs font-medium shadow-2xl backdrop-blur-md transition-all duration-200 opacity-0 translate-y-2 ${tone}`;
+  el.textContent = message;
+  el.setAttribute('role', type === 'error' ? 'alert' : 'status');
+  if (action) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'ml-3 font-bold text-emerald-300 underline';
+    btn.textContent = action.label;
+    btn.addEventListener('click', () => { el.remove(); action.run(); });
+    el.appendChild(btn);
+  }
+  container.appendChild(el);
+  requestAnimationFrame(() => el.classList.remove('opacity-0', 'translate-y-2'));
+  setTimeout(() => {
+    el.classList.add('opacity-0', 'translate-y-2');
+    setTimeout(() => el.remove(), 220);
+  }, action ? 8000 : 3000);
+};
+
+const fmtUSD = (n) => privacyOn() ? `$${MASK}` : fmtPx(n);
+// Hide amounts: dollar amounts of your own money and share counts show as dots, for using Folio
+// in public or on a shared screen. Prices and percentages stay visible (fmtPx is for prices).
+const MASK = '•••••';
+const privacyOn = () => Boolean(document.documentElement?.classList?.contains('folio-private'));
+const fmtPx = (n) => {
+  const val = Number.isFinite(n) ? n : 0;
+  const abs = Math.abs(val).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return (val < 0 ? '-$' : '$') + abs;
+};
+const maskAxis = (f) => (d) => privacyOn() ? '•••' : f(d);
+const fmtNum = (n) => privacyOn() ? MASK : (Number.isFinite(n) ? n : 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
+const fmtPct = (r, signed = false) => {
+  const val = (Number.isFinite(r) ? r : 0) * 100;
+  const sign = signed && val > 0 ? '+' : '';
+  return `${sign}${val.toFixed(2)}%`;
+};
+const escapeHtml = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;'
+}[c]));
+
+// ---- Links in member bios. Same rules as public.bio_link_problem (20270203000000_bio_links.sql), which has
+// the final say; this copy only gives instant feedback while typing. Rendered links go through the outbound warning.
+const BIO_LINK_RE = /(?:https?:\/\/|www\.)[^\s<>"']+/gi;
+const BIO_MAX_LINKS = 3;
+const BIO_HELP = 'You can add up to 3 links (https://…). Visitors see a “You’re leaving Folio” notice before they open one. No link shorteners, adult sites or offensive words.';
+const LINK_SHORTENERS = new Set(['bit.ly', 'bitly.com', 'tinyurl.com', 't.co', 'goo.gl', 'ow.ly', 'is.gd', 'v.gd', 'buff.ly', 'rebrand.ly', 'cutt.ly', 'shorturl.at', 'tiny.cc', 'rb.gy', 't.ly', 's.id', 'lnkd.in', 'shorte.st', 'adf.ly', 'bl.ink']);
+// Splits a matched link into the URL and any sentence punctuation stuck to its end ("see https://x.com).").
+function splitLinkTail(raw) {
+  let url = raw, tail = '';
+  while (/[.,;:!?'")\]]$/.test(url)) {
+    if (url.endsWith(')') && (url.match(/\(/g) || []).length >= (url.match(/\)/g) || []).length) break; // wikipedia_(x)
+    tail = url.slice(-1) + tail; url = url.slice(0, -1);
+  }
+  return [url, tail];
+}
+function bioLinkProblem(text) {
+  const t = String(text || '').toLowerCase();
+  if (/(javascript|vbscript|data|file|blob)\s*:/.test(t)) return 'Bios can only link to websites (https://…).';
+  const links = t.match(BIO_LINK_RE) || [];
+  if (links.length > BIO_MAX_LINKS) return `Bios can have up to ${BIO_MAX_LINKS} links.`;
+  for (const raw of links) {
+    const authority = raw.replace(/^https?:\/\//, '').split(/[/?#]/)[0];
+    if (authority.includes('@')) return 'Links can\'t have a name and @ before the website.';
+    const host = authority.split(':')[0].replace(/[.,;:!?)\]]+$/, '');
+    if (/^[0-9.]+$/.test(host) || host.startsWith('[')) return 'Links need a website name, not an IP address.';
+    if (!/^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(host)) return 'One of the links doesn\'t look like a website address.';
+    if ([...LINK_SHORTENERS].some(d => host === d || host.endsWith(`.${d}`))) return 'Link shorteners hide where a link goes. Please use the full address.';
+  }
+  return '';
+}
+// Escaped text with http(s) and www. links turned into outbound links. Everything else stays plain text.
+function richBio(text) {
+  const s = String(text || '');
+  let out = '', last = 0;
+  for (const m of s.matchAll(BIO_LINK_RE)) {
+    const [raw, tail] = splitLinkTail(m[0]);
+    let url;
+    try { url = new URL(/^www\./i.test(raw) ? `https://${raw}` : raw); } catch { url = null; }
+    out += escapeHtml(s.slice(last, m.index));
+    if (url && /^https?:$/.test(url.protocol) && !url.username && !url.password) {
+      const shown = (url.host + url.pathname.replace(/\/$/, '') + url.search).replace(/^www\./, '');
+      out += `<a href="${escapeHtml(url.href)}" data-outbound target="_blank" rel="nofollow noopener noreferrer ugc" class="font-medium text-emerald-700 dark:text-emerald-400 underline decoration-emerald-500/40 underline-offset-2 hover:decoration-emerald-500 break-all">${escapeHtml(shown.length > 48 ? `${shown.slice(0, 46)}…` : shown)}</a>${escapeHtml(tail)}`;
+    } else out += escapeHtml(m[0]);
+    last = m.index + m[0].length;
+  }
+  return out + escapeHtml(s.slice(last));
+}
+// "You're leaving Folio": every link members wrote asks first, like Reddit does for links off the site.
+document.addEventListener?.('click', async (e) => { // ?. : the unit tests load this script with a stub document
+  const a = e.target.closest?.('a[data-outbound]');
+  if (!a || e.defaultPrevented) return;
+  e.preventDefault();
+  let url;
+  try { url = new URL(a.href); } catch { return; }
+  if (!/^https?:$/.test(url.protocol)) return;
+  if (url.origin === location.origin) { location.href = url.href; return; }
+  const host = url.hostname.replace(/^www\./, '');
+  const ok = await window.folioAsk({
+    title: 'You’re leaving Folio',
+    body: `<p>This link goes to <strong class="text-slate-900 dark:text-white">${escapeHtml(host)}</strong>, a site Folio doesn’t run or check.</p>
+      <p class="mt-2 p-2 rounded-lg bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 font-mono text-[11px] break-all">${escapeHtml(url.href)}</p>
+      <p class="mt-2 fx-muted">Never enter your Folio password, bank or card details on a site you reached from a link. Folio will never ask you to.</p>`,
+    confirm: `Continue to ${escapeHtml(host.length > 28 ? `${host.slice(0, 26)}…` : host)}`, cancel: 'Go back', tone: 'warn'
+  });
+  if (ok) window.open(url.href, '_blank', 'noopener,noreferrer');
+});
+
+// Monthly report state (used by Profile, the Cred guide and the publisher further down).
+const monthly = { uid: null, status: 'idle', data: null, missing: false, filing: false, triedAt: 0 };
+const reportMonth = (d) => new Date(`${d}T12:00:00`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+
+// Current US trading-calendar date (Eastern), YYYY-MM-DD
+const TODAY_STR = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+
+const fmtCount = (n) => Number(n || 0).toLocaleString('en-US');

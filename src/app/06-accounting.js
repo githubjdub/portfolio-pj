@@ -1,0 +1,303 @@
+// =========================================================================
+// 4. MULTI-METHOD (FIFO / LIFO / AVG) PORTFOLIO & TAX-LOT ACCOUNTING ENGINE
+// =========================================================================
+const SNAPSHOT_DATE = new Date(`${TODAY_STR}T12:00:00Z`);
+
+function getMeta(ticker) {
+  const t = (ticker || '').toUpperCase().trim();
+  const base = SECURITY_META[t] || {
+    name: `${t} Equity`,
+    sector: 'Technology',
+    exchange: 'US',
+    // No quote yet: value at the last logged trade rather than inventing a price.
+    price: Number(state.transactions.find(x => (x.ticker || '').toUpperCase() === t)?.price) || 0,
+    placeholder: true,
+    annualDiv: 0,
+    beta: 1.05,
+    qHistory: [0, 0, 0, 0, 0]
+  };
+  return {
+    ...base,
+    sector: state.customSectors[t] || base.sector
+  };
+}
+
+// Real dividends per share from price history when loaded, otherwise a quarterly estimate.
+// Shares must be owned before the ex-dividend date to count.
+function computeDynamicDividends(sortedTx) {
+  const events = [];
+  const byTicker = {};
+  sortedTx.forEach(tx => {
+    const t = tx.ticker.toUpperCase().trim();
+    (byTicker[t] = byTicker[t] || []).push(tx);
+  });
+  Object.entries(byTicker).forEach(([ticker, list]) => {
+    const first = list[0].date || TODAY_STR;
+    const real = cachedDaily(ticker);
+    let payouts;
+    if (real) payouts = real.dividends.map(d => ({ date: d.date, rate: d.amount }));
+    else {
+      const annual = getMeta(ticker).annualDiv || 0;
+      payouts = [];
+      if (annual > 0) for (let y = Number(first.slice(0, 4)); y <= Number(TODAY_STR.slice(0, 4)); y++) {
+        ['02-15', '05-15', '08-15', '11-15'].forEach(md => payouts.push({ date: `${y}-${md}`, rate: annual / 4 }));
+      }
+    }
+    payouts.filter(p => p.date > first && p.date <= TODAY_STR).forEach(p => {
+      const shares = heldBefore(list, p.date);
+      if (shares <= 1e-9) return;
+      const taxed = heldBefore(list.filter(t => isTaxable(accountOf(t))), p.date);
+      events.push({ ticker, exDate: p.date, payDate: p.date, rate: p.rate, shares, amount: shares * p.rate, taxable: taxed * p.rate, estimated: !real });
+    });
+  });
+  return events.sort((a, b) => b.payDate.localeCompare(a.payDate));
+}
+
+// Estimated cash in each account: sale proceeds land as cash, and later buys in that account spend it first.
+// Only the part of a buy the cash can't cover is new money. Members can record cash they took out or added
+// (accounts[].cash = [{ d: 'YYYY-MM-DD', amt }]), since Folio can't see transfers. Same-day sales count before
+// buys, so selling one stock to buy another reads as reinvesting.
+function computeCashLedger(txs, account = state.accountView, asOfDate = null) {
+  const events = [];
+  txs.forEach(t => {
+    const sh = Number(t.shares) || 0;
+    if (!t.ticker || !(sh > 0)) return;
+    const px = Number(t.price) || getMeta(t.ticker.toUpperCase().trim()).price || 0;
+    events.push({ d: t.date || TODAY_STR, k: t.action === 'Sell' ? 0 : 2, acct: accountOf(t), amt: sh * px, ticker: t.ticker.toUpperCase().trim() });
+  });
+  (account === 'all' ? state.accounts : [accountById(account)]).forEach(a => (Array.isArray(a.cash) ? a.cash : []).forEach(m => {
+    const amt = Number(m?.amt);
+    if (Number.isFinite(amt) && amt !== 0 && /^\d{4}-\d{2}-\d{2}$/.test(m?.d || '')) events.push({ d: m.d, k: 1, acct: a.id, amt });
+  }));
+  const byAccount = {};
+  const acc = (id) => (byAccount[id] ||= { cash: 0, fromSales: 0, reused: 0, newMoney: 0, out: 0, added: 0, lastSale: null });
+  events.filter(e => !asOfDate || e.d <= asOfDate)
+    .sort((a, b) => a.d.localeCompare(b.d) || a.k - b.k)
+    .forEach(e => {
+      const r = acc(e.acct);
+      if (e.k === 0) { r.cash += e.amt; r.fromSales += e.amt; r.lastSale = e.d; }
+      else if (e.k === 2) { const use = Math.min(r.cash, e.amt); r.cash -= use; r.reused += use; r.newMoney += e.amt - use; }
+      else if (e.amt > 0) { r.cash += e.amt; r.added += e.amt; }
+      else { const take = Math.min(r.cash, -e.amt); r.cash -= take; r.out += take; } // can't take out more than is there
+    });
+  const sum = (k) => Object.values(byAccount).reduce((s, r) => s + r[k], 0);
+  const total = Math.max(0, sum('cash'));
+  return { total: total < 0.005 ? 0 : total, byAccount, fromSales: sum('fromSales'), reused: sum('reused'), newMoney: sum('newMoney'), out: sum('out'), added: sum('added') };
+}
+const cashInTotal = () => state.settings.cashInTotal !== false;
+
+function computePortfolio(asOfDate = null, account = state.accountView) {
+  const method = state.settings.accountingMethod || 'FIFO';
+  const sortedTx = [...viewTransactions(account)]
+    .filter(tx => tx.ticker && tx.shares > 0 && (!asOfDate || (tx.date || '') <= asOfDate))
+    .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+
+  const byTicker = {};
+  let ytdStRealized = 0;
+  let ytdLtRealized = 0;
+  const openLots = [];
+  let earliestDateStr = TODAY_STR;
+
+  sortedTx.forEach(tx => {
+    const t = tx.ticker.toUpperCase().trim();
+    if (tx.date && tx.date < earliestDateStr) earliestDateStr = tx.date;
+    if (!byTicker[t]) {
+      byTicker[t] = {
+        ticker: t,
+        lots: [],
+        accounts: new Set(),
+        tx: [],
+        totalBoughtShares: 0,
+        totalBoughtDollars: 0,
+        totalSoldShares: 0,
+        totalSoldDollars: 0,
+        realizedPnL: 0,
+        tradeCount: 0,
+        firstDate: tx.date || TODAY_STR
+      };
+    }
+    const rec = byTicker[t];
+    const acct = accountOf(tx);
+    rec.accounts.add(acct);
+    rec.tx.push(tx);
+    const px = Number(tx.price) || getMeta(t).price;
+    const sh = Number(tx.shares) || 0;
+    rec.tradeCount += 1;
+
+    if (tx.action === 'Buy') {
+      rec.lots.push({ ticker: t, account: acct, date: tx.date || TODAY_STR, dateUnknown: Boolean(tx.dateUnknown), shares: sh, price: px });
+      rec.totalBoughtShares += sh;
+      rec.totalBoughtDollars += sh * px;
+    } else {
+      const sellDt = new Date((tx.date || TODAY_STR) + 'T12:00:00Z');
+      rec.totalSoldShares += sh;
+      rec.totalSoldDollars += sh * px;
+      // A sale only uses up shares held in the same account.
+      const pool = rec.lots.filter(l => l.account === acct);
+      const poolShares = pool.reduce((s, l) => s + l.shares, 0);
+      const avgPx = poolShares > 0 ? pool.reduce((s, l) => s + l.shares * l.price, 0) / poolShares : px;
+      if (method === 'LIFO') pool.reverse();
+      let rem = sh;
+      for (const lot of pool) {
+        if (rem <= 1e-9) break;
+        const used = Math.min(rem, lot.shares);
+        const gain = used * (px - (method === 'AVG' ? avgPx : lot.price));
+        rec.realizedPnL += gain;
+        if ((tx.date || '').slice(0, 4) === TODAY_STR.slice(0, 4) && isTaxable(acct)) {
+          const heldDays = (sellDt - new Date(lot.date + 'T12:00:00Z')) / 86400000;
+          if (heldDays > 365) ytdLtRealized += gain;
+          else ytdStRealized += gain;
+        }
+        lot.shares -= used;
+        rem -= used;
+      }
+      // Under average cost the remaining shares all carry the average price.
+      if (method === 'AVG') pool.forEach(l => { l.price = avgPx; });
+      rec.lots = rec.lots.filter(l => l.shares > 1e-6);
+    }
+  });
+
+  const refSnapDate = asOfDate ? new Date(asOfDate + 'T12:00:00Z') : SNAPSHOT_DATE;
+
+  const allHoldings = Object.values(byTicker).map(rec => {
+    const meta = getMeta(rec.ticker);
+    const effPrice = (!state.settings.useProvisional && Number.isFinite(meta.prevClose))
+      ? meta.prevClose
+      : meta.price;
+    const shares = rec.lots.reduce((s, l) => s + l.shares, 0);
+    const costBasis = rec.lots.reduce((s, l) => s + l.shares * l.price, 0);
+    const marketValue = shares * effPrice;
+    const unrealizedPnL = marketValue - costBasis;
+    const totalPnL = unrealizedPnL + rec.realizedPnL;
+    const priceReturn = costBasis > 0 ? (marketValue - costBasis) / costBasis : 0;
+    const returnOnBuys = rec.totalBoughtDollars > 0 ? totalPnL / rec.totalBoughtDollars : 0;
+
+    // Track open lots for Tax Harvester & Stock Modal
+    rec.lots.forEach((l, idx) => {
+      const buyDt = new Date(l.date + 'T12:00:00Z');
+      const heldDays = (refSnapDate - buyDt) / 86400000;
+      openLots.push({
+        lotId: `${rec.ticker}:${l.account}:${l.date}:${idx}`,
+        ticker: rec.ticker,
+        account: l.account,
+        taxable: isTaxable(l.account),
+        date: l.date,
+        term: heldDays > 365 ? 'Long-term' : 'Short-term',
+        shares: l.shares,
+        entryPrice: l.price,
+        basis: l.shares * l.price,
+        mv: l.shares * effPrice,
+        pnl: l.shares * (effPrice - l.price)
+      });
+    });
+
+    // Shares held at each of the last five quarter ends, from the trades themselves.
+    const qHist = QUARTER_END_DATES.slice(4).map(d => heldBefore(rec.tx, d, true));
+    qHist[4] = shares;
+    const paidLastYear = trailingDividend(rec.ticker);
+
+    return {
+      ticker: rec.ticker,
+      name: meta.name,
+      sector: meta.sector,
+      price: effPrice,
+      annualDiv: paidLastYear ?? (meta.annualDiv || 0),
+      accounts: [...rec.accounts],
+      boughtDollars: rec.totalBoughtDollars,
+      soldDollars: rec.totalSoldDollars,
+      dayChangePct: Number.isFinite(meta.dayChangePct) ? meta.dayChangePct : 0,
+      shares,
+      costBasis,
+      marketValue,
+      unrealizedPnL,
+      realizedPnL: rec.realizedPnL,
+      totalPnL,
+      priceReturn,
+      returnOnBuys,
+      avgBuy: rec.totalBoughtShares > 0 ? rec.totalBoughtDollars / rec.totalBoughtShares : 0,
+      avgSell: rec.totalSoldShares > 0 ? rec.totalSoldDollars / rec.totalSoldShares : null,
+      tradeCount: rec.tradeCount,
+      heldSince: rec.firstDate,
+      qHistory: qHist,
+      lots: rec.lots,
+      weight: 0
+    };
+  });
+
+  const openHoldings = allHoldings.filter(h => h.shares > 0);
+  openHoldings.forEach(h => {
+    if (!state.selectedTickers.has(h.ticker) && state.selectedTickers.size === 0) {
+      state.selectedTickers.add(h.ticker);
+    }
+  });
+
+  const selectedOpen = openHoldings.filter(h => state.selectedTickers.has(h.ticker));
+  const totalSelectedMV = selectedOpen.reduce((s, h) => s + h.marketValue, 0);
+  const totalSelectedBasis = selectedOpen.reduce((s, h) => s + h.costBasis, 0);
+  const totalUnrealizedPnL = selectedOpen.reduce((s, h) => s + h.unrealizedPnL, 0);
+
+  allHoldings.forEach(h => {
+    h.weight = (totalSelectedMV > 0 && state.selectedTickers.has(h.ticker))
+      ? (h.marketValue / totalSelectedMV) * 100
+      : 0;
+  });
+
+  const dividendEvents = computeDynamicDividends(sortedTx);
+  const counted = dividendEvents.filter(d => state.selectedTickers.has(d.ticker));
+  const thisYear = counted.filter(d => d.payDate.slice(0, 4) === TODAY_STR.slice(0, 4));
+  const ytdDividends = thisYear.reduce((s, d) => s + d.amount, 0);
+  const ytdTaxableDividends = thisYear.reduce((s, d) => s + d.taxable, 0);
+  const totalDivEarned = state.settings.includeDividends ? counted.reduce((s, d) => s + d.amount, 0) : 0;
+  const countedHoldings = allHoldings.filter(h => state.selectedTickers.has(h.ticker));
+  const totalBuyCapital = countedHoldings.reduce((s, h) => s + h.boughtDollars, 0);
+  const totalSaleProceeds = countedHoldings.reduce((s, h) => s + h.soldDollars, 0);
+
+  const investmentProfit = totalSelectedMV + totalSaleProceeds + totalDivEarned - totalBuyCapital;
+  const totalReturnPct = totalBuyCapital > 0 ? investmentProfit / totalBuyCapital : 0;
+
+  // A yearly rate from a few months, or from unknown dates, would be misleading.
+  const yearsHeld = (refSnapDate - new Date(earliestDateStr + 'T12:00:00Z')) / (365.25 * 86400000);
+  const annualizedReturnPct = totalBuyCapital > 0 && totalReturnPct > -1 && yearsHeld >= 1 && !sortedTx.some(t => t.dateUnknown)
+    ? Math.pow(1 + totalReturnPct, 1 / yearsHeld) - 1
+    : null;
+
+  const selectedLots = openLots.filter(l => state.selectedTickers.has(l.ticker));
+  const taxLots = selectedLots.filter(l => l.taxable);
+  const stUnrealized = taxLots.filter(l => l.term === 'Short-term').reduce((s, l) => s + l.pnl, 0);
+  const ltUnrealized = taxLots.filter(l => l.term === 'Long-term').reduce((s, l) => s + l.pnl, 0);
+
+  const cash = computeCashLedger(sortedTx, account, asOfDate);
+  return {
+    cash,
+    // Holdings plus estimated cash (when counted). Weights and returns stay on holdings alone.
+    totalWithCash: totalSelectedMV + (cashInTotal() ? cash.total : 0),
+    allHoldings,
+    openHoldings,
+    selectedOpen,
+    totalSelectedMV,
+    totalSelectedBasis,
+    totalUnrealizedPnL,
+    totalBuyCapital,
+    totalSaleProceeds,
+    totalDivEarned,
+    ytdDividends,
+    dividendEvents,
+    investmentProfit,
+    totalReturnPct,
+    annualizedReturnPct,
+    ytdStRealized,
+    ytdLtRealized,
+    stUnrealized,
+    ltUnrealized,
+    openLots: selectedLots,
+    taxLots,
+    ytdTaxableDividends
+  };
+}
+
+function computeDynamicPerformanceSeries() {
+  const key = state.perfBenchmark || 'SPY';
+  const bmName = (BENCHMARK_PROFILES[key] || BENCHMARK_PROFILES.SPY).name;
+  const real = getRealPerformance();
+  return { pts: real?.pts || [], missing: real?.missing || [], real: Boolean(real), bmName };
+}

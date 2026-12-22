@@ -12,8 +12,13 @@ import {
   normalizeSymbol
 } from '../server/market-data-core.mjs';
 
+import { sourceFiles, sourceHash } from '../scripts/web-sources.mjs';
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, '..');
+// The page and all its code as one text: index.html, then src/ in the order it is built.
+const scriptFiles = (dir = '') => sourceFiles(ROOT_DIR).filter(f => f.startsWith(`src/${dir}`) && f.endsWith('.js'));
+const pageSource = () => ['index.html', ...scriptFiles()].map(f => readFileSync(path.join(ROOT_DIR, f), 'utf8')).join('\n');
 
 function mockResponse({ ok = true, status = 200, jsonData = null, textData = '' }) {
   return {
@@ -300,30 +305,36 @@ test('local HTTP server serves index.html, API health, and blocks invalid paths'
   }
 });
 
-test('index.html inline scripts parse cleanly and reference valid DOM IDs', async () => {
-  const html = await fs.readFile(path.join(ROOT_DIR, 'index.html'), 'utf8');
-  const scripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)];
-  assert.ok(scripts.length >= 2);
-  for (const match of scripts) {
-    const code = match[1].trim();
-    if (!code) continue;
-    assert.doesNotThrow(() => new Function(code));
+test('The page: every element the code looks up exists, and the built files match the source', async () => {
+  const html = readFileSync(path.join(ROOT_DIR, 'index.html'), 'utf8'), js = scriptFiles().map(f => readFileSync(path.join(ROOT_DIR, f), 'utf8')).join('\n');
+  for (const [, code] of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) assert.doesNotThrow(() => new Function(code));
+  const ids = new Set([...(html + js).matchAll(/\bid=['"]([^'"$]+)['"]/g)].map(m => m[1]));
+  assert.deepEqual([...new Set([...js.matchAll(/getElementById\(['"]([^'"]+)['"]\)/g)].map(m => m[1]))].filter(id => !ids.has(id)), []);
+
+  const built = JSON.parse(readFileSync(path.join(ROOT_DIR, 'app/build.json'), 'utf8'));
+  assert.equal(built.source, sourceHash(ROOT_DIR), 'The source changed since the last build. Run: npm run build');
+  const core = readFileSync(path.join(ROOT_DIR, 'app/core.js'), 'utf8');
+  for (const [name, v] of Object.entries(built.versions)) {
+    if (['core', 'vendor', 'app'].includes(name)) assert.ok(html.includes(`app/${name}.${name === 'app' ? 'css' : 'js'}?v=${v}"`), `index.html asks for the current ${name}`);
+    else { assert.ok(core.includes(v), `core.js asks for the current ${name}.js`); assert.ok(readFileSync(path.join(ROOT_DIR, `app/${name}.js`), 'utf8').startsWith(`if(!folioFile("${name}","${v}"))`)); }
   }
-
-  const bodyStart = html.indexOf('<body');
-  const mainScriptStart = html.indexOf('<script>', bodyStart);
-  const htmlPart = html.slice(0, mainScriptStart);
-  const scriptPart = html.slice(mainScriptStart);
-
-  const htmlIds = new Set([...htmlPart.matchAll(/\bid=['"]([^'"]+)['"]/g)].map(m => m[1]));
-  const jsIds = [...new Set([...scriptPart.matchAll(/getElementById\(['"]([^'"]+)['"]\)/g)].map(m => m[1]))];
-  const templateIds = new Set([...scriptPart.matchAll(/\bid=['"]([^'"\$]+)['"]/g)].map(m => m[1]));
-  const missing = jsIds.filter(id => !htmlIds.has(id) && !templateIds.has(id));
-  assert.deepEqual(missing, []);
+  assert.ok(!/<script[^>]+src="https?:/.test(html), 'the page loads no scripts from other sites');
 });
 
-test('US market clock in index.html handles sessions, holidays, early closes, and DST', async () => {
-  const html = await fs.readFile(path.join(ROOT_DIR, 'index.html'), 'utf8');
+test('Pages loaded on demand: the first page never calls into a file that may not be there yet', () => {
+  // These draw or bind a page that has already loaded, behind waitForPage() or needPage().
+  const allowed = new Set(['src/app/14-actions.js', 'src/app/22-feed.js', 'src/app/29-share.js']);
+  const core = scriptFiles('app/').filter(f => !allowed.has(f)).map(f => [f, readFileSync(path.join(ROOT_DIR, f), 'utf8')]);
+  for (const dir of ['tools/', 'arena/', 'member/', 'studio/']) for (const f of scriptFiles(dir)) {
+    for (const [, name] of readFileSync(path.join(ROOT_DIR, f), 'utf8').matchAll(/^(?:async )?(?:function|const|let) (\w+)/gm)) {
+      // (a local name that happens to match is fine)
+      for (const [where, text] of core) if (!new RegExp(`(?:function |[(,{] ?|const |let )${name}\\b(?! ?\\()|${name} = `).test(text)) assert.ok(!new RegExp(`(?<![\\w.$'"-])${name}\\(`).test(text), `${where} calls ${name}(), which lives in ${f}`);
+    }
+  }
+});
+
+test('US market clock handles sessions, holidays, early closes, and DST', async () => {
+  const html = pageSource();
   const start = html.indexOf('let edgeMarketOverride = null;');
   const end = html.indexOf('function renderMarketStatusPill()', start);
   assert.ok(start > 0 && end > start, 'Expected US market clock functions in index.html');
@@ -407,8 +418,8 @@ test('Supabase Edge Functions parse cleanly without TypeScript syntax errors', a
   }
 });
 
-test('index.html portfolio accounting (FIFO/LIFO/AVG), search catalog, history synthesis, and risk engine work accurately', async () => {
-  const html = await fs.readFile(path.join(ROOT_DIR, 'index.html'), 'utf8');
+test('Portfolio accounting (FIFO/LIFO/AVG), search catalog, history synthesis, and risk engine work accurately', async () => {
+  const html = pageSource();
   const start = html.indexOf('const fmtUSD = (n) =>');
   const end = html.indexOf('function renderKPIs(pData)', start);
   assert.ok(start > 0 && end > start, 'Expected core financial engine in index.html');
@@ -515,8 +526,8 @@ test('index.html portfolio accounting (FIFO/LIFO/AVG), search catalog, history s
   assert.ok(alerts.some(a => a.id === 'wl-hit-NVDA'));
 });
 
-test('index.html accounts, dividends from real holdings, and upgrade from the old demo data', async () => {
-  const html = await fs.readFile(path.join(ROOT_DIR, 'index.html'), 'utf8');
+test('Accounts, dividends from real holdings, and upgrade from the old demo data', async () => {
+  const html = pageSource();
   const snippet = html.slice(html.indexOf('const fmtUSD = (n) =>'), html.indexOf('function renderKPIs(pData)'));
   const store = new Map();
   const ls = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) };
@@ -578,8 +589,8 @@ test('index.html accounts, dividends from real holdings, and upgrade from the ol
   assert.equal(kept.state.profile.displayName, 'Shirojo');
 });
 
-test('index.html broker file reader handles trades, positions and messy rows', async () => {
-  const html = await fs.readFile(path.join(ROOT_DIR, 'index.html'), 'utf8');
+test('Broker file reader handles trades, positions and messy rows', async () => {
+  const html = pageSource();
   const parse = new Function('TODAY_STR', `${html.slice(html.indexOf('function parseDelimited(text, delim)') - 0, html.indexOf('let pendingImportTrades = [];'))}\nreturn parseBrokerCsvText;`)('2026-12-17');
   const brief = (rows) => rows.map(r => [r.ticker, r.dateUnknown ? null : r.date, r.action, r.shares, r.price]);
 
@@ -603,8 +614,8 @@ test('index.html broker file reader handles trades, positions and messy rows', a
   assert.deepEqual(brief(parse('Symbol,Quantity,Last Price,Note\nKO,5,70.00,"two\nlines"')), [['KO', null, 'Buy', 5, 0]]);
 });
 
-test('index.html applyLiveQuotes normalizes decimal vs percent-point changes and 52W ranges', async () => {
-  const html = await fs.readFile(path.join(ROOT_DIR, 'index.html'), 'utf8');
+test('applyLiveQuotes normalizes decimal vs percent-point changes and 52W ranges', async () => {
+  const html = pageSource();
   assert.ok(html.includes('id="cmdk-modal"'));
   assert.ok(html.includes('id="stock-modal"'));
   assert.ok(html.includes('id="panel-watchlist"'));
@@ -674,8 +685,8 @@ test('index.html applyLiveQuotes normalizes decimal vs percent-point changes and
   assert.equal(updatedCount, 2);
 });
 
-test('index.html price analytics: daily change, trailing returns and ledger-based performance', async () => {
-  const html = await fs.readFile(path.join(ROOT_DIR, 'index.html'), 'utf8');
+test('Price analytics: daily change, trailing returns and ledger-based performance', async () => {
+  const html = pageSource();
   const start = html.indexOf('const isRealSeries = (ser) =>');
   const end = html.indexOf('function sharesHeldOn(', start);
   assert.ok(start > 0 && end > start, 'Expected price analytics block in index.html');
@@ -734,7 +745,7 @@ test('Avatar catalogue, engine and database agree', async () => {
   assert.ok(sql.includes(itemsSql()), 'run npm run build:avatars after changing the catalogue');
   for (const s of cat.SLOTS) assert.ok(existsSync(new URL(`../avatar/items/${s.id}.webp`, import.meta.url)), `${s.id} pictures exist`);
   // Every avatar link in the page carries the same version, so a browser never mixes old and new pictures.
-  const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8'), v = page.match(/const V = '(\d+)', BASE = 'avatar\/'/)[1];
+  const page = pageSource(), v = page.match(/const V = '(\d+)', BASE = 'avatar\/'/)[1];
   for (const m of page.matchAll(/avatar\/[\w./-]+\?v=(\d+)/g)) assert.equal(m[1], v, m[0]);
   // Saved outfits: the page, the Membership table and the database agree on how many slots each plan gets.
   const outfits = readFileSync(new URL('../supabase/migrations/20270208000000_outfits.sql', import.meta.url), 'utf8'), studio = readFileSync(new URL('../avatar/studio.js', import.meta.url), 'utf8');
@@ -745,7 +756,7 @@ test('Avatar catalogue, engine and database agree', async () => {
 
 test('Published figures: the server works them out like the page does, and spots impossible ones', async () => {
   const R = await import('../supabase/functions/_shared/record.mjs');
-  const html = readFileSync(path.join(ROOT_DIR, 'index.html'), 'utf8');
+  const html = pageSource();
   const cut = (a, b) => { const i = html.indexOf(a), j = html.indexOf(b, i); assert.ok(i > 0 && j > i, `Expected ${a}`); return html.slice(i, j); };
   const page = new Function('TODAY_STR', `${cut('const isRealSeries = (ser) =>', 'function sharesHeldOn(')}
     const SHOW_DAYS = { '1M': 30, '3M': 91, '1Y': 365 };

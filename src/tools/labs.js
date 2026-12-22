@@ -1,0 +1,914 @@
+// --- TAB 9C (ANVIL PORT): DRIP COMPOUNDING SIMULATOR ---
+function renderDripSimulator(pData) {
+  const num = (v) => (v === '' || v == null || !Number.isFinite(Number(v)) ? null : Number(v));
+  const picked = { years: num(state.dripYears), div: num(state.dripDivGrowth), px: num(state.dripPriceGrowth), tax: num(state.dripTaxRate) };
+  const missing = [['years', 'horizon'], ['div', 'dividend growth'], ['px', 'price growth'], ['tax', 'dividend tax']].filter(([k]) => picked[k] == null).map(x => x[1]);
+  if (missing.length) {
+    [['drip-kpi-total', '$--'], ['drip-kpi-cash', '$--'], ['drip-kpi-edge', '+$--'], ['drip-kpi-edge-pct', '+--% compounding lift'],
+     ['drip-kpi-shares', '+--'], ['drip-kpi-income', '$--/yr'], ['drip-kpi-yoc', 'Future YoC: --%']].forEach(([id, t]) => { document.getElementById(id).textContent = t; });
+    document.getElementById('chart-drip-growth').innerHTML = needInputsHtml(missing, ' Or use "Fill in typical values" above.');
+    document.getElementById('drip-table-body').innerHTML = `<tr><td colspan="7" class="py-6 px-4 text-center text-slate-400">Fill in the four settings above to project each holding.</td></tr>`;
+    return;
+  }
+  const years = Math.max(1, Math.round(picked.years));
+  const divG = picked.div / 100;
+  const pxG = picked.px / 100;
+  const tax = picked.tax / 100;
+  const holdings = pData.selectedOpen;
+
+  const series = Array.from({ length: years + 1 }, (_, y) => ({ year: y, dripVal: 0, cashVal: 0 }));
+  const secResults = [];
+  let totalSharesAdded = 0;
+  let totalFinalIncome = 0;
+
+  const qPxFactor = Math.pow(1 + pxG, 0.25);
+  const qDivFactor = Math.pow(1 + divG, 0.25);
+
+  holdings.forEach(h => {
+    let dripShares = h.shares;
+    let cashAccum = 0;
+    let curPx = h.price;
+    let curAnnualDiv = h.annualDiv;
+
+    series[0].dripVal += h.marketValue;
+    series[0].cashVal += h.marketValue;
+
+    for (let y = 1; y <= years; y++) {
+      for (let q = 0; q < 4; q++) {
+        curPx *= qPxFactor;
+        curAnnualDiv *= qDivFactor;
+        const qDivPerSh = curAnnualDiv / 4;
+        const netFactor = 1 - tax;
+
+        // DRIP path buys fractional shares each quarter
+        const dripDivCash = dripShares * qDivPerSh * netFactor;
+        if (curPx > 0) dripShares += dripDivCash / curPx;
+
+        // Cash-held path accumulates uninvested dividend cash
+        cashAccum += h.shares * qDivPerSh * netFactor;
+      }
+      series[y].dripVal += dripShares * curPx;
+      series[y].cashVal += (h.shares * curPx) + cashAccum;
+    }
+
+    const sharesAdded = dripShares - h.shares;
+    const endVal = dripShares * curPx;
+    const endIncome = dripShares * curAnnualDiv;
+    const endYoc = h.costBasis > 0 ? endIncome / h.costBasis : 0;
+
+    totalSharesAdded += sharesAdded;
+    totalFinalIncome += endIncome;
+    secResults.push({
+      ticker: h.ticker,
+      name: h.name,
+      startShares: h.shares,
+      sharesAdded,
+      endShares: dripShares,
+      endVal,
+      endIncome,
+      endYoc
+    });
+  });
+
+  const finalPt = series[years];
+  const edge = finalPt.dripVal - finalPt.cashVal;
+  const edgePct = finalPt.cashVal > 0 ? (edge / finalPt.cashVal) : 0;
+  const portEndYoc = pData.totalSelectedBasis > 0 ? (totalFinalIncome / pData.totalSelectedBasis) : 0;
+
+  document.getElementById('drip-kpi-total').textContent = fmtUSD(finalPt.dripVal);
+  document.getElementById('drip-kpi-cash').textContent = fmtUSD(finalPt.cashVal);
+  document.getElementById('drip-kpi-edge').textContent = `+${fmtUSD(edge)}`;
+  document.getElementById('drip-kpi-edge-pct').textContent = `${fmtPct(edgePct, true)} compounding lift`;
+  document.getElementById('drip-kpi-shares').textContent = `+${fmtNum(totalSharesAdded)}`;
+  document.getElementById('drip-kpi-income').textContent = `${fmtUSD(totalFinalIncome)}/yr`;
+  document.getElementById('drip-kpi-yoc').textContent = `Future YoC: ${fmtPct(portEndYoc, false)}`;
+
+  // Render D3 DRIP vs Cash-Held Area Chart
+  const container = document.getElementById('chart-drip-growth');
+  container.innerHTML = '';
+  const w = container.clientWidth || 860, h = 290, m = { top: 16, right: 20, bottom: 28, left: 66 };
+  const iw = w - m.left - m.right, ih = h - m.top - m.bottom;
+  const isDark = document.documentElement.classList.contains('dark');
+  const gridColor = isDark ? '#1e293b' : '#e2e8f0';
+  const textColor = isDark ? '#94a3b8' : '#64748b';
+  const fmtCompact = maskAxis((d) => d >= 1e6 ? '$' + (d / 1e6).toFixed(2) + 'M' : '$' + Math.round(d / 1e3) + 'k');
+
+  const x = d3.scaleLinear().domain([0, years]).range([0, iw]);
+  const yMax = Math.max(10000, d3.max(series, d => Math.max(d.dripVal, d.cashVal)) * 1.08);
+  const y = d3.scaleLinear().domain([0, yMax]).range([ih, 0]);
+
+  const svg = d3.select(container).append('svg').attr('width', w).attr('height', h);
+  const defs = svg.append('defs');
+  const grad = defs.append('linearGradient').attr('id', 'drip-area-grad').attr('x1', '0').attr('y1', '0').attr('x2', '0').attr('y2', '1');
+  grad.append('stop').attr('offset', '0%').attr('stop-color', '#10b981').attr('stop-opacity', isDark ? 0.28 : 0.16);
+  grad.append('stop').attr('offset', '100%').attr('stop-color', '#10b981').attr('stop-opacity', 0);
+
+  const g = svg.append('g').attr('transform', `translate(${m.left},${m.top})`);
+  g.append('g').call(d3.axisLeft(y).ticks(5).tickSize(-iw).tickFormat(''))
+    .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').attr('stroke', gridColor));
+  g.append('g').call(d3.axisLeft(y).ticks(5).tickFormat(fmtCompact))
+    .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').remove())
+    .call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '11px').attr('font-family', 'Inter, system-ui, sans-serif'));
+  g.append('g').attr('transform', `translate(0,${ih})`).call(d3.axisBottom(x).ticks(Math.min(10, years)).tickFormat(d => 'Yr ' + d))
+    .call(s => s.select('.domain').attr('stroke', gridColor)).call(s => s.selectAll('line').remove())
+    .call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '11px'));
+
+  g.append('path').datum(series).attr('fill', 'url(#drip-area-grad)')
+    .attr('d', d3.area().x(d => x(d.year)).y0(ih).y1(d => y(d.dripVal)).curve(d3.curveMonotoneX));
+  g.append('path').datum(series).attr('fill', 'none').attr('stroke', '#38bdf8').attr('stroke-width', 1.8).attr('stroke-dasharray', '4,3')
+    .attr('d', d3.line().x(d => x(d.year)).y(d => y(d.cashVal)).curve(d3.curveMonotoneX));
+  g.append('path').datum(series).attr('fill', 'none').attr('stroke', isDark ? '#34d399' : '#1e7e4f').attr('stroke-width', 2.6)
+    .attr('d', d3.line().x(d => x(d.year)).y(d => y(d.dripVal)).curve(d3.curveMonotoneX));
+
+  attachD3Crosshair({
+    container, g, width: iw, height: ih, xScale: x, data: series, getX: d => d.year,
+    renderTipHtml: (pt) =>
+      `<div class="text-slate-400 font-mono">Year ${pt.year}</div>` +
+      `<div class="font-mono text-emerald-400 font-bold">DRIP: ${fmtUSD(pt.dripVal)}</div>` +
+      `<div class="font-mono text-sky-400">Cash-Held: ${fmtUSD(pt.cashVal)}</div>` +
+      `<div class="font-mono text-slate-300">Lift: +${fmtUSD(pt.dripVal - pt.cashVal)}</div>`
+  });
+
+  // Per-security DRIP table
+  secResults.sort((a, b) => b.endIncome - a.endIncome);
+  document.getElementById('drip-table-body').innerHTML = secResults.map(r => `
+    <tr onclick="window.openStockModal('${escapeHtml(r.ticker)}')" class="cursor-pointer hover:bg-slate-50/70 dark:hover:bg-slate-800/35">
+      <td class="py-3 px-4">
+        <div class="font-bold text-slate-900 dark:text-white hover:text-emerald-500">${escapeHtml(r.ticker)}</div>
+        <div class="text-[11px] text-slate-400">${escapeHtml(r.name)}</div>
+      </td>
+      <td class="py-3 px-4 font-mono">${fmtNum(r.startShares)}</td>
+      <td class="py-3 px-4 font-mono font-semibold text-sky-600 dark:text-sky-400">+${r.sharesAdded.toFixed(2)}</td>
+      <td class="py-3 px-4 font-mono font-semibold text-slate-900 dark:text-white">${r.endShares.toFixed(2)}</td>
+      <td class="py-3 px-4 font-mono font-semibold text-slate-900 dark:text-white">${fmtUSD(r.endVal)}</td>
+      <td class="py-3 px-4 font-mono font-bold text-emerald-600 dark:text-emerald-400">${fmtUSD(r.endIncome)}/yr</td>
+      <td class="py-3 px-4 font-mono font-semibold text-sky-600 dark:text-sky-400">${fmtPct(r.endYoc, false)}</td>
+    </tr>
+  `).join('') || `<tr><td colspan="7" class="py-8 text-center text-slate-400">No open holdings selected for DRIP simulation.</td></tr>`;
+}
+
+// --- TAB 9D (ANVIL PORT): TRADE RETROSPECTIVE & DECISION SCORECARD ---
+function renderRetrospective() {
+  const evaluated = viewTransactions()
+    .filter(tx => tx.ticker && Number(tx.shares) > 0)
+    .map(tx => {
+      const t = tx.ticker.toUpperCase().trim();
+      const meta = getMeta(t);
+      const tradePx = Number(tx.price) || meta.price;
+      const curPx = meta.price;
+      const sh = Number(tx.shares) || 0;
+      const isBuy = tx.action === 'Buy';
+      // Buy impact: gain/loss since entry. Sell impact: dollars saved (positive if stock dropped after sale) or missed upside (negative if stock rallied)
+      const impactUSD = isBuy ? sh * (curPx - tradePx) : sh * (tradePx - curPx);
+      const impactPct = tradePx > 0 ? (isBuy ? (curPx - tradePx) / tradePx : (tradePx - curPx) / tradePx) : 0;
+      const verdict = isBuy
+        ? (impactUSD >= 0 ? 'Value Added' : 'Underwater')
+        : (impactUSD >= 0 ? 'Smart Exit' : 'Sold Early');
+      const insight = isBuy
+        ? (impactUSD >= 0 ? `Up ${fmtPx(curPx - tradePx)}/sh since entry` : `Down ${fmtPx(Math.abs(curPx - tradePx))}/sh from entry`)
+        : (impactUSD >= 0 ? `Avoided ${fmtPx(tradePx - curPx)}/sh post-sale drop` : `Stock rose ${fmtPx(curPx - tradePx)}/sh after sale`);
+      return { ...tx, ticker: t, tradePx, curPx, impactUSD, impactPct, verdict, insight };
+    })
+    .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
+  const wins = evaluated.filter(e => e.impactUSD >= 0).length;
+  const winRate = evaluated.length ? (wins / evaluated.length) * 100 : 0;
+  const buyImpact = evaluated.filter(e => e.action === 'Buy').reduce((s, e) => s + e.impactUSD, 0);
+  const sellAlpha = evaluated.filter(e => e.action === 'Sell').reduce((s, e) => s + e.impactUSD, 0);
+  const best = [...evaluated].sort((a, b) => b.impactUSD - a.impactUSD)[0];
+
+  document.getElementById('retro-kpi-winrate').textContent = `${winRate.toFixed(0)}%`;
+  document.getElementById('retro-kpi-winsub').textContent = `${wins} of ${evaluated.length} positive decisions`;
+  document.getElementById('retro-kpi-buy-pnl').textContent = `${buyImpact >= 0 ? '+' : ''}${fmtUSD(buyImpact)}`;
+  document.getElementById('retro-kpi-buy-pnl').className = `text-xl font-bold font-mono mt-1 ${buyImpact >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}`;
+  document.getElementById('retro-kpi-sell-alpha').textContent = `${sellAlpha >= 0 ? '+' : ''}${fmtUSD(sellAlpha)}`;
+  document.getElementById('retro-kpi-sell-alpha').className = `text-xl font-bold font-mono mt-1 ${sellAlpha >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`;
+  document.getElementById('retro-kpi-best').textContent = best ? `${best.ticker} (${best.action})` : '—';
+  document.getElementById('retro-kpi-best-sub').textContent = best ? `${best.impactUSD >= 0 ? '+' : ''}${fmtUSD(best.impactUSD)} impact` : 'No trades logged';
+
+  const onCls = 'px-3 py-1.5 rounded-lg font-semibold bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm';
+  const offCls = 'px-3 py-1.5 rounded-lg font-medium text-slate-500 dark:text-slate-400';
+  document.getElementById('btn-retro-all').className = state.retroFilter === 'all' ? onCls : offCls;
+  document.getElementById('btn-retro-buy').className = state.retroFilter === 'Buy' ? onCls : offCls;
+  document.getElementById('btn-retro-sell').className = state.retroFilter === 'Sell' ? onCls : offCls;
+
+  const filtered = state.retroFilter === 'all' ? evaluated : evaluated.filter(e => e.action === state.retroFilter);
+
+  // Diverging Horizontal Bar Chart (D3)
+  const container = document.getElementById('chart-retro-impact');
+  container.innerHTML = '';
+  if (!filtered.length) {
+    container.innerHTML = `<div class="h-full flex items-center justify-center text-xs text-slate-400">No trades match filter.</div>`;
+  } else {
+    const sortedChart = [...filtered].sort((a, b) => b.impactUSD - a.impactUSD);
+    const w = container.clientWidth || 860, h = 270, m = { top: 10, right: 24, bottom: 26, left: 118 };
+    const iw = w - m.left - m.right, ih = h - m.top - m.bottom;
+    const isDark = document.documentElement.classList.contains('dark');
+    const gridColor = isDark ? '#1e293b' : '#e2e8f0';
+    const textColor = isDark ? '#94a3b8' : '#64748b';
+
+    const maxAbs = Math.max(500, d3.max(sortedChart, d => Math.abs(d.impactUSD)) * 1.12);
+    const x = d3.scaleLinear().domain([-maxAbs, maxAbs]).range([0, iw]);
+    const labels = sortedChart.map(d => `${d.ticker} ${d.action} (${(d.date || '').slice(2, 7)}) #${d.id}`);
+    const y = d3.scaleBand().domain(labels).range([0, ih]).padding(0.26);
+
+    const svg = d3.select(container).append('svg').attr('width', w).attr('height', h);
+    const g = svg.append('g').attr('transform', `translate(${m.left},${m.top})`);
+
+    g.append('g').attr('transform', `translate(0,${ih})`).call(d3.axisBottom(x).ticks(6).tickFormat(maskAxis(d => (d < 0 ? '-$' : '$') + Math.abs(d / 1e3).toFixed(1) + 'k')))
+      .call(s => s.select('.domain').attr('stroke', gridColor)).call(s => s.selectAll('line').attr('stroke', gridColor))
+      .call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '10px').attr('font-family', 'Inter, system-ui, sans-serif'));
+
+    g.append('line').attr('x1', x(0)).attr('x2', x(0)).attr('y1', 0).attr('y2', ih)
+      .attr('stroke', isDark ? '#475569' : '#94a3b8').attr('stroke-width', 1.2);
+
+    g.selectAll('.r-lbl').data(sortedChart).enter().append('text')
+      .attr('x', -8).attr('y', (d, i) => y(labels[i]) + y.bandwidth() / 2 + 3.5).attr('text-anchor', 'end')
+      .attr('fill', isDark ? '#cbd5e1' : '#334155').attr('font-size', '10px').attr('font-family', 'Inter, system-ui, sans-serif')
+      .text(d => `${d.ticker} · ${d.action} ${fmtNum(d.shares)}`);
+
+    g.selectAll('rect').data(sortedChart).enter().append('rect')
+      .attr('y', (_, i) => y(labels[i]))
+      .attr('height', y.bandwidth())
+      .attr('x', d => d.impactUSD >= 0 ? x(0) : x(d.impactUSD))
+      .attr('width', d => Math.max(2, Math.abs(x(d.impactUSD) - x(0))))
+      .attr('rx', 3)
+      .attr('fill', d => d.impactUSD >= 0 ? '#10b981' : '#f43f5e')
+      .style('cursor', 'pointer')
+      .on('click', (_, d) => window.openStockModal(d.ticker))
+      .append('title').text(d => `${d.date} · ${d.action} ${d.shares} ${d.ticker}: ${d.impactUSD >= 0 ? '+' : ''}${fmtUSD(d.impactUSD)} (${d.verdict})`);
+  }
+
+  // Scorecard Table
+  document.getElementById('retro-table-body').innerHTML = filtered.map(e => {
+    const isPos = e.impactUSD >= 0;
+    const badgeCls = isPos
+      ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20'
+      : 'bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-500/20';
+    return `
+      <tr onclick="window.openStockModal('${escapeHtml(e.ticker)}')" class="cursor-pointer hover:bg-slate-50/70 dark:hover:bg-slate-800/35">
+        <td class="py-3 px-4">
+          <div class="font-bold text-slate-900 dark:text-white hover:text-emerald-500">${escapeHtml(e.ticker)} &middot; <span class="${e.action === 'Buy' ? 'text-emerald-600 dark:text-emerald-400' : 'text-sky-600 dark:text-sky-400'}">${escapeHtml(e.action)}</span> ${fmtNum(e.shares)} sh</div>
+          <div class="text-[10px] font-mono text-slate-400">${escapeHtml(e.date || '—')}</div>
+        </td>
+        <td class="py-3 px-4 font-mono">${fmtPx(e.tradePx)}</td>
+        <td class="py-3 px-4 font-mono">${fmtPx(e.curPx)}</td>
+        <td class="py-3 px-4 font-mono font-bold ${isPos ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}">
+          ${isPos ? '+' : ''}${fmtUSD(e.impactUSD)}
+        </td>
+        <td class="py-3 px-4 font-mono font-semibold ${isPos ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}">
+          ${fmtPct(e.impactPct, true)}
+        </td>
+        <td class="py-3 px-4">
+          <span class="inline-block px-2 py-0.5 rounded text-[10px] font-bold ${badgeCls}">${escapeHtml(e.verdict)}</span>
+          <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${escapeHtml(e.insight)}</div>
+        </td>
+      </tr>
+    `;
+  }).join('') || `<tr><td colspan="6" class="py-8 text-center text-slate-400">No logged trades to score.</td></tr>`;
+}
+
+// --- TAB 10 (EXP): REAL-TIME PORTFOLIO BACKTESTER ---
+function ensureBacktestWeights(pData) {
+  const open = pData.selectedOpen;
+  const openTickers = new Set(open.map(h => h.ticker));
+  if (!state.btCustomWeights) {
+    const wMap = {};
+    open.forEach(h => { wMap[h.ticker] = Number(h.weight.toFixed(1)); });
+    state.btCustomWeights = wMap;
+  } else {
+    open.forEach(h => {
+      if (state.btCustomWeights[h.ticker] === undefined) {
+        state.btCustomWeights[h.ticker] = Number(h.weight.toFixed(1));
+      }
+    });
+  }
+  return Object.keys(state.btCustomWeights).map(t => {
+    const held = open.find(h => h.ticker === t);
+    return {
+      ticker: t,
+      sector: held ? held.sector : getMeta(t).sector,
+      isCustom: !openTickers.has(t),
+      rawWeight: Math.max(0, Number(state.btCustomWeights[t]) || 0)
+    };
+  });
+}
+
+function renderBacktester(pData) {
+  const items = ensureBacktestWeights(pData);
+  const rawSum = items.reduce((s, i) => s + i.rawWeight, 0);
+  const sumBadge = document.getElementById('bt-weight-sum');
+  sumBadge.textContent = `${rawSum.toFixed(1)}%`;
+  sumBadge.className = Math.abs(rawSum - 100) < 0.6
+    ? 'px-2 py-0.5 rounded-full text-[11px] font-mono font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+    : 'px-2 py-0.5 rounded-full text-[11px] font-mono font-bold bg-amber-500/15 text-amber-700 dark:text-amber-400';
+
+  document.getElementById('bt-weights-list').innerHTML = items.length ? items.map(item => `
+    <div class="space-y-1">
+      <div class="flex items-center justify-between text-xs">
+        <div class="flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full" style="background:${SECTOR_COLORS[item.sector] || '#64748b'}"></span>
+          <button type="button" onclick="window.openStockModal('${escapeHtml(item.ticker)}')" class="font-bold text-slate-900 dark:text-white hover:text-emerald-500">${escapeHtml(item.ticker)}</button>
+          <span class="text-[10px] text-slate-400">${escapeHtml(item.sector)}</span>
+          ${item.isCustom ? `<button type="button" onclick="window.removeBtTicker('${escapeHtml(item.ticker)}')" class="text-[10px] text-slate-400 hover:text-rose-500 ml-1" title="Remove ticker">&times;</button>` : ''}
+        </div>
+        <span class="font-mono font-semibold text-slate-900 dark:text-white">${item.rawWeight.toFixed(1)}%</span>
+      </div>
+      <input type="range" min="0" max="60" step="0.5" value="${Math.min(60, item.rawWeight)}" oninput="window.updateBtWeight('${escapeHtml(item.ticker)}', parseFloat(this.value))" class="w-full accent-emerald-500 cursor-pointer" />
+    </div>
+  `).join('') : `<div class="py-6 text-center text-xs text-slate-400">Select holdings or add any ticker below to run a backtest.</div>`;
+
+  if (!items.length || rawSum <= 0) return;
+
+  const normWeights = items.map(i => i.rawWeight / rawSum);
+  const months = Math.min(FACTOR_MONTHS, state.btHorizon * 12);
+  const startIdx = FACTOR_MONTHS - months;
+  // Blank starting amount: begin from what the portfolio is worth now (shown grayed in the box).
+  const capEl = document.getElementById('bt-capital');
+  const ownValue = Math.round(pData.totalSelectedMV || 0);
+  capEl.placeholder = ownValue > 0 ? `Your portfolio: ${ownValue}` : 'e.g. 10000';
+  const typedCap = Number(state.btCapital);
+  const cap = Math.max(1000, String(state.btCapital).trim() !== '' && typedCap > 0 ? typedCap : ownValue);
+  const dca = Math.max(0, Number(state.btDca) || 0);
+  const assetRets = items.map(i => getAssetMonthlyReturns(i.ticker).slice(startIdx));
+  const bmRets = getBenchmarkMonthlyReturns(state.btBenchmark).slice(startIdx);
+  const dates = MONTH_DATES.slice(startIdx);
+  const bmInfo = BENCHMARK_PROFILES[state.btBenchmark] || BENCHMARK_PROFILES.SPY;
+  document.getElementById('bt-bm-legend').textContent = bmInfo.name;
+
+  // Simulate portfolio with selected rebalancing + monthly DCA contributions
+  let sleeves = normWeights.map(w => cap * w);
+  let bmVal = cap;
+  const series = [{ date: dates[0], port: cap, bm: cap, pDD: 0, bmDD: 0 }];
+  const pMonthly = [];
+  let pPeak = cap, bmPeak = cap;
+
+  for (let m = 0; m < months; m++) {
+    const prevTotal = sleeves.reduce((s, v) => s + v, 0);
+    const grownSleeves = sleeves.map((v, i) => v * (1 + assetRets[i][m]));
+    const grownTotal = grownSleeves.reduce((s, v) => s + v, 0);
+    pMonthly.push(prevTotal > 0 ? (grownTotal / prevTotal) - 1 : 0);
+
+    const postContrib = grownTotal + dca;
+    if ((state.btRebalance === 'quarterly' && (m + 1) % 3 === 0) ||
+        (state.btRebalance === 'annual' && (m + 1) % 12 === 0)) {
+      sleeves = normWeights.map(w => postContrib * w);
+    } else {
+      sleeves = grownSleeves.map((v, i) => v + dca * normWeights[i]);
+    }
+
+    const nextTotal = postContrib;
+    bmVal = bmVal * (1 + bmRets[m]) + dca;
+    if (nextTotal > pPeak) pPeak = nextTotal;
+    if (bmVal > bmPeak) bmPeak = bmVal;
+
+    series.push({
+      date: dates[m + 1],
+      port: nextTotal,
+      bm: bmVal,
+      pDD: ((nextTotal - pPeak) / pPeak) * 100,
+      bmDD: ((bmVal - bmPeak) / bmPeak) * 100
+    });
+  }
+
+  const endPort = series[series.length - 1].port;
+  const endBm = series[series.length - 1].bm;
+  const yrs = months / 12;
+  const pTwrTotal = pMonthly.reduce((acc, r) => acc * (1 + r), 1);
+  const bmTwrTotal = bmRets.reduce((acc, r) => acc * (1 + r), 1);
+  const pCagr = Math.pow(Math.max(1e-4, pTwrTotal), 1 / yrs) - 1;
+  const bmCagr = Math.pow(Math.max(1e-4, bmTwrTotal), 1 / yrs) - 1;
+  const pVol = Math.sqrt(Math.max(1e-8, sampleCov(pMonthly, pMonthly)) * 12);
+  const rf = (Number(state.settings.rfRate) || 4.0) / 100;
+  const sharpe = pVol > 0 ? (pCagr - rf) / pVol : 0;
+
+  const negSq = pMonthly.map(r => Math.min(0, r - rf / 12)).reduce((s, v) => s + v * v, 0) / Math.max(1, pMonthly.length);
+  const downVol = Math.sqrt(Math.max(1e-8, negSq) * 12);
+  const sortino = downVol > 0 ? (pCagr - rf) / downVol : 0;
+
+  const bmVar = sampleCov(bmRets, bmRets) || 1e-6;
+  const beta = sampleCov(pMonthly, bmRets) / bmVar;
+  const alpha = pCagr - (rf + beta * (bmCagr - rf));
+  const pMdd = d3.min(series, d => d.pDD) || 0;
+  const bmMdd = d3.min(series, d => d.bmDD) || 0;
+
+  document.getElementById('bt-kpi-end').textContent = fmtUSD(endPort);
+  document.getElementById('bt-kpi-end-sub').textContent = `BM: ${fmtUSD(endBm)}`;
+  document.getElementById('bt-kpi-cagr').textContent = fmtPct(pCagr, true);
+  document.getElementById('bt-kpi-cagr-sub').textContent = `BM: ${fmtPct(bmCagr, true)}`;
+  document.getElementById('bt-kpi-vol').textContent = fmtPct(pVol, false);
+  document.getElementById('bt-kpi-sharpe').textContent = sharpe.toFixed(2);
+  document.getElementById('bt-kpi-sortino').textContent = sortino.toFixed(2);
+  document.getElementById('bt-kpi-mdd').textContent = `${pMdd.toFixed(1)}%`;
+  document.getElementById('bt-kpi-mdd-sub').textContent = `BM: ${bmMdd.toFixed(1)}%`;
+  document.getElementById('bt-kpi-alpha').textContent = fmtPct(alpha, true);
+  document.getElementById('bt-kpi-alpha').className = `text-base font-bold font-mono mt-1 ${alpha >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}`;
+  document.getElementById('bt-kpi-beta').textContent = beta.toFixed(2);
+
+  // Growth Chart (D3 with interactive crosshair tooltip)
+  const isDark = document.documentElement.classList.contains('dark');
+  const gridColor = isDark ? '#1e293b' : '#e2e8f0';
+  const textColor = isDark ? '#94a3b8' : '#64748b';
+  const portColor = isDark ? '#34d399' : '#1e7e4f';
+
+  const c1 = document.getElementById('chart-bt-growth');
+  c1.innerHTML = '';
+  const w1 = c1.clientWidth || 720, h1 = 270, m1 = { top: 14, right: 18, bottom: 26, left: 62 };
+  const iw1 = w1 - m1.left - m1.right, ih1 = h1 - m1.top - m1.bottom;
+
+  const x1 = d3.scaleTime().domain(d3.extent(series, d => d.date)).range([0, iw1]);
+  const y1 = d3.scaleLinear().domain([
+    d3.min(series, d => Math.min(d.port, d.bm)) * 0.92,
+    d3.max(series, d => Math.max(d.port, d.bm)) * 1.06
+  ]).range([ih1, 0]);
+
+  const svg1 = d3.select(c1).append('svg').attr('width', w1).attr('height', h1);
+  const defs1 = svg1.append('defs');
+  const grad1 = defs1.append('linearGradient').attr('id', 'bt-growth-grad').attr('x1', '0').attr('y1', '0').attr('x2', '0').attr('y2', '1');
+  grad1.append('stop').attr('offset', '0%').attr('stop-color', portColor).attr('stop-opacity', isDark ? 0.28 : 0.16);
+  grad1.append('stop').attr('offset', '100%').attr('stop-color', portColor).attr('stop-opacity', 0);
+
+  const g1 = svg1.append('g').attr('transform', `translate(${m1.left},${m1.top})`);
+  g1.append('g').call(d3.axisLeft(y1).ticks(5).tickSize(-iw1).tickFormat(''))
+    .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').attr('stroke', gridColor));
+  g1.append('g').call(d3.axisLeft(y1).ticks(5).tickFormat(maskAxis(d => d >= 1e6 ? '$' + (d / 1e6).toFixed(2) + 'M' : '$' + Math.round(d / 1e3) + 'k')))
+    .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').remove())
+    .call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '11px').attr('font-family', 'Inter, system-ui, sans-serif'));
+  g1.append('g').attr('transform', `translate(0,${ih1})`).call(d3.axisBottom(x1).ticks(6))
+    .call(s => s.select('.domain').attr('stroke', gridColor)).call(s => s.selectAll('line').remove())
+    .call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '11px'));
+
+  g1.append('path').datum(series).attr('fill', 'url(#bt-growth-grad)')
+    .attr('d', d3.area().x(d => x1(d.date)).y0(ih1).y1(d => y1(d.port)).curve(d3.curveMonotoneX));
+  g1.append('path').datum(series).attr('fill', 'none').attr('stroke', '#38bdf8').attr('stroke-width', 1.6).attr('stroke-dasharray', '4,3')
+    .attr('d', d3.line().x(d => x1(d.date)).y(d => y1(d.bm)).curve(d3.curveMonotoneX));
+  g1.append('path').datum(series).attr('fill', 'none').attr('stroke', portColor).attr('stroke-width', 2.4)
+    .attr('d', d3.line().x(d => x1(d.date)).y(d => y1(d.port)).curve(d3.curveMonotoneX));
+
+  // Crosshair hover tooltip
+  const tip1 = d3.select(c1).append('div')
+    .attr('class', 'pointer-events-none absolute top-2 left-16 px-2.5 py-1.5 rounded-lg text-[11px] font-mono bg-folio-nav/95 text-white border border-slate-700 shadow-lg opacity-0 transition-opacity');
+  const vLine = g1.append('line').attr('y1', 0).attr('y2', ih1).attr('stroke', '#64748b').attr('stroke-dasharray', '3,3').style('opacity', 0);
+  const bisect = d3.bisector(d => d.date).left;
+
+  g1.append('rect').attr('width', iw1).attr('height', ih1).attr('fill', 'transparent')
+    .on('mousemove', function (event) {
+      const [mx] = d3.pointer(event);
+      const dt = x1.invert(mx);
+      const idx = Math.min(series.length - 1, Math.max(0, bisect(series, dt)));
+      const pt = series[idx];
+      vLine.attr('x1', x1(pt.date)).attr('x2', x1(pt.date)).style('opacity', 1);
+      tip1.style('opacity', 1).html(
+        `<span class="text-slate-400">${pt.date.toISOString().slice(0, 7)}</span> &middot; ` +
+        `<span class="text-emerald-400">Port: ${fmtUSD(pt.port)}</span> &middot; ` +
+        `<span class="text-sky-400">BM: ${fmtUSD(pt.bm)}</span>`
+      );
+    })
+    .on('mouseleave', () => { vLine.style('opacity', 0); tip1.style('opacity', 0); });
+
+  // Underwater Drawdown Comparison Chart
+  const c2 = document.getElementById('chart-bt-drawdown');
+  c2.innerHTML = '';
+  const w2 = c2.clientWidth || 720, h2 = 180, m2 = { top: 10, right: 18, bottom: 24, left: 48 };
+  const iw2 = w2 - m2.left - m2.right, ih2 = h2 - m2.top - m2.bottom;
+  const x2 = d3.scaleTime().domain(d3.extent(series, d => d.date)).range([0, iw2]);
+  const y2 = d3.scaleLinear().domain([Math.min(-10, Math.min(pMdd, bmMdd) * 1.15), 0]).range([ih2, 0]);
+
+  const svg2 = d3.select(c2).append('svg').attr('width', w2).attr('height', h2);
+  const g2 = svg2.append('g').attr('transform', `translate(${m2.left},${m2.top})`);
+  g2.append('g').call(d3.axisLeft(y2).ticks(4).tickSize(-iw2).tickFormat(''))
+    .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').attr('stroke', gridColor));
+  g2.append('g').call(d3.axisLeft(y2).ticks(4).tickFormat(d => d + '%'))
+    .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').remove())
+    .call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '10px').attr('font-family', 'Inter, system-ui, sans-serif'));
+  g2.append('g').attr('transform', `translate(0,${ih2})`).call(d3.axisBottom(x2).ticks(6))
+    .call(s => s.select('.domain').attr('stroke', gridColor)).call(s => s.selectAll('line').remove())
+    .call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '10px'));
+
+  g2.append('path').datum(series).attr('fill', 'none').attr('stroke', '#38bdf8').attr('stroke-width', 1.3).attr('stroke-dasharray', '3,3')
+    .attr('d', d3.line().x(d => x2(d.date)).y(d => y2(d.bmDD)));
+  g2.append('path').datum(series).attr('fill', 'rgba(244,63,94,0.22)').attr('stroke', '#f43f5e').attr('stroke-width', 1.6)
+    .attr('d', d3.area().x(d => x2(d.date)).y0(y2(0)).y1(d => y2(d.pDD)));
+}
+
+// --- TAB 11 (EXP): RISK, CORRELATION & QUANTITATIVE PORTFOLIO OPTIMIZER ---
+function renderPortfolioOptimizer(pData, stats) {
+  const grid = document.getElementById('rc-opt-grid');
+  if (!grid) return;
+  const n = stats.tickers.length;
+  if (!n) {
+    grid.innerHTML = `<div class="md:col-span-3 text-xs text-slate-400 py-4 text-center">Select active holdings above to run efficient-frontier optimization.</div>`;
+    state.optMaxSharpeWeights = null;
+    return;
+  }
+
+  const rf = (Number(state.settings.rfRate) || 4.0) / 100;
+  const evalPortfolio = (w) => {
+    let annRet = 0;
+    let portVar = 0;
+    for (let i = 0; i < n; i++) {
+      annRet += w[i] * stats.assetRets[i];
+      for (let j = 0; j < n; j++) portVar += w[i] * w[j] * stats.covMat[i][j];
+    }
+    const annVol = Math.sqrt(Math.max(1e-8, portVar) * 12);
+    const sharpe = annVol > 0 ? (annRet - rf) / annVol : 0;
+    return { w, annRet, annVol, sharpe };
+  };
+
+  const curW = stats.assets.map(a => a.weightPct / 100);
+  const current = evalPortfolio(curW);
+  let minVar = current;
+  let maxSharpe = current;
+
+  if (n > 1) {
+    const rand = makePrng(202612 + n * 31);
+    for (let iter = 0; iter < 1500; iter++) {
+      let sum = 0;
+      const raw = new Array(n);
+      for (let i = 0; i < n; i++) {
+        // Exponential draw gives uniform Dirichlet simplex sampling
+        const u = Math.max(1e-6, Math.abs(rand()));
+        raw[i] = -Math.log(Math.min(0.9999, u / 4 + 0.01));
+        sum += raw[i];
+      }
+      const w = raw.map(v => v / sum);
+      const ev = evalPortfolio(w);
+      if (ev.annVol < minVar.annVol) minVar = ev;
+      if (ev.sharpe > maxSharpe.sharpe) maxSharpe = ev;
+    }
+  }
+
+  state.optMaxSharpeWeights = {};
+  stats.tickers.forEach((t, i) => {
+    state.optMaxSharpeWeights[t] = Number((maxSharpe.w[i] * 100).toFixed(1));
+  });
+
+  const cards = [
+    { title: 'Current Folio Allocation', badge: 'LIVE', badgeCls: 'bg-slate-500/15 text-slate-600 dark:text-slate-300', res: current },
+    { title: 'Minimum-Variance Frontier', badge: 'LOWEST RISK', badgeCls: 'bg-sky-500/15 text-sky-600 dark:text-sky-400', res: minVar },
+    { title: 'Max-Sharpe Tangent Portfolio', badge: 'BEST RISK-ADJ', badgeCls: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400', res: maxSharpe }
+  ];
+
+  grid.innerHTML = cards.map(c => {
+    const topAlloc = stats.tickers
+      .map((t, i) => ({ t, w: c.res.w[i] * 100 }))
+      .sort((a, b) => b.w - a.w)
+      .slice(0, 4);
+    return `
+      <div class="p-4 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200/80 dark:border-slate-800 space-y-2.5 text-xs">
+        <div class="flex items-center justify-between gap-2">
+          <div class="font-bold text-slate-900 dark:text-white">${c.title}</div>
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${c.badgeCls}">${c.badge}</span>
+        </div>
+        <div class="grid grid-cols-3 gap-2 font-mono pt-1">
+          <div><div class="text-[10px] text-slate-400">Exp Return</div><div class="font-bold text-emerald-600 dark:text-emerald-400">${fmtPct(c.res.annRet, true)}</div></div>
+          <div><div class="text-[10px] text-slate-400">Ann Vol</div><div class="font-bold text-slate-900 dark:text-white">${fmtPct(c.res.annVol, false)}</div></div>
+          <div><div class="text-[10px] text-slate-400">Sharpe</div><div class="font-bold text-sky-600 dark:text-sky-400">${c.res.sharpe.toFixed(2)}</div></div>
+        </div>
+        <div class="flex flex-wrap gap-1.5 pt-1 border-t border-slate-200/60 dark:border-slate-800/70">
+          ${topAlloc.map(x => `<span class="px-2 py-0.5 rounded bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 font-ticker text-[10px]">${escapeHtml(x.t)} ${x.w.toFixed(1)}%</span>`).join('')}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderRiskCorrelation(pData) {
+  const stats = computePortfolioRiskStats(pData.selectedOpen);
+  document.getElementById('rc-kpi-vol').textContent = fmtPct(stats.annVol, false);
+  document.getElementById('rc-kpi-beta').textContent = stats.beta.toFixed(2);
+  document.getElementById('rc-kpi-div').textContent = `${stats.divRatio.toFixed(2)}x`;
+  document.getElementById('rc-kpi-corr').textContent = stats.avgCorr.toFixed(2);
+  document.getElementById('rc-kpi-var').textContent = fmtPct(stats.var95, true);
+  document.getElementById('rc-kpi-var-usd').textContent = `${fmtUSD(stats.var95 * pData.totalSelectedMV)} / mo`;
+  document.getElementById('rc-kpi-bets').textContent = stats.effBets.toFixed(1);
+
+  const isDark = document.documentElement.classList.contains('dark');
+  const textColor = isDark ? '#cbd5e1' : '#334155';
+  const gridColor = isDark ? '#1e293b' : '#e2e8f0';
+
+  // 1. Pairwise Correlation Matrix Heatmap
+  const c1 = document.getElementById('chart-rc-heatmap');
+  c1.innerHTML = '';
+  if (!stats.tickers.length) {
+    c1.innerHTML = `<div class="h-full flex items-center justify-center text-xs text-slate-400">No active holdings selected.</div>`;
+  } else {
+    const w = c1.clientWidth || 520, h = 330, m = { top: 34, right: 16, bottom: 16, left: 54 };
+    const iw = w - m.left - m.right, ih = h - m.top - m.bottom;
+    const n = stats.tickers.length;
+    const size = Math.min(iw, ih);
+    const offsetX = m.left + Math.max(0, (iw - size) / 2);
+
+    const x = d3.scaleBand().domain(stats.tickers).range([0, size]).padding(0.08);
+    const y = d3.scaleBand().domain(stats.tickers).range([0, size]).padding(0.08);
+    const colorScale = (rho, same) => {
+      if (same) return isDark ? '#1e293b' : '#e2e8f0';
+      if (rho >= 0.70) return isDark ? '#b45309' : '#f59e0b';
+      if (rho >= 0.50) return isDark ? '#047857' : '#10b981';
+      if (rho >= 0.30) return isDark ? '#0369a1' : '#38bdf8';
+      return isDark ? '#1d4ed8' : '#60a5fa';
+    };
+
+    const svg = d3.select(c1).append('svg').attr('width', w).attr('height', h);
+    const g = svg.append('g').attr('transform', `translate(${offsetX},${m.top})`);
+
+    g.selectAll('.col-lbl').data(stats.tickers).enter().append('text')
+      .attr('x', d => x(d) + x.bandwidth() / 2).attr('y', -10).attr('text-anchor', 'middle')
+      .attr('fill', textColor).attr('font-size', '11px').attr('font-weight', '700').attr('font-family', 'Inter, system-ui, sans-serif')
+      .text(d => d);
+
+    g.selectAll('.row-lbl').data(stats.tickers).enter().append('text')
+      .attr('x', -10).attr('y', d => y(d) + y.bandwidth() / 2 + 4).attr('text-anchor', 'end')
+      .attr('fill', textColor).attr('font-size', '11px').attr('font-weight', '700').attr('font-family', 'Inter, system-ui, sans-serif')
+      .text(d => d);
+
+    const cells = [];
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j < n; j++) {
+        cells.push({ row: stats.tickers[i], col: stats.tickers[j], rho: stats.corrMatrix[i][j], same: i === j });
+      }
+    }
+
+    const cellG = g.selectAll('.cell').data(cells).enter().append('g')
+      .attr('transform', d => `translate(${x(d.col)},${y(d.row)})`);
+
+    cellG.append('rect')
+      .attr('width', x.bandwidth()).attr('height', y.bandwidth()).attr('rx', 6)
+      .attr('fill', d => colorScale(d.rho, d.same))
+      .attr('opacity', d => d.same ? 0.65 : 0.88)
+      .append('title').text(d => `${d.row} vs ${d.col}: ρ = ${d.rho.toFixed(2)}`);
+
+    cellG.append('text')
+      .attr('x', x.bandwidth() / 2).attr('y', y.bandwidth() / 2 + 4).attr('text-anchor', 'middle')
+      .attr('fill', d => d.same ? (isDark ? '#94a3b8' : '#475569') : '#ffffff')
+      .attr('font-size', n > 7 ? '9px' : '11px').attr('font-weight', '600').attr('font-family', 'Inter, system-ui, sans-serif')
+      .text(d => d.rho.toFixed(2));
+  }
+
+  // 2. Risk vs. Return Scatter Plot
+  const c2 = document.getElementById('chart-rc-scatter');
+  c2.innerHTML = '';
+  if (stats.assets.length) {
+    const w = c2.clientWidth || 520, h = 330, m = { top: 20, right: 24, bottom: 40, left: 52 };
+    const iw = w - m.left - m.right, ih = h - m.top - m.bottom;
+
+    const maxVol = Math.max(0.38, d3.max(stats.assets, d => d.annVol) * 1.15);
+    const minRet = Math.min(0.02, d3.min(stats.assets, d => d.annRet) - 0.03);
+    const maxRet = Math.max(0.22, d3.max(stats.assets, d => d.annRet) * 1.15);
+
+    const x = d3.scaleLinear().domain([0.08, maxVol]).range([0, iw]);
+    const y = d3.scaleLinear().domain([minRet, maxRet]).range([ih, 0]);
+    const rScale = d3.scaleSqrt().domain([0, 45]).range([6, 20]);
+
+    const svg = d3.select(c2).append('svg').attr('width', w).attr('height', h);
+    const g = svg.append('g').attr('transform', `translate(${m.left},${m.top})`);
+
+    g.append('g').call(d3.axisLeft(y).ticks(5).tickSize(-iw).tickFormat(''))
+      .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').attr('stroke', gridColor));
+    g.append('g').call(d3.axisLeft(y).ticks(5).tickFormat(d => (d * 100).toFixed(0) + '%'))
+      .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').remove())
+      .call(s => s.selectAll('text').attr('fill', isDark ? '#94a3b8' : '#64748b').attr('font-size', '10px').attr('font-family', 'Inter, system-ui, sans-serif'));
+    g.append('g').attr('transform', `translate(0,${ih})`).call(d3.axisBottom(x).ticks(5).tickFormat(d => (d * 100).toFixed(0) + '%'))
+      .call(s => s.select('.domain').attr('stroke', gridColor)).call(s => s.selectAll('line').remove())
+      .call(s => s.selectAll('text').attr('fill', isDark ? '#94a3b8' : '#64748b').attr('font-size', '10px').attr('font-family', 'Inter, system-ui, sans-serif'));
+
+    g.append('text').attr('x', iw / 2).attr('y', ih + 32).attr('text-anchor', 'middle')
+      .attr('fill', isDark ? '#94a3b8' : '#64748b').attr('font-size', '10px').text('Annualized Volatility (Risk)');
+
+    // S&P 500 reference dot
+    g.append('circle').attr('cx', x(stats.spyVol)).attr('cy', y(stats.spyRet)).attr('r', 5)
+      .attr('fill', '#38bdf8').attr('stroke', '#ffffff').attr('stroke-width', 1.2);
+    g.append('text').attr('x', x(stats.spyVol) + 8).attr('y', y(stats.spyRet) + 4)
+      .attr('fill', '#38bdf8').attr('font-size', '10px').attr('font-family', 'Inter, system-ui, sans-serif').text('S&P 500');
+
+    // Asset bubbles
+    const nodes = g.selectAll('.asset-node').data(stats.assets).enter().append('g')
+      .attr('transform', d => `translate(${x(d.annVol)},${y(d.annRet)})`)
+      .style('cursor', 'pointer')
+      .on('click', (_, d) => window.openStockModal(d.ticker));
+    nodes.append('circle').attr('r', d => rScale(d.weightPct))
+      .attr('fill', d => SECTOR_COLORS[d.sector] || '#64748b').attr('fill-opacity', 0.78)
+      .attr('stroke', isDark ? '#e2e8f0' : '#0f172a').attr('stroke-width', 1)
+      .append('title').text(d => `${d.ticker}: Return ${(d.annRet * 100).toFixed(1)}%, Vol ${(d.annVol * 100).toFixed(1)}%, Weight ${d.weightPct.toFixed(1)}%`);
+    nodes.append('text').attr('y', -12).attr('text-anchor', 'middle')
+      .attr('fill', textColor).attr('font-size', '10px').attr('font-weight', '700').attr('font-family', 'Inter, system-ui, sans-serif')
+      .text(d => d.ticker);
+
+    // Combined Portfolio Diamond
+    g.append('path').attr('d', 'M0,-8 L8,0 L0,8 L-8,0 Z')
+      .attr('transform', `translate(${x(stats.annVol)},${y(stats.annRet)})`)
+      .attr('fill', '#10b981').attr('stroke', '#ffffff').attr('stroke-width', 1.6)
+      .append('title').text(`Portfolio: Return ${(stats.annRet * 100).toFixed(1)}%, Vol ${(stats.annVol * 100).toFixed(1)}%`);
+    g.append('text').attr('x', x(stats.annVol) + 11).attr('y', y(stats.annRet) + 4)
+      .attr('fill', '#10b981').attr('font-size', '11px').attr('font-weight', '700').text('Portfolio');
+  }
+
+  // 3. Weight vs. Risk Contribution Bars
+  const sorted = [...stats.assets].sort((a, b) => b.riskContribPct - a.riskContribPct);
+  document.getElementById('rc-contrib-list').innerHTML = sorted.map(a => `
+    <div onclick="window.openStockModal('${escapeHtml(a.ticker)}')" class="cursor-pointer hover:border-emerald-500/40 rounded-xl p-3 bg-slate-50 dark:bg-folio-darkSurface border border-slate-200/80 dark:border-slate-800 space-y-2 text-xs transition-colors">
+      <div class="flex items-center justify-between">
+        <div>
+          <span class="font-bold text-slate-900 dark:text-white">${escapeHtml(a.ticker)}</span>
+          <span class="text-[10px] text-slate-400 ml-1.5">${escapeHtml(a.sector)}</span>
+        </div>
+        <div class="font-mono text-[11px] flex items-center gap-3">
+          <span class="text-sky-600 dark:text-sky-400">Wt: ${a.weightPct.toFixed(1)}%</span>
+          <span class="text-amber-600 dark:text-amber-400 font-bold">Risk: ${a.riskContribPct.toFixed(1)}%</span>
+        </div>
+      </div>
+      <div class="space-y-1">
+        <div class="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+          <div class="h-full rounded-full bg-sky-500" style="width:${Math.min(100, a.weightPct)}%"></div>
+        </div>
+        <div class="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+          <div class="h-full rounded-full bg-amber-500" style="width:${Math.min(100, Math.max(0, a.riskContribPct))}%"></div>
+        </div>
+      </div>
+    </div>
+  `).join('');
+
+  renderPortfolioOptimizer(pData, stats);
+}
+
+// --- TAB 12 (EXP): LIVE MONTE CARLO WEALTH LAB ---
+function renderMonteCarloLab(pData) {
+  const usePort = document.getElementById('mcl-use-port').checked;
+  const muInput = document.getElementById('mcl-mu');
+  const volInput = document.getElementById('mcl-vol');
+
+  if (usePort && pData.selectedOpen.length) {
+    const stats = computePortfolioRiskStats(pData.selectedOpen);
+    muInput.value = (stats.annRet * 100).toFixed(1);
+    volInput.value = (stats.annVol * 100).toFixed(1);
+  }
+
+  const startCap = Math.max(1000, parseFloat(document.getElementById('mcl-start').value) || 10000);
+  const monthly = Math.max(0, inputNumber('mcl-monthly') ?? 0);
+  const years = Math.max(3, parseInt(document.getElementById('mcl-horizon').value, 10) || 15);
+  const goalIn = inputNumber('mcl-goal');
+  if (goalIn == null) {
+    document.getElementById('mcl-start-val').textContent = fmtUSD(startCap).replace(/\.00$/, '');
+    document.getElementById('mcl-monthly-val').textContent = `${fmtUSD(monthly).replace(/\.00$/, '')}/mo`;
+    document.getElementById('mcl-goal-val').textContent = 'Not set';
+    ['mcl-kpi-prob', 'mcl-kpi-p50', 'mcl-kpi-p10', 'mcl-kpi-p90'].forEach(id => { document.getElementById(id).textContent = '--'; });
+    document.getElementById('mcl-kpi-prob-sub').textContent = 'Set a goal';
+    document.getElementById('mcl-kpi-contrib').textContent = 'Invested: $--';
+    document.getElementById('chart-mcl-paths').innerHTML = needInputsHtml(['your target wealth goal'], ' Monthly contribution counts as $0 if left blank.');
+    document.getElementById('chart-mcl-hist').innerHTML = '';
+    return;
+  }
+  const goal = Math.max(1000, goalIn);
+  const inflation = (parseFloat(document.getElementById('mcl-inflation').value) || 2.5) / 100;
+  const nomMu = (parseFloat(muInput.value) || 11.0) / 100;
+  const sigma = Math.max(0.02, (parseFloat(volInput.value) || 18.0) / 100);
+
+  // Update live slider labels
+  document.getElementById('mcl-start-val').textContent = fmtUSD(startCap).replace(/\.00$/, '');
+  document.getElementById('mcl-monthly-val').textContent = `${fmtUSD(monthly).replace(/\.00$/, '')}/mo`;
+  document.getElementById('mcl-horizon-val').textContent = `${years} years`;
+  document.getElementById('mcl-goal-val').textContent = fmtUSD(goal).replace(/\.00$/, '');
+  document.getElementById('mcl-inflation-val').textContent = `${(inflation * 100).toFixed(2)}%`;
+
+  const effMu = state.mclRealMode ? ((1 + nomMu) / (1 + inflation) - 1) : nomMu;
+  const paths = 1000;
+  const sampleCount = 32;
+  const byYear = Array.from({ length: years + 1 }, () => new Float64Array(paths));
+  const samplePaths = [];
+  let hitGoal = 0;
+
+  for (let p = 0; p < paths; p++) {
+    let w = startCap;
+    byYear[0][p] = w;
+    const sp = p < sampleCount ? [{ y: 0, v: w }] : null;
+    for (let y = 1; y <= years; y++) {
+      const u1 = Math.max(1e-7, Math.random());
+      const u2 = Math.random();
+      const z = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+      const growth = Math.exp((effMu - 0.5 * sigma * sigma) + sigma * z);
+      w = Math.max(0, w * growth + monthly * 12);
+      byYear[y][p] = w;
+      if (sp) sp.push({ y, v: w });
+    }
+    if (w >= goal) hitGoal++;
+    if (sp) samplePaths.push(sp);
+  }
+
+  const pct = (arr, q) => {
+    const s = Array.from(arr).sort((a, b) => a - b);
+    return s[Math.min(s.length - 1, Math.floor(s.length * q))];
+  };
+
+  const series = byYear.map((arr, idx) => ({
+    y: idx,
+    p10: pct(arr, 0.10),
+    p25: pct(arr, 0.25),
+    p50: pct(arr, 0.50),
+    p75: pct(arr, 0.75),
+    p90: pct(arr, 0.90)
+  }));
+
+  const finalArr = Array.from(byYear[years]);
+  const finalStats = series[years];
+  const totalContrib = startCap + monthly * 12 * years;
+
+  document.getElementById('mcl-kpi-prob').textContent = `${((hitGoal / paths) * 100).toFixed(1)}%`;
+  document.getElementById('mcl-kpi-prob-sub').textContent = `${hitGoal} / ${paths} paths ≥ goal`;
+  document.getElementById('mcl-kpi-p50').textContent = fmtUSD(finalStats.p50).replace(/\.\d+$/, '');
+  document.getElementById('mcl-kpi-contrib').textContent = `Invested: ${fmtUSD(totalContrib).replace(/\.\d+$/, '')}`;
+  document.getElementById('mcl-kpi-p10').textContent = fmtUSD(finalStats.p10).replace(/\.\d+$/, '');
+  document.getElementById('mcl-kpi-p90').textContent = fmtUSD(finalStats.p90).replace(/\.\d+$/, '');
+
+  const isDark = document.documentElement.classList.contains('dark');
+  const gridColor = isDark ? '#1e293b' : '#e2e8f0';
+  const textColor = isDark ? '#94a3b8' : '#64748b';
+  const fmtCompact = maskAxis((d) => d >= 1e6 ? '$' + (d / 1e6).toFixed(1) + 'M' : '$' + Math.round(d / 1e3) + 'k');
+
+  // 1. Paths + Percentile Fan Chart
+  const c1 = document.getElementById('chart-mcl-paths');
+  c1.innerHTML = '';
+  const w1 = c1.clientWidth || 720, h1 = 260, m1 = { top: 14, right: 20, bottom: 26, left: 62 };
+  const iw1 = w1 - m1.left - m1.right, ih1 = h1 - m1.top - m1.bottom;
+
+  const x1 = d3.scaleLinear().domain([0, years]).range([0, iw1]);
+  const yMax1 = Math.max(goal * 1.15, finalStats.p90 * 1.12);
+  const y1 = d3.scaleLinear().domain([0, yMax1]).range([ih1, 0]);
+
+  const svg1 = d3.select(c1).append('svg').attr('width', w1).attr('height', h1);
+  const g1 = svg1.append('g').attr('transform', `translate(${m1.left},${m1.top})`);
+
+  g1.append('g').call(d3.axisLeft(y1).ticks(5).tickSize(-iw1).tickFormat(''))
+    .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').attr('stroke', gridColor));
+  g1.append('g').call(d3.axisLeft(y1).ticks(5).tickFormat(fmtCompact))
+    .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').remove())
+    .call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '10px').attr('font-family', 'Inter, system-ui, sans-serif'));
+  g1.append('g').attr('transform', `translate(0,${ih1})`).call(d3.axisBottom(x1).ticks(Math.min(10, years)).tickFormat(d => 'Yr ' + d))
+    .call(s => s.select('.domain').attr('stroke', gridColor)).call(s => s.selectAll('line').remove())
+    .call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '10px'));
+
+  // Translucent sample spaghetti paths
+  const spLine = d3.line().x(d => x1(d.y)).y(d => y1(Math.min(yMax1, d.v)));
+  g1.selectAll('.sp-path').data(samplePaths).enter().append('path')
+    .attr('fill', 'none').attr('stroke', isDark ? '#38bdf8' : '#0284c7')
+    .attr('stroke-opacity', 0.14).attr('stroke-width', 1).attr('d', spLine);
+
+  // Percentile Bands & Median
+  g1.append('path').datum(series).attr('fill', 'rgba(16,185,129,0.14)')
+    .attr('d', d3.area().x(d => x1(d.y)).y0(d => y1(d.p10)).y1(d => y1(Math.min(yMax1, d.p90))).curve(d3.curveMonotoneX));
+  g1.append('path').datum(series).attr('fill', 'rgba(16,185,129,0.24)')
+    .attr('d', d3.area().x(d => x1(d.y)).y0(d => y1(d.p25)).y1(d => y1(Math.min(yMax1, d.p75))).curve(d3.curveMonotoneX));
+  g1.append('path').datum(series).attr('fill', 'none').attr('stroke', isDark ? '#34d399' : '#1e7e4f').attr('stroke-width', 2.4)
+    .attr('d', d3.line().x(d => x1(d.y)).y(d => y1(d.p50)).curve(d3.curveMonotoneX));
+
+  // Target Goal Line
+  g1.append('line').attr('x1', 0).attr('x2', iw1).attr('y1', y1(goal)).attr('y2', y1(goal))
+    .attr('stroke', '#38bdf8').attr('stroke-width', 1.6).attr('stroke-dasharray', '5,4');
+  g1.append('text').attr('x', iw1 - 4).attr('y', Math.max(12, y1(goal) - 6)).attr('text-anchor', 'end')
+    .attr('fill', '#38bdf8').attr('font-size', '10px').attr('font-family', 'Inter, system-ui, sans-serif')
+    .text(`Goal: ${fmtCompact(goal)}`);
+
+  attachD3Crosshair({
+    container: c1, g: g1, width: iw1, height: ih1, xScale: x1, data: series, getX: d => d.y,
+    renderTipHtml: (pt) =>
+      `<div class="text-slate-400 font-mono">Year ${pt.y}</div>` +
+      `<div class="font-mono text-sky-400">90th: ${fmtUSD(pt.p90)}</div>` +
+      `<div class="font-mono text-emerald-400 font-bold">Median: ${fmtUSD(pt.p50)}</div>` +
+      `<div class="font-mono text-amber-400">10th: ${fmtUSD(pt.p10)}</div>`
+  });
+
+  // 2. Terminal Wealth Histogram
+  const c2 = document.getElementById('chart-mcl-hist');
+  c2.innerHTML = '';
+  const w2 = c2.clientWidth || 720, h2 = 185, m2 = { top: 14, right: 20, bottom: 26, left: 44 };
+  const iw2 = w2 - m2.left - m2.right, ih2 = h2 - m2.top - m2.bottom;
+
+  const capX = Math.max(goal * 1.4, pct(finalArr, 0.96));
+  const clipped = finalArr.map(v => Math.min(v, capX));
+  const x2 = d3.scaleLinear().domain([0, capX]).range([0, iw2]);
+  const bins = d3.bin().domain(x2.domain()).thresholds(26)(clipped);
+  const y2 = d3.scaleLinear().domain([0, d3.max(bins, b => b.length) || 1]).range([ih2, 0]);
+
+  const svg2 = d3.select(c2).append('svg').attr('width', w2).attr('height', h2);
+  const g2 = svg2.append('g').attr('transform', `translate(${m2.left},${m2.top})`);
+
+  g2.append('g').call(d3.axisLeft(y2).ticks(4).tickSize(-iw2).tickFormat(''))
+    .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').attr('stroke', gridColor));
+  g2.append('g').call(d3.axisLeft(y2).ticks(4))
+    .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').remove())
+    .call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '10px'));
+  g2.append('g').attr('transform', `translate(0,${ih2})`).call(d3.axisBottom(x2).ticks(6).tickFormat(fmtCompact))
+    .call(s => s.select('.domain').attr('stroke', gridColor)).call(s => s.selectAll('line').remove())
+    .call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '10px').attr('font-family', 'Inter, system-ui, sans-serif'));
+
+  g2.selectAll('rect').data(bins).enter().append('rect')
+    .attr('x', d => x2(d.x0) + 1)
+    .attr('width', d => Math.max(1, x2(d.x1) - x2(d.x0) - 2))
+    .attr('y', d => y2(d.length))
+    .attr('height', d => Math.max(0, ih2 - y2(d.length)))
+    .attr('rx', 2)
+    .attr('fill', d => ((d.x0 + d.x1) / 2 >= goal) ? '#10b981' : (isDark ? '#334155' : '#94a3b8'))
+    .append('title').text(d => `${fmtCompact(d.x0)}–${fmtCompact(d.x1)}: ${d.length} paths`);
+
+  g2.append('line').attr('x1', x2(goal)).attr('x2', x2(goal)).attr('y1', 0).attr('y2', ih2)
+    .attr('stroke', '#38bdf8').attr('stroke-width', 1.6).attr('stroke-dasharray', '4,3');
+}
