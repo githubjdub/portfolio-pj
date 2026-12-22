@@ -12,6 +12,9 @@ export const shade = (hex, f) => {
   return `#${c.setHSL(h.h, h.s, clamp(h.l * f), THREE.SRGBColorSpace).getHexString()}`;
 };
 
+// The time in a live view. `on` is 0 while a picture is drawn, so everything in a picture holds still.
+export const clock = { t: { value: 0 }, on: { value: 0 } };
+
 // ---------------------------------------------------------------------------------------------
 // Textures drawn in code (no image files)
 // ---------------------------------------------------------------------------------------------
@@ -293,16 +296,23 @@ export const around = (n) => Array.from({ length: n }, (_, i) => { const y = 1 -
 export const egg = (r, h, U = 32, V = 24) => ballGeo((d, q) => { const k = 1 - .17 * d.y; q.set(d.x * r * k, d.y * h, d.z * r * k); }, U, V);
 
 // Fire: one soft drop standing on the origin, deep at the edges and tip and bright in the middle. It gives its own light, so nothing shades it.
+// In a live view it licks and sways; `lick` gives each flame its own rhythm and size, so no two move together.
+let lit = 0;
 export function fireball(r, h, [edge, mid, core] = ['#ff5a1c', '#ffb02a', '#fff2b0'], sway = .2) {
   const key = `fire${edge}${mid}${core}`; if (!matCache.has(key)) {
-    const m = new THREE.ShaderMaterial({ uniforms: { a: { value: new THREE.Color(edge) }, b: { value: new THREE.Color(mid) }, c: { value: new THREE.Color(core) } },
-      vertexShader: 'varying vec3 n; varying vec3 e; varying float u; void main() { u = uv.y; vec4 p = modelViewMatrix * vec4(position, 1.); n = normalMatrix * normal; e = -p.xyz; gl_Position = projectionMatrix * p; }',
-      fragmentShader: `uniform vec3 a, b, c; varying vec3 n; varying vec3 e; varying float u; void main() { float k = abs(dot(normalize(n), normalize(e))) * (1.22 - .86 * u); gl_FragColor = vec4(mix(mix(a, b, smoothstep(.2, .6, k)), c, smoothstep(.62, 1., k)), 1.);
+    const m = new THREE.ShaderMaterial({ uniforms: { a: { value: new THREE.Color(edge) }, b: { value: new THREE.Color(mid) }, c: { value: new THREE.Color(core) }, ...clock },
+      vertexShader: `attribute vec2 lick; uniform float t, on; varying vec3 n; varying vec3 e; varying float u; varying float s; void main() { u = uv.y; s = lick.x; vec3 q = position; float w = on * lick.y * u * u;
+        q.x += w * (.62 * sin(t * 5.7 + s - u * 3.4) + .34 * sin(t * 11.3 + s * 2. - u * 6.)); q.z += w * .4 * sin(t * 7.9 + s * 1.7 - u * 4.);
+        q.y *= 1. + on * u * (.11 * sin(t * 8.3 + s) + .07 * sin(t * 13.9 + s * 3.)); q.xz *= 1. + on * .07 * (1. - u) * sin(t * 9.7 + s * 2.3);
+        vec4 p = modelViewMatrix * vec4(q, 1.); n = normalMatrix * normal; e = -p.xyz; gl_Position = projectionMatrix * p; }`,
+      fragmentShader: `uniform vec3 a, b, c; uniform float t, on; varying vec3 n; varying vec3 e; varying float u; varying float s; void main() { float k = abs(dot(normalize(n), normalize(e))) * (1.22 - .86 * u) + on * .055 * sin(u * 15. - t * 10. + s) * smoothstep(.05, .4, u); gl_FragColor = vec4(mix(mix(a, b, smoothstep(.2, .6, k)), c, smoothstep(.62, 1., k)), 1.);
         #include <colorspace_fragment>
       }` });
     m.userData.shared = true; matCache.set(key, m);
   }
-  const q = mesh(ballGeo((d, p) => { const u = (d.y + 1) / 2, w = Math.sin(Math.PI * Math.min(1, .1 + .9 * u ** .62)) ** .85, x = sway * r * Math.sin(u * 5.2) * u; p.set(d.x * r * w * 1.05 + x, u * h, d.z * r * w); }, 30, 30), matCache.get(key)); q.castShadow = q.receiveShadow = false; return q;
+  const g = ballGeo((d, p) => { const u = (d.y + 1) / 2, w = Math.sin(Math.PI * Math.min(1, .1 + .9 * u ** .62)) ** .85, x = sway * r * Math.sin(u * 5.2) * u; p.set(d.x * r * w * 1.05 + x, u * h, d.z * r * w); }, 30, 30), n = g.attributes.position.count, own = new Float32Array(n * 2), beat = ++lit * 2.4;
+  for (let i = 0; i < n; i++) { own[i * 2] = beat; own[i * 2 + 1] = r; } g.setAttribute('lick', new THREE.BufferAttribute(own, 2));
+  const q = mesh(g, matCache.get(key)); q.castShadow = q.receiveShadow = false; return q;
 }
 export const disc = (r, h, bevel = .01, seg = 48) => lathe([[0, -h / 2], [r, -h / 2, bevel], [r, h / 2, bevel], [0, h / 2]], seg);
 export const cone = (r, h, round = .02, seg = 36) => lathe([[0, 0], [r, 0, round], [round * .5, h, round], [0, h]], seg);

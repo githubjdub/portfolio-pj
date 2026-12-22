@@ -56,7 +56,7 @@ export function mountItemPage(el, ctx) {
     if (u.type === 'pro') return `<button type="button" data-go="membership" class="${PRIMARY}">See Pro</button>${wardrobe(PLAIN, 'Try it on')}`;
     return wardrobe(PRIMARY, 'Try it on');
   }
-  const card = (i) => `<a href="#/item/${i.slot}/${i.id}" class="av-tile ${gray(i)}"><span class="av-box"><span class="av-pic" style="${sprite(i)}"></span></span><span class="av-name">${e(i.name)}</span><span class="av-price ${ready(i) && !mine(i) ? 'is-ready' : ''}">${ready(i) && !mine(i) ? 'Ready to get' : mine(i) && i.unlock.type !== 'free' ? 'Yours' : e(price(i))}</span></a>`;
+  const card = (i) => `<a href="#/item/${i.slot}/${i.id}" class="av-tile ${gray(i)}"><span class="av-box"><span class="av-pic" style="${sprite(i)}"></span>${i.live ? '<span class="av-moves">Live</span>' : ''}</span><span class="av-name">${e(i.name)}</span><span class="av-price ${ready(i) && !mine(i) ? 'is-ready' : ''}">${ready(i) && !mine(i) ? 'Ready to get' : mine(i) && i.unlock.type !== 'free' ? 'Yours' : e(price(i))}</span></a>`;
 
   // ---- drawing the page --------------------------------------------------------------------------
   function paint() {   // everything that depends on the member; the stage keeps its own state
@@ -73,8 +73,8 @@ export function mountItemPage(el, ctx) {
         <div data-stage class="h-[42vh] min-h-[300px] lg:h-[min(66vh,600px)] rounded-2xl"></div>
         <div class="min-w-0">
           <div class="flex items-center gap-4"><span data-pic class="av-pic !w-20 shrink-0 bg-slate-100 dark:bg-slate-800/60" style="${sprite(i)}" role="img" aria-label="${e(i.name)}"></span>
-            <div class="min-w-0"><h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">${e(i.name)}</h1><p class="flex items-center gap-2 text-sm fx-muted mt-0.5">${e(slotName(i.slot))}${i.unlock.type === 'season' ? `<span class="av-season">${e(SEASONS[i.unlock.season].name)}</span>` : ''}</p></div></div>
-          <p class="mt-5 text-[15px] leading-relaxed text-slate-700 dark:text-slate-200">${e(STORIES[i.id] || '')}</p>
+            <div class="min-w-0"><h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">${e(i.name)}</h1><p class="flex items-center gap-2 text-sm fx-muted mt-0.5">${e(slotName(i.slot))}${i.unlock.type === 'season' ? `<span class="av-season">${e(SEASONS[i.unlock.season].name)}</span>` : ''}${i.live ? '<span class="av-season is-live">Live</span>' : ''}</p></div></div>
+          <p class="mt-5 text-[15px] leading-relaxed text-slate-700 dark:text-slate-200">${e(STORIES[i.id] || '')}</p>${i.live ? `<p class="mt-2 text-sm fx-muted">${i.slot === 'scene' ? 'This one is live. It moves behind your Foo on your profile.' : 'This one is live. It moves on your profile and in 3D.'}</p>` : ''}
           <div data-actions class="mt-5 flex flex-wrap gap-2 text-sm"></div>
           <section class="mt-6 pt-5 border-t border-slate-200 dark:border-slate-800"><div class="flex items-baseline justify-between gap-3 mb-3"><h2 class="text-xs font-semibold fx-muted">How to get it</h2><span data-state role="status" class="text-xs font-semibold text-emerald-700 dark:text-emerald-400"></span></div><div data-how></div></section>
         </div>

@@ -362,12 +362,17 @@ input[type="range"]:active::-webkit-slider-thumb { transform:scale(1.12); }
 /* Avatars: member banner, wardrobe tiles, 3D controls */
 /* What's behind Foo on the standard backdrop. The pictures are see-through there, so it follows light and dark by itself. */
 :root { --mist:radial-gradient(78% 78% at 50% 42%, #f5f7fa, #ccd3de); } .dark { --mist:radial-gradient(78% 78% at 50% 42%, #45556e, #202c3f); }
-img[data-av], #auth-user-avatar, .av-stand > img, .av-mist, .av-shot { background:var(--mist); }
+img[data-av], #auth-user-avatar, .av-banner > img, .av-live, .av-mist, .av-shot { background:var(--mist); }
 .av-banner { --av-tint:#d9dde4; background:linear-gradient(120deg, color-mix(in srgb, var(--av-tint) 85%, #fff), color-mix(in srgb, var(--av-tint) 45%, #fff)); transition:background .4s; }
 .dark .av-banner { --av-tint:#334155; background:linear-gradient(120deg, color-mix(in srgb, var(--av-tint) 60%, #0f1621), color-mix(in srgb, var(--av-tint) 22%, #0f1621)); }
 .av-stand { position:relative; display:block; width:100%; height:10rem; overflow:hidden; border-radius:1rem; } @media (min-width:640px) { .av-stand { height:13rem; } }
-.av-stand > img { width:100%; height:100%; object-fit:cover; transition:transform .5s cubic-bezier(.2,.8,.2,1); } .av-stand:hover > img { transform:scale(1.025); }
-.av-3d { position:absolute; right:.75rem; bottom:.75rem; padding:.3rem .7rem; border-radius:9999px; background:rgba(255,255,255,.88); color:#0f172a; font-size:12px; font-weight:600; box-shadow:0 1px 3px rgba(15,23,42,.18); }
+.av-banner { display:block; position:absolute; inset:0; width:100%; height:100%; }
+.av-banner > img { width:100%; height:100%; object-fit:cover; transition:transform .5s cubic-bezier(.2,.8,.2,1); } .av-stand:hover .av-banner:not(.is-live) > img { transform:scale(1.025); }
+/* The live scene fades in over its own picture, which then steps aside. */
+.av-live { position:absolute; inset:0; width:100%; height:100%; opacity:0; transition:opacity .5s; } .av-live.is-on { opacity:1; } .av-banner.is-live > img { opacity:0; transition:opacity 0s .6s; }
+.av-play { position:absolute; left:.75rem; bottom:.75rem; display:grid; place-items:center; width:2rem; height:2rem; border-radius:9999px; background:rgba(255,255,255,.88); color:#0f172a; box-shadow:0 1px 3px rgba(15,23,42,.18); transition:background .15s; } .av-play:hover { background:#fff; }
+.av-moves { position:absolute; left:.35rem; top:.35rem; padding:.05rem .4rem; border-radius:9999px; background:rgba(255,255,255,.9); color:#0f172a; font-size:10px; line-height:1.45; font-weight:600; box-shadow:0 1px 2px rgba(15,23,42,.16); }
+.av-3d { position:absolute; z-index:1; right:.75rem; bottom:.75rem; padding:.3rem .7rem; border-radius:9999px; background:rgba(255,255,255,.88); color:#0f172a; font-size:12px; font-weight:600; box-shadow:0 1px 3px rgba(15,23,42,.18); }
 /* The numbers at the top of a member's page. */
 .mh { margin-top:1rem; padding:.9rem 0; border-block:1px solid #e9eef4; display:grid; gap:.9rem; } .dark .mh { border-color:#1e293b; }
 .mh-tiles { display:grid; grid-template-columns:repeat(var(--n), minmax(0,1fr)); gap:.75rem; }

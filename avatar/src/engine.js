@@ -1,5 +1,6 @@
 // Puts a figure together from a saved avatar, lights it, and renders it: a still picture or a live 3D view.
-import { THREE, mat, mesh, group, at, ballGeo, squ, ball, disc, canvasTex, shade, lerp, clamp } from './core.js';
+import { THREE, clock, mat, mesh, group, at, ballGeo, squ, ball, disc, canvasTex, shade, lerp, clamp } from './core.js';
+import { FX, layer, building, movers, tick } from './live.js';
 import * as B from './body.js';
 import { HATS, HAT_KEEPS_HAIR, HAT_HIDES_HAIR, WIDE } from './hats.js';
 import { EYEWEAR } from './eyewear.js';
@@ -83,7 +84,7 @@ export function build(cfg, { portrait = false } = {}) {
   return root;
 }
 export function dispose(o) {
-  o.traverse(m => { if (m.isMesh) { m.geometry.dispose(); if (!m.material.userData.shared && !m.material.map) m.material.dispose(); } });
+  o.traverse(m => { if (m.isMesh) { m.dispose?.(); m.geometry.dispose(); if (!m.material.userData.shared && !m.material.map) m.material.dispose(); } });
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -109,21 +110,34 @@ class Stage {
     const rim = new THREE.DirectionalLight('#e2f5ff', 1.6); rim.position.set(3, 3, -4); rim.target.position.set(0, 1.2, 0);
     this.bounce = new THREE.HemisphereLight('#f4f8ff', '#ffe9d8', .62);   // light coming back up off the floor: it takes on the colour of the scene
     s.add(key, key.target, rim, rim.target, this.bounce);
-    this.cam = new THREE.PerspectiveCamera(15, 1, .1, 60);
+    this.cam = new THREE.PerspectiveCamera(15, 1, .1, 60); this.view = new THREE.Vector4(512, 1, 0, 0); this.wide = 1; this.layers = []; this.paint = [];
   }
   // `air` leaves the standard backdrop see-through: the page puts its own light or dark color there (--mist in src/styles.css).
-  setScene(v, air = false) {
-    if (this.props) { this.scene.remove(this.props); dispose(this.props); this.props = null; }
-    const it = pick('scene', v) || pick('scene', DEFAULT_AVATAR.scene), d = SCENES[it.s](it.p || {});
-    this.air = air && it === pick('scene', DEFAULT_AVATAR.scene);
-    this.scene.background = this.air ? null : canvasTex(`sky|${it.s}|${JSON.stringify(it.p || {})}`, 1024, 1024, (g) => {
-      const w = 512, h = 512; g.scale(2, 2);
-      const q = d.radial ? g.createRadialGradient(w / 2, h * .42, 0, w / 2, h * .42, h * .78) : g.createLinearGradient(0, 0, 0, h * .8);
-      d.sky.forEach((c, i) => q.addColorStop(i / (d.sky.length - 1), c)); g.fillStyle = q; g.fillRect(0, 0, w, h); d.draw?.(g, w, h);
-    });
+  // `live` lets it move. `wide` paints more to both sides instead of stretching, for a picture much wider than tall.
+  setScene(v, air = false, { live = false, wide = false } = {}) {
+    for (const o of [this.props, ...this.layers]) if (o) { this.scene.remove(o); dispose(o); }
+    for (const t of this.paint) t.dispose(); this.paint = []; this.layers = []; this.props = null;
+    const it = pick('scene', v) || pick('scene', DEFAULT_AVATAR.scene), d = SCENES[it.s](it.p || {}), V = { live, wide: wide ? PAINT_WIDE : 1, view: this.view }, w = 512 * V.wide;
+    this.air = air && it === pick('scene', DEFAULT_AVATAR.scene); this.wide = V.wide; this.fit();
+    if (!live || this.air || !d.draw) { this.scene.background = this.air ? null : canvasTex(`sky|${it.s}|${JSON.stringify(it.p || {})}|${wide}`, w * (wide ? 1.5 : 2), wide ? 768 : 1024, (g, W) => { g.scale(W / w, W / w); backdrop(d, g, w, { cut: () => g, fx() {} }); }); this.crop(); }
+    else {   // from back to front: painted layers, and moving parts between them
+      this.scene.background = null; const q = wide ? clamp(this.r.domElement.height / 512, 1, 1.5) : 2, add = (o) => { o.renderOrder = this.layers.length - 100; this.layers.push(o); this.scene.add(o); };
+      const cut = (motion, k = 1) => { const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = Math.round(w * q * k); c.height = Math.round(512 * q * k); g.scale(c.width / w, c.height / 512); const t = new THREE.CanvasTexture(c); t.premultiplyAlpha = true; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; this.paint.push(t); add(layer(t, motion, 0, this.view)); return g; };
+      backdrop(d, cut(), w, { live, cut, fx: (kind, data) => { if (!data.spots || data.spots.length) add(FX[kind](V, data)); } });
+    }
     this.sceneInfo = d; this.bounce.groundColor.set(d.floor).lerp(new THREE.Color('#fff0e4'), .45);
-    if (d.make) { this.props = d.make(); this.props.traverse(m => { m.castShadow = false; }); this.scene.add(this.props); }
+    if (d.make) { this.props = d.make(V); this.props.traverse(m => { m.castShadow = false; }); this.scene.add(this.props); }
   }
+  end() { dispose(this.scene); for (const t of this.paint) t.dispose(); this.r.dispose(); this.r.forceContextLoss?.(); }
+  // A wide backdrop keeps its shape: a narrower view shows less of its sides.
+  fit() { this.view.set(512 * this.wide, this.wide > 1 ? Math.max(1, this.wide / this.cam.aspect) : 1, 0, 0); this.crop(); }
+  crop() { const b = this.scene.background, k = this.view.y; if (b?.isTexture) { b.repeat.set(1 / k, 1); b.offset.set((1 - 1 / k) / 2, 0); } }
+}
+const PAINT_WIDE = 1890 / 512;   // as wide as a member's banner (48:13)
+function backdrop(d, g, w, L) {
+  const h = 512; g.save(); if (d.radial) g.scale(w / 512, 1);
+  const q = d.radial ? g.createRadialGradient(256, h * .42, 0, 256, h * .42, h * .78) : g.createLinearGradient(0, 0, 0, h * .8);
+  d.sky.forEach((c, i) => q.addColorStop(i / (d.sky.length - 1), c)); g.fillStyle = q; g.fillRect(0, 0, d.radial ? 512 : w, h); g.restore(); d.draw?.(g, w, h, L);
 }
 // Bounds of some parts as the camera sees them, so a picture can be framed around them.
 function viewBox(parts, cam) {
@@ -175,18 +189,19 @@ function podium({ sceneInfo, air }) {   // frosted glass when the page's own col
 // Still pictures. One hidden renderer is shared by every avatar on the page.
 // ---------------------------------------------------------------------------------------------
 let still = null;
+const WIDE_FROM = 1.4;   // pictures wider than this get a backdrop painted wide
 function shrink(src, w, h = w) { const out = document.createElement('canvas'); out.width = w; out.height = h; const g = out.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(src, 0, 0, w, h); return out; }
 function stillStage(w, h = w) {   // drawn at 2x, then scaled down for clean edges
   still ||= new Stage(document.createElement('canvas'), { preserveDrawingBuffer: true });
   if (still.w !== w || still.h !== h) { still.r.setPixelRatio(2); still.r.setSize(w, h, false); still.cam.aspect = w / h; still.w = w; still.h = h; }
-  return still;
+  clock.on.value = 0; return still;
 }
 // `size` is the height; `width` makes it wider or narrower. Yaw is the way Foo faces, as in the live view: a full figure turns
 // its held item toward the open side, a head-and-shoulders picture faces the other way. `solid` paints the standard backdrop too.
 export function drawStill(cfg, { size = 192, width = size, view = 'bust', yaw = view === 'full' ? -.34 : .34, zoom = 1, clear = false, solid = false, pose = null } = {}) {
   yaw = -yaw; const { r, scene, cam } = stillStage(width, size), a = typeof cfg.hat === 'object' || pose === 'raw' ? cfg : normalize(cfg);
   const fig = build(a, { portrait: view === 'bust' });
-  still.setScene(a.scene, !solid); if (still.props) still.props.rotation.y = yaw;   // the scene faces the camera, as it does in the live view
+  still.setScene(a.scene, !solid, { wide: cam.aspect > WIDE_FROM }); if (still.props) still.props.rotation.y = yaw;   // the scene faces the camera, as it does in the live view
   if (clear) { scene.background = null; if (still.props) still.props.visible = false; }
   let floor = null;
   if (view === 'bust') { if (fig.userData.full && fig.userData.pet) fig.userData.pet.visible = false; else if (fig.userData.pet) { const u = fig.userData, left = !u.held || u.freeSide; u.pet.position.set(left ? -.74 : .44, .8, .5); u.pet.rotation.y = left ? .35 : -.3; u.pet.scale.setScalar(.68); } scene.add(fig); frameBust(fig, cam, yaw); }
@@ -245,8 +260,65 @@ export function facePicture(kind, id, size, { skin = 3, hairColor = 1 } = {}) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Live view: drag to turn, idle breathing and blinking, eyes follow the pointer
+// Live views. `idle` keeps Foo breathing, blinking and looking about; at t = 0 it stands exactly as in a still picture.
 // ---------------------------------------------------------------------------------------------
+function idle(fig, t, look, dt, calm = false) {
+  const u = fig.userData, b = calm ? 0 : Math.sin(t * 2.1);
+  u.head.rotation.set(look[1] * .16 + b * .008, look[0] * .32, calm ? 0 : Math.sin(t * 1.05) * .014); u.head.position.y = B.HEAD_Y + b * .007;
+  u.torso.scale.set(1 + b * .004, 1 + b * .006, 1 + b * .008);
+  if (u.eyes) { const bl = t % 4.2; u.eyes.scale.y = !calm && bl < .15 ? Math.max(.08, Math.abs(bl - .075) / .075) : 1; u.eyes.position.y = B.EY * (1 - u.eyes.scale.y); }
+  if (calm) return;
+  if (u.pet) { const q = u.pet.userData; u.pet.position.y = q.y + Math.abs(Math.sin(t * 2.4)) * q.hop; u.pet.rotation.y = q.turn + Math.sin(t * .9) * q.sway; }
+  for (const o of u.spinners) { if (o.userData.spin) o.rotation.y += o.userData.spin * dt; else o.rotation.z += o.userData.spinZ * dt; }
+}
+const liveFigure = (cfg, V) => building({ ...V, live: true }, () => build(cfg));
+const ramp = (t) => { const k = clamp(t / 1.6, 0, 1); return k * k * (3 - 2 * k); };   // how much of the motion is on, so a picture wakes up gently
+
+// The wide picture on a member's page, moving. It opens on the same picture drawStill gives, so it can fade in over it.
+// onReady() runs once it shows; onStop() if this device can't keep up.
+export class Banner {
+  constructor(host, cfg, { fps = 30, onReady, onStop } = {}) {
+    this.canvas = document.createElement('canvas'); this.canvas.setAttribute('aria-hidden', 'true'); this.canvas.className = 'av-live';
+    const dpr = Math.min(devicePixelRatio || 1, 2); this.dpr = dpr; this.gap = 1000 / fps; this.onReady = onReady; this.onStop = onStop; this.t = 0; this.look = [0, 0]; this.aim = [0, 0]; this.on = true; this.seen = true;
+    const s = this.stage = new Stage(this.canvas, { powerPreference: 'low-power' }), a = normalize(cfg);
+    this.io = new IntersectionObserver(([e]) => { this.seen = e.isIntersecting; this.kick(); }); this.ro = new ResizeObserver(() => this.size());
+    this.onVis = () => this.kick(); document.addEventListener('visibilitychange', this.onVis);
+    this.follow = (e) => { const b = this.canvas.getBoundingClientRect(); this.aim = e.type === 'pointerleave' ? [0, 0] : [clamp(((e.clientX - b.left) / b.width * 2 - 1) * 1.6, -1, 1), clamp((e.clientY - b.top) / b.height * 2 - 1, -1, 1)]; };
+    this.moveTo(host);
+    s.setScene(a.scene, true, { live: true, wide: true }); this.fig = liveFigure(a, { wide: 1, view: s.view }); s.scene.add(this.fig, podium(s));
+    this.to = reach(this.fig); if (s.props) s.props.rotation.y = .34; this.moving = movers(s.props, this.fig); this.size(true);
+    s.r.compileAsync(s.scene, s.cam).catch(() => {}).then(() => { if (this.dead) return; this.ready = true; this.kick(); });
+  }
+  moveTo(host) {
+    if (this.host) { this.io.disconnect(); this.ro.disconnect(); for (const k of ['pointermove', 'pointerleave']) this.host.removeEventListener(k, this.follow); }
+    this.host = host; host.appendChild(this.canvas); this.io.observe(this.canvas); this.ro.observe(host); for (const k of ['pointermove', 'pointerleave']) host.addEventListener(k, this.follow, { passive: true });
+  }
+  size(first) {
+    const w = this.host.clientWidth, h = this.host.clientHeight; if (!w || !h || (!first && w === this.w && h === this.h && this.dprNow === this.dpr)) return;
+    const { r, cam } = this.stage; this.w = w; this.h = h; this.dprNow = this.dpr; r.setPixelRatio(this.dpr); r.setSize(w, h, false); cam.aspect = w / h; this.stage.fit(); frameFull(cam, { yaw: .34, ...this.to, aspect: cam.aspect }); if (this.ready) this.draw(0);
+  }
+  play(on = true) { this.on = on; this.last = 0; if (on) this.kick(); }
+  kick() { if (!this.raf && !this.dead && this.ready && this.on) this.raf = requestAnimationFrame((n) => this.frame(n)); }
+  frame(now) {
+    this.raf = 0; if (this.dead || !this.on || !this.seen || document.hidden) { this.last = 0; return; }
+    const d = now - (this.last || now - this.gap); if (d < this.gap - 5) return this.kick();
+    this.last = now; this.draw(Math.min(.05, d / 1000));
+    // Too slow for this device: fewer pixels first, and in the end the still picture.
+    this.slow = lerp(this.slow ?? this.gap, d, .06); if (++this.count > 50 && this.slow > this.gap * 1.9) { this.count = 0; this.slow = this.gap; if (this.dpr > 1) { this.dpr = Math.max(1, this.dpr - .5); this.size(); } else if (this.slowBefore) return this.onStop?.(this); else this.slowBefore = true; }
+    this.kick();
+  }
+  draw(dt) {
+    const s = this.stage, t = this.t += dt, e = ramp(t), k = 1 - Math.exp(-dt * 5), idleLook = [Math.sin(t * .41) * .42 * e, Math.sin(t * .29) * .22 * e], at = this.aim[0] || this.aim[1] ? this.aim : idleLook;
+    this.look[0] = lerp(this.look[0], at[0], k); this.look[1] = lerp(this.look[1], at[1], k); idle(this.fig, t, this.look, dt); tick(this.moving, t, e, dt);
+    clock.t.value = t; clock.on.value = e; s.r.render(s.scene, s.cam);
+    if (!this.shown) { this.shown = true; this.count = 0; s.r.shadowMap.autoUpdate = false; this.canvas.classList.add('is-on'); this.onReady?.(this); }
+  }
+  destroy() {
+    this.dead = true; cancelAnimationFrame(this.raf); this.io.disconnect(); this.ro.disconnect(); document.removeEventListener('visibilitychange', this.onVis); for (const k of ['pointermove', 'pointerleave']) this.host.removeEventListener(k, this.follow);
+    this.stage.end(); this.canvas.remove();
+  }
+}
+// Drag to turn, eyes follow the pointer.
 export class Viewer {
   constructor(host, cfg, { zoom = 1, auto = true } = {}) {
     this.host = host; this.canvas = document.createElement('canvas');
@@ -256,7 +328,7 @@ export class Viewer {
     this.stage = new Stage(this.canvas, { shadow: 2048 });
     this.yaw = -.34; this.vel = 0; this.zoom = zoom; this.look = [0, 0]; this.aim = [0, 0]; this.pop = 0; this.auto = auto;
     this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    this.wire(); this.set(cfg); this.size();
+    this.wire(); const w = host.clientWidth, h = host.clientHeight; if (w && h) this.stage.cam.aspect = w / h; this.set(cfg); this.size();
     this.ro = new ResizeObserver(() => this.size()); this.ro.observe(host);
     this.seen = true; this.io = new IntersectionObserver(([e]) => { this.seen = e.isIntersecting; if (this.seen) this.kick(); }); this.io.observe(host);
     this.onVis = () => this.kick(); document.addEventListener('visibilitychange', this.onVis);
@@ -273,13 +345,14 @@ export class Viewer {
     c.addEventListener('pointerleave', () => { this.aim = [0, 0]; });
     c.addEventListener('keydown', (e) => { const d = { ArrowLeft: -.3, ArrowRight: .3 }[e.key]; if (d) { e.preventDefault(); this.target = (this.target ?? this.yaw) + d; this.kick(); } });
   }
-  size() { const w = this.host.clientWidth, h = this.host.clientHeight; if (!w || !h) return; const { r, cam } = this.stage; r.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); r.setSize(w, h, false); cam.aspect = w / h; this.kick(); }
+  size() { const w = this.host.clientWidth, h = this.host.clientHeight; if (!w || !h) return; const { r, cam } = this.stage; r.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); r.setSize(w, h, false); cam.aspect = w / h; this.stage.fit(); if (this.cfg && cam.aspect > WIDE_FROM !== this.wide) this.set(this.cfg); this.kick(); }
   set(cfg, { pop = false } = {}) {
     const a = this.cfg = normalize(cfg), s = this.stage;
-    const fig = build(a), turn = group(fig);
+    this.wide = this.stage.cam.aspect > WIDE_FROM; const fig = this.calm ? build(a) : liveFigure(a, { wide: 1, view: s.view }), turn = group(fig);
     if (this.turn) { s.scene.remove(this.turn); dispose(this.turn); }
     this.fig = fig; this.turn = turn; s.scene.add(turn); this.to = reach(fig);
-    if (a.scene !== this.sceneId) { this.sceneId = a.scene; s.setScene(a.scene, true); if (this.floor) { s.scene.remove(this.floor); dispose(this.floor); } this.floor = podium(s); s.scene.add(this.floor); }
+    if (a.scene !== this.sceneId || this.wide !== this.painted) { this.sceneId = a.scene; this.painted = this.wide; s.setScene(a.scene, true, { live: !this.calm, wide: this.wide }); if (this.floor) { s.scene.remove(this.floor); dispose(this.floor); } this.floor = podium(s); s.scene.add(this.floor); }
+    this.moving = this.calm ? [] : movers(s.props, fig);
     if (pop) this.pop = 1; this.kick();
   }
   turnTo(yaw) { this.target = yaw; this.kick(); }
@@ -295,12 +368,7 @@ export class Viewer {
     this.turn.rotation.y = this.yaw + sway;
     const u = this.fig.userData, facing = Math.cos(this.turn.rotation.y) > .1 && !this.drag ? 1 : 0, k = 1 - Math.exp(-dt * 6);
     this.look[0] = lerp(this.look[0], this.aim[0] * facing, k); this.look[1] = lerp(this.look[1], this.aim[1] * facing, k);
-    const b = this.calm ? 0 : Math.sin(t * 2.1);
-    u.head.rotation.set(this.look[1] * .16 + b * .008, this.look[0] * .32, this.calm ? 0 : Math.sin(t * 1.05) * .014); u.head.position.y = B.HEAD_Y + b * .007;
-    u.torso.scale.set(1 + b * .004, 1 + b * .006, 1 + b * .008);
-    if (u.eyes) { const bl = t % 4.2; u.eyes.scale.y = !this.calm && bl < .15 ? Math.max(.08, Math.abs(bl - .075) / .075) : 1; u.eyes.position.y = B.EY * (1 - u.eyes.scale.y); }
-    if (u.pet && !this.calm) { const q = u.pet.userData; u.pet.position.y = q.y + Math.abs(Math.sin(t * 2.4)) * q.hop; u.pet.rotation.y = q.turn + Math.sin(t * .9) * q.sway; }
-    if (!this.calm) for (const o of u.spinners) { if (o.userData.spin) o.rotation.y += o.userData.spin * dt; else o.rotation.z += o.userData.spinZ * dt; }
+    idle(this.fig, t, this.look, dt, this.calm); tick(this.moving, t, ramp(t), dt); clock.t.value = t; clock.on.value = this.calm ? 0 : ramp(t);
     if (this.pop > 0 && !this.calm) { this.pop = Math.max(0, this.pop - dt * 2.4); const q = this.pop, w = Math.sin((1 - q) * Math.PI * 2.5) * q * .09; this.turn.scale.set(1 - w, 1 + w, 1 - w); } else this.turn.scale.setScalar(1);
     const ease = 1 - Math.exp(-dt * 6); this.top = lerp(this.top ?? this.to.top, this.to.top, ease); this.side = lerp(this.side ?? this.to.side, this.to.side, ease);
     frameFull(this.stage.cam, { zoom: this.zoom, top: this.top, side: this.side, aspect: this.stage.cam.aspect });
@@ -310,7 +378,7 @@ export class Viewer {
   }
   destroy() {
     this.dead = true; cancelAnimationFrame(this.raf); this.ro.disconnect(); this.io.disconnect(); document.removeEventListener('visibilitychange', this.onVis);
-    dispose(this.stage.scene); this.stage.r.dispose(); this.stage.r.forceContextLoss?.(); this.canvas.remove();
+    this.stage.end(); this.canvas.remove();
   }
 }
 export { MAKERS, THREE };

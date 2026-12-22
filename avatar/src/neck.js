@@ -2,6 +2,7 @@
 import { THREE, mat, printed, mesh, group, at, squ, ball, disc, lathe, surf, sheet, leaf, flush, orient, rbox, torus, tube, taper, rope, extrude, starShape, canvasTex, lerp, shade } from './core.js';
 import { both, BODY_Y, wear } from './body.js';
 import { girth, around, bend, pattern, icon } from './tailor.js';
+import { pulse } from './live.js';
 import { bow } from './tops.js';
 const V3 = THREE.Vector3, PI = Math.PI;
 
@@ -33,7 +34,8 @@ export function stone(w, h, d, cut = 'round') {
   }
   return Object.assign(facets(F), { rim: O.map(([x, y]) => [x * w, y * h, 0]) });
 }
-export const glint = (r = .026) => Object.assign(mesh(extrude(starShape(r, .22, 4), .002, .001), mat('#ffffff', 'glow')), { castShadow: false });
+let sparks = 0;
+export const glint = (r = .026) => pulse(Object.assign(mesh(extrude(starShape(r, .22, 4), .002, .001), mat('#ffffff', 'glow')), { castShadow: false }), { a: .6, s: 2.1, ph: ++sparks * 1.7 });
 // A stone in a metal setting with claws and a loop to hang from
 const pendant = (geo, color, metal, h) => group(mesh(geo, mat(color, 'jewel')), mesh(tube(geo.rim.map(q => new V3(...q).multiplyScalar(1.05).toArray()), h ? .0062 : .004, 60, 8, true), metal), h && geo.rim.filter((_, i) => i % 2 === 0).map(q => mesh(squ(.009, .009, .012, 2, 12, 10), metal, [q[0] * .97, q[1] * .97, .006])), h && mesh(torus(.014, .0052, undefined, 8, 20), metal, [0, h + .018, 0], [0, PI / 2 - .5, 0]));
 

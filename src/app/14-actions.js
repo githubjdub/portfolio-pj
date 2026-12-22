@@ -114,6 +114,7 @@ window.switchTab = function switchTab(tabId, { push = true } = {}) {
   if (HEALTH_TABS.has(tabId)) loadDataHealth();
   if (tabId === 'avatar') window.folioAvatars.openStudio(); else window.folioAvatars.leaveStudio();
   if (tabId === 'item') window.folioAvatars.openItem(); else window.folioAvatars.leaveItem();
+  window.folioAvatars.enliven(); // a member's live banner runs only while their page is open
   writeRoute(tabId, push);
   trackPageView(routeFor(tabId).slice(1));
 };

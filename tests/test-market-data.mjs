@@ -818,6 +818,11 @@ test('Avatar catalogue, engine and database agree', async () => {
   // Every avatar link in the page carries the same version, so a browser never mixes old and new pictures.
   const page = pageSource(), v = page.match(/const V = '(\d+)', BASE = 'avatar\/'/)[1];
   for (const m of page.matchAll(/avatar\/[\w./-]+\?v=(\d+)/g)) assert.equal(m[1], v, m[0]);
+  // The page decides from a short list of ids whether a member's banner moves, so it doesn't fetch the engine to find out.
+  const moving = page.match(/const MOVING = new Set\('([^']+)'\.split/)[1].split(' '), live = cat.LIST.filter(i => i.live);
+  assert.deepEqual([...moving].sort(), live.filter(i => i.slot !== 'scene').map(i => i.id).sort(), 'the ids in src/app/17-avatars.js match what moves in the catalogue');
+  assert.deepEqual(live.filter(i => i.slot === 'scene' && i.id.startsWith('plain')), []); assert.deepEqual(Object.values(cat.ITEMS.scene).filter(i => !i.live && !i.id.startsWith('plain')), []);
+  assert.ok(cat.isLively({ scene: 'snow' }) && cat.isLively({ hand: 'plant', hand2: 'torch' }) && !cat.isLively({}) && !cat.isLively({ scene: 'plain_sky' }));
   // Saved outfits: the page, the Membership table and the database agree on how many slots each plan gets.
   const outfits = readFileSync(new URL('../supabase/migrations/20270208000000_outfits.sql', import.meta.url), 'utf8'), studio = readFileSync(new URL('../avatar/studio.js', import.meta.url), 'utf8');
   const [, pro, free] = outfits.match(/then (\d+) else (\d+) end;/);
