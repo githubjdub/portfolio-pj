@@ -1,7 +1,7 @@
 const fs = require('fs');
-// Pulls STATE_TAX_2026 and the calculator out of index.html, then scores it against pe_reference.json.
-const html = fs.readFileSync(__dirname + '/../../index.html', 'utf8');
-const start = html.indexOf('    const STATE_TAX_2026 = '), end = html.indexOf('    const FILING = {');
+// Pulls STATE_TAX_2026 and the calculator out of src/tools/tax.js, then scores it against pe_reference.json.
+const html = fs.readFileSync(__dirname + '/../../src/tools/tax.js', 'utf8');
+const start = html.indexOf('const STATE_TAX_2026 = '), end = html.indexOf('const FILING = {');
 eval(html.slice(start, end).replace('const STATE_TAX_2026', 'global.STATE_TAX_2026') + ';global.stateIncomeTax=stateIncomeTax;');
 const ref = JSON.parse(fs.readFileSync(__dirname + '/pe_reference.json', 'utf8'));
 const STD = { s: 16100, m: 32200, h: 24150 };

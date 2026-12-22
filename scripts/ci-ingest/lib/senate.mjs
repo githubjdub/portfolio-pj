@@ -2,6 +2,8 @@
 // sits behind bot protection, so this drives a real (headless) browser.
 import { amountRange, usDate } from './house.mjs';
 
+/** Raise this after changing the parser: reports it couldn't read before are then read again. */
+export const PARSER = 1;
 export const ROOT = 'https://efdsearch.senate.gov';
 
 /** Rows from the search API: [first, last, office, '<a href="/search/view/ptr/<id>/">...</a>', 'MM/DD/YYYY']. */
@@ -54,6 +56,8 @@ export async function fetchSenate(browser, { since, seen = new Set(), maxReports
       }
       return all;
     }, { start: `${m}/${d}/${y} 00:00:00` });
+    // Three years of reports are never none: the search itself has changed or was refused.
+    if (!list.length) throw new Error('Senate search returned no reports');
     // Newest first, so new filings come before the history still being filled in.
     const reports = parseReportList(list).filter(r => !seen.has(r.id)).sort((a, b) => (b.filed || '').localeCompare(a.filed || ''));
     log(`senate: ${list.length} reports since ${since}, ${reports.length} not read yet, reading up to ${maxReports}`);

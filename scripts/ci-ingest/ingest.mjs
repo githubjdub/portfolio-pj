@@ -15,6 +15,7 @@ import * as tf from './lib/thirteenf.mjs';
 import { figiMapper } from './lib/openfigi.mjs';
 import { congressEstimate, fundEstimate, weightsFrom, hashSeed, PERIODS } from './lib/arena.mjs';
 import * as adv from './lib/adv.mjs';
+import { tally, formatProblem, dropProblem } from './lib/health.mjs';
 import { execFile } from 'node:child_process';
 import { writeFile, readFile, rm, mkdtemp } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
@@ -99,7 +100,9 @@ async function pushAlerts(alerts) {
 async function runSec() {
   const state = await getState('sec');
   const seen = new Set(state.seen || []);
-  let filings = [];
+  // Filings the parser couldn't read are kept, and read again once the parser has been fixed.
+  let unread = state.unread || [], filings = [], feedEmpty = false;
+  if (state.parser !== sec.PARSER) { for (const f of unread) seen.delete(f.accession); filings.push(...unread); unread = []; }
   if (backfillDays) {
     for (let d = backfillDays; d >= 0; d--) {
       const day = new Date(Date.now() - d * 864e5); if ([0, 6].includes(day.getUTCDay())) continue;
@@ -112,6 +115,7 @@ async function runSec() {
     // The latest-filings feed, newest first, until we reach filings we already have.
     for (let start = 0; start < 2000; start += 100) {
       const page = sec.parseCurrentFeed(await secFetch(`https://www.sec.gov/cgi-bin/browse-edgar?action=getcurrent&type=4&company=&dateb=&owner=include&start=${start}&count=100&output=atom`) || '');
+      if (!start && !page.length) feedEmpty = true;
       const fresh = page.filter(f => !seen.has(f.accession));
       filings.push(...fresh);
       if (!page.length || fresh.length < page.length) break;
@@ -121,6 +125,7 @@ async function runSec() {
   const limit = backfillDays ? 6000 : 1500;
   log(`sec: ${filings.length} new Form 4 filings${filings.length > limit ? `, reading the first ${limit}` : ''}`);
   let added = 0, alerts = 0, batch = [];
+  const read = [];
   const flush = async () => {
     if (!batch.length) return;
     const rows = await db.insertNew('insider_trades', batch);
@@ -130,13 +135,16 @@ async function runSec() {
   for (const f of filings.slice(0, limit)) {
     try {
       const txt = await secFetch(sec.filingTextUrl(f.cik, f.accession));
+      if (txt) { const ok = Boolean(sec.ownershipXml(txt)); read.push(ok ? 1 : 0); if (!ok) unread.push(f); }
       if (txt) batch.push(...sec.parseForm4(txt, { accession: f.accession, filedAt: f.filedAt, url: sec.filingIndexUrl(f.cik, f.accession) }));
       seen.add(f.accession);
     } catch (e) { log(`sec: ${f.accession}: ${e.message}`); }
     if (batch.length >= 200) await flush();
   }
   await flush();
-  await setState('sec', { cursor: { seen: [...seen].slice(-5000) }, last_ok: new Date().toISOString(), last_error: null, rows_added: added });
+  const recent = tally(state.recent, read);
+  const health = [feedEmpty && 'The SEC’s list of new filings came back empty.', formatProblem(recent)].filter(Boolean);
+  await setState('sec', { cursor: { seen: [...seen].slice(-5000), parser: sec.PARSER, unread: unread.slice(-500), recent, health }, last_ok: new Date().toISOString(), last_error: null, rows_added: added });
   log(`sec: ${added} trades added`);
 }
 
@@ -149,6 +157,7 @@ async function members() {
 
 async function runMembers() {
   const list = await loadMembers(getText);
+  if (list.length < 400) throw new Error(`Only ${list.length} members in the list; kept the old one`);
   await db.upsert('congress_members', list.map(({ nickname, ...m }) => ({ ...m, updated_at: new Date().toISOString() })), 'bioguide');
   membersCache = null;
   await setState('members', { last_ok: new Date().toISOString(), last_error: null, rows_added: list.length });
@@ -161,6 +170,12 @@ async function runHouse() {
   // Past years whose every PTR has been read; their yearly index isn't downloaded again.
   const finished = new Set(state.finished || []);
   const year = new Date().getUTCFullYear();
+  let unread = state.unread || [];
+  if (state.parser == null) {   // first run with this check: typed filings marked as read that never gave a trade
+    const have = new Set((await selectAll('congress_trades', `select=doc_id&chamber=eq.house&disclosed=gte.${year}-01-01&order=id`)).map(r => r.doc_id));
+    unread = [...done].filter(id => house.isTyped(id) && !have.has(id));
+  }
+  if (state.parser !== house.PARSER) { for (const id of unread) done.delete(id); unread = []; }
   const entries = [], byYear = new Map();
   for (let y = year - CONGRESS_YEARS; y <= year; y++) {
     if (finished.has(y)) continue;
@@ -177,12 +192,14 @@ async function runHouse() {
   log(`house: ${entries.length} PTRs in ${byYear.size} yearly indexes, ${waiting.length} not read yet, reading ${todo.length}`);
   const mem = await members();
   let added = 0, unreadable = 0;
+  const read = [];
   for (const e of todo) {
     try {
       const pdf = await getBytes(house.ptrPdfUrl(e.year, e.docId));
       const lines = pdf ? await house.pdfLines(pdf).catch(() => []) : [];
       const tx = house.parsePtrLines(lines);
       if (!tx.length) unreadable++;
+      if (house.isTyped(e.docId)) { read.push(tx.length ? 1 : 0); if (!tx.length) unread.push(e.docId); }
       const m = matchHouse(mem, e);
       const rows = tx.map((t, i) => ({ id: `h-${e.docId}-${i + 1}`, chamber: 'house', member: m?.name || `${e.first} ${e.last}`.trim(), bioguide: m?.bioguide || null,
         state: e.stateDst.slice(0, 2), district: e.stateDst.slice(2) || null, party: m?.party || null, ...t, disclosed: e.filed || today(), doc_id: e.docId, url: house.ptrPdfUrl(e.year, e.docId) }));
@@ -198,21 +215,27 @@ async function runHouse() {
     finished.add(y);
     for (const e of list) done.delete(e.docId);
   }
-  await setState('house', { cursor: { done: [...done].slice(-20000), finished: [...finished].sort() }, last_ok: new Date().toISOString(), last_error: null, rows_added: added });
-  log(`house: ${added} trades added, ${unreadable} filings without readable text (scanned paper)`);
+  const recent = tally(state.recent, read), count = byYear.get(year)?.length || 0, was = state.year === year ? state.count || 0 : 0;
+  const lateJanuary = Date.now() > Date.UTC(year, 0, 25);
+  const health = [!count && lateJanuary && `The House list of ${year} filings is missing or empty.`, count && dropProblem(count, was, 'filings in the House list'), formatProblem(recent)].filter(Boolean);
+  await setState('house', { cursor: { done: [...done].slice(-20000), finished: [...finished].sort(), parser: house.PARSER, unread: unread.slice(-500), recent, year, count, health }, last_ok: new Date().toISOString(), last_error: null, rows_added: added });
+  log(`house: ${added} trades added, ${unreadable} filings without readable text (${read.filter(x => !x).length} of them typed, the rest scanned paper)`);
 }
 
 async function runSenate() {
   const { chromium } = await import('playwright');
-  const { fetchSenate } = await import('./lib/senate.mjs');
+  const { fetchSenate, PARSER } = await import('./lib/senate.mjs');
   const state = await getState('senate');
   const seen = new Set(state.seen || []);
-  const browser = await chromium.launch();
+  let unread = state.unread || [];
+  if (state.parser !== PARSER) { for (const id of unread) seen.delete(id); unread = []; }
+  const browser = await chromium.launch(), read = [];
   let added = 0;
   try {
     const reports = await fetchSenate(browser, { since: daysAgo(backfillDays || CONGRESS_YEARS * 366), seen, maxReports: 120, log });
     const mem = await members();
     for (const { report, rows } of reports) {
+      if (!report.paper) { read.push(rows.length ? 1 : 0); if (!rows.length) unread.push(report.id); }
       const m = matchSenate(mem, report);
       const out = rows.map((t, i) => ({ id: `s-${report.id}-${i + 1}`, chamber: 'senate', member: m?.name || `${report.first} ${report.last}`.trim(), bioguide: m?.bioguide || null,
         state: m?.state || null, party: m?.party || null, ...t, disclosed: report.filed || today(), doc_id: report.id, url: `https://efdsearch.senate.gov${report.href}` }));
@@ -222,7 +245,8 @@ async function runSenate() {
       seen.add(report.id);
     }
   } finally { await browser.close(); }
-  await setState('senate', { cursor: { seen: [...seen].slice(-20000) }, last_ok: new Date().toISOString(), last_error: null, rows_added: added });
+  const recent = tally(state.recent, read);
+  await setState('senate', { cursor: { seen: [...seen].slice(-20000), parser: PARSER, unread: unread.slice(-500), recent, health: [formatProblem(recent)].filter(Boolean) }, last_ok: new Date().toISOString(), last_error: null, rows_added: added });
   log(`senate: ${added} trades added`);
 }
 
@@ -373,7 +397,10 @@ async function runArena() {
   }
   if (!saved && rows.length) throw new Error(`arena: no results saved (refused: ${refused.join(', ')})`);
   await db.remove('arena_perf', `updated_at=lt.${encodeURIComponent(new Date(Date.now() - 7 * 864e5).toISOString())}`);
-  await setState('arena', { last_ok: now, last_error: refused.length ? `Not saved: ${refused.join(', ')}` : null, rows_added: saved });
+  const before = await getState('arena'), counts = { members: new Set(rows.filter(r => r.kind === 'congress').map(r => r.key)).size, funds };
+  const health = [dropProblem(counts.members, before.members || 0, 'members of Congress could be estimated'), dropProblem(funds, before.funds || Math.round(tf.FUNDS.length * .8), 'hedge funds could be read')].filter(Boolean);
+  // After a drop the old, higher counts stay as the yardstick, so the problem doesn't hide itself tomorrow.
+  await setState('arena', { cursor: { members: Math.max(counts.members, health.length ? before.members || 0 : 0), funds: Math.max(funds, health.length ? before.funds || 0 : 0), health }, last_ok: now, last_error: refused.length ? `Not saved: ${refused.join(', ')}` : null, rows_added: saved });
 }
 
 // ---- Fund size from Form ADV (Schedule D 7.B.(1) gross asset value) ----

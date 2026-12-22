@@ -1,0 +1,26 @@
+document.addEventListener('DOMContentLoaded', () => {
+  StorageEngine.load();
+  prefsSaved(); // what was loaded is the starting point, not an edit
+  syncHeaderWithState();
+  renderMarketStatusPill();
+  setInterval(renderMarketStatusPill, 30_000);
+  document.querySelectorAll('[data-today]').forEach(el => { el.textContent = TODAY_STR; });
+  document.getElementById('txq-date').value = TODAY_STR;
+  document.getElementById('theme-label').textContent = document.documentElement.classList.contains('dark') ? 'Light mode' : 'Dark mode';
+  bindEvents();
+  bindResearchAndNav();
+  bindAuthEvents();
+  bindImportAndShareEvents();
+  bindAccounts();
+  window.folioCI.bind();
+  window.folioPush.init();
+  document.getElementById('mcl-start').addEventListener('input', () => typedValue.add('mcl-start'));
+  restorePrefsOnPage();
+  bindPrefTracking();
+  window.addEventListener('pagehide', () => window.prefSync.flush());
+  applyRoute();
+  MarketClient.fetchTreasuryRate().then(r => { if (r) updateAll(); });
+  // Silently check for live quotes from local proxy / Edge Function on load
+  fetchLiveStockPrices(window.getTrackedTickers(), { silent: true });
+  (window.requestIdleCallback || ((f) => setTimeout(f, 1500)))(() => setTimeout(warmPages, 1200));
+});

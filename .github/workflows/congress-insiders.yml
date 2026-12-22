@@ -26,6 +26,7 @@ concurrency:
 
 permissions:
   contents: read
+  issues: write   # opens one issue when the data needs attention, and closes it again
 
 jobs:
   ingest:
@@ -89,3 +90,9 @@ jobs:
       - name: Load filings
         if: steps.setup.outputs.ready == 'true'
         run: node ingest.mjs ${{ steps.pick.outputs.sources }} --backfill-days "${{ inputs.backfill_days || '0' }}"
+      - name: Check the data
+        if: always() && steps.setup.outputs.ready == 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node health.mjs

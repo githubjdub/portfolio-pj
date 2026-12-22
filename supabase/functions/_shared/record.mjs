@@ -1,6 +1,6 @@
 // Works out a portfolio's published figures from its saved trades and real daily prices. Used by the `proof` edge
 // function, so what a member shares is Folio's arithmetic, not whatever their browser sent. Plain JavaScript with no
-// imports, so the tests can run it against the page's own maths (buildRealPerformance in index.html).
+// imports, so the tests can run it against the page's own maths (buildRealPerformance in src/app/05-market.js).
 //
 // Series come from the market-data function: { SYM: { bars: [{date, close, adjClose, low, high}], splits: [{date, ratio}] } }.
 // Trades: { ticker, action: 'Buy' | 'Sell', shares, price, date }. Trades take effect at the close of their date.
@@ -134,7 +134,7 @@ export function thin(daily) {
   return daily.filter((x, i) => i === 0 || i === n || at(x[0]) >= recent || week(x[0]) !== week(daily[i + 1][0])).map(([d, p, b]) => [d, r2(p), r2(b)]);
 }
 
-/** The four traits that come from performance, scored like the page does (traits() in index.html). */
+/** The four traits that come from performance, scored like the page does (traits() in src/arena/arena.js). */
 export function traitsOf(daily) {
   if (daily.length <= 20) return {};
   const end = at(daily[daily.length - 1][0]);

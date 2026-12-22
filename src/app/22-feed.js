@@ -1,0 +1,378 @@
+// ---- Activity feed: posts from the people you follow ----
+const timeAgo = (iso) => {
+  const s = (Date.now() - new Date(iso).getTime()) / 1000;
+  if (!Number.isFinite(s)) return '';
+  if (s < 60) return 'just now';
+  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
+  if (s < 86400 * 7) return `${Math.floor(s / 86400)}d ago`;
+  return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+};
+const pctTxt = (v) => `${Number(v).toLocaleString('en-US', { maximumFractionDigits: 1 })}%`;
+// One line per change in a post. Tickers open the stock page.
+function postItemHtml(i) {
+  const tk = i.t ? `<button type="button" data-feed-stock="${escapeHtml(i.t)}" class="font-ticker font-semibold text-slate-900 dark:text-white hover:text-slate-900 dark:hover:text-white">${escapeHtml(i.t)}</button>` : '';
+  const dot = (c) => `<span class="w-1.5 h-1.5 rounded-full shrink-0 mt-1.5 ${c}" aria-hidden="true"></span>`;
+  const line = (c, html) => `<li class="flex items-start gap-2">${dot(c)}<span>${html}</span></li>`;
+  const up = 'bg-emerald-500', down = 'bg-rose-500', neutral = 'bg-slate-400', star = 'bg-amber-400';
+  switch (i.k) {
+    case 'started': return line(neutral, 'Started sharing their trades');
+    case 'buy': case 'sell': {
+      const sell = i.s === 'sell';
+      const verb = sell ? (i.all ? `Sold all of ${tk}` : `Sold some ${tk}`) : (i.new ? `Opened a position in ${tk}` : `Bought more ${tk}`);
+      const chg = Number(i.chg);
+      const extra = i.rng ? escapeHtml(i.rng)
+        : (!i.new && !i.all && Number.isFinite(chg) && chg !== 0) ? `position ${chg > 0 ? '+' : '−'}${pctTxt(Math.abs(chg))}` : '';
+      const when = i.d ? new Date(`${i.d}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '';
+      const meta = [extra, when].filter(Boolean).join(' · ');
+      return line(sell ? down : up, `${verb}${meta ? ` <span class="fx-muted">· ${meta}</span>` : ''}`);
+    }
+    case 'new': return line(up, `Added ${tk} <span class="fx-muted">· now ${pctTxt(i.to)} of the portfolio</span>`);
+    case 'sold': return line(down, `Sold all of ${tk}`);
+    case 'top_in': return line(up, `${tk} joined the top 5 <span class="fx-muted">· ${pctTxt(i.to)}</span>`);
+    case 'top_out': return line(neutral, `${tk} left the top 5`);
+    case 'up': return line(up, `${tk} went from ${pctTxt(i.from)} to <span class="font-semibold">${pctTxt(i.to)}</span> of the portfolio`);
+    case 'down': return line(down, `${tk} went from ${pctTxt(i.from)} to <span class="font-semibold">${pctTxt(i.to)}</span> of the portfolio`);
+    case 'ret': return line(star, `Up <span class="font-semibold">${pctTxt(i.to)}</span> over the past year`);
+    case 'beat': return line(star, `Beating the ${escapeHtml(i.bench || 'benchmark')} by <span class="font-semibold">${escapeHtml(String(i.to))} points</span> over the past year`);
+    case 'arena': return line(star, `Moved into the <span class="font-semibold">top ${100 - Number(i.to)}%</span> of Folio members in the Arena`);
+    default: return '';
+  }
+}
+function postHtml(p, author) {
+  const items = Array.isArray(p.items) ? p.items : [];
+  const first = items.slice(0, 4).map(postItemHtml).join('');
+  const rest = items.slice(4).map(postItemHtml).join('');
+  const trades = items.filter(i => i.k === 'buy' || i.k === 'sell').length;
+  const changes = trades || items.filter(i => ['new', 'sold', 'top_in', 'top_out', 'up', 'down'].includes(i.k)).length;
+  const asOf = p.as_of && Math.abs(new Date(p.created_at) - new Date(p.as_of)) > 36e5 * 12
+    ? ` · <span title="This member delays their updates">as of ${escapeHtml(new Date(p.as_of).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))}</span>` : '';
+  const head = author ? `<div class="flex items-center gap-3">
+      <button type="button" data-follow-open="${escapeHtml(author.username)}" aria-label="${escapeHtml(author.display_name || author.username)}" class="shrink-0">${avatarImg(author.username, 'w-10 h-10')}</button>
+      <div class="min-w-0 flex-1"><button type="button" data-follow-open="${escapeHtml(author.username)}" class="font-semibold text-slate-900 dark:text-white hover:underline">${escapeHtml(author.display_name || `@${author.username}`)}</button>${author.is_pro ? ' <span class="px-1.5 py-px rounded-full text-[11px] font-semibold bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200">Pro</span>' : ''}
+        <div class="fx-muted"><span class="font-mono">@${escapeHtml(author.username)}</span> · ${escapeHtml(timeAgo(p.created_at))}${asOf}</div></div></div>`
+    : `<div class="fx-muted">${escapeHtml(timeAgo(p.created_at))}${asOf}</div>`;
+  return `<article class="${author ? 'fx-card p-4' : 'py-3'} text-xs space-y-2">
+    ${head}
+    ${changes >= 3 ? `<div class="font-semibold text-slate-900 dark:text-white">Made ${changes} ${trades ? 'trades' : 'changes'}</div>` : ''}
+    <ul class="space-y-1.5 text-slate-700 dark:text-slate-200">${first}</ul>
+    ${rest ? `<details class="group"><summary class="cursor-pointer text-slate-900 dark:text-white font-semibold list-none">Show ${items.length - 4} more</summary><ul class="mt-1.5 space-y-1.5 text-slate-700 dark:text-slate-200">${rest}</ul></details>` : ''}
+    ${p.id != null && (author?.username || memberView.data?.username) ? `<div class="pt-1">${credVoteBtn(author?.username || memberView.data.username, `p:${p.id}`)}</div>` : ''}
+  </article>`;
+}
+
+const feedView = { uid: null, status: 'idle', posts: [], more: false, suggestions: null, unavailable: false, events: [], mode: 'all' };
+// One trade by an insider or a member of Congress in a stock you own.
+function stockEventHtml(e) {
+  const tk = `<button type="button" data-feed-stock="${escapeHtml(e.ticker)}" class="font-ticker font-semibold text-slate-900 dark:text-white hover:text-slate-900 dark:hover:text-white">${escapeHtml(e.ticker)}</button>`;
+  const buy = e.side === 'buy', pro = isPro();
+  const who = e.src === 'congress' ? `${e.role === 'Senator' ? 'Sen.' : 'Rep.'} ${escapeHtml(e.who)}${e.party ? ` (${escapeHtml(e.party)})` : ''}` : `${escapeHtml(e.who)}${e.role ? `, ${escapeHtml(e.role)}` : ''}`;
+  const size = e.src === 'congress' ? (e.amount ? ` · ${escapeHtml(e.amount)}` : '') : (Number(e.value) > 0 ? ` · about $${Number(e.value) >= 1e6 ? `${(e.value / 1e6).toFixed(1)}M` : `${Math.max(1, Math.round(e.value / 1e3))}K`}` : '');
+  const when = e.trade_date ? ` · traded ${new Date(`${e.trade_date}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : '';
+  return `<article class="fx-card p-4 text-xs flex items-start gap-3">
+    <span class="w-9 h-9 rounded-full ${e.src === 'congress' ? 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200'} font-semibold flex items-center justify-center shrink-0 text-[11px]">${e.src === 'congress' ? 'Gov' : 'Ins'}</span>
+    <div class="min-w-0 flex-1 space-y-1">
+      <div class="fx-muted">${e.src === 'congress' ? 'Congress' : 'Company insider'} · in a stock you own · ${escapeHtml(timeAgo(e.at_))}</div>
+      <div class="text-slate-700 dark:text-slate-200"><span class="font-semibold">${who}</span> ${!pro ? 'reported a trade in' : buy ? '<span class="font-semibold text-emerald-700 dark:text-emerald-400">bought</span>' : e.side === 'exchange' ? 'exchanged' : '<span class="font-semibold text-rose-600 dark:text-rose-400">sold</span>'} ${tk}<span class="fx-muted">${size}${when}</span></div>
+      ${pro ? '' : `<div class="text-[11px] fx-muted"><button type="button" onclick="window.switchTab('membership')" class="font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Pro</button> shows whether they bought or sold.</div>`}
+    </div></article>`;
+}
+async function loadFeed(more = false) {
+  const uid = accountPlan.user?.id || null;
+  if (!uid || !supabaseClient) { Object.assign(feedView, { uid, status: 'idle' }); return renderFeed(); }
+  if (!more) Object.assign(feedView, { uid, status: 'loading', posts: [], more: false });
+  else feedView.status = 'more';
+  renderFeed();
+  const before = more ? feedView.posts[feedView.posts.length - 1]?.id : null;
+  // Trades by insiders and members of Congress in the stocks you own, mixed in with posts.
+  const mine = [...new Set(computePortfolio(null, 'all').openHoldings.map(h => h.ticker.toUpperCase()))];
+  const ev = more || !mine.length ? Promise.resolve({ data: more ? feedView.events : [] })
+    : supabaseClient.rpc('stock_events', { p_tickers: mine, p_lim: 40 }).then(r => r, () => ({ data: [] }));
+  const [f, sug, evs] = await Promise.all([
+    supabaseClient.rpc('my_feed', { before_id: before, lim: 30 }),
+    more ? Promise.resolve({ data: feedView.suggestions }) : supabaseClient.rpc('feed_suggestions', { lim: 6 }).then(r => r, () => ({ data: null })),
+    ev
+  ]);
+  feedView.events = Array.isArray(evs.data) ? evs.data : [];
+  if (feedView.uid !== uid) return;
+  if (f.error) { Object.assign(feedView, { status: 'error', unavailable: f.error.code === 'PGRST202' }); return renderFeed(); }
+  Object.assign(feedView, { status: 'ready', posts: [...(more ? feedView.posts : []), ...(f.data || [])], more: (f.data || []).length === 30, suggestions: sug.data || [] });
+  renderFeed();
+}
+function renderFeed() {
+  const el = document.getElementById('feed-body');
+  if (!el) return;
+  const uid = accountPlan.user?.id || null;
+  if (!uid) {
+    el.innerHTML = `<div class="fx-card p-6 text-center space-y-3 text-sm"><p class="fx-muted">Follow investors on Folio and see what they buy and sell, in percentages, right here.</p><button type="button" data-acct-action="signup" class="px-4 py-2 rounded-xl font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900">Create a free account</button></div>`;
+    return;
+  }
+  if (feedView.uid !== uid || feedView.status === 'idle') { loadFeed().catch(() => {}); return; }
+  if (feedView.status === 'loading') { el.innerHTML = `<div class="fx-card p-4">${skeletonHtml('people', 4)}</div>`; return; }
+  if (feedView.status === 'error') { el.innerHTML = `<div class="fx-card p-8 text-center text-sm fx-muted">${feedView.unavailable ? 'The feed isn\'t set up on the server yet.' : 'Couldn\'t load your feed. Check your connection and try again.'}</div>`; return; }
+  const mine = showcase.noActivity ? '' : !showcase.row?.enabled || !showcase.row?.post_activity
+    ? `<div class="fx-card p-4 flex flex-wrap items-center justify-between gap-3 text-xs"><span class="fx-muted">Your changes aren't posted to your followers. It's off unless you turn it on.</span><button type="button" data-feed-act="share" class="fx-chip">Post my changes</button></div>` : '';
+  const sugg = (feedView.suggestions || []).length ? `<div class="fx-card p-4 text-xs"><h2 class="text-sm font-semibold text-slate-900 dark:text-white">People to follow</h2>
+      <ul class="mt-2 divide-y divide-slate-100 dark:divide-slate-800">${feedView.suggestions.map(u => `<li class="flex items-center gap-3 py-2.5">
+        ${avatarImg(u.username, 'w-8 h-8')}
+        <button type="button" data-follow-open="${escapeHtml(u.username)}" class="min-w-0 flex-1 text-left"><span class="block font-semibold text-slate-900 dark:text-white truncate">${escapeHtml(u.display_name || `@${u.username}`)}</span><span class="block fx-muted truncate">@${escapeHtml(u.username)} · ${fmtCount(u.followers)} follower${Number(u.followers) === 1 ? '' : 's'}</span></button>
+        ${u.ret != null ? `<span class="font-mono font-semibold ${u.ret >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${signPct(Number(u.ret))}</span>` : ''}
+        <button type="button" data-feed-follow="${escapeHtml(u.username)}" class="px-3 py-1 rounded-lg font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900">Follow</button></li>`).join('')}</ul></div>` : '';
+  const mode = feedView.mode;
+  const items = [
+    ...(mode === 'stocks' ? [] : feedView.posts.map(p => ({ at: p.created_at, html: postHtml(p, p) }))),
+    ...(mode === 'people' ? [] : feedView.events.map(e => ({ at: e.at_, html: stockEventHtml(e) })))
+  ].sort((a, b) => String(b.at).localeCompare(String(a.at)));
+  const tabs = `<div class="fx-seg text-xs" role="group" aria-label="Show">${[['all', 'Everything'], ['people', 'People you follow'], ['stocks', `Your stocks${feedView.events.length ? ` (${feedView.events.length})` : ''}`]]
+    .map(([k, l]) => `<button type="button" data-feed-mode="${k}" aria-pressed="${mode === k}">${l}</button>`).join('')}</div>`;
+  const posts = items.map(i => i.html).join('');
+  const empty = !feedView.posts.length ? `<div class="fx-card p-8 text-center text-sm fx-muted">${following.count ? 'No posts yet from the people you follow. Posts appear when they change their portfolio.' : 'You aren\'t following anyone yet. Follow people to see their changes here.'}</div>` : '';
+  el.innerHTML = `${tabs}${mine}${items.length ? '' : empty}${posts}${feedView.more ? `<div class="text-center"><button type="button" data-feed-act="more" class="fx-chip" ${feedView.status === 'more' ? 'disabled' : ''}>${feedView.status === 'more' ? 'Loading…' : 'Show older posts'}</button></div>` : ''}${sugg}`;
+  hydrateCredVotes();
+}
+function bindFeed() {
+  document.getElementById('feed-body').addEventListener('click', (e) => {
+    if (e.target.closest('[data-acct-action="signup"]')) return window.openAuthModal('signup');
+    const st = e.target.closest('[data-feed-stock]')?.dataset.feedStock;
+    if (st) return window.openStock(st);
+    const open = e.target.closest('[data-follow-open]')?.dataset.followOpen;
+    if (open) return window.openMember(open);
+    const fol = e.target.closest('[data-feed-follow]')?.dataset.feedFollow;
+    if (fol) return followMember(fol, true).then(() => { feedView.suggestions = (feedView.suggestions || []).filter(u => u.username !== fol); loadFeed().catch(() => {}); });
+    const mode = e.target.closest('[data-feed-mode]')?.dataset.feedMode;
+    if (mode) { feedView.mode = mode; return renderFeed(); }
+    const act = e.target.closest('[data-feed-act]')?.dataset.feedAct;
+    if (act === 'more') return loadFeed(true);
+    if (act === 'share') return window.switchTab('top-holdings'), window.openShareModal();
+  });
+}
+
+window.openMember = async function openMember(raw, opts = {}) {
+  const { push = true } = opts;
+  const name = String(raw || '').trim().toLowerCase().replace(/^@/, '').slice(0, 20);
+  const range = memberView.range || '1Y';
+  const asVisitor = Boolean(opts.asVisitor);
+  const tab = opts.tab || (memberView.name === name ? memberView.tab : null) || 'holdings';
+  memberView = { name, data: null, status: 'loading', range, asVisitor, tab };
+  window.switchTab('member', { push });
+  let next = { name, data: null, status: 'missing', range, asVisitor };
+  try {
+    if (!supabaseClient) throw new Error('offline');
+    const [prof, show, rank, fol, act, bdg, rec, fil, trd, crd, mon] = await Promise.all([
+      supabaseClient.rpc('public_profile', { name }),
+      supabaseClient.rpc('public_showcase', { name }).then(r => r, () => ({ data: null })), // optional until its migration runs
+      supabaseClient.rpc('public_arena_badge', { name }).then(r => r, () => ({ data: null })),
+      supabaseClient.rpc('member_follow_info', { name }).then(r => r, () => ({ data: null })),
+      supabaseClient.rpc('member_activity', { name, lim: 10 }).then(r => r, () => ({ data: null })),
+      supabaseClient.rpc('public_badges', { name }).then(r => r, () => ({ data: null })),
+      supabaseClient.rpc('public_record', { name }).then(r => r, () => ({ data: null })),
+      supabaseClient.rpc('public_filings', { name }).then(r => r, () => ({ data: null })), // optional until its migration runs
+      supabaseClient.rpc('public_trades', { name }).then(r => r, () => ({ data: null })),
+      supabaseClient.rpc('member_cred', { name }).then(r => r, () => ({ data: null })), // optional until its migration runs
+      supabaseClient.rpc('public_monthly_reports', { name }).then(r => r, () => ({ data: null }))
+    ]);
+    const activity = act?.data && typeof act.data === 'object' && !Array.isArray(act.data) ? act.data : null;
+    const follow = fol?.data && typeof fol.data === 'object' && !Array.isArray(fol.data) ? fol.data : null;
+    const badge = rank?.data && typeof rank.data === 'object' && !Array.isArray(rank.data) ? rank.data : null;
+    const { data, error } = prof;
+    if (error && error.code !== 'PGRST202') throw error;
+    const sc = show?.data && typeof show.data === 'object' && !Array.isArray(show.data) ? show.data : null;
+    const badges = bdg?.data && typeof bdg.data === 'object' && !Array.isArray(bdg.data) ? bdg.data : null;
+    const record = rec?.data && typeof rec.data === 'object' && !Array.isArray(rec.data) ? rec.data : null;
+    const filings = Array.isArray(fil?.data) ? fil.data.filter(f => f && /^\d{4}-\d{2}-\d{2}$/.test(f.period) && Array.isArray(f.snapshot?.holdings)) : [];
+    if (data?.[0]) next = { name, data: data[0], status: 'ready', range, showcase: sc, badge, follow, activity, badges, record, asVisitor, filings, tab, filing: null, trades: trd?.data && Array.isArray(trd.data.trades) ? trd.data : null, tradeFilter: 'all', tradeAll: false, cred: crd?.data && typeof crd.data === 'object' && !Array.isArray(crd.data) ? crd.data : null, monthly: Array.isArray(mon?.data) ? mon.data.filter(m => m && /^\d{4}-\d{2}-\d{2}$/.test(m.period)) : [] };
+  } catch { next = { name, data: null, status: 'error', range, asVisitor }; }
+  if (memberView.name !== name) return; // they moved on to another profile
+  memberView = next;
+  updateAll();
+};
+
+function renderMember() {
+  const el = document.getElementById('member-body');
+  const { name, data, status } = memberView;
+  if (status === 'stale') { window.openMember(name, { push: false, asVisitor: memberView.asVisitor }); return; }
+  if (status === 'loading') { el.innerHTML = `<div class="fx-card overflow-hidden"><div class="fx-skel h-24 sm:h-32 !rounded-none"></div><div class="px-5 sm:px-7 pb-6"><div class="fx-skel w-24 h-24 sm:w-32 sm:h-32 !rounded-full -mt-12 sm:-mt-16 ring-4 ring-white dark:ring-folio-darkCard relative"></div><div class="mt-4 max-w-md">${skeletonHtml('lines', 3)}</div></div></div>`; return; }
+  const own = Boolean(status === 'ready' && accountPlan.username && accountPlan.username === data.username);
+  // Your own profile can be previewed exactly as a visitor sees it (signed out, so private means hidden).
+  const asVisitor = own && memberView.asVisitor;
+  const previewBar = own ? `<div class="fx-card px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs ${asVisitor ? 'ring-1 ring-slate-300 dark:ring-slate-600 bg-sky-500/5' : ''}">
+      <span class="${asVisitor ? 'text-slate-900 dark:text-white font-medium' : 'fx-muted'}">${asVisitor ? (accountPlan.isPublic ? 'Previewing your profile as a visitor. This is exactly what other people see.' : 'Previewing as a visitor. Your profile is private, so visitors only see this message.') : 'This is your profile. Only you see the edit buttons.'}</span>
+      <div class="fx-seg" role="group" aria-label="View profile as"><button type="button" data-member-as="me" aria-pressed="${!asVisitor}">You</button><button type="button" data-member-as="visitor" aria-pressed="${Boolean(asVisitor)}">Visitor</button></div>
+    </div>` : '';
+  const joinCard = (!accountPlan.user || asVisitor) ? `<div class="fx-card p-6 flex flex-wrap items-center justify-between gap-4">
+    <div><div class="text-sm font-semibold text-slate-900 dark:text-white">Track your own portfolio on Folio</div><p class="text-xs fx-muted mt-1">Performance, dividends, taxes and risk in one place. Free, no card needed.</p></div>
+    <button type="button" data-member-join class="px-4 py-2 rounded-xl text-sm font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900">Create a free account</button></div>` : '';
+  if (status !== 'ready' || (asVisitor && !accountPlan.isPublic)) {
+    document.title = 'Profile · Folio';
+    el.innerHTML = `${previewBar}<div class="fx-card p-8 text-center space-y-3">
+      <div class="font-mono text-sm text-slate-700 dark:text-slate-200">@${escapeHtml(name)}</div>
+      <p class="text-sm fx-muted">${status === 'error' ? "Couldn't load this profile. Check your connection and try again." : "This profile is private or doesn't exist."}</p>
+      ${asVisitor ? '<button type="button" data-page="profile" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900">Make my profile public</button>' : '<button type="button" data-page="top-holdings" class="fx-chip">Go to my portfolio</button>'}</div>${asVisitor ? joinCard : ''}`;
+    return;
+  }
+  const joined = new Date(data.joined);
+  const sc = memberView.showcase;
+  const fol = memberView.follow;
+  document.title = `${data.display_name || `@${data.username}`} · Folio`;
+  // Headline numbers, like a social profile's stat row.
+  const best = sc?.returns ? (sc.returns['1Y'] ? ['1Y', 'Past year'] : sc.returns.YTD ? ['YTD', 'This year'] : null) : null;
+  const stat = (v, label, cls = 'text-slate-900 dark:text-white', font = 'font-mono') => `<div><div class="text-lg font-bold ${font} ${cls}">${v}</div><div class="text-[11px] fx-muted">${label}</div></div>`;
+  const listStat = (which, n, label) => `<button type="button" data-member-list="${which}" aria-expanded="${memberView.list?.which === which}" class="text-left rounded-lg -m-1 p-1 hover:bg-slate-50 dark:hover:bg-slate-800/60 ${memberView.list?.which === which ? 'ring-1 ring-slate-400' : ''}"><div class="text-lg font-bold font-sans text-slate-900 dark:text-white">${fmtCount(n)}</div><div class="text-[11px] fx-muted underline decoration-dotted underline-offset-2">${label}</div></button>`;
+  const cr = memberView.cred;
+  const credStat = cr ? `<button type="button" data-page="cred-guide" class="text-left rounded-lg hover:opacity-80" title="Cred: reputation from upvotes, followers, on-time reports and clean books. ${fmtCount(Math.max(0, Number(cr.month) || 0))} earned in the past 30 days. Click to see how it works."><div class="text-lg font-bold font-mono text-slate-900 dark:text-white inline-flex items-center gap-1">${credIcon('w-4 h-4 text-amber-500')}${fmtCount(Number(cr.cred) || 0)}</div><div class="text-[11px] fx-muted underline decoration-dotted underline-offset-2">Cred</div></button>` : '';
+  const stats = sc ? [
+    fol ? listStat('followers', fol.followers, fol.followers === 1 ? 'Follower' : 'Followers') : '',
+    fol ? listStat('following', fol.following, 'Following') : '',
+    credStat,
+    stat(Number.isNaN(joined.getTime()) ? '—' : escapeHtml(joined.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })), 'Joined', 'text-slate-900 dark:text-white', 'font-sans')
+  ].filter(Boolean) : [
+    best ? stat(signPct(sc.returns[best[0]].p), `Return, ${best[1].toLowerCase()}`, sc.returns[best[0]].p >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400') : '',
+    best && sc.returns[best[0]].b != null && sc.bench ? stat(signPct(sc.returns[best[0]].p - sc.returns[best[0]].b).replace('%', ' pts'), `vs ${escapeHtml(sc.bench)}`) : '',
+    sc ? stat(fmtCount(sc.positions || 0), 'Positions') : '',
+    fol ? listStat('followers', fol.followers, fol.followers === 1 ? 'Follower' : 'Followers') : '',
+    fol ? listStat('following', fol.following, 'Following') : '',
+    credStat,
+    stat(Number.isNaN(joined.getTime()) ? '—' : escapeHtml(joined.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })), 'Joined', 'text-slate-900 dark:text-white', 'font-sans')
+  ].filter(Boolean);
+  // A delay: what visitors see is older than the owner's portfolio.
+  const delayDays = Number(sc?.delay_days) || 0;
+  const asOf = sc?.updated_at ? new Date(sc.updated_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '';
+  const ownNext = own && !asVisitor && showcase.delayInfo?.next_at ? ` Your next update goes public around ${escapeHtml(whenText(showcase.delayInfo.next_at))}.` : '';
+  const quarterly = delayDays === 90 && /^\d{4}-\d{2}-\d{2}$/.test(sc?.asOf || '');
+  const qNext = quarterly && own && !asVisitor ? (() => { const n = showcaseNextReport(); return ` ${quarterLabel(n.end)} goes public on ${escapeHtml(fmtShortDate(`${n.at}T12:00:00`))}.`; })() : '';
+  const delayLine = quarterly
+    ? `<p class="mt-4 inline-flex flex-wrap items-center gap-2 text-xs fx-muted"><span class="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold">Reported quarterly · ${escapeHtml(quarterLabel(sc.asOf))}</span><span>Holdings as of ${escapeHtml(fmtShortDate(`${sc.asOf}T12:00:00`))}, shared 45 days after the quarter ends, like a hedge fund's 13F.${qNext}</span></p>`
+    : delayDays ? `<p class="mt-4 inline-flex flex-wrap items-center gap-2 text-xs fx-muted"><span class="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold">Updates delayed ${DELAY_WORDS[delayDays] || `${delayDays} days`}</span><span>Showing the portfolio as of ${escapeHtml(asOf)}.${ownNext}</span></p>` : '';
+  const btn = 'px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-slate-400 dark:hover:border-slate-500 hover:text-slate-900 dark:hover:text-white bg-white/80 dark:bg-slate-900/60';
+  const actions = own && !asVisitor
+    ? `<button type="button" data-page="profile" class="${btn}">Edit profile</button><button type="button" data-page="avatar" class="${btn}">Edit avatar</button><button type="button" data-member-share class="${btn}">${sc ? 'Change what’s shown' : 'Show my performance'}</button>`
+    : `${fol ? (fol.i_follow
+        ? `<button type="button" data-member-follow="off" class="${btn}" aria-pressed="true">Following</button>${fol.posting ? `<button type="button" data-member-notify="${fol.notify ? 'off' : 'on'}" class="${btn} ${fol.notify ? '!border-slate-900 dark:!border-white !text-slate-900 dark:!text-white' : ''}" aria-pressed="${Boolean(fol.notify)}" title="${isPro() ? (fol.notify ? 'Alerts are on: you hear about each post' : 'Get an alert in Alerts and on your phone when they post') : 'Alerts for people you follow are part of Pro'}">${fol.notify ? 'Alerts on' : 'Get alerts'}${isPro() ? '' : ' · Pro'}</button>` : ''}`
+        : '<button type="button" data-member-follow="on" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900" aria-pressed="false">Follow</button>') : ''}<button type="button" data-member-copy class="${btn}">Share profile</button>`;
+  const rep = sc ? memberReport(sc, memberView.filings || []) : null;
+  if (sc) memberTabsHtml(sc, rep); // settles which tab is open before the body is built
+  const ownerView = own && !asVisitor;
+  const perfOn = sc && sc.show?.performance !== false && sc.returns;
+  const body = !sc ? arenaBadgeHtml(sc, memberView.badge, data, ownerView) + memberActivityHtml(data, ownerView)
+    : memberView.tab === 'holdings' ? memberTopHoldingsHtml(sc, rep, memberView.filings || [])
+    : memberView.tab === 'changes' ? memberChangesHtml(sc, rep, memberView.filings || [], data, ownerView)
+    : memberView.tab === 'structure' ? memberStructureHtml(sc, rep, memberView.filings || [])
+    : perfOn ? memberShowcaseHtml(sc, memberView.range, data, { holdings: false }) + memberReturnsHtml(sc) + arenaBadgeHtml(sc, memberView.badge, data, ownerView)
+    : memberActivityHtml(data, ownerView);
+  const ownerNote = own ? memberOwnerNote(sc, rep) : '';
+  el.innerHTML = `${previewBar}<div class="fx-card overflow-hidden">
+    <div class="av-banner h-24 sm:h-32" data-av-tint="${escapeHtml(data.username)}" aria-hidden="true"></div>
+    <div class="px-5 sm:px-7 pb-6">
+      <div class="flex flex-wrap items-end justify-between gap-3 -mt-12 sm:-mt-16">
+        <button type="button" data-avatar-3d="${escapeHtml(data.username)}" data-title="${escapeHtml(data.display_name || `@${data.username}`)}" title="${memberView.cred?.tier === 'top_voice' ? 'Top voice. ' : ''}See the full figure" aria-label="See this avatar’s full figure" class="relative z-10 w-24 h-24 sm:w-32 sm:h-32 rounded-full ring-4 ring-white dark:ring-folio-darkCard transition-transform hover:scale-[1.03]"${memberView.cred?.tier === 'top_voice' ? ' style="box-shadow:0 0 0 7px #f59e0b"' : ''}>${avatarImg(data.username, 'w-full h-full')}<span class="absolute bottom-0 right-0 px-1.5 py-0.5 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10px] font-semibold text-slate-700 dark:text-slate-200" aria-hidden="true">View</span></button>
+        <div class="flex flex-wrap gap-2 pb-1">${actions}</div>
+      </div>
+      <div class="mt-3">
+        <div class="flex flex-wrap items-center gap-2"><h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">${escapeHtml(data.display_name || `@${data.username}`)}</h1>${memberView.cred?.tier ? `<button type="button" data-page="cred-guide" class="hover:opacity-80" aria-label="${escapeHtml(CRED_TIERS[memberView.cred.tier]?.name || 'Cred')} tier: how Cred works">${credTierChip(memberView.cred.tier)}</button>` : ''}${data.is_pro ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200">Pro</span>' : ''}${memberView.record?.broker?.verified ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200" title="Holdings and buy dates match a brokerage linked through Plaid${memberView.record.broker.synced_at ? `, checked ${escapeHtml(new Date(memberView.record.broker.synced_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))}` : ''}"><span class="text-emerald-600 dark:text-emerald-400">${shieldIcon('w-3 h-3')}</span>Verified</span>` : ''}</div>
+        <div class="font-mono text-sm fx-muted mt-0.5">@${escapeHtml(data.username)}</div>
+        ${data.bio ? `<p class="mt-3 text-sm text-slate-700 dark:text-slate-300 max-w-xl whitespace-pre-line leading-relaxed break-words">${richBio(data.bio)}</p>` : own && !asVisitor ? '<p class="mt-3 text-sm fx-muted">No bio yet. <button type="button" data-page="profile" class="text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current font-semibold">Add one</button> so people know how you invest.</p>' : ''}
+      </div>
+      ${memberView.badges ? badgeRowHtml(memberView.badges, { own: own && !asVisitor }) : ''}
+      ${tradeRecordHtml(memberView.record, own && !asVisitor, sc?.checked)}
+      <div class="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-wrap gap-x-8 gap-y-3">${stats.join('')}</div>
+      ${delayLine}
+      ${memberListHtml(data)}
+      ${own && !asVisitor && !accountPlan.isPublic ? '<p class="mt-4 text-xs text-amber-700 dark:text-amber-300">Your profile is private, so only you can see this page. Switch it to Public in Profile to share it.</p>' : ''}
+    </div>
+  </div>
+  ${ownerNote}
+  ${sc ? memberStrengthsHtml(sc, data, ownerView) : ''}
+  ${sc && sc.show?.performance !== false ? window.folioArena?.memberCard(sc, data.display_name || `@${data.username}`, memberView.traitsVs || 'spy') || '' : ''}
+  ${sc ? memberKpisHtml(sc, rep) : ''}
+  ${sc ? memberTabsHtml(sc, rep) : ''}
+  ${body}
+  ${!sc || memberView.tab === 'holdings' ? memberMonthlyHtml(memberView.monthly, ownerView) : ''}
+  ${joinCard}`;
+  if (sc && memberView.tab === 'performance') drawMemberChart();
+  if (sc && memberView.tab === 'holdings') drawMemberMap(rep);
+  hydrateCredVotes();
+  const rEl = document.getElementById('member-radar');
+  if (rEl) window.folioArena?.badge(rEl, sc?.radar);
+  const tEl = document.getElementById('member-traits-radar');
+  if (tEl) window.folioArena?.drawMember(tEl, sc, memberView.traitsVs || 'spy');
+}
+
+// "Rated in the Arena": stars against other members who share performance, how they compare with Congress
+// and hedge funds, and their six traits. Only for members who share performance.
+function arenaBadgeHtml(sc, b, prof, ownerView) {
+  const show = sc?.show?.performance !== false;
+  const per = b?.['1Y'] ? '1Y' : b?.YTD ? 'YTD' : null;
+  const x = per ? b[per] : null;
+  // The traits card near the top of the page draws the trait chart now, so the badge doesn't repeat it.
+  const levels = null;
+  if (!sc || !show || (!x && !levels)) {
+    return ownerView && sc ? `<div class="fx-card p-5 text-xs flex flex-wrap items-center justify-between gap-3"><div><div class="text-sm font-semibold text-slate-900 dark:text-white">Get an Arena badge</div><p class="fx-muted mt-0.5">Share your performance on your profile to show your star rating, how you rank against members of Congress and hedge funds, and your portfolio's traits.</p></div><button type="button" data-member-share class="px-3 py-1.5 rounded-lg font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900">Show my performance</button></div>` : '';
+  }
+  const A = window.folioArena;
+  const who = escapeHtml(prof.display_name || `@${prof.username}`);
+  const words = per === '1Y' ? 'over the past year' : 'this year';
+  const pctOf = (g) => g && g.n > 0 ? Math.round(g.beat / g.n * 100) : null;
+  const mem = pctOf(x?.members);
+  const stars = mem != null ? A?.starsFor(mem) : null;
+  const line = (label, g) => {
+    const p = pctOf(g);
+    if (p == null) return '';
+    return `<li class="flex items-center gap-3"><span class="w-36 shrink-0 text-slate-600 dark:text-slate-300">${label}</span><span class="flex-1 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><span class="block h-full rounded-full ${p >= 50 ? 'bg-emerald-600 dark:bg-emerald-400' : 'bg-amber-500'}" style="width:${Math.max(3, p)}%"></span></span><span class="w-24 text-right font-semibold text-slate-900 dark:text-white">Beats ${p}%</span></li>`;
+  };
+  const ranks = x ? [line(`Folio members (${fmtCount(x.members.n)})`, x.members), line(`Congress (${fmtCount(x.congress?.n || 0)})`, x.congress), line(`Hedge funds (${fmtCount(x.funds?.n || 0)})`, x.funds)].filter(Boolean).join('') : '';
+  const top = mem == null ? '' : mem >= 90 ? 'Top 10%' : mem >= 75 ? 'Top quartile' : mem >= 50 ? 'Top half' : '';
+  const info = levels ? A?.badge(document.createElement('div'), levels) : null;
+  const cta = !accountPlan.user ? '<button type="button" data-member-join class="fx-chip">Join to compare yourself</button>' : '<button type="button" data-page="arena" class="fx-chip">Open the Arena</button>';
+  return `<div class="fx-card p-5 sm:p-6 text-xs">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div><h2 class="text-base font-semibold text-slate-900 dark:text-white">Rated in the Arena</h2>
+        <p class="fx-muted mt-0.5">${x ? `How ${who}'s return ${words} (${signPct(Number(x.ret))}) ranks. Estimates for Congress and hedge funds come from public filings.` : `${who}'s portfolio traits, scored out of 5.`}</p></div>
+      ${ownerView ? '' : cta}
+    </div>
+    <div class="mt-4 grid sm:grid-cols-[minmax(0,15rem)_1fr] gap-6 items-center">
+      ${levels ? `<div class="flex flex-col items-center"><div id="member-radar" class="w-full flex justify-center" role="img" aria-label="${who}'s six portfolio traits, each out of 5"></div>${info?.archetype ? `<div class="mt-1 text-center"><span class="font-semibold text-slate-900 dark:text-white">${escapeHtml(info.archetype)}</span>${info.archetype === 'All-rounder' ? ' · well balanced' : ` · strongest at ${escapeHtml(info.strongest.toLowerCase())}`}</div>` : ''}</div>` : ''}
+      <div class="space-y-4 ${levels ? '' : 'sm:col-span-2'}">
+        ${stars ? `<div class="flex flex-wrap items-center gap-3">${A.starHtml(stars, 'text-2xl')}<div><div class="text-sm font-semibold text-slate-900 dark:text-white">${top || `Beats ${mem}% of members`}</div><div class="fx-muted">Among ${fmtCount(x.members.n)} Folio member${x.members.n === 1 ? '' : 's'} who share performance, ${words}${x.members.n < 10 ? ' (a small group so far)' : ''}</div></div></div>` : x ? `<p class="fx-muted">No other members share performance for this period yet, so there's no star rating.</p>` : ''}
+        ${ranks ? `<ul class="space-y-2">${ranks}</ul>` : ''}
+        ${info ? `<ul class="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-1.5">${info.list.map(t => `<li><div class="flex items-center justify-between"><span class="text-slate-600 dark:text-slate-300">${escapeHtml(t.label)}</span><span class="font-mono fx-muted">${t.level ?? '—'}/5</span></div><div class="mt-0.5 flex gap-0.5">${Array.from({ length: 5 }, (_, i) => `<span class="h-1 flex-1 rounded-full ${t.level && i < t.level ? 'bg-slate-700 dark:bg-slate-300' : 'bg-slate-200 dark:bg-slate-700'}"></span>`).join('')}</div></li>`).join('')}</ul>` : ''}
+      </div>
+    </div>
+  </div>`;
+}
+
+// The member's shared portfolio: returns by range, the chart, holdings by weight.
+function memberShowcaseHtml(sc, range, prof, { holdings: withHoldings = true } = {}) {
+  const show = sc.show || {};
+  const ranges = SHOW_RANGES.filter(([k]) => sc.returns?.[k]);
+  const key = sc.returns?.[range] ? range : ranges.some(([k]) => k === '1Y') ? '1Y' : ranges[ranges.length - 1]?.[0];
+  if (key && key !== range) memberView.range = key;
+  const ret = key ? sc.returns[key] : null;
+  const tone = (v) => v >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400';
+  const kpi = (label, value, cls = 'text-slate-900 dark:text-white') => `<div class="rounded-xl bg-slate-50 dark:bg-folio-darkSurface/70 border border-slate-100 dark:border-slate-800 px-4 py-3"><div class="text-[11px] fx-muted">${escapeHtml(label)}</div><div class="text-lg font-bold font-mono tracking-tight mt-0.5 ${cls}">${escapeHtml(value)}</div></div>`;
+  const kpis = [];
+  if (ret) {
+    kpis.push(kpi(`Return · ${SHOW_RANGE_WORDS[key]}`, signPct(ret.p), tone(ret.p)));
+    if (ret.b != null && sc.bench) kpis.push(kpi(sc.bench, signPct(ret.b), tone(ret.b)));
+  } else if (Number.isFinite(sc.total)) kpis.push(kpi('Total return', signPct(sc.total), tone(sc.total)));
+  if (Number.isFinite(sc.value)) kpis.push(kpi('Value', fmtUSD(sc.value)));
+  else if (typeof sc.size === 'string' && sc.size) kpis.push(kpi('Portfolio size', sc.size));
+  kpis.push(kpi('Positions', fmtCount(sc.positions || 0)));
+  const hold = withHoldings && Array.isArray(sc.holdings) ? sc.holdings.slice(0, memberView.tab === 'overview' && sc.holdings.length > 10 ? 10 : 50) : [];
+  const maxW = Math.max(1, ...hold.map(h => Number(h.w) || 0));
+  const updated = sc.updated_at || sc.asOf;
+  return `<div class="fx-card p-5 sm:p-6 space-y-5">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div><h2 class="text-base font-semibold text-slate-900 dark:text-white">${escapeHtml(sc.portfolio || 'Portfolio')}</h2>
+        <p class="text-xs fx-muted mt-0.5">Shared by ${escapeHtml(prof.display_name || `@${prof.username}`)}${updated ? ` · updated ${escapeHtml(fmtShortDate(updated))}` : ''}${show.values ? '' : ' · percentages only'}</p></div>
+      ${ranges.length ? `<div class="fx-seg" role="group" aria-label="Time range">${ranges.map(([k, label]) => `<button type="button" data-member-range="${k}" aria-pressed="${k === key}">${label}</button>`).join('')}</div>` : ''}
+    </div>
+    <div class="grid grid-cols-2 sm:grid-cols-${Math.min(4, kpis.length)} gap-3">${kpis.join('')}</div>
+    ${ranges.length ? `<div><div id="member-chart" class="h-64 relative"></div>${sc.bench ? `<div class="flex items-center gap-4 text-[11px] fx-muted mt-2"><span class="inline-flex items-center gap-1.5"><span class="w-3 h-0.5 rounded bg-emerald-600 dark:bg-emerald-400"></span>Portfolio</span><span class="inline-flex items-center gap-1.5"><span class="w-3 border-t border-dashed border-slate-400"></span>${escapeHtml(sc.bench)}</span></div>` : ''}</div>` : ''}
+    ${hold.length ? `<div><h3 class="text-xs font-semibold text-slate-900 dark:text-white mb-2">${show.holdings === 'all' ? 'Holdings' : 'Top holdings'} <span class="fx-muted font-normal">by weight</span></h3>
+      <ul class="space-y-1.5">${hold.map(h => `<li class="grid grid-cols-[4.5rem_1fr_3.5rem_4rem] items-center gap-3 text-xs">
+        <button type="button" data-member-sym="${escapeHtml(h.t)}" class="text-left font-ticker font-semibold text-slate-800 dark:text-slate-100 hover:text-slate-900 dark:hover:text-white truncate">${escapeHtml(h.t)}</button>
+        <span class="h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><span class="block h-full rounded-full bg-slate-700 dark:bg-slate-300" style="width:${Math.max(2, (Number(h.w) || 0) / maxW * 100).toFixed(1)}%"></span></span>
+        <span class="text-right font-mono text-slate-700 dark:text-slate-300">${escapeHtml(String(h.w))}%</span>
+        <span class="text-right font-mono ${tone(Number(h.r) || 0)}" title="Return on cost">${Number.isFinite(Number(h.r)) ? escapeHtml(signPct(Number(h.r))) : ''}</span></li>`).join('')}</ul></div>` : ''}
+  </div>`;
+}

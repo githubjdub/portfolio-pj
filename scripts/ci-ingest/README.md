@@ -43,6 +43,17 @@ npm test
 SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... SEC_USER_AGENT="Folio Analyzer you@example.com" node ingest.mjs sec house
 ```
 
+## Data health
+
+Filing sites change their format without warning, and that usually looks like "nothing new" rather than an error. After
+every run `health.mjs` checks each source (rules in `lib/health.mjs`): no successful run for too long, typed filings that
+suddenly can't be read, a list that came back empty or much shorter, or no new filings for unusually long.
+
+- One GitHub issue, "Folio data needs attention", opens when something is wrong and closes itself when it's fixed.
+- Studio shows the same list to admins, and the insider and Congress pages tell members when a source is behind.
+- Filings that couldn't be read are remembered. After fixing a parser, raise its `PARSER` number and they're read again.
+- GitHub pauses scheduled jobs after 60 days without a commit to the repository. Studio then shows that the job stopped.
+
 ## Notes
 
 - The Senate site uses bot protection. If it refuses GitHub's servers, the run logs a warning and continues; insider and House trades still load.
