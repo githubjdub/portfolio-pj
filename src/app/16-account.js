@@ -41,6 +41,7 @@ function setAuthMode(mode) {
   document.getElementById('auth-username-row').classList.toggle('hidden', !isSignup);
   document.getElementById('auth-username').required = isSignup;
   window.setAuthMessage('');
+  window.folioFounding.mode();
 }
 
 window.openAuthModal = function openAuthModal(mode = 'login') {
@@ -100,7 +101,7 @@ const PLAN_DIFFERENCES = [
   ['People you can follow', '10', '250'],
   ['Saved outfits', '2', '8'],
   ['Pro clothes, companions and scenes', false, true],
-  ['Coins to give or spend', false, '300 a month']
+  ['Coins every month', false, '300']
 ];
 // The plan alone decides Pro (admin unlocks staff tools only). A free-Pro promo that has run out
 // counts as Free at once; the server tidies the row within 15 minutes.

@@ -57,7 +57,7 @@ async function signUpUser(email, password) {
     _folioNotify(`Welcome to Folio, ${data.user.email}!`);
     await loadUserPortfolio();
   } else {
-    _folioModalMsg('Account created! Check your email for the confirmation link, then log in.', 'success');
+    _folioModalMsg(`Account created! Check your email for the confirmation link, then log in.${window.folioFounding.signupNote()}`, 'success');
   }
   return { data, error: null };
 }

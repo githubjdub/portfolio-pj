@@ -179,7 +179,8 @@ const BADGE_GROUPS = [
   { id: 'community', name: 'Community', shape: 'seal' }
 ];
 const BADGES = [
-  { id: 'founding', group: 'start', name: 'Founding Member', earned: 'Joined Folio in its first year.', how: 'Join in Folio’s first year or be one of the first 1,000 members.', c: ['#fcd34d', '#d97706', '#92400e'],
+  { id: 'founding_xxvi', group: 'start', name: 'Founding 2026', earned: 'Here before 2027. Only 2026 members have this one.', how: 'Join Folio before January 1, 2027 and confirm your email.', limited: true, c: ['#fcd34d', '#d97706', '#92400e'], icon: '' },
+  { id: 'founding', group: 'start', name: 'Early Member', earned: 'Joined Folio in its first year.', how: 'Join in Folio’s first year or be one of the first 1,000 members.', c: ['#fcd34d', '#d97706', '#92400e'],
     icon: '<path d="M4 9l4 3.5L12 6l4 6.5L20 9l-1.6 9H5.6z"/><path d="M6 21h12"/>' },
   { id: 'skin', group: 'start', name: 'Skin in the Game', earned: 'Has real holdings on Folio.', how: 'Add your first holding or trade to a saved portfolio.', unit: n => `${fmtCount(n)} days invested on Folio`, c: ['#6ee7b7', '#059669', '#065f46'],
     icon: '<path d="M12 21v-9"/><path d="M12 12C12 8 9.5 6 5 6c0 4 2.5 6 7 6z"/><path d="M12 10c0-3.5 2-5.5 7-5.5 0 3.5-2 5.5-7 5.5z"/>' },
@@ -224,6 +225,7 @@ const BADGE_TIERS = [['#f59e0b', '#92400e', '#fff'], ['#e2e8f0', '#64748b', '#0f
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
 function badgeArt(id, { size = 56, locked = false, level = 1 } = {}) {
   const b = BADGE_BY_ID[id]; if (!b) return '';
+  if (id === FOUNDING) return foundingArt({ size, locked });
   const shape = BADGE_SHAPES[BADGE_GROUPS.find(g => g.id === b.group).shape];
   const n = ++badgeArtSeq;
   const [c1, c2, c3] = locked ? ['#e2e8f0', '#94a3b8', '#64748b'] : b.c;

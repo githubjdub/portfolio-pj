@@ -14,6 +14,7 @@ window.updateAuthUI = function updateAuthUI(user) {
     loggedOut.classList.remove('hidden');
     userPill.classList.add('hidden');
   }
+  window.folioFounding.auth(user);
 };
 
 // =========================================================================
