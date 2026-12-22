@@ -255,6 +255,15 @@ function badgeRowHtml(earned, { size = 40, own = false } = {}) {
   }).join('')}${own ? '<button type="button" data-page="profile" data-badges-jump class="ml-1 text-[11px] font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">All badges</button>' : ''}</div>`;
 }
 
+// Keeps a badge's explanation on screen: badges near an edge slide it sideways.
+function placeBadgeTip(e) {
+  const b = e.target.closest?.('.bdg'), tip = b?.querySelector('.bdg-tip');
+  if (!tip) return;
+  const r = b.getBoundingClientRect(), mid = r.left + r.width / 2, half = tip.offsetWidth / 2, gap = 12, page = document.documentElement.clientWidth;
+  tip.style.setProperty('--nudge', `${Math.max(gap + half - mid, Math.min(0, page - gap - half - mid))}px`);
+}
+['pointerover', 'focusin'].forEach(k => document.addEventListener(k, placeBadgeTip));
+
 // Trade-history honesty line for profiles: how long the portfolio has been on Folio, and edits to past trades.
 // Brokerage check for profiles: verified, or how many holdings match, and how many the member hid.
 function brokerLine(b) {

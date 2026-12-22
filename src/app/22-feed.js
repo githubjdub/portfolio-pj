@@ -287,7 +287,7 @@ function renderMember() {
     : perfOn ? memberShowcaseHtml(sc, memberView.range, data, { holdings: false }) + memberReturnsHtml(sc) + arenaBadgeHtml(sc, memberView.badge, data, ownerView) + (record ? `<div class="fx-card px-5 pt-4 pb-5"><h2 class="text-base font-semibold text-slate-900 dark:text-white">Track record</h2>${record}</div>` : '')
     : memberActivityHtml(data, ownerView);
   const ownerNote = own ? memberOwnerNote(sc, rep) : '';
-  el.innerHTML = `${previewBar}<div class="fx-card overflow-hidden">
+  el.innerHTML = `${previewBar}<div class="fx-card">
     <button type="button" class="av-banner av-stand" data-av-tint="${escapeHtml(data.username)}" data-avatar-3d="${escapeHtml(data.username)}" data-title="${escapeHtml(who)}" aria-label="See ${escapeHtml(who)}’s Foo in 3D">${window.folioAvatars.banner(data.username)}<span class="av-3d" aria-hidden="true">View in 3D</span></button>
     <div class="px-5 sm:px-7 pt-4 pb-5">
       <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">

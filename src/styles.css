@@ -49,10 +49,10 @@ html.folio-private input[type="number"]:not(:focus), html.folio-private input[in
 .bdg:hover .bdg-art, .bdg:focus-visible .bdg-art, .bdg-tile.is-earned:hover .bdg-art { transform: translateY(-2px) scale(1.06) rotate(-3deg); filter: drop-shadow(0 6px 10px rgba(15,23,42,.28)); }
 .bdg-art.bdg-locked { filter: saturate(0) opacity(.7); }
 html.dark .bdg-art.bdg-locked { filter: saturate(0) brightness(.75) opacity(.8); }
-.bdg-tip { position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translate(-50%, 4px); width: 13rem; padding: .6rem .7rem; border-radius: .75rem; font-size: 11px; line-height: 1.35;
+.bdg-tip { position: absolute; left: calc(50% + var(--nudge, 0px)); bottom: calc(100% + 8px); transform: translate(-50%, 4px); width: 13rem; padding: .6rem .7rem; border-radius: .75rem; font-size: 11px; line-height: 1.35;
   background: #fff; border: 1px solid rgb(226 232 240); box-shadow: 0 12px 28px -10px rgba(15,23,42,.35); opacity: 0; pointer-events: none; transition: opacity 140ms ease, transform 140ms ease; z-index: 40; text-align: left; }
 html.dark .bdg-tip { background: #0f172a; border-color: rgb(51 65 85); }
-.bdg:hover .bdg-tip, .bdg:focus-visible .bdg-tip { opacity: 1; transform: translate(-50%, 0); }
+.bdg:hover .bdg-tip, .bdg:focus .bdg-tip { opacity: 1; transform: translate(-50%, 0); }
 .bdg-tile { transition: border-color 140ms ease, box-shadow 140ms ease; }
 .bdg-tile.is-earned:hover { box-shadow: 0 6px 18px -10px rgba(15,23,42,.3); }
 @media (prefers-reduced-motion: reduce) { .bdg-art, .bdg-tip { transition: none; } .bdg:hover .bdg-art, .bdg-tile.is-earned:hover .bdg-art { transform: none; } }
