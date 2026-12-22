@@ -62,52 +62,42 @@ let accountPlan = { user: null, status: 'anon', plan: 'free', interval: null, pr
 let billingPeriod = 'month';
 // price = what is charged each period (used in messages); show/showUnit/sub = how the Membership card displays it.
 const PRO_PRICE = {
-  month: { price: '$20', unit: '/ month', sub: 'Billed monthly', note: 'Pro is $20 a month, or $200 a year (17% off). Cancel anytime.' },
-  year: { price: '$200', unit: '/ year', show: '$16.67', showUnit: '/ month', sub: '$200 billed yearly · save $40', note: 'Yearly is $200, 17% less than paying monthly. Cancel anytime.' }
+  month: { price: '$20', unit: '/ month', sub: 'Billed monthly' },
+  year: { price: '$200', unit: '/ year', show: '$16.67', showUnit: '/ month', sub: '$200 billed yearly · save $40' }
 };
 const BILLING_URL = `${SUPABASE_URL}/functions/v1/billing`;
-// Membership comparison grid: [feature, free, pro]. true = included, false = not included, text = shown as is.
-const PLAN_FEATURES = [
-  ['The big investors in your stocks', [
-    ['See which funds, members of Congress and insiders are in them', true, true],
-    ['See who bought and who sold', false, true],
-    ['Full insider and Congress trade history', false, true],
-    ['What each hedge fund holds', true, true],
-    ['What each fund added, cut and sold since last quarter', false, true]
-  ]],
-  ['Alerts', [
-    ['Your own price targets, dividends and tax-loss chances', true, true],
-    ['Trades in your stocks and watch list', false, true],
-    ['Follow hedge funds and members of Congress', false, true],
-    ['Phone notifications', false, true]
-  ]],
-  ['How you compare', [
-    ['Your traits, the S&P 500, the Nasdaq-100 and five famous funds', true, true],
-    ['Members of Congress and every tracked hedge fund', false, true]
-  ]],
-  ['Your portfolios', [
-    ['Performance, risk, dividends, tax and planning tools', true, true],
-    ['CSV and spreadsheet import', true, true],
-    ['Screenshot import', false, '50 a day'],
-    ['Portfolios saved to your account', '1', '50'],
-    ['Securities in each saved portfolio', 'Up to 20', 'Up to 500']
-  ]],
-  ['Community and your Foo', [
-    ['People you can follow', '10', '250'],
-    ['Alerts when people you follow post', false, true],
-    ['Coins to give or spend', false, '300 a month'],
-    ['Saved outfits', '2', '8'],
-    ['Pro clothes, companions and scenes', false, true]
-  ]]
-];
-// The short pitch above the grid: [icon, title, text].
-const PRO_POINTS = [
-  ['<path d="M4 17l5-6 4 4 7-9"/><path d="M15 6h5v5"/>', 'See which way they traded', 'Free shows which funds, members of Congress, insiders and Folio members are in your stocks. Pro shows who bought and who sold.'],
-  ['<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5h4"/>', 'Get told when it’s filed', 'An alert in Folio, and on your phone if you like, when one of them trades a stock you own or watch.'],
-  ['<path d="M5 20V11M12 20V4M19 20v-6"/>', 'Measure up', 'Rank your returns against members of Congress and every hedge fund Folio tracks.'],
-  ['<rect x="4" y="5" width="16" height="14" rx="2.5"/><path d="M4 15l4.5-4 4 3.5L15 12l5 4"/>', 'Skip the typing', 'Upload a screenshot of your positions and check the rows. Save up to 50 portfolios.'],
-  ['<circle cx="9" cy="9" r="3.5"/><path d="M3 19c.6-3.2 2.9-5 6-5s5.4 1.8 6 5"/><path d="M16 6.2a3 3 0 0 1 0 5.6M18 14.6c1.7.7 2.7 2.2 3 4.4"/>', 'Follow more people', 'Keep up with 250 investors instead of 10, with an alert when they post.'],
-  ['<path d="M8.5 4L4 7l2 4 2-1v10h8V10l2 1 2-4-4.5-3a3.5 3.5 0 0 1-7 0z"/>', 'Dress your Foo', 'Every Pro item, 8 saved outfits and 300 Coins a month to give or spend.']
+// The Membership cards. [line, detail]: Free lists what everyone gets, Pro only what it adds.
+const PLAN_CARDS = {
+  free: [
+    ['Every tool for your own portfolio', 'Performance, risk, dividends, tax and planning'],
+    ['The big investors in your stocks', 'Which funds, members of Congress and insiders are in them'],
+    ['Your own alerts', 'Price targets, dividends and tax-loss chances'],
+    ['Your profile and Foo', 'Share your picks and follow up to 10 people']
+  ],
+  pro: [
+    ['See who bought and who sold', 'Every trade by funds, Congress and insiders'],
+    ['Get told when they trade', 'Alerts for your stocks, in Folio and on your phone'],
+    ['Compare with all of them', 'Your returns next to Congress and every fund Folio tracks'],
+    ['Skip the typing', 'Add positions from a screenshot'],
+    ['More room, more Foo', '50 portfolios, 250 people to follow, Pro outfits']
+  ]
+};
+// "See every difference": only what isn't the same on both plans. [feature, free, pro].
+const PLAN_DIFFERENCES = [
+  ['Who bought and who sold your stocks', false, true],
+  ['Full insider and Congress trade history', false, true],
+  ['What each fund added, cut and sold', false, true],
+  ['Compare with Congress and every tracked fund', false, true],
+  ['Follow hedge funds and members of Congress', false, true],
+  ['Trade alerts and phone notifications', false, true],
+  ['Alerts when people you follow post', false, true],
+  ['Screenshot import', false, '50 a day'],
+  ['Saved portfolios', '1', '50'],
+  ['Securities in each portfolio', '20', '500'],
+  ['People you can follow', '10', '250'],
+  ['Saved outfits', '2', '8'],
+  ['Pro clothes, companions and scenes', false, true],
+  ['Coins to give or spend', false, '300 a month']
 ];
 // The plan alone decides Pro (admin unlocks staff tools only). A free-Pro promo that has run out
 // counts as Free at once; the server tidies the row within 15 minutes.
