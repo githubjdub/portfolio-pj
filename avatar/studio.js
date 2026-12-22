@@ -36,7 +36,7 @@ const OUTFITS = { free: 2, pro: 8 };
 
 // Foo on a stage: a still picture, or the live 3D figure when it's asked for. It always starts, and restarts, as a picture.
 export function createStage(host, ctx, { onMode = () => {}, remember = () => false, label = 'Your avatar', near = 1 } = {}) {
-  host.classList.add('relative', 'overflow-hidden');
+  host.classList.add('relative', 'overflow-hidden', 'av-mist');
   host.innerHTML = `<div class="absolute inset-0" data-still role="img" aria-label="${ctx.escapeHtml(label)}"></div><div class="absolute inset-0 hidden" data-live></div>
     <span data-wait class="hidden absolute bottom-3 left-1/2 -translate-x-1/2 px-2.5 py-1 rounded-full bg-white/90 text-slate-600 text-[11px] font-medium shadow-sm" role="status">Drawing…</span>
     <div class="av-view" role="group" aria-label="View">${['2d', '3d'].map(m => `<button type="button" data-view="${m}" aria-pressed="${m === '2d'}">${m.toUpperCase()}</button>`).join('')}</div>`;
@@ -76,7 +76,7 @@ export function createStage(host, ctx, { onMode = () => {}, remember = () => fal
     const c = pic.querySelector('canvas'), key = drawnAt; if (!c || !plain() || !remember() || key !== keyFor(box())) return;
     c.toBlob(blob => blob && ctx.keep('stage', { key, blob }), 'image/webp', .92);
   }
-  function mark() { host.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === T.mode))); live.classList.toggle('hidden', !T.viewer); onMode(T); }
+  function mark() { host.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === T.mode))); live.classList.toggle('hidden', !T.viewer); pic.classList.toggle('invisible', Boolean(T.viewer)); onMode(T); }
   function flat() { T.viewer?.destroy(); T.viewer = null; T.mode = '2d'; T.yaw = FRONT; T.big = false; mark(); }
   async function to3d() {
     if (T.mode === '3d') return; T.mode = '3d'; const mine = ++turn; mark(); busy(true);
@@ -200,7 +200,7 @@ export function mountAvatarStudio(el, ctx) {
   }
   function outfitsHtml() {
     const pro = S.slots > OUTFITS.free, act = (kind, slot, icon, label) => `<button type="button" data-outfit="${kind}:${slot}" title="${label}" aria-label="${label}" class="av-mini">${svg(ICON[icon], 'w-3.5 h-3.5')}</button>`;
-    if (!S.me) return `<div class="py-10 text-center"><p class="font-semibold text-slate-900 dark:text-white">${ctx.signedIn() ? 'Your outfits couldn’t load' : 'Save outfits and switch in one tap'}</p><p class="fx-muted mt-1">${ctx.signedIn() ? 'Check your connection, then try again.' : `Free accounts keep ${OUTFITS.free}. Pro keeps ${OUTFITS.pro}.`}</p><button type="button" data-act="${ctx.signedIn() ? 'retry' : 'signup'}" class="mt-4 px-4 py-2 rounded-lg font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900">${ctx.signedIn() ? 'Try again' : 'Sign up free'}</button></div>`;
+    if (!S.me) return `<div class="py-10 text-center"><p class="font-semibold text-slate-900 dark:text-white">${ctx.signedIn() ? 'Your outfits couldn’t load' : 'Save outfits and switch in one tap'}</p><p class="fx-muted mt-1">${ctx.signedIn() ? 'Check your connection, then try again.' : `Free accounts keep ${OUTFITS.free}. Pro keeps ${OUTFITS.pro}.`}</p><button type="button" data-act="${ctx.signedIn() ? 'retry' : 'signup'}" class="btn btn-main mt-4">${ctx.signedIn() ? 'Try again' : 'Sign up free'}</button></div>`;
     const by = new Map(S.outfits.map(o => [o.slot, o])), shut = S.outfits.filter(o => o.locked), now = avatarKey(S.look);
     const frame = (slot, body, extra = '') => `<li class="av-outfit ${extra}" data-slot="${slot}">${body}</li>`;
     const picture = (o) => { const url = thumbs.get(avatarKey(o.look)); return `<span class="av-shot ${url ? '' : 'fx-skel'}">${url ? `<img src="${url}" alt="">` : ''}</span>`; };
@@ -241,15 +241,15 @@ export function mountAvatarStudio(el, ctx) {
     const foot = `${rest}${holding}${more}${shut.length > 1 && S.me ? '<button type="button" data-act="owned" class="fx-chip">Keep only what’s mine</button>' : ''}`;
     const m = S.me, line = (i) => {
       const u = i.unlock, key = `${i.slot}:${i.id}`; let why, act = '';
-      const collect = `<button type="button" data-get="${e(key)}" ${getting.has(key) ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900 whitespace-nowrap disabled:opacity-60">${getting.has(key) ? 'Getting…' : 'Get it'}</button>`;
-      const get = (text) => `<a href="#/item/${i.slot}/${i.id}" class="px-3 py-1.5 rounded-lg font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900 whitespace-nowrap">${text}</a>`;
+      const collect = `<button type="button" data-get="${e(key)}" ${getting.has(key) ? 'disabled' : ''} class="btn btn-main">${getting.has(key) ? 'Getting…' : 'Get it'}</button>`;
+      const get = (text) => `<a href="#/item/${i.slot}/${i.id}" class="btn btn-main">${text}</a>`;
       if (isReady(i, m)) { why = 'You unlocked it. Get it to keep it.'; act = collect; }
       else if (open(i)) why = mine(i) ? SLOTS.find(s => s.id === i.slot).name : `Not yours yet (${need(i)}). You can wear it as an admin.`;
       else if (u.type === 'season') { const on = seasonOpen(u.season); why = on ? `Free until ${seasonDay(u.season, 'to')}` : `Comes back ${seasonDay(u.season, 'from')}`; act = on ? get('Get it') : ''; }
       else if (u.type === 'pro') { why = 'Part of Pro'; act = '<button type="button" data-go="membership" class="fx-chip">See Pro</button>'; }
       else if (u.type === 'cred') { why = m ? `${n(m.cred)} of ${n(u.need)} Cred` : `Unlocks at ${n(u.need)} Cred`; act = '<button type="button" data-go="cred-guide" class="fx-chip">Earn Cred</button>'; }
       else if (u.type === 'badge') { why = `Comes with the ${BADGE_NAMES[u.badge]} badge${u.need > 1 ? `, level ${u.need}` : ''}`; act = '<button type="button" data-go="badges" class="fx-chip">See badges</button>'; }
-      else { const short = m && m.coins < u.need; why = short ? `${n(m.coins)} of ${n(u.need)} Coins` : `${n(u.need)} Coins, yours to keep`; act = m && !short ? `<button type="button" data-buy="${e(key)}" ${S.busy ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900 disabled:opacity-60">${S.buying === key ? `Confirm, spend ${n(u.need)}` : 'Buy'}</button>` : short ? '<button type="button" data-go="coins" class="fx-chip">About Coins</button>' : ''; }
+      else { const short = m && m.coins < u.need; why = short ? `${n(m.coins)} of ${n(u.need)} Coins` : `${n(u.need)} Coins, yours to keep`; act = m && !short ? `<button type="button" data-buy="${e(key)}" ${S.busy ? 'disabled' : ''} class="btn btn-main">${S.buying === key ? `Confirm, spend ${n(u.need)}` : 'Buy'}</button>` : short ? '<button type="button" data-go="coins" class="fx-chip">About Coins</button>' : ''; }
       return `<li class="av-line"><span class="av-pic" style="${picOf(i)}" aria-hidden="true"></span><span class="min-w-0 flex-1"><a href="#/item/${i.slot}/${i.id}" class="block font-semibold text-slate-900 dark:text-white truncate underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current" title="About ${e(i.name)}">${e(i.name)}</a><span class="block fx-muted mt-0.5">${e(why)}</span></span>${act || `<a href="#/item/${i.slot}/${i.id}" class="fx-chip">Details</a>`}${SLOTS.find(s => s.id === i.slot).required && open(i) ? '' : `<button type="button" data-pick="${e(i.slot === 'hand' ? key : `${i.slot}:`)}" aria-label="Take off ${e(i.name)}" class="fx-chip av-off"><span>Take off</span>${svg(ICON.close, 'w-4 h-4')}</button>`}</li>`;
     };
     return `<div class="av-tray ${S.more ? 'is-open' : ''}">${l.length ? `<ul aria-label="${shut.length ? 'Trying on' : 'Wearing'}">${l.map(line).join('')}</ul>` : ''}${foot ? `<div class="av-tray-foot">${foot}</div>` : ''}</div>`;
@@ -399,7 +399,7 @@ export function mountAvatarStudio(el, ctx) {
     else { ctx.toast(`${i.name} is yours.`, 'success'); paint(); }
   }
   async function download() {
-    let b; try { b = await (await ctx.engine()).snapshot(S.look, { size: 1024, view: 'full', type: 'image/png' }); } catch { ctx.toast('The picture couldn’t be made on this device.', 'error'); return; }
+    let b; try { b = await (await ctx.engine()).snapshot(S.look, { size: 1024, view: 'full', type: 'image/png', solid: true }); } catch { ctx.toast('The picture couldn’t be made on this device.', 'error'); return; }
     const a = document.createElement('a');
     a.href = URL.createObjectURL(b); a.download = 'my-foo.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   }

@@ -49,7 +49,7 @@ function computeNotifications(pData) {
         id: `wl-hit-${w.ticker}`,
         tone: 'emerald',
         title: `${w.ticker} hit your target buy price (${fmtPx(w.targetPrice)})`,
-        desc: `Current quote ${fmtPx(meta.price)} is at or below your buy trigger.`,
+        desc: `Current quote ${fmtPx(meta.price)} is at or below the price you set.`,
         actionTab: 'watchlist',
         ticker: w.ticker
       });
@@ -62,7 +62,7 @@ function computeNotifications(pData) {
         id: `wl-high-${w.ticker}`,
         tone: 'amber',
         title: `${w.ticker} rose to your alert price (${fmtPx(w.alertAbove)})`,
-        desc: `Current quote ${fmtPx(meta.price)} is at or above your upper alert.`,
+        desc: `Current quote ${fmtPx(meta.price)} is at or above the price you set.`,
         actionTab: 'watchlist',
         ticker: w.ticker
       });
@@ -86,8 +86,8 @@ function computeNotifications(pData) {
     alerts.push({
       id: `conc-${top.ticker}`,
       tone: 'sky',
-      title: `Concentration check: ${top.ticker} is ${top.weight.toFixed(1)}% of portfolio`,
-      desc: `Review target allocation weights in Portfolio Structure or Rebalance Planner.`,
+      title: `${top.ticker} is ${top.weight.toFixed(1)}% of your portfolio`,
+      desc: `One stock moves the whole total when it’s this big. Diversification shows how your money is spread, with a rebalance planner.`,
       actionTab: 'structure'
     });
   }
@@ -99,7 +99,7 @@ function computeNotifications(pData) {
       tone: 'emerald',
       at: latest.exDate,
       title: `Recent dividend: ${latest.ticker} paid ${fmtUSD(latest.amount)}`,
-      desc: `${fmtNum(latest.shares)} shares at $${latest.rate.toFixed(2)} each, ex-dividend ${latest.exDate}${latest.estimated ? ' (estimated)' : ''}.`,
+      desc: `${fmtNum(latest.shares)} shares at $${latest.rate.toFixed(2)} each, ex-dividend ${fullDate(latest.exDate)}${latest.estimated ? ' (estimated)' : ''}.`,
       actionTab: 'dividends'
     });
   }
@@ -166,13 +166,6 @@ function alertWhen(iso, ongoing = false) {
   return { label: rel ? `${rel} · ${date}` : date, full };
 }
 
-// Small filled pie, e.g. for "top 5 = 82% of the portfolio".
-const pieIcon = (pct) => {
-  const a = Math.min(99.999, Math.max(0, pct)) / 100 * 2 * Math.PI;
-  const x = 10 + 9 * Math.sin(a), y = 10 - 9 * Math.cos(a);
-  return `<svg aria-hidden="true" viewBox="0 0 20 20" class="w-5 h-5 shrink-0"><circle cx="10" cy="10" r="9" class="fill-slate-200 dark:fill-slate-700"/><path d="M10 10 L10 1 A9 9 0 ${a > Math.PI ? 1 : 0} 1 ${x.toFixed(2)} ${y.toFixed(2)} Z" class="fill-slate-600 dark:fill-slate-300"/></svg>`;
-};
-
 let unreadAlerts = 0;
 function renderNotifBadge(pData = computePortfolio()) {
   unreadAlerts = computeNotifications(pData).filter(a => !state.readAlerts.has(a.id)).length;
@@ -205,7 +198,7 @@ function renderKPIs(pData) {
   document.getElementById('kpi-value-sub').className = `text-[11px] ${dayBase > 0 ? 'font-mono ' : ''}mt-1 ${dayBase > 0 ? (dayPnl >= 0 ? 'fx-up' : 'fx-down') : 'fx-muted'}`;
 
   // The same number in the portfolio bar, for pages without the strip.
-  document.getElementById('bar-value').innerHTML = `<span class="font-semibold text-slate-900 dark:text-white">${fmtUSD(pData.totalWithCash)}</span>${dayBase > 0 ? ` <span class="text-xs ${dayPnl >= 0 ? 'fx-up' : 'fx-down'}">${fmtPct(dayPnl / dayBase, true)} today</span>` : ''}`;
+  document.getElementById('bar-value').innerHTML = `<span class="font-semibold text-slate-900 dark:text-white">${fmtUSD(pData.totalWithCash)}</span>${dayBase > 0 ? ` <span class="${dayPnl >= 0 ? 'fx-up' : 'fx-down'}">${fmtPct(dayPnl / dayBase, true)}<span class="max-[400px]:hidden"> today</span></span>` : ''}`;
 
   set('kpi-gain', signed(pData.investmentProfit));
   tone('kpi-gain', pData.investmentProfit, 'text-lg sm:text-xl font-bold font-mono tracking-tight mt-1');
@@ -220,7 +213,7 @@ function renderKPIs(pData) {
   set('kpi-holdings-sub', usedAccounts > 1 ? `in ${usedAccounts} accounts` : '');
   const top = [...pData.selectedOpen].sort((a, b) => b.weight - a.weight)[0];
   const top5 = [...pData.selectedOpen].sort((a, b) => b.weight - a.weight).slice(0, 5).reduce((s, h) => s + h.weight, 0);
-  document.getElementById('kpi-largest').innerHTML = top ? `<span>${top5.toFixed(1)}%</span>${pieIcon(top5)}` : '—';
+  set('kpi-largest', top ? `${top5.toFixed(1)}%` : '—');
   set('kpi-largest-sub', top ? `Biggest: ${top.ticker} at ${top.weight.toFixed(1)}%` : '');
 
   set('settings-summary-text', `${state.settings.includeDividends ? 'Dividends included' : 'Price only'} · ${state.settings.accountingMethod} cost basis · Rf ${Number(state.settings.rfRate).toFixed(2)}%`);
@@ -238,7 +231,7 @@ function renderKPIs(pData) {
   set('anat-buy-cap', fmtUSD(pData.totalBuyCapital));
   set('anat-sale-proc', fmtUSD(pData.totalSaleProceeds));
   set('anat-inv-profit', signed(pData.investmentProfit));
-  set('ret-sync-note', `Your portfolio is worth ${fmtUSD(pData.totalSelectedMV)} as of ${TODAY_STR}.`);
+  set('ret-sync-note', `Your portfolio is worth ${fmtUSD(pData.totalSelectedMV)} today.`);
   set('tab-context-summary', state.accountView === 'all' ? 'Showing all accounts' : `Showing ${accountById(state.accountView).name} only`);
 
   renderAccountStrip();
@@ -250,7 +243,7 @@ function cashModalHtml() {
   const p = computePortfolio(null, 'all'), c = p.cash;
   const rows = state.accounts.map(a => ({ a, r: c.byAccount[a.id] })).filter(x => x.r || (x.a.cash || []).length);
   const fmtD = (d) => new Date(`${d}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-  const field = 'px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-400/60';
+  const field = 'fx-input w-auto';
   const acctRow = ({ a, r }) => {
     r ||= { cash: 0, fromSales: 0, reused: 0, newMoney: 0, out: 0, added: 0 };
     const parts = [r.fromSales > 0 && `${fmtUSD(r.fromSales)} from sales`, r.reused > 0 && `${fmtUSD(r.reused)} spent on buys`, r.out > 0 && `${fmtUSD(r.out)} taken out`, r.added > 0 && `${fmtUSD(r.added)} added`].filter(Boolean);
@@ -266,7 +259,7 @@ function cashModalHtml() {
         <label class="flex-1 min-w-[120px]"><span class="block fx-muted mb-1">${cashUi.form.kind === 'out' ? 'Amount you took out' : 'Amount you added'}</span>
           <span class="relative block"><span class="absolute left-3 top-1/2 -translate-y-1/2 fx-muted">$</span><input name="amt" type="number" min="0.01" step="any" inputmode="decimal" required value="${cashUi.form.kind === 'out' ? (Math.round(r.cash * 100) / 100 || '') : ''}" class="${field} w-full pl-6 font-mono" /></span></label>
         <label><span class="block fx-muted mb-1">On</span><input name="d" type="date" max="${TODAY_STR}" value="${TODAY_STR}" required class="${field}" /></label>
-        <button type="submit" class="px-3 py-2 rounded-xl font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900">Save</button>
+        <button type="submit" class="btn btn-main">Save</button>
         <button type="button" data-cash-cancel class="fx-chip">Cancel</button>
         ${cashUi.msg ? `<p role="alert" class="w-full text-rose-600 dark:text-rose-400">${escapeHtml(cashUi.msg)}</p>` : ''}
       </form>` : ''}
@@ -275,7 +268,7 @@ function cashModalHtml() {
   };
   return `<div role="dialog" aria-modal="true" aria-labelledby="cash-title" class="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-white dark:bg-folio-darkCard border border-slate-200 dark:border-slate-700 shadow-2xl p-5 text-xs text-slate-700 dark:text-slate-200">
     <div class="flex items-start justify-between gap-3">
-      <div><h2 id="cash-title" class="text-base font-bold text-slate-900 dark:text-white">Estimated cash</h2>
+      <div><h2 id="cash-title" class="sec-title">Estimated cash</h2>
         <p class="fx-muted mt-1 leading-relaxed">When you sell, Folio keeps the money as cash in that account. Your next buys there spend it first, and only what's left over counts as new money you put in.</p></div>
       <button type="button" data-cash-close class="fx-muted hover:text-slate-900 dark:hover:text-white text-lg leading-none" aria-label="Close">×</button>
     </div>
@@ -285,7 +278,7 @@ function cashModalHtml() {
       <div class="p-3 rounded-xl bg-slate-100 dark:bg-folio-darkSurface"><div class="font-mono font-bold text-base text-slate-900 dark:text-white">${fmtUSD(c.newMoney + c.added)}</div><div class="fx-muted mt-0.5">New money put in</div></div>
     </div>
     <label class="mt-4 flex items-start gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-700 cursor-pointer">
-      <input type="checkbox" data-cash-total ${cashInTotal() ? 'checked' : ''} class="mt-0.5 accent-slate-900 dark:accent-slate-300" />
+      <input type="checkbox" data-cash-total ${cashInTotal() ? 'checked' : ''} class="mt-0.5" />
       <span><span class="font-semibold text-slate-800 dark:text-slate-100">Count cash in Total value</span><span class="block fx-muted mt-0.5">Total value becomes holdings ${fmtUSD(p.totalSelectedMV)} + cash ~${fmtUSD(c.total)} = ${fmtUSD(p.totalSelectedMV + c.total)}. Returns and weights stay on your holdings.</span></span>
     </label>
     ${rows.length ? `<ul class="mt-3 divide-y divide-slate-100 dark:divide-slate-800">${rows.map(acctRow).join('')}</ul>` : '<p class="mt-4 fx-muted">Cash shows up here after your first sale.</p>'}
@@ -349,7 +342,7 @@ const accountTotals = () => state.accounts.map(a => {
 function renderAccountStrip() {
   document.getElementById('example-banner').classList.toggle('hidden', !state.portfolios[state.activePortfolioId]?.example);
   const strip = document.getElementById('account-strip');
-  const show = state.transactions.length > 0;
+  const show = state.transactions.length > 0 && state.accounts.length > 1; // one account needs no switch
   strip.classList.toggle('hidden', !show);
   if (!show) return;
   const rows = accountTotals();
@@ -357,8 +350,8 @@ function renderAccountStrip() {
   const chip = (id, name, value, sub) => `<button type="button" data-account="${escapeHtml(id)}" aria-pressed="${state.accountView === id}" class="acct-chip" title="${escapeHtml(`${fmtUSD(value)}${sub ? ` · ${sub}` : ''}`)}">${escapeHtml(name)}</button>`;
   const focused = document.activeElement?.dataset?.account;
   document.getElementById('account-chips').innerHTML =
-    (rows.length > 1 ? chip('all', 'All', total, `${rows.length} accounts`) : '') +
-    rows.map(r => chip(r.id, r.name, r.value, rows.length > 1 && total > 0 ? `${(r.value / total * 100).toFixed(0)}% of total` : ACCOUNT_TYPES[r.type]?.label || '')).join('') +
+    chip('all', 'All', total, `${rows.length} accounts`) +
+    rows.map(r => chip(r.id, r.name, r.value, total > 0 ? `${(r.value / total * 100).toFixed(0)}% of total` : '')).join('') +
     '<button type="button" data-open-accounts class="acct-chip" aria-label="Add or edit accounts" title="Add or edit accounts"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" d="M12 5v14M5 12h14"/></svg></button>';
   if (focused) document.querySelector(`#account-chips [data-account="${CSS.escape(focused)}"]`)?.focus();
 }
@@ -478,38 +471,38 @@ function backerChips(t) {
   if (c && (c.buys || c.sells)) out.push(chip('bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200', `Congress ${[c.buys ? `${c.buys} buy${c.buys === 1 ? '' : 's'}` : '', c.sells ? `${c.sells} sale${c.sells === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ')}`,
     'congress'));
   if (i && (i.buyers || i.sellers)) out.push(i.buyers >= i.sellers
-    ? chip('bg-emerald-500/10 text-emerald-700 dark:text-emerald-300', `▲ Insiders buying${i.buyers > 1 ? ` (${i.buyers})` : ''}`, 'insiders')
-    : chip('bg-amber-500/10 text-amber-700 dark:text-amber-300', `▼ Insiders selling${i.sellers > 1 ? ` (${i.sellers})` : ''}`, 'insiders'));
+    ? chip('bg-emerald-500/10 text-emerald-700 dark:text-emerald-300', `${tri(true)}Insiders buying${i.buyers > 1 ? ` (${i.buyers})` : ''}`, 'insiders')
+    : chip('bg-amber-500/10 text-amber-700 dark:text-amber-300', `${tri(false)}Insiders selling${i.sellers > 1 ? ` (${i.sellers})` : ''}`, 'insiders'));
   return out.length ? `<button type="button" data-backer-sym="${escapeHtml(t)}" class="mt-1 flex flex-wrap gap-1 text-left">${out.join('')}</button>` : '';
 }
 // Hover card for the fund / Congress / insider tags: the dark trade-card look used on the charts.
-// Pro sees which way each one traded (▲ ▼); Free sees who, with a note that Pro shows the direction.
+// Pro sees which way each one traded (up or down); Free sees who, with a note that Pro shows the direction.
 const hc = { el: null, anchor: null, timer: 0 };
 function backerCardHtml(kind, sym) {
   const b = backerOf(sym); if (!b) return '';
   const pro = isPro(), up = '#34d399', down = '#fb7185';
-  const arrow = (v) => v > 0 ? `<span style="color:${up}">▲</span>` : v < 0 ? `<span style="color:${down}">▼</span>` : '';
-  const head = (title, sub) => `<div class="flex items-baseline justify-between gap-3 pb-1.5 mb-1 border-b border-slate-700/70"><span class="font-semibold">${title}</span><span class="text-[11px] text-slate-400">${sub}</span></div>`;
+  const arrow = (v) => v > 0 ? tri(true, up) : v < 0 ? tri(false, down) : '';
+  const head = (title, sub) => `<div class="flex items-baseline justify-between gap-3 pb-1.5 mb-1 border-b border-slate-700/70"><span class="font-semibold">${title}</span><span class="text-[11px] fx-muted">${sub}</span></div>`;
   const lock = pro ? '' : '<div class="pt-1.5 mt-1 border-t border-slate-700/70 text-slate-300"><span class="px-1 py-px mr-1 rounded text-[11px] font-semibold bg-white/15 text-slate-100">Pro</span>See whether they bought or sold, and get alerts.</div>';
   const foot = `<div class="text-[11px] text-slate-500 pt-1">${pro ? 'Click to see the trades' : 'Click for details'}</div>`;
   let body = '';
   if (kind === 'funds') {
     const f = b.funds || [];
     body = head(`Hedge funds in ${escapeHtml(sym)}`, `${f.length} fund${f.length === 1 ? '' : 's'} · latest filings`) + f.slice(0, 6).map(x => {
-      const move = !pro ? '' : x.new ? `<span style="color:${up}">▲ New</span>` : x.chg ? `${arrow(x.chg)} <span style="color:${x.chg > 0 ? up : down}">${x.chg > 0 ? '+' : '−'}${Math.abs(x.chg).toFixed(1)} pts</span>` : '<span class="text-slate-500">Held</span>';
-      return `<div class="hc-row"><span class="min-w-0"><span class="font-semibold text-slate-100">${escapeHtml(x.name)}</span><br><span class="text-[11px] text-slate-400">${escapeHtml(x.manager || '')}${x.manager ? ' · ' : ''}${Number(x.w).toFixed(1)}% of fund</span></span><span class="font-mono text-right whitespace-nowrap">${move}</span></div>`;
+      const move = !pro ? '' : x.new ? `<span style="color:${up}">New</span>` : x.chg ? `${arrow(x.chg)} <span style="color:${x.chg > 0 ? up : down}">${x.chg > 0 ? '+' : '−'}${Math.abs(x.chg).toFixed(1)} pts</span>` : '<span class="text-slate-500">Held</span>';
+      return `<div class="hc-row"><span class="min-w-0"><span class="font-semibold text-slate-100">${escapeHtml(x.name)}</span><br><span class="text-[11px] fx-muted">${escapeHtml(x.manager || '')}${x.manager ? ' · ' : ''}${Number(x.w).toFixed(1)}% of fund</span></span><span class="font-mono text-right whitespace-nowrap">${move}</span></div>`;
     }).join('') + (f.length > 6 ? `<div class="text-slate-400 pt-1">+${f.length - 6} more</div>` : '');
   } else if (kind === 'congress') {
     const c = b.congress || {}, m = c.members || [];
     const party = (p) => p ? `<span class="px-1 rounded text-[11px] font-bold ${p === 'D' ? 'bg-sky-500/20 text-sky-300' : p === 'R' ? 'bg-rose-500/20 text-rose-300' : 'bg-slate-500/20 text-slate-300'}">${escapeHtml(p)}</span>` : '';
-    body = head('Congress', 'last 6 months') + m.slice(0, 6).map(x => `<div class="hc-row"><span class="font-semibold text-slate-100">${escapeHtml(x.name)} ${party(x.party)}</span><span class="text-[11px] text-slate-400">${x.chamber === 'senate' ? 'Senate' : 'House'}</span></div>`).join('')
+    body = head('Congress', 'last 6 months') + m.slice(0, 6).map(x => `<div class="hc-row"><span class="font-semibold text-slate-100">${escapeHtml(x.name)} ${party(x.party)}</span><span class="text-[11px] fx-muted">${x.chamber === 'senate' ? 'Senate' : 'House'}</span></div>`).join('')
       + (m.length > 6 ? `<div class="text-slate-400 pt-1">+${m.length - 6} more</div>` : '')
-      + (pro ? `<div class="pt-1.5 mt-1 border-t border-slate-700/70 text-slate-300 flex gap-3">${c.buys ? `<span><span style="color:${up}">▲</span> <b class="font-mono" style="color:${up}">${c.buys}</b> buy${c.buys === 1 ? '' : 's'}</span>` : ''}${c.sells ? `<span><span style="color:${down}">▼</span> <b class="font-mono" style="color:${down}">${c.sells}</b> sale${c.sells === 1 ? '' : 's'}</span>` : ''}</div>` : '');
+      + (pro ? `<div class="pt-1.5 mt-1 border-t border-slate-700/70 text-slate-300 flex gap-3">${c.buys ? `<span>${tri(true, up)} <b class="font-mono" style="color:${up}">${c.buys}</b> buy${c.buys === 1 ? '' : 's'}</span>` : ''}${c.sells ? `<span>${tri(false, down)} <b class="font-mono" style="color:${down}">${c.sells}</b> sale${c.sells === 1 ? '' : 's'}</span>` : ''}</div>` : '');
   } else {
     const i = b.insiders || {}, n = (i.buyers || 0) + (i.sellers || 0);
     body = head('Company insiders', 'last 90 days')
       + `<div class="text-slate-300">${n} executive${n === 1 ? '' : 's'} or director${n === 1 ? '' : 's'} traded ${escapeHtml(sym)} on the open market.</div>`
-      + (pro ? `<div class="pt-1.5 mt-1 border-t border-slate-700/70 text-slate-300 flex gap-3">${i.buyers ? `<span><span style="color:${up}">▲</span> <b class="font-mono" style="color:${up}">${i.buyers}</b> buying</span>` : ''}${i.sellers ? `<span><span style="color:${down}">▼</span> <b class="font-mono" style="color:${down}">${i.sellers}</b> selling</span>` : ''}</div>` : '');
+      + (pro ? `<div class="pt-1.5 mt-1 border-t border-slate-700/70 text-slate-300 flex gap-3">${i.buyers ? `<span>${tri(true, up)} <b class="font-mono" style="color:${up}">${i.buyers}</b> buying</span>` : ''}${i.sellers ? `<span>${tri(false, down)} <b class="font-mono" style="color:${down}">${i.sellers}</b> selling</span>` : ''}</div>` : '');
   }
   return body + lock + foot;
 }
@@ -554,7 +547,7 @@ function renderBackersSummary(p) {
   if (con.length && !isPro()) lines.push(`Members of Congress traded <strong>${con.length} of your stocks</strong> in the last 6 months. <button type="button" onclick="window.switchTab('membership')" class="font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Pro</button> shows whether they bought or sold, and alerts you when it happens.`);
   else if (con.length) lines.push(`Members of Congress reported <strong>${buys} buy${buys === 1 ? '' : 's'} and ${sells} sale${sells === 1 ? '' : 's'}</strong> of ${con.length} of your stocks in the last 6 months.`);
   el.innerHTML = `<div class="flex items-center justify-between gap-2 mb-1.5"><h3 class="text-xs font-semibold fx-muted">Who else owns your stocks</h3>
-    <button type="button" onclick="window.switchTab('ci-watch')" class="text-xs font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">See who &rarr;</button></div>
+    <button type="button" onclick="window.switchTab('ci-watch')" class="text-xs font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">See who</button></div>
     <p class="text-sm leading-relaxed text-slate-700 dark:text-slate-200">${lines.join(' ')}</p>`;
   el.classList.remove('hidden');
 }
@@ -573,7 +566,7 @@ function renderTopHoldings(pData) {
   renderOverviewSectors(pData);
   document.getElementById('th-open-count').textContent = `${viewData.selectedOpen.length} holding${viewData.selectedOpen.length === 1 ? '' : 's'}`;
   document.getElementById('th-open-value').textContent = fmtUSD(viewData.totalSelectedMV);
-  document.getElementById('th-table-quarter').textContent = asOf ? `. Shares you held on ${asOf}, at today's prices.` : '';
+  document.getElementById('th-table-quarter').textContent = asOf ? `. Shares you held on ${fullDate(asOf)}, at today's prices.` : '';
   document.getElementById('th-synced').textContent = lastPriceSyncAt ? `Prices last synced ${lastPriceSyncAt.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` : 'Prices not synced yet this session';
   document.getElementById('th-head').innerHTML = HOLDING_COLUMNS.map(([k, l]) => `<th scope="col" aria-sort="${state.sortKey === k ? (state.sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}" class="py-2 px-4"><button type="button" data-sort="${k}" class="font-semibold whitespace-nowrap hover:text-slate-900 dark:hover:text-white">${l}${state.sortKey === k ? (state.sortDir === 'asc' ? ' ↑' : ' ↓') : ''}</button></th>`).join('') + '<th scope="col" class="py-2 px-4 font-semibold">Account</th>';
 
@@ -616,10 +609,23 @@ const FOCUS_GROUP = { growth: 'Markets', income: 'Income & tax', retirement: 'Pl
 function renderNavGroups() {
   const first = FOCUS_GROUP[state.settings.focus];
   const order = ['Portfolio', ...(first ? [first] : []), ...Object.keys(NAV_GROUPS).filter(g => g !== 'Portfolio' && g !== first)];
-  document.getElementById('nav-groups').innerHTML = order.map(g => `<button type="button" class="nav-group-btn px-3 py-1.5 rounded-lg font-semibold fx-muted whitespace-nowrap" data-group="${escapeHtml(g)}">${escapeHtml(g)}</button>`).join('');
+  document.getElementById('nav-groups').innerHTML = order.map(g => `<button type="button" class="nav-group-btn" data-group="${escapeHtml(g)}">${escapeHtml(g)}</button>`).join('');
+  drawNavPick(order);
   if (state.activeTab) syncNavigation(state.activeTab);
 }
-const setupFlow = { running: false };
+// The same sections as a menu, for phones and tablets, with the pages each one holds.
+const NAV_ICONS = { Portfolio: '<path d="M4 5h7v7H4zM13 5h7v4h-7zM13 12h7v7h-7zM4 15h7v4H4z"/>', 'Income & tax': '<circle cx="12" cy="12" r="8.5"/><path d="M14.7 9.2c-.5-.8-1.5-1.2-2.7-1.2-1.5 0-2.7.7-2.7 1.9 0 2.7 5.5 1.3 5.5 4.1 0 1.2-1.2 2-2.8 2-1.3 0-2.4-.5-2.9-1.4M12 6.5V8m0 8v1.5"/>',
+  'Planning & risk': '<path d="M12 3l7.5 3v5.5c0 4.6-3.1 7.9-7.5 9.5-4.4-1.6-7.5-4.9-7.5-9.5V6z"/><path d="M9 12l2.2 2.2L15.2 10"/>', 'Alerts & watch': '<path d="M15 17H5.5c1-1 1.5-2 1.5-4v-2a5 5 0 0110 0v2c0 2 .5 3 1.5 4zM10 20a2.2 2.2 0 004 0"/>', Markets: '<path d="M3.5 17l6-6 4 4 7-8M15.5 7h5v5"/>',
+  more: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>', numbers: '<path d="M5 4h14v16H5zM8.5 8h7M9 12.5h.01M12 12.5h.01M15 12.5h.01M9 16h.01M12 16h.01M15 16h.01"/>' };
+function drawNavPick(order) {
+  const icon = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true">${NAV_ICONS[k]}</svg>`, on = state.settings.advanced;
+  const pages = (g) => NAV_GROUPS[g].filter(t => !LINK_ONLY_TABS.has(t) && (on || !ADVANCED_TABS.has(t))).map(t => document.querySelector(`.tab-btn[data-tab="${t}"]`)?.dataset.label).filter(Boolean).map((n, i) => i && !/^In the Arena/.test(n) ? n[0].toLowerCase() + n.slice(1) : n).join(', ');
+  document.getElementById('nav-pick-menu').innerHTML = order.map(g => `<button type="button" role="menuitemradio" data-group="${escapeHtml(g)}">${icon(g)}<span><b>${escapeHtml(g)}</b><i>${escapeHtml(pages(g))}</i></span></button>`).join('')
+    + `<hr class="sm:hidden"><button type="button" role="menuitem" data-nav-act="more" class="sm:!hidden">${icon('more')}<span><b>${on ? 'Fewer tools' : 'More tools'}</b><i>${on ? 'Back to the everyday pages' : 'Past trades, screener, risk and other extras'}</i></span></button><button type="button" role="menuitem" data-nav-act="numbers" class="sm:!hidden">${icon('numbers')}<span><b>How numbers are worked out</b><i>Dividends, live prices, which shares sell first</i></span></button>`;
+}
+const setupFlow = { running: false, started: false }, HOME_TITLE = document.title; // the title in index.html, for the first page
+// Signed in, or about to be: the session is read a moment after the page opens.
+const maybeSignedIn = () => { try { return Boolean(accountPlan.user) || Object.keys(localStorage).some(k => /^sb-.+-auth-token$/.test(k)); } catch { return Boolean(accountPlan.user); } };
 function drawSetupFlow() {
   if (setupFlow.running) return;
   setupFlow.running = true;
@@ -665,9 +671,15 @@ function syncEmptyState() {
   document.getElementById('empty-state').classList.toggle('hidden', !empty);
   // Trial: a brand-new portfolio starts with three questions instead of the one-page card.
   const guided = empty && noTrades && !window.isExamplePortfolio() && state.settings.setupSteps !== false && !state.settings.setupDone;
+  // Someone new gets the first page instead, without the portfolio bar and menus, until they press Start.
+  const welcome = guided && !setupFlow.started && !maybeSignedIn();
+  document.documentElement.classList.remove('first-visit');
+  document.getElementById('welcome').classList.toggle('hidden', !welcome);
+  if (welcome) ['command-header', 'workspace-nav'].forEach(id => document.getElementById(id).classList.add('hidden'));
+  if (welcome) document.title = HOME_TITLE; else if (document.title === HOME_TITLE) document.title = 'Overview · Folio';
   document.getElementById('getting-started').classList.toggle('hidden', !noTrades || guided);
-  document.getElementById('gs-flow').classList.toggle('hidden', !guided);
-  if (guided) drawSetupFlow(); else setupFlow.running = false;
+  document.getElementById('gs-flow').classList.toggle('hidden', !guided || welcome);
+  if (guided && !welcome) drawSetupFlow(); else setupFlow.running = false;
   document.getElementById('empty-account').classList.toggle('hidden', noTrades);
   // The numbers strip belongs to Overview; other tabs have their own headline numbers.
   document.getElementById('kpi-strip').classList.toggle('hidden', noTrades || state.activeTab !== 'top-holdings');
@@ -686,6 +698,21 @@ const isNewThisQuarter = (h) => h.shares > 1e-9 && (h.qHistory[3] || 0) <= 1e-9;
 const returnTile = (r) => !Number.isFinite(r) ? 'tile' : `tile tile-${r >= 0 ? 'up' : 'dn'}${Math.abs(r) >= 0.25 ? 3 : Math.abs(r) >= 0.08 ? 2 : 1}`;
 // A few holdings don't need a tall map.
 const mapHeight = (el, n) => { el.style.minHeight = n <= 2 ? '180px' : n <= 4 ? '240px' : ''; };
+
+// Ticker and a small line under it, centered in each tile. The small line drops its last part when it would touch the edges.
+const tileText = (leaf, nameOf, partsOf) => leaf.each(function (d) {
+  const w = d.x1 - d.x0, h = d.y1 - d.y0;
+  if (w < 30 || h < 20) return;
+  const big = Math.max(10, Math.min(24, w / 4.2, h / 3)), small = Math.max(9, Math.min(13, big * 0.58));
+  const two = h >= big + small + 10 && w >= 54, cy = h / 2 - (two ? small * 0.7 : 0);
+  const text = (y, size, weight) => d3.select(this).append('text').attr('x', w / 2).attr('y', y).attr('dy', '0.35em')
+    .attr('text-anchor', 'middle').attr('font-size', `${size}px`).attr('font-weight', weight).attr('pointer-events', 'none');
+  text(cy, big, 700).text(nameOf(d.data));
+  if (!two) return;
+  const line = text(cy + big * 0.62 + small * 0.9, small, 400), node = line.node();
+  partsOf(d.data).filter(Boolean).forEach((p, i) => line.append('tspan').attr('font-weight', i ? 600 : 400).attr('dx', i ? '.35em' : 0).text(p));
+  while (node.childNodes.length > 1 && node.getComputedTextLength() > w - 16) node.lastChild.remove();
+});
 
 function renderOverviewTreemap(pData) {
   const container = document.getElementById('ov-treemap');
@@ -731,29 +758,7 @@ function renderOverviewTreemap(pData) {
     .attr('height', d => Math.max(0, d.y1 - d.y0))
     .attr('rx', 6);
 
-  leaf.each(function (d) {
-    const w = d.x1 - d.x0, h = d.y1 - d.y0;
-    if (w < 30 || h < 20) return;
-    const g = d3.select(this);
-    const big = Math.max(10, Math.min(24, w / 4.2, h / 3));
-    const small = Math.max(9, Math.min(13, big * 0.58));
-    const twoLines = h >= big + small + 10 && w >= 54;
-    const cy = h / 2 - (twoLines ? small * 0.7 : 0);
-    g.append('text')
-      .attr('x', w / 2).attr('y', cy).attr('dy', '0.35em')
-      .attr('text-anchor', 'middle').attr('font-weight', 700)
-      .attr('font-size', `${big}px`).attr('pointer-events', 'none')
-      .text(d.data.ticker);
-    if (!twoLines) return;
-    const r = d.data.priceReturn;
-    const line = g.append('text')
-      .attr('x', w / 2).attr('y', cy + big * 0.62 + small * 0.9).attr('dy', '0.35em')
-      .attr('text-anchor', 'middle').attr('font-size', `${small}px`).attr('pointer-events', 'none');
-    line.append('tspan').text(`${d.data.weight.toFixed(1)}%  `);
-    if (isNewThisQuarter(d.data)) line.append('tspan').attr('font-weight', 600).text('New');
-    else if (w >= 84) line.append('tspan').attr('font-weight', 600)
-      .text(`${r >= 0 ? '▲' : '▼'} ${Math.abs(r * 100).toFixed(1)}%`);
-  });
+  tileText(leaf, h => h.ticker, h => [`${h.weight.toFixed(1)}%`, isNewThisQuarter(h) ? 'New' : `${h.priceReturn >= 0 ? '+' : '−'}${Math.abs(h.priceReturn * 100).toFixed(1)}%`]);
 }
 
 // New / added / trimmed / sold since the end of last quarter.
@@ -794,7 +799,7 @@ function drawStackedAllocation(container, { labels, snapshots, keys, colorFor, s
   const width = container.clientWidth || 720;
   const height = container.clientHeight || 320;
   const compact = width < 480;
-  const margin = { top: 10, right: 8, bottom: 26, left: compact ? 34 : 42 };
+  const margin = { top: 10, right: 8, bottom: 26, left: compact ? 38 : 42 };
   const innerW = width - margin.left - margin.right;
   const innerH = height - margin.top - margin.bottom;
   const dark = isDarkTheme();

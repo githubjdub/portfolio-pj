@@ -8,11 +8,11 @@ window.folioAsk = function folioAsk({ title, body = '', confirm = 'Continue', ca
     const wrap = document.createElement('div');
     wrap.className = 'fixed inset-0 z-[300] flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-sm';
     wrap.innerHTML = `<div role="alertdialog" aria-modal="true" aria-labelledby="fa-title" class="w-full max-w-md rounded-2xl bg-white dark:bg-folio-darkCard border border-slate-200 dark:border-slate-700 shadow-2xl p-5 text-xs text-slate-700 dark:text-slate-200">
-      <h2 id="fa-title" class="text-base font-bold text-slate-900 dark:text-white">${title}</h2>
+      <h2 id="fa-title" class="sec-title">${title}</h2>
       <div class="mt-2 leading-relaxed">${body}</div>
       <div class="mt-5 flex flex-wrap justify-end gap-2">
-        <button type="button" data-fa="no" class="px-3 py-2 rounded-xl font-semibold border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600">${cancel}</button>
-        <button type="button" data-fa="yes" class="px-3 py-2 rounded-xl font-semibold text-white ${tone === 'warn' ? 'bg-amber-600 hover:bg-amber-500' : 'bg-emerald-600 hover:bg-emerald-500'}">${confirm}</button>
+        <button type="button" data-fa="no" class="btn">${cancel}</button>
+        <button type="button" data-fa="yes" class="btn btn-main${tone === 'danger' ? ' btn-danger' : ''}">${confirm}</button>
       </div></div>`;
     const done = (v) => { wrap.remove(); document.removeEventListener('keydown', onKey, true); try { prev?.focus?.({ preventScroll: true }); } catch (_) {} resolve(v); };
     const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(false); } };
@@ -23,20 +23,32 @@ window.folioAsk = function folioAsk({ title, body = '', confirm = 'Continue', ca
   });
 };
 
+// Marks which buttons of a group are on. The look comes from [aria-pressed] in styles.css.
+const setPressed = (sel, on) => document.querySelectorAll(sel).forEach(b => b.setAttribute('aria-pressed', String(Boolean(on(b)))));
+
+// Small drawn signs: up and down triangles, and the watch star.
+const tri = (up, color = '') => `<i class="tri${up ? '' : ' is-down'}"${color ? ` style="color:${color}"` : ''} aria-hidden="true"></i>`;
+const starIcon = (on) => `<svg class="star${on ? ' is-on' : ''}" viewBox="0 0 16 16" aria-hidden="true"><path d="m8 1.8 1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z"/></svg>`;
+
+// Sliders fill up to where they are (--at in styles.css).
+const paintSlider = (el) => el.style.setProperty('--at', `${(Number(el.value) - Number(el.min)) / ((Number(el.max) - Number(el.min)) || 1) * 100}%`);
+document.addEventListener('input', (e) => { if (e.target.type === 'range') paintSlider(e.target); });
+
 window.showToast = function showToast(message, type = 'info', action = null) {
   const container = document.getElementById('toast-container');
-  if (!container) return;
+  if (!container || [...container.children].some(t => t.dataset.text === message)) return; // already on screen
   const el = document.createElement('div');
+  el.dataset.text = message;
   const tone = type === 'error'
     ? 'bg-rose-950/95 border-rose-500/40 text-rose-100'
     : 'bg-folio-nav/95 border-slate-700 text-slate-100';
-  el.className = `pointer-events-auto px-4 py-2.5 rounded-xl border text-xs font-medium shadow-2xl backdrop-blur-md transition-all duration-200 opacity-0 translate-y-2 ${tone}`;
+  el.className = `pointer-events-auto flex flex-wrap items-baseline gap-x-3 gap-y-1 px-4 py-2.5 rounded-xl border text-xs font-medium shadow-2xl backdrop-blur-md transition-all duration-200 opacity-0 translate-y-2 ${tone}`;
   el.textContent = message;
   el.setAttribute('role', type === 'error' ? 'alert' : 'status');
   if (action) {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'ml-3 font-bold text-white underline';
+    btn.className = 'font-bold text-white underline';
     btn.textContent = action.label;
     btn.addEventListener('click', () => { el.remove(); action.run(); });
     el.appendChild(btn);
@@ -152,8 +164,12 @@ const TODAY_STR = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York
 
 const fmtCount = (n) => Number(n || 0).toLocaleString('en-US');
 
-// One sentence and one button in place of rows of blank numbers. `area` is hidden while the
-// note shows; pass null to bring it back.
+// Foo in the pictures on the first page and on pages with nothing to show yet (avatar/src/poses.js), each on its own soft color.
+const FOO_PICS = { hello: 'mint', garden: 'mint', quiet: 'sky', friends: 'rose', look: 'sand', read: 'sand', trophy: 'gold', crystal: 'lilac' };
+const fooPic = (name) => `<span class="foo-pic is-${FOO_PICS[name]}" aria-hidden="true"><img src="avatar/poses/${name}.webp?v=12" alt="" decoding="async"></span>`;
+// Nothing here yet: Foo, a few words on why, and the one thing to do next. act = attributes for the button.
+const blankHtml = ({ pic, title, text, label, act = '' }) => `${pic ? fooPic(pic) : ''}${title ? `<h3>${escapeHtml(title)}</h3>` : ''}<p>${escapeHtml(text)}</p>${label ? `<button type="button" class="btn btn-main" ${act}>${escapeHtml(label)}</button>` : ''}`;
+// Shows such a note in place of the given parts of a page; null puts the page back.
 function blankNote(area, note) {
   const els = [].concat(area).map(a => typeof a === 'string' ? document.getElementById(a) : a).filter(Boolean);
   if (!els.length) return;
@@ -162,7 +178,7 @@ function blankNote(area, note) {
   els.forEach(el => el.classList.toggle('is-blank', !!note));
   if (!note) { box?.remove(); return; }
   if (!box) { box = document.createElement('div'); box.className = ['blank-note', ...[...els[0].classList].filter(c => c.includes('col-span'))].join(' '); els[0].before(box); }
-  box.innerHTML = `<p>${escapeHtml(note.text)}</p>${note.label ? `<button type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900 transition-colors">${escapeHtml(note.label)}</button>` : ''}`;
+  box.innerHTML = blankHtml(note);
   if (note.label) box.querySelector('button').addEventListener('click', note.go);
 }
 

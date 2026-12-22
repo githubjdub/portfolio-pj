@@ -105,7 +105,7 @@ function renderProfileCred() {
   if (!signedIn || myCred.missing) return;
   refreshCred(); // at most once a minute
   const d = myCred.uid === accountPlan.user.id ? myCred.data : null;
-  if (!d) { el.innerHTML = `<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Cred</h2><p class="fx-muted mt-2">${myCred.status === 'error' ? 'Couldn’t load your Cred. It’ll try again shortly.' : 'Loading your Cred…'}</p>`; return; }
+  if (!d) { el.innerHTML = `<h2 class="sec-title">Cred</h2><p class="fx-muted mt-2">${myCred.status === 'error' ? 'Couldn’t load your Cred. It’ll try again shortly.' : 'Loading your Cred…'}</p>`; return; }
   const tiers = Array.isArray(d.tiers) ? d.tiers : [];
   const order = ['contributor', 'trusted', 'top_voice'];
   const nextT = tiers.find(t => order.indexOf(t.tier) > order.indexOf(d.tier || ''));
@@ -131,7 +131,7 @@ function renderProfileCred() {
       <span class="block mt-1 text-slate-700 dark:text-slate-200">${escapeHtml(T.perk)}</span></span></li>`;
   };
   el.innerHTML = `<div class="flex flex-wrap items-start justify-between gap-3">
-      <div class="max-w-xl"><div class="flex flex-wrap items-center gap-2"><h2 class="text-sm font-semibold text-slate-900 dark:text-white inline-flex items-center gap-1.5">${credIcon('w-4 h-4 text-amber-500')}Cred</h2><button type="button" data-page="cred-guide" class="text-[11px] font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">How Cred works →</button></div>
+      <div class="max-w-xl"><div class="flex flex-wrap items-center gap-2"><h2 class="sec-title inline-flex items-center gap-1.5">${credIcon('w-4 h-4 text-amber-500')}Cred</h2><button type="button" data-page="cred-guide" class="text-[11px] font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">How Cred works</button></div>
         <p class="fx-muted mt-0.5">Your reputation on Folio, shown on your profile next to your badges. You earn it when members upvote your posts and reports, follow you, and when you keep clean books. It can't be bought, sold or cashed out.</p></div>
       <div class="flex gap-6 text-right">
         <div><div class="text-2xl font-bold font-mono text-slate-900 dark:text-white">${fmtCount(Number(d.cred) || 0)}</div><div class="text-[11px] fx-muted">lifetime</div></div>

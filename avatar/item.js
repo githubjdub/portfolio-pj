@@ -3,8 +3,8 @@ const q = new URL(import.meta.url).search;
 const [{ ITEMS, LIST, SLOTS, BADGE_NAMES, SEASONS, SHEET, DEFAULT_AVATAR, canWear, owns, isReady, seasonOpen, seasonDay, seenFromBehind, normalize }, { STORIES }, { createStage, celebrate, FRONT }] = await Promise.all([import(`./src/catalog.js${q}`), import(`./src/stories.js${q}`), import(`./studio.js${q}`)]);
 
 const n = (x) => Number(x).toLocaleString('en-US');
-const PRIMARY = 'px-4 py-2 rounded-lg font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900 disabled:opacity-50';
-const PLAIN = 'px-4 py-2 rounded-lg font-semibold border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 hover:border-slate-900 dark:hover:border-white';
+const PRIMARY = 'btn btn-main btn-md';
+const PLAIN = 'btn btn-md';
 const NEAR = { eyewear: 1.45, neck: 1.45 }; // small things are shown closer
 
 export function mountItemPage(el, ctx) {
@@ -70,7 +70,7 @@ export function mountItemPage(el, ctx) {
     stage?.destroy();
     el.innerHTML = `<nav class="text-xs fx-muted" aria-label="You are here"><a href="#/avatar" class="hover:text-slate-900 dark:hover:text-white">Wardrobe</a><span aria-hidden="true" class="mx-1.5">/</span><button type="button" data-act="part" class="hover:text-slate-900 dark:hover:text-white">${e(slotName(i.slot))}</button></nav>
       <div class="grid lg:grid-cols-2 gap-6 lg:gap-10 items-start">
-        <div data-stage class="h-[42vh] min-h-[300px] lg:h-[min(66vh,600px)] rounded-2xl bg-slate-100 dark:bg-slate-900"></div>
+        <div data-stage class="h-[42vh] min-h-[300px] lg:h-[min(66vh,600px)] rounded-2xl"></div>
         <div class="min-w-0">
           <div class="flex items-center gap-4"><span data-pic class="av-pic !w-20 shrink-0 bg-slate-100 dark:bg-slate-800/60" style="${sprite(i)}" role="img" aria-label="${e(i.name)}"></span>
             <div class="min-w-0"><h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">${e(i.name)}</h1><p class="flex items-center gap-2 text-sm fx-muted mt-0.5">${e(slotName(i.slot))}${i.unlock.type === 'season' ? `<span class="av-season">${e(SEASONS[i.unlock.season].name)}</span>` : ''}</p></div></div>
@@ -79,7 +79,7 @@ export function mountItemPage(el, ctx) {
           <section class="mt-6 pt-5 border-t border-slate-200 dark:border-slate-800"><div class="flex items-baseline justify-between gap-3 mb-3"><h2 class="text-xs font-semibold fx-muted">How to get it</h2><span data-state role="status" class="text-xs font-semibold text-emerald-700 dark:text-emerald-400"></span></div><div data-how></div></section>
         </div>
       </div>
-      <section class="pt-6"><h2 class="text-sm font-semibold text-slate-900 dark:text-white mb-3">More ${e(slotName(i.slot).toLowerCase())}</h2><div data-more class="grid grid-cols-3 sm:grid-cols-6 gap-2"></div></section>`;
+      <section class="pt-6"><h2 class="sec-title mb-3">More ${e(slotName(i.slot).toLowerCase())}</h2><div data-more class="grid grid-cols-3 sm:grid-cols-6 gap-2"></div></section>`;
     stage = createStage(el.querySelector('[data-stage]'), ctx, { near: NEAR[i.slot], label: `Foo with ${i.name}`, onMode: (T) => { if (!T.works) el.querySelector('.av-view')?.remove(); } });
   }
   async function load(force) {

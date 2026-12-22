@@ -4,7 +4,7 @@ document.addEventListener('DOMContentLoaded', () => {
   syncHeaderWithState();
   renderMarketStatusPill();
   setInterval(renderMarketStatusPill, 30_000);
-  document.querySelectorAll('[data-today]').forEach(el => { el.textContent = TODAY_STR; });
+  document.querySelectorAll('[data-today]').forEach(el => { el.textContent = fullDate(TODAY_STR); });
   document.getElementById('txq-date').value = TODAY_STR;
   document.getElementById('theme-label').textContent = document.documentElement.classList.contains('dark') ? 'Light mode' : 'Dark mode';
   bindEvents();

@@ -3,14 +3,14 @@
 // fetched in one batch; only when someone has a custom one is the 3D engine loaded, once, to draw it. The drawing is
 // kept in memory and in IndexedDB, so each look is drawn once per device. Source: avatar/src.
 window.folioAvatars = (() => {
-  const V = '11', BASE = 'avatar/', STANDARD = `${BASE}foo.webp?v=${V}`, FRESH = 10 * 60e3;
+  const V = '12', BASE = 'avatar/', STANDARD = `${BASE}foo.webp?v=${V}`, FRESH = 10 * 60e3;
   const looks = new Map(), pics = new Map(), jobs = new Map(); // username → { look, at }, look key → { url, tint }, look key → promise
   const want = new Set(); let timer = 0, chain = Promise.resolve(), engine = null, off = false, studio = null, itemPage = null, uid = null;
   const keyOf = (look) => `${V}|${Object.keys(look).sort().map(k => `${k}:${look[k]}`).join('|')}`;
   const load = () => engine ||= import(new URL(`${BASE}avatar3d.js?v=${V}`, document.baseURI).href).catch(e => { engine = null; throw e; });
   const html = (name, cls = 'w-9 h-9') => {
     const n = String(name || '').toLowerCase(), look = looks.get(n)?.look, pic = look && pics.get(keyOf(look));
-    return `<img data-av="${escapeHtml(n)}" src="${pic ? pic.url : STANDARD}" alt="" loading="lazy" decoding="async" class="${cls} rounded-full object-cover shrink-0 bg-slate-200 dark:bg-slate-700" />`;
+    return `<img data-av="${escapeHtml(n)}" src="${pic ? pic.url : STANDARD}" alt="" loading="lazy" decoding="async" class="${cls} rounded-full object-cover shrink-0" />`;
   };
 
   // The whole figure in its own scene, for the banner on a member's page.
@@ -37,12 +37,12 @@ window.folioAvatars = (() => {
     }
     return { url: URL.createObjectURL(blob), tint: await tintOf(blob) };
   }
-  // The scene colour behind the head, for the banner on a member's page.
+  // The scene colour behind the head, for the banner on a member's page. The standard backdrop is see-through and has none.
   async function tintOf(blob) {
     try {
       const b = await createImageBitmap(blob), c = document.createElement('canvas'); c.width = c.height = 1;
       const g = c.getContext('2d'); g.drawImage(b, b.width * .02, b.height * .04, b.width * .1, b.height * .3, 0, 0, 1, 1);
-      return `rgb(${[...g.getImageData(0, 0, 1, 1).data].slice(0, 3).join(' ')})`;
+      const [red, green, blue, solid] = g.getImageData(0, 0, 1, 1).data; return solid > 250 ? `rgb(${red} ${green} ${blue})` : '';
     } catch { return ''; }
   }
   const picture = (look, view = 'bust') => {
@@ -54,7 +54,7 @@ window.folioAvatars = (() => {
     const look = looks.get(name)?.look, sel = CSS.escape(name);
     let pic = null; if (look) { try { pic = await picture(look); } catch (err) { console.warn('Avatar not drawn:', err?.message || err); pics.set(keyOf(look), { url: STANDARD, tint: '' }); } } // no 3D here: keep the standard Foo
     document.querySelectorAll(`img[data-av="${sel}"]`).forEach(i => { const src = pic ? pic.url : STANDARD; if (i.getAttribute('src') !== src) i.src = src; });
-    document.querySelectorAll(`[data-av-tint="${sel}"]`).forEach(b => pic?.tint ? b.style.setProperty('--av-tint', pic.tint) : b.style.removeProperty('--av-tint'));
+    document.querySelectorAll(`[data-av-tint="${sel}"]`).forEach(b => { b.dataset.tinted = ''; pic?.tint ? b.style.setProperty('--av-tint', pic.tint) : b.style.removeProperty('--av-tint'); });
     const wide = document.querySelectorAll(`img[data-av-banner="${sel}"]`);
     if (wide.length) { let big = null; if (look) { try { big = await picture(look, 'banner'); } catch { /* keep the standard Foo */ } } wide.forEach(i => { const src = big ? big.url : BANNER; if (i.getAttribute('src') !== src) i.src = src; }); }
     if (name === '@me') { const h = document.getElementById('auth-user-avatar'), src = pic ? pic.url : STANDARD; if (h.getAttribute('src') !== src) h.src = src; }
@@ -82,7 +82,7 @@ window.folioAvatars = (() => {
     let more = false;
     document.querySelectorAll('img[data-av], [data-av-tint], [data-av-banner]').forEach(i => {
       const n = i.dataset.av ?? i.dataset.avTint ?? i.dataset.avBanner; if (!n) return;
-      if (known(n)) { const l = looks.get(n).look; if (l && (i.dataset.avTint ? !i.style.getPropertyValue('--av-tint') : i.getAttribute('src') === (i.dataset.avBanner ? BANNER : STANDARD))) paint(n); }
+      if (known(n)) { const l = looks.get(n).look; if (l && (i.dataset.avTint ? i.dataset.tinted == null : i.getAttribute('src') === (i.dataset.avBanner ? BANNER : STANDARD))) paint(n); }
       else if (!off && !want.has(n)) { want.add(n); more = true; }
     });
     if (more) queue();
@@ -168,7 +168,7 @@ window.folioAvatars = (() => {
 })();
 window.openItem = (slot, id, { push = true } = {}) => { itemView = { slot, id }; window.switchTab('item', { push }); };
 const avatarImg = (name, cls) => window.folioAvatars.html(name, cls);
-const fieldCls = 'w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white disabled:opacity-60';
+const fieldCls = 'fx-input disabled:opacity-60';
 
 // ---- Profile badges ----
 // Artwork is drawn here as SVG: each group has its own silhouette (circle, hexagon, shield, seal),

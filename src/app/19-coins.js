@@ -142,7 +142,7 @@ function renderProfileCoins() {
   if (!signedIn || myCoins.missing) return;
   refreshCoins(); // at most once a minute
   const d = myCoins.uid === accountPlan.user.id ? myCoins.data : null;
-  const title = `<h2 class="text-sm font-semibold text-slate-900 dark:text-white inline-flex items-center gap-1.5"><span style="color:${COIN_COLOR}">${coinIcon('w-4 h-4')}</span>Coins</h2>`;
+  const title = `<h2 class="sec-title inline-flex items-center gap-1.5"><span style="color:${COIN_COLOR}">${coinIcon('w-4 h-4')}</span>Coins</h2>`;
   if (!d) { el.innerHTML = `${title}<p class="fx-muted mt-2">${myCoins.status === 'error' ? 'Couldn’t load your Coins. It’ll try again shortly.' : 'Loading your Coins…'}</p>`; return; }
   const s = d.settings || {}, c = d.checks || {}, bar = c.bar || {};
   const give = (Number(d.gift) || 0) + (Number(d.earned) || 0);
@@ -162,7 +162,7 @@ function renderProfileCoins() {
     check(c.amount, `At least ${fmtCount(s.min_cashout || 0)} Coins ready (${coinDollars(minPay.gross)})`, c.amount ? '' : `${fmtCount(Math.max(0, (s.min_cashout || 0) - earned))} to go`)
   ].join('');
   const busy = myCoins.busy;
-  const btn = (act, label, primary = false, disabled = false) => `<button type="button" data-coins-act="${act}" ${disabled || busy ? 'disabled' : ''} class="px-3 py-2 rounded-xl font-semibold disabled:opacity-50 ${primary ? 'bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900' : 'border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800'}">${busy === act ? 'Working…' : label}</button>`;
+  const btn = (act, label, primary = false, disabled = false) => `<button type="button" data-coins-act="${act}" ${disabled || busy ? 'disabled' : ''} class="btn ${primary ? 'btn-main' : ''}">${busy === act ? 'Working…' : label}</button>`;
   const stripeBtn = !conn ? btn('onboard', 'Set up payouts') : !conn.payouts_enabled ? btn('onboard', 'Finish Stripe setup') : btn('dashboard', 'Stripe dashboard');
   const recent = (Array.isArray(d.recent) ? d.recent : []).slice(0, 10);
   const line = (r) => {
@@ -236,7 +236,7 @@ function renderProfileBadges() {
   const signedIn = Boolean(accountPlan.user);
   el.classList.toggle('hidden', !signedIn || myBadges.missing);
   if (!signedIn || myBadges.missing) return;
-  if (myBadges.status !== 'ready') { el.innerHTML = '<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Badges</h2>' + skeletonHtml('lines', 3); return; }
+  if (myBadges.status !== 'ready') { el.innerHTML = '<h2 class="sec-title">Badges</h2>' + skeletonHtml('lines', 3); return; }
   const earned = (id) => badgeInfo(myBadges.earned[id]);
   // A badge nobody can earn anymore only shows for members who have it.
   const all = BADGES.filter(b => !b.limited || earned(b.id) || window.folioFounding.open());
@@ -254,7 +254,7 @@ function renderProfileBadges() {
       ${e ? `<span class="block mt-1 text-[11px] font-semibold text-slate-900 dark:text-white">Earned ${escapeHtml(badgeDate(e.at))}${top ? ' · Top level reached' : ''}</span>` : ''}${prog}</span></li>`;
   };
   el.innerHTML = `<div class="flex flex-wrap items-end justify-between gap-3">
-      <div><h2 class="text-sm font-semibold text-slate-900 dark:text-white">Badges</h2><p class="fx-muted mt-0.5">${accountPlan.isPublic ? 'Badges you earn show on your public profile.' : 'Badges show on your profile when it’s public.'} Each one levels up as you go, and what you earn is yours to keep. Holdings count once they’ve been in your portfolio for 30 days.</p></div>
+      <div><h2 class="sec-title">Badges</h2><p class="fx-muted mt-0.5">${accountPlan.isPublic ? 'Badges you earn show on your public profile.' : 'Badges show on your profile when it’s public.'} Each one levels up as you go, and what you earn is yours to keep. Holdings count once they’ve been in your portfolio for 30 days.</p></div>
       <div class="flex gap-5 text-right"><div><div class="text-lg font-bold text-slate-900 dark:text-white">${got}<span class="text-sm fx-muted font-semibold"> / ${all.length}</span></div><div class="text-[11px] fx-muted">badges</div></div><div><div class="text-lg font-bold text-slate-900 dark:text-white">${levels}</div><div class="text-[11px] fx-muted">levels</div></div></div>
     </div>
     <div class="mt-2 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><div class="h-full rounded-full bg-slate-700 dark:bg-slate-300" style="width:${(got / all.length * 100).toFixed(0)}%"></div></div>

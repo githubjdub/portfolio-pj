@@ -50,10 +50,8 @@ async function renderStockModal() {
   chgEl.className = `text-[11px] font-mono ${dayChg >= 0 ? 'text-emerald-500' : 'text-rose-500'}`;
 
   const watchBtn = document.getElementById('btn-stock-watch');
-  watchBtn.innerHTML = inWatchlist ? '&#9733; Watching' : '&#9734; Watch';
-  watchBtn.className = inWatchlist
-    ? 'px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-500/15 border border-amber-500/40 text-amber-600 dark:text-amber-300 transition-colors'
-    : 'px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-amber-500/50 transition-colors';
+  watchBtn.innerHTML = `${starIcon(inWatchlist)}${inWatchlist ? 'Watching' : 'Watch'}`;
+  watchBtn.setAttribute('aria-pressed', String(Boolean(inWatchlist)));
 
   const hi52 = meta.fiftyTwoWeekHigh || meta.week52High || (meta.price * 1.18);
   const lo52 = meta.fiftyTwoWeekLow || meta.week52Low || (meta.price * 0.72);
@@ -71,7 +69,7 @@ async function renderStockModal() {
   ];
   document.getElementById('stock-modal-stats').innerHTML = statCards.map(c => `
     <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200/80 dark:border-slate-800">
-      <div class="text-[11px] text-slate-400">${c.k}</div>
+      <div class="text-[11px] fx-muted">${c.k}</div>
       <div class="font-mono font-bold mt-0.5 ${c.cls}">${c.v}</div>
     </div>
   `).join('');
@@ -84,7 +82,7 @@ async function renderStockModal() {
   });
 
   const chartEl = document.getElementById('chart-stock-detail');
-  chartEl.innerHTML = `<div class="h-full flex items-center justify-center text-xs text-slate-400 font-mono">Loading ${escapeHtml(sym)} market history…</div>`;
+  chartEl.innerHTML = `<div class="h-full flex items-center justify-center text-xs fx-muted font-mono">Loading ${escapeHtml(sym)} market history…</div>`;
   const interval = chartInterval(state.stockModalTf, state.stockModalInterval);
   syncIntervalButtons(document.getElementById('stock-iv'), state.stockModalTf, interval, 'iv');
   const histMap = await MarketClient.fetchHistory([sym], state.stockModalTf, interval);
@@ -94,7 +92,7 @@ async function renderStockModal() {
   const bars = (ser && ser.bars) || [];
   chartEl.innerHTML = '';
   if (!bars.length) {
-    chartEl.innerHTML = `<div class="h-full flex items-center justify-center text-xs text-slate-400">No chart history available.</div>`;
+    chartEl.innerHTML = `<div class="h-full flex items-center justify-center text-xs fx-muted">No chart history available.</div>`;
   } else {
     const w = chartEl.clientWidth || 760, h = 260, m = { top: 14, right: 20, bottom: 26, left: 56 };
     const iw = w - m.left - m.right, ih = h - m.top - m.bottom;
@@ -216,7 +214,7 @@ async function renderStockModal() {
   posEl.innerHTML = `
     <div class="flex items-center justify-between">
       <h3 class="font-bold text-slate-900 dark:text-white">Your Folio Tax Lots (${state.settings.accountingMethod})</h3>
-      <span class="font-mono text-[11px] text-slate-400">${openLots.length} open lot(s) &middot; ${txHist.length} trade(s)</span>
+      <span class="font-mono text-[11px] fx-muted">${openLots.length} open lot(s) &middot; ${txHist.length} trade(s)</span>
     </div>
     ${openLots.length ? `
       <div class="overflow-x-auto border border-slate-200/80 dark:border-slate-800 rounded-xl">
@@ -227,7 +225,7 @@ async function renderStockModal() {
           <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
             ${openLots.map(l => `
               <tr>
-                <td class="py-1.5 px-2.5">${escapeHtml(l.date)}</td>
+                <td class="py-1.5 px-2.5">${escapeHtml(fullDate(l.date))}</td>
                 <td class="py-1.5 px-2.5">${escapeHtml(l.term)}</td>
                 <td class="py-1.5 px-2.5">${fmtNum(l.shares)}</td>
                 <td class="py-1.5 px-2.5">${fmtUSD(l.basis)}</td>
@@ -237,7 +235,7 @@ async function renderStockModal() {
           </tbody>
         </table>
       </div>
-    ` : `<div class="p-3 rounded-xl bg-slate-50 dark:bg-folio-darkSurface text-slate-500 dark:text-slate-400">No open shares in your active portfolio. Click <strong>+ Buy</strong> above to log a position in ${escapeHtml(sym)}.</div>`}
+    ` : `<div class="p-3 rounded-xl bg-slate-50 dark:bg-folio-darkSurface text-slate-500 dark:text-slate-400">No open shares in your active portfolio. Press <strong>Buy</strong> above to log a position in ${escapeHtml(sym)}.</div>`}
   `;
 
   // Who else owns or trades this stock (public filings).
@@ -252,7 +250,7 @@ async function renderStockModal() {
     if (!b) { intel.innerHTML = `${intelHead}<p class="text-[11px] fx-muted">${error ? 'Fund and Congress data isn\'t available right now.' : 'Nothing on file.'}</p>`; return; }
     const row = (l, r) => `<div class="p-2.5 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200/70 dark:border-slate-800 flex items-center justify-between gap-2">${l}${r}</div>`;
     const funds = (b.funds || []).slice(0, 6).map(f => row(`<div><div class="font-bold text-slate-900 dark:text-white">${escapeHtml(f.name)}</div><div class="text-slate-400">${escapeHtml(f.manager || '')}</div></div>`,
-      `<div class="text-right font-mono"><div class="font-bold text-slate-900 dark:text-white">${Number(f.w).toFixed(1)}% of fund</div><div class="text-[11px] text-slate-400">${!isPro() ? '' : f.new ? 'New last quarter' : f.chg > 0 ? `+${f.chg} pts` : f.chg < 0 ? `${f.chg} pts` : ''}</div></div>`)).join('');
+      `<div class="text-right font-mono"><div class="font-bold text-slate-900 dark:text-white">${Number(f.w).toFixed(1)}% of fund</div><div class="text-[11px] fx-muted">${!isPro() ? '' : f.new ? 'New last quarter' : f.chg > 0 ? `+${f.chg} pts` : f.chg < 0 ? `${f.chg} pts` : ''}</div></div>`)).join('');
     const c = b.congress, i = b.insiders;
     if (!isPro()) {
       const nm = (c?.members || []).length, ni = (i?.buyers || 0) + (i?.sellers || 0);
@@ -314,8 +312,8 @@ function buildCmdkItems(query) {
 
   // 3. Tabs
   const tabs = [
-    ['top-holdings', 'Tab: Top Holdings', 'FIFO cost basis, open positions & treemap'],
-    ['watchlist', 'Markets & Watchlist', 'Price alerts and side-by-side charts'],
+    ['top-holdings', 'Overview', 'What you own, what it’s worth and how it’s doing'],
+    ['watchlist', 'Markets & watchlist', 'Price alerts and side-by-side charts'],
     ['research', 'Research', 'Charts and numbers for one stock'],
     ['screener', 'Screener', 'Filter stocks by return, dividend and risk'],
     ['transactions', 'Transactions', 'Log buys and sells, import a file'],
@@ -388,7 +386,7 @@ function renderCmdk(remoteExtras = []) {
       <button type="button" data-cidx="${idx}" class="cmdk-row w-full px-4 py-2.5 flex items-center justify-between gap-3 text-left ${active ? 'bg-slate-100 dark:bg-slate-800/80' : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'} transition-colors">
         <div class="min-w-0">
           <div class="font-semibold text-slate-900 dark:text-white truncate">${escapeHtml(it.title)}</div>
-          <div class="text-[11px] text-slate-400 truncate">${escapeHtml(it.sub)}</div>
+          <div class="text-[11px] fx-muted truncate">${escapeHtml(it.sub)}</div>
         </div>
         <span class="px-2 py-0.5 rounded text-[11px] font-mono font-bold shrink-0 ${badgeCls}">${it.kind}</span>
       </button>
@@ -439,11 +437,11 @@ function renderProAlertsCard() {
       <p class="text-slate-600 dark:text-slate-300">Get an alert here and on your phone when a company insider or member of Congress trades a stock you watch, or a hedge fund you follow reports new holdings showing what it bought and sold.</p>
       <p class="fx-muted">${!signedIn ? 'Create a free account to build your watch list, then add Pro to get the alerts.'
         : W.length ? `You're watching ${parts.join(', ')}${names.length ? ` (${names.join(', ')}${W.length > names.length ? ', …' : ''})` : ''}. With Pro, their new trades show up here.`
-        : 'Your watch list is empty. Add stocks, members of Congress or hedge funds in Alerts & Watch.'}</p>
+        : 'Your watch list is empty. Add stocks, members of Congress or hedge funds in Alerts & watch.'}</p>
     </div>
     <div class="flex flex-wrap gap-2">
-      ${signedIn ? `<button type="button" onclick="window.switchTab('ci-watch')" class="fx-chip">Edit watch list</button><button type="button" onclick="window.switchTab('membership')" class="px-3 py-1.5 rounded-lg font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900">See Pro</button>`
-        : `<button type="button" onclick="window.openAuthModal('signup')" class="px-3 py-1.5 rounded-lg font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900">Create free account</button>`}
+      ${signedIn ? `<button type="button" onclick="window.switchTab('ci-watch')" class="fx-chip">Edit watch list</button><button type="button" onclick="window.switchTab('membership')" class="btn btn-main">See Pro</button>`
+        : `<button type="button" onclick="window.openAuthModal('signup')" class="btn btn-main">Create free account</button>`}
     </div></div>`;
 }
 
@@ -475,7 +473,7 @@ window.renderNotificationsModal = function renderNotificationsModal() {
   const toolbar = `<div class="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-2 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-folio-darkSurface/60">
     <div class="flex items-center gap-1.5 min-h-[32px]">
       <label class="inline-flex items-center justify-center w-7 h-7 rounded-lg hover:bg-slate-200/70 dark:hover:bg-slate-700/60 cursor-pointer" title="${nSel && nSel === shown.length ? 'Select none' : 'Select all'}">
-        <input type="checkbox" data-alert-all class="w-3.5 h-3.5 accent-slate-900 dark:accent-slate-300 cursor-pointer" ${shown.length ? '' : 'disabled'} ${nSel && nSel === shown.length ? 'checked' : ''} aria-label="Select all alerts shown"></label>
+        <input type="checkbox" data-alert-all ${shown.length ? '' : 'disabled'} ${nSel && nSel === shown.length ? 'checked' : ''} aria-label="Select all alerts shown"></label>
       ${nSel ? `<span class="px-1 font-semibold text-slate-700 dark:text-slate-200">${nSel} selected</span>
         ${selAlerts.some(a => !isRead(a)) ? toolBtn('read-sel', 'Mark read', 'read') : ''}
         ${selAlerts.some(isRead) ? toolBtn('unread-sel', 'Mark unread', 'unread') : ''}
@@ -484,13 +482,14 @@ window.renderNotificationsModal = function renderNotificationsModal() {
     </div>
     <div class="fx-seg text-[11px]" role="group" aria-label="Show">${tab('all', `All ${all.length}`)}${tab('unread', `Unread ${unreadN}`)}${tab('read', 'Read')}</div>
   </div>`;
-  const empty = !all.length ? 'All clear: no alerts right now.' : alertInbox.filter === 'unread' ? 'No unread alerts. You\'re all caught up.' : 'No read alerts.';
+  const empty = !all.length ? { pic: 'quiet', title: 'All quiet', text: 'We’ll tell you when something you own needs a look.', label: 'Set a price alert', act: 'onclick="window.switchTab(\'watchlist\')"' }
+    : alertInbox.filter === 'unread' ? { pic: 'quiet', title: 'All caught up', text: 'You’ve seen every alert.' } : { text: 'No alerts marked as read.' };
   const rows = shown.map(a => {
     const unread = !isRead(a), picked = sel.has(a.id);
     const dot = a.tone === 'emerald' ? 'bg-emerald-500' : a.tone === 'amber' ? 'bg-amber-500' : 'bg-slate-500';
     const w = a.at ? alertWhen(a.at, a.ongoing) : null;
     return `<div role="listitem" data-alert-row="${escapeHtml(a.id)}" class="group relative flex items-start gap-2.5 px-3 sm:px-4 py-3 border-b border-slate-100 dark:border-slate-800/80 last:border-b-0 transition-colors ${picked ? 'bg-slate-100 dark:bg-white/10' : unread ? 'bg-white dark:bg-folio-darkCard hover:bg-slate-50 dark:hover:bg-slate-800/40' : 'bg-slate-50/70 dark:bg-folio-darkSurface/50 hover:bg-slate-100/70 dark:hover:bg-slate-800/40'}">
-      <label class="shrink-0 inline-flex items-center justify-center w-7 h-7 -my-1 rounded-lg hover:bg-slate-200/70 dark:hover:bg-slate-700/60 cursor-pointer"><input type="checkbox" data-alert-check="${escapeHtml(a.id)}" class="w-3.5 h-3.5 accent-slate-900 dark:accent-slate-300 cursor-pointer" ${picked ? 'checked' : ''} aria-label="Select: ${escapeHtml(a.title)}"></label>
+      <label class="shrink-0 inline-flex items-center justify-center w-7 h-7 -my-1 rounded-lg hover:bg-slate-200/70 dark:hover:bg-slate-700/60 cursor-pointer"><input type="checkbox" data-alert-check="${escapeHtml(a.id)}" ${picked ? 'checked' : ''} aria-label="Select: ${escapeHtml(a.title)}"></label>
       <span class="w-2 h-2 rounded-full mt-1.5 shrink-0 ${unread ? dot : 'bg-transparent'}" ${unread ? 'aria-label="Unread"' : ''}></span>
       <button type="button" data-alert-open="${escapeHtml(a.id)}" data-tab="${escapeHtml(a.actionTab || '')}" class="flex-1 min-w-0 text-left">
         <div class="${unread ? 'font-bold text-slate-900 dark:text-white' : 'font-medium text-slate-600 dark:text-slate-300'}">${escapeHtml(a.title)}</div>
@@ -506,7 +505,7 @@ window.renderNotificationsModal = function renderNotificationsModal() {
       </div>
     </div>`;
   }).join('');
-  list.innerHTML = toolbar + (shown.length ? `<div role="list">${rows}</div>` : `<div class="py-10 text-center text-slate-400">${empty}</div>`);
+  list.innerHTML = (all.length ? toolbar : '') + (shown.length ? `<div role="list">${rows}</div>` : `<div class="blank-note">${blankHtml(empty)}</div>`);
   const master = list.querySelector('[data-alert-all]');
   if (master) master.indeterminate = nSel > 0 && nSel < shown.length;
 };
@@ -686,7 +685,7 @@ window.renderCreatorPreview = function renderCreatorPreview() {
     <div class="grid grid-cols-3 gap-2 pt-2 border-t border-slate-800 text-[11px] font-mono">
       <div><span class="text-slate-400 block text-[11px]">Total Return</span><span class="font-bold text-emerald-400">${fmtPct(pData.totalReturnPct, true)}</span></div>
       <div><span class="text-slate-400 block text-[11px]">Annualized</span><span class="font-bold text-white">${pData.annualizedReturnPct == null ? '—' : fmtPct(pData.annualizedReturnPct, true)}</span></div>
-      <div><span class="text-slate-400 block text-[11px]">Top Holdings</span><span class="font-bold">${top.map(h => h.ticker).slice(0, 3).join(', ') || '—'}</span></div>
+      <div><span class="text-slate-400 block text-[11px]">Top holdings</span><span class="font-bold">${top.map(h => h.ticker).slice(0, 3).join(', ') || '—'}</span></div>
     </div>
   `;
 };
@@ -854,7 +853,7 @@ function drawScreener() {
       <td class="py-2.5 px-3 font-mono">${r.vol != null ? (r.vol * 100).toFixed(0) + '%' : '—'}</td>
       <td class="py-2.5 px-3 min-w-[110px]" title="${fmtPx(r.lo)} to ${fmtPx(r.hi)}"><div class="h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 relative"><span class="absolute -top-0.5 w-2.5 h-2.5 rounded-full bg-slate-700 dark:bg-slate-200 ring-2 ring-white dark:ring-slate-900" style="left:calc(${(r.pos52 * 100).toFixed(0)}% - 5px)"></span></div></td>
       <td class="py-2.5 px-3 w-24 min-w-[80px]">${sparkSvg(r.closes, 80, 24)}</td>
-      <td class="py-2.5 px-3"><button type="button" data-watch="${e}" aria-label="${on ? 'Stop watching' : 'Watch'} ${e}" aria-pressed="${on}" class="text-base ${on ? 'text-amber-500' : 'fx-muted'}">${on ? '★' : '☆'}</button></td>
+      <td class="py-2.5 px-3"><button type="button" data-watch="${e}" aria-label="${on ? 'Stop watching' : 'Watch'} ${e}" aria-pressed="${on}" class="btn btn-icon btn-sm !border-transparent">${starIcon(on)}</button></td>
     </tr>`;
   }).join('') || `<tr><td colspan="${SC_COLS.length}" class="py-10 text-center fx-muted">${SC.loading ? 'Loading…' : 'Nothing matches. Loosen a filter or reset.'}</td></tr>`;
 }
@@ -932,8 +931,8 @@ function drawRsHeader() {
   const dollars = chg == null || !px ? null : (prev ? px - prev : px - px / (1 + chg));
   rsEl('change').textContent = chg == null ? '' : `${dollars >= 0 ? '+' : ''}${fmtPx(dollars)} (${pctText(chg)}) today`;
   rsEl('change').className = `text-sm font-mono font-semibold ${toneCls(chg)}`;
-  rsEl('asof').textContent = m.live && m.quoteAt ? `Quote ${new Date(m.quoteAt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` : (RS.real ? `Close ${RS.daily.bars[RS.daily.bars.length - 1].date}` : '');
-  rsEl('watch').textContent = watching ? '★ Watching' : '☆ Watch';
+  rsEl('asof').textContent = m.live && m.quoteAt ? `Quote ${new Date(m.quoteAt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` : (RS.real ? `Close ${fullDate(RS.daily.bars[RS.daily.bars.length - 1].date)}` : '');
+  rsEl('watch').innerHTML = `${starIcon(watching)}${watching ? 'Watching' : 'Watch'}`;
   rsEl('watch').setAttribute('aria-pressed', String(Boolean(watching)));
   if (document.activeElement !== rsEl('al-low')) rsEl('al-low').value = watching?.targetPrice || '';
   if (document.activeElement !== rsEl('al-high')) rsEl('al-high').value = watching?.alertAbove || '';
@@ -1196,7 +1195,7 @@ async function drawRsChart() {
   // Cursor, keyboard reading and drag-to-measure
   const cur = g.append('line').attr('y1', 0).attr('y2', H + gap + P).attr('stroke', ink.text).attr('stroke-dasharray', '3,3').attr('opacity', 0);
   const sel = g.append('rect').attr('y', 0).attr('height', H).attr('fill', ink.text).attr('opacity', 0);
-  const barLabel = (b) => iv === '1wk' ? `Week of ${b.date}` : iv === '1mo' ? new Date(`${b.date}T00:00:00Z`).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }) : b.date;
+  const barLabel = (b) => iv === '1wk' ? `Week of ${fullDate(b.date)}` : iv === '1mo' ? new Date(`${b.date}T00:00:00Z`).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }) : fullDate(b.date);
   const read = (i) => {
     const b = view[i], prev = i ? view[i - 1].close : null;
     rsEl('readout').textContent = comparing
@@ -1227,7 +1226,7 @@ function drawRsTable() {
   rsEl('table-btn').setAttribute('aria-pressed', String(RS.table));
   if (!RS.table || !RS.view) return;
   const num = (v) => `<td class="py-1.5 px-3">${v.toFixed(2)}</td>`;
-  box.innerHTML = `<table class="w-full text-left text-[11px] font-mono"><thead class="sticky top-0 bg-slate-100 dark:bg-folio-darkSurface"><tr>${['Date', 'Open', 'High', 'Low', 'Close', 'Volume'].map(h => `<th scope="col" class="py-2 px-3">${h}</th>`).join('')}</tr></thead><tbody class="divide-y divide-slate-100 dark:divide-slate-800">${[...RS.view.rows].reverse().map(b => `<tr><td class="py-1.5 px-3">${b.date}</td>${num(b.open)}${num(b.high)}${num(b.low)}${num(b.close)}<td class="py-1.5 px-3">${Number(b.volume || 0).toLocaleString('en-US')}</td></tr>`).join('')}</tbody></table>`;
+  box.innerHTML = `<table class="w-full text-left text-[11px] font-mono"><thead class="sticky top-0 bg-slate-100 dark:bg-folio-darkSurface"><tr>${['Date', 'Open', 'High', 'Low', 'Close', 'Volume'].map(h => `<th scope="col" class="py-2 px-3">${h}</th>`).join('')}</tr></thead><tbody class="divide-y divide-slate-100 dark:divide-slate-800">${[...RS.view.rows].reverse().map(b => `<tr><td class="py-1.5 px-3 whitespace-nowrap">${fullDate(b.date)}</td>${num(b.open)}${num(b.high)}${num(b.low)}${num(b.close)}<td class="py-1.5 px-3">${Number(b.volume || 0).toLocaleString('en-US')}</td></tr>`).join('')}</tbody></table>`;
 }
 
 async function drawRsMonthly(sym, fresh) {
@@ -1277,7 +1276,7 @@ function readTicket() {
   if (!(shares > 0)) error = 'Enter an amount above zero.';
   else if (!(price > 0)) error = 'Enter a price above zero.';
   else if (!date || date > TODAY_STR) error = 'Choose a trade date that is not in the future.';
-  else if (RS.side === 'Sell' && shares > held + 1e-6) error = `You held ${fmtNum(held)} shares in ${accountById(account).name} on ${date}.`;
+  else if (RS.side === 'Sell' && shares > held + 1e-6) error = `You held ${fmtNum(held)} shares in ${accountById(account).name} on ${fullDate(date)}.`;
   return { shares, price, date, held, account, error };
 }
 
@@ -1288,7 +1287,6 @@ function drawRsTicket() {
   rsEl('qty-mode').textContent = RS.dollars ? 'Use shares' : 'Use $';
   const sell = RS.side === 'Sell', t = readTicket();
   rsEl('submit').textContent = sell ? 'Log sale' : 'Log buy';
-  rsEl('submit').className = `w-full py-2.5 rounded-xl font-semibold text-white ${sell ? 'bg-rose-600 hover:bg-rose-500' : 'bg-emerald-600 hover:bg-emerald-500'}`;
   rsEl('quick').innerHTML = (sell ? [[0.25, '25%'], [0.5, '50%'], [1, 'All shares']] : RS.dollars ? [[500, '$500'], [1000, '$1,000'], [5000, '$5,000']] : [[1, '1'], [10, '10'], [100, '100']])
     .map(([v, l]) => `<button type="button" data-q="${v}" class="fx-chip font-mono" ${sell && !t.held ? 'disabled' : ''}>${l}</button>`).join('');
   const p = computePortfolio(null, 'all'), whole = p.openHoldings.find(o => o.ticker === RS.sym);
@@ -1381,11 +1379,11 @@ const NAV_GROUPS = {
   Portfolio: ['top-holdings', 'transactions', 'structure', 'performance', 'arena', 'retrospective'],
   'Income & tax': ['dividends', 'passive-income', 'drip-sim', 'tax-estimator', 'tax-harvester'],
   'Planning & risk': ['net-worth', 'retirement', 'backtester', 'risk-corr', 'mc-lab'],
-  'Alerts & Watch': ['ci-watch', 'congress-insiders', 'ci-insiders', 'ci-congress'],
+  'Alerts & watch': ['ci-watch', 'congress-insiders', 'ci-insiders', 'ci-congress'],
   Markets: ['watchlist', 'research', 'screener', 'hedge-funds']
 };
 const groupOf = (tab) => Object.keys(NAV_GROUPS).find(g => NAV_GROUPS[g].includes(tab));
-// Market-wide insider and Congress pages are off the menu for now: Alerts & Watch is about
+// Market-wide insider and Congress pages are off the menu for now: Alerts & watch is about
 // your own holdings. They still open from a link (a member or stock you clicked), and show
 // in the menu only while open.
 const LINK_ONLY_TABS = new Set(['congress-insiders', 'ci-insiders', 'ci-congress']);
@@ -1399,7 +1397,7 @@ const isAccountPage = (tab) => Object.hasOwn(ACCOUNT_PAGES, tab);
 // On a narrow screen the tab rows scroll: keep the open tab and its group in the middle.
 function showActiveTabs() {
   document.querySelectorAll('.tab-btn[aria-current="page"], .nav-group-btn[aria-pressed="true"]').forEach(b => {
-    const strip = b.closest('.overflow-x-auto');
+    const strip = b.closest('.tools-tabs, .pf-groups');
     if (!strip || strip.scrollWidth <= strip.clientWidth) return;
     const s = strip.getBoundingClientRect(), r = b.getBoundingClientRect();
     strip.scrollLeft += r.left + r.width / 2 - s.left - s.width / 2;
@@ -1414,15 +1412,19 @@ function syncNavigation(tab) {
   adv.title = `${state.settings.advanced ? 'Hide' : 'Show'} the extra tools: ${[...ADVANCED_TABS].map(t => document.querySelector(`.tab-btn[data-tab="${t}"]`)?.dataset.label || t).join(', ')}`;
   const group = groupOf(tab);
   document.querySelectorAll('.nav-group-btn').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.group === group)));
+  document.querySelectorAll('#nav-pick-menu [data-group]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.group === group)));
+  if (group) document.getElementById('nav-pick-name').textContent = group;
   document.querySelectorAll('.tab-btn').forEach(b => {
     b.classList.toggle('!hidden', groupOf(b.dataset.tab) !== group || ((LINK_ONLY_TABS.has(b.dataset.tab) || (!state.settings.advanced && ADVANCED_TABS.has(b.dataset.tab))) && b.dataset.tab !== tab));
     b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false');
   });
   showActiveTabs();
   requestAnimationFrame(showActiveTabs); // again once the row has its final width
-  document.querySelectorAll('[data-mnav]').forEach(b => b.setAttribute('aria-current', b.dataset.mnav === tab ? 'page' : 'false'));
-  const navTab = tab === 'feed' || tab === 'alerts' ? 'activity' : tab;
+  // Pages without a menu entry of their own light up the one they belong to.
+  const mine = tab === 'member' && memberView.name && memberView.name === accountPlan.username;
+  const navTab = mine ? 'profile' : { feed: 'activity', alerts: 'activity', post: 'activity', member: 'activity', avatar: 'profile', item: 'profile', 'cred-guide': 'profile' }[tab] || tab;
   document.querySelectorAll('.hdr-link[data-page]').forEach(b => b.setAttribute('aria-current', (isAccountPage(tab) ? b.dataset.page === navTab : b.dataset.page === 'top-holdings') ? 'page' : 'false'));
+  document.querySelectorAll('[data-mnav]').forEach(b => b.setAttribute('aria-current', b.dataset.mnav === (navTab === 'activity' ? 'feed' : tab) ? 'page' : 'false'));
   document.querySelectorAll('[data-activity-tab]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.page === tab)));
   const name = ACCOUNT_PAGES[tab] || document.querySelector(`.tab-btn[data-tab="${tab}"]`)?.dataset.label;
   document.title = tab === 'research' && RS.sym ? `${RS.sym} · Folio` : `${name || 'Portfolio'} · Folio`;

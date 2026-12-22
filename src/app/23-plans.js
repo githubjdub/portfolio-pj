@@ -98,7 +98,7 @@ function renderPromoPanel(promo = promoInfo()) {
           ? `Subscribe now to keep Pro at ${PRO_PRICE.month.price}/month or ${PRO_PRICE.year.price}/year. You won't be charged until ${escapeHtml(promo.date)}. If you do nothing, you go back to Free and nothing is charged.`
           : `You're on Free now. Choose Get Pro to pick it back up.`}</p>
       </div>
-      <button type="button" data-promo-keep class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900">${promo.active ? 'Keep Pro' : 'Get Pro'}</button>`;
+      <button type="button" data-promo-keep class="btn btn-main">${promo.active ? 'Keep Pro' : 'Get Pro'}</button>`;
   }
   // Paying members have nothing to redeem.
   document.getElementById('promo-form').classList.toggle('hidden', !PROMO_CODES_ENABLED || (PAYING_STATUSES.has(accountPlan.subStatus || '') && isPro()));

@@ -16,7 +16,7 @@ function drawStockOwners(sym) {
   const el = document.getElementById('rs-owners'); if (!el) return;
   const s = stockOwners.map.get(sym), d = s?.data;
   el.classList.toggle('hidden', !supabaseClient || stockOwners.off || Boolean(s?.error));
-  const head = (note = '') => `<div class="flex items-baseline justify-between gap-3"><h3 class="text-sm font-bold text-slate-900 dark:text-white">Members who own ${escapeHtml(sym)}</h3>${note}</div>`;
+  const head = (note = '') => `<div class="flex items-baseline justify-between gap-3"><h3 class="sec-title">Members who own ${escapeHtml(sym)}</h3>${note}</div>`;
   if (!d) { el.innerHTML = `${head()}${skeletonHtml('people', 3)}`; return; }
   const total = Number(d.total) || 0, moves = d.moves || {}, movers = Number(moves.members) || 0, rest = total - d.members.length;
   const link = 'font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current';

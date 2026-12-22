@@ -145,7 +145,7 @@ function renderNetWorthSummary(t = netWorthTotals()) {
   if (prev) {
     const diff = t.net - prev.net;
     const pct = prev.net !== 0 ? diff / Math.abs(prev.net) : null;
-    ch.innerHTML = `<span class="${diff >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${diff >= 0 ? '▲' : '▼'} ${fmtUSD0(Math.abs(diff))}${pct != null ? ` (${(Math.abs(pct) * 100).toFixed(1)}%)` : ''}</span> since ${escapeHtml(fmtMonth(prev.key))}`;
+    ch.innerHTML = `<span class="${diff >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${tri(diff >= 0)} ${fmtUSD0(Math.abs(diff))}${pct != null ? ` (${(Math.abs(pct) * 100).toFixed(1)}%)` : ''}</span> since ${escapeHtml(fmtMonth(prev.key))}`;
   } else {
     ch.textContent = t.assets || t.debts ? 'First month recorded. Come back next month to see the change.' : 'Add what you own and owe below.';
   }
@@ -160,8 +160,8 @@ function renderNetWorthSummary(t = netWorthTotals()) {
 function renderNetWorthSections(t) {
   const nw = netWorthState();
   const field = (sec, row, [k, label, type, ph]) => type === 'money'
-    ? `<label class="block"><span class="sr-only">${escapeHtml(label)}</span><div class="relative"><span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400">$</span><input data-nw-sec="${sec.key}" data-nw-row="${escapeHtml(row.id)}" data-nw-field="${k}" type="number" min="0" step="any" inputmode="decimal" value="${money(row[k]) || ''}" placeholder="0" aria-label="${escapeHtml(label)}" class="w-full pl-6 pr-2 py-2 rounded-xl font-mono text-right bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" /></div></label>`
-    : `<label class="block"><span class="sr-only">${escapeHtml(label)}</span><input data-nw-sec="${sec.key}" data-nw-row="${escapeHtml(row.id)}" data-nw-field="${k}" maxlength="60" value="${escapeHtml(row[k] || '')}" placeholder="${escapeHtml(ph || '')}" aria-label="${escapeHtml(label)}" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" /></label>`;
+    ? `<label class="block"><span class="sr-only">${escapeHtml(label)}</span><div class="relative"><span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400">$</span><input data-nw-sec="${sec.key}" data-nw-row="${escapeHtml(row.id)}" data-nw-field="${k}" type="number" min="0" step="any" inputmode="decimal" value="${money(row[k]) || ''}" placeholder="0" aria-label="${escapeHtml(label)}" class="fx-input pl-6 pr-2 font-mono text-right" /></div></label>`
+    : `<label class="block"><span class="sr-only">${escapeHtml(label)}</span><input data-nw-sec="${sec.key}" data-nw-row="${escapeHtml(row.id)}" data-nw-field="${k}" maxlength="60" value="${escapeHtml(row[k] || '')}" placeholder="${escapeHtml(ph || '')}" aria-label="${escapeHtml(label)}" class="fx-input" /></label>`;
   const sectionTotal = (sec) => sec.key === 'realEstate' ? t.equity : sec.key === 'debts' ? t.debts - t.mortgages : t[sec.key];
   const colsFor = (sec) => sec.fields.length === 3 ? 'grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_28px]' : 'grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_28px]';
   const color = (key) => { const s = NW_SERIES.find(x => x.key === key); return s ? (isDarkTheme() ? s.dark : s.light) : '#94a3b8'; };
@@ -169,13 +169,13 @@ function renderNetWorthSections(t) {
     const rows = nw[sec.key];
     const folioRow = sec.key === 'investments' ? `
       <div class="flex items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-white/5 px-3 py-2.5">
-        <label class="flex items-center gap-2 min-w-0 cursor-pointer"><input id="nw-include-folio" type="checkbox" ${nw.includePortfolio ? 'checked' : ''} class="rounded accent-slate-900 dark:accent-slate-300" /><span class="truncate"><span class="font-semibold text-slate-800 dark:text-slate-100">Folio portfolio</span> <span class="fx-muted">· all accounts, live prices</span></span></label>
+        <label class="flex items-center gap-2 min-w-0 cursor-pointer"><input id="nw-include-folio" type="checkbox" ${nw.includePortfolio ? 'checked' : ''} /><span class="truncate"><span class="font-semibold text-slate-800 dark:text-slate-100">Folio portfolio</span> <span class="fx-muted">· all accounts, live prices</span></span></label>
         <span class="font-mono font-semibold text-slate-900 dark:text-white">${fmtUSD0(nw.includePortfolio ? t.folio : folioPortfolioValue())}</span>
       </div>` : '';
     const equityNote = (row) => sec.key === 'realEstate' ? `<div class="col-span-full -mt-1 text-[11px] fx-muted text-right" data-nw-equity="${escapeHtml(row.id)}">${equityText(row)}</div>` : '';
     return `<div class="fx-card p-5 space-y-3 text-xs" data-nw-card="${sec.key}">
       <div class="flex items-start justify-between gap-3">
-        <div><h3 class="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-sm" style="background:${color(sec.key === 'realEstate' ? 'realEstate' : sec.key)}"></span>${escapeHtml(sec.title)}</h3><p class="fx-muted mt-0.5">${escapeHtml(sec.hint)}</p></div>
+        <div><h3 class="sec-title flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-sm" style="background:${color(sec.key === 'realEstate' ? 'realEstate' : sec.key)}"></span>${escapeHtml(sec.title)}</h3><p class="fx-muted mt-0.5">${escapeHtml(sec.hint)}</p></div>
         <div class="text-right shrink-0"><div class="font-mono font-bold text-base text-slate-900 dark:text-white" data-nw-total="${sec.key}">${fmtUSD0(sectionTotal(sec))}</div>${sec.key === 'realEstate' ? '<div class="fx-muted">equity</div>' : sec.key === 'debts' && t.mortgages ? `<div class="fx-muted" data-nw-mortgage-note>+ ${fmtUSD0(t.mortgages)} mortgage</div>` : ''}</div>
       </div>
       ${folioRow}

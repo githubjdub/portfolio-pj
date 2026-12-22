@@ -97,13 +97,13 @@ function renderStudioGeo() {
   studioGeo.drawn = key;
   const v = geoView();
   const label = m === 'visitors' ? 'Visitors' : 'Page views';
-  const seg = (attr, val, text, on) => `<button type="button" ${attr}="${val}" aria-pressed="${on}" class="px-3 py-1.5 rounded-lg">${text}</button>`;
+  const seg = (attr, val, text, on) => `<button type="button" ${attr}="${val}" aria-pressed="${on}">${text}</button>`;
   const head = `<div class="flex flex-wrap items-end justify-between gap-3">
-      <div><h2 class="text-sm font-semibold text-slate-900 dark:text-white">Where visitors are</h2>
+      <div><h2 class="sec-title">Where visitors are</h2>
         <p class="fx-muted mt-0.5 max-w-2xl">Last ${studioDays} days. ${dark ? 'Brighter' : 'Darker'} means more ${m === 'visitors' ? 'visitors' : 'page views'}. Locations come from an IP lookup (a VPN can move someone), or the time zone when that isn't available. Visits from browsers you've used as an admin aren't counted, including earlier ones.</p></div>
       <div class="flex flex-wrap gap-2">
-        <div role="group" aria-label="Area" class="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-800 font-semibold">${seg('data-geo-scope', 'US', 'United States', scope === 'US')}${seg('data-geo-scope', 'world', 'World', scope === 'world')}</div>
-        <div role="group" aria-label="Measure" class="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-800 font-semibold">${seg('data-geo-metric', 'visitors', 'Visitors', m === 'visitors')}${seg('data-geo-metric', 'views', 'Page views', m === 'views')}</div>
+        <div role="group" aria-label="Area" data-seg-key="geo-scope" class="fx-seg">${seg('data-geo-scope', 'US', 'United States', scope === 'US')}${seg('data-geo-scope', 'world', 'World', scope === 'world')}</div>
+        <div role="group" aria-label="Measure" data-seg-key="geo-metric" class="fx-seg">${seg('data-geo-metric', 'visitors', 'Visitors', m === 'visitors')}${seg('data-geo-metric', 'views', 'Page views', m === 'views')}</div>
       </div>
     </div>`;
   const err = scope === 'US' ? studioGeo.usError : studioGeo.error;
@@ -137,7 +137,7 @@ function renderStudioGeo() {
       </div>
     </div>
     ${sel ? `<div class="pt-4 border-t border-slate-100 dark:border-slate-800">
-      <div class="flex items-baseline justify-between"><h3 class="text-sm font-semibold text-slate-900 dark:text-white">${escapeHtml(v.name(sel.code))} over time</h3><span class="fx-muted">${fmtCount(sel[m])} ${label.toLowerCase()} · ${share(sel[m])} of all</span></div>
+      <div class="flex items-baseline justify-between"><h3 class="sec-title">${escapeHtml(v.name(sel.code))} over time</h3><span class="fx-muted">${fmtCount(sel[m])} ${label.toLowerCase()} · ${share(sel[m])} of all</span></div>
       ${inTop ? '<div id="studio-geo-trend" class="relative h-[160px] mt-3"></div>' : `<p class="fx-muted py-6 text-center">Day-by-day numbers are kept for the top 10 ${v.noun[1]}.</p>`}
     </div>` : ''}
   </div>`;

@@ -443,7 +443,7 @@ function renderTaxSteps() {
 const txSource = (key, usingFolio) => usingFolio
   ? '<span class="px-1.5 py-0.5 rounded text-[11px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">From Folio</span>'
   : `<button type="button" data-tx-folio="${key}" class="text-[11px] text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Use Folio (${fmtUSD0(txFacts[key])})</button>`;
-const txInputCls = 'w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white';
+const txInputCls = 'fx-input';
 function txMoney(key, { signed = false, percent = false } = {}) {
   const r = taxReturnState();
   const [label, help] = TX_FIELDS[key];
@@ -456,8 +456,8 @@ function txMoney(key, { signed = false, percent = false } = {}) {
     <div class="relative">${percent ? '' : '<span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">$</span>'}<input id="tx-${key}" data-tx="${key}" type="number" ${signed ? '' : 'min="0"'} step="any" inputmode="decimal" value="${value === '' ? '' : value}" placeholder="0" class="${txInputCls} font-mono ${percent ? '' : 'pl-7'}" aria-describedby="tx-${key}-help" /></div>
     <p id="tx-${key}-help" class="fx-muted">${escapeHtml(help)}</p></div>`;
 }
-const txCheck = (key, label) => `<label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" data-tx="${key}" ${taxReturnState()[key] ? 'checked' : ''} class="rounded accent-slate-900 dark:accent-slate-300" /> <span class="text-slate-700 dark:text-slate-200">${escapeHtml(label)}</span></label>`;
-const txCount = (key, label, help) => `<div class="space-y-1"><label for="tx-${key}" class="font-medium text-slate-700 dark:text-slate-200">${escapeHtml(label)}</label><input id="tx-${key}" data-tx="${key}" type="number" min="0" max="20" step="1" value="${taxReturnState()[key] || ''}" placeholder="0" class="${txInputCls.replace('w-full', 'w-28')} font-mono" /><p class="fx-muted">${escapeHtml(help)}</p></div>`;
+const txCheck = (key, label) => `<label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" data-tx="${key}" ${taxReturnState()[key] ? 'checked' : ''} /> <span class="text-slate-700 dark:text-slate-200">${escapeHtml(label)}</span></label>`;
+const txCount = (key, label, help) => `<div class="space-y-1"><label for="tx-${key}" class="block font-medium text-slate-700 dark:text-slate-200">${escapeHtml(label)}</label><input id="tx-${key}" data-tx="${key}" type="number" min="0" max="20" step="1" value="${taxReturnState()[key] || ''}" placeholder="0" class="${txInputCls} !w-28 font-mono" /><p class="fx-muted">${escapeHtml(help)}</p></div>`;
 function txStatePick() {
   const r = taxReturnState();
   const opts = Object.entries(US_STATES).sort((a, b) => a[1].localeCompare(b[1]))
@@ -471,11 +471,11 @@ const txGroup = (title, body, note = '') => `<fieldset class="space-y-3"><legend
 function renderTaxForm() {
   const r = taxReturnState();
   const mfj = r.status === 'mfj';
-  const head = `<div><h3 class="text-base font-bold text-slate-900 dark:text-white">${escapeHtml(TX_STEPS[r.step].title)}</h3><p class="fx-muted mt-0.5">${escapeHtml(TX_STEPS[r.step].blurb)}</p></div>`;
+  const head = `<div><h3 class="sec-title">${escapeHtml(TX_STEPS[r.step].title)}</h3><p class="fx-muted mt-0.5">${escapeHtml(TX_STEPS[r.step].blurb)}</p></div>`;
   let body = '';
   if (r.step === 0) {
     body = `<fieldset class="space-y-2"><legend class="text-sm font-bold text-slate-900 dark:text-white mb-2">Filing status</legend><div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-      ${Object.entries(FILING).map(([k, [name, desc]]) => `<label class="flex gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${r.status === k ? 'border-slate-900 dark:border-white bg-slate-50 dark:bg-white/5' : 'border-slate-200 dark:border-slate-800 hover:border-slate-400 dark:hover:border-slate-500'}"><input type="radio" name="tx-status" data-tx="status" value="${k}" ${r.status === k ? 'checked' : ''} class="mt-0.5 accent-slate-900 dark:accent-slate-300" /><span><span class="block font-semibold text-slate-900 dark:text-white">${escapeHtml(name)}</span><span class="fx-muted">${escapeHtml(desc)}</span></span></label>`).join('')}</div></fieldset>
+      ${Object.entries(FILING).map(([k, [name, desc]]) => `<label class="flex gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${r.status === k ? 'border-slate-900 dark:border-white bg-slate-50 dark:bg-white/5' : 'border-slate-200 dark:border-slate-800 hover:border-slate-400 dark:hover:border-slate-500'}"><input type="radio" name="tx-status" data-tx="status" value="${k}" ${r.status === k ? 'checked' : ''} class="mt-0.5" /><span><span class="block font-semibold text-slate-900 dark:text-white">${escapeHtml(name)}</span><span class="fx-muted">${escapeHtml(desc)}</span></span></label>`).join('')}</div></fieldset>
       ${txGroup('Age and vision', `<div class="space-y-2">${txCheck('you65', 'I was born before January 2, 1962')}${txCheck('youBlind', 'I am legally blind')}</div>${mfj ? `<div class="space-y-2">${txCheck('sp65', 'My spouse was born before January 2, 1962')}${txCheck('spBlind', 'My spouse is legally blind')}</div>` : ''}`, 'Being 65 or older raises your standard deduction and, through 2028, adds a $6,000 senior deduction.')}
       ${txGroup('Dependents', txCount('kids', 'Children under 17', 'With a Social Security number. Worth up to $2,200 each.') + txCount('otherDeps', 'Other dependents', 'Older children, students or relatives you support. $500 each.'))}
       ${txGroup('Where you live', txStatePick(), 'Your state on December 31, 2026. We estimate its income tax from the same answers.')}`;
@@ -523,7 +523,7 @@ function renderTaxResults() {
     </dl>`;
 
   const line = (label, v, opt = {}) => `<div class="flex justify-between gap-3 ${opt.strong ? 'font-semibold text-slate-900 dark:text-white' : 'text-slate-600 dark:text-slate-300'} ${opt.top ? 'border-t border-slate-100 dark:border-slate-800 pt-2 mt-1' : ''}"><span>${escapeHtml(label)}</span><span class="font-mono">${opt.minus && v ? '−' : ''}${fmtUSD0(Math.abs(v))}</span></div>`;
-  document.getElementById('tx-summary').innerHTML = `<h3 class="text-sm font-bold text-slate-900 dark:text-white">Your return at a glance</h3>
+  document.getElementById('tx-summary').innerHTML = `<h3 class="sec-title">Your return at a glance</h3>
     <div class="space-y-1.5">
       ${line('Total income', L.totalIncome)}
       ${L.adjustments ? line('Adjustments', L.adjustments, { minus: true }) : ''}
@@ -574,7 +574,7 @@ function renderTaxReview(r, L, marginal) {
   const tips = [];
   if (L.result < -1000) tips.push(`You may owe an underpayment penalty unless withholding and estimated payments cover 90% of this year’s tax or 100% of last year’s (110% if your income is over $150,000). Raising your W-4 withholding now counts as if paid all year.`);
   if (marginal > 0.1 && r.status !== 'mfs') tips.push(`Each $1,000 you put into a deductible traditional IRA before April 15, 2027 would cut this bill by about ${fmtUSD0(marginal * 1000)}.`);
-  if (txFacts.unrealizedLoss > 500 && (L.capital > 0 || L.ordinaryTaxable > 0)) tips.push(`You have ${fmtUSD0(txFacts.unrealizedLoss)} of unsold losses in Folio. Selling before December 31 can offset gains plus up to $3,000 of other income. <button type="button" data-tx-tab="tax-harvester" class="text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Open Tax Harvester</button>`);
+  if (txFacts.unrealizedLoss > 500 && (L.capital > 0 || L.ordinaryTaxable > 0)) tips.push(`You have ${fmtUSD0(txFacts.unrealizedLoss)} of unsold losses in Folio. Selling before December 31 can offset gains plus up to $3,000 of other income. <button type="button" data-tx-tab="tax-harvester" class="text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Open Tax losses</button>`);
   if (!L.itemizes && L.itemized > 0) tips.push(`The standard deduction beats itemizing by ${fmtUSD0(L.standard - L.itemized)}, so receipts for mortgage interest and property tax won’t change this result.`);
   if (L.lossCarryForward > 0) tips.push(`${fmtUSD0(L.lossCarryForward)} of capital losses carry over to 2027.`);
   if (L.at0 > 0) tips.push(`${fmtUSD0(L.at0)} of your dividends and long-term gains are taxed at 0%.`);
@@ -590,12 +590,12 @@ function renderTaxReview(r, L, marginal) {
       ${row('25', 'Federal tax withheld', L.withheld)}${row('26', 'Estimated payments', L.estimated)}${row('28', 'Refundable child credit', L.actc)}
       ${row(L.result >= 0 ? '34' : '37', L.result >= 0 ? 'Refund' : 'Amount you owe', Math.abs(L.result), { strong: true })}
     </tbody></table></div>
-    <div class="space-y-2"><h4 class="text-sm font-bold text-slate-900 dark:text-white">Your brackets</h4>
+    <div class="space-y-2"><h4 class="sec-title">Your brackets</h4>
       <p class="fx-muted">How much of your ordinary taxable income (${fmtUSD0(L.ordinaryTaxable)}) lands in each rate. Dividends and long-term gains are taxed separately at 0–20%.</p>
       <div class="space-y-1.5">${bands.map(b => { const width = b.high ? b.high - b.low : Math.max(b.inBand, b.low * 0.25); const fill = width ? Math.min(1, b.inBand / width) : 0;
         return `<div class="grid grid-cols-[44px_1fr_150px] items-center gap-3"><span class="font-mono font-semibold text-slate-800 dark:text-slate-100">${Math.round(b.rate * 100)}%</span><span class="h-2.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><span class="block h-full rounded-full" style="width:${(fill * 100).toFixed(1)}%;background:${dark ? '#34d399' : '#059669'}"></span></span><span class="font-mono text-right fx-muted">${b.inBand ? fmtUSD0(b.inBand) : '—'} <span class="opacity-70">/ ${b.high ? fmtUSD0(b.high - b.low) : 'no limit'}</span></span></div>`; }).join('')}</div></div>
     ${renderStateReview(L)}
-    ${tips.length ? `<div class="space-y-2"><h4 class="text-sm font-bold text-slate-900 dark:text-white">Ways to lower your bill</h4><ul class="space-y-2">${tips.map(t => `<li class="flex gap-2 text-slate-700 dark:text-slate-200"><span class="text-emerald-600 dark:text-emerald-400 font-bold">→</span><span>${t}</span></li>`).join('')}</ul></div>` : ''}`;
+    ${tips.length ? `<div class="space-y-2"><h4 class="sec-title">Ways to lower your bill</h4><ul class="space-y-2">${tips.map(t => `<li class="flex gap-2 text-slate-700 dark:text-slate-200"><span class="fold-arrow mt-0.5"></span><span>${t}</span></li>`).join('')}</ul></div>` : ''}`;
 }
 
 const pos0 = (v) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : 0; };
@@ -607,7 +607,7 @@ function renderStateReview(L) {
   if (S.note) notes.push(escapeHtml(S.note));
   if (L.stateSplit) notes.push('You two pay less filing separately on the same state return, so that’s what we used.');
   if (!L.stateNone) notes.push('Uses the state’s standard deduction and exemptions. Itemized state deductions, credits for low incomes (such as a state earned income credit) and part-year moves aren’t included.');
-  if (L.stateNone) return `<div class="space-y-2"><h4 class="text-sm font-bold text-slate-900 dark:text-white">${name}</h4><p class="text-slate-700 dark:text-slate-200">No state income tax on wages.</p>${notes.length ? `<p class="fx-muted">${notes.join(' ')}</p>` : ''}</div>`;
+  if (L.stateNone) return `<div class="space-y-2"><h4 class="sec-title">${name}</h4><p class="text-slate-700 dark:text-slate-200">No state income tax on wages.</p>${notes.length ? `<p class="fx-muted">${notes.join(' ')}</p>` : ''}</div>`;
   const eff = L.agi > 0 ? (L.stateTax / L.agi * 100).toFixed(1) + '%' : '—';
   return `<div class="overflow-x-auto"><table class="w-full text-xs"><caption class="text-left text-sm font-bold text-slate-900 dark:text-white pb-2">${name} return, estimated</caption><tbody>
       ${row('Federal adjusted gross income', fmtUSD0(L.agi))}${row('State taxable income', fmtUSD0(L.stateTaxable))}${row('State income tax', fmtUSD0(L.stateTax), true)}

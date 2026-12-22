@@ -41,11 +41,6 @@
     state.dripPriceGrowth = e.target.value;
     renderDripSimulator(computePortfolio());
   });
-  document.getElementById('btn-drip-typical').addEventListener('click', () => {
-    [['drip-years', 'dripYears', '10'], ['drip-div-growth', 'dripDivGrowth', '5'], ['drip-price-growth', 'dripPriceGrowth', '6.5'], ['drip-tax-rate', 'dripTaxRate', '15']]
-      .forEach(([id, k, val]) => { rememberInput(id, val); state[k] = val; });
-    renderDripSimulator(computePortfolio());
-  });
   document.getElementById('drip-tax-rate').addEventListener('change', (e) => {
     state.dripTaxRate = e.target.value;
     renderDripSimulator(computePortfolio());
@@ -88,26 +83,25 @@
   document.getElementById('btn-bt-sync').addEventListener('click', () => {
     state.btCustomWeights = null;
     renderBacktester(computePortfolio());
-    window.showToast('Synced backtester weights to live Folio holdings.');
+    window.showToast('The mix matches what you own again.');
   });
   document.getElementById('btn-bt-equal').addEventListener('click', () => {
     const pData = computePortfolio();
     const items = ensureBacktestWeights(pData);
     if (!items.length) return;
     const eq = Number((100 / items.length).toFixed(1));
-    items.forEach(i => { state.btCustomWeights[i.ticker] = eq; });
+    state.btCustomWeights = Object.fromEntries(items.map(i => [i.ticker, eq]));
     renderBacktester(pData);
-    window.showToast('Applied equal weights across simulated assets.');
+    window.showToast('Split evenly.');
   });
   document.getElementById('btn-bt-normalize').addEventListener('click', () => {
     const pData = computePortfolio();
     const items = ensureBacktestWeights(pData);
     const sum = items.reduce((s, i) => s + i.rawWeight, 0);
     if (sum <= 0) return;
-    state.btCustomWeights = {};
-    items.forEach(i => { state.btCustomWeights[i.ticker] = Number(((i.rawWeight / sum) * 100).toFixed(1)); });
+    state.btCustomWeights = Object.fromEntries(items.map(i => [i.ticker, Number(((i.rawWeight / sum) * 100).toFixed(1))]));
     renderBacktester(pData);
-    window.showToast('Normalized simulated weights to 100%.');
+    window.showToast('The mix adds up to 100%.');
   });
 
   // Risk & Correlation: Apply Optimizer Max-Sharpe weights to Backtester
@@ -121,10 +115,7 @@
   // Experimental Tab 12: Monte Carlo Lab Controls
   const setMclMode = (realMode) => {
     state.mclRealMode = realMode;
-    const onCls = 'px-3 py-1.5 rounded-lg font-semibold bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm';
-    const offCls = 'px-3 py-1.5 rounded-lg font-medium text-slate-500 dark:text-slate-400';
-    document.getElementById('btn-mcl-real').className = realMode ? onCls : offCls;
-    document.getElementById('btn-mcl-nom').className = !realMode ? onCls : offCls;
+    setPressed('#btn-mcl-real, #btn-mcl-nom', b => (b.id === 'btn-mcl-real') === realMode);
     renderMonteCarloLab(computePortfolio());
   };
   document.getElementById('btn-mcl-real').addEventListener('click', () => setMclMode(true));

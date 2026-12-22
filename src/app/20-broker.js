@@ -41,7 +41,7 @@ async function sessionIsAal2() {
   return data?.currentLevel === 'aal2';
 }
 
-const codeInput = (id) => `<input id="${id}" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*" placeholder="123456" aria-label="6-digit code" class="w-full px-3 py-2.5 rounded-xl text-center text-lg font-mono tracking-[0.4em] bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-400/60" />`;
+const codeInput = (id) => `<input id="${id}" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*" placeholder="123456" aria-label="6-digit code" class="fx-input py-2.5 text-center text-lg font-mono tracking-[0.4em]" />`;
 
 // "Confirm it's you": an app code when the member set one up, else an emailed code. Resolves true once verified.
 let twoStepOpen = null;
@@ -57,12 +57,12 @@ function askTwoStep({ reason = '' } = {}) {
       const draw = (msg = '', tone = '') => {
         wrap.innerHTML = `<div role="dialog" aria-modal="true" aria-labelledby="ts-title" class="w-full max-w-sm rounded-2xl bg-white dark:bg-folio-darkCard border border-slate-200 dark:border-slate-700 shadow-2xl p-5 text-xs text-slate-700 dark:text-slate-200">
           <div class="flex items-center gap-3"><span class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center shrink-0">${shieldIcon('w-5 h-5')}</span>
-            <h2 id="ts-title" class="text-base font-bold text-slate-900 dark:text-white">Confirm it’s you</h2></div>
+            <h2 id="ts-title" class="sec-title">Confirm it’s you</h2></div>
           <p class="mt-3 leading-relaxed">${reason ? `${escapeHtml(reason)} ` : ''}${mode === 'app' ? 'Enter the 6-digit code from your authenticator app.' : sentTo ? `We emailed a 6-digit code to <strong class="text-slate-900 dark:text-white">${escapeHtml(sentTo)}</strong>. It expires in 10 minutes.` : 'We’ll email a 6-digit code to the address you sign in with.'}</p>
           <form data-ts-form class="mt-4 space-y-3">
             ${mode === 'app' || sentTo ? codeInput('ts-code') : ''}
             ${msg ? `<p role="${tone === 'error' ? 'alert' : 'status'}" class="${tone === 'error' ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}">${escapeHtml(msg)}</p>` : ''}
-            <button type="submit" ${busy ? 'disabled' : ''} class="w-full px-3 py-2.5 rounded-xl font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900 disabled:opacity-60">${busy ? 'One moment…' : mode === 'email' && !sentTo ? 'Email me a code' : 'Confirm'}</button>
+            <button type="submit" ${busy ? 'disabled' : ''} class="btn btn-main btn-md w-full">${busy ? 'One moment…' : mode === 'email' && !sentTo ? 'Email me a code' : 'Confirm'}</button>
           </form>
           <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
             ${mode === 'app' ? '<button type="button" data-ts="email" class="font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Email me a code instead</button>'
@@ -161,7 +161,7 @@ function twoStepSection() {
   const verified = broker.mfa?.verified;
   const s = twoStep.setup;
   const msg = twoStep.msg ? `<p role="status" class="mt-2 ${twoStep.tone === 'error' ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}">${escapeHtml(twoStep.msg)}</p>` : '';
-  const removing = twoStep.pendingRemove ? `<form data-ts-remove class="mt-2 flex gap-2 max-w-xs">${codeInput('ts-remove-code')}<button type="submit" class="px-3 rounded-xl font-semibold bg-amber-600 hover:bg-amber-500 text-white">Remove</button></form>` : '';
+  const removing = twoStep.pendingRemove ? `<form data-ts-remove class="mt-2 flex gap-2 max-w-xs">${codeInput('ts-remove-code')}<button type="submit" class="btn btn-main shrink-0">Remove</button></form>` : '';
   return `<div id="two-step-section" class="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800">
     <div class="flex flex-wrap items-start justify-between gap-2"><div><h3 class="font-semibold text-slate-900 dark:text-white">Two-step verification</h3>
       <p class="fx-muted mt-0.5">Needed to link or manage a brokerage, and each time you sign in once one is linked.${verified ? ' <span class="text-emerald-700 dark:text-emerald-400 font-medium">This sign-in is confirmed.</span>' : ''}</p></div>
@@ -172,7 +172,7 @@ function twoStepSection() {
         ${apps.length ? '<button type="button" data-ts-act="remove" class="fx-chip">Remove</button>' : s ? '' : `<button type="button" data-ts-act="setup" ${twoStep.busy ? 'disabled' : ''} class="fx-chip">${twoStep.busy ? 'Starting…' : 'Set up'}</button>`}</div>
         ${s ? `<div class="mt-3 flex flex-wrap gap-4 items-start">${s.qr ? `<img src="${escapeHtml(s.qr)}" alt="QR code to scan with your authenticator app" class="w-36 h-36 rounded-lg bg-white p-1.5 border border-slate-200" />` : ''}
           <div class="flex-1 min-w-[200px] space-y-2"><p>1. Scan the code with your authenticator app${s.secret ? `, or enter this key: <span class="font-mono break-all select-all text-slate-900 dark:text-white">${escapeHtml(s.secret)}</span>` : ''}.</p><p>2. Enter the 6-digit code it shows.</p>
-          <form data-ts-setup class="flex gap-2 max-w-xs">${codeInput('ts-setup-code')}<button type="submit" ${twoStep.busy ? 'disabled' : ''} class="px-3 rounded-xl font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900 disabled:opacity-60">Add</button></form>
+          <form data-ts-setup class="flex gap-2 max-w-xs">${codeInput('ts-setup-code')}<button type="submit" ${twoStep.busy ? 'disabled' : ''} class="btn btn-main">Add</button></form>
           <button type="button" data-ts-act="setup-cancel" class="fx-muted hover:underline">Cancel</button></div></div>` : ''}${removing}</li>
     </ul>${msg}</div>`;
 }
@@ -349,7 +349,7 @@ function renderProfileBroker() {
   if (!signedIn || broker.missing) return;
   const head = (extra = '') => `<div class="flex flex-wrap items-start justify-between gap-3"><div class="flex items-start gap-3 min-w-0">
       <span class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center shrink-0">${shieldIcon('w-5 h-5')}</span>
-      <div><h2 class="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">Verify with your brokerage <span class="px-1.5 py-px rounded-md text-[11px] font-semibold bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200">Pro</span></h2>
+      <div><h2 class="sec-title flex items-center gap-2">Verify with your brokerage <span class="px-1.5 py-px rounded-md text-[11px] font-semibold bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200">Pro</span></h2>
       <p class="fx-muted mt-0.5 max-w-xl">Link your brokerage and Folio checks each holding and buy date you entered against it. When everything matches, your profile shows <strong class="text-slate-700 dark:text-slate-200">Verified</strong>.</p></div></div>${extra}</div>`;
   const msg = broker.msg ? `<p role="status" class="mt-3 ${broker.tone === 'error' ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}">${escapeHtml(broker.msg)}</p>` : '';
   const safety = '<p class="mt-3 flex items-start gap-1.5 fx-muted"><svg class="w-3.5 h-3.5 mt-px shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path stroke-linecap="round" d="M8 11V8a4 4 0 018 0v3"/></svg><span>Read-only, through Plaid. Folio never sees your brokerage password and can’t place trades or move money. Unlink any time.</span></p>';
@@ -359,7 +359,7 @@ function renderProfileBroker() {
     el.innerHTML = `${head()}<ul class="mt-4 grid sm:grid-cols-3 gap-2">${[
       ['Holdings', 'Shares in Folio match your account'], ['Buy dates', 'Each buy matches a real trade within 3 days'], ['Verified', 'A check mark on your profile visitors can trust']
     ].map(([t, d]) => `<li class="p-3 rounded-xl border border-dashed border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-900/30"><div class="font-semibold text-slate-700 dark:text-slate-200">${t}</div><div class="fx-muted mt-0.5">${d}</div></li>`).join('')}</ul>
-      <div class="mt-4 flex flex-wrap items-center gap-3"><button type="button" data-page="membership" class="px-3 py-2 rounded-xl font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900">See Pro</button><span class="fx-muted">Brokerage verification is part of Folio Pro.</span></div>`;
+      <div class="mt-4 flex flex-wrap items-center gap-3"><button type="button" data-page="membership" class="btn btn-main">See Pro</button><span class="fx-muted">Brokerage verification is part of Folio Pro.</span></div>`;
     return;
   }
   if (broker.status !== 'ready') { el.innerHTML = `${head()}<p class="fx-muted mt-3">${broker.status === 'error' ? 'Couldn’t load your brokerage links. Try again later.' : 'Loading…'}</p>`; return; }
@@ -367,7 +367,7 @@ function renderProfileBroker() {
   if (broker.mfa?.required && !broker.mfa.verified) {
     el.innerHTML = `${head()}<div class="mt-4 flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-900/30">
         <div><div class="font-semibold text-slate-800 dark:text-slate-100">${fmtCount(broker.mfa.linked || 1)} brokerage${broker.mfa.linked === 1 ? '' : 's'} linked</div><div class="fx-muted mt-0.5">Confirm it’s you to see how your portfolio checks out. Your Verified status on your profile isn’t affected.</div></div>
-        <button type="button" data-ts-act="confirm" class="px-3 py-2 rounded-xl font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900">Confirm it’s me</button></div>${twoStepSection()}`;
+        <button type="button" data-ts-act="confirm" class="btn btn-main">Confirm it’s me</button></div>${twoStepSection()}`;
     return;
   }
   const busy = broker.busy;
@@ -375,7 +375,7 @@ function renderProfileBroker() {
   const testBanner = tester ? '<div class="mt-4 p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-white/5 text-slate-800 dark:text-slate-100"><span class="font-semibold">Test mode (Plaid sandbox).</span> Only admins can link right now, and members see “Coming soon”. Pick any test bank and sign in with <span class="font-mono font-semibold">user_good</span> / <span class="font-mono font-semibold">pass_good</span>. Test links never count toward Verified.</div>' : '';
   const linkBtn = (label = 'Link a brokerage') => closed
     ? `<button type="button" disabled class="px-3 py-2 rounded-xl font-semibold bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-400 cursor-not-allowed">${broker.access?.loading ? 'Checking…' : 'Coming soon'}</button>${broker.access?.loading ? '' : '<span class="ml-3 fx-muted">Brokerage linking opens once Folio’s Plaid connection is approved.</span>'}`
-    : `<button type="button" data-broker-act="link" ${busy ? 'disabled' : ''} class="px-3 py-2 rounded-xl font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900 disabled:opacity-60">${busy === 'link' ? 'Opening Plaid…' : label}</button>`;
+    : `<button type="button" data-broker-act="link" ${busy ? 'disabled' : ''} class="btn btn-main">${busy === 'link' ? 'Opening Plaid…' : label}</button>`;
   if (!broker.items.length) {
     el.innerHTML = `${head()}<ol class="mt-4 grid sm:grid-cols-3 gap-2">${[
       ['Link', 'Pick your brokerage and sign in with Plaid.'], ['Check', 'Folio compares every holding and buy date.'], ['Fix or hide', 'Fix what’s off, or hide holdings you’d rather keep private.']

@@ -179,7 +179,7 @@ function shareSteps(show) {
     steps: [
       { id: 'username', type: 'custom', when: () => signedIn && !accountPlan.username, q: 'Pick a username for your profile link',
         hint: `${USERNAME_HINT} People will find you at ${SHARE_SITE}/u/yourname.`,
-        html: () => `<div class="relative max-w-xs"><span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-mono">@</span><input data-sf-username maxlength="20" autocapitalize="none" spellcheck="false" placeholder="yourname" class="w-full pl-8 pr-3 py-3 rounded-xl text-base font-mono bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-400/60" aria-label="Username" /></div>`,
+        html: () => `<div class="relative max-w-xs"><span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-mono">@</span><input data-sf-username maxlength="20" autocapitalize="none" spellcheck="false" placeholder="yourname" class="fx-input pl-8 pr-3 py-3 text-base font-mono" aria-label="Username" /></div>`,
         read: async (box) => {
           const name = (box.querySelector('[data-sf-username]').value || '').trim().toLowerCase().replace(/^@/, '');
           const check = await checkUsername(name);

@@ -47,7 +47,7 @@ function drawTradeMarkers({ host, g, offset, items, height, dark, nowPrice, onTi
       // A rise after a buy is good; a rise after a sale is money left on the table.
       const good = ch == null ? null : b ? ch >= 0 : ch <= 0;
       return `<div class="tmk-row">
-        <span style="color:${b ? ink.up : ink.down}">${b ? '▲' : '▼'}</span>
+        ${tri(b, b ? ink.up : ink.down)}
         <button type="button" class="tmk-sym font-ticker" data-tmk-sym="${escapeHtml(t.ticker)}">${escapeHtml(t.ticker)}</button>
         <span class="text-slate-300">${b ? 'Bought' : 'Sold'} ${fmtNum(Number(t.shares))} × ${money(px)}${d0 !== d1 ? ` <span class="text-slate-500">· ${day(t.date).replace(/, \d{4}$/, '')}</span>` : ''}
           ${ch == null ? '' : `<br><span class="text-[11px]" style="color:${good ? '#34d399' : '#fb7185'}">Now ${money(now)} · ${ch >= 0 ? '+' : ''}${(ch * 100).toFixed(1)}% since you ${b ? 'bought' : 'sold'}</span>`}</span>
@@ -57,7 +57,7 @@ function drawTradeMarkers({ host, g, offset, items, height, dark, nowPrice, onTi
     const more = trades.length > 6 ? `<div class="text-slate-400 pt-1">+${trades.length - 6} more</div>` : '';
     return `<div class="flex items-baseline justify-between gap-3 pb-1.5 mb-1 border-b border-slate-700/70">
         <span class="font-semibold">${d0 === d1 ? day(d0) : `${day(d0)} – ${day(d1)}`}</span>
-        <span class="text-[11px] text-slate-400">${[nb ? `${nb} buy${nb === 1 ? '' : 's'}` : '', ns ? `${ns} sale${ns === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ')}</span>
+        <span class="text-[11px] fx-muted">${[nb ? `${nb} buy${nb === 1 ? '' : 's'}` : '', ns ? `${ns} sale${ns === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ')}</span>
       </div>${rows}${more}
       <div class="pt-1.5 mt-1 border-t border-slate-700/70 text-slate-300 flex flex-wrap gap-x-3">
         ${nb ? `<span>Bought <b class="font-mono" style="color:${ink.up}">${money(sum(isBuy))}</b></span>` : ''}
@@ -137,7 +137,7 @@ function drawTradeMarkers({ host, g, offset, items, height, dark, nowPrice, onTi
   };
 }
 // One-line summary of trades for chart readouts and crosshair tips.
-const tradeLine = (trades) => trades.map(t => `${t.action !== 'Sell' ? '▲ Bought' : '▼ Sold'} ${fmtNum(Number(t.shares))} ${t.ticker}`).join(' · ');
+const tradeLine = (trades) => trades.map(t => `${t.action !== 'Sell' ? 'Bought' : 'Sold'} ${fmtNum(Number(t.shares))} ${t.ticker}`).join(' · ');
 
 // A small dark card next to the row under the mouse or keyboard focus. With tap, touch shows it too (for rows that open nothing).
 function rowTip(box, rowSel, html, { tap = false } = {}) {

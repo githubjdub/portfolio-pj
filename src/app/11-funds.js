@@ -42,7 +42,7 @@ function renderHedgeFunds(pData) {
   sel.value = state.selectedHfId;
 
   const ov = document.getElementById('hf-overlap');
-  const head = '<h3 class="text-sm font-semibold text-slate-900 dark:text-white">Funds that own your stocks</h3>';
+  const head = '<h3 class="sec-title">Funds that own your stocks</h3>';
   if (backers.missing) ov.innerHTML = `${head}<p class="fx-muted mt-1">This needs the latest database update.</p>`;
   else if (!mine.length) ov.innerHTML = `${head}<p class="fx-muted mt-1">Add holdings in Portfolio to see which funds own the same stocks.</p>`;
   else if (!backers.data) ov.innerHTML = `${head}<p class="fx-muted mt-1">Checking ${mine.length} stocks…</p>`;
@@ -51,7 +51,7 @@ function renderHedgeFunds(pData) {
     <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">${ranked.slice(0, 9).map(f => `<button type="button" data-hf-pick="${escapeHtml(f.key)}" class="text-left p-3 rounded-xl border transition-colors ${f.key === state.selectedHfId ? 'border-slate-900 dark:border-white bg-slate-50 dark:bg-white/5' : 'border-slate-200 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-500'}">
       <div class="flex items-baseline justify-between gap-2"><span class="font-semibold text-slate-900 dark:text-white truncate">${escapeHtml(f.name)}</span><span class="fx-muted shrink-0">${f.stocks.length} of yours</span></div>
       <div class="fx-muted truncate">${escapeHtml(f.manager || '')}</div>
-      <div class="mt-1.5 flex flex-wrap gap-1">${f.stocks.slice(0, 6).map(x => `<span class="px-1.5 py-px rounded-md font-mono text-[11px] bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200" title="${x.w}% of the fund${!isPro() ? '' : x.new ? ', new this quarter' : x.chg ? `, ${x.chg > 0 ? '+' : ''}${x.chg} points since last quarter` : ''}">${escapeHtml(x.t)}${!isPro() ? '' : x.new ? ' ★' : x.chg > 0 ? ' ▲' : x.chg < 0 ? ' ▼' : ''}</span>`).join('')}</div>
+      <div class="mt-1.5 flex flex-wrap gap-1">${f.stocks.slice(0, 6).map(x => `<span class="px-1.5 py-px rounded-md font-mono text-[11px] bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200" title="${x.w}% of the fund${!isPro() ? '' : x.new ? ', new this quarter' : x.chg ? `, ${x.chg > 0 ? '+' : ''}${x.chg} points since last quarter` : ''}">${escapeHtml(x.t)}${!isPro() ? '' : x.new ? ' <span class="fx-up font-sans font-semibold">New</span>' : x.chg ? ` ${tri(x.chg > 0)}` : ''}</span>`).join('')}</div>
     </button>`).join('')}</div>`;
 
   const bookEl = document.getElementById('hf-book');
@@ -66,7 +66,7 @@ function renderHedgeFunds(pData) {
   const q = (d) => d ? new Date(`${d}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '—';
   const watching = window.folioCI?.isFollowing?.(key);
   bookEl.innerHTML = `<div class="flex flex-wrap items-start justify-between gap-3 mb-3">
-      <div><h3 class="text-base font-bold text-slate-900 dark:text-white">${escapeHtml(book.name || fund?.name || '')}</h3>
+      <div><h3 class="sec-title">${escapeHtml(book.name || fund?.name || '')}</h3>
         <p class="fx-muted mt-0.5">${escapeHtml(book.manager || '')}${book.manager ? ' · ' : ''}Quarter ended ${q(book.quarter)}, filed ${q(book.filed)}${book.positions ? ` · ${fmtCount(book.positions)} positions in all` : ''}</p></div>
       <button type="button" data-hf-follow="${escapeHtml(key)}" data-hf-name="${escapeHtml(book.name || '')}" class="fx-chip">${watching ? 'Following' : isPro() ? 'Follow for alerts' : 'Follow for alerts · Pro'}</button>
     </div>

@@ -65,8 +65,8 @@ window.folioPush = (() => {
 
   function draw() {
     const el = document.getElementById('ci-push'); if (!el) return;
-    const btn = (id, label, primary) => `<button type="button" data-push="${id}" ${P.busy ? 'disabled' : ''} class="${primary ? 'px-3 py-1.5 rounded-lg font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900 disabled:opacity-50' : 'fx-chip'}">${label}</button>`;
-    const head = '<div class="flex items-center justify-between gap-2"><h3 class="text-sm font-semibold text-slate-900 dark:text-white">Phone notifications</h3>' + (P.status === 'on' ? '<span class="px-1.5 py-0.5 rounded text-[11px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">On for this device</span>' : '') + '</div>';
+    const btn = (id, label, primary) => `<button type="button" data-push="${id}" ${P.busy ? 'disabled' : ''} class="${primary ? 'btn btn-main' : 'btn'}">${label}</button>`;
+    const head = '<div class="flex items-center justify-between gap-2"><h3 class="sec-title">Phone notifications</h3>' + (P.status === 'on' ? '<span class="px-1.5 py-0.5 rounded text-[11px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">On for this device</span>' : '') + '</div>';
     const steps = (items) => `<ol class="list-decimal pl-4 space-y-1 fx-muted">${items.map(s => `<li>${s}</li>`).join('')}</ol>`;
     let body;
     if (P.status !== 'on' && !window.folioCI?.isPro()) body = `<p class="fx-muted">Phone notifications for trade alerts are part of Pro. On Free, trades in your stocks still show on this page and in your feed.</p><div>${btn('pro', 'See Pro', true)}</div>`;

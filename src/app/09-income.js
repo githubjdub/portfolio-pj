@@ -13,7 +13,7 @@ function renderDividends(pData) {
     .filter(p => keepMonths.includes(p.activeMonth));
   document.getElementById('div-source').textContent = events.some(p => p.estimated) ? 'Some payments are estimated from yearly rates, because their real history has not loaded.' : 'Real dividends per share, times the shares you held before each ex-dividend date.';
 
-  blankNote(['div-results', 'div-ledger'], events.length ? null : { text: 'None of your holdings have paid you a dividend yet. When one does, it shows up here.', label: 'Find stocks that pay', go: () => window.switchTab('screener') });
+  blankNote(['div-results', 'div-ledger'], events.length ? null : { pic: 'garden', title: 'Nothing growing here yet', text: 'When a stock or fund you own pays a dividend, it shows up here.', label: 'Find stocks that pay', go: () => window.switchTab('screener') });
   if (!events.length) return;
 
   const total = filtered.reduce((s, p) => s + p.amount, 0);
@@ -86,7 +86,7 @@ function renderDividends(pData) {
         </tr>`).join('')}
       </tbody></table>
     </details>`;
-  }).join('') || `<div class="py-6 text-center text-xs text-slate-400">No dividends in this period.</div>`;
+  }).join('') || `<div class="py-6 text-center text-xs fx-muted">No dividends in this period.</div>`;
 }
 
 // --- TAB 6: PASSIVE INCOME + 12M CALENDAR ---
@@ -96,7 +96,7 @@ function renderPassiveIncome(pData) {
   const mAvg = annual / 12;
   const yoc = pData.totalSelectedBasis > 0 ? (annual / pData.totalSelectedBasis) : 0;
 
-  blankNote('pi-results', annual > 0 ? null : { text: 'Nothing you own pays a dividend right now, so there’s no income to plan.', label: 'Find stocks that pay', go: () => window.switchTab('screener') });
+  blankNote('pi-results', annual > 0 ? null : { pic: 'garden', title: 'Nothing growing here yet', text: 'Nothing you own pays a dividend right now, so there’s no income to plan.', label: 'Find stocks that pay', go: () => window.switchTab('screener') });
   if (!(annual > 0)) return;
   document.getElementById('pi-annual').textContent = fmtUSD(annual);
   document.getElementById('pi-quarter').textContent = fmtUSD(qAvg);
@@ -144,9 +144,6 @@ function renderPassiveIncome(pData) {
   g.append('line').attr('x1', 0).attr('x2', innerW).attr('y1', y(qAvg)).attr('y2', y(qAvg))
     .attr('stroke', '#94a3b8').attr('stroke-width', 1.8).attr('stroke-dasharray', '4,4');
 
-  g.append('text').attr('x', innerW - 4).attr('y', y(qAvg) - 6).attr('text-anchor', 'end')
-    .attr('fill', '#94a3b8').attr('font-size', '11px').attr('font-family', 'Inter, system-ui, sans-serif')
-    .text(`Est. avg quarter: ${fmtUSD(qAvg)}`);
 
   // Forward 12-Month Calendar Grid
   const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -183,23 +180,23 @@ function renderPassiveIncome(pData) {
       <div onclick="window.openStockModal('${escapeHtml(h.ticker)}')" class="cursor-pointer inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder hover:border-slate-400 dark:hover:border-slate-500 rounded-2xl p-4 space-y-3 transition-colors">
         <div class="flex items-center justify-between">
           <div class="font-bold text-sm text-slate-900 dark:text-white">${escapeHtml(h.ticker)} <span class="text-xs font-normal text-slate-400">&middot; ${escapeHtml(h.name)}</span></div>
-          <span class="text-[11px] font-mono text-slate-900 dark:text-white">${fmtUSD(h.annualDiv)}/sh</span>
+          <span class="text-[11px] font-mono text-slate-900 dark:text-white">${fmtUSD(h.annualDiv)} a share</span>
         </div>
         <div class="grid grid-cols-3 gap-2 text-xs">
           <div>
-            <div class="text-[11px] text-slate-400">Annual est.</div>
+            <div class="text-[11px] fx-muted">A year</div>
             <div class="font-mono font-bold text-slate-900 dark:text-white mt-0.5">${fmtUSD(secAnn)}</div>
           </div>
           <div>
-            <div class="text-[11px] text-slate-400">Avg quarter</div>
+            <div class="text-[11px] fx-muted">A quarter</div>
             <div class="font-mono font-bold text-slate-900 dark:text-white mt-0.5">${fmtUSD(secAnn / 4)}</div>
           </div>
           <div>
-            <div class="text-[11px] text-slate-400">Yield on cost</div>
+            <div class="text-[11px] fx-muted">Yield on what you paid</div>
             <div class="font-mono font-bold text-slate-900 dark:text-white mt-0.5">${fmtPct(secYoc, false)}</div>
           </div>
         </div>
-        <div class="text-[11px] text-slate-400 font-mono">${fmtNum(h.shares)} shares &middot; ${state.settings.accountingMethod} basis ${fmtUSD(h.costBasis)}</div>
+        <div class="text-[11px] fx-muted font-mono">${fmtNum(h.shares)} shares &middot; you paid ${fmtUSD(h.costBasis)}</div>
       </div>
     `;
   }).join('');

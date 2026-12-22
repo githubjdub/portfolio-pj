@@ -58,12 +58,12 @@ window.folioTrust = (() => {
     const own = key(name) === key(accountPlan.username), d = document.createElement('dialog');
     d.className = 'av-dialog'; d.setAttribute('aria-labelledby', 'trust-title');
     d.innerHTML = `<div class="p-5 sm:p-6 text-sm">
-      <h2 id="trust-title" class="text-base font-semibold text-slate-900 dark:text-white">How sure is Folio?</h2>
+      <h2 id="trust-title" class="sec-title">How sure is Folio?</h2>
       <p class="fx-muted text-xs mt-1">Every shared portfolio has one of these four labels. Members can’t pick or edit theirs.</p>
       <ol class="mt-4 space-y-1">${TRUST_STEPS.map((s, i) => { const on = i + 1 === t.step; return `<li${on ? ' aria-current="step"' : ''} class="flex gap-3 rounded-xl p-3 ${on ? 'bg-slate-100 dark:bg-white/10' : ''}"><span class="trust trust-icon self-start mt-1" data-step="${i + 1}">${bars(i + 1)}</span><span class="min-w-0"><span class="block font-semibold text-slate-900 dark:text-white">${escapeHtml(on ? text(t, true) : s.name)}${on ? ` <span class="font-normal fx-muted">· ${own ? 'you' : `@${escapeHtml(key(name))}`}</span>` : ''}</span><span class="block text-xs fx-muted mt-0.5 leading-relaxed">${s.what}</span></span></li>`; }).join('')}</ol>
       ${own && TRUST_STEPS[t.step - 1].next ? `<p class="mt-4 text-xs text-slate-700 dark:text-slate-300"><span class="font-semibold">Your next step:</span> ${TRUST_STEPS[t.step - 1].next}</p>` : ''}
       <p class="mt-4 text-xs fx-muted">A label says where the numbers come from. It isn’t a rating of the portfolio.</p>
-      <div class="mt-5 flex justify-end"><button type="button" data-trust-close class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900">Done</button></div></div>`;
+      <div class="mt-5 flex justify-end"><button type="button" data-trust-close class="btn btn-main">Done</button></div></div>`;
     d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('[data-trust-close]')) d.close(); });
     d.addEventListener('close', () => d.remove());
     document.body.append(d); d.showModal(); d.querySelector('[data-trust-close]').focus();

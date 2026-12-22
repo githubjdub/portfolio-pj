@@ -2,9 +2,8 @@
 async function renderWatchlist() {
   renderMarketOverview();
   const tbody = document.getElementById('wl-table-body');
-  if (!state.watchlist.length) {
-    tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-xs text-slate-400">Your watchlist is empty. Search above or load a discovery pack.</td></tr>`;
-  } else {
+  blankNote(tbody.closest('.overflow-x-auto'), state.watchlist.length ? null : { pic: 'look', title: 'Nothing to watch yet', text: 'Search for a stock above, or add a ready-made list.' });
+  if (state.watchlist.length) {
     tbody.innerHTML = state.watchlist.map(w => {
       const m = getMeta(w.ticker);
       const chg = Number.isFinite(m.dayChangePct) ? m.dayChangePct : null;
@@ -17,7 +16,7 @@ async function renderWatchlist() {
       let alertBadge = '<span class="text-slate-400">No target</span>';
       if (tgt > 0) {
         if (m.price <= tgt) {
-          alertBadge = `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25">Buy Triggered</span>`;
+          alertBadge = `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25">At your price</span>`;
         } else if (diffPct <= 5) {
           alertBadge = `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/25">${diffPct.toFixed(1)}% away</span>`;
         } else {
@@ -28,8 +27,8 @@ async function renderWatchlist() {
         <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/35">
           <td class="py-3 px-4 cursor-pointer" onclick="window.openStock('${escapeHtml(w.ticker)}')">
             <div class="font-bold text-slate-900 dark:text-white hover:text-slate-900 dark:hover:text-white">${escapeHtml(w.ticker)}</div>
-            <div class="text-[11px] text-slate-400">${escapeHtml(m.name)}</div>
-            <div class="text-[11px] text-slate-400">${escapeHtml(m.sector)}</div>
+            <div class="text-[11px] fx-muted">${escapeHtml(m.name)}</div>
+            <div class="text-[11px] fx-muted">${escapeHtml(m.sector)}</div>
           </td>
           <td class="py-3 px-4 font-mono">
             <div class="font-bold text-slate-900 dark:text-white">${fmtPx(m.price)}</div>
@@ -45,7 +44,7 @@ async function renderWatchlist() {
           </td>
           <td class="py-3 px-4 font-mono">${divYield > 0 ? fmtPct(divYield, false) : '&mdash;'}</td>
           <td class="py-3 px-4">
-            <input type="number" step="0.5" min="0" value="${tgt || ''}" placeholder="Set $" onchange="window.updateWatchlistTarget('${escapeHtml(w.ticker)}', this.value)" class="w-24 px-2 py-1 rounded-lg font-mono text-xs bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
+            <input type="number" step="0.5" min="0" value="${tgt || ''}" placeholder="Set $" onchange="window.updateWatchlistTarget('${escapeHtml(w.ticker)}', this.value)" class="fx-input !min-h-[1.75rem] !py-0.5 w-24 font-mono" />
           </td>
           <td class="py-3 px-4">${alertBadge}</td>
           <td class="py-3 px-4 text-right space-x-1.5 whitespace-nowrap">
@@ -70,14 +69,12 @@ async function renderWatchlist() {
 
   document.querySelectorAll('.wl-tf-btn').forEach(b => {
     const on = b.dataset.wltf === state.wlCompareRange;
-    b.className = on
-      ? 'wl-tf-btn px-2.5 py-1 rounded-lg font-semibold bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm'
-      : 'wl-tf-btn px-2.5 py-1 rounded-lg text-slate-500 dark:text-slate-400';
+    b.setAttribute('aria-pressed', String(on));
   });
 
   const container = document.getElementById('chart-wl-compare');
   if (!state.wlCompareTickers.length) {
-    container.innerHTML = `<div class="h-full flex items-center justify-center text-xs text-slate-400">Add tickers above to compare normalized returns.</div>`;
+    container.innerHTML = `<div class="h-full flex items-center justify-center text-xs fx-muted">Add tickers above to compare normalized returns.</div>`;
     return;
   }
 
@@ -204,12 +201,12 @@ function renderTransactions() {
                 <span class="${actionCls}">${escapeHtml(tx.action)}</span>
                 <span>&middot; ${fmtNum(tx.shares)} shares</span>
               </div>
-              <div class="text-[11px] text-slate-400 font-mono">${tx.dateUnknown ? 'No purchase date' : tx.date ? escapeHtml(fullDate(tx.date)) : 'Choose date'} &middot; ${escapeHtml(accountById(accountOf(tx)).name)} &middot; ${fmtPx(px)}/sh &middot; ${fmtUSD(val)} trade value</div>
+              <div class="text-[11px] fx-muted font-mono">${tx.dateUnknown ? 'No purchase date' : tx.date ? escapeHtml(fullDate(tx.date)) : 'Choose date'} &middot; ${escapeHtml(accountById(accountOf(tx)).name)} &middot; ${fmtPx(px)}/sh &middot; ${fmtUSD(val)} trade value</div>
             </div>
             <div class="flex items-center gap-3 text-xs">
               <span data-tx-status="${tx.id}" aria-live="polite">${txStatusPill(tx.id)}</span>
               <button type="button" onclick="window.toggleTxCollapse(${tx.id})" class="font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">
-                ${tx.collapsed ? '&#9662; Edit' : '&#9652; Collapse'}
+                ${tx.collapsed ? 'Edit' : 'Close'}
               </button>
               <button type="button" onclick="window.removeTx(${tx.id})" title="Delete transaction" class="text-slate-400 hover:text-rose-500 font-bold text-sm">&times;</button>
             </div>
@@ -217,30 +214,30 @@ function renderTransactions() {
           ${tx.collapsed ? '' : `
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
               <div>
-                <label class="block text-[11px] text-slate-400 mb-1">Ticker</label>
-                <input type="text" value="${escapeHtml(tx.ticker)}" data-tx-id="${tx.id}" data-f="ticker" aria-label="Ticker" autocomplete="off" spellcheck="false" class="w-full px-3 py-1.5 rounded-lg font-ticker uppercase bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
+                <label class="block text-[11px] fx-muted mb-1">Ticker</label>
+                <input type="text" value="${escapeHtml(tx.ticker)}" data-tx-id="${tx.id}" data-f="ticker" aria-label="Ticker" autocomplete="off" spellcheck="false" class="fx-input font-ticker uppercase" />
               </div>
               <div>
-                <label class="block text-[11px] text-slate-400 mb-1">Trade date</label>
-                <input type="date" value="${tx.dateUnknown ? '' : escapeHtml(tx.date)}" max="${TODAY_STR}" data-tx-id="${tx.id}" data-f="date" aria-label="Trade date" class="w-full px-3 py-1.5 rounded-lg font-mono bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
+                <label class="block text-[11px] fx-muted mb-1">Trade date</label>
+                <input type="date" value="${tx.dateUnknown ? '' : escapeHtml(tx.date)}" max="${TODAY_STR}" data-tx-id="${tx.id}" data-f="date" aria-label="Trade date" class="fx-input font-mono" />
               </div>
               <div>
-                <label class="block text-[11px] text-slate-400 mb-1">Action</label>
-                <select data-tx-id="${tx.id}" data-f="action" aria-label="Action" class="w-full px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white">
+                <label class="block text-[11px] fx-muted mb-1">Action</label>
+                <select data-tx-id="${tx.id}" data-f="action" aria-label="Action" class="fx-input">
                   <option value="Buy" ${tx.action === 'Buy' ? 'selected' : ''}>Buy</option>
                   <option value="Sell" ${tx.action === 'Sell' ? 'selected' : ''}>Sell</option>
                 </select>
               </div>
               <div>
-                <label class="block text-[11px] text-slate-400 mb-1">Shares</label>
-                <input type="number" inputmode="decimal" min="0" step="any" value="${tx.shares}" data-tx-id="${tx.id}" data-f="shares" aria-label="Shares" class="w-full px-3 py-1.5 rounded-lg font-mono bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
+                <label class="block text-[11px] fx-muted mb-1">Shares</label>
+                <input type="number" inputmode="decimal" min="0" step="any" value="${tx.shares}" data-tx-id="${tx.id}" data-f="shares" aria-label="Shares" class="fx-input font-mono" />
               </div>
               <div>
-                <label class="block text-[11px] text-slate-400 mb-1">Price / share</label>
-                <input type="number" inputmode="decimal" min="0" step="any" value="${tx.price}" data-tx-id="${tx.id}" data-f="price" aria-label="Price per share" class="w-full px-3 py-1.5 rounded-lg font-mono bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
+                <label class="block text-[11px] fx-muted mb-1">Price / share</label>
+                <input type="number" inputmode="decimal" min="0" step="any" value="${tx.price}" data-tx-id="${tx.id}" data-f="price" aria-label="Price per share" class="fx-input font-mono" />
               </div>
               <div>
-                <label class="block text-[11px] text-slate-400 mb-1">Account</label>
+                <label class="block text-[11px] fx-muted mb-1">Account</label>
                 <select aria-label="Account" data-tx-id="${tx.id}" data-f="account" class="fx-input">${accountOptions(accountOf(tx))}</select>
               </div>
               <p data-tx-err="${tx.id}" role="alert" class="hidden sm:col-span-3 fx-down font-medium"></p>
@@ -255,7 +252,7 @@ function renderTransactions() {
       <div class="rounded-xl border border-slate-200/80 dark:border-slate-800 overflow-hidden bg-slate-50/60 dark:bg-folio-darkSurface/50">
         <button type="button" onclick="window.toggleBucket('${label.replace(/'/g, "\\'")}')" class="w-full px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-left hover:bg-slate-100/70 dark:hover:bg-slate-800/60 transition-colors">
           <span class="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-2">
-            <span>${isOpen ? '&#9662;' : '&#9656;'}</span> ${label}
+            <span class="fold-arrow${isOpen ? ' is-open' : ''}"></span>${label}
           </span>
           <span class="text-[11px] fx-muted">${[buys ? n(buys, 'buy') : '', sells ? n(sells, 'sell') : ''].filter(Boolean).join(', ')} in ${n(secCnt, 'stock')}${rangeStr ? ` &middot; ${rangeStr}` : ''}</span>
         </button>
@@ -264,7 +261,8 @@ function renderTransactions() {
     `);
   });
 
-  container.innerHTML = html.join('') || `<div class="py-8 text-center text-xs text-slate-400">Nothing here yet. Log a trade above, or import a file from your broker.</div>`;
+  container.innerHTML = html.join('') || (state.transactions.length ? '<p class="py-10 text-center text-xs fx-muted">No trades match these filters.</p>'
+    : `<div class="blank-note">${blankHtml({ pic: 'look', title: 'No trades yet', text: 'Log one above, or bring them all in with a file from your broker.', label: 'Import a file', act: 'onclick="window.openImportModal()"' })}</div>`);
 }
 
 // --- TAB 3: PORTFOLIO STRUCTURE + TARGET REBALANCER ---
@@ -310,7 +308,7 @@ function renderRebalancer(pData) {
   const tbody = document.getElementById('reb-table-body');
   const status = document.getElementById('reb-status'), footer = document.getElementById('reb-footer');
   if (!open.length) {
-    tbody.innerHTML = `<tr><td colspan="6" class="py-6 text-center text-xs text-slate-400">Select open holdings above to plan rebalance orders.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="6" class="py-6 text-center text-xs fx-muted">Select open holdings above to plan rebalance orders.</td></tr>`;
     status.innerHTML = footer.innerHTML = '';
     return;
   }
@@ -331,7 +329,7 @@ function renderRebalancer(pData) {
 
   tbody.innerHTML = plan.rows.map(({ h, pct, tgtVal, gap, delta }) => {
     const shares = h.price > 0 ? Math.abs(delta) / h.price : 0;
-    const order = (action) => `<button type="button" onclick="window.applyRebalanceOrder('${escapeHtml(h.ticker)}', '${action}', ${shares.toFixed(4)}, ${h.price})" title="Log this ${action.toLowerCase()} at today's price (${fmtPx(h.price)})" class="px-2.5 py-1 rounded-lg font-semibold ${action === 'Buy' ? 'bg-emerald-600/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600/25' : 'bg-rose-600/15 text-rose-600 dark:text-rose-300 hover:bg-rose-600/25'}">${action} ${fmtNum(shares)} sh</button>`;
+    const order = (action) => `<button type="button" onclick="window.applyRebalanceOrder('${escapeHtml(h.ticker)}', '${action}', ${shares.toFixed(4)}, ${h.price})" title="Log this ${action.toLowerCase()} at today's price (${fmtPx(h.price)})" class="btn btn-sm ${action === 'Buy' ? 'fx-up' : 'fx-down'}">${action} ${fmtNum(shares)} sh</button>`;
     const actionHtml = over ? '<span class="text-slate-400">—</span>'
       : delta >= 25 ? order('Buy')
       : delta <= -25 ? order('Sell')
@@ -343,7 +341,7 @@ function renderRebalancer(pData) {
         <td class="py-2.5 px-4 font-bold text-slate-900 dark:text-white">${escapeHtml(h.ticker)}</td>
         <td class="py-2.5 px-4 font-mono">${h.weight.toFixed(1)}% <span class="text-slate-400">· ${fmtUSD(h.marketValue)}</span></td>
         <td class="py-2.5 px-4">
-          <input type="number" min="0" max="100" step="0.5" value="${pct.toFixed(1)}" aria-label="Target percent for ${escapeHtml(h.ticker)}" onchange="window.updateRebalanceTarget('${escapeHtml(h.ticker)}', this.value)" class="w-20 px-2 py-1 rounded-lg font-mono text-xs bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
+          <input type="number" min="0" max="100" step="0.5" value="${pct.toFixed(1)}" aria-label="Target percent for ${escapeHtml(h.ticker)}" onchange="window.updateRebalanceTarget('${escapeHtml(h.ticker)}', this.value)" class="fx-input !min-h-[1.75rem] !py-0.5 w-20 font-mono" />
         </td>
         <td class="py-2.5 px-4 font-mono">${over ? '—' : fmtUSD(tgtVal)}</td>
         <td class="py-2.5 px-4 font-mono font-semibold ${over || Math.abs(delta) < 0.005 ? 'text-slate-400' : delta > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}">${over ? '—' : `${delta > 0 ? '+' : ''}${fmtUSD(delta)}`}</td>
@@ -436,14 +434,14 @@ function renderSnapshotTable(pData) {
       <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/35 ${checked ? '' : 'opacity-50'}">
         <td class="py-3 px-4">
           <div class="flex items-start gap-2.5">
-            <input type="checkbox" ${checked ? 'checked' : ''} onchange="window.toggleSelectTicker('${escapeHtml(h.ticker)}')" class="mt-1 accent-slate-900 dark:accent-slate-300 rounded cursor-pointer" />
+            <input type="checkbox" ${checked ? 'checked' : ''} onchange="window.toggleSelectTicker('${escapeHtml(h.ticker)}')" class="mt-1" />
             <div class="space-y-1">
               <div class="flex items-center gap-2">
                 <span class="w-2 h-2 rounded-full" style="background:${color}"></span>
                 <button type="button" onclick="window.openStockModal('${escapeHtml(h.ticker)}')" class="font-bold text-slate-900 dark:text-white hover:text-slate-900 dark:hover:text-white">${escapeHtml(h.ticker)}</button>
-                <span class="text-[11px] text-slate-400">${escapeHtml(h.name)}</span>
+                <span class="text-[11px] fx-muted">${escapeHtml(h.name)}</span>
               </div>
-              <select onchange="window.updateCustomSector('${escapeHtml(h.ticker)}', this.value)" class="px-2 py-1 rounded-lg text-[11px] bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200">
+              <select onchange="window.updateCustomSector('${escapeHtml(h.ticker)}', this.value)" class="fx-input !min-h-[1.75rem] !py-0.5 text-[11px] w-auto">
                 ${opts}
               </select>
             </div>
@@ -452,7 +450,7 @@ function renderSnapshotTable(pData) {
         <td class="py-3 px-4 font-mono">${fmtNum(h.shares)}</td>
         <td class="py-3 px-4 font-mono">
           <div class="font-semibold text-slate-900 dark:text-white">${fmtUSD(h.marketValue)}</div>
-          <div class="text-[11px] text-slate-400">${h.weight.toFixed(1)}% of snapshot</div>
+          <div class="text-[11px] fx-muted">${h.weight.toFixed(1)}% of total</div>
         </td>
         <td class="py-3 px-4 font-mono font-semibold ${h.totalPnL >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}">
           ${h.totalPnL >= 0 ? '+' : ''}${fmtUSD(h.totalPnL)}
@@ -476,7 +474,7 @@ function renderAttribution(pData) {
     .sort((a, b) => b.contribPP - a.contribPP);
 
   const totalPP = items.reduce((s, x) => s + x.contribPP, 0);
-  document.getElementById('perf-attr-total').textContent = `Net equity attribution: ${totalPP >= 0 ? '+' : ''}${totalPP.toFixed(2)} pts`;
+  document.getElementById('perf-attr-total').textContent = `All together: ${totalPP >= 0 ? '+' : ''}${totalPP.toFixed(2)} pts`;
   const maxAbs = Math.max(1, ...items.map(i => Math.abs(i.contribPP)));
 
   const attr = document.getElementById('perf-attribution-list'), attrAll = attr.dataset.all === '1', attrMore = document.getElementById('perf-attr-more');
@@ -490,7 +488,7 @@ function renderAttribution(pData) {
         <div class="flex items-center justify-between gap-2 text-xs">
           <div class="flex items-center gap-2 min-w-0">
             <span class="font-bold text-slate-900 dark:text-white">${escapeHtml(item.ticker)}</span>
-            <span class="text-[11px] text-slate-400 truncate">${escapeHtml(item.sector)}</span>
+            <span class="text-[11px] fx-muted truncate">${escapeHtml(item.sector)}</span>
           </div>
           <div class="flex items-center gap-2.5 shrink-0 font-mono">
             <span class="text-[11px] text-slate-500 dark:text-slate-400">${pos ? '+' : ''}${fmtUSD(item.pnl)}</span>
@@ -739,7 +737,7 @@ function renderRiskHow(series, m, bmName) {
   document.getElementById('rk-how-body').innerHTML = `
     <div class="flex flex-wrap items-center justify-between gap-2">
       <p class="max-w-3xl">These use the same range and benchmark as the scorecard. Download the daily data to check any number: columns A–F are the date, your value and ${bn}'s value (both start at 100), your daily return, its daily return, and the difference. The spreadsheet formulas below point at those columns.</p>
-      <button id="rk-how-csv" type="button" class="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 font-semibold text-slate-900 dark:text-white hover:bg-slate-50 dark:hover:bg-white/5">Download daily returns (CSV)</button>
+      <button id="rk-how-csv" type="button" class="btn btn-sm">Download daily returns (CSV)</button>
     </div>
     <div class="grid grid-cols-1 xl:grid-cols-2 gap-2.5">${blocks.join('')}</div>`;
   document.getElementById('rk-how-csv').onclick = downloadRiskCsv;
@@ -760,13 +758,12 @@ function downloadRiskCsv() {
 function renderPerformance(pData) {
   const { pts: full, bmName, real, missing } = computeDynamicPerformanceSeries(pData);
   const pending = !real && realPerformancePending();
-  document.getElementById('perf-title-heading').textContent = `Performance vs. ${bmName}`;
-  document.getElementById('perf-bm-label').textContent = bmName;
+  document.getElementById('perf-bm-label').innerHTML = escapeHtml(bmName).replace(/ (\([^)]*\))$/, '<span class="hidden sm:inline"> $1</span>');
   const srcBadge = document.getElementById('perf-source-badge');
-  if (srcBadge) {
-    srcBadge.textContent = real ? 'Real price history' : (pending ? 'Loading price history' : 'Not enough history yet');
-    srcBadge.className = `px-2 py-0.5 rounded-full text-[11px] font-bold ${real ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'}`;
-  }
+  srcBadge.textContent = pending ? 'Loading price history' : 'Not enough history yet';
+  srcBadge.className = real ? 'hidden' : 'px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300';
+  // A number over the chart: green or red only where up or down is good or bad.
+  const stat = (id, v, unit, toned) => { const el = document.getElementById(id); el.textContent = v == null ? '—' : `${v >= 0 ? '+' : ''}${v.toFixed(2)}${unit}`; el.className = v == null ? 'fx-muted' : toned && v > 0 ? 'fx-up' : toned && v < 0 ? 'fx-down' : ''; };
   document.getElementById('perf-method-note').textContent = real
     ? `Time-weighted return from your ledger and daily closes. Trades take effect at the close on the trade date.${missing.length ? ` Excludes ${missing.join(', ')}: no price history.` : ''}`
     : '';
@@ -775,7 +772,7 @@ function renderPerformance(pData) {
   if (!real) {
     const started = viewTransactions().some(t => t.date && t.date < shiftDate(TODAY_STR, { days: -4 }));
     document.getElementById('chart-perf-line').innerHTML = `<div class="h-full flex items-center justify-center text-center px-6 text-xs fx-muted">${pending ? 'Loading price history…' : started ? 'Price history is unavailable right now, so there is no chart to show.' : 'Your chart appears after a couple of trading days. To see it now, add the dates you bought on the Transactions page.'}</div>`;
-    ['perf-kpi-port', 'perf-kpi-sp', 'perf-kpi-diff', 'perf-kpi-ann'].forEach(id => { const el = document.getElementById(id); el.textContent = '—'; el.className = 'text-xl font-bold font-mono fx-muted mt-1'; });
+    ['perf-kpi-port', 'perf-kpi-sp', 'perf-kpi-diff', 'perf-kpi-ann'].forEach(id => stat(id, null));
     ['chart-q-returns', 'chart-drawdown'].forEach(id => { document.getElementById(id).innerHTML = ''; });
     renderRiskScorecard(null, bmName);
     return;
@@ -797,18 +794,16 @@ function renderPerformance(pData) {
   const yrs = (last.date - data[0].date) / (365.25 * 86400000);
   const ann = yrs < 0.99 ? null : (1 + last.portRel / 100) > 0 ? (Math.pow(1 + last.portRel / 100, 1 / yrs) - 1) * 100 : -100;
 
-  document.getElementById('perf-kpi-port').textContent = `${last.portRel >= 0 ? '+' : ''}${last.portRel.toFixed(2)}%`;
-  document.getElementById('perf-kpi-sp').textContent = `${last.spRel >= 0 ? '+' : ''}${last.spRel.toFixed(2)}%`;
-  document.getElementById('perf-kpi-diff').textContent = `${diff >= 0 ? '+' : ''}${diff.toFixed(2)} pts`;
-  document.getElementById('perf-kpi-ann').textContent = ann == null ? '—' : `${ann >= 0 ? '+' : ''}${ann.toFixed(2)}%`;
+  stat('perf-kpi-port', last.portRel, '%', true); stat('perf-kpi-sp', last.spRel, '%');
+  stat('perf-kpi-diff', diff, ' pts', true); stat('perf-kpi-ann', ann, '%');
   renderRiskScorecard(data, bmName);
 
   const container = document.getElementById('chart-perf-line');
-  container.style.height = state.perfExpanded ? '480px' : '340px';
+  const width = container.clientWidth || 900, small = width < 560;
+  const height = small ? 270 : state.perfExpanded ? 480 : 340;
+  container.style.height = `${height}px`;
   container.innerHTML = '';
-  const width = container.clientWidth || 900;
-  const height = state.perfExpanded ? 480 : 340;
-  const margin = { top: 18, right: 20, bottom: 28, left: 50 };
+  const margin = small ? { top: 14, right: 8, bottom: 26, left: 38 } : { top: 18, right: 20, bottom: 28, left: 50 };
   const innerW = width - margin.left - margin.right;
   const innerH = height - margin.top - margin.bottom;
 
@@ -840,7 +835,7 @@ function renderPerformance(pData) {
     .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').remove())
     .call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '11px').attr('font-family', 'Inter, system-ui, sans-serif'));
 
-  g.append('g').attr('transform', `translate(0,${innerH})`).call(d3.axisBottom(x).ticks(6))
+  g.append('g').attr('transform', `translate(0,${innerH})`).call(d3.axisBottom(x).ticks(small ? 4 : 6))
     .call(s => s.select('.domain').attr('stroke', gridColor)).call(s => s.selectAll('line').remove())
     .call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '11px'));
 
@@ -848,7 +843,7 @@ function renderPerformance(pData) {
   g.append('path').datum(data).attr('fill', 'url(#perf-area-grad)').attr('d', area);
 
   const spLine = d3.line().x(d => x(d.date)).y(d => y(d.spRel)).curve(d3.curveMonotoneX);
-  g.append('path').datum(data).attr('fill', 'none').attr('stroke', isDark ? '#64748b' : '#94a3b8').attr('stroke-width', 1.4).attr('stroke-dasharray', '4,3').attr('d', spLine);
+  g.append('path').datum(data).attr('fill', 'none').attr('stroke', '#7f8da3').attr('stroke-width', 1.5).attr('stroke-dasharray', '4,3').attr('d', spLine);
 
   const pLine = d3.line().x(d => x(d.date)).y(d => y(d.portRel)).curve(d3.curveMonotoneX);
   g.append('path').datum(data).attr('fill', 'none').attr('stroke', portColor).attr('stroke-width', 2.2).attr('d', pLine);
@@ -860,8 +855,8 @@ function renderPerformance(pData) {
     renderTipHtml: (pt) => {
       const here = markers ? markers.near(x(pt.date)) : [];
       return `<div class="text-slate-400 font-mono">${fullDate(pt.date)}</div>` +
-        `<div class="font-mono text-emerald-400">Folio: ${pt.portRel >= 0 ? '+' : ''}${pt.portRel.toFixed(2)}%</div>` +
-        `<div class="font-mono text-sky-400">${escapeHtml(bmName)}: ${pt.spRel >= 0 ? '+' : ''}${pt.spRel.toFixed(2)}%</div>` +
+        `<div class="font-mono text-emerald-400">You: ${pt.portRel >= 0 ? '+' : ''}${pt.portRel.toFixed(2)}%</div>` +
+        `<div class="font-mono text-slate-300">${escapeHtml(bmName)}: ${pt.spRel >= 0 ? '+' : ''}${pt.spRel.toFixed(2)}%</div>` +
         (here.length ? `<div class="mt-1 pt-1 border-t border-slate-700/70 text-slate-200">${escapeHtml(tradeLine(here.slice(0, 3)))}${here.length > 3 ? ` +${here.length - 3} more` : ''}</div>` : '');
     }
   });
@@ -884,7 +879,7 @@ function renderPerformance(pData) {
       onTicker: (sym) => window.openStockModal(sym),
       extra: (col) => {
         const pt = col.items[0].pt;
-        return `<div class="text-[11px] text-slate-400 pt-1">Chart on that day: you ${pt.portRel >= 0 ? '+' : ''}${pt.portRel.toFixed(1)}% · ${escapeHtml(bmName)} ${pt.spRel >= 0 ? '+' : ''}${pt.spRel.toFixed(1)}%</div>`;
+        return `<div class="text-[11px] fx-muted pt-1">Chart on that day: you ${pt.portRel >= 0 ? '+' : ''}${pt.portRel.toFixed(1)}% · ${escapeHtml(bmName)} ${pt.spRel >= 0 ? '+' : ''}${pt.spRel.toFixed(1)}%</div>`;
       }
     });
   }

@@ -133,7 +133,7 @@ async function submitHolding(again) {
       if (date) {
         const ser = (await MarketClient.fetchHistory([ticker], date >= shiftDate(TODAY_STR, { years: -2, days: 3 }) ? '2y' : '5y', '1d'))[ticker];
         const bar = isRealSeries(ser) && ser.bars[0].date <= date ? ser.bars.filter(b => b.date <= date).pop() : null;
-        if (bar) { price = bar.close; note = ` Used the closing price on ${bar.date}, ${fmtPx(price)}, as what you paid.`; }
+        if (bar) { price = bar.close; note = ` Used the closing price on ${fullDate(bar.date)}, ${fmtPx(price)}, as what you paid.`; }
       } else if (getMeta(ticker).live) { price = getMeta(ticker).price; note = ` Used today's price, ${fmtPx(price)}, as what you paid.`; }
     }
   } finally { hdBusy = false; saveBtn.disabled = false; saveBtn.textContent = saveLabel; }
@@ -288,7 +288,9 @@ function bindAccounts() {
   on('gs-import', 'click', () => window.openImportModal());
   on('gs-shot', 'click', () => window.openImportModal({ screenshot: true }));
   on('ea-all', 'click', () => setAccountView('all'));
-  document.querySelectorAll('[data-example]').forEach(b => b.addEventListener('click', () => openExample(b.dataset.example)));
+  document.querySelectorAll('[data-example]').forEach(b => b.addEventListener('click', () => { openExample(b.dataset.example); if (b.dataset.exampleTab) window.switchTab(b.dataset.exampleTab); window.scrollTo(0, 0); }));
+  on('wl-start', 'click', () => { setupFlow.started = true; updateAll(); window.scrollTo(0, 0); });
+  document.querySelectorAll('[data-wl-tab]').forEach(b => b.addEventListener('click', () => { window.switchTab(b.dataset.wlTab); window.scrollTo(0, 0); }));
   on('btn-leave-example', 'click', leaveExample);
 
   ['gs-restore', 'btn-restore-backup'].forEach(id => on(id, 'click', () => document.getElementById('backup-file').click()));
@@ -352,6 +354,7 @@ function bindAccounts() {
   on('btn-advanced', 'click', () => {
     state.settings.advanced = !state.settings.advanced;
     StorageEngine.save();
+    renderNavGroups();
     if (!state.settings.advanced && ADVANCED_TABS.has(state.activeTab)) window.switchTab('top-holdings'); else syncNavigation(state.activeTab);
   });
 }
@@ -367,6 +370,26 @@ function bindResearchAndNav() {
   on('nav-groups', 'click', (e) => {
     const b = e.target.closest('[data-group]');
     if (b && b.getAttribute('aria-pressed') !== 'true') window.switchTab(NAV_GROUPS[b.dataset.group][0]);
+  });
+  // The section menu on phones and tablets
+  const pick = document.getElementById('nav-pick'), pickMenu = document.getElementById('nav-pick-menu');
+  const showPick = (open) => { pickMenu.classList.toggle('hidden', !open); pick.setAttribute('aria-expanded', String(open)); if (open) (pickMenu.querySelector('[aria-checked="true"]') || pickMenu.firstElementChild).focus({ preventScroll: true }); };
+  pick.addEventListener('click', (e) => { e.stopPropagation(); showPick(pickMenu.classList.contains('hidden')); });
+  document.addEventListener('click', (e) => {
+    if (pickMenu.classList.contains('hidden')) return;
+    const b = e.target.closest('#nav-pick-menu button');
+    if (!b && pickMenu.contains(e.target)) return;
+    showPick(false);
+    if (b?.dataset.group) { if (b.getAttribute('aria-checked') !== 'true') window.switchTab(NAV_GROUPS[b.dataset.group][0]); }
+    else if (b) document.getElementById(b.dataset.navAct === 'more' ? 'btn-advanced' : 'btn-toggle-settings').click();
+  });
+  pick.parentElement.addEventListener('keydown', (e) => {
+    if (pickMenu.classList.contains('hidden')) return;
+    if (e.key === 'Escape') { e.stopPropagation(); showPick(false); pick.focus(); return; }
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault();
+    const items = [...pickMenu.querySelectorAll('button')].filter(b => b.offsetParent), i = items.indexOf(document.activeElement);
+    items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus();
   });
   window.addEventListener('popstate', applyRoute);
 
@@ -446,6 +469,7 @@ function bindResearchAndNav() {
   });
   on('rs-chart', 'focus', () => rsEl('readout').setAttribute('aria-live', 'polite'));
   on('rs-chart', 'blur', () => rsEl('readout').setAttribute('aria-live', 'off'));
+  on('rs-more', 'click', (e) => e.currentTarget.setAttribute('aria-expanded', String(document.getElementById('rs-tools').classList.toggle('is-open'))));
   on('rs-table-btn', 'click', () => { RS.table = !RS.table; drawRsTable(); });
   on('rs-csv', 'click', () => { if (RS.view) downloadCsv(`${RS.sym}_${RS.range}_${RS.barsInterval || '1d'}${RS.chartReal ? '' : '_simulated'}.csv`, ['Date', 'Open', 'High', 'Low', 'Close', 'Volume'], RS.view.rows.map(b => [b.date, b.open, b.high, b.low, b.close, b.volume])); });
   on('rs-watch', 'click', () => { if (state.watchlist.some(w => w.ticker === RS.sym)) window.removeWatchlistTicker(RS.sym); else window.addWatchlistTicker(RS.sym); });

@@ -43,7 +43,7 @@ function updateAll() {
     if (state.activeTab === 'net-worth') renderNetWorth();
     if (state.activeTab === 'retirement') renderRetirement();
     if (state.activeTab === 'hedge-funds') renderHedgeFunds(pData);
-    if (groupOf(state.activeTab) === 'Alerts & Watch') window.folioCI.render(state.activeTab);
+    if (groupOf(state.activeTab) === 'Alerts & watch') window.folioCI.render(state.activeTab);
     if (state.activeTab === 'drip-sim') renderDripSimulator(pData);
     if (state.activeTab === 'retrospective') renderRetrospective();
     if (state.activeTab === 'backtester') renderBacktester(pData);
@@ -105,17 +105,6 @@ window.switchTab = function switchTab(tabId, { push = true } = {}) {
   state.activeTab = tabId;
   if (['ci-watch', 'congress-insiders', 'ci-congress'].includes(tabId)) window.folioBadges?.note('congress');
   if (tabId === 'profile') window.folioBadges?.queue();
-  document.querySelectorAll('.tab-btn').forEach(btn => {
-    const active = btn.dataset.tab === tabId;
-    btn.classList.toggle('border-slate-900', active);
-    btn.classList.toggle('dark:border-white', active);
-    btn.classList.toggle('border-transparent', !active);
-    btn.classList.toggle('text-slate-900', active);
-    btn.classList.toggle('dark:text-white', active);
-    btn.classList.toggle('font-semibold', active);
-    btn.classList.toggle('text-slate-500', !active);
-    btn.classList.toggle('dark:text-slate-400', !active);
-  });
   document.querySelectorAll('.tab-panel').forEach(panel => {
     panel.classList.toggle('hidden', panel.id !== `panel-${tabId}`);
   });
@@ -153,7 +142,7 @@ window.addWatchlistTicker = function addWatchlistTicker(sym) {
   StorageEngine.save();
   updateAll();
   fetchLiveStockPrices([t], { silent: true });
-  window.showToast(`Added ${t} to Markets & Watchlist.`);
+  window.showToast(`Added ${t} to Markets & watchlist.`);
 };
 
 window.removeWatchlistTicker = function removeWatchlistTicker(sym) {
@@ -314,7 +303,7 @@ window.executeHarvestSimulation = function executeHarvestSimulation() {
   state.btCustomWeights = null;
   window.markPortfolioUnsaved();
   updateAll();
-  window.showToast(`Logged ${chosen.length} tax-loss harvest sale(s) — tax lots updated.`);
+  window.showToast(`Logged ${chosen.length} sale${chosen.length === 1 ? '' : 's'}.`);
 };
 
 window.toggleBucket = function toggleBucket(label) {
@@ -539,19 +528,20 @@ window.toggleDivDetail = function toggleDivDetail(idx) {
 };
 
 window.updateBtWeight = function updateBtWeight(ticker, val) {
-  if (!state.btCustomWeights) state.btCustomWeights = {};
-  state.btCustomWeights[ticker] = Math.max(0, Number(val) || 0);
-  renderBacktester(computePortfolio());
+  (state.btCustomWeights ||= {})[ticker] = Math.max(0, Number(val) || 0);
+  renderBacktester(computePortfolio(), ticker);
 };
 
 window.addBtTicker = function addBtTicker(sym) {
   const t = String(sym || '').toUpperCase().replace(/[^A-Z0-9.\-]/g, '');
   if (!t) return;
-  const pData = computePortfolio();
-  ensureBacktestWeights(pData);
-  if (state.btCustomWeights[t] === undefined) state.btCustomWeights[t] = 10.0;
-  renderBacktester(pData);
-  window.showToast(`Added ${t} to the mix.`);
+  // The stock page can ask for this before the mix page's code has been downloaded.
+  needPage('tools').then(() => {
+    const pData = computePortfolio(), there = ensureBacktestWeights(pData).some(i => i.ticker === t);
+    if (!there) (state.btCustomWeights ||= {})[t] = 10;
+    renderBacktester(pData);
+    window.showToast(there ? `${t} is already in the mix.` : `Added ${t} to the mix.`);
+  }, () => {}); // the page itself offers to try again
 };
 
 window.removeBtTicker = function removeBtTicker(ticker) {
@@ -607,7 +597,7 @@ function renderHfMembers() {
     </button>`;
   };
   el.innerHTML = `<div class="flex flex-wrap items-start justify-between gap-3 mb-3">
-      <div><h3 class="text-sm font-semibold text-slate-900 dark:text-white">Member portfolios</h3>
+      <div><h3 class="sec-title">Member portfolios</h3>
         <p class="fx-muted mt-0.5 max-w-xl">Folio members who share their holdings. Quarterly members report like a fund: holdings as of each quarter end, shown 45 days later. Each member picks what's visible.</p></div>
       <div class="flex flex-wrap gap-2">${seg('sort', [['followers', 'Most followed'], ['return', 'Top return'], ['recent', 'Recently updated']], hfMembers.sort, 'Sort members')}${seg('q', [['false', 'All'], ['true', 'Quarterly']], hfMembers.quarterly, 'Reporting')}</div>
     </div>
