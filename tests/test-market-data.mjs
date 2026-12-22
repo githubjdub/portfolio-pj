@@ -760,6 +760,8 @@ test('Seasonal and collected items', async () => {
   const { LIST, SEASONS, GRIPS, ITEMS, DEFAULT_AVATAR, seasonOpen, canWear, owns, isReady, gripOf, normalize, wornItems, avatarKey } = await import('../avatar/src/catalog.js');
   const at = (d) => seasonOpen('winter', new Date(d));
   assert.deepEqual(['2026-12-01T04:59:00Z', '2026-12-01T05:00:00Z', '2026-12-31T23:00:00Z', '2027-03-01T04:59:00Z', '2027-03-01T05:00:00Z', '2027-07-01T12:00:00Z'].map(at), [false, true, true, true, false, false], 'New York days, across New Year');
+  const on = (id, d) => seasonOpen(id, new Date(`${d}T17:00:00Z`));
+  assert.deepEqual(['2027-02-06', '2028-01-26', '2029-02-13', '2030-02-03', '2031-01-23', '2033-01-31', '2034-02-19'].map(d => on('lunar', d)), Array(7).fill(true), 'Lunar New Year falls inside its season every year'); assert.ok(!on('lunar', '2027-01-20') && !on('lunar', '2027-02-21') && on('spring', '2027-03-01') && on('spring', '2027-05-31') && !on('spring', '2027-06-01'));
   for (const i of LIST.filter(x => x.unlock.type === 'season')) assert.ok(SEASONS[i.unlock.season], i.id);
   const cocoa = ITEMS.hand.cocoa, teddy = ITEMS.hand.teddy, ufo = ITEMS.hat.ufo, me = { cred: 10, badges: {}, pro: false, owned: new Set(), ready: [{ slot: 'hand', id: 'teddy' }] };
   assert.ok(!canWear(teddy, me) && isReady(teddy, me), 'reached, not collected yet'); assert.ok(canWear(teddy, { ...me, owned: new Set(['hand:teddy']), cred: 0 }), 'collected stays');

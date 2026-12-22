@@ -278,6 +278,20 @@ export function onSurf(o, fn, a, v, off = 0, spin = 0) {
   const e = .004, p = new V3(...fn(a, v)), u = new V3(...fn(a + e, v)).sub(p), w = new V3(...fn(a, v + e)).sub(p), n = u.cross(w).normalize();
   orient(o, p.addScaledVector(n, off), w, n); if (spin) o.rotateZ(spin); return o;
 }
+// Many copies of one small shape as a single piece, so a hedgehog's spikes cost no more to draw than one. spots: [[position, up, scale = 1, out], ...]
+export function many(geo, spots) {
+  const P = geo.attributes.position, N = geo.attributes.normal, T = geo.attributes.uv, I = geo.index?.array || Array.from({ length: P.count }, (_, i) => i), n = P.count, pos = new Float32Array(n * spots.length * 3), nor = new Float32Array(pos.length), uv = new Float32Array(n * spots.length * 2), idx = [], o = new THREE.Object3D(), v = new V3();
+  spots.forEach(([at, up, k = 1, out], s) => {
+    const y = new V3(...(up.toArray?.() || up)); orient(o, at, y, out || (Math.abs(y.z) > Math.abs(y.x) + Math.abs(y.y) ? [0, 1, 0] : [.02, .01, 1])); Array.isArray(k) ? o.scale.set(...k) : o.scale.setScalar(k); o.updateMatrix();
+    for (let i = 0; i < n; i++) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrix).toArray(pos, (s * n + i) * 3); v.fromBufferAttribute(N, i).applyQuaternion(o.quaternion).toArray(nor, (s * n + i) * 3); if (T) uv.set([T.getX(i), T.getY(i)], (s * n + i) * 2); }
+    for (const i of I) idx.push(s * n + i);
+  });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(idx); g.userData.row = geo.userData.row; return g;
+}
+// n directions spread evenly all around
+export const around = (n) => Array.from({ length: n }, (_, i) => { const y = 1 - 2 * (i + .5) / n, a = i * 2.399963, h = Math.sqrt(1 - y * y); return new V3(Math.sin(a) * h, y, Math.cos(a) * h); });
+export const egg = (r, h, U = 32, V = 24) => ballGeo((d, q) => { const k = 1 - .17 * d.y; q.set(d.x * r * k, d.y * h, d.z * r * k); }, U, V);
+
 // Fire: one soft drop standing on the origin, deep at the edges and tip and bright in the middle. It gives its own light, so nothing shades it.
 export function fireball(r, h, [edge, mid, core] = ['#ff5a1c', '#ffb02a', '#fff2b0'], sway = .2) {
   const key = `fire${edge}${mid}${core}`; if (!matCache.has(key)) {
