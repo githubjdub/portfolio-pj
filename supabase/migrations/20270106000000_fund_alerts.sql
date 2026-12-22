@@ -21,7 +21,7 @@ begin
   end loop;
 end $$;
 alter table public.ci_watch add constraint ci_watch_kind_check check (kind in ('ticker', 'member', 'fund'));
-alter table public.ci_alerts add constraint ci_alerts_source_check check (source in ('insider', 'congress', 'fund'));
+alter table public.ci_alerts add constraint ci_alerts_source_check check (source in ('insider', 'congress', 'fund', 'member', 'comment')); -- the last two come later; listed so this file can run again
 
 -- p_texts: {"both": {"title", "body"}, "buy": {...} or null, "sell": {...} or null}
 create or replace function public.ci_fanout_fund(p_fund text, p_accession text, p_texts jsonb)

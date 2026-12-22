@@ -32,9 +32,9 @@
 
   <link rel="preload" href="app/fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
   <!-- Built from src/ by "npm run build", which also fills in the versions. Edit the source, not app/. -->
-  <link rel="stylesheet" href="app/app.css?v=58a976efc0" />
+  <link rel="stylesheet" href="app/app.css?v=6a8ec40a2f" />
   <script defer src="app/vendor.js?v=9913acb02b"></script>
-  <script defer src="app/core.js?v=0d505513af"></script>
+  <script defer src="app/core.js?v=40bf509e5d"></script>
 </head>
 <body class="bg-white dark:bg-folio-darkBg text-slate-900 dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col overflow-x-hidden tabular-nums">
 
@@ -2707,6 +2707,14 @@
       <div id="member-body" class="max-w-3xl mx-auto pt-2 sm:pt-6 space-y-4"></div>
     </section>
 
+    <!-- One post and its comments -->
+    <section id="panel-post" class="tab-panel account-page hidden">
+      <div class="max-w-2xl mx-auto pt-2 sm:pt-6 space-y-3">
+        <button type="button" id="btn-post-back" class="inline-flex items-center gap-1 text-xs font-semibold fx-muted hover:text-slate-900 dark:hover:text-white"><svg class="w-3.5 h-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3L5 8l5 5"/></svg>Back</button>
+        <div id="post-body"></div>
+      </div>
+    </section>
+
     <section id="panel-verify" class="tab-panel account-page hidden">
       <div class="max-w-xl mx-auto pt-2 sm:pt-6 space-y-4 text-sm">
         <div>
@@ -2982,6 +2990,7 @@
       <div id="studio-promos" class="hidden"></div>
       <div id="studio-cred" class="hidden"></div>
       <div id="studio-coins" class="hidden"></div>
+      <div id="studio-comments" class="hidden"></div>
 
       <div id="studio-mail" class="hidden space-y-4 pt-2">
         <div class="flex flex-wrap items-end justify-between gap-3">

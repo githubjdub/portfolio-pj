@@ -21,9 +21,10 @@ function credTierChip(tier) {
 // Upvotes. Buttons carry data-cred-vote, data-u (author's username) and data-t (p:<post id> or f:<quarter end>).
 const credVotes = new Map(); // "u|t" -> { count, mine }
 const arrowUp = '<svg class="w-3.5 h-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13V3.5M3.5 8 8 3.5 12.5 8"/></svg>';
-function credVoteBtn(u, t, label = '') {
+// mid: more buttons to sit between the upvote and the award.
+function credVoteBtn(u, t, label = '', mid = '') {
   if (!u || !t) return '';
-  return `<span class="inline-flex items-center gap-1.5"><button type="button" data-cred-vote data-u="${escapeHtml(u)}" data-t="${escapeHtml(t)}" aria-pressed="false" class="cred-vote inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-semibold transition-colors">${arrowUp}<span data-cred-n class="font-mono">·</span>${label ? `<span>${escapeHtml(label)}</span>` : ''}</button>${coinAwardBtn(u, t)}</span>`;
+  return `<span class="inline-flex items-center gap-1.5"><button type="button" data-cred-vote data-u="${escapeHtml(u)}" data-t="${escapeHtml(t)}" aria-pressed="false" class="cred-vote inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-semibold transition-colors">${arrowUp}<span data-cred-n class="font-mono">·</span>${label ? `<span>${escapeHtml(label)}</span>` : ''}</button>${mid}${coinAwardBtn(u, t)}</span>`;
 }
 function paintCredVotes(root = document) {
   root.querySelectorAll('[data-cred-vote]').forEach(b => {
@@ -32,7 +33,7 @@ function paintCredVotes(root = document) {
     const on = Boolean(v?.mine);
     b.setAttribute('aria-pressed', String(on));
     b.querySelector('[data-cred-n]').textContent = v ? fmtCount(v.count) : '·';
-    b.title = own ? 'Upvotes on your post. Each one is +1 Cred.' : on ? 'You upvoted this. Click to take it back.' : 'Upvote: gives the author +1 Cred';
+    b.title = own ? 'Upvotes you got. Each one is +1 Cred.' : on ? 'You upvoted this. Click to take it back.' : 'Upvote: gives the author +1 Cred';
     b.style.color = on ? '#059669' : '';
     b.style.borderColor = on ? 'rgba(16,185,129,.55)' : '';
     b.style.background = on ? 'rgba(16,185,129,.12)' : '';
@@ -42,6 +43,7 @@ function paintCredVotes(root = document) {
 }
 let credHydrating = false;
 async function hydrateCredVotes() {
+  hydrateComments().catch(() => {});
   if (!supabaseClient || credHydrating) return;
   const want = [...document.querySelectorAll('[data-cred-vote]')].map(b => ({ u: b.dataset.u, t: b.dataset.t }))
     .filter((x, i, a) => !credVotes.has(`${x.u}|${x.t}`) && a.findIndex(y => y.u === x.u && y.t === x.t) === i).slice(0, 100);
@@ -58,7 +60,7 @@ async function hydrateCredVotes() {
 }
 async function toggleCredVote(b) {
   if (!accountPlan.user) return window.openAuthModal('signup');
-  if (b.dataset.own) return window.showToast('That’s your own post. Upvotes from other members give you Cred.');
+  if (b.dataset.own) return window.showToast('That’s your own. Upvotes from other members give you Cred.');
   const key = `${b.dataset.u}|${b.dataset.t}`;
   const was = credVotes.get(key) || { count: 0, mine: false };
   const on = !was.mine;

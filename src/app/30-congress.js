@@ -486,7 +486,7 @@ window.folioCI = (() => {
     if (!uid || !supabaseClient) { CI.alerts = []; CI.alertsUser = null; return; }
     if (!force && CI.alertsUser === uid && Date.now() - CI.alertsAt < 60_000) return;
     CI.alertsUser = uid; CI.alertsAt = Date.now();
-    const { data, error } = await supabaseClient.from('ci_alerts').select('id,source,ticker,title,body,created_at,read_at').order('created_at', { ascending: false }).limit(50);
+    const { data, error } = await supabaseClient.from('ci_alerts').select('id,source,trade_id,ticker,title,body,created_at,read_at').order('created_at', { ascending: false }).limit(50);
     if (error) { if (!missing(error)) console.warn('Trade alerts:', error.message); return; }
     CI.alerts = data || [];
     // Alerts read on another device count as read here too.
@@ -495,8 +495,10 @@ window.folioCI = (() => {
     if (state.activeTab === 'alerts') window.renderNotificationsModal();
     drawAlertsList();
   }
+  // Alerts about a post or a comment open that post ('act-<post>', 'cmt-<comment>-<post>').
+  const alertPost = (a) => a.source === 'member' || a.source === 'comment' ? Number(String(a.trade_id || '').match(/^(?:act|cmt-\d+)-(\d+)$/)?.[1]) || 0 : 0;
   function notifications() {
-    return CI.alerts.map(a => ({ id: `ci-${a.id}`, tone: a.source === 'fund' || a.source === 'member' ? 'sky' : /sell|sold/i.test(a.title) ? 'amber' : 'emerald', title: a.title, desc: a.body, at: a.created_at, actionTab: a.source === 'fund' ? 'arena' : a.source === 'member' ? 'feed' : 'ci-watch', ticker: a.ticker || null, ciTicker: a.source === 'member' ? null : a.ticker || null }));
+    return CI.alerts.map(a => ({ id: `ci-${a.id}`, tone: a.source === 'fund' || a.source === 'member' || a.source === 'comment' ? 'sky' : /sell|sold/i.test(a.title) ? 'amber' : 'emerald', title: a.title, desc: a.body, at: a.created_at, actionTab: a.source === 'fund' ? 'arena' : a.source === 'member' || a.source === 'comment' ? 'feed' : 'ci-watch', ticker: a.ticker || null, ciTicker: a.source === 'member' || a.source === 'comment' ? null : a.ticker || null, post: postState.missing ? 0 : alertPost(a) }));
   }
   async function markRead(ids) {
     const nums = ids.filter(id => String(id).startsWith('ci-')).map(id => Number(String(id).slice(3))).filter(Number.isFinite);

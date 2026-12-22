@@ -32,7 +32,7 @@ grant all on public.profile_activity to service_role;
 
 do $$ begin
   alter table public.ci_alerts drop constraint if exists ci_alerts_source_check;
-  alter table public.ci_alerts add constraint ci_alerts_source_check check (source in ('insider', 'congress', 'fund', 'member'));
+  alter table public.ci_alerts add constraint ci_alerts_source_check check (source in ('insider', 'congress', 'fund', 'member', 'comment')); -- 'comment' comes later; listed so this file can run again
 end $$;
 
 -- How a member's 1-year return ranks among other members who share performance (percent beaten), or null

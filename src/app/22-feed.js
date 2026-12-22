@@ -16,9 +16,9 @@ function feedMine() {
   feedMoves.owned = new Map(computePortfolio(null, 'all').openHoldings.map(h => [h.ticker.toUpperCase(), Number(h.weight) || 0]));
   feedMoves.watched = new Set(state.watchlist.map(w => String(w.ticker).toUpperCase()));
 }
-async function loadFeedMoves() {
+async function loadFeedMoves(list = feedView.posts) {
   const from = shiftDate(TODAY_STR, { days: -360 });
-  const items = feedView.posts.flatMap(p => Array.isArray(p.items) ? p.items : []).filter(i => (i.k === 'buy' || i.k === 'sell') && i.t && i.d >= from && i.d < TODAY_STR && !feedMoves.moves.has(moveKey(i)));
+  const items = list.flatMap(p => Array.isArray(p.items) ? p.items : []).filter(i => (i.k === 'buy' || i.k === 'sell') && i.t && i.d >= from && i.d < TODAY_STR && !feedMoves.moves.has(moveKey(i)));
   const syms = [...new Set(items.map(i => String(i.t).toUpperCase()))].slice(0, 36); if (!syms.length) return;
   const hist = await MarketClient.fetchHistory(syms, '1y', '1d');
   for (const i of items) {
@@ -28,9 +28,11 @@ async function loadFeedMoves() {
   }
   if (state.activeTab === 'feed') renderFeed();
 }
+// Posts from the server carry the side in k ('buy' or 'sell').
+const itemSold = (i) => (i.s || i.k) === 'sell';
 function itemNote(i) {
   const t = String(i.t || '').toUpperCase(), m = feedMoves.moves.get(moveKey(i)), own = feedMoves.owned.get(t), notes = [];
-  if (m != null) notes.push(Math.abs(m) < 0.05 ? 'No change in price since' : `<span class="${m > 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'} font-semibold">${m > 0 ? 'Up' : 'Down'} ${pctTxt(Math.abs(m))}</span> since ${i.s === 'sell' ? 'they sold' : 'they bought'}`);
+  if (m != null) notes.push(Math.abs(m) < 0.05 ? 'No change in price since' : `<span class="${m > 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'} font-semibold">${m > 0 ? 'Up' : 'Down'} ${pctTxt(Math.abs(m))}</span> since ${itemSold(i) ? 'they sold' : 'they bought'}`);
   if (own != null) notes.push(`You own it too${own >= 0.1 ? `, ${pctTxt(own)} of your portfolio` : ''}`);
   else if (feedMoves.watched.has(t)) notes.push('On your watchlist');
   return notes.length ? `<span class="block mt-0.5 fx-muted">${notes.join(' · ')}</span>` : '';
@@ -42,9 +44,10 @@ function postItemHtml(i) {
   const line = (c, html) => `<li class="flex items-start gap-2">${dot(c)}<span>${html}</span></li>`;
   const up = 'bg-emerald-500', down = 'bg-rose-500', neutral = 'bg-slate-400', star = 'bg-amber-400';
   switch (i.k) {
+    case 'report': return reportItemHtml(i);
     case 'started': return line(neutral, 'Started sharing their trades');
     case 'buy': case 'sell': {
-      const sell = i.s === 'sell';
+      const sell = itemSold(i);
       const verb = sell ? (i.all ? `Sold all of ${tk}` : `Sold some ${tk}`) : (i.new ? `Opened a position in ${tk}` : `Bought more ${tk}`);
       const chg = Number(i.chg);
       const extra = i.rng ? escapeHtml(i.rng)
@@ -65,6 +68,17 @@ function postItemHtml(i) {
     default: return '';
   }
 }
+// A monthly report: the biggest holdings, and what came and went since the report before.
+function reportItemHtml(i) {
+  const tk = (t) => `<button type="button" data-feed-stock="${escapeHtml(t)}" class="font-ticker font-semibold text-slate-900 dark:text-white hover:underline">${escapeHtml(t)}</button>`;
+  const top = Array.isArray(i.top) ? i.top : [], max = Math.max(1, ...top.map(h => Number(h.w) || 0));
+  const all = i.scope === 'all', names = (list) => list.map(tk).join(', ');
+  const moves = [i.new?.length ? `<span><span class="fx-muted">${all ? 'New' : 'Joined the top 5'}:</span> ${names(i.new)}</span>` : '', i.gone?.length ? `<span><span class="fx-muted">${all ? 'Gone' : 'Left the top 5'}:</span> ${names(i.gone)}</span>` : ''].filter(Boolean);
+  return `<li class="list-none"><div class="text-sm font-semibold text-slate-900 dark:text-white">${escapeHtml(reportMonth(i.p))} report</div>
+    <div class="fx-muted text-xs mt-0.5">${top.length < Number(i.n) ? `Top ${top.length} of ${fmtCount(i.n)} holdings` : `${fmtCount(top.length)} biggest holding${top.length === 1 ? '' : 's'}`} on ${escapeHtml(fmtShortDate(`${i.p}T12:00:00`))}</div>
+    <ul class="mt-3 space-y-2">${top.map(h => `<li class="post-bar">${tk(h.t)}<span><span style="width:${Math.max(2, (Number(h.w) || 0) / max * 100).toFixed(1)}%"></span></span><span class="font-mono text-right">${pctTxt(h.w)}</span></li>`).join('')}</ul>
+    ${moves.length ? `<div class="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs">${moves.join('')}</div>` : i.since ? '<div class="mt-3 text-xs fx-muted">Same stocks as the report before.</div>' : ''}</li>`;
+}
 function postHtml(p, author) {
   const items = Array.isArray(p.items) ? p.items : [];
   const first = items.slice(0, 4).map(postItemHtml).join('');
@@ -80,10 +94,10 @@ function postHtml(p, author) {
     : `<div class="fx-muted">${escapeHtml(timeAgo(p.created_at))}${asOf}</div>`;
   return `<article class="${author ? 'fx-card p-4' : 'py-3'} text-xs space-y-2">
     ${head}
-    ${changes >= 3 ? `<div class="text-sm font-semibold text-slate-900 dark:text-white">${trades ? [bought ? `Bought ${bought}` : '', sold ? `${bought ? 'sold' : 'Sold'} ${sold}` : ''].filter(Boolean).join(', ') : `Made ${changes} changes`}</div>` : ''}
+    ${items[0]?.recap ? '<div class="text-sm font-semibold text-slate-900 dark:text-white">Recent trades</div>' : changes >= 3 ? `<div class="text-sm font-semibold text-slate-900 dark:text-white">${trades ? [bought ? `Bought ${bought}` : '', sold ? `${bought ? 'sold' : 'Sold'} ${sold}` : ''].filter(Boolean).join(', ') : `Made ${changes} changes`}</div>` : ''}
     <ul class="space-y-2.5 text-sm text-slate-700 dark:text-slate-200">${first}</ul>
     ${rest ? `<details class="group"><summary class="cursor-pointer text-slate-900 dark:text-white font-semibold list-none">Show ${items.length - 4} more</summary><ul class="mt-2.5 space-y-2.5 text-sm text-slate-700 dark:text-slate-200">${rest}</ul></details>` : ''}
-    ${p.id != null && (author?.username || memberView.data?.username) ? `<div class="pt-1">${credVoteBtn(author?.username || memberView.data.username, `p:${p.id}`)}</div>` : ''}
+    ${postActionsHtml(author?.username || memberView.data?.username, p.id)}
   </article>`;
 }
 
@@ -155,11 +169,12 @@ function renderFeed() {
   const tabs = `<div class="fx-seg text-xs" role="group" aria-label="Show">${[['all', 'Everything'], ['people', 'People you follow'], ['stocks', `Your stocks${feedView.events.length ? ` (${feedView.events.length})` : ''}`]]
     .map(([k, l]) => `<button type="button" data-feed-mode="${k}" aria-pressed="${mode === k}">${l}</button>`).join('')}</div>`;
   const posts = items.map(i => i.html).join('');
-  const empty = !feedView.posts.length ? `<div class="fx-card p-8 text-center text-sm fx-muted">${following.count ? 'No posts yet from the people you follow. Posts appear when they change their portfolio.' : 'You aren\'t following anyone yet. Follow people to see their changes here.'}</div>` : '';
+  const empty = !feedView.posts.length ? `<div class="fx-card p-8 text-center text-sm fx-muted">${following.count ? 'No posts yet from the people you follow. Posts appear when they trade or a monthly report comes out.' : 'You aren\'t following anyone yet. Follow people to see their changes here.'}</div>` : '';
   el.innerHTML = `${tabs}${mine}${items.length ? '' : empty}${posts}${feedView.more ? `<div class="text-center"><button type="button" data-feed-act="more" class="fx-chip" ${feedView.status === 'more' ? 'disabled' : ''}>${feedView.status === 'more' ? 'Loading…' : 'Show older posts'}</button></div>` : ''}${sugg}`;
   hydrateCredVotes();
 }
 function bindFeed() {
+  document.getElementById('btn-post-back').addEventListener('click', () => threadView.push && history.length > 1 ? history.back() : threadView.data?.post ? window.openMember(threadView.data.post.username, { tab: 'changes' }) : window.switchTab('feed'));
   document.getElementById('feed-body').addEventListener('click', (e) => {
     if (e.target.closest('[data-acct-action="signup"]')) return window.openAuthModal('signup');
     const st = e.target.closest('[data-feed-stock]')?.dataset.feedStock;
@@ -350,8 +365,8 @@ function arenaBadgeHtml(sc, b, prof, ownerView) {
 // The member's shared portfolio: returns by range, the chart, holdings by weight.
 function memberShowcaseHtml(sc, range, prof, { holdings: withHoldings = true } = {}) {
   const show = sc.show || {};
-  const ranges = SHOW_RANGES.filter(([k]) => sc.returns?.[k]);
-  const key = sc.returns?.[range] ? range : ranges.some(([k]) => k === '1Y') ? '1Y' : ranges[ranges.length - 1]?.[0];
+  const ranges = showcaseRanges(sc);
+  const key = ranges.some(([k]) => k === range) ? range : ranges.some(([k]) => k === '1Y') ? '1Y' : ranges[ranges.length - 1]?.[0];
   if (key && key !== range) memberView.range = key;
   const ret = key ? sc.returns[key] : null;
   const tone = (v) => v >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400';
