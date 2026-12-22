@@ -1,6 +1,6 @@
 // One wardrobe item on its own page (#/item/<part>/<id>): what it is, your Foo wearing it, and what it takes to get it.
 const q = new URL(import.meta.url).search;
-const [{ ITEMS, LIST, SLOTS, BADGE_NAMES, SEASONS, SHEET, canWear, isReady, seasonOpen, seasonDay, normalize }, { STORIES }, { createStage, celebrate, FRONT }] = await Promise.all([import(`./src/catalog.js${q}`), import(`./src/stories.js${q}`), import(`./studio.js${q}`)]);
+const [{ ITEMS, LIST, SLOTS, BADGE_NAMES, SEASONS, SHEET, DEFAULT_AVATAR, canWear, isReady, seasonOpen, seasonDay, normalize }, { STORIES }, { createStage, celebrate, FRONT }] = await Promise.all([import(`./src/catalog.js${q}`), import(`./src/stories.js${q}`), import(`./studio.js${q}`)]);
 
 const n = (x) => Number(x).toLocaleString('en-US');
 const PRIMARY = 'px-4 py-2 rounded-lg font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900 disabled:opacity-50';
@@ -46,8 +46,9 @@ export function mountItemPage(el, ctx) {
     const next = S.got && m.ready?.find(r => r.slot !== i.slot || r.id !== i.id), onward = next ? `<a href="#/item/${e(next.slot)}/${e(next.id)}" class="${PLAIN}">Next: ${e(next.name)}</a>` : wardrobe(PLAIN, 'Open wardrobe');
     if (ready(i) && !ok) return `<button type="button" data-act="get" ${S.busy ? 'disabled' : ''} class="${PRIMARY} av-get-big">${S.busy ? 'Getting it…' : 'Get it'}</button>${wardrobe(PLAIN, 'Try it on')}`;
     if (S.got && !worn(i)) return `<button type="button" data-act="wear" ${S.busy ? 'disabled' : ''} class="${PRIMARY}">${S.busy ? 'Saving…' : 'Wear it now'}</button>${onward}`;
-    if (worn(i) && next) return `<button type="button" disabled class="${PRIMARY}">You’re wearing it</button>${onward}`;
-    if (worn(i)) return `<button type="button" disabled class="${PRIMARY}">You’re wearing it</button>${wardrobe(PLAIN, 'Open wardrobe')}`;
+    const off = i.id === DEFAULT_AVATAR[i.slot] ? `<button type="button" disabled class="${PRIMARY}">You’re wearing it</button>` : `<button type="button" data-act="off" ${S.busy ? 'disabled' : ''} class="${PRIMARY}">${S.busy ? 'Saving…' : DEFAULT_AVATAR[i.slot] ? 'Back to standard' : 'Take it off'}</button>`;
+    if (worn(i) && next) return `${off}${onward}`;
+    if (worn(i)) return `${off}${wardrobe(PLAIN, 'Open wardrobe')}`;
     if (ok) return `<button type="button" data-act="wear" ${S.busy ? 'disabled' : ''} class="${PRIMARY}">${S.busy ? 'Saving…' : 'Wear it'}</button>${wardrobe(PLAIN, 'Try it with other things')}`;
     if (u.type === 'coins' && m.coins >= u.need) return `<button type="button" data-act="buy" ${S.busy ? 'disabled' : ''} class="${PRIMARY}">${S.busy ? 'Buying…' : S.confirm ? `Confirm, spend ${n(u.need)} Coins` : `Buy for ${n(u.need)} Coins`}</button>${wardrobe(PLAIN, 'Try it on')}`;
     if (u.type === 'pro') return `<button type="button" data-go="membership" class="${PRIMARY}">See Pro</button>${wardrobe(PLAIN, 'Try it on')}`;
@@ -59,7 +60,7 @@ export function mountItemPage(el, ctx) {
   function paint() {   // everything that depends on the member; the stage keeps its own state
     const i = S.item; if (!i) return;
     el.querySelector('[data-how]').innerHTML = howHtml(i); el.querySelector('[data-actions]').innerHTML = actionsHtml(i);
-    el.querySelector('[data-state]').textContent = S.got ? 'It’s yours!' : has(i) ? 'Yours' : ready(i) && !open(i) ? 'Unlocked. Go ahead, get it.' : open(i) && i.unlock.type !== 'free' ? 'Unlocked' : ''; el.querySelector('[data-more]').innerHTML = related(i).map(card).join('');
+    el.querySelector('[data-state]').textContent = worn(i) ? 'You’re wearing it' : S.got ? 'It’s yours!' : has(i) ? 'Yours' : ready(i) && !open(i) ? 'Unlocked. Go ahead, get it.' : open(i) && i.unlock.type !== 'free' ? 'Unlocked' : ''; el.querySelector('[data-more]').innerHTML = related(i).map(card).join('');
   }
   const dress = () => { const i = S.item; stage.set(normalize({ ...normalize(S.me?.look), [i.slot]: i.id }), { yaw: i.slot === 'back' ? 2.7 : FRONT }); };
   function build(i) {
@@ -111,16 +112,16 @@ export function mountItemPage(el, ctx) {
     }
     if (S.item === i) { paint(); if (!error) el.querySelector('[data-actions] button')?.focus({ preventScroll: true }); }
   }
-  async function wear() {
+  async function wear(on = true) {
     const i = S.item; if (S.busy) return; S.busy = true; paint();
-    const look = Object.fromEntries(Object.entries(normalize({ ...normalize(S.me.look), [i.slot]: i.id })).filter(([, v]) => v != null)), { error } = await ctx.rpc('save_avatar', { look }); S.busy = false;
+    const look = Object.fromEntries(Object.entries(normalize({ ...normalize(S.me.look), [i.slot]: on ? i.id : DEFAULT_AVATAR[i.slot] })).filter(([, v]) => v != null)), { error } = await ctx.rpc('save_avatar', { look }); S.busy = false;
     if (error) ctx.toast(ctx.message(error, 'Couldn’t save your avatar. Try again.'), 'error');
-    else { S.me.look = look; ctx.onSaved(look); ctx.changed(); ctx.toast(`You’re wearing ${i.name} across Folio now.`, 'success'); }
+    else { S.me.look = look; ctx.onSaved(look); ctx.changed(); ctx.toast(on ? `You’re wearing ${i.name} across Folio now.` : `You took off ${i.name}.`, 'success'); }
     if (S.item === i) paint();
   }
   el.addEventListener('click', (ev) => {
     const b = ev.target.closest('button'); if (!b || !S.item) return; const { act, go } = b.dataset;
-    if (go) ctx.go(go); else if (act === 'signup') ctx.signUp(); else if (act === 'buy') buy(); else if (act === 'wear') wear(); else if (act === 'get') get();
+    if (go) ctx.go(go); else if (act === 'signup') ctx.signUp(); else if (act === 'buy') buy(); else if (act === 'wear') wear(); else if (act === 'off') wear(false); else if (act === 'get') get();
     else if (act === 'try') ctx.tryOn(S.item.slot, S.item.id); else if (act === 'part') ctx.tryOn(S.item.slot, null);
   });
   return { show, stale: () => { S.at = 0; }, reload: async () => { S.at = 0; const mine = turn; await load(true); if (mine === turn && S.item && stage) { paint(); dress(); } }, leave: () => { turn++; stage?.destroy(); stage = null; S.item = null; el.replaceChildren(); } };
