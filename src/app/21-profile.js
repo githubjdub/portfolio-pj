@@ -11,7 +11,7 @@ function renderProfileVisibility() {
   if (!show) return;
   if (showcase.uid !== a.user.id && !visUI.loading) { visUI.loading = true; loadShowcase().finally(() => { visUI.loading = false; renderProfileVisibility(); }); }
   const row = showcase.row, on = Boolean(row?.enabled), set = showcaseSettings(row);
-  if (monthly.status === 'idle' && !monthly.missing) loadMonthly().then(() => renderProfileVisibility());
+  if (monthly.status === 'idle' && !monthly.missing) loadMonthly().then(() => { renderProfileVisibility(); renderProfileCred(); });
   const key = JSON.stringify([a.user.id, a.isPublic, a.username, showcase.uid, showcase.unavailable, on, set, row?.snapshot?.asOf, visUI.busy, visUI.msg, monthly.data, monthly.missing, Boolean(showcase.noDelay), Boolean(showcase.noActivity), window.isExamplePortfolio()]);
   if (el.dataset.key === key && el.contains(document.activeElement)) return;
   el.dataset.key = key;
@@ -82,7 +82,7 @@ document.getElementById('profile-visibility-card')?.addEventListener('change', (
     visUI.busy = true; visUI.msg = ''; renderProfileVisibility();
     setMonthly(v).then(() => { visUI.msg = v ? 'Monthly reports are on. This month’s report files itself once prices load.' : 'Monthly reports are off. Past reports are hidden from visitors.'; visUI.tone = 'ok'; },
       (err) => { visUI.msg = `Couldn't save: ${err.message || err}`; visUI.tone = 'error'; })
-      .finally(() => { visUI.busy = false; renderProfileVisibility(); if (state.activeTab === 'cred-guide') updateAll(); });
+      .finally(() => { visUI.busy = false; renderProfileVisibility(); renderProfileCred(); if (state.activeTab === 'cred-guide') updateAll(); });
     return;
   }
   changeVisibility(k === 'on' ? { enabled: v } : k === 'perf' ? { perf: v } : k === 'values' ? { values: v } : k === 'size' ? { size: v } : k === 'activity' ? { activity: v } : {});
@@ -106,7 +106,7 @@ function renderProfileIdentity() {
   const a = accountPlan;
   document.getElementById('prof-local-name-row').classList.toggle('hidden', Boolean(a.user));
   // Redraw only when something it shows changes, so typing is never interrupted by background updates.
-  const key = JSON.stringify([a.user?.id, a.status, a.hasProfile, a.username, a.usernameCredits, a.displayName, a.bio, a.isPublic, a.nameChangedAt, profEdit.usernameOpen, profEdit.busy, profEdit.msg, profEdit.pendingPublic]);
+  const key = JSON.stringify([a.user?.id, a.status, a.hasProfile, a.username, a.usernameCredits, a.displayName, a.bio, a.isPublic, a.nameChangedAt, profEdit.usernameOpen, profEdit.busy, profEdit.msg, profEdit.pendingPublic, following.followers, following.status === 'ready' && following.count]);
   if (el.dataset.key === key) return;
   el.dataset.key = key;
   // Keep what the person typed across redraws (say, a save error), unless the saved value itself changed.
@@ -128,13 +128,16 @@ function renderProfileIdentity() {
   const msg = profEdit.msg ? `<p role="status" class="${profEdit.tone === 'error' ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}">${escapeHtml(profEdit.msg)}</p>` : '';
   el.innerHTML = `<div class="space-y-5">
     <div class="flex flex-wrap items-start justify-between gap-3">
-      <div class="flex items-center gap-3 min-w-0">
-        <button type="button" data-page="avatar" title="Customize your avatar" aria-label="Customize your avatar" class="relative shrink-0 group">${avatarImg('@me', 'w-16 h-16')}<span class="absolute -bottom-0.5 -right-0.5 w-6 h-6 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-200 group-hover:text-slate-900 dark:hover:text-white" aria-hidden="true"><svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19z"/></svg></span></button>
+      <div class="min-w-0">
+      <div class="flex items-center gap-4 min-w-0">
+        <button type="button" data-page="avatar" title="Customize your avatar" aria-label="Customize your avatar" class="relative shrink-0 group">${avatarImg('@me', 'w-20 h-20 sm:w-24 sm:h-24')}<span class="absolute bottom-0 right-0 w-7 h-7 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-200 group-hover:text-slate-900 dark:hover:text-white" aria-hidden="true"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19z"/></svg></span></button>
         <div class="min-w-0">
-          <div class="text-base font-semibold text-slate-900 dark:text-white truncate">${escapeHtml(a.displayName || (a.username ? `@${a.username}` : 'Your profile'))}</div>
+          <div class="text-lg font-semibold tracking-tight text-slate-900 dark:text-white truncate">${escapeHtml(a.displayName || (a.username ? `@${a.username}` : 'Your profile'))}</div>
           <div class="${a.displayName ? 'font-mono ' : ''}fx-muted truncate">${!a.username ? 'No username yet' : a.displayName ? `@${escapeHtml(a.username)}` : 'No display name yet'}</div>
           ${a.username ? `<div class="mt-1.5">${trustTag(a.username, 'full')}</div>` : ''}
         </div>
+      </div>
+      ${a.username && !following.unavailable ? followPop.stats(a.username, following.followers, following.status === 'ready' ? following.count : null) : ''}
       </div>
       <div class="flex flex-wrap items-center gap-2">
         <div role="group" aria-label="Who can see your profile" data-seg-key="profile-visibility" class="fx-seg fx-seg-lg">
@@ -271,20 +274,33 @@ async function profileAction(act) {
   }
 }
 
-// ---- Following people: 200 on the free plan, 250 on Pro (checked by the database) ----
+// ---- Following people: 10 on the free plan, 250 on Pro (checked by the database) ----
 const FOLLOW_LIMIT = { free: 10, pro: 250 };
-const following = { uid: null, list: null, count: 0, limit: FOLLOW_LIMIT.free, status: 'idle', unavailable: false };
+const following = { uid: null, list: null, count: 0, followers: null, limit: FOLLOW_LIMIT.free, status: 'idle', unavailable: false };
+// How many follow me. My username can arrive after the follow list does, so this waits for it.
+async function loadFollowers(force = false) {
+  const name = accountPlan.username;
+  if (!name || !supabaseClient || (!force && following.asked === name)) return;
+  following.asked = name;
+  const { data } = await supabaseClient.rpc('member_follow_info', { name }).then(r => r, () => ({}));
+  if (accountPlan.username !== name || data?.followers == null) return;
+  following.followers = data.followers; renderProfileIdentity();
+}
 async function loadFollowing(force = false) {
   const uid = accountPlan.user?.id || null;
-  if (!force && uid === following.uid && following.status !== 'idle') return;
+  if (!force && uid === following.uid && following.status !== 'idle') return loadFollowers();
+  if (uid !== following.uid) { followPop.forget(); following.followers = null; following.asked = ''; }
   Object.assign(following, { uid, status: uid ? 'loading' : 'idle', list: null });
   renderFollowing();
   if (!uid || !supabaseClient) return;
-  const [l, c] = await Promise.all([supabaseClient.rpc('my_following'), supabaseClient.rpc('my_follow_limit')]);
+  const [l, c] = await Promise.all([supabaseClient.rpc('my_following'), supabaseClient.rpc('my_follow_limit'), loadFollowers(true)]);
   if (following.uid !== uid) return;
   if (l.error) { following.unavailable = l.error.code === 'PGRST202'; following.status = 'error'; return renderFollowing(); }
-  Object.assign(following, { list: l.data || [], count: c.data?.count ?? (l.data || []).length, limit: c.data?.limit ?? (isPro() ? FOLLOW_LIMIT.pro : FOLLOW_LIMIT.free), status: 'ready' });
+  // People who haven't picked a username yet have nothing to show: leave them out of the list and the count.
+  const all = l.data || [], list = all.filter(f => f.username);
+  Object.assign(following, { list, count: Math.max(0, (c.data?.count ?? all.length) - (all.length - list.length)), limit: c.data?.limit ?? (isPro() ? FOLLOW_LIMIT.pro : FOLLOW_LIMIT.free), status: 'ready' });
   renderFollowing();
+  renderProfileIdentity();
 }
 function limitReached(limit) {
   if (isPro()) return window.showToast(`You're following ${limit} people, the most Pro allows. Unfollow someone to add another.`, 'error');
@@ -302,10 +318,9 @@ async function followMember(name, on) {
       throw new Error(error.hint || error.message);
     }
     Object.assign(following, { count: data.count, limit: data.limit });
-    const row = memberView.list?.people?.find(p => p.username === name);
-    if (row && row.i_follow !== on) {
-      row.i_follow = on;
-      if (memberView.follow && memberView.name === accountPlan.username) memberView.follow = { ...memberView.follow, following: Math.max(0, memberView.follow.following + (on ? 1 : -1)) };
+    followPop.changed(name, on);
+    if (memberView.follow && memberView.name === accountPlan.username) {
+      memberView.follow = { ...memberView.follow, following: Math.max(0, memberView.follow.following + (on ? 1 : -1)) };
       renderMember();
     }
     if (memberView.name === name && memberView.follow) {
@@ -344,46 +359,6 @@ function renderFollowing() {
   const upsell = !isPro() && following.count >= following.limit
     ? `<div class="mt-3 p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 flex flex-wrap items-center justify-between gap-2"><span class="text-amber-800 dark:text-amber-200">${following.count > following.limit ? `You're following ${following.count} people. The free plan now allows ${following.limit}, so you can keep these but can't add more.` : `You've reached the free limit of ${following.limit}.`} Pro lets you follow up to ${FOLLOW_LIMIT.pro} people.</span><button type="button" data-page="membership" class="px-3 py-1.5 rounded-lg font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900">See Pro</button></div>` : '';
   el.innerHTML = `${head}${upsell}${list.length ? `<ul class="mt-3 divide-y divide-slate-100 dark:divide-slate-800">${list.map(row).join('')}</ul>` : '<p class="mt-4 fx-muted">You aren\'t following anyone yet. Search for people at the top, then press Follow on their profile.</p>'}`;
-}
-
-// Followers / following lists on a profile (public profiles only; private ones are counted, not named).
-async function loadMemberList(which, more = false) {
-  const name = memberView.name;
-  const prev = memberView.list?.which === which ? memberView.list : null;
-  const people = more && prev ? prev.people : [];
-  memberView.list = { which, status: more ? 'more' : 'loading', people, total: prev?.total ?? 0, hidden: prev?.hidden ?? 0 };
-  renderMember();
-  const { data, error } = await supabaseClient.rpc('member_follow_list', { name, which, lim: 50, skip: people.length });
-  if (memberView.name !== name || memberView.list?.which !== which) return;
-  if (error || !data) { memberView.list = { ...memberView.list, status: 'error' }; return renderMember(); }
-  memberView.list = { which, status: 'ready', people: [...people, ...(data.people || [])], total: data.total, hidden: data.hidden };
-  renderMember();
-}
-function memberListHtml(owner) {
-  const L = memberView.list;
-  if (!L) return '';
-  const who = escapeHtml(owner.display_name || `@${owner.username}`);
-  const tab = (w, label) => `<button type="button" data-member-list="${w}" aria-pressed="${L.which === w}">${label}</button>`;
-  const row = (f) => {
-    const btn = f.is_me ? '<span class="text-[11px] fx-muted">You</span>'
-      : f.i_follow ? `<button type="button" data-list-follow="off" data-name="${escapeHtml(f.username)}" class="fx-chip">Following</button>`
-      : `<button type="button" data-list-follow="on" data-name="${escapeHtml(f.username)}" class="px-3 py-1 rounded-lg font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900">Follow</button>`;
-    return `<li class="flex items-center gap-3 py-2.5">
-      ${avatarImg(f.username, 'w-9 h-9')}
-      <button type="button" data-follow-open="${escapeHtml(f.username)}" class="min-w-0 flex-1 text-left">
-        <span class="flex items-center gap-1.5"><span class="font-semibold text-slate-900 dark:text-white truncate">${escapeHtml(f.display_name || `@${f.username}`)}</span>${f.is_pro ? '<span class="px-1.5 py-px rounded-full text-[11px] font-semibold bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200">Pro</span>' : ''}</span>
-        <span class="block fx-muted font-mono truncate">@${escapeHtml(f.username)}</span></button>${btn}</li>`;
-  };
-  const empty = L.which === 'followers' ? `No one with a public profile follows ${who} yet.` : `${who} isn't following anyone with a public profile yet.`;
-  const body = L.status === 'loading' ? skeletonHtml('people', 4)
-    : L.status === 'error' ? '<p class="py-6 text-center fx-muted">Couldn\'t load this list. Try again.</p>'
-    : `${L.people.length ? `<ul class="divide-y divide-slate-100 dark:divide-slate-800">${L.people.map(row).join('')}</ul>` : `<p class="py-6 text-center fx-muted">${empty}</p>`}
-       ${L.people.length < L.total ? `<div class="pt-2 text-center"><button type="button" data-member-list-more class="fx-chip" ${L.status === 'more' ? 'disabled' : ''}>${L.status === 'more' ? 'Loading…' : `Show more (${fmtCount(L.total - L.people.length)})`}</button></div>` : ''}
-       ${L.hidden > 0 ? `<p class="pt-2 text-[11px] fx-muted">${L.which === 'followers' ? 'Also' : 'Plus'} ${fmtCount(L.hidden)} ${L.hidden === 1 ? 'person' : 'people'} with a private profile, not shown.</p>` : ''}`;
-  return `<div class="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800 text-xs">
-    <div class="flex items-center justify-between gap-3 mb-2"><div class="fx-seg" role="group" aria-label="Followers or following">${tab('followers', 'Followers')}${tab('following', 'Following')}</div>
-      <button type="button" data-member-list-close class="fx-muted hover:text-slate-900 dark:hover:text-white" aria-label="Close list">Close</button></div>
-    ${body}</div>`;
 }
 
 function memberActivityHtml(prof, ownerView) {

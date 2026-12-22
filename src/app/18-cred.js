@@ -6,9 +6,10 @@ const CRED_TIERS = {
   top_voice: { name: 'Top voice', perk: 'Featured first in Member portfolios, gold ring on your avatar', color: '#b45309', bg: 'rgba(245,158,11,.18)' }
 };
 const CRED_KINDS = {
-  upvote: ['Upvotes', '+1 each'], follower: ['Followers', '+2 each'], report: ['Quarterly reports on time', '+10 each'],
+  upvote: ['Upvotes', '+1 each'], follower: ['Followers', '+2 each'],
   monthly_report: ['Monthly reports on time', '+10 each'], welcome: ['Welcome bonus', '+10 once'],
   clean_month: ['Clean Books months', '+10 each'], badge: ['Badges', '+5 each'], broker: ['Brokerage linked', '+25 once'],
+  report: ['Quarterly reports', '+10 each, up to Q3 2026'],
   edit: ['Edits to past trades', '−5 each, at most −25 a day'], adjustment: ['Adjustments by the Folio team', '']
 };
 const credIcon = (cls = 'w-3.5 h-3.5') => `<svg class="${cls}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.8l1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z"/></svg>`;
@@ -69,6 +70,13 @@ async function toggleCredVote(b) {
   }
   credVotes.set(key, { ...was, count: Number(data?.count) || 0, mine: on }); paintCredVotes();
 }
+// "Turn on" next to monthly reports: show the switch (or, before a portfolio is shared, the switch that comes first).
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('[data-cred-monthly]')) return;
+  const card = document.getElementById('profile-visibility-card'), sw = card?.querySelector('[data-vis="monthly"]') || card?.querySelector('[data-vis="on"]'); if (!sw) return;
+  const row = sw.closest('label'); row.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  sw.focus({ preventScroll: true }); row.classList.add('fx-point'); setTimeout(() => row.classList.remove('fx-point'), 2400);
+});
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-cred-vote]'); if (b) { e.preventDefault(); e.stopPropagation(); toggleCredVote(b); } }, true);
 
 // Your own Cred (Profile page).
@@ -103,10 +111,10 @@ function renderProfileCred() {
   const row = (k) => {
     const v = by[k]; const [label, rate] = CRED_KINDS[k];
     const tot = Number(v?.total) || 0, mo = Number(v?.month) || 0;
-    return `<li class="flex items-center justify-between gap-3 py-2"><span class="min-w-0"><span class="block text-slate-800 dark:text-slate-100 font-medium">${escapeHtml(label)}</span>${rate ? `<span class="block fx-muted text-[11px]">${escapeHtml(rate)}</span>` : ''}</span>
+    return `<li class="flex items-center justify-between gap-3 py-2"><span class="min-w-0"><span class="block text-slate-800 dark:text-slate-100 font-medium">${escapeHtml(label)}</span>${rate ? `<span class="block fx-muted text-[11px]">${escapeHtml(rate)}${k === 'monthly_report' && monthly.status === 'ready' && !monthly.data?.enabled ? ' · <button type="button" data-cred-monthly class="font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Turn on</button>' : ''}</span>` : ''}</span>
       <span class="text-right shrink-0"><span class="block font-mono font-semibold ${tot < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-white'}">${tot > 0 ? '+' : tot < 0 ? '−' : ''}${fmtCount(Math.abs(tot))}</span><span class="block fx-muted text-[10px] font-mono">${mo ? `${mo > 0 ? '+' : '−'}${fmtCount(Math.abs(mo))} in 30 days` : '&nbsp;'}</span></span></li>`;
   };
-  const kinds = Object.keys(CRED_KINDS).filter(k => k !== 'adjustment' || by.adjustment);
+  const kinds = Object.keys(CRED_KINDS).filter(k => !['adjustment', 'report'].includes(k) || by[k]);
   const recent = (Array.isArray(d.recent) ? d.recent : []).slice(0, 8);
   const recentLine = (r) => `<li class="flex items-center justify-between gap-3 py-1.5"><span class="min-w-0 truncate">${escapeHtml((CRED_KINDS[r.kind] || [r.kind])[0])}${r.kind === 'adjustment' && r.ref ? ` · ${escapeHtml(r.ref)}` : ''}</span><span class="shrink-0 flex items-center gap-3"><span class="fx-muted">${escapeHtml(timeAgo(r.at))}</span><span class="w-10 text-right font-mono font-semibold ${r.amount < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}">${r.amount > 0 ? '+' : '−'}${Math.abs(r.amount)}</span></span></li>`;
   const tierRow = (t) => {

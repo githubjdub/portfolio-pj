@@ -1,4 +1,4 @@
-// ---- Coins: awards members give each other on posts and quarterly reports. Pro members get Coins to give each
+// ---- Coins: awards members give each other on posts and reports. Pro members get Coins to give each
 // month; Coins received from others can be cashed out through Stripe Connect once the rules in coin_cashout_checks pass.
 const COINS_URL = `${SUPABASE_URL}/functions/v1/coins`;
 const COIN_COLOR = '#d97706';
@@ -174,7 +174,7 @@ function renderProfileCoins() {
   const ST = { paid: ['Paid', 'text-emerald-700 dark:text-emerald-400'], pending: ['On its way', 'text-amber-700 dark:text-amber-300'], failed: ['Returned', 'text-rose-600 dark:text-rose-400'] };
   el.innerHTML = `<div class="flex flex-wrap items-start justify-between gap-3">
       <div class="max-w-xl">${title}
-        <p class="fx-muted mt-0.5">Members award Coins on posts and quarterly reports they find useful. Pro members get ${fmtCount(s.stipend || 0)} Coins a month. Give Coins to others, or spend them on your Foo.${open ? ' Coins you receive can also be cashed out.' : ''}</p></div>
+        <p class="fx-muted mt-0.5">Members award Coins on posts and reports they find useful. Pro members get ${fmtCount(s.stipend || 0)} Coins a month. Give Coins to others, or spend them on your Foo.${open ? ' Coins you receive can also be cashed out.' : ''}</p></div>
       <button type="button" data-page="avatar" class="fx-chip">Spend on your Foo</button>
     </div>
     <div class="mt-3 grid gap-2" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr))">

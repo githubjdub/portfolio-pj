@@ -247,12 +247,6 @@ function bindShare() {
     if (nt) return setNotify(memberView.name, nt === 'on');
     const fs = e.target.closest('[data-feed-stock]')?.dataset.feedStock;
     if (fs) return window.openStock(fs);
-    const lt = e.target.closest('[data-member-list]')?.dataset.memberList;
-    if (lt) return memberView.list?.which === lt && e.target.closest('[aria-expanded]') ? (memberView.list = null, renderMember()) : loadMemberList(lt);
-    if (e.target.closest('[data-member-list-more]')) return loadMemberList(memberView.list.which, true);
-    if (e.target.closest('[data-member-list-close]')) { memberView.list = null; return renderMember(); }
-    const lf = e.target.closest('[data-list-follow]');
-    if (lf) return followMember(lf.dataset.name, lf.dataset.listFollow === 'on');
     const fo = e.target.closest('[data-follow-open]')?.dataset.followOpen;
     if (fo) return window.openMember(fo);
     const fb = e.target.closest('[data-member-follow]');

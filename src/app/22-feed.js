@@ -218,20 +218,15 @@ function renderMember() {
   // Headline numbers, like a social profile's stat row.
   const best = sc?.returns ? (sc.returns['1Y'] ? ['1Y', 'Past year'] : sc.returns.YTD ? ['YTD', 'This year'] : null) : null;
   const stat = (v, label, cls = 'text-slate-900 dark:text-white', font = 'font-mono') => `<div><div class="text-lg font-bold ${font} ${cls}">${v}</div><div class="text-[11px] fx-muted">${label}</div></div>`;
-  const listStat = (which, n, label) => `<button type="button" data-member-list="${which}" aria-expanded="${memberView.list?.which === which}" class="text-left rounded-lg -m-1 p-1 hover:bg-slate-50 dark:hover:bg-slate-800/60 ${memberView.list?.which === which ? 'ring-1 ring-slate-400' : ''}"><div class="text-lg font-bold font-sans text-slate-900 dark:text-white">${fmtCount(n)}</div><div class="text-[11px] fx-muted underline decoration-dotted underline-offset-2">${label}</div></button>`;
   const cr = memberView.cred;
   const credStat = cr ? `<button type="button" data-page="cred-guide" class="text-left rounded-lg hover:opacity-80" title="Cred: reputation from upvotes, followers, on-time reports and clean books. ${fmtCount(Math.max(0, Number(cr.month) || 0))} earned in the past 30 days. Click to see how it works."><div class="text-lg font-bold font-mono text-slate-900 dark:text-white inline-flex items-center gap-1">${credIcon('w-4 h-4 text-amber-500')}${fmtCount(Number(cr.cred) || 0)}</div><div class="text-[11px] fx-muted underline decoration-dotted underline-offset-2">Cred</div></button>` : '';
   const stats = sc ? [
-    fol ? listStat('followers', fol.followers, fol.followers === 1 ? 'Follower' : 'Followers') : '',
-    fol ? listStat('following', fol.following, 'Following') : '',
     credStat,
     stat(Number.isNaN(joined.getTime()) ? '—' : escapeHtml(joined.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })), 'Joined', 'text-slate-900 dark:text-white', 'font-sans')
   ].filter(Boolean) : [
     best ? stat(signPct(sc.returns[best[0]].p), `Return, ${best[1].toLowerCase()}`, sc.returns[best[0]].p >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400') : '',
     best && sc.returns[best[0]].b != null && sc.bench ? stat(signPct(sc.returns[best[0]].p - sc.returns[best[0]].b).replace('%', ' pts'), `vs ${escapeHtml(sc.bench)}`) : '',
     sc ? stat(fmtCount(sc.positions || 0), 'Positions') : '',
-    fol ? listStat('followers', fol.followers, fol.followers === 1 ? 'Follower' : 'Followers') : '',
-    fol ? listStat('following', fol.following, 'Following') : '',
     credStat,
     stat(Number.isNaN(joined.getTime()) ? '—' : escapeHtml(joined.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })), 'Joined', 'text-slate-900 dark:text-white', 'font-sans')
   ].filter(Boolean);
@@ -271,13 +266,13 @@ function renderMember() {
       <div class="mt-3">
         <div class="flex flex-wrap items-center gap-2"><h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">${escapeHtml(data.display_name || `@${data.username}`)}</h1>${memberView.cred?.tier ? `<button type="button" data-page="cred-guide" class="hover:opacity-80" aria-label="${escapeHtml(CRED_TIERS[memberView.cred.tier]?.name || 'Cred')} tier: how Cred works">${credTierChip(memberView.cred.tier)}</button>` : ''}${data.is_pro ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200">Pro</span>' : ''}${trustTag(data.username, 'full')}</div>
         <div class="font-mono text-sm fx-muted mt-0.5">@${escapeHtml(data.username)}</div>
+        ${fol ? followPop.stats(data.username, fol.followers, fol.following) : ''}
         ${data.bio ? `<p class="mt-3 text-sm text-slate-700 dark:text-slate-300 max-w-xl whitespace-pre-line leading-relaxed break-words">${richBio(data.bio)}</p>` : own && !asVisitor ? '<p class="mt-3 text-sm fx-muted">No bio yet. <button type="button" data-page="profile" class="text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current font-semibold">Add one</button> so people know how you invest.</p>' : ''}
       </div>
       ${memberView.badges ? badgeRowHtml(memberView.badges, { own: own && !asVisitor }) : ''}
       ${tradeRecordHtml(memberView.record, own && !asVisitor, sc?.checked)}
       <div class="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-wrap gap-x-8 gap-y-3">${stats.join('')}</div>
       ${delayLine}
-      ${memberListHtml(data)}
       ${own && !asVisitor && !accountPlan.isPublic ? '<p class="mt-4 text-xs text-amber-700 dark:text-amber-300">Your profile is private, so only you can see this page. Switch it to Public in Profile to share it.</p>' : ''}
     </div>
   </div>
