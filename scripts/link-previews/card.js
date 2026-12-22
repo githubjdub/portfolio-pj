@@ -31,7 +31,7 @@ export async function drawCard(m) {
   const room = SPLIT - P - 48;
 
   x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
-  x.drawImage(drawStill(m.look || {}, { size: H, width: W - SPLIT, view: 'full', zoom: 1.04 }), SPLIT, 0, W - SPLIT, H);
+  x.drawImage(drawStill(m.look || {}, { size: H, width: W - SPLIT, view: 'full', zoom: 1.04, solid: true }), SPLIT, 0, W - SPLIT, H);
   x.drawImage(logo, P, 52, 40, 40); font(700, 28); text('Folio', P + 52, 82, INK);
 
   if (m.home) {
