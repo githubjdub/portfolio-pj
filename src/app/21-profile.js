@@ -274,7 +274,7 @@ async function profileAction(act) {
   }
 }
 
-// ---- Following people: 10 on the free plan, 250 on Pro (checked by the database) ----
+// ---- Following people: 10 on the free plan, 250 on Pro (checked by the database). No limit (null there, Infinity here) for the creator's account, which follows new members automatically ----
 const FOLLOW_LIMIT = { free: 10, pro: 250 };
 const following = { uid: null, list: null, count: 0, followers: null, limit: FOLLOW_LIMIT.free, status: 'idle', unavailable: false };
 // How many follow me. My username can arrive after the follow list does, so this waits for it.
@@ -298,7 +298,7 @@ async function loadFollowing(force = false) {
   if (l.error) { following.unavailable = l.error.code === 'PGRST202'; following.status = 'error'; return renderFollowing(); }
   // People who haven't picked a username yet have nothing to show: leave them out of the list and the count.
   const all = l.data || [], list = all.filter(f => f.username);
-  Object.assign(following, { list, count: Math.max(0, (c.data?.count ?? all.length) - (all.length - list.length)), limit: c.data?.limit ?? (isPro() ? FOLLOW_LIMIT.pro : FOLLOW_LIMIT.free), status: 'ready' });
+  Object.assign(following, { list, count: Math.max(0, (c.data?.count ?? all.length) - (all.length - list.length)), limit: c.data ? c.data.limit ?? Infinity : isPro() ? FOLLOW_LIMIT.pro : FOLLOW_LIMIT.free, status: 'ready' });
   renderFollowing();
   renderProfileIdentity();
 }
@@ -317,7 +317,7 @@ async function followMember(name, on) {
       if (error.message === 'follow_limit') return limitReached(Number(error.details) || following.limit);
       throw new Error(error.hint || error.message);
     }
-    Object.assign(following, { count: data.count, limit: data.limit });
+    Object.assign(following, { count: data.count, limit: data.limit ?? Infinity });
     followPop.changed(name, on);
     if (memberView.follow && memberView.name === accountPlan.username) {
       memberView.follow = { ...memberView.follow, following: Math.max(0, memberView.follow.following + (on ? 1 : -1)) };
@@ -328,7 +328,7 @@ async function followMember(name, on) {
       if (f.i_follow !== on) memberView.follow = { ...f, i_follow: on, followers: Math.max(0, f.followers + (on ? 1 : -1)) };
       renderMember();
     }
-    window.showToast(on ? `Following @${name}. ${data.count} of ${data.limit} used.` : `Unfollowed @${name}.`);
+    window.showToast(on ? `Following @${name}.${data.limit == null ? '' : ` ${data.count} of ${data.limit} used.`}` : `Unfollowed @${name}.`);
     loadFollowing(true).catch(() => {});
   } catch (err) {
     window.showToast(`Couldn't update that: ${err.message || err}`, 'error');
@@ -340,11 +340,11 @@ function renderFollowing() {
   const show = Boolean(accountPlan.user) && !following.unavailable;
   el.classList.toggle('hidden', !show);
   if (!show) return;
-  const pct = Math.min(100, Math.round(following.count / Math.max(1, following.limit) * 100));
+  const capped = Number.isFinite(following.limit), pct = Math.min(100, Math.round(following.count / Math.max(1, following.limit) * 100));
   const head = `<div class="flex flex-wrap items-start justify-between gap-3"><div><h2 class="text-sm font-semibold text-slate-900 dark:text-white">Following</h2>
       <p class="fx-muted mt-0.5">People whose public profiles you follow. Their delays apply to you too.</p></div>
-      <div class="text-right"><div class="font-mono font-semibold text-slate-900 dark:text-white">${following.count} / ${following.limit}</div>
-      <div class="mt-1 w-28 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><span class="block h-full rounded-full ${pct >= 100 ? 'bg-amber-500' : 'bg-emerald-600 dark:bg-emerald-400'}" style="width:${pct}%"></span></div></div></div>`;
+      <div class="text-right"><div class="font-mono font-semibold text-slate-900 dark:text-white">${following.count}${capped ? ` / ${following.limit}` : ''}</div>
+      ${capped ? `<div class="mt-1 w-28 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><span class="block h-full rounded-full ${pct >= 100 ? 'bg-amber-500' : 'bg-emerald-600 dark:bg-emerald-400'}" style="width:${pct}%"></span></div>` : '<div class="mt-0.5 fx-muted">No limit</div>'}</div></div>`;
   if (following.status === 'loading') { el.innerHTML = `${head}<div class="mt-3">${skeletonHtml('people', 3)}</div>`; return; }
   if (following.status === 'error') { el.innerHTML = `${head}<p class="mt-4 fx-muted">Couldn't load who you follow.</p>`; return; }
   const list = following.list || [];
