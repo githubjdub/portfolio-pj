@@ -26,7 +26,7 @@ const PILL_ICONS = {
 };
 // { title, text, icon, tint, steps: [[label, on]], foot }
 function pillInfo(el) {
-  const [kind, id] = el.dataset.pill.split(':');
+  const [kind, id] = (el.dataset.pill || '').split(':'); // an empty title="" has nothing to explain
   if (kind === 'plain') return { title: '', text: el.dataset.pillText, plain: true };
   if (kind === 'act') { const [tint, d] = TIP_LOOKS[id] || TIP_LOOKS.up; return { title: el.dataset.pillTitle, text: el.dataset.pillText || '', tint, icon: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>` }; }
   const icon = (k) => `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PILL_ICONS[k]}</svg>`;

@@ -30,8 +30,8 @@ export function mountItemPage(el, ctx) {
     const box = (title, text, more = '', art = '') => `<div class="flex items-start gap-4">${art}<div class="min-w-0 flex-1"><p class="text-lg font-semibold text-slate-900 dark:text-white">${title}</p><p class="mt-1 text-sm fx-muted leading-relaxed">${text}</p>${more}</div></div>`;
     if (u.type === 'free') return box('Yours already', 'It’s on us. Every Foo has it from day one.');
     if (u.type === 'season') {
-      const name = SEASONS[u.season].name, on = seasonOpen(u.season);
-      return box(`${name} item`, has(i) ? `You got it, so it’s yours to keep all year. It’s only given out in ${name.toLowerCase()}.` : on ? `Free until ${seasonDay(u.season, 'to')}. Get it once and it’s yours to keep all year.` : `It’s free every ${name.toLowerCase()} and comes back ${seasonDay(u.season, 'from')}. Get it then and it’s yours to keep.`);
+      const { name, when, each } = SEASONS[u.season], on = seasonOpen(u.season);
+      return box(`${name} item`, has(i) ? `It’s yours, so wear it all year round. It’s only given out ${when}.` : on ? `Free until ${seasonDay(u.season, 'to')}. Get it now and wear it all year round.` : `It’s free every ${each} and comes back ${seasonDay(u.season, 'from')}. Get it then and it’s yours to keep.`);
     }
     if (u.type === 'pro') return box('Pro', `Included with Pro, along with every other Pro item. You can wear it for as long as you’re on Pro. ${m?.pro ? '' : link('membership', 'See Pro')}`);
     if (u.type === 'cred') return box(`${n(u.need)} Cred`, has(i) ? 'You got it, so it’s yours to keep.' : `Reach ${n(u.need)} Cred, then come back and get it here. Cred isn’t spent. ${link('cred-guide', 'How to earn Cred')}`, m && !has(i) ? meter(m.cred, u.need, 'Your Cred') : '');
@@ -56,7 +56,7 @@ export function mountItemPage(el, ctx) {
     if (u.type === 'pro') return `<button type="button" data-go="membership" class="${PRIMARY}">See Pro</button>${wardrobe(PLAIN, 'Try it on')}`;
     return wardrobe(PRIMARY, 'Try it on');
   }
-  const card = (i) => `<a href="#/item/${i.slot}/${i.id}" class="av-tile ${gray(i)}"><span class="av-pic" style="${sprite(i)}"></span><span class="line-clamp-2 w-full leading-tight font-medium text-slate-800 dark:text-slate-100">${e(i.name)}</span><span class="truncate w-full text-[11px] fx-muted">${ready(i) && !mine(i) ? 'Ready to get' : mine(i) && i.unlock.type !== 'free' ? 'Yours' : e(price(i))}</span></a>`;
+  const card = (i) => `<a href="#/item/${i.slot}/${i.id}" class="av-tile ${gray(i)}"><span class="av-box"><span class="av-pic" style="${sprite(i)}"></span></span><span class="av-name">${e(i.name)}</span><span class="av-price ${ready(i) && !mine(i) ? 'is-ready' : ''}">${ready(i) && !mine(i) ? 'Ready to get' : mine(i) && i.unlock.type !== 'free' ? 'Yours' : e(price(i))}</span></a>`;
 
   // ---- drawing the page --------------------------------------------------------------------------
   function paint() {   // everything that depends on the member; the stage keeps its own state

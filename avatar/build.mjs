@@ -2,8 +2,9 @@
 //   avatar3d.js        the 3D engine with only the parts of three.js it uses
 //   items/looks.webp   one picture per complete look (looks.js)
 //   items/<slot>.webp  one sheet of item pictures per slot, in catalogue order
+//   items/tabs.webp    the picture on each wardrobe tab
 //   foo-*.webp         the standard Foo, so nobody has to load the 3D engine just to see a default avatar
-// Tools are not part of the site:  npm i --no-save three@0.188 esbuild playwright   then   node avatar/build.mjs [bundle|pictures]
+// Tools are not part of the site:  npm i --no-save three@0.188 esbuild playwright   then   node avatar/build.mjs [bundle|pictures [names]]
 import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
 import { availableParallelism } from 'node:os';
@@ -35,7 +36,7 @@ if (what !== 'bundle') {
   const url = `http://127.0.0.1:${srv.address().port}/`;
   const run = async (fn, arg) => { const p = await browser.newPage(); p.on('pageerror', e => console.error(e.message)); await p.goto(url); const v = await p.evaluate(fn, arg); await p.close(); return v; };
   const save = (name, b64) => { const b = Buffer.from(b64, 'base64'); writeFileSync(join(HERE, name), b); console.log(name, Math.round(b.length / 1024), 'KB'); };
-  const { SLOTS } = await import('./src/catalog.js'), { LOOKS, LOOK_SHEET } = await import('./src/looks.js');
+  const { SLOTS } = await import('./src/catalog.js'), { LOOKS, LOOK_SHEET } = await import('./src/looks.js'), { TAB_PICTURES } = await import('./src/shelves.js');
   const sheet = async (slot) => save(`items/${slot}.webp`, await run(async (slot) => {
     const E = await import('/avatar3d.js'), list = E.LIST.filter(i => i.slot === slot), S = E.SHEET.size, cols = E.SHEET.cols, pad = 3; // the gap stops a neighbour showing when the sheet is scaled
     const c = document.createElement('canvas'); c.width = S * cols; c.height = S * Math.ceil(list.length / cols); const g = c.getContext('2d');
@@ -50,13 +51,19 @@ if (what !== 'bundle') {
   }));
   const looks = async () => save('items/looks.webp', await run(async ({ list, S, cols }) => {
     const E = await import('/avatar3d.js'), c = document.createElement('canvas'); c.width = S * cols; c.height = S * Math.ceil(list.length / cols); const g = c.getContext('2d');
-    list.forEach((l, i) => g.drawImage(E.drawStill({ ...E.DEFAULT_AVATAR, mouth: 'smile', ...l.look }, { view: 'full', size: S }), (i % cols) * S, Math.floor(i / cols) * S));
+    list.forEach((l, i) => g.drawImage(E.drawStill({ ...E.DEFAULT_AVATAR, ...l.look }, { view: 'full', size: S }), (i % cols) * S, Math.floor(i / cols) * S));
     return c.toDataURL('image/webp', .84).split(',')[1];
   }, { list: LOOKS, S: LOOK_SHEET.size, cols: LOOK_SHEET.cols }));
+  const tabs = async () => save('items/tabs.webp', await run(async ({ list, S }) => {   // the picture on each wardrobe tab, in TAB_PICTURES order
+    const E = await import('/avatar3d.js'), c = document.createElement('canvas'), pad = 2; c.width = S * list.length; c.height = S; const g = c.getContext('2d');
+    list.forEach((id, i) => g.drawImage(E.tabPicture(id, S), i * S + pad, pad, S - pad * 2, S - pad * 2));
+    return c.toDataURL('image/webp', .88).split(',')[1];
+  }, { list: TAB_PICTURES, S: 128 }));
   const foo = async ([name, opts]) => save(name, await run(async (opts) => {
     const E = await import('/avatar3d.js'), b = await E.snapshot(E.DEFAULT_AVATAR, opts), a = new Uint8Array(await b.arrayBuffer()); let s = ''; for (const x of a) s += String.fromCharCode(x); return btoa(s);
   }, opts));
-  const jobs = [looks, faces, ...SLOTS.map(s => () => sheet(s.id)), ...[['foo.webp', { size: 256 }], ['foo-full.webp', { size: 720, width: 1728, view: 'full' }], ['foo-banner.webp', { size: 416, width: 1536, view: 'full' }]].map(f => () => foo(f))];
-  await Promise.all(Array.from({ length: Math.min(6, availableParallelism()) }).map(async () => { while (jobs.length) await jobs.shift()(); }));
+  const only = process.argv[3]?.split(',');   // e.g. "pictures tabs,hat" rebuilds just those
+  const jobs = [['looks', looks], ['tabs', tabs], ['face', faces], ...SLOTS.map(x => [x.id, () => sheet(x.id)]), ...[['foo.webp', { size: 256 }], ['foo-full.webp', { size: 720, width: 1728, view: 'full' }], ['foo-banner.webp', { size: 416, width: 1536, view: 'full' }]].map(f => [f[0], () => foo(f)])].filter(j => !only || only.includes(j[0]));
+  await Promise.all(Array.from({ length: Math.min(6, availableParallelism()) }).map(async () => { while (jobs.length) await jobs.shift()[1](); }));
   await browser.close(); srv.close();
 }

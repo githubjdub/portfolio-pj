@@ -3,7 +3,7 @@
 // fetched in one batch; only when someone has a custom one is the 3D engine loaded, once, to draw it. The drawing is
 // kept in memory and in IndexedDB, so each look is drawn once per device. Source: avatar/src.
 window.folioAvatars = (() => {
-  const V = '10', BASE = 'avatar/', STANDARD = `${BASE}foo.webp?v=${V}`, FRESH = 10 * 60e3;
+  const V = '11', BASE = 'avatar/', STANDARD = `${BASE}foo.webp?v=${V}`, FRESH = 10 * 60e3;
   const looks = new Map(), pics = new Map(), jobs = new Map(); // username → { look, at }, look key → { url, tint }, look key → promise
   const want = new Set(); let timer = 0, chain = Promise.resolve(), engine = null, off = false, studio = null, itemPage = null, uid = null;
   const keyOf = (look) => `${V}|${Object.keys(look).sort().map(k => `${k}:${look[k]}`).join('|')}`;
@@ -101,7 +101,7 @@ window.folioAvatars = (() => {
       if (a.by === 'badge') desc = `They come with your ${BADGE_BY_ID[a.badge]?.name || 'new'} badge. Go get ${it}, and ${keep}.`.replace(/^They come/, one ? 'It comes' : 'They come');
       if (a.by === 'season') {
         const now = new Date(), m = Math.floor(a.ends / 100), d = a.ends % 100, past = (now.getMonth() + 1) * 100 + now.getDate() > a.ends, end = new Date(now.getFullYear() + (past ? 1 : 0), m - 1, d);
-        const label = a.season[0].toUpperCase() + a.season.slice(1); id = `foo-${k}-${end.getFullYear()}`;
+        const label = a.season === 'lunar' ? 'Lunar New Year' : a.season[0].toUpperCase() + a.season.slice(1); id = `foo-${k}-${end.getFullYear()}`;
         title = one ? `${label} is here: ${a.name} is free for your Foo` : `${label} is here: ${n} free items for your Foo`;
         desc = `${one ? '' : `${names.slice(0, 2).join(', ')}${n > 2 ? ' and more' : ''}. `}Get ${it} by ${end.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}, and ${keep}.`;
       }
@@ -125,6 +125,7 @@ window.folioAvatars = (() => {
   const ctx = (own) => ({
     base: BASE, version: V, escapeHtml, own, engine: load, picture,
     recall: (k) => run('readonly', o => o.get(k)), keep: (k, v) => run('readwrite', o => o.put(v, k)), rpc: (n, a) => supabaseClient ? supabaseClient.rpc(n, a) : Promise.resolve({ data: null, error: new Error('Offline') }),
+    icons: { coin: `<span style="color:${COIN_COLOR}">${coinIcon('w-4 h-4')}</span>`, cred: `<span class="text-emerald-600 dark:text-emerald-400">${credIcon('w-4 h-4')}</span>` },
     signedIn: () => Boolean(accountPlan.user), signUp: () => window.openAuthModal('signup'), toast: (m, t) => window.showToast(m, t),
     message: (e, fallback) => e?.code === 'PGRST202' ? 'Avatars aren’t switched on in the database yet.' : e?.hint || fallback,
     go: (p) => p === 'badges' || p === 'coins' ? window.openProfileCard(`profile-${p}-card`) : window.switchTab(p), changed: () => studio?.reload(),
