@@ -4,7 +4,7 @@ function renderDripSimulator(pData) {
   const picked = { years: num(state.dripYears), div: num(state.dripDivGrowth), px: num(state.dripPriceGrowth), tax: num(state.dripTaxRate) };
   const missing = [['years', 'horizon'], ['div', 'dividend growth'], ['px', 'price growth'], ['tax', 'dividend tax']].filter(([k]) => picked[k] == null).map(x => x[1]);
   if (missing.length) {
-    blankNote('drip-results', { text: 'Choose how many years to look ahead and how fast things grow, or start with typical numbers.', label: 'Use typical numbers', go: () => document.getElementById('btn-drip-typical').click() });
+    blankNote('drip-results', { pic: 'garden', title: 'See how it could grow', text: 'Choose how many years to look ahead and how fast things grow, or start with typical numbers.', label: 'Use typical numbers', go: () => document.getElementById('btn-drip-typical').click() });
     return;
   }
   blankNote('drip-results', null);
@@ -737,7 +737,7 @@ function renderMonteCarloLab(pData) {
     document.getElementById('mcl-start-val').textContent = fmtUSD(startCap).replace(/\.00$/, '');
     document.getElementById('mcl-monthly-val').textContent = `${fmtUSD(monthly).replace(/\.00$/, '')}/mo`;
     document.getElementById('mcl-goal-val').textContent = 'Not set';
-    blankNote('mcl-results', { text: 'Pick an amount you’d like to reach and Folio shows how likely it is.', label: 'Try $1,000,000', go: () => { rememberInput('mcl-goal', '1000000'); renderMonteCarloLab(computePortfolio()); } });
+    blankNote('mcl-results', { pic: 'crystal', title: 'Pick a goal first', text: 'Choose an amount you’d like to reach and Folio shows how likely it is.', label: 'Try $1,000,000', go: () => { rememberInput('mcl-goal', '1000000'); renderMonteCarloLab(computePortfolio()); } });
     return;
   }
   blankNote('mcl-results', null);

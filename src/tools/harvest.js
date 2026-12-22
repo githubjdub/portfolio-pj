@@ -209,5 +209,5 @@ function inputNumber(id) {
 
 // Shown in place of a chart until the inputs it needs are filled in.
 function showRetirementEmpty(missing) {
-  blankNote('ret-results', { text: `Add ${missing.length > 2 ? `${missing.slice(0, -1).join(', ')} and ${missing.at(-1)}` : missing.join(' and ')} to see whether your savings will last.`, label: 'Answer a few questions instead', go: () => document.getElementById('btn-ret-intro').click() });
+  blankNote('ret-results', { pic: 'read', title: 'Almost there', text: `Add ${missing.length > 2 ? `${missing.slice(0, -1).join(', ')} and ${missing.at(-1)}` : missing.join(' and ')} to see whether your savings will last.`, label: 'Answer a few questions instead', go: () => document.getElementById('btn-ret-intro').click() });
 }

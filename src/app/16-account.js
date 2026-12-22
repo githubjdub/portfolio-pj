@@ -32,7 +32,7 @@ function setAuthMode(mode) {
   document.getElementById('auth-modal-subtitle').textContent = isSignup
     ? 'Save your portfolio to your account and open it on any device. Free, no card needed.'
     : 'Your saved portfolios open here and stay in sync';
-  document.getElementById('auth-submit-label').textContent = isSignup ? 'Create Account' : 'Log In';
+  document.getElementById('auth-submit-label').textContent = isSignup ? 'Create account' : 'Log in';
   document.getElementById('auth-password').setAttribute('autocomplete', isSignup ? 'new-password' : 'current-password');
   document.getElementById('btn-forgot-pw').classList.toggle('invisible', isSignup);
   document.getElementById('auth-marketing-row').classList.toggle('hidden', !isSignup);

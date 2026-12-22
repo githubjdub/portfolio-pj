@@ -314,8 +314,8 @@ function buildCmdkItems(query) {
 
   // 3. Tabs
   const tabs = [
-    ['top-holdings', 'Tab: Top Holdings', 'FIFO cost basis, open positions & treemap'],
-    ['watchlist', 'Markets & Watchlist', 'Price alerts and side-by-side charts'],
+    ['top-holdings', 'Overview', 'What you own, what it’s worth and how it’s doing'],
+    ['watchlist', 'Markets & watchlist', 'Price alerts and side-by-side charts'],
     ['research', 'Research', 'Charts and numbers for one stock'],
     ['screener', 'Screener', 'Filter stocks by return, dividend and risk'],
     ['transactions', 'Transactions', 'Log buys and sells, import a file'],
@@ -439,7 +439,7 @@ function renderProAlertsCard() {
       <p class="text-slate-600 dark:text-slate-300">Get an alert here and on your phone when a company insider or member of Congress trades a stock you watch, or a hedge fund you follow reports new holdings showing what it bought and sold.</p>
       <p class="fx-muted">${!signedIn ? 'Create a free account to build your watch list, then add Pro to get the alerts.'
         : W.length ? `You're watching ${parts.join(', ')}${names.length ? ` (${names.join(', ')}${W.length > names.length ? ', …' : ''})` : ''}. With Pro, their new trades show up here.`
-        : 'Your watch list is empty. Add stocks, members of Congress or hedge funds in Alerts & Watch.'}</p>
+        : 'Your watch list is empty. Add stocks, members of Congress or hedge funds in Alerts & watch.'}</p>
     </div>
     <div class="flex flex-wrap gap-2">
       ${signedIn ? `<button type="button" onclick="window.switchTab('ci-watch')" class="fx-chip">Edit watch list</button><button type="button" onclick="window.switchTab('membership')" class="px-3 py-1.5 rounded-lg font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900">See Pro</button>`
@@ -484,7 +484,8 @@ window.renderNotificationsModal = function renderNotificationsModal() {
     </div>
     <div class="fx-seg text-[11px]" role="group" aria-label="Show">${tab('all', `All ${all.length}`)}${tab('unread', `Unread ${unreadN}`)}${tab('read', 'Read')}</div>
   </div>`;
-  const empty = !all.length ? 'All clear: no alerts right now.' : alertInbox.filter === 'unread' ? 'No unread alerts. You\'re all caught up.' : 'No read alerts.';
+  const empty = !all.length ? { pic: 'quiet', title: 'All quiet', text: 'We’ll tell you when something you own needs a look.', label: 'Set a price alert', act: 'onclick="window.switchTab(\'watchlist\')"' }
+    : alertInbox.filter === 'unread' ? { pic: 'quiet', title: 'All caught up', text: 'You’ve seen every alert.' } : { text: 'No alerts marked as read.' };
   const rows = shown.map(a => {
     const unread = !isRead(a), picked = sel.has(a.id);
     const dot = a.tone === 'emerald' ? 'bg-emerald-500' : a.tone === 'amber' ? 'bg-amber-500' : 'bg-slate-500';
@@ -506,7 +507,7 @@ window.renderNotificationsModal = function renderNotificationsModal() {
       </div>
     </div>`;
   }).join('');
-  list.innerHTML = toolbar + (shown.length ? `<div role="list">${rows}</div>` : `<div class="py-10 text-center text-slate-400">${empty}</div>`);
+  list.innerHTML = (all.length ? toolbar : '') + (shown.length ? `<div role="list">${rows}</div>` : `<div class="blank-note">${blankHtml(empty)}</div>`);
   const master = list.querySelector('[data-alert-all]');
   if (master) master.indeterminate = nSel > 0 && nSel < shown.length;
 };
@@ -686,7 +687,7 @@ window.renderCreatorPreview = function renderCreatorPreview() {
     <div class="grid grid-cols-3 gap-2 pt-2 border-t border-slate-800 text-[11px] font-mono">
       <div><span class="text-slate-400 block text-[11px]">Total Return</span><span class="font-bold text-emerald-400">${fmtPct(pData.totalReturnPct, true)}</span></div>
       <div><span class="text-slate-400 block text-[11px]">Annualized</span><span class="font-bold text-white">${pData.annualizedReturnPct == null ? '—' : fmtPct(pData.annualizedReturnPct, true)}</span></div>
-      <div><span class="text-slate-400 block text-[11px]">Top Holdings</span><span class="font-bold">${top.map(h => h.ticker).slice(0, 3).join(', ') || '—'}</span></div>
+      <div><span class="text-slate-400 block text-[11px]">Top holdings</span><span class="font-bold">${top.map(h => h.ticker).slice(0, 3).join(', ') || '—'}</span></div>
     </div>
   `;
 };
@@ -1381,11 +1382,11 @@ const NAV_GROUPS = {
   Portfolio: ['top-holdings', 'transactions', 'structure', 'performance', 'arena', 'retrospective'],
   'Income & tax': ['dividends', 'passive-income', 'drip-sim', 'tax-estimator', 'tax-harvester'],
   'Planning & risk': ['net-worth', 'retirement', 'backtester', 'risk-corr', 'mc-lab'],
-  'Alerts & Watch': ['ci-watch', 'congress-insiders', 'ci-insiders', 'ci-congress'],
+  'Alerts & watch': ['ci-watch', 'congress-insiders', 'ci-insiders', 'ci-congress'],
   Markets: ['watchlist', 'research', 'screener', 'hedge-funds']
 };
 const groupOf = (tab) => Object.keys(NAV_GROUPS).find(g => NAV_GROUPS[g].includes(tab));
-// Market-wide insider and Congress pages are off the menu for now: Alerts & Watch is about
+// Market-wide insider and Congress pages are off the menu for now: Alerts & watch is about
 // your own holdings. They still open from a link (a member or stock you clicked), and show
 // in the menu only while open.
 const LINK_ONLY_TABS = new Set(['congress-insiders', 'ci-insiders', 'ci-congress']);
@@ -1399,7 +1400,7 @@ const isAccountPage = (tab) => Object.hasOwn(ACCOUNT_PAGES, tab);
 // On a narrow screen the tab rows scroll: keep the open tab and its group in the middle.
 function showActiveTabs() {
   document.querySelectorAll('.tab-btn[aria-current="page"], .nav-group-btn[aria-pressed="true"]').forEach(b => {
-    const strip = b.closest('.overflow-x-auto');
+    const strip = b.closest('.tools-tabs, .pf-groups');
     if (!strip || strip.scrollWidth <= strip.clientWidth) return;
     const s = strip.getBoundingClientRect(), r = b.getBoundingClientRect();
     strip.scrollLeft += r.left + r.width / 2 - s.left - s.width / 2;
@@ -1414,6 +1415,8 @@ function syncNavigation(tab) {
   adv.title = `${state.settings.advanced ? 'Hide' : 'Show'} the extra tools: ${[...ADVANCED_TABS].map(t => document.querySelector(`.tab-btn[data-tab="${t}"]`)?.dataset.label || t).join(', ')}`;
   const group = groupOf(tab);
   document.querySelectorAll('.nav-group-btn').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.group === group)));
+  document.querySelectorAll('#nav-pick-menu [data-group]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.group === group)));
+  if (group) document.getElementById('nav-pick-name').textContent = group;
   document.querySelectorAll('.tab-btn').forEach(b => {
     b.classList.toggle('!hidden', groupOf(b.dataset.tab) !== group || ((LINK_ONLY_TABS.has(b.dataset.tab) || (!state.settings.advanced && ADVANCED_TABS.has(b.dataset.tab))) && b.dataset.tab !== tab));
     b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false');

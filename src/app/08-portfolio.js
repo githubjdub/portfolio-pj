@@ -3,7 +3,7 @@ async function renderWatchlist() {
   renderMarketOverview();
   const tbody = document.getElementById('wl-table-body');
   if (!state.watchlist.length) {
-    tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-xs text-slate-400">Your watchlist is empty. Search above or load a discovery pack.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="7"><div class="blank-note">${blankHtml({ pic: 'look', title: 'Nothing to watch yet', text: 'Search for a stock above, or load a ready-made list.' })}</div></td></tr>`;
   } else {
     tbody.innerHTML = state.watchlist.map(w => {
       const m = getMeta(w.ticker);
@@ -264,7 +264,8 @@ function renderTransactions() {
     `);
   });
 
-  container.innerHTML = html.join('') || `<div class="py-8 text-center text-xs text-slate-400">Nothing here yet. Log a trade above, or import a file from your broker.</div>`;
+  container.innerHTML = html.join('') || (state.transactions.length ? '<p class="py-10 text-center text-xs fx-muted">No trades match these filters.</p>'
+    : `<div class="blank-note">${blankHtml({ pic: 'look', title: 'No trades yet', text: 'Log one above, or bring them all in with a file from your broker.', label: 'Import a file', act: 'onclick="window.openImportModal()"' })}</div>`);
 }
 
 // --- TAB 3: PORTFOLIO STRUCTURE + TARGET REBALANCER ---
@@ -760,13 +761,12 @@ function downloadRiskCsv() {
 function renderPerformance(pData) {
   const { pts: full, bmName, real, missing } = computeDynamicPerformanceSeries(pData);
   const pending = !real && realPerformancePending();
-  document.getElementById('perf-title-heading').textContent = `Performance vs. ${bmName}`;
   document.getElementById('perf-bm-label').textContent = bmName;
   const srcBadge = document.getElementById('perf-source-badge');
-  if (srcBadge) {
-    srcBadge.textContent = real ? 'Real price history' : (pending ? 'Loading price history' : 'Not enough history yet');
-    srcBadge.className = `px-2 py-0.5 rounded-full text-[11px] font-bold ${real ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'}`;
-  }
+  srcBadge.textContent = pending ? 'Loading price history' : 'Not enough history yet';
+  srcBadge.className = real ? 'hidden' : 'px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300';
+  // A number over the chart: green or red only where up or down is good or bad.
+  const stat = (id, v, unit, toned) => { const el = document.getElementById(id); el.textContent = v == null ? '—' : `${v >= 0 ? '+' : ''}${v.toFixed(2)}${unit}`; el.className = v == null ? 'fx-muted' : toned && v > 0 ? 'fx-up' : toned && v < 0 ? 'fx-down' : ''; };
   document.getElementById('perf-method-note').textContent = real
     ? `Time-weighted return from your ledger and daily closes. Trades take effect at the close on the trade date.${missing.length ? ` Excludes ${missing.join(', ')}: no price history.` : ''}`
     : '';
@@ -775,7 +775,7 @@ function renderPerformance(pData) {
   if (!real) {
     const started = viewTransactions().some(t => t.date && t.date < shiftDate(TODAY_STR, { days: -4 }));
     document.getElementById('chart-perf-line').innerHTML = `<div class="h-full flex items-center justify-center text-center px-6 text-xs fx-muted">${pending ? 'Loading price history…' : started ? 'Price history is unavailable right now, so there is no chart to show.' : 'Your chart appears after a couple of trading days. To see it now, add the dates you bought on the Transactions page.'}</div>`;
-    ['perf-kpi-port', 'perf-kpi-sp', 'perf-kpi-diff', 'perf-kpi-ann'].forEach(id => { const el = document.getElementById(id); el.textContent = '—'; el.className = 'text-xl font-bold font-mono fx-muted mt-1'; });
+    ['perf-kpi-port', 'perf-kpi-sp', 'perf-kpi-diff', 'perf-kpi-ann'].forEach(id => stat(id, null));
     ['chart-q-returns', 'chart-drawdown'].forEach(id => { document.getElementById(id).innerHTML = ''; });
     renderRiskScorecard(null, bmName);
     return;
@@ -797,18 +797,16 @@ function renderPerformance(pData) {
   const yrs = (last.date - data[0].date) / (365.25 * 86400000);
   const ann = yrs < 0.99 ? null : (1 + last.portRel / 100) > 0 ? (Math.pow(1 + last.portRel / 100, 1 / yrs) - 1) * 100 : -100;
 
-  document.getElementById('perf-kpi-port').textContent = `${last.portRel >= 0 ? '+' : ''}${last.portRel.toFixed(2)}%`;
-  document.getElementById('perf-kpi-sp').textContent = `${last.spRel >= 0 ? '+' : ''}${last.spRel.toFixed(2)}%`;
-  document.getElementById('perf-kpi-diff').textContent = `${diff >= 0 ? '+' : ''}${diff.toFixed(2)} pts`;
-  document.getElementById('perf-kpi-ann').textContent = ann == null ? '—' : `${ann >= 0 ? '+' : ''}${ann.toFixed(2)}%`;
+  stat('perf-kpi-port', last.portRel, '%', true); stat('perf-kpi-sp', last.spRel, '%');
+  stat('perf-kpi-diff', diff, ' pts', true); stat('perf-kpi-ann', ann, '%');
   renderRiskScorecard(data, bmName);
 
   const container = document.getElementById('chart-perf-line');
-  container.style.height = state.perfExpanded ? '480px' : '340px';
+  const width = container.clientWidth || 900, small = width < 560;
+  const height = small ? 270 : state.perfExpanded ? 480 : 340;
+  container.style.height = `${height}px`;
   container.innerHTML = '';
-  const width = container.clientWidth || 900;
-  const height = state.perfExpanded ? 480 : 340;
-  const margin = { top: 18, right: 20, bottom: 28, left: 50 };
+  const margin = small ? { top: 14, right: 8, bottom: 26, left: 38 } : { top: 18, right: 20, bottom: 28, left: 50 };
   const innerW = width - margin.left - margin.right;
   const innerH = height - margin.top - margin.bottom;
 
@@ -840,7 +838,7 @@ function renderPerformance(pData) {
     .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').remove())
     .call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '11px').attr('font-family', 'Inter, system-ui, sans-serif'));
 
-  g.append('g').attr('transform', `translate(0,${innerH})`).call(d3.axisBottom(x).ticks(6))
+  g.append('g').attr('transform', `translate(0,${innerH})`).call(d3.axisBottom(x).ticks(small ? 4 : 6))
     .call(s => s.select('.domain').attr('stroke', gridColor)).call(s => s.selectAll('line').remove())
     .call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '11px'));
 
@@ -848,7 +846,7 @@ function renderPerformance(pData) {
   g.append('path').datum(data).attr('fill', 'url(#perf-area-grad)').attr('d', area);
 
   const spLine = d3.line().x(d => x(d.date)).y(d => y(d.spRel)).curve(d3.curveMonotoneX);
-  g.append('path').datum(data).attr('fill', 'none').attr('stroke', isDark ? '#64748b' : '#94a3b8').attr('stroke-width', 1.4).attr('stroke-dasharray', '4,3').attr('d', spLine);
+  g.append('path').datum(data).attr('fill', 'none').attr('stroke', '#7f8da3').attr('stroke-width', 1.5).attr('stroke-dasharray', '4,3').attr('d', spLine);
 
   const pLine = d3.line().x(d => x(d.date)).y(d => y(d.portRel)).curve(d3.curveMonotoneX);
   g.append('path').datum(data).attr('fill', 'none').attr('stroke', portColor).attr('stroke-width', 2.2).attr('d', pLine);
@@ -860,8 +858,8 @@ function renderPerformance(pData) {
     renderTipHtml: (pt) => {
       const here = markers ? markers.near(x(pt.date)) : [];
       return `<div class="text-slate-400 font-mono">${fullDate(pt.date)}</div>` +
-        `<div class="font-mono text-emerald-400">Folio: ${pt.portRel >= 0 ? '+' : ''}${pt.portRel.toFixed(2)}%</div>` +
-        `<div class="font-mono text-sky-400">${escapeHtml(bmName)}: ${pt.spRel >= 0 ? '+' : ''}${pt.spRel.toFixed(2)}%</div>` +
+        `<div class="font-mono text-emerald-400">You: ${pt.portRel >= 0 ? '+' : ''}${pt.portRel.toFixed(2)}%</div>` +
+        `<div class="font-mono text-slate-300">${escapeHtml(bmName)}: ${pt.spRel >= 0 ? '+' : ''}${pt.spRel.toFixed(2)}%</div>` +
         (here.length ? `<div class="mt-1 pt-1 border-t border-slate-700/70 text-slate-200">${escapeHtml(tradeLine(here.slice(0, 3)))}${here.length > 3 ? ` +${here.length - 3} more` : ''}</div>` : '');
     }
   });

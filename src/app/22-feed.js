@@ -159,7 +159,7 @@ function renderFeed() {
   if (!el) return;
   const uid = accountPlan.user?.id || null;
   if (!uid) {
-    el.innerHTML = `<div class="fx-card p-6 text-center space-y-3 text-sm"><p class="fx-muted">Follow investors on Folio and see what they buy and sell, in percentages, right here.</p><button type="button" data-acct-action="signup" class="px-4 py-2 rounded-xl font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900">Create a free account</button></div>`;
+    el.innerHTML = `<div class="blank-note">${blankHtml({ pic: 'friends', title: 'Find your people', text: 'Follow investors on Folio and see what they buy and sell, in percentages, right here.', label: 'Create a free account', act: 'data-acct-action="signup"' })}</div>`;
     return;
   }
   if (feedView.uid !== uid || feedView.status === 'idle') { loadFeed().catch(() => {}); return; }
@@ -183,7 +183,8 @@ function renderFeed() {
   const tabs = `<div class="fx-seg text-xs" role="group" aria-label="Show">${[['all', 'Everything'], ['people', 'People you follow'], ['stocks', `Your stocks${feedView.events.length ? ` (${feedView.events.length})` : ''}`]]
     .map(([k, l]) => `<button type="button" data-feed-mode="${k}" aria-pressed="${mode === k}">${l}</button>`).join('')}</div>`;
   const posts = items.length ? `<div>${foldBursts(items)}</div>` : '';
-  const empty = !feedView.posts.length ? `<div class="fx-card p-8 text-center text-sm fx-muted">${following.count ? 'No posts yet from the people you follow. Posts appear when they trade or a monthly report comes out.' : 'You aren\'t following anyone yet. Follow people to see their changes here.'}</div>` : '';
+  const empty = !feedView.posts.length ? `<div class="blank-note">${blankHtml(following.count ? { pic: 'quiet', title: 'Quiet so far', text: 'Posts appear when the people you follow trade, or when a monthly report comes out.' }
+    : { pic: 'friends', title: 'Find your people', text: 'Follow someone and their public trades show up here.', ...(sugg ? {} : { label: 'See the leaderboard', act: 'onclick="window.switchTab(\'leaderboard\')"' }) })}</div>` : '';
   el.innerHTML = `${tabs}${mine}${items.length ? '' : empty}${posts}${feedView.more ? `<div class="text-center"><button type="button" data-feed-act="more" class="fx-chip" ${feedView.status === 'more' ? 'disabled' : ''}>${feedView.status === 'more' ? 'Loading…' : 'Show older posts'}</button></div>` : ''}${sugg}`;
   hydrateCredVotes();
 }

@@ -146,17 +146,10 @@ function restorePrefsOnPage() {
     if (el.type === 'range') el.dispatchEvent(new Event('input')); // updates the value shown beside the slider
     if (id === 'ret-savings' || id === 'mcl-start') typedValue.add(id);
   });
-  const press = (sel, on, off, match) => document.querySelectorAll(sel).forEach(b => { b.className = match(b) ? on : off; });
-  press('.perf-range-btn', 'perf-range-btn px-2.5 py-1 rounded-lg font-semibold bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm',
-    'perf-range-btn px-2.5 py-1 rounded-lg text-slate-500 dark:text-slate-400', b => b.dataset.range === state.perfRange);
-  press('.div-range-btn', 'div-range-btn px-3 py-1 rounded-lg font-semibold bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm',
-    'div-range-btn px-3 py-1 rounded-lg text-slate-500 dark:text-slate-400', b => b.dataset.divrange === state.divRange);
-  press('.perf-weight-btn', 'perf-weight-btn px-3 py-1.5 rounded-lg font-semibold bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm',
-    'perf-weight-btn px-3 py-1.5 rounded-lg font-medium text-slate-500 dark:text-slate-400', b => b.dataset.weight === state.perfWeightMode);
-  const mclOn = 'px-3 py-1.5 rounded-lg font-semibold bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm';
-  const mclOff = 'px-3 py-1.5 rounded-lg font-medium text-slate-500 dark:text-slate-400';
-  document.getElementById('btn-mcl-real').className = state.mclRealMode ? mclOn : mclOff;
-  document.getElementById('btn-mcl-nom').className = state.mclRealMode ? mclOff : mclOn;
+  setPressed('.perf-range-btn', b => b.dataset.range === state.perfRange);
+  setPressed('.div-range-btn', b => b.dataset.divrange === state.divRange);
+  setPressed('.perf-weight-btn', b => b.dataset.weight === state.perfWeightMode);
+  setPressed('#btn-mcl-real, #btn-mcl-nom', b => (b.id === 'btn-mcl-real') === state.mclRealMode);
   // Inputs with no made-up default: what the person entered, else blank.
   [['drip-years', 'dripYears'], ['drip-div-growth', 'dripDivGrowth'], ['drip-price-growth', 'dripPriceGrowth'], ['drip-tax-rate', 'dripTaxRate'], ['bt-capital', 'btCapital']]
     .forEach(([id, k]) => {

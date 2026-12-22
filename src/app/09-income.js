@@ -13,7 +13,7 @@ function renderDividends(pData) {
     .filter(p => keepMonths.includes(p.activeMonth));
   document.getElementById('div-source').textContent = events.some(p => p.estimated) ? 'Some payments are estimated from yearly rates, because their real history has not loaded.' : 'Real dividends per share, times the shares you held before each ex-dividend date.';
 
-  blankNote(['div-results', 'div-ledger'], events.length ? null : { text: 'None of your holdings have paid you a dividend yet. When one does, it shows up here.', label: 'Find stocks that pay', go: () => window.switchTab('screener') });
+  blankNote(['div-results', 'div-ledger'], events.length ? null : { pic: 'garden', title: 'Nothing growing here yet', text: 'When a stock or fund you own pays a dividend, it shows up here.', label: 'Find stocks that pay', go: () => window.switchTab('screener') });
   if (!events.length) return;
 
   const total = filtered.reduce((s, p) => s + p.amount, 0);
@@ -96,7 +96,7 @@ function renderPassiveIncome(pData) {
   const mAvg = annual / 12;
   const yoc = pData.totalSelectedBasis > 0 ? (annual / pData.totalSelectedBasis) : 0;
 
-  blankNote('pi-results', annual > 0 ? null : { text: 'Nothing you own pays a dividend right now, so there’s no income to plan.', label: 'Find stocks that pay', go: () => window.switchTab('screener') });
+  blankNote('pi-results', annual > 0 ? null : { pic: 'garden', title: 'Nothing growing here yet', text: 'Nothing you own pays a dividend right now, so there’s no income to plan.', label: 'Find stocks that pay', go: () => window.switchTab('screener') });
   if (!(annual > 0)) return;
   document.getElementById('pi-annual').textContent = fmtUSD(annual);
   document.getElementById('pi-quarter').textContent = fmtUSD(qAvg);

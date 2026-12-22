@@ -96,7 +96,7 @@ function bindEvents() {
   });
 
   // Header Modals: Profile, Alerts, Membership Diagnostics, Creator
-  // Header pages: My Portfolio, Profile, Alerts, Workspace, Membership
+  // Header pages: My portfolio, Profile, Alerts, Workspace, Membership
   document.addEventListener('click', (e) => {
     if (e.target.closest('[data-badges-jump]')) return window.openProfileCard('profile-badges-card');
     const page = e.target.closest('[data-page]')?.dataset.page;
@@ -242,7 +242,6 @@ function bindEvents() {
     const d = document.getElementById('analysis-settings-drawer');
     const hidden = d.classList.toggle('hidden');
     document.getElementById('btn-toggle-settings').setAttribute('aria-expanded', String(!hidden));
-    document.getElementById('btn-toggle-settings').classList.toggle('!bg-slate-100', !hidden && !document.documentElement.classList.contains('dark'));
   });
   document.getElementById('btn-title-switch').addEventListener('click', () => {
     const d = document.getElementById('portfolio-ribbon'); d.open = !d.open;
@@ -367,7 +366,7 @@ function bindEvents() {
     window.showToast('Exported open holdings CSV.');
   });
 
-  // Markets & Watchlist Controls
+  // Markets & watchlist controls
   document.getElementById('btn-wl-refresh').addEventListener('click', () => {
     fetchLiveStockPrices(window.getTrackedTickers(), { silent: false });
   });
@@ -549,36 +548,25 @@ function bindEvents() {
   document.querySelectorAll('.perf-weight-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       state.perfWeightMode = btn.dataset.weight;
-      document.querySelectorAll('.perf-weight-btn').forEach(b => {
-        const on = b.dataset.weight === state.perfWeightMode;
-        b.className = on
-          ? 'perf-weight-btn px-3 py-1.5 rounded-lg font-semibold bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm'
-          : 'perf-weight-btn px-3 py-1.5 rounded-lg font-medium text-slate-500 dark:text-slate-400';
-      });
+      setPressed('.perf-weight-btn', b => b.dataset.weight === state.perfWeightMode);
       updateAll();
     });
   });
   document.querySelectorAll('.perf-range-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       state.perfRange = btn.dataset.range;
-      document.querySelectorAll('.perf-range-btn').forEach(b => {
-        const on = b.dataset.range === state.perfRange;
-        b.className = on
-          ? 'perf-range-btn px-2.5 py-1 rounded-lg font-semibold bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm'
-          : 'perf-range-btn px-2.5 py-1 rounded-lg text-slate-500 dark:text-slate-400';
-      });
+      setPressed('.perf-range-btn', b => b.dataset.range === state.perfRange);
       updateAll();
     });
   });
   document.getElementById('perf-benchmark').addEventListener('change', (e) => {
     state.perfBenchmark = e.target.value;
-    const bmInfo = BENCHMARK_PROFILES[state.perfBenchmark] || BENCHMARK_PROFILES.SPY;
-    document.getElementById('perf-bm-label').textContent = bmInfo.name;
     updateAll();
   });
   document.getElementById('perf-show-tx').addEventListener('change', () => updateAll());
   document.getElementById('btn-perf-expand').addEventListener('click', () => {
     state.perfExpanded = !state.perfExpanded;
+    setPressed('#btn-perf-expand', () => state.perfExpanded);
     updateAll();
   });
   document.getElementById('btn-toggle-qrd').addEventListener('click', () => {
@@ -592,12 +580,7 @@ function bindEvents() {
   document.querySelectorAll('.div-range-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       state.divRange = btn.dataset.divrange;
-      document.querySelectorAll('.div-range-btn').forEach(b => {
-        const on = b.dataset.divrange === state.divRange;
-        b.className = on
-          ? 'div-range-btn px-3 py-1 rounded-lg font-semibold bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm'
-          : 'div-range-btn px-3 py-1 rounded-lg text-slate-500 dark:text-slate-400';
-      });
+      setPressed('.div-range-btn', b => b.dataset.divrange === state.divRange);
       renderDividends();
     });
   });

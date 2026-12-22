@@ -76,7 +76,7 @@ function drawLeaderboard() {
   lbView.drawn = key;
   const seg = (attr, items, cur, label) => `<div class="fx-seg" role="group" aria-label="${label}" data-seg-key="lb-${attr}">${items.map(([k, t]) => `<button type="button" data-lb-${attr}="${k}" aria-pressed="${k === cur}">${t}</button>`).join('')}</div>`;
   const main = d ? (!d.rows?.length
-      ? `<div class="py-12 text-center"><div class="text-sm font-semibold text-slate-900 dark:text-white">This board opens at ${fmtCount(d.open_at)} members</div><p class="fx-muted mt-1">${d.total ? `${lbPlural(d.total, 'member')} so far. ` : ''}Be one of the first.</p></div>`
+      ? `<div class="blank-note">${blankHtml({ pic: 'trophy', title: `This board opens at ${fmtCount(d.open_at)} members`, text: `${d.total ? `${lbPlural(d.total, 'member')} so far. ` : ''}Be one of the first.` })}</div>`
       : `${lbPodium(d.rows)}${d.rows.length > 3 ? `<ol class="lb-list">${d.rows.slice(3).map(lbRow).join('')}</ol>` : ''}${d.total > d.rows.length ? `<p class="fx-muted text-center">Top ${fmtCount(d.rows.length)} of ${fmtCount(d.total)}</p>` : ''}`)
     : lbView.status === 'off' ? '<p class="fx-muted py-12 text-center">The leaderboard isn’t switched on in the database yet.</p>'
     : lbView.status === 'error' ? '<p class="fx-muted py-12 text-center">The leaderboard couldn’t load. <button type="button" data-lb-retry class="underline font-semibold">Try again</button></p>'

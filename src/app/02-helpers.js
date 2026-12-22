@@ -23,6 +23,9 @@ window.folioAsk = function folioAsk({ title, body = '', confirm = 'Continue', ca
   });
 };
 
+// Marks which buttons of a group are on. The look comes from [aria-pressed] in styles.css.
+const setPressed = (sel, on) => document.querySelectorAll(sel).forEach(b => b.setAttribute('aria-pressed', String(Boolean(on(b)))));
+
 window.showToast = function showToast(message, type = 'info', action = null) {
   const container = document.getElementById('toast-container');
   if (!container) return;
@@ -153,7 +156,12 @@ const TODAY_STR = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York
 const fmtCount = (n) => Number(n || 0).toLocaleString('en-US');
 
 // One sentence and one button in place of rows of blank numbers. `area` is hidden while the
-// note shows; pass null to bring it back.
+// Foo in the pictures on the first page and on pages with nothing to show yet (avatar/src/poses.js), each on its own soft color.
+const FOO_PICS = { hello: 'mint', garden: 'mint', quiet: 'sky', friends: 'rose', look: 'sand', read: 'sand', trophy: 'gold', crystal: 'lilac' };
+const fooPic = (name) => `<span class="foo-pic is-${FOO_PICS[name]}" aria-hidden="true"><img src="avatar/poses/${name}.webp?v=1" alt="" decoding="async"></span>`;
+// Nothing here yet: Foo, a few words on why, and the one thing to do next. act = attributes for the button.
+const blankHtml = ({ pic, title, text, label, act = '' }) => `${pic ? fooPic(pic) : ''}${title ? `<h3>${escapeHtml(title)}</h3>` : ''}<p>${escapeHtml(text)}</p>${label ? `<button type="button" class="btn btn-main" ${act}>${escapeHtml(label)}</button>` : ''}`;
+// Shows such a note in place of the given parts of a page; null puts the page back.
 function blankNote(area, note) {
   const els = [].concat(area).map(a => typeof a === 'string' ? document.getElementById(a) : a).filter(Boolean);
   if (!els.length) return;
@@ -162,7 +170,7 @@ function blankNote(area, note) {
   els.forEach(el => el.classList.toggle('is-blank', !!note));
   if (!note) { box?.remove(); return; }
   if (!box) { box = document.createElement('div'); box.className = ['blank-note', ...[...els[0].classList].filter(c => c.includes('col-span'))].join(' '); els[0].before(box); }
-  box.innerHTML = `<p>${escapeHtml(note.text)}</p>${note.label ? `<button type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900 transition-colors">${escapeHtml(note.label)}</button>` : ''}`;
+  box.innerHTML = blankHtml(note);
   if (note.label) box.querySelector('button').addEventListener('click', note.go);
 }
 

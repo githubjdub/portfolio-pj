@@ -205,7 +205,7 @@ function renderKPIs(pData) {
   document.getElementById('kpi-value-sub').className = `text-[11px] ${dayBase > 0 ? 'font-mono ' : ''}mt-1 ${dayBase > 0 ? (dayPnl >= 0 ? 'fx-up' : 'fx-down') : 'fx-muted'}`;
 
   // The same number in the portfolio bar, for pages without the strip.
-  document.getElementById('bar-value').innerHTML = `<span class="font-semibold text-slate-900 dark:text-white">${fmtUSD(pData.totalWithCash)}</span>${dayBase > 0 ? ` <span class="text-xs ${dayPnl >= 0 ? 'fx-up' : 'fx-down'}">${fmtPct(dayPnl / dayBase, true)} today</span>` : ''}`;
+  document.getElementById('bar-value').innerHTML = `<span class="font-semibold text-slate-900 dark:text-white">${fmtUSD(pData.totalWithCash)}</span>${dayBase > 0 ? ` <span class="${dayPnl >= 0 ? 'fx-up' : 'fx-down'}">${fmtPct(dayPnl / dayBase, true)} today</span>` : ''}`;
 
   set('kpi-gain', signed(pData.investmentProfit));
   tone('kpi-gain', pData.investmentProfit, 'text-lg sm:text-xl font-bold font-mono tracking-tight mt-1');
@@ -349,7 +349,7 @@ const accountTotals = () => state.accounts.map(a => {
 function renderAccountStrip() {
   document.getElementById('example-banner').classList.toggle('hidden', !state.portfolios[state.activePortfolioId]?.example);
   const strip = document.getElementById('account-strip');
-  const show = state.transactions.length > 0;
+  const show = state.transactions.length > 0 && state.accounts.length > 1; // one account needs no switch
   strip.classList.toggle('hidden', !show);
   if (!show) return;
   const rows = accountTotals();
@@ -357,8 +357,8 @@ function renderAccountStrip() {
   const chip = (id, name, value, sub) => `<button type="button" data-account="${escapeHtml(id)}" aria-pressed="${state.accountView === id}" class="acct-chip" title="${escapeHtml(`${fmtUSD(value)}${sub ? ` · ${sub}` : ''}`)}">${escapeHtml(name)}</button>`;
   const focused = document.activeElement?.dataset?.account;
   document.getElementById('account-chips').innerHTML =
-    (rows.length > 1 ? chip('all', 'All', total, `${rows.length} accounts`) : '') +
-    rows.map(r => chip(r.id, r.name, r.value, rows.length > 1 && total > 0 ? `${(r.value / total * 100).toFixed(0)}% of total` : ACCOUNT_TYPES[r.type]?.label || '')).join('') +
+    chip('all', 'All', total, `${rows.length} accounts`) +
+    rows.map(r => chip(r.id, r.name, r.value, total > 0 ? `${(r.value / total * 100).toFixed(0)}% of total` : '')).join('') +
     '<button type="button" data-open-accounts class="acct-chip" aria-label="Add or edit accounts" title="Add or edit accounts"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" d="M12 5v14M5 12h14"/></svg></button>';
   if (focused) document.querySelector(`#account-chips [data-account="${CSS.escape(focused)}"]`)?.focus();
 }
@@ -616,10 +616,23 @@ const FOCUS_GROUP = { growth: 'Markets', income: 'Income & tax', retirement: 'Pl
 function renderNavGroups() {
   const first = FOCUS_GROUP[state.settings.focus];
   const order = ['Portfolio', ...(first ? [first] : []), ...Object.keys(NAV_GROUPS).filter(g => g !== 'Portfolio' && g !== first)];
-  document.getElementById('nav-groups').innerHTML = order.map(g => `<button type="button" class="nav-group-btn px-3 py-1.5 rounded-lg font-semibold fx-muted whitespace-nowrap" data-group="${escapeHtml(g)}">${escapeHtml(g)}</button>`).join('');
+  document.getElementById('nav-groups').innerHTML = order.map(g => `<button type="button" class="nav-group-btn" data-group="${escapeHtml(g)}">${escapeHtml(g)}</button>`).join('');
+  drawNavPick(order);
   if (state.activeTab) syncNavigation(state.activeTab);
 }
-const setupFlow = { running: false };
+// The same sections as a menu, for phones and tablets, with the pages each one holds.
+const NAV_ICONS = { Portfolio: '<path d="M4 5h7v7H4zM13 5h7v4h-7zM13 12h7v7h-7zM4 15h7v4H4z"/>', 'Income & tax': '<circle cx="12" cy="12" r="8.5"/><path d="M14.7 9.2c-.5-.8-1.5-1.2-2.7-1.2-1.5 0-2.7.7-2.7 1.9 0 2.7 5.5 1.3 5.5 4.1 0 1.2-1.2 2-2.8 2-1.3 0-2.4-.5-2.9-1.4M12 6.5V8m0 8v1.5"/>',
+  'Planning & risk': '<path d="M12 3l7.5 3v5.5c0 4.6-3.1 7.9-7.5 9.5-4.4-1.6-7.5-4.9-7.5-9.5V6z"/><path d="M9 12l2.2 2.2L15.2 10"/>', 'Alerts & watch': '<path d="M15 17H5.5c1-1 1.5-2 1.5-4v-2a5 5 0 0110 0v2c0 2 .5 3 1.5 4zM10 20a2.2 2.2 0 004 0"/>', Markets: '<path d="M3.5 17l6-6 4 4 7-8M15.5 7h5v5"/>',
+  more: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>', numbers: '<path d="M5 4h14v16H5zM8.5 8h7M9 12.5h.01M12 12.5h.01M15 12.5h.01M9 16h.01M12 16h.01M15 16h.01"/>' };
+function drawNavPick(order) {
+  const icon = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true">${NAV_ICONS[k]}</svg>`, on = state.settings.advanced;
+  const pages = (g) => NAV_GROUPS[g].filter(t => !LINK_ONLY_TABS.has(t) && (on || !ADVANCED_TABS.has(t))).map(t => document.querySelector(`.tab-btn[data-tab="${t}"]`)?.dataset.label).filter(Boolean).map((n, i) => i && !/^In the Arena/.test(n) ? n[0].toLowerCase() + n.slice(1) : n).join(', ');
+  document.getElementById('nav-pick-menu').innerHTML = order.map(g => `<button type="button" role="menuitemradio" data-group="${escapeHtml(g)}">${icon(g)}<span><b>${escapeHtml(g)}</b><i>${escapeHtml(pages(g))}</i></span></button>`).join('')
+    + `<hr class="sm:hidden"><button type="button" role="menuitem" data-nav-act="more" class="sm:!hidden">${icon('more')}<span><b>${on ? 'Fewer tools' : 'More tools'}</b><i>${on ? 'Back to the everyday pages' : 'Past trades, screener, risk and other extras'}</i></span></button><button type="button" role="menuitem" data-nav-act="numbers" class="sm:!hidden">${icon('numbers')}<span><b>How numbers are worked out</b><i>Dividends, live prices, which shares sell first</i></span></button>`;
+}
+const setupFlow = { running: false, started: false }, HOME_TITLE = document.title; // the title in index.html, for the first page
+// Signed in, or about to be: the session is read a moment after the page opens.
+const maybeSignedIn = () => { try { return Boolean(accountPlan.user) || Object.keys(localStorage).some(k => /^sb-.+-auth-token$/.test(k)); } catch { return Boolean(accountPlan.user); } };
 function drawSetupFlow() {
   if (setupFlow.running) return;
   setupFlow.running = true;
@@ -665,9 +678,15 @@ function syncEmptyState() {
   document.getElementById('empty-state').classList.toggle('hidden', !empty);
   // Trial: a brand-new portfolio starts with three questions instead of the one-page card.
   const guided = empty && noTrades && !window.isExamplePortfolio() && state.settings.setupSteps !== false && !state.settings.setupDone;
+  // Someone new gets the first page instead, without the portfolio bar and menus, until they press Start.
+  const welcome = guided && !setupFlow.started && !maybeSignedIn();
+  document.documentElement.classList.remove('first-visit');
+  document.getElementById('welcome').classList.toggle('hidden', !welcome);
+  if (welcome) ['command-header', 'workspace-nav'].forEach(id => document.getElementById(id).classList.add('hidden'));
+  if (welcome) document.title = HOME_TITLE; else if (document.title === HOME_TITLE) document.title = 'Overview · Folio';
   document.getElementById('getting-started').classList.toggle('hidden', !noTrades || guided);
-  document.getElementById('gs-flow').classList.toggle('hidden', !guided);
-  if (guided) drawSetupFlow(); else setupFlow.running = false;
+  document.getElementById('gs-flow').classList.toggle('hidden', !guided || welcome);
+  if (guided && !welcome) drawSetupFlow(); else setupFlow.running = false;
   document.getElementById('empty-account').classList.toggle('hidden', noTrades);
   // The numbers strip belongs to Overview; other tabs have their own headline numbers.
   document.getElementById('kpi-strip').classList.toggle('hidden', noTrades || state.activeTab !== 'top-holdings');

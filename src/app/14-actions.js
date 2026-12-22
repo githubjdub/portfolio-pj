@@ -43,7 +43,7 @@ function updateAll() {
     if (state.activeTab === 'net-worth') renderNetWorth();
     if (state.activeTab === 'retirement') renderRetirement();
     if (state.activeTab === 'hedge-funds') renderHedgeFunds(pData);
-    if (groupOf(state.activeTab) === 'Alerts & Watch') window.folioCI.render(state.activeTab);
+    if (groupOf(state.activeTab) === 'Alerts & watch') window.folioCI.render(state.activeTab);
     if (state.activeTab === 'drip-sim') renderDripSimulator(pData);
     if (state.activeTab === 'retrospective') renderRetrospective();
     if (state.activeTab === 'backtester') renderBacktester(pData);
@@ -105,17 +105,6 @@ window.switchTab = function switchTab(tabId, { push = true } = {}) {
   state.activeTab = tabId;
   if (['ci-watch', 'congress-insiders', 'ci-congress'].includes(tabId)) window.folioBadges?.note('congress');
   if (tabId === 'profile') window.folioBadges?.queue();
-  document.querySelectorAll('.tab-btn').forEach(btn => {
-    const active = btn.dataset.tab === tabId;
-    btn.classList.toggle('border-slate-900', active);
-    btn.classList.toggle('dark:border-white', active);
-    btn.classList.toggle('border-transparent', !active);
-    btn.classList.toggle('text-slate-900', active);
-    btn.classList.toggle('dark:text-white', active);
-    btn.classList.toggle('font-semibold', active);
-    btn.classList.toggle('text-slate-500', !active);
-    btn.classList.toggle('dark:text-slate-400', !active);
-  });
   document.querySelectorAll('.tab-panel').forEach(panel => {
     panel.classList.toggle('hidden', panel.id !== `panel-${tabId}`);
   });
@@ -153,7 +142,7 @@ window.addWatchlistTicker = function addWatchlistTicker(sym) {
   StorageEngine.save();
   updateAll();
   fetchLiveStockPrices([t], { silent: true });
-  window.showToast(`Added ${t} to Markets & Watchlist.`);
+  window.showToast(`Added ${t} to Markets & watchlist.`);
 };
 
 window.removeWatchlistTicker = function removeWatchlistTicker(sym) {

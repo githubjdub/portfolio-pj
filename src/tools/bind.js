@@ -121,10 +121,7 @@
   // Experimental Tab 12: Monte Carlo Lab Controls
   const setMclMode = (realMode) => {
     state.mclRealMode = realMode;
-    const onCls = 'px-3 py-1.5 rounded-lg font-semibold bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm';
-    const offCls = 'px-3 py-1.5 rounded-lg font-medium text-slate-500 dark:text-slate-400';
-    document.getElementById('btn-mcl-real').className = realMode ? onCls : offCls;
-    document.getElementById('btn-mcl-nom').className = !realMode ? onCls : offCls;
+    setPressed('#btn-mcl-real, #btn-mcl-nom', b => (b.id === 'btn-mcl-real') === realMode);
     renderMonteCarloLab(computePortfolio());
   };
   document.getElementById('btn-mcl-real').addEventListener('click', () => setMclMode(true));
