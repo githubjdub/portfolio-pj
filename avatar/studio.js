@@ -8,7 +8,7 @@ const FACE_TITLES = { hair: 'Hair', eyes: 'Eyes', mouth: 'Mouth', facial: 'Facia
 const FACE_NAMES = { none: 'None', sidepart: 'Side part', halfup: 'Half up', o: 'Surprised', sage: 'Long beard', middle: 'Middle part', sidewave: 'Side-part waves', updo: 'Loose updo', highpony: 'High ponytail', sidebob: 'Swept bob', lowpony: 'Low ponytail', brushup: 'Brushed up', tousled: 'Tousled crop' };
 const FACES = Object.entries(FACE_OPTIONS).flatMap(([k, v]) => v.map(id => `${k}:${id}`));
 const TABS = [{ id: 'looks', name: 'Looks' }, { id: 'outfits', name: 'My outfits' }, { id: 'wearing', name: 'Wearing' }, { id: 'face', name: 'Face and hair' }, ...SLOTS];
-const FILTERS = [['all', 'All'], ['mine', 'Yours'], ['season', 'This season'], ['cred', 'Cred'], ['badge', 'Badges'], ['pro', 'Pro'], ['coins', 'Coins']];
+const FILTERS = [['all', 'All'], ['mine', 'Yours'], ['season', 'Seasonal'], ['cred', 'Cred'], ['badge', 'Badges'], ['pro', 'Pro'], ['coins', 'Coins']];
 const n = (x) => Number(x).toLocaleString('en-US');
 const cap = (s) => FACE_NAMES[s] || s[0].toUpperCase() + s.slice(1);
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
