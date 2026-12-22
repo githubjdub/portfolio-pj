@@ -1,8 +1,8 @@
 function renderWorkspacePlan() {
   const el = document.getElementById('workspace-plan-card');
-  const proLine = isPro() ? 'Screenshot import is on. Up to 50 screenshots a day.'
-    : accountPlan.user ? 'Every analysis tool is included. Pro adds screenshot import.'
-    : 'Every analysis tool works without an account. Sign in to sync across devices.';
+  const proLine = isPro() ? 'Everything is on: trade directions, alerts, screenshot import and more.'
+    : accountPlan.user ? 'Every tool for your own portfolio is included. Pro adds what the big investors are doing.'
+    : 'Every tool for your own portfolio works without an account. Sign in to sync across devices.';
   el.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-3">
     <div><div class="fx-muted">Current plan</div><div class="text-base font-semibold text-slate-900 dark:text-white mt-0.5">${escapeHtml(planLabel())}</div><div class="fx-muted mt-1">${proLine}</div></div>
     <button type="button" data-page="membership" class="fx-chip">${isPro() ? 'View membership' : 'Compare plans'}</button>
@@ -13,7 +13,23 @@ const planMark = (v) => v === true ? '<svg class="w-4 h-4 text-slate-900 dark:te
   : v === false ? '<span class="text-slate-300 dark:text-slate-600" aria-label="Not included">—</span>'
   : `<span class="text-xs font-medium text-slate-700 dark:text-slate-200">${escapeHtml(v)}</span>`;
 
+// "In your portfolio now": how many big investors are in the member's own stocks. Real counts only, so it hides when there are none.
+function proNowText() {
+  if (isPro() || !backers.data || window.isExamplePortfolio()) return '';
+  const funds = new Set(), people = new Set(); let insiders = 0;
+  for (const b of Object.values(backers.data)) {   // only ever loaded for stocks the member owns
+    (b.funds || []).forEach(f => funds.add(f.name)); (b.congress?.members || []).forEach(m => people.add(m.name)); insiders += (b.insiders?.buyers || 0) + (b.insiders?.sellers || 0);
+  }
+  const say = (n, one, many) => n ? `<strong class="text-slate-900 dark:text-white">${fmtCount(n)} ${n === 1 ? one : many}</strong>` : '';
+  const parts = [say(funds.size, 'hedge fund', 'hedge funds'), say(people.size, 'member of Congress', 'members of Congress'), say(insiders, 'company insider', 'company insiders')].filter(Boolean);
+  return parts.length ? `In your stocks right now: ${parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0]}. Pro shows who’s buying and who’s selling.` : '';
+}
+
 function renderMembership() {
+  const points = document.getElementById('pro-points');
+  if (!points.childElementCount) points.innerHTML = PRO_POINTS.map(([icon, title, text]) => `<li class="flex gap-3.5 sm:block"><svg class="w-5 h-5 mt-0.5 sm:mt-0 shrink-0 text-slate-900 dark:text-white" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">${icon}</svg><div><h2 class="sm:mt-2.5 text-sm font-semibold text-slate-900 dark:text-white">${title}</h2><p class="mt-1 text-xs fx-muted leading-relaxed">${text}</p></div></li>`).join('');
+  if (state.activeTab === 'membership' && !isPro()) loadBackers(computePortfolio().selectedOpen.map(h => h.ticker));
+  const now = document.getElementById('pro-now'), nowText = proNowText(); now.classList.toggle('hidden', !nowText); now.innerHTML = nowText;
   const p = PRO_PRICE[billingPeriod];
   document.querySelectorAll('[data-billing]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.billing === billingPeriod)));
   document.getElementById('pro-price').textContent = p.show || p.price;
@@ -235,7 +251,7 @@ function handleCheckoutReturn() {
   const poll = async () => {
     if (!accountPlan.user) { if (++tries < 15) setTimeout(poll, 2000); return; }
     await loadAccountPlan(accountPlan.user);
-    if (isPro()) return window.showToast('Welcome to Folio Pro. Screenshot import is on.');
+    if (isPro()) return window.showToast('Welcome to Folio Pro. Everything is on.');
     if (++tries < 15) setTimeout(poll, 2000);
     else window.showToast('Pro is taking longer than usual to turn on. Reload in a minute.', 'error');
   };

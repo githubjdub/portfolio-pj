@@ -382,7 +382,7 @@ function renderCmdk(remoteExtras = []) {
   box.innerHTML = cmdkItems.map((it, idx) => {
     const active = idx === cmdkSelectedIdx;
     const badgeCls = it.kind === 'STOCK' || it.kind === 'LIVE' || it.kind === 'LOOKUP'
-      ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+      ? 'bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200'
       : (it.kind === 'PAGE' ? 'bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200' : 'bg-amber-500/15 text-amber-600 dark:text-amber-300');
     return `
       <button type="button" data-cidx="${idx}" class="cmdk-row w-full px-4 py-2.5 flex items-center justify-between gap-3 text-left ${active ? 'bg-slate-100 dark:bg-slate-800/80' : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'} transition-colors">
@@ -1388,9 +1388,10 @@ const groupOf = (tab) => Object.keys(NAV_GROUPS).find(g => NAV_GROUPS[g].include
 // in the menu only while open.
 const LINK_ONLY_TABS = new Set(['congress-insiders', 'ci-insiders', 'ci-congress']);
 // Header pages that sit outside the portfolio workspace (no KPI strip or tool tabs).
-const ACCOUNT_PAGES = { profile: 'Profile', feed: 'Feed', alerts: 'Alerts', workspace: 'Workspace', membership: 'Membership', studio: 'Studio', member: 'Profile', 'cred-guide': 'How Cred works', avatar: 'Your avatar', verify: 'Check a card' };
+const ACCOUNT_PAGES = { profile: 'Profile', feed: 'Feed', alerts: 'Alerts', workspace: 'Workspace', membership: 'Membership', studio: 'Studio', member: 'Profile', 'cred-guide': 'How Cred works', avatar: 'Your avatar', item: 'Foo item', verify: 'Check a card' };
 const cardCheck = { code: '', status: 'idle', card: null }; // a shared card being checked at #/v/<code>
 let memberView = { name: '', data: null, status: 'idle' }; // the public profile at #/u/<username>
+let itemView = { slot: '', id: '' }; // the wardrobe item at #/item/<part>/<id>
 const isAccountPage = (tab) => Object.hasOwn(ACCOUNT_PAGES, tab);
 
 function syncNavigation(tab) {
@@ -1415,6 +1416,7 @@ function syncNavigation(tab) {
 
 const routeFor = (tab) => tab === 'research' && RS.sym ? `#/stock/${encodeURIComponent(RS.sym)}`
   : tab === 'member' && memberView.name ? `#/u/${encodeURIComponent(memberView.name)}`
+  : tab === 'item' && itemView.id ? `#/item/${itemView.slot}/${itemView.id}`
   : tab === 'verify' && cardCheck.code ? `#/v/${cardCheck.code}` : `#/${tab}`;
 // Supabase returns sign-in tokens in the hash; only touch hashes this router owns.
 const ownsHash = () => location.hash === '' || location.hash === '#' || location.hash === '#top' || location.hash.startsWith('#/');
@@ -1431,6 +1433,8 @@ function applyRoute() {
   if (redeem) { try { return openRedeemLink(decodeURIComponent(redeem[1])); } catch { /* malformed link */ } }
   const member = location.hash.match(/^#\/u\/([^/?]+)(\/activity)?/);
   if (member) { try { return window.openMember(decodeURIComponent(member[1]), { push: false, ...(member[2] ? { tab: 'changes' } : {}) }); } catch { /* malformed link */ } }
+  const item = location.hash.match(/^#\/item\/([a-z]{2,10})\/([a-z0-9_]{1,40})$/);
+  if (item) return window.openItem(item[1], item[2], { push: false });
   const card = location.hash.match(/^#\/v\/([A-Za-z0-9-]{1,20})/);
   if (card) return window.openCard(card[1], { push: false });
   const ci = location.hash.match(/^#\/congress-insiders\?t=([A-Za-z0-9.\-]{1,12})/);

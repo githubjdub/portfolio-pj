@@ -27,9 +27,9 @@
 
   <link rel="preload" href="app/fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
   <!-- Built from src/ by "npm run build", which also fills in the versions. Edit the source, not app/. -->
-  <link rel="stylesheet" href="app/app.css?v=6fd84d32ab" />
+  <link rel="stylesheet" href="app/app.css?v=8f7b9eb1e2" />
   <script defer src="app/vendor.js?v=9913acb02b"></script>
-  <script defer src="app/core.js?v=4570b2c945"></script>
+  <script defer src="app/core.js?v=bef5d50779"></script>
 </head>
 <body class="bg-white dark:bg-folio-darkBg text-slate-900 dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col overflow-x-hidden tabular-nums">
 
@@ -453,7 +453,7 @@
         <!-- Auth Controls: Logged In -->
         <div id="auth-user-pill" class="hidden relative">
           <button id="btn-user-menu" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="user-menu" aria-label="Your account" class="block w-9 h-9 rounded-full ring-1 ring-slate-900/10 dark:ring-white/15 hover:ring-slate-400 dark:hover:ring-white/50 transition-shadow">
-            <img id="auth-user-avatar" src="avatar/foo.webp?v=2" alt="" width="36" height="36" class="w-full h-full rounded-full object-cover" />
+            <img id="auth-user-avatar" src="avatar/foo.webp?v=3" alt="" width="36" height="36" class="w-full h-full rounded-full object-cover" />
           </button>
           <div id="user-menu" role="menu" class="hidden absolute right-0 mt-2 w-60 p-1.5 rounded-2xl bg-white dark:bg-folio-nav border border-slate-200 dark:border-slate-700/80 shadow-2xl text-xs z-50">
             <div class="flex items-center justify-between gap-2 px-3 py-2"><div class="min-w-0"><div id="user-menu-name" class="font-semibold truncate"></div><div id="user-menu-handle" class="fx-muted truncate"></div></div>
@@ -2050,6 +2050,7 @@
          TAB 9B (ANVIL PORT): HEDGE FUND 13F COMPARISON & INSIDER WATCH
          ========================================================================= -->
     <section id="panel-hedge-funds" class="tab-panel hidden space-y-4">
+      <p data-health-note="arena" class="hidden text-xs text-amber-700 dark:text-amber-300" role="status"></p>
       <div class="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 class="text-xl font-bold text-slate-900 dark:text-white">Hedge funds</h2>
@@ -2709,6 +2710,7 @@
 
     <!-- ===== Congress & Insiders ===== -->
     <section id="panel-congress-insiders" class="tab-panel hidden space-y-4">
+      <p data-health-note="sec house senate" class="hidden text-xs text-amber-700 dark:text-amber-300" role="status"></p>
       <div class="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 class="text-xl font-bold text-slate-900 dark:text-white">Congress &amp; Insider Signals</h2>
@@ -2742,6 +2744,7 @@
     </section>
 
     <section id="panel-ci-insiders" class="tab-panel hidden space-y-4">
+      <p data-health-note="sec" class="hidden text-xs text-amber-700 dark:text-amber-300" role="status"></p>
       <div class="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 class="text-xl font-bold text-slate-900 dark:text-white">Insider Trades</h2>
@@ -2764,6 +2767,7 @@
     </section>
 
     <section id="panel-ci-congress" class="tab-panel hidden space-y-4">
+      <p data-health-note="house senate" class="hidden text-xs text-amber-700 dark:text-amber-300" role="status"></p>
       <div class="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 class="text-xl font-bold text-slate-900 dark:text-white">Congress Trades</h2>
@@ -2795,6 +2799,7 @@
     </section>
 
     <section id="panel-ci-watch" class="tab-panel hidden space-y-4">
+      <p data-health-note="sec house senate" class="hidden text-xs text-amber-700 dark:text-amber-300" role="status"></p>
       <div>
         <h2 class="text-xl font-bold text-slate-900 dark:text-white">Your holdings, first</h2>
         <p class="text-xs fx-muted mt-0.5">When an insider or a member of Congress trades a stock you own, it shows up here, and with Pro you get an alert in Folio (and on your phone, if you turn it on). You can also follow other stocks, members of Congress and hedge funds below.</p>
@@ -2869,6 +2874,7 @@
     </section>
 
     <section id="panel-avatar" class="tab-panel account-page hidden space-y-4"></section>
+    <section id="panel-item" class="tab-panel account-page hidden space-y-5"></section>
 
     <section id="panel-cred-guide" class="tab-panel account-page hidden space-y-4">
       <div class="flex flex-wrap items-end justify-between gap-3">
@@ -2885,13 +2891,16 @@
       <div class="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 class="text-xl font-bold tracking-tight text-slate-900 dark:text-white">Membership</h1>
-          <p class="text-sm fx-muted mt-1">Every analysis tool in Folio is free. Pro adds screenshot import.</p>
+          <p class="text-sm fx-muted mt-1">Every tool for your own portfolio is free. Pro shows you what the big investors are doing with the same stocks.</p>
         </div>
         <div role="group" aria-label="Billing period" class="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-800 text-xs font-semibold">
           <button type="button" data-billing="month" aria-pressed="true" class="px-3 py-1.5 rounded-lg">Monthly</button>
-          <button type="button" data-billing="year" aria-pressed="false" class="px-3 py-1.5 rounded-lg">Yearly <span class="text-emerald-600 dark:text-emerald-400">· Save 17%</span></button>
+          <button type="button" data-billing="year" aria-pressed="false" class="px-3 py-1.5 rounded-lg">Yearly <span class="fx-muted">· Save 17%</span></button>
         </div>
       </div>
+
+      <ul id="pro-points" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-6 pt-1" aria-label="What Pro adds"></ul>
+      <p id="pro-now" class="hidden rounded-xl bg-slate-100 dark:bg-slate-800/60 px-4 py-3 text-sm text-slate-700 dark:text-slate-200"></p>
 
       <div id="plan-promo" class="hidden fx-card p-4 flex flex-wrap items-center gap-x-4 gap-y-2" role="status"></div>
       <form id="promo-form" class="hidden fx-card p-4 flex flex-wrap items-center gap-3" novalidate>
@@ -2911,7 +2920,7 @@
             <button id="btn-plan-free" type="button" class="mt-1 w-full max-w-[160px] whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-slate-400 dark:hover:border-slate-500"></button>
           </div>
           <div role="columnheader" class="plan-cell plan-pro flex-col gap-1">
-            <div class="flex items-center gap-1.5"><span class="text-sm font-semibold text-emerald-700 dark:text-emerald-400">Pro</span><span data-plan-current="pro" class="hidden px-1.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200">Yours</span></div>
+            <div class="flex items-center gap-1.5"><span class="text-sm font-semibold text-slate-900 dark:text-white">Pro</span><span data-plan-current="pro" class="hidden px-1.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200">Yours</span></div>
             <div class="flex items-baseline gap-1"><span id="pro-price" class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">$20</span><span id="pro-price-unit" class="text-[11px] fx-muted whitespace-nowrap">/ month</span></div>
             <p id="pro-price-sub" class="text-[10px] fx-muted -mt-1">Billed monthly</p>
             <button id="btn-plan-pro" type="button" class="mt-1 w-full max-w-[160px] whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900 disabled:opacity-60"></button>
@@ -2928,7 +2937,8 @@
       <div class="fx-card p-5 text-xs space-y-3">
         <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Questions</h2>
         <div><div class="font-semibold text-slate-800 dark:text-slate-200">What happens to a screenshot?</div><p class="fx-muted mt-0.5">It's sent to Claude, Anthropic's AI model, to read the symbols, shares and cost. Folio doesn't keep the image. You check every row before anything is added.</p></div>
-        <div><div class="font-semibold text-slate-800 dark:text-slate-200">Do I need Pro to use Folio?</div><p class="fx-muted mt-0.5">No. Every chart, metric and planning tool is free. You can always type trades in or import a CSV.</p></div>
+        <div><div class="font-semibold text-slate-800 dark:text-slate-200">Do I need Pro to use Folio?</div><p class="fx-muted mt-0.5">No. Every chart, metric and planning tool for your own portfolio is free, and you can always type trades in or import a CSV. Pro adds what the big investors are doing, alerts, and less typing.</p></div>
+        <div><div class="font-semibold text-slate-800 dark:text-slate-200">How fresh are the trades?</div><p class="fx-muted mt-0.5">As fresh as the filings. Company insiders usually file within 2 business days, members of Congress have up to 45 days, and hedge funds report once a quarter. Folio checks for new filings through the day. None of it is advice.</p></div>
         <div><div class="font-semibold text-slate-800 dark:text-slate-200">How does payment work?</div><p class="fx-muted mt-0.5">Payments are managed securely by Stripe, which handles billing for many of the world's largest online businesses. Your card details go straight to Stripe over an encrypted connection and never touch Folio's servers. Stripe is certified as a PCI Level 1 Service Provider, the highest level of security certification in the payments industry.</p></div>
         <div><div class="font-semibold text-slate-800 dark:text-slate-200">How do I cancel?</div><p class="fx-muted mt-0.5">Use Manage billing on this page. Pro stays on until the end of the period you've paid for. Outfits you saved in Pro slots aren't deleted: they stay locked and open again if you come back.</p></div>
       </div>
@@ -2949,6 +2959,7 @@
           <button id="btn-studio-refresh" type="button" class="fx-chip">Refresh</button>
         </div>
       </div>
+      <div id="studio-health" class="hidden"></div>
       <div id="studio-body" class="space-y-4"></div>
       <div id="studio-traffic" class="hidden"></div>
       <div id="studio-geo" class="hidden"></div>

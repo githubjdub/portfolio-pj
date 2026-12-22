@@ -19,12 +19,13 @@ const ICON = {
   swap: '<path d="M4 8h13l-3-3M20 16H7l3 3"/>', pen: '<path d="M4 20l1-4L16 5l3 3L8 19z"/>', bin: '<path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/>', plus: '<path d="M12 6v12M6 12h12"/>'
 };
 
-const FRONT = -.34, OUTFITS = { free: 2, pro: 8 };
+export const FRONT = -.34;
+const OUTFITS = { free: 2, pro: 8 };
 
 // Foo on a stage: a still picture, or the live 3D figure when it's asked for. It always starts, and restarts, as a picture.
-function createStage(host, ctx, { onMode = () => {}, remember = () => false } = {}) {
+export function createStage(host, ctx, { onMode = () => {}, remember = () => false, label = 'Your avatar', near = 1 } = {}) {
   host.classList.add('relative', 'overflow-hidden');
-  host.innerHTML = `<div class="absolute inset-0" data-still role="img" aria-label="Your avatar"></div><div class="absolute inset-0 hidden" data-live></div>
+  host.innerHTML = `<div class="absolute inset-0" data-still role="img" aria-label="${ctx.escapeHtml(label)}"></div><div class="absolute inset-0 hidden" data-live></div>
     <span data-wait class="hidden absolute bottom-3 left-1/2 -translate-x-1/2 px-2.5 py-1 rounded-full bg-white/90 text-slate-600 text-[11px] font-medium shadow-sm" role="status">Drawing…</span>
     <div class="av-view" role="group" aria-label="View">${['2d', '3d'].map(m => `<button type="button" data-view="${m}" aria-pressed="${m === '2d'}">${m.toUpperCase()}</button>`).join('')}</div>`;
   const q = (s) => host.querySelector(s), pic = q('[data-still]'), live = q('[data-live]'), wait = q('[data-wait]');
@@ -34,7 +35,7 @@ function createStage(host, ctx, { onMode = () => {}, remember = () => false } = 
   const image = (src) => { const i = new Image(); i.alt = ''; i.src = src; put(i); return i; };
   const standard = () => image(`${ctx.base}foo-full.webp?v=${ctx.version}`);
   const busy = (on) => { clearTimeout(timer); if (on) timer = setTimeout(() => wait.classList.remove('hidden'), 250); else wait.classList.add('hidden'); };
-  const plain = () => T.yaw === FRONT && !T.big;
+  const plain = () => T.yaw === FRONT && !T.big && near === 1, zoomed = () => T.big ? 1.9 : near;
   function box() {   // rounded, so a small resize can reuse a kept picture
     const d = Math.min(2, devicePixelRatio || 1), k = Math.min(1, 1400 / (Math.max(host.clientWidth, host.clientHeight) * d));
     return [host.clientWidth, host.clientHeight].map(x => Math.max(80, Math.round(x * d * k / 40) * 40));
@@ -51,7 +52,7 @@ function createStage(host, ctx, { onMode = () => {}, remember = () => false } = 
     busy(true);
     try {
       const E = await ctx.engine(); if (mine !== turn) return;
-      const c = E.drawStill(T.look, { view: 'full', size: size[1], width: size[0], yaw: T.yaw, zoom: T.big ? 1.9 : 1 });
+      const c = E.drawStill(T.look, { view: 'full', size: size[1], width: size[0], yaw: T.yaw, zoom: zoomed() });
       put(c); drawnAt = key; keep();
     } catch (err) { if (mine !== turn) return; console.warn('Avatar not drawn:', err); T.works = false; standard(); onMode(T); }
     busy(false);
@@ -67,7 +68,7 @@ function createStage(host, ctx, { onMode = () => {}, remember = () => false } = 
     if (T.mode === '3d') return; T.mode = '3d'; const mine = ++turn; mark(); busy(true);
     try {
       const E = await ctx.engine(); if (mine !== turn) return;
-      live.classList.remove('hidden'); T.viewer = new E.Viewer(live, T.look); T.viewer.yaw = T.yaw; if (T.big) T.viewer.setZoom(1.9); busy(false); mark();
+      live.classList.remove('hidden'); T.viewer = new E.Viewer(live, T.look); T.viewer.yaw = T.yaw; if (zoomed() !== 1) T.viewer.setZoom(zoomed()); busy(false); mark();
     } catch (err) { if (mine !== turn) return; console.warn('3D view unavailable:', err); busy(false); ctx.toast('3D isn’t available on this device.', 'info'); live.replaceChildren(); flat(); draw(); }
   }
   host.addEventListener('click', (ev) => { const b = ev.target.closest('[data-view]'); if (!b) return; if (b.dataset.view === '3d') to3d(); else if (T.mode !== '2d') { flat(); draw(); } });
@@ -77,7 +78,7 @@ function createStage(host, ctx, { onMode = () => {}, remember = () => false } = 
     set(look, { pop = false, yaw = null } = {}) { T.look = look; if (yaw != null) T.yaw = yaw; if (T.viewer) { T.viewer.set(look, { pop }); if (yaw != null) T.viewer.turnTo(yaw); } else draw(); },
     facing: () => T.viewer ? T.viewer.yaw : T.yaw,
     turn(by) { if (T.viewer) T.viewer.turnTo((T.viewer.target ?? T.viewer.yaw) + by); else { T.yaw += by; draw(); } },
-    zoom() { T.big = !T.big; if (T.viewer) T.viewer.setZoom(T.big ? 1.9 : 1); else draw(); },
+    zoom() { T.big = !T.big; if (T.viewer) T.viewer.setZoom(zoomed()); else draw(); },
     leave() { turn++; busy(false); if (T.mode === '3d' || !plain()) { flat(); pic.replaceChildren(); drawnAt = ''; } },
     destroy() { turn++; clearTimeout(timer); clearTimeout(seen); ro.disconnect(); T.viewer?.destroy(); T.viewer = null; }
   };
@@ -85,7 +86,7 @@ function createStage(host, ctx, { onMode = () => {}, remember = () => false } = 
 
 export function mountAvatarStudio(el, ctx) {
   const e = ctx.escapeHtml, base = ctx.base, v = ctx.version;
-  const S = { look: { ...DEFAULT_AVATAR }, saved: { ...DEFAULT_AVATAR }, me: null, tab: 'face', filter: 'all', q: '', past: [], buying: null, busy: false, status: 'loading', outfits: [], slots: OUTFITS.free, noOutfits: false, ask: null, naming: null };
+  const S = { look: { ...DEFAULT_AVATAR }, saved: { ...DEFAULT_AVATAR }, me: null, tab: 'face', filter: 'all', q: '', past: [], buying: null, busy: false, status: 'loading', outfits: [], slots: OUTFITS.free, noOutfits: false, ask: null, naming: null, picked: null, want: null };
   const thumbs = new Map();   // look key → picture address
   let stage = null;
 
@@ -153,22 +154,24 @@ export function mountAvatarStudio(el, ctx) {
     }
   }
   function trayHtml() {
-    const l = locked(); if (!l.length) return '';
+    const shut = locked(), last = S.picked && S.look[S.picked[0]] === S.picked[1] ? ITEMS[S.picked[0]]?.[S.picked[1]] : null;
+    const l = last ? [last, ...shut.filter(i => i !== last)] : shut; if (!l.length) return '';
     const m = S.me, line = (i) => {
       const u = i.unlock, key = `${i.slot}:${i.id}`; let why, act = '';
-      if (u.type === 'pro') { why = 'Part of Pro'; act = '<button type="button" data-go="membership" class="fx-chip">See Pro</button>'; }
+      if (open(i)) why = SLOTS.find(s => s.id === i.slot).name;
+      else if (u.type === 'pro') { why = 'Part of Pro'; act = '<button type="button" data-go="membership" class="fx-chip">See Pro</button>'; }
       else if (u.type === 'cred') { why = `Unlocks at ${n(u.need)} Cred${m ? `. You have ${n(m.cred)}` : ''}`; act = '<button type="button" data-go="cred-guide" class="fx-chip">Earn Cred</button>'; }
       else if (u.type === 'badge') { why = `Comes with the ${BADGE_NAMES[u.badge]} badge${u.need > 1 ? `, level ${u.need}` : ''}`; act = '<button type="button" data-go="profile" class="fx-chip">See badges</button>'; }
       else { const short = m && m.coins < u.need; why = `${n(u.need)} Coins, yours to keep${m ? `. You have ${n(m.coins)}` : ''}`; act = m && !short ? `<button type="button" data-buy="${e(key)}" ${S.busy ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900 disabled:opacity-60">${S.buying === key ? `Confirm, spend ${n(u.need)}` : 'Buy'}</button>` : short ? '<button type="button" data-go="profile" class="fx-chip">About Coins</button>' : ''; }
-      return `<li class="flex items-center gap-3 py-2"><span class="min-w-0 flex-1"><span class="block font-semibold text-slate-900 dark:text-white truncate">${e(i.name)}</span><span class="block fx-muted">${e(why)}</span></span>${act}<button type="button" data-pick="${e(i.slot)}:" aria-label="Take off ${e(i.name)}" class="fx-chip">Take off</button></li>`;
+      return `<li class="flex items-center gap-3 py-2"><span class="min-w-0 flex-1"><a href="#/item/${i.slot}/${i.id}" class="block font-semibold text-slate-900 dark:text-white truncate underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current" title="About ${e(i.name)}">${e(i.name)}</a><span class="block fx-muted mt-0.5">${e(why)}</span></span>${act || `<a href="#/item/${i.slot}/${i.id}" class="fx-chip">Details</a>`}${SLOTS.find(s => s.id === i.slot).required && open(i) ? '' : `<button type="button" data-pick="${e(i.slot)}:" aria-label="Take off ${e(i.name)}" class="fx-chip">Take off</button>`}</li>`;
     };
-    return `<div class="fx-card px-3 py-1 lg:p-4 shadow-lg lg:shadow-none"><h2 class="sr-only lg:not-sr-only font-semibold text-slate-900 dark:text-white">Trying on</h2><ul class="lg:mt-1 max-h-24 lg:max-h-none overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">${l.map(line).join('')}</ul></div>`;
+    return `<div class="fx-card fx-box px-3 py-1 lg:p-4 shadow-lg lg:shadow-none"><h2 class="sr-only lg:not-sr-only font-semibold text-slate-900 dark:text-white">${shut.length ? 'Trying on' : 'Wearing'}</h2><ul class="lg:mt-1 max-h-24 lg:max-h-none overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">${l.map(line).join('')}</ul></div>`;
   }
   const saveLabel = () => S.busy ? 'Saving…' : !dirty() ? 'Saved' : !S.me ? 'Sign up to keep it' : 'Save';
   el.innerHTML = `<div class="flex flex-wrap items-end justify-between gap-3"><div><h1 class="text-xl font-bold tracking-tight text-slate-900 dark:text-white">Your Foo</h1><p id="av-count" class="text-sm fx-muted mt-1"></p></div></div>
     <div class="grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-4 items-start text-xs">
       <div id="av-side" class="sticky top-16 z-10 space-y-3 min-w-0">
-        <div class="fx-card overflow-hidden relative">
+        <div class="fx-card fx-box overflow-hidden relative">
           <div id="av-stage" class="h-[31vh] min-h-[230px] lg:h-[min(60vh,560px)] bg-slate-100 dark:bg-slate-900"></div>
           <div class="absolute top-3 right-3 flex flex-col gap-1.5">${[['zoom', 'Zoom in or out', 'zoom'], ['left', 'Turn left', 'left'], ['right', 'Turn right', 'right']].map(([k, t, i]) => `<button type="button" data-act="${k}" title="${t}" aria-label="${t}" class="av-ctl">${svg(ICON[i])}</button>`).join('')}</div>
           <div class="flex items-center gap-1.5 p-2.5 border-t border-slate-200 dark:border-slate-800">
@@ -276,13 +279,20 @@ export function mountAvatarStudio(el, ctx) {
     let me = null; if (ctx.signedIn()) { const { data, error } = await ctx.rpc('my_avatar'); if (error) ctx.toast('Couldn’t load your items. You can still try things on.', 'error'); else me = data; }
     S.me = me && { ...me, owned: new Set(me.owned || []) }; S.saved = normalize(me?.look); S.status = 'ready';
     let draft = null; try { draft = JSON.parse(localStorage.getItem(DRAFT) || 'null'); } catch { /* unreadable draft */ }
-    S.past = []; S.outfits = []; S.ask = S.naming = null; S.look = normalize(draft || S.saved); stage.set(S.look); paint(); await loadOutfits();
+    S.past = []; S.outfits = []; S.ask = S.naming = null; S.look = normalize(draft || S.saved); stage.set(S.look); paint(); if (S.want) { const w = S.want; S.want = null; tryOn(...w); } await loadOutfits();
+  }
+  // Opens the wardrobe on one part, with an item from its own page put on.
+  function tryOn(slot, id) {
+    if (S.status !== 'ready') { S.want = [slot, id]; return; }
+    S.tab = slot; S.filter = 'all'; S.q = ''; $('av-q').value = '';
+    if (!id || S.look[slot] === id) { S.picked = id ? [slot, id] : null; paint(); return; }
+    S.picked = [slot, id]; wear({ ...S.look, [slot]: id }, { grid: true, yaw: slot === 'back' ? 2.7 : FRONT });
   }
 
   // ---- events ----------------------------------------------------------------------------------
   el.addEventListener('click', (ev) => {
     const b = ev.target.closest('button'); if (!b || !el.contains(b)) return; const d = b.dataset;
-    if (d.pick != null) { const [k, id] = d.pick.split(':'), slot = SLOTS.find(s => s.id === k); wear({ ...S.look, [k]: id || (slot ? DEFAULT_AVATAR[k] : 'none') }, { yaw: k === 'back' && id ? 2.7 : Math.cos(stage.facing()) < .3 ? FRONT : null }); }
+    if (d.pick != null) { const [k, id] = d.pick.split(':'), slot = SLOTS.find(s => s.id === k); if (slot) S.picked = id ? [k, id] : null; wear({ ...S.look, [k]: id || (slot ? DEFAULT_AVATAR[k] : 'none') }, { yaw: k === 'back' && id ? 2.7 : Math.cos(stage.facing()) < .3 ? FRONT : null }); }
     else if (d.set) { const [k, i] = d.set.split(':'); wear({ ...S.look, [k]: Number(i) }); }
     else if (d.tabId) { S.tab = d.tabId; S.ask = S.naming = null; S.q = ''; $('av-q').value = ''; paint(); }
     else if (d.filter) { S.filter = d.filter; paint(); }
@@ -309,7 +319,7 @@ export function mountAvatarStudio(el, ctx) {
 
   stage = createStage($('av-stage'), ctx, { remember: () => S.status === 'ready' && !dirty(), onMode: (T) => { if (!T.works) el.querySelectorAll('.av-ctl, .av-view').forEach(b => b.remove()); paint(false); } });
   load();
-  return { reload: load, dirty, show: () => stage.draw(), leave: () => stage.leave() };
+  return { reload: load, dirty, tryOn, show: () => stage.draw(), leave: () => stage.leave() };
 }
 
 // A member's full figure, from their page: a picture first, 3D if they ask for it.

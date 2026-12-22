@@ -3,9 +3,9 @@
 // fetched in one batch; only when someone has a custom one is the 3D engine loaded, once, to draw it. The drawing is
 // kept in memory and in IndexedDB, so each look is drawn once per device. Source: avatar/src.
 window.folioAvatars = (() => {
-  const V = '2', BASE = 'avatar/', STANDARD = `${BASE}foo.webp?v=${V}`, FRESH = 10 * 60e3;
+  const V = '3', BASE = 'avatar/', STANDARD = `${BASE}foo.webp?v=${V}`, FRESH = 10 * 60e3;
   const looks = new Map(), pics = new Map(), jobs = new Map(); // username → { look, at }, look key → { url, tint }, look key → promise
-  const want = new Set(); let timer = 0, chain = Promise.resolve(), engine = null, off = false, studio = null, uid = null;
+  const want = new Set(); let timer = 0, chain = Promise.resolve(), engine = null, off = false, studio = null, itemPage = null, uid = null;
   const keyOf = (look) => `${V}|${Object.keys(look).sort().map(k => `${k}:${look[k]}`).join('|')}`;
   const load = () => engine ||= import(new URL(`${BASE}avatar3d.js?v=${V}`, document.baseURI).href).catch(e => { engine = null; throw e; });
   const html = (name, cls = 'w-9 h-9') => {
@@ -89,21 +89,33 @@ window.folioAvatars = (() => {
     recall: (k) => run('readonly', o => o.get(k)), keep: (k, v) => run('readwrite', o => o.put(v, k)), rpc: (n, a) => supabaseClient ? supabaseClient.rpc(n, a) : Promise.resolve({ data: null, error: new Error('Offline') }),
     signedIn: () => Boolean(accountPlan.user), signUp: () => window.openAuthModal('signup'), toast: (m, t) => window.showToast(m, t),
     message: (e, fallback) => e?.code === 'PGRST202' ? 'Avatars aren’t switched on in the database yet.' : e?.hint || fallback,
-    go: (p) => window.switchTab(p), onCoins: () => refreshCoins(true),
-    onSaved: (look) => { const e = { look, at: Date.now() }; looks.set('@me', e); paint('@me'); if (accountPlan.username) { const n = accountPlan.username.toLowerCase(); looks.set(n, e); paint(n); } }
+    go: (p) => window.switchTab(p), changed: () => studio?.reload(),
+    badge: (id, level, have) => ({ art: badgeArt(id, { size: 64, level, locked: !have }), how: BADGE_BY_ID[id]?.how || '' }),
+    tryOn: async (slot, id) => { window.switchTab('avatar'); await openStudio(); studio?.tryOn(slot, id); }, onCoins: () => refreshCoins(true),
+    onSaved: (look) => { itemPage?.stale(); const e = { look, at: Date.now() }; looks.set('@me', e); paint('@me'); if (accountPlan.username) { const n = accountPlan.username.toLowerCase(); looks.set(n, e); paint(n); } }
   });
-  const code = () => import(new URL(`${BASE}studio.js?v=${V}`, document.baseURI).href);
+  const part = (f) => import(new URL(`${BASE}${f}.js?v=${V}`, document.baseURI).href), code = () => part('studio');
   async function openStudio() {
     const el = document.getElementById('panel-avatar'); if (studio) { studio.show(); return; }
     el.innerHTML = skeletonHtml('page');
     try { const m = await code(); if (!studio) studio = m.mountAvatarStudio(el, ctx(true)); }
     catch (err) { console.warn('Avatar page failed:', err); el.innerHTML = '<div class="fx-card p-8 text-center text-sm fx-muted">The avatar page couldn’t load. Check your connection and <button type="button" data-page="avatar" class="font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">try again</button>.</div>'; }
   }
+  // One item's page. The catalogue isn't part of the main code, so the item's name arrives with the page.
+  async function openItem() {
+    const el = document.getElementById('panel-item'), { slot, id } = itemView; if (!itemPage) el.innerHTML = skeletonHtml('page');
+    try {
+      const m = await part('item'); if (!itemPage) { el.replaceChildren(); itemPage = m.mountItemPage(el, ctx(true)); }
+      if (state.activeTab !== 'item' || itemView.id !== id) return;
+      const name = await itemPage.show(slot, id); if (state.activeTab === 'item' && itemView.id === id) document.title = `${name || 'Item not found'} · Folio`;
+    } catch (err) { console.warn('Item page failed:', err); el.innerHTML = '<div class="p-8 text-center text-sm fx-muted">This page couldn’t load. Check your connection, then refresh.</div>'; }
+  }
+  const leaveItem = () => itemPage?.leave();
   const leaveStudio = () => studio?.leave(); // always a still picture next time, and no 3D running out of sight
   function userChanged() {
     const id = accountPlan.user?.id || null; if (accountPlan.user && accountPlan.status !== 'ready' && accountPlan.status !== 'unavailable') return;
     if (id === uid) return; uid = id; looks.delete('@me'); if (id) { want.add('@me'); queue(); } else paint('@me');
-    studio?.reload();
+    studio?.reload(); if (state.activeTab === 'item') itemPage?.reload(); else itemPage?.stale();
   }
   document.addEventListener?.('click', async (e) => {
     const b = e.target.closest?.('[data-avatar-3d]'); if (!b) return;
@@ -112,8 +124,9 @@ window.folioAvatars = (() => {
     try { (await code()).openAvatarViewer(looks.get(n)?.look, b.dataset.title, ctx(own)); } catch { window.showToast('That couldn’t load. Try again.', 'error'); } finally { b.removeAttribute('aria-busy'); }
   });
   if (typeof MutationObserver === 'function' && document.body) { watch(); scan(); }
-  return { html, openStudio, leaveStudio, userChanged };
+  return { html, openStudio, leaveStudio, openItem, leaveItem, userChanged };
 })();
+window.openItem = (slot, id, { push = true } = {}) => { itemView = { slot, id }; window.switchTab('item', { push }); };
 const avatarImg = (name, cls) => window.folioAvatars.html(name, cls);
 const fieldCls = 'w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white disabled:opacity-60';
 

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 
 export function sourceFiles(root) {
   return [...readdirSync(join(root, 'src'), { recursive: true, withFileTypes: true }).filter(f => f.isFile())
-    .map(f => join(f.parentPath ?? f.path, f.name).slice(root.length).replaceAll('\\', '/').replace(/^\//, '')), 'avatar/studio.js', 'index.html', 'scripts/build-web.mjs', 'package.json'].sort();
+    .map(f => join(f.parentPath ?? f.path, f.name).slice(root.length).replaceAll('\\', '/').replace(/^\//, '')), 'avatar/studio.js', 'avatar/item.js', 'index.html', 'scripts/build-web.mjs', 'package.json'].sort();
 }
 export function sourceHash(root) {
   const h = createHash('sha256');

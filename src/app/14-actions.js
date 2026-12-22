@@ -120,7 +120,9 @@ window.switchTab = function switchTab(tabId, { push = true } = {}) {
   syncNavigation(tabId);
   updateAll();
   if (tabId === 'research') renderResearch();
+  if (HEALTH_TABS.has(tabId)) loadDataHealth();
   if (tabId === 'avatar') window.folioAvatars.openStudio(); else window.folioAvatars.leaveStudio();
+  if (tabId === 'item') window.folioAvatars.openItem(); else window.folioAvatars.leaveItem();
   writeRoute(tabId, push);
   trackPageView(routeFor(tabId).slice(1));
 };

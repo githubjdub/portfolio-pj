@@ -2,7 +2,7 @@ const path = require('node:path');
 const root = path.join(__dirname, '..');
 const sans = ['Inter', 'system-ui', '-apple-system', 'sans-serif'];
 module.exports = {
-  content: [path.join(root, 'index.html'), path.join(root, 'src/**/*.js'), path.join(root, 'avatar/studio.js')],
+  content: [path.join(root, 'index.html'), path.join(root, 'src/**/*.js'), ...['studio', 'item'].map(f => path.join(root, `avatar/${f}.js`))],
   safelist: [1, 2, 3, 4, 5, 6].flatMap(n => [`sm:grid-cols-${n}`, `lg:grid-cols-${n}`]), // column counts chosen in code
   darkMode: 'class',
   theme: {

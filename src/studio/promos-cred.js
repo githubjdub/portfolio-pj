@@ -65,12 +65,13 @@ const recentPlace = (r) => {
 };
 
 // Routes are short ids (e.g. /top-holdings); Studio shows the tab name people actually see.
-const PAGE_NAMES = { 'top-holdings': 'Overview', transactions: 'Transactions', structure: 'Diversification', performance: 'Performance', arena: 'In the Arena', dividends: 'Dividends', 'passive-income': 'Income plan', 'tax-estimator': 'Tax Return', 'tax-harvester': 'Tax losses', 'net-worth': 'Net Worth', retirement: 'Retirement', 'drip-sim': 'Reinvesting', retrospective: 'Past trades', backtester: 'Test a mix', 'risk-corr': 'Risk', 'mc-lab': 'Possible futures', 'ci-watch': 'My holdings (Signals)', 'congress-insiders': 'Signals', 'ci-insiders': 'Insider Trades', 'ci-congress': 'Congress Trades', watchlist: 'Markets & Watchlist', research: 'Research', screener: 'Screener', 'hedge-funds': 'Hedge Funds', profile: 'Profile', membership: 'Membership', studio: 'Studio', alerts: 'Alerts', '': 'Home' };
+const PAGE_NAMES = { item: 'Foo item', 'top-holdings': 'Overview', transactions: 'Transactions', structure: 'Diversification', performance: 'Performance', arena: 'In the Arena', dividends: 'Dividends', 'passive-income': 'Income plan', 'tax-estimator': 'Tax Return', 'tax-harvester': 'Tax losses', 'net-worth': 'Net Worth', retirement: 'Retirement', 'drip-sim': 'Reinvesting', retrospective: 'Past trades', backtester: 'Test a mix', 'risk-corr': 'Risk', 'mc-lab': 'Possible futures', 'ci-watch': 'My holdings (Signals)', 'congress-insiders': 'Signals', 'ci-insiders': 'Insider Trades', 'ci-congress': 'Congress Trades', watchlist: 'Markets & Watchlist', research: 'Research', screener: 'Screener', 'hedge-funds': 'Hedge Funds', profile: 'Profile', membership: 'Membership', studio: 'Studio', alerts: 'Alerts', '': 'Home' };
 function pageName(path) {
   const p = String(path || '/').replace(/^#?\/*/, '').split(/[?#]/)[0];
   const m = p.match(/^u\/([^/]+)/);
   if (m) { try { return `@${decodeURIComponent(m[1])}`; } catch { return `@${m[1]}`; } }
   const first = p.split('/')[0];
+  if (first === 'item') return `Foo item: ${p.split('/').slice(2).join(' ').replaceAll('_', ' ')}`;
   return PAGE_NAMES[first] || PAGE_NAMES[p] || `/${p}`;
 }
 const DEVICE_ICONS = {

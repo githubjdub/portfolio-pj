@@ -486,7 +486,7 @@ function backerCardHtml(kind, sym) {
   const pro = isPro(), up = '#34d399', down = '#fb7185';
   const arrow = (v) => v > 0 ? `<span style="color:${up}">▲</span>` : v < 0 ? `<span style="color:${down}">▼</span>` : '';
   const head = (title, sub) => `<div class="flex items-baseline justify-between gap-3 pb-1.5 mb-1 border-b border-slate-700/70"><span class="font-semibold">${title}</span><span class="text-[10px] text-slate-400">${sub}</span></div>`;
-  const lock = pro ? '' : '<div class="pt-1.5 mt-1 border-t border-slate-700/70 text-slate-300"><span class="px-1 py-px mr-1 rounded text-[11px] font-semibold bg-emerald-500/20 text-emerald-300">Pro</span>See whether they bought or sold, and get alerts.</div>';
+  const lock = pro ? '' : '<div class="pt-1.5 mt-1 border-t border-slate-700/70 text-slate-300"><span class="px-1 py-px mr-1 rounded text-[11px] font-semibold bg-white/15 text-slate-100">Pro</span>See whether they bought or sold, and get alerts.</div>';
   const foot = `<div class="text-[10px] text-slate-500 pt-1">${pro ? 'Click to see the trades' : 'Click for details'}</div>`;
   let body = '';
   if (kind === 'funds') {
@@ -554,6 +554,7 @@ function renderBackersSummary(p) {
     <p class="text-sm leading-relaxed text-slate-700 dark:text-slate-200">${lines.join(' ')}</p>`;
   el.classList.remove('hidden');
 }
+backers.listeners.add(() => { if (state.activeTab === 'membership') renderMembership(); });
 backers.listeners.add(() => { if (state.activeTab === 'top-holdings') renderTopHoldings(computePortfolio()); });
 
 function renderTopHoldings(pData) {

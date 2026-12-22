@@ -731,6 +731,9 @@ test('Price analytics: daily change, trailing returns and ledger-based performan
 });
 
 test('Avatar catalogue, engine and database agree', async () => {
+  const { STORIES } = await import('../avatar/src/stories.js'), { LIST: every } = await import('../avatar/src/catalog.js');
+  assert.deepEqual(every.filter(i => !(STORIES[i.id]?.length > 10)).map(i => i.id), [], 'every wardrobe item has a description');
+  assert.deepEqual(Object.keys(STORIES).filter(id => !every.some(i => i.id === id)), [], 'no description without an item');
   const cat = await import('../avatar/src/catalog.js');
   const { itemsSql } = await import('../scripts/build-avatar-sql.mjs');
   const eng = await import('../avatar/avatar3d.js'); // the built file the site loads

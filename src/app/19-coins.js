@@ -88,7 +88,7 @@ function paintCoinPop() {
       <button type="button" data-coin-close aria-label="Close" class="p-1 rounded-lg fx-muted hover:text-slate-900 dark:hover:text-white"><svg class="w-3.5 h-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></div>
     <div class="mt-2">${body}</div>
     ${coinPop.msg ? `<p class="mt-2 text-rose-600 dark:text-rose-400">${escapeHtml(coinPop.msg)}</p>` : ''}
-    <p class="mt-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-[10px] fx-muted">100 Coins = $1. Members can cash out Coins they receive. Awards don’t add Cred.</p>`;
+    <p class="mt-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-[10px] fx-muted">${cashoutOpen() ? '100 Coins = $1. Members can cash out Coins they receive.' : 'Members can spend Coins on their Foo.'} Awards don’t add Cred.</p>`;
   placeCoinPop();
 }
 function openCoinPop(b) {
@@ -131,6 +131,9 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && coinPop.
 window.addEventListener('resize', () => placeCoinPop());
 window.addEventListener('scroll', () => placeCoinPop(), { passive: true, capture: true });
 
+// Turning Coins into money is off until it's switched on in Studio. Until then the site says "Coming soon" and shows no dollar amounts.
+const cashoutOpen = () => myCoins.data?.settings?.cashout_enabled === true;
+
 function renderProfileCoins() {
   const el = document.getElementById('profile-coins-card'); if (!el) return;
   const signedIn = Boolean(accountPlan.user);
@@ -167,24 +170,25 @@ function renderProfileCoins() {
     const held = r.kind === 'award_received' && new Date(r.available_at) > new Date();
     return `<li class="flex items-center justify-between gap-3 py-1.5"><span class="min-w-0 truncate">${label}${r.kind === 'adjust' && r.ref ? ` · ${escapeHtml(r.ref)}` : ''}${held ? ` <span class="fx-muted">· ready ${escapeHtml(fmtDate(r.available_at))}</span>` : ''}</span><span class="shrink-0 flex items-center gap-3"><span class="fx-muted">${escapeHtml(timeAgo(r.at))}</span><span class="w-14 text-right font-mono font-semibold ${r.amount < 0 ? 'text-slate-500 dark:text-slate-400' : 'text-emerald-700 dark:text-emerald-400'}">${r.amount > 0 ? '+' : '−'}${fmtCount(Math.abs(r.amount))}</span></span></li>`;
   };
-  const cashouts = Array.isArray(d.cashouts) ? d.cashouts : [];
+  const cashouts = Array.isArray(d.cashouts) ? d.cashouts : [], open = cashoutOpen();
   const ST = { paid: ['Paid', 'text-emerald-700 dark:text-emerald-400'], pending: ['On its way', 'text-amber-700 dark:text-amber-300'], failed: ['Returned', 'text-rose-600 dark:text-rose-400'] };
   el.innerHTML = `<div class="flex flex-wrap items-start justify-between gap-3">
       <div class="max-w-xl">${title}
-        <p class="fx-muted mt-0.5">Members award Coins on posts and quarterly reports they find useful. Pro members get ${fmtCount(s.stipend || 0)} Coins a month to give away. Coins you receive from others can be cashed out.</p></div>
+        <p class="fx-muted mt-0.5">Members award Coins on posts and quarterly reports they find useful. Pro members get ${fmtCount(s.stipend || 0)} Coins a month. Give Coins to others, or spend them on your Foo.${open ? ' Coins you receive can also be cashed out.' : ''}</p></div>
+      <button type="button" data-page="avatar" class="fx-chip">Spend on your Foo</button>
     </div>
     <div class="mt-3 grid gap-2" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr))">
-      ${stat(fmtCount(give), 'To give', d.gift ? `${fmtCount(d.gift)} from Pro` : '')}
-      ${stat(fmtCount(earned), 'Ready to cash out', earned ? `About ${coinDollars(pay.net)} after the fee` : '')}
+      ${stat(fmtCount(give), 'To give or spend', d.gift ? `${fmtCount(d.gift)} from Pro` : '')}
+      ${open ? stat(fmtCount(earned), 'Ready to cash out', earned ? `About ${coinDollars(pay.net)} after the fee` : '') : ''}
       ${stat(fmtCount(pending), 'On hold', pending && d.next_release ? `Next ready ${escapeHtml(fmtDate(d.next_release))}` : `Held ${fmtCount(s.hold_days || 0)} days`)}
       ${stat(fmtCount(Number(d.received) || 0), 'Received, all time', `${fmtCount(Number(d.given) || 0)} given`)}
     </div>
     <div class="mt-4 grid gap-x-6 gap-y-4" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))">
       <div class="min-w-0">
-        <h3 class="text-[11px] font-semibold fx-muted">Cash out</h3>
-        ${s.cashout_enabled ? '' : '<p class="mt-2 p-2.5 rounded-xl bg-amber-50 dark:bg-amber-500/10 text-amber-800 dark:text-amber-200">Cash-out opens soon. Coins you receive are kept here until then, and you can set up payouts now.</p>'}
-        <ul class="mt-1">${checks}</ul>
-        <div class="mt-2 flex flex-wrap gap-2">${btn('cashout', earned >= (s.min_cashout || 0) ? `Cash out ${coinDollars(pay.net)}` : 'Cash out', true, !c.ok)}${stripeBtn}</div>
+        <h3 class="text-[11px] font-semibold fx-muted">Cash out${open ? '' : ' <span class="ml-1 px-1.5 py-0.5 rounded-full bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200">Coming soon</span>'}</h3>
+        ${open ? `<ul class="mt-1">${checks}</ul>
+        <div class="mt-2 flex flex-wrap gap-2">${btn('cashout', earned >= (s.min_cashout || 0) ? `Cash out ${coinDollars(pay.net)}` : 'Cash out', true, !c.ok)}${stripeBtn}</div>`
+        : `<p class="mt-2 text-slate-700 dark:text-slate-200 leading-relaxed">We’re still working on turning Coins you receive into money, and there’s no date yet. They stay in your balance until then, and you can spend them on your Foo today.</p>${conn ? `<div class="mt-2">${stripeBtn}</div>` : ''}`}
         ${myCoins.msg ? `<p class="mt-2 ${myCoins.tone === 'error' ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}">${escapeHtml(myCoins.msg)}</p>` : ''}
         ${cashouts.length ? `<ul class="mt-3 divide-y divide-slate-100 dark:divide-slate-800">${cashouts.map(x => `<li class="flex items-center justify-between gap-3 py-1.5"><span class="min-w-0 truncate">${coinDollars(x.net_cents)} <span class="fx-muted">· ${fmtCount(x.coins)} Coins · ${escapeHtml(timeAgo(x.at))}</span></span><span class="shrink-0 font-semibold ${(ST[x.status] || ['', ''])[1]}" ${x.error ? `title="${escapeHtml(x.error)}"` : ''}>${(ST[x.status] || [x.status])[0]}</span></li>`).join('')}</ul>` : ''}
       </div>
@@ -193,7 +197,7 @@ function renderProfileCoins() {
         ${recent.length ? `<ul class="mt-1 divide-y divide-slate-100 dark:divide-slate-800">${recent.map(line).join('')}</ul>` : '<p class="mt-2 fx-muted">No Coins yet. Awards show up here.</p>'}
       </div>
     </div>
-    <p class="mt-4 text-[11px] fx-muted">100 Coins = $1. Folio keeps ${Number(s.fee_pct) || 0}% of each cash-out to cover payment costs. Coins you receive are held ${fmtCount(s.hold_days || 0)} days first. Pro Coins can only be given away; unused ones roll over ${s.rollover_months === 1 ? 'one month' : `${s.rollover_months || 0} months`}, then expire. You can give one member up to ${fmtCount(s.pair_cap || 0)} Coins a month. Coins don’t add Cred.</p>`;
+    <p class="mt-4 text-[11px] fx-muted">${open ? `100 Coins = $1. Folio keeps ${Number(s.fee_pct) || 0}% of each cash-out to cover payment costs. ` : ''}Coins you receive are held ${fmtCount(s.hold_days || 0)} days first. Monthly Pro Coins can be given or spent${open ? ', not cashed out' : ''}; unused ones roll over ${s.rollover_months === 1 ? 'one month' : `${s.rollover_months || 0} months`}, then expire. You can give one member up to ${fmtCount(s.pair_cap || 0)} Coins a month. Coins don’t add Cred.</p>`;
 }
 async function coinsAction(act) {
   if (myCoins.busy) return;

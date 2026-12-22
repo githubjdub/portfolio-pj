@@ -68,31 +68,46 @@ const PRO_PRICE = {
 const BILLING_URL = `${SUPABASE_URL}/functions/v1/billing`;
 // Membership comparison grid: [feature, free, pro]. true = included, false = not included, text = shown as is.
 const PLAN_FEATURES = [
-  ['Track & import', [
-    ['Holdings, accounts and trades', true, true],
+  ['The big investors in your stocks', [
+    ['See which funds, members of Congress and insiders are in them', true, true],
+    ['See who bought and who sold', false, true],
+    ['Full insider and Congress trade history', false, true],
+    ['What each hedge fund holds', true, true],
+    ['What each fund added, cut and sold since last quarter', false, true]
+  ]],
+  ['Alerts', [
+    ['Your own price targets, dividends and tax-loss chances', true, true],
+    ['Trades in your stocks and watch list', false, true],
+    ['Follow hedge funds and members of Congress', false, true],
+    ['Phone notifications', false, true]
+  ]],
+  ['How you compare', [
+    ['Your traits, and free members', true, true],
+    ['Congress, hedge funds and Pro members', false, true]
+  ]],
+  ['Your portfolios', [
+    ['Performance, risk, dividends, tax and planning tools', true, true],
     ['CSV and spreadsheet import', true, true],
     ['Screenshot import', false, '50 a day'],
-    ['Portfolios saved to your account, on any device', '1', '50'],
+    ['Portfolios saved to your account', '1', '50'],
     ['Securities in each saved portfolio', 'Up to 20', 'Up to 500']
   ]],
-  ['Analysis', [
-    ['Overview map, sectors and quarterly changes', true, true],
-    ['Performance vs. benchmark', true, true],
-    ['Risk scorecard: Sharpe, Sortino, beta and more', true, true],
-    ['Dividends and passive income', true, true]
-  ]],
-  ['Planning & tax', [
-    ['Tax-loss harvesting and tax estimates', true, true],
-    ['Retirement planning and what-if tools', true, true]
-  ]],
-  ['Markets', [
-    ['Watchlist, research and screener', true, true],
-    ['Hedge fund holdings', true, true]
-  ]],
-  ['Your Foo', [
+  ['Community and your Foo', [
+    ['People you can follow', '10', '250'],
+    ['Alerts when people you follow post', false, true],
+    ['Coins to give or spend', false, '300 a month'],
     ['Saved outfits', '2', '8'],
     ['Pro clothes, companions and scenes', false, true]
   ]]
+];
+// The short pitch above the grid: [icon, title, text].
+const PRO_POINTS = [
+  ['<path d="M4 17l5-6 4 4 7-9"/><path d="M15 6h5v5"/>', 'See which way they traded', 'Free shows which funds, members of Congress and insiders are in your stocks. Pro shows who bought and who sold.'],
+  ['<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5h4"/>', 'Get told when it’s filed', 'An alert in Folio, and on your phone if you like, when one of them trades a stock you own or watch.'],
+  ['<path d="M5 20V11M12 20V4M19 20v-6"/>', 'Measure up', 'Put your returns next to members of Congress, famous hedge funds and other Pro members.'],
+  ['<rect x="4" y="5" width="16" height="14" rx="2.5"/><path d="M4 15l4.5-4 4 3.5L15 12l5 4"/>', 'Skip the typing', 'Upload a screenshot of your positions and check the rows. Save up to 50 portfolios.'],
+  ['<circle cx="9" cy="9" r="3.5"/><path d="M3 19c.6-3.2 2.9-5 6-5s5.4 1.8 6 5"/><path d="M16 6.2a3 3 0 0 1 0 5.6M18 14.6c1.7.7 2.7 2.2 3 4.4"/>', 'Follow more people', 'Keep up with 250 investors instead of 10, with an alert when they post.'],
+  ['<path d="M8.5 4L4 7l2 4 2-1v10h8V10l2 1 2-4-4.5-3a3.5 3.5 0 0 1-7 0z"/>', 'Dress your Foo', 'Every Pro item, 8 saved outfits and 300 Coins a month to give or spend.']
 ];
 // The plan alone decides Pro (admin unlocks staff tools only). A free-Pro promo that has run out
 // counts as Free at once; the server tidies the row within 15 minutes.

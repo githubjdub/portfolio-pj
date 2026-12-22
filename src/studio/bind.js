@@ -1,7 +1,7 @@
 // Buttons and forms on the Studio page. Runs once, when this file loads.
 (function bindStudio() {
   document.querySelectorAll('[data-studio-days]').forEach(b => b.addEventListener('click', () => { studioDays = Number(b.dataset.studioDays); studioError = ''; renderStudio(); }));
-  document.getElementById('btn-studio-refresh').addEventListener('click', () => { loadStudio(true); loadStudioTraffic(); loadStudioGeo(); loadStudioRecent(); if (PROMO_CODES_ENABLED) loadStudioPromos(); loadStudioUsers(); loadStudioAudit(); if (!studioMail.sending) loadStudioMail(); });
+  document.getElementById('btn-studio-refresh').addEventListener('click', () => { loadDataHealth(true); loadStudio(true); loadStudioTraffic(); loadStudioGeo(); loadStudioRecent(); if (PROMO_CODES_ENABLED) loadStudioPromos(); loadStudioUsers(); loadStudioAudit(); if (!studioMail.sending) loadStudioMail(); });
   // Newsletter composer
   document.getElementById('studio-mail-form').addEventListener('input', () => { saveMailDraft(); setMailMsg(''); renderStudioMail(); schedulePreview(); });
   document.getElementById('studio-mail-form').addEventListener('submit', (e) => e.preventDefault());

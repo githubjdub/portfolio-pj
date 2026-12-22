@@ -104,8 +104,10 @@ function renderCredGuide() {
           <li>Upvotes add at most <strong>100 Cred a day</strong>, and each member can cast at most 200 upvotes a day.</li>
           <li>Cred can’t be bought, sold, transferred or cashed out. Coin awards don’t add Cred.</li>
         </ul></div>
-      <div class="fx-card p-5">${h2('Cred and Coins', 'Cashing out Coins you’ve been awarded needs a steady record, so new or throwaway accounts can’t pull money out.')}
+      <div class="fx-card p-5">${cashoutOpen() ? `${h2('Cred and Coins', 'Cashing out Coins you’ve been awarded needs a steady record, so new or throwaway accounts can’t pull money out.')}
         <ul class="mt-2 divide-y divide-slate-100 dark:divide-slate-800">${bars}</ul>
-        <p class="mt-2 fx-muted">The bar uses 30-day Cred and rises as Folio grows. Cash-out also needs Pro, an account older than a week and Stripe payouts set up. Your Coins card on Profile shows what you still need.</p></div>
+        <p class="mt-2 fx-muted">The bar uses 30-day Cred and rises as Folio grows. Cash-out also needs Pro, an account older than a week and Stripe payouts set up. Your Coins card on Profile shows what you still need.</p>` : `${h2('Cred and Coins', 'Two separate things.')}
+        <p class="mt-2 text-slate-700 dark:text-slate-200 leading-relaxed">Cred is your reputation. It’s earned, never spent, and it unlocks items for your Foo. Coins are given by members or come with Pro, and you spend them.</p>
+        <p class="mt-2 fx-muted">Cashing out Coins is coming soon. When it opens, it will need a steady Cred record.</p>`}</div>
     </div>`;
 }

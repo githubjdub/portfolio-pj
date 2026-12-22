@@ -163,3 +163,28 @@ function blankNote(area, note) {
   box.innerHTML = `<p>${escapeHtml(note.text)}</p>${note.label ? `<button type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900 transition-colors">${escapeHtml(note.label)}</button>` : ''}`;
   if (note.label) box.querySelector('button').addEventListener('click', note.go);
 }
+
+// ---- Data health: says so on the page when Congress, insider or hedge fund data is behind ----
+const HEALTH_NAMES = { sec: 'Insider trades', house: 'House trades', senate: 'Senate trades', members: 'Members of Congress', arena: 'Hedge fund data' };
+const HEALTH_TABS = new Set(['ci-watch', 'ci-insiders', 'ci-congress', 'congress-insiders', 'hedge-funds', 'studio']);
+const dataHealth = { data: null, at: 0, missing: false, studio: null }; // studio: draws the admin card, set once that page's file is loaded
+// The check itself runs with every load, about every 20 minutes to a few hours. A day of silence means the job stopped.
+const healthStopped = (d) => Boolean(d?.checked_at) && Date.now() - new Date(d.checked_at) > 26 * 3600e3;
+async function loadDataHealth(force = false) {
+  if (!supabaseClient || dataHealth.missing) return;
+  if (!force && Date.now() - dataHealth.at < 5 * 60e3) return drawDataHealth();
+  dataHealth.at = Date.now();
+  const { data, error } = await supabaseClient.rpc('data_health').then(r => r, (err) => ({ error: err }));
+  if (error) { dataHealth.missing = error.code === 'PGRST202'; dataHealth.at = 0; } else dataHealth.data = data;
+  drawDataHealth();
+}
+function drawDataHealth() {
+  const d = dataHealth.data, stopped = healthStopped(d);
+  document.querySelectorAll('[data-health-note]').forEach(el => {
+    const mine = el.dataset.healthNote.split(' '), late = mine.filter(s => stopped || (d?.problems || []).some(p => p.source === s && p.kind !== 'quiet'));
+    const last = late.map(s => d.sources?.find(x => x.source === s)?.last_ok).filter(Boolean).sort()[0];
+    el.classList.toggle('hidden', !late.length);
+    el.textContent = late.length ? `${late.map((s, i) => i ? HEALTH_NAMES[s].replace(/^(Insider|Hedge)/, m => m.toLowerCase()) : HEALTH_NAMES[s]).join(' and ')} may be missing recent filings${last ? `. Last full update ${fmtShortDate(last)}` : ''}. We’re on it.` : '';
+  });
+  dataHealth.studio?.();
+}

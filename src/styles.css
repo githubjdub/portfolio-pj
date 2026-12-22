@@ -117,7 +117,7 @@ html.dark .bdg-tip { background: #0f172a; border-color: rgb(51 65 85); }
 .fx-seg button { padding:.3rem .65rem; border-radius:.55rem; color:#64748b; font-weight:500; }
 .dark .fx-seg button { color:#94a3b8; }
 .fx-seg button:disabled { opacity:.35; cursor:not-allowed; }
-.fx-seg button[aria-pressed="true"] { background:#fff; color:#17663f; font-weight:600; box-shadow:0 1px 2px rgba(0,0,0,.12); }
+.fx-seg button[aria-pressed="true"] { background:#fff; color:#0f172a; font-weight:600; box-shadow:0 1px 2px rgba(0,0,0,.12); }
 .dark .fx-seg button[aria-pressed="true"] { background:#334155; color:#fff; }
 /* A sliding thumb (added by fxSegThumbs) moves between options instead of the highlight jumping. */
 .fx-seg { position:relative; }
@@ -255,8 +255,8 @@ html.dark .bdg-tip { background: #0f172a; border-color: rgb(51 65 85); }
 .plan-row { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr); }
 .plan-cell { display:flex; align-items:center; justify-content:center; text-align:center; padding:.7rem .75rem; min-width:0; }
 .plan-cell:first-child { justify-content:flex-start; text-align:left; }
-.plan-pro { background:rgba(16,185,129,.05); }
-.dark .plan-pro { background:rgba(16,185,129,.06); }
+.plan-pro { background:rgba(100,116,139,.07); }
+.dark .plan-pro { background:rgba(148,163,184,.08); }
 @media (min-width:640px) { .plan-cell { padding:.8rem 1.25rem; } }
 .fx-muted { color:#64748b; } .dark .fx-muted { color:#94a3b8; }
 /* Studio recent visitors: place | pages | time, stacked on phones */
