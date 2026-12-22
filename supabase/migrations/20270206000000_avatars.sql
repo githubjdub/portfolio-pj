@@ -55,7 +55,7 @@ alter table public.coin_ledger add constraint coin_ledger_kind_check
 
 -- BEGIN GENERATED ITEMS
 insert into public.avatar_seasons (id, name, starts, ends) values
-  ('winter', 'Winter', 1201, 115)
+  ('winter', 'Winter', 1201, 228)
 on conflict (id) do update set name = excluded.name, starts = excluded.starts, ends = excluded.ends;
 insert into public.avatar_items (slot, id, name, unlock, need, badge, season) values
   ('hat', 'beanie_ink', 'Ink beanie', 'free', 0, null, null),
@@ -352,6 +352,8 @@ insert into public.avatar_items (slot, id, name, unlock, need, badge, season) va
   ('hand', 'gingerbread', 'Gingerbread friend', 'season', 0, null, 'winter'),
   ('hand', 'candy_cane', 'Candy cane', 'season', 0, null, 'winter'),
   ('hand', 'present', 'Wrapped present', 'season', 0, null, 'winter'),
+  ('hand', 'kitten_cream', 'Sleepy kitten', 'cred', 25, null, null),
+  ('hand', 'kitten_grey', 'Sleepy gray kitten', 'coins', 150, null, null),
   ('hand', 'teddy', 'Teddy bear', 'cred', 10, null, null),
   ('hand', 'mug_line', 'Up and right mug', 'cred', 10, null, null),
   ('hand', 'phone', 'Phone', 'free', 0, null, null),
@@ -423,6 +425,8 @@ insert into public.avatar_items (slot, id, name, unlock, need, badge, season) va
   ('back', 'pack_sun', 'Sunny backpack', 'cred', 25, null, null),
   ('back', 'jetpack', 'Jetpack', 'pro', 0, null, null),
   ('back', 'jetpack_gold', 'Gold jetpack', 'coins', 1500, null, null),
+  ('back', 'blanket_oat', 'Cozy blanket', 'free', 0, null, null),
+  ('back', 'blanket_plaid', 'Plaid blanket', 'pro', 0, null, null),
   ('back', 'cape_red', 'Red cape', 'cred', 150, null, null),
   ('back', 'cape_emerald', 'Emerald cape', 'cred', 300, null, null),
   ('back', 'cape_royal', 'Royal cape', 'pro', 0, null, null),
@@ -503,6 +507,7 @@ insert into public.avatar_items (slot, id, name, unlock, need, badge, season) va
   ('scene', 'ring_gold', 'Gold ring', 'cred', 500, null, null),
   ('scene', 'bubbles', 'Bubbles', 'coins', 150, null, null),
   ('scene', 'first_snow', 'First snow', 'season', 0, null, 'winter'),
+  ('scene', 'rainy_window', 'Rainy window', 'cred', 10, null, null),
   ('scene', 'fireside', 'Fireside', 'cred', 50, null, null),
   ('scene', 'garden', 'Garden', 'cred', 50, null, null),
   ('scene', 'launch_pad', 'Launch pad', 'coins', 700, null, null)

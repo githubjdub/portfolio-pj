@@ -177,6 +177,7 @@ const RAW = {
     gingerbread: [['gingerbread', 'Gingerbread friend', 's:winter', { a: '#b9713a', b: '#fff7ec', c: '#c7383f' }]],
     candycane: [['candy_cane', 'Candy cane', 's:winter', { a: '#ffffff', b: '#d3273a' }]],
     present: [['present', 'Wrapped present', 's:winter', { a: '#f4efe6', b: '#c7383f' }]],
+    kitten: [['kitten_cream', 'Sleepy kitten', 'c25', { a: '#f3dfc3', b: '#fffaf2', c: '#d9b48a' }], ['kitten_grey', 'Sleepy gray kitten', '$150', { a: '#a3a9b5', b: '#ffffff', c: '#7b8290' }]],
     teddy: [['teddy', 'Teddy bear', 'c10', { a: '#b07a4a', b: '#ecd2ac', c: '#c7383f' }]],
     mug: [['mug_line', 'Up and right mug', 'c10', { a: '#ffffff', b: EM }]],
     phone: [['phone', 'Phone', 'f', { a: '#20242c' }]],
@@ -235,6 +236,7 @@ const RAW = {
   back: {
     backpack: [['pack_emerald', 'Emerald backpack', 'f', { a: EM, b: DEEP }], ['pack_ink', 'Ink backpack', 'f', { a: '#2b2f38', b: '#4b5563' }], ['pack_sun', 'Sunny backpack', 'c25', { a: '#ffcb2f', b: ORG }]],
     jetpack: [['jetpack', 'Jetpack', 'p', { a: '#dfe5ee', b: RED }], ['jetpack_gold', 'Gold jetpack', '$1500', { a: GOLD, f: 'gold', b: INK }]],
+    blanket: [['blanket_oat', 'Cozy blanket', 'f', { a: '#ecdcc4', b: '#d8bd97', front: true }], ['blanket_plaid', 'Plaid blanket', 'p', { a: '#b5333f', b: '#2f4a3f', c: '#f3e6cf', k: true, front: true }]],
     cape: [['cape_red', 'Red cape', 'c150', { a: '#c4243c', b: '#8f1a2d' }], ['cape_emerald', 'Emerald cape', 'c300', { a: DEEP, b: EM }], ['cape_royal', 'Royal cape', 'p', { a: '#3d2a7d', b: GOLD }]],
     wings: [['wings_white', 'Angel wings', 'c500', { a: '#ffffff', b: '#e8eef7', k: 1.45 }], ['wings_gold', 'Gold wings', '$2500', { a: GOLD, f: 'gold', k: 1.45 }], ['wings_ink', 'Raven wings', 'p', { a: '#20242c', b: '#343a46', k: 1.45 }]],
     candlewings: [['wings_candle', 'Candlestick wings', 'p', {}]],
@@ -301,6 +303,7 @@ const RAW = {
     halo: [['ring_emerald', 'Emerald ring', 'p', { a: '#0f3b30', b: '#071a16', c: '#34e0a1' }], ['ring_gold', 'Gold ring', 'c500', { a: '#fff6da', b: '#f3d48a', c: GOLD, f: 'gold' }]],
     bubbles: [['bubbles', 'Bubbles', '$150', {}]],
     firstsnow: [['first_snow', 'First snow', 's:winter', {}]],
+    rainywindow: [['rainy_window', 'Rainy window', 'c10', {}]],
     fireside: [['fireside', 'Fireside', 'c50', {}]],
     garden: [['garden', 'Garden', 'c50', {}]],
     rocketpad: [['launch_pad', 'Launch pad', '$700', {}]]
@@ -308,7 +311,7 @@ const RAW = {
 };
 export const BADGE_NAMES = { founding: 'Founding Member', skin: 'Skin in the Game', full_house: 'Full House', capitol: 'Capitol Watcher', whale: 'Whale Tracker', insider: 'Insider Sleuth', filing_nerd: 'Filing Nerd', diamond: 'Diamond Hands', diversifier: 'Diversifier', copycat: 'Mr Parrot', dividends: 'Dividend Collector', clean_books: 'Clean Books', trendsetter: 'Trendsetter', bug_hunter: 'Bug Hunter' };
 // Seasons repeat every year, in New York time. Both days are included; a season may run past New Year.
-export const SEASONS = { winter: { name: 'Winter', from: [12, 1], to: [1, 15] } };
+export const SEASONS = { winter: { name: 'Winter', from: [12, 1], to: [2, 28] } };
 export function seasonOpen(id, now = new Date()) {
   const [m, d] = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', month: 'numeric', day: 'numeric' }).format(now).split('/').map(Number);
   const { from, to } = SEASONS[id], t = m * 100 + d, a = from[0] * 100 + from[1], b = to[0] * 100 + to[1];
@@ -331,6 +334,8 @@ export const ITEMS = Object.fromEntries(Object.entries(RAW).map(([slot, shapes])
 
 export const DEFAULT_AVATAR = Object.freeze({ skin: 0, hairColor: 0, hair: 'none', eyes: 'classic', mouth: 'none', facial: 'none', extra: 'none', hat: null, eyewear: null, neck: null, top: 'blank_ink', bottom: 'pants_ink', shoes: 'sneaker_white', hand: null, back: null, pet: null, scene: 'plain_mist', grip: null });
 // Things that can be held in one hand or both, with the way each is held unless the member picks the other. Saved as `grip`.
+// Things worn on the back are shown from behind, unless they're meant to be seen from the front.
+export const seenFromBehind = (slot, id) => slot === 'back' && Boolean(id) && !ITEMS.back[id]?.p?.front;
 export const GRIPS = { coffee: 'one', mug: 'one', cocoa: 'one', boba: 'one', gingerbread: 'one', popcorn: 'both', bouquet: 'both', teddy: 'both' };
 export const gripOf = (a) => { const it = typeof a.hand === 'object' ? a.hand : ITEMS.hand[a.hand], usual = it && GRIPS[it.s]; return usual ? (a.grip === 'one' || a.grip === 'both' ? a.grip : usual) : null; };
 // Keeps only values this version knows; anything else falls back to the standard look.

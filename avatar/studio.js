@@ -1,6 +1,6 @@
 // The avatar page (#/avatar): Foo beside the wardrobe. Loaded by index.html the first time the page opens.
 // Foo is shown as a still picture first. The 3D engine is only fetched when something new has to be drawn or 3D is switched on.
-const { ITEMS, LIST, SLOTS, SKINS, HAIR_COLORS, FACE_OPTIONS, BADGE_NAMES, SEASONS, SHEET, DEFAULT_AVATAR, canWear, isReady, seasonOpen, seasonDay, gripOf, normalize, avatarKey, isStandard } = await import(`./src/catalog.js${new URL(import.meta.url).search}`);
+const { ITEMS, LIST, SLOTS, SKINS, HAIR_COLORS, FACE_OPTIONS, BADGE_NAMES, SEASONS, SHEET, DEFAULT_AVATAR, canWear, isReady, seasonOpen, seasonDay, gripOf, seenFromBehind, normalize, avatarKey, isStandard } = await import(`./src/catalog.js${new URL(import.meta.url).search}`);
 
 const DRAFT = 'folio_avatar_draft';
 const FACE_TITLES = { hair: 'Hair', eyes: 'Eyes', mouth: 'Mouth', facial: 'Facial hair', extra: 'Details' };
@@ -312,14 +312,14 @@ export function mountAvatarStudio(el, ctx) {
     if (S.status !== 'ready') { S.want = [slot, id]; return; }
     S.tab = slot; S.filter = 'all'; S.q = ''; $('av-q').value = '';
     if (!id || S.look[slot] === id) { S.picked = id ? [slot, id] : null; paint(); return; }
-    S.picked = [slot, id]; wear({ ...S.look, [slot]: id }, { grid: true, yaw: slot === 'back' ? 2.7 : FRONT });
+    S.picked = [slot, id]; wear({ ...S.look, [slot]: id }, { grid: true, yaw: seenFromBehind(slot, id) ? 2.7 : FRONT });
   }
 
   // ---- events ----------------------------------------------------------------------------------
   el.addEventListener('click', (ev) => {
     const b = ev.target.closest('button'); if (!b || !el.contains(b)) return; const d = b.dataset;
     if (d.grip) wear({ ...S.look, grip: d.grip }, { yaw: Math.cos(stage.facing()) < .3 ? FRONT : null });
-    else if (d.pick != null) { const [k, to] = d.pick.split(':'), slot = SLOTS.find(s => s.id === k), off = to && (S.look[k] || '') === to, id = off ? '' : to; if (off && to === usual(k)) return; if (slot) S.picked = id ? [k, id] : null; wear({ ...S.look, [k]: id || DEFAULT_AVATAR[k] }, { yaw: k === 'back' && id ? 2.7 : Math.cos(stage.facing()) < .3 ? FRONT : null }); }
+    else if (d.pick != null) { const [k, to] = d.pick.split(':'), slot = SLOTS.find(s => s.id === k), off = to && (S.look[k] || '') === to, id = off ? '' : to; if (off && to === usual(k)) return; if (slot) S.picked = id ? [k, id] : null; wear({ ...S.look, [k]: id || DEFAULT_AVATAR[k] }, { yaw: seenFromBehind(k, id) ? 2.7 : Math.cos(stage.facing()) < .3 ? FRONT : null }); }
     else if (d.set) { const [k, i] = d.set.split(':'); wear({ ...S.look, [k]: Number(i) }); }
     else if (d.tabId) { S.tab = d.tabId; S.ask = S.naming = null; S.q = ''; $('av-q').value = ''; paint(); }
     else if (d.filter) { S.filter = d.filter; paint(); }

@@ -759,7 +759,7 @@ test('Avatar catalogue, engine and database agree', async () => {
 test('Seasonal and collected items', async () => {
   const { LIST, SEASONS, GRIPS, ITEMS, DEFAULT_AVATAR, seasonOpen, canWear, isReady, gripOf, normalize } = await import('../avatar/src/catalog.js');
   const at = (d) => seasonOpen('winter', new Date(d));
-  assert.deepEqual(['2026-12-01T04:59:00Z', '2026-12-01T05:00:00Z', '2026-12-31T23:00:00Z', '2027-01-16T04:59:00Z', '2027-01-16T05:00:00Z', '2027-07-01T12:00:00Z'].map(at), [false, true, true, true, false, false], 'New York days, across New Year');
+  assert.deepEqual(['2026-12-01T04:59:00Z', '2026-12-01T05:00:00Z', '2026-12-31T23:00:00Z', '2027-03-01T04:59:00Z', '2027-03-01T05:00:00Z', '2027-07-01T12:00:00Z'].map(at), [false, true, true, true, false, false], 'New York days, across New Year');
   for (const i of LIST.filter(x => x.unlock.type === 'season')) assert.ok(SEASONS[i.unlock.season], i.id);
   const cocoa = ITEMS.hand.cocoa, teddy = ITEMS.hand.teddy, ufo = ITEMS.hat.ufo, me = { cred: 10, badges: {}, pro: false, owned: new Set(), ready: [{ slot: 'hand', id: 'teddy' }] };
   assert.ok(!canWear(teddy, me) && isReady(teddy, me), 'reached, not collected yet'); assert.ok(canWear(teddy, { ...me, owned: new Set(['hand:teddy']), cred: 0 }), 'collected stays');
