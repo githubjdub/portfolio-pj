@@ -74,7 +74,11 @@ export const withRight = (pose, right) => Object.assign(armPts(-1, pose).map(q =
 // Both hands around something at the chest. w = half the gap between the hands.
 export const hug = (w, y, z) => { const L = [[-.235, .92, .01], [-.4, .79, .1], [-.38, lerp(.71, y, .4), z * .62], [-w, y, z]]; return withRight(L, L.map(([x, ...r]) => [-x, ...r])); };
 // One hand around something at the chest, the other arm relaxed. The hand holds it from the outside, w from its middle.
-export const cup = (y, z) => [[-.235, .92, .01], [-.42, .79, .07], [-.46, lerp(.7, y, .45), z * .58], [-.345, y, z]];
+// `out` moves it away from the middle, to leave room for something in the other hand.
+export const cup = (y, z, out = 0) => [[-.235, .92, .01], [-.42 - out * .25, .79, .07], [-.46 - out * .7, lerp(.7, y, .45), z * .58], [-.345 - out, y, z]];
+// One arm under something that lies down: around its outside, with the hand in front, below its middle.
+export const cradle = (x, y, z) => [[-.235, .92, .01], [-.43 + (x + .3) * .3, .77, .06], [Math.min(-.5, x - .2), lerp(.66, y, .5), z * .5], [x, y, z]];
+export const mirror = (pts) => pts.map(([x, y, z]) => [-x, y, z]);
 // The free hand resting on something at this spot, such as a pet's head.
 export const restOn = (x, y, z) => [[.235, .92, .01], [.4, .85, .07], [x - .02, y + .1, z - .09], [x, y, z]];
 const armR = (t) => lerp(.092, .078, t);
