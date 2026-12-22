@@ -73,7 +73,7 @@ export function mat(color, finish = 'vinyl', extra = null) {
   if (sheenTint) m.sheenColor = new THREE.Color(color).lerp(new THREE.Color('#ffffff'), .35).multiplyScalar(sheenTint);
   if (bump) { m.bumpMap = bump[0](); m.bumpScale = bump[1]; }
   if (p.metalness === 1 && !bump) { m.emissive = new THREE.Color(color); m.emissiveIntensity = .36; }   // keeps flat metal faces from going muddy
-  if (glow) { m.emissive = new THREE.Color(color); m.emissiveIntensity = glow; }
+  if (glow) { m.emissive = new THREE.Color(color); m.emissiveIntensity = extra?.emissiveIntensity ?? glow; }
   if (key) { m.userData.shared = true; matCache.set(key, m); }
   return m;
 }

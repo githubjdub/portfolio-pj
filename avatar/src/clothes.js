@@ -1,6 +1,6 @@
 // Tops, bottoms, shoes, neckwear and things worn on the back.
 import { THREE, mat, mesh, group, at, ballGeo, squ, ball, disc, cone, lathe, rbox, torus, tube, taper, rope, extrude, starShape, heartShape, canvasTex, textTex, clamp, lerp, smooth, shade } from './core.js';
-import { TORSO, BODY_Y, torsoShell, torsoZ, torsoSpot, torsoPatch, torsoLine, torsoAt, sleeve, leg, armPts, both } from './body.js';
+import { TORSO, BODY_Y, torsoShell, torsoZ, torsoSpot, torsoPatch, torsoLine, torsoAt, sleeve, leg, armPts, armOf, both } from './body.js';
 import { rocketModel } from './hats.js';
 const V3 = THREE.Vector3;
 const onBody = (...k) => at(group(...k), [0, BODY_Y, 0]);
@@ -27,7 +27,7 @@ function cloth(key, base, draw) {
 }
 const mapped = (tex, finish = 'soft') => { const m = mat('#ffffff', finish).clone(); m.map = tex; m.sheen = .25; m.userData.shared = true; return m; };
 const torso = (material, T = .02, fn = null) => onBody(mesh(torsoShell(fn || (() => T), 96, 72), material));
-const arms = (pose, to, thick, m, cuff) => both(s => sleeve(s, s < 0 ? pose : 'rest', to, thick, m, cuff));
+const arms = (pose, to, thick, m, cuff) => both(s => sleeve(s, armOf(s, pose), to, thick, m, cuff));
 const tails = (color, fin, len = .2, flare = .06, open = .12) => { // the lower part of a long coat
   const g = new THREE.CylinderGeometry(1, 1, 1, 72, 10, true, open, Math.PI * 2 - open * 2), P = g.attributes.position;
   for (let i = 0; i < P.count; i++) { const t = .5 - P.getY(i), a = Math.atan2(P.getX(i), P.getZ(i)); P.setXYZ(i, Math.sin(a) * (.325 + flare * t), .56 - len * 1.35 * t, Math.cos(a) * (.255 + flare * t)); }
@@ -59,7 +59,7 @@ const suit = (p, pose, { shirt = '#ffffff', tie = p.b, bow = false, lapel = shad
   return group(torso(p.f ? mat(p.a, p.f) : mapped(t, fin), .026), p.f && onBody(...[[[-.13, .3], [0, -.1]], [[.13, .3], [0, -.1]]].map(l => torsoLine(l, .016, mat(shade(p.a, .8), p.f), .03))), extra, arms(pose, .93, .026, mat(p.a, fin), mat(shirt, 'soft')));
 };
 const rows = (n, amp, base) => (d, f) => base + amp * Math.sqrt(Math.abs(Math.sin((Math.acos(clamp(d.y, -1, 1)) / Math.PI) * n * Math.PI)));
-const puffArm = (pose, color, fin, cuff) => both(s => { const po = s < 0 ? pose : 'rest', c = new THREE.CatmullRomCurve3(armPts(s, po).map(q => new V3(...q))); const pts = Array.from({ length: 12 }, (_, i) => c.getPointAt(.92 * i / 11).toArray()); return group(mesh(taper(pts, t => lerp(.108, .092, t) + .03 * Math.sqrt(Math.abs(Math.sin(t * Math.PI * 4))), 64, 22), mat(color, fin)), mesh(ball(.115), mat(color, fin), pts[0]), mesh(ball(.082), mat(cuff || color, 'soft'), pts[11])); });
+const puffArm = (pose, color, fin, cuff) => both(s => { const po = armOf(s, pose), c = new THREE.CatmullRomCurve3(armPts(s, po).map(q => new V3(...q))); const pts = Array.from({ length: 12 }, (_, i) => c.getPointAt(.92 * i / 11).toArray()); return group(mesh(taper(pts, t => lerp(.108, .092, t) + .03 * Math.sqrt(Math.abs(Math.sin(t * Math.PI * 4))), 64, 22), mat(color, fin)), mesh(ball(.115), mat(color, fin), pts[0]), mesh(ball(.082), mat(cuff || color, 'soft'), pts[11])); });
 const zip = (color = '#d6dbe2') => onBody(torsoLine([[0, .28], [0, .05], [0, -.3]], .009, mat(color, 'steel'), .042));
 const hood = (m) => at(mesh(ballGeo((d, q) => q.set(d.x * .34, d.y * .17 - .05 * d.z, d.z * .17), 40, 24), m), [0, .98, -.24]);
 const collarFlaps = (m, y = .245) => onBody(both(s => at(mesh(extrude([[0, 0], [s * .15, .03], [s * .13, -.065], [s * .035, -.085]], .016, .008), m), [s * .012, y, torsoZ(.06, y) + .03], [-.5, s * .3, 0])));
@@ -89,7 +89,7 @@ export const TOPS = {
   hawaii: (p, pose) => group(torso(mapped(cloth(`hw${p.a}`, p.a, (k) => { let s = 11; const r = () => (s = (s * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 64; i++) { const x = (i % 16) * 96 + 40 * (Math.floor(i / 16) % 2) + r() * 20, y = 190 + Math.floor(i / 16) * 110 + r() * 20; for (let j = 0; j < 5; j++) { const a = j / 5 * Math.PI * 2 + r(); k.g.fillStyle = [p.b, p.c, '#ffffff'][i % 3]; k.g.beginPath(); k.g.ellipse(x + Math.cos(a) * 17, y + Math.sin(a) * 17, 15, 11, a, 0, 7); k.g.fill(); } k.g.fillStyle = '#ffd84d'; k.g.beginPath(); k.g.arc(x, y, 8, 0, 7); k.g.fill(); } })), .028), arms(pose, .5, .034, mat(p.a, 'soft')), collarFlaps(mat(shade(p.a, 1.1), 'soft'))),
   trader: (p, pose) => group(torso(mapped(cloth(`tr${p.a}${p.b}`, p.a, (k) => { k.poly([[-.14, .34], [.14, .34], [.0, -.02]], '#ffffff'); k.rings([[-.12, -.17, p.b], [-.24, -.29, p.b]]); k.line([[0, -.02], [0, -.35]], shade(p.a, .6), 5); }), 'weave'), .03), arms(pose, .9, .032, mat(p.a, 'weave'), mat(p.b, 'weave')), onBody(at(mesh(rbox(.13, .085, .015, .008), mat('#ffffff', 'vinyl')), torsoSpot(.15, .07, .036).pos, [-.05, .35, 0]), at(Object.assign(mesh(new THREE.PlaneGeometry(.12, .07), new THREE.MeshBasicMaterial({ map: textTex(p.t || 'FOO', { size: 130, w: 384, h: 224, color: '#12161c' }), transparent: true })), { castShadow: false }), torsoSpot(.15, .07, .046).pos, [-.05, .35, 0]), mesh(taper([[0, .25, .25], [0, .1, .283], [0, -.06, .3]], q => .02 + .03 * q, 16, 12), mat('#1b2028', 'gloss')))),
   jersey: (p, pose) => group(torso(mapped(cloth(`jr${p.a}${p.b}`, p.a, (k) => k.rings([[-.23, -.27, p.b], [-.29, -.33, p.b]])), 'weave'), .026), arms(pose, .48, .028, mat(p.a, 'weave'), mat(p.b, 'weave')), print(textTex(p.t, { size: 270, w: 512, h: 384, color: p.b, font: '900' }), .36, .27, .02, .031)),
-  glowsuit: (p, pose) => group(torso(mat(p.a, 'matte'), .02), arms(pose, .94, .018, mat(p.a, 'matte')), onBody(...[-1, 1].map(s => torsoLine([[s * .05, .24], [s * .16, .1], [s * .12, -.1], [s * .2, -.28]], .009, mat(p.b, 'glow'), .022)), mesh(torus(.055, .01, undefined, 8, 30), mat(p.b, 'glow'), torsoSpot(0, .05, .026).pos)), both(s => { const c = new THREE.CatmullRomCurve3(armPts(s, s < 0 ? pose : 'rest').map(q => new V3(...q))); return group(...[.45, .75].map(t => { const r = mesh(torus(.098, .009, undefined, 8, 28), mat(p.b, 'glow')); r.position.copy(c.getPointAt(t)); r.quaternion.setFromUnitVectors(new V3(0, 0, 1), c.getTangentAt(t)); return r; })); }))
+  glowsuit: (p, pose) => group(torso(mat(p.a, 'matte'), .02), arms(pose, .94, .018, mat(p.a, 'matte')), onBody(...[-1, 1].map(s => torsoLine([[s * .05, .24], [s * .16, .1], [s * .12, -.1], [s * .2, -.28]], .009, mat(p.b, 'glow'), .022)), mesh(torus(.055, .01, undefined, 8, 30), mat(p.b, 'glow'), torsoSpot(0, .05, .026).pos)), both(s => { const c = new THREE.CatmullRomCurve3(armPts(s, armOf(s, pose)).map(q => new V3(...q))); return group(...[.45, .75].map(t => { const r = mesh(torus(.098, .009, undefined, 8, 28), mat(p.b, 'glow')); r.position.copy(c.getPointAt(t)); r.quaternion.setFromUnitVectors(new V3(0, 0, 1), c.getTangentAt(t)); return r; })); }))
 };
 // An open jacket over whatever is underneath: the front edge has real depth. gap(y) = half the opening at that height.
 const jacketGap = (y, wide = 0) => (y > -.02 ? lerp(.045, .15, smooth(-.02, .3, y)) : lerp(.045, .1, smooth(-.02, -.34, y))) + wide;
@@ -104,12 +104,28 @@ function jacket(p, pose, { inner, fin = 'weave', lapels = true, wide = 0, T = .0
   });
   const shellGeo = torsoShell((d) => { const q = torsoAt(d, new V3()), g = gap(q.y); const side = q.z > 0 ? 1 : 0, under = q.y < 0 ? smooth(-.2, -.08, q.z) : side; return lerp(T, Math.sqrt(smooth(g - .012, g + .012, Math.abs(q.x))) * (T + .03) - .03, under); }, 280, 110);
   const spots = p.d ? [[1, .0], [1, -.1], [-1, .0], [-1, -.1]].map(([s, y]) => [s * (gap(y) + .05), y]) : lapels ? [[gap(-.06) + .03, -.06], [gap(-.15) + .03, -.15]] : [.08, -.02, -.12, -.22].map(y => [gap(y) + .02, y]);
-  const patch = (s) => { const po = s < 0 ? pose : 'rest', c = new THREE.CatmullRomCurve3(armPts(s, po).map(q => new V3(...q))), at0 = c.getPointAt(.6), dir = c.getTangentAt(.6), way = new V3(s, 0, .55); const outw = way.clone().addScaledVector(dir, -way.dot(dir)).normalize(); const m = mesh(squ(.068, .1, .05, 2.2), mat(p.e, 'fuzzy')); m.position.copy(at0).addScaledVector(outw, lerp(.092, .078, .56) + thick - .036); m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new V3().crossVectors(dir, outw), dir, outw)); return m; };
+  const patch = (s) => { const po = armOf(s, pose), c = new THREE.CatmullRomCurve3(armPts(s, po).map(q => new V3(...q))), at0 = c.getPointAt(.6), dir = c.getTangentAt(.6), way = new V3(s, 0, .55); const outw = way.clone().addScaledVector(dir, -way.dot(dir)).normalize(); const m = mesh(squ(.068, .1, .05, 2.2), mat(p.e, 'fuzzy')); m.position.copy(at0).addScaledVector(outw, lerp(.092, .078, .56) + thick - .036); m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new V3().crossVectors(dir, outw), dir, outw)); return m; };
   return group(inner, onBody(mesh(shellGeo, mapped(t, fin)), ...spots.map(([x, y]) => mesh(squ(.017, .017, .01, 2.2, 16, 12), mat(p.g || dark, p.g ? 'gold' : 'gloss'), torsoSpot(x, y, T + .003).pos))), arms(pose, .92, thick, p.p ? mapped(canvasTex(`jka${p.a}${p.p}`, 32, 256, (g) => { g.fillStyle = p.a; g.fillRect(0, 0, 32, 256); g.fillStyle = p.p; for (let y = 8; y < 256; y += 32) g.fillRect(0, y, 32, 10); }), fin) : mat(p.a, fin), cuff || mat(p.a, fin)), p.e && both(patch));
 }
 const rollNeck = (color) => group(mesh(tube(loop(.925, .24, .235, 0), .062, 70, 16, true), mat(color, 'knit')), mesh(tube(loop(.875, .26, .25, 0), .05, 70, 16, true), mat(color, 'knit')));
 const underShirt = (a, b, p) => group(torso(b || p ? mapped(cloth(`us${a}${b || ''}${p || ''}`, a, (k) => { if (b) k.poly([[0, .36], [.3, .36], [.3, -.36], [0, -.36]], b); if (p) for (let y = 0; y < TH; y += 34) for (let x = (y / 34) % 2 * 17; x < TW; x += 34) { k.g.fillStyle = p; k.g.beginPath(); k.g.arc(x, y, 5, 0, 7); k.g.fill(); } })) : mat(a, 'weave'), .016), collarFlaps(mat(a, 'weave'), .25), onBody(...[.15, .06, -.03, -.12, -.21, -.29].map(y => mesh(ball(.0105, 10, 8), mat('#e8ebf0', 'gloss'), torsoSpot(0, y, .022).pos))));
+// Button-up pajamas: one print for the shirt, sleeves and trousers, with piping around the edges.
+const sleepPrint = (p) => (g, w, h) => {
+  g.fillStyle = p.a; g.fillRect(0, 0, w, h);
+  if (p.k) { const q = 64; g.globalAlpha = .55; g.fillStyle = p.b; for (let x = 0; x < w; x += q) g.fillRect(x, 0, 24, h); for (let y = 0; y < h; y += q) g.fillRect(0, y, w, 24); g.globalAlpha = .8; g.fillStyle = p.c; for (let x = 44; x < w; x += q) g.fillRect(x, 0, 4, h); for (let y = 44; y < h; y += q) g.fillRect(0, y, w, 4); g.globalAlpha = 1; return; }
+  for (let y = 0, j = 0; y < h; y += 64, j++) for (let x = 0, i = 0; x < w; x += 64, i++) {
+    const cx = x + (j % 2 ? 48 : 16), cy = y + 32; g.fillStyle = (i + j) % 3 ? p.b : p.c; g.beginPath();
+    if ((i + j) % 3) g.arc(cx, cy, 4.5, 0, 7); else for (let k = 0; k < 10; k++) { const r = k % 2 ? 6 : 14, a = k * Math.PI / 5 - Math.PI / 2; g.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); }
+    g.fill();
+  }
+};
+const sleepTex = (p, w, h) => canvasTex(`sleep${p.a}${p.b}${p.c}${p.k || ''}${w}x${h}`, w, h, sleepPrint(p));
 Object.assign(TOPS, {
+  pajama: (p, pose) => {
+    const t = cloth(`pj${p.a}${p.b}${p.c}${p.k || ''}`, p.a, (k) => sleepPrint(p)(k.g, TW, TH)), trim = mat(p.t, 'soft'), y0 = .02;
+    return group(torso(mapped(t, 'soft'), .03), arms(pose, .92, .03, mapped(sleepTex(p, 384, 384), 'soft'), trim), collarFlaps(mat(p.a, 'soft'), .25),
+      onBody(torsoLine([[.0, .24], [0, -.33]], .009, trim, .03), torsoLine([[-.2, y0], [-.09, y0]], .009, trim, .032), torsoLine([[-.2, y0], [-.195, y0 - .1], [-.095, y0 - .1], [-.09, y0]], .004, trim, .031), ...[.13, .02, -.09, -.2].map(y => mesh(squ(.019, .019, .01, 2.2, 16, 12), mat(p.t, 'gloss'), torsoSpot(.035, y, .034).pos))));
+  },
   blazer: (p, pose) => jacket(p, pose, { inner: p.r ? group(torso(mat(p.b, 'knit'), .018), rollNeck(p.b)) : p.s ? underShirt(p.b, p.c) : torso(mat(p.b, 'soft'), .018) }),
   shortcoat: (p, pose) => group(jacket(p, pose, { inner: underShirt(p.b, null, p.c), wide: .02, T: .052, thick: .042 }), tails(p.a, 'weave', .13, .085, .3), onBody(both(s => mesh(rbox(.1, .03, .012, .006), mat(shade(p.a, .84), 'weave'), torsoSpot(s * .19, .245, .058).pos, [-.5, s * .5, 0])))),
   cardigan: (p, pose) => jacket(p, pose, { inner: torso(mat(p.b, 'soft'), .018), fin: 'knit', lapels: false, wide: .012, T: .05, thick: .04, cuff: mat(shade(p.a, .84), 'knit') }),
@@ -118,6 +134,7 @@ Object.assign(TOPS, {
 const bow = (m) => group(both(s => mesh(ballGeo((d, q) => { const u = (d.x + 1) / 2; q.set(s * (.012 + u * .165), d.y * (.03 + .1 * smooth(0, .85, u)), d.z * (.03 + .022 * u)); }, 30, 20), m)), mesh(squ(.032, .036, .036, 2.4), m));
 
 export const BOTTOMS = {
+  pajama: (p) => both(s => group(leg(s, .034, mapped(sleepTex(p, 320, 512), 'soft'), .13), mesh(torus(.118, .016, undefined, 10, 32), mat(p.t, 'soft'), [s * .148, .15, 0], [Math.PI / 2, 0, 0]))),
   pants: (p) => both(s => leg(s, .016, p.p ? mapped(canvasTex(`pp${p.a}${p.p}`, 256, 64, (g) => { g.fillStyle = p.a; g.fillRect(0, 0, 256, 64); g.fillStyle = p.p; for (let y = 0; y < 64; y += 13) g.fillRect(0, y, 256, 2); }), 'weave') : mat(p.a, p.f || 'weave'), .13)),
   jeans: (p) => both(s => group(leg(s, .018, mat(p.a, 'weave'), .17), mesh(torus(.122, .02, undefined, 10, 32), mat(shade(p.a, 1.5), 'weave'), [s * .149, .165, 0], [Math.PI / 2, 0, 0]))),
   joggers: (p) => both(s => group(leg(s, .028, mat(p.a, 'soft'), .2), mesh(torus(.106, .024, undefined, 10, 32), mat(shade(p.a, .8), 'knit'), [s * .148, .185, 0], [Math.PI / 2, 0, 0]), p.b && rope([[s * .275, .46, .02], [s * .288, .33, .02], [s * .278, .21, .02]], .011, mat(p.b, 'soft'), 10))),

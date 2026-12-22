@@ -4,7 +4,7 @@ import * as B from './body.js';
 import { HATS, HAT_KEEPS_HAIR, HAT_HIDES_HAIR, WIDE } from './hats.js';
 import { EYEWEAR } from './eyewear.js';
 import { TOPS, BOTTOMS, SHOES, NECK, BACKS, BARE_LEGS } from './clothes.js';
-import { HANDS, HOLD, CRITTERS, SCENES } from './props.js';
+import { HANDS, HOLD, CRITTERS, CLOSE, SCENES } from './props.js';
 import { ITEMS, SKINS, HAIR_COLORS, DEFAULT_AVATAR, normalize } from './catalog.js';
 
 const MAKERS = { hat: HATS, eyewear: EYEWEAR, neck: NECK, top: TOPS, bottom: BOTTOMS, shoes: SHOES, hand: HANDS, back: BACKS, pet: CRITTERS, scene: SCENES };
@@ -19,8 +19,13 @@ export function build(cfg, { portrait = false } = {}) {
   const c = { skin: skin.c, hair, hairInk: shade(hair, .8), eye: '#3a7d5f', accent: '#10b981' };
   const sm = mat(skin.c, 'vinyl'), hat = pick('hat', cfg.hat), inHand = pick('hand', cfg.hand), grip = inHand && { pose: 'out', lean: 0, ...HOLD[inHand.s] };
   const hides = hat && HAT_HIDES_HAIR.has(hat.s), pressed = Boolean(hat && !HAT_KEEPS_HAIR.has(hat.s));
-  const room = grip && grip.pose !== 'carry' ? Math.max(hat && WIDE[hat.s] || 0, !hides && WIDE[cfg.hair] || 0) : 0;
-  const up = portrait && grip && grip.pose !== 'carry', pose = !grip ? 'rest' : up ? B.armPts(-1, grip.pose === 'near' ? 'near' : 'show').map(([x, y, z], i) => [x - (grip.pose === 'near' ? [0, .04, .12, .17][i] : 0), y + (grip.raise || 0) * [0, 0, .5, 1][i], z]) : grip.pose === 'near' ? B.reachFront(room) : room ? B.reachPast('out', room + (grip.wide || 0)) : grip.pose;
+  const hug = grip?.pose === 'hug', carried = grip?.pose === 'carry', up = portrait && grip && !carried;
+  const hairRoom = !hides && WIDE[cfg.hair] || 0, room = grip && !carried ? Math.max(hat && WIDE[hat.s] || 0, hairRoom) : 0;
+  const petItem = pick('pet', cfg.pet), close = petItem && !portrait && !(hug && CLOSE[petItem.s]?.perch) ? CLOSE[petItem.s] : null, petX = close ? close.x + (close.up ? hairRoom * .7 : 0) : 0;
+  let pose = !grip ? 'rest' : hug ? (portrait ? B.hug(grip.w, .84, .62) : B.hug(grip.w, .64, .43 + (grip.front || 0) * .3)) : grip.over ? B.reachFront(room + .2)
+    : up ? B.armPts(-1, grip.pose === 'near' ? 'near' : 'show').map(([x, y, z], i) => [x - (grip.pose === 'near' ? [0, .04, .12, .17][i] : 0), y + (grip.raise || 0) * [0, 0, .5, 1][i], z])
+    : grip.pose === 'near' ? B.reachFront(room) : room ? B.reachPast(grip.pose === 'lamp' ? 'lamp' : 'out', room + (grip.wide || 0)) : grip.pose;
+  if (close && !hug && (close.pat || close.perch)) pose = B.withRight(pose, close.pat ? B.restOn(petX, close.pat, close.z + close.reach) : [[.235, .92, .01], [.42, .8, .06], [petX - .12, .72, .16], [petX, .8, .25]]);
 
   const eyes = (B.EYES[cfg.eyes] || B.EYES.classic), eyeG = group(eyes.make(c));
   const head = group(
@@ -33,14 +38,16 @@ export function build(cfg, { portrait = false } = {}) {
   let top = pick('top', cfg.top) || pick('top', DEFAULT_AVATAR.top);
   if (top.s === 'blank' && cfg.neck) top = { ...top, p: { ...top.p, b: top.p.a } };   // no logo poking out from behind a necklace
   const torso = group(make('top', top, pose), make('neck', cfg.neck), make('back', cfg.back),
-    B.both(s => { const po = s < 0 ? pose : 'rest'; return group(B.sleeve(s, po, 1, 0, sm), mesh(ball(.093), sm, B.armPts(s, po)[3])); }));
+    B.both(s => { const po = B.armOf(s, pose); return group(B.sleeve(s, po, 1, 0, sm), mesh(ball(.093), sm, B.armPts(s, po)[3])); }));
   const legs = group(make('bottom', bottom), BARE_LEGS.has(bottom.s) && B.both(s => B.leg(s, 0, sm, .1)), make('shoes', cfg.shoes) || make('shoes', DEFAULT_AVATAR.shoes));
-  const held = make('hand', cfg.hand);
-  if (held) { const h = B.armPts(-1, pose)[3]; torso.add(at(group(held), [h[0], h[1] + .015, h[2] + (up ? .075 : .035)], [0, 0, grip.lean], up ? grip.small || .8 : 1)); }
+  const held = make('hand', cfg.hand, grip?.over ? Math.min(new THREE.Box3().setFromObject(head).max.y, 2.85) - B.armPts(-1, pose)[3][1] : undefined);
+  if (held) { const h = B.armPts(-1, pose)[3]; torso.add(hug ? at(group(held), [0, h[1] + (grip.y || 0) + .03, h[2] + .02], [0, 0, 0], portrait ? .9 : 1) : at(group(held), [h[0], h[1] + .015, h[2] + (up && !grip.over ? .075 : .035)], [0, 0, grip.lean], up && !grip.over ? grip.small || .8 : 1)); }
   const pet = make('pet', cfg.pet), lift = pick('shoes', cfg.shoes)?.s === 'skate' ? .05 : 0;
   root.add(head, torso, legs); root.position.y = lift;
-  if (pet) { const pg = group(pet); pg.scale.setScalar(.95); root.add(pg); root.userData.pet = pg; pg.position.set(.92, 0, .18); pg.rotation.y = -.3; }
-  Object.assign(root.userData, { head, torso, legs, eyes: eyes.still ? null : eyeG, held: Boolean(held) });
+  if (pet) { const pg = group(pet); pg.scale.setScalar(.95); root.add(pg); root.userData.pet = pg; pg.position.set(.92, 0, .18); pg.rotation.y = -.3;
+    if (close) { pg.position.set(petX, close.y || 0, close.z); pg.rotation.set(0, close.turn, close.tilt); if (close.size) pg.scale.setScalar(close.size); }
+    pg.userData = { y: pg.position.y, turn: pg.rotation.y, hop: !close ? .035 : close.up && !close.perch ? .05 : 0, sway: !close ? .14 : .05 }; }
+  Object.assign(root.userData, { head, torso, legs, eyes: eyes.still ? null : eyeG, held: Boolean(held), freeSide: hug || carried, over: grip?.over ? held : null });
   const spin = []; root.traverse(o => { if (o.userData.spin || o.userData.spinZ) spin.push(o); }); root.userData.spinners = spin;
   return root;
 }
@@ -100,7 +107,7 @@ function aim(cam, yaw, pitch, y, cx, cy, half) {   // look at height y, then sli
 }
 // Head and shoulders. Tall hats and wings zoom it out a little; the shoulders always stay at the bottom edge.
 function frameBust(fig, cam, yaw) {
-  aim(cam, yaw, .02, B.HEAD_Y, 0, 0, 1); const b = viewBox([fig.userData.head], cam);
+  aim(cam, yaw, .02, B.HEAD_Y, 0, 0, 1); const b = viewBox([fig.userData.head, fig.userData.over].filter(Boolean), cam);
   const top = clamp(b.max.y, .56, 1.4), low = -.8, half = (top - low) / 2 + .1; aim(cam, yaw, .02, B.HEAD_Y, clamp((b.min.x + b.max.x) / 2, -.1, .1), (top + low) / 2 + .02, half);
 }
 // Frames exactly these parts, with a margin.
@@ -121,7 +128,7 @@ const reach = (fig) => {
     if (!m.isMesh || m.userData.noframe) return; const P = m.geometry.attributes.position, step = Math.max(1, Math.floor(P.count / 300));
     for (let i = 0; i < P.count; i += step) { v.fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld); top = Math.max(top, v.y); side = Math.max(side, Math.hypot(v.x, v.z)); }
   });
-  return { top: Math.min(top + .01, 3), side: Math.min(side, 1.6) };
+  return { top: Math.min(top + .01, 3.4), side: Math.min(side, 1.6) };
 };
 function podium(info) {
   const g = group(mesh(disc(1.18, .1, .03, 96), mat(info.floor, 'vinyl'), [0, -.055, 0]));
@@ -146,7 +153,7 @@ export function drawStill(cfg, { size = 192, width = size, view = 'bust', yaw = 
   still.setScene(a.scene);
   if (clear) { scene.background = null; if (still.props) still.props.visible = false; }
   let floor = null;
-  if (view === 'bust') { if (fig.userData.pet) { fig.userData.pet.position.set(.62, .84, .5); fig.userData.pet.scale.setScalar(.68); } scene.add(fig); frameBust(fig, cam, yaw); }
+  if (view === 'bust') { if (fig.userData.pet) { const u = fig.userData, left = !u.held || u.freeSide; u.pet.position.set(left ? -.74 : .44, .8, .5); u.pet.rotation.y = left ? .35 : -.3; u.pet.scale.setScalar(.68); } scene.add(fig); frameBust(fig, cam, yaw); }
   else { scene.add(fig); if (!clear) { floor = podium(still.sceneInfo); scene.add(floor); } frameFull(cam, { yaw, ...reach(fig), aspect: cam.aspect, zoom }); }
   r.toneMappingExposure = 1; r.render(scene, cam);
   scene.remove(fig); dispose(fig); if (floor) { scene.remove(floor); dispose(floor); }
@@ -236,7 +243,7 @@ export class Viewer {
     u.head.rotation.set(this.look[1] * .16 + b * .008, this.look[0] * .32, this.calm ? 0 : Math.sin(t * 1.05) * .014); u.head.position.y = B.HEAD_Y + b * .007;
     u.torso.scale.set(1 + b * .004, 1 + b * .006, 1 + b * .008);
     if (u.eyes) { const bl = t % 4.2; u.eyes.scale.y = !this.calm && bl < .15 ? Math.max(.08, Math.abs(bl - .075) / .075) : 1; u.eyes.position.y = -.055 * (1 - u.eyes.scale.y); }
-    if (u.pet && !this.calm) { u.pet.position.y = Math.abs(Math.sin(t * 2.4)) * .035; u.pet.rotation.y = -.3 + Math.sin(t * .9) * .14; }
+    if (u.pet && !this.calm) { const q = u.pet.userData; u.pet.position.y = q.y + Math.abs(Math.sin(t * 2.4)) * q.hop; u.pet.rotation.y = q.turn + Math.sin(t * .9) * q.sway; }
     if (!this.calm) for (const o of u.spinners) { if (o.userData.spin) o.rotation.y += o.userData.spin * dt; else o.rotation.z += o.userData.spinZ * dt; }
     if (this.pop > 0 && !this.calm) { this.pop = Math.max(0, this.pop - dt * 2.4); const q = this.pop, w = Math.sin((1 - q) * Math.PI * 2.5) * q * .09; this.turn.scale.set(1 - w, 1 + w, 1 - w); } else this.turn.scale.setScalar(1);
     const ease = 1 - Math.exp(-dt * 6); this.top = lerp(this.top ?? this.to.top, this.to.top, ease); this.side = lerp(this.side ?? this.to.side, this.to.side, ease);

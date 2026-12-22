@@ -61,13 +61,20 @@ export function armPts(side, pose) {
   if (pose === 'show') return [[side * .235, .92, .01], [side * .43, .8, .2], [side * .56, .74, .46], [side * .58, .8, .66]];     // held up in front, for head-and-shoulders pictures
   if (pose === 'carry') return [[side * .235, .92, 0], [side * .39, .8, .01], [side * .53, .67, .03], [side * .59, .54, .06]];       // hanging at the side
   if (pose === 'wave') return [[side * .235, .92, .01], [side * .4, .86, .04], [side * .54, .92, .1], [side * .64, 1.06, .14]];
-  if (pose === 'hug') return [[side * .235, .92, .01], [side * .4, .78, .08], [side * .38, .68, .26], [side * .2, .67, .36]];
+  if (pose === 'lamp') return [[side * .235, .92, .01], [side * .4, .81, .08], [side * .56, .85, .2], [side * .64, 1.0, .32]];       // raised beside the cheek, for something that hangs and glows
   return [[side * .235, .92, .0], [side * .355, .8, .015], [side * .42, .67, .05], [side * .435, .545, .1]];
 }
 // The same pose with the hand moved out past wide hair, a helmet or a hood.
 export const reachPast = (pose, by) => armPts(-1, pose).map(([x, y, z], i) => { const k = [0, .3, .7, 1][i] * by; return [x - k, y, z + k * .12]; });
 // Close in front, moved forward just enough to clear big hair or a hood.
 export const reachFront = (by) => armPts(-1, 'near').map(([x, y, z], i) => { const k = [0, .3, .7, 1][i] * by; return [x - k * .35, y, z + k]; });
+// Poses that use both arms carry the other arm along as `right`; every other pose leaves it resting.
+export const armOf = (s, pose) => (s < 0 ? pose : pose?.right || 'rest');
+export const withRight = (pose, right) => Object.assign(armPts(-1, pose).map(q => q), { right });
+// Both hands around something at the chest. w = half the gap between the hands.
+export const hug = (w, y, z) => { const L = [[-.235, .92, .01], [-.4, .79, .1], [-.38, lerp(.71, y, .4), z * .62], [-w, y, z]]; return withRight(L, L.map(([x, ...r]) => [-x, ...r])); };
+// The free hand resting on something at this spot, such as a pet's head.
+export const restOn = (x, y, z) => [[.235, .92, .01], [.4, .85, .07], [x - .02, y + .1, z - .09], [x, y, z]];
 const armR = (t) => lerp(.092, .078, t);
 // Part of an arm, slightly thicker: a sleeve. to = how far down the arm it reaches (0..1)
 export function sleeve(side, pose, to, thick, material, cuff = null) {

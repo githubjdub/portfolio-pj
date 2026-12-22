@@ -435,5 +435,12 @@ export const STORIES = {
   bag_ruby: 'A little red bag on a gold chain.',
   typing_bubble: 'Three dots. They’re still typing.',
   sign_caution: 'A caution sign for risky trades and risky texts.',
-  love_notes: 'Messages going back and forth, with hearts in between.'
+  love_notes: 'Messages going back and forth, with hearts in between.',
+  pj_stars: 'Soft blue pajamas with little stars. No meetings today.',
+  pj_plaid: 'Red plaid with cream piping. Best worn until noon.',
+  pjs_stars: 'The other half of a very good night’s sleep.',
+  pjs_plaid: 'Warm red plaid, made for long weekends at home.',
+  cocoa: 'A big red mug of cocoa with too many marshmallows.',
+  teddy: 'A well-loved teddy bear. He held through every downturn.',
+  fireside: 'A crackling fire, a warm lamp and snow outside the window.'
 };
