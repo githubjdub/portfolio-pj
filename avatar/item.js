@@ -1,6 +1,6 @@
 // One wardrobe item on its own page (#/item/<part>/<id>): what it is, your Foo wearing it, and what it takes to get it.
 const q = new URL(import.meta.url).search;
-const [{ ITEMS, LIST, SLOTS, BADGE_NAMES, SEASONS, SHEET, DEFAULT_AVATAR, canWear, isReady, seasonOpen, seasonDay, normalize }, { STORIES }, { createStage, celebrate, FRONT }] = await Promise.all([import(`./src/catalog.js${q}`), import(`./src/stories.js${q}`), import(`./studio.js${q}`)]);
+const [{ ITEMS, LIST, SLOTS, BADGE_NAMES, SEASONS, SHEET, DEFAULT_AVATAR, canWear, isReady, seasonOpen, seasonDay, seenFromBehind, normalize }, { STORIES }, { createStage, celebrate, FRONT }] = await Promise.all([import(`./src/catalog.js${q}`), import(`./src/stories.js${q}`), import(`./studio.js${q}`)]);
 
 const n = (x) => Number(x).toLocaleString('en-US');
 const PRIMARY = 'px-4 py-2 rounded-lg font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900 disabled:opacity-50';
@@ -62,7 +62,7 @@ export function mountItemPage(el, ctx) {
     el.querySelector('[data-how]').innerHTML = howHtml(i); el.querySelector('[data-actions]').innerHTML = actionsHtml(i);
     el.querySelector('[data-state]').textContent = worn(i) ? 'You’re wearing it' : S.got ? 'It’s yours!' : has(i) ? 'Yours' : ready(i) && !open(i) ? 'Unlocked. Go ahead, get it.' : open(i) && i.unlock.type !== 'free' ? 'Unlocked' : ''; el.querySelector('[data-more]').innerHTML = related(i).map(card).join('');
   }
-  const dress = () => { const i = S.item; stage.set(normalize({ ...normalize(S.me?.look), [i.slot]: i.id }), { yaw: i.slot === 'back' ? 2.7 : FRONT }); };
+  const dress = () => { const i = S.item; stage.set(normalize({ ...normalize(S.me?.look), [i.slot]: i.id }), { yaw: seenFromBehind(i.slot, i.id) ? 2.7 : FRONT }); };
   function build(i) {
     stage?.destroy();
     el.innerHTML = `<nav class="text-xs fx-muted" aria-label="You are here"><a href="#/avatar" class="hover:text-slate-900 dark:hover:text-white">Wardrobe</a><span aria-hidden="true" class="mx-1.5">/</span><button type="button" data-act="part" class="hover:text-slate-900 dark:hover:text-white">${e(slotName(i.slot))}</button></nav>

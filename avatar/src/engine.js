@@ -37,7 +37,7 @@ export function build(cfg, { portrait = false } = {}) {
   const bottom = pick('bottom', cfg.bottom) || pick('bottom', DEFAULT_AVATAR.bottom);
   let top = pick('top', cfg.top) || pick('top', DEFAULT_AVATAR.top);
   if (top.s === 'blank' && cfg.neck) top = { ...top, p: { ...top.p, b: top.p.a } };   // no logo poking out from behind a necklace
-  const torso = group(make('top', top, pose), make('neck', cfg.neck), make('back', cfg.back),
+  const torso = group(make('top', top, pose), make('neck', cfg.neck), make('back', cfg.back, pose),
     B.both(s => { const po = B.armOf(s, pose); return group(B.sleeve(s, po, 1, 0, sm), mesh(ball(.093), sm, B.armPts(s, po)[3])); }));
   const legs = group(make('bottom', bottom), BARE_LEGS.has(bottom.s) && B.both(s => B.leg(s, 0, sm, .1)), make('shoes', cfg.shoes) || make('shoes', DEFAULT_AVATAR.shoes));
   const held = make('hand', cfg.hand, grip?.over ? Math.min(new THREE.Box3().setFromObject(head).max.y, 2.85) - B.armPts(-1, pose)[3][1] : undefined);
@@ -171,7 +171,7 @@ export function itemPicture(slot, id, size) {
   else if (slot === 'hat') { u.torso.visible = u.legs.visible = false; frameParts([u.head], cam, -.42, .06, 1.1); }
   else if (slot === 'eyewear') { u.torso.visible = u.legs.visible = false; frameParts([u.head], cam, -.3, .02, 1.05); }
   else if (slot === 'scene') { floor = podium(still.sceneInfo); scene.add(floor); frameFull(cam, { yaw: .34 }); }
-  else if (slot === 'back') { frameParts([u.torso, u.head], cam, 2.62, .1, 1.1); }
+  else if (slot === 'back') { const front = ITEMS.back[id]?.p?.front; if (front) u.head.visible = false; frameParts(front ? [u.torso] : [u.torso, u.head], cam, front ? -.32 : 2.62, .1, 1.1); }
   else { u.head.visible = false; if (slot === 'top' || slot === 'neck') u.legs.visible = false; else u.torso.visible = false; frameParts([slot === 'top' || slot === 'neck' ? u.torso : u.legs], cam, slot === 'shoes' ? -.6 : -.32, slot === 'shoes' ? .3 : .08, 1.06); }
   r.toneMappingExposure = 1; r.render(scene, cam); const out = shrink(r.domElement, size);
   scene.remove(fig); dispose(fig); if (floor) { scene.remove(floor); dispose(floor); }
