@@ -1,5 +1,5 @@
 // ---- Studio: admin log (every admin's actions; read through the admin edge function) ----
-const AUDIT_LABELS = { view_account: 'Viewed account', edit_portfolio: 'Edited portfolio', set_plan: 'Changed plan', grant_promo: 'Gave free Pro', create_promo_code: 'Created promo code', set_username: 'Changed username', moderate_profile: 'Moderated profile', delete_user: 'Deleted account', export_subscribers: 'Downloaded subscribers', send_newsletter: 'Sent newsletter' };
+const AUDIT_LABELS = { view_account: 'Viewed account', edit_portfolio: 'Edited portfolio', set_plan: 'Changed plan', grant_promo: 'Gave free Pro', create_promo_code: 'Created promo code', set_username: 'Changed username', moderate_profile: 'Moderated profile', remove_comment: 'Removed comment', delete_user: 'Deleted account', export_subscribers: 'Downloaded subscribers', send_newsletter: 'Sent newsletter' };
 const planName = (plan, interval) => plan === 'pro' ? `Pro${interval === 'year' ? ' yearly' : interval === 'month' ? ' monthly' : ''}` : 'Free';
 function auditDetail(e) {
   const d = e.detail || {};
@@ -8,6 +8,7 @@ function auditDetail(e) {
   if (e.action === 'grant_promo' && d.until) parts.push(`until ${fmtShortDate(d.until)}`);
   if (e.action === 'create_promo_code' && d.code) parts.push(`${d.code} · ${d.days} days`);
   if (e.action === 'moderate_profile') parts.push([...(d.cleared || []).map(f => f === 'bio' ? 'removed bio' : 'removed display name'), d.made_private ? 'made private' : ''].filter(Boolean).join(', '));
+  if (e.action === 'remove_comment' && d.text) parts.push(`“${d.text}”`);
   if (e.action === 'set_username') parts.push(`${d.from ? `@${d.from}` : 'none'} → @${d.to}`);
   if (e.action === 'edit_portfolio' && d.trades_after != null) parts.push(`${fmtCount(d.trades_before)} → ${fmtCount(d.trades_after)} trades`);
   if (e.action === 'delete_user' && d.subscription_canceled) parts.push('subscription canceled');

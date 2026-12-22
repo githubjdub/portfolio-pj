@@ -511,7 +511,7 @@ window.cloudSync = (() => {
   return { pull, saveNow, flush, edited, queue, removed, setUser, beforeSignOut, afterSignOut, planChanged, render, optionNote, limits, heldSecurities };
 })();
 
-window.markPortfolioUnsaved = function markPortfolioUnsaved() { window.cloudSync.edited(); };
+window.markPortfolioUnsaved = function markPortfolioUnsaved() { window.cloudSync.edited(); window.folioShowcase?.edited(); };
 
 function bindAuthEvents() {
   window.cloudSync.render();

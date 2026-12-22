@@ -21,6 +21,7 @@ function paintCoinAwards(root = document) {
     if (v && v.coins === undefined) { b.classList.add('hidden'); return; } // Coins migration not run yet
     const own = accountPlan.username && b.dataset.u === accountPlan.username;
     const coins = Number(v?.coins) || 0;
+    if (own && !coins && b.dataset.t.startsWith('c:')) { b.classList.add('hidden'); return; } // nothing to show on your own comment
     b.querySelector('[data-coin-n]').textContent = coins ? fmtCount(coins) : 'Award';
     b.classList.toggle('font-mono', coins > 0);
     b.style.color = coins ? COIN_COLOR : '';

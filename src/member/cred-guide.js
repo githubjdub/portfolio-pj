@@ -2,7 +2,7 @@
 // signed-in member's own month with next steps. Keep the rules here in step with 20270214000000_follow_names_monthly_cred.sql.
 const CRED_DEFAULT_TIERS = [{ tier: 'contributor', min: 10, top: null }, { tier: 'trusted', min: 40, top: null }, { tier: 'top_voice', min: 100, top: null }];
 const CRED_GUIDE_EARN = [
-  ['upvote', '+1', 'Each upvote on your posts and reports', 'From members with a username, an account at least a week old and one trade or more.'],
+  ['upvote', '+1', 'Each upvote on your posts, reports and comments', 'From members with a username, an account at least a week old and one trade or more.'],
   ['follower', '+2', 'Each new follower', 'Real follows only: the automatic follow a new member makes at sign-up doesn’t count.'],
   ['welcome', '+10', 'Finishing your profile', 'Once, when you have a username, a bio and a public profile.'],
   ['monthly_report', '+10', 'Each monthly report', 'Switch on monthly reports in Profile and your holdings at each month end are filed for you when you open Folio. Public three weeks later. Counts if filed within 45 days.'],
@@ -40,7 +40,7 @@ function renderCredGuide() {
     const steps = [
       [got('welcome'), 'Finish your profile', '+10 once: a username, a short bio and a public profile, so members can find, follow and upvote you.', 'profile'],
       [(Number(by.monthly_report?.month) || 0) > 0 || Boolean(monthly.data?.enabled), 'Switch on monthly reports', '+10 every month, filed for you. It’s in Profile, under Sharing.', 'sharing'],
-      [(Number(by.upvote?.month) || 0) > 0, 'Post something worth upvoting', 'Trades and notes in the Feed collect upvotes (+1 each).', 'feed'],
+      [(Number(by.upvote?.month) || 0) > 0, 'Post something worth upvoting', 'Your trades, monthly reports and comments all collect upvotes (+1 each).', 'feed'],
       [got('broker'), 'Link a brokerage', '+25 once, and it can earn you the verified mark. Part of Pro.', 'sharing'],
       [(Number(by.edit?.month) || 0) === 0, 'Keep your books clean', '+10 for each month with no edits to past trades. Edits after the 7-day grace period also cost 5 each.', '']
     ];
@@ -98,7 +98,7 @@ function renderCredGuide() {
       <div class="fx-card p-5">${h2('Fair play', 'Limits that stop anyone from farming Cred.')}
         <ul class="mt-2 space-y-2 list-disc pl-4 text-slate-700 dark:text-slate-200">
           <li>Upvotes only count from members with a username, an account at least a week old and at least one trade.</li>
-          <li>One upvote per post or report, and you can’t upvote your own.</li>
+          <li>One upvote per post, report or comment, and you can’t upvote your own.</li>
           <li>One member can give you at most <strong>10 Cred a month</strong>, so a friend can’t carry you.</li>
           <li>Upvotes add at most <strong>100 Cred a day</strong>, and each member can cast at most 200 upvotes a day.</li>
           <li>Cred can’t be bought, sold, transferred or cashed out. Coin awards don’t add Cred.</li>

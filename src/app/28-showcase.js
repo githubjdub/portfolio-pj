@@ -303,6 +303,28 @@ async function maybeDefaultShowcase() {
   return true;
 }
 
+// While price history loads, or one account of several is open, returns can't be worked out. A new trade shouldn't wait for
+// that: send today's holdings and trades with the returns already on the profile. Live profiles only, since a delayed
+// one shows returns from another day. Null when the trades haven't changed.
+const PERF_KEYS = ['total', 'bench', 'traits', 'radar', 'returns', 'series'];
+const tradeKeys = (snap) => (snap?.trades || []).map(t => t.k).sort().join();
+function showcaseTradesOnly(r, set) {
+  if (set.delay !== 0 || !set.activity) return null;
+  const snap = buildShowcase({ ...set, perf: false });
+  if (tradeKeys(snap) === tradeKeys(r.snapshot)) return null;
+  PERF_KEYS.forEach(k => { if (r.snapshot?.[k] !== undefined) snap[k] = r.snapshot[k]; });
+  return snap;
+}
+// After publishing: if that made a post, say so and refresh the pages that show it.
+async function notePosted(before) {
+  const { data } = await supabaseClient.rpc('member_activity', { name: accountPlan.username, lim: 1 }).then(r => r, () => ({}));
+  const p = data?.posts?.[0];
+  if (!p || new Date(p.created_at).getTime() < before) return postsChanged();
+  const items = (p.items || []).filter(i => i.k === 'buy' || i.k === 'sell'), one = items[0];
+  if (items.length && accountPlan.isPublic) window.showToast(`Posted to your profile: ${items.length === 1 ? `${itemSold(one) ? 'sold' : 'bought'} ${one.t}` : `${items.length} trades`}.`, 'success', postState.missing ? undefined : { label: 'See it', run: () => window.openPost(p.id) });
+  postsChanged();
+}
+
 // Keeps the published snapshot current while the owner has that portfolio open.
 async function maybePublishShowcase() {
   if (await maybeDefaultShowcase().catch(() => false)) return;
@@ -310,21 +332,29 @@ async function maybePublishShowcase() {
   if (!r?.enabled || showcase.sending || !accountPlan.user || showcase.uid !== accountPlan.user.id) return;
   if (r.show_performance) await needPage('arena'); // it works out the portfolio traits in the snapshot
   if (showcase.sending || showcase.row !== r) return;
-  if ((r.snapshot?.pid && r.snapshot.pid !== state.activePortfolioId) || state.accountView !== 'all' || window.isExamplePortfolio()) return;
+  if ((r.snapshot?.pid && r.snapshot.pid !== state.activePortfolioId) || window.isExamplePortfolio()) return;
   if (Date.now() - showcase.lastAt < 60_000) return;
-  const set = showcaseSettings(r);
-  const snap = buildShowcase(set);
-  if (set.perf && !snap.series && r.snapshot?.series) return; // price history still loading: keep the chart that's there
+  const set = showcaseSettings(r), full = state.accountView === 'all' ? buildShowcase(set) : null;
+  const snap = full && !(set.perf && !full.series && r.snapshot?.series) ? full : showcaseTradesOnly(r, set);
+  if (!snap) return; // nothing new to send yet: keep the chart that's there
   const text = JSON.stringify(snap);
   if (text === showcase.lastSent) return checkPublished();
   showcase.sending = true;
+  const newTrades = set.activity && set.delay === 0 && tradeKeys(snap) !== tradeKeys(r.snapshot), before = Date.now() - 60_000;
   try {
     const { data, error } = await supabaseClient.from('profile_showcase').update({ snapshot: snap }).eq('user_id', showcase.uid).select(showcaseCols()).single();
-    if (!error && data) { showcase.row = data; showcase.lastSent = text; if ((data.delay_days ?? 0) > 0) loadShowcaseDelay().catch(() => {}); checkPublished(); }
+    if (!error && data) { showcase.row = data; showcase.lastSent = text; if ((data.delay_days ?? 0) > 0) loadShowcaseDelay().catch(() => {}); checkPublished(); if (newTrades) notePosted(before).catch(() => {}); }
   } finally { showcase.sending = false; showcase.lastAt = Date.now(); }
 }
 setInterval(() => { maybePublishShowcase().catch(() => {}); loadMonthly().then(() => maybeFileMonthly()).catch(() => {}); }, 30_000);
-window.folioShowcase = { republish: () => { showcase.lastAt = 0; showcase.lastSent = ''; maybePublishShowcase().catch(() => {}); }, userChanged: () => { loadShowcase().then(() => { if (!document.getElementById('share-modal').classList.contains('hidden')) renderShareModal(); }).catch(() => {}); } };
+let showcaseEditTimer = null;
+// A few seconds after an edit to the portfolio, so a run of edits goes out once.
+function showcaseEdited() {
+  if (!showcase.row?.enabled) return;
+  clearTimeout(showcaseEditTimer);
+  showcaseEditTimer = setTimeout(() => { showcase.lastAt = 0; maybePublishShowcase().catch(() => {}); }, 3000);
+}
+window.folioShowcase = { edited: showcaseEdited, republish: () => { showcase.lastAt = 0; showcase.lastSent = ''; maybePublishShowcase().catch(() => {}); }, userChanged: () => { loadShowcase().then(() => { if (!document.getElementById('share-modal').classList.contains('hidden')) renderShareModal(); }).catch(() => {}); } };
 
 // ---- Card model shared by the preview, the image and the profile page ----
 function cardModel(snap, range) {

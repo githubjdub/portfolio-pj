@@ -71,6 +71,7 @@ function pageName(path) {
   const m = p.match(/^u\/([^/]+)/);
   if (m) { try { return `@${decodeURIComponent(m[1])}`; } catch { return `@${m[1]}`; } }
   const first = p.split('/')[0];
+  if (first === 'p') return 'Post';
   if (first === 'item') return `Foo item: ${p.split('/').slice(2).join(' ').replaceAll('_', ' ')}`;
   return PAGE_NAMES[first] || PAGE_NAMES[p] || `/${p}`;
 }
@@ -519,6 +520,7 @@ function renderStudio() {
   renderStudioPromos();
   renderStudioCred();
   renderStudioCoins();
+  renderStudioComments();
   controls.classList.toggle('hidden', !allowed);
   controls.classList.toggle('flex', allowed);
   if (!allowed) {

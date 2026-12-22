@@ -1390,7 +1390,7 @@ const groupOf = (tab) => Object.keys(NAV_GROUPS).find(g => NAV_GROUPS[g].include
 // in the menu only while open.
 const LINK_ONLY_TABS = new Set(['congress-insiders', 'ci-insiders', 'ci-congress']);
 // Header pages that sit outside the portfolio workspace (no KPI strip or tool tabs).
-const ACCOUNT_PAGES = { profile: 'Profile', feed: 'Feed', alerts: 'Alerts', workspace: 'Workspace', membership: 'Membership', studio: 'Studio', member: 'Profile', 'cred-guide': 'How Cred works', avatar: 'Your avatar', item: 'Foo item', verify: 'Check a card' };
+const ACCOUNT_PAGES = { profile: 'Profile', feed: 'Feed', alerts: 'Alerts', workspace: 'Workspace', membership: 'Membership', studio: 'Studio', member: 'Profile', 'cred-guide': 'How Cred works', avatar: 'Your avatar', item: 'Foo item', verify: 'Check a card', post: 'Post' };
 const cardCheck = { code: '', status: 'idle', card: null }; // a shared card being checked at #/v/<code>
 let memberView = { name: '', data: null, status: 'idle' }; // the public profile at #/u/<username>
 let itemView = { slot: '', id: '' }; // the wardrobe item at #/item/<part>/<id>
@@ -1419,6 +1419,7 @@ function syncNavigation(tab) {
 const routeFor = (tab) => tab === 'research' && RS.sym ? `#/stock/${encodeURIComponent(RS.sym)}`
   : tab === 'member' && memberView.name ? `#/u/${encodeURIComponent(memberView.name)}`
   : tab === 'item' && itemView.id ? `#/item/${itemView.slot}/${itemView.id}`
+  : tab === 'post' && threadView.id ? `#/p/${threadView.id}`
   : tab === 'verify' && cardCheck.code ? `#/v/${cardCheck.code}` : `#/${tab}`;
 // Supabase returns sign-in tokens in the hash; only touch hashes this router owns.
 const ownsHash = () => location.hash === '' || location.hash === '#' || location.hash === '#top' || location.hash.startsWith('#/');
@@ -1439,6 +1440,8 @@ function applyRoute() {
   if (item) return window.openItem(item[1], item[2], { push: false });
   const card = location.hash.match(/^#\/v\/([A-Za-z0-9-]{1,20})/);
   if (card) return window.openCard(card[1], { push: false });
+  const post = location.hash.match(/^#\/p\/(\d{1,15})/);
+  if (post) return window.openPost(post[1], { push: false });
   const ci = location.hash.match(/^#\/congress-insiders\?t=([A-Za-z0-9.\-]{1,12})/);
   if (ci) { window.switchTab('ci-watch', { push: false }); return window.folioCI.openDetail(ci[1]); }
   const tab = location.hash.startsWith('#/') ? location.hash.slice(2).split('?')[0] : '';

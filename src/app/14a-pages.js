@@ -7,7 +7,7 @@
 const PAGE_FILES = __PAGE_FILES__; // { tools: '<version>', ... }, filled in by scripts/build-web.mjs
 const PAGE_NEEDS = {
   ...Object.fromEntries(['net-worth', 'retirement', 'tax-estimator', 'tax-harvester', 'drip-sim', 'retrospective', 'backtester', 'risk-corr', 'mc-lab'].map(t => [t, ['tools']])),
-  arena: ['arena'], member: ['arena', 'member'], 'cred-guide': ['member'], studio: ['studio']
+  arena: ['arena'], member: ['arena', 'member'], 'cred-guide': ['member'], post: ['member'], studio: ['studio']
 };
 const pageLoads = new Map(), pagesLoaded = new Set();
 // Each built file calls this first. False means the site was updated while this tab was open: the old and new

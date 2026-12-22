@@ -17,6 +17,7 @@ function updateAll() {
       if (state.activeTab === 'member') renderMember();
       if (state.activeTab === 'feed') renderFeed();
       if (state.activeTab === 'cred-guide') renderCredGuide();
+      if (state.activeTab === 'post') renderThread();
       return;
     }
     const pData = computePortfolio();
@@ -133,6 +134,7 @@ window.handleNotifAction = function handleNotifAction(alertId, tabId) {
   window.folioCI?.markRead([alertId]);
   const trade = String(alertId).startsWith('ci-') && window.folioCI?.notifications().find(a => a.id === alertId);
   if (trade?.ciTicker) return window.folioCI.openDetail(trade.ciTicker);
+  if (trade?.post) return window.openPost(trade.post);
   if (String(alertId).startsWith('foo-')) return window.folioAvatars.openNew(alertId);
   if (tabId) window.switchTab(tabId);
   updateAll();

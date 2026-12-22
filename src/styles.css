@@ -446,3 +446,45 @@ nav[aria-label="Mobile"] [aria-current="page"] { color:#0f172a; font-weight:600;
   .perf-range-btn, .perf-weight-btn, .tab-btn, .ar-pill, .fp-stat { min-height:2.125rem; }
   .tab-panel button[class*="py-1"], .tab-panel select, .tab-panel .fx-input { min-height:2.125rem; }
 }
+
+/* Posts and comments */
+.post-bar { display:grid; grid-template-columns:4rem minmax(0,1fr) 3.5rem; align-items:center; gap:.75rem; font-size:.75rem; }
+.post-bar > button { text-align:left; }
+.post-bar > span:nth-child(2) { height:.375rem; border-radius:9999px; background:#eef2f6; overflow:hidden; }
+.dark .post-bar > span:nth-child(2) { background:#1e293b; }
+.post-bar > span:nth-child(2) > span { display:block; height:100%; border-radius:9999px; background:#059669; }
+.dark .post-bar > span:nth-child(2) > span { background:#34d399; }
+.post-offer { display:flex; align-items:center; justify-content:space-between; gap:1rem; margin-top:1rem; padding:.85rem 1rem; border-radius:.9rem; background:#f6f8fa; }
+.dark .post-offer { background:#141d2b; }
+.cm { --face:1.75rem; display:grid; grid-template-columns:var(--face) minmax(0,1fr); column-gap:.65rem; padding-top:.65rem; font-size:.8125rem; }
+.cm-rail { display:flex; flex-direction:column; align-items:center; gap:.3rem; }
+.cm-face, .cm-blank { display:block; width:var(--face); height:var(--face); border-radius:9999px; }
+.cm-blank { background:#e8ecf1; }
+.dark .cm-blank { background:#1e293b; }
+.cm-line { flex:1; width:100%; min-height:1rem; background:linear-gradient(#dfe5ec,#dfe5ec) center/2px 100% no-repeat; cursor:pointer; }
+.dark .cm-line { background-image:linear-gradient(#2a3648,#2a3648); }
+.cm-line:hover, .cm-line:focus-visible, .dark .cm-line:hover { background-image:linear-gradient(#10b981,#10b981); }
+.cm-head { display:flex; flex-wrap:wrap; align-items:center; gap:.15rem .45rem; min-height:var(--face); font-size:.75rem; }
+.cm-op { padding:0 .4rem; border-radius:9999px; font-size:.6875rem; font-weight:600; line-height:1.15rem; background:rgba(16,185,129,.13); color:#047857; }
+.dark .cm-op { color:#6ee7b7; }
+.cm-body { color:#334155; line-height:1.55; white-space:pre-line; overflow-wrap:anywhere; }
+.dark .cm-body { color:#dbe3ec; }
+.cm-acts { display:flex; flex-wrap:wrap; align-items:center; gap:.15rem; margin:.3rem 0 .15rem -.5rem; }
+.cm-acts .cred-vote { border-color:transparent; }
+.cm-acts .cred-vote:hover { background:#eef2f6; }
+.dark .cm-acts .cred-vote:hover { background:#1e293b; }
+.cm-menu { position:absolute; z-index:20; top:100%; left:0; min-width:10.5rem; padding:.25rem 0; border-radius:.75rem; font-size:.75rem; background:#fff; border:1px solid #e2e8f0; box-shadow:0 12px 28px -12px rgba(15,23,42,.35); }
+.cm-menu-left { left:auto; right:0; }
+.dark .cm-menu { background:#0f1621; border-color:#334155; }
+.cm-new > div:last-child { border-radius:.75rem; animation:cm-new 2.4s ease-out; }
+@keyframes cm-new { from { background:rgba(16,185,129,.16); box-shadow:0 0 0 .5rem rgba(16,185,129,.16); } to { background:transparent; box-shadow:0 0 0 .5rem transparent; } }
+.cm-box { border:1px solid #dbe2ea; border-radius:.9rem; background:#fff; transition:border-color .15s, box-shadow .15s; }
+.dark .cm-box { border-color:#2a3648; background:#0f1621; }
+.cm-box:focus-within { border-color:#94a3b8; box-shadow:0 0 0 3px rgba(148,163,184,.18); }
+.cm .cm-box { margin:.4rem 0; }
+.cm-box textarea { display:block; width:100%; padding:.7rem .85rem .25rem; border:0; outline:0; background:none; resize:none; font-size:.875rem; line-height:1.5; color:inherit; }
+.cm-box-foot { display:flex; align-items:center; justify-content:space-between; gap:.5rem; padding:.25rem .5rem .5rem .85rem; font-size:.6875rem; }
+.cm-gate { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.6rem 1rem; padding:.85rem 1rem; border-radius:.9rem; background:#f6f8fa; font-size:.8125rem; }
+.dark .cm-gate { background:#141d2b; }
+@media (max-width:639px) { .cm { --face:1.5rem; column-gap:.5rem; } .cm-acts { gap:0; } .cm-acts button { padding-left:.4rem; padding-right:.4rem; } .cm-box textarea { font-size:1rem; } }
+@media (prefers-reduced-motion:reduce) { .cm-new > div:last-child { animation:none; } }
