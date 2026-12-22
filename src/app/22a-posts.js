@@ -103,6 +103,20 @@ async function loadCommentPrefs() {
   const { data, error } = await supabaseClient.rpc('my_comment_settings').then(r => r, (err) => ({ error: err }));
   if (commentPrefs.uid === uid && !error && data?.who) { commentPrefs.who = data.who; renderProfileVisibility(); }
 }
+// ---- On the leaderboard or not (Profile, Sharing) ----
+const boardPref = { uid: null, on: null, changed: 0 };
+async function loadBoardPref() {
+  const uid = accountPlan.user?.id || null;
+  if (!uid || !supabaseClient || boardPref.uid === uid) return;
+  Object.assign(boardPref, { uid, on: null });
+  const { data, error } = await supabaseClient.rpc('my_leaderboard').then(r => r, (err) => ({ error: err }));
+  if (boardPref.uid === uid && !error && typeof data?.on === 'boolean') { boardPref.on = data.on; renderProfileVisibility(); }
+}
+async function setBoardPref(on) {
+  const { data, error } = await supabaseClient.rpc('set_leaderboard', { p_on: on });
+  if (error) throw new Error(error.hint || error.message);
+  boardPref.on = data?.on ?? on; boardPref.changed = Date.now();
+}
 async function setCommentPrefs(who) {
   const { data, error } = await supabaseClient.rpc('set_comment_settings', { p_who: who });
   if (error) throw new Error(error.hint || error.message);

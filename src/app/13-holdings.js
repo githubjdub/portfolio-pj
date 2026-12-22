@@ -501,7 +501,7 @@ function bindResearchAndNav() {
     const to = e.target.closest('[data-menu]')?.dataset.menu;
     if (!to && e.target.id !== 'menu-modal') return;
     document.getElementById('menu-modal').classList.add('hidden');
-    ({ profile: window.openProfileModal, avatar: () => window.switchTab('avatar'), alerts: window.openNotificationsModal, workspace: window.openMembershipModal, membership: () => window.switchTab('membership'), activity: openActivity, studio: () => window.switchTab('studio'), import: window.openImportModal, accounts: openAccountsModal, advanced: () => document.getElementById('btn-advanced').click() })[to]?.();
+    ({ profile: window.openProfileModal, avatar: () => window.switchTab('avatar'), alerts: window.openNotificationsModal, workspace: window.openMembershipModal, membership: () => window.switchTab('membership'), leaderboard: () => window.switchTab('leaderboard'), activity: openActivity, studio: () => window.switchTab('studio'), import: window.openImportModal, accounts: openAccountsModal, advanced: () => document.getElementById('btn-advanced').click() })[to]?.();
   });
 
   // Shortcuts

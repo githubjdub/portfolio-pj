@@ -21,13 +21,13 @@ window.folioTrust = (() => {
     if ((el.dataset.trustNow || '') === sig) return;
     el.dataset.trustNow = sig; el.hidden = !t; if (!t) { el.innerHTML = ''; return; }
     el.dataset.step = t.step;
-    if (size === 'icon') { el.innerHTML = `${bars(t.step)}<span class="sr-only">${escapeHtml(text(t, true))}</span>`; el.title = text(t, true); }
+    if (size === 'icon') { el.innerHTML = `${bars(t.step)}<span class="sr-only">${escapeHtml(text(t, true))}</span>`; }
     else el.innerHTML = `${bars(t.step)}${escapeHtml(text(t, size === 'full'))}`;
-    if (el.tagName === 'BUTTON') { el.title = 'What this means'; el.setAttribute('aria-label', `${text(t, true)}: what this means`); }
+    if (el.tagName === 'BUTTON') { el.setAttribute('aria-label', `${text(t, true)}: what this means`); }
   }
   // size: 'full' (profile), '' (lists) or 'icon' (tight rows). `still` for tags inside something that is already a button.
   const tag = (name, size = '', still = false) => {
-    const n = escapeHtml(key(name)), at = `data-trust="${n}" data-trust-size="${size}" hidden class="trust${size === 'icon' ? ' trust-icon' : ''}"`;
+    const n = escapeHtml(key(name)), at = `data-pill="trust" data-trust="${n}" data-trust-size="${size}" hidden class="trust${size === 'icon' ? ' trust-icon' : ''}"`;
     return still || size === 'icon' ? `<span ${at}></span>` : `<button type="button" ${at}></button>`;
   };
   async function load() {

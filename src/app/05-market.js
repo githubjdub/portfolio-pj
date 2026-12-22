@@ -730,7 +730,7 @@ function bindStockAutocomplete({ inputEl, dropdownEl, onSelect, onPerson = null 
         <div id="${uid}-${items.length + k}" role="option" aria-selected="false" data-user="${escapeHtml(u.username)}" class="ac-item cursor-pointer w-full px-3.5 py-2 flex items-center gap-2.5 text-left">
           ${avatarImg(u.username, 'w-7 h-7')}
           <div class="min-w-0">
-            <div class="text-xs font-semibold text-slate-900 dark:text-white truncate">${mark(u.display_name || u.username, q.replace(/^@/, ''))}${u.is_pro ? ' <span class="text-[11px] font-semibold fx-muted">Pro</span>' : ''}</div>
+            <div class="text-xs font-semibold text-slate-900 dark:text-white truncate">${mark(u.display_name || u.username, q.replace(/^@/, ''))}${u.is_pro ? ' <span class="text-[11px] font-semibold fx-muted" data-pill="pro">Pro</span>' : ''}</div>
             <div class="text-[11px] fx-muted truncate">@${mark(u.username, q.replace(/^@/, ''))}</div>
           </div>
         </div>`).join('');
