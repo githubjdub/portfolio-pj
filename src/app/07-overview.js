@@ -49,7 +49,7 @@ function computeNotifications(pData) {
         id: `wl-hit-${w.ticker}`,
         tone: 'emerald',
         title: `${w.ticker} hit your target buy price (${fmtPx(w.targetPrice)})`,
-        desc: `Current quote ${fmtPx(meta.price)} is at or below your buy trigger.`,
+        desc: `Current quote ${fmtPx(meta.price)} is at or below the price you set.`,
         actionTab: 'watchlist',
         ticker: w.ticker
       });
@@ -62,7 +62,7 @@ function computeNotifications(pData) {
         id: `wl-high-${w.ticker}`,
         tone: 'amber',
         title: `${w.ticker} rose to your alert price (${fmtPx(w.alertAbove)})`,
-        desc: `Current quote ${fmtPx(meta.price)} is at or above your upper alert.`,
+        desc: `Current quote ${fmtPx(meta.price)} is at or above the price you set.`,
         actionTab: 'watchlist',
         ticker: w.ticker
       });
@@ -86,8 +86,8 @@ function computeNotifications(pData) {
     alerts.push({
       id: `conc-${top.ticker}`,
       tone: 'sky',
-      title: `Concentration check: ${top.ticker} is ${top.weight.toFixed(1)}% of portfolio`,
-      desc: `Review target allocation weights in Portfolio Structure or Rebalance Planner.`,
+      title: `${top.ticker} is ${top.weight.toFixed(1)}% of your portfolio`,
+      desc: `One stock moves the whole total when it’s this big. Diversification shows how your money is spread, with a rebalance planner.`,
       actionTab: 'structure'
     });
   }
@@ -99,7 +99,7 @@ function computeNotifications(pData) {
       tone: 'emerald',
       at: latest.exDate,
       title: `Recent dividend: ${latest.ticker} paid ${fmtUSD(latest.amount)}`,
-      desc: `${fmtNum(latest.shares)} shares at $${latest.rate.toFixed(2)} each, ex-dividend ${latest.exDate}${latest.estimated ? ' (estimated)' : ''}.`,
+      desc: `${fmtNum(latest.shares)} shares at $${latest.rate.toFixed(2)} each, ex-dividend ${fullDate(latest.exDate)}${latest.estimated ? ' (estimated)' : ''}.`,
       actionTab: 'dividends'
     });
   }

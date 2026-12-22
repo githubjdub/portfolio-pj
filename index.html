@@ -34,9 +34,9 @@
 
   <link rel="preload" href="app/fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
   <!-- Built from src/ by "npm run build", which also fills in the versions. Edit the source, not app/. -->
-  <link rel="stylesheet" href="app/app.css?v=dc122ae4fe" />
+  <link rel="stylesheet" href="app/app.css?v=5e20827fe8" />
   <script defer src="app/vendor.js?v=9913acb02b"></script>
-  <script defer src="app/core.js?v=fcdbdcaaeb"></script>
+  <script defer src="app/core.js?v=82449acc63"></script>
 </head>
 <body class="bg-white dark:bg-folio-darkBg text-slate-900 dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col overflow-x-hidden">
 
@@ -1146,8 +1146,8 @@
           <h3 class="text-xs font-semibold fx-muted">Log a trade</h3>
           <span id="txq-total-preview" class="text-xs font-mono font-semibold text-slate-500 dark:text-slate-400">Est. value: $0.00</span>
         </div>
-        <form id="tx-quick-form" novalidate class="grid grid-cols-2 sm:grid-cols-7 gap-2.5 text-xs items-end">
-          <div class="relative col-span-2 sm:col-span-2">
+        <form id="tx-quick-form" novalidate class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5 text-xs items-end">
+          <div class="relative col-span-2">
             <label for="txq-ticker" class="block text-[11px] fx-muted mb-1">Stock</label>
             <input id="txq-ticker" type="text" autocomplete="off" placeholder="Search a ticker or company" class="fx-input placeholder:normal-case placeholder:font-sans font-ticker uppercase" />
             <div id="txq-dropdown" class="hidden absolute left-0 right-0 mt-1 bg-white dark:bg-folio-nav border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl overflow-hidden z-30 max-h-60 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800"></div>
@@ -1171,7 +1171,7 @@
             <label for="txq-shares" class="block text-[11px] fx-muted mb-1">Shares</label>
             <input id="txq-shares" type="number" min="0" step="any" value="10" class="fx-input font-mono" />
           </div>
-          <div class="col-span-2 sm:col-span-1">
+          <div class="col-span-2 lg:col-span-1">
             <div class="flex items-center justify-between mb-1">
               <label for="txq-price" class="block text-[11px] fx-muted">Price ($)</label>
               <button id="btn-txq-fetch-px" type="button" title="Fill in the closing price on the trade date" class="text-[11px] font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Look up</button>

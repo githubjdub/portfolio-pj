@@ -303,7 +303,7 @@ window.executeHarvestSimulation = function executeHarvestSimulation() {
   state.btCustomWeights = null;
   window.markPortfolioUnsaved();
   updateAll();
-  window.showToast(`Logged ${chosen.length} tax-loss harvest sale(s) — tax lots updated.`);
+  window.showToast(`Logged ${chosen.length} sale${chosen.length === 1 ? '' : 's'}.`);
 };
 
 window.toggleBucket = function toggleBucket(label) {

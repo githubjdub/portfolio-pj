@@ -292,7 +292,7 @@ function renderBacktester(pData, moving = '') {
         </div>
         <span data-bt="${escapeHtml(item.ticker)}" class="font-mono font-semibold text-slate-900 dark:text-white">${item.rawWeight.toFixed(1)}%</span>
       </div>
-      <input type="range" min="0" max="60" step="0.5" value="${Math.min(60, item.rawWeight)}" style="--at:${(Math.min(60, item.rawWeight) / 0.6).toFixed(1)}%" aria-label="Share of the mix in ${escapeHtml(item.ticker)}" oninput="window.updateBtWeight('${escapeHtml(item.ticker)}', parseFloat(this.value))" />
+      <input type="range" min="0" max="100" step="0.5" value="${Math.min(100, item.rawWeight)}" style="--at:${Math.min(100, item.rawWeight).toFixed(1)}%" aria-label="Share of the mix in ${escapeHtml(item.ticker)}" oninput="window.updateBtWeight('${escapeHtml(item.ticker)}', parseFloat(this.value))" />
     </div>
   `).join('') : `<div class="py-6 text-center text-xs fx-muted">Select holdings or add any ticker below to run a backtest.</div>`;
 

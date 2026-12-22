@@ -236,9 +236,9 @@ svg [font-family="sans-serif"] { font-family:inherit; } /* chart axes: the page'
 @media (max-width:639px) { .pf-sheet > div { width:100%; } .pf-sheet .fx-input { width:auto; flex:1; min-width:0; } }
 /* The pages of the open section. */
 .tools-bar { display:flex; flex-wrap:wrap; align-items:center; column-gap:.6rem; } #account-strip { flex:0 0 100%; min-width:0; order:-1; padding-bottom:.35rem; }
-.chip-row { display:flex; gap:.375rem; } .tools-tabs { flex:1 1 0; min-width:0; overflow-x:auto; } #workspace-tabs { display:flex; align-items:center; min-width:max-content; }
+.chip-row { display:flex; flex-wrap:wrap; gap:.375rem; } .chip-row > * { flex:none; white-space:nowrap; } .tools-tabs { flex:1 1 0; min-width:0; overflow-x:auto; } #workspace-tabs { display:flex; align-items:center; min-width:max-content; }
 @media (max-width:639px) { .tools-tabs, .chip-row { -webkit-mask-image:linear-gradient(90deg, #000 calc(100% - 1.75rem), transparent); mask-image:linear-gradient(90deg, #000 calc(100% - 1.75rem), transparent); } #workspace-tabs { padding-right:1.25rem; }
-  .chip-row { overflow-x:auto; scrollbar-width:none; padding-right:1.5rem; } .chip-row > * { flex:none; } }
+  .chip-row { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; padding-right:1.5rem; } }
 .tab-btn { position:relative; display:inline-flex; align-items:center; gap:.35rem; padding:.7rem; font-size:.8125rem; font-weight:500; white-space:nowrap; color:#64748b; transition:color .15s; } .tab-btn:hover { color:#0f172a; }
 .tab-btn[aria-current="page"] { font-weight:600; color:#0f172a; } .tab-btn[aria-current="page"]::after { content:""; position:absolute; left:.7rem; right:.7rem; bottom:0; height:2px; border-radius:2px 2px 0 0; background:currentColor; } .dark .tab-btn { color:#94a3b8; } .dark .tab-btn:hover, .dark .tab-btn[aria-current="page"] { color:#fff; }
 .tab-tag { padding:.05rem .35rem; border-radius:.35rem; font-size:11px; font-weight:600; background:#eef1f5; color:#64748b; } .dark .tab-tag { background:#1a2536; color:#cbd5e1; }
