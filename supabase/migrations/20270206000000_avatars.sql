@@ -55,7 +55,9 @@ alter table public.coin_ledger add constraint coin_ledger_kind_check
 
 -- BEGIN GENERATED ITEMS
 insert into public.avatar_seasons (id, name, starts, ends) values
-  ('winter', 'Winter', 1201, 228)
+  ('winter', 'Winter', 1201, 228),
+  ('lunar', 'Lunar New Year', 121, 220),
+  ('spring', 'Spring', 301, 531)
 on conflict (id) do update set name = excluded.name, starts = excluded.starts, ends = excluded.ends;
 insert into public.avatar_items (slot, id, name, unlock, need, badge, season) values
   ('hat', 'beanie_ink', 'Ink beanie', 'free', 0, null, null),
@@ -152,6 +154,11 @@ insert into public.avatar_items (slot, id, name, unlock, need, badge, season) va
   ('hat', 'crystal_aurora', 'Crystal crown', 'pro', 0, null, null),
   ('hat', 'ticker_ring', 'Live ticker ring', 'pro', 0, null, null),
   ('hat', 'pumpkin', 'Pumpkin', 'coins', 150, null, null),
+  ('hat', 'nest_egg', 'Nest egg', 'coins', 800, null, null),
+  ('hat', 'short_stack', 'Short stack', 'coins', 400, null, null),
+  ('hat', 'beanie_strawberry', 'Strawberry beanie', 'coins', 250, null, null),
+  ('hat', 'catnap_orange', 'Cat nap', 'coins', 600, null, null),
+  ('hat', 'catnap_gray', 'Gray cat nap', 'coins', 600, null, null),
   ('eyewear', 'round_ink', 'Round glasses', 'free', 0, null, null),
   ('eyewear', 'round_gold', 'Gold round glasses', 'cred', 25, null, null),
   ('eyewear', 'round_red', 'Red round glasses', 'free', 0, null, null),
@@ -420,6 +427,12 @@ insert into public.avatar_items (slot, id, name, unlock, need, badge, season) va
   ('hand', 'hourglass', 'Hourglass', 'badge', 2, 'skin', null),
   ('hand', 'dumbbell', 'Dumbbell', 'cred', 25, null, null),
   ('hand', 'skateboard', 'Skateboard', 'coins', 300, null, null),
+  ('hand', 'rainy_day', 'Rainy-day jar', 'coins', 300, null, null),
+  ('hand', 'cookie_blue', 'Blue-chip cookie', 'coins', 200, null, null),
+  ('hand', 'dumplings', 'Dumpling basket', 'coins', 400, null, null),
+  ('hand', 'ramen', 'Big bowl of ramen', 'coins', 400, null, null),
+  ('hand', 'watering_mint', 'Watering can', 'coins', 250, null, null),
+  ('hand', 'red_envelope', 'Red envelope', 'season', 0, null, 'lunar'),
   ('back', 'pack_emerald', 'Emerald backpack', 'free', 0, null, null),
   ('back', 'pack_ink', 'Ink backpack', 'free', 0, null, null),
   ('back', 'pack_sun', 'Sunny backpack', 'cred', 25, null, null),
@@ -479,6 +492,11 @@ insert into public.avatar_items (slot, id, name, unlock, need, badge, season) va
   ('pet', 'pet_candle_green', 'Greenie', 'cred', 25, null, null),
   ('pet', 'pet_candle_red', 'Reddie', 'cred', 25, null, null),
   ('pet', 'pet_cloud', 'Little cloud', 'cred', 50, null, null),
+  ('pet', 'pet_hedgehog', 'Hedgehog', 'coins', 400, null, null),
+  ('pet', 'pet_capybara', 'Capybara', 'coins', 600, null, null),
+  ('pet', 'pet_goose', 'Golden goose', 'coins', 900, null, null),
+  ('pet', 'pet_sheep', 'Little sheep', 'season', 0, null, 'lunar'),
+  ('pet', 'pet_sloth', 'Long-term holder', 'badge', 1, 'diamond', null),
   ('scene', 'plain_mist', 'Mist', 'free', 0, null, null),
   ('scene', 'plain_mint', 'Mint', 'free', 0, null, null),
   ('scene', 'plain_sky', 'Sky', 'free', 0, null, null),
@@ -510,7 +528,11 @@ insert into public.avatar_items (slot, id, name, unlock, need, badge, season) va
   ('scene', 'rainy_window', 'Rainy window', 'cred', 10, null, null),
   ('scene', 'fireside', 'Fireside', 'cred', 50, null, null),
   ('scene', 'garden', 'Garden', 'cred', 50, null, null),
-  ('scene', 'launch_pad', 'Launch pad', 'coins', 700, null, null)
+  ('scene', 'launch_pad', 'Launch pad', 'coins', 700, null, null),
+  ('scene', 'blossoms', 'Cherry blossoms', 'season', 0, null, 'spring'),
+  ('scene', 'reading_nook', 'Reading nook', 'coins', 500, null, null),
+  ('scene', 'hot_spring', 'Hot spring', 'season', 0, null, 'winter'),
+  ('scene', 'lantern_night', 'Lantern night', 'season', 0, null, 'lunar')
 on conflict (slot, id) do update set name = excluded.name, unlock = excluded.unlock, need = excluded.need, badge = excluded.badge, season = excluded.season;
 -- END GENERATED ITEMS
 

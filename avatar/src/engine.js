@@ -69,7 +69,7 @@ export function build(cfg, { portrait = false } = {}) {
   if (pair) { const top = Math.min(new THREE.Box3().setFromObject(head).max.y, 2.85); for (const { it, g, chest, side, held, pts, at: spot } of pair) {
     const h = pts[3], show = portrait && !g.over && g.pose !== 'carry', part = held || group(make('hand', it, g.over ? top - h[1] : undefined)); if (g.over) over = part;
     torso.add(chest ? at(part, [-side * spot[0], spot[1], spot[2]], [0, 0, 0], portrait ? .9 : 1) : at(part, [-side * h[0], h[1] + .015, h[2] + (show ? .075 : .035)], [0, 0, -side * g.lean], show ? g.small || .8 : 1));
-    if (side > 0 && g.pose === 'near') part.scale.x *= -1;
+    if (side > 0 && (g.pose === 'near' || g.flip)) part.scale.x *= -1;
   } }
   const held = pair ? null : make('hand', cfg.hand, grip?.over ? Math.min(new THREE.Box3().setFromObject(head).max.y, 2.85) - B.armPts(-1, pose)[3][1] : undefined);
   if (held) { const h = B.armPts(-1, pose)[3]; torso.add(held1 ? at(group(held), [hug ? 0 : h[0] + grip.w * (portrait ? .9 : 1), h[1] + (grip.y || 0) + .03, h[2] + .02], [0, 0, 0], portrait ? .9 : 1) : at(group(held), [h[0], h[1] + .015, h[2] + (up && !grip.over ? .075 : .035)], [0, 0, grip.lean], up && !grip.over ? grip.small || .8 : 1)); }

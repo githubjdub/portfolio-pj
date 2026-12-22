@@ -77,7 +77,9 @@ const RAW = {
     ufo: [['ufo', 'Pocket UFO', 'p', {}]],
     crystal: [['crystal_aurora', 'Crystal crown', 'p', { a: '#7ff0c8', b: '#8fb8ff', c: '#d0a8ff' }]],
     ticker: [['ticker_ring', 'Live ticker ring', 'p', { t: 'AAPL+1.2 NVDA+3.4 TSLA-2.1 SPY+0.4 MSFT+0.9 AMD-1.7 JPM+0.6 XOM-0.3' }]],
-    pumpkin: [['pumpkin', 'Pumpkin', '$150', {}]]
+    pumpkin: [['pumpkin', 'Pumpkin', '$150', {}]],
+    nest: [['nest_egg', 'Nest egg', '$800', {}]], pancakes: [['short_stack', 'Short stack', '$400', {}]], strawberry: [['beanie_strawberry', 'Strawberry beanie', '$250', { a: '#ee4056', b: '#d8304a' }]],
+    catnap: [['catnap_orange', 'Cat nap', '$600', { a: '#f2a24f', b: '#fff3e0', c: '#d97e2e' }], ['catnap_gray', 'Gray cat nap', '$600', { a: '#a3aab8', b: '#f5f6fa', c: '#747d90' }]]
   },
   eyewear: {
     round: [['round_ink', 'Round glasses', 'f', { a: INK }], ['round_gold', 'Gold round glasses', 'c25', { a: GOLD, f: 'gold' }], ['round_red', 'Red round glasses', 'f', { a: RED }]],
@@ -231,7 +233,9 @@ const RAW = {
     gamepad: [['gamepad', 'Game controller', 'c75', { a: '#f4f6f9' }]],
     hourglass: [['hourglass', 'Hourglass', 'b:skin:2', {}]],
     dumbbell: [['dumbbell', 'Dumbbell', 'c25', { a: '#3a3f49' }]],
-    skateboard: [['skateboard', 'Skateboard', '$300', { a: VIO, b: '#ffd23f' }]]
+    skateboard: [['skateboard', 'Skateboard', '$300', { a: VIO, b: '#ffd23f' }]],
+    rainyjar: [['rainy_day', 'Rainy-day jar', '$300', {}]], cookie: [['cookie_blue', 'Blue-chip cookie', '$200', {}]], dumplings: [['dumplings', 'Dumpling basket', '$400', {}]], ramen: [['ramen', 'Big bowl of ramen', '$400', {}]],
+    watering: [['watering_mint', 'Watering can', '$250', { a: '#8fe3c4', b: '#4fb894' }]], redenvelope: [['red_envelope', 'Red envelope', 's:lunar', {}]]
   },
   back: {
     backpack: [['pack_emerald', 'Emerald backpack', 'f', { a: EM, b: DEEP }], ['pack_ink', 'Ink backpack', 'f', { a: '#2b2f38', b: '#4b5563' }], ['pack_sun', 'Sunny backpack', 'c25', { a: '#ffcb2f', b: ORG }]],
@@ -281,7 +285,9 @@ const RAW = {
     star: [['pet_star', 'Lucky star', 'b:full_house:3', { a: '#ffcf3f' }]],
     coinbuddy: [['pet_coin', 'Penny', '$150', {}]],
     candlebuddy: [['pet_candle_green', 'Greenie', 'c25', { a: EM }], ['pet_candle_red', 'Reddie', 'c25', { a: '#ef4463', down: true }]],
-    cloudbuddy: [['pet_cloud', 'Little cloud', 'c50', {}]]
+    cloudbuddy: [['pet_cloud', 'Little cloud', 'c50', {}]],
+    hedgehog: [['pet_hedgehog', 'Hedgehog', '$400', {}]], capybara: [['pet_capybara', 'Capybara', '$600', {}]], goose: [['pet_goose', 'Golden goose', '$900', {}]],
+    sheep: [['pet_sheep', 'Little sheep', 's:lunar', {}]], sloth: [['pet_sloth', 'Long-term holder', 'b:diamond', {}]]
   },
   scene: {
     plain: [['plain_mist', 'Mist', 'f', { a: '#f5f7fa', b: '#ccd3de' }], ['plain_mint', 'Mint', 'f', { a: '#e6fbf1', b: '#a9e8cc' }], ['plain_sky', 'Sky', 'f', { a: '#e8f4ff', b: '#a9d0f7' }], ['plain_sand', 'Sand', 'f', { a: '#fff6e0', b: '#f0d49a' }], ['plain_rose', 'Rose', 'f', { a: '#fff0f3', b: '#f7b8c6' }], ['plain_lilac', 'Lilac', 'f', { a: '#f5f0ff', b: '#c9b6f5' }], ['plain_ink', 'Ink', 'f', { a: '#3a414d', b: '#14171c' }], ['plain_emerald', 'Emerald', 'c25', { a: '#23c58e', b: '#065f46' }]],
@@ -306,12 +312,17 @@ const RAW = {
     rainywindow: [['rainy_window', 'Rainy window', 'c10', {}]],
     fireside: [['fireside', 'Fireside', 'c50', {}]],
     garden: [['garden', 'Garden', 'c50', {}]],
-    rocketpad: [['launch_pad', 'Launch pad', '$700', {}]]
+    rocketpad: [['launch_pad', 'Launch pad', '$700', {}]],
+    blossoms: [['blossoms', 'Cherry blossoms', 's:spring', {}]], nook: [['reading_nook', 'Reading nook', '$500', {}]], hotspring: [['hot_spring', 'Hot spring', 's:winter', {}]], lanternnight: [['lantern_night', 'Lantern night', 's:lunar', {}]]
   }
 };
 export const BADGE_NAMES = { founding: 'Early Member', skin: 'Skin in the Game', full_house: 'Full House', capitol: 'Capitol Watcher', whale: 'Whale Tracker', insider: 'Insider Sleuth', filing_nerd: 'Filing Nerd', diamond: 'Diamond Hands', diversifier: 'Diversifier', copycat: 'Mr Parrot', dividends: 'Dividend Collector', clean_books: 'Clean Books', trendsetter: 'Trendsetter', bug_hunter: 'Bug Hunter' };
 // Seasons repeat every year, in New York time. Both days are included; a season may run past New Year.
-export const SEASONS = { winter: { name: 'Winter', from: [12, 1], to: [2, 28] } };
+export const SEASONS = {   // `when` reads after "free", `each` after "every"
+  winter: { name: 'Winter', when: 'in winter', each: 'winter', from: [12, 1], to: [2, 28] },
+  lunar: { name: 'Lunar New Year', when: 'around Lunar New Year', each: 'Lunar New Year', from: [1, 21], to: [2, 20] },   // the day itself moves between these two
+  spring: { name: 'Spring', when: 'in spring', each: 'spring', from: [3, 1], to: [5, 31] }
+};
 export function seasonOpen(id, now = new Date()) {
   const [m, d] = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', month: 'numeric', day: 'numeric' }).format(now).split('/').map(Number);
   const { from, to } = SEASONS[id], t = m * 100 + d, a = from[0] * 100 + from[1], b = to[0] * 100 + to[1];
@@ -327,7 +338,7 @@ const unlock = (u) => {
   if (u[0] === '$') return { type: 'coins', need: +u.slice(1), badge: null };
   const [, badge, level = '1'] = u.split(':'); return { type: 'badge', need: +level, badge };
 };
-export const unlockText = (u) => ({ free: 'Free', season: `Free in ${SEASONS[u.season]?.name.toLowerCase()}`, pro: 'Pro', cred: `${u.need.toLocaleString('en-US')} Cred`, coins: `${u.need.toLocaleString('en-US')} Coins`, badge: `${BADGE_NAMES[u.badge]}${u.need > 1 ? ` · level ${u.need}` : ''} badge` }[u.type]);
+export const unlockText = (u) => ({ free: 'Free', season: `Free ${SEASONS[u.season]?.when}`, pro: 'Pro', cred: `${u.need.toLocaleString('en-US')} Cred`, coins: `${u.need.toLocaleString('en-US')} Coins`, badge: `${BADGE_NAMES[u.badge]}${u.need > 1 ? ` · level ${u.need}` : ''} badge` }[u.type]);
 
 export const LIST = [];
 export const ITEMS = Object.fromEntries(Object.entries(RAW).map(([slot, shapes]) => [slot, Object.fromEntries(Object.entries(shapes).flatMap(([s, rows]) => rows.map(([id, name, u, p]) => { const it = { slot, id, name, s, p, unlock: unlock(u) }; LIST.push(it); return [id, it]; })))]));
@@ -336,7 +347,7 @@ export const DEFAULT_AVATAR = Object.freeze({ skin: 0, hairColor: 0, hair: 'none
 // Things that can be held in one hand or both, with the way each is held unless the member picks the other. Saved as `grip`.
 // Things worn on the back are shown from behind, unless they're meant to be seen from the front.
 export const seenFromBehind = (slot, id) => slot === 'back' && Boolean(id) && !ITEMS.back[id]?.p?.front;
-export const GRIPS = { coffee: 'one', mug: 'one', cocoa: 'one', boba: 'one', gingerbread: 'one', popcorn: 'both', bouquet: 'both', teddy: 'both' };
+export const GRIPS = { coffee: 'one', mug: 'one', cocoa: 'one', boba: 'one', gingerbread: 'one', popcorn: 'both', bouquet: 'both', teddy: 'both', cookie: 'both' };
 // `hand2` is a second thing from the same shelf, held in the other hand. Each thing then has one hand to itself.
 export const gripOf = (a) => { if (a.hand2) return null; const it = typeof a.hand === 'object' ? a.hand : ITEMS.hand[a.hand], usual = it && GRIPS[it.s]; return usual ? (a.grip === 'one' || a.grip === 'both' ? a.grip : usual) : null; };
 // Keeps only values this version knows; anything else falls back to the standard look.

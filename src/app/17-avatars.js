@@ -101,7 +101,7 @@ window.folioAvatars = (() => {
       if (a.by === 'badge') desc = `They come with your ${BADGE_BY_ID[a.badge]?.name || 'new'} badge. Go get ${it}, and ${keep}.`.replace(/^They come/, one ? 'It comes' : 'They come');
       if (a.by === 'season') {
         const now = new Date(), m = Math.floor(a.ends / 100), d = a.ends % 100, past = (now.getMonth() + 1) * 100 + now.getDate() > a.ends, end = new Date(now.getFullYear() + (past ? 1 : 0), m - 1, d);
-        const label = a.season[0].toUpperCase() + a.season.slice(1); id = `foo-${k}-${end.getFullYear()}`;
+        const label = a.season === 'lunar' ? 'Lunar New Year' : a.season[0].toUpperCase() + a.season.slice(1); id = `foo-${k}-${end.getFullYear()}`;
         title = one ? `${label} is here: ${a.name} is free for your Foo` : `${label} is here: ${n} free items for your Foo`;
         desc = `${one ? '' : `${names.slice(0, 2).join(', ')}${n > 2 ? ' and more' : ''}. `}Get ${it} by ${end.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}, and ${keep}.`;
       }

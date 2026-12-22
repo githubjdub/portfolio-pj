@@ -1,8 +1,10 @@
 // Headwear. Origin = centre of the head; the crown is at y .565 and the eyes end at y .04, so a brim or cuff sits around y .2.
-import { THREE, mat, mesh, group, at, ballGeo, squ, ball, disc, cone, lathe, profile, surf, sheet, leaf, orient, flush, onSurf, rbox, torus, tube, taper, rope, extrude, starShape, textTex, canvasTex, fireball, lerp, smooth, shade } from './core.js';
+import { THREE, mat, mesh, group, at, ballGeo, squ, ball, disc, cone, lathe, profile, surf, sheet, leaf, orient, flush, onSurf, rbox, torus, tube, taper, rope, extrude, starShape, textTex, canvasTex, fireball, many, around, egg, lerp, smooth, shade } from './core.js';
 import { shell, headAt, headSpot, headZ, both, pinch, wear, HEAD, HEAD_Y, BODY_Y } from './body.js';
 import { girth } from './tailor.js';
+import { napper, chick } from './pets.js';
 const V3 = THREE.Vector3, PI = Math.PI;
+const rndOf = (seed) => { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
 const bend = (v, k) => Math.sign(v) * Math.pow(Math.abs(v), k);
 
 // ---------------------------------------------------------------------------------------------
@@ -178,7 +180,35 @@ export const HATS = {
     const f = (a, v) => { const th = (v - .5) * PI, k = 1 - .085 * Math.pow(Math.abs(Math.cos(a * 5 + PI / 2)), 7), r = Math.pow(Math.max(0, Math.cos(th)), .82) * .47 * k; return [Math.sin(a) * r, Math.sin(th) * .33 - .06 * smooth(.3, 0, r) * Math.sign(th), Math.cos(a) * r]; }, glow = mat('#ffd34d', 'glow', { emissiveIntensity: .9 }), cutout = (s, a, v, spin = 0) => { const g = extrude(s, .01, 0, 10), P = g.attributes.position; for (let i = 0; i < P.count; i++) { const c = Math.cos(spin), n = Math.sin(spin), x = P.getX(i) * c - P.getY(i) * n, y = P.getX(i) * n + P.getY(i) * c, q = f(a + x / .45, v + y / .95), l = Math.hypot(q[0], q[2]) || 1, o = P.getZ(i) + .006; P.setXYZ(i, q[0] + q[0] / l * o, q[1], q[2] + q[2] / l * o); } g.computeVertexNormals(); const m = mesh(g, glow); m.castShadow = false; return m; };
     const tri = (r) => { const s = new THREE.Shape(); s.moveTo(-r, -r * .7); s.quadraticCurveTo(0, -r * .85, r, -r * .7); s.lineTo(0, r); return s; }, grin = new THREE.Shape(); grin.moveTo(-.2, .055); grin.lineTo(-.13, .012); grin.lineTo(-.085, .035); grin.lineTo(-.03, .0); grin.lineTo(.03, .0); grin.lineTo(.085, .035); grin.lineTo(.13, .012); grin.lineTo(.2, .055); grin.quadraticCurveTo(.14, -.07, .05, -.075); grin.lineTo(.035, -.045); grin.lineTo(-.035, -.045); grin.lineTo(-.05, -.075); grin.quadraticCurveTo(-.14, -.07, -.2, .055);
     return at(group(mesh(surf(f, 120, 44), mat('#f28a26', 'vinyl')), cutout(tri(.062), -.33, .61), cutout(tri(.062), .33, .61), cutout(tri(.03), 0, .53), cutout(grin, 0, .42), mesh(taper([[0, .24, 0], [.02, .37, 0], [.1, .45, 0]], t => .055 - .018 * t, 12, 12), mat('#5d8a43', 'vinyl')), mesh(squ(.1, .03, .1, 2, 20, 10), mat('#5d8a43', 'vinyl'), [0, .265, 0]), at(mesh(leaf(.1, .22, { fold: .2 }), mat('#5fa04a', 'vinyl')), [0, .28, 0], [.9, .7, -1.1])), [0, .79, 0], [0, 0, -.06]);
-  }
+  },
+  // ---- newer arrivals
+  // Every nest egg starts as a few twigs
+  nest: () => {
+    const R = .245, y = .605, r = rndOf(7), T = Array.from({ length: 230 }, (_, i) => { const a = i * 2.399963, t = r() * 2 * PI, o = R + .078 * Math.cos(t); return [[Math.sin(a) * o, y + .068 * Math.sin(t), Math.cos(a) * o], [Math.cos(a) + (r() - .5) * .7, (r() - .5) * .75, -Math.sin(a) + (r() - .5) * .7], .75 + r() * .6]; }), twig = squ(.0088, .1, .0088, 2, 8, 8);
+    const spots = around(34).filter(d => d.z > -.4), S = (d) => { const k = 1 - .17 * d.y; return [new V3(d.x * .077 * k, d.y * .1, d.z * .077 * k), d]; };
+    return at(group(mesh(torus(R, .068, undefined, 14, 60), mat('#8d6139', 'soft'), [0, y - .004, 0], [PI / 2, 0, 0], [1, 1, .9]), ['#c79757', '#a5733f', '#e2c088'].map((c, k) => mesh(many(twig, T.filter((_, i) => i % 3 === k)), mat(c, 'soft'))), mesh(squ(.215, .055, .215, 2.2, 32, 18), mat('#fbf1dc', 'fuzzy'), [0, .585, 0]),
+      mesh(egg(.088, .118), mat('gold', 'gold'), [-.112, .712, -.045], [.02, 0, .2]), at(group(mesh(egg(.077, .1), mat('#a8dcec', 'satin')), mesh(many(squ(.0085, .0085, .003, 2, 10, 6), spots.map(([...d], i) => { const [p, n] = S(new V3(...d)); return [p, [n.x * n.y * -1 + .01, 1 - n.y * n.y, -n.y * n.z], .55 + .8 * ((i * .618) % 1), n]; })), mat('#6aa7bd', 'soft'))), [.12, .7, -.05], [.02, 0, -.24]), at(chick(), [.005, .662, .105], [-.06, 0, 0], 1.12),
+      [[-.215, .655, .2, -.5, .5], [-.27, .64, .13, -1, .9]].map(([x, yy, z, a, k]) => at(mesh(leaf(.034, .095, { fold: .3, curl: .3, thick: .006, U: 12, V: 10 }), mat('#62bd76', 'soft')), [x, yy, z], [.5, a, k])), at(group(Array.from({ length: 7 }, (_, i) => at(mesh(squ(.0145, .024, .006, 2, 12, 10), mat('#ffffff', 'soft')), [Math.sin(i / 7 * 2 * PI) * .026, Math.cos(i / 7 * 2 * PI) * .026, 0], [0, 0, -i / 7 * 2 * PI])), mesh(squ(.0155, .0155, .011, 2, 14, 10), mat('#ffc93c', 'soft'), [0, 0, .004])), [-.2, .625, .262], [-.15, -.6, .2])), null, [-.05, 0, 0]);
+  },
+  // Breakfast, balanced
+  pancakes: () => {
+    const cake = (R, y, h, sag, k, amp = 1) => surf((a, v) => { const f = (v - .5) * PI, c = Math.pow(Math.max(0, Math.cos(f)), .34), q = Math.sin(f), r = R * c * (1 + amp * (.02 * Math.sin(a * 3 + k) + .012 * Math.sin(a * 5 + k * 2))); return [Math.sin(a) * r, y + Math.sign(q) * Math.pow(Math.abs(q), .6) * h - sag * Math.pow(r / R, 4), Math.cos(a) * r]; }, 96, 44);
+    const pale = mat('#f9e2b0', 'soft'), brown = mat('#d58f47', 'soft'), syrup = mat('#b4581a', 'gloss'), L = [[.385, .597, .035], [.362, .69, .012], [.338, .78, .006]], ink = mat('#4a2c1c', 'gloss'), z = .366;
+    const drip = (a, len, w = 1) => { const all = [[.2, .846], [.29, .843], [.337, .826], [.357, .79], [.36, .75], [.373, .72], [.385, .68], [.388, .63], [.402, .58]], P = all.slice(0, len).map(([r, y]) => [Math.sin(a) * r, y, Math.cos(a) * r]); return [mesh(taper(P, t => (.019 + .008 * smooth(.6, 1, t)) * w, 30, 12), syrup), mesh(squ(.0285 * w, .032 * w, .0285 * w, 2, 16, 12), syrup, P.at(-1))]; };
+    return at(group(L.map(([R, y, sag], i) => [mesh(cake(R, y, .05, sag, i * 2.1), pale), mesh(cake(R * .955, y, .0545, sag * .9, i * 2.1), brown)]), mesh(cake(.255, .835, .0145, 0, .6, 6), syrup), drip(.62, 6), drip(-.72, 8, 1.1), drip(1.5, 7), drip(-1.7, 5), drip(2.5, 7), drip(-2.7, 6), mesh(cake(.105, .85, .007, 0, 2, 4), mat('#ffeaa0', 'gloss')), mesh(rbox(.135, .052, .135, .02), mat('#ffe27a', 'satin'), [.015, .882, .035], [.05, .5, -.04]),
+      [[-.15, .885, .0, 0], [-.115, .882, .1, 1], [.165, .882, -.04, 2]].map(([x, y, zz, i]) => at(group(mesh(squ(.043, .04, .043, 2, 22, 16), mat('#5468c4', 'soft')), mesh(extrude(starShape(.017, .55), .004, .002), mat('#36458f', 'matte'), [0, .038, .006], [-PI / 2 + .15, 0, i])), [x, y, zz])), at(group(mesh(many(ball(.0145, 12, 10), around(46).map(d => [[d.x * .035, d.y * .042, d.z * .035], d])), mat('#e23f5e', 'gloss')), both(s => at(mesh(leaf(.017, .05, { fold: .3, thick: .005, U: 10, V: 8 }), mat('#57b86b', 'soft')), [0, .04, 0], [.3, s * .6, -s * 1.2]))), [.13, .9, .09], [.1, 0, -.3]),
+      both(s => [mesh(squ(.0165, .0205, .009, 2, 16, 12), ink, [s * .062, .7, z - .003], [0, s * .17, 0]), mesh(ball(.0055, 8, 6), mat('#ffffff', 'glow'), [s * .062 + .005, .708, z + .0045]), mesh(squ(.0195, .0115, .004, 2, 14, 8), mat('#f59a8a', 'soft'), [s * .112, .681, z - .015], [0, s * .32, 0])]), mesh(tube([[-.02, .69, z + .002], [-.01, .679, z + .004], [0, .676, z + .004], [.01, .679, z + .004], [.02, .69, z + .002]], .0046, 16, 7), mat('#4a2c1c', 'matte'))), null, [-.05, 0, .02]);
+  },
+  // Ripe knit, with every seed sewn on by hand
+  strawberry: (p) => {
+    const T = (d) => .05 + .115 * smooth(.35, 1, d.y), red = mat(p.a, 'knit'), g = mat('#4fae5f', 'soft'), seeds = [];
+    [[.44, 13, 0], [.57, 12, .5], [.69, 10, 0], [.795, 8, .5], [.88, 6, 0]].forEach(([y, n, o]) => { for (let i = 0; i < n; i++) { const a = (i + o) / n * 2 * PI, c = Math.sqrt(1 - y * y), at3 = (yy, aa) => { const cc = Math.sqrt(1 - yy * yy), d = new V3(Math.sin(aa) * cc, yy, Math.cos(aa) * cc); return headAt(d, new V3(), T(d) + .004); }, P = at3(y, a), u = at3(y + .01, a).sub(P), w = at3(y, a + .01).sub(P); seeds.push([P, u, 1, w.cross(u).normalize()]); } });
+    const top = .565 + .165;
+    return group(mesh(over(.3, .16, .02, .05, dome(.115)), red), mesh(hoop(.205, .088, .085, { tilt: .16 }), mat(p.b, 'rib')), mesh(many(ballGeo((d, q) => q.set(d.x * .0135 * (1 - .35 * d.y), d.y * .024, d.z * .0075), 12, 10), seeds), mat('#ffe7a6', 'soft')),
+      Array.from({ length: 7 }, (_, i) => at(group(at(mesh(leaf(.066, .235, { fold: .18, tip: 1.15, curl: -.3, thick: .013, U: 18, V: 16 }), mat(i % 2 ? '#4fae5f' : '#5dbd6c', 'soft')), [0, 0, 0], [1.42, 0, 0])), [0, top - .006 - (i % 2) * .006, 0], [0, i / 7 * 2 * PI + .2, 0])), mesh(taper([[0, top - .02, 0], [.004, top + .05, 0], [.03, top + .115, .006]], t => .025 - .004 * t, 16, 12), g), mesh(ball(.0215, 14, 10), g, [.03, top + .115, .006]));
+  },
+  // The best seat in the house
+  catnap: (p) => napper(p, (x, y, z, off) => headAt(new V3(x, y, z).normalize(), new V3(), off))
 };
 export function rocketModel(p = {}) {
   const fin = new THREE.Shape(); fin.moveTo(0, 0); fin.quadraticCurveTo(.16, -.02, .17, -.2); fin.lineTo(0, -.12);
