@@ -11,7 +11,7 @@ const FACES = Object.entries(FACE_OPTIONS).flatMap(([k, v]) => v.map(id => `${k}
 // The tabs, in three groups. `title` is the heading on the page when it says more than the tab.
 const TABS = [[{ id: 'new', name: 'New', title: 'New for you' }, { id: 'looks', name: 'Looks' }, { id: 'outfits', name: 'Outfits', title: 'My outfits' }, { id: 'wearing', name: 'Wearing', title: 'Wearing now' }], [{ id: 'face', name: 'Face', title: 'Face and hair' }, ...SLOTS.slice(0, 6)], SLOTS.slice(6)];
 const ALL_TABS = TABS.flat(), PLAIN_TABS = ['new', 'looks', 'outfits', 'wearing', 'face']; // these have no filters
-const FILTERS = [['all', 'All'], ['mine', 'Yours'], ['season', 'This season'], ['cred', 'Cred'], ['badge', 'Badges'], ['pro', 'Pro'], ['coins', 'Coins']];
+const FILTERS = [['all', 'All'], ['mine', 'Yours'], ['season', 'Seasonal'], ['cred', 'Cred'], ['badge', 'Badges'], ['pro', 'Pro'], ['coins', 'Coins']];
 const n = (x) => Number(x).toLocaleString('en-US');
 const cap = (s) => FACE_NAMES[s] || s[0].toUpperCase() + s.slice(1);
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -192,7 +192,11 @@ export function mountAvatarStudio(el, ctx) {
     if (q) return list.length ? `<div class="av-grid">${list.map(cell).join('')}</div>` : '<p class="py-12 text-center fx-muted">Nothing matches that search.</p>';
     const none = !slot.required && S.filter === 'all' ? tile({ key: `${slot.id}:`, on: !S.look[slot.id === 'hand' ? S.hand : slot.id], name: 'None', blank: true }) : '';
     if (!list.length && !none) return '<p class="py-12 text-center fx-muted">Nothing here with that filter yet.</p>';
-    return shelve(slot.id, list, (i) => S.first.has(keyOf(i))).map((r, k) => `<section>${r.name ? `<h3 class="av-shelf">${r.name}</h3>` : ''}<div class="av-grid ${slot.id === 'scene' ? 'is-wide' : ''}">${k ? '' : none}${r.items.map(cell).join('')}</div></section>`).join('');
+    let rows = shelve(slot.id, list, (i) => S.first.has(keyOf(i)));
+    // A filter can leave one or two items per shelf, so they share a single grid: cheapest first, or what this season offers first.
+    const rank = { coins: (i) => i.unlock.need, cred: (i) => i.unlock.need, season: (i) => seasonOpen(i.unlock.season) ? 0 : 1 }[S.filter];
+    if (S.filter !== 'all' && (rank || list.length < rows.length * 4)) { const all = rows.flatMap(r => r.items); rows = [{ name: '', items: rank ? all.sort((a, b) => rank(a) - rank(b)) : all }]; }
+    return rows.map((r, k) => `<section>${r.name ? `<h3 class="av-shelf">${r.name}</h3>` : ''}<div class="av-grid ${slot.id === 'scene' ? 'is-wide' : ''}">${k ? '' : none}${r.items.map(cell).join('')}</div></section>`).join('');
   }
   function outfitsHtml() {
     const pro = S.slots > OUTFITS.free, act = (kind, slot, icon, label) => `<button type="button" data-outfit="${kind}:${slot}" title="${label}" aria-label="${label}" class="av-mini">${svg(ICON[icon], 'w-3.5 h-3.5')}</button>`;
@@ -294,7 +298,7 @@ export function mountAvatarStudio(el, ctx) {
     const here = plain ? [] : found(), kinds = new Set(here.map(i => i.unlock.type)), filters = plain ? [] : FILTERS.filter(([id]) => id === 'all' || (id === 'mine' ? here.some(i => !mine(i)) : kinds.has(id)));
     if (!plain && !filters.some(f => f[0] === S.filter)) S.filter = 'all';
     $('av-head').hidden = at === 'looks'; $('av-part').textContent = q ? 'Search results' : part.title || part.name; $('av-legend').textContent = at === 'new' ? !news ? 'You got them all. Tap a picture to try it on.' : `You unlocked ${news === 1 ? 'this. Get it' : 'these. Get each one'} and it’s yours to keep.` : at === 'wearing' ? 'Tap something to take it off.' : at === 'outfits' ? S.me ? `Save ${S.slots > OUTFITS.free ? `up to ${S.slots}` : S.slots} outfits and switch in one tap.` : '' : here.some(gray) ? 'Gray ones are waiting to be earned.' : '';
-    $('av-filters').hidden = filters.length < 3; $('av-filters').innerHTML = filters.map(([id, t]) => `<button type="button" data-filter="${id}" aria-pressed="${S.filter === id}">${id === 'mine' && !S.me ? 'Free' : id === 'season' ? '<span class="max-sm:hidden">This season</span><span class="sm:hidden">Season</span>' : t}</button>`).join('');
+    $('av-filters').hidden = filters.length < 3; $('av-filters').innerHTML = filters.map(([id, t]) => `<button type="button" data-filter="${id}" aria-pressed="${S.filter === id}">${id === 'mine' && !S.me ? 'Free' : id === 'season' ? '<span class="max-sm:hidden">Seasonal</span><span class="sm:hidden">Season</span>' : t}</button>`).join('');
     $('av-holding').innerHTML = at === 'hand' ? handsHtml() : '';
 
     if (grid || at === 'outfits' || at === 'wearing') { $('av-grid').innerHTML = gridHtml(); if (at === 'outfits') { fillThumbs(); const i = el.querySelector('[data-name-form] input'); if (i) { i.focus(); i.select(); } } }
