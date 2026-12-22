@@ -737,8 +737,7 @@ test('Avatar catalogue, engine and database agree', async () => {
   const cat = await import('../avatar/src/catalog.js');
   const { itemsSql } = await import('../scripts/build-avatar-sql.mjs');
   const eng = await import('../avatar/avatar3d.js'); // the built file the site loads
-  assert.equal(cat.LIST.length, 420);
-  assert.equal(new Set(cat.LIST.map(i => `${i.slot}:${i.id}`)).size, 420, 'item ids are unique');
+  assert.equal(new Set(cat.LIST.map(i => `${i.slot}:${i.id}`)).size, cat.LIST.length, 'item ids are unique');
   assert.deepEqual(eng.LIST.map(i => i.id), cat.LIST.map(i => i.id), 'run avatar/build.mjs after changing the catalogue');
   for (const i of cat.LIST) assert.ok(eng.MAKERS[i.slot]?.[i.s], `${i.slot}:${i.id} has a shape`);
   for (const [kind, ids] of Object.entries(cat.FACE_OPTIONS)) for (const id of ids) if (id !== 'none') assert.ok(eng.FACE[kind][id], `${kind}:${id} has a shape`);

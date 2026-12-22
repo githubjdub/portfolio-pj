@@ -419,5 +419,21 @@ export const STORIES = {
   ring_gold: 'A gold ring of light. Five hundred Cred, and it shows.',
   bubbles: 'Shiny bubbles drifting by. Enjoy them while they last.',
   garden: 'A sunny garden where things grow at their own pace.',
-  launch_pad: 'Countdown’s finished. Stand back.'
+  launch_pad: 'Countdown’s finished. Stand back.',
+  bold_ink: 'Thick black frames that say you read the footnotes.',
+  silk_deco: 'A patterned silk scarf, knotted loosely with both ends out.',
+  blazer_grey: 'A soft gray blazer over a white tee. Works for almost any meeting.',
+  blazer_magenta: 'A bold magenta blazer over black. Nobody will miss you.',
+  blazer_coral: 'Coral with black elbow patches and a two-tone shirt underneath.',
+  blazer_stripe: 'A double-breasted striped blazer with gold buttons and a navy roll neck.',
+  coat_teal: 'A short teal coat, worn open over a patterned shirt.',
+  cardigan_grey: 'A cozy gray cardigan for a slow Sunday.',
+  tank_ruby: 'A deep red sleeveless top with a row of gold buttons.',
+  overalls_wash: 'Light wash denim over a crisp white collar.',
+  pants_chain: 'Dark pinstripes with a silver chain at the hip.',
+  boot_oxblood: 'Polished boots in a deep wine red.',
+  bag_ruby: 'A little red bag on a gold chain.',
+  typing_bubble: 'Three dots. They’re still typing.',
+  sign_caution: 'A caution sign for risky trades and risky texts.',
+  love_notes: 'Messages going back and forth, with hearts in between.'
 };

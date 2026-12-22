@@ -20,7 +20,7 @@ export function build(cfg, { portrait = false } = {}) {
   const sm = mat(skin.c, 'vinyl'), hat = pick('hat', cfg.hat), inHand = pick('hand', cfg.hand), grip = inHand && { pose: 'out', lean: 0, ...HOLD[inHand.s] };
   const hides = hat && HAT_HIDES_HAIR.has(hat.s), pressed = Boolean(hat && !HAT_KEEPS_HAIR.has(hat.s));
   const room = grip && grip.pose !== 'carry' ? Math.max(hat && WIDE[hat.s] || 0, !hides && WIDE[cfg.hair] || 0) : 0;
-  const up = portrait && grip && grip.pose !== 'carry', pose = !grip ? 'rest' : up ? B.armPts(-1, 'show').map(([x, y, z], i) => [x, y + (grip.raise || 0) * [0, 0, .5, 1][i], z]) : room ? B.reachPast('out', room + (grip.wide || 0)) : grip.pose;
+  const up = portrait && grip && grip.pose !== 'carry', pose = !grip ? 'rest' : up ? B.armPts(-1, grip.pose === 'near' ? 'near' : 'show').map(([x, y, z], i) => [x - (grip.pose === 'near' ? [0, .04, .12, .17][i] : 0), y + (grip.raise || 0) * [0, 0, .5, 1][i], z]) : grip.pose === 'near' ? B.reachFront(room) : room ? B.reachPast('out', room + (grip.wide || 0)) : grip.pose;
 
   const eyes = (B.EYES[cfg.eyes] || B.EYES.classic), eyeG = group(eyes.make(c));
   const head = group(

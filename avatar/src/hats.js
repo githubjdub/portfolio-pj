@@ -78,4 +78,4 @@ export function rocketModel(p = {}) {
 export const HAT_KEEPS_HAIR = new Set(['halo', 'headphones', 'horns', 'ticker', 'ufo', 'cloud', 'space']);
 export const HAT_HIDES_HAIR = new Set(['scarfwrap', 'knight', 'frog', 'dino', 'shark', 'turban']);
 // Hair and hats that reach past the side of the head, so a held item needs more room.
-export const WIDE = { bob: .15, long: .12, wavy: .12, pigtails: .06, bangs: .02, locs: .17, braids: .16, afro: .09, curls: .03, space: .2, knight: .1, frog: .05, dino: .05, shark: .05, headphones: .09, bucket: .03, scarfwrap: .06 };
+export const WIDE = { middle: .14, sidewave: .2, updo: .08, highpony: .14, sidebob: .12, lowpony: .08, bob: .15, long: .12, wavy: .12, pigtails: .06, bangs: .02, locs: .17, braids: .16, afro: .09, curls: .03, space: .2, knight: .1, frog: .05, dino: .05, shark: .05, headphones: .09, bucket: .03, scarfwrap: .06 };
