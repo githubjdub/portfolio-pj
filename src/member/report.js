@@ -246,9 +246,9 @@ function memberChangesHtml(sc, rep, filings, prof, ownerView) {
 function memberTradesHtml(prof, ownerView) {
   const t = memberView.trades;
   const list = Array.isArray(t?.trades) ? t.trades.filter(x => x && x.t && /^\d{4}-\d{2}-\d{2}$/.test(x.d || '')) : [];
-  if (!list.length) return ownerView && t ? `<div class="fx-card p-5 text-xs"><div class="text-sm font-semibold text-slate-900 dark:text-white">Trade history</div><p class="fx-muted mt-1">No trades to show yet for the period you picked. Choose how far back in Profile → What visitors see.</p></div>` : '';
+  if (!list.length) return ownerView && t ? `<div class="fx-card p-5 text-xs"><div class="text-sm font-semibold text-slate-900 dark:text-white">Trade history</div><p class="fx-muted mt-1">${tradeWait(t.delay_days, t.trade_delay_days) ? 'No trades to show yet. New ones show once the wait you picked is over.' : 'No trades to show yet for the period you picked.'} You can change both in Profile → What visitors see.</p></div>` : '';
   const who = escapeHtml(prof.display_name || `@${prof.username}`);
-  const f = memberView.tradeFilter || 'all';
+  const f = memberView.tradeFilter || 'all', wait = tradeWait(t.delay_days, t.trade_delay_days);
   const buys = list.filter(x => x.s !== 'sell').length, sells = list.length - buys;
   const shown = list.filter(x => f === 'all' || (f === 'buy' ? x.s !== 'sell' : x.s === 'sell'));
   const cap = memberView.tradeAll ? shown.length : Math.min(shown.length, 25);
@@ -281,7 +281,7 @@ function memberTradesHtml(prof, ownerView) {
   return `<div class="fx-card p-5 sm:p-6 text-xs">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div><h2 class="text-base font-semibold text-slate-900 dark:text-white">Trade history</h2>
-        <p class="fx-muted mt-0.5 max-w-xl">Every buy and sell ${who} shares, from ${escapeHtml(span)}${Number(t.delay_days) ? `, shown ${t.delay_days === 90 ? 'up to the last reported quarter' : `${escapeHtml(DELAY_WORDS[t.delay_days] || '')} late`}` : ''}. ${t.detail === 'range' ? 'Sizes are dollar ranges, like Congress reports.' : 'Sizes are percent of the position.'} Share counts and prices are never shown.</p></div>
+        <p class="fx-muted mt-0.5 max-w-xl">Every buy and sell ${who} shares, from ${escapeHtml(span)}${wait ? `, shown ${wait === 90 ? 'up to the last reported quarter' : `${escapeHtml(DELAY_WORDS[wait] || `${wait} days`)} after each one`}` : ''}. ${t.detail === 'range' ? 'Sizes are dollar ranges, like Congress reports.' : 'Sizes are percent of the position.'} Share counts and prices are never shown.</p></div>
       <button type="button" data-member-share-trades class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15V3m0 0L8 7m4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>Share</button>
     </div>
     <div class="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2">

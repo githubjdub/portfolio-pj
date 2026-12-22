@@ -222,18 +222,21 @@ function memberMonthlyHtml(list, ownerView) {
 // ---- The owner's published showcase (one per account) ----
 const showcase = { uid: null, row: null, unavailable: false, lastSent: '', lastAt: 0, sending: false };
 // Columns depend on which database updates have run (delays, then activity posting).
-const showcaseCols = () => `enabled, show_performance, holdings, show_values, snapshot, updated_at${showcase.noDelay ? '' : ', delay_days, released_at'}${showcase.noActivity ? '' : ', post_activity'}${showcase.noDetail ? '' : ', activity_detail'}${showcase.noSize ? '' : ', show_size'}${showcase.noWindow ? '' : ', activity_window, activity_started_at'}`;
+const showcaseCols = () => `enabled, show_performance, holdings, show_values, snapshot, updated_at${showcase.noDelay ? '' : ', delay_days, released_at'}${showcase.noActivity ? '' : ', post_activity'}${showcase.noDetail ? '' : ', activity_detail'}${showcase.noSize ? '' : ', show_size'}${showcase.noWindow ? '' : ', activity_window, activity_started_at'}${showcase.noTradeDelay ? '' : ', trade_delay_days'}`;
 // A missing column means an older database: note what's missing so the next try leaves it out.
 const showcaseMissing = (error) => {
   if (error?.code !== '42703' && !/delay_days|released_at|post_activity|activity_detail|show_size|activity_window|activity_started_at/.test(error?.message || '')) return false;
-  if (/activity_window|activity_started_at/.test(error.message || '') && !showcase.noWindow) showcase.noWindow = true;
+  if (/trade_delay_days/.test(error.message || '') && !showcase.noTradeDelay) showcase.noTradeDelay = true;
+  else if (/activity_window|activity_started_at/.test(error.message || '') && !showcase.noWindow) showcase.noWindow = true;
   else if (/show_size/.test(error.message || '') && !showcase.noSize) showcase.noSize = true;
   else if (/activity_detail/.test(error.message || '') && !showcase.noDetail) showcase.noDetail = showcase.noSize = true;
   else if (/post_activity/.test(error.message || '') && !showcase.noActivity) showcase.noActivity = showcase.noDetail = showcase.noSize = true;
-  else { showcase.noDelay = true; showcase.noActivity = true; showcase.noDetail = true; showcase.noSize = true; }
+  else { showcase.noDelay = showcase.noTradeDelay = true; showcase.noActivity = true; showcase.noDetail = true; showcase.noSize = true; }
   return true;
 };
-const showcaseSettings = (r) => ({ perf: r?.show_performance !== false, holdings: r?.holdings || 'top', values: r?.show_values === true, delay: r?.delay_days ?? 7, activity: r?.post_activity === true, detail: r?.activity_detail === 'range' ? 'range' : 'percent', size: r?.show_size === true, window: ['start', '30', '90', '365', 'all'].includes(r?.activity_window) ? r.activity_window : 'start' });
+const showcaseSettings = (r) => ({ perf: r?.show_performance !== false, holdings: r?.holdings || 'top', values: r?.show_values === true, delay: r?.delay_days ?? 7, activity: r?.post_activity === true, detail: r?.activity_detail === 'range' ? 'range' : 'percent', size: r?.show_size === true, window: ['start', '30', '90', '365', 'all'].includes(r?.activity_window) ? r.activity_window : 'start', tradeDelay: Number(r?.trade_delay_days) || 0 });
+// Trades follow the portfolio, or wait longer on their own. The longer wait wins; quarterly trades come with the report.
+const tradeWait = (delay, wait) => { const d = Number(delay) || 0, w = Number(wait) || 0; return d === 90 || w <= d ? d : w; };
 const DELAY_WORDS = { 0: 'no delay', 1: '1 day', 7: '1 week', 30: '30 days', 45: '45 days', 90: 'quarterly' };
 // When the newest update goes public, for the owner (null when nothing is waiting).
 async function loadShowcaseDelay() {
@@ -249,7 +252,7 @@ async function loadShowcase() {
   Object.assign(showcase, { uid, row: null, unavailable: false, lastSent: '', lastAt: 0 });
   if (!uid || !supabaseClient) return null;
   let data, error;
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 6; i++) {
     ({ data, error } = await supabaseClient.from('profile_showcase').select(showcaseCols()).eq('user_id', uid).maybeSingle());
     if (!showcaseMissing(error)) break;
   }
@@ -261,17 +264,18 @@ async function loadShowcase() {
   return showcase.row;
 }
 
-async function saveShowcase({ enabled = true, perf, holdings, values, delay = 7, activity = false, detail = 'percent', size = Boolean(showcase.row?.show_size), window: win = showcase.row?.activity_window || 'start' }) {
+async function saveShowcase({ enabled = true, perf, holdings, values, delay = 7, activity = false, detail = 'percent', size = Boolean(showcase.row?.show_size), window: win = showcase.row?.activity_window || 'start', tradeDelay = Number(showcase.row?.trade_delay_days) || 0 }) {
   if (perf) await needPage('arena'); // the snapshot includes portfolio traits
   const snapshot = buildShowcase({ perf, holdings, values, activity: activity && !showcase.noActivity, delay, size, window: win });
   let data, error;
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 6; i++) {
     const row = { enabled, show_performance: perf, holdings, show_values: values, snapshot };
     if (!showcase.noDelay) row.delay_days = delay;
     if (!showcase.noActivity) row.post_activity = activity;
     if (!showcase.noDetail) row.activity_detail = detail;
     if (!showcase.noSize) row.show_size = Boolean(size);
     if (!showcase.noWindow) row.activity_window = win;
+    if (!showcase.noTradeDelay) row.trade_delay_days = tradeDelay;
     ({ data, error } = await supabaseClient.from('profile_showcase').upsert(row, { onConflict: 'user_id' }).select(showcaseCols()).single());
     if (!showcaseMissing(error)) break;
   }
