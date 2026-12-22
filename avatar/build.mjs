@@ -52,7 +52,7 @@ if (what !== 'bundle') {
   }));
   const looks = async () => save('items/looks.webp', await run(async ({ list, S, cols }) => {
     const E = await import('/avatar3d.js'), c = document.createElement('canvas'); c.width = S * cols; c.height = S * Math.ceil(list.length / cols); const g = c.getContext('2d');
-    list.forEach((l, i) => g.drawImage(E.drawStill({ ...E.DEFAULT_AVATAR, ...l.look }, { view: 'full', size: S }), (i % cols) * S, Math.floor(i / cols) * S));
+    list.forEach((l, i) => g.drawImage(E.drawStill({ ...E.DEFAULT_AVATAR, ...l.look }, { view: 'full', size: S, solid: true }), (i % cols) * S, Math.floor(i / cols) * S));
     return c.toDataURL('image/webp', .84).split(',')[1];
   }, { list: LOOKS, S: LOOK_SHEET.size, cols: LOOK_SHEET.cols }));
   const tabs = async () => save('items/tabs.webp', await run(async ({ list, S }) => {   // the picture on each wardrobe tab, in TAB_PICTURES order

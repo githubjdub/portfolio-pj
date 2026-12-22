@@ -111,10 +111,12 @@ class Stage {
     s.add(key, key.target, rim, rim.target, this.bounce);
     this.cam = new THREE.PerspectiveCamera(15, 1, .1, 60);
   }
-  setScene(v) {
+  // `air` leaves the standard backdrop see-through: the page puts its own light or dark color there (--mist in src/styles.css).
+  setScene(v, air = false) {
     if (this.props) { this.scene.remove(this.props); dispose(this.props); this.props = null; }
     const it = pick('scene', v) || pick('scene', DEFAULT_AVATAR.scene), d = SCENES[it.s](it.p || {});
-    this.scene.background = canvasTex(`sky|${it.s}|${JSON.stringify(it.p || {})}`, 1024, 1024, (g) => {
+    this.air = air && it === pick('scene', DEFAULT_AVATAR.scene);
+    this.scene.background = this.air ? null : canvasTex(`sky|${it.s}|${JSON.stringify(it.p || {})}`, 1024, 1024, (g) => {
       const w = 512, h = 512; g.scale(2, 2);
       const q = d.radial ? g.createRadialGradient(w / 2, h * .42, 0, w / 2, h * .42, h * .78) : g.createLinearGradient(0, 0, 0, h * .8);
       d.sky.forEach((c, i) => q.addColorStop(i / (d.sky.length - 1), c)); g.fillStyle = q; g.fillRect(0, 0, w, h); d.draw?.(g, w, h);
@@ -164,9 +166,9 @@ const reach = (fig) => {
   });
   return { top: Math.min(top + .01, 3.4), side: Math.min(side, 1.6) };
 };
-function podium(info) {
-  const g = group(mesh(disc(1.18, .1, .035, 96), mat(info.floor, 'soft', { sheen: .35 }), [0, -.055, 0]));
-  g.children[0].castShadow = false; return g;
+function podium({ sceneInfo, air }) {   // frosted glass when the page's own color is behind it
+  const disk = mesh(disc(1.18, .1, .035, 96), air ? mat('#9aa7ba', 'soft', { sheen: .35, transparent: true, opacity: .4 }) : mat(sceneInfo.floor, 'soft', { sheen: .35 }), [0, -.055, 0]);
+  disk.castShadow = false; if (air) disk.renderOrder = -1; return group(disk);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -180,15 +182,15 @@ function stillStage(w, h = w) {   // drawn at 2x, then scaled down for clean edg
   return still;
 }
 // `size` is the height; `width` makes it wider or narrower. Yaw is the way Foo faces, as in the live view: a full figure turns
-// its held item toward the open side, a head-and-shoulders picture faces the other way.
-export function drawStill(cfg, { size = 192, width = size, view = 'bust', yaw = view === 'full' ? -.34 : .34, zoom = 1, clear = false, pose = null } = {}) {
+// its held item toward the open side, a head-and-shoulders picture faces the other way. `solid` paints the standard backdrop too.
+export function drawStill(cfg, { size = 192, width = size, view = 'bust', yaw = view === 'full' ? -.34 : .34, zoom = 1, clear = false, solid = false, pose = null } = {}) {
   yaw = -yaw; const { r, scene, cam } = stillStage(width, size), a = typeof cfg.hat === 'object' || pose === 'raw' ? cfg : normalize(cfg);
   const fig = build(a, { portrait: view === 'bust' });
-  still.setScene(a.scene); if (still.props) still.props.rotation.y = yaw;   // the scene faces the camera, as it does in the live view
+  still.setScene(a.scene, !solid); if (still.props) still.props.rotation.y = yaw;   // the scene faces the camera, as it does in the live view
   if (clear) { scene.background = null; if (still.props) still.props.visible = false; }
   let floor = null;
   if (view === 'bust') { if (fig.userData.full && fig.userData.pet) fig.userData.pet.visible = false; else if (fig.userData.pet) { const u = fig.userData, left = !u.held || u.freeSide; u.pet.position.set(left ? -.74 : .44, .8, .5); u.pet.rotation.y = left ? .35 : -.3; u.pet.scale.setScalar(.68); } scene.add(fig); frameBust(fig, cam, yaw); }
-  else { scene.add(fig); if (!clear) { floor = podium(still.sceneInfo); scene.add(floor); } frameFull(cam, { yaw, ...reach(fig), aspect: cam.aspect, zoom }); }
+  else { scene.add(fig); if (!clear) { floor = podium(still); scene.add(floor); } frameFull(cam, { yaw, ...reach(fig), aspect: cam.aspect, zoom }); }
   r.toneMappingExposure = 1; r.render(scene, cam);
   scene.remove(fig); dispose(fig); if (floor) { scene.remove(floor); dispose(floor); }
   return shrink(r.domElement, width, size);
@@ -204,7 +206,7 @@ export function itemPicture(slot, id, size) {
   if (only) frameParts([fig], cam, slot === 'pet' ? -.42 : -.3, slot === 'pet' ? .12 : .06, 1.08);
   else if (slot === 'hat') { u.torso.visible = u.legs.visible = false; frameParts([u.head], cam, -.42, .06, 1.1); }
   else if (slot === 'eyewear') { u.torso.visible = u.legs.visible = false; frameParts([u.head], cam, -.3, .02, 1.05); }
-  else if (slot === 'scene') { floor = podium(still.sceneInfo); scene.add(floor); still.props?.rotation.set(0, .34, 0); frameFull(cam, { yaw: .34 }); }
+  else if (slot === 'scene') { floor = podium(still); scene.add(floor); still.props?.rotation.set(0, .34, 0); frameFull(cam, { yaw: .34 }); }
   else if (slot === 'back') { u.head.visible = u.legs.visible = false; frameParts([u.torso], cam, seenFromBehind('back', id) ? 2.62 : -.32, .1, 1.1); }
   else { u.head.visible = false; if (slot === 'top') u.bare.visible = false; if (slot === 'bottom') u.shoes.visible = u.shins.visible = false; if (slot === 'shoes') u.pants.visible = u.shins.visible = false; if (slot === 'top' || slot === 'neck') u.legs.visible = false; else u.torso.visible = false; frameParts([slot === 'top' || slot === 'neck' ? u.torso : slot === 'shoes' ? u.shoes : u.pants], cam, slot === 'shoes' ? -.6 : -.32, slot === 'shoes' ? .3 : .08, 1.06); }
   r.toneMappingExposure = 1; r.render(scene, cam); const out = shrink(r.domElement, size);
@@ -277,7 +279,7 @@ export class Viewer {
     const fig = build(a), turn = group(fig);
     if (this.turn) { s.scene.remove(this.turn); dispose(this.turn); }
     this.fig = fig; this.turn = turn; s.scene.add(turn); this.to = reach(fig);
-    if (a.scene !== this.sceneId) { this.sceneId = a.scene; s.setScene(a.scene); if (this.floor) { s.scene.remove(this.floor); dispose(this.floor); } this.floor = podium(s.sceneInfo); s.scene.add(this.floor); }
+    if (a.scene !== this.sceneId) { this.sceneId = a.scene; s.setScene(a.scene, true); if (this.floor) { s.scene.remove(this.floor); dispose(this.floor); } this.floor = podium(s); s.scene.add(this.floor); }
     if (pop) this.pop = 1; this.kick();
   }
   turnTo(yaw) { this.target = yaw; this.kick(); }

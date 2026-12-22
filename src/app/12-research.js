@@ -225,7 +225,7 @@ async function renderStockModal() {
           <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
             ${openLots.map(l => `
               <tr>
-                <td class="py-1.5 px-2.5">${escapeHtml(l.date)}</td>
+                <td class="py-1.5 px-2.5">${escapeHtml(fullDate(l.date))}</td>
                 <td class="py-1.5 px-2.5">${escapeHtml(l.term)}</td>
                 <td class="py-1.5 px-2.5">${fmtNum(l.shares)}</td>
                 <td class="py-1.5 px-2.5">${fmtUSD(l.basis)}</td>
@@ -235,7 +235,7 @@ async function renderStockModal() {
           </tbody>
         </table>
       </div>
-    ` : `<div class="p-3 rounded-xl bg-slate-50 dark:bg-folio-darkSurface text-slate-500 dark:text-slate-400">No open shares in your active portfolio. Click <strong>+ Buy</strong> above to log a position in ${escapeHtml(sym)}.</div>`}
+    ` : `<div class="p-3 rounded-xl bg-slate-50 dark:bg-folio-darkSurface text-slate-500 dark:text-slate-400">No open shares in your active portfolio. Press <strong>Buy</strong> above to log a position in ${escapeHtml(sym)}.</div>`}
   `;
 
   // Who else owns or trades this stock (public filings).
@@ -931,7 +931,7 @@ function drawRsHeader() {
   const dollars = chg == null || !px ? null : (prev ? px - prev : px - px / (1 + chg));
   rsEl('change').textContent = chg == null ? '' : `${dollars >= 0 ? '+' : ''}${fmtPx(dollars)} (${pctText(chg)}) today`;
   rsEl('change').className = `text-sm font-mono font-semibold ${toneCls(chg)}`;
-  rsEl('asof').textContent = m.live && m.quoteAt ? `Quote ${new Date(m.quoteAt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` : (RS.real ? `Close ${RS.daily.bars[RS.daily.bars.length - 1].date}` : '');
+  rsEl('asof').textContent = m.live && m.quoteAt ? `Quote ${new Date(m.quoteAt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` : (RS.real ? `Close ${fullDate(RS.daily.bars[RS.daily.bars.length - 1].date)}` : '');
   rsEl('watch').innerHTML = `${starIcon(watching)}${watching ? 'Watching' : 'Watch'}`;
   rsEl('watch').setAttribute('aria-pressed', String(Boolean(watching)));
   if (document.activeElement !== rsEl('al-low')) rsEl('al-low').value = watching?.targetPrice || '';
@@ -1195,7 +1195,7 @@ async function drawRsChart() {
   // Cursor, keyboard reading and drag-to-measure
   const cur = g.append('line').attr('y1', 0).attr('y2', H + gap + P).attr('stroke', ink.text).attr('stroke-dasharray', '3,3').attr('opacity', 0);
   const sel = g.append('rect').attr('y', 0).attr('height', H).attr('fill', ink.text).attr('opacity', 0);
-  const barLabel = (b) => iv === '1wk' ? `Week of ${b.date}` : iv === '1mo' ? new Date(`${b.date}T00:00:00Z`).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }) : b.date;
+  const barLabel = (b) => iv === '1wk' ? `Week of ${fullDate(b.date)}` : iv === '1mo' ? new Date(`${b.date}T00:00:00Z`).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }) : fullDate(b.date);
   const read = (i) => {
     const b = view[i], prev = i ? view[i - 1].close : null;
     rsEl('readout').textContent = comparing
@@ -1226,7 +1226,7 @@ function drawRsTable() {
   rsEl('table-btn').setAttribute('aria-pressed', String(RS.table));
   if (!RS.table || !RS.view) return;
   const num = (v) => `<td class="py-1.5 px-3">${v.toFixed(2)}</td>`;
-  box.innerHTML = `<table class="w-full text-left text-[11px] font-mono"><thead class="sticky top-0 bg-slate-100 dark:bg-folio-darkSurface"><tr>${['Date', 'Open', 'High', 'Low', 'Close', 'Volume'].map(h => `<th scope="col" class="py-2 px-3">${h}</th>`).join('')}</tr></thead><tbody class="divide-y divide-slate-100 dark:divide-slate-800">${[...RS.view.rows].reverse().map(b => `<tr><td class="py-1.5 px-3">${b.date}</td>${num(b.open)}${num(b.high)}${num(b.low)}${num(b.close)}<td class="py-1.5 px-3">${Number(b.volume || 0).toLocaleString('en-US')}</td></tr>`).join('')}</tbody></table>`;
+  box.innerHTML = `<table class="w-full text-left text-[11px] font-mono"><thead class="sticky top-0 bg-slate-100 dark:bg-folio-darkSurface"><tr>${['Date', 'Open', 'High', 'Low', 'Close', 'Volume'].map(h => `<th scope="col" class="py-2 px-3">${h}</th>`).join('')}</tr></thead><tbody class="divide-y divide-slate-100 dark:divide-slate-800">${[...RS.view.rows].reverse().map(b => `<tr><td class="py-1.5 px-3 whitespace-nowrap">${fullDate(b.date)}</td>${num(b.open)}${num(b.high)}${num(b.low)}${num(b.close)}<td class="py-1.5 px-3">${Number(b.volume || 0).toLocaleString('en-US')}</td></tr>`).join('')}</tbody></table>`;
 }
 
 async function drawRsMonthly(sym, fresh) {
@@ -1276,7 +1276,7 @@ function readTicket() {
   if (!(shares > 0)) error = 'Enter an amount above zero.';
   else if (!(price > 0)) error = 'Enter a price above zero.';
   else if (!date || date > TODAY_STR) error = 'Choose a trade date that is not in the future.';
-  else if (RS.side === 'Sell' && shares > held + 1e-6) error = `You held ${fmtNum(held)} shares in ${accountById(account).name} on ${date}.`;
+  else if (RS.side === 'Sell' && shares > held + 1e-6) error = `You held ${fmtNum(held)} shares in ${accountById(account).name} on ${fullDate(date)}.`;
   return { shares, price, date, held, account, error };
 }
 
@@ -1420,9 +1420,11 @@ function syncNavigation(tab) {
   });
   showActiveTabs();
   requestAnimationFrame(showActiveTabs); // again once the row has its final width
-  document.querySelectorAll('[data-mnav]').forEach(b => b.setAttribute('aria-current', b.dataset.mnav === tab ? 'page' : 'false'));
-  const navTab = tab === 'feed' || tab === 'alerts' ? 'activity' : tab;
+  // Pages without a menu entry of their own light up the one they belong to.
+  const mine = tab === 'member' && memberView.name && memberView.name === accountPlan.username;
+  const navTab = mine ? 'profile' : { feed: 'activity', alerts: 'activity', post: 'activity', member: 'activity', avatar: 'profile', item: 'profile', 'cred-guide': 'profile' }[tab] || tab;
   document.querySelectorAll('.hdr-link[data-page]').forEach(b => b.setAttribute('aria-current', (isAccountPage(tab) ? b.dataset.page === navTab : b.dataset.page === 'top-holdings') ? 'page' : 'false'));
+  document.querySelectorAll('[data-mnav]').forEach(b => b.setAttribute('aria-current', b.dataset.mnav === (navTab === 'activity' ? 'feed' : tab) ? 'page' : 'false'));
   document.querySelectorAll('[data-activity-tab]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.page === tab)));
   const name = ACCOUNT_PAGES[tab] || document.querySelector(`.tab-btn[data-tab="${tab}"]`)?.dataset.label;
   document.title = tab === 'research' && RS.sym ? `${RS.sym} · Folio` : `${name || 'Portfolio'} · Folio`;

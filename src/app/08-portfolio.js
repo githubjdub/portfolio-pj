@@ -2,9 +2,8 @@
 async function renderWatchlist() {
   renderMarketOverview();
   const tbody = document.getElementById('wl-table-body');
-  if (!state.watchlist.length) {
-    tbody.innerHTML = `<tr><td colspan="7"><div class="blank-note">${blankHtml({ pic: 'look', title: 'Nothing to watch yet', text: 'Search for a stock above, or load a ready-made list.' })}</div></td></tr>`;
-  } else {
+  blankNote(tbody.closest('.overflow-x-auto'), state.watchlist.length ? null : { pic: 'look', title: 'Nothing to watch yet', text: 'Search for a stock above, or add a ready-made list.' });
+  if (state.watchlist.length) {
     tbody.innerHTML = state.watchlist.map(w => {
       const m = getMeta(w.ticker);
       const chg = Number.isFinite(m.dayChangePct) ? m.dayChangePct : null;
@@ -451,7 +450,7 @@ function renderSnapshotTable(pData) {
         <td class="py-3 px-4 font-mono">${fmtNum(h.shares)}</td>
         <td class="py-3 px-4 font-mono">
           <div class="font-semibold text-slate-900 dark:text-white">${fmtUSD(h.marketValue)}</div>
-          <div class="text-[11px] fx-muted">${h.weight.toFixed(1)}% of snapshot</div>
+          <div class="text-[11px] fx-muted">${h.weight.toFixed(1)}% of total</div>
         </td>
         <td class="py-3 px-4 font-mono font-semibold ${h.totalPnL >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}">
           ${h.totalPnL >= 0 ? '+' : ''}${fmtUSD(h.totalPnL)}
@@ -475,7 +474,7 @@ function renderAttribution(pData) {
     .sort((a, b) => b.contribPP - a.contribPP);
 
   const totalPP = items.reduce((s, x) => s + x.contribPP, 0);
-  document.getElementById('perf-attr-total').textContent = `Net equity attribution: ${totalPP >= 0 ? '+' : ''}${totalPP.toFixed(2)} pts`;
+  document.getElementById('perf-attr-total').textContent = `All together: ${totalPP >= 0 ? '+' : ''}${totalPP.toFixed(2)} pts`;
   const maxAbs = Math.max(1, ...items.map(i => Math.abs(i.contribPP)));
 
   const attr = document.getElementById('perf-attribution-list'), attrAll = attr.dataset.all === '1', attrMore = document.getElementById('perf-attr-more');
@@ -759,7 +758,7 @@ function downloadRiskCsv() {
 function renderPerformance(pData) {
   const { pts: full, bmName, real, missing } = computeDynamicPerformanceSeries(pData);
   const pending = !real && realPerformancePending();
-  document.getElementById('perf-bm-label').textContent = bmName;
+  document.getElementById('perf-bm-label').innerHTML = escapeHtml(bmName).replace(/ (\([^)]*\))$/, '<span class="hidden sm:inline"> $1</span>');
   const srcBadge = document.getElementById('perf-source-badge');
   srcBadge.textContent = pending ? 'Loading price history' : 'Not enough history yet';
   srcBadge.className = real ? 'hidden' : 'px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300';

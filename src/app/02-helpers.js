@@ -36,18 +36,19 @@ document.addEventListener('input', (e) => { if (e.target.type === 'range') paint
 
 window.showToast = function showToast(message, type = 'info', action = null) {
   const container = document.getElementById('toast-container');
-  if (!container) return;
+  if (!container || [...container.children].some(t => t.dataset.text === message)) return; // already on screen
   const el = document.createElement('div');
+  el.dataset.text = message;
   const tone = type === 'error'
     ? 'bg-rose-950/95 border-rose-500/40 text-rose-100'
     : 'bg-folio-nav/95 border-slate-700 text-slate-100';
-  el.className = `pointer-events-auto px-4 py-2.5 rounded-xl border text-xs font-medium shadow-2xl backdrop-blur-md transition-all duration-200 opacity-0 translate-y-2 ${tone}`;
+  el.className = `pointer-events-auto flex flex-wrap items-baseline gap-x-3 gap-y-1 px-4 py-2.5 rounded-xl border text-xs font-medium shadow-2xl backdrop-blur-md transition-all duration-200 opacity-0 translate-y-2 ${tone}`;
   el.textContent = message;
   el.setAttribute('role', type === 'error' ? 'alert' : 'status');
   if (action) {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'ml-3 font-bold text-white underline';
+    btn.className = 'font-bold text-white underline';
     btn.textContent = action.label;
     btn.addEventListener('click', () => { el.remove(); action.run(); });
     el.appendChild(btn);
@@ -163,10 +164,9 @@ const TODAY_STR = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York
 
 const fmtCount = (n) => Number(n || 0).toLocaleString('en-US');
 
-// One sentence and one button in place of rows of blank numbers. `area` is hidden while the
 // Foo in the pictures on the first page and on pages with nothing to show yet (avatar/src/poses.js), each on its own soft color.
 const FOO_PICS = { hello: 'mint', garden: 'mint', quiet: 'sky', friends: 'rose', look: 'sand', read: 'sand', trophy: 'gold', crystal: 'lilac' };
-const fooPic = (name) => `<span class="foo-pic is-${FOO_PICS[name]}" aria-hidden="true"><img src="avatar/poses/${name}.webp?v=1" alt="" decoding="async"></span>`;
+const fooPic = (name) => `<span class="foo-pic is-${FOO_PICS[name]}" aria-hidden="true"><img src="avatar/poses/${name}.webp?v=12" alt="" decoding="async"></span>`;
 // Nothing here yet: Foo, a few words on why, and the one thing to do next. act = attributes for the button.
 const blankHtml = ({ pic, title, text, label, act = '' }) => `${pic ? fooPic(pic) : ''}${title ? `<h3>${escapeHtml(title)}</h3>` : ''}<p>${escapeHtml(text)}</p>${label ? `<button type="button" class="btn btn-main" ${act}>${escapeHtml(label)}</button>` : ''}`;
 // Shows such a note in place of the given parts of a page; null puts the page back.

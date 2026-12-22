@@ -70,7 +70,7 @@ export function mountItemPage(el, ctx) {
     stage?.destroy();
     el.innerHTML = `<nav class="text-xs fx-muted" aria-label="You are here"><a href="#/avatar" class="hover:text-slate-900 dark:hover:text-white">Wardrobe</a><span aria-hidden="true" class="mx-1.5">/</span><button type="button" data-act="part" class="hover:text-slate-900 dark:hover:text-white">${e(slotName(i.slot))}</button></nav>
       <div class="grid lg:grid-cols-2 gap-6 lg:gap-10 items-start">
-        <div data-stage class="h-[42vh] min-h-[300px] lg:h-[min(66vh,600px)] rounded-2xl bg-slate-100 dark:bg-slate-900"></div>
+        <div data-stage class="h-[42vh] min-h-[300px] lg:h-[min(66vh,600px)] rounded-2xl"></div>
         <div class="min-w-0">
           <div class="flex items-center gap-4"><span data-pic class="av-pic !w-20 shrink-0 bg-slate-100 dark:bg-slate-800/60" style="${sprite(i)}" role="img" aria-label="${e(i.name)}"></span>
             <div class="min-w-0"><h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">${e(i.name)}</h1><p class="flex items-center gap-2 text-sm fx-muted mt-0.5">${e(slotName(i.slot))}${i.unlock.type === 'season' ? `<span class="av-season">${e(SEASONS[i.unlock.season].name)}</span>` : ''}</p></div></div>

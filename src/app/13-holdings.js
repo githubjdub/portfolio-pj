@@ -133,7 +133,7 @@ async function submitHolding(again) {
       if (date) {
         const ser = (await MarketClient.fetchHistory([ticker], date >= shiftDate(TODAY_STR, { years: -2, days: 3 }) ? '2y' : '5y', '1d'))[ticker];
         const bar = isRealSeries(ser) && ser.bars[0].date <= date ? ser.bars.filter(b => b.date <= date).pop() : null;
-        if (bar) { price = bar.close; note = ` Used the closing price on ${bar.date}, ${fmtPx(price)}, as what you paid.`; }
+        if (bar) { price = bar.close; note = ` Used the closing price on ${fullDate(bar.date)}, ${fmtPx(price)}, as what you paid.`; }
       } else if (getMeta(ticker).live) { price = getMeta(ticker).price; note = ` Used today's price, ${fmtPx(price)}, as what you paid.`; }
     }
   } finally { hdBusy = false; saveBtn.disabled = false; saveBtn.textContent = saveLabel; }
@@ -469,6 +469,7 @@ function bindResearchAndNav() {
   });
   on('rs-chart', 'focus', () => rsEl('readout').setAttribute('aria-live', 'polite'));
   on('rs-chart', 'blur', () => rsEl('readout').setAttribute('aria-live', 'off'));
+  on('rs-more', 'click', (e) => e.currentTarget.setAttribute('aria-expanded', String(document.getElementById('rs-tools').classList.toggle('is-open'))));
   on('rs-table-btn', 'click', () => { RS.table = !RS.table; drawRsTable(); });
   on('rs-csv', 'click', () => { if (RS.view) downloadCsv(`${RS.sym}_${RS.range}_${RS.barsInterval || '1d'}${RS.chartReal ? '' : '_simulated'}.csv`, ['Date', 'Open', 'High', 'Low', 'Close', 'Volume'], RS.view.rows.map(b => [b.date, b.open, b.high, b.low, b.close, b.volume])); });
   on('rs-watch', 'click', () => { if (state.watchlist.some(w => w.ticker === RS.sym)) window.removeWatchlistTicker(RS.sym); else window.addWatchlistTicker(RS.sym); });

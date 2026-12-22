@@ -1,10 +1,15 @@
 // --- TAB 9C (ANVIL PORT): DRIP COMPOUNDING SIMULATOR ---
+const DRIP_TYPICAL = [['drip-years', 'dripYears', '10'], ['drip-div-growth', 'dripDivGrowth', '5'], ['drip-price-growth', 'dripPriceGrowth', '6.5'], ['drip-tax-rate', 'dripTaxRate', '15']];
+function useTypicalDrip() {
+  for (const [id, key, val] of DRIP_TYPICAL) { rememberInput(id, val); state[key] = val; }
+  renderDripSimulator(computePortfolio());
+}
 function renderDripSimulator(pData) {
   const num = (v) => (v === '' || v == null || !Number.isFinite(Number(v)) ? null : Number(v));
   const picked = { years: num(state.dripYears), div: num(state.dripDivGrowth), px: num(state.dripPriceGrowth), tax: num(state.dripTaxRate) };
   const missing = [['years', 'horizon'], ['div', 'dividend growth'], ['px', 'price growth'], ['tax', 'dividend tax']].filter(([k]) => picked[k] == null).map(x => x[1]);
   if (missing.length) {
-    blankNote('drip-results', { pic: 'garden', title: 'See how it could grow', text: 'Choose how many years to look ahead and how fast things grow, or start with typical numbers.', label: 'Use typical numbers', go: () => document.getElementById('btn-drip-typical').click() });
+    blankNote('drip-results', { pic: 'garden', title: 'See how it could grow', text: 'Choose how many years to look ahead and how fast things grow, or start with typical numbers.', label: 'Use typical numbers', go: useTypicalDrip });
     return;
   }
   blankNote('drip-results', null);
@@ -154,9 +159,9 @@ function renderRetroBars(trades) {
   const rows = [...trades].sort((a, b) => b.impactUSD - a.impactUSD);
   const lo = Math.min(0, rows[rows.length - 1].impactUSD), hi = Math.max(0, rows[0].impactUSD), span = hi - lo || 1, zero = -lo / span * 100;
   const row = (d, i) => {
-    const up = d.impactUSD >= 0, buy = d.action === 'Buy', day = retroDay(d.date), len = Math.abs(d.impactUSD) / span * 100;
+    const up = d.impactUSD >= 0, day = retroDay(d.date), len = Math.abs(d.impactUSD) / span * 100;
     return `<button type="button" class="rt-row" data-i="${i}">
-      <span class="rt-name"><span class="rt-top"><b>${escapeHtml(d.ticker)}</b><span class="rt-tag${buy ? '' : ' is-sell'}"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="${buy ? 'M6 2.5v7M2.5 6h7' : 'M2.5 6h7'}"/></svg>${escapeHtml(d.action)}</span></span>
+      <span class="rt-name"><span class="rt-top"><b>${escapeHtml(d.ticker)}</b><span class="rt-tag">${escapeHtml(d.action)}</span></span>
         <span class="rt-sub">${fmtNum(Number(d.shares))} ${Number(d.shares) === 1 ? 'share' : 'shares'}${day ? ` · ${day}` : ''}</span></span>
       <span class="rt-track" aria-hidden="true"><span class="rt-bar ${up ? 'is-up' : 'is-down'}" style="left:${(up ? zero : zero - len).toFixed(2)}%;width:${len.toFixed(2)}%"></span></span>
       <span class="rt-val"><b class="${up ? 'fx-up' : 'fx-down'}">${up ? '+' : ''}${fmtUSD(d.impactUSD)}</b><span class="rt-sub">${fmtPct(d.impactPct, true)}</span></span>
@@ -195,10 +200,10 @@ function renderRetrospective() {
       const impactPct = tradePx > 0 ? (isBuy ? (curPx - tradePx) / tradePx : (tradePx - curPx) / tradePx) : 0;
       const verdict = isBuy
         ? (impactUSD >= 0 ? 'Helped' : 'Down so far')
-        : (impactUSD >= 0 ? 'Smart Exit' : 'Sold Early');
+        : (impactUSD >= 0 ? 'Sold well' : 'Sold early');
       const insight = isBuy
-        ? (impactUSD >= 0 ? `Up ${fmtPx(curPx - tradePx)}/sh since entry` : `Down ${fmtPx(Math.abs(curPx - tradePx))}/sh from entry`)
-        : (impactUSD >= 0 ? `Avoided ${fmtPx(tradePx - curPx)}/sh post-sale drop` : `Stock rose ${fmtPx(curPx - tradePx)}/sh after sale`);
+        ? (impactUSD >= 0 ? `Up ${fmtPx(curPx - tradePx)} a share since you bought` : `Down ${fmtPx(Math.abs(curPx - tradePx))} a share since you bought`)
+        : (impactUSD >= 0 ? `Fell ${fmtPx(tradePx - curPx)} a share after you sold` : `Rose ${fmtPx(curPx - tradePx)} a share after you sold`);
       return { ...tx, ticker: t, tradePx, curPx, impactUSD, impactPct, verdict, insight };
     })
     .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
@@ -232,9 +237,9 @@ function renderRetrospective() {
       : 'bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-500/20';
     return `
       <tr onclick="window.openStockModal('${escapeHtml(e.ticker)}')" class="cursor-pointer hover:bg-slate-50/70 dark:hover:bg-slate-800/35">
-        <td class="py-3 px-4">
-          <div class="font-bold text-slate-900 dark:text-white hover:text-slate-900 dark:hover:text-white">${escapeHtml(e.ticker)} &middot; <span class="${e.action === 'Buy' ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-900 dark:text-white'}">${escapeHtml(e.action)}</span> ${fmtNum(e.shares)} sh</div>
-          <div class="text-[11px] font-mono text-slate-400">${e.date ? fullDate(e.date) : '—'}</div>
+        <td class="py-3 px-4 whitespace-nowrap">
+          <div class="font-bold text-slate-900 dark:text-white">${escapeHtml(e.ticker)} &middot; ${escapeHtml(e.action)} ${fmtNum(e.shares)} sh</div>
+          <div class="text-[11px] fx-muted">${e.date ? fullDate(e.date) : '—'}</div>
         </td>
         <td class="py-3 px-4 font-mono">${fmtPx(e.tradePx)}</td>
         <td class="py-3 px-4 font-mono">${fmtPx(e.curPx)}</td>
@@ -244,7 +249,7 @@ function renderRetrospective() {
         <td class="py-3 px-4 font-mono font-semibold ${isPos ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}">
           ${fmtPct(e.impactPct, true)}
         </td>
-        <td class="py-3 px-4">
+        <td class="py-3 px-4 min-w-[12rem]">
           <span class="inline-block px-2 py-0.5 rounded text-[11px] font-bold ${badgeCls}">${escapeHtml(e.verdict)}</span>
           <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${escapeHtml(e.insight)}</div>
         </td>
@@ -254,41 +259,29 @@ function renderRetrospective() {
 }
 
 // --- TAB 10 (EXP): REAL-TIME PORTFOLIO BACKTESTER ---
+// The mix being tested: what you own, at today's weights, with any number you changed or stock you added on top.
 function ensureBacktestWeights(pData) {
-  const open = pData.selectedOpen;
-  const openTickers = new Set(open.map(h => h.ticker));
-  if (!state.btCustomWeights) {
-    const wMap = {};
-    open.forEach(h => { wMap[h.ticker] = Number(h.weight.toFixed(1)); });
-    state.btCustomWeights = wMap;
-  } else {
-    open.forEach(h => {
-      if (state.btCustomWeights[h.ticker] === undefined) {
-        state.btCustomWeights[h.ticker] = Number(h.weight.toFixed(1));
-      }
-    });
-  }
-  return Object.keys(state.btCustomWeights).map(t => {
+  const open = pData.selectedOpen, changed = state.btCustomWeights || {};
+  return [...new Set([...open.map(h => h.ticker), ...Object.keys(changed)])].map(t => {
     const held = open.find(h => h.ticker === t);
-    return {
-      ticker: t,
-      sector: held ? held.sector : getMeta(t).sector,
-      isCustom: !openTickers.has(t),
-      rawWeight: Math.max(0, Number(state.btCustomWeights[t]) || 0)
-    };
+    return { ticker: t, sector: held ? held.sector : getMeta(t).sector, isCustom: !held, rawWeight: Math.max(0, Number(changed[t] ?? held?.weight.toFixed(1)) || 0) };
   });
 }
 
-function renderBacktester(pData) {
+// moving = the stock whose slider is being dragged. Its row stays put, since replacing a slider mid-drag would let go of it.
+function renderBacktester(pData, moving = '') {
   const items = ensureBacktestWeights(pData);
   const rawSum = items.reduce((s, i) => s + i.rawWeight, 0);
   const sumBadge = document.getElementById('bt-weight-sum');
-  sumBadge.textContent = `${rawSum.toFixed(1)}%`;
-  sumBadge.className = Math.abs(rawSum - 100) < 0.6
+  const full = Math.abs(rawSum - 100) < 0.6; // rounding each holding can leave 99.9 or 100.1
+  sumBadge.textContent = full ? '100%' : `${rawSum.toFixed(1)}%`;
+  sumBadge.className = full
     ? 'px-2 py-0.5 rounded-full text-[11px] font-mono font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
     : 'px-2 py-0.5 rounded-full text-[11px] font-mono font-bold bg-amber-500/15 text-amber-700 dark:text-amber-400';
 
-  document.getElementById('bt-weights-list').innerHTML = items.length ? items.map(item => `
+  const list = document.getElementById('bt-weights-list');
+  if (moving) [...list.querySelectorAll('[data-bt]')].forEach(el => { if (el.dataset.bt === moving) el.textContent = `${items.find(i => i.ticker === moving).rawWeight.toFixed(1)}%`; });
+  else list.innerHTML = items.length ? items.map(item => `
     <div class="space-y-1">
       <div class="flex items-center justify-between text-xs">
         <div class="flex items-center gap-2">
@@ -297,7 +290,7 @@ function renderBacktester(pData) {
           <span class="text-[11px] fx-muted">${escapeHtml(item.sector)}</span>
           ${item.isCustom ? `<button type="button" onclick="window.removeBtTicker('${escapeHtml(item.ticker)}')" class="text-[11px] fx-muted hover:text-rose-500 ml-1" title="Remove ticker">&times;</button>` : ''}
         </div>
-        <span class="font-mono font-semibold text-slate-900 dark:text-white">${item.rawWeight.toFixed(1)}%</span>
+        <span data-bt="${escapeHtml(item.ticker)}" class="font-mono font-semibold text-slate-900 dark:text-white">${item.rawWeight.toFixed(1)}%</span>
       </div>
       <input type="range" min="0" max="60" step="0.5" value="${Math.min(60, item.rawWeight)}" style="--at:${(Math.min(60, item.rawWeight) / 0.6).toFixed(1)}%" aria-label="Share of the mix in ${escapeHtml(item.ticker)}" oninput="window.updateBtWeight('${escapeHtml(item.ticker)}', parseFloat(this.value))" />
     </div>
@@ -565,7 +558,7 @@ function renderRiskCorrelation(pData) {
   document.getElementById('rc-kpi-div').textContent = `${stats.divRatio.toFixed(2)}x`;
   document.getElementById('rc-kpi-corr').textContent = stats.avgCorr.toFixed(2);
   document.getElementById('rc-kpi-var').textContent = fmtPct(stats.var95, true);
-  document.getElementById('rc-kpi-var-usd').textContent = `${fmtUSD(stats.var95 * pData.totalSelectedMV)} / mo`;
+  document.getElementById('rc-kpi-var-usd').textContent = `${fmtUSD(stats.var95 * pData.totalSelectedMV)} in a month`;
   document.getElementById('rc-kpi-bets').textContent = stats.effBets.toFixed(1);
 
   const isDark = document.documentElement.classList.contains('dark');
@@ -581,22 +574,22 @@ function renderRiskCorrelation(pData) {
     const w = c1.clientWidth || 520, h = 330, m = { top: 34, right: 16, bottom: 16, left: 54 };
     const iw = w - m.left - m.right, ih = h - m.top - m.bottom;
     const n = stats.tickers.length;
-    const size = Math.min(iw, ih);
-    const offsetX = m.left + Math.max(0, (iw - size) / 2);
+    const size = Math.min(iw, ih), wide = Math.min(iw, size * 1.6); // wider than tall leaves room for the names
+    const offsetX = m.left + Math.max(0, (iw - wide) / 2);
 
-    const x = d3.scaleBand().domain(stats.tickers).range([0, size]).padding(0.08);
+    const x = d3.scaleBand().domain(stats.tickers).range([0, wide]).padding(0.08);
     const y = d3.scaleBand().domain(stats.tickers).range([0, size]).padding(0.08);
-    const colorScale = (rho, same) => {
-      if (same) return 'transparent';
-      return rho >= 0.70 ? '#1e293b' : rho >= 0.50 ? '#64748b' : rho >= 0.30 ? '#94a3b8' : '#e2e8f0';
-    };
+    // The stronger the match, the more a cell stands out from the page. [fill, text]
+    const shades = isDark ? [['#1e293b', '#cbd5e1'], ['#475569', '#fff'], ['#94a3b8', '#0f172a'], ['#e2e8f0', '#0f172a']] : [['#e2e8f0', '#0f172a'], ['#94a3b8', '#0f172a'], ['#64748b', '#fff'], ['#1e293b', '#fff']];
+    const shade = (d) => d.same ? ['transparent', '#94a3b8'] : shades[d.rho >= 0.70 ? 3 : d.rho >= 0.50 ? 2 : d.rho >= 0.30 ? 1 : 0];
+    const nameSize = Math.min(11, x.bandwidth() / (Math.max(...stats.tickers.map(t => t.length)) * 0.72));
 
     const svg = d3.select(c1).append('svg').attr('width', w).attr('height', h);
     const g = svg.append('g').attr('transform', `translate(${offsetX},${m.top})`);
 
     g.selectAll('.col-lbl').data(stats.tickers).enter().append('text')
       .attr('x', d => x(d) + x.bandwidth() / 2).attr('y', -10).attr('text-anchor', 'middle')
-      .attr('fill', textColor).attr('font-size', '11px').attr('font-weight', '700').attr('font-family', 'Inter, system-ui, sans-serif')
+      .attr('fill', textColor).attr('font-size', `${nameSize}px`).attr('font-weight', '700').attr('font-family', 'Inter, system-ui, sans-serif')
       .text(d => d);
 
     g.selectAll('.row-lbl').data(stats.tickers).enter().append('text')
@@ -616,13 +609,12 @@ function renderRiskCorrelation(pData) {
 
     cellG.append('rect')
       .attr('width', x.bandwidth()).attr('height', y.bandwidth()).attr('rx', 6)
-      .attr('fill', d => colorScale(d.rho, d.same))
-      .attr('opacity', d => d.same ? 0.65 : 0.88)
+      .attr('fill', d => shade(d)[0])
       .append('title').text(d => `${d.row} vs ${d.col}: match ${d.rho.toFixed(2)}`);
 
     cellG.append('text')
       .attr('x', x.bandwidth() / 2).attr('y', y.bandwidth() / 2 + 4).attr('text-anchor', 'middle')
-      .attr('fill', d => d.same ? '#94a3b8' : d.rho >= 0.5 ? '#ffffff' : '#0f172a')
+      .attr('fill', d => shade(d)[1])
       .attr('font-size', n > 7 ? '9px' : '11px').attr('font-weight', '600').attr('font-family', 'Inter, system-ui, sans-serif')
       .text(d => d.rho.toFixed(2));
   }
@@ -660,11 +652,10 @@ function renderRiskCorrelation(pData) {
     // S&P 500 reference dot
     g.append('circle').attr('cx', x(stats.spyVol)).attr('cy', y(stats.spyRet)).attr('r', 5)
       .attr('fill', '#94a3b8').attr('stroke', '#ffffff').attr('stroke-width', 1.2);
-    g.append('text').attr('x', x(stats.spyVol) + 8).attr('y', y(stats.spyRet) + 4)
-      .attr('fill', '#94a3b8').attr('font-size', '11px').attr('font-family', 'Inter, system-ui, sans-serif').text('S&P 500');
 
-    // Asset bubbles
-    const nodes = g.selectAll('.asset-node').data(stats.assets).enter().append('g')
+    // Asset bubbles, big ones first so small ones stay on top
+    const bubbles = [...stats.assets].sort((a, b) => b.weightPct - a.weightPct);
+    const nodes = g.selectAll('.asset-node').data(bubbles).enter().append('g')
       .attr('transform', d => `translate(${x(d.annVol)},${y(d.annRet)})`)
       .style('cursor', 'pointer')
       .on('click', (_, d) => window.openStockModal(d.ticker));
@@ -672,17 +663,29 @@ function renderRiskCorrelation(pData) {
       .attr('fill', d => SECTOR_COLORS[d.sector] || '#64748b').attr('fill-opacity', 0.78)
       .attr('stroke', isDark ? '#e2e8f0' : '#0f172a').attr('stroke-width', 1)
       .append('title').text(d => `${d.ticker}: Return ${(d.annRet * 100).toFixed(1)}%, Vol ${(d.annVol * 100).toFixed(1)}%, Weight ${d.weightPct.toFixed(1)}%`);
-    nodes.append('text').attr('y', -12).attr('text-anchor', 'middle')
-      .attr('fill', textColor).attr('font-size', '11px').attr('font-weight', '700').attr('font-family', 'Inter, system-ui, sans-serif')
-      .text(d => d.ticker);
 
     // Combined Portfolio Diamond
     g.append('path').attr('d', 'M0,-8 L8,0 L0,8 L-8,0 Z')
       .attr('transform', `translate(${x(stats.annVol)},${y(stats.annRet)})`)
       .attr('fill', '#10b981').attr('stroke', '#ffffff').attr('stroke-width', 1.6)
       .append('title').text(`Portfolio: Return ${(stats.annRet * 100).toFixed(1)}%, Vol ${(stats.annVol * 100).toFixed(1)}%`);
-    g.append('text').attr('x', x(stats.annVol) + 11).attr('y', y(stats.annRet) + 4)
-      .attr('fill', '#10b981').attr('font-size', '11px').attr('font-weight', '700').text('Portfolio');
+
+    // Names go on last, each above, beside or under its bubble: the first spot that is free.
+    const dots = [{ cx: x(stats.annVol), cy: y(stats.annRet), r: 8, name: 'Portfolio', ink: isDark ? '#34d399' : '#047857' }, ...bubbles.map(d => ({ cx: x(d.annVol), cy: y(d.annRet), r: rScale(d.weightPct), name: d.ticker, ink: textColor })), { cx: x(stats.spyVol), cy: y(stats.spyRet), r: 5, name: 'S&P 500', ink: isDark ? '#94a3b8' : '#64748b' }];
+    const taken = [];
+    dots.forEach(o => {
+      const tw = o.name.length * 7 + 4, th = 13;
+      const spots = [[0, -o.r - 9], [o.r + 5 + tw / 2, 0], [0, o.r + 9], [-o.r - 5 - tw / 2, 0]].map(([dx, dy]) => {
+        const px = o.cx + dx, py = o.cy + dy, b = { x0: px - tw / 2, x1: px + tw / 2, y0: py - th / 2, y1: py + th / 2 };
+        const names = taken.filter(t => b.x0 < t.x1 && b.x1 > t.x0 && b.y0 < t.y1 && b.y1 > t.y0).length;
+        const covered = dots.filter(q => q !== o && Math.hypot(q.cx - Math.max(b.x0, Math.min(b.x1, q.cx)), q.cy - Math.max(b.y0, Math.min(b.y1, q.cy))) < q.r).length;
+        return { ...b, px, py, cost: names * 3 + covered + (b.x0 < 0 || b.x1 > iw + m.right || b.y0 < -m.top || b.y1 > ih ? 4 : 0) };
+      });
+      const spot = spots.reduce((best, s) => s.cost < best.cost ? s : best);
+      taken.push(spot);
+      g.append('text').attr('x', spot.px).attr('y', spot.py).attr('dy', '.35em').attr('text-anchor', 'middle').attr('pointer-events', 'none')
+        .attr('fill', o.ink).attr('font-size', '11px').attr('font-weight', 700).attr('paint-order', 'stroke').attr('stroke', isDark ? '#070b11' : '#fff').attr('stroke-width', 3).attr('stroke-linejoin', 'round').text(o.name);
+    });
   }
 
   // 3. Weight vs. Risk Contribution Bars
@@ -695,8 +698,8 @@ function renderRiskCorrelation(pData) {
           <span class="text-[11px] fx-muted ml-1.5">${escapeHtml(a.sector)}</span>
         </div>
         <div class="font-mono text-[11px] flex items-center gap-3">
-          <span class="text-slate-900 dark:text-white">Wt: ${a.weightPct.toFixed(1)}%</span>
-          <span class="text-slate-900 dark:text-white font-bold">Risk: ${a.riskContribPct.toFixed(1)}%</span>
+          <span class="text-slate-900 dark:text-white">${a.weightPct.toFixed(1)}% of money</span>
+          <span class="text-slate-900 dark:text-white font-bold">${a.riskContribPct.toFixed(1)}% of risk</span>
         </div>
       </div>
       <div class="space-y-1">
@@ -728,27 +731,24 @@ function renderMonteCarloLab(pData) {
   const startCap = Math.max(1000, parseFloat(document.getElementById('mcl-start').value) || 10000);
   const monthly = Math.max(0, inputNumber('mcl-monthly') ?? 0);
   const years = Math.max(3, parseInt(document.getElementById('mcl-horizon').value, 10) || 15);
+  const inflation = (parseFloat(document.getElementById('mcl-inflation').value) || 2.5) / 100;
+  ['mcl-horizon', 'mcl-inflation'].forEach(id => paintSlider(document.getElementById(id)));
+  document.getElementById('mcl-start-val').textContent = fmtUSD(startCap).replace(/\.00$/, '');
+  document.getElementById('mcl-monthly-val').textContent = `${fmtUSD(monthly).replace(/\.00$/, '')} a month`;
+  document.getElementById('mcl-horizon-val').textContent = `${years} years`;
+  document.getElementById('mcl-inflation-val').textContent = `${(inflation * 100).toFixed(2)}%`;
   const goalIn = inputNumber('mcl-goal');
   if (goalIn == null) {
-    document.getElementById('mcl-start-val').textContent = fmtUSD(startCap).replace(/\.00$/, '');
-    document.getElementById('mcl-monthly-val').textContent = `${fmtUSD(monthly).replace(/\.00$/, '')}/mo`;
     document.getElementById('mcl-goal-val').textContent = 'Not set';
     blankNote('mcl-results', { pic: 'crystal', title: 'Pick a goal first', text: 'Choose an amount you’d like to reach and Folio shows how likely it is.', label: 'Try $1,000,000', go: () => { rememberInput('mcl-goal', '1000000'); renderMonteCarloLab(computePortfolio()); } });
     return;
   }
   blankNote('mcl-results', null);
   const goal = Math.max(1000, goalIn);
-  const inflation = (parseFloat(document.getElementById('mcl-inflation').value) || 2.5) / 100;
   const nomMu = (parseFloat(muInput.value) || 11.0) / 100;
   const sigma = Math.max(0.02, (parseFloat(volInput.value) || 18.0) / 100);
 
-  // Update live slider labels
-  document.getElementById('mcl-start-val').textContent = fmtUSD(startCap).replace(/\.00$/, '');
-  document.getElementById('mcl-monthly-val').textContent = `${fmtUSD(monthly).replace(/\.00$/, '')}/mo`;
-  ['mcl-horizon', 'mcl-inflation'].forEach(id => paintSlider(document.getElementById(id)));
-  document.getElementById('mcl-horizon-val').textContent = `${years} years`;
   document.getElementById('mcl-goal-val').textContent = fmtUSD(goal).replace(/\.00$/, '');
-  document.getElementById('mcl-inflation-val').textContent = `${(inflation * 100).toFixed(2)}%`;
 
   const effMu = state.mclRealMode ? ((1 + nomMu) / (1 + inflation) - 1) : nomMu;
   const paths = 1000;

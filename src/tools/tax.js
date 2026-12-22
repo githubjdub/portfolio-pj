@@ -457,7 +457,7 @@ function txMoney(key, { signed = false, percent = false } = {}) {
     <p id="tx-${key}-help" class="fx-muted">${escapeHtml(help)}</p></div>`;
 }
 const txCheck = (key, label) => `<label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" data-tx="${key}" ${taxReturnState()[key] ? 'checked' : ''} /> <span class="text-slate-700 dark:text-slate-200">${escapeHtml(label)}</span></label>`;
-const txCount = (key, label, help) => `<div class="space-y-1"><label for="tx-${key}" class="font-medium text-slate-700 dark:text-slate-200">${escapeHtml(label)}</label><input id="tx-${key}" data-tx="${key}" type="number" min="0" max="20" step="1" value="${taxReturnState()[key] || ''}" placeholder="0" class="${txInputCls} !w-28 font-mono" /><p class="fx-muted">${escapeHtml(help)}</p></div>`;
+const txCount = (key, label, help) => `<div class="space-y-1"><label for="tx-${key}" class="block font-medium text-slate-700 dark:text-slate-200">${escapeHtml(label)}</label><input id="tx-${key}" data-tx="${key}" type="number" min="0" max="20" step="1" value="${taxReturnState()[key] || ''}" placeholder="0" class="${txInputCls} !w-28 font-mono" /><p class="fx-muted">${escapeHtml(help)}</p></div>`;
 function txStatePick() {
   const r = taxReturnState();
   const opts = Object.entries(US_STATES).sort((a, b) => a[1].localeCompare(b[1]))

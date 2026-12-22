@@ -22,7 +22,7 @@ function renderCredGuide() {
   const h2 = (t, sub = '') => `<h2 class="sec-title">${t}</h2>${sub ? `<p class="fx-muted mt-0.5 max-w-2xl">${sub}</p>` : ''}`;
   const amt = (v, neg) => `<span class="inline-flex justify-center min-w-[2.75rem] px-1.5 py-0.5 rounded-md font-mono font-bold text-[11px] ${neg ? 'bg-rose-500/10 text-rose-700 dark:text-rose-300' : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'}">${v}</span>`;
   const mine = (k) => { const v = by[k]; const mo = Number(v?.month) || 0; return d && mo ? `<span class="block font-mono text-[11px] ${mo < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}">${mo > 0 ? '+' : '−'}${fmtCount(Math.abs(mo))} for you in 30 days</span>` : ''; };
-  const ruleRow = ([k, v, what, detail], neg = false) => `<li class="flex items-start gap-3 py-2.5">${amt(v, neg)}<span class="min-w-0 flex-1"><span class="block font-medium text-slate-800 dark:text-slate-100">${what}</span><span class="block fx-muted mt-0.5">${detail}</span></span>${mine(k) ? `<span class="shrink-0 text-right">${mine(k)}</span>` : ''}</li>`;
+  const ruleRow = ([k, v, what, detail], neg = false) => `<li class="flex items-start gap-3 py-2.5">${amt(v, neg)}<span class="min-w-0 flex-1"><span class="flex flex-wrap items-baseline justify-between gap-x-3"><span class="font-medium text-slate-800 dark:text-slate-100">${what}</span>${mine(k)}</span><span class="block fx-muted mt-0.5">${detail}</span></span></li>`;
 
   // You, this month
   let you;

@@ -528,17 +528,15 @@ window.toggleDivDetail = function toggleDivDetail(idx) {
 };
 
 window.updateBtWeight = function updateBtWeight(ticker, val) {
-  if (!state.btCustomWeights) state.btCustomWeights = {};
-  state.btCustomWeights[ticker] = Math.max(0, Number(val) || 0);
-  renderBacktester(computePortfolio());
+  (state.btCustomWeights ||= {})[ticker] = Math.max(0, Number(val) || 0);
+  renderBacktester(computePortfolio(), ticker);
 };
 
 window.addBtTicker = function addBtTicker(sym) {
   const t = String(sym || '').toUpperCase().replace(/[^A-Z0-9.\-]/g, '');
   if (!t) return;
   const pData = computePortfolio();
-  ensureBacktestWeights(pData);
-  if (state.btCustomWeights[t] === undefined) state.btCustomWeights[t] = 10.0;
+  if (!ensureBacktestWeights(pData).some(i => i.ticker === t)) (state.btCustomWeights ||= {})[t] = 10;
   renderBacktester(pData);
   window.showToast(`Added ${t} to the mix.`);
 };

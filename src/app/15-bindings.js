@@ -452,7 +452,7 @@ function bindEvents() {
     const account = document.getElementById('txq-acct').value;
     const held = heldIn(ticker, account, date);
     if (action === 'Sell' && shares > held + 1e-6) {
-      window.showToast(`You held ${fmtNum(held)} ${ticker} in ${accountById(account).name} on ${date}, so this sale is too large.`, 'error');
+      window.showToast(`You held ${fmtNum(held)} ${ticker} in ${accountById(account).name} on ${fullDate(date)}, so this sale is too large.`, 'error');
       return;
     }
     logTrade({ ticker, action, shares, price, date, account });
@@ -461,7 +461,6 @@ function bindEvents() {
     updateTxqPreview();
   });
 
-  document.getElementById('btn-add-tx').addEventListener('click', () => window.openHoldingModal());
   document.getElementById('btn-export-tx-csv').addEventListener('click', () => {
     downloadCsv('folio_transactions.csv',
       ['ID', 'Ticker', 'Date', 'Action', 'Shares', 'Price', 'TotalUSD', 'Account'],

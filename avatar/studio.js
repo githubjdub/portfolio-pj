@@ -36,7 +36,7 @@ const OUTFITS = { free: 2, pro: 8 };
 
 // Foo on a stage: a still picture, or the live 3D figure when it's asked for. It always starts, and restarts, as a picture.
 export function createStage(host, ctx, { onMode = () => {}, remember = () => false, label = 'Your avatar', near = 1 } = {}) {
-  host.classList.add('relative', 'overflow-hidden');
+  host.classList.add('relative', 'overflow-hidden', 'av-mist');
   host.innerHTML = `<div class="absolute inset-0" data-still role="img" aria-label="${ctx.escapeHtml(label)}"></div><div class="absolute inset-0 hidden" data-live></div>
     <span data-wait class="hidden absolute bottom-3 left-1/2 -translate-x-1/2 px-2.5 py-1 rounded-full bg-white/90 text-slate-600 text-[11px] font-medium shadow-sm" role="status">Drawing…</span>
     <div class="av-view" role="group" aria-label="View">${['2d', '3d'].map(m => `<button type="button" data-view="${m}" aria-pressed="${m === '2d'}">${m.toUpperCase()}</button>`).join('')}</div>`;
@@ -76,7 +76,7 @@ export function createStage(host, ctx, { onMode = () => {}, remember = () => fal
     const c = pic.querySelector('canvas'), key = drawnAt; if (!c || !plain() || !remember() || key !== keyFor(box())) return;
     c.toBlob(blob => blob && ctx.keep('stage', { key, blob }), 'image/webp', .92);
   }
-  function mark() { host.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === T.mode))); live.classList.toggle('hidden', !T.viewer); onMode(T); }
+  function mark() { host.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === T.mode))); live.classList.toggle('hidden', !T.viewer); pic.classList.toggle('invisible', Boolean(T.viewer)); onMode(T); }
   function flat() { T.viewer?.destroy(); T.viewer = null; T.mode = '2d'; T.yaw = FRONT; T.big = false; mark(); }
   async function to3d() {
     if (T.mode === '3d') return; T.mode = '3d'; const mine = ++turn; mark(); busy(true);
@@ -399,7 +399,7 @@ export function mountAvatarStudio(el, ctx) {
     else { ctx.toast(`${i.name} is yours.`, 'success'); paint(); }
   }
   async function download() {
-    let b; try { b = await (await ctx.engine()).snapshot(S.look, { size: 1024, view: 'full', type: 'image/png' }); } catch { ctx.toast('The picture couldn’t be made on this device.', 'error'); return; }
+    let b; try { b = await (await ctx.engine()).snapshot(S.look, { size: 1024, view: 'full', type: 'image/png', solid: true }); } catch { ctx.toast('The picture couldn’t be made on this device.', 'error'); return; }
     const a = document.createElement('a');
     a.href = URL.createObjectURL(b); a.download = 'my-foo.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   }

@@ -355,20 +355,7 @@ function drawMemberMap(rep) {
     })
     .on('mouseleave', () => tip.style('opacity', 0));
   leaf.append('rect').attr('width', d => Math.max(0, d.x1 - d.x0)).attr('height', d => Math.max(0, d.y1 - d.y0)).attr('rx', 6);
-  leaf.each(function (d) {
-    const w = d.x1 - d.x0, h = d.y1 - d.y0;
-    if (w < 30 || h < 20) return;
-    const g = d3.select(this);
-    const big = Math.max(10, Math.min(24, w / 4.2, h / 3)), small = Math.max(9, Math.min(13, big * 0.58));
-    const two = h >= big + small + 10 && w >= 54;
-    const cy = h / 2 - (two ? small * 0.7 : 0);
-    g.append('text').attr('x', w / 2).attr('y', cy).attr('dy', '0.35em').attr('text-anchor', 'middle').attr('font-weight', 700).attr('font-size', `${big}px`).attr('pointer-events', 'none').text(d.data.t);
-    if (!two) return;
-    const line = g.append('text').attr('x', w / 2).attr('y', cy + big * 0.62 + small * 0.9).attr('dy', '0.35em').attr('text-anchor', 'middle').attr('font-size', `${small}px`).attr('pointer-events', 'none');
-    line.append('tspan').text(`${d.data.w}%  `);
-    const c = chgText(d.data);
-    if (c) line.append('tspan').attr('font-weight', 600).text(c);
-  });
+  tileText(leaf, r => r.t, r => [`${r.w}%`, chgText(r)]);
 }
 
 // For the owner only: why visitors see little or nothing, and the one step that fixes it.

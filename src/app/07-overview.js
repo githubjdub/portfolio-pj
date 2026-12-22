@@ -166,13 +166,6 @@ function alertWhen(iso, ongoing = false) {
   return { label: rel ? `${rel} · ${date}` : date, full };
 }
 
-// Small filled pie, e.g. for "top 5 = 82% of the portfolio".
-const pieIcon = (pct) => {
-  const a = Math.min(99.999, Math.max(0, pct)) / 100 * 2 * Math.PI;
-  const x = 10 + 9 * Math.sin(a), y = 10 - 9 * Math.cos(a);
-  return `<svg aria-hidden="true" viewBox="0 0 20 20" class="w-5 h-5 shrink-0"><circle cx="10" cy="10" r="9" class="fill-slate-200 dark:fill-slate-700"/><path d="M10 10 L10 1 A9 9 0 ${a > Math.PI ? 1 : 0} 1 ${x.toFixed(2)} ${y.toFixed(2)} Z" class="fill-slate-600 dark:fill-slate-300"/></svg>`;
-};
-
 let unreadAlerts = 0;
 function renderNotifBadge(pData = computePortfolio()) {
   unreadAlerts = computeNotifications(pData).filter(a => !state.readAlerts.has(a.id)).length;
@@ -205,7 +198,7 @@ function renderKPIs(pData) {
   document.getElementById('kpi-value-sub').className = `text-[11px] ${dayBase > 0 ? 'font-mono ' : ''}mt-1 ${dayBase > 0 ? (dayPnl >= 0 ? 'fx-up' : 'fx-down') : 'fx-muted'}`;
 
   // The same number in the portfolio bar, for pages without the strip.
-  document.getElementById('bar-value').innerHTML = `<span class="font-semibold text-slate-900 dark:text-white">${fmtUSD(pData.totalWithCash)}</span>${dayBase > 0 ? ` <span class="${dayPnl >= 0 ? 'fx-up' : 'fx-down'}">${fmtPct(dayPnl / dayBase, true)} today</span>` : ''}`;
+  document.getElementById('bar-value').innerHTML = `<span class="font-semibold text-slate-900 dark:text-white">${fmtUSD(pData.totalWithCash)}</span>${dayBase > 0 ? ` <span class="${dayPnl >= 0 ? 'fx-up' : 'fx-down'}">${fmtPct(dayPnl / dayBase, true)}<span class="max-[400px]:hidden"> today</span></span>` : ''}`;
 
   set('kpi-gain', signed(pData.investmentProfit));
   tone('kpi-gain', pData.investmentProfit, 'text-lg sm:text-xl font-bold font-mono tracking-tight mt-1');
@@ -220,7 +213,7 @@ function renderKPIs(pData) {
   set('kpi-holdings-sub', usedAccounts > 1 ? `in ${usedAccounts} accounts` : '');
   const top = [...pData.selectedOpen].sort((a, b) => b.weight - a.weight)[0];
   const top5 = [...pData.selectedOpen].sort((a, b) => b.weight - a.weight).slice(0, 5).reduce((s, h) => s + h.weight, 0);
-  document.getElementById('kpi-largest').innerHTML = top ? `<span>${top5.toFixed(1)}%</span>${pieIcon(top5)}` : '—';
+  set('kpi-largest', top ? `${top5.toFixed(1)}%` : '—');
   set('kpi-largest-sub', top ? `Biggest: ${top.ticker} at ${top.weight.toFixed(1)}%` : '');
 
   set('settings-summary-text', `${state.settings.includeDividends ? 'Dividends included' : 'Price only'} · ${state.settings.accountingMethod} cost basis · Rf ${Number(state.settings.rfRate).toFixed(2)}%`);
@@ -573,7 +566,7 @@ function renderTopHoldings(pData) {
   renderOverviewSectors(pData);
   document.getElementById('th-open-count').textContent = `${viewData.selectedOpen.length} holding${viewData.selectedOpen.length === 1 ? '' : 's'}`;
   document.getElementById('th-open-value').textContent = fmtUSD(viewData.totalSelectedMV);
-  document.getElementById('th-table-quarter').textContent = asOf ? `. Shares you held on ${asOf}, at today's prices.` : '';
+  document.getElementById('th-table-quarter').textContent = asOf ? `. Shares you held on ${fullDate(asOf)}, at today's prices.` : '';
   document.getElementById('th-synced').textContent = lastPriceSyncAt ? `Prices last synced ${lastPriceSyncAt.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` : 'Prices not synced yet this session';
   document.getElementById('th-head').innerHTML = HOLDING_COLUMNS.map(([k, l]) => `<th scope="col" aria-sort="${state.sortKey === k ? (state.sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}" class="py-2 px-4"><button type="button" data-sort="${k}" class="font-semibold whitespace-nowrap hover:text-slate-900 dark:hover:text-white">${l}${state.sortKey === k ? (state.sortDir === 'asc' ? ' ↑' : ' ↓') : ''}</button></th>`).join('') + '<th scope="col" class="py-2 px-4 font-semibold">Account</th>';
 
@@ -706,6 +699,21 @@ const returnTile = (r) => !Number.isFinite(r) ? 'tile' : `tile tile-${r >= 0 ? '
 // A few holdings don't need a tall map.
 const mapHeight = (el, n) => { el.style.minHeight = n <= 2 ? '180px' : n <= 4 ? '240px' : ''; };
 
+// Ticker and a small line under it, centered in each tile. The small line drops its last part when it would touch the edges.
+const tileText = (leaf, nameOf, partsOf) => leaf.each(function (d) {
+  const w = d.x1 - d.x0, h = d.y1 - d.y0;
+  if (w < 30 || h < 20) return;
+  const big = Math.max(10, Math.min(24, w / 4.2, h / 3)), small = Math.max(9, Math.min(13, big * 0.58));
+  const two = h >= big + small + 10 && w >= 54, cy = h / 2 - (two ? small * 0.7 : 0);
+  const text = (y, size, weight) => d3.select(this).append('text').attr('x', w / 2).attr('y', y).attr('dy', '0.35em')
+    .attr('text-anchor', 'middle').attr('font-size', `${size}px`).attr('font-weight', weight).attr('pointer-events', 'none');
+  text(cy, big, 700).text(nameOf(d.data));
+  if (!two) return;
+  const line = text(cy + big * 0.62 + small * 0.9, small, 400), node = line.node();
+  partsOf(d.data).filter(Boolean).forEach((p, i) => line.append('tspan').attr('font-weight', i ? 600 : 400).attr('dx', i ? '.35em' : 0).text(p));
+  while (node.childNodes.length > 1 && node.getComputedTextLength() > w - 16) node.lastChild.remove();
+});
+
 function renderOverviewTreemap(pData) {
   const container = document.getElementById('ov-treemap');
   container.innerHTML = '';
@@ -750,29 +758,7 @@ function renderOverviewTreemap(pData) {
     .attr('height', d => Math.max(0, d.y1 - d.y0))
     .attr('rx', 6);
 
-  leaf.each(function (d) {
-    const w = d.x1 - d.x0, h = d.y1 - d.y0;
-    if (w < 30 || h < 20) return;
-    const g = d3.select(this);
-    const big = Math.max(10, Math.min(24, w / 4.2, h / 3));
-    const small = Math.max(9, Math.min(13, big * 0.58));
-    const twoLines = h >= big + small + 10 && w >= 54;
-    const cy = h / 2 - (twoLines ? small * 0.7 : 0);
-    g.append('text')
-      .attr('x', w / 2).attr('y', cy).attr('dy', '0.35em')
-      .attr('text-anchor', 'middle').attr('font-weight', 700)
-      .attr('font-size', `${big}px`).attr('pointer-events', 'none')
-      .text(d.data.ticker);
-    if (!twoLines) return;
-    const r = d.data.priceReturn;
-    const line = g.append('text')
-      .attr('x', w / 2).attr('y', cy + big * 0.62 + small * 0.9).attr('dy', '0.35em')
-      .attr('text-anchor', 'middle').attr('font-size', `${small}px`).attr('pointer-events', 'none');
-    line.append('tspan').text(`${d.data.weight.toFixed(1)}%  `);
-    if (isNewThisQuarter(d.data)) line.append('tspan').attr('font-weight', 600).text('New');
-    else if (w >= 84) line.append('tspan').attr('font-weight', 600)
-      .text(`${r >= 0 ? '+' : '−'}${Math.abs(r * 100).toFixed(1)}%`);
-  });
+  tileText(leaf, h => h.ticker, h => [`${h.weight.toFixed(1)}%`, isNewThisQuarter(h) ? 'New' : `${h.priceReturn >= 0 ? '+' : '−'}${Math.abs(h.priceReturn * 100).toFixed(1)}%`]);
 }
 
 // New / added / trimmed / sold since the end of last quarter.
@@ -813,7 +799,7 @@ function drawStackedAllocation(container, { labels, snapshots, keys, colorFor, s
   const width = container.clientWidth || 720;
   const height = container.clientHeight || 320;
   const compact = width < 480;
-  const margin = { top: 10, right: 8, bottom: 26, left: compact ? 34 : 42 };
+  const margin = { top: 10, right: 8, bottom: 26, left: compact ? 38 : 42 };
   const innerW = width - margin.left - margin.right;
   const innerH = height - margin.top - margin.bottom;
   const dark = isDarkTheme();
