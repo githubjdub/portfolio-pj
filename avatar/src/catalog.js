@@ -1,5 +1,6 @@
 // Every item a Foo can wear, in one place. The site, the picture builder and the database migration all read this file.
-// Row: [id, name, unlock, look]. Unlock: f free · p Pro · c100 = 100 lifetime Cred · $300 = 300 Coins · b:whale:2 = Whale Tracker badge, level 2.
+// Row: [id, name, unlock, look]. Unlock: f free · p Pro · c100 = 100 lifetime Cred · $300 = 300 Coins · b:whale:2 = Whale Tracker badge, level 2 · s:winter = free to get during that season, then kept.
+// Free and Pro items are simply there. Cred, badge and seasonal items are collected once from their own page, and stay yours.
 // Ids are saved in members' avatars: rename an item freely, but never reuse or delete an id.
 export const SKINS = [
   { name: 'Porcelain', c: '#f4f5f7', lip: '#14171c' }, { name: 'Onyx', c: '#1b1e24', ink: '#f4f5f7' },
@@ -48,6 +49,7 @@ const RAW = {
     wizard: [['wizard_midnight', 'Wizard hat', 'c250', { a: '#2b2f77', b: GOLD }], ['wizard_emerald', 'Emerald wizard hat', 'p', { a: DEEP, b: GOLD }]],
     propeller: [['propeller', 'Propeller cap', '$250', {}]],
     headphones: [['cans_ink', 'Studio headphones', 'f', { a: INK, b: '#3a3f49', c: EM, g: 'gloss' }], ['cans_snow', 'White headphones', 'c25', { a: SNOW, b: '#c9ced6' }], ['cans_rose', 'Rose headphones', 'p', { a: PINK, b: '#ffffff', c: '#ffffff', g: 'gloss' }], ['cans_gold', 'Gold headphones', '$900', { a: GOLD, f: 'gold', b: INK, c: INK, g: 'gloss' }]],
+    earmuffs: [['earmuffs', 'Cozy earmuffs', 's:winter', { a: '#fff4e8', b: '#c9a27e' }]],
     headband: [['band_retro', 'Retro headband', 'f', { a: '#ffffff', b: RED }], ['band_ink', 'Ink headband', 'f', { a: INK, b: EM }]],
     hardhat: [['hardhat_yellow', 'Hard hat', 'b:bug_hunter', { a: '#ffc21f' }], ['hardhat_white', "Foreman's hard hat", 'c200', { a: '#f8fafc' }]],
     grad: [['grad', 'Graduation cap', 'b:full_house', { a: '#1c1f27', b: GOLD }]],
@@ -171,7 +173,10 @@ const RAW = {
   },
   hand: {
     coffee: [['coffee_to_go', 'Coffee to go', 'f', { a: '#ffffff', b: '#b98a5a' }], ['coffee_emerald', 'Morning brew', 'f', { a: DEEP, b: '#ffffff' }]],
-    cocoa: [['cocoa', 'Hot cocoa', 'f', { a: '#c7383f', b: '#ffffff' }]],
+    cocoa: [['cocoa', 'Hot cocoa', 's:winter', { a: '#c7383f', b: '#ffffff' }]],
+    gingerbread: [['gingerbread', 'Gingerbread friend', 's:winter', { a: '#b9713a', b: '#fff7ec', c: '#c7383f' }]],
+    candycane: [['candy_cane', 'Candy cane', 's:winter', { a: '#ffffff', b: '#d3273a' }]],
+    present: [['present', 'Wrapped present', 's:winter', { a: '#f4efe6', b: '#c7383f' }]],
     teddy: [['teddy', 'Teddy bear', 'c10', { a: '#b07a4a', b: '#ecd2ac', c: '#c7383f' }]],
     mug: [['mug_line', 'Up and right mug', 'c10', { a: '#ffffff', b: EM }]],
     phone: [['phone', 'Phone', 'f', { a: '#20242c' }]],
@@ -295,33 +300,56 @@ const RAW = {
     neon: [['neon_grid', 'Neon grid', '$500', {}]],
     halo: [['ring_emerald', 'Emerald ring', 'p', { a: '#0f3b30', b: '#071a16', c: '#34e0a1' }], ['ring_gold', 'Gold ring', 'c500', { a: '#fff6da', b: '#f3d48a', c: GOLD, f: 'gold' }]],
     bubbles: [['bubbles', 'Bubbles', '$150', {}]],
+    firstsnow: [['first_snow', 'First snow', 's:winter', {}]],
     fireside: [['fireside', 'Fireside', 'c50', {}]],
     garden: [['garden', 'Garden', 'c50', {}]],
     rocketpad: [['launch_pad', 'Launch pad', '$700', {}]]
   }
 };
 export const BADGE_NAMES = { founding: 'Founding Member', skin: 'Skin in the Game', full_house: 'Full House', capitol: 'Capitol Watcher', whale: 'Whale Tracker', insider: 'Insider Sleuth', filing_nerd: 'Filing Nerd', diamond: 'Diamond Hands', diversifier: 'Diversifier', copycat: 'Mr Parrot', dividends: 'Dividend Collector', clean_books: 'Clean Books', trendsetter: 'Trendsetter', bug_hunter: 'Bug Hunter' };
+// Seasons repeat every year, in New York time. Both days are included; a season may run past New Year.
+export const SEASONS = { winter: { name: 'Winter', from: [12, 1], to: [1, 15] } };
+export function seasonOpen(id, now = new Date()) {
+  const [m, d] = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', month: 'numeric', day: 'numeric' }).format(now).split('/').map(Number);
+  const { from, to } = SEASONS[id], t = m * 100 + d, a = from[0] * 100 + from[1], b = to[0] * 100 + to[1];
+  return a <= b ? t >= a && t <= b : t >= a || t <= b;
+}
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+export const seasonDay = (id, end) => { const [m, d] = SEASONS[id][end]; return `${MONTHS[m - 1]} ${d}`; };
 const unlock = (u) => {
   if (u === 'f') return { type: 'free', need: 0, badge: null };
   if (u === 'p') return { type: 'pro', need: 0, badge: null };
   if (u[0] === 'c') return { type: 'cred', need: +u.slice(1), badge: null };
+  if (u[0] === 's') return { type: 'season', need: 0, badge: null, season: u.slice(2) };
   if (u[0] === '$') return { type: 'coins', need: +u.slice(1), badge: null };
   const [, badge, level = '1'] = u.split(':'); return { type: 'badge', need: +level, badge };
 };
-export const unlockText = (u) => ({ free: 'Free', pro: 'Pro', cred: `${u.need.toLocaleString('en-US')} Cred`, coins: `${u.need.toLocaleString('en-US')} Coins`, badge: `${BADGE_NAMES[u.badge]}${u.need > 1 ? ` · level ${u.need}` : ''} badge` }[u.type]);
+export const unlockText = (u) => ({ free: 'Free', season: `Free in ${SEASONS[u.season]?.name.toLowerCase()}`, pro: 'Pro', cred: `${u.need.toLocaleString('en-US')} Cred`, coins: `${u.need.toLocaleString('en-US')} Coins`, badge: `${BADGE_NAMES[u.badge]}${u.need > 1 ? ` · level ${u.need}` : ''} badge` }[u.type]);
 
 export const LIST = [];
 export const ITEMS = Object.fromEntries(Object.entries(RAW).map(([slot, shapes]) => [slot, Object.fromEntries(Object.entries(shapes).flatMap(([s, rows]) => rows.map(([id, name, u, p]) => { const it = { slot, id, name, s, p, unlock: unlock(u) }; LIST.push(it); return [id, it]; })))]));
 
-export const DEFAULT_AVATAR = Object.freeze({ skin: 0, hairColor: 0, hair: 'none', eyes: 'classic', mouth: 'none', facial: 'none', extra: 'none', hat: null, eyewear: null, neck: null, top: 'blank_ink', bottom: 'pants_ink', shoes: 'sneaker_white', hand: null, back: null, pet: null, scene: 'plain_mist' });
+export const DEFAULT_AVATAR = Object.freeze({ skin: 0, hairColor: 0, hair: 'none', eyes: 'classic', mouth: 'none', facial: 'none', extra: 'none', hat: null, eyewear: null, neck: null, top: 'blank_ink', bottom: 'pants_ink', shoes: 'sneaker_white', hand: null, back: null, pet: null, scene: 'plain_mist', grip: null });
+// Things that can be held in one hand or both, with the way each is held unless the member picks the other. Saved as `grip`.
+export const GRIPS = { coffee: 'one', mug: 'one', cocoa: 'one', boba: 'one', gingerbread: 'one', popcorn: 'both', bouquet: 'both', teddy: 'both' };
+export const gripOf = (a) => { const it = typeof a.hand === 'object' ? a.hand : ITEMS.hand[a.hand], usual = it && GRIPS[it.s]; return usual ? (a.grip === 'one' || a.grip === 'both' ? a.grip : usual) : null; };
 // Keeps only values this version knows; anything else falls back to the standard look.
 export function normalize(a) {
   const o = { ...DEFAULT_AVATAR }; if (!a || typeof a !== 'object') return o;
   if (SKINS[a.skin]) o.skin = +a.skin; if (HAIR_COLORS[a.hairColor]) o.hairColor = +a.hairColor;
   for (const k in FACE_OPTIONS) if (FACE_OPTIONS[k].includes(a[k])) o[k] = a[k];
   for (const { id } of SLOTS) if (typeof a[id] === 'string' && Object.hasOwn(ITEMS[id], a[id])) o[id] = a[id];
+  if (gripOf(o) && a.grip && gripOf({ ...o, grip: a.grip }) !== gripOf(o)) o.grip = a.grip;   // kept only when it changes something
   return o;
 }
+// What a member can do with an item. `me` is the answer of my_avatar with `owned` as a Set; `ready` lists what they can collect now.
+// A database without collecting yet sends no `ready`: Cred and badge items then open by themselves, as before, and what they wear stays.
+export function canWear(i, me) {
+  const u = i.unlock; if (u.type === 'free') return true; if (!me) return false; if (me.admin) return true;
+  if (u.type === 'pro') return me.pro; if (me.owned.has(`${i.slot}:${i.id}`)) return true;
+  return !me.ready && (me.look?.[i.slot] === i.id || (u.type === 'cred' ? me.cred >= u.need : u.type === 'badge' && (me.badges?.[u.badge] || 0) >= u.need));
+}
+export const isReady = (i, me) => Boolean(me?.ready?.some(r => r.slot === i.slot && r.id === i.id));
 export const avatarKey = (a) => { const o = normalize(a); return Object.keys(DEFAULT_AVATAR).map(k => o[k] ?? '').join('.'); };
 export const isStandard = (a) => avatarKey(a) === avatarKey(DEFAULT_AVATAR);
 export const SHEET = { size: 176, cols: 10 };   // layout of the item picture sheets in avatar/items

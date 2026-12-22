@@ -442,5 +442,10 @@ export const STORIES = {
   pjs_plaid: 'Warm red plaid, made for long weekends at home.',
   cocoa: 'A big red mug of cocoa with too many marshmallows.',
   teddy: 'A well-loved teddy bear. He held through every downturn.',
-  fireside: 'A crackling fire, a warm lamp and snow outside the window.'
+  fireside: 'A crackling fire, a warm lamp and snow outside the window.',
+  gingerbread: 'Freshly baked and very pleased to meet you. Too cute to eat before January.',
+  candy_cane: 'A striped candy cane tied with a green bow. Peppermint, obviously.',
+  present: 'A present in cream paper with a red ribbon. No shaking it.',
+  earmuffs: 'Big fluffy earmuffs. They keep your ears warm and the market noise out.',
+  first_snow: 'The first quiet snowfall, a warm street lamp, and a snowman who got there before you.'
 };

@@ -176,15 +176,11 @@ html.dark .bdg-tip { background: #0f172a; border-color: rgb(51 65 85); }
   .pf-bar { display:flex; gap:1rem; } .pf-accounts { flex:1 1 0; } .pf-actions { margin-left:auto; }
 }
 @media (max-width:639px) { .save-chip #save-portfolio-label { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); } }
-/* The tools menu: groups, their pages and settings share one row, or two when space is tight. */
+/* The tools menu, two levels: groups on top, the open group's pages under them on their own line. */
 .tools-bar { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; column-gap:.75rem; }
-.tools-tabs { grid-column:1 / -1; grid-row:2; }
-.nav-group-btn { padding:.375rem .7rem; }
-@media (min-width:1180px) {
-  .tools-bar { grid-template-columns:auto minmax(0,1fr) auto; }
-  .tools-tabs { grid-column:2; grid-row:1; padding-left:.75rem; margin-block:.35rem 0; border-left:1px solid transparent; }
-  .tools-end { grid-column:3; }
-}
+.tools-tabs { grid-column:1 / -1; grid-row:2; margin-top:.35rem; }
+.nav-group-btn { padding:.4rem .75rem; }
+@media (min-width:640px) { .nav-group-btn { font-size:.8125rem; } }
 /* Save status: changes save on their own, so this reports state and offers a retry. */
 .save-chip { display:inline-flex; align-items:center; gap:.4rem; padding:.3rem .7rem; border-radius:.6rem; font-size:11px; font-weight:600; border:1px solid #e2e8f0; background:#f8fafc; color:#475569; transition:border-color .2s, color .2s, background-color .2s; white-space:nowrap; }
 .dark .save-chip { border-color:#334155; background:#141d2b; color:#94a3b8; }
@@ -235,12 +231,19 @@ html.dark .bdg-tip { background: #0f172a; border-color: rgb(51 65 85); }
 .av-mini { display:flex; flex:none; align-items:center; justify-content:center; width:1.75rem; height:1.75rem; border-radius:.5rem; color:#64748b; } .av-mini:hover { background:#f1f5f9; color:#0f172a; } .dark .av-mini { color:#94a3b8; } .dark .av-mini:hover { background:#253246; color:#fff; }
 @media (max-width:1023px) { #av-side.is-loose { position:static; } } /* outfit cards carry their own pictures, so give them the screen */
 .av-dialog { width:min(92vw, 560px); padding:0; overflow:hidden; border:0; border-radius:1.25rem; background:#fff; } .dark .av-dialog { background:#0f1621; }
+.av-get { padding:.05rem .55rem; border-radius:9999px; background:#047857; color:#fff; font-size:10px; font-weight:700; }
+.av-season { padding:.05rem .5rem; border-radius:9999px; background:rgba(16,185,129,.12); color:#047857; font-size:11px; font-weight:600; } .dark .av-season { color:#6ee7b7; }
+.av-burst { position:absolute; inset:0; z-index:5; overflow:hidden; pointer-events:none; container-type:size; }
+.av-burst i { position:absolute; left:50%; top:52%; width:9px; height:14px; border-radius:2.5px; opacity:0; animation:av-burst 1.4s var(--d) cubic-bezier(.12,.75,.3,1) both; } .av-burst i:nth-child(3n) { width:10px; height:10px; border-radius:50%; }
+@keyframes av-burst { 0% { opacity:1; transform:translate(-50%,-50%) scale(.3); } 55% { opacity:1; } 100% { opacity:0; transform:translate(calc(-50% + var(--x)), calc(-50% + var(--y) + 22cqmin)) rotate(var(--r)) scale(1); } }
+.is-yours [data-still] { animation:av-hop .8s cubic-bezier(.3,1.5,.5,1); transform-origin:50% 90%; }
+@keyframes av-hop { 0%, 100% { transform:none; } 25% { transform:scale(1.03,.96); } 55% { transform:translateY(-3.5%) scale(.985,1.025); } }
 .av-dialog::backdrop { background:rgba(2,6,23,.7); backdrop-filter:blur(4px); }
 /* Grey shapes while something loads */
 .fx-skel { border-radius:.6rem; background:linear-gradient(90deg, #eef2f6 25%, #e2e8f0 50%, #eef2f6 75%); background-size:200% 100%; animation:fxSkel 1.4s ease-in-out infinite; }
 .dark .fx-skel { background-image:linear-gradient(90deg, #16202e 25%, #1f2b3d 50%, #16202e 75%); }
 @keyframes fxSkel { from { background-position:200% 0; } to { background-position:-200% 0; } }
-@media (prefers-reduced-motion: reduce) { .fx-skel { animation:none; } .av-tile, .av-banner { transition:none; } }
+@media (prefers-reduced-motion: reduce) { .fx-skel { animation:none; } .av-tile, .av-banner { transition:none; } .is-yours [data-still] { animation:none; } }
 .hdr-link { display:inline-flex; align-items:center; gap:.375rem; white-space:nowrap; padding:.375rem .625rem; border-radius:.5rem; font-weight:500; color:#64748b; transition:color .15s, background-color .15s; }
 .hdr-link:hover { color:#0f172a; background:#f1f5f9; }
 .hdr-link[aria-current="page"] { color:#0f172a; font-weight:600; background:#f1f5f9; }
