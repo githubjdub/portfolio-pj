@@ -14,4 +14,4 @@ export const LOOKS = [
   { id: 'garden_club', name: 'Garden club', note: 'Let the winners grow', look: { top: 'overalls_mustard', bottom: 'jeans_blue', shoes: 'wellie_yellow', hat: 'headscarf_sage', hand: 'bouquet', pet: 'pet_bee', scene: 'garden' } },
   { id: 'trading_floor', name: 'Trading floor', note: 'Ring the bell', look: { top: 'suit_executive', bottom: 'pants_ink', shoes: 'loafer_velvet', hand: 'opening_bell', scene: 'trading_floor' } }
 ];
-export const LOOK_SHEET = { size: 288, cols: 4 };
+export const LOOK_SHEET = { size: 400, cols: 4 };

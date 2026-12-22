@@ -211,6 +211,26 @@ export function itemPicture(slot, id, size) {
   scene.remove(fig); dispose(fig); if (floor) { scene.remove(floor); dispose(floor); }
   return out;
 }
+// The picture on each of the wardrobe's tabs: one thing from that part on its own, on a clear background.
+const TAB_ITEMS = { new: ['hand', 'present', -.5], hat: ['hat', 'wizard_midnight', -.35], eyewear: ['eyewear', 'hearts_pink', -.22], neck: ['neck', 'scarf_red', -.3], top: ['top', 'hoodie_lilac', -.32], bottom: ['bottom', 'jeans_blue', -.32], shoes: ['shoes', 'hightop_mustard', -.6], hand: ['hand', 'cocoa', -.3], back: ['back', 'pack_emerald', 2.62], pet: ['pet', 'pet_cat_orange', -.42] };
+export function tabPicture(id, size) {
+  if (id === 'looks') return drawStill({ ...DEFAULT_AVATAR, mouth: 'smile', hat: 'beret_red', eyewear: 'bold_ink', top: 'stripe_navy', neck: 'bandana_red' }, { size, clear: true });
+  if (id === 'face') return facePicture('hair', 'tousled', size);
+  const { r, scene, cam } = stillStage(size); let part = null;
+  if (id === 'scene') { still.setScene('beach'); still.props?.rotation.set(0, .34, 0); frameFull(cam, { yaw: .34 }); }
+  else {
+    still.setScene(null); scene.background = null; if (still.props) still.props.visible = false;
+    if (id === 'outfits') {   // a striped top on a hanger
+      const wood = mat('#c98f52', 'plastic'), hook = mat('#d9b25a', 'gold'), y = .98;
+      part = group(make('top', 'stripe_navy', 'rest'), mesh(new THREE.TorusGeometry(.075, .018, 14, 40, Math.PI * 1.35), hook, [0, y + .27, 0], [0, 0, -.9]), mesh(new THREE.CylinderGeometry(.018, .018, .12, 14), hook, [0, y + .15, 0]), mesh(new THREE.CapsuleGeometry(.035, .42, 6, 16), wood, [0, y + .06, 0], [0, 0, Math.PI / 2]));
+    } else { const [slot, item] = TAB_ITEMS[id]; const it = slot === 'top' || slot === 'back' ? make(slot, item, 'rest') : make(slot, item); part = group(it);
+      if (slot === 'eyewear') for (const c of [...it.children]) { const b = new THREE.Box3().setFromObject(c); if (b.max.z - b.min.z > .4) { it.remove(c); dispose(c); } } }   // without the long arms, the front fills the picture
+    scene.add(part);
+    frameParts([part], cam, TAB_ITEMS[id]?.[2] ?? -.32, id === 'pet' || id === 'shoes' ? .14 : .07, 1.06, .1);
+  }
+  r.toneMappingExposure = 1; r.render(scene, cam); const out = shrink(r.domElement, size);
+  if (part) { scene.remove(part); dispose(part); } return out;
+}
 // One face or hair choice, drawn on a plain head, for the picker.
 export function facePicture(kind, id, size, { skin = 3, hairColor = 1 } = {}) {
   const { r, scene, cam } = stillStage(size);

@@ -2,12 +2,15 @@
 // Foo is shown as a still picture first. The 3D engine is only fetched when something new has to be drawn or 3D is switched on.
 const { ITEMS, LIST, SLOTS, SKINS, HAIR_COLORS, FACE_OPTIONS, BADGE_NAMES, SEASONS, SHEET, DEFAULT_AVATAR, canWear, owns, isReady, seasonOpen, seasonDay, gripOf, seenFromBehind, normalize, wornItems, avatarKey, isStandard } = await import(`./src/catalog.js${new URL(import.meta.url).search}`);
 const { LOOKS, LOOK_SHEET } = await import(`./src/looks.js${new URL(import.meta.url).search}`);
+const { TAB_PICTURES, shelve } = await import(`./src/shelves.js${new URL(import.meta.url).search}`);
 
 const DRAFT = 'folio_avatar_draft';
 const FACE_TITLES = { hair: 'Hair', eyes: 'Eyes', mouth: 'Mouth', facial: 'Facial hair', extra: 'Details' };
 const FACE_NAMES = { none: 'None', sidepart: 'Side part', halfup: 'Half up', o: 'Surprised', sage: 'Long beard', middle: 'Middle part', sidewave: 'Side-part waves', updo: 'Loose updo', highpony: 'High ponytail', sidebob: 'Swept bob', lowpony: 'Low ponytail', brushup: 'Brushed up', tousled: 'Tousled crop' };
 const FACES = Object.entries(FACE_OPTIONS).flatMap(([k, v]) => v.map(id => `${k}:${id}`));
-const TABS = [{ id: 'looks', name: 'Looks' }, { id: 'outfits', name: 'My outfits' }, { id: 'wearing', name: 'Wearing' }, { id: 'face', name: 'Face and hair' }, ...SLOTS];
+// The tabs, in three groups. `title` is the heading on the page when it says more than the tab.
+const TABS = [[{ id: 'new', name: 'New', title: 'New for you' }, { id: 'looks', name: 'Looks' }, { id: 'outfits', name: 'Outfits', title: 'My outfits' }, { id: 'wearing', name: 'Wearing', title: 'Wearing now' }], [{ id: 'face', name: 'Face', title: 'Face and hair' }, ...SLOTS.slice(0, 6)], SLOTS.slice(6)];
+const ALL_TABS = TABS.flat(), PLAIN_TABS = ['new', 'looks', 'outfits', 'wearing', 'face']; // these have no filters
 const FILTERS = [['all', 'All'], ['mine', 'Yours'], ['season', 'This season'], ['cred', 'Cred'], ['badge', 'Badges'], ['pro', 'Pro'], ['coins', 'Coins']];
 const n = (x) => Number(x).toLocaleString('en-US');
 const cap = (s) => FACE_NAMES[s] || s[0].toUpperCase() + s.slice(1);
@@ -17,7 +20,7 @@ const ICON = {
   lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', check: '<path d="M5 13l4 4L19 7"/>',
   undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>', shuffle: '<path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>', save: '<path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14"/>',
   reset: '<path d="M4 4v6h6"/><path d="M5.5 15a7 7 0 1 0 1.2-7.4L4 10"/>', left: '<path d="M15 6l-6 6 6 6"/>', right: '<path d="M9 6l6 6-6 6"/>', zoom: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5M11 8.5v5M8.5 11h5"/>',
-  swap: '<path d="M4 8h13l-3-3M20 16H7l3 3"/>', pen: '<path d="M4 20l1-4L16 5l3 3L8 19z"/>', bin: '<path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/>', plus: '<path d="M12 6v12M6 12h12"/>'
+  swap: '<path d="M4 8h13l-3-3M20 16H7l3 3"/>', close: '<path d="M7 7l10 10M17 7L7 17"/>', find: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>', pen: '<path d="M4 20l1-4L16 5l3 3L8 19z"/>', bin: '<path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/>', plus: '<path d="M12 6v12M6 12h12"/>'
 };
 
 // A short burst of confetti over a stage, for the moment something becomes yours.
@@ -38,9 +41,9 @@ export function createStage(host, ctx, { onMode = () => {}, remember = () => fal
     <span data-wait class="hidden absolute bottom-3 left-1/2 -translate-x-1/2 px-2.5 py-1 rounded-full bg-white/90 text-slate-600 text-[11px] font-medium shadow-sm" role="status">Drawing…</span>
     <div class="av-view" role="group" aria-label="View">${['2d', '3d'].map(m => `<button type="button" data-view="${m}" aria-pressed="${m === '2d'}">${m.toUpperCase()}</button>`).join('')}</div>`;
   const q = (s) => host.querySelector(s), pic = q('[data-still]'), live = q('[data-live]'), wait = q('[data-wait]');
-  const T = { mode: '2d', yaw: FRONT, big: false, look: DEFAULT_AVATAR, viewer: null, works: true };
+  const T = { mode: '2d', yaw: FRONT, big: false, look: DEFAULT_AVATAR, viewer: null, works: true, nod: false };
   let turn = 0, drawnAt = '', timer = 0;
-  const put = (node) => { node.className = 'w-full h-full object-cover'; pic.replaceChildren(node); };
+  const put = (node) => { node.className = `w-full h-full object-cover${T.nod ? ' av-nod' : ''}`; T.nod = false; pic.replaceChildren(node); };
   const image = (src) => { const i = new Image(); i.alt = ''; i.src = src; put(i); return i; };
   const standard = () => image(`${ctx.base}foo-full.webp?v=${ctx.version}`);
   const busy = (on) => { clearTimeout(timer); if (on) timer = setTimeout(() => wait.classList.remove('hidden'), 250); else wait.classList.add('hidden'); };
@@ -84,7 +87,7 @@ export function createStage(host, ctx, { onMode = () => {}, remember = () => fal
   let seen = 0; const ro = new ResizeObserver(() => { clearTimeout(seen); seen = setTimeout(() => { if (T.mode === '2d' && host.clientWidth && (drawnAt || !plain()) && drawnAt !== keyFor(box())) draw(); }, 200); }); ro.observe(host);
   return {
     state: T, draw, keep,
-    set(look, { pop = false, yaw = null } = {}) { T.look = look; if (yaw != null) T.yaw = yaw; if (T.viewer) { T.viewer.set(look, { pop }); if (yaw != null) T.viewer.turnTo(yaw); } else draw(); },
+    set(look, { pop = false, yaw = null } = {}) { T.look = look; T.nod = pop; if (yaw != null) T.yaw = yaw; if (T.viewer) { T.viewer.set(look, { pop }); if (yaw != null) T.viewer.turnTo(yaw); } else draw(); },
     facing: () => T.viewer ? T.viewer.yaw : T.yaw,
     turn(by) { if (T.viewer) T.viewer.turnTo((T.viewer.target ?? T.viewer.yaw) + by); else { T.yaw += by; draw(); } },
     zoom() { T.big = !T.big; if (T.viewer) T.viewer.setZoom(zoomed()); else draw(); },
@@ -95,7 +98,7 @@ export function createStage(host, ctx, { onMode = () => {}, remember = () => fal
 
 export function mountAvatarStudio(el, ctx) {
   const e = ctx.escapeHtml, base = ctx.base, v = ctx.version;
-  const S = { look: { ...DEFAULT_AVATAR }, saved: { ...DEFAULT_AVATAR }, me: null, tab: 'looks', filter: 'all', q: '', past: [], buying: null, busy: false, status: 'loading', outfits: [], slots: OUTFITS.free, noOutfits: false, ask: null, naming: null, picked: null, want: null, hand: 'hand' };   // hand: which hand the next held item goes in
+  const S = { look: { ...DEFAULT_AVATAR }, saved: { ...DEFAULT_AVATAR }, me: null, tab: 'looks', filter: 'all', q: '', past: [], buying: null, busy: false, status: 'loading', outfits: [], slots: OUTFITS.free, noOutfits: false, ask: null, naming: null, picked: null, want: null, hand: 'hand', first: new Set(), more: false };   // hand: which hand the next held item goes in; first: what was theirs when the page loaded, which leads each shelf; more: the whole tray is open on a phone
   const thumbs = new Map();   // look key → picture address
   let stage = null;
 
@@ -111,22 +114,26 @@ export function mountAvatarStudio(el, ctx) {
 
   // ---- markup ----------------------------------------------------------------------------------
   const sprite = (sheet, idx, total) => { const c = SHEET.cols, rows = Math.ceil(total / c), x = idx % c, y = Math.floor(idx / c); return `background-image:url('${base}items/${sheet}.webp?v=${v}');background-size:${c * 100}% ${rows * 100}%;background-position:${x / (c - 1) * 100}% ${rows > 1 ? y / (rows - 1) * 100 : 0}%`; };
+  const picOf = (i) => { const at = Object.keys(ITEMS[i.slot]); return sprite(i.slot, at.indexOf(i.id), at.length); };
   const YOURS = `${svg(ICON.check, 'w-3 h-3 shrink-0')}<span>Yours</span>`;
-  const newTile = (i) => {
-    const at = Object.keys(ITEMS[i.slot]), key = keyOf(i), done = got.has(key), busy = getting.has(key);
-    return `<div class="av-tile" data-new="${e(key)}"><button type="button" data-pick="${e(key)}" ${i.id === usual(i.slot) ? '' : 'data-off'} aria-pressed="${isOn(i.slot, i.id)}" title="Try on ${e(i.name)}" class="av-in"><span class="av-pic" style="${sprite(i.slot, at.indexOf(i.id), at.length)}"></span><span class="line-clamp-2 w-full leading-tight font-medium text-slate-800 dark:text-slate-100">${e(i.name)}</span></button>${done ? `<span class="av-got">${YOURS}</span>` : `<button type="button" data-get="${e(key)}" ${busy ? 'disabled' : ''} aria-label="Get ${e(i.name)}" class="av-get">${busy ? 'Getting…' : 'Get it'}</button>`}</div>`;
-  };
-  function newHtml() {
-    const all = LIST.filter(i => isReady(i, S.me) || got.has(keyOf(i))), left = all.filter(i => !got.has(keyOf(i))).length, part = (title, list) => list.length ? `<div><h3 class="font-semibold text-slate-900 dark:text-white mb-2">${title}</h3><div class="av-grid">${list.map(newTile).join('')}</div></div>` : '';
-    return `<div class="space-y-6"><p class="fx-muted">${!left ? 'You got them all. Tap a picture to try it on.' : left === 1 ? 'You unlocked this. Get it and it’s yours to keep.' : 'You unlocked these. Get each one and it’s yours to keep.'}</p>${Object.keys(SEASONS).map(s => part(`${SEASONS[s].name}, free until ${seasonDay(s, 'to')}`, all.filter(i => i.unlock.season === s))).join('')}${part('From your badges', all.filter(i => i.unlock.type === 'badge'))}${part('From your Cred', all.filter(i => i.unlock.type === 'cred').sort((a, b) => a.unlock.need - b.unlock.need))}</div>`;
-  }
   // What the standard Foo has in each place: taking something off goes back to this. Hair and face extras go back to none.
   const usual = (k) => DEFAULT_AVATAR[k] || '';
+  // A picture and a name. What isn't theirs yet is gray and says what it takes, so color never carries that alone.
+  const tile = ({ key, on, style, name, note, ready, blank, dim }) => `<button type="button" data-pick="${e(key)}" aria-pressed="${on}" ${key.split(':')[1] && key.split(':')[1] !== usual(key.split(':')[0]) ? 'data-off' : ''} class="av-tile ${dim ? 'is-gray' : ''}"><span class="av-box">${blank ? svg('<circle cx="12" cy="12" r="8"/><path d="M6.5 6.5l11 11"/>', 'w-7 h-7 text-slate-300 dark:text-slate-600') : `<span class="av-pic" style="${style}"></span>`}</span><span class="av-name">${e(name)}</span>${note ? `<span class="av-price ${ready ? 'is-ready' : ''}">${e(note)}</span>` : ''}</button>`;
+  const cell = (i) => { const ok = mine(i), ready = !ok && isReady(i, S.me); return tile({ key: keyOf(i), on: isOn(i.slot, i.id), name: i.name, note: ready ? 'Ready to get' : ok ? '' : need(i), ready, dim: gray(i), style: picOf(i) }); };
+  const newTile = (i) => {
+    const key = keyOf(i), done = got.has(key), busy = getting.has(key);
+    return `<div class="av-tile" data-new="${e(key)}"><button type="button" data-pick="${e(key)}" ${i.id === usual(i.slot) ? '' : 'data-off'} aria-pressed="${isOn(i.slot, i.id)}" aria-label="Try on ${e(i.name)}" class="av-in"><span class="av-box"><span class="av-pic" style="${picOf(i)}"></span></span><span class="av-name">${e(i.name)}</span></button>${done ? `<span class="av-got">${YOURS}</span>` : `<button type="button" data-get="${e(key)}" ${busy ? 'disabled' : ''} aria-label="Get ${e(i.name)}" class="av-get">${busy ? 'Getting…' : 'Get it'}</button>`}</div>`;
+  };
+  function newHtml() {
+    const all = LIST.filter(i => isReady(i, S.me) || got.has(keyOf(i))), part = (title, list) => list.length ? `<section><h3 class="av-shelf">${title}</h3><div class="av-grid">${list.map(newTile).join('')}</div></section>` : '';
+    return `${Object.keys(SEASONS).map(s => part(`${SEASONS[s].name}, free until ${seasonDay(s, 'to')}`, all.filter(i => i.unlock.season === s))).join('')}${part('From your badges', all.filter(i => i.unlock.type === 'badge'))}${part('From your Cred', all.filter(i => i.unlock.type === 'cred').sort((a, b) => a.unlock.need - b.unlock.need))}`;
+  }
   // Everything on Foo that isn't standard, in one place. Tapping one takes it off.
   function wearingHtml() {
     const face = Object.keys(FACE_TITLES).filter(k => S.look[k] !== usual(k)).map(k => tile({ key: `${k}:${S.look[k]}`, on: true, name: cap(S.look[k]), note: FACE_TITLES[k], style: sprite('face', FACES.indexOf(`${k}:${S.look[k]}`), FACES.length) }));
-    const items = wornItems(S.look).map(x => x.i).filter(i => i.id !== usual(i.slot)).map(i => { const at = Object.keys(ITEMS[i.slot]), shut = !open(i); return tile({ key: `${i.slot}:${i.id}`, on: true, name: i.name, note: shut ? 'Trying on' : SLOTS.find(s => s.id === i.slot).name, shut, style: sprite(i.slot, at.indexOf(i.id), at.length) }); });
-    return items.length + face.length ? `<p class="fx-muted mb-3">Tap something to take it off.</p><div class="av-grid">${items.concat(face).join('')}</div>` : '<div class="py-12 text-center"><p class="font-semibold text-slate-900 dark:text-white">This is the standard Foo</p><p class="fx-muted mt-1">Pick a part above to put something on.</p></div>';
+    const items = wornItems(S.look).map(x => x.i).filter(i => i.id !== usual(i.slot)).map(i => tile({ key: `${i.slot}:${i.id}`, on: true, name: i.name, note: open(i) ? SLOTS.find(s => s.id === i.slot).name : 'Trying on', style: picOf(i) }));
+    return items.length + face.length ? `<div class="av-grid">${items.concat(face).join('')}</div>` : '<div class="py-12 text-center"><p class="font-semibold text-slate-900 dark:text-white">This is the standard Foo</p><p class="fx-muted mt-1">Pick a part above to put something on.</p></div>';
   }
   // ---- complete looks, and what's within reach ----
   const lookItems = (l) => Object.entries(l.look).map(([k, id]) => ITEMS[k === 'hand2' ? 'hand' : k][id]);
@@ -139,7 +146,7 @@ export function mountAvatarStudio(el, ctx) {
       const at = `background-image:url('${base}items/looks.webp?v=${v}');background-size:${LOOK_SHEET.cols * 100}% ${rows * 100}%;background-position:${i % LOOK_SHEET.cols / (LOOK_SHEET.cols - 1) * 100}% ${Math.floor(i / LOOK_SHEET.cols) / (rows - 1) * 100}%`;
       return `<button type="button" data-look="${l.id}" aria-pressed="${on}" class="av-look"><span class="av-look-pic" style="${at}" aria-hidden="true"></span><span class="av-look-text"><span class="av-look-name">${e(l.name)}</span><span class="av-look-note">${e(l.note)}</span><span class="av-look-have ${all ? 'is-all' : ''}">${all ? `${svg(ICON.check, 'w-3 h-3 shrink-0')}All yours` : `${have} of ${n} yours`}</span></span></button>`;
     };
-    return `<div class="space-y-6">${almostHtml()}<div><h3 class="av-h">Pick a look</h3><p class="fx-muted mb-3">One tap dresses your Foo. Your face and hair stay the same, and you can change any piece after.</p><div class="av-looks">${LOOKS.map(card).join('')}</div></div></div>`;
+    return `<div class="space-y-7">${almostHtml()}<section><h2 class="av-h">Pick a look</h2><p class="fx-muted mb-4">One tap dresses your Foo. Your face and hair stay the same, and you can change any piece after.</p><div class="av-looks">${LOOKS.map(card).join('')}</div></section></div>`;
   }
   // The closest few things to earn, each with how far along they are.
   function almostHtml() {
@@ -148,7 +155,7 @@ export function mountAvatarStudio(el, ctx) {
       .map(i => ({ i, pct: m.cred / i.unlock.need * 100, left: `${n(i.unlock.need - m.cred)} more Cred` }));
     const badge = LIST.filter(i => i.unlock.type === 'badge' && !mine(i) && !isReady(i, m)).map(i => ({ i, ...ctx.badgeNear?.(i.unlock.badge, i.unlock.need) })).filter(x => x.pct > 0).sort((a, b) => b.pct - a.pct).filter((x, k, all) => all.findIndex(y => y.i.unlock.badge === x.i.unlock.badge) === k).slice(0, 2);
     const list = [...cred, ...badge].sort((a, b) => b.pct - a.pct).slice(0, 4); if (!list.length) return '';
-    return `<div><h3 class="av-h">Almost yours!</h3><div class="av-near">${list.map(({ i, pct, left }) => { const at = Object.keys(ITEMS[i.slot]); return `<a href="#/item/${i.slot}/${i.id}" class="av-near-row"><span class="av-pic" style="${sprite(i.slot, at.indexOf(i.id), at.length)}"></span><span class="min-w-0 flex-1"><span class="block truncate font-semibold text-slate-900 dark:text-white">${e(i.name)}</span><span class="av-bar" role="progressbar" aria-valuenow="${Math.round(pct)}" aria-valuemin="0" aria-valuemax="100" aria-label="${e(i.name)}"><i style="width:${Math.max(4, Math.min(100, pct)).toFixed(0)}%"></i></span><span class="block truncate fx-muted">${e(left)}</span></span></a>`; }).join('')}</div></div>`;
+    return `<section><h2 class="av-h">Almost yours!</h2><div class="av-near no-scrollbar">${list.map(({ i, pct, left }) => `<a href="#/item/${i.slot}/${i.id}" class="av-near-row"><span class="av-pic" style="${picOf(i)}"></span><span class="min-w-0 flex-1"><span class="block truncate font-semibold text-slate-900 dark:text-white">${e(i.name)}</span><span class="av-bar" role="progressbar" aria-valuenow="${Math.round(pct)}" aria-valuemin="0" aria-valuemax="100" aria-label="${e(i.name)}"><i style="width:${Math.max(4, Math.min(100, pct)).toFixed(0)}%"></i></span><span class="block truncate fx-muted">${e(left)}</span></span></a>`).join('')}</div></section>`;
   }
   // Hair and faces in the member's own colors. The ready-made pictures show first, then each is redrawn.
   const faceShots = new Map(); let faceTurn = 0, facesFor = '';
@@ -162,32 +169,28 @@ export function mountAvatarStudio(el, ctx) {
       pic.style.cssText = `background-image:url('${faceShots.get(key)}');background-size:cover`;
     }
   }
-  const tile = ({ key, on, style, name, note, shut, blank, ready, has, dim }) => `<button type="button" data-pick="${e(key)}" aria-pressed="${on}" ${key.split(':')[1] && key.split(':')[1] !== usual(key.split(':')[0]) ? 'data-off' : ''} class="av-tile ${dim ? 'is-gray' : ''}" ${note ? `title="${e(name)} · ${e(note)}"` : `title="${e(name)}"`}>
-      <span class="av-pic" style="${style || ''}">${blank ? svg('<circle cx="12" cy="12" r="8"/><path d="M6.5 6.5l11 11"/>', 'w-6 h-6 text-slate-300 dark:text-slate-600') : ''}</span>
-      <span class="line-clamp-2 w-full leading-tight font-medium text-slate-800 dark:text-slate-100">${e(name)}</span>
-      <span class="flex items-center justify-center gap-1 w-full h-4 text-[11px] ${ready ? 'font-semibold text-emerald-700 dark:text-emerald-400' : 'fx-muted'}">${note ? `${shut ? svg(ICON.lock, 'w-2.5 h-2.5 shrink-0') : has ? svg(ICON.check, 'w-2.5 h-2.5 shrink-0') : ''}<span class="truncate">${e(note)}</span>` : ''}</span></button>`;
-  const swatches = (key, list, now, label) => `<div><h3 class="font-semibold text-slate-900 dark:text-white mb-2">${label}</h3><div class="flex flex-wrap gap-2">${list.map((c, i) => `<button type="button" data-set="${key}:${i}" aria-pressed="${now === i}" aria-label="${e(c.name || `${label} ${i + 1}`)}" title="${e(c.name || '')}" class="av-swatch" style="background:${c.c || c}"></button>`).join('')}</div></div>`;
+  const swatches = (key, list, now, label) => `<section><h3 class="av-shelf">${label}</h3><div class="flex flex-wrap gap-2.5">${list.map((c, i) => `<button type="button" data-set="${key}:${i}" aria-pressed="${now === i}" aria-label="${e(c.name || `${label} ${i + 1}`)}" title="${e(c.name || '')}" class="av-swatch" style="background:${c.c || c}"></button>`).join('')}</div></section>`;
   // Which hand the next tap fills, with what each one holds.
   function handsHtml() {
     if (!two()) return '';
-    return `<div data-hands class="av-hands" role="group" aria-label="Which hand">${[['hand', 'One hand'], ['hand2', 'Other hand']].map(([k, t]) => { const i = ITEMS.hand[S.look[k]], at = Object.keys(ITEMS.hand); return `<button type="button" data-hand="${k}" aria-pressed="${S.hand === k}"><span class="av-pic" style="${i ? sprite('hand', at.indexOf(i.id), at.length) : ''}">${i ? '' : svg(ICON.plus, 'w-4 h-4 text-slate-400')}</span><span class="min-w-0"><span class="block fx-muted">${t}</span><span class="block truncate font-semibold text-slate-900 dark:text-white">${i ? e(i.name) : 'Empty'}</span></span></button>`; }).join('')}</div>`;
+    return `<div data-hands class="av-hands" role="group" aria-label="Which hand">${[['hand', 'One hand'], ['hand2', 'Other hand']].map(([k, t]) => { const i = ITEMS.hand[S.look[k]]; return `<button type="button" data-hand="${k}" aria-pressed="${S.hand === k}"><span class="av-pic" style="${i ? picOf(i) : ''}">${i ? '' : svg(ICON.plus, 'w-4 h-4 text-slate-400')}</span><span class="min-w-0"><span class="block fx-muted">${t}</span><span class="block truncate font-semibold text-slate-900 dark:text-white">${i ? e(i.name) : 'Empty'}</span></span></button>`; }).join('')}</div>`;
   }
+  const found = () => { const q = S.q.trim().toLowerCase(); return LIST.filter(i => q ? `${i.name} ${SLOTS.find(s => s.id === i.slot).name}`.toLowerCase().includes(q) : i.slot === S.tab); };
   function gridHtml() {
-    const q = S.q.trim().toLowerCase();
-    if (S.tab === 'new' && !q) return newHtml();
-    if (S.tab === 'looks' && !q) return looksHtml();
-    if (S.tab === 'wearing' && !q) return wearingHtml();
-    if (S.tab === 'outfits' && !q) return outfitsHtml();
-    if (S.tab === 'face' && !q) {
-      const row = (k) => `<div><h3 class="font-semibold text-slate-900 dark:text-white mb-2">${FACE_TITLES[k]}</h3><div class="av-grid">${FACE_OPTIONS[k].map(id => tile({ key: `${k}:${id}`, on: S.look[k] === id, name: cap(id), style: sprite('face', FACES.indexOf(`${k}:${id}`), FACES.length) })).join('')}</div></div>`;
-      return `<div class="space-y-6">${swatches('skin', SKINS, S.look.skin, 'Skin')}${row('hair')}${swatches('hairColor', HAIR_COLORS, S.look.hairColor, 'Hair color')}${['eyes', 'mouth', 'facial', 'extra'].map(row).join('')}</div>`;
+    const q = S.q.trim();
+    if (!q && S.tab === 'new') return newHtml();
+    if (!q && S.tab === 'looks') return looksHtml();
+    if (!q && S.tab === 'wearing') return wearingHtml();
+    if (!q && S.tab === 'outfits') return outfitsHtml();
+    if (!q && S.tab === 'face') {
+      const row = (k) => `<section><h3 class="av-shelf">${FACE_TITLES[k]}</h3><div class="av-grid">${FACE_OPTIONS[k].map(id => tile({ key: `${k}:${id}`, on: S.look[k] === id, name: cap(id), style: sprite('face', FACES.indexOf(`${k}:${id}`), FACES.length) })).join('')}</div></section>`;
+      return `${swatches('skin', SKINS, S.look.skin, 'Skin')}${row('hair')}${swatches('hairColor', HAIR_COLORS, S.look.hairColor, 'Hair color')}${['eyes', 'mouth', 'facial', 'extra'].map(row).join('')}`;
     }
-    const slot = SLOTS.find(s => s.id === S.tab), all = LIST.filter(i => q ? `${i.name} ${SLOTS.find(s => s.id === i.slot).name}`.toLowerCase().includes(q) : i.slot === S.tab);
-    const list = all.filter(i => S.filter === 'all' ? true : S.filter === 'mine' ? mine(i) : i.unlock.type === S.filter);
-    const none = !q && !slot.required && S.filter === 'all' ? tile({ key: `${slot.id}:`, on: !S.look[slot.id === 'hand' ? S.hand : slot.id], name: 'None', blank: true }) : '';
-    if (!list.length && !none) return `<p class="py-12 text-center fx-muted">${q ? 'Nothing matches that search.' : 'Nothing here with that filter yet.'}</p>`;
-    const gift = !q && S.filter === 'all' && list.some(i => i.unlock.type === 'free') ? `<p class="fx-muted mb-3">Everything marked Yours is on us. Wear it, mix it, change your mind.</p>` : '';
-    return `${gift}<div class="av-grid">${none}${list.map(i => { const at = Object.keys(ITEMS[i.slot]), ok = mine(i), ready = !ok && isReady(i, S.me), has = ok; return tile({ key: keyOf(i), on: isOn(i.slot, i.id), name: i.name, note: ready ? 'Ready to get' : has ? 'Yours' : need(i), shut: !ok && !ready, ready, has, dim: gray(i), style: sprite(i.slot, at.indexOf(i.id), at.length) }); }).join('')}</div>`;
+    const slot = SLOTS.find(s => s.id === S.tab), list = found().filter(i => S.filter === 'all' ? true : S.filter === 'mine' ? mine(i) : i.unlock.type === S.filter);
+    if (q) return list.length ? `<div class="av-grid">${list.map(cell).join('')}</div>` : '<p class="py-12 text-center fx-muted">Nothing matches that search.</p>';
+    const none = !slot.required && S.filter === 'all' ? tile({ key: `${slot.id}:`, on: !S.look[slot.id === 'hand' ? S.hand : slot.id], name: 'None', blank: true }) : '';
+    if (!list.length && !none) return '<p class="py-12 text-center fx-muted">Nothing here with that filter yet.</p>';
+    return shelve(slot.id, list, (i) => S.first.has(keyOf(i))).map((r, k) => `<section>${r.name ? `<h3 class="av-shelf">${r.name}</h3>` : ''}<div class="av-grid ${slot.id === 'scene' ? 'is-wide' : ''}">${k ? '' : none}${r.items.map(cell).join('')}</div></section>`).join('');
   }
   function outfitsHtml() {
     const pro = S.slots > OUTFITS.free, act = (kind, slot, icon, label) => `<button type="button" data-outfit="${kind}:${slot}" title="${label}" aria-label="${label}" class="av-mini">${svg(ICON[icon], 'w-3.5 h-3.5')}</button>`;
@@ -205,16 +208,16 @@ export function mountAvatarStudio(el, ctx) {
       const name = `<span class="block truncate font-semibold text-slate-900 dark:text-white" title="${e(o.name)}">${e(o.name)}</span>`;
       if (S.ask === `del:${slot}` || S.ask === `put:${slot}`) {
         const del = S.ask.startsWith('del');
-        cards.push(frame(slot, `${picture(o)}<div class="p-2.5"><span class="block font-semibold text-slate-900 dark:text-white">${del ? `Delete “${e(o.name)}”?` : 'Replace it with the look you have on?'}</span><span class="flex gap-1.5 mt-2"><button type="button" data-outfit="${del ? 'delete' : 'replace'}:${slot}" ${S.busy ? 'disabled' : ''} class="px-2.5 py-1 rounded-lg font-semibold text-white ${del ? 'bg-rose-600 hover:bg-rose-500' : 'bg-emerald-600 hover:bg-emerald-500'}">${del ? 'Delete' : 'Replace'}</button><button type="button" data-outfit="cancel:${slot}" class="fx-chip">Keep it</button></span></div>`));
+        cards.push(frame(slot, `${picture(o)}<div class="av-outfit-text"><span class="block font-semibold text-slate-900 dark:text-white">${del ? `Delete “${e(o.name)}”?` : 'Replace it with the look you have on?'}</span><span class="flex gap-1.5 mt-2"><button type="button" data-outfit="${del ? 'delete' : 'replace'}:${slot}" ${S.busy ? 'disabled' : ''} class="px-2.5 py-1 rounded-lg font-semibold text-white ${del ? 'bg-rose-600 hover:bg-rose-500' : 'bg-emerald-600 hover:bg-emerald-500'}">${del ? 'Delete' : 'Replace'}</button><button type="button" data-outfit="cancel:${slot}" class="fx-chip">Keep it</button></span></div>`));
       } else if (o.locked) {
-        cards.push(frame(slot, `${picture(o)}<span class="av-lock">${svg(ICON.lock, 'w-3 h-3')}Locked</span><div class="p-2.5">${name}<span class="block fx-muted mt-0.5">Resubscribe to Pro to wear it</span><span class="flex items-center gap-1 mt-2"><button type="button" data-go="membership" class="fx-chip mr-auto">See Pro</button>${act('del', slot, 'bin', `Delete ${e(o.name)}`)}</span></div>`, 'is-locked'));
+        cards.push(frame(slot, `${picture(o)}<span class="av-lock">${svg(ICON.lock, 'w-3 h-3')}Locked</span><div class="av-outfit-text">${name}<span class="block fx-muted mt-0.5">Resubscribe to Pro to wear it</span><span class="flex items-center gap-1 mt-2"><button type="button" data-go="membership" class="fx-chip mr-auto">See Pro</button>${act('del', slot, 'bin', `Delete ${e(o.name)}`)}</span></div>`, 'is-locked'));
       } else {
         const on = avatarKey(o.look) === now, title = S.naming === slot ? `<form data-name-form="${slot}"><input maxlength="24" value="${e(o.name)}" aria-label="Outfit name" class="fx-input !py-1 !px-2 w-full"></form>` : `<span class="flex items-center gap-1 -mr-1"><span class="min-w-0 flex-1">${name}</span>${act('name', slot, 'pen', `Rename ${e(o.name)}`)}</span>`;
-        cards.push(frame(slot, `${picture(o)}<div class="p-2.5">${title}<span class="flex items-center gap-0.5 mt-1.5 -mr-1"><button type="button" data-outfit="wear:${slot}" ${on && !dirty() || S.busy ? 'disabled' : ''} class="fx-chip mr-auto disabled:opacity-60">${on && !dirty() ? 'Wearing' : 'Wear'}</button>${act('put', slot, 'swap', `Replace ${e(o.name)} with this look`)}${act('del', slot, 'bin', `Delete ${e(o.name)}`)}</span></div>`, on ? 'is-on' : ''));
+        cards.push(frame(slot, `${picture(o)}<div class="av-outfit-text">${title}<span class="flex items-center gap-0.5 mt-1.5 -mr-1"><button type="button" data-outfit="wear:${slot}" ${on && !dirty() || S.busy ? 'disabled' : ''} class="fx-chip mr-auto disabled:opacity-60">${on && !dirty() ? 'Wearing' : 'Wear'}</button>${act('put', slot, 'swap', `Replace ${e(o.name)} with this look`)}${act('del', slot, 'bin', `Delete ${e(o.name)}`)}</span></div>`, on ? 'is-on' : ''));
       }
     }
     if (!pro && !shut.length) cards.push(frame(0, `<button type="button" data-go="membership" class="av-empty">${svg(ICON.lock, 'w-4 h-4')}<span class="font-semibold">${OUTFITS.pro - OUTFITS.free} more with Pro</span></button>`));
-    const note = shut.length ? `<p class="mb-4 rounded-xl bg-slate-100 dark:bg-slate-800/70 px-3 py-2.5 text-slate-700 dark:text-slate-200"><span class="font-semibold">Your Pro outfits are safe.</span> They open again when you’re back on Pro.</p>` : `<p class="mb-4 fx-muted">Save ${pro ? `up to ${S.slots}` : S.slots} outfits and switch in one tap.</p>`;
+    const note = shut.length ? `<p class="mb-4 rounded-xl bg-slate-100 dark:bg-slate-800/70 px-3 py-2.5 text-slate-700 dark:text-slate-200"><span class="font-semibold">Your Pro outfits are safe.</span> They open again when you’re back on Pro.</p>` : '';
     return `${note}<ul class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3">${cards.join('')}</ul>`;
   }
   async function fillThumbs() {   // outfit pictures: drawn once per device, then kept
@@ -224,10 +227,12 @@ export function mountAvatarStudio(el, ctx) {
     }
   }
   function trayHtml() {
-    const shut = locked(), last = S.picked && isOn(...S.picked) ? ITEMS[S.picked[0]]?.[S.picked[1]] : null;
-    const l = last ? [last, ...shut.filter(i => i !== last)] : shut, grip = (S.tab === 'hand' || last?.slot === 'hand') && gripOf(S.look), hands = S.tab === 'hand' && !S.q ? handsHtml() : ''; if (!l.length && !grip && !hands) return '';
-    const more = last?.slot === 'hand' && S.tab !== 'hand' && two() && !S.look.hand2 ? `<div class="flex items-center justify-between gap-3 py-2 border-t border-slate-100 dark:border-slate-800"><span class="font-semibold text-slate-900 dark:text-white">Other hand</span><button type="button" data-hand="hand2" class="fx-chip">${svg(ICON.plus, 'w-3 h-3')}Hold something else too</button></div>` : '';
-    const holding = grip ? `<div class="flex items-center justify-between gap-3 py-2 ${l.length ? 'border-t border-slate-100 dark:border-slate-800' : ''}"><span class="font-semibold text-slate-900 dark:text-white">Hold it with</span><div class="fx-seg" role="group" aria-label="Hold it with">${[['one', 'One hand'], ['both', 'Both hands']].map(([k, t]) => `<button type="button" data-grip="${k}" aria-pressed="${grip === k}">${t}</button>`).join('')}</div></div>` : '';
+    const shut = locked(), last = S.picked && isOn(...S.picked) ? ITEMS[S.picked[0]]?.[S.picked[1]] : null, l = last ? [last, ...shut.filter(i => i !== last)] : shut;
+    const grip = (S.tab === 'hand' || last?.slot === 'hand') && gripOf(S.look), spare = last?.slot === 'hand' && two() && S.look.hand && !S.look.hand2; if (!l.length && !grip) return '';
+    const holding = grip ? `<div class="flex items-center gap-2"><span class="fx-muted max-lg:hidden">Hold it with</span><div class="fx-seg" role="group" aria-label="Hold it with">${[['one', 'One hand'], ['both', 'Both hands']].map(([k, t]) => `<button type="button" data-grip="${k}" aria-pressed="${grip === k}">${t}</button>`).join('')}</div></div>` : '';
+    const more = spare ? S.hand === 'hand2' ? '<span class="fx-muted">Now tap something for the other hand.</span>' : `<button type="button" data-hand="hand2" class="fx-chip">${svg(ICON.plus, 'w-3 h-3')}Other hand</button>` : '';
+    const rest = l.length > 1 ? `<button type="button" data-act="more" aria-expanded="${S.more}" class="av-more">${S.more ? 'Show less' : `${l.length - 1} ${shut.includes(last) || !last ? 'more ' : ''}you don’t have yet`}</button>` : '';
+    const foot = `${rest}${holding}${more}${shut.length > 1 && S.me ? '<button type="button" data-act="owned" class="fx-chip">Keep only what’s mine</button>' : ''}`;
     const m = S.me, line = (i) => {
       const u = i.unlock, key = `${i.slot}:${i.id}`; let why, act = '';
       const collect = `<button type="button" data-get="${e(key)}" ${getting.has(key) ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900 whitespace-nowrap disabled:opacity-60">${getting.has(key) ? 'Getting…' : 'Get it'}</button>`;
@@ -236,54 +241,73 @@ export function mountAvatarStudio(el, ctx) {
       else if (open(i)) why = mine(i) ? SLOTS.find(s => s.id === i.slot).name : `Not yours yet (${need(i)}). You can wear it as an admin.`;
       else if (u.type === 'season') { const on = seasonOpen(u.season); why = on ? `Free until ${seasonDay(u.season, 'to')}` : `Comes back ${seasonDay(u.season, 'from')}`; act = on ? get('Get it') : ''; }
       else if (u.type === 'pro') { why = 'Part of Pro'; act = '<button type="button" data-go="membership" class="fx-chip">See Pro</button>'; }
-      else if (u.type === 'cred') { why = `Unlocks at ${n(u.need)} Cred${m ? `. You have ${n(m.cred)}` : ''}`; act = '<button type="button" data-go="cred-guide" class="fx-chip">Earn Cred</button>'; }
+      else if (u.type === 'cred') { why = m ? `${n(m.cred)} of ${n(u.need)} Cred` : `Unlocks at ${n(u.need)} Cred`; act = '<button type="button" data-go="cred-guide" class="fx-chip">Earn Cred</button>'; }
       else if (u.type === 'badge') { why = `Comes with the ${BADGE_NAMES[u.badge]} badge${u.need > 1 ? `, level ${u.need}` : ''}`; act = '<button type="button" data-go="badges" class="fx-chip">See badges</button>'; }
-      else { const short = m && m.coins < u.need; why = `${n(u.need)} Coins, yours to keep${m ? `. You have ${n(m.coins)}` : ''}`; act = m && !short ? `<button type="button" data-buy="${e(key)}" ${S.busy ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900 disabled:opacity-60">${S.buying === key ? `Confirm, spend ${n(u.need)}` : 'Buy'}</button>` : short ? '<button type="button" data-go="coins" class="fx-chip">About Coins</button>' : ''; }
-      return `<li class="${hands && i.slot === 'hand' && mine(i) ? 'hidden lg:flex' : 'flex'} items-center gap-3 py-2"><span class="min-w-0 flex-1"><a href="#/item/${i.slot}/${i.id}" class="block font-semibold text-slate-900 dark:text-white truncate underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current" title="About ${e(i.name)}">${e(i.name)}</a><span class="block fx-muted mt-0.5">${e(why)}</span></span>${act || `<a href="#/item/${i.slot}/${i.id}" class="fx-chip">Details</a>`}${SLOTS.find(s => s.id === i.slot).required && open(i) ? '' : `<button type="button" data-pick="${e(i.slot === 'hand' ? key : `${i.slot}:`)}" aria-label="Take off ${e(i.name)}" class="fx-chip">Take off</button>`}</li>`;
+      else { const short = m && m.coins < u.need; why = short ? `${n(m.coins)} of ${n(u.need)} Coins` : `${n(u.need)} Coins, yours to keep`; act = m && !short ? `<button type="button" data-buy="${e(key)}" ${S.busy ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900 disabled:opacity-60">${S.buying === key ? `Confirm, spend ${n(u.need)}` : 'Buy'}</button>` : short ? '<button type="button" data-go="coins" class="fx-chip">About Coins</button>' : ''; }
+      return `<li class="av-line"><span class="av-pic" style="${picOf(i)}" aria-hidden="true"></span><span class="min-w-0 flex-1"><a href="#/item/${i.slot}/${i.id}" class="block font-semibold text-slate-900 dark:text-white truncate underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current" title="About ${e(i.name)}">${e(i.name)}</a><span class="block fx-muted mt-0.5">${e(why)}</span></span>${act || `<a href="#/item/${i.slot}/${i.id}" class="fx-chip">Details</a>`}${SLOTS.find(s => s.id === i.slot).required && open(i) ? '' : `<button type="button" data-pick="${e(i.slot === 'hand' ? key : `${i.slot}:`)}" aria-label="Take off ${e(i.name)}" class="fx-chip av-off"><span>Take off</span>${svg(ICON.close, 'w-4 h-4')}</button>`}</li>`;
     };
-    return `<div class="fx-card fx-box px-3 py-1 lg:p-4 shadow-lg lg:shadow-none">${hands}${l.length ? `<h2 class="sr-only lg:not-sr-only font-semibold text-slate-900 dark:text-white">${shut.length ? 'Trying on' : 'Wearing'}</h2><ul class="lg:mt-1 max-h-24 lg:max-h-none overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">${l.map(line).join('')}</ul>` : ''}${holding}${more}${shut.length && S.me ? `<div class="py-2 border-t border-slate-100 dark:border-slate-800"><button type="button" data-act="owned" class="fx-chip">Keep only what’s mine</button></div>` : ''}</div>`;
+    return `<div class="av-tray ${S.more ? 'is-open' : ''}">${l.length ? `<ul aria-label="${shut.length ? 'Trying on' : 'Wearing'}">${l.map(line).join('')}</ul>` : ''}${foot ? `<div class="av-tray-foot">${foot}</div>` : ''}</div>`;
   }
-  const saveLabel = () => S.busy ? 'Saving…' : !dirty() ? 'Saved' : !S.me ? 'Sign up to keep it' : 'Save';
-  el.innerHTML = `<div class="flex flex-wrap items-end justify-between gap-3"><div><h1 class="text-xl font-bold tracking-tight text-slate-900 dark:text-white">Your Foo</h1><p id="av-count" class="text-sm fx-muted mt-1"></p></div></div>
-    <div class="grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-4 items-start text-xs">
-      <div id="av-side" class="sticky top-16 z-10 space-y-3 min-w-0">
-        <div class="fx-card fx-box overflow-hidden relative">
-          <div id="av-stage" class="h-[31vh] min-h-[230px] lg:h-[min(60vh,560px)] bg-slate-100 dark:bg-slate-900"></div>
-          <div class="absolute top-3 right-3 flex flex-col gap-1.5">${[['zoom', 'Zoom in or out', 'zoom'], ['left', 'Turn left', 'left'], ['right', 'Turn right', 'right']].map(([k, t, i]) => `<button type="button" data-act="${k}" title="${t}" aria-label="${t}" class="av-ctl">${svg(ICON[i])}</button>`).join('')}</div>
-          <div class="flex items-center gap-1.5 p-2.5 border-t border-slate-200 dark:border-slate-800">
-            ${[['undo', 'Undo'], ['shuffle', 'Shuffle'], ['reset', 'Reset'], ['save', 'Download']].map(([k, t]) => `<button type="button" data-act="${k === 'save' ? 'download' : k}" title="${t}" aria-label="${t}" class="fx-chip">${svg(ICON[k], 'w-3.5 h-3.5')}<span class="hidden sm:inline">${t}</span></button>`).join('')}
-            <button type="button" id="av-save" class="ml-auto px-4 py-1.5 rounded-lg font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900 disabled:opacity-50 "></button>
-          </div>
-        </div>
-        <div id="av-draft" class="hidden av-draft"><span>You’re trying this on. Everyone still sees your saved Foo.</span><button type="button" data-act="saved" class="fx-chip">Back to saved</button></div>
+  const saveLabel = () => S.busy ? 'Saving…' : !dirty() ? 'Saved' : !S.me ? 'Sign up to save' : 'Save';
+  const ctl = (act, title, icon, cls) => `<button type="button" data-act="${act}" title="${title}" aria-label="${title}" class="${cls}">${svg(ICON[icon])}</button>`;
+  const tabPic = (id) => { const k = TAB_PICTURES.indexOf(id), last = TAB_PICTURES.length - 1; return id === 'wearing' ? `<img data-av="@me" src="${base}foo.webp?v=${v}" alt="" class="av-tab-pic is-me">` : `<span class="av-tab-pic ${id === 'scene' ? 'is-scene' : ''}" style="background-image:url('${base}items/tabs.webp?v=${v}');background-size:${TAB_PICTURES.length * 100}% 100%;background-position:${k / last * 100}% 0"></span>`; };
+  el.innerHTML = `<div class="av-page text-xs">
+    <div class="av-top">
+      <h1 class="text-xl font-bold tracking-tight text-slate-900 dark:text-white">Your Foo</h1>
+      <label class="av-find">${svg(ICON.find)}<input id="av-q" type="search" placeholder="Search items" aria-label="Search all items" class="fx-input"></label>
+      <div id="av-purse"></div>
+      <p id="av-count" class="text-sm fx-muted"></p>
+    </div>
+    <div id="av-side">
+      <div class="av-frame"><div id="av-stage"></div>
+        ${ctl('zoom', 'Zoom in or out', 'zoom', 'av-ctl av-zoom')}${ctl('left', 'Turn left', 'left', 'av-ctl av-turn')}${ctl('right', 'Turn right', 'right', 'av-ctl av-turn is-right')}
+        <button type="button" id="av-save"></button>
+        <div class="av-tools" role="group" aria-label="Tools">${ctl('undo', 'Undo', 'undo', '')}${ctl('shuffle', 'Shuffle: surprise me', 'shuffle', '')}${ctl('reset', 'Back to the standard Foo', 'reset', '')}${ctl('download', 'Download a picture', 'save', '')}</div>
+      </div>
+      <div class="av-under">
         <div id="av-tray"></div>
+        <div id="av-draft" class="hidden av-draft"><span>You’re trying this on. Everyone still sees your saved Foo.</span><button type="button" data-act="saved" class="fx-chip shrink-0">Back to saved</button></div>
       </div>
-      <div class="min-w-0">
-        <div class="fx-card p-4 space-y-4">
-          <div class="flex flex-wrap gap-1.5" role="group" aria-label="Parts" id="av-tabs"></div>
-          <div class="flex flex-wrap items-center gap-2"><div class="fx-seg max-w-full !flex-nowrap overflow-x-auto no-scrollbar" role="group" aria-label="Filter" id="av-filters"></div>
-            <input id="av-q" type="search" placeholder="Search all items" aria-label="Search all items" class="fx-input !w-44 sm:ml-auto"></div>
-          <div id="av-grid"></div>
-        </div>
-      </div>
-    </div>`;
+    </div>
+    <div id="av-tabs" class="no-scrollbar" role="group" aria-label="Parts">${TABS.map(g => `<div class="av-tab-group">${g.map(t => `<button type="button" data-tab-id="${t.id}" aria-pressed="false" ${t.id === 'new' ? 'hidden' : ''} class="av-tab">${tabPic(t.id)}<span>${t.name}</span>${t.id === 'new' ? '<b data-news></b>' : ''}</button>`).join('')}</div>`).join('')}</div>
+    <div id="av-items">
+      <div id="av-head"><div class="min-w-0"><h2 id="av-part"></h2><p id="av-legend" class="fx-muted"></p></div><div class="fx-seg max-w-full !flex-nowrap overflow-x-auto no-scrollbar" role="group" aria-label="Filter" id="av-filters"></div></div>
+      <div id="av-holding"></div>
+      <div id="av-grid"></div>
+    </div>
+  </div>`;
   const $ = (id) => el.querySelector(`#${id}`);
+  let shown = '';   // the tab on screen
   function paint(grid = true) {
-    $('av-count').textContent = stage && !stage.state.works ? 'This device can’t draw your look, but you can still pick and save it.' : `Yours to dress up. Tap something to put it on, tap it again to take it off.${S.me ? ' Gray ones are waiting to be earned.' : ''}${stage?.state.mode === '3d' ? ' Drag to turn.' : ''}`;
-    const news = fresh().length; if (S.tab !== 'new') got.clear(); else if (!news && !got.size) S.tab = 'hat';
-    $('av-tabs').innerHTML = (news || got.size ? `<button type="button" data-tab-id="new" aria-pressed="${!S.q && S.tab === 'new'}" class="fx-chip whitespace-nowrap">New for you${news ? `<span class="px-1.5 rounded-full text-[11px] font-bold bg-emerald-600 text-white">${news}</span>` : ''}</button>` : '') + TABS.filter(t => t.id !== 'outfits' || !S.noOutfits).map(t => `<button type="button" data-tab-id="${t.id}" aria-pressed="${!S.q && S.tab === t.id}" class="fx-chip whitespace-nowrap">${t.name}</button>`).join('');
-    const outfits = S.tab === 'outfits' && !S.q, showFilters = !['looks', 'face', 'outfits', 'new', 'wearing'].includes(S.tab) || S.q, hasSeason = S.q || LIST.some(i => i.slot === S.tab && i.unlock.type === 'season'); if (S.filter === 'season' && !hasSeason) S.filter = 'all'; $('av-filters').style.display = showFilters ? '' : 'none'; $('av-filters').parentElement.style.display = outfits || (S.tab === 'looks' && !S.q) ? 'none' : ''; $('av-side').classList.toggle('is-loose', outfits);
-    $('av-filters').innerHTML = FILTERS.filter(f => f[0] !== 'season' || hasSeason).map(([id, t]) => `<button type="button" data-filter="${id}" aria-pressed="${S.filter === id}">${t}</button>`).join('');
-    if (grid || outfits || (S.tab === 'wearing' && !S.q)) { $('av-grid').innerHTML = gridHtml(); if (outfits) { fillThumbs(); const i = el.querySelector('[data-name-form] input'); if (i) { i.focus(); i.select(); } } }
-    else if (S.tab === 'looks' && !S.q) el.querySelectorAll('[data-look]').forEach(b => b.setAttribute('aria-pressed', String(avatarKey(dressed(LOOKS.find(l => l.id === b.dataset.look))) === avatarKey(S.look))));
+    const q = S.q.trim(), news = fresh().length; if (S.tab !== 'new') got.clear(); else if (!news && !got.size) S.tab = 'looks';
+    const at = q ? 'search' : S.tab, part = ALL_TABS.find(t => t.id === at), plain = PLAIN_TABS.includes(at), changed = at !== shown;
+    $('av-count').innerHTML = stage && !stage.state.works ? 'This device can’t draw your look, but you can still pick and save it.' : `Tap something to put it on. Tap it again to take it off.${stage?.state.mode === '3d' ? '<span class="max-sm:hidden"> Drag to turn.</span>' : ''}`;
+    $('av-purse').innerHTML = S.me ? `<button type="button" data-go="coins" title="Your Coins">${ctx.icons.coin}<b>${n(S.me.coins)}</b></button><button type="button" data-go="cred-guide" title="Your Cred">${ctx.icons.cred}<b>${n(S.me.cred)}</b></button>` : '';
+    for (const b of el.querySelectorAll('[data-tab-id]')) { const id = b.dataset.tabId; b.hidden = id === 'new' ? !news && !got.size : id === 'outfits' && S.noOutfits; b.setAttribute('aria-pressed', String(id === at)); }
+    const count = el.querySelector('[data-news]'); count.textContent = news || ''; count.hidden = !news;
+    if (changed) { shown = at; const row = $('av-tabs'), b = row.querySelector('[aria-pressed="true"]'); if (b) row.scrollTo({ left: b.offsetLeft - (row.clientWidth - b.offsetWidth) / 2, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }
+    el.firstElementChild.classList.toggle('is-loose', at === 'outfits');
+
+    // the heading, and only the filters that would find something here
+    const here = plain ? [] : found(), kinds = new Set(here.map(i => i.unlock.type)), filters = plain ? [] : FILTERS.filter(([id]) => id === 'all' || (id === 'mine' ? here.some(i => !mine(i)) : kinds.has(id)));
+    if (!plain && !filters.some(f => f[0] === S.filter)) S.filter = 'all';
+    $('av-head').hidden = at === 'looks'; $('av-part').textContent = q ? 'Search results' : part.title || part.name; $('av-legend').textContent = at === 'new' ? !news ? 'You got them all. Tap a picture to try it on.' : `You unlocked ${news === 1 ? 'this. Get it' : 'these. Get each one'} and it’s yours to keep.` : at === 'wearing' ? 'Tap something to take it off.' : at === 'outfits' ? S.me ? `Save ${S.slots > OUTFITS.free ? `up to ${S.slots}` : S.slots} outfits and switch in one tap.` : '' : here.some(gray) ? 'Gray ones are waiting to be earned.' : '';
+    $('av-filters').hidden = filters.length < 3; $('av-filters').innerHTML = filters.map(([id, t]) => `<button type="button" data-filter="${id}" aria-pressed="${S.filter === id}">${id === 'mine' && !S.me ? 'Free' : id === 'season' ? '<span class="max-sm:hidden">This season</span><span class="sm:hidden">Season</span>' : t}</button>`).join('');
+    $('av-holding').innerHTML = at === 'hand' ? handsHtml() : '';
+
+    if (grid || at === 'outfits' || at === 'wearing') { $('av-grid').innerHTML = gridHtml(); if (at === 'outfits') { fillThumbs(); const i = el.querySelector('[data-name-form] input'); if (i) { i.focus(); i.select(); } } }
+    else if (at === 'looks') el.querySelectorAll('[data-look]').forEach(b => b.setAttribute('aria-pressed', String(avatarKey(dressed(LOOKS.find(l => l.id === b.dataset.look))) === avatarKey(S.look))));
     else el.querySelectorAll('[data-pick]').forEach(b => { const [k, id] = b.dataset.pick.split(':'); if (b.hasAttribute('aria-pressed')) b.setAttribute('aria-pressed', String(k === 'hand' ? (id ? isOn(k, id) : !S.look[S.hand]) : (S.look[k] || '') === id)); });
     el.querySelectorAll('[data-set]').forEach(b => { const [k, i] = b.dataset.set.split(':'); b.setAttribute('aria-pressed', String(S.look[k] === Number(i))); });
-    if (S.tab === 'face' && !S.q) { const c = `${S.look.skin}:${S.look.hairColor}`; if (grid || c !== facesFor) { facesFor = c; ownFaces(); } } else faceTurn++;
-    $('av-tray').innerHTML = trayHtml();
-    const s = $('av-save'); s.textContent = saveLabel(); s.disabled = S.busy || !dirty() || (Boolean(S.me) && locked().length > 0); s.title = S.me && locked().length ? 'Take off or unlock the items you are trying on first' : '';
+    if (at === 'face') { const c = `${S.look.skin}:${S.look.hairColor}`; if (grid || c !== facesFor) { facesFor = c; ownFaces(); } } else faceTurn++;
+
+    $('av-tray').innerHTML = trayHtml(); el.firstElementChild.classList.toggle('has-tray', Boolean($('av-tray').firstChild));
+    const s = $('av-save'), clean = !dirty(); s.hidden = clean && !S.me; s.innerHTML = clean && !S.busy ? `${svg(ICON.check, 'w-3.5 h-3.5')}Saved` : saveLabel(); s.classList.toggle('is-clean', clean); s.disabled = S.busy || clean || (Boolean(S.me) && locked().length > 0); s.title = S.me && locked().length ? 'Take off or unlock the items you are trying on first' : '';
     el.querySelector('[data-act="undo"]').disabled = !S.past.length;
-    $('av-draft').classList.toggle('hidden', !S.me || S.busy || !dirty());
+    $('av-draft').classList.toggle('hidden', !S.me || S.busy || clean);
   }
+  // A new tab starts at its top, under whatever stays in view, however far down the last one was.
+  function toTop() { const y = $('av-items').getBoundingClientRect().top - $('av-tabs').getBoundingClientRect().bottom; if (y < 0) scrollBy({ top: y }); }
   function wear(next, { grid = false, pop = true, keep = true, yaw = null } = {}) {
     if (keep) { S.past.push(S.look); if (S.past.length > 60) S.past.shift(); }
     S.look = normalize(next); S.buying = null; stage.set(S.look, { pop, yaw }); paint(grid);
@@ -377,7 +401,7 @@ export function mountAvatarStudio(el, ctx) {
     S.status = 'loading'; paint();
     let me = null; if (ctx.signedIn()) { const { data, error } = await ctx.rpc('my_avatar'); if (error) ctx.toast('Couldn’t load your items. You can still try things on.', 'error'); else me = data; }
     if (me) ctx.loaded(me.ready);
-    S.me = me && { ...me, owned: new Set(me.owned || []) }; S.saved = normalize(me?.look); S.status = 'ready';
+    S.me = me && { ...me, owned: new Set(me.owned || []) }; S.saved = normalize(me?.look); S.status = 'ready'; S.first = new Set(LIST.filter(i => mine(i) || isReady(i, S.me)).map(keyOf));
     let draft = null; try { draft = JSON.parse(localStorage.getItem(DRAFT) || 'null'); } catch { /* unreadable draft */ }
     S.past = []; S.outfits = []; S.ask = S.naming = null; S.look = normalize(draft || S.saved); stage.set(S.look); paint(); if (S.want) { const w = S.want; S.want = null; tryOn(...w); } await loadOutfits();
   }
@@ -399,13 +423,14 @@ export function mountAvatarStudio(el, ctx) {
     else if (d.look) { const l = LOOKS.find(x => x.id === d.look), on = b.getAttribute('aria-pressed') === 'true'; S.picked = null; S.hand = 'hand'; wear(on ? plainLook() : dressed(l), { yaw: FRONT }); }
     else if (d.act === 'owned') { const next = { ...S.look }; for (const x of wornItems(S.look)) if (!open(x.i)) next[x.at] = DEFAULT_AVATAR[x.at]; S.picked = null; wear(next, { grid: true }); }
     else if (d.set) { const [k, i] = d.set.split(':'); wear({ ...S.look, [k]: Number(i) }); }
-    else if (d.tabId) { S.tab = d.tabId; S.ask = S.naming = null; S.q = ''; $('av-q').value = ''; paint(); }
-    else if (d.filter) { S.filter = d.filter; paint(); }
+    else if (d.tabId) { S.tab = d.tabId; S.ask = S.naming = null; S.q = ''; $('av-q').value = ''; paint(); toTop(); }
+    else if (d.filter) { S.filter = d.filter; paint(); toTop(); }
     else if (d.outfit) { const [kind, slot] = d.outfit.split(':'); outfit(kind, Number(slot)); }
     else if (d.buy) buy(d.buy);
     else if (d.get) get(d.get);
     else if (d.go) ctx.go(d.go);
     else if (b.id === 'av-save') save();
+    else if (d.act === 'more') { S.more = !S.more; paint(false); }
     else if (d.act === 'undo') { const last = S.past.pop(); if (last) wear(last, { keep: false }); }
     else if (d.act === 'shuffle') shuffle();
     else if (d.act === 'reset') wear({ ...DEFAULT_AVATAR });

@@ -754,6 +754,13 @@ test('Avatar catalogue, engine and database agree', async () => {
   const [, pro, free] = outfits.match(/then (\d+) else (\d+) end;/);
   assert.ok(studio.includes(`OUTFITS = { free: ${free}, pro: ${pro} }`)); assert.ok(page.includes(`['Saved outfits', '${free}', '${pro}']`));
   assert.ok(!/LIST\.length/.test(studio), 'the page never tells people how many items there are');
+  // every item has a place: a part with shelves lists each of its shapes on exactly one
+  const { SHELVES, TAB_PICTURES, shelve } = await import('../avatar/src/shelves.js');
+  for (const [slot, shelves] of Object.entries(SHELVES)) {
+    const placed = Object.values(shelves).flatMap(s => s.split(' ')); assert.equal(new Set(placed).size, placed.length, `${slot}: a shape is on two shelves`);
+    assert.deepEqual([...new Set(Object.values(cat.ITEMS[slot]).map(i => i.s))].filter(s => !placed.includes(s)), [], `${slot}: shapes without a shelf`);
+  }
+  for (const slot of cat.SLOTS) { const all = Object.values(cat.ITEMS[slot.id]), rows = shelve(slot.id, all, i => i.unlock.type === 'free'); assert.equal(rows.flatMap(r => r.items).length, all.length, slot.id); assert.ok(!rows.some(r => r.name === 'More')); assert.ok(TAB_PICTURES.includes(slot.id)); }
 });
 
 test('Seasonal and collected items', async () => {

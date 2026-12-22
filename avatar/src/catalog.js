@@ -364,4 +364,4 @@ export const isReady = (i, me) => Boolean(me?.ready?.some(r => r.slot === i.slot
 export const wornItems = (a) => [...SLOTS.map(s => [s.id, ITEMS[s.id][a[s.id]]]), ['hand2', ITEMS.hand[a.hand2]]].filter(x => x[1]).map(([at, i]) => ({ at, i }));
 export const avatarKey = (a) => { const o = normalize(a); return Object.keys(DEFAULT_AVATAR).map(k => o[k] ?? '').join('.'); };
 export const isStandard = (a) => avatarKey(a) === avatarKey(DEFAULT_AVATAR);
-export const SHEET = { size: 176, cols: 10 };   // layout of the item picture sheets in avatar/items
+export const SHEET = { size: 224, cols: 10 };   // layout of the item picture sheets in avatar/items
