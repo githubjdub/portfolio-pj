@@ -188,14 +188,13 @@ async function fetchLiveStockPrices(tickers, options = {}) {
       window.applyLiveQuotes(payload.quotes, payload.provider || 'edge', payload.updatedAt, payload.marketStatus);
     }
     if (!silent) {
-      const extra = payload.rateLimited ? ' (rate-limited on some symbols)' : '';
-      _folioNotify(`Synced ${payload.count || Object.keys(payload.quotes).length} live quotes via ${payload.provider || 'Supabase Edge'}${extra}.`);
+      _folioNotify('Prices updated.');
     }
     return payload;
   } catch (err) {
     console.warn('Edge stock-quotes fallback:', err.message);
     if (!silent) {
-      _folioNotify('Edge function offline or FINNHUB_API_KEY unset — using cached session quotes.', 'info');
+      _folioNotify('Live prices aren’t loading right now, so some numbers may be out of date.', 'info');
     }
     return null;
   }

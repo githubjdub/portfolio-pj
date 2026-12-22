@@ -268,6 +268,16 @@ function ensureBacktestWeights(pData) {
   });
 }
 
+// Takes the last result off the page and says why there is none.
+function clearMix(why, retry = false) {
+  document.querySelectorAll('#panel-backtester [id^="bt-kpi-"]').forEach(el => { el.textContent = el.id.endsWith('-sub') ? '' : '--'; });
+  document.getElementById('bt-kpi-alpha').className = '';
+  document.getElementById('bt-note').textContent = '';
+  document.getElementById('chart-bt-drawdown').innerHTML = '';
+  const box = document.getElementById('chart-bt-growth');
+  box.innerHTML = retry ? noPricesHtml(why) : `<div class="h-full flex items-center justify-center px-6 text-center text-xs fx-muted">${escapeHtml(why)}</div>`;
+}
+
 // moving = the stock whose slider is being dragged. Its row stays put, since replacing a slider mid-drag would let go of it.
 function renderBacktester(pData, moving = '') {
   const items = ensureBacktestWeights(pData);
@@ -294,32 +304,52 @@ function renderBacktester(pData, moving = '') {
       </div>
       <input type="range" min="0" max="100" step="0.5" value="${Math.min(100, item.rawWeight)}" style="--at:${Math.min(100, item.rawWeight).toFixed(1)}%" aria-label="Share of the mix in ${escapeHtml(item.ticker)}" oninput="window.updateBtWeight('${escapeHtml(item.ticker)}', parseFloat(this.value))" />
     </div>
-  `).join('') : `<div class="py-6 text-center text-xs fx-muted">Select holdings or add any ticker below to run a backtest.</div>`;
+  `).join('') : `<div class="py-6 text-center text-xs fx-muted">Add a stock above to start a mix.</div>`;
+  document.getElementById('btn-bt-sync').classList.toggle('hidden', !pData.selectedOpen.length);
 
-  if (!items.length || rawSum <= 0) return;
-
-  const normWeights = items.map(i => i.rawWeight / rawSum);
-  const months = Math.min(FACTOR_MONTHS, state.btHorizon * 12);
-  const startIdx = FACTOR_MONTHS - months;
   // Blank starting amount: begin from what the portfolio is worth now (shown grayed in the box).
   const capEl = document.getElementById('bt-capital');
   const ownValue = Math.round(pData.totalSelectedMV || 0);
-  capEl.placeholder = ownValue > 0 ? `Your portfolio: ${ownValue}` : 'e.g. 10000';
+  capEl.placeholder = ownValue > 0 ? `Your portfolio: ${ownValue}` : '10000';
+
+  // Worked out from real prices, so nothing is drawn until they are here, and never from a stock without any.
+  const bench = BENCH_MIX[state.btBenchmark] || BENCH_MIX.SPY, picked = items.filter(i => i.rawWeight > 0);
+  if (!picked.length) return clearMix('Nothing in the mix yet.');
+  if (!pastReady([...items.map(i => i.ticker), ...bench.map(b => b[0])], 'backtester')) {
+    if (!document.querySelector('#chart-bt-growth svg')) return clearMix('Loading prices…');
+    document.getElementById('bt-note').textContent = 'Loading prices…'; // the last result stays up meanwhile
+    return;
+  }
+  const benchMonths = Math.min(...bench.map(b => pastOf(b[0]).length));
+  if (benchMonths < MIN_MIX_MONTHS) return clearMix('Prices aren’t loading right now.', true);
+  const used = picked.filter(i => pastOf(i.ticker).length >= MIN_MIX_MONTHS), leftOut = picked.filter(i => !used.includes(i)).map(i => i.ticker);
+  if (!used.length) return clearMix(`There isn’t a year of prices for ${nameList(leftOut)} yet.`);
+
+  const usedSum = used.reduce((s, i) => s + i.rawWeight, 0);
+  const normWeights = used.map(i => i.rawWeight / usedSum);
+  const newest = used.reduce((a, b) => pastOf(b.ticker).length < pastOf(a.ticker).length ? b : a);
+  const months = Math.min(state.btHorizon * 12, benchMonths, pastOf(newest.ticker).length);
   const typedCap = Number(state.btCapital);
-  const cap = Math.max(1000, String(state.btCapital).trim() !== '' && typedCap > 0 ? typedCap : ownValue);
+  const cap = String(state.btCapital).trim() !== '' && typedCap > 0 ? typedCap : ownValue || 10000;
   const dca = Math.max(0, Number(state.btDca) || 0);
-  const assetRets = items.map(i => getAssetMonthlyReturns(i.ticker).slice(startIdx));
-  const bmRets = getBenchmarkMonthlyReturns(state.btBenchmark).slice(startIdx);
-  const dates = MONTH_DATES.slice(startIdx);
+  const assetRets = used.map(i => pastOf(i.ticker).slice(-months));
+  const benchRets = bench.map(b => pastOf(b[0]).slice(-months));
+  const bmRets = Array.from({ length: months }, (_, m) => bench.reduce((s, b, i) => s + b[1] * benchRets[i][m], 0));
+  const dates = monthEnds(months);
   const bmInfo = BENCHMARK_PROFILES[state.btBenchmark] || BENCHMARK_PROFILES.SPY;
   document.getElementById('bt-bm-legend').textContent = bmInfo.name;
+  // The feed's longest history is a month short of ten years, so only say so when a stock really cuts it short.
+  document.getElementById('bt-note').textContent = `${monthName(dates[0])} to ${monthName(dates[months])}. Real prices, with dividends reinvested.`
+    + (months < state.btHorizon * 12 - 2 && months === pastOf(newest.ticker).length ? ` ${newest.ticker} has no prices before that.` : '')
+    + (leftOut.length ? ` Not included, for lack of price history: ${nameList(leftOut)}.` : '');
 
   // Simulate portfolio with selected rebalancing + monthly DCA contributions
   let sleeves = normWeights.map(w => cap * w);
   let bmVal = cap;
   const series = [{ date: dates[0], port: cap, bm: cap, pDD: 0, bmDD: 0 }];
   const pMonthly = [];
-  let pPeak = cap, bmPeak = cap;
+  // Drops are measured on the returns alone, so money added each month can't hide one.
+  let pIdx = 1, bmIdx = 1, pPeak = 1, bmPeak = 1;
 
   for (let m = 0; m < months; m++) {
     const prevTotal = sleeves.reduce((s, v) => s + v, 0);
@@ -337,25 +367,21 @@ function renderBacktester(pData, moving = '') {
 
     const nextTotal = postContrib;
     bmVal = bmVal * (1 + bmRets[m]) + dca;
-    if (nextTotal > pPeak) pPeak = nextTotal;
-    if (bmVal > bmPeak) bmPeak = bmVal;
+    pIdx *= 1 + pMonthly[m]; bmIdx *= 1 + bmRets[m];
+    pPeak = Math.max(pPeak, pIdx); bmPeak = Math.max(bmPeak, bmIdx);
 
     series.push({
       date: dates[m + 1],
       port: nextTotal,
       bm: bmVal,
-      pDD: ((nextTotal - pPeak) / pPeak) * 100,
-      bmDD: ((bmVal - bmPeak) / bmPeak) * 100
+      pDD: (pIdx / pPeak - 1) * 100,
+      bmDD: (bmIdx / bmPeak - 1) * 100
     });
   }
 
   const endPort = series[series.length - 1].port;
   const endBm = series[series.length - 1].bm;
-  const yrs = months / 12;
-  const pTwrTotal = pMonthly.reduce((acc, r) => acc * (1 + r), 1);
-  const bmTwrTotal = bmRets.reduce((acc, r) => acc * (1 + r), 1);
-  const pCagr = Math.pow(Math.max(1e-4, pTwrTotal), 1 / yrs) - 1;
-  const bmCagr = Math.pow(Math.max(1e-4, bmTwrTotal), 1 / yrs) - 1;
+  const pCagr = yearlyGrowth(pMonthly), bmCagr = yearlyGrowth(bmRets);
   const pVol = Math.sqrt(Math.max(1e-8, sampleCov(pMonthly, pMonthly)) * 12);
   const rf = (Number(state.settings.rfRate) || 4.0) / 100;
   const sharpe = pVol > 0 ? (pCagr - rf) / pVol : 0;
@@ -409,7 +435,7 @@ function renderBacktester(pData, moving = '') {
   const g1 = svg1.append('g').attr('transform', `translate(${m1.left},${m1.top})`);
   g1.append('g').call(d3.axisLeft(y1).ticks(5).tickSize(-iw1).tickFormat(''))
     .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').attr('stroke', gridColor));
-  g1.append('g').call(d3.axisLeft(y1).ticks(5).tickFormat(maskAxis(d => d >= 1e6 ? '$' + (d / 1e6).toFixed(2) + 'M' : '$' + Math.round(d / 1e3) + 'k')))
+  g1.append('g').call(d3.axisLeft(y1).ticks(5).tickFormat(maskAxis(d => d >= 1e6 ? '$' + (d / 1e6).toFixed(2) + 'M' : y1.domain()[1] < 1e4 ? '$' + d.toLocaleString('en-US') : '$' + +(d / 1e3).toFixed(1) + 'k')))
     .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').remove())
     .call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '11px').attr('font-family', 'Inter, system-ui, sans-serif'));
   g1.append('g').attr('transform', `translate(0,${ih1})`).call(d3.axisBottom(x1).ticks(6))
@@ -437,7 +463,7 @@ function renderBacktester(pData, moving = '') {
       const pt = series[idx];
       vLine.attr('x1', x1(pt.date)).attr('x2', x1(pt.date)).style('opacity', 1);
       tip1.style('opacity', 1).html(
-        `<span class="text-slate-400">${pt.date.toISOString().slice(0, 7)}</span> &middot; ` +
+        `<span class="text-slate-400">${monthName(pt.date)}</span> &middot; ` +
         `<span class="text-emerald-400">Your mix: ${fmtUSD(pt.port)}</span> &middot; ` +
         `<span class="text-slate-300">Market: ${fmtUSD(pt.bm)}</span>`
       );
@@ -482,13 +508,8 @@ function renderPortfolioOptimizer(pData, stats) {
 
   const rf = (Number(state.settings.rfRate) || 4.0) / 100;
   const evalPortfolio = (w) => {
-    let annRet = 0;
-    let portVar = 0;
-    for (let i = 0; i < n; i++) {
-      annRet += w[i] * stats.assetRets[i];
-      for (let j = 0; j < n; j++) portVar += w[i] * w[j] * stats.covMat[i][j];
-    }
-    const annVol = Math.sqrt(Math.max(1e-8, portVar) * 12);
+    const rets = stats.rets[0].map((_, m) => stats.rets.reduce((s, r, i) => s + w[i] * r[m], 0));
+    const annRet = yearlyGrowth(rets), annVol = Math.sqrt(sampleCov(rets, rets) * 12);
     const sharpe = annVol > 0 ? (annRet - rf) / annVol : 0;
     return { w, annRet, annVol, sharpe };
   };
@@ -516,7 +537,7 @@ function renderPortfolioOptimizer(pData, stats) {
     }
   }
 
-  state.optMaxSharpeWeights = {};
+  state.optMaxSharpeWeights = Object.fromEntries(stats.leftOut.map(t => [t, 0]));
   stats.tickers.forEach((t, i) => {
     state.optMaxSharpeWeights[t] = Number((maxSharpe.w[i] * 100).toFixed(1));
   });
@@ -551,8 +572,18 @@ function renderPortfolioOptimizer(pData, stats) {
   }).join('');
 }
 
+let riskListOpen = false; // the full list of where the risk comes from, for a portfolio with many stocks
 function renderRiskCorrelation(pData) {
-  const stats = computePortfolioRiskStats(pData.selectedOpen);
+  const open = pData.selectedOpen, note = document.getElementById('rc-note'), body = [...document.querySelectorAll('#panel-risk-corr > :not(.page-head):not(.blank-note)')];
+  note.textContent = '';
+  if (open.length && !pastReady([...open.map(h => h.ticker), 'SPY'], 'risk-corr')) { note.textContent = 'Loading prices…'; return; }
+  const stats = computePortfolioRiskStats(open), down = !pastOf('SPY').length;
+  blankNote(body, stats.months ? null : down
+    ? { pic: 'quiet', title: 'Prices aren’t loading right now', text: 'This page is worked out from real price history. Try again in a moment.', label: 'Try again', go: retryPrices }
+    : { pic: 'quiet', title: 'Not enough price history yet', text: 'This page needs at least two years of prices for something you own.', label: 'Test a mix instead', go: () => window.switchTab('backtester') });
+  if (!stats.months) return;
+  note.textContent = `From real monthly prices, ${monthName(monthEnds(stats.months)[0])} to ${monthName(monthEnds(0)[0])}, dividends included.`
+    + (stats.leftOut.length ? ` Not included, for lack of price history: ${nameList(stats.leftOut)}.` : '');
   document.getElementById('rc-kpi-vol').textContent = fmtPct(stats.annVol, false);
   document.getElementById('rc-kpi-beta').textContent = stats.beta.toFixed(2);
   document.getElementById('rc-kpi-div').textContent = `${stats.divRatio.toFixed(2)}x`;
@@ -573,26 +604,30 @@ function renderRiskCorrelation(pData) {
   } else {
     const w = c1.clientWidth || 520, h = 330, m = { top: 34, right: 16, bottom: 16, left: 54 };
     const iw = w - m.left - m.right, ih = h - m.top - m.bottom;
-    const n = stats.tickers.length;
+    // More than this and the numbers can't be read, so a long list shows its biggest holdings.
+    const most = w < 480 ? 8 : 12, order = stats.assets.map((_, i) => i);
+    const shown = order.length > most ? order.sort((a, b) => stats.assets[b].weightPct - stats.assets[a].weightPct).slice(0, most) : order;
+    const names = shown.map(i => stats.tickers[i]), n = names.length;
+    document.getElementById('rc-heat-sub').textContent = `Lower numbers mean two stocks move more independently.${n < stats.tickers.length ? ` These are your ${n} biggest.` : ''}`;
     const size = Math.min(iw, ih), wide = Math.min(iw, size * 1.6); // wider than tall leaves room for the names
     const offsetX = m.left + Math.max(0, (iw - wide) / 2);
 
-    const x = d3.scaleBand().domain(stats.tickers).range([0, wide]).padding(0.08);
-    const y = d3.scaleBand().domain(stats.tickers).range([0, size]).padding(0.08);
+    const x = d3.scaleBand().domain(names).range([0, wide]).padding(0.08);
+    const y = d3.scaleBand().domain(names).range([0, size]).padding(0.08);
     // The stronger the match, the more a cell stands out from the page. [fill, text]
     const shades = isDark ? [['#1e293b', '#cbd5e1'], ['#475569', '#fff'], ['#94a3b8', '#0f172a'], ['#e2e8f0', '#0f172a']] : [['#e2e8f0', '#0f172a'], ['#94a3b8', '#0f172a'], ['#64748b', '#fff'], ['#1e293b', '#fff']];
     const shade = (d) => d.same ? ['transparent', '#94a3b8'] : shades[d.rho >= 0.70 ? 3 : d.rho >= 0.50 ? 2 : d.rho >= 0.30 ? 1 : 0];
-    const nameSize = Math.min(11, x.bandwidth() / (Math.max(...stats.tickers.map(t => t.length)) * 0.72));
+    const nameSize = Math.min(11, x.bandwidth() / (Math.max(...names.map(t => t.length)) * 0.72));
 
     const svg = d3.select(c1).append('svg').attr('width', w).attr('height', h);
     const g = svg.append('g').attr('transform', `translate(${offsetX},${m.top})`);
 
-    g.selectAll('.col-lbl').data(stats.tickers).enter().append('text')
+    g.selectAll('.col-lbl').data(names).enter().append('text')
       .attr('x', d => x(d) + x.bandwidth() / 2).attr('y', -10).attr('text-anchor', 'middle')
       .attr('fill', textColor).attr('font-size', `${nameSize}px`).attr('font-weight', '700').attr('font-family', 'Inter, system-ui, sans-serif')
       .text(d => d);
 
-    g.selectAll('.row-lbl').data(stats.tickers).enter().append('text')
+    g.selectAll('.row-lbl').data(names).enter().append('text')
       .attr('x', -10).attr('y', d => y(d) + y.bandwidth() / 2 + 4).attr('text-anchor', 'end')
       .attr('fill', textColor).attr('font-size', '11px').attr('font-weight', '700').attr('font-family', 'Inter, system-ui, sans-serif')
       .text(d => d);
@@ -600,7 +635,7 @@ function renderRiskCorrelation(pData) {
     const cells = [];
     for (let i = 0; i < n; i++) {
       for (let j = 0; j < n; j++) {
-        cells.push({ row: stats.tickers[i], col: stats.tickers[j], rho: stats.corrMatrix[i][j], same: i === j });
+        cells.push({ row: names[i], col: names[j], rho: stats.corrMatrix[shown[i]][shown[j]], same: i === j });
       }
     }
 
@@ -630,7 +665,7 @@ function renderRiskCorrelation(pData) {
     const minRet = Math.min(0.02, d3.min(stats.assets, d => d.annRet) - 0.03);
     const maxRet = Math.max(0.22, d3.max(stats.assets, d => d.annRet) * 1.15);
 
-    const x = d3.scaleLinear().domain([0.08, maxVol]).range([0, iw]);
+    const x = d3.scaleLinear().domain([d3.min(stats.assets, d => d.annVol) < 0.1 ? 0 : 0.08, maxVol]).range([0, iw]);
     const y = d3.scaleLinear().domain([minRet, maxRet]).range([ih, 0]);
     const rScale = d3.scaleSqrt().domain([0, 45]).range([6, 20]);
 
@@ -671,9 +706,10 @@ function renderRiskCorrelation(pData) {
       .append('title').text(`Portfolio: Return ${(stats.annRet * 100).toFixed(1)}%, Vol ${(stats.annVol * 100).toFixed(1)}%`);
 
     // Names go on last, each above, beside or under its bubble: the first spot that is free.
-    const dots = [{ cx: x(stats.annVol), cy: y(stats.annRet), r: 8, name: 'Portfolio', ink: isDark ? '#34d399' : '#047857' }, ...bubbles.map(d => ({ cx: x(d.annVol), cy: y(d.annRet), r: rScale(d.weightPct), name: d.ticker, ink: textColor })), { cx: x(stats.spyVol), cy: y(stats.spyRet), r: 5, name: 'S&P 500', ink: isDark ? '#94a3b8' : '#64748b' }];
+    const dots = [{ cx: x(stats.annVol), cy: y(stats.annRet), r: 8, name: 'Portfolio', ink: isDark ? '#34d399' : '#047857' }, ...bubbles.map((d, i) => ({ cx: x(d.annVol), cy: y(d.annRet), r: rScale(d.weightPct), name: i < 12 ? d.ticker : '', ink: textColor })), { cx: x(stats.spyVol), cy: y(stats.spyRet), r: 5, name: 'S&P 500', ink: isDark ? '#94a3b8' : '#64748b' }];
     const taken = [];
     dots.forEach(o => {
+      if (!o.name) return; // past the dozen biggest, hovering names a bubble
       const tw = o.name.length * 7 + 4, th = 13;
       const spots = [[0, -o.r - 9], [o.r + 5 + tw / 2, 0], [0, o.r + 9], [-o.r - 5 - tw / 2, 0]].map(([dx, dy]) => {
         const px = o.cx + dx, py = o.cy + dy, b = { x0: px - tw / 2, x1: px + tw / 2, y0: py - th / 2, y1: py + th / 2 };
@@ -689,8 +725,8 @@ function renderRiskCorrelation(pData) {
   }
 
   // 3. Weight vs. Risk Contribution Bars
-  const sorted = [...stats.assets].sort((a, b) => b.riskContribPct - a.riskContribPct);
-  document.getElementById('rc-contrib-list').innerHTML = sorted.map(a => `
+  const sorted = [...stats.assets].sort((a, b) => b.riskContribPct - a.riskContribPct), brief = !riskListOpen && sorted.length > 12;
+  document.getElementById('rc-contrib-list').innerHTML = (brief ? sorted.slice(0, 10) : sorted).map(a => `
     <div onclick="window.openStockModal('${escapeHtml(a.ticker)}')" class="cursor-pointer hover:border-slate-400 dark:hover:border-slate-500 rounded-xl p-3 bg-slate-50 dark:bg-folio-darkSurface border border-slate-200/80 dark:border-slate-800 space-y-2 text-xs transition-colors">
       <div class="flex items-center justify-between">
         <div>
@@ -711,7 +747,8 @@ function renderRiskCorrelation(pData) {
         </div>
       </div>
     </div>
-  `).join('');
+  `).join('') + (brief ? `<div class="md:col-span-2 text-center"><button id="rc-contrib-more" type="button" class="btn btn-sm">Show all ${sorted.length}</button></div>` : '');
+  document.getElementById('rc-contrib-more')?.addEventListener('click', () => { riskListOpen = true; renderRiskCorrelation(computePortfolio()); });
 
   renderPortfolioOptimizer(pData, stats);
 }
@@ -722,10 +759,23 @@ function renderMonteCarloLab(pData) {
   const muInput = document.getElementById('mcl-mu');
   const volInput = document.getElementById('mcl-vol');
 
+  // The swing is what these holdings really did. A great past return rarely repeats, so the return is a long-run
+  // figure instead: the safe rate, plus 5% a year for each unit of market risk taken.
+  const note = document.getElementById('mcl-from');
+  note.textContent = '';
   if (usePort && pData.selectedOpen.length) {
-    const stats = computePortfolioRiskStats(pData.selectedOpen);
-    muInput.value = (stats.annRet * 100).toFixed(1);
-    volInput.value = (stats.annVol * 100).toFixed(1);
+    if (!pastReady([...pData.selectedOpen.map(h => h.ticker), 'SPY'], 'mc-lab')) note.textContent = 'Loading prices…';
+    else {
+      const stats = computePortfolioRiskStats(pData.selectedOpen);
+      if (stats.months) {
+        muInput.value = (Math.max(0.02, Math.min(0.12, (Number(state.settings.rfRate) || 4) / 100 + stats.beta * 0.05)) * 100).toFixed(1);
+        volInput.value = (stats.annVol * 100).toFixed(1);
+        note.textContent = `Swing: from real prices since ${monthName(monthEnds(stats.months)[0])}. Return: a long-run estimate for this much risk, not your past return.`;
+      } else {
+        muInput.value = '9'; volInput.value = '16';
+        note.textContent = `${pastOf('SPY').length ? 'There isn’t enough price history for what you own' : 'Prices aren’t loading right now'}, so these are typical figures for the whole market.`;
+      }
+    }
   }
 
   const startCap = Math.max(1000, parseFloat(document.getElementById('mcl-start').value) || 10000);
@@ -745,8 +795,8 @@ function renderMonteCarloLab(pData) {
   }
   blankNote('mcl-results', null);
   const goal = Math.max(1000, goalIn);
-  const nomMu = (parseFloat(muInput.value) || 11.0) / 100;
-  const sigma = Math.max(0.02, (parseFloat(volInput.value) || 18.0) / 100);
+  const nomMu = (parseFloat(muInput.value) || 9) / 100;
+  const sigma = Math.max(0.02, (parseFloat(volInput.value) || 16) / 100);
 
   document.getElementById('mcl-goal-val').textContent = fmtUSD(goal).replace(/\.00$/, '');
 

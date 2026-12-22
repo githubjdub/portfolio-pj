@@ -195,7 +195,7 @@ function attachD3Crosshair({ container, g, width, height, xScale, data, getX, re
 // =========================================================================
 // 3C. REAL PRICE-HISTORY ANALYTICS (daily change, trailing returns, risk)
 // =========================================================================
-const isRealSeries = (ser) => Boolean(ser && ser.source !== 'modeled' && Array.isArray(ser.bars) && ser.bars.length > 2);
+const isRealSeries = (ser) => Boolean(ser && Array.isArray(ser.bars) && ser.bars.length > 2); // enough prices to work from
 
 // Previous session close. If the newest bar is the session being quoted, step back one bar.
 function previousClose(bars, price) {
@@ -428,8 +428,7 @@ const MarketClient = {
             exchange: r.exchange || 'US',
             price: 0,
             placeholder: true,
-            annualDiv: 0,
-            qHistory: [0, 0, 0, 0, 0]
+            annualDiv: 0
           };
         } else {
           if (r.name && SECURITY_META[sym].name === `${sym} Equity`) SECURITY_META[sym].name = r.name;
@@ -465,7 +464,7 @@ const MarketClient = {
       const prev = previousClose(ser.bars, meta.price);
       if (prev > 0) { meta.prevClose = prev; meta.dayChangePct = (meta.price / prev - 1) * 100; changed = true; }
     });
-    if (changed) updateAll();
+    if (changed) { keepLastPrices(); updateAll(); }
   },
 
   async fetchQuotesOnly(tickers, { silent = true } = {}) {
@@ -498,7 +497,7 @@ const MarketClient = {
       const data = await resp.json().catch(() => null);
       if (resp.ok && data?.quotes && Object.keys(data.quotes).length) {
         window.applyLiveQuotes(data.quotes, 'market-data', data.fetchedAt, null);
-        if (!silent) window.showToast(`Synced ${Object.keys(data.quotes).length} live quotes via market-data.`);
+        if (!silent) window.showToast('Prices updated.');
         return data;
       }
     } catch { /* fallback to stock-quotes */ }
@@ -518,119 +517,57 @@ const MarketClient = {
       const payload = await resp.json().catch(() => ({}));
       if (resp.ok && payload.quotes) {
         window.applyLiveQuotes(payload.quotes, payload.provider || 'edge', payload.updatedAt, payload.marketStatus);
-        if (!silent) window.showToast(`Synced ${payload.count || Object.keys(payload.quotes).length} live quotes via ${payload.provider || 'Supabase Edge'}.`);
+        if (!silent) window.showToast('Prices updated.');
         return payload;
       }
     } catch { /* offline fallback */ }
 
-    if (!silent) window.showToast('Market endpoints unreachable — using cached session quotes.');
+    if (!silent) window.showToast('Live prices aren’t loading right now, so some numbers may be out of date.');
     return null;
   },
 
-  synthesizeAnchoredHistory(symbol, range = '1y') {
-    const meta = getMeta(symbol);
-    const curPx = meta.price || 100;
-    const rangeDays = { '1mo': 22, '3mo': 65, '6mo': 128, '1y': 252, '2y': 504, '5y': 260 };
-    const isWeekly = range === '5y';
-    const steps = rangeDays[range] || 252;
-    const stepMs = (isWeekly ? 7 : 1.45) * 86400 * 1000;
-    const prof = ASSET_RISK_PROFILES[symbol] || { mu: 0.11, vol: 0.24 };
-    const g = makePrng(tickerHash(symbol + range));
-    const dtStep = isWeekly ? 1 / 52 : 1 / 252;
-    const bars = [];
-    let px = 100;
-    const endTs = SNAPSHOT_DATE.getTime();
-    const rawSeries = [px];
-    for (let i = 1; i <= steps; i++) {
-      const z = g();
-      px = Math.max(5, px * Math.exp((prof.mu - 0.5 * prof.vol * prof.vol) * dtStep + prof.vol * Math.sqrt(dtStep) * z));
-      rawSeries.push(px);
-    }
-    const scale = curPx / rawSeries[rawSeries.length - 1];
-    for (let i = 0; i < rawSeries.length; i++) {
-      const close = Number((rawSeries[i] * scale).toFixed(2));
-      const prev = i > 0 ? Number((rawSeries[i - 1] * scale).toFixed(2)) : close;
-      const ts = endTs - (rawSeries.length - 1 - i) * stepMs;
-      const spread = close * 0.014;
-      bars.push({
-        date: new Date(ts).toISOString().slice(0, 10),
-        ts,
-        open: prev,
-        high: Number((Math.max(prev, close) + spread * 0.6).toFixed(2)),
-        low: Number((Math.max(0.01, Math.min(prev, close) - spread * 0.6)).toFixed(2)),
-        close,
-        adjClose: close,
-        volume: Math.round(450000 + Math.abs(g()) * 1400000)
-      });
-    }
-    // Synthesize quarterly dividends if annualDiv > 0
-    const dividends = [];
-    if (meta.annualDiv > 0) {
-      const qAmt = Number((meta.annualDiv / 4).toFixed(4));
-      for (let i = 20; i < bars.length; i += (isWeekly ? 13 : 63)) {
-        dividends.push({ date: bars[i].date, ts: bars[i].ts, amount: qAmt });
-      }
-    }
-    return { symbol, range, interval: isWeekly ? '1wk' : '1d', bars, dividends, source: 'modeled' };
-  },
-
+  // Real prices only. A symbol the feed has nothing for is left out of the answer. After a failed refresh the last
+  // prices that did load stand. Both are asked for again after 30 seconds.
   async fetchHistory(symbols, range = '1y', interval = '1d') {
     const list = [...new Set((symbols || []).map(t => String(t || '').toUpperCase().trim()).filter(Boolean))];
-    const out = {};
-    const toFetch = [];
-    const now = Date.now();
-    list.forEach(sym => {
-      const k = `${sym}:${range}:${interval}`;
-      const cached = state.historyCache[k];
-      // Simulated fallbacks expire quickly so a recovered feed replaces them.
-      if (cached && now - cached.fetchedAt < (cached.data.source === 'modeled' ? 30_000 : 600_000)) out[sym] = cached.data;
-      else toFetch.push(sym);
-    });
+    const cache = state.historyCache, keyOf = (sym) => `${sym}:${range}:${interval}`;
+    const toFetch = list.filter(sym => { const hit = cache[keyOf(sym)]; return !hit || Date.now() - hit.fetchedAt >= (hit.missed ? 30_000 : 600_000); });
 
     const pending = this.historyInflight || (this.historyInflight = new Map());
-    const waiting = toFetch.filter(s => pending.has(`${s}:${range}:${interval}`));
     const load = async (batch) => {
       const isLocal = await this.detectLocalApi();
       const url = isLocal
         ? `/api/history?symbols=${encodeURIComponent(batch.join(','))}&range=${range}&interval=${interval}`
         : `${MARKET_DATA_FUNCTION_URL}?action=history&symbols=${encodeURIComponent(batch.join(','))}&range=${range}&interval=${interval}`;
+      let series = {};
       try {
         const ctrl = new AbortController();
         const timer = setTimeout(() => ctrl.abort(), 12000);
         const resp = await fetch(url, { headers: isLocal ? {} : this.getAuthHeaders(), signal: ctrl.signal });
         clearTimeout(timer);
         const payload = resp.ok ? await resp.json().catch(() => null) : null;
-        if (payload?.series) {
-          Object.entries(payload.series).forEach(([sym, ser]) => {
-            if (ser && Array.isArray(ser.bars) && ser.bars.length > 2) {
-              state.historyCache[`${sym}:${range}:${interval}`] = { data: ser, fetchedAt: now };
-              out[sym] = ser;
-            }
-          });
-        }
-      } catch { /* fallback below */ }
+        series = payload?.series || {};
+      } catch { /* nothing came back */ }
+      batch.forEach(sym => {
+        const ok = isRealSeries(series[sym]);
+        cache[keyOf(sym)] = { data: ok ? series[sym] : cache[keyOf(sym)]?.data || null, fetchedAt: Date.now(), missed: !ok };
+      });
     };
     // Small batches stay under the API's symbol cap; identical requests in flight are shared.
-    const fresh = toFetch.filter(s => !waiting.includes(s));
-    const jobs = [];
+    const fresh = toFetch.filter(sym => !pending.has(keyOf(sym)));
     for (let i = 0; i < fresh.length; i += 12) {
       const batch = fresh.slice(i, i + 12);
-      const job = load(batch).finally(() => batch.forEach(s => pending.delete(`${s}:${range}:${interval}`)));
-      batch.forEach(s => pending.set(`${s}:${range}:${interval}`, job));
-      jobs.push(job);
+      const job = load(batch).finally(() => batch.forEach(sym => pending.delete(keyOf(sym))));
+      batch.forEach(sym => pending.set(keyOf(sym), job));
     }
-    await Promise.all([...jobs, ...waiting.map(s => pending.get(`${s}:${range}:${interval}`))]);
-    waiting.forEach(s => { const hit = state.historyCache[`${s}:${range}:${interval}`]; if (hit) out[s] = hit.data; });
+    await Promise.all(toFetch.map(sym => pending.get(keyOf(sym))));
+    return Object.fromEntries(list.filter(sym => cache[keyOf(sym)]?.data).map(sym => [sym, cache[keyOf(sym)].data]));
+  },
 
-    // Fill any missing symbols with anchored modeled series
-    list.forEach(sym => {
-      if (!out[sym]) {
-        const synth = this.synthesizeAnchoredHistory(sym, range);
-        state.historyCache[`${sym}:${range}:${interval}`] = { data: synth, fetchedAt: now };
-        out[sym] = synth;
-      }
-    });
-    return out;
+  // Ask for a symbol's prices again on the next call, or for everything that didn't load when none is named. The last
+  // ones stay, in case that fails.
+  expireHistory(sym) {
+    Object.entries(state.historyCache).forEach(([k, hit]) => { if (sym ? k.startsWith(`${sym}:`) : hit.missed) hit.fetchedAt = 0; });
   },
 
   async fetchTreasuryRate() {

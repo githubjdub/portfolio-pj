@@ -103,7 +103,7 @@ const quarterLabel = (d) => { const [y, m] = String(d).split('-').map(Number); r
 function cachedCloseOn(sym, date) {
   let best = null;
   Object.entries(state.historyCache || {}).forEach(([k, c]) => {
-    if (!k.startsWith(`${sym}:`) || !k.endsWith(':1d') || !Array.isArray(c?.data?.bars) || c.data.source === 'modeled') return;
+    if (!k.startsWith(`${sym}:`) || !k.endsWith(':1d') || !Array.isArray(c?.data?.bars)) return;
     if (c.data.bars[0]?.date > date) return;
     const px = closeOnOrBefore(c.data.bars, date);
     if (px > 0 && (!best || c.data.bars.length > best.n)) best = { px, n: c.data.bars.length };
@@ -346,6 +346,9 @@ async function maybePublishShowcase() {
   if (showcase.sending || showcase.row !== r) return;
   if ((r.snapshot?.pid && r.snapshot.pid !== state.activePortfolioId) || window.isExamplePortfolio()) return;
   if (Date.now() - showcase.lastAt < 60_000) return;
+  // The price feed hasn't answered at all: still loading, or down. Weights and returns would be out of date, so wait.
+  const held = computePortfolio(null, 'all').openHoldings;
+  if (held.length && !held.some(h => getMeta(h.ticker).live) && !Object.values(state.historyCache).some(h => h.data)) return;
   const set = showcaseSettings(r), full = state.accountView === 'all' ? buildShowcase(set) : null;
   const snap = full && !(set.perf && !full.series && r.snapshot?.series) ? full : showcaseTradesOnly(r, set);
   if (!snap) return; // nothing new to send yet: keep the chart that's there

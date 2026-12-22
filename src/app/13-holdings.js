@@ -131,9 +131,8 @@ async function submitHolding(again) {
     if (!getMeta(ticker).live) await MarketClient.fetchQuotes([ticker], { silent: true });
     if (!(price > 0)) {
       if (date) {
-        const ser = (await MarketClient.fetchHistory([ticker], date >= shiftDate(TODAY_STR, { years: -2, days: 3 }) ? '2y' : '5y', '1d'))[ticker];
-        const bar = isRealSeries(ser) && ser.bars[0].date <= date ? ser.bars.filter(b => b.date <= date).pop() : null;
-        if (bar) { price = bar.close; note = ` Used the closing price on ${fullDate(bar.date)}, ${fmtPx(price)}, as what you paid.`; }
+        const bar = await closingBar(ticker, date);
+        if (bar) { price = bar.close; note = ` Used the closing price on ${fullDate(bar.date)}, ${fmtPx(price)}, as what you paid.${bar.split ? ' It has split since, so use the number of shares as it counts today.' : ''}`; }
       } else if (getMeta(ticker).live) { price = getMeta(ticker).price; note = ` Used today's price, ${fmtPx(price)}, as what you paid.`; }
     }
   } finally { hdBusy = false; saveBtn.disabled = false; saveBtn.textContent = saveLabel; }
@@ -471,16 +470,15 @@ function bindResearchAndNav() {
   on('rs-chart', 'blur', () => rsEl('readout').setAttribute('aria-live', 'off'));
   on('rs-more', 'click', (e) => e.currentTarget.setAttribute('aria-expanded', String(document.getElementById('rs-tools').classList.toggle('is-open'))));
   on('rs-table-btn', 'click', () => { RS.table = !RS.table; drawRsTable(); });
-  on('rs-csv', 'click', () => { if (RS.view) downloadCsv(`${RS.sym}_${RS.range}_${RS.barsInterval || '1d'}${RS.chartReal ? '' : '_simulated'}.csv`, ['Date', 'Open', 'High', 'Low', 'Close', 'Volume'], RS.view.rows.map(b => [b.date, b.open, b.high, b.low, b.close, b.volume])); });
+  on('rs-csv', 'click', () => { if (RS.view) downloadCsv(`${RS.sym}_${RS.range}_${RS.barsInterval || '1d'}.csv`, ['Date', 'Open', 'High', 'Low', 'Close', 'Volume'], RS.view.rows.map(b => [b.date, b.open, b.high, b.low, b.close, b.volume])); });
   on('rs-watch', 'click', () => { if (state.watchlist.some(w => w.ticker === RS.sym)) window.removeWatchlistTicker(RS.sym); else window.addWatchlistTicker(RS.sym); });
-  on('rs-add-bt', 'click', () => { window.switchTab('backtester'); window.addBtTicker(RS.sym); });
+  on('rs-add-bt', 'click', () => { window.addBtTicker(RS.sym); window.switchTab('backtester'); });
   on('rs-link', 'click', async () => {
     const url = `${location.origin}${location.pathname}${routeFor('research')}`;
     try { await navigator.clipboard.writeText(url); window.showToast(`Link to ${RS.sym} copied.`); } catch { window.showToast(url); }
   });
-  const reload = () => { Object.keys(state.historyCache).filter(k => k.startsWith(`${RS.sym}:`)).forEach(k => delete state.historyCache[k]); renderResearch(true); };
-  on('rs-refresh', 'click', reload);
-  on('rs-retry', 'click', reload);
+  on('rs-refresh', 'click', reloadStock);
+  on('rs-retry', 'click', reloadStock);
   on('rs-al-low', 'change', (e) => setResearchAlert('targetPrice', e.target.value));
   on('rs-al-high', 'change', (e) => setResearchAlert('alertAbove', e.target.value));
   on('rs-notes', 'input', (e) => {

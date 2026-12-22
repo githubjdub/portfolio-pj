@@ -3,21 +3,24 @@
 // =========================================================================
 const SNAPSHOT_DATE = new Date(`${TODAY_STR}T12:00:00Z`);
 
+// The last real price of each stock someone owns or watches, kept on their device. The page opens with these while
+// live prices load.
+const LAST_PRICES_KEY = 'folio_last_prices';
+const lastPrices = (() => { try { return JSON.parse(localStorage.getItem(LAST_PRICES_KEY)) || {}; } catch { return {}; } })();
+function keepLastPrices() {
+  const mine = new Set([...Object.values(state.portfolios).flatMap(p => p.transactions || []), ...state.transactions, ...state.watchlist].map(x => String(x.ticker || '').toUpperCase().trim()));
+  const kept = [...mine].map(t => [t, SECURITY_META[t]?.live ? SECURITY_META[t].price : lastPrices[t]]).filter(([, px]) => px > 0);
+  try { localStorage.setItem(LAST_PRICES_KEY, JSON.stringify(Object.fromEntries(kept))); } catch { /* private browsing */ }
+}
+
 function getMeta(ticker) {
   const t = (ticker || '').toUpperCase().trim();
-  const base = SECURITY_META[t] || {
-    name: `${t} Equity`,
-    sector: 'Technology',
-    exchange: 'US',
-    // No quote yet: value at the last logged trade rather than inventing a price.
-    price: Number(state.transactions.find(x => (x.ticker || '').toUpperCase() === t)?.price) || 0,
-    placeholder: true,
-    annualDiv: 0,
-    beta: 1.05,
-    qHistory: [0, 0, 0, 0, 0]
-  };
+  const base = SECURITY_META[t] || { name: `${t} Equity`, sector: 'Technology', exchange: 'US', placeholder: true, annualDiv: 0 };
   return {
     ...base,
+    // No live price yet: the last real one seen on this device, else what was paid in a logged trade. Never a guess, so
+    // 0 when neither is known.
+    price: base.price > 0 ? base.price : Number(lastPrices[t] || state.transactions.find(x => (x.ticker || '').toUpperCase() === t)?.price) || 0,
     sector: state.customSectors[t] || base.sector
   };
 }

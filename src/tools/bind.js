@@ -129,7 +129,7 @@
     document.getElementById('mcl-start').value = Math.round(pData.totalSelectedMV);
     document.getElementById('mcl-use-port').checked = true;
     renderMonteCarloLab(pData);
-    window.showToast('Synced starting balance, return, and volatility to Folio.');
+    window.showToast('Filled in from your portfolio.');
   });
   ['mcl-start', 'mcl-monthly', 'mcl-horizon', 'mcl-goal', 'mcl-inflation', 'mcl-use-port', 'mcl-mu', 'mcl-vol'].forEach(id => {
     const el = document.getElementById(id);

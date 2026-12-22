@@ -22,7 +22,7 @@ async function loadFeedMoves(list = feedView.posts) {
   const syms = [...new Set(items.map(i => String(i.t).toUpperCase()))].slice(0, 36); if (!syms.length) return;
   const hist = await MarketClient.fetchHistory(syms, '1y', '1d');
   for (const i of items) {
-    const s = hist[String(i.t).toUpperCase()], bars = s?.source === 'modeled' ? null : s?.bars; if (!bars?.length || bars[0].date > i.d) continue;
+    const bars = hist[String(i.t).toUpperCase()]?.bars; if (!bars?.length || bars[0].date > i.d) continue;
     const then = closeOnOrBefore(bars, i.d), now = Number(bars[bars.length - 1].close);
     if (then > 0 && now > 0 && bars[bars.length - 1].date > i.d) feedMoves.moves.set(moveKey(i), (now / then - 1) * 100);
   }

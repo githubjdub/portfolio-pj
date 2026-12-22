@@ -317,7 +317,7 @@ const StorageEngine = {
     }
   },
   reset() {
-    try { localStorage.removeItem(STORAGE_KEY); localStorage.removeItem(LEGACY_STORAGE_KEY); } catch (_) {}
+    try { localStorage.removeItem(STORAGE_KEY); localStorage.removeItem(LEGACY_STORAGE_KEY); localStorage.removeItem(LAST_PRICES_KEY); } catch (_) {}
   }
 };
 
@@ -401,45 +401,10 @@ function weightsOn(date, bySector) {
   return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, total > 0 ? v / total * 100 : 0]));
 }
 
-// =========================================================================
-// 3A. HEDGE FUND 13F & FORM 4 INSIDER REFERENCE DATA (ANVIL PORT)
-// =========================================================================
+// ---- Benchmarks and small statistics helpers ----
+const BENCHMARK_PROFILES = { SPY: { name: 'S&P 500 (SPY)' }, QQQ: { name: 'Nasdaq-100 (QQQ)' }, BAL: { name: '60/40 Balanced' } };
 
-
-// =========================================================================
-// 3B. MULTI-FACTOR MONTHLY RETURN ENGINE (DRIVES BACKTESTER, RISK & MC LAB)
-// =========================================================================
-const ASSET_RISK_PROFILES = {
-  MRP:  { mu: 0.105, vol: 0.24, beta: 0.92 },
-  SIRI: { mu: 0.115, vol: 0.28, beta: 1.06 },
-  DELL: { mu: 0.205, vol: 0.36, beta: 1.36 },
-  MOS:  { mu: 0.088, vol: 0.30, beta: 1.12 },
-  GBX:  { mu: 0.106, vol: 0.31, beta: 1.20 },
-  EG:   { mu: 0.132, vol: 0.22, beta: 0.85 },
-  AAPL: { mu: 0.155, vol: 0.25, beta: 1.15 },
-  VOO:  { mu: 0.105, vol: 0.155, beta: 1.00 }
-};
-
-const SECTOR_FACTOR_LOADINGS = {
-  'Real Estate':            [0.62, 0.58, -0.10, 0.12],
-  'Communication Services': [0.70, 0.10, 0.36, 0.06],
-  'Technology':             [0.78, -0.14, 0.54, 0.05],
-  'Basic Materials':        [0.64, -0.05, -0.06, 0.64],
-  'Industrials':            [0.76, 0.02, 0.08, 0.50],
-  'Financial':              [0.75, 0.24, -0.06, 0.30],
-  'Healthcare':             [0.56, 0.14, 0.15, -0.08],
-  'Consumer Defensive':     [0.48, 0.26, -0.10, 0.05],
-  'Energy':                 [0.54, -0.08, -0.18, 0.72],
-  'Funds / ETFs':           [0.98, 0.00, 0.10, 0.04]
-};
-
-const BENCHMARK_PROFILES = {
-  SPY: { name: 'S&P 500 (SPY)',    mu: 0.105, vol: 0.155, loadings: [0.99, 0.00, 0.10, 0.04] },
-  QQQ: { name: 'Nasdaq-100 (QQQ)', mu: 0.150, vol: 0.215, loadings: [0.88, -0.12, 0.45, -0.04] },
-  BAL: { name: '60/40 Balanced',   mu: 0.078, vol: 0.102, loadings: [0.76, 0.54, 0.06, 0.02] }
-};
-
-// Deterministic seeded Gaussian generator
+// Repeatable random draws: the same seed always gives the same ones.
 function makePrng(seed) {
   let s = seed >>> 0;
   const nextU = () => {
@@ -447,69 +412,6 @@ function makePrng(seed) {
     return Math.max(1e-7, s / 4294967296);
   };
   return () => Math.sqrt(-2 * Math.log(nextU())) * Math.cos(2 * Math.PI * nextU());
-}
-
-// Build shared 120-month (10-year) macroeconomic factor shocks ending Dec 2026
-const FACTOR_MONTHS = 120;
-const FACTOR_SHOCKS = (() => {
-  const g = makePrng(20261215);
-  const out = [];
-  for (let m = 0; m < FACTOR_MONTHS; m++) {
-    // Embed recognizable market drawdown regimes (e.g., 2020-style & 2022-style dips)
-    let mkt = g();
-    if (m === 38 || m === 39) mkt -= 1.8;
-    if (m >= 62 && m <= 69) mkt -= 0.42;
-    out.push([mkt, g(), g(), g()]);
-  }
-  return out;
-})();
-
-const MONTH_DATES = Array.from({ length: FACTOR_MONTHS + 1 }, (_, i) => {
-  const dt = new Date(Date.UTC(2016, 11 + i, 15));
-  return dt;
-});
-
-function tickerHash(str) {
-  let h = 2166136261;
-  for (let i = 0; i < str.length; i++) {
-    h ^= str.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return (h >>> 0) || 1337;
-}
-
-function getAssetMonthlyReturns(ticker) {
-  const t = (ticker || 'EQ').toUpperCase();
-  const meta = getMeta(t);
-  const prof = ASSET_RISK_PROFILES[t] || {
-    mu: 0.095 + ((tickerHash(t) % 9) - 4) * 0.012,
-    vol: 0.24 + (tickerHash(t) % 10) * 0.014,
-    beta: 1.05
-  };
-  const loads = SECTOR_FACTOR_LOADINGS[meta.sector] || [0.72, 0.05, 0.15, 0.15];
-  const norm = Math.sqrt(loads.reduce((s, v) => s + v * v, 0)) || 1;
-  const systematicShare = 0.72; // 72% systematic factor variance, 28% idiosyncratic
-  const idioShare = Math.sqrt(1 - systematicShare * systematicShare);
-  const g = makePrng(tickerHash(t));
-  const mMu = prof.mu / 12;
-  const mVol = prof.vol / Math.sqrt(12);
-
-  return FACTOR_SHOCKS.map(f => {
-    const sys = (f[0] * loads[0] + f[1] * loads[1] + f[2] * loads[2] + f[3] * loads[3]) / norm;
-    const z = systematicShare * sys + idioShare * g();
-    return Math.max(-0.45, mMu + mVol * z);
-  });
-}
-
-function getBenchmarkMonthlyReturns(bmKey) {
-  const bm = BENCHMARK_PROFILES[bmKey] || BENCHMARK_PROFILES.SPY;
-  const norm = Math.sqrt(bm.loadings.reduce((s, v) => s + v * v, 0)) || 1;
-  const mMu = bm.mu / 12;
-  const mVol = bm.vol / Math.sqrt(12);
-  return FACTOR_SHOCKS.map(f => {
-    const z = (f[0] * bm.loadings[0] + f[1] * bm.loadings[1] + f[2] * bm.loadings[2] + f[3] * bm.loadings[3]) / norm;
-    return Math.max(-0.35, mMu + mVol * z);
-  });
 }
 
 function sampleMean(arr) {
@@ -523,93 +425,4 @@ function sampleCov(a, b) {
   let sum = 0;
   for (let i = 0; i < n; i++) sum += (a[i] - ma) * (b[i] - mb);
   return sum / (n - 1);
-}
-
-function computePortfolioRiskStats(holdings) {
-  if (!holdings.length) {
-    return { annRet: 0.10, annVol: 0.16, beta: 1.0, divRatio: 1.0, avgCorr: 0, var95: -0.07, effBets: 0, corrMatrix: [], tickers: [], assets: [], spyRet: 0.105, spyVol: 0.155 };
-  }
-  const totalW = holdings.reduce((s, h) => s + Math.max(0, h.weight), 0) || 1;
-  const weights = holdings.map(h => Math.max(0, h.weight) / totalW);
-  const tickers = holdings.map(h => h.ticker);
-  const retSeries = tickers.map(t => getAssetMonthlyReturns(t));
-  const spySeries = getBenchmarkMonthlyReturns('SPY');
-  const n = tickers.length;
-
-  // Covariance & correlation matrices (monthly)
-  const covMat = Array.from({ length: n }, () => new Array(n).fill(0));
-  const corrMatrix = Array.from({ length: n }, () => new Array(n).fill(0));
-  const assetVols = [];
-  const assetRets = [];
-  const spyVar = sampleCov(spySeries, spySeries) || 1e-6;
-
-  for (let i = 0; i < n; i++) {
-    assetRets.push(sampleMean(retSeries[i]) * 12);
-    assetVols.push(Math.sqrt(Math.max(1e-8, sampleCov(retSeries[i], retSeries[i])) * 12));
-  }
-
-  let corrSum = 0, corrCount = 0;
-  for (let i = 0; i < n; i++) {
-    for (let j = 0; j < n; j++) {
-      const c = sampleCov(retSeries[i], retSeries[j]);
-      covMat[i][j] = c;
-      const denom = Math.sqrt(Math.max(1e-10, sampleCov(retSeries[i], retSeries[i]) * sampleCov(retSeries[j], retSeries[j])));
-      const rho = i === j ? 1.0 : Math.max(-1, Math.min(1, c / denom));
-      corrMatrix[i][j] = rho;
-      if (i < j) { corrSum += rho; corrCount++; }
-    }
-  }
-
-  // Portfolio monthly return series
-  const portMonthly = Array.from({ length: FACTOR_MONTHS }, (_, m) => {
-    let r = 0;
-    for (let i = 0; i < n; i++) r += weights[i] * retSeries[i][m];
-    return r;
-  });
-
-  let portVarMonthly = 0;
-  const margCov = new Array(n).fill(0);
-  for (let i = 0; i < n; i++) {
-    let sumJ = 0;
-    for (let j = 0; j < n; j++) sumJ += covMat[i][j] * weights[j];
-    margCov[i] = sumJ;
-    portVarMonthly += weights[i] * sumJ;
-  }
-
-  const annVol = Math.sqrt(Math.max(1e-8, portVarMonthly) * 12);
-  const annRet = weights.reduce((s, w, i) => s + w * assetRets[i], 0);
-  const weightedAvgVol = weights.reduce((s, w, i) => s + w * assetVols[i], 0);
-  const divRatio = annVol > 0 ? weightedAvgVol / annVol : 1;
-  const beta = sampleCov(portMonthly, spySeries) / spyVar;
-  const sortedPort = [...portMonthly].sort((a, b) => a - b);
-  const var95 = sortedPort[Math.floor(sortedPort.length * 0.05)] || -0.07;
-  const hhi = weights.reduce((s, w) => s + w * w, 0) || 1;
-  const effBets = 1 / hhi;
-
-  const assets = holdings.map((h, i) => ({
-    ticker: h.ticker,
-    sector: h.sector,
-    weightPct: weights[i] * 100,
-    annRet: assetRets[i],
-    annVol: assetVols[i],
-    riskContribPct: portVarMonthly > 0 ? ((weights[i] * margCov[i]) / portVarMonthly) * 100 : (100 / n)
-  }));
-
-  return {
-    annRet,
-    annVol,
-    beta,
-    divRatio,
-    avgCorr: corrCount > 0 ? corrSum / corrCount : 1,
-    var95,
-    effBets,
-    corrMatrix,
-    covMat,
-    assetRets,
-    assetVols,
-    tickers,
-    assets,
-    spyRet: sampleMean(spySeries) * 12,
-    spyVol: Math.sqrt(spyVar * 12)
-  };
 }
