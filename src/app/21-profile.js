@@ -76,7 +76,7 @@ function renderProfileVisibility() {
   if (el.dataset.key === key && el.contains(document.activeElement)) return;
   el.dataset.key = key;
   if (showcase.uid !== a.user.id) { el.innerHTML = skeletonHtml('lines', 4); return; }
-  if (showcase.unavailable) { el.innerHTML = '<h2 class="text-sm font-semibold text-slate-900 dark:text-white">What visitors see</h2><p class="fx-muted mt-1">Portfolio sharing isn’t set up on the server yet.</p>'; return; }
+  if (showcase.unavailable) { el.innerHTML = '<h2 class="sec-title">What visitors see</h2><p class="fx-muted mt-1">Portfolio sharing isn’t set up on the server yet.</p>'; return; }
   const dis = visUI.busy ? 'disabled' : '';
   const text = (label, note) => `<span class="min-w-0"><span class="block font-medium text-slate-800 dark:text-slate-100">${label}</span><span class="block fx-muted mt-0.5 leading-relaxed">${note}</span></span>`;
   const switchRow = (id, label, note, checked, extra = '') => `<label class="flex items-start justify-between gap-4 py-3 cursor-pointer ${extra}">${text(label, note)}<input type="checkbox" class="fx-switch mt-0.5" data-vis="${id}" ${checked ? 'checked' : ''} ${dis} /></label>`;
@@ -127,7 +127,7 @@ function renderProfileVisibility() {
   const example = window.isExamplePortfolio();
   el.innerHTML = `<div class="space-y-4">
     <div class="flex flex-wrap items-start justify-between gap-3">
-      <div class="min-w-0"><h2 class="text-sm font-semibold text-slate-900 dark:text-white">What visitors see <span class="ml-1 px-2 py-0.5 rounded-full text-[11px] font-semibold align-middle ${a.isPublic ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300'}">${a.isPublic ? 'Public' : 'Private'}</span></h2>
+      <div class="min-w-0"><h2 class="sec-title">What visitors see <span class="ml-1 px-2 py-0.5 rounded-full text-[11px] font-semibold align-middle ${a.isPublic ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300'}">${a.isPublic ? 'Public' : 'Private'}</span></h2>
         <p class="fx-muted mt-0.5 max-w-xl">${a.isPublic ? 'Share your picks and keep your privacy. You choose what shows, and how soon.' : 'Your profile is private, so nobody sees this yet. Set it up now, and it shows once you go public.'}</p></div>
       <div class="flex flex-wrap items-center gap-3"><span role="status" class="${visUI.tone === 'error' ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}">${escapeHtml(visUI.msg)}</span><button type="button" data-prof-act="preview" class="fx-chip">Preview as a visitor</button></div>
     </div>
@@ -209,13 +209,13 @@ function renderProfileIdentity() {
   // Keep what the person typed across redraws (say, a save error), unless the saved value itself changed.
   const drafts = ['prof-display-name', 'prof-bio'].map(id => [id, document.getElementById(id)?.value, document.getElementById(id)?.dataset.base]);
   if (!a.user) {
-    el.innerHTML = `<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Your profile</h2>
+    el.innerHTML = `<h2 class="sec-title">Your profile</h2>
       <p class="fx-muted mt-1">Create a free account to pick a username and get a profile page you can share.</p>
-      <button type="button" data-acct-action="signup" class="mt-3 px-3 py-2 rounded-xl font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900">Create free account</button>`;
+      <button type="button" data-acct-action="signup" class="btn btn-main mt-3">Create free account</button>`;
     return;
   }
   if (a.status === 'loading') { el.innerHTML = skeletonHtml('people', 2); return; }
-  if (!a.hasProfile) { el.innerHTML = '<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Your profile</h2><p class="fx-muted mt-1">Profiles are being set up. Check back soon.</p>'; return; }
+  if (!a.hasProfile) { el.innerHTML = '<h2 class="sec-title">Your profile</h2><p class="fx-muted mt-1">Profiles are being set up. Check back soon.</p>'; return; }
 
   const locked = nameLocked();
   const shownPublic = profEdit.pendingPublic ?? a.isPublic; // while saving, show where the switch is going
@@ -252,7 +252,7 @@ function renderProfileIdentity() {
         <div class="flex flex-wrap gap-2">
           <div class="relative flex-1 min-w-[180px]"><span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-mono" aria-hidden="true">@</span>
             <input id="prof-username" type="text" maxlength="20" autocapitalize="none" spellcheck="false" value="${escapeHtml(profEdit.draft)}" placeholder="${escapeHtml(a.username || 'yourname')}" aria-label="New username" aria-describedby="prof-username-status" class="${fieldCls} pl-7 font-mono" /></div>
-          <button type="button" data-prof-act="username-save" class="px-3 py-2 rounded-xl font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900 disabled:opacity-50" ${profEdit.busy ? 'disabled' : ''}>${saveLabel}</button>
+          <button type="button" data-prof-act="username-save" class="btn btn-main" ${profEdit.busy ? 'disabled' : ''}>${saveLabel}</button>
           ${!needsName ? '<button type="button" data-prof-act="username-cancel" class="fx-chip">Cancel</button>' : ''}
         </div>
         <p id="prof-username-status" data-base="text-[11px]" class="text-[11px] text-slate-500 dark:text-slate-400">${USERNAME_HINT}</p>
@@ -279,7 +279,7 @@ function renderProfileIdentity() {
         <p id="prof-bio-help" class="mt-1 text-[11px] ${bioLinkProblem(a.bio) ? 'text-rose-600 dark:text-rose-400' : 'fx-muted'}">${escapeHtml(bioLinkProblem(a.bio) || BIO_HELP)}</p>
       </div>
     </div>
-    <div class="flex flex-wrap items-center justify-end gap-3">${msg}<button type="button" data-prof-act="save" class="px-4 py-2 rounded-xl font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900 disabled:opacity-50" ${profEdit.busy ? 'disabled' : ''}>Save profile</button></div>
+    <div class="flex flex-wrap items-center justify-end gap-3">${msg}<button type="button" data-prof-act="save" class="btn btn-main" ${profEdit.busy ? 'disabled' : ''}>Save profile</button></div>
   </div>`;
   drafts.forEach(([id, val, base]) => {
     const f = document.getElementById(id); if (!f) return;
@@ -438,7 +438,7 @@ function renderFollowing() {
   el.classList.toggle('hidden', !show);
   if (!show) return;
   const capped = Number.isFinite(following.limit), pct = Math.min(100, Math.round(following.count / Math.max(1, following.limit) * 100));
-  const head = `<div class="flex flex-wrap items-start justify-between gap-3"><div><h2 class="text-sm font-semibold text-slate-900 dark:text-white">Following</h2>
+  const head = `<div class="flex flex-wrap items-start justify-between gap-3"><div><h2 class="sec-title">Following</h2>
       <p class="fx-muted mt-0.5">People whose public profiles you follow. Their delays apply to you too.</p></div>
       <div class="text-right"><div class="font-mono font-semibold text-slate-900 dark:text-white">${following.count}${capped ? ` / ${following.limit}` : ''}</div>
       ${capped ? `<div class="mt-1 w-28 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><span class="block h-full rounded-full ${pct >= 100 ? 'bg-amber-500' : 'bg-emerald-600 dark:bg-emerald-400'}" style="width:${pct}%"></span></div>` : '<div class="mt-0.5 fx-muted">No limit</div>'}</div></div>`;
@@ -454,7 +454,7 @@ function renderFollowing() {
       ${f.ret != null ? `<span class="text-right"><span class="block font-mono font-semibold ${f.ret >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${signPct(Number(f.ret))}</span><span class="block text-[11px] fx-muted">${f.period === '1Y' ? 'past year' : 'this year'}</span></span>` : ''}
       <button type="button" data-follow-remove="${escapeHtml(f.username)}" class="fx-chip">Unfollow</button></li>`;
   const upsell = !isPro() && following.count >= following.limit
-    ? `<div class="mt-3 p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 flex flex-wrap items-center justify-between gap-2"><span class="text-amber-800 dark:text-amber-200">${following.count > following.limit ? `You're following ${following.count} people. The free plan now allows ${following.limit}, so you can keep these but can't add more.` : `You've reached the free limit of ${following.limit}.`} Pro lets you follow up to ${FOLLOW_LIMIT.pro} people.</span><button type="button" data-page="membership" class="px-3 py-1.5 rounded-lg font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900">See Pro</button></div>` : '';
+    ? `<div class="mt-3 p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 flex flex-wrap items-center justify-between gap-2"><span class="text-amber-800 dark:text-amber-200">${following.count > following.limit ? `You're following ${following.count} people. The free plan now allows ${following.limit}, so you can keep these but can't add more.` : `You've reached the free limit of ${following.limit}.`} Pro lets you follow up to ${FOLLOW_LIMIT.pro} people.</span><button type="button" data-page="membership" class="btn btn-main">See Pro</button></div>` : '';
   el.innerHTML = `${head}${upsell}${list.length ? `<ul class="mt-3 divide-y divide-slate-100 dark:divide-slate-800">${list.map(row).join('')}</ul>` : '<p class="mt-4 fx-muted">You aren\'t following anyone yet. Search for people at the top, then press Follow on their profile.</p>'}`;
 }
 
@@ -471,7 +471,7 @@ function memberActivityHtml(prof, ownerView) {
   const marker = first ? `<div class="flex items-center gap-2 pt-3 fx-muted"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Started sharing trades ${escapeHtml(new Date(first.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }))}</div>` : '';
   if (!posts && (memberView.trades?.trades || []).length) return marker ? `<div class="px-1 text-xs">${marker}</div>` : '';
   const who = escapeHtml(prof.display_name || `@${prof.username}`), hasTrades = a.trades !== false;
-  return `<div class="fx-card p-5 sm:p-6 text-xs"><h2 class="text-base font-semibold text-slate-900 dark:text-white">Posts</h2>
+  return `<div class="fx-card p-5 sm:p-6 text-xs"><h2 class="sec-title">Posts</h2>
     <p class="fx-muted mt-0.5">${!hasTrades ? `${who}'s monthly reports. Upvote one or add a comment` : `${who}'s trades${a.trades ? ' and monthly reports' : ''} as they come out${((w) => w ? w === 90 ? ', with each quarterly report' : `, ${DELAY_WORDS[w] || `${w} days`} after each trade` : '')(tradeWait(memberView.trades?.delay_days ?? memberView.showcase?.delay_days, memberView.trades?.trade_delay_days))}`}.</p>
     ${posts ? `<div class="mt-2 divide-y divide-slate-100 dark:divide-slate-800">${posts}</div>` : `<p class="mt-3 fx-muted">${ownerView ? 'Nothing posted yet. Add a trade in Transactions and it posts here within a few seconds.' : 'Nothing posted yet.'}</p>`}${marker}</div>`;
 }
@@ -485,7 +485,7 @@ function postsAsSeen(a, asVisitor) {
 function lockedTradesHtml(n, name) {
   return `<div class="pf-locked"><span class="pf-lock">${visIcon(VIS_ICONS.lock, 'w-5 h-5')}</span>
     <div class="min-w-0 flex-1"><div class="text-sm font-semibold text-slate-900 dark:text-white">${fmtCount(n)} trade${n === 1 ? '' : 's'} for Pro members</div><p class="fx-muted mt-0.5">@${escapeHtml(name)} shares ${n === 1 ? 'it' : 'these'} with Pro members only.</p></div>
-    <button type="button" data-page="membership" class="px-3 py-1.5 rounded-lg font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900">See Pro</button></div>`;
+    <button type="button" data-page="membership" class="btn btn-main">See Pro</button></div>`;
 }
 const postDay = (d) => d === TODAY_STR ? 'Today' : d === shiftDate(TODAY_STR, { days: -1 }) ? 'Yesterday' : fmtShortDate(`${d}T12:00:00`);
 // Every trade and monthly report on a profile, each its own post, under the day it happened.
@@ -515,7 +515,7 @@ function memberPostsHtml(prof, ownerView) {
   const empty = !list && !a.locked && all ? '<p class="fx-muted py-6 text-center">Nothing here for that choice.</p>' : '';
   const marker = a.started && !a.more && !a.locked ? `<div class="flex items-center gap-2 pt-4 fx-muted"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Started sharing ${escapeHtml(fmtShortDate(a.started))}</div>` : '';
   return `<div class="fx-card p-5 sm:p-6 text-xs">
-    <div class="flex items-start justify-between gap-3"><div class="min-w-0"><h2 class="text-base font-semibold text-slate-900 dark:text-white">Posts${ownerView && a.audience === 'pro' ? ` <span class="pf-aud" ${pillNote('Pro members only', 'Only you and Pro members see your trades. Change it in Profile, under Sharing.')}>${visIcon(VIS_ICONS.lock, 'w-3 h-3')}Pro members</span>` : ''}</h2>${lead ? `<p class="fx-muted mt-0.5 max-w-xl">${lead}</p>` : ''}</div>
+    <div class="flex items-start justify-between gap-3"><div class="min-w-0"><h2 class="sec-title">Posts${ownerView && a.audience === 'pro' ? ` <span class="pf-aud" ${pillNote('Pro members only', 'Only you and Pro members see your trades. Change it in Profile, under Sharing.')}>${visIcon(VIS_ICONS.lock, 'w-3 h-3')}Pro members</span>` : ''}</h2>${lead ? `<p class="fx-muted mt-0.5 max-w-xl">${lead}</p>` : ''}</div>
       ${trades ? `<button type="button" data-member-share-trades class="fx-chip shrink-0" aria-label="Share a link to ${who}’s posts">Share</button>` : ''}</div>
     ${a.locked ? lockedTradesHtml(a.locked, prof.username) : ''}${tools}${offer}
     <div class="${pv.busy === 'list' ? 'opacity-50 pointer-events-none' : ''} transition-opacity">${list}${empty}</div>

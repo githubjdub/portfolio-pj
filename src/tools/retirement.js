@@ -81,7 +81,7 @@ function drawRetIntro(dir = 1) {
     body = `<div class="flex items-center gap-2 max-w-xs">
         ${money ? '<span class="text-lg fx-muted">$</span>' : ''}
         <input id="ret-q-input" type="number" inputmode="${money ? 'decimal' : 'numeric'}" min="${q.min ?? 0}" ${q.max ? `max="${q.max}"` : ''} step="${money ? 'any' : '1'}" value="${val ?? ''}" aria-label="${escapeHtml(q.q(a))}"
-          class="w-full px-4 py-3 rounded-xl text-lg font-mono bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-400/60" />
+ class="fx-input py-3 text-lg font-mono px-4" />
         ${q.unit ? `<span class="text-sm fx-muted whitespace-nowrap">${q.unit}</span>` : ''}
       </div>
       ${q.chips ? `<div class="flex flex-wrap gap-2">${q.chips.filter(c => !(a.age >= c)).map(c => `<button type="button" data-ret-chip="${c}" class="fx-chip">${c}</button>`).join('')}</div>` : ''}
@@ -98,7 +98,7 @@ function drawRetIntro(dir = 1) {
     <p id="ret-q-error" class="text-xs text-rose-600 dark:text-rose-400 min-h-[1rem]" role="alert"></p>
     <div class="flex items-center justify-between gap-3" data-q style="--q-i:${q.type === 'choice' ? 2 + q.opts.length : 3}">
       ${i > 0 ? '<button type="button" data-ret-back class="fx-chip">Back</button>' : '<span></span>'}
-      ${q.type === 'choice' ? '' : `<button type="button" data-ret-next class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900">${i === n - 1 ? 'See my plan' : 'Continue'}</button>`}
+      ${q.type === 'choice' ? '' : `<button type="button" data-ret-next class="btn btn-main btn-md">${i === n - 1 ? 'See my plan' : 'Continue'}</button>`}
     </div>
   </div>`;
   const card = box.querySelector('[data-ret-card]');

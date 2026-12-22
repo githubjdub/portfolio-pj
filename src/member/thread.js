@@ -28,12 +28,12 @@ function threadComposer(key, { value = '', label, button, autofocus = false }) {
   return `<form data-thread-form="${key}" class="cm-box" novalidate>
       <textarea name="body" rows="${key === 'new' ? 2 : 3}" maxlength="1000" aria-label="${escapeHtml(label)}" placeholder="${escapeHtml(label)}" ${autofocus ? 'data-autofocus' : ''}>${escapeHtml(text)}</textarea>
       <div class="cm-box-foot"><span data-thread-left class="fx-muted ${text.length > 800 ? '' : 'invisible'}">${1000 - text.length} left</span>
-        <span class="flex items-center gap-1.5">${key === 'new' ? '' : `<button type="button" data-thread-cancel class="${threadBtn}">Cancel</button>`}<button type="submit" ${v.busy || !text.trim() ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900 disabled:opacity-40">${button}</button></span></div>
+        <span class="flex items-center gap-1.5">${key === 'new' ? '' : `<button type="button" data-thread-cancel class="${threadBtn}">Cancel</button>`}<button type="submit" ${v.busy || !text.trim() ? 'disabled' : ''} class="btn btn-main">${button}</button></span></div>
       <p data-thread-msg role="alert" class="px-3 pb-2 text-rose-600 dark:text-rose-400 empty:hidden">${v.msgFor === key ? escapeHtml(v.msg || '') : ''}</p></form>`;
 }
 function threadGateHtml(gate, post) {
   const box = (text, btn = '') => `<div class="cm-gate"><span class="fx-muted">${text}</span>${btn}</div>`;
-  const cls = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900 shrink-0';
+  const cls = 'btn btn-main shrink-0';
   if (gate === 'sign_in') return box('Have a thought? Join in with a free account.', `<button type="button" data-thread-act="join" class="${cls}">Join the conversation</button>`);
   if (gate === 'username') return box('Pick a username first, so people know who’s talking.', `<button type="button" data-page="profile" data-ptab="profile" class="${cls}">Pick a username</button>`);
   if (gate === 'followers') return box(`Only followers can comment on @${escapeHtml(post.username)}’s posts.`, `<button type="button" data-thread-act="follow" class="${cls}">Follow</button>`);
@@ -102,7 +102,7 @@ function renderThread() {
   const seg = comments.length > 1 ? `<div class="fx-seg text-xs" role="group" aria-label="Sort comments" data-seg-key="thread-sort">${THREAD_SORTS.map(([k, l]) => `<button type="button" data-thread-sort="${k}" aria-pressed="${v.sort === k}">${l}</button>`).join('')}</div>` : '';
   el.innerHTML = `${post.hidden ? '<div class="post-offer !mt-0 mb-3 text-xs"><p>You hid this post. Nobody else can open it.</p></div>' : ''}${postHtml(post, post)}
     <section aria-label="Comments" class="text-xs pt-4">
-      <div class="flex items-center justify-between gap-3 min-h-[2rem]"><h2 class="text-base font-semibold text-slate-900 dark:text-white">${total ? `${fmtCount(total)} comment${total === 1 ? '' : 's'}` : 'Comments'}</h2>${seg}</div>
+      <div class="flex items-center justify-between gap-3 min-h-[2rem]"><h2 class="sec-title">${total ? `${fmtCount(total)} comment${total === 1 ? '' : 's'}` : 'Comments'}</h2>${seg}</div>
       <div class="mt-3">${gate === 'ok' ? `${threadComposer('new', { label: ctx.mine ? 'Add a comment' : `What do you think? Say it kindly.`, button: 'Comment' })}` : threadGateHtml(gate, post)}</div>
       ${list ? `<div class="mt-5 space-y-1">${list}</div>` : `<p class="py-10 text-center fx-muted">${gate === 'off' ? 'No comments.' : 'No comments yet. Be the first to say something.'}</p>`}
       <p class="mt-6 text-[11px] fx-muted">Comments are members’ own opinions, not financial advice.</p>

@@ -86,7 +86,7 @@ function renderDividends(pData) {
         </tr>`).join('')}
       </tbody></table>
     </details>`;
-  }).join('') || `<div class="py-6 text-center text-xs text-slate-400">No dividends in this period.</div>`;
+  }).join('') || `<div class="py-6 text-center text-xs fx-muted">No dividends in this period.</div>`;
 }
 
 // --- TAB 6: PASSIVE INCOME + 12M CALENDAR ---
@@ -187,19 +187,19 @@ function renderPassiveIncome(pData) {
         </div>
         <div class="grid grid-cols-3 gap-2 text-xs">
           <div>
-            <div class="text-[11px] text-slate-400">Annual est.</div>
+            <div class="text-[11px] fx-muted">Annual est.</div>
             <div class="font-mono font-bold text-slate-900 dark:text-white mt-0.5">${fmtUSD(secAnn)}</div>
           </div>
           <div>
-            <div class="text-[11px] text-slate-400">Avg quarter</div>
+            <div class="text-[11px] fx-muted">Avg quarter</div>
             <div class="font-mono font-bold text-slate-900 dark:text-white mt-0.5">${fmtUSD(secAnn / 4)}</div>
           </div>
           <div>
-            <div class="text-[11px] text-slate-400">Yield on cost</div>
+            <div class="text-[11px] fx-muted">Yield on cost</div>
             <div class="font-mono font-bold text-slate-900 dark:text-white mt-0.5">${fmtPct(secYoc, false)}</div>
           </div>
         </div>
-        <div class="text-[11px] text-slate-400 font-mono">${fmtNum(h.shares)} shares &middot; ${state.settings.accountingMethod} basis ${fmtUSD(h.costBasis)}</div>
+        <div class="text-[11px] fx-muted font-mono">${fmtNum(h.shares)} shares &middot; ${state.settings.accountingMethod} basis ${fmtUSD(h.costBasis)}</div>
       </div>
     `;
   }).join('');

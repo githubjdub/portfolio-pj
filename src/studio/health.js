@@ -2,7 +2,7 @@
 function renderStudioHealth() {
   const el = document.getElementById('studio-health'); if (!el) return;
   const d = dataHealth.data, on = Boolean(accountPlan.isAdmin && (d || dataHealth.missing)); el.classList.toggle('hidden', !on); if (!on) return;
-  const h = '<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Outside data</h2>';
+  const h = '<h2 class="sec-title">Outside data</h2>';
   if (dataHealth.missing) { el.innerHTML = `<div class="fx-card p-5 text-xs">${h}<p class="fx-muted mt-1">Run the latest database setup (all_migrations.sql) to see whether the data is up to date.</p></div>`; return; }
   const stopped = healthStopped(d), problems = d.problems || [], when = (iso) => iso ? timeAgo(iso) : 'never';
   const state = stopped || problems.length ? ['Needs a look', 'text-amber-700 dark:text-amber-300', 'bg-amber-500'] : d.checked_at ? ['Healthy', 'text-emerald-700 dark:text-emerald-400', 'bg-emerald-500'] : ['Not checked yet', 'fx-muted', 'bg-slate-400'];

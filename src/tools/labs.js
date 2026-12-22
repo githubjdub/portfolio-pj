@@ -133,7 +133,7 @@ function renderDripSimulator(pData) {
     <tr onclick="window.openStockModal('${escapeHtml(r.ticker)}')" class="cursor-pointer hover:bg-slate-50/70 dark:hover:bg-slate-800/35">
       <td class="py-3 px-4">
         <div class="font-bold text-slate-900 dark:text-white hover:text-slate-900 dark:hover:text-white">${escapeHtml(r.ticker)}</div>
-        <div class="text-[11px] text-slate-400">${escapeHtml(r.name)}</div>
+        <div class="text-[11px] fx-muted">${escapeHtml(r.name)}</div>
       </td>
       <td class="py-3 px-4 font-mono">${fmtNum(r.startShares)}</td>
       <td class="py-3 px-4 font-mono font-semibold text-slate-900 dark:text-white">+${r.sharesAdded.toFixed(2)}</td>
@@ -150,7 +150,7 @@ const RETRO_EDGE = 6;
 const retroDay = (iso) => { const d = new Date(`${iso}T12:00:00`); return iso && !Number.isNaN(+d) ? d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : ''; };
 function renderRetroBars(trades) {
   const box = document.getElementById('chart-retro-impact');
-  if (!trades.length) { box.innerHTML = '<div class="py-10 text-center text-xs text-slate-400">No trades match this filter.</div>'; box.dataset.key = ''; return; }
+  if (!trades.length) { box.innerHTML = '<div class="py-10 text-center text-xs fx-muted">No trades match this filter.</div>'; box.dataset.key = ''; return; }
   const rows = [...trades].sort((a, b) => b.impactUSD - a.impactUSD);
   const lo = Math.min(0, rows[rows.length - 1].impactUSD), hi = Math.max(0, rows[0].impactUSD), span = hi - lo || 1, zero = -lo / span * 100;
   const row = (d, i) => {
@@ -210,19 +210,15 @@ function renderRetrospective() {
   const best = [...evaluated].sort((a, b) => b.impactUSD - a.impactUSD)[0];
 
   document.getElementById('retro-kpi-winrate').textContent = `${winRate.toFixed(0)}%`;
-  document.getElementById('retro-kpi-winsub').textContent = `${wins} of ${evaluated.length} positive decisions`;
+  document.getElementById('retro-kpi-winsub').textContent = `${wins} of ${evaluated.length} trades`;
   document.getElementById('retro-kpi-buy-pnl').textContent = `${buyImpact >= 0 ? '+' : ''}${fmtUSD(buyImpact)}`;
-  document.getElementById('retro-kpi-buy-pnl').className = `text-xl font-bold font-mono mt-1 ${buyImpact >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}`;
+  document.getElementById('retro-kpi-buy-pnl').className = buyImpact >= 0 ? 'fx-up' : 'fx-down';
   document.getElementById('retro-kpi-sell-alpha').textContent = `${sellAlpha > 0 ? '+' : ''}${fmtUSD(sellAlpha)}`;
-  document.getElementById('retro-kpi-sell-alpha').className = `text-xl font-bold font-mono mt-1 ${sellAlpha > 0 ? 'fx-up' : sellAlpha < 0 ? 'fx-down' : 'text-slate-900 dark:text-white'}`;
+  document.getElementById('retro-kpi-sell-alpha').className = sellAlpha > 0 ? 'fx-up' : sellAlpha < 0 ? 'fx-down' : '';
   document.getElementById('retro-kpi-best').textContent = best ? `${best.ticker} (${best.action})` : '—';
   document.getElementById('retro-kpi-best-sub').textContent = best ? `${best.impactUSD >= 0 ? '+' : ''}${fmtUSD(best.impactUSD)} impact` : 'No trades logged';
 
-  const onCls = 'px-3 py-1.5 rounded-lg font-semibold bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm';
-  const offCls = 'px-3 py-1.5 rounded-lg font-medium text-slate-500 dark:text-slate-400';
-  document.getElementById('btn-retro-all').className = state.retroFilter === 'all' ? onCls : offCls;
-  document.getElementById('btn-retro-buy').className = state.retroFilter === 'Buy' ? onCls : offCls;
-  document.getElementById('btn-retro-sell').className = state.retroFilter === 'Sell' ? onCls : offCls;
+  setPressed('#btn-retro-all, #btn-retro-buy, #btn-retro-sell', b => b.id === `btn-retro-${String(state.retroFilter).toLowerCase()}`);
 
   const filtered = state.retroFilter === 'all' ? evaluated : evaluated.filter(e => e.action === state.retroFilter);
 
@@ -298,14 +294,14 @@ function renderBacktester(pData) {
         <div class="flex items-center gap-2">
           <span class="w-2 h-2 rounded-full" style="background:${SECTOR_COLORS[item.sector] || '#64748b'}"></span>
           <button type="button" onclick="window.openStockModal('${escapeHtml(item.ticker)}')" class="font-bold text-slate-900 dark:text-white hover:text-slate-900 dark:hover:text-white">${escapeHtml(item.ticker)}</button>
-          <span class="text-[11px] text-slate-400">${escapeHtml(item.sector)}</span>
-          ${item.isCustom ? `<button type="button" onclick="window.removeBtTicker('${escapeHtml(item.ticker)}')" class="text-[11px] text-slate-400 hover:text-rose-500 ml-1" title="Remove ticker">&times;</button>` : ''}
+          <span class="text-[11px] fx-muted">${escapeHtml(item.sector)}</span>
+          ${item.isCustom ? `<button type="button" onclick="window.removeBtTicker('${escapeHtml(item.ticker)}')" class="text-[11px] fx-muted hover:text-rose-500 ml-1" title="Remove ticker">&times;</button>` : ''}
         </div>
         <span class="font-mono font-semibold text-slate-900 dark:text-white">${item.rawWeight.toFixed(1)}%</span>
       </div>
-      <input type="range" min="0" max="60" step="0.5" value="${Math.min(60, item.rawWeight)}" oninput="window.updateBtWeight('${escapeHtml(item.ticker)}', parseFloat(this.value))" class="w-full accent-slate-900 dark:accent-slate-300 cursor-pointer" />
+      <input type="range" min="0" max="60" step="0.5" value="${Math.min(60, item.rawWeight)}" style="--at:${(Math.min(60, item.rawWeight) / 0.6).toFixed(1)}%" aria-label="Share of the mix in ${escapeHtml(item.ticker)}" oninput="window.updateBtWeight('${escapeHtml(item.ticker)}', parseFloat(this.value))" />
     </div>
-  `).join('') : `<div class="py-6 text-center text-xs text-slate-400">Select holdings or add any ticker below to run a backtest.</div>`;
+  `).join('') : `<div class="py-6 text-center text-xs fx-muted">Select holdings or add any ticker below to run a backtest.</div>`;
 
   if (!items.length || rawSum <= 0) return;
 
@@ -391,7 +387,7 @@ function renderBacktester(pData) {
   document.getElementById('bt-kpi-mdd').textContent = `${pMdd.toFixed(1)}%`;
   document.getElementById('bt-kpi-mdd-sub').textContent = `Market: ${bmMdd.toFixed(1)}%`;
   document.getElementById('bt-kpi-alpha').textContent = fmtPct(alpha, true);
-  document.getElementById('bt-kpi-alpha').className = `text-base font-bold font-mono mt-1 ${alpha >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}`;
+  document.getElementById('bt-kpi-alpha').className = alpha >= 0 ? 'fx-up' : 'fx-down';
   document.getElementById('bt-kpi-beta').textContent = beta.toFixed(2);
 
   // Growth Chart (D3 with interactive crosshair tooltip)
@@ -486,7 +482,7 @@ function renderPortfolioOptimizer(pData, stats) {
   if (!grid) return;
   const n = stats.tickers.length;
   if (!n) {
-    grid.innerHTML = `<div class="md:col-span-3 text-xs text-slate-400 py-4 text-center">Select active holdings above to run efficient-frontier optimization.</div>`;
+    grid.innerHTML = `<div class="md:col-span-3 text-xs fx-muted py-4 text-center">Select active holdings above to run efficient-frontier optimization.</div>`;
     state.optMaxSharpeWeights = null;
     return;
   }
@@ -550,9 +546,9 @@ function renderPortfolioOptimizer(pData, stats) {
           <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${c.badgeCls}">${c.badge}</span>
         </div>
         <div class="grid grid-cols-3 gap-2 font-mono pt-1">
-          <div><div class="text-[11px] text-slate-400">Return</div><div class="font-bold text-slate-900 dark:text-white">${fmtPct(c.res.annRet, true)}</div></div>
-          <div><div class="text-[11px] text-slate-400">Yearly swing</div><div class="font-bold text-slate-900 dark:text-white">${fmtPct(c.res.annVol, false)}</div></div>
-          <div><div class="text-[11px] text-slate-400">Return for risk</div><div class="font-bold text-slate-900 dark:text-white">${c.res.sharpe.toFixed(2)}</div></div>
+          <div><div class="text-[11px] fx-muted">Return</div><div class="font-bold text-slate-900 dark:text-white">${fmtPct(c.res.annRet, true)}</div></div>
+          <div><div class="text-[11px] fx-muted">Yearly swing</div><div class="font-bold text-slate-900 dark:text-white">${fmtPct(c.res.annVol, false)}</div></div>
+          <div><div class="text-[11px] fx-muted">Return for risk</div><div class="font-bold text-slate-900 dark:text-white">${c.res.sharpe.toFixed(2)}</div></div>
         </div>
         <div class="flex flex-wrap gap-1.5 pt-1 border-t border-slate-200/60 dark:border-slate-800/70">
           ${topAlloc.map(x => `<span class="px-2 py-0.5 rounded bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 font-ticker text-[11px]">${escapeHtml(x.t)} ${x.w.toFixed(1)}%</span>`).join('')}
@@ -580,7 +576,7 @@ function renderRiskCorrelation(pData) {
   const c1 = document.getElementById('chart-rc-heatmap');
   c1.innerHTML = '';
   if (!stats.tickers.length) {
-    c1.innerHTML = `<div class="h-full flex items-center justify-center text-xs text-slate-400">No active holdings selected.</div>`;
+    c1.innerHTML = `<div class="h-full flex items-center justify-center text-xs fx-muted">No active holdings selected.</div>`;
   } else {
     const w = c1.clientWidth || 520, h = 330, m = { top: 34, right: 16, bottom: 16, left: 54 };
     const iw = w - m.left - m.right, ih = h - m.top - m.bottom;
@@ -696,7 +692,7 @@ function renderRiskCorrelation(pData) {
       <div class="flex items-center justify-between">
         <div>
           <span class="font-bold text-slate-900 dark:text-white">${escapeHtml(a.ticker)}</span>
-          <span class="text-[11px] text-slate-400 ml-1.5">${escapeHtml(a.sector)}</span>
+          <span class="text-[11px] fx-muted ml-1.5">${escapeHtml(a.sector)}</span>
         </div>
         <div class="font-mono text-[11px] flex items-center gap-3">
           <span class="text-slate-900 dark:text-white">Wt: ${a.weightPct.toFixed(1)}%</span>
@@ -749,6 +745,7 @@ function renderMonteCarloLab(pData) {
   // Update live slider labels
   document.getElementById('mcl-start-val').textContent = fmtUSD(startCap).replace(/\.00$/, '');
   document.getElementById('mcl-monthly-val').textContent = `${fmtUSD(monthly).replace(/\.00$/, '')}/mo`;
+  ['mcl-horizon', 'mcl-inflation'].forEach(id => paintSlider(document.getElementById(id)));
   document.getElementById('mcl-horizon-val').textContent = `${years} years`;
   document.getElementById('mcl-goal-val').textContent = fmtUSD(goal).replace(/\.00$/, '');
   document.getElementById('mcl-inflation-val').textContent = `${(inflation * 100).toFixed(2)}%`;
@@ -796,7 +793,7 @@ function renderMonteCarloLab(pData) {
   const totalContrib = startCap + monthly * 12 * years;
 
   document.getElementById('mcl-kpi-prob').textContent = `${((hitGoal / paths) * 100).toFixed(1)}%`;
-  document.getElementById('mcl-kpi-prob-sub').textContent = `${hitGoal} / ${paths} paths ≥ goal`;
+  document.getElementById('mcl-kpi-prob-sub').textContent = `${fmtNum(hitGoal)} of ${fmtNum(paths)} futures`;
   document.getElementById('mcl-kpi-p50').textContent = fmtUSD(finalStats.p50).replace(/\.\d+$/, '');
   document.getElementById('mcl-kpi-contrib').textContent = `Invested: ${fmtUSD(totalContrib).replace(/\.\d+$/, '')}`;
   document.getElementById('mcl-kpi-p10').textContent = fmtUSD(finalStats.p10).replace(/\.\d+$/, '');

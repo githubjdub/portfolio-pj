@@ -168,7 +168,7 @@ window.folioAvatars = (() => {
 })();
 window.openItem = (slot, id, { push = true } = {}) => { itemView = { slot, id }; window.switchTab('item', { push }); };
 const avatarImg = (name, cls) => window.folioAvatars.html(name, cls);
-const fieldCls = 'w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white disabled:opacity-60';
+const fieldCls = 'fx-input disabled:opacity-60';
 
 // ---- Profile badges ----
 // Artwork is drawn here as SVG: each group has its own silhouette (circle, hexagon, shield, seal),

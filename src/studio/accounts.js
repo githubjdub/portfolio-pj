@@ -29,7 +29,7 @@ function renderAutoFollow() {
   el.classList.remove('hidden');
   const ready = me.username && me.is_public;
   el.innerHTML = `<label class="flex items-start gap-3 ${ready || me.auto_follow ? 'cursor-pointer' : ''}">
-      <input type="checkbox" data-autofollow ${me.auto_follow ? 'checked' : ''} ${autoFollow.busy || (!ready && !me.auto_follow) ? 'disabled' : ''} class="mt-0.5 accent-slate-900 dark:accent-slate-300" />
+      <input type="checkbox" data-autofollow ${me.auto_follow ? 'checked' : ''} ${autoFollow.busy || (!ready && !me.auto_follow) ? 'disabled' : ''} class="mt-0.5" />
       <span class="min-w-0"><span class="font-semibold text-slate-800 dark:text-slate-100">New members follow me</span>
         <span class="block fx-muted mt-0.5 leading-relaxed">${ready
           ? `Everyone who signs up from now on starts out following <strong class="text-slate-700 dark:text-slate-200">@${escapeHtml(me.username)}</strong>. They can unfollow anytime. Existing accounts aren't changed.${me.followers != null ? ` You have ${me.followers.toLocaleString('en-US')} follower${me.followers === 1 ? '' : 's'}.` : ''}`
@@ -161,13 +161,13 @@ function renderStudioUserDetail() {
   const saved = Array.isArray(studioUser.data.portfolios) ? studioUser.data.portfolios : [];
   const current = saved.find(p => p.id === studioUser.data.portfolioId);
   const pfLabel = (p) => `${p.name} · ${fmtCount(p.securities)} securit${p.securities === 1 ? 'y' : 'ies'} · ${fmtCount(p.trades)} trade${p.trades === 1 ? '' : 's'}`;
-  const pfPicker = saved.length > 1 ? `<label class="flex items-center gap-2 mt-2"><span class="fx-muted">Portfolio</span><select id="studio-user-pf" class="px-2 py-1 rounded-lg bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" ${studioUser.busy ? 'disabled' : ''}>${saved.map(p => `<option value="${escapeHtml(p.id)}" ${p.id === studioUser.data.portfolioId ? 'selected' : ''}>${escapeHtml(pfLabel(p))}</option>`).join('')}</select></label>` : '';
+  const pfPicker = saved.length > 1 ? `<label class="flex items-center gap-2 mt-2"><span class="fx-muted">Portfolio</span><select id="studio-user-pf" class="fx-input !min-h-[1.75rem] !py-0.5 w-auto" ${studioUser.busy ? 'disabled' : ''}>${saved.map(p => `<option value="${escapeHtml(p.id)}" ${p.id === studioUser.data.portfolioId ? 'selected' : ''}>${escapeHtml(pfLabel(p))}</option>`).join('')}</select></label>` : '';
   const accounts = userAccounts(holdings);
   const positions = studioPositions(studioUser.draft.filter(t => t.ticker), accounts);
   const planValue = pr.plan === 'pro' ? (pr.plan_interval === 'year' ? 'pro-year' : 'pro-month') : 'free';
   const fact = (k, v) => `<div><dt class="fx-muted">${escapeHtml(k)}</dt><dd class="font-medium text-slate-800 dark:text-slate-100 mt-0.5">${escapeHtml(v)}</dd></div>`;
   const acctOptions = (sel) => `<option value="">—</option>${accounts.map(a => `<option value="${escapeHtml(a.id)}" ${a.id === sel ? 'selected' : ''}>${escapeHtml(a.name || a.id)}</option>`).join('')}`;
-  const cell = 'w-full px-2 py-1.5 rounded-lg bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white';
+  const cell = 'fx-input !px-2';
   el.innerHTML = `<div class="space-y-4 text-xs">
     <div class="flex flex-wrap items-center justify-between gap-2">${back}${note}</div>
     <div class="fx-card p-5 space-y-4">
@@ -197,34 +197,34 @@ function renderStudioUserDetail() {
         <span class="fx-muted">One level per bug they reported that we fixed.</span></div>` : ''}
       <div class="flex flex-wrap items-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
         <label class="space-y-1"><span class="block fx-muted">Plan</span>
-          <select id="studio-user-plan" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white">
+          <select id="studio-user-plan" class="fx-input w-auto">
             <option value="free" ${planValue === 'free' ? 'selected' : ''}>Free</option>
             <option value="pro-month" ${planValue !== 'free' ? 'selected' : ''}>Pro</option>
           </select></label>
         <button type="button" data-user-act="plan" class="fx-chip !py-2" ${studioUser.busy ? 'disabled' : ''}>Save plan</button>
         ${'username' in pr ? `<label class="space-y-1 ml-auto"><span class="block fx-muted">Username (free for admins)</span>
-          <input id="studio-user-username" type="text" maxlength="20" autocapitalize="none" spellcheck="false" placeholder="${escapeHtml(pr.username || 'not set')}" class="px-3 py-2 rounded-xl font-mono bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" /></label>
+          <input id="studio-user-username" type="text" maxlength="20" autocapitalize="none" spellcheck="false" placeholder="${escapeHtml(pr.username || 'not set')}" class="fx-input font-mono" /></label>
         <button type="button" data-user-act="username" class="fx-chip !py-2" ${studioUser.busy ? 'disabled' : ''}>Set username</button>` : ''}
         <span class="fx-muted max-w-sm">Choosing Pro and pressing Save plan gives them Pro at no cost, with no end date, until an admin changes it. It never charges them${pr.subscription_status ? ' and does not change their Stripe billing' : ''}; only checkout on the Membership page bills a card.</span>
       </div>
       ${'promo_until' in pr ? (PAYING_STATUSES.has(pr.subscription_status || '') ? '' : `<div class="flex flex-wrap items-end gap-2">
         <label class="space-y-1"><span class="block fx-muted">Free Pro for</span>
-          <select id="studio-promo-len" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white">
+          <select id="studio-promo-len" class="fx-input w-auto">
             <option value="30">1 month</option><option value="91">3 months</option><option value="182">6 months</option><option value="365">12 months</option><option value="date">Until a date…</option>
           </select></label>
         <label id="studio-promo-date-wrap" class="space-y-1 hidden"><span class="block fx-muted">Ends on</span>
-          <input id="studio-promo-date" type="date" min="${escapeHtml(new Date(Date.now() + 86_400_000).toISOString().slice(0, 10))}" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" /></label>
+          <input id="studio-promo-date" type="date" min="${escapeHtml(new Date(Date.now() + 86_400_000).toISOString().slice(0, 10))}" class="fx-input" /></label>
         <button type="button" data-user-act="promo" class="fx-chip !py-2" ${studioUser.busy ? 'disabled' : ''}>Give free Pro</button>
         <span class="fx-muted max-w-sm">${promoRunning(pr) ? `Free until <strong class="text-slate-800 dark:text-slate-100">${escapeHtml(fmtShortDate(pr.promo_until))}</strong>. Giving more replaces that date. ` : ''}They get an email saying when it ends and that they can keep Pro for ${PRO_PRICE.month.price}/month from that day. It goes back to Free by itself. “Save plan” above gives Pro at no cost with no end date.</span>
       </div>`) : ''}
       <label class="block space-y-1"><span class="block fx-muted">Message to ${escapeHtml(pr.display_name || 'them')} (optional). Sent with your next change to their account and shown in their Alerts.</span>
-        <input id="studio-user-note" type="text" maxlength="200" value="${escapeHtml(studioUser.note || '')}" placeholder="e.g. Fixed BRK.B as you asked. It shows as BRK-B now." class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" /></label>
+        <input id="studio-user-note" type="text" maxlength="200" value="${escapeHtml(studioUser.note || '')}" placeholder="e.g. Fixed BRK.B as you asked. It shows as BRK-B now." class="fx-input" /></label>
     </div>
 
     <div class="fx-card p-5 space-y-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <div><h3 class="text-sm font-semibold text-slate-900 dark:text-white">${saved.length > 1 ? `Saved portfolios (${fmtCount(saved.length)})` : current ? `Saved portfolio: ${escapeHtml(current.name)}` : 'Saved portfolio'}</h3>${pfPicker}<p class="fx-muted mt-0.5">${holdings ? `${fmtCount(positions.length)} open position${positions.length === 1 ? '' : 's'} from ${fmtCount(studioUser.draft.length)} trade${studioUser.draft.length === 1 ? '' : 's'}${holdings.savedAt ? ` · last saved ${escapeHtml(fmtShortDate(holdings.savedAt))}` : ''}` : 'Nothing saved to their account yet. Trades you add here become their saved portfolio.'}</p></div>
-        <div class="flex gap-2"><button type="button" data-user-act="add" class="fx-chip">Add trade</button><button type="button" data-user-act="save" class="px-3 py-1.5 rounded-lg font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900 disabled:opacity-50" ${studioUser.dirty && !studioUser.busy ? '' : 'disabled'}>Save changes</button></div>
+        <div><h3 class="sec-title">${saved.length > 1 ? `Saved portfolios (${fmtCount(saved.length)})` : current ? `Saved portfolio: ${escapeHtml(current.name)}` : 'Saved portfolio'}</h3>${pfPicker}<p class="fx-muted mt-0.5">${holdings ? `${fmtCount(positions.length)} open position${positions.length === 1 ? '' : 's'} from ${fmtCount(studioUser.draft.length)} trade${studioUser.draft.length === 1 ? '' : 's'}${holdings.savedAt ? ` · last saved ${escapeHtml(fmtShortDate(holdings.savedAt))}` : ''}` : 'Nothing saved to their account yet. Trades you add here become their saved portfolio.'}</p></div>
+        <div class="flex gap-2"><button type="button" data-user-act="add" class="fx-chip">Add trade</button><button type="button" data-user-act="save" class="btn btn-main" ${studioUser.dirty && !studioUser.busy ? '' : 'disabled'}>Save changes</button></div>
       </div>
       ${positions.length ? `<div class="flex flex-wrap gap-1.5">${positions.map(p => `<span class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800/80 font-mono"><span class="font-semibold text-slate-800 dark:text-slate-100">${escapeHtml(p.ticker)}</span> ${escapeHtml(fmtNum(p.shares))}${p.account ? ` <span class="fx-muted font-sans">· ${escapeHtml(p.account)}</span>` : ''}</span>`).join('')}</div>` : ''}
       ${studioUser.draft.length ? `<div class="overflow-x-auto"><table class="w-full min-w-[640px]"><thead><tr class="text-left fx-muted text-[11px]"><th scope="col" class="pb-2 font-medium">Symbol</th><th scope="col" class="pb-2 font-medium">Date</th><th scope="col" class="pb-2 font-medium">Action</th><th scope="col" class="pb-2 font-medium">Shares</th><th scope="col" class="pb-2 font-medium">Price</th>${accounts.length ? '<th scope="col" class="pb-2 font-medium">Account</th>' : ''}<th><span class="sr-only">Remove</span></th></tr></thead><tbody>
@@ -239,12 +239,12 @@ function renderStudioUserDetail() {
       <p class="fx-muted">Saving replaces the trades in this portfolio and keeps its accounts and settings. Their open Folio picks up the change the next time they come back to the tab or reload; an edit they make before then would put the old trades back.</p>
     </div>
 
-    ${history?.length ? `<div class="fx-card p-5"><h3 class="text-sm font-semibold text-slate-900 dark:text-white mb-2">Admin activity on this account</h3><ul class="space-y-1.5">${history.map(h => `<li class="flex justify-between gap-3"><span class="text-slate-700 dark:text-slate-300">${escapeHtml(AUDIT_LABELS[h.action] || h.action)}${auditDetail(h) ? ` · ${escapeHtml(auditDetail(h))}` : ''}${h.admin_email ? ` <span class="fx-muted">by ${escapeHtml(h.admin_email)}</span>` : ''}</span><span class="fx-muted whitespace-nowrap">${escapeHtml(fmtShortDate(h.created_at))}</span></li>`).join('')}</ul></div>` : ''}
+    ${history?.length ? `<div class="fx-card p-5"><h3 class="sec-title mb-2">Admin activity on this account</h3><ul class="space-y-1.5">${history.map(h => `<li class="flex justify-between gap-3"><span class="text-slate-700 dark:text-slate-300">${escapeHtml(AUDIT_LABELS[h.action] || h.action)}${auditDetail(h) ? ` · ${escapeHtml(auditDetail(h))}` : ''}${h.admin_email ? ` <span class="fx-muted">by ${escapeHtml(h.admin_email)}</span>` : ''}</span><span class="fx-muted whitespace-nowrap">${escapeHtml(fmtShortDate(h.created_at))}</span></li>`).join('')}</ul></div>` : ''}
 
     <div class="fx-card p-5 space-y-3 !border-rose-500/40">
       <div><h3 class="text-sm font-semibold text-rose-700 dark:text-rose-400">Delete account</h3><p class="fx-muted mt-0.5">Permanently removes their login, profile and saved portfolios.${pr.subscription_status && !['canceled', 'incomplete_expired'].includes(pr.subscription_status) ? ' Their Stripe subscription is canceled first, so they are not charged again.' : ''} This can't be undone.</p></div>
-      ${pr.is_admin ? '<p class="fx-muted">Admin accounts can’t be deleted here. Remove admin access in Supabase first.</p>' : `<div class="flex flex-wrap gap-2"><input id="studio-delete-confirm" type="text" autocomplete="off" placeholder="Type ${escapeHtml(pr.email || '')} to confirm" aria-label="Type the email to confirm" class="flex-1 min-w-[220px] px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
-      <button type="button" data-user-act="delete" class="px-3 py-2 rounded-xl font-semibold bg-rose-600 hover:bg-rose-500 text-white disabled:opacity-50" ${studioUser.busy ? 'disabled' : ''}>Delete account</button></div>`}
+      ${pr.is_admin ? '<p class="fx-muted">Admin accounts can’t be deleted here. Remove admin access in Supabase first.</p>' : `<div class="flex flex-wrap gap-2"><input id="studio-delete-confirm" type="text" autocomplete="off" placeholder="Type ${escapeHtml(pr.email || '')} to confirm" aria-label="Type the email to confirm" class="fx-input flex-1 min-w-[220px]" />
+      <button type="button" data-user-act="delete" class="btn btn-main btn-danger" ${studioUser.busy ? 'disabled' : ''}>Delete account</button></div>`}
     </div>
   </div>`;
 }

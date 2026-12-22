@@ -167,13 +167,13 @@ function renderFeed() {
   if (feedView.status === 'error') { el.innerHTML = `<div class="fx-card p-8 text-center text-sm fx-muted">${feedView.unavailable ? 'The feed isn\'t set up on the server yet.' : 'Couldn\'t load your feed. Check your connection and try again.'}</div>`; return; }
   const mine = showcase.noActivity ? '' : !showcase.row?.enabled || !showcase.row?.post_activity
     ? `<div class="fx-card fx-first flex flex-wrap items-center justify-between gap-x-3 gap-y-2 text-xs !pt-0"><span class="fx-muted">Your own trades aren’t shared here yet.</span><button type="button" data-feed-act="share" class="fx-chip">Share my trades</button></div>` : '';
-  const sugg = (feedView.suggestions || []).length ? `<div class="fx-card p-4 text-xs"><h2 class="text-sm font-semibold text-slate-900 dark:text-white">People to follow</h2>
+  const sugg = (feedView.suggestions || []).length ? `<div class="fx-card p-4 text-xs"><h2 class="sec-title">People to follow</h2>
       <ul class="mt-2 divide-y divide-slate-100 dark:divide-slate-800">${feedView.suggestions.map(u => `<li class="flex items-center gap-3 py-2.5">
         ${avatarImg(u.username, 'w-8 h-8')}
         <button type="button" data-follow-open="${escapeHtml(u.username)}" class="min-w-0 flex-1 text-left"><span class="block font-semibold text-slate-900 dark:text-white truncate">${escapeHtml(u.display_name || `@${u.username}`)}</span><span class="block fx-muted truncate">@${escapeHtml(u.username)} · ${fmtCount(u.followers)} follower${Number(u.followers) === 1 ? '' : 's'}</span></button>
         ${trustTag(u.username, 'icon')}
         ${u.ret != null ? `<span class="font-mono font-semibold ${u.ret >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${signPct(Number(u.ret))}</span>` : ''}
-        <button type="button" data-feed-follow="${escapeHtml(u.username)}" class="px-3 py-1 rounded-lg font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900">Follow</button></li>`).join('')}</ul></div>` : '';
+        <button type="button" data-feed-follow="${escapeHtml(u.username)}" class="btn btn-main btn-sm">Follow</button></li>`).join('')}</ul></div>` : '';
   const mode = feedView.mode;
   feedMine();
   const items = [
@@ -264,13 +264,13 @@ function renderMember() {
     </div>` : '';
   const joinCard = (!accountPlan.user || asVisitor) ? `<div class="fx-card p-6 flex flex-wrap items-center justify-between gap-4">
     <div><div class="text-sm font-semibold text-slate-900 dark:text-white">Track your own portfolio on Folio</div><p class="text-xs fx-muted mt-1">Performance, dividends, taxes and risk in one place. Free, no card needed.</p></div>
-    <button type="button" data-member-join class="px-4 py-2 rounded-xl text-sm font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900">Create a free account</button></div>` : '';
+    <button type="button" data-member-join class="btn btn-main btn-md">Create a free account</button></div>` : '';
   if (status !== 'ready' || (asVisitor && !accountPlan.isPublic)) {
     document.title = 'Profile · Folio';
     el.innerHTML = `${previewBar}<div class="fx-card p-8 text-center space-y-3">
       <div class="font-mono text-sm text-slate-700 dark:text-slate-200">@${escapeHtml(name)}</div>
       <p class="text-sm fx-muted">${status === 'error' ? "Couldn't load this profile. Check your connection and try again." : "This profile is private or doesn't exist."}</p>
-      ${asVisitor ? '<button type="button" data-page="profile" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900">Make my profile public</button>' : '<button type="button" data-page="top-holdings" class="fx-chip">Go to my portfolio</button>'}</div>${asVisitor ? joinCard : ''}`;
+      ${asVisitor ? '<button type="button" data-page="profile" class="btn btn-main">Make my profile public</button>' : '<button type="button" data-page="top-holdings" class="fx-chip">Go to my portfolio</button>'}</div>${asVisitor ? joinCard : ''}`;
     return;
   }
   const joined = new Date(data.joined);
@@ -294,7 +294,7 @@ function renderMember() {
     ? `<button type="button" data-page="profile" data-ptab="profile" class="${btn}">Edit profile</button><button type="button" data-page="avatar" class="${btn}">Edit avatar</button><button type="button" data-member-share class="${btn}">${sc ? 'Change what’s shown' : 'Show my performance'}</button>`
     : `${fol ? (fol.i_follow
         ? `<button type="button" data-member-follow="off" class="${btn}" aria-pressed="true">Following</button>${fol.posting ? `<button type="button" data-member-notify="${fol.notify ? 'off' : 'on'}" class="${btn} ${fol.notify ? '!border-slate-900 dark:!border-white !text-slate-900 dark:!text-white' : ''}" aria-pressed="${Boolean(fol.notify)}" title="${isPro() ? (fol.notify ? 'Alerts are on: you hear about each post' : 'Get an alert in Alerts and on your phone when they post') : 'Alerts for people you follow are part of Pro'}">${fol.notify ? 'Alerts on' : 'Get alerts'}${isPro() ? '' : ' · Pro'}</button>` : ''}`
-        : '<button type="button" data-member-follow="on" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900" aria-pressed="false">Follow</button>') : ''}<button type="button" data-member-copy class="${btn}">Share profile</button>`;
+        : '<button type="button" data-member-follow="on" class="btn btn-main" aria-pressed="false">Follow</button>') : ''}<button type="button" data-member-copy class="${btn}">Share profile</button>`;
   const rep = sc ? memberReport(sc, memberView.filings || []) : null;
   if (sc) memberTabsHtml(sc, rep); // settles which tab is open before the body is built
   const ownerView = own && !asVisitor;
@@ -303,7 +303,7 @@ function renderMember() {
   const body = !sc ? arenaBadgeHtml(sc, memberView.badge, data, ownerView) + memberActivityHtml(data, ownerView)
     : memberView.tab === 'holdings' ? (rep.rows.length ? memberTopHoldingsHtml(sc, rep, memberView.filings || []) : '') + memberChangesHtml(rep, data, ownerView)
     : memberView.tab === 'style' ? memberStrengthsHtml(sc, data, ownerView) + (perfOn ? window.folioArena?.memberCard(sc, who, memberView.traitsVs || 'spy') || '' : '') + memberStructureHtml(rep)
-    : perfOn ? memberShowcaseHtml(sc, memberView.range, data, { holdings: false }) + memberReturnsHtml(sc) + arenaBadgeHtml(sc, memberView.badge, data, ownerView) + (record ? `<div class="fx-card px-5 pt-4 pb-5"><h2 class="text-base font-semibold text-slate-900 dark:text-white">Track record</h2>${record}</div>` : '')
+    : perfOn ? memberShowcaseHtml(sc, memberView.range, data, { holdings: false }) + memberReturnsHtml(sc) + arenaBadgeHtml(sc, memberView.badge, data, ownerView) + (record ? `<div class="fx-card px-5 pt-4 pb-5"><h2 class="sec-title">Track record</h2>${record}</div>` : '')
     : memberActivityHtml(data, ownerView);
   const ownerNote = own ? memberOwnerNote(sc, rep) : '';
   el.innerHTML = `${previewBar}<div class="fx-card fx-first !pt-0">
@@ -347,7 +347,7 @@ function arenaBadgeHtml(sc, b, prof, ownerView) {
   // The traits card near the top of the page draws the trait chart now, so the badge doesn't repeat it.
   const levels = null;
   if (!sc || !show || (!x && !levels)) {
-    return ownerView && sc ? `<div class="fx-card p-5 text-xs flex flex-wrap items-center justify-between gap-3"><div><div class="text-sm font-semibold text-slate-900 dark:text-white">Get an Arena badge</div><p class="fx-muted mt-0.5">Share your performance on your profile to show how you rank against members of Congress and hedge funds, and your portfolio's traits.</p></div><button type="button" data-member-share class="px-3 py-1.5 rounded-lg font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900">Show my performance</button></div>` : '';
+    return ownerView && sc ? `<div class="fx-card p-5 text-xs flex flex-wrap items-center justify-between gap-3"><div><div class="text-sm font-semibold text-slate-900 dark:text-white">Get an Arena badge</div><p class="fx-muted mt-0.5">Share your performance on your profile to show how you rank against members of Congress and hedge funds, and your portfolio's traits.</p></div><button type="button" data-member-share class="btn btn-main">Show my performance</button></div>` : '';
   }
   const A = window.folioArena;
   const who = escapeHtml(prof.display_name || `@${prof.username}`);
@@ -366,7 +366,7 @@ function arenaBadgeHtml(sc, b, prof, ownerView) {
   const cta = !accountPlan.user ? '<button type="button" data-member-join class="fx-chip">Join to compare yourself</button>' : '<button type="button" data-page="arena" class="fx-chip">Open the Arena</button>';
   return `<div class="fx-card p-5 sm:p-6 text-xs">
     <div class="flex flex-wrap items-start justify-between gap-3">
-      <div><h2 class="text-base font-semibold text-slate-900 dark:text-white">Rated in the Arena</h2>
+      <div><h2 class="sec-title">Rated in the Arena</h2>
         <p class="fx-muted mt-0.5">${x ? `How ${who}'s return ${words} (${signPct(Number(x.ret))}) ranks. Estimates for Congress and hedge funds come from public filings.` : `${who}'s portfolio traits, scored out of 5.`}</p></div>
       ${ownerView ? '' : cta}
     </div>
@@ -403,13 +403,13 @@ function memberShowcaseHtml(sc, range, prof, { holdings: withHoldings = true } =
   const updated = sc.updated_at || sc.asOf;
   return `<div class="fx-card p-5 sm:p-6 space-y-5">
     <div class="flex flex-wrap items-start justify-between gap-3">
-      <div><h2 class="text-base font-semibold text-slate-900 dark:text-white">${escapeHtml(sc.portfolio || 'Portfolio')}</h2>
+      <div><h2 class="sec-title">${escapeHtml(sc.portfolio || 'Portfolio')}</h2>
         <p class="text-xs fx-muted mt-0.5">Shared by ${escapeHtml(prof.display_name || `@${prof.username}`)}${updated ? ` · updated ${escapeHtml(fmtShortDate(updated))}` : ''}${show.values ? '' : ' · percentages only'}</p></div>
       ${ranges.length ? `<div class="fx-seg" role="group" aria-label="Time range">${ranges.map(([k, label]) => `<button type="button" data-member-range="${k}" aria-pressed="${k === key}">${label}</button>`).join('')}</div>` : ''}
     </div>
     <div class="grid grid-cols-2 sm:grid-cols-${Math.min(4, kpis.length)} gap-3">${kpis.join('')}</div>
     ${ranges.length ? `<div><div id="member-chart" class="h-64 relative"></div>${sc.bench ? `<div class="flex items-center gap-4 text-[11px] fx-muted mt-2"><span class="inline-flex items-center gap-1.5"><span class="w-3 h-0.5 rounded bg-emerald-600 dark:bg-emerald-400"></span>Portfolio</span><span class="inline-flex items-center gap-1.5"><span class="w-3 border-t border-dashed border-slate-400"></span>${escapeHtml(sc.bench)}</span></div>` : ''}</div>` : ''}
-    ${hold.length ? `<div><h3 class="text-xs font-semibold text-slate-900 dark:text-white mb-2">${show.holdings === 'all' ? 'Holdings' : 'Top holdings'} <span class="fx-muted font-normal">by weight</span></h3>
+    ${hold.length ? `<div><h3 class="sec-title mb-2">${show.holdings === 'all' ? 'Holdings' : 'Top holdings'} <span class="fx-muted font-normal">by weight</span></h3>
       <ul class="space-y-1.5">${hold.map(h => `<li class="grid grid-cols-[4.5rem_1fr_3.5rem_4rem] items-center gap-3 text-xs">
         <button type="button" data-member-sym="${escapeHtml(h.t)}" class="text-left font-ticker font-semibold text-slate-800 dark:text-slate-100 hover:text-slate-900 dark:hover:text-white truncate">${escapeHtml(h.t)}</button>
         <span class="h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><span class="block h-full rounded-full bg-slate-700 dark:bg-slate-300" style="width:${Math.max(2, (Number(h.w) || 0) / maxW * 100).toFixed(1)}%"></span></span>

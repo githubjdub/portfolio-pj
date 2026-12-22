@@ -226,7 +226,7 @@ function memberMonthlyHtml(list, ownerView) {
         <div class="fx-muted mt-0.5">Holdings on ${escapeHtml(fmtShortDate(`${m.period}T12:00:00`))} · filed ${escapeHtml(fmtShortDate(m.filed_at))}${m.amended_at ? ' · corrected' : ''}</div></div>
       <div class="flex flex-wrap gap-1.5 justify-end">${hs.slice(0, 6).map(h => `<span class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 font-ticker text-[11px] text-slate-700 dark:text-slate-200">${escapeHtml(h.t)} <span class="fx-muted">${Number(h.w).toFixed(1)}%</span></span>`).join('')}${hs.length > 6 ? `<span class="fx-muted text-[11px] self-center">+${hs.length - 6} more</span>` : ''}</div></li>`;
   };
-  return `<div class="fx-card p-5 text-xs mt-4"><h2 class="text-sm font-semibold text-slate-900 dark:text-white">Monthly reports</h2>
+  return `<div class="fx-card p-5 text-xs mt-4"><h2 class="sec-title">Monthly reports</h2>
     <p class="fx-muted mt-0.5">Holdings at each month end, made public three weeks later.${ownerView ? ' Only you can see reports that aren’t public yet.' : ''}</p>
     <ul class="mt-2 divide-y divide-slate-100 dark:divide-slate-800">${list.slice(0, 6).map(row).join('')}</ul></div>`;
 }

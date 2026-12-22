@@ -40,7 +40,7 @@ function renderLeaderboard() {
 }
 // Your own place, or the one thing that would put you on the board.
 function lbMine(d) {
-  const b = lbView.board, me = d.me, dark = 'class="px-3 py-1.5 rounded-lg font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900 whitespace-nowrap"';
+  const b = lbView.board, me = d.me, dark = 'class="btn btn-main"';
   const line = (title, text, act = '') => `<div class="lb-me"><div class="min-w-0 flex-1"><div class="font-semibold text-slate-900 dark:text-white">${title}</div><div class="fx-muted mt-0.5">${text}</div></div>${act}</div>`;
   const sharing = (label) => `<button type="button" data-page="profile" data-ptab="sharing" ${dark}>${label}</button>`;
   if (!accountPlan.user) return line('Want to be up here?', 'Create a free account, save your portfolio and make your profile public.', `<button type="button" data-acct-action="signup" ${dark}>Create a free account</button>`);

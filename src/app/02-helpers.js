@@ -8,11 +8,11 @@ window.folioAsk = function folioAsk({ title, body = '', confirm = 'Continue', ca
     const wrap = document.createElement('div');
     wrap.className = 'fixed inset-0 z-[300] flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-sm';
     wrap.innerHTML = `<div role="alertdialog" aria-modal="true" aria-labelledby="fa-title" class="w-full max-w-md rounded-2xl bg-white dark:bg-folio-darkCard border border-slate-200 dark:border-slate-700 shadow-2xl p-5 text-xs text-slate-700 dark:text-slate-200">
-      <h2 id="fa-title" class="text-base font-bold text-slate-900 dark:text-white">${title}</h2>
+      <h2 id="fa-title" class="sec-title">${title}</h2>
       <div class="mt-2 leading-relaxed">${body}</div>
       <div class="mt-5 flex flex-wrap justify-end gap-2">
-        <button type="button" data-fa="no" class="px-3 py-2 rounded-xl font-semibold border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600">${cancel}</button>
-        <button type="button" data-fa="yes" class="px-3 py-2 rounded-xl font-semibold text-white ${tone === 'warn' ? 'bg-amber-600 hover:bg-amber-500' : 'bg-emerald-600 hover:bg-emerald-500'}">${confirm}</button>
+        <button type="button" data-fa="no" class="btn">${cancel}</button>
+        <button type="button" data-fa="yes" class="btn btn-main${tone === 'danger' ? ' btn-danger' : ''}">${confirm}</button>
       </div></div>`;
     const done = (v) => { wrap.remove(); document.removeEventListener('keydown', onKey, true); try { prev?.focus?.({ preventScroll: true }); } catch (_) {} resolve(v); };
     const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(false); } };
@@ -25,6 +25,14 @@ window.folioAsk = function folioAsk({ title, body = '', confirm = 'Continue', ca
 
 // Marks which buttons of a group are on. The look comes from [aria-pressed] in styles.css.
 const setPressed = (sel, on) => document.querySelectorAll(sel).forEach(b => b.setAttribute('aria-pressed', String(Boolean(on(b)))));
+
+// Small drawn signs: up and down triangles, and the watch star.
+const tri = (up, color = '') => `<i class="tri${up ? '' : ' is-down'}"${color ? ` style="color:${color}"` : ''} aria-hidden="true"></i>`;
+const starIcon = (on) => `<svg class="star${on ? ' is-on' : ''}" viewBox="0 0 16 16" aria-hidden="true"><path d="m8 1.8 1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z"/></svg>`;
+
+// Sliders fill up to where they are (--at in styles.css).
+const paintSlider = (el) => el.style.setProperty('--at', `${(Number(el.value) - Number(el.min)) / ((Number(el.max) - Number(el.min)) || 1) * 100}%`);
+document.addEventListener('input', (e) => { if (e.target.type === 'range') paintSlider(e.target); });
 
 window.showToast = function showToast(message, type = 'info', action = null) {
   const container = document.getElementById('toast-container');

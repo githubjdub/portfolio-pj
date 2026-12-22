@@ -21,7 +21,7 @@ function renderStudioComments() {
   if (el.dataset.key === key) return; // Studio redraws often; keep the buttons still
   el.dataset.key = key;
   const list = d.list || [], dis = studioComments.busy ? 'disabled' : '';
-  el.innerHTML = `<div class="fx-card p-5 text-xs"><div class="flex flex-wrap items-baseline justify-between gap-2"><h2 class="text-sm font-semibold text-slate-900 dark:text-white">Reported comments</h2><span class="fx-muted">${fmtCount(d.week)} comment${Number(d.week) === 1 ? '' : 's'} from ${fmtCount(d.people)} ${Number(d.people) === 1 ? 'person' : 'people'} this week</span></div>
+  el.innerHTML = `<div class="fx-card p-5 text-xs"><div class="flex flex-wrap items-baseline justify-between gap-2"><h2 class="sec-title">Reported comments</h2><span class="fx-muted">${fmtCount(d.week)} comment${Number(d.week) === 1 ? '' : 's'} from ${fmtCount(d.people)} ${Number(d.people) === 1 ? 'person' : 'people'} this week</span></div>
     ${list.length ? `<ul class="mt-2 divide-y divide-slate-100 dark:divide-slate-800">${list.map(c => `<li class="py-3 flex flex-wrap items-start justify-between gap-3">
         <div class="min-w-0 flex-1"><div class="fx-muted"><span class="font-semibold text-slate-900 dark:text-white">@${escapeHtml(c.u || 'deleted')}</span> · ${escapeHtml(timeAgo(c.at))} · ${fmtCount(c.reports)} report${Number(c.reports) === 1 ? '' : 's'}: ${escapeHtml((c.reasons || []).map(r => COMMENT_WHY[r] || r).join(', '))}${c.hidden ? ' · <span class="font-semibold text-amber-700 dark:text-amber-300">hidden for now</span>' : ''}</div>
           <p class="mt-1 text-sm text-slate-700 dark:text-slate-200 whitespace-pre-line break-words">${escapeHtml(c.body)}</p></div>

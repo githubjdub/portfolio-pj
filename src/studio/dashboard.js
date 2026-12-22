@@ -39,7 +39,7 @@ function studioTile(label, value, sub = '') {
 }
 
 function studioTable(title, head, rows, empty) {
-  return `<div class="fx-card p-5 text-xs"><h2 class="text-sm font-semibold text-slate-900 dark:text-white mb-3">${escapeHtml(title)}</h2>${rows.length ? `
+  return `<div class="fx-card p-5 text-xs"><h2 class="sec-title mb-3">${escapeHtml(title)}</h2>${rows.length ? `
     <table class="w-full"><thead><tr class="text-left fx-muted text-[11px]">${head.map((h, i) => `<th scope="col" class="pb-2 font-medium ${i ? 'text-right' : ''}">${escapeHtml(h)}</th>`).join('')}</tr></thead>
     <tbody>${rows.map(r => `<tr class="border-t border-slate-100 dark:border-slate-800/80">${r.map((c, i) => `<td class="py-2 ${i ? 'text-right font-mono' : 'text-slate-800 dark:text-slate-200 truncate max-w-[220px]'}">${escapeHtml(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`
     : `<p class="fx-muted py-6 text-center">${escapeHtml(empty)}</p>`}</div>`;

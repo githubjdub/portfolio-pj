@@ -70,8 +70,8 @@ function renderStudioTraffic() {
   const drawKey = [key, m, dark, el.clientWidth, studioTraffic.loading, studioTraffic.error, d?.to, studioGeo.world?.countries?.length || 0].join('|');
   if (studioTraffic.drawn === drawKey) return;
   studioTraffic.drawn = drawKey;
-  const field = 'px-3 py-1.5 rounded-xl bg-white dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-medium';
-  const seg = (val, text) => `<button type="button" data-traffic-metric="${val}" aria-pressed="${m === val}" class="px-3 py-1.5 rounded-lg">${text}</button>`;
+  const field = 'fx-input w-auto';
+  const seg = (val, text) => `<button type="button" data-traffic-metric="${val}" aria-pressed="${m === val}">${text}</button>`;
   const custom = studioTraffic.range === 'custom';
   const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
   const body = studioTraffic.loading && !d ? '<p class="fx-muted py-16 text-center">Loading visits…</p>'
@@ -84,13 +84,13 @@ function renderStudioTraffic() {
       </div>
       <div id="studio-traffic-chart" class="relative h-[220px] ${studioTraffic.loading ? 'opacity-50' : ''}"></div>
       <div class="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
-        <div class="flex flex-wrap items-baseline justify-between gap-2"><h3 class="text-sm font-semibold text-slate-900 dark:text-white">When people visit</h3><span id="studio-traffic-peak" class="fx-muted"></span></div>
+        <div class="flex flex-wrap items-baseline justify-between gap-2"><h3 class="sec-title">When people visit</h3><span id="studio-traffic-peak" class="fx-muted"></span></div>
         <div id="studio-traffic-heat" class="relative"></div>
         <div class="flex items-center gap-2 fx-muted" aria-hidden="true"><span>Fewer</span><span class="flex">${GEO_RAMP[dark ? 'dark' : 'light'].map(c => `<span class="w-6 h-2 first:rounded-l last:rounded-r" style="background:${c}"></span>`).join('')}</span><span>More</span><span class="ml-3 inline-flex items-center gap-1"><span class="w-3 h-2 rounded-sm" style="background:${GEO_NONE[dark ? 'dark' : 'light']}"></span>None</span></div>
       </div>`;
   el.innerHTML = `<div class="fx-card p-5 space-y-4 text-xs">
     <div class="flex flex-wrap items-end justify-between gap-3">
-      <div><h2 class="text-sm font-semibold text-slate-900 dark:text-white">Visits over time</h2>
+      <div><h2 class="sec-title">Visits over time</h2>
         <p class="fx-muted mt-0.5">Like Google Trends, but for your site. Pick a state or country to see just its visits. Visits from browsers you've used as an admin aren't counted, including earlier ones.</p></div>
       <div class="flex flex-wrap items-center gap-2">
         <label class="inline-flex items-center gap-2"><span class="sr-only">Place</span>
@@ -103,7 +103,7 @@ function renderStudioTraffic() {
         ${custom ? `<input id="studio-traffic-from" type="date" max="${today}" value="${escapeHtml(studioTraffic.from)}" aria-label="Start date" class="${field}">
           <span class="fx-muted">to</span>
           <input id="studio-traffic-to" type="date" max="${today}" value="${escapeHtml(studioTraffic.to)}" aria-label="End date" class="${field}">` : ''}
-        <div role="group" aria-label="Measure" class="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-800 font-semibold">${seg('visitors', 'Visitors')}${seg('views', 'Page views')}</div>
+        <div role="group" aria-label="Measure" data-seg-key="traffic-metric" class="fx-seg">${seg('visitors', 'Visitors')}${seg('views', 'Page views')}</div>
       </div>
     </div>
     ${body}

@@ -596,7 +596,7 @@ function renderHfMembers() {
     </button>`;
   };
   el.innerHTML = `<div class="flex flex-wrap items-start justify-between gap-3 mb-3">
-      <div><h3 class="text-sm font-semibold text-slate-900 dark:text-white">Member portfolios</h3>
+      <div><h3 class="sec-title">Member portfolios</h3>
         <p class="fx-muted mt-0.5 max-w-xl">Folio members who share their holdings. Quarterly members report like a fund: holdings as of each quarter end, shown 45 days later. Each member picks what's visible.</p></div>
       <div class="flex flex-wrap gap-2">${seg('sort', [['followers', 'Most followed'], ['return', 'Top return'], ['recent', 'Recently updated']], hfMembers.sort, 'Sort members')}${seg('q', [['false', 'All'], ['true', 'Quarterly']], hfMembers.quarterly, 'Reporting')}</div>
     </div>

@@ -52,7 +52,7 @@ window.stepFlow = function stepFlow(host, cfg) {
     } else if (st.type === 'money') {
       body = `<div class="flex items-center gap-2 max-w-xs"><span class="text-lg fx-muted">$</span>
         <input data-sf-input type="number" inputmode="decimal" min="0" step="any" value="${val ?? ''}" placeholder="0" aria-label="${escapeHtml(txt(st.q))}"
-          class="w-full px-4 py-3 rounded-xl text-lg font-mono bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-400/60" /></div>
+ class="fx-input py-3 text-lg font-mono px-4" /></div>
         ${st.chips ? `<div class="flex flex-wrap gap-2">${txt(st.chips).map(([v, t]) => `<button type="button" data-sf-chip="${v}" class="fx-chip">${escapeHtml(t)}</button>`).join('')}</div>` : ''}`;
     } else body = st.html(f.a);
     const last = i === n - 1;
@@ -67,7 +67,7 @@ window.stepFlow = function stepFlow(host, cfg) {
       <p data-sf-error class="text-xs text-rose-600 dark:text-rose-400 min-h-[1rem]" role="alert"></p>
       <div class="flex items-center justify-between gap-3" data-q style="--q-i:${st.type === 'choice' ? 2 + st.opts.length : 3}">
         ${i > 0 ? '<button type="button" data-sf-back class="fx-chip">Back</button>' : '<span></span>'}
-        ${st.type === 'choice' ? '' : `<button type="button" data-sf-next class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900">${last ? escapeHtml(cfg.doneLabel || 'Done') : 'Continue'}</button>`}
+        ${st.type === 'choice' ? '' : `<button type="button" data-sf-next class="btn btn-main btn-md">${last ? escapeHtml(cfg.doneLabel || 'Done') : 'Continue'}</button>`}
       </div>
     </div>`;
     const card = host.querySelector('[data-sf-card]');

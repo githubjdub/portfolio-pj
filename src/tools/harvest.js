@@ -79,7 +79,7 @@ function renderHarvestExplain(lots, pData, rates, allLots, example) {
     const own = lots.filter(l => l.ticker === t && l.date >= plusDays(TODAY_STR, -30));
     const lines = [];
     const inIra = buys.some(b => !b.taxable);
-    if (buys.length) lines.push(`<span class="text-amber-600 dark:text-amber-400">⚠ You bought ${escapeHtml(t)} on ${buys.map(b => `${harvDate(b.date)}${b.taxable ? '' : ' (retirement account)'}`).join(', ')} and would still hold it. That makes it a wash sale: ${inIra ? 'when the repurchase is in a retirement account, the loss is lost for good' : 'the loss is pushed into those shares instead of counting now'}. ${inIra ? 'Wait' : 'Sell those too, or wait'} until ${harvDate(plusDays(buys.reduce((m, b) => b.date > m ? b.date : m, ''), 31))} to sell.</span>`);
+    if (buys.length) lines.push(`<span class="text-amber-600 dark:text-amber-400">You bought ${escapeHtml(t)} on ${buys.map(b => `${harvDate(b.date)}${b.taxable ? '' : ' (retirement account)'}`).join(', ')} and would still hold it. That makes it a wash sale: ${inIra ? 'when the repurchase is in a retirement account, the loss is lost for good' : 'the loss is pushed into those shares instead of counting now'}. ${inIra ? 'Wait' : 'Sell those too, or wait'} until ${harvDate(plusDays(buys.reduce((m, b) => b.date > m ? b.date : m, ''), 31))} to sell.</span>`);
     else lines.push(`${escapeHtml(t)}: no other ${escapeHtml(t)} shares bought in the last 30 days.${own.length ? ` (You bought these shares within 30 days, but selling all of them is fine.)` : ''}`);
     lines.push(`Don't buy ${escapeHtml(t)} again in any account, IRAs included, until ${harvDate(plusDays(TODAY_STR, 31))}. Turn off dividend reinvestment for it too.`);
     return lines.join('<br>');
@@ -88,14 +88,14 @@ function renderHarvestExplain(lots, pData, rates, allLots, example) {
   const swapBody = tickers.map(t => {
     const sw = harvestSwaps(t);
     return sw.length
-      ? `${escapeHtml(t)} → ${sw.map(([sym, why]) => `<strong class="text-slate-800 dark:text-slate-200">${escapeHtml(sym)}</strong>: ${escapeHtml(why)}.`).join(' ')}`
+      ? `Instead of ${escapeHtml(t)}: ${sw.map(([sym, why]) => `<strong class="text-slate-800 dark:text-slate-200">${escapeHtml(sym)}</strong>: ${escapeHtml(why)}.`).join(' ')}`
       : `${escapeHtml(t)}: no safe general pick. Choose a fund that follows a different index, or a different company in the same business.`;
   }).join('<br>') + `<br>Buy the swap with the money from the sale, so you're never out of the market. After ${harvDate(plusDays(TODAY_STR, 31))} you can switch back if you like.`;
 
   box.innerHTML = `
     <div class="flex flex-wrap items-baseline justify-between gap-2">
       <h4 class="text-xs font-bold text-slate-900 dark:text-white">How this is worked out${example ? ` <span class="font-normal text-slate-400">· example with your biggest loss; tick lots to see your own pick</span>` : ''}</h4>
-      <span class="text-[11px] text-slate-400">Estimates, not tax advice</span>
+      <span class="text-[11px] fx-muted">Estimates, not tax advice</span>
     </div>
     <ol class="space-y-3 text-[11px] leading-relaxed">
       ${step(1, 'The loss', lossLines)}
@@ -117,7 +117,7 @@ function renderTaxHarvester(pData) {
   document.getElementById('harv-tot-unreal').textContent = fmtUSD(pData.stUnrealized + pData.ltUnrealized);
   [['harv-st-real', isIra ? 0 : pData.ytdStRealized], ['harv-lt-real', isIra ? 0 : pData.ytdLtRealized], ['harv-tot-real', isIra ? 0 : pData.ytdStRealized + pData.ytdLtRealized],
    ['harv-st-unreal', pData.stUnrealized], ['harv-lt-unreal', pData.ltUnrealized], ['harv-tot-unreal', pData.stUnrealized + pData.ltUnrealized]].forEach(([id, v]) => {
-    document.getElementById(id).className = `text-xl font-bold font-mono mt-1 ${v > 0 ? 'fx-up' : v < 0 ? 'fx-down' : 'text-slate-900 dark:text-white'}`;
+    document.getElementById(id).className = v > 0 ? 'fx-up' : v < 0 ? 'fx-down' : '';
   });
 
   const losingLots = pData.taxLots.filter(l => l.pnl < 0);
@@ -146,10 +146,10 @@ function renderTaxHarvester(pData) {
     banner.classList.remove('hidden');
     banner.innerHTML = `
       <div>
-        <div class="font-bold text-emerald-700 dark:text-emerald-300">${simLots.length} lot(s) selected &middot; ${fmtUSD(e.stLoss + e.ltLoss)} loss${e.saved != null ? ` &rarr; ~${fmtUSD(e.saved)} less tax this year${washCount ? ' (only once the wash sale is avoided)' : ''}` : ''}${e.d.carry > 0.005 ? ` &middot; ${fmtUSD(e.d.carry)} carried to next year` : ''}</div>
-        <div class="text-[11px] text-slate-500 dark:text-slate-300 mt-0.5">${washCount ? `⚠ ${washCount} ticker(s) have other shares bought in the last 30 days (wash sale). See step 3 below.` : 'Wash-sale check is clear for the selected lots.'}</div>
+        <div class="font-bold text-emerald-700 dark:text-emerald-300">${simLots.length} ${simLots.length === 1 ? 'purchase' : 'purchases'} selected &middot; ${fmtUSD(e.stLoss + e.ltLoss)} loss${e.saved != null ? ` &middot; about ${fmtUSD(e.saved)} less tax this year${washCount ? ' (only once the wash sale is avoided)' : ''}` : ''}${e.d.carry > 0.005 ? ` &middot; ${fmtUSD(e.d.carry)} carried to next year` : ''}</div>
+        <div class="text-[11px] text-slate-500 dark:text-slate-300 mt-0.5">${washCount ? `You bought more of ${washCount === 1 ? 'one of these stocks' : `${washCount} of these stocks`} in the last 30 days (a wash sale). See step 3 below.` : 'Wash-sale check is clear for the selected lots.'}</div>
       </div>
-      <button type="button" onclick="window.executeHarvestSimulation()" class="px-3 py-1.5 rounded-lg font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900">Log Harvest Sale(s)</button>
+      <button type="button" onclick="window.executeHarvestSimulation()" class="btn btn-main">Log ${simLots.length === 1 ? 'this sale' : 'these sales'}</button>
     `;
   } else {
     banner.classList.add('hidden');
@@ -169,9 +169,9 @@ function renderTaxHarvester(pData) {
       <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/35">
         <td class="py-3 px-4 font-mono">
           <div class="flex items-center gap-2">
-            ${isLoss && !isIra ? `<input type="checkbox" ${checked ? 'checked' : ''} onchange="window.toggleHarvestLot('${escapeHtml(l.lotId)}')" class="accent-slate-900 dark:accent-slate-300 rounded cursor-pointer" aria-label="Simulate selling ${escapeHtml(l.ticker)} bought ${escapeHtml(l.date)}" />` : '<span class="w-3.5 inline-block"></span>'}
+            ${isLoss && !isIra ? `<input type="checkbox" ${checked ? 'checked' : ''} onchange="window.toggleHarvestLot('${escapeHtml(l.lotId)}')" aria-label="Simulate selling ${escapeHtml(l.ticker)} bought ${escapeHtml(l.date)}" />` : '<span class="w-3.5 inline-block"></span>'}
             <button type="button" onclick="window.openStockModal('${escapeHtml(l.ticker)}')" class="font-bold text-slate-900 dark:text-white hover:text-slate-900 dark:hover:text-white">${escapeHtml(l.ticker)}</button>
-            <span class="text-slate-400">${l.date}</span>
+            <span class="fx-muted">${harvDate(l.date)}</span>
           </div>
         </td>
         <td class="py-3 px-4">
@@ -185,14 +185,14 @@ function renderTaxHarvester(pData) {
         </td>
         <td class="py-3 px-4">
           ${isIra
-            ? `<span class="text-[11px] text-slate-400">Tax-sheltered account</span>`
+            ? `<span class="text-[11px] fx-muted">Tax-sheltered account</span>`
             : (isLoss
               ? `<div class="flex flex-wrap items-center gap-1.5">
                   <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${saved != null ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400' : 'bg-slate-500/10 text-slate-500'}">${saved != null ? `Saves ~${fmtUSD(saved)}` : 'Pick bracket for $'}</span>
-                  <span class="text-[11px] text-slate-400" title="${escapeHtml(swaps.map(([sym, why]) => `${sym}: ${why}`).join('\n'))}">Swap: ${swaps.length ? escapeHtml(swaps.map(x => x[0]).join(' / ')) : 'none suggested'}</span>
+                  <span class="text-[11px] fx-muted" title="${escapeHtml(swaps.map(([sym, why]) => `${sym}: ${why}`).join('\n'))}">Swap: ${swaps.length ? escapeHtml(swaps.map(x => x[0]).join(' / ')) : 'none suggested'}</span>
                   ${wash ? `<span class="text-[11px] font-semibold text-amber-600 dark:text-amber-400">⚠ Wash sale: other ${escapeHtml(l.ticker)} bought ≤30d</span>` : ''}
                 </div>`
-              : `<span class="text-[11px] text-slate-400">Gain lot</span>`)}
+              : `<span class="text-[11px] fx-muted">Gain lot</span>`)}
         </td>
       </tr>
     `;

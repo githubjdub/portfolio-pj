@@ -572,7 +572,7 @@ function bindEvents() {
   document.getElementById('btn-toggle-qrd').addEventListener('click', () => {
     const d = document.getElementById('qrd-drawer');
     const hidden = d.classList.toggle('hidden');
-    document.getElementById('qrd-arrow').innerHTML = hidden ? '&#9656;' : '&#9662;';
+    document.getElementById('qrd-arrow').classList.toggle('is-open', !hidden);
     if (!hidden) updateAll();
   });
 

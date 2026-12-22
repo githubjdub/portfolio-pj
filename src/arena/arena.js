@@ -94,7 +94,7 @@ window.folioArena = (() => {
       }).join('');
       return `<div><div class="text-[11px] fx-muted mb-1">${title}</div><ol class="space-y-0.5">${rows}</ol></div>`;
     };
-    box.innerHTML = `<div><h3 class="text-sm font-semibold text-slate-900 dark:text-white">Most followed on Folio</h3><p class="fx-muted mt-0.5">Who Folio members follow most for trade alerts. Counts only, never who follows.${pro() ? ` Returns are for the ${PERIOD_WORDS[A.period]}.` : ''}</p></div>
+    box.innerHTML = `<div><h3 class="sec-title">Most followed on Folio</h3><p class="fx-muted mt-0.5">Who Folio members follow most for trade alerts. Counts only, never who follows.${pro() ? ` Returns are for the ${PERIOD_WORDS[A.period]}.` : ''}</p></div>
       <div class="grid sm:grid-cols-2 gap-4">${col('fund', 'Hedge funds')}${col('congress', 'Members of Congress')}</div>`;
     box.classList.remove('hidden');
   }
@@ -276,7 +276,7 @@ window.folioArena = (() => {
   const quartileOf = (p) => p >= 75 ? 1 : p >= 50 ? 2 : p >= 25 ? 3 : 4;
   const QWORD = { 1: 'Top quartile', 2: 'Second quartile', 3: 'Third quartile', 4: 'Bottom quartile' };
   const starsFor = (p) => p >= 90 ? 5 : p >= 70 ? 4 : p >= 40 ? 3 : p >= 15 ? 2 : 1;
-  const starHtml = (n, size = 'text-[13px]') => `<span class="${size} tracking-tight whitespace-nowrap" aria-label="${n} of 5 stars">${Array.from({ length: 5 }, (_, i) => `<span class="${i < n ? 'text-amber-500 dark:text-amber-400' : 'text-slate-300 dark:text-slate-600'}">★</span>`).join('')}</span>`;
+  const starHtml = (n, size = 'text-[13px]') => `<span class="${size} stars whitespace-nowrap" role="img" aria-label="${n} of 5 stars">${Array.from({ length: 5 }, (_, i) => `${starIcon(i < n)}`).join('')}</span>`;
   const qMeter = (qn) => `<div class="flex gap-1 mt-2" aria-hidden="true">${[4, 3, 2, 1].map(x => `<span class="h-2 flex-1 rounded-full ${x === qn ? (qn <= 2 ? 'bg-emerald-600 dark:bg-emerald-400' : 'bg-rose-500 dark:bg-rose-400') : 'bg-slate-200 dark:bg-slate-700'}"></span>`).join('')}</div><div class="flex justify-between text-[11px] fx-muted mt-0.5"><span>Bottom</span><span>Top</span></div>`;
   const q = (sorted, f) => { if (!sorted.length) return NaN; const p = (sorted.length - 1) * f, lo = Math.floor(p), hi = Math.ceil(p); return sorted[lo] + (sorted[hi] - sorted[lo]) * (p - lo); };
   function groupStats(k, d) {
@@ -472,7 +472,7 @@ window.folioArena = (() => {
     const following = r.kind === 'fund' && window.folioCI?.isFollowing?.(r.key);
     const link = exact(r.kind) ? `<button type="button" data-ar-open="user" class="fx-chip">Open profile</button>` : r.kind === 'congress' && !String(r.key).startsWith('name:') ? `<button type="button" data-ar-open="congress" class="fx-chip">See their trades</button>`
       : r.kind === 'fund' ? `<button type="button" data-ar-open="follow" class="fx-chip" title="${window.folioCI?.isPro?.() ? 'Get an alert when this fund reports new holdings' : 'Hedge fund alerts are part of Pro'}">${following ? '✓ Following' : 'Follow for hedge fund alerts'}</button>` : '';
-    box.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-2"><h3 class="text-sm font-semibold text-slate-900 dark:text-white">Head-to-head, ${PERIOD_WORDS[A.period]}</h3><div class="flex gap-2">${link}<button type="button" data-ar-open="clear" class="fx-chip">Clear</button></div></div>
+    box.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-2"><h3 class="sec-title">Head-to-head, ${PERIOD_WORDS[A.period]}</h3><div class="flex gap-2">${link}<button type="button" data-ar-open="clear" class="fx-chip">Clear</button></div></div>
       <div class="mt-3 flex items-stretch gap-4">${side('You', 'Your portfolio', me.v, `S&amp;P 500 ${pct(spyReturn(A.period))}`, youPct == null ? null : starsFor(youPct))}<div class="w-px bg-slate-200 dark:bg-slate-700"></div>${side(esc(r.name), GROUPS[r.kind].short, r.est, est ? `Likely ${pct(r.low)} to ${pct(r.high)}` : exact(r.kind) ? `@${esc(r.username)}` : 'Estimate', them?.stars)}</div>
       <p class="mt-3 font-medium text-slate-800 dark:text-slate-100">${verdict}</p>
       ${exact(r.kind) ? `<p class="mt-1 fx-muted">${r.radar ? 'Their traits are drawn on your trait chart in blue.' : 'They haven\'t published traits yet.'}</p>` : ''}
@@ -628,7 +628,7 @@ window.folioArena = (() => {
     const asOf = /^\d{4}-\d{2}-\d{2}$/.test(sc.asOf || '') && sc.asOf < TODAY_STR ? new Date(`${sc.asOf}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
     return `<div class="fx-card p-5 sm:p-6 text-xs mt-4">
       <div class="flex flex-wrap items-start justify-between gap-3">
-        <div><h2 class="text-base font-semibold text-slate-900 dark:text-white">${esc(who)}’s portfolio traits</h2>
+        <div><h2 class="sec-title">${esc(who)}’s portfolio traits</h2>
           <p class="mt-0.5 fx-muted">${tr.archetype ? `<span class="font-semibold text-slate-900 dark:text-white">${esc(tr.archetype)}</span>${tr.archetype === 'All-rounder' ? ' · well balanced' : ` · strongest at ${esc(tr.strongest)}`}` : 'Scored out of 5'}</p></div>
         ${hasBench ? `<div class="flex items-center gap-2"><span class="fx-muted">Outline</span><div class="fx-seg" role="group" aria-label="Outline on the chart">${[['spy', 'S&P 500'], ['none', 'Nothing']].map(([v, l]) => `<button type="button" data-member-traits-vs="${v}" aria-pressed="${vsPick === v}">${l}</button>`).join('')}</div></div>` : ''}
       </div>

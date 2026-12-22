@@ -222,13 +222,13 @@ function renderProfileAccount() {
     </div>
     ${accountPlan.hasEmailPrefs ? `<label class="flex items-start justify-between gap-3 p-3 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200/80 dark:border-slate-800 cursor-pointer">
       <span><span class="block font-semibold text-slate-900 dark:text-white">Email updates</span><span class="block fx-muted mt-0.5">New features, investing tools and member offers.</span></span>
-      <input id="prof-marketing" type="checkbox" ${accountPlan.marketingOptIn ? 'checked' : ''} class="mt-1 w-4 h-4 rounded accent-slate-900 dark:accent-slate-300 shrink-0" />
+      <input id="prof-marketing" type="checkbox" ${accountPlan.marketingOptIn ? 'checked' : ''} class="mt-1" />
     </label>` : ''}
     <button type="button" data-acct-action="logout" class="fx-chip">Log out</button>`
     : `
     <div class="text-sm font-semibold text-slate-900 dark:text-white">Account</div>
     <p class="fx-muted">You're using Folio without an account. Everything is saved in this browser only. A free account syncs your portfolio across devices.</p>
-    <div class="flex gap-2"><button type="button" data-acct-action="signup" class="px-3 py-2 rounded-xl font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900">Create free account</button><button type="button" data-acct-action="login" class="fx-chip">Log in</button></div>`;
+    <div class="flex gap-2"><button type="button" data-acct-action="signup" class="btn btn-main">Create free account</button><button type="button" data-acct-action="login" class="fx-chip">Log in</button></div>`;
 }
 
 // ---- Usernames, display names, bios and public profiles ----

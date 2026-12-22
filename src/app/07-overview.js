@@ -250,7 +250,7 @@ function cashModalHtml() {
   const p = computePortfolio(null, 'all'), c = p.cash;
   const rows = state.accounts.map(a => ({ a, r: c.byAccount[a.id] })).filter(x => x.r || (x.a.cash || []).length);
   const fmtD = (d) => new Date(`${d}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-  const field = 'px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-400/60';
+  const field = 'fx-input w-auto';
   const acctRow = ({ a, r }) => {
     r ||= { cash: 0, fromSales: 0, reused: 0, newMoney: 0, out: 0, added: 0 };
     const parts = [r.fromSales > 0 && `${fmtUSD(r.fromSales)} from sales`, r.reused > 0 && `${fmtUSD(r.reused)} spent on buys`, r.out > 0 && `${fmtUSD(r.out)} taken out`, r.added > 0 && `${fmtUSD(r.added)} added`].filter(Boolean);
@@ -266,7 +266,7 @@ function cashModalHtml() {
         <label class="flex-1 min-w-[120px]"><span class="block fx-muted mb-1">${cashUi.form.kind === 'out' ? 'Amount you took out' : 'Amount you added'}</span>
           <span class="relative block"><span class="absolute left-3 top-1/2 -translate-y-1/2 fx-muted">$</span><input name="amt" type="number" min="0.01" step="any" inputmode="decimal" required value="${cashUi.form.kind === 'out' ? (Math.round(r.cash * 100) / 100 || '') : ''}" class="${field} w-full pl-6 font-mono" /></span></label>
         <label><span class="block fx-muted mb-1">On</span><input name="d" type="date" max="${TODAY_STR}" value="${TODAY_STR}" required class="${field}" /></label>
-        <button type="submit" class="px-3 py-2 rounded-xl font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900">Save</button>
+        <button type="submit" class="btn btn-main">Save</button>
         <button type="button" data-cash-cancel class="fx-chip">Cancel</button>
         ${cashUi.msg ? `<p role="alert" class="w-full text-rose-600 dark:text-rose-400">${escapeHtml(cashUi.msg)}</p>` : ''}
       </form>` : ''}
@@ -275,7 +275,7 @@ function cashModalHtml() {
   };
   return `<div role="dialog" aria-modal="true" aria-labelledby="cash-title" class="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-white dark:bg-folio-darkCard border border-slate-200 dark:border-slate-700 shadow-2xl p-5 text-xs text-slate-700 dark:text-slate-200">
     <div class="flex items-start justify-between gap-3">
-      <div><h2 id="cash-title" class="text-base font-bold text-slate-900 dark:text-white">Estimated cash</h2>
+      <div><h2 id="cash-title" class="sec-title">Estimated cash</h2>
         <p class="fx-muted mt-1 leading-relaxed">When you sell, Folio keeps the money as cash in that account. Your next buys there spend it first, and only what's left over counts as new money you put in.</p></div>
       <button type="button" data-cash-close class="fx-muted hover:text-slate-900 dark:hover:text-white text-lg leading-none" aria-label="Close">×</button>
     </div>
@@ -285,7 +285,7 @@ function cashModalHtml() {
       <div class="p-3 rounded-xl bg-slate-100 dark:bg-folio-darkSurface"><div class="font-mono font-bold text-base text-slate-900 dark:text-white">${fmtUSD(c.newMoney + c.added)}</div><div class="fx-muted mt-0.5">New money put in</div></div>
     </div>
     <label class="mt-4 flex items-start gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-700 cursor-pointer">
-      <input type="checkbox" data-cash-total ${cashInTotal() ? 'checked' : ''} class="mt-0.5 accent-slate-900 dark:accent-slate-300" />
+      <input type="checkbox" data-cash-total ${cashInTotal() ? 'checked' : ''} class="mt-0.5" />
       <span><span class="font-semibold text-slate-800 dark:text-slate-100">Count cash in Total value</span><span class="block fx-muted mt-0.5">Total value becomes holdings ${fmtUSD(p.totalSelectedMV)} + cash ~${fmtUSD(c.total)} = ${fmtUSD(p.totalSelectedMV + c.total)}. Returns and weights stay on your holdings.</span></span>
     </label>
     ${rows.length ? `<ul class="mt-3 divide-y divide-slate-100 dark:divide-slate-800">${rows.map(acctRow).join('')}</ul>` : '<p class="mt-4 fx-muted">Cash shows up here after your first sale.</p>'}
@@ -478,38 +478,38 @@ function backerChips(t) {
   if (c && (c.buys || c.sells)) out.push(chip('bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200', `Congress ${[c.buys ? `${c.buys} buy${c.buys === 1 ? '' : 's'}` : '', c.sells ? `${c.sells} sale${c.sells === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ')}`,
     'congress'));
   if (i && (i.buyers || i.sellers)) out.push(i.buyers >= i.sellers
-    ? chip('bg-emerald-500/10 text-emerald-700 dark:text-emerald-300', `▲ Insiders buying${i.buyers > 1 ? ` (${i.buyers})` : ''}`, 'insiders')
-    : chip('bg-amber-500/10 text-amber-700 dark:text-amber-300', `▼ Insiders selling${i.sellers > 1 ? ` (${i.sellers})` : ''}`, 'insiders'));
+    ? chip('bg-emerald-500/10 text-emerald-700 dark:text-emerald-300', `${tri(true)}Insiders buying${i.buyers > 1 ? ` (${i.buyers})` : ''}`, 'insiders')
+    : chip('bg-amber-500/10 text-amber-700 dark:text-amber-300', `${tri(false)}Insiders selling${i.sellers > 1 ? ` (${i.sellers})` : ''}`, 'insiders'));
   return out.length ? `<button type="button" data-backer-sym="${escapeHtml(t)}" class="mt-1 flex flex-wrap gap-1 text-left">${out.join('')}</button>` : '';
 }
 // Hover card for the fund / Congress / insider tags: the dark trade-card look used on the charts.
-// Pro sees which way each one traded (▲ ▼); Free sees who, with a note that Pro shows the direction.
+// Pro sees which way each one traded (up or down); Free sees who, with a note that Pro shows the direction.
 const hc = { el: null, anchor: null, timer: 0 };
 function backerCardHtml(kind, sym) {
   const b = backerOf(sym); if (!b) return '';
   const pro = isPro(), up = '#34d399', down = '#fb7185';
-  const arrow = (v) => v > 0 ? `<span style="color:${up}">▲</span>` : v < 0 ? `<span style="color:${down}">▼</span>` : '';
-  const head = (title, sub) => `<div class="flex items-baseline justify-between gap-3 pb-1.5 mb-1 border-b border-slate-700/70"><span class="font-semibold">${title}</span><span class="text-[11px] text-slate-400">${sub}</span></div>`;
+  const arrow = (v) => v > 0 ? tri(true, up) : v < 0 ? tri(false, down) : '';
+  const head = (title, sub) => `<div class="flex items-baseline justify-between gap-3 pb-1.5 mb-1 border-b border-slate-700/70"><span class="font-semibold">${title}</span><span class="text-[11px] fx-muted">${sub}</span></div>`;
   const lock = pro ? '' : '<div class="pt-1.5 mt-1 border-t border-slate-700/70 text-slate-300"><span class="px-1 py-px mr-1 rounded text-[11px] font-semibold bg-white/15 text-slate-100">Pro</span>See whether they bought or sold, and get alerts.</div>';
   const foot = `<div class="text-[11px] text-slate-500 pt-1">${pro ? 'Click to see the trades' : 'Click for details'}</div>`;
   let body = '';
   if (kind === 'funds') {
     const f = b.funds || [];
     body = head(`Hedge funds in ${escapeHtml(sym)}`, `${f.length} fund${f.length === 1 ? '' : 's'} · latest filings`) + f.slice(0, 6).map(x => {
-      const move = !pro ? '' : x.new ? `<span style="color:${up}">▲ New</span>` : x.chg ? `${arrow(x.chg)} <span style="color:${x.chg > 0 ? up : down}">${x.chg > 0 ? '+' : '−'}${Math.abs(x.chg).toFixed(1)} pts</span>` : '<span class="text-slate-500">Held</span>';
-      return `<div class="hc-row"><span class="min-w-0"><span class="font-semibold text-slate-100">${escapeHtml(x.name)}</span><br><span class="text-[11px] text-slate-400">${escapeHtml(x.manager || '')}${x.manager ? ' · ' : ''}${Number(x.w).toFixed(1)}% of fund</span></span><span class="font-mono text-right whitespace-nowrap">${move}</span></div>`;
+      const move = !pro ? '' : x.new ? `<span style="color:${up}">New</span>` : x.chg ? `${arrow(x.chg)} <span style="color:${x.chg > 0 ? up : down}">${x.chg > 0 ? '+' : '−'}${Math.abs(x.chg).toFixed(1)} pts</span>` : '<span class="text-slate-500">Held</span>';
+      return `<div class="hc-row"><span class="min-w-0"><span class="font-semibold text-slate-100">${escapeHtml(x.name)}</span><br><span class="text-[11px] fx-muted">${escapeHtml(x.manager || '')}${x.manager ? ' · ' : ''}${Number(x.w).toFixed(1)}% of fund</span></span><span class="font-mono text-right whitespace-nowrap">${move}</span></div>`;
     }).join('') + (f.length > 6 ? `<div class="text-slate-400 pt-1">+${f.length - 6} more</div>` : '');
   } else if (kind === 'congress') {
     const c = b.congress || {}, m = c.members || [];
     const party = (p) => p ? `<span class="px-1 rounded text-[11px] font-bold ${p === 'D' ? 'bg-sky-500/20 text-sky-300' : p === 'R' ? 'bg-rose-500/20 text-rose-300' : 'bg-slate-500/20 text-slate-300'}">${escapeHtml(p)}</span>` : '';
-    body = head('Congress', 'last 6 months') + m.slice(0, 6).map(x => `<div class="hc-row"><span class="font-semibold text-slate-100">${escapeHtml(x.name)} ${party(x.party)}</span><span class="text-[11px] text-slate-400">${x.chamber === 'senate' ? 'Senate' : 'House'}</span></div>`).join('')
+    body = head('Congress', 'last 6 months') + m.slice(0, 6).map(x => `<div class="hc-row"><span class="font-semibold text-slate-100">${escapeHtml(x.name)} ${party(x.party)}</span><span class="text-[11px] fx-muted">${x.chamber === 'senate' ? 'Senate' : 'House'}</span></div>`).join('')
       + (m.length > 6 ? `<div class="text-slate-400 pt-1">+${m.length - 6} more</div>` : '')
-      + (pro ? `<div class="pt-1.5 mt-1 border-t border-slate-700/70 text-slate-300 flex gap-3">${c.buys ? `<span><span style="color:${up}">▲</span> <b class="font-mono" style="color:${up}">${c.buys}</b> buy${c.buys === 1 ? '' : 's'}</span>` : ''}${c.sells ? `<span><span style="color:${down}">▼</span> <b class="font-mono" style="color:${down}">${c.sells}</b> sale${c.sells === 1 ? '' : 's'}</span>` : ''}</div>` : '');
+      + (pro ? `<div class="pt-1.5 mt-1 border-t border-slate-700/70 text-slate-300 flex gap-3">${c.buys ? `<span>${tri(true, up)} <b class="font-mono" style="color:${up}">${c.buys}</b> buy${c.buys === 1 ? '' : 's'}</span>` : ''}${c.sells ? `<span>${tri(false, down)} <b class="font-mono" style="color:${down}">${c.sells}</b> sale${c.sells === 1 ? '' : 's'}</span>` : ''}</div>` : '');
   } else {
     const i = b.insiders || {}, n = (i.buyers || 0) + (i.sellers || 0);
     body = head('Company insiders', 'last 90 days')
       + `<div class="text-slate-300">${n} executive${n === 1 ? '' : 's'} or director${n === 1 ? '' : 's'} traded ${escapeHtml(sym)} on the open market.</div>`
-      + (pro ? `<div class="pt-1.5 mt-1 border-t border-slate-700/70 text-slate-300 flex gap-3">${i.buyers ? `<span><span style="color:${up}">▲</span> <b class="font-mono" style="color:${up}">${i.buyers}</b> buying</span>` : ''}${i.sellers ? `<span><span style="color:${down}">▼</span> <b class="font-mono" style="color:${down}">${i.sellers}</b> selling</span>` : ''}</div>` : '');
+      + (pro ? `<div class="pt-1.5 mt-1 border-t border-slate-700/70 text-slate-300 flex gap-3">${i.buyers ? `<span>${tri(true, up)} <b class="font-mono" style="color:${up}">${i.buyers}</b> buying</span>` : ''}${i.sellers ? `<span>${tri(false, down)} <b class="font-mono" style="color:${down}">${i.sellers}</b> selling</span>` : ''}</div>` : '');
   }
   return body + lock + foot;
 }
@@ -554,7 +554,7 @@ function renderBackersSummary(p) {
   if (con.length && !isPro()) lines.push(`Members of Congress traded <strong>${con.length} of your stocks</strong> in the last 6 months. <button type="button" onclick="window.switchTab('membership')" class="font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Pro</button> shows whether they bought or sold, and alerts you when it happens.`);
   else if (con.length) lines.push(`Members of Congress reported <strong>${buys} buy${buys === 1 ? '' : 's'} and ${sells} sale${sells === 1 ? '' : 's'}</strong> of ${con.length} of your stocks in the last 6 months.`);
   el.innerHTML = `<div class="flex items-center justify-between gap-2 mb-1.5"><h3 class="text-xs font-semibold fx-muted">Who else owns your stocks</h3>
-    <button type="button" onclick="window.switchTab('ci-watch')" class="text-xs font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">See who &rarr;</button></div>
+    <button type="button" onclick="window.switchTab('ci-watch')" class="text-xs font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">See who</button></div>
     <p class="text-sm leading-relaxed text-slate-700 dark:text-slate-200">${lines.join(' ')}</p>`;
   el.classList.remove('hidden');
 }
@@ -771,7 +771,7 @@ function renderOverviewTreemap(pData) {
     line.append('tspan').text(`${d.data.weight.toFixed(1)}%  `);
     if (isNewThisQuarter(d.data)) line.append('tspan').attr('font-weight', 600).text('New');
     else if (w >= 84) line.append('tspan').attr('font-weight', 600)
-      .text(`${r >= 0 ? '▲' : '▼'} ${Math.abs(r * 100).toFixed(1)}%`);
+      .text(`${r >= 0 ? '+' : '−'}${Math.abs(r * 100).toFixed(1)}%`);
   });
 }
 

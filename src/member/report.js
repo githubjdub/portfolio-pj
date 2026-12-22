@@ -85,7 +85,7 @@ function memberStrengthsHtml(sc, prof, ownerView) {
   if (star && Number(star.r) >= 50 && !found.some(x => x.list[0].t === String(star.t).toUpperCase())) story += ` Best pick: <strong class="font-mono">${escapeHtml(String(star.t).toUpperCase())}</strong>, ${pct(Number(star.r))} since bought.`;
   const chipHtml = chips.map((c, i) => `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold" style="${i ? 'background:rgba(100,116,139,.12)' : 'background:rgba(16,185,129,.14);color:#047857'}">${i ? '' : credIcon('w-3 h-3')}${escapeHtml(c)}</span>`).join('');
   return `<div class="fx-card p-4 sm:p-5">
-    <div class="flex flex-wrap items-center justify-between gap-2"><h2 class="text-sm font-bold text-slate-900 dark:text-white">In plain English</h2><div class="flex flex-wrap gap-1.5">${chipHtml}</div></div>
+    <div class="flex flex-wrap items-center justify-between gap-2"><h2 class="sec-title">In plain English</h2><div class="flex flex-wrap gap-1.5">${chipHtml}</div></div>
     <p class="mt-2 text-sm leading-relaxed text-slate-700 dark:text-slate-200 max-w-3xl">${story}</p>
     <p class="mt-2 text-[11px] fx-muted">From the return since bought of the holdings shown on this profile. Past results don’t predict future ones.</p>
   </div>`;
@@ -157,7 +157,7 @@ function memberTopHoldingsHtml(sc, rep, filings) {
   return `${memberAsOfHtml(sc, rep, filings)}
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
       <div class="fx-card p-3 sm:p-4 lg:col-span-8 min-w-0 flex flex-col">
-        <div class="flex flex-wrap items-baseline justify-between gap-2 px-1 pb-3"><h2 class="text-sm font-bold text-slate-900 dark:text-white">Top holdings</h2><p class="text-[11px] fx-muted">Tile size = share of portfolio · color = gain or loss since bought</p></div>
+        <div class="flex flex-wrap items-baseline justify-between gap-2 px-1 pb-3"><h2 class="sec-title">Top holdings</h2><p class="text-[11px] fx-muted">Tile size = share of portfolio · color = gain or loss since bought</p></div>
         <div id="member-map" role="img" aria-label="Holdings map" class="relative w-full flex-1 min-h-[240px] sm:min-h-[320px] rounded-xl overflow-hidden"></div>
       </div>
       <aside class="fx-card p-4 sm:p-5 lg:col-span-4 min-w-0 text-xs">${aside}</aside>
@@ -172,7 +172,7 @@ const tradeWords = (x) => {
 };
 const dayText = (d) => escapeHtml(new Date(`${d}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }));
 function memberLatestHtml(rep) {
-  const list = memberTradeList(), title = (t) => `<h3 class="text-sm font-semibold text-slate-900 dark:text-white">${t}</h3>`;
+  const list = memberTradeList(), title = (t) => `<h3 class="sec-title">${t}</h3>`;
   if (list.length) return `${title('Latest trades')}<ul class="mt-2 divide-y divide-slate-100 dark:divide-slate-800">${list.slice(0, 6).map(x => `<li class="flex items-center gap-2 py-2"><span class="w-2 h-2 rounded-full shrink-0 ${x.s === 'sell' ? 'bg-rose-500' : 'bg-emerald-500'}" aria-hidden="true"></span><button type="button" data-member-sym="${escapeHtml(x.t)}" class="font-ticker font-semibold text-slate-900 dark:text-white">${escapeHtml(x.t)}</button><span class="min-w-0 flex-1 truncate text-slate-700 dark:text-slate-300">${tradeWords(x)}</span><span class="fx-muted whitespace-nowrap">${dayText(x.d)}</span></li>`).join('')}</ul>${list.length > 6 ? `<button type="button" data-member-jump="member-trades" class="mt-3 fx-chip">See all ${fmtCount(list.length)} trades</button>` : ''}`;
   const conc = [[1, 'Largest holding'], [3, 'Top 3'], [5, 'Top 5'], [10, 'Top 10']].filter(([n]) => rep.rows.length >= n).map(([n, l]) => [l, rep.rows.slice(0, n).reduce((t, r) => t + r.w, 0)]);
   return `${title('How concentrated it is')}<div class="mt-3 space-y-3">${conc.map(([l, v]) => `<div><div class="flex justify-between"><span class="text-slate-700 dark:text-slate-300">${l}</span><span class="font-mono font-semibold text-slate-900 dark:text-white">${v.toFixed(1)}%</span></div><div class="mt-1 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><span class="block h-full rounded-full bg-emerald-600 dark:bg-emerald-400" style="width:${Math.min(100, v).toFixed(1)}%"></span></div></div>`).join('')}</div>`;
@@ -191,7 +191,7 @@ function memberHoldingsTableHtml(sc, rep) {
   const tone = (v) => v >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400';
   const chgCell = (r) => r.chg == null ? '' : r.chg === 'new' ? '<span class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-[11px] font-semibold">New</span>'
     : r.chg === 'gone' ? `<span class="px-1.5 py-0.5 rounded bg-rose-500/10 text-rose-700 dark:text-rose-300 text-[11px] font-semibold">${rep.scope === 'all' ? 'Sold out' : 'Left top 5'}</span>`
-    : Math.abs(r.chg) < 0.05 ? '<span class="fx-muted">—</span>' : `<span class="font-mono ${tone(r.chg)}">${r.chg > 0 ? '▲' : '▼'} ${Math.abs(r.chg).toFixed(1)} pts</span>`;
+    : Math.abs(r.chg) < 0.05 ? '<span class="fx-muted">—</span>' : `<span class="font-mono ${tone(r.chg)}">${tri(r.chg > 0)} ${Math.abs(r.chg).toFixed(1)} pts</span>`;
   const row = (r) => `<tr class="border-t border-slate-100 dark:border-slate-800 ${r.chg === 'gone' ? 'opacity-70' : ''}">
       <td class="py-2.5 pr-3"><button type="button" data-member-sym="${escapeHtml(r.t)}" class="font-ticker font-semibold text-slate-800 dark:text-slate-100 hover:text-slate-900 dark:hover:text-white">${escapeHtml(r.t)}</button>${hasS && r.s ? `<div class="fx-muted text-[11px] truncate max-w-[11rem]">${escapeHtml(r.s)}</div>` : ''}</td>
       <td class="py-2.5 pr-3"><div class="flex items-center gap-2"><span class="font-mono w-12 text-slate-800 dark:text-slate-200">${r.chg === 'gone' ? '0%' : `${r.w}%`}</span><span class="hidden sm:block w-24 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><span class="block h-full rounded-full bg-slate-700 dark:bg-slate-300" style="width:${r.chg === 'gone' ? 0 : Math.max(2, r.w / maxW * 100).toFixed(1)}%"></span></span></div></td>
@@ -203,7 +203,7 @@ function memberHoldingsTableHtml(sc, rep) {
   const filters = rep.prev ? `<div class="fx-seg" role="group" aria-label="Filter holdings" data-seg-key="member-hold-filter">${[['any', 'Any'], ['up', 'Increased'], ['down', 'Decreased'], ['new', 'New'], ['gone', rep.scope === 'all' ? 'Closed' : 'Left top 5']].map(([k, t]) => `<button type="button" data-member-hfilter="${k}" aria-pressed="${k === f}">${t}</button>`).join('')}</div>` : '';
   return `<div class="fx-card p-5 sm:p-6 text-xs space-y-4">
     <div class="flex flex-wrap items-end justify-between gap-3">
-      <div><h2 class="text-base font-semibold text-slate-900 dark:text-white">${rep.scope === 'all' ? `${who}'s holdings` : `${who}'s top 5 holdings`}</h2><p class="fx-muted mt-0.5">Weights are percent of the portfolio. Share counts are never shown.</p></div>
+      <div><h2 class="sec-title">${rep.scope === 'all' ? `${who}'s holdings` : `${who}'s top 5 holdings`}</h2><p class="fx-muted mt-0.5">Weights are percent of the portfolio. Share counts are never shown.</p></div>
       ${filters}
     </div>
     ${list.length ? `<div class="overflow-x-auto -mx-1 px-1"><table class="w-full sm:min-w-[440px]">
@@ -221,7 +221,7 @@ function memberChangesHtml(rep, prof, ownerView) {
     const max = Math.max(1, ...moves.map(m => Math.abs(m.d)));
     const label = (m) => m.chg === 'new' ? 'New' : m.chg === 'gone' ? (rep.scope === 'all' ? 'Sold out' : 'Left top 5') : m.d > 0 ? 'Added' : 'Trimmed';
     top = `<div class="fx-card p-5 sm:p-6 text-xs">
-      <h2 class="text-base font-semibold text-slate-900 dark:text-white">Largest changes</h2>
+      <h2 class="sec-title">Largest changes</h2>
       <p class="fx-muted mt-0.5">Change in weight from ${escapeHtml(quarterLabel(rep.prev.period))} to ${escapeHtml(quarterLabel(rep.pick.period))}, in percentage points.</p>
       ${moves.length ? `<ul class="mt-4 space-y-2">${moves.map(m => `<li class="grid items-center gap-2" style="grid-template-columns:4rem minmax(0,1fr) minmax(0,1fr) 6.5rem">
           <button type="button" data-member-sym="${escapeHtml(m.t)}" class="text-left font-ticker font-semibold text-slate-800 dark:text-slate-100 hover:text-slate-900 dark:hover:text-white">${escapeHtml(m.t)}</button>
@@ -240,7 +240,7 @@ function memberChangesHtml(rep, prof, ownerView) {
 function memberTradesHtml(prof, ownerView) {
   const t = memberView.trades;
   const list = memberTradeList();
-  if (!list.length) return ownerView && t ? `<div class="fx-card p-5 text-xs"><div class="text-sm font-semibold text-slate-900 dark:text-white">Trade history</div><p class="fx-muted mt-1">${tradeWait(t.delay_days, t.trade_delay_days) ? 'No trades to show yet. New ones show once the wait you picked is over.' : 'No trades to show yet for the period you picked.'} You can change both in Profile → What visitors see.</p></div>` : '';
+  if (!list.length) return ownerView && t ? `<div class="fx-card p-5 text-xs"><div class="text-sm font-semibold text-slate-900 dark:text-white">Trade history</div><p class="fx-muted mt-1">${tradeWait(t.delay_days, t.trade_delay_days) ? 'No trades to show yet. New ones show once the wait you picked is over.' : 'No trades to show yet for the period you picked.'} You can change both on your Profile, under Sharing.</p></div>` : '';
   const who = escapeHtml(prof.display_name || `@${prof.username}`);
   const f = memberView.tradeFilter || 'all', wait = tradeWait(t.delay_days, t.trade_delay_days);
   const buys = list.filter(x => x.s !== 'sell').length, sells = list.length - buys;
@@ -270,9 +270,9 @@ function memberTradesHtml(prof, ownerView) {
   const stat = (label, v, cls = 'text-slate-900 dark:text-white') => `<div class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-100 dark:border-slate-800"><div class="text-[11px] fx-muted">${label}</div><div class="font-mono font-semibold ${cls}">${v}</div></div>`;
   return `<div class="fx-card p-5 sm:p-6 text-xs">
     <div class="flex flex-wrap items-start justify-between gap-3">
-      <div><h2 class="text-base font-semibold text-slate-900 dark:text-white">Trade history</h2>
+      <div><h2 class="sec-title">Trade history</h2>
         <p class="fx-muted mt-0.5 max-w-xl">Every buy and sell ${who} shares, from ${escapeHtml(span)}${wait ? `, shown ${wait === 90 ? 'up to the last reported quarter' : `${escapeHtml(DELAY_WORDS[wait] || `${wait} days`)} after each one`}` : ''}. ${t.detail === 'range' ? 'Sizes are dollar ranges, like Congress reports.' : 'Sizes are percent of the position.'} Share counts and prices are never shown.</p></div>
-      <button type="button" data-member-share-trades class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15V3m0 0L8 7m4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>Share</button>
+      <button type="button" data-member-share-trades class="btn btn-main"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15V3m0 0L8 7m4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>Share</button>
     </div>
     <div class="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2">
       ${stat('Trades', fmtCount(list.length))}${stat('Buys', fmtCount(buys), 'text-emerald-700 dark:text-emerald-400')}${stat('Sells', fmtCount(sells), 'text-rose-600 dark:text-rose-400')}${stat('Most traded', busiest ? `${escapeHtml(busiest[0])} <span class="fx-muted font-normal">×${busiest[1]}</span>` : '—')}
@@ -315,14 +315,14 @@ function memberStructureHtml(rep) {
     .map(([n, label]) => [label, rep.rows.slice(0, n).reduce((t, r) => t + r.w, 0)]);
   return `<div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
       <div class="fx-card p-5 sm:p-6 text-xs lg:col-span-8">
-        <h2 class="text-base font-semibold text-slate-900 dark:text-white">Sectors</h2>
+        <h2 class="sec-title">Sectors</h2>
         <p class="fx-muted mt-0.5">Share of the holdings shown, by sector.${shown}</p>
         <div class="flex h-3 rounded-full overflow-hidden gap-[2px] mt-4">${segs.map(([k, v], i) => `<span title="${escapeHtml(k)} ${w(v).toFixed(0)}%" style="width:${w(v).toFixed(2)}%;background:${SEC[i % SEC.length]}"></span>`).join('')}</div>
         <table class="w-full mt-4"><thead><tr class="text-left fx-muted text-[11px]"><th scope="col" class="pb-2 font-medium">Sector</th><th scope="col" class="pb-2 font-medium text-right">Weight</th>${was ? `<th scope="col" class="pb-2 font-medium text-right">vs ${escapeHtml(quarterLabel(rep.prev.period))}</th>` : ''}</tr></thead>
           <tbody>${list.map(([k, v], i) => { const d = was ? w(v) - (was[k] || 0) / wasTotal * 100 : null; return `<tr class="border-t border-slate-100 dark:border-slate-800"><td class="py-2"><span class="inline-flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-sm" style="background:${SEC[Math.min(i, 6) % SEC.length]}"></span><span class="text-slate-800 dark:text-slate-200">${escapeHtml(k)}</span></span></td><td class="py-2 text-right font-mono">${w(v).toFixed(1)}%</td>${was ? `<td class="py-2 text-right font-mono ${d == null || Math.abs(d) < 0.05 ? 'fx-muted' : d > 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${Math.abs(d) < 0.05 ? '—' : `${d > 0 ? '+' : '−'}${Math.abs(d).toFixed(1)} pts`}</td>` : ''}</tr>`; }).join('')}</tbody></table>
       </div>
       <div class="fx-card p-5 sm:p-6 text-xs lg:col-span-4 space-y-4">
-        <div><h2 class="text-base font-semibold text-slate-900 dark:text-white">Concentration</h2><p class="fx-muted mt-0.5">How much rides on the biggest positions.</p></div>
+        <div><h2 class="sec-title">Concentration</h2><p class="fx-muted mt-0.5">How much rides on the biggest positions.</p></div>
         ${conc.map(([label, v]) => `<div><div class="flex justify-between"><span class="text-slate-700 dark:text-slate-300">${label}</span><span class="font-mono font-semibold text-slate-900 dark:text-white">${v.toFixed(1)}%</span></div><div class="mt-1 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><span class="block h-full rounded-full bg-slate-700 dark:bg-slate-300" style="width:${Math.min(100, v).toFixed(1)}%"></span></div></div>`).join('')}
         <div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex justify-between"><span class="text-slate-700 dark:text-slate-300">Positions</span><span class="font-mono font-semibold text-slate-900 dark:text-white">${fmtCount(rep.snap.positions || rep.rows.length)}</span></div>
       </div>
@@ -342,7 +342,7 @@ function drawMemberMap(rep) {
   d3.treemap().tile(d3.treemapSquarify.ratio(1.4)).size([width, height]).paddingInner(3).round(true)(root);
   const svg = d3.select(box).append('svg').attr('width', width).attr('height', height).attr('class', 'absolute inset-0 block');
   const tip = d3.select(box).append('div').attr('class', 'folio-chart-tip').style('opacity', 0);
-  const chgText = (r) => r.chg === 'new' ? 'New' : typeof r.chg === 'number' && Math.abs(r.chg) >= 0.1 ? `${r.chg > 0 ? '▲' : '▼'}${Math.abs(r.chg).toFixed(1)}` : r.r != null ? signPct(r.r) : '';
+  const chgText = (r) => r.chg === 'new' ? 'New' : typeof r.chg === 'number' && Math.abs(r.chg) >= 0.1 ? `${r.chg > 0 ? '+' : '−'}${Math.abs(r.chg).toFixed(1)} pts` : r.r != null ? signPct(r.r) : '';
   const leaf = svg.selectAll('g').data(root.leaves()).enter().append('g')
     .attr('transform', d => `translate(${d.x0},${d.y0})`).attr('class', d => `${returnTile(d.data.r == null ? NaN : d.data.r / 100)} cursor-pointer`).attr('tabindex', 0).attr('role', 'button')
     .attr('aria-label', d => `${d.data.t}, ${d.data.w}% of portfolio${d.data.r != null ? `, ${signPct(d.data.r)}` : ''}`)
@@ -374,7 +374,7 @@ function drawMemberMap(rep) {
 // For the owner only: why visitors see little or nothing, and the one step that fixes it.
 function memberOwnerNote(sc, rep) {
   const row = showcase.row;
-  const btn = (label, attr = 'data-page="profile" data-ptab="sharing"') => `<button type="button" ${attr} class="px-3 py-1.5 rounded-lg font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900 whitespace-nowrap">${label}</button>`;
+  const btn = (label, attr = 'data-page="profile" data-ptab="sharing"') => `<button type="button" ${attr} class="btn btn-main">${label}</button>`;
   let msg = '', action = btn('Choose what visitors see');
   if (showcase.unavailable) return '';
   if (!row) msg = "You haven't chosen what visitors see yet, so they only get your name, bio and badges.";
@@ -395,7 +395,7 @@ function memberReturnsHtml(sc) {
   if (!rows.length) return '';
   const tone = (v) => v >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400';
   return `<div class="fx-card p-5 sm:p-6 text-xs">
-    <h2 class="text-base font-semibold text-slate-900 dark:text-white">Returns by period</h2>
+    <h2 class="sec-title">Returns by period</h2>
     <p class="fx-muted mt-0.5">${sc.delay_days === 90 && sc.asOf ? `Through ${escapeHtml(fmtShortDate(`${sc.asOf}T12:00:00`))}, the end of the last reported quarter.` : 'Time-weighted, so deposits and withdrawals don’t count as gains.'}</p>
     <table class="w-full mt-3"><thead><tr class="text-left fx-muted text-[11px]"><th scope="col" class="pb-2 font-medium">Period</th><th scope="col" class="pb-2 font-medium text-right">Portfolio</th>${sc.bench ? `<th scope="col" class="pb-2 font-medium text-right">${escapeHtml(sc.bench)}</th><th scope="col" class="pb-2 font-medium text-right">Difference</th>` : ''}</tr></thead>
       <tbody>${rows.map(([k, label]) => { const r = sc.returns[k], d = r.b == null ? null : r.p - r.b; return `<tr class="border-t border-slate-100 dark:border-slate-800"><td class="py-2 text-slate-700 dark:text-slate-300">${escapeHtml(label)}</td><td class="py-2 text-right font-mono font-semibold ${tone(r.p)}">${escapeHtml(signPct(r.p))}</td>${sc.bench ? `<td class="py-2 text-right font-mono fx-muted">${r.b == null ? '—' : escapeHtml(signPct(r.b))}</td><td class="py-2 text-right font-mono ${d == null ? 'fx-muted' : tone(d)}">${d == null ? '—' : `${d >= 0 ? '+' : '−'}${Math.abs(d).toFixed(1)} pts`}</td>` : ''}</tr>`; }).join('')}</tbody></table>

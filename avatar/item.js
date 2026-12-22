@@ -3,8 +3,8 @@ const q = new URL(import.meta.url).search;
 const [{ ITEMS, LIST, SLOTS, BADGE_NAMES, SEASONS, SHEET, DEFAULT_AVATAR, canWear, owns, isReady, seasonOpen, seasonDay, seenFromBehind, normalize }, { STORIES }, { createStage, celebrate, FRONT }] = await Promise.all([import(`./src/catalog.js${q}`), import(`./src/stories.js${q}`), import(`./studio.js${q}`)]);
 
 const n = (x) => Number(x).toLocaleString('en-US');
-const PRIMARY = 'px-4 py-2 rounded-lg font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900 disabled:opacity-50';
-const PLAIN = 'px-4 py-2 rounded-lg font-semibold border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 hover:border-slate-900 dark:hover:border-white';
+const PRIMARY = 'btn btn-main btn-md';
+const PLAIN = 'btn btn-md';
 const NEAR = { eyewear: 1.45, neck: 1.45 }; // small things are shown closer
 
 export function mountItemPage(el, ctx) {
@@ -79,7 +79,7 @@ export function mountItemPage(el, ctx) {
           <section class="mt-6 pt-5 border-t border-slate-200 dark:border-slate-800"><div class="flex items-baseline justify-between gap-3 mb-3"><h2 class="text-xs font-semibold fx-muted">How to get it</h2><span data-state role="status" class="text-xs font-semibold text-emerald-700 dark:text-emerald-400"></span></div><div data-how></div></section>
         </div>
       </div>
-      <section class="pt-6"><h2 class="text-sm font-semibold text-slate-900 dark:text-white mb-3">More ${e(slotName(i.slot).toLowerCase())}</h2><div data-more class="grid grid-cols-3 sm:grid-cols-6 gap-2"></div></section>`;
+      <section class="pt-6"><h2 class="sec-title mb-3">More ${e(slotName(i.slot).toLowerCase())}</h2><div data-more class="grid grid-cols-3 sm:grid-cols-6 gap-2"></div></section>`;
     stage = createStage(el.querySelector('[data-stage]'), ctx, { near: NEAR[i.slot], label: `Foo with ${i.name}`, onMode: (T) => { if (!T.works) el.querySelector('.av-view')?.remove(); } });
   }
   async function load(force) {

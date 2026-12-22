@@ -50,10 +50,8 @@ async function renderStockModal() {
   chgEl.className = `text-[11px] font-mono ${dayChg >= 0 ? 'text-emerald-500' : 'text-rose-500'}`;
 
   const watchBtn = document.getElementById('btn-stock-watch');
-  watchBtn.innerHTML = inWatchlist ? '&#9733; Watching' : '&#9734; Watch';
-  watchBtn.className = inWatchlist
-    ? 'px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-500/15 border border-amber-500/40 text-amber-600 dark:text-amber-300 transition-colors'
-    : 'px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-amber-500/50 transition-colors';
+  watchBtn.innerHTML = `${starIcon(inWatchlist)}${inWatchlist ? 'Watching' : 'Watch'}`;
+  watchBtn.setAttribute('aria-pressed', String(Boolean(inWatchlist)));
 
   const hi52 = meta.fiftyTwoWeekHigh || meta.week52High || (meta.price * 1.18);
   const lo52 = meta.fiftyTwoWeekLow || meta.week52Low || (meta.price * 0.72);
@@ -71,7 +69,7 @@ async function renderStockModal() {
   ];
   document.getElementById('stock-modal-stats').innerHTML = statCards.map(c => `
     <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200/80 dark:border-slate-800">
-      <div class="text-[11px] text-slate-400">${c.k}</div>
+      <div class="text-[11px] fx-muted">${c.k}</div>
       <div class="font-mono font-bold mt-0.5 ${c.cls}">${c.v}</div>
     </div>
   `).join('');
@@ -84,7 +82,7 @@ async function renderStockModal() {
   });
 
   const chartEl = document.getElementById('chart-stock-detail');
-  chartEl.innerHTML = `<div class="h-full flex items-center justify-center text-xs text-slate-400 font-mono">Loading ${escapeHtml(sym)} market history…</div>`;
+  chartEl.innerHTML = `<div class="h-full flex items-center justify-center text-xs fx-muted font-mono">Loading ${escapeHtml(sym)} market history…</div>`;
   const interval = chartInterval(state.stockModalTf, state.stockModalInterval);
   syncIntervalButtons(document.getElementById('stock-iv'), state.stockModalTf, interval, 'iv');
   const histMap = await MarketClient.fetchHistory([sym], state.stockModalTf, interval);
@@ -94,7 +92,7 @@ async function renderStockModal() {
   const bars = (ser && ser.bars) || [];
   chartEl.innerHTML = '';
   if (!bars.length) {
-    chartEl.innerHTML = `<div class="h-full flex items-center justify-center text-xs text-slate-400">No chart history available.</div>`;
+    chartEl.innerHTML = `<div class="h-full flex items-center justify-center text-xs fx-muted">No chart history available.</div>`;
   } else {
     const w = chartEl.clientWidth || 760, h = 260, m = { top: 14, right: 20, bottom: 26, left: 56 };
     const iw = w - m.left - m.right, ih = h - m.top - m.bottom;
@@ -216,7 +214,7 @@ async function renderStockModal() {
   posEl.innerHTML = `
     <div class="flex items-center justify-between">
       <h3 class="font-bold text-slate-900 dark:text-white">Your Folio Tax Lots (${state.settings.accountingMethod})</h3>
-      <span class="font-mono text-[11px] text-slate-400">${openLots.length} open lot(s) &middot; ${txHist.length} trade(s)</span>
+      <span class="font-mono text-[11px] fx-muted">${openLots.length} open lot(s) &middot; ${txHist.length} trade(s)</span>
     </div>
     ${openLots.length ? `
       <div class="overflow-x-auto border border-slate-200/80 dark:border-slate-800 rounded-xl">
@@ -252,7 +250,7 @@ async function renderStockModal() {
     if (!b) { intel.innerHTML = `${intelHead}<p class="text-[11px] fx-muted">${error ? 'Fund and Congress data isn\'t available right now.' : 'Nothing on file.'}</p>`; return; }
     const row = (l, r) => `<div class="p-2.5 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200/70 dark:border-slate-800 flex items-center justify-between gap-2">${l}${r}</div>`;
     const funds = (b.funds || []).slice(0, 6).map(f => row(`<div><div class="font-bold text-slate-900 dark:text-white">${escapeHtml(f.name)}</div><div class="text-slate-400">${escapeHtml(f.manager || '')}</div></div>`,
-      `<div class="text-right font-mono"><div class="font-bold text-slate-900 dark:text-white">${Number(f.w).toFixed(1)}% of fund</div><div class="text-[11px] text-slate-400">${!isPro() ? '' : f.new ? 'New last quarter' : f.chg > 0 ? `+${f.chg} pts` : f.chg < 0 ? `${f.chg} pts` : ''}</div></div>`)).join('');
+      `<div class="text-right font-mono"><div class="font-bold text-slate-900 dark:text-white">${Number(f.w).toFixed(1)}% of fund</div><div class="text-[11px] fx-muted">${!isPro() ? '' : f.new ? 'New last quarter' : f.chg > 0 ? `+${f.chg} pts` : f.chg < 0 ? `${f.chg} pts` : ''}</div></div>`)).join('');
     const c = b.congress, i = b.insiders;
     if (!isPro()) {
       const nm = (c?.members || []).length, ni = (i?.buyers || 0) + (i?.sellers || 0);
@@ -388,7 +386,7 @@ function renderCmdk(remoteExtras = []) {
       <button type="button" data-cidx="${idx}" class="cmdk-row w-full px-4 py-2.5 flex items-center justify-between gap-3 text-left ${active ? 'bg-slate-100 dark:bg-slate-800/80' : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'} transition-colors">
         <div class="min-w-0">
           <div class="font-semibold text-slate-900 dark:text-white truncate">${escapeHtml(it.title)}</div>
-          <div class="text-[11px] text-slate-400 truncate">${escapeHtml(it.sub)}</div>
+          <div class="text-[11px] fx-muted truncate">${escapeHtml(it.sub)}</div>
         </div>
         <span class="px-2 py-0.5 rounded text-[11px] font-mono font-bold shrink-0 ${badgeCls}">${it.kind}</span>
       </button>
@@ -442,8 +440,8 @@ function renderProAlertsCard() {
         : 'Your watch list is empty. Add stocks, members of Congress or hedge funds in Alerts & watch.'}</p>
     </div>
     <div class="flex flex-wrap gap-2">
-      ${signedIn ? `<button type="button" onclick="window.switchTab('ci-watch')" class="fx-chip">Edit watch list</button><button type="button" onclick="window.switchTab('membership')" class="px-3 py-1.5 rounded-lg font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900">See Pro</button>`
-        : `<button type="button" onclick="window.openAuthModal('signup')" class="px-3 py-1.5 rounded-lg font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900">Create free account</button>`}
+      ${signedIn ? `<button type="button" onclick="window.switchTab('ci-watch')" class="fx-chip">Edit watch list</button><button type="button" onclick="window.switchTab('membership')" class="btn btn-main">See Pro</button>`
+        : `<button type="button" onclick="window.openAuthModal('signup')" class="btn btn-main">Create free account</button>`}
     </div></div>`;
 }
 
@@ -475,7 +473,7 @@ window.renderNotificationsModal = function renderNotificationsModal() {
   const toolbar = `<div class="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-2 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-folio-darkSurface/60">
     <div class="flex items-center gap-1.5 min-h-[32px]">
       <label class="inline-flex items-center justify-center w-7 h-7 rounded-lg hover:bg-slate-200/70 dark:hover:bg-slate-700/60 cursor-pointer" title="${nSel && nSel === shown.length ? 'Select none' : 'Select all'}">
-        <input type="checkbox" data-alert-all class="w-3.5 h-3.5 accent-slate-900 dark:accent-slate-300 cursor-pointer" ${shown.length ? '' : 'disabled'} ${nSel && nSel === shown.length ? 'checked' : ''} aria-label="Select all alerts shown"></label>
+        <input type="checkbox" data-alert-all ${shown.length ? '' : 'disabled'} ${nSel && nSel === shown.length ? 'checked' : ''} aria-label="Select all alerts shown"></label>
       ${nSel ? `<span class="px-1 font-semibold text-slate-700 dark:text-slate-200">${nSel} selected</span>
         ${selAlerts.some(a => !isRead(a)) ? toolBtn('read-sel', 'Mark read', 'read') : ''}
         ${selAlerts.some(isRead) ? toolBtn('unread-sel', 'Mark unread', 'unread') : ''}
@@ -491,7 +489,7 @@ window.renderNotificationsModal = function renderNotificationsModal() {
     const dot = a.tone === 'emerald' ? 'bg-emerald-500' : a.tone === 'amber' ? 'bg-amber-500' : 'bg-slate-500';
     const w = a.at ? alertWhen(a.at, a.ongoing) : null;
     return `<div role="listitem" data-alert-row="${escapeHtml(a.id)}" class="group relative flex items-start gap-2.5 px-3 sm:px-4 py-3 border-b border-slate-100 dark:border-slate-800/80 last:border-b-0 transition-colors ${picked ? 'bg-slate-100 dark:bg-white/10' : unread ? 'bg-white dark:bg-folio-darkCard hover:bg-slate-50 dark:hover:bg-slate-800/40' : 'bg-slate-50/70 dark:bg-folio-darkSurface/50 hover:bg-slate-100/70 dark:hover:bg-slate-800/40'}">
-      <label class="shrink-0 inline-flex items-center justify-center w-7 h-7 -my-1 rounded-lg hover:bg-slate-200/70 dark:hover:bg-slate-700/60 cursor-pointer"><input type="checkbox" data-alert-check="${escapeHtml(a.id)}" class="w-3.5 h-3.5 accent-slate-900 dark:accent-slate-300 cursor-pointer" ${picked ? 'checked' : ''} aria-label="Select: ${escapeHtml(a.title)}"></label>
+      <label class="shrink-0 inline-flex items-center justify-center w-7 h-7 -my-1 rounded-lg hover:bg-slate-200/70 dark:hover:bg-slate-700/60 cursor-pointer"><input type="checkbox" data-alert-check="${escapeHtml(a.id)}" ${picked ? 'checked' : ''} aria-label="Select: ${escapeHtml(a.title)}"></label>
       <span class="w-2 h-2 rounded-full mt-1.5 shrink-0 ${unread ? dot : 'bg-transparent'}" ${unread ? 'aria-label="Unread"' : ''}></span>
       <button type="button" data-alert-open="${escapeHtml(a.id)}" data-tab="${escapeHtml(a.actionTab || '')}" class="flex-1 min-w-0 text-left">
         <div class="${unread ? 'font-bold text-slate-900 dark:text-white' : 'font-medium text-slate-600 dark:text-slate-300'}">${escapeHtml(a.title)}</div>
@@ -855,7 +853,7 @@ function drawScreener() {
       <td class="py-2.5 px-3 font-mono">${r.vol != null ? (r.vol * 100).toFixed(0) + '%' : '—'}</td>
       <td class="py-2.5 px-3 min-w-[110px]" title="${fmtPx(r.lo)} to ${fmtPx(r.hi)}"><div class="h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 relative"><span class="absolute -top-0.5 w-2.5 h-2.5 rounded-full bg-slate-700 dark:bg-slate-200 ring-2 ring-white dark:ring-slate-900" style="left:calc(${(r.pos52 * 100).toFixed(0)}% - 5px)"></span></div></td>
       <td class="py-2.5 px-3 w-24 min-w-[80px]">${sparkSvg(r.closes, 80, 24)}</td>
-      <td class="py-2.5 px-3"><button type="button" data-watch="${e}" aria-label="${on ? 'Stop watching' : 'Watch'} ${e}" aria-pressed="${on}" class="text-base ${on ? 'text-amber-500' : 'fx-muted'}">${on ? '★' : '☆'}</button></td>
+      <td class="py-2.5 px-3"><button type="button" data-watch="${e}" aria-label="${on ? 'Stop watching' : 'Watch'} ${e}" aria-pressed="${on}" class="btn btn-icon btn-sm !border-transparent">${starIcon(on)}</button></td>
     </tr>`;
   }).join('') || `<tr><td colspan="${SC_COLS.length}" class="py-10 text-center fx-muted">${SC.loading ? 'Loading…' : 'Nothing matches. Loosen a filter or reset.'}</td></tr>`;
 }
@@ -934,7 +932,7 @@ function drawRsHeader() {
   rsEl('change').textContent = chg == null ? '' : `${dollars >= 0 ? '+' : ''}${fmtPx(dollars)} (${pctText(chg)}) today`;
   rsEl('change').className = `text-sm font-mono font-semibold ${toneCls(chg)}`;
   rsEl('asof').textContent = m.live && m.quoteAt ? `Quote ${new Date(m.quoteAt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` : (RS.real ? `Close ${RS.daily.bars[RS.daily.bars.length - 1].date}` : '');
-  rsEl('watch').textContent = watching ? '★ Watching' : '☆ Watch';
+  rsEl('watch').innerHTML = `${starIcon(watching)}${watching ? 'Watching' : 'Watch'}`;
   rsEl('watch').setAttribute('aria-pressed', String(Boolean(watching)));
   if (document.activeElement !== rsEl('al-low')) rsEl('al-low').value = watching?.targetPrice || '';
   if (document.activeElement !== rsEl('al-high')) rsEl('al-high').value = watching?.alertAbove || '';
@@ -1289,7 +1287,6 @@ function drawRsTicket() {
   rsEl('qty-mode').textContent = RS.dollars ? 'Use shares' : 'Use $';
   const sell = RS.side === 'Sell', t = readTicket();
   rsEl('submit').textContent = sell ? 'Log sale' : 'Log buy';
-  rsEl('submit').className = `w-full py-2.5 rounded-xl font-semibold text-white ${sell ? 'bg-rose-600 hover:bg-rose-500' : 'bg-emerald-600 hover:bg-emerald-500'}`;
   rsEl('quick').innerHTML = (sell ? [[0.25, '25%'], [0.5, '50%'], [1, 'All shares']] : RS.dollars ? [[500, '$500'], [1000, '$1,000'], [5000, '$5,000']] : [[1, '1'], [10, '10'], [100, '100']])
     .map(([v, l]) => `<button type="button" data-q="${v}" class="fx-chip font-mono" ${sell && !t.held ? 'disabled' : ''}>${l}</button>`).join('');
   const p = computePortfolio(null, 'all'), whole = p.openHoldings.find(o => o.ticker === RS.sym);
