@@ -9,7 +9,8 @@ function renderWorkspacePlan() {
   </div>`;
 }
 
-const planMark = (v) => v === true ? '<svg class="w-4 h-4 text-slate-900 dark:text-white" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24" role="img" aria-label="Included"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>'
+const planCheck = (cls = '', label = '') => `<svg class="w-4 h-4 shrink-0 text-emerald-600 dark:text-emerald-400 ${cls}" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24" ${label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"'}><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>`;
+const planMark = (v) => v === true ? planCheck('', 'Included')
   : v === false ? '<span class="text-slate-300 dark:text-slate-600" aria-label="Not included">—</span>'
   : `<span class="text-xs font-medium text-slate-700 dark:text-slate-200">${escapeHtml(v)}</span>`;
 
@@ -26,25 +27,23 @@ function proNowText() {
 }
 
 function renderMembership() {
-  const points = document.getElementById('pro-points');
-  if (!points.childElementCount) points.innerHTML = PRO_POINTS.map(([icon, title, text]) => `<li class="flex gap-3.5 sm:block"><svg class="w-5 h-5 mt-0.5 sm:mt-0 shrink-0 text-slate-900 dark:text-white" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">${icon}</svg><div><h2 class="sm:mt-2.5 text-sm font-semibold text-slate-900 dark:text-white">${title}</h2><p class="mt-1 text-xs fx-muted leading-relaxed">${text}</p></div></li>`).join('');
+  for (const plan of ['free', 'pro']) {
+    const list = document.getElementById(`plan-list-${plan}`);
+    if (!list.childElementCount) list.innerHTML = PLAN_CARDS[plan].map(([title, text]) => `<li class="flex gap-3">${planCheck('mt-0.5')}<div><div class="text-sm font-medium text-slate-900 dark:text-white">${escapeHtml(title)}</div><div class="text-xs fx-muted mt-0.5">${escapeHtml(text)}</div></div></li>`).join('');
+  }
   if (state.activeTab === 'membership' && !isPro()) loadBackers(computePortfolio().selectedOpen.map(h => h.ticker));
   const now = document.getElementById('pro-now'), nowText = proNowText(); now.classList.toggle('hidden', !nowText); now.innerHTML = nowText;
   const p = PRO_PRICE[billingPeriod];
   document.querySelectorAll('[data-billing]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.billing === billingPeriod)));
   document.getElementById('pro-price').textContent = p.show || p.price;
   document.getElementById('pro-price-unit').textContent = p.showUnit || p.unit;
-  document.getElementById('pro-price-sub').textContent = p.sub;
-  document.getElementById('pro-price-note').textContent = p.note;
   const body = document.getElementById('plan-grid-body');
   if (!body.childElementCount) {
-    body.innerHTML = PLAN_FEATURES.map(([group, rows]) => `
-      <div role="row" class="plan-row border-t border-slate-100 dark:border-slate-800/80"><div role="rowheader" class="plan-cell !pt-5 !pb-2 text-[11px] font-semibold fx-muted">${escapeHtml(group)}</div><div class="plan-cell"></div><div class="plan-cell plan-pro"></div></div>
-      ${rows.map(([name, free, pro]) => `<div role="row" class="plan-row border-t border-slate-100 dark:border-slate-800/60">
+    body.innerHTML = PLAN_DIFFERENCES.map(([name, free, pro]) => `<div role="row" class="plan-row border-t border-slate-100 dark:border-slate-800/60">
         <div role="rowheader" class="plan-cell text-xs font-medium text-slate-800 dark:text-slate-200">${escapeHtml(name)}</div>
         <div role="cell" class="plan-cell">${planMark(free)}</div>
-        <div role="cell" class="plan-cell plan-pro">${planMark(pro)}</div>
-      </div>`).join('')}`).join('');
+        <div role="cell" class="plan-cell">${planMark(pro)}</div>
+      </div>`).join('');
   }
   const signedIn = Boolean(accountPlan.user), ready = accountPlan.status === 'ready';
   document.querySelector('[data-plan-current="free"]').classList.toggle('hidden', !(signedIn && ready && !isPro()));
@@ -58,10 +57,12 @@ function renderMembership() {
   const promo = promoInfo();
   if (!proBtn.dataset.busy && promo.active) proBtn.textContent = 'Keep Pro';
   const end = accountPlan.periodEnd ? fmtShortDate(accountPlan.periodEnd) : '';
-  document.getElementById('plan-pro-note').textContent = !signedIn ? 'Sign in required'
-    : promo.active ? `Free until ${promo.date}`
+  const note = promo.active ? `Free until ${promo.date}`
     : isPro() ? (accountPlan.cancelAtPeriodEnd && end ? `Ends ${end}` : end ? `Renews ${end}` : accountPlan.proSince ? `Since ${fmtShortDate(accountPlan.proSince)}` : '')
     : accountPlan.status === 'unavailable' ? "Couldn't check your plan" : 'Cancel anytime';
+  const sub = isPro() && !accountPlan.hasBilling ? '' : p.sub;   // nothing is billed on free Pro
+  document.getElementById('pro-price-sub').textContent = sub;
+  document.getElementById('plan-pro-note').textContent = `${sub && note ? ' · ' : ''}${note}`;
   renderPromoPanel(promo);
 }
 
@@ -95,7 +96,7 @@ function renderPromoPanel(promo = promoInfo()) {
         <div class="text-sm font-semibold text-slate-900 dark:text-white">${promo.active ? `Pro is free until ${escapeHtml(promo.date)}${soon ? ` · ${promo.daysLeft <= 1 ? 'ends tomorrow' : `${promo.daysLeft} days left`}` : ''}` : `Your free Pro ended on ${escapeHtml(promo.date)}`}</div>
         <p class="text-xs fx-muted mt-0.5">${promo.active
           ? `Subscribe now to keep Pro at ${PRO_PRICE.month.price}/month or ${PRO_PRICE.year.price}/year. You won't be charged until ${escapeHtml(promo.date)}. If you do nothing, you go back to Free and nothing is charged.`
-          : `You're on Free now. Pick monthly or yearly above to get Pro back.`}</p>
+          : `You're on Free now. Choose Get Pro to pick it back up.`}</p>
       </div>
       <button type="button" data-promo-keep class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900">${promo.active ? 'Keep Pro' : 'Get Pro'}</button>`;
   }

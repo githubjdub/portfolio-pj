@@ -32,9 +32,9 @@
 
   <link rel="preload" href="app/fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
   <!-- Built from src/ by "npm run build", which also fills in the versions. Edit the source, not app/. -->
-  <link rel="stylesheet" href="app/app.css?v=39411f4501" />
+  <link rel="stylesheet" href="app/app.css?v=58a976efc0" />
   <script defer src="app/vendor.js?v=9913acb02b"></script>
-  <script defer src="app/core.js?v=a1a543df8e"></script>
+  <script defer src="app/core.js?v=0d505513af"></script>
 </head>
 <body class="bg-white dark:bg-folio-darkBg text-slate-900 dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col overflow-x-hidden tabular-nums">
 
@@ -2904,7 +2904,7 @@
       <div class="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 class="text-xl font-bold tracking-tight text-slate-900 dark:text-white">Membership</h1>
-          <p class="text-sm fx-muted mt-1">Every tool for your own portfolio is free. Pro shows you what the big investors are doing with the same stocks.</p>
+          <p class="text-sm fx-muted mt-1">Your own portfolio is free, always. Pro shows what the big investors do with the same stocks.</p>
         </div>
         <div role="group" aria-label="Billing period" class="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-800 text-xs font-semibold">
           <button type="button" data-billing="month" aria-pressed="true" class="px-3 py-1.5 rounded-lg">Monthly</button>
@@ -2912,7 +2912,6 @@
         </div>
       </div>
 
-      <ul id="pro-points" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-6 pt-1" aria-label="What Pro adds"></ul>
       <p id="pro-now" class="hidden rounded-xl bg-slate-100 dark:bg-slate-800/60 px-4 py-3 text-sm text-slate-700 dark:text-slate-200"></p>
 
       <div id="plan-promo" class="hidden fx-card p-4 flex flex-wrap items-center gap-x-4 gap-y-2" role="status"></div>
@@ -2923,37 +2922,40 @@
         <p id="promo-msg" class="text-xs fx-muted basis-full sm:basis-auto" aria-live="polite"></p>
       </form>
 
-      <div class="fx-card overflow-clip" role="table" aria-label="Compare Free and Pro">
-        <!-- Plan header row: stays visible while scrolling the features -->
-        <div role="row" class="plan-row sticky top-14 z-10 bg-white/95 dark:bg-folio-darkCard/95 backdrop-blur border-b border-slate-200 dark:border-slate-800">
-          <div role="columnheader" class="plan-cell !items-end !justify-start text-xs fx-muted"><span class="hidden sm:inline">Choose the plan that fits</span></div>
-          <div role="columnheader" class="plan-cell flex-col gap-1">
-            <div class="flex items-center gap-1.5"><span class="text-sm font-semibold text-slate-900 dark:text-white">Free</span><span data-plan-current="free" class="hidden px-1.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300">Yours</span></div>
-            <div class="flex items-baseline gap-1"><span class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">$0</span><span class="text-[11px] fx-muted whitespace-nowrap">forever</span></div>
-            <button id="btn-plan-free" type="button" class="mt-1 w-full max-w-[160px] whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-slate-400 dark:hover:border-slate-500"></button>
-          </div>
-          <div role="columnheader" class="plan-cell plan-pro flex-col gap-1">
-            <div class="flex items-center gap-1.5"><span class="text-sm font-semibold text-slate-900 dark:text-white">Pro</span><span data-plan-current="pro" class="hidden px-1.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200">Yours</span></div>
-            <div class="flex items-baseline gap-1"><span id="pro-price" class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">$20</span><span id="pro-price-unit" class="text-[11px] fx-muted whitespace-nowrap">/ month</span></div>
-            <p id="pro-price-sub" class="text-[11px] fx-muted -mt-1">Billed monthly</p>
-            <button id="btn-plan-pro" type="button" class="mt-1 w-full max-w-[160px] whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900 disabled:opacity-60"></button>
-            <p id="plan-pro-note" class="hidden sm:block text-[11px] fx-muted text-center"></p>
-          </div>
-        </div>
-        <div id="plan-grid-body" role="rowgroup"></div>
+      <div class="grid md:grid-cols-2 gap-4">
+        <section class="plan-card" aria-labelledby="plan-name-free">
+          <div class="flex items-center gap-2"><h2 id="plan-name-free" class="text-base font-semibold text-slate-900 dark:text-white">Free</h2><span data-plan-current="free" class="hidden px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">Your plan</span></div>
+          <div class="mt-3 flex items-baseline gap-1.5"><span class="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">$0</span><span class="text-sm fx-muted">forever</span></div>
+          <p class="mt-1 text-xs fx-muted">No card needed</p>
+          <button id="btn-plan-free" type="button" class="mt-5 w-full px-4 py-2.5 rounded-xl text-sm font-semibold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-slate-400 dark:hover:border-slate-500"></button>
+          <ul id="plan-list-free" class="mt-6 space-y-4"></ul>
+        </section>
+        <section class="plan-card is-pro" aria-labelledby="plan-name-pro">
+          <div class="flex items-center gap-2"><h2 id="plan-name-pro" class="text-base font-semibold text-slate-900 dark:text-white">Pro</h2><span data-plan-current="pro" class="hidden px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">Your plan</span></div>
+          <div class="mt-3 flex items-baseline gap-1.5"><span id="pro-price" class="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">$20</span><span id="pro-price-unit" class="text-sm fx-muted">/ month</span></div>
+          <p class="mt-1 text-xs fx-muted"><span id="pro-price-sub">Billed monthly</span><span id="plan-pro-note"></span></p>
+          <button id="btn-plan-pro" type="button" class="mt-5 w-full px-4 py-2.5 rounded-xl text-sm font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900 disabled:opacity-60"></button>
+          <p class="mt-6 text-xs font-semibold text-slate-600 dark:text-slate-300">Everything in Free, plus</p>
+          <ul id="plan-list-pro" class="mt-4 space-y-4"></ul>
+        </section>
       </div>
-      <div class="-mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[11px] fx-muted">
-        <p id="pro-price-note"></p>
-        <p class="inline-flex items-center gap-1.5"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="text-slate-500 dark:text-slate-400"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Payments processed securely by Stripe. Folio never sees your card.</p>
-      </div>
+      <p class="text-xs fx-muted text-center">Payments are handled by Stripe. Folio never sees your card.</p>
 
-      <div class="fx-card p-5 text-xs space-y-3">
-        <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Questions</h2>
-        <div><div class="font-semibold text-slate-800 dark:text-slate-200">What happens to a screenshot?</div><p class="fx-muted mt-0.5">It's sent to Claude, Anthropic's AI model, to read the symbols, shares and cost. Folio doesn't keep the image. You check every row before anything is added.</p></div>
-        <div><div class="font-semibold text-slate-800 dark:text-slate-200">Do I need Pro to use Folio?</div><p class="fx-muted mt-0.5">No. Every chart, metric and planning tool for your own portfolio is free, and you can always type trades in or import a CSV. Pro adds what the big investors are doing, alerts, and less typing.</p></div>
-        <div><div class="font-semibold text-slate-800 dark:text-slate-200">How fresh are the trades?</div><p class="fx-muted mt-0.5">As fresh as the filings. Company insiders usually file within 2 business days, members of Congress have up to 45 days, and hedge funds report once a quarter. Folio checks for new filings through the day. None of it is advice.</p></div>
-        <div><div class="font-semibold text-slate-800 dark:text-slate-200">How does payment work?</div><p class="fx-muted mt-0.5">Payments are managed securely by Stripe, which handles billing for many of the world's largest online businesses. Your card details go straight to Stripe over an encrypted connection and never touch Folio's servers. Stripe is certified as a PCI Level 1 Service Provider, the highest level of security certification in the payments industry.</p></div>
-        <div><div class="font-semibold text-slate-800 dark:text-slate-200">How do I cancel?</div><p class="fx-muted mt-0.5">Use Manage billing on this page. Pro stays on until the end of the period you've paid for. Outfits you saved in Pro slots aren't deleted: they stay locked and open again if you come back.</p></div>
+      <details class="plan-more">
+        <summary>See every difference</summary>
+        <div role="table" aria-label="Differences between Free and Pro">
+          <div role="row" class="plan-row text-xs font-semibold text-slate-600 dark:text-slate-300"><div role="columnheader" class="plan-cell"><span class="sr-only">Feature</span></div><div role="columnheader" class="plan-cell">Free</div><div role="columnheader" class="plan-cell">Pro</div></div>
+          <div id="plan-grid-body" role="rowgroup"></div>
+        </div>
+      </details>
+
+      <div>
+        <h2 class="mb-1 text-sm font-semibold text-slate-900 dark:text-white">Questions</h2>
+        <details class="plan-more"><summary>Do I need Pro to use Folio?</summary><p class="pb-4 text-sm fx-muted leading-relaxed max-w-2xl">No. Every tool for your own portfolio is free, and you can always type trades in or import a CSV or spreadsheet.</p></details>
+        <details class="plan-more"><summary>How do I cancel?</summary><p class="pb-4 text-sm fx-muted leading-relaxed max-w-2xl">Use Manage billing on this page. Pro stays on until the end of the period you've paid for. Outfits you saved in Pro slots aren't deleted: they stay locked and open again if you come back.</p></details>
+        <details class="plan-more"><summary>How fresh are the trades?</summary><p class="pb-4 text-sm fx-muted leading-relaxed max-w-2xl">As fresh as the filings. Company insiders usually file within 2 business days, members of Congress have up to 45 days, and hedge funds report once a quarter. Folio checks for new filings through the day. None of it is advice.</p></details>
+        <details class="plan-more"><summary>What happens to a screenshot?</summary><p class="pb-4 text-sm fx-muted leading-relaxed max-w-2xl">It's sent to Claude, Anthropic's AI model, to read the symbols, shares and cost. Folio doesn't keep the image. You check every row before anything is added.</p></details>
+        <details class="plan-more"><summary>How does payment work?</summary><p class="pb-4 text-sm fx-muted leading-relaxed max-w-2xl">Stripe handles every payment. Your card details go straight to Stripe and never touch Folio's servers.</p></details>
       </div>
     </section>
 
