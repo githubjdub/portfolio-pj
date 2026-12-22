@@ -733,6 +733,14 @@ test('Avatar catalogue, engine and database agree', async () => {
   const sql = readFileSync(new URL('../supabase/migrations/20270206000000_avatars.sql', import.meta.url), 'utf8');
   assert.ok(sql.includes(itemsSql()), 'run npm run build:avatars after changing the catalogue');
   for (const s of cat.SLOTS) assert.ok(existsSync(new URL(`../avatar/items/${s.id}.webp`, import.meta.url)), `${s.id} pictures exist`);
+  // Every avatar link in the page carries the same version, so a browser never mixes old and new pictures.
+  const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8'), v = page.match(/const V = '(\d+)', BASE = 'avatar\/'/)[1];
+  for (const m of page.matchAll(/avatar\/[\w./-]+\?v=(\d+)/g)) assert.equal(m[1], v, m[0]);
+  // Saved outfits: the page, the Membership table and the database agree on how many slots each plan gets.
+  const outfits = readFileSync(new URL('../supabase/migrations/20270208000000_outfits.sql', import.meta.url), 'utf8'), studio = readFileSync(new URL('../avatar/studio.js', import.meta.url), 'utf8');
+  const [, pro, free] = outfits.match(/then (\d+) else (\d+) end;/);
+  assert.ok(studio.includes(`OUTFITS = { free: ${free}, pro: ${pro} }`)); assert.ok(page.includes(`['Saved outfits', '${free}', '${pro}']`));
+  assert.ok(!/LIST\.length/.test(studio), 'the page never tells people how many items there are');
 });
 
 test('Published figures: the server works them out like the page does, and spots impossible ones', async () => {

@@ -461,6 +461,17 @@
     .av-swatch[aria-pressed="true"] { outline:2px solid #10b981; }
     .av-ctl { display:flex; align-items:center; justify-content:center; width:2.1rem; height:2.1rem; border-radius:9999px; background:rgba(255,255,255,.85); color:#334155; backdrop-filter:blur(8px); box-shadow:0 1px 3px rgba(15,23,42,.18); }
     .av-ctl:hover { background:#fff; color:#0f172a; }
+    .av-view { position:absolute; top:.75rem; left:.75rem; display:flex; padding:2px; border-radius:9999px; background:rgba(255,255,255,.85); backdrop-filter:blur(8px); box-shadow:0 1px 3px rgba(15,23,42,.18); font-size:11px; }
+    .av-view button { padding:.3rem .7rem; border-radius:9999px; color:#475569; font-weight:600; transition:background .15s, color .15s; } .av-view button[aria-pressed="true"] { background:#0f172a; color:#fff; }
+    .av-outfit { position:relative; display:flex; flex-direction:column; min-width:0; overflow:hidden; border-radius:1rem; border:1px solid #e2e8f0; background:#fff; } .dark .av-outfit { border-color:#253246; background:#141d2b; }
+    .av-outfit.is-on { border-color:#10b981; }
+    .av-shot { display:block; aspect-ratio:1; overflow:hidden; background:#eef2f6; } .dark .av-shot { background:#1a2536; } .av-shot img { width:100%; height:100%; object-fit:cover; }
+    .av-shot.fx-skel { border-radius:0; } .is-locked .av-shot { filter:grayscale(1); opacity:.55; }
+    .av-lock { position:absolute; top:.5rem; left:.5rem; display:inline-flex; align-items:center; gap:.25rem; padding:.2rem .5rem; border-radius:9999px; background:#0f172a; color:#fff; font-size:10px; font-weight:600; }
+    .av-empty { display:flex; flex:1; flex-direction:column; align-items:center; justify-content:center; gap:.5rem; min-height:11rem; padding:1rem; color:#475569; transition:background .15s, color .15s; } .av-empty:hover { background:#f8fafc; color:#047857; }
+    .av-outfit:has(> .av-empty) { border-style:dashed; background:transparent; } .dark .av-empty { color:#94a3b8; } .dark .av-empty:hover { background:#141d2b; color:#34d399; }
+    .av-mini { display:flex; flex:none; align-items:center; justify-content:center; width:1.75rem; height:1.75rem; border-radius:.5rem; color:#64748b; } .av-mini:hover { background:#f1f5f9; color:#0f172a; } .dark .av-mini { color:#94a3b8; } .dark .av-mini:hover { background:#253246; color:#fff; }
+    @media (max-width:1023px) { #av-side.is-loose { position:static; } } /* outfit cards carry their own pictures, so give them the screen */
     .av-dialog { width:min(92vw, 560px); padding:0; overflow:hidden; border:0; border-radius:1.25rem; background:#fff; } .dark .av-dialog { background:#0f1621; }
     .av-dialog::backdrop { background:rgba(2,6,23,.7); backdrop-filter:blur(4px); }
     /* Grey shapes while something loads */
@@ -940,7 +951,7 @@
         <!-- Auth Controls: Logged In -->
         <div id="auth-user-pill" class="hidden relative">
           <button id="btn-user-menu" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="user-menu" aria-label="Your account" class="block w-9 h-9 rounded-full ring-1 ring-white/15 hover:ring-emerald-400/70 transition-shadow">
-            <img id="auth-user-avatar" src="avatar/foo.webp?v=1" alt="" width="36" height="36" class="w-full h-full rounded-full object-cover" />
+            <img id="auth-user-avatar" src="avatar/foo.webp?v=2" alt="" width="36" height="36" class="w-full h-full rounded-full object-cover" />
           </button>
           <div id="user-menu" role="menu" class="hidden absolute right-0 mt-2 w-60 p-1.5 rounded-2xl bg-folio-nav border border-slate-700/80 shadow-2xl text-xs z-50">
             <div class="flex items-center justify-between gap-2 px-3 py-2"><div class="min-w-0"><div id="user-menu-name" class="font-semibold text-white truncate"></div><div id="user-menu-handle" class="text-slate-400 truncate"></div></div>
@@ -3477,7 +3488,7 @@
         <div><div class="font-semibold text-slate-800 dark:text-slate-200">What happens to a screenshot?</div><p class="fx-muted mt-0.5">It's sent to Claude, Anthropic's AI model, to read the symbols, shares and cost. Folio doesn't keep the image. You check every row before anything is added.</p></div>
         <div><div class="font-semibold text-slate-800 dark:text-slate-200">Do I need Pro to use Folio?</div><p class="fx-muted mt-0.5">No. Every chart, metric and planning tool is free. You can always type trades in or import a CSV.</p></div>
         <div><div class="font-semibold text-slate-800 dark:text-slate-200">How does payment work?</div><p class="fx-muted mt-0.5">Payments are managed securely by Stripe, which handles billing for many of the world's largest online businesses. Your card details go straight to Stripe over an encrypted connection and never touch Folio's servers. Stripe is certified as a PCI Level 1 Service Provider, the highest level of security certification in the payments industry.</p></div>
-        <div><div class="font-semibold text-slate-800 dark:text-slate-200">How do I cancel?</div><p class="fx-muted mt-0.5">Use Manage billing on this page. Pro stays on until the end of the period you've paid for.</p></div>
+        <div><div class="font-semibold text-slate-800 dark:text-slate-200">How do I cancel?</div><p class="fx-muted mt-0.5">Use Manage billing on this page. Pro stays on until the end of the period you've paid for. Outfits you saved in Pro slots aren't deleted: they stay locked and open again if you come back.</p></div>
       </div>
     </section>
 
@@ -12700,7 +12711,7 @@
       updateAll();
       if (tabId === 'research') renderResearch();
       if (tabId === 'cred-guide') renderCredGuide();
-      if (tabId === 'avatar') window.folioAvatars.openStudio();
+      if (tabId === 'avatar') window.folioAvatars.openStudio(); else window.folioAvatars.leaveStudio();
       writeRoute(tabId, push);
       trackPageView(routeFor(tabId).slice(1));
     };
@@ -14213,6 +14224,10 @@
       ['Markets', [
         ['Watchlist, research and screener', true, true],
         ['Hedge fund holdings', true, true]
+      ]],
+      ['Your Foo', [
+        ['Saved outfits', '2', '8'],
+        ['Pro clothes, companions and scenes', false, true]
       ]]
     ];
     // The plan alone decides Pro (admin unlocks staff tools only). A free-Pro promo that has run out
@@ -14405,7 +14420,7 @@
     // fetched in one batch; only when someone has a custom one is the 3D engine loaded, once, to draw it. The drawing is
     // kept in memory and in IndexedDB, so each look is drawn once per device. Source: avatar/src.
     window.folioAvatars = (() => {
-      const V = '1', BASE = 'avatar/', STANDARD = `${BASE}foo.webp?v=${V}`, FRESH = 10 * 60e3;
+      const V = '2', BASE = 'avatar/', STANDARD = `${BASE}foo.webp?v=${V}`, FRESH = 10 * 60e3;
       const looks = new Map(), pics = new Map(), jobs = new Map(); // username → { look, at }, look key → { url, tint }, look key → promise
       const want = new Set(); let timer = 0, chain = Promise.resolve(), engine = null, off = false, studio = null, uid = null;
       const keyOf = (look) => `${V}|${Object.keys(look).sort().map(k => `${k}:${look[k]}`).join('|')}`;
@@ -14418,18 +14433,18 @@
       // Drawings on this device: a tiny key → image store. Cleared when it grows past a few hundred.
       const db = () => new Promise((ok) => {
         try {
-          const r = indexedDB.open('folio-avatars', 1);
-          r.onupgradeneeded = () => r.result.createObjectStore('pics');
+          const r = indexedDB.open('folio-avatars', Number(V)); // a new version starts empty, so old drawings don't pile up
+          r.onupgradeneeded = () => { if (r.result.objectStoreNames.contains('pics')) r.result.deleteObjectStore('pics'); r.result.createObjectStore('pics'); };
           r.onsuccess = () => ok(r.result); r.onerror = r.onblocked = () => ok(null);
         } catch { ok(null); }
       });
       let store = null;
       const run = async (mode, fn) => { const d = await (store ||= db()); if (!d) return null; return new Promise(ok => { try { const q = fn(d.transaction('pics', mode).objectStore('pics')); q.onsuccess = () => ok(q.result); q.onerror = () => ok(null); } catch { ok(null); } }); };
-      async function draw(key, look) {
+      async function draw(key, look, view) {
         let blob = await run('readonly', o => o.get(key));
         if (!(blob instanceof Blob)) {
           const E = await load();
-          blob = await E.snapshot(look, { size: 256 });
+          blob = await E.snapshot(look, { size: 256, view });
           if (await run('readonly', o => o.count()) > 400) await run('readwrite', o => o.clear());
           run('readwrite', o => o.put(blob, key));
         }
@@ -14443,9 +14458,9 @@
           return `rgb(${[...g.getImageData(0, 0, 1, 1).data].slice(0, 3).join(' ')})`;
         } catch { return ''; }
       }
-      const picture = (look) => {
-        const key = keyOf(look); if (pics.has(key)) return Promise.resolve(pics.get(key));
-        if (!jobs.has(key)) jobs.set(key, chain = chain.catch(() => {}).then(() => draw(key, look)).then(p => { pics.set(key, p); return p; }).finally(() => jobs.delete(key)));
+      const picture = (look, view = 'bust') => {
+        const key = `${view === 'bust' ? '' : `${view}|`}${keyOf(look)}`; if (pics.has(key)) return Promise.resolve(pics.get(key));
+        if (!jobs.has(key)) jobs.set(key, chain = chain.catch(() => {}).then(() => draw(key, look, view)).then(p => { pics.set(key, p); return p; }).finally(() => jobs.delete(key)));
         return jobs.get(key);
       };
       async function paint(name) {
@@ -14487,7 +14502,8 @@
       const watch = () => new MutationObserver(() => { if (!pending) pending = requestAnimationFrame(() => { pending = 0; scan(); }); }).observe(document.body, { childList: true, subtree: true });
 
       const ctx = (own) => ({
-        base: BASE, version: V, escapeHtml, own, rpc: (n, a) => supabaseClient ? supabaseClient.rpc(n, a) : Promise.resolve({ data: null, error: new Error('Offline') }),
+        base: BASE, version: V, escapeHtml, own, engine: load, picture,
+        recall: (k) => run('readonly', o => o.get(k)), keep: (k, v) => run('readwrite', o => o.put(v, k)), rpc: (n, a) => supabaseClient ? supabaseClient.rpc(n, a) : Promise.resolve({ data: null, error: new Error('Offline') }),
         signedIn: () => Boolean(accountPlan.user), signUp: () => window.openAuthModal('signup'), toast: (m, t) => window.showToast(m, t),
         message: (e, fallback) => e?.code === 'PGRST202' ? 'Avatars aren’t switched on in the database yet.' : e?.hint || fallback,
         go: (p) => window.switchTab(p), onCoins: () => refreshCoins(true),
@@ -14495,11 +14511,12 @@
       });
       const code = () => import(new URL(`${BASE}studio.js?v=${V}`, document.baseURI).href);
       async function openStudio() {
-        const el = document.getElementById('panel-avatar'); if (studio) return;
+        const el = document.getElementById('panel-avatar'); if (studio) { studio.show(); return; }
         el.innerHTML = skeletonHtml('page');
         try { const m = await code(); if (!studio) studio = m.mountAvatarStudio(el, ctx(true)); }
         catch (err) { console.warn('Avatar page failed:', err); el.innerHTML = '<div class="fx-card p-8 text-center text-sm fx-muted">The avatar page couldn’t load. Check your connection and <button type="button" data-page="avatar" class="font-semibold text-emerald-700 dark:text-emerald-400">try again</button>.</div>'; }
       }
+      const leaveStudio = () => studio?.leave(); // always a still picture next time, and no 3D running out of sight
       function userChanged() {
         const id = accountPlan.user?.id || null; if (accountPlan.user && accountPlan.status !== 'ready' && accountPlan.status !== 'unavailable') return;
         if (id === uid) return; uid = id; looks.delete('@me'); if (id) { want.add('@me'); queue(); } else paint('@me');
@@ -14509,10 +14526,10 @@
         const b = e.target.closest?.('[data-avatar-3d]'); if (!b) return;
         const n = b.getAttribute('data-avatar-3d').toLowerCase(), own = n === (accountPlan.username || '').toLowerCase();
         b.setAttribute('aria-busy', 'true');
-        try { (await code()).openAvatarViewer(looks.get(n)?.look, b.dataset.title, ctx(own)); } catch { window.showToast('The 3D view couldn’t load. Try again.', 'error'); } finally { b.removeAttribute('aria-busy'); }
+        try { (await code()).openAvatarViewer(looks.get(n)?.look, b.dataset.title, ctx(own)); } catch { window.showToast('That couldn’t load. Try again.', 'error'); } finally { b.removeAttribute('aria-busy'); }
       });
       if (typeof MutationObserver === 'function' && document.body) { watch(); scan(); }
-      return { html, openStudio, userChanged };
+      return { html, openStudio, leaveStudio, userChanged };
     })();
     const avatarImg = (name, cls) => window.folioAvatars.html(name, cls);
     const fieldCls = 'w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white disabled:opacity-60';
@@ -16372,7 +16389,7 @@
         <div class="av-banner h-24 sm:h-32" data-av-tint="${escapeHtml(data.username)}" aria-hidden="true"></div>
         <div class="px-5 sm:px-7 pb-6">
           <div class="flex flex-wrap items-end justify-between gap-3 -mt-12 sm:-mt-16">
-            <button type="button" data-avatar-3d="${escapeHtml(data.username)}" data-title="${escapeHtml(data.display_name || `@${data.username}`)}" title="${memberView.cred?.tier === 'top_voice' ? 'Top voice. ' : ''}See in 3D" aria-label="See this avatar in 3D" class="relative z-10 w-24 h-24 sm:w-32 sm:h-32 rounded-full ring-4 ring-white dark:ring-folio-darkCard transition-transform hover:scale-[1.03]"${memberView.cred?.tier === 'top_voice' ? ' style="box-shadow:0 0 0 7px #f59e0b"' : ''}>${avatarImg(data.username, 'w-full h-full')}<span class="absolute bottom-0 right-0 px-1.5 py-0.5 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10px] font-semibold text-slate-700 dark:text-slate-200" aria-hidden="true">3D</span></button>
+            <button type="button" data-avatar-3d="${escapeHtml(data.username)}" data-title="${escapeHtml(data.display_name || `@${data.username}`)}" title="${memberView.cred?.tier === 'top_voice' ? 'Top voice. ' : ''}See the full figure" aria-label="See this avatar’s full figure" class="relative z-10 w-24 h-24 sm:w-32 sm:h-32 rounded-full ring-4 ring-white dark:ring-folio-darkCard transition-transform hover:scale-[1.03]"${memberView.cred?.tier === 'top_voice' ? ' style="box-shadow:0 0 0 7px #f59e0b"' : ''}>${avatarImg(data.username, 'w-full h-full')}<span class="absolute bottom-0 right-0 px-1.5 py-0.5 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10px] font-semibold text-slate-700 dark:text-slate-200" aria-hidden="true">View</span></button>
             <div class="flex flex-wrap gap-2 pb-1">${actions}</div>
           </div>
           <div class="mt-3">

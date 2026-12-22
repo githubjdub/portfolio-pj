@@ -50,7 +50,7 @@ if (what !== 'bundle') {
   const foo = async ([name, opts]) => save(name, await run(async (opts) => {
     const E = await import('/avatar3d.js'), b = await E.snapshot(E.DEFAULT_AVATAR, opts), a = new Uint8Array(await b.arrayBuffer()); let s = ''; for (const x of a) s += String.fromCharCode(x); return btoa(s);
   }, opts));
-  const jobs = [faces, ...SLOTS.map(s => () => sheet(s.id)), ...[['foo.webp', { size: 256 }], ['foo-full.webp', { size: 640, view: 'full' }]].map(f => () => foo(f))];
+  const jobs = [faces, ...SLOTS.map(s => () => sheet(s.id)), ...[['foo.webp', { size: 256 }], ['foo-full.webp', { size: 720, width: 1728, view: 'full' }]].map(f => () => foo(f))];
   await Promise.all(Array.from({ length: Math.min(6, availableParallelism()) }).map(async () => { while (jobs.length) await jobs.shift()(); }));
   await browser.close(); srv.close();
 }
