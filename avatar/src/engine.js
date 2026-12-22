@@ -1,10 +1,10 @@
 // Puts a figure together from a saved avatar, lights it, and renders it: a still picture or a live 3D view.
 import { THREE, mat, mesh, group, at, squ, ball, disc, canvasTex, shade, lerp, clamp } from './core.js';
 import * as B from './body.js';
-import { HATS, HAT_KEEPS_HAIR, HAT_HIDES_HAIR } from './hats.js';
+import { HATS, HAT_KEEPS_HAIR, HAT_HIDES_HAIR, WIDE } from './hats.js';
 import { EYEWEAR } from './eyewear.js';
 import { TOPS, BOTTOMS, SHOES, NECK, BACKS, BARE_LEGS } from './clothes.js';
-import { HANDS, CRITTERS, SCENES } from './props.js';
+import { HANDS, HOLD, CRITTERS, SCENES } from './props.js';
 import { ITEMS, SKINS, HAIR_COLORS, DEFAULT_AVATAR, normalize } from './catalog.js';
 
 const MAKERS = { hat: HATS, eyewear: EYEWEAR, neck: NECK, top: TOPS, bottom: BOTTOMS, shoes: SHOES, hand: HANDS, back: BACKS, pet: CRITTERS, scene: SCENES };
@@ -12,12 +12,15 @@ const pick = (slot, v) => { const it = typeof v === 'object' ? v : ITEMS[slot]?.
 const make = (slot, v, ...a) => { const it = pick(slot, v); return it ? MAKERS[slot][it.s](it.p || {}, ...a) : null; };
 
 // Builds the whole figure. Returns the group plus the parts that move.
-export function build(cfg) {
+// `portrait` brings a held item forward, where a head-and-shoulders picture can show all of it.
+export function build(cfg, { portrait = false } = {}) {
   const root = group(), skin = SKINS[cfg.skin] || SKINS[0], hair = HAIR_COLORS[cfg.hairColor] || HAIR_COLORS[0];
   B.setInk(skin.ink || '#14171c', skin.lip || skin.ink);
   const c = { skin: skin.c, hair, hairInk: shade(hair, .8), eye: '#3a7d5f', accent: '#10b981' };
-  const sm = mat(skin.c, 'vinyl'), hat = pick('hat', cfg.hat), pose = pick('hand', cfg.hand) ? 'hold' : 'rest';
+  const sm = mat(skin.c, 'vinyl'), hat = pick('hat', cfg.hat), inHand = pick('hand', cfg.hand), grip = inHand && { pose: 'out', lean: 0, ...HOLD[inHand.s] };
   const hides = hat && HAT_HIDES_HAIR.has(hat.s), pressed = Boolean(hat && !HAT_KEEPS_HAIR.has(hat.s));
+  const room = grip && grip.pose !== 'carry' ? Math.max(hat && WIDE[hat.s] || 0, !hides && WIDE[cfg.hair] || 0) : 0;
+  const up = portrait && grip && grip.pose !== 'carry', pose = !grip ? 'rest' : up ? B.armPts(-1, 'show').map(([x, y, z], i) => [x, y + (grip.raise || 0) * [0, 0, .5, 1][i], z]) : room ? B.reachPast('out', room + (grip.wide || 0)) : grip.pose;
 
   const eyes = (B.EYES[cfg.eyes] || B.EYES.classic), eyeG = group(eyes.make(c));
   const head = group(
@@ -33,7 +36,7 @@ export function build(cfg) {
     B.both(s => { const po = s < 0 ? pose : 'rest'; return group(B.sleeve(s, po, 1, 0, sm), mesh(ball(.093), sm, B.armPts(s, po)[3])); }));
   const legs = group(make('bottom', bottom), BARE_LEGS.has(bottom.s) && B.both(s => B.leg(s, 0, sm, .1)), make('shoes', cfg.shoes) || make('shoes', DEFAULT_AVATAR.shoes));
   const held = make('hand', cfg.hand);
-  if (held) { const h = B.armPts(-1, 'hold')[3]; torso.add(at(group(held), [h[0], h[1] + .015, h[2] + .035])); }
+  if (held) { const h = B.armPts(-1, pose)[3]; torso.add(at(group(held), [h[0], h[1] + .015, h[2] + (up ? .075 : .035)], [0, 0, grip.lean], up ? grip.small || .8 : 1)); }
   const pet = make('pet', cfg.pet), lift = pick('shoes', cfg.shoes)?.s === 'skate' ? .05 : 0;
   root.add(head, torso, legs); root.position.y = lift;
   if (pet) { const pg = group(pet); pg.scale.setScalar(.95); root.add(pg); root.userData.pet = pg; pg.position.set(.92, 0, .18); pg.rotation.y = -.3; }
@@ -107,11 +110,19 @@ function frameParts(parts, cam, yaw, pitch, margin = 1.1, least = .2) {
 }
 const FULL = { y: 1.0, half: 1.23 };
 // The whole figure on its podium; pulled back when something tall is worn.
-function frameFull(cam, { yaw = 0, zoom = 1, top = 2.15, aspect = 1 } = {}) {
-  const extra = Math.max(0, top - 2.12) / 2, z = clamp((zoom - 1) / 1.2, 0, 1), half = (FULL.half + extra) / zoom / Math.min(1, aspect * 1.02);
+function frameFull(cam, { yaw = 0, zoom = 1, top = 2.15, side = 0, aspect = 1 } = {}) {
+  const extra = Math.max(0, top - 2.12) / 2, z = clamp((zoom - 1) / 1.2, 0, 1), half = Math.max((FULL.half + extra) / Math.min(1, aspect * 1.02), (side + .05) / aspect) / zoom;
   aim(cam, yaw, .05, lerp(FULL.y + extra, B.HEAD_Y - .02, z), 0, 0, half);
 }
-const topOf = (fig) => { const b = new THREE.Box3(); fig.updateMatrixWorld(true); fig.traverse(m => { if (m.isMesh && !m.userData.noframe) { m.geometry.computeBoundingBox(); b.union(m.geometry.boundingBox.clone().applyMatrix4(m.matrixWorld)); } }); return Math.min(b.max.y, 3); };
+// How tall the figure is, and how far anything reaches from its centre line, so nothing gets cut off as it turns.
+const reach = (fig) => {
+  let top = 0, side = 0; const v = new THREE.Vector3(); fig.updateMatrixWorld(true);
+  fig.traverse(m => {
+    if (!m.isMesh || m.userData.noframe) return; const P = m.geometry.attributes.position, step = Math.max(1, Math.floor(P.count / 300));
+    for (let i = 0; i < P.count; i += step) { v.fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld); top = Math.max(top, v.y); side = Math.max(side, Math.hypot(v.x, v.z)); }
+  });
+  return { top: Math.min(top + .01, 3), side: Math.min(side, 1.6) };
+};
 function podium(info) {
   const g = group(mesh(disc(1.18, .1, .03, 96), mat(info.floor, 'vinyl'), [0, -.055, 0]));
   g.children[0].castShadow = false; return g;
@@ -121,33 +132,38 @@ function podium(info) {
 // Still pictures. One hidden renderer is shared by every avatar on the page.
 // ---------------------------------------------------------------------------------------------
 let still = null;
-function shrink(src, size) { const out = document.createElement('canvas'); out.width = out.height = size; const g = out.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(src, 0, 0, size, size); return out; }
-export function snapshot(cfg, { size = 192, view = 'bust', yaw = -.34, type = 'image/webp', quality = .9, clear = false, pose = null } = {}) {
+function shrink(src, w, h = w) { const out = document.createElement('canvas'); out.width = w; out.height = h; const g = out.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(src, 0, 0, w, h); return out; }
+function stillStage(w, h = w) {   // drawn at 2x, then scaled down for clean edges
   still ||= new Stage(document.createElement('canvas'), { preserveDrawingBuffer: true });
-  const { r, scene, cam } = still, a = typeof cfg.hat === 'object' || pose === 'raw' ? cfg : normalize(cfg);
-  if (still.size !== size) { r.setPixelRatio(2); r.setSize(size, size, false); still.size = size; }   // drawn at 2x, then scaled down for clean edges
-  const fig = build(a);
+  if (still.w !== w || still.h !== h) { still.r.setPixelRatio(2); still.r.setSize(w, h, false); still.cam.aspect = w / h; still.w = w; still.h = h; }
+  return still;
+}
+// `size` is the height; `width` makes it wider or narrower. Yaw is the way Foo faces, as in the live view: a full figure turns
+// its held item toward the open side, a head-and-shoulders picture faces the other way.
+export function drawStill(cfg, { size = 192, width = size, view = 'bust', yaw = view === 'full' ? -.34 : .34, zoom = 1, clear = false, pose = null } = {}) {
+  yaw = -yaw; const { r, scene, cam } = stillStage(width, size), a = typeof cfg.hat === 'object' || pose === 'raw' ? cfg : normalize(cfg);
+  const fig = build(a, { portrait: view === 'bust' });
   still.setScene(a.scene);
   if (clear) { scene.background = null; if (still.props) still.props.visible = false; }
   let floor = null;
   if (view === 'bust') { if (fig.userData.pet) { fig.userData.pet.position.set(.62, .84, .5); fig.userData.pet.scale.setScalar(.68); } scene.add(fig); frameBust(fig, cam, yaw); }
-  else { scene.add(fig); if (!clear) { floor = podium(still.sceneInfo); scene.add(floor); } frameFull(cam, { yaw, top: topOf(fig) }); }
+  else { scene.add(fig); if (!clear) { floor = podium(still.sceneInfo); scene.add(floor); } frameFull(cam, { yaw, ...reach(fig), aspect: cam.aspect, zoom }); }
   r.toneMappingExposure = 1; r.render(scene, cam);
   scene.remove(fig); dispose(fig); if (floor) { scene.remove(floor); dispose(floor); }
-  const out = shrink(r.domElement, size); return new Promise((ok) => out.toBlob(ok, type, quality));
+  return shrink(r.domElement, width, size);
 }
+export const snapshot = (cfg, { type = 'image/webp', quality = .9, ...opts } = {}) => new Promise((ok) => drawStill(cfg, opts).toBlob(ok, type, quality));
 
 // One wardrobe item on its own, on a clear background (used by the build script). Returns a canvas.
 export function itemPicture(slot, id, size) {
-  still ||= new Stage(document.createElement('canvas'), { preserveDrawingBuffer: true });
-  const { r, scene, cam } = still; if (still.size !== size) { r.setPixelRatio(2); r.setSize(size, size, false); still.size = size; }
+  const { r, scene, cam } = stillStage(size);
   const only = { pet: 1, hand: 1 }[slot], fig = only ? group(make(slot, id)) : build({ ...DEFAULT_AVATAR, [slot]: id }), u = fig.userData;
   still.setScene(slot === 'scene' ? id : null); if (slot !== 'scene') { scene.background = null; if (still.props) still.props.visible = false; }
   scene.add(fig); let floor = null;
   if (only) frameParts([fig], cam, slot === 'pet' ? -.42 : -.3, slot === 'pet' ? .12 : .06, 1.08);
   else if (slot === 'hat') { u.torso.visible = u.legs.visible = false; frameParts([u.head], cam, -.42, .06, 1.1); }
   else if (slot === 'eyewear') { u.torso.visible = u.legs.visible = false; frameParts([u.head], cam, -.3, .02, 1.05); }
-  else if (slot === 'scene') { floor = podium(still.sceneInfo); scene.add(floor); frameFull(cam, { yaw: -.34 }); }
+  else if (slot === 'scene') { floor = podium(still.sceneInfo); scene.add(floor); frameFull(cam, { yaw: .34 }); }
   else if (slot === 'back') { frameParts([u.torso, u.head], cam, 2.62, .1, 1.1); }
   else { u.head.visible = false; if (slot === 'top' || slot === 'neck') u.legs.visible = false; else u.torso.visible = false; frameParts([slot === 'top' || slot === 'neck' ? u.torso : u.legs], cam, slot === 'shoes' ? -.6 : -.32, slot === 'shoes' ? .3 : .08, 1.06); }
   r.toneMappingExposure = 1; r.render(scene, cam); const out = shrink(r.domElement, size);
@@ -156,8 +172,7 @@ export function itemPicture(slot, id, size) {
 }
 // One face or hair choice, drawn on a plain head, for the picker.
 export function facePicture(kind, id, size) {
-  still ||= new Stage(document.createElement('canvas'), { preserveDrawingBuffer: true });
-  const { r, scene, cam } = still; if (still.size !== size) { r.setPixelRatio(2); r.setSize(size, size, false); still.size = size; }
+  const { r, scene, cam } = stillStage(size);
   still.setScene(null); scene.background = null; if (still.props) still.props.visible = false;
   const fig = build({ ...DEFAULT_AVATAR, skin: 3, hairColor: 1, mouth: 'smile', ...(kind === 'mouth' || kind === 'facial' ? { eyes: 'dot' } : {}), [kind]: id }), u = fig.userData;
   u.torso.visible = u.legs.visible = false; scene.add(fig);
@@ -200,7 +215,7 @@ export class Viewer {
     const a = this.cfg = normalize(cfg), s = this.stage;
     const fig = build(a), turn = group(fig);
     if (this.turn) { s.scene.remove(this.turn); dispose(this.turn); }
-    this.fig = fig; this.turn = turn; s.scene.add(turn); this.topTo = topOf(fig);
+    this.fig = fig; this.turn = turn; s.scene.add(turn); this.to = reach(fig);
     if (a.scene !== this.sceneId) { this.sceneId = a.scene; s.setScene(a.scene); if (this.floor) { s.scene.remove(this.floor); dispose(this.floor); } this.floor = podium(s.sceneInfo); s.scene.add(this.floor); }
     if (pop) this.pop = 1; this.kick();
   }
@@ -224,8 +239,8 @@ export class Viewer {
     if (u.pet && !this.calm) { u.pet.position.y = Math.abs(Math.sin(t * 2.4)) * .035; u.pet.rotation.y = -.3 + Math.sin(t * .9) * .14; }
     if (!this.calm) for (const o of u.spinners) { if (o.userData.spin) o.rotation.y += o.userData.spin * dt; else o.rotation.z += o.userData.spinZ * dt; }
     if (this.pop > 0 && !this.calm) { this.pop = Math.max(0, this.pop - dt * 2.4); const q = this.pop, w = Math.sin((1 - q) * Math.PI * 2.5) * q * .09; this.turn.scale.set(1 - w, 1 + w, 1 - w); } else this.turn.scale.setScalar(1);
-    this.top = lerp(this.top ?? this.topTo, this.topTo, 1 - Math.exp(-dt * 6));
-    frameFull(this.stage.cam, { zoom: this.zoom, top: this.top, aspect: this.stage.cam.aspect });
+    const ease = 1 - Math.exp(-dt * 6); this.top = lerp(this.top ?? this.to.top, this.to.top, ease); this.side = lerp(this.side ?? this.to.side, this.to.side, ease);
+    frameFull(this.stage.cam, { zoom: this.zoom, top: this.top, side: this.side, aspect: this.stage.cam.aspect });
     this.stage.r.render(this.stage.scene, this.stage.cam);
     this.frames = (this.frames || 0) + 1;
     if (!this.calm || this.drag || Math.abs(this.vel) > .0005 || this.target != null || this.frames < 4 || Math.abs((this.zoomTo ?? this.zoom) - this.zoom) > .002 || Math.abs(this.look[0] - this.aim[0] * facing) > .01) this.kick();

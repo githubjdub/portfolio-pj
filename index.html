@@ -461,6 +461,17 @@
     .av-swatch[aria-pressed="true"] { outline:2px solid #10b981; }
     .av-ctl { display:flex; align-items:center; justify-content:center; width:2.1rem; height:2.1rem; border-radius:9999px; background:rgba(255,255,255,.85); color:#334155; backdrop-filter:blur(8px); box-shadow:0 1px 3px rgba(15,23,42,.18); }
     .av-ctl:hover { background:#fff; color:#0f172a; }
+    .av-view { position:absolute; top:.75rem; left:.75rem; display:flex; padding:2px; border-radius:9999px; background:rgba(255,255,255,.85); backdrop-filter:blur(8px); box-shadow:0 1px 3px rgba(15,23,42,.18); font-size:11px; }
+    .av-view button { padding:.3rem .7rem; border-radius:9999px; color:#475569; font-weight:600; transition:background .15s, color .15s; } .av-view button[aria-pressed="true"] { background:#0f172a; color:#fff; }
+    .av-outfit { position:relative; display:flex; flex-direction:column; min-width:0; overflow:hidden; border-radius:1rem; border:1px solid #e2e8f0; background:#fff; } .dark .av-outfit { border-color:#253246; background:#141d2b; }
+    .av-outfit.is-on { border-color:#10b981; }
+    .av-shot { display:block; aspect-ratio:1; overflow:hidden; background:#eef2f6; } .dark .av-shot { background:#1a2536; } .av-shot img { width:100%; height:100%; object-fit:cover; }
+    .av-shot.fx-skel { border-radius:0; } .is-locked .av-shot { filter:grayscale(1); opacity:.55; }
+    .av-lock { position:absolute; top:.5rem; left:.5rem; display:inline-flex; align-items:center; gap:.25rem; padding:.2rem .5rem; border-radius:9999px; background:#0f172a; color:#fff; font-size:10px; font-weight:600; }
+    .av-empty { display:flex; flex:1; flex-direction:column; align-items:center; justify-content:center; gap:.5rem; min-height:11rem; padding:1rem; color:#475569; transition:background .15s, color .15s; } .av-empty:hover { background:#f8fafc; color:#047857; }
+    .av-outfit:has(> .av-empty) { border-style:dashed; background:transparent; } .dark .av-empty { color:#94a3b8; } .dark .av-empty:hover { background:#141d2b; color:#34d399; }
+    .av-mini { display:flex; flex:none; align-items:center; justify-content:center; width:1.75rem; height:1.75rem; border-radius:.5rem; color:#64748b; } .av-mini:hover { background:#f1f5f9; color:#0f172a; } .dark .av-mini { color:#94a3b8; } .dark .av-mini:hover { background:#253246; color:#fff; }
+    @media (max-width:1023px) { #av-side.is-loose { position:static; } } /* outfit cards carry their own pictures, so give them the screen */
     .av-dialog { width:min(92vw, 560px); padding:0; overflow:hidden; border:0; border-radius:1.25rem; background:#fff; } .dark .av-dialog { background:#0f1621; }
     .av-dialog::backdrop { background:rgba(2,6,23,.7); backdrop-filter:blur(4px); }
     /* Grey shapes while something loads */
@@ -611,64 +622,61 @@
   <!-- =========================================================================
        SHARE: a card to post or send, and a link to your public profile
        ========================================================================= -->
-  <div id="share-modal" role="dialog" aria-modal="true" aria-labelledby="share-modal-title" class="hidden fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 bg-slate-950/75 backdrop-blur-sm overflow-y-auto">
-    <div class="w-full max-w-3xl bg-white dark:bg-folio-darkCard border border-slate-200 dark:border-slate-700/80 rounded-2xl shadow-2xl overflow-hidden my-auto">
-      <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800/90 flex items-center justify-between gap-3">
-        <div>
+  <div id="share-modal" role="dialog" aria-modal="true" aria-labelledby="share-modal-title" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/75 backdrop-blur-sm">
+    <div class="w-full max-w-4xl max-h-full flex flex-col bg-white dark:bg-folio-darkCard border border-slate-200 dark:border-slate-700/80 rounded-2xl shadow-2xl overflow-hidden">
+      <div class="shrink-0 px-5 sm:px-6 py-4 border-b border-slate-100 dark:border-slate-800/90 flex items-start justify-between gap-3">
+        <div class="min-w-0">
           <h2 id="share-modal-title" class="text-base font-bold text-slate-900 dark:text-white">Share your portfolio</h2>
-          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Show how you're doing without showing what you're worth. You choose what's visible. <button id="btn-share-steps" type="button" class="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">Walk me through it</button></p>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">You choose what's visible. <button id="btn-share-steps" type="button" class="rounded px-1 font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">Walk me through it</button></p>
         </div>
-        <button id="btn-close-share" type="button" aria-label="Close" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800">
+        <button id="btn-close-share" type="button" aria-label="Close" class="shrink-0 p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
         </button>
       </div>
 
-      <div id="share-steps" class="hidden p-5 sm:p-8"></div>
-      <div id="share-main" class="grid md:grid-cols-[1fr_15rem] gap-0">
-        <!-- Live preview of the card -->
-        <div class="p-5 sm:p-6 bg-slate-50 dark:bg-folio-darkSurface/60 border-b md:border-b-0 md:border-r border-slate-100 dark:border-slate-800/90">
-          <div id="share-card" class="rounded-2xl overflow-hidden shadow-xl ring-1 ring-black/5" aria-live="polite"></div>
-          <div class="flex flex-wrap items-center gap-1.5 mt-4" role="group" aria-label="Time range">
-            <span class="text-[11px] fx-muted mr-1">Range</span>
-            <div class="fx-seg"><button type="button" data-share-range="1M">1M</button><button type="button" data-share-range="3M">3M</button><button type="button" data-share-range="YTD">YTD</button><button type="button" data-share-range="1Y">1Y</button><button type="button" data-share-range="ALL">All</button></div>
-          </div>
-        </div>
-
-        <!-- What's visible, and the ways to share -->
-        <div class="p-5 sm:p-6 space-y-5 text-xs">
-          <fieldset class="space-y-3">
-            <legend class="text-[11px] font-semibold fx-muted mb-2">What people see</legend>
-            <label class="flex items-center justify-between gap-3 cursor-pointer"><span class="text-slate-700 dark:text-slate-200">Performance chart</span><input id="share-opt-perf" type="checkbox" class="fx-switch" checked /></label>
-            <label class="flex items-center justify-between gap-3"><span class="text-slate-700 dark:text-slate-200">Holdings</span>
-              <select id="share-opt-holdings" class="px-2 py-1 rounded-lg bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white">
-                <option value="top">Top 5</option><option value="all">All</option><option value="none">Hidden</option>
-              </select></label>
-            <label class="flex items-center justify-between gap-3 cursor-pointer"><span class="text-slate-700 dark:text-slate-200">Dollar amounts</span><input id="share-opt-values" type="checkbox" class="fx-switch" /></label>
-            <p id="share-privacy-note" class="fx-muted leading-relaxed"></p>
-            <label class="flex items-center justify-between gap-3 pt-3 border-t border-slate-100 dark:border-slate-800"><span><span class="block text-slate-700 dark:text-slate-200">Delay updates</span><span class="block fx-muted mt-0.5">Like members of Congress, who have up to 45 days to report a trade.</span></span>
-              <select id="share-opt-delay" class="px-2 py-1 rounded-lg bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white">
-                <option value="0">No delay</option><option value="1">1 day</option><option value="7">1 week</option><option value="30">30 days</option><option value="45">45 days</option><option value="90">Quarterly (like a 13F)</option>
-              </select></label>
-            <p id="share-delay-note" class="fx-muted leading-relaxed"></p>
-            <label id="share-activity-row" class="flex items-center justify-between gap-3 cursor-pointer pt-3 border-t border-slate-100 dark:border-slate-800"><span><span class="block text-slate-700 dark:text-slate-200">Post my trades to followers</span><span class="block fx-muted mt-0.5">Each buy and sell you record appears in your followers' feeds, after your delay. Price moves are never posted.</span></span><input id="share-opt-activity" type="checkbox" class="fx-switch" /></label>
-            <label id="share-detail-row" class="flex items-center justify-between gap-3"><span class="text-slate-700 dark:text-slate-200">Show each trade as</span>
-              <select id="share-opt-detail" class="px-2 py-1 rounded-lg bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white">
-                <option value="percent">Change in position (+25%)</option><option value="range">Dollar range, like Congress</option>
-              </select></label>
-          </fieldset>
-
-          <div class="space-y-2">
-            <button id="btn-share-download" type="button" class="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition-colors">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+      <div id="share-steps" class="hidden p-5 sm:p-8 overflow-y-auto"></div>
+      <div id="share-main" class="min-h-0 overflow-y-auto grid md:grid-cols-[minmax(0,1fr)_18.5rem] text-xs">
+        <!-- The card, how to send it, and where its numbers come from -->
+        <div class="min-w-0 bg-slate-50 dark:bg-folio-darkSurface/60 border-b md:border-b-0 md:border-r border-slate-100 dark:border-slate-800/90"><div class="md:sticky md:top-0 p-5 sm:p-6 space-y-4">
+          <div id="share-card" class="rounded-2xl overflow-hidden shadow-xl ring-1 ring-black/5 aspect-[1200/630] bg-[#0b1220]"></div>
+          <div class="fx-seg !flex w-full [&>button]:flex-1" role="group" aria-label="Time range"><button type="button" data-share-range="1M">1M</button><button type="button" data-share-range="3M">3M</button><button type="button" data-share-range="YTD">YTD</button><button type="button" data-share-range="1Y">1Y</button><button type="button" data-share-range="ALL">All</button></div>
+          <div class="flex flex-wrap gap-2">
+            <button id="btn-share-download" type="button" class="flex-1 min-w-[10rem] inline-flex items-center justify-center gap-2 py-2.5 rounded-xl font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition-colors disabled:opacity-60">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
               Download image
             </button>
-            <button id="btn-share-native" type="button" class="hidden w-full items-center justify-center gap-2 py-2.5 rounded-xl font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 transition-colors">Share…</button>
-            <button id="btn-share-text" type="button" class="w-full py-2 rounded-xl font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">Copy as text</button>
+            <button id="btn-share-native" type="button" class="hidden flex-1 min-w-[6rem] items-center justify-center gap-2 py-2.5 rounded-xl font-semibold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 text-slate-800 dark:text-slate-100 transition-colors disabled:opacity-60">Share…</button>
+            <button id="btn-share-text" type="button" class="flex-1 min-w-[6rem] py-2.5 rounded-xl font-semibold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 text-slate-800 dark:text-slate-100 transition-colors disabled:opacity-60">Copy as text</button>
           </div>
+          <div id="share-proof" aria-live="polite"></div>
+        </div></div>
 
-          <div class="pt-4 border-t border-slate-100 dark:border-slate-800/90 space-y-2">
-            <div class="text-[11px] font-semibold fx-muted">Invite link</div>
-            <div id="share-link-box"></div>
+        <!-- What's visible, and the profile link -->
+        <div class="min-w-0 p-5 sm:p-6 space-y-5">
+          <fieldset class="space-y-4 min-w-0">
+            <legend class="text-sm font-semibold text-slate-900 dark:text-white mb-3">What people see</legend>
+            <label class="flex items-center justify-between gap-3 cursor-pointer"><span class="text-slate-700 dark:text-slate-200">Performance chart</span><input id="share-opt-perf" type="checkbox" class="fx-switch shrink-0" checked /></label>
+            <label class="flex items-center justify-between gap-3 cursor-pointer"><span class="text-slate-700 dark:text-slate-200">Dollar amounts</span><input id="share-opt-values" type="checkbox" class="fx-switch shrink-0" /></label>
+            <label class="block space-y-1.5"><span class="block text-slate-700 dark:text-slate-200">Holdings</span>
+              <select id="share-opt-holdings" class="w-full px-2.5 py-2 rounded-lg bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white">
+                <option value="top">Top 5</option><option value="all">All</option><option value="none">Hidden</option>
+              </select></label>
+            <p id="share-privacy-note" class="fx-muted leading-relaxed"></p>
+          </fieldset>
+
+          <div class="space-y-4 pt-5 border-t border-slate-100 dark:border-slate-800" role="group" aria-labelledby="share-profile-h">
+            <h3 id="share-profile-h" class="text-sm font-semibold text-slate-900 dark:text-white">On your profile</h3>
+            <label class="block space-y-1.5"><span class="block text-slate-700 dark:text-slate-200">Delay updates</span>
+              <select id="share-opt-delay" class="w-full px-2.5 py-2 rounded-lg bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white">
+                <option value="0">No delay</option><option value="1">1 day</option><option value="7">1 week</option><option value="30">30 days</option><option value="45">45 days, like Congress</option><option value="90">Quarterly, like a 13F</option>
+              </select></label>
+            <p id="share-delay-note" class="fx-muted leading-relaxed"></p>
+            <label id="share-activity-row" class="flex items-start justify-between gap-3 cursor-pointer"><span class="min-w-0"><span class="block text-slate-700 dark:text-slate-200">Post my trades to followers</span><span class="block fx-muted mt-0.5 leading-relaxed">Each buy and sell you record, after your delay.</span></span><input id="share-opt-activity" type="checkbox" class="fx-switch shrink-0" /></label>
+            <label id="share-detail-row" class="block space-y-1.5"><span class="block text-slate-700 dark:text-slate-200">Show each trade as</span>
+              <select id="share-opt-detail" class="w-full px-2.5 py-2 rounded-lg bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white">
+                <option value="percent">Change in position (+25%)</option><option value="range">Dollar range, like Congress</option>
+              </select></label>
+            <div id="share-link-box" class="space-y-2"></div>
           </div>
         </div>
       </div>
@@ -943,7 +951,7 @@
         <!-- Auth Controls: Logged In -->
         <div id="auth-user-pill" class="hidden relative">
           <button id="btn-user-menu" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="user-menu" aria-label="Your account" class="block w-9 h-9 rounded-full ring-1 ring-white/15 hover:ring-emerald-400/70 transition-shadow">
-            <img id="auth-user-avatar" src="avatar/foo.webp?v=1" alt="" width="36" height="36" class="w-full h-full rounded-full object-cover" />
+            <img id="auth-user-avatar" src="avatar/foo.webp?v=2" alt="" width="36" height="36" class="w-full h-full rounded-full object-cover" />
           </button>
           <div id="user-menu" role="menu" class="hidden absolute right-0 mt-2 w-60 p-1.5 rounded-2xl bg-folio-nav border border-slate-700/80 shadow-2xl text-xs z-50">
             <div class="flex items-center justify-between gap-2 px-3 py-2"><div class="min-w-0"><div id="user-menu-name" class="font-semibold text-white truncate"></div><div id="user-menu-handle" class="text-slate-400 truncate"></div></div>
@@ -3243,6 +3251,20 @@
       <div id="member-body" class="max-w-3xl mx-auto pt-2 sm:pt-6 space-y-4"></div>
     </section>
 
+    <section id="panel-verify" class="tab-panel account-page hidden">
+      <div class="max-w-xl mx-auto pt-2 sm:pt-6 space-y-4 text-sm">
+        <div>
+          <h1 class="text-xl font-bold tracking-tight text-slate-900 dark:text-white">Check a shared card</h1>
+          <p class="fx-muted mt-1">Type the code at the bottom of a Folio card to see the original.</p>
+        </div>
+        <form id="verify-form" class="flex gap-2">
+          <input id="verify-code" maxlength="60" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-2345" aria-label="Card code" class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl font-ticker tracking-widest bg-white dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40" />
+          <button type="submit" class="px-5 py-2.5 rounded-xl font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Check</button>
+        </form>
+        <div id="verify-body" class="space-y-4" aria-live="polite"></div>
+      </div>
+    </section>
+
     <!-- ===== Congress & Insiders ===== -->
     <section id="panel-congress-insiders" class="tab-panel hidden space-y-4">
       <div class="flex flex-wrap items-end justify-between gap-3">
@@ -3466,7 +3488,7 @@
         <div><div class="font-semibold text-slate-800 dark:text-slate-200">What happens to a screenshot?</div><p class="fx-muted mt-0.5">It's sent to Claude, Anthropic's AI model, to read the symbols, shares and cost. Folio doesn't keep the image. You check every row before anything is added.</p></div>
         <div><div class="font-semibold text-slate-800 dark:text-slate-200">Do I need Pro to use Folio?</div><p class="fx-muted mt-0.5">No. Every chart, metric and planning tool is free. You can always type trades in or import a CSV.</p></div>
         <div><div class="font-semibold text-slate-800 dark:text-slate-200">How does payment work?</div><p class="fx-muted mt-0.5">Payments are managed securely by Stripe, which handles billing for many of the world's largest online businesses. Your card details go straight to Stripe over an encrypted connection and never touch Folio's servers. Stripe is certified as a PCI Level 1 Service Provider, the highest level of security certification in the payments industry.</p></div>
-        <div><div class="font-semibold text-slate-800 dark:text-slate-200">How do I cancel?</div><p class="fx-muted mt-0.5">Use Manage billing on this page. Pro stays on until the end of the period you've paid for.</p></div>
+        <div><div class="font-semibold text-slate-800 dark:text-slate-200">How do I cancel?</div><p class="fx-muted mt-0.5">Use Manage billing on this page. Pro stays on until the end of the period you've paid for. Outfits you saved in Pro slots aren't deleted: they stay locked and open again if you come back.</p></div>
       </div>
     </section>
 
@@ -11891,7 +11913,8 @@
     // in the menu only while open.
     const LINK_ONLY_TABS = new Set(['congress-insiders', 'ci-insiders', 'ci-congress']);
     // Header pages that sit outside the portfolio workspace (no KPI strip or tool tabs).
-    const ACCOUNT_PAGES = { profile: 'Profile', feed: 'Feed', alerts: 'Alerts', workspace: 'Workspace', membership: 'Membership', studio: 'Studio', member: 'Profile', 'cred-guide': 'How Cred works', avatar: 'Your avatar' };
+    const ACCOUNT_PAGES = { profile: 'Profile', feed: 'Feed', alerts: 'Alerts', workspace: 'Workspace', membership: 'Membership', studio: 'Studio', member: 'Profile', 'cred-guide': 'How Cred works', avatar: 'Your avatar', verify: 'Check a card' };
+    const cardCheck = { code: '', status: 'idle', card: null }; // a shared card being checked at #/v/<code>
     let memberView = { name: '', data: null, status: 'idle' }; // the public profile at #/u/<username>
     const isAccountPage = (tab) => Object.hasOwn(ACCOUNT_PAGES, tab);
 
@@ -11916,7 +11939,8 @@
     }
 
     const routeFor = (tab) => tab === 'research' && RS.sym ? `#/stock/${encodeURIComponent(RS.sym)}`
-      : tab === 'member' && memberView.name ? `#/u/${encodeURIComponent(memberView.name)}` : `#/${tab}`;
+      : tab === 'member' && memberView.name ? `#/u/${encodeURIComponent(memberView.name)}`
+      : tab === 'verify' && cardCheck.code ? `#/v/${cardCheck.code}` : `#/${tab}`;
     // Supabase returns sign-in tokens in the hash; only touch hashes this router owns.
     const ownsHash = () => location.hash === '' || location.hash === '#' || location.hash === '#top' || location.hash.startsWith('#/');
     function writeRoute(tab, push) {
@@ -11932,6 +11956,8 @@
       if (redeem) { try { return openRedeemLink(decodeURIComponent(redeem[1])); } catch { /* malformed link */ } }
       const member = location.hash.match(/^#\/u\/([^/?]+)(\/activity)?/);
       if (member) { try { return window.openMember(decodeURIComponent(member[1]), { push: false, ...(member[2] ? { tab: 'changes' } : {}) }); } catch { /* malformed link */ } }
+      const card = location.hash.match(/^#\/v\/([A-Za-z0-9-]{1,20})/);
+      if (card) return window.openCard(card[1], { push: false });
       const ci = location.hash.match(/^#\/congress-insiders\?t=([A-Za-z0-9.\-]{1,12})/);
       if (ci) { window.switchTab('ci-watch', { push: false }); return window.folioCI.openDetail(ci[1]); }
       const tab = location.hash.startsWith('#/') ? location.hash.slice(2).split('?')[0] : '';
@@ -12685,7 +12711,7 @@
       updateAll();
       if (tabId === 'research') renderResearch();
       if (tabId === 'cred-guide') renderCredGuide();
-      if (tabId === 'avatar') window.folioAvatars.openStudio();
+      if (tabId === 'avatar') window.folioAvatars.openStudio(); else window.folioAvatars.leaveStudio();
       writeRoute(tabId, push);
       trackPageView(routeFor(tabId).slice(1));
     };
@@ -14198,6 +14224,10 @@
       ['Markets', [
         ['Watchlist, research and screener', true, true],
         ['Hedge fund holdings', true, true]
+      ]],
+      ['Your Foo', [
+        ['Saved outfits', '2', '8'],
+        ['Pro clothes, companions and scenes', false, true]
       ]]
     ];
     // The plan alone decides Pro (admin unlocks staff tools only). A free-Pro promo that has run out
@@ -14390,7 +14420,7 @@
     // fetched in one batch; only when someone has a custom one is the 3D engine loaded, once, to draw it. The drawing is
     // kept in memory and in IndexedDB, so each look is drawn once per device. Source: avatar/src.
     window.folioAvatars = (() => {
-      const V = '1', BASE = 'avatar/', STANDARD = `${BASE}foo.webp?v=${V}`, FRESH = 10 * 60e3;
+      const V = '2', BASE = 'avatar/', STANDARD = `${BASE}foo.webp?v=${V}`, FRESH = 10 * 60e3;
       const looks = new Map(), pics = new Map(), jobs = new Map(); // username → { look, at }, look key → { url, tint }, look key → promise
       const want = new Set(); let timer = 0, chain = Promise.resolve(), engine = null, off = false, studio = null, uid = null;
       const keyOf = (look) => `${V}|${Object.keys(look).sort().map(k => `${k}:${look[k]}`).join('|')}`;
@@ -14403,18 +14433,18 @@
       // Drawings on this device: a tiny key → image store. Cleared when it grows past a few hundred.
       const db = () => new Promise((ok) => {
         try {
-          const r = indexedDB.open('folio-avatars', 1);
-          r.onupgradeneeded = () => r.result.createObjectStore('pics');
+          const r = indexedDB.open('folio-avatars', Number(V)); // a new version starts empty, so old drawings don't pile up
+          r.onupgradeneeded = () => { if (r.result.objectStoreNames.contains('pics')) r.result.deleteObjectStore('pics'); r.result.createObjectStore('pics'); };
           r.onsuccess = () => ok(r.result); r.onerror = r.onblocked = () => ok(null);
         } catch { ok(null); }
       });
       let store = null;
       const run = async (mode, fn) => { const d = await (store ||= db()); if (!d) return null; return new Promise(ok => { try { const q = fn(d.transaction('pics', mode).objectStore('pics')); q.onsuccess = () => ok(q.result); q.onerror = () => ok(null); } catch { ok(null); } }); };
-      async function draw(key, look) {
+      async function draw(key, look, view) {
         let blob = await run('readonly', o => o.get(key));
         if (!(blob instanceof Blob)) {
           const E = await load();
-          blob = await E.snapshot(look, { size: 256 });
+          blob = await E.snapshot(look, { size: 256, view });
           if (await run('readonly', o => o.count()) > 400) await run('readwrite', o => o.clear());
           run('readwrite', o => o.put(blob, key));
         }
@@ -14428,9 +14458,9 @@
           return `rgb(${[...g.getImageData(0, 0, 1, 1).data].slice(0, 3).join(' ')})`;
         } catch { return ''; }
       }
-      const picture = (look) => {
-        const key = keyOf(look); if (pics.has(key)) return Promise.resolve(pics.get(key));
-        if (!jobs.has(key)) jobs.set(key, chain = chain.catch(() => {}).then(() => draw(key, look)).then(p => { pics.set(key, p); return p; }).finally(() => jobs.delete(key)));
+      const picture = (look, view = 'bust') => {
+        const key = `${view === 'bust' ? '' : `${view}|`}${keyOf(look)}`; if (pics.has(key)) return Promise.resolve(pics.get(key));
+        if (!jobs.has(key)) jobs.set(key, chain = chain.catch(() => {}).then(() => draw(key, look, view)).then(p => { pics.set(key, p); return p; }).finally(() => jobs.delete(key)));
         return jobs.get(key);
       };
       async function paint(name) {
@@ -14472,7 +14502,8 @@
       const watch = () => new MutationObserver(() => { if (!pending) pending = requestAnimationFrame(() => { pending = 0; scan(); }); }).observe(document.body, { childList: true, subtree: true });
 
       const ctx = (own) => ({
-        base: BASE, version: V, escapeHtml, own, rpc: (n, a) => supabaseClient ? supabaseClient.rpc(n, a) : Promise.resolve({ data: null, error: new Error('Offline') }),
+        base: BASE, version: V, escapeHtml, own, engine: load, picture,
+        recall: (k) => run('readonly', o => o.get(k)), keep: (k, v) => run('readwrite', o => o.put(v, k)), rpc: (n, a) => supabaseClient ? supabaseClient.rpc(n, a) : Promise.resolve({ data: null, error: new Error('Offline') }),
         signedIn: () => Boolean(accountPlan.user), signUp: () => window.openAuthModal('signup'), toast: (m, t) => window.showToast(m, t),
         message: (e, fallback) => e?.code === 'PGRST202' ? 'Avatars aren’t switched on in the database yet.' : e?.hint || fallback,
         go: (p) => window.switchTab(p), onCoins: () => refreshCoins(true),
@@ -14480,11 +14511,12 @@
       });
       const code = () => import(new URL(`${BASE}studio.js?v=${V}`, document.baseURI).href);
       async function openStudio() {
-        const el = document.getElementById('panel-avatar'); if (studio) return;
+        const el = document.getElementById('panel-avatar'); if (studio) { studio.show(); return; }
         el.innerHTML = skeletonHtml('page');
         try { const m = await code(); if (!studio) studio = m.mountAvatarStudio(el, ctx(true)); }
         catch (err) { console.warn('Avatar page failed:', err); el.innerHTML = '<div class="fx-card p-8 text-center text-sm fx-muted">The avatar page couldn’t load. Check your connection and <button type="button" data-page="avatar" class="font-semibold text-emerald-700 dark:text-emerald-400">try again</button>.</div>'; }
       }
+      const leaveStudio = () => studio?.leave(); // always a still picture next time, and no 3D running out of sight
       function userChanged() {
         const id = accountPlan.user?.id || null; if (accountPlan.user && accountPlan.status !== 'ready' && accountPlan.status !== 'unavailable') return;
         if (id === uid) return; uid = id; looks.delete('@me'); if (id) { want.add('@me'); queue(); } else paint('@me');
@@ -14494,10 +14526,10 @@
         const b = e.target.closest?.('[data-avatar-3d]'); if (!b) return;
         const n = b.getAttribute('data-avatar-3d').toLowerCase(), own = n === (accountPlan.username || '').toLowerCase();
         b.setAttribute('aria-busy', 'true');
-        try { (await code()).openAvatarViewer(looks.get(n)?.look, b.dataset.title, ctx(own)); } catch { window.showToast('The 3D view couldn’t load. Try again.', 'error'); } finally { b.removeAttribute('aria-busy'); }
+        try { (await code()).openAvatarViewer(looks.get(n)?.look, b.dataset.title, ctx(own)); } catch { window.showToast('That couldn’t load. Try again.', 'error'); } finally { b.removeAttribute('aria-busy'); }
       });
       if (typeof MutationObserver === 'function' && document.body) { watch(); scan(); }
-      return { html, openStudio, userChanged };
+      return { html, openStudio, leaveStudio, userChanged };
     })();
     const avatarImg = (name, cls) => window.folioAvatars.html(name, cls);
     const fieldCls = 'w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white disabled:opacity-60';
@@ -14597,7 +14629,7 @@
       const main = b.verified ? '' : `<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-violet-500/10 text-violet-800 dark:text-violet-200" title="This member linked a brokerage. Holdings that check out match it in shares and buy dates."><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 10h16M5.5 10v7M10 10v7M14 10v7M18.5 10v7M3.5 20h17M12 3.5 20 8H4z"/></svg><span class="opacity-80">Brokerage linked</span><span class="font-semibold">${fmtCount(b.checked)} of ${fmtCount(b.total)} check out</span></span>`;
       return main + hidTxt;
     }
-    function tradeRecordHtml(rec, own = false) {
+    function tradeRecordHtml(rec, own = false, checked = null) {
       if (!rec?.since) return rec?.broker ? `<div class="mt-3 inline-flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">${brokerLine(rec.broker)}</div>` : '';
       const since = new Date(`${rec.since}T12:00:00`).toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
       const n = Number(rec.edits_90) || 0;
@@ -14612,6 +14644,9 @@
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path stroke-linecap="round" d="M3.5 9.5h17M8 3v4M16 3v4"/></svg>
           <span class="opacity-80">Tracked since</span><span class="font-semibold">${escapeHtml(since)}</span></span>
         ${!clean && last ? `<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-slate-500/10 text-slate-700 dark:text-slate-300"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path stroke-linecap="round" d="M12 7.5V12l3 2"/></svg><span class="opacity-80">Last edit</span><span class="font-semibold">${escapeHtml(last)}</span></span>` : ''}
+        ${checked ? `<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-slate-500/10 text-slate-700 dark:text-slate-300" title="Folio worked out the returns here from this member's saved trades and real closing prices, not from numbers they sent.">Returns calculated by Folio</span>` : ''}
+        ${Number(checked?.odd) ? `<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-800 dark:text-amber-300" title="These trades were typed in at a price the stock never traded at around that day.">${fmtCount(checked.odd)} unlikely trade price${Number(checked.odd) === 1 ? '' : 's'}</span>` : ''}
+        ${checked?.live && Number(checked.live.days) >= 20 ? `<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-slate-500/10 text-slate-700 dark:text-slate-300" title="Based on what Folio saw in this portfolio each day, at that day's close. Trades typed in later with an earlier date add nothing to it."><span class="opacity-80">Tracked return since ${escapeHtml(fmtShortDate(`${checked.live.since}T12:00:00`))}</span><span class="font-semibold">${escapeHtml(signPct(Number(checked.live.p)))}</span></span>` : ''}
         ${brokerLine(rec.broker)}
         ${own && !clean ? '<span class="fx-muted">Visitors see this too.</span>' : ''}
       </div>`;
@@ -16354,7 +16389,7 @@
         <div class="av-banner h-24 sm:h-32" data-av-tint="${escapeHtml(data.username)}" aria-hidden="true"></div>
         <div class="px-5 sm:px-7 pb-6">
           <div class="flex flex-wrap items-end justify-between gap-3 -mt-12 sm:-mt-16">
-            <button type="button" data-avatar-3d="${escapeHtml(data.username)}" data-title="${escapeHtml(data.display_name || `@${data.username}`)}" title="${memberView.cred?.tier === 'top_voice' ? 'Top voice. ' : ''}See in 3D" aria-label="See this avatar in 3D" class="relative z-10 w-24 h-24 sm:w-32 sm:h-32 rounded-full ring-4 ring-white dark:ring-folio-darkCard transition-transform hover:scale-[1.03]"${memberView.cred?.tier === 'top_voice' ? ' style="box-shadow:0 0 0 7px #f59e0b"' : ''}>${avatarImg(data.username, 'w-full h-full')}<span class="absolute bottom-0 right-0 px-1.5 py-0.5 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10px] font-semibold text-slate-700 dark:text-slate-200" aria-hidden="true">3D</span></button>
+            <button type="button" data-avatar-3d="${escapeHtml(data.username)}" data-title="${escapeHtml(data.display_name || `@${data.username}`)}" title="${memberView.cred?.tier === 'top_voice' ? 'Top voice. ' : ''}See the full figure" aria-label="See this avatar’s full figure" class="relative z-10 w-24 h-24 sm:w-32 sm:h-32 rounded-full ring-4 ring-white dark:ring-folio-darkCard transition-transform hover:scale-[1.03]"${memberView.cred?.tier === 'top_voice' ? ' style="box-shadow:0 0 0 7px #f59e0b"' : ''}>${avatarImg(data.username, 'w-full h-full')}<span class="absolute bottom-0 right-0 px-1.5 py-0.5 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10px] font-semibold text-slate-700 dark:text-slate-200" aria-hidden="true">View</span></button>
             <div class="flex flex-wrap gap-2 pb-1">${actions}</div>
           </div>
           <div class="mt-3">
@@ -16363,7 +16398,7 @@
             ${data.bio ? `<p class="mt-3 text-sm text-slate-700 dark:text-slate-300 max-w-xl whitespace-pre-line leading-relaxed break-words">${richBio(data.bio)}</p>` : own && !asVisitor ? '<p class="mt-3 text-sm fx-muted">No bio yet. <button type="button" data-page="profile" class="text-emerald-700 dark:text-emerald-400 font-semibold">Add one</button> so people know how you invest.</p>' : ''}
           </div>
           ${memberView.badges ? badgeRowHtml(memberView.badges, { own: own && !asVisitor }) : ''}
-          ${tradeRecordHtml(memberView.record, own && !asVisitor)}
+          ${tradeRecordHtml(memberView.record, own && !asVisitor, sc?.checked)}
           <div class="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-wrap gap-x-8 gap-y-3">${stats.join('')}</div>
           ${delayLine}
           ${memberListHtml(data)}
@@ -19556,7 +19591,7 @@
       });
       window.addEventListener('beforeunload', () => { if (sync.pending.size) flush(); });
 
-      return { pull, saveNow, edited, queue, removed, setUser, beforeSignOut, afterSignOut, planChanged, render, optionNote, limits, heldSecurities };
+      return { pull, saveNow, flush, edited, queue, removed, setUser, beforeSignOut, afterSignOut, planChanged, render, optionNote, limits, heldSecurities };
     })();
 
     window.markPortfolioUnsaved = function markPortfolioUnsaved() { window.cloudSync.edited(); };
@@ -20474,6 +20509,7 @@
       // With a delay, the server keeps showing the older snapshot; remember what was sent so it isn't resent.
       Object.assign(showcase, { row: data, lastSent: JSON.stringify(snapshot), lastAt: Date.now() });
       loadShowcaseDelay().catch(() => {});
+      if (enabled) checkPublished();
       return data;
     }
     // New public accounts start out sharing something, like a fund's public report: returns and top 5
@@ -20504,11 +20540,11 @@
       const snap = buildShowcase(set);
       if (set.perf && !snap.series && r.snapshot?.series) return; // price history still loading: keep the chart that's there
       const text = JSON.stringify(snap);
-      if (text === showcase.lastSent) return;
+      if (text === showcase.lastSent) return checkPublished();
       showcase.sending = true;
       try {
         const { data, error } = await supabaseClient.from('profile_showcase').update({ snapshot: snap }).eq('user_id', showcase.uid).select(showcaseCols()).single();
-        if (!error && data) { showcase.row = data; showcase.lastSent = text; if ((data.delay_days ?? 0) > 0) loadShowcaseDelay().catch(() => {}); }
+        if (!error && data) { showcase.row = data; showcase.lastSent = text; if ((data.delay_days ?? 0) > 0) loadShowcaseDelay().catch(() => {}); checkPublished(); }
       } finally { showcase.sending = false; showcase.lastAt = Date.now(); }
     }
     setInterval(() => { maybePublishShowcase().catch(() => {}); loadMonthly().then(() => maybeFileMonthly()).catch(() => {}); }, 30_000);
@@ -20528,7 +20564,8 @@
         benchName: snap.bench || '',
         total: Number.isFinite(snap.total) ? snap.total : null,
         holdings: snap.holdings || [], positions: snap.positions || 0,
-        value: Number.isFinite(snap.value) ? snap.value : null, gain: Number.isFinite(snap.gain) ? snap.gain : null
+        value: Number.isFinite(snap.value) ? snap.value : null,
+        src: snap.checked?.src || 'none', code: snap.code || ''
       };
     }
 
@@ -20545,102 +20582,169 @@
     }
 
     const SHARE_SITE = 'folioanalyzer.com';
-    function shareCardHtml(m, { values }) {
-      const up = (m.ret ?? m.total ?? 0) >= 0;
-      const accent = up ? '#34d399' : '#fb7185';
-      const sp = sparkPath(m.pts, 600, 150);
-      const headline = m.ret != null ? signPct(m.ret) : m.total != null ? signPct(m.total) : `${m.positions}`;
-      const sub = m.ret != null ? `${SHOW_RANGE_WORDS[m.range]}` : m.total != null ? 'total return' : `position${m.positions === 1 ? '' : 's'}`;
-      return `<div style="container-type:inline-size" class="relative w-full aspect-[1200/630] text-white overflow-hidden" >
-        <div class="absolute inset-0" style="background:radial-gradient(120% 90% at 100% 0%, rgba(16,185,129,.28), transparent 55%), linear-gradient(135deg,#0b1220 0%,#0f1a2b 55%,#07101c 100%)"></div>
-        ${sp.line ? `<svg class="absolute inset-x-0 bottom-[17%] w-full h-[38%]" viewBox="0 0 600 150" preserveAspectRatio="none" aria-hidden="true">
-          <defs><linearGradient id="share-spark-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${accent}" stop-opacity=".35"/><stop offset="1" stop-color="${accent}" stop-opacity="0"/></linearGradient></defs>
-          <path d="${sp.area}" fill="url(#share-spark-fill)"/>
-          ${sp.bench ? `<path d="${sp.bench}" fill="none" stroke="#94a3b8" stroke-opacity=".55" stroke-width="2" stroke-dasharray="5 5" vector-effect="non-scaling-stroke"/>` : ''}
-          <path d="${sp.line}" fill="none" stroke="${accent}" stroke-width="3" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>` : ''}
-        <div class="relative h-full flex flex-col" style="padding:5.5cqw 6cqw">
-          <div class="flex items-center justify-between gap-[2cqw]">
-            <div class="flex items-center gap-[1.6cqw] min-w-0"><img src="favicon.svg" alt="" style="width:5cqw;height:5cqw" /><span class="font-bold tracking-tight" style="font-size:3.4cqw">Folio</span></div>
-            <div class="truncate text-slate-300 font-medium" style="font-size:2.6cqw">${escapeHtml(m.who || '')}</div>
-          </div>
-          <div style="margin-top:4.5cqw">
-            <div class="text-slate-400 font-medium truncate" style="font-size:2.6cqw">${escapeHtml(m.title)}</div>
-            <div class="flex items-end flex-wrap gap-x-[2.5cqw]" style="margin-top:.6cqw">
-              <span class="font-bold tracking-tight font-mono" style="font-size:10cqw;line-height:1;color:${m.ret != null || m.total != null ? accent : '#fff'}">${escapeHtml(headline)}</span>
-              <span class="text-slate-300" style="font-size:2.8cqw;padding-bottom:1.2cqw">${escapeHtml(sub)}${m.ret != null && m.bench != null && m.benchName ? `<br><span class="text-slate-400">${escapeHtml(m.benchName)} ${escapeHtml(signPct(m.bench))}</span>` : ''}</span>
-            </div>
-            ${values && m.value != null ? `<div class="font-mono text-slate-200" style="font-size:3.2cqw;margin-top:1.2cqw">${escapeHtml(fmtUSD(m.value))}${m.gain != null ? ` <span style="color:${m.gain >= 0 ? '#34d399' : '#fb7185'}">${m.gain >= 0 ? '+' : '−'}${escapeHtml(fmtUSD(Math.abs(m.gain)))}</span>` : ''}</div>` : ''}
-          </div>
-          <div class="mt-auto flex items-end justify-between gap-[2cqw]">
-            <div class="flex gap-[1cqw] min-w-0 overflow-hidden">${m.holdings.slice(0, 4).map(h => `<span class="rounded-[1cqw] bg-white/10 backdrop-blur font-mono" style="font-size:2.3cqw;padding:.6cqw 1.3cqw"><b>${escapeHtml(h.t)}</b> <span class="text-slate-300">${escapeHtml(String(h.w))}%</span></span>`).join('')}</div>
-            <span class="text-slate-400 shrink-0" style="font-size:2.2cqw">${SHARE_SITE}</span>
-          </div>
-        </div>
-      </div>`;
-    }
+    // Where a card's numbers come from. src: 'broker' | 'typed' (both worked out by Folio's server) or none.
+    const CARD_SOURCE = {
+      broker: 'Matches a linked brokerage',
+      typed: 'Calculated by Folio from typed-in trades',
+      none: 'Self-reported'
+    };
+    const cardCodeText = (c) => `${c.slice(0, 4)}-${c.slice(4)}`;
+    const logoImg = (() => { let p; return () => p || (p = new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = 'favicon.svg'; })); })();
 
-    // The same card drawn at 1200×630 for downloading and sharing as an image.
-    async function shareCardCanvas(m, { values }) {
-      const W = 1200, H = 630, c = document.createElement('canvas');
+    // The card at 1200×630: the preview, the downloaded image and the check page all draw this, so they always match.
+    async function shareCardCanvas(m) {
+      const W = 1200, H = 630, P = 64, c = document.createElement('canvas');
       c.width = W; c.height = H;
       const x = c.getContext('2d');
+      const logo = await logoImg();
+      await document.fonts?.ready;
       const bg = x.createLinearGradient(0, 0, W, H);
       bg.addColorStop(0, '#0b1220'); bg.addColorStop(.55, '#0f1a2b'); bg.addColorStop(1, '#07101c');
       x.fillStyle = bg; x.fillRect(0, 0, W, H);
-      const glow = x.createRadialGradient(W, 0, 0, W, 0, W * .75);
-      glow.addColorStop(0, 'rgba(16,185,129,.28)'); glow.addColorStop(1, 'rgba(16,185,129,0)');
-      x.fillStyle = glow; x.fillRect(0, 0, W, H);
-      const up = (m.ret ?? m.total ?? 0) >= 0, accent = up ? '#34d399' : '#fb7185';
-      const font = (w, s, mono) => `${w} ${s}px ${mono ? '"JetBrains Mono", ui-monospace, monospace' : 'Inter, ui-sans-serif, system-ui, sans-serif'}`;
-      // Chart behind the text
-      const sp = sparkPath(m.pts, W, H * .38);
+      const shown = m.ret ?? m.total, up = (shown ?? 0) >= 0, accent = up ? '#34d399' : '#fb7185';
+      const font = (w, s) => { x.font = `${w} ${s}px Inter, ui-sans-serif, system-ui, sans-serif`; };
+      // Shortens text to a width, so a long name never runs into its neighbor.
+      const fit = (t, max) => { t = String(t || ''); if (x.measureText(t).width <= max) return t; while (t && x.measureText(`${t}…`).width > max) t = t.slice(0, -1); return `${t.trimEnd()}…`; };
+      const text = (t, px, py, color, align = 'left') => { x.textAlign = align; x.fillStyle = color; x.fillText(t, px, py); };
+      x.textBaseline = 'alphabetic';
+
+      if (logo) x.drawImage(logo, P, 48, 48, 48);
+      font(700, 32); text('Folio', P + 62, 83, '#fff');
+      font(500, 27); text(fit(m.who, 640), W - P, 82, '#cbd5e1', 'right');
+
+      font(500, 28); text(fit(m.title, W - P * 2), P, 164, '#94a3b8');
+      const headline = shown != null ? signPct(shown) : `${m.positions}`;
+      // A large balance takes the room it needs, and the return shrinks to stay clear of it.
+      const money = m.value != null ? fmtUSD(Math.round(m.value)).replace(/\.00$/, '') : '';
+      font(700, 40); const right = W - P - (money ? Math.max(x.measureText(money).width, 170) + 28 : 0);
+      let size = 112; font(700, size);
+      while (size > 64 && P + x.measureText(headline).width + 24 + 190 > right) font(700, size -= 4);
+      text(headline, P - 4, 272, shown != null ? accent : '#fff');
+      const hx = P + x.measureText(headline).width + 24;
+      const words = m.ret != null ? SHOW_RANGE_WORDS[m.range] : m.total != null ? 'total return' : `position${m.positions === 1 ? '' : 's'}`;
+      const vs = m.ret != null && m.bench != null && m.benchName ? `${m.benchName} ${signPct(m.bench)}` : '';
+      font(500, 28); text(words, hx, vs ? 232 : 270, '#e2e8f0');
+      if (vs) { font(400, 26); text(fit(vs, right - hx), hx, 270, '#94a3b8'); }
+      if (money) { font(700, 40); text(money, W - P, 270, '#fff', 'right'); font(400, 24); text('portfolio value', W - P, 226, '#94a3b8', 'right'); }
+
+      // The chart has its own band under the text, so the line never crosses it.
+      const top = 306, h = m.holdings.length ? 172 : 226, sp = sparkPath(m.pts, W, h, 8);
       if (sp.line) {
-        x.save(); x.translate(0, H - H * .17 - H * .38);
-        const fill = x.createLinearGradient(0, 0, 0, H * .38);
-        fill.addColorStop(0, accent + '59'); fill.addColorStop(1, accent + '00');
+        x.save(); x.translate(0, top);
+        const fill = x.createLinearGradient(0, 0, 0, h);
+        fill.addColorStop(0, `${accent}40`); fill.addColorStop(1, `${accent}00`);
         x.fillStyle = fill; x.fill(new Path2D(sp.area));
-        if (sp.bench) { x.setLineDash([10, 10]); x.strokeStyle = 'rgba(148,163,184,.55)'; x.lineWidth = 3; x.stroke(new Path2D(sp.bench)); x.setLineDash([]); }
-        x.strokeStyle = accent; x.lineWidth = 5; x.lineJoin = 'round'; x.stroke(new Path2D(sp.line));
+        if (sp.bench) { x.setLineDash([8, 8]); x.strokeStyle = 'rgba(148,163,184,.6)'; x.lineWidth = 2.5; x.stroke(new Path2D(sp.bench)); x.setLineDash([]); }
+        x.strokeStyle = accent; x.lineWidth = 4.5; x.lineJoin = 'round'; x.stroke(new Path2D(sp.line));
         x.restore();
       }
-      const P = 72;
-      // Logo
-      await new Promise(res => { const img = new Image(); img.onload = () => { x.drawImage(img, P, 60, 60, 60); res(); }; img.onerror = res; img.src = 'favicon.svg'; });
-      x.fillStyle = '#fff'; x.font = font(700, 40); x.textBaseline = 'middle'; x.fillText('Folio', P + 76, 92);
-      x.textAlign = 'right'; x.fillStyle = '#cbd5e1'; x.font = font(500, 30); x.fillText(m.who || '', W - P, 92); x.textAlign = 'left';
-      x.textBaseline = 'alphabetic';
-      x.fillStyle = '#94a3b8'; x.font = font(500, 31); x.fillText(m.title.slice(0, 48), P, 200);
-      const headline = m.ret != null ? signPct(m.ret) : m.total != null ? signPct(m.total) : `${m.positions}`;
-      x.fillStyle = m.ret != null || m.total != null ? accent : '#fff'; x.font = font(700, 120, true); x.fillText(headline, P, 318);
-      const hw = x.measureText(headline).width;
-      x.fillStyle = '#cbd5e1'; x.font = font(400, 33);
-      x.fillText(m.ret != null ? SHOW_RANGE_WORDS[m.range] : m.total != null ? 'total return' : `position${m.positions === 1 ? '' : 's'}`, P + hw + 30, m.ret != null && m.bench != null ? 270 : 312);
-      if (m.ret != null && m.bench != null && m.benchName) { x.fillStyle = '#94a3b8'; x.fillText(`${m.benchName} ${signPct(m.bench)}`, P + hw + 30, 312); }
-      if (values && m.value != null) { x.fillStyle = '#e2e8f0'; x.font = font(500, 38, true); x.fillText(fmtUSD(m.value), P, 376); }
-      // Holdings chips and the site
-      let cx = P; const cy = H - 70;
-      x.font = font(600, 27, true);
-      m.holdings.slice(0, 4).forEach(h => {
-        const label = `${h.t} ${h.w}%`, w = x.measureText(label).width + 32;
-        if (cx + w > W - 300) return;
-        x.fillStyle = 'rgba(255,255,255,.1)'; x.beginPath(); x.roundRect(cx, cy - 36, w, 50, 12); x.fill();
-        x.fillStyle = '#fff'; x.fillText(label, cx + 16, cy - 2);
-        cx += w + 12;
+
+      let cx = P;
+      font(600, 24);
+      m.holdings.slice(0, 4).forEach(hd => {
+        const w = x.measureText(hd.t).width, pct = ` ${hd.w}%`, full = w + x.measureText(pct).width + 32;
+        if (cx + full > W - P) return;
+        x.fillStyle = 'rgba(255,255,255,.08)'; x.beginPath(); x.roundRect(cx, 500, full, 44, 10); x.fill();
+        text(hd.t, cx + 16, 531, '#fff'); text(pct, cx + 16 + w, 531, '#94a3b8');
+        cx += full + 10;
       });
-      x.textAlign = 'right'; x.fillStyle = '#94a3b8'; x.font = font(500, 27); x.fillText(SHARE_SITE, W - P, cy - 2);
+
+      // Where the numbers come from, and where to check them.
+      const src = CARD_SOURCE[m.src] ? m.src : 'none';
+      let sx = P;
+      if (src !== 'none') {
+        x.strokeStyle = src === 'broker' ? '#34d399' : '#94a3b8'; x.lineWidth = 3; x.lineCap = 'round'; x.beginPath();
+        x.moveTo(P + 2, 584); x.lineTo(P + 8, 590); x.lineTo(P + 19, 577); x.stroke(); sx += 30;
+      }
+      font(500, 22); text(CARD_SOURCE[src], sx, 592, src === 'broker' ? '#a7f3d0' : '#94a3b8');
+      text(m.code ? `${SHARE_SITE}/v/${cardCodeText(m.code)}` : SHARE_SITE, W - P, 592, m.code ? '#e2e8f0' : '#94a3b8', 'right');
       return c;
+    }
+    const cardAlt = (m) => [m.title, m.ret != null ? `${signPct(m.ret)} ${SHOW_RANGE_WORDS[m.range]}` : m.total != null ? `${signPct(m.total)} total return` : '', m.ret != null && m.bench != null ? `${m.benchName} ${signPct(m.bench)}` : '', m.holdings.length ? `Holdings: ${m.holdings.slice(0, 4).map(h => `${h.t} ${h.w}%`).join(', ')}` : '', CARD_SOURCE[m.src] || CARD_SOURCE.none].filter(Boolean).join('. ');
+    async function drawCard(el, m) {
+      const turn = el.cardTurn = (el.cardTurn || 0) + 1;
+      const c = await shareCardCanvas(m);
+      if (el.cardTurn !== turn) return; // a newer choice is already being drawn
+      c.style.cssText = 'display:block;width:100%;height:auto';
+      c.setAttribute('role', 'img'); c.setAttribute('aria-label', cardAlt(m));
+      el.replaceChildren(c);
+    }
+
+    // ---- Checked figures: the `proof` function works them out from the saved trades and real closing prices ----
+    const PROOF_URL = `${SUPABASE_URL}/functions/v1/proof`;
+    const proof = { off: false, key: '', at: 0, running: false };
+    async function callProof(action, extra = {}) {
+      const { data: { session } } = await supabaseClient.auth.getSession();
+      if (!session) throw new Error('Sign in first.');
+      await window.cloudSync.flush();
+      const res = await fetch(PROOF_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}`, apikey: SUPABASE_KEY }, body: JSON.stringify({ action, ...extra }) });
+      const out = await res.json().catch(() => ({}));
+      if (res.ok) return out;
+      if (res.status === 404 && !out.error) proof.off = true; // not deployed yet
+      throw new Error(out.error || 'Couldn’t check these figures.');
+    }
+    const ledgerKey = () => JSON.stringify([state.activePortfolioId, (state.transactions || []).map(t => [t.ticker, t.date, t.action, t.shares, t.price])]);
+    // After publishing: has Folio recalculate what the profile shows. At most every 15 minutes unless trades changed.
+    async function checkPublished() {
+      if (proof.off || proof.running || !supabaseClient || !accountPlan.user) return;
+      const key = ledgerKey();
+      if (key === proof.key && Date.now() - proof.at < 15 * 60_000) return;
+      proof.running = true;
+      try {
+        const out = await callProof('check');
+        Object.assign(proof, { key, at: Date.now() });
+        if (out.checked && memberView.name === accountPlan.username && memberView.status === 'ready') { memberView.status = 'stale'; if (state.activeTab === 'member') renderMember(); }
+      } catch (err) { proof.at = Date.now() - 13 * 60_000; proof.key = key; if (!proof.off) console.warn('Figures not checked:', err.message); }
+      finally { proof.running = false; }
     }
 
     // ---- The Share window ----
-    const shareUI = { range: '1Y', perf: true, holdings: 'top', values: false, delay: 7, activity: false, detail: 'percent', busy: false, snap: null };
+    const shareUI = { range: '1Y', perf: true, holdings: 'top', values: false, delay: 7, activity: false, detail: 'percent', busy: false, snap: null, checked: null, checkKey: '', checking: false, checkError: '' };
+    const canCheck = () => Boolean(accountPlan.user && supabaseClient && !proof.off);
+    const checkChoices = () => ({ pid: state.activePortfolioId, bench: shareUI.snap?.bench || '', perf: shareUI.perf, holdings: shareUI.holdings, values: shareUI.values });
+
+    // Folio's own figures for the card, asked for when the window opens and when a choice needs new ones.
+    async function loadChecked() {
+      if (!canCheck()) return;
+      const ask = checkChoices(), key = JSON.stringify([ask, ledgerKey()]);
+      if (shareUI.checkKey === key && (shareUI.checked || shareUI.checking || shareUI.checkError)) return;
+      Object.assign(shareUI, { checkKey: key, checked: null, checking: true, checkError: '' });
+      try {
+        const { snap } = await callProof('preview', ask);
+        if (shareUI.checkKey === key) shareUI.checked = snap;
+      } catch (err) { if (shareUI.checkKey === key) shareUI.checkError = err.message; }
+      if (shareUI.checkKey !== key) return;
+      shareUI.checking = false;
+      if (!document.getElementById('share-modal').classList.contains('hidden')) renderShareModal();
+    }
+    const shareModel = () => cardModel(shareUI.checked || shareUI.snap, shareUI.range);
+
+    function renderShareProof() {
+      const el = document.getElementById('share-proof'), c = shareUI.checked?.checked;
+      const line = (title, text) => `<div class="flex gap-2.5"><svg class="w-4 h-4 shrink-0 mt-0.5 ${c ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3l7.5 3v5.5c0 4.6-3.2 8.3-7.5 9.5-4.3-1.2-7.5-4.9-7.5-9.5V6z"/>${c ? '<path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4"/>' : ''}</svg><div class="min-w-0 leading-relaxed"><div class="font-semibold text-slate-900 dark:text-white">${title}</div><p class="fx-muted">${text}</p></div></div>`;
+      if (!accountPlan.user) { el.innerHTML = line('Self-reported', 'The card says so. Sign in and Folio works out the numbers itself and prints a code people can check.'); return; }
+      if (proof.off) { el.innerHTML = line('Self-reported', 'Card checking isn’t turned on yet, so the card says these are your own numbers.'); return; }
+      if (shareUI.checking) { el.innerHTML = line('Checking the numbers', 'Working out your return from your saved trades and real closing prices.'); return; }
+      if (!c) { el.innerHTML = line('Self-reported', `${escapeHtml(shareUI.checkError || 'Couldn’t check these figures.')} The card will say these are your own numbers. <button type="button" data-share-act="recheck" class="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">Try again</button>`); return; }
+      const mine = shareUI.snap.returns?.[shareUI.range]?.p, theirs = shareUI.checked.returns?.[shareUI.range]?.p;
+      const notes = [
+        Number.isFinite(mine) && Number.isFinite(theirs) && Math.abs(mine - theirs) > 0.5 ? `Your Performance page shows ${signPct(mine)}. The card uses ${signPct(theirs)}: every holding, weighted by value, with dividends.` : '',
+        c.miss ? `${fmtCount(c.miss)} holding${c.miss === 1 ? ' has' : 's have'} no price history and ${c.miss === 1 ? 'is' : 'are'} left out.` : '',
+        c.odd ? `${fmtCount(c.odd)} trade${c.odd === 1 ? ' has a price' : 's have prices'} the stock never traded at that day. People who check the card see this.` : ''
+      ].filter(Boolean).join(' ');
+      el.innerHTML = line(c.src === 'broker' ? 'Matches your brokerage' : 'Calculated by Folio',
+        `${c.src === 'broker' ? 'Shares and buy dates match your linked brokerage.' : 'Worked out from your saved trades and real closing prices. The card says those trades are typed in, unless you <button type="button" data-share-act="broker" class="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">link a brokerage</button>.'} Each image carries a code that opens the original.${notes ? ` ${escapeHtml(notes)}` : ''}`);
+    }
 
     function renderShareModal() {
       document.getElementById('share-opt-perf').checked = shareUI.perf;
       document.getElementById('share-opt-holdings').value = shareUI.holdings;
       document.getElementById('share-opt-values').checked = shareUI.values;
       shareUI.snap = buildShowcase({ ...shareUI, delay: 0 }); // the card and image are always current
-      const m = cardModel(shareUI.snap, shareUI.range);
-      document.getElementById('share-card').innerHTML = shareCardHtml(m, shareUI);
+      loadChecked();
+      if (shareUI.perf && !shareUI.snap.returns?.[shareUI.range] && shareUI.snap.returns) shareUI.range = shareUI.snap.returns.ALL ? 'ALL' : shareUI.range;
+      drawCard(document.getElementById('share-card'), shareModel());
+      renderShareProof();
       const ranges = shareUI.snap.returns || {};
       document.querySelectorAll('[data-share-range]').forEach(b => {
         const ok = Boolean(ranges[b.dataset.shareRange]);
@@ -20686,17 +20790,35 @@
     }
 
     const shareFileName = () => `folio-${(shareUI.snap?.portfolio || 'portfolio').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'portfolio'}-${shareUI.range.toLowerCase()}.png`;
-    async function shareImageBlob() {
-      const canvas = await shareCardCanvas(cardModel(shareUI.snap, shareUI.range), shareUI);
+    // The card to send. Signed in, Folio keeps a copy under a code and prints the code on it; if that fails, the card
+    // goes out marked self-reported rather than not at all.
+    async function finalCard() {
+      if (canCheck()) {
+        try {
+          const { code, card } = await callProof('card', { ...checkChoices(), range: shareUI.range });
+          return cardModel({ ...card.snap, code }, card.range);
+        } catch (err) { if (!proof.off) window.showToast(`${err.message} This card is marked self-reported.`, 'error'); }
+      }
+      return cardModel(shareUI.snap, shareUI.range);
+    }
+    async function shareImageBlob(m) {
+      const canvas = await shareCardCanvas(m);
       return new Promise(res => canvas.toBlob(res, 'image/png'));
     }
-    function shareText() {
-      const m = cardModel(shareUI.snap, shareUI.range);
+    // Holds the send buttons while a card is being made.
+    async function withShareBusy(run) {
+      const btns = ['btn-share-download', 'btn-share-native', 'btn-share-text'].map(id => document.getElementById(id));
+      if (btns.some(b => b.disabled)) return;
+      btns.forEach(b => { b.disabled = true; });
+      try { await run(); } finally { btns.forEach(b => { b.disabled = false; }); }
+    }
+    function shareText(m) {
       const parts = [`${m.title} on Folio`];
       if (m.ret != null) parts.push(`${signPct(m.ret)} ${SHOW_RANGE_WORDS[m.range]}${m.bench != null && m.benchName ? ` (${m.benchName} ${signPct(m.bench)})` : ''}`);
       else if (m.total != null) parts.push(`${signPct(m.total)} total return`);
-      if (shareUI.values && m.value != null) parts.push(`value ${fmtUSD(m.value)}`);
+      if (m.value != null) parts.push(`value ${fmtUSD(m.value)}`);
       if (m.holdings.length) parts.push(`top holdings ${m.holdings.slice(0, 5).map(h => `${h.t} ${h.w}%`).join(', ')}`);
+      if (m.code) parts.push(`check it: https://${SHARE_SITE}/v/${cardCodeText(m.code)}`);
       return parts.join(' · ');
     }
     async function copyText(text) {
@@ -20708,6 +20830,8 @@
 
     async function shareAction(act) {
       if (act === 'signup') { document.getElementById('share-modal').classList.add('hidden'); return window.openAuthModal('signup'); }
+      if (act === 'recheck') { shareUI.checkKey = ''; return renderShareModal(); }
+      if (act === 'broker') { document.getElementById('share-modal').classList.add('hidden'); window.switchTab('profile'); return setTimeout(() => document.getElementById('profile-broker-card')?.scrollIntoView({ behavior: 'smooth' }), 60); }
       if (act === 'profile') { document.getElementById('share-modal').classList.add('hidden'); return window.switchTab('profile'); }
       if (shareUI.busy) return;
       shareUI.busy = true; renderShareLink();
@@ -20848,25 +20972,77 @@
       document.getElementById('share-opt-delay').addEventListener('change', (e) => { shareUI.delay = Number(e.target.value) || 0; renderShareModal(); });
       document.getElementById('share-opt-activity').addEventListener('change', (e) => { shareUI.activity = e.target.checked; renderShareModal(); });
       document.getElementById('share-opt-detail').addEventListener('change', (e) => { shareUI.detail = e.target.value === 'range' ? 'range' : 'percent'; renderShareModal(); });
-      document.getElementById('btn-share-download').addEventListener('click', async () => {
-        const blob = await shareImageBlob();
+      document.getElementById('btn-share-download').addEventListener('click', () => withShareBusy(async () => {
+        const blob = await shareImageBlob(await finalCard());
         if (!blob) return window.showToast('Couldn’t make the image in this browser.', 'error');
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob); a.download = shareFileName(); a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-      });
-      document.getElementById('btn-share-native').addEventListener('click', async () => {
-        const url = accountPlan.username && accountPlan.isPublic && showcase.row?.enabled ? profileLink(accountPlan.username) : `https://${SHARE_SITE}`;
-        const blob = await shareImageBlob();
+      }));
+      const inviteLink = () => accountPlan.username && accountPlan.isPublic && showcase.row?.enabled ? profileLink(accountPlan.username) : `https://${SHARE_SITE}`;
+      document.getElementById('btn-share-native').addEventListener('click', () => withShareBusy(async () => {
+        const m = await finalCard(), blob = await shareImageBlob(m);
         const file = blob ? new File([blob], shareFileName(), { type: 'image/png' }) : null;
-        const data = { title: 'My portfolio on Folio', text: shareText(), url };
+        const data = { title: 'My portfolio on Folio', text: shareText(m), url: inviteLink() };
         try { await navigator.share(file && navigator.canShare?.({ files: [file] }) ? { ...data, files: [file] } : data); }
         catch (err) { if (err?.name !== 'AbortError') window.showToast('Sharing was blocked. Try Download image instead.', 'error'); }
+      }));
+      document.getElementById('btn-share-text').addEventListener('click', () => withShareBusy(async () => {
+        const m = await finalCard();
+        window.showToast(await copyText(`${shareText(m)}${m.code ? '' : ` ${inviteLink()}`}`) ? 'Copied.' : 'Couldn’t copy in this browser.');
+      }));
+      document.getElementById('verify-form').addEventListener('submit', (e) => { e.preventDefault(); const v = document.getElementById('verify-code').value.trim(); if (v) window.openCard(v.split('/').pop()); });
+      document.getElementById('verify-body').addEventListener('click', async (e) => {
+        const who = e.target.closest('[data-card-member]')?.dataset.cardMember;
+        if (who) return window.openMember(who);
+        if (!e.target.closest('[data-card-delete]')) return;
+        if (!await window.folioAsk({ title: 'Delete this card?', body: 'Its code stops working. Copies of the image people already have stay as they are.', confirm: 'Delete card', tone: 'danger' })) return;
+        const { data, error } = await supabaseClient.rpc('delete_share_card', { p_code: cardCheck.code });
+        if (error || !data) return window.showToast('Couldn’t delete that card. Try again.', 'error');
+        window.showToast('Card deleted.');
+        window.openCard(cardCheck.code, { push: false });
       });
-      document.getElementById('btn-share-text').addEventListener('click', async () => {
-        const link = accountPlan.username && accountPlan.isPublic && showcase.row?.enabled ? ` ${profileLink(accountPlan.username)}` : ` https://${SHARE_SITE}`;
-        window.showToast(await copyText(shareText() + link) ? 'Copied.' : 'Couldn’t copy in this browser.');
-      });
+    }
+
+    // ---- Checking a card: #/v/<code> shows the copy Folio kept when it was shared ----
+    window.openCard = async function openCard(raw, { push = true } = {}) {
+      const code = String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
+      Object.assign(cardCheck, { code, status: 'loading', card: null });
+      window.switchTab('verify', { push });
+      renderCardCheck();
+      let data = null, error = supabaseClient ? null : new Error('offline');
+      if (supabaseClient) ({ data, error } = await supabaseClient.rpc('share_card', { p_code: code }).then(r => r, (err) => ({ error: err })));
+      if (cardCheck.code !== code) return;
+      Object.assign(cardCheck, { status: error ? 'error' : data?.snap ? 'ready' : 'missing', card: data });
+      renderCardCheck();
+    };
+    function renderCardCheck() {
+      const { code, status, card } = cardCheck, el = document.getElementById('verify-body');
+      document.getElementById('verify-code').value = code ? cardCodeText(code) : '';
+      if (status === 'idle') { el.innerHTML = ''; return; }
+      if (status === 'loading') { el.innerHTML = '<div class="fx-skel aspect-[1200/630] w-full !rounded-2xl"></div>'; return; }
+      if (status !== 'ready') {
+        el.innerHTML = `<div class="fx-card p-6"><div class="font-semibold text-slate-900 dark:text-white">${status === 'error' ? 'Couldn’t check that code' : 'No card has this code'}</div><p class="fx-muted mt-1 leading-relaxed">${status === 'error' ? 'Check your connection and try again.' : 'Check the code for typos. If it’s right, the member deleted the card, or the image didn’t come from Folio.'}</p></div>`;
+        return;
+      }
+      const c = card.snap.checked || {}, when = new Date(card.created_at);
+      const row = (label, value, warn) => `<div class="py-3 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1"><dt class="fx-muted">${label}</dt><dd class="font-medium ${warn ? 'text-amber-700 dark:text-amber-300' : 'text-slate-900 dark:text-white'}">${value}</dd></div>`;
+      const live = c.live;
+      el.innerHTML = `<div id="verify-card" class="rounded-2xl overflow-hidden shadow-xl ring-1 ring-black/5 aspect-[1200/630] bg-[#0b1220]"></div>
+        <div class="fx-card p-5 sm:p-6">
+          <h2 class="font-semibold text-slate-900 dark:text-white">This is the original</h2>
+          <p class="fx-muted mt-1 leading-relaxed">Folio saved it on ${escapeHtml(when.toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }))}. If the image you saw shows anything different, it was edited.</p>
+          <dl class="mt-3 divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+            ${row('Numbers', 'Calculated by Folio with real closing prices')}
+            ${row('Trades', c.src === 'broker' ? 'Match a linked brokerage' : 'Typed in by the member, not confirmed by a brokerage', c.src !== 'broker')}
+            ${c.odd ? row('Trade prices', `${fmtCount(c.odd)} typed at a price the stock never traded at that day`, true) : ''}
+            ${c.edits ? row('Edits to past trades, prior 90 days', fmtCount(c.edits), true) : ''}
+            ${c.miss ? row('Left out, no price history', `${fmtCount(c.miss)} holding${c.miss === 1 ? '' : 's'}`) : ''}
+            ${live ? row(`Return since Folio began tracking it, ${escapeHtml(fmtShortDate(`${live.since}T12:00:00`))}`, `${escapeHtml(signPct(live.p))} <span class="fx-muted font-normal">vs ${escapeHtml(signPct(live.b))}</span>`) : ''}
+          </dl>
+          ${card.profile || card.mine ? `<div class="flex flex-wrap gap-2 mt-4 text-xs">${card.profile ? `<button type="button" data-card-member="${escapeHtml(card.profile)}" class="fx-chip">See @${escapeHtml(card.profile)}’s profile</button>` : ''}${card.mine ? '<button type="button" data-card-delete class="fx-chip">Delete this card</button>' : ''}</div>` : ''}
+        </div>`;
+      drawCard(document.getElementById('verify-card'), { ...cardModel({ ...card.snap, code }, card.range), who: card.who || '' });
     }
 
     function bindImportAndShareEvents() {
@@ -21762,7 +21938,7 @@
         if (missErr(free?.error) || missErr(perf?.error) || missErr(users?.error)) A.missing = true;
         const rows = perf?.data || [];
         const num = (r, kind) => ({ ...r, kind, est: +r.est, low: +r.low, high: +r.high });
-        const mem = (res, kind) => (res?.data || []).filter(u => !u.is_me).map(u => ({ kind, key: u.username, name: u.display_name || `@${u.username}`, username: u.username, est: +u.ret, low: +u.ret, high: +u.ret, as_of: u.updated_at, radar: u.radar || null }));
+        const mem = (res, kind) => (res?.data || []).filter(u => !u.is_me).map(u => ({ kind, key: u.username, name: u.display_name || `@${u.username}`, username: u.username, est: +u.ret, low: +u.ret, high: +u.ret, as_of: u.updated_at, radar: u.radar || null, verified: Boolean(u.verified) }));
         A.data[period] = {
           congress: rows.filter(r => r.kind === 'congress').map(r => num(r, 'congress')),
           fund: rows.filter(r => r.kind === 'fund').map(r => num(r, 'fund')),
@@ -22130,7 +22306,7 @@
         const isSel = (r) => A.sel && A.sel.kind === r.kind && A.sel.key === r.key;
         $('ar-board').innerHTML = rows.filter((x, j) => j < limit || x.me).map((x, j) => x.me
           ? `<tr class="bg-emerald-500/10"><td class="py-2 pr-2 font-mono fx-muted">${meAt + 1}</td><td class="py-2 px-2 font-bold text-emerald-700 dark:text-emerald-300">You</td><td class="py-2 px-2 hidden sm:table-cell">${youPct == null ? '' : starHtml(starsFor(youPct))}</td><td class="py-2 px-2 text-right font-mono font-bold ${me.v >= 0 ? 'fx-up' : 'fx-down'}">${pct(me.v)}${perYr()}</td>${anyEst ? '<td class="py-2 px-2 hidden lg:table-cell"></td>' : ''}<td class="py-2 pl-2 hidden md:table-cell fx-muted">Your portfolio</td></tr>`
-          : `<tr data-ar-pick="${x.r.kind}|${esc(x.r.key)}" class="cursor-pointer ${isSel(x.r) ? 'bg-sky-500/10' : 'hover:bg-slate-50/80 dark:hover:bg-slate-800/40'}"><td class="py-2 pr-2 font-mono fx-muted">${x.i + 1 + (meAt >= 0 && meAt <= x.i ? 1 : 0)}</td><td class="py-2 px-2">${x.r.username ? `<span class="inline-block align-middle mr-2">${avatarImg(x.r.username, 'w-6 h-6')}</span>` : ''}<span class="font-semibold text-slate-900 dark:text-white">${esc(x.r.name)}</span>${party(x.r)}${badge(x.r.kind)}<span class="sm:hidden block">${starHtml(x.r.stars, 'text-[11px]')}</span></td><td class="py-2 px-2 hidden sm:table-cell">${starHtml(x.r.stars)}</td><td class="py-2 px-2 text-right font-mono font-semibold ${x.r.est >= 0 ? 'fx-up' : 'fx-down'}">${!exact(x.r.kind) ? '<span class="fx-muted font-normal text-[10px]">≈</span>' : ''}${pct(x.r.est)}${perYr()}</td>${anyEst ? `<td class="py-2 px-2 hidden lg:table-cell">${exact(x.r.kind) ? '<span class="fx-muted text-[10px]">exact</span>' : `<span class="fx-muted font-mono text-[11px] whitespace-nowrap" title="Somewhere between these, most likely ${pct(x.r.est)}">${pct(x.r.low, 0)} to ${pct(x.r.high, 0)}${perYr()}</span>`}</td>` : ''}<td class="py-2 pl-2 hidden md:table-cell fx-muted truncate max-w-[16rem]">${meta(x.r)}</td></tr>`).join('');
+          : `<tr data-ar-pick="${x.r.kind}|${esc(x.r.key)}" class="cursor-pointer ${isSel(x.r) ? 'bg-sky-500/10' : 'hover:bg-slate-50/80 dark:hover:bg-slate-800/40'}"><td class="py-2 pr-2 font-mono fx-muted">${x.i + 1 + (meAt >= 0 && meAt <= x.i ? 1 : 0)}</td><td class="py-2 px-2">${x.r.username ? `<span class="inline-block align-middle mr-2">${avatarImg(x.r.username, 'w-6 h-6')}</span>` : ''}<span class="font-semibold text-slate-900 dark:text-white">${esc(x.r.name)}</span>${x.r.verified ? '<svg class="inline-block w-3.5 h-3.5 ml-1 -mt-0.5 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24" role="img" aria-label="Matches a linked brokerage"><title>Matches a linked brokerage</title><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>' : ''}${party(x.r)}${badge(x.r.kind)}<span class="sm:hidden block">${starHtml(x.r.stars, 'text-[11px]')}</span></td><td class="py-2 px-2 hidden sm:table-cell">${starHtml(x.r.stars)}</td><td class="py-2 px-2 text-right font-mono font-semibold ${x.r.est >= 0 ? 'fx-up' : 'fx-down'}">${!exact(x.r.kind) ? '<span class="fx-muted font-normal text-[10px]">≈</span>' : ''}${pct(x.r.est)}${perYr()}</td>${anyEst ? `<td class="py-2 px-2 hidden lg:table-cell">${exact(x.r.kind) ? `<span class="fx-muted text-[10px]">${x.r.verified ? 'brokerage match' : 'typed in'}</span>` : `<span class="fx-muted font-mono text-[11px] whitespace-nowrap" title="Somewhere between these, most likely ${pct(x.r.est)}">${pct(x.r.low, 0)} to ${pct(x.r.high, 0)}${perYr()}</span>`}</td>` : ''}<td class="py-2 pl-2 hidden md:table-cell fx-muted truncate max-w-[16rem]">${meta(x.r)}</td></tr>`).join('');
         $('ar-board-more').classList.toggle('!hidden', A.all || rows.length <= 25);
         $('ar-board-more').textContent = `Show all ${fmtCount(list.length)}`;
       }
