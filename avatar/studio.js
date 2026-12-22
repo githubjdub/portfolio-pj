@@ -6,14 +6,14 @@ const { TAB_PICTURES, shelve } = await import(`./src/shelves.js${new URL(import.
 
 const DRAFT = 'folio_avatar_draft';
 const FACE_TITLES = { hair: 'Hair', eyes: 'Eyes', mouth: 'Mouth', facial: 'Facial hair', extra: 'Details' };
-const FACE_NAMES = { none: 'None', sidepart: 'Side part', halfup: 'Half up', o: 'Surprised', sage: 'Long beard', middle: 'Middle part', sidewave: 'Side-part waves', updo: 'Loose updo', highpony: 'High ponytail', sidebob: 'Swept bob', lowpony: 'Low ponytail', brushup: 'Brushed up', tousled: 'Tousled crop' };
+const FACE_NAMES = { none: 'None', blank: 'No mouth', sidepart: 'Side part', halfup: 'Half up', o: 'Surprised', sage: 'Long beard', middle: 'Middle part', sidewave: 'Side-part waves', updo: 'Loose updo', highpony: 'High ponytail', sidebob: 'Swept bob', lowpony: 'Low ponytail', brushup: 'Brushed up', tousled: 'Tousled crop' };
 const FACES = Object.entries(FACE_OPTIONS).flatMap(([k, v]) => v.map(id => `${k}:${id}`));
 // The tabs, in three groups. `title` is the heading on the page when it says more than the tab.
 const TABS = [[{ id: 'new', name: 'New', title: 'New for you' }, { id: 'looks', name: 'Looks' }, { id: 'outfits', name: 'Outfits', title: 'My outfits' }, { id: 'wearing', name: 'Wearing', title: 'Wearing now' }], [{ id: 'face', name: 'Face', title: 'Face and hair' }, ...SLOTS.slice(0, 6)], SLOTS.slice(6)];
 const ALL_TABS = TABS.flat(), PLAIN_TABS = ['new', 'looks', 'outfits', 'wearing', 'face']; // these have no filters
 const FILTERS = [['all', 'All'], ['mine', 'Yours'], ['season', 'Seasonal'], ['cred', 'Cred'], ['badge', 'Badges'], ['pro', 'Pro'], ['coins', 'Coins']];
 const n = (x) => Number(x).toLocaleString('en-US');
-const cap = (s) => FACE_NAMES[s] || s[0].toUpperCase() + s.slice(1);
+const cap = (s) => FACE_NAMES[s] || s[0].toUpperCase() + s.slice(1), faceName = (k, id) => k === 'mouth' && id === 'none' ? 'Little smile' : cap(id);   // nobody starts without a mouth
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const svg = (d, cls = 'w-4 h-4') => `<svg class="${cls}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const ICON = {
@@ -133,7 +133,7 @@ export function mountAvatarStudio(el, ctx) {
   }
   // Everything on Foo that isn't standard, in one place. Tapping one takes it off.
   function wearingHtml() {
-    const face = Object.keys(FACE_TITLES).filter(k => S.look[k] !== usual(k)).map(k => tile({ key: `${k}:${S.look[k]}`, on: true, name: cap(S.look[k]), note: FACE_TITLES[k], style: sprite('face', FACES.indexOf(`${k}:${S.look[k]}`), FACES.length) }));
+    const face = Object.keys(FACE_TITLES).filter(k => S.look[k] !== usual(k)).map(k => tile({ key: `${k}:${S.look[k]}`, on: true, name: faceName(k, S.look[k]), note: FACE_TITLES[k], style: sprite('face', FACES.indexOf(`${k}:${S.look[k]}`), FACES.length) }));
     const items = wornItems(S.look).map(x => x.i).filter(i => i.id !== usual(i.slot)).map(i => tile({ key: `${i.slot}:${i.id}`, on: true, name: i.name, note: open(i) ? SLOTS.find(s => s.id === i.slot).name : 'Trying on', style: picOf(i) }));
     return items.length + face.length ? `<div class="av-grid">${items.concat(face).join('')}</div>` : '<div class="py-12 text-center"><p class="font-semibold text-slate-900 dark:text-white">This is the standard Foo</p><p class="fx-muted mt-1">Pick a part above to put something on.</p></div>';
   }
@@ -185,7 +185,7 @@ export function mountAvatarStudio(el, ctx) {
     if (!q && S.tab === 'wearing') return wearingHtml();
     if (!q && S.tab === 'outfits') return outfitsHtml();
     if (!q && S.tab === 'face') {
-      const row = (k) => `<section><h3 class="av-shelf">${FACE_TITLES[k]}</h3><div class="av-grid">${FACE_OPTIONS[k].map(id => tile({ key: `${k}:${id}`, on: S.look[k] === id, name: cap(id), style: sprite('face', FACES.indexOf(`${k}:${id}`), FACES.length) })).join('')}</div></section>`;
+      const row = (k) => `<section><h3 class="av-shelf">${FACE_TITLES[k]}</h3><div class="av-grid">${FACE_OPTIONS[k].map(id => tile({ key: `${k}:${id}`, on: S.look[k] === id, name: faceName(k, id), style: sprite('face', FACES.indexOf(`${k}:${id}`), FACES.length) })).join('')}</div></section>`;
       return `${swatches('skin', SKINS, S.look.skin, 'Skin')}${row('hair')}${swatches('hairColor', HAIR_COLORS, S.look.hairColor, 'Hair color')}${['eyes', 'mouth', 'facial', 'extra'].map(row).join('')}`;
     }
     const slot = SLOTS.find(s => s.id === S.tab), list = found().filter(i => S.filter === 'all' ? true : S.filter === 'mine' ? mine(i) : i.unlock.type === S.filter);

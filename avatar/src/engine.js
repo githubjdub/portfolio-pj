@@ -214,7 +214,7 @@ export function itemPicture(slot, id, size) {
 // The picture on each of the wardrobe's tabs: one thing from that part on its own, on a clear background.
 const TAB_ITEMS = { new: ['hand', 'present', -.5], hat: ['hat', 'wizard_midnight', -.35], eyewear: ['eyewear', 'hearts_pink', -.22], neck: ['neck', 'scarf_red', -.3], top: ['top', 'hoodie_lilac', -.32], bottom: ['bottom', 'jeans_blue', -.32], shoes: ['shoes', 'hightop_mustard', -.6], hand: ['hand', 'cocoa', -.3], back: ['back', 'pack_emerald', 2.62], pet: ['pet', 'pet_cat_orange', -.42] };
 export function tabPicture(id, size) {
-  if (id === 'looks') return drawStill({ ...DEFAULT_AVATAR, mouth: 'smile', hat: 'beret_red', eyewear: 'bold_ink', top: 'stripe_navy', neck: 'bandana_red' }, { size, clear: true });
+  if (id === 'looks') return drawStill({ ...DEFAULT_AVATAR, hat: 'beret_red', eyewear: 'bold_ink', top: 'stripe_navy', neck: 'bandana_red' }, { size, clear: true });
   if (id === 'face') return facePicture('hair', 'tousled', size);
   const { r, scene, cam } = stillStage(size); let part = null;
   if (id === 'scene') { still.setScene('beach'); still.props?.rotation.set(0, .34, 0); frameFull(cam, { yaw: .34 }); }
@@ -237,8 +237,8 @@ export function facePicture(kind, id, size, { skin = 3, hairColor = 1 } = {}) {
   still.setScene(null); scene.background = null; if (still.props) still.props.visible = false;
   const fig = build({ ...DEFAULT_AVATAR, skin, hairColor, mouth: 'smile', ...(kind === 'mouth' || kind === 'facial' ? { eyes: 'dot' } : {}), [kind]: id }), u = fig.userData;
   u.torso.visible = u.legs.visible = false; scene.add(fig);
-  if (kind === 'hair') frameParts([u.head], cam, -.42, .06, 1.06, .78);
-  else aim(cam, 0, 0, B.HEAD_Y, 0, { eyes: -.06, mouth: -.24, facial: -.2, extra: -.1 }[kind], { eyes: .42, mouth: .34, facial: .58, extra: .52 }[kind]);
+  if (kind === 'hair') frameParts([u.head], cam, -.42, .06, id === 'afro' ? 1.17 : 1.06, .78);   // the afro's curls stand out past its measured shape
+  else aim(cam, 0, 0, B.HEAD_Y, 0, { eyes: -.1, mouth: -.25, facial: -.22, extra: -.15 }[kind], { eyes: .42, mouth: .34, facial: .58, extra: .52 }[kind]);
   r.render(scene, cam); const out = shrink(r.domElement, size); scene.remove(fig); dispose(fig); return out;
 }
 
@@ -296,7 +296,7 @@ export class Viewer {
     const b = this.calm ? 0 : Math.sin(t * 2.1);
     u.head.rotation.set(this.look[1] * .16 + b * .008, this.look[0] * .32, this.calm ? 0 : Math.sin(t * 1.05) * .014); u.head.position.y = B.HEAD_Y + b * .007;
     u.torso.scale.set(1 + b * .004, 1 + b * .006, 1 + b * .008);
-    if (u.eyes) { const bl = t % 4.2; u.eyes.scale.y = !this.calm && bl < .15 ? Math.max(.08, Math.abs(bl - .075) / .075) : 1; u.eyes.position.y = -.055 * (1 - u.eyes.scale.y); }
+    if (u.eyes) { const bl = t % 4.2; u.eyes.scale.y = !this.calm && bl < .15 ? Math.max(.08, Math.abs(bl - .075) / .075) : 1; u.eyes.position.y = B.EY * (1 - u.eyes.scale.y); }
     if (u.pet && !this.calm) { const q = u.pet.userData; u.pet.position.y = q.y + Math.abs(Math.sin(t * 2.4)) * q.hop; u.pet.rotation.y = q.turn + Math.sin(t * .9) * q.sway; }
     if (!this.calm) for (const o of u.spinners) { if (o.userData.spin) o.rotation.y += o.userData.spin * dt; else o.rotation.z += o.userData.spinZ * dt; }
     if (this.pop > 0 && !this.calm) { this.pop = Math.max(0, this.pop - dt * 2.4); const q = this.pop, w = Math.sin((1 - q) * Math.PI * 2.5) * q * .09; this.turn.scale.set(1 - w, 1 + w, 1 - w); } else this.turn.scale.setScalar(1);

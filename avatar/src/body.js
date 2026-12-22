@@ -102,16 +102,16 @@ const legCap = (side, thick, material, y) => mesh(ball(.105 + thick, 20, 14), ma
 // ---------------------------------------------------------------------------------------------
 // Face
 // ---------------------------------------------------------------------------------------------
-const EX = .215, EY = -.055;
+export const EX = .23, EY = -.1;   // where the eyes sit; glasses and the blink follow these
 let ink = INK;
 export const setInk = (c, l = '#3a1d1f') => { ink = c; lipInk = l; };
 const eyeMat = () => mat(ink, 'gloss');
 const white = () => mat('#ffffff', 'glow');   // sparkle; disappears on Onyx's white eyes, which reads as clean pills
 function onFace(o, x, y, off = 0, spin = 0) { const s = headSpot(x, y, off); const g = group(o); g.position.set(...s.pos); g.rotation.set(s.rot[0], s.rot[1], 0); if (spin) o.rotation.z += spin; return g; }
 function pill(w, h, sparkle = true, iris = null) {
-  const g = group(mesh(squ(w, h, .032, 2.2, 30, 24), eyeMat()));
-  if (iris) g.add(mesh(squ(w * .74, h * .66, .0325, 2.1, 26, 20), mat(iris, 'gloss'), [0, -h * .16, .003]), mesh(squ(w * .42, h * .42, .033, 2, 22, 16), eyeMat(), [0, -h * .06, .005]));
-  if (sparkle) g.add(mesh(ball(w * .27, 14, 10), white(), [w * .3, h * .42, .027], null, [1, 1.1, .4]), mesh(ball(w * .13, 10, 8), white(), [-w * .34, -h * .38, .028], null, [1, 1, .4]));
+  const g = group(mesh(squ(w, h, .036, 2.06, 34, 28), eyeMat()));
+  if (iris) g.add(mesh(squ(w * .74, h * .66, .0365, 2.06, 28, 22), mat(iris, 'gloss'), [0, -h * .16, .003]), mesh(squ(w * .42, h * .42, .037, 2, 22, 16), eyeMat(), [0, -h * .06, .005]));
+  if (sparkle) g.add(mesh(ball(w * .33, 18, 14), white(), [w * .3, h * .4, .03], null, [1, 1.12, .4]), mesh(ball(w * .15, 12, 10), white(), [-w * .34, -h * .36, .031], null, [1, 1, .4]));
   g.traverse(m => { m.castShadow = false; });
   return g;
 }
@@ -120,31 +120,32 @@ const both = (f) => group(f(-1), f(1));
 const flat = (geo, color, finish = 'gloss') => { const m = mesh(geo, mat(color, finish)); m.castShadow = false; return m; };
 
 export const EYES = {
-  classic: { name: 'Classic', make: () => both(s => onFace(pill(.062, .092), s * EX, EY)) },
-  bright: { name: 'Bright', make: (c) => both(s => onFace(pill(.082, .105, true, c.eye), s * EX, EY)) },
-  dot: { name: 'Dots', make: () => both(s => onFace(pill(.046, .05), s * EX, EY)) },
-  happy: { name: 'Happy', still: true, make: () => both(s => arc(s * EX, EY - .03, .075, .07, .018, eyeMat())) },
-  sleepy: { name: 'Sleepy', still: true, make: () => both(s => arc(s * EX, EY, .075, -.045, .018, eyeMat())) },
-  wink: { name: 'Wink', still: true, make: () => group(onFace(pill(.062, .092), -EX, EY), arc(EX, EY - .03, .075, .07, .018, eyeMat())) },
-  focused: { name: 'Focused', make: (c) => both(s => group(onFace(pill(.066, .078), s * EX, EY - .01), rope(facePts([[s * (EX - .085), EY + .075], [s * EX, EY + .098], [s * (EX + .085), EY + .13]], .012), .019, mat(c.hairInk)))) },
-  curious: { name: 'Curious', make: (c) => group(onFace(pill(.062, .092), -EX, EY), onFace(pill(.072, .106), EX, EY), arc(-EX, EY + .13, .07, .015, .017, mat(c.hairInk), .01), arc(EX, EY + .175, .075, .035, .017, mat(c.hairInk), .01)) },
-  lashes: { name: 'Lashes', make: () => both(s => group(onFace(pill(.064, .094), s * EX, EY), ...[0, 1, 2].map(i => rope(facePts([[s * (EX + .045 + i * .008), EY + .055 - i * .035], [s * (EX + .1 + i * .008), EY + .095 - i * .045]], .006), .011, eyeMat(), 6)))) },
-  star: { name: 'Starry', still: true, make: () => both(s => onFace(flat(extrude(starShape(.105, .52), .02, .012), '#f7b731'), s * EX, EY, .012)) },
-  heart: { name: 'Smitten', still: true, make: () => both(s => onFace(flat(extrude(heartShape(.085), .02, .014), '#ef4668'), s * EX, EY, .012)) },
-  dollar: { name: 'Bullish', still: true, make: () => both(s => onFace(group(flat(squ(.088, .1, .026, 2.1), '#0ea271'), Object.assign(mesh(new THREE.PlaneGeometry(.17, .17), new THREE.MeshBasicMaterial({ map: textTex('$', { size: 200, w: 256, h: 256 }), transparent: true }), [0, 0, .031]), { castShadow: false })), s * EX, EY)) }
+  classic: { name: 'Classic', make: () => both(s => onFace(pill(.08, .107), s * EX, EY)) },
+  bright: { name: 'Bright', make: (c) => both(s => onFace(pill(.09, .117, true, c.eye), s * EX, EY)) },
+  dot: { name: 'Dots', make: () => both(s => onFace(pill(.053, .057), s * EX, EY)) },
+  happy: { name: 'Happy', still: true, make: () => both(s => arc(s * EX, EY - .03, .084, .078, .0195, eyeMat())) },
+  sleepy: { name: 'Sleepy', still: true, make: () => both(s => arc(s * EX, EY + .005, .084, -.05, .0195, eyeMat())) },
+  wink: { name: 'Wink', still: true, make: () => group(onFace(pill(.08, .107), -EX, EY), arc(EX, EY - .03, .084, .078, .0195, eyeMat())) },
+  focused: { name: 'Focused', make: (c) => both(s => group(onFace(pill(.083, .09), s * EX, EY - .012), rope(facePts([[s * (EX - .095), EY + .083], [s * EX, EY + .11], [s * (EX + .095), EY + .148]], .012), .0205, mat(c.hairInk)))) },
+  curious: { name: 'Curious', make: (c) => group(onFace(pill(.077, .103), -EX, EY), onFace(pill(.088, .119), EX, EY), arc(-EX, EY + .148, .078, .016, .0185, mat(c.hairInk), .01), arc(EX, EY + .2, .084, .038, .0185, mat(c.hairInk), .01)) },
+  lashes: { name: 'Lashes', make: () => both(s => group(onFace(pill(.08, .107), s * EX, EY), ...[0, 1, 2].map(i => rope(facePts([[s * (EX + .058 + i * .01), EY + .066 - i * .04], [s * (EX + .117 + i * .01), EY + .11 - i * .051]], .006), .0118, eyeMat(), 6)))) },
+  star: { name: 'Starry', still: true, make: () => both(s => onFace(flat(extrude(starShape(.118, .52), .02, .012), '#f7b731'), s * EX, EY, .012)) },
+  heart: { name: 'Smitten', still: true, make: () => both(s => onFace(flat(extrude(heartShape(.095), .02, .014), '#ef4668'), s * EX, EY, .012)) },
+  dollar: { name: 'Bullish', still: true, make: () => both(s => onFace(group(flat(squ(.098, .112, .029, 2.06), '#0ea271'), Object.assign(mesh(new THREE.PlaneGeometry(.19, .19), new THREE.MeshBasicMaterial({ map: textTex('$', { size: 200, w: 256, h: 256 }), transparent: true }), [0, 0, .034]), { castShadow: false })), s * EX, EY)) }
 };
 let lipInk = '#3a1d1f';
 const lip = () => mat(lipInk, 'vinyl');
 export const MOUTHS = {
-  none: { name: 'None', make: () => null },
-  smile: { name: 'Smile', make: () => arc(0, -.215, .07, -.036, .0145, lip()) },
-  grin: { name: 'Grin', make: () => { const s = new THREE.Shape(); s.moveTo(-.098, .03); s.quadraticCurveTo(0, .012, .098, .03); s.bezierCurveTo(.085, -.075, -.085, -.075, -.098, .03); const t = new THREE.Shape(); t.moveTo(-.076, .02); t.quadraticCurveTo(0, .008, .076, .02); t.quadraticCurveTo(.07, -.004, .062, -.008); t.quadraticCurveTo(0, -.02, -.062, -.008); t.quadraticCurveTo(-.07, -.004, -.076, .02); return onFace(group(flat(extrude(s, .006, .006), '#5b1f27', 'vinyl'), at(flat(extrude(t, .006, .004), '#ffffff', 'vinyl'), [0, 0, .008]), at(flat(squ(.04, .018, .008, 2), '#f0707f', 'vinyl'), [0, -.034, .006])), 0, -.215, .004); } },
-  calm: { name: 'Calm', make: () => arc(0, -.225, .05, 0, .0145, lip()) },
-  smirk: { name: 'Smirk', make: () => rope(facePts([[-.06, -.232], [0, -.238], [.05, -.222], [.082, -.19]], .004), .0145, lip(), 20) },
-  cat: { name: 'Whisker smile', make: () => group(arc(-.042, -.205, .042, -.032, .013, lip()), arc(.042, -.205, .042, -.032, .013, lip())) },
-  o: { name: 'Wow', make: () => onFace(group(flat(squ(.042, .052, .014, 2), '#5b1f27', 'vinyl')), 0, -.23) },
-  tongue: { name: 'Cheeky', make: () => group(arc(0, -.205, .08, -.04, .0145, lip()), onFace(flat(squ(.036, .044, .02, 2.3), '#f0707f', 'vinyl'), .02, -.268)) },
-  flat: { name: 'Unimpressed', make: () => arc(0, -.24, .06, .02, .0145, lip()) }
+  none: { name: 'Little smile', make: () => arc(0, -.235, .043, -.027, .0135, lip()) },   // what a Foo has until someone picks another
+  blank: { name: 'No mouth', make: () => null },
+  smile: { name: 'Smile', make: () => arc(0, -.235, .07, -.036, .0145, lip()) },
+  grin: { name: 'Grin', make: () => { const s = new THREE.Shape(); s.moveTo(-.098, .03); s.quadraticCurveTo(0, .012, .098, .03); s.bezierCurveTo(.085, -.075, -.085, -.075, -.098, .03); const t = new THREE.Shape(); t.moveTo(-.076, .02); t.quadraticCurveTo(0, .008, .076, .02); t.quadraticCurveTo(.07, -.004, .062, -.008); t.quadraticCurveTo(0, -.02, -.062, -.008); t.quadraticCurveTo(-.07, -.004, -.076, .02); return onFace(group(flat(extrude(s, .006, .006), '#5b1f27', 'vinyl'), at(flat(extrude(t, .006, .004), '#ffffff', 'vinyl'), [0, 0, .008]), at(flat(squ(.04, .018, .008, 2), '#f0707f', 'vinyl'), [0, -.034, .006])), 0, -.24, .004); } },
+  calm: { name: 'Calm', make: () => arc(0, -.246, .05, 0, .0145, lip()) },
+  smirk: { name: 'Smirk', make: () => rope(facePts([[-.06, -.253], [0, -.259], [.05, -.243], [.082, -.211]], .004), .0145, lip(), 20) },
+  cat: { name: 'Whisker smile', make: () => group(arc(-.042, -.226, .042, -.032, .013, lip()), arc(.042, -.226, .042, -.032, .013, lip())) },
+  o: { name: 'Wow', make: () => onFace(group(flat(squ(.042, .052, .014, 2), '#5b1f27', 'vinyl')), 0, -.255) },
+  tongue: { name: 'Cheeky', make: () => group(arc(0, -.226, .08, -.04, .0145, lip()), onFace(flat(squ(.036, .044, .02, 2.3), '#f0707f', 'vinyl'), .02, -.289)) },
+  flat: { name: 'Unimpressed', make: () => arc(0, -.26, .06, .02, .0145, lip()) }
 };
 // A beard in soft locks, fuller at the chin. T = how far it stands out.
 const beardShell = (T) => (c) => mesh(shell((d, f, az) => {
@@ -153,16 +154,16 @@ const beardShell = (T) => (c) => mesh(shell((d, f, az) => {
 }, 232, 128), mat(c.hair, 'soft'));
 export const FACIAL = {
   none: { name: 'None', make: () => null },
-  stubble: { name: 'Stubble', make: (c) => { const m = mesh(shell((d, f) => { const e = lerp(-.2, .1, smooth(.04, .42, f)); return .006 * smooth(e + .06, e - .06, d.y) * smooth(.52, .47, f) - .004; }), mat(c.hair, 'matte', { transparent: true, opacity: .3, depthWrite: false })); m.castShadow = false; return m; } },
-  mustache: { name: 'Mustache', make: (c) => both(s => mesh(taper(facePts([[s * .004, -.15], [s * .06, -.155], [s * .12, -.175], [s * .165, -.15]], .014), t => .034 * Math.sqrt(1 - t * .94) + .004, 24, 14), mat(c.hair))) },
+  stubble: { name: 'Stubble', make: (c) => group([0, 1, 2].map(k => { const m = mesh(shell((d, f) => { const e = lerp(-.46, .1, smooth(.05, .42, f)) + (k - 1) * .05; return .007 * smooth(e + .03, e - .03, d.y) * smooth(.475 + k * .02, .445 + k * .02, f) - .004; }, 232, 128), mat(c.hair, 'matte', { transparent: true, opacity: .1, depthWrite: false })); m.castShadow = false; m.scale.setScalar(1 + k * .0012); return m; })) },   // three thin layers, so the edge fades
+  mustache: { name: 'Mustache', make: (c) => both(s => mesh(taper(facePts([[s * .004, -.163], [s * .055, -.167], [s * .108, -.189], [s * .148, -.166]], .014), t => .034 * Math.sqrt(1 - t * .94) + .004, 24, 14), mat(c.hair))) },
   goatee: { name: 'Goatee', make: (c) => group(FACIAL.mustache.make(c), mesh(ballGeo((d, q) => { const k = 1 - .3 * smooth(0, -1, d.y); q.set(d.x * .1 * k * (1 + .07 * Math.cos(d.x * 14)), d.y * .1, d.z * .062 * k); }, 40, 26), mat(c.hair, 'soft'), [0, -.415, .44])) },
   beard: { name: 'Full beard', make: beardShell(.05) },
   sage: { name: 'Long beard', make: (c) => group(beardShell(.05)(c), [[0, .4, .15], [-.12, .33, .125], [.12, .32, .125], [-.24, .21, .11], [.24, .21, .11]].map(([x, l, r]) => mesh(taper([[x, -.36, .4 - Math.abs(x) * .35], [x, -.42 - l * .35, .46 - Math.abs(x) * .4], [x * .72, -.42 - l, .45 - Math.abs(x) * .3]], t => r * Math.sqrt(1 - t * .97) + .006, 28, 20), mat(c.hair, 'soft'))), FACIAL.mustache.make(c)) }
 };
 export const EXTRAS = {
   none: { name: 'None', make: () => null },
-  blush: { name: 'Blush', make: (c) => both(s => facePatch(s * .345, -.165, .2, .15, blushTex(c.skin))) },
-  freckles: { name: 'Freckles', make: () => both(s => group([[.29, -.13], [.335, -.15], [.375, -.125], [.31, -.175], [.36, -.18]].map(([x, y]) => onFace(flat(ball(.0095, 8, 6), '#a8643f', 'vinyl'), s * x, y, -.003)))) }
+  blush: { name: 'Blush', make: (c) => both(s => facePatch(s * .385, -.212, .21, .145, blushTex(c.skin))) },
+  freckles: { name: 'Freckles', make: () => both(s => group([[.325, -.205], [.37, -.222], [.41, -.197], [.345, -.247], [.395, -.252]].map(([x, y]) => onFace(flat(ball(.0095, 8, 6), '#a8643f', 'vinyl'), s * x, y, -.003)))) }
 };
 const blushTex = (skin) => canvasTex(`blush${skin}`, 64, 64, (g) => { const k = new THREE.Color(skin), l = .3 * k.r + .6 * k.g + .1 * k.b, o = l > .45 ? .42 : .3; const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, `rgba(${l > .2 ? '250,88,104' : '205,70,70'},${o})`); r.addColorStop(1, 'rgba(240,90,100,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });
 

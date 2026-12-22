@@ -12,7 +12,7 @@ export const HAIR_COLORS = ['#25211f', '#4a2f22', '#7d4a2a', '#b5713a', '#dfb25f
 export const FACE_OPTIONS = {
   hair: ['none', 'buzz', 'crop', 'sidepart', 'swoop', 'quiff', 'spiky', 'mohawk', 'mullet', 'bangs', 'bob', 'long', 'wavy', 'curls', 'afro', 'locs', 'bun', 'halfup', 'ponytail', 'pigtails', 'braids', 'middle', 'sidewave', 'updo', 'highpony', 'sidebob', 'lowpony', 'brushup', 'tousled'],
   eyes: ['classic', 'bright', 'dot', 'lashes', 'happy', 'sleepy', 'wink', 'focused', 'curious', 'star', 'heart', 'dollar'],
-  mouth: ['none', 'smile', 'grin', 'calm', 'smirk', 'cat', 'o', 'tongue', 'flat'],
+  mouth: ['none', 'smile', 'blank', 'grin', 'calm', 'smirk', 'cat', 'o', 'tongue', 'flat'],
   facial: ['none', 'stubble', 'mustache', 'goatee', 'beard', 'sage'],
   extra: ['none', 'blush', 'freckles']
 };

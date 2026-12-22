@@ -1,8 +1,8 @@
 // Glasses and face gear, fitted around the eyes at (±.215, -.055) on the face surface.
 import { THREE, mat, mesh, group, at, ballGeo, squ, ball, disc, rbox, torus, tube, taper, canvasTex, lerp, clamp, smooth, shade } from './core.js';
-import { shell, headAt, headZ, headSpot, both } from './body.js';
+import { shell, headAt, headZ, headSpot, both, EX, EY } from './body.js';
 import { stone, glint } from './neck.js';
-const V3 = THREE.Vector3, PI = Math.PI, X = .225, Y = -.055;
+const V3 = THREE.Vector3, PI = Math.PI, X = EX + .005, Y = EY + .008;
 
 // Everything sits on a gently wrapped surface in front of the face
 const wrapZ = (x) => headZ(0, Y) + .078 - .34 * Math.abs(x) ** 2.4;
