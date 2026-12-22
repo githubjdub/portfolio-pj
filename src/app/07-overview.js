@@ -456,7 +456,7 @@ function backerChips(t) {
   const b = backerOf(t);
   if (!b) return '';
   // The third argument is the kind of hover card (funds, congress or insiders) the tag opens.
-  const chip = (cls, text, kind) => `<span data-hc="${kind}" data-hc-sym="${escapeHtml(t)}" class="hc-tag inline-flex items-center gap-1 px-1.5 py-px rounded-md text-[10px] font-semibold ${cls}">${text}</span>`;
+  const chip = (cls, text, kind) => `<span data-hc="${kind}" data-hc-sym="${escapeHtml(t)}" class="hc-tag inline-flex items-center gap-1 px-1.5 py-px rounded-md text-[11px] font-semibold ${cls}">${text}</span>`;
   const out = [];
   const f = b.funds || [];
   // Free sees who is in the stock (counts); Pro also sees which way they traded.
@@ -487,20 +487,20 @@ function backerCardHtml(kind, sym) {
   const b = backerOf(sym); if (!b) return '';
   const pro = isPro(), up = '#34d399', down = '#fb7185';
   const arrow = (v) => v > 0 ? `<span style="color:${up}">▲</span>` : v < 0 ? `<span style="color:${down}">▼</span>` : '';
-  const head = (title, sub) => `<div class="flex items-baseline justify-between gap-3 pb-1.5 mb-1 border-b border-slate-700/70"><span class="font-semibold">${title}</span><span class="text-[10px] text-slate-400">${sub}</span></div>`;
+  const head = (title, sub) => `<div class="flex items-baseline justify-between gap-3 pb-1.5 mb-1 border-b border-slate-700/70"><span class="font-semibold">${title}</span><span class="text-[11px] text-slate-400">${sub}</span></div>`;
   const lock = pro ? '' : '<div class="pt-1.5 mt-1 border-t border-slate-700/70 text-slate-300"><span class="px-1 py-px mr-1 rounded text-[11px] font-semibold bg-white/15 text-slate-100">Pro</span>See whether they bought or sold, and get alerts.</div>';
-  const foot = `<div class="text-[10px] text-slate-500 pt-1">${pro ? 'Click to see the trades' : 'Click for details'}</div>`;
+  const foot = `<div class="text-[11px] text-slate-500 pt-1">${pro ? 'Click to see the trades' : 'Click for details'}</div>`;
   let body = '';
   if (kind === 'funds') {
     const f = b.funds || [];
     body = head(`Hedge funds in ${escapeHtml(sym)}`, `${f.length} fund${f.length === 1 ? '' : 's'} · latest filings`) + f.slice(0, 6).map(x => {
       const move = !pro ? '' : x.new ? `<span style="color:${up}">▲ New</span>` : x.chg ? `${arrow(x.chg)} <span style="color:${x.chg > 0 ? up : down}">${x.chg > 0 ? '+' : '−'}${Math.abs(x.chg).toFixed(1)} pts</span>` : '<span class="text-slate-500">Held</span>';
-      return `<div class="hc-row"><span class="min-w-0"><span class="font-semibold text-slate-100">${escapeHtml(x.name)}</span><br><span class="text-[10px] text-slate-400">${escapeHtml(x.manager || '')}${x.manager ? ' · ' : ''}${Number(x.w).toFixed(1)}% of fund</span></span><span class="font-mono text-right whitespace-nowrap">${move}</span></div>`;
+      return `<div class="hc-row"><span class="min-w-0"><span class="font-semibold text-slate-100">${escapeHtml(x.name)}</span><br><span class="text-[11px] text-slate-400">${escapeHtml(x.manager || '')}${x.manager ? ' · ' : ''}${Number(x.w).toFixed(1)}% of fund</span></span><span class="font-mono text-right whitespace-nowrap">${move}</span></div>`;
     }).join('') + (f.length > 6 ? `<div class="text-slate-400 pt-1">+${f.length - 6} more</div>` : '');
   } else if (kind === 'congress') {
     const c = b.congress || {}, m = c.members || [];
-    const party = (p) => p ? `<span class="px-1 rounded text-[9px] font-bold ${p === 'D' ? 'bg-sky-500/20 text-sky-300' : p === 'R' ? 'bg-rose-500/20 text-rose-300' : 'bg-slate-500/20 text-slate-300'}">${escapeHtml(p)}</span>` : '';
-    body = head('Congress', 'last 6 months') + m.slice(0, 6).map(x => `<div class="hc-row"><span class="font-semibold text-slate-100">${escapeHtml(x.name)} ${party(x.party)}</span><span class="text-[10px] text-slate-400">${x.chamber === 'senate' ? 'Senate' : 'House'}</span></div>`).join('')
+    const party = (p) => p ? `<span class="px-1 rounded text-[11px] font-bold ${p === 'D' ? 'bg-sky-500/20 text-sky-300' : p === 'R' ? 'bg-rose-500/20 text-rose-300' : 'bg-slate-500/20 text-slate-300'}">${escapeHtml(p)}</span>` : '';
+    body = head('Congress', 'last 6 months') + m.slice(0, 6).map(x => `<div class="hc-row"><span class="font-semibold text-slate-100">${escapeHtml(x.name)} ${party(x.party)}</span><span class="text-[11px] text-slate-400">${x.chamber === 'senate' ? 'Senate' : 'House'}</span></div>`).join('')
       + (m.length > 6 ? `<div class="text-slate-400 pt-1">+${m.length - 6} more</div>` : '')
       + (pro ? `<div class="pt-1.5 mt-1 border-t border-slate-700/70 text-slate-300 flex gap-3">${c.buys ? `<span><span style="color:${up}">▲</span> <b class="font-mono" style="color:${up}">${c.buys}</b> buy${c.buys === 1 ? '' : 's'}</span>` : ''}${c.sells ? `<span><span style="color:${down}">▼</span> <b class="font-mono" style="color:${down}">${c.sells}</b> sale${c.sells === 1 ? '' : 's'}</span>` : ''}</div>` : '');
   } else {

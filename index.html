@@ -32,9 +32,9 @@
 
   <link rel="preload" href="app/fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
   <!-- Built from src/ by "npm run build", which also fills in the versions. Edit the source, not app/. -->
-  <link rel="stylesheet" href="app/app.css?v=79b7c8caaa" />
+  <link rel="stylesheet" href="app/app.css?v=39411f4501" />
   <script defer src="app/vendor.js?v=9913acb02b"></script>
-  <script defer src="app/core.js?v=99e8be3403"></script>
+  <script defer src="app/core.js?v=a1a543df8e"></script>
 </head>
 <body class="bg-white dark:bg-folio-darkBg text-slate-900 dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col overflow-x-hidden tabular-nums">
 
@@ -82,7 +82,7 @@
           <label class="flex flex-col items-center justify-center p-4 rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-500 bg-slate-50/70 dark:bg-folio-darkSurface/60 cursor-pointer transition-colors text-center">
             <svg class="w-6 h-6 text-slate-400 mb-1.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
             <span class="font-semibold text-slate-800 dark:text-slate-200">Choose .CSV / .TSV file</span>
-            <span class="text-[10px] text-slate-400 mt-0.5">Parsed locally in your browser</span>
+            <span class="text-[11px] text-slate-400 mt-0.5">Parsed locally in your browser</span>
             <input id="import-file-input" type="file" accept=".csv,.tsv,.txt" class="hidden" />
           </label>
 
@@ -269,10 +269,10 @@
       <div class="px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center gap-3">
         <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
         <input id="cmdk-input" type="text" autocomplete="off" placeholder="Search stocks (NVDA, AAPL, SCHD...), jump to tab, or run action..." class="flex-1 bg-transparent text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none" />
-        <kbd class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[10px] font-mono text-slate-400 border border-slate-200 dark:border-slate-700">ESC</kbd>
+        <kbd class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[11px] font-mono text-slate-400 border border-slate-200 dark:border-slate-700">ESC</kbd>
       </div>
       <div id="cmdk-results" class="max-h-[380px] overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/70 text-xs"></div>
-      <div class="px-4 py-2 bg-slate-50 dark:bg-folio-darkSurface border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[10px] text-slate-400">
+      <div class="px-4 py-2 bg-slate-50 dark:bg-folio-darkSurface border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-400">
         <span>&#8593;&#8595; Navigate &middot; &#9166; Open / Execute</span>
         <span>Live Search: Yahoo + Local Catalog</span>
       </div>
@@ -420,7 +420,7 @@
           <button id="btn-open-notifications" type="button" data-page="activity" class="hdr-link relative" title="Feed and alerts">
             <svg class="hidden w-3.5 h-3.5 opacity-75" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
             Activity
-            <span id="notif-badge" class="hidden px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-slate-900 dark:bg-white text-white dark:text-slate-900">0</span>
+            <span id="notif-badge" class="hidden px-1.5 py-0.2 rounded-full text-[11px] font-bold bg-slate-900 dark:bg-white text-white dark:text-slate-900">0</span>
           </button>
           <button id="btn-open-membership" type="button" data-page="workspace" class="hdr-link !hidden">Workspace</button><!-- hidden for now -->
           <button type="button" data-page="membership" class="hdr-link">Membership</button>
@@ -432,7 +432,7 @@
         <div class="flex items-center bg-slate-100 dark:bg-slate-900/95 border border-transparent dark:border-slate-700/80 focus-within:border-slate-400 rounded-xl px-3 py-1.5 gap-2 transition-colors">
           <svg class="w-3.5 h-3.5 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
           <input id="global-stock-search" type="text" autocomplete="off" placeholder="Search stocks or people" aria-label="Search stocks, ETFs and people" class="w-full bg-transparent text-xs placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none" />
-          <button id="btn-open-cmdk" type="button" title="Open Command Palette (Ctrl+K / Cmd+K)" class="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10px] font-mono text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white shrink-0">&#8984;K</button>
+          <button id="btn-open-cmdk" type="button" title="Open Command Palette (Ctrl+K / Cmd+K)" class="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-mono text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white shrink-0">&#8984;K</button>
         </div>
         <div id="global-search-dropdown" class="hidden absolute left-0 right-0 min-w-[16rem] mt-1.5 bg-white dark:bg-folio-nav border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl overflow-hidden z-50 max-h-80 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800"></div>
       </div>
@@ -458,7 +458,7 @@
         <!-- Auth Controls: Logged In -->
         <div id="auth-user-pill" class="hidden relative">
           <button id="btn-user-menu" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="user-menu" aria-label="Your account" class="relative block w-9 h-9 rounded-full ring-1 ring-slate-900/10 dark:ring-white/15 hover:ring-slate-400 dark:hover:ring-white/50 transition-shadow">
-            <img id="auth-user-avatar" src="avatar/foo.webp?v=9" alt="" width="36" height="36" class="w-full h-full rounded-full object-cover" />
+            <img id="auth-user-avatar" src="avatar/foo.webp?v=10" alt="" width="36" height="36" class="w-full h-full rounded-full object-cover" />
             <span data-foo-ready="dot" class="hidden absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-folio-nav" title="New items for your Foo"></span>
           </button>
           <div id="user-menu" role="menu" class="hidden absolute right-0 mt-2 w-60 p-1.5 rounded-2xl bg-white dark:bg-folio-nav border border-slate-200 dark:border-slate-700/80 shadow-2xl text-xs z-50">
@@ -466,7 +466,7 @@
               <button id="auth-plan-badge" type="button" role="menuitem" data-page="membership" class="hidden"></button></div>
             <div class="my-1 border-t border-slate-100 dark:border-slate-800"></div>
             <button type="button" role="menuitem" data-user-menu="mypage" class="flex w-full items-center gap-2.5 px-3 py-2 rounded-lg text-left text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 hover:text-slate-900 dark:hover:text-white"><svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>My page</button>
-            <button type="button" role="menuitem" data-page="avatar" class="flex w-full items-center gap-2.5 px-3 py-2 rounded-lg text-left text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 hover:text-slate-900 dark:hover:text-white"><svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="12" rx="5"/><path d="M9.5 9.5v1.5M14.5 9.5v1.5M9 16v4M15 16v4"/></svg>Customize avatar<span data-foo-ready class="hidden ml-auto px-1.5 rounded-full text-[10px] font-bold bg-emerald-600 text-white">0</span></button>
+            <button type="button" role="menuitem" data-page="avatar" class="flex w-full items-center gap-2.5 px-3 py-2 rounded-lg text-left text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 hover:text-slate-900 dark:hover:text-white"><svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="12" rx="5"/><path d="M9.5 9.5v1.5M14.5 9.5v1.5M9 16v4M15 16v4"/></svg>Customize avatar<span data-foo-ready class="hidden ml-auto px-1.5 rounded-full text-[11px] font-bold bg-emerald-600 text-white">0</span></button>
             <button type="button" role="menuitem" data-page="profile" class="flex w-full items-center gap-2.5 px-3 py-2 rounded-lg text-left text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 hover:text-slate-900 dark:hover:text-white"><svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Profile and settings</button>
             <button id="auth-studio-link" type="button" role="menuitem" data-page="studio" class="hidden flex w-full items-center gap-2.5 px-3 py-2 rounded-lg text-left text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 hover:text-slate-900 dark:hover:text-white"><svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V9m6 10V5m6 14v-7m4 7H3"/></svg>Studio</button>
             <div class="my-1 border-t border-slate-100 dark:border-slate-800"></div>
@@ -617,21 +617,21 @@
           </button>
           <button data-tab="ci-watch" type="button" class="tab-btn px-3 py-2.5 font-medium border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white flex items-center gap-1.5 transition-colors">
             My holdings
-            <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200">Pro</span>
+            <span class="px-1.5 py-0.5 rounded text-[11px] font-bold bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200">Pro</span>
           </button>
           <button data-tab="congress-insiders" type="button" class="tab-btn px-3 py-2.5 font-medium border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white flex items-center gap-1.5 transition-colors">
             Signals
           </button>
           <button data-tab="ci-insiders" type="button" class="tab-btn px-3 py-2.5 font-medium border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white flex items-center gap-1.5 transition-colors">
             Insider Trades
-            <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-slate-200/70 dark:bg-slate-800 fx-muted">Form 4</span>
+            <span class="px-1.5 py-0.5 rounded text-[11px] font-bold bg-slate-200/70 dark:bg-slate-800 fx-muted">Form 4</span>
           </button>
           <button data-tab="ci-congress" type="button" class="tab-btn px-3 py-2.5 font-medium border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white flex items-center gap-1.5 transition-colors">
             Congress Trades
           </button>
           <button data-tab="watchlist" type="button" class="tab-btn px-3 py-2.5 font-medium border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white flex items-center gap-1.5 transition-colors">
             Markets &amp; Watchlist
-            <span id="wl-tab-count" class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-slate-200/70 dark:bg-slate-800 fx-muted">4</span>
+            <span id="wl-tab-count" class="px-1.5 py-0.5 rounded text-[11px] font-bold bg-slate-200/70 dark:bg-slate-800 fx-muted">4</span>
           </button>
           <button data-tab="research" type="button" class="tab-btn px-3 py-2.5 font-medium border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors">
             Research
@@ -1081,7 +1081,7 @@
             <form id="rs-ticket" class="fx-card p-4 space-y-3 text-xs" novalidate>
               <div class="flex items-center justify-between">
                 <h3 class="text-sm font-bold text-slate-900 dark:text-white">Log a trade</h3>
-                <span class="text-[10px] fx-muted">Records to your ledger only</span>
+                <span class="text-[11px] fx-muted">Records to your ledger only</span>
               </div>
               <div id="rs-side" class="fx-seg w-full" role="group" aria-label="Trade side">
                 <button type="button" data-v="Buy" aria-pressed="true" class="flex-1">Buy</button><button type="button" data-v="Sell" aria-pressed="false" class="flex-1">Sell</button>
@@ -1229,7 +1229,7 @@
           <div>
             <div class="flex items-center justify-between mb-1">
               <label for="txq-price" class="block text-[11px] text-slate-400">Price ($)</label>
-              <button id="btn-txq-fetch-px" type="button" title="Auto-fill live or historical closing price for date" class="text-[10px] font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Fill quote</button>
+              <button id="btn-txq-fetch-px" type="button" title="Auto-fill live or historical closing price for date" class="text-[11px] font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Fill quote</button>
             </div>
             <div class="flex gap-1.5">
               <input id="txq-price" type="number" min="0" step="any" placeholder="0.00" class="w-full px-2.5 py-2 rounded-xl font-mono bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
@@ -1250,7 +1250,7 @@
             <button id="btn-open-import" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-folio-darkCard border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-slate-400 dark:hover:border-slate-500">
               Import CSV / Paste
             </button>
-            <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200">Live</span>
+            <span class="px-1.5 py-0.5 rounded text-[11px] font-bold bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200">Live</span>
           </div>
         </div>
 
@@ -1450,7 +1450,7 @@
         <div class="fx-card p-4 sm:p-5 text-xs order-2 lg:order-1 lg:col-span-2">
           <div class="flex flex-wrap items-start justify-between gap-2">
             <div><h3 class="text-sm font-semibold text-slate-900 dark:text-white">Your portfolio's traits</h3><p id="ar-arch" class="fx-muted mt-0.5"></p></div>
-            <div class="flex items-center gap-1.5"><span class="fx-muted text-[10px]">Outline</span><div id="ar-vs" class="fx-seg text-[11px]"></div></div>
+            <div class="flex items-center gap-1.5"><span class="fx-muted text-[11px]">Outline</span><div id="ar-vs" class="fx-seg text-[11px]"></div></div>
           </div>
           <div class="relative mt-2 flex justify-center"><div id="ar-radar" class="w-full flex justify-center" role="img" aria-label="Your portfolio's six traits, each scored out of 5"></div><div id="ar-radar-tip" class="hidden absolute pointer-events-none z-10 w-56 px-2.5 py-1.5 rounded-lg text-[11px] bg-slate-900 text-white shadow-lg"></div></div>
           <div id="ar-traits-box" class="relative mt-3"><ul id="ar-traits" class="tr-list is-wide sm:grid-cols-2 lg:grid-cols-1"></ul></div>
@@ -1521,7 +1521,7 @@
           <div>
             <div class="flex items-center gap-2">
               <span class="text-[11px] font-semibold text-slate-400">Performance history</span>
-              <span id="perf-source-badge" class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200">Dynamic Portfolio Curve</span>
+              <span id="perf-source-badge" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200">Dynamic Portfolio Curve</span>
             </div>
             <h2 id="perf-title-heading" class="text-sm font-semibold text-slate-900 dark:text-white mt-0.5">Performance vs. S&amp;P 500</h2>
           </div>
@@ -1605,6 +1605,7 @@
             <span id="rk-period" class="text-[11px] font-mono fx-muted"></span>
           </div>
           <div id="rk-grid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3"></div>
+          <button type="button" id="rk-more" class="fx-chip hidden" aria-controls="rk-grid"></button>
           <p id="rk-note" class="text-[11px] fx-muted"></p>
           <details id="rk-how" class="hidden group rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/40 dark:bg-folio-darkSurface/40">
             <summary class="cursor-pointer select-none list-none px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs font-semibold text-slate-800 dark:text-slate-200">
@@ -1625,6 +1626,7 @@
             <span id="perf-attr-total" class="px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200"></span>
           </div>
           <div id="perf-attribution-list" class="grid grid-cols-1 md:grid-cols-2 gap-2.5"></div>
+          <button type="button" id="perf-attr-more" class="fx-chip hidden" aria-controls="perf-attribution-list"></button>
         </div>
 
         <!-- Collapsible Quarterly Returns & Drawdown -->
@@ -1836,17 +1838,17 @@
         <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4">
           <div class="text-[11px] text-slate-400">Not sold, held a year or less</div>
           <div id="harv-st-unreal" class="text-xl font-bold font-mono text-slate-900 dark:text-white mt-1">$0.00</div>
-          <div class="text-[10px] text-slate-400 mt-1">Taxed at your normal rate</div>
+          <div class="text-[11px] text-slate-400 mt-1">Taxed at your normal rate</div>
         </div>
         <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4">
           <div class="text-[11px] text-slate-400">Not sold, held longer</div>
           <div id="harv-lt-unreal" class="text-xl font-bold font-mono text-slate-900 dark:text-white mt-1">$0.00</div>
-          <div class="text-[10px] text-slate-400 mt-1">Taxed at a lower rate</div>
+          <div class="text-[11px] text-slate-400 mt-1">Taxed at a lower rate</div>
         </div>
         <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4">
           <div class="text-[11px] text-slate-400">Not sold, total</div>
           <div id="harv-tot-unreal" class="text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1">$0.00</div>
-          <div class="text-[10px] text-slate-400 mt-1">What you’d gain or lose if you sold now</div>
+          <div class="text-[11px] text-slate-400 mt-1">What you’d gain or lose if you sold now</div>
         </div>
       </div>
 
@@ -2119,27 +2121,27 @@
         <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4">
           <div class="text-[11px] font-semibold fx-muted">If you reinvest</div>
           <div id="drip-kpi-total" class="text-xl font-bold font-mono text-slate-900 dark:text-white mt-1">$--</div>
-          <div class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">Dividends buy more shares</div>
+          <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Dividends buy more shares</div>
         </div>
         <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4">
           <div class="text-[11px] text-slate-400">If you keep the cash</div>
           <div id="drip-kpi-cash" class="text-xl font-bold font-mono text-slate-900 dark:text-white mt-1">$--</div>
-          <div class="text-[10px] text-slate-400 mt-0.5">Shares plus the cash</div>
+          <div class="text-[11px] text-slate-400 mt-0.5">Shares plus the cash</div>
         </div>
         <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4">
           <div class="text-[11px] text-slate-400">Extra from reinvesting</div>
           <div id="drip-kpi-edge" class="text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1">+$--</div>
-          <div id="drip-kpi-edge-pct" class="text-[10px] text-slate-400 mt-0.5 font-mono"></div>
+          <div id="drip-kpi-edge-pct" class="text-[11px] text-slate-400 mt-0.5 font-mono"></div>
         </div>
         <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4">
           <div class="text-[11px] text-slate-400">Shares added</div>
           <div id="drip-kpi-shares" class="text-xl font-bold font-mono text-slate-900 dark:text-white mt-1">+--</div>
-          <div class="text-[10px] text-slate-400 mt-0.5">Across everything you own</div>
+          <div class="text-[11px] text-slate-400 mt-0.5">Across everything you own</div>
         </div>
         <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4 col-span-2 lg:col-span-1">
           <div class="text-[11px] text-slate-400">Final annual income</div>
           <div id="drip-kpi-income" class="text-xl font-bold font-mono text-slate-900 dark:text-white mt-1">$--/yr</div>
-          <div id="drip-kpi-yoc" class="text-[10px] text-slate-400 mt-0.5 font-mono"></div>
+          <div id="drip-kpi-yoc" class="text-[11px] text-slate-400 mt-0.5 font-mono"></div>
         </div>
       </div>
 
@@ -2202,22 +2204,22 @@
         <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4">
           <div class="text-[11px] text-slate-400">Trades that helped</div>
           <div id="retro-kpi-winrate" class="text-xl font-bold font-mono text-slate-900 dark:text-white mt-1">--%</div>
-          <div id="retro-kpi-winsub" class="text-[10px] text-slate-400 mt-0.5"></div>
+          <div id="retro-kpi-winsub" class="text-[11px] text-slate-400 mt-0.5"></div>
         </div>
         <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4">
           <div class="text-[11px] text-slate-400">From buying</div>
           <div id="retro-kpi-buy-pnl" class="text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1">$--</div>
-          <div class="text-[10px] text-slate-400 mt-0.5">Since you bought</div>
+          <div class="text-[11px] text-slate-400 mt-0.5">Since you bought</div>
         </div>
         <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4">
           <div class="text-[11px] text-slate-400">From selling</div>
           <div id="retro-kpi-sell-alpha" class="text-xl font-bold font-mono text-slate-900 dark:text-white mt-1">$--</div>
-          <div class="text-[10px] text-slate-400 mt-0.5">Loss avoided, or gain missed</div>
+          <div class="text-[11px] text-slate-400 mt-0.5">Loss avoided, or gain missed</div>
         </div>
         <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4">
           <div class="text-[11px] text-slate-400">Best trade</div>
           <div id="retro-kpi-best" class="text-xl font-bold font-mono text-slate-900 dark:text-white mt-1">&mdash;</div>
-          <div id="retro-kpi-best-sub" class="text-[10px] text-slate-400 mt-0.5 font-mono"></div>
+          <div id="retro-kpi-best-sub" class="text-[11px] text-slate-400 mt-0.5 font-mono"></div>
         </div>
       </div>
 
@@ -2310,42 +2312,42 @@
           <div class="p-3.5">
             <div class="text-[11px] text-slate-400">Ending value</div>
             <div id="bt-kpi-end" class="text-base font-bold font-mono text-slate-900 dark:text-white mt-1">$--</div>
-            <div id="bt-kpi-end-sub" class="text-[10px] text-slate-400 mt-0.5 font-mono">vs. $--</div>
+            <div id="bt-kpi-end-sub" class="text-[11px] text-slate-400 mt-0.5 font-mono">vs. $--</div>
           </div>
           <div class="p-3.5">
             <div class="text-[11px] text-slate-400">Return per year</div>
             <div id="bt-kpi-cagr" class="text-base font-bold font-mono text-slate-900 dark:text-white mt-1">--%</div>
-            <div id="bt-kpi-cagr-sub" class="text-[10px] text-slate-400 mt-0.5 font-mono"></div>
+            <div id="bt-kpi-cagr-sub" class="text-[11px] text-slate-400 mt-0.5 font-mono"></div>
           </div>
           <div class="p-3.5">
             <div class="text-[11px] text-slate-400">Volatility</div>
             <div id="bt-kpi-vol" class="text-base font-bold font-mono text-slate-900 dark:text-white mt-1">--%</div>
-            <div class="text-[10px] text-slate-400 mt-0.5">Annualized</div>
+            <div class="text-[11px] text-slate-400 mt-0.5">Annualized</div>
           </div>
           <div class="p-3.5">
             <div class="text-[11px] text-slate-400">Sharpe</div>
             <div id="bt-kpi-sharpe" class="text-base font-bold font-mono text-slate-900 dark:text-white mt-1">--</div>
-            <div class="text-[10px] text-slate-400 mt-0.5">Return for the risk taken</div>
+            <div class="text-[11px] text-slate-400 mt-0.5">Return for the risk taken</div>
           </div>
           <div class="p-3.5">
             <div class="text-[11px] text-slate-400">Sortino</div>
             <div id="bt-kpi-sortino" class="text-base font-bold font-mono text-slate-900 dark:text-white mt-1">--</div>
-            <div class="text-[10px] text-slate-400 mt-0.5">Counts only the drops</div>
+            <div class="text-[11px] text-slate-400 mt-0.5">Counts only the drops</div>
           </div>
           <div class="p-3.5">
             <div class="text-[11px] text-slate-400">Max drawdown</div>
             <div id="bt-kpi-mdd" class="text-base font-bold font-mono text-rose-500 mt-1">--%</div>
-            <div id="bt-kpi-mdd-sub" class="text-[10px] text-slate-400 mt-0.5 font-mono"></div>
+            <div id="bt-kpi-mdd-sub" class="text-[11px] text-slate-400 mt-0.5 font-mono"></div>
           </div>
           <div class="p-3.5">
             <div class="text-[11px] text-slate-400">Alpha</div>
             <div id="bt-kpi-alpha" class="text-base font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1">--%</div>
-            <div class="text-[10px] text-slate-400 mt-0.5">Beyond what the market explains</div>
+            <div class="text-[11px] text-slate-400 mt-0.5">Beyond what the market explains</div>
           </div>
           <div class="p-3.5">
             <div class="text-[11px] text-slate-400">Beta</div>
             <div id="bt-kpi-beta" class="text-base font-bold font-mono text-slate-900 dark:text-white mt-1">--</div>
-            <div class="text-[10px] text-slate-400 mt-0.5">vs. Benchmark</div>
+            <div class="text-[11px] text-slate-400 mt-0.5">vs. Benchmark</div>
           </div>
         </div>
       </div>
@@ -2411,32 +2413,32 @@
         <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4">
           <div class="text-[11px] text-slate-400">Typical swing</div>
           <div id="rc-kpi-vol" class="text-xl font-bold font-mono text-slate-900 dark:text-white mt-1">--%</div>
-          <div class="text-[10px] text-slate-400 mt-0.5">Up or down in a year</div>
+          <div class="text-[11px] text-slate-400 mt-0.5">Up or down in a year</div>
         </div>
         <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4">
           <div class="text-[11px] text-slate-400">Against the market</div>
           <div id="rc-kpi-beta" class="text-xl font-bold font-mono text-slate-900 dark:text-white mt-1">--</div>
-          <div class="text-[10px] text-slate-400 mt-0.5">1.0 moves like the S&amp;P 500</div>
+          <div class="text-[11px] text-slate-400 mt-0.5">1.0 moves like the S&amp;P 500</div>
         </div>
         <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4">
           <div class="text-[11px] text-slate-400">Diversification</div>
           <div id="rc-kpi-div" class="text-xl font-bold font-mono text-slate-900 dark:text-white mt-1">--x</div>
-          <div class="text-[10px] text-slate-400 mt-0.5">Above 1 means spreading out helps</div>
+          <div class="text-[11px] text-slate-400 mt-0.5">Above 1 means spreading out helps</div>
         </div>
         <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4">
           <div class="text-[11px] text-slate-400">Average match</div>
           <div id="rc-kpi-corr" class="text-xl font-bold font-mono text-slate-900 dark:text-white mt-1">--</div>
-          <div class="text-[10px] text-slate-400 mt-0.5">0 = unrelated, 1 = move as one</div>
+          <div class="text-[11px] text-slate-400 mt-0.5">0 = unrelated, 1 = move as one</div>
         </div>
         <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4">
           <div class="text-[11px] text-slate-400">A bad month</div>
           <div id="rc-kpi-var" class="text-xl font-bold font-mono text-rose-500 mt-1">--%</div>
-          <div id="rc-kpi-var-usd" class="text-[10px] text-slate-400 mt-0.5 font-mono"></div>
+          <div id="rc-kpi-var-usd" class="text-[11px] text-slate-400 mt-0.5 font-mono"></div>
         </div>
         <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4">
           <div class="text-[11px] text-slate-400">Separate bets</div>
           <div id="rc-kpi-bets" class="text-xl font-bold font-mono text-slate-900 dark:text-white mt-1">--</div>
-          <div class="text-[10px] text-slate-400 mt-0.5">Holdings that really count</div>
+          <div class="text-[11px] text-slate-400 mt-0.5">Holdings that really count</div>
         </div>
       </div>
 
@@ -2448,7 +2450,7 @@
               <h3 class="text-sm font-bold text-slate-900 dark:text-white">Which stocks move together</h3>
               <p class="text-[11px] text-slate-400">Lower numbers mean two stocks move more independently.</p>
             </div>
-            <div class="flex items-center gap-1.5 text-[10px] font-mono">
+            <div class="flex items-center gap-1.5 text-[11px] font-mono">
               <span class="px-1.5 py-0.5 rounded bg-slate-200 text-slate-700">Low</span>
               <span class="px-1.5 py-0.5 rounded bg-slate-400 text-slate-950">Medium</span>
               <span class="px-1.5 py-0.5 rounded bg-slate-800 text-white dark:ring-1 dark:ring-slate-500">High</span>
@@ -2463,7 +2465,7 @@
               <h3 class="text-sm font-bold text-slate-900 dark:text-white">Risk and return</h3>
               <p class="text-[11px] text-slate-400">Bubble size = portfolio weight &middot; Diamond = combined portfolio.</p>
             </div>
-            <span class="text-[10px] font-mono text-emerald-500">&#9670; Combined Portfolio</span>
+            <span class="text-[11px] font-mono text-emerald-500">&#9670; Combined Portfolio</span>
           </div>
           <div id="chart-rc-scatter" class="w-full h-[330px] relative"></div>
         </div>
@@ -2592,22 +2594,22 @@
             <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-3.5">
               <div class="text-[11px] text-slate-400">Chance of reaching your goal</div>
               <div id="mcl-kpi-prob" class="text-xl font-bold font-mono text-slate-900 dark:text-white mt-1">--%</div>
-              <div id="mcl-kpi-prob-sub" class="text-[10px] text-slate-400 mt-0.5"></div>
+              <div id="mcl-kpi-prob-sub" class="text-[11px] text-slate-400 mt-0.5"></div>
             </div>
             <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-3.5">
               <div class="text-[11px] text-slate-400">Middle outcome</div>
               <div id="mcl-kpi-p50" class="text-xl font-bold font-mono text-slate-900 dark:text-white mt-1">$--</div>
-              <div id="mcl-kpi-contrib" class="text-[10px] text-slate-400 mt-0.5 font-mono">Invested: $--</div>
+              <div id="mcl-kpi-contrib" class="text-[11px] text-slate-400 mt-0.5 font-mono">Invested: $--</div>
             </div>
             <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-3.5">
               <div class="text-[11px] text-slate-400">If it goes badly</div>
               <div id="mcl-kpi-p10" class="text-xl font-bold font-mono text-amber-600 dark:text-amber-400 mt-1">$--</div>
-              <div class="text-[10px] text-slate-400 mt-0.5">1 in 10 end lower</div>
+              <div class="text-[11px] text-slate-400 mt-0.5">1 in 10 end lower</div>
             </div>
             <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-3.5">
               <div class="text-[11px] text-slate-400">If it goes well</div>
               <div id="mcl-kpi-p90" class="text-xl font-bold font-mono text-slate-900 dark:text-white mt-1">$--</div>
-              <div class="text-[10px] text-slate-400 mt-0.5">1 in 10 end higher</div>
+              <div class="text-[11px] text-slate-400 mt-0.5">1 in 10 end higher</div>
             </div>
           </div>
 
@@ -2635,20 +2637,39 @@
     <!-- =========================================================================
          ACCOUNT PAGES: Profile, Alerts, Workspace, Membership
          ========================================================================= -->
-    <section id="panel-profile" class="tab-panel account-page hidden space-y-4">
-      <div>
-        <h1 class="text-xl font-bold tracking-tight text-slate-900 dark:text-white">Profile</h1>
-        <p class="text-sm fx-muted mt-1">Your public profile, account, display settings and backups.</p>
-      </div>
-      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
-        <div class="lg:col-span-2 space-y-4">
-        <div id="profile-identity-card" class="fx-card p-5 text-xs"></div>
-        <div id="profile-visibility-card" class="fx-card p-5 text-xs hidden"></div>
-        <div id="profile-cred-card" class="fx-card p-5 text-xs hidden"></div>
-        <div id="profile-coins-card" class="fx-card p-5 text-xs hidden"></div>
-        <div id="profile-badges-card" class="fx-card p-5 text-xs hidden"></div>
-        <div id="profile-broker-card" class="fx-card p-5 text-xs hidden"></div>
-        <div id="profile-following-card" class="fx-card p-5 text-xs hidden"></div>
+    <section id="panel-profile" class="tab-panel account-page hidden">
+      <div class="max-w-3xl mx-auto space-y-4">
+        <div>
+          <h1 class="text-xl font-bold tracking-tight text-slate-900 dark:text-white">Profile</h1>
+          <p class="text-sm fx-muted mt-1">Who you are on Folio, what you share, what you’ve earned, and your account.</p>
+        </div>
+        <div id="profile-tabs" class="fx-seg fx-seg-lg fx-seg-fill" role="group" aria-label="Profile sections" data-seg-key="profile-tabs">
+          <button type="button" data-ptab="profile" aria-pressed="true">Profile</button><button type="button" data-ptab="sharing" aria-pressed="false">Sharing</button><button type="button" data-ptab="rewards" aria-pressed="false">Cred &amp; Coins</button><button type="button" data-ptab="account" aria-pressed="false">Account</button>
+        </div>
+        <div data-ppane="profile" class="space-y-4">
+          <div id="profile-identity-card" class="fx-card p-5 text-xs"></div>
+          <div id="profile-badges-card" class="fx-card p-5 text-xs hidden"></div>
+          <div id="profile-following-card" class="fx-card p-5 text-xs hidden"></div>
+        </div>
+        <div data-ppane="sharing" class="space-y-4 hidden">
+          <p id="profile-sharing-out" class="fx-card p-5 text-sm fx-muted hidden">Create a free account to share your portfolio, on your terms.</p>
+          <div id="profile-visibility-card" class="fx-card p-5 text-xs hidden"></div>
+          <div id="profile-broker-card" class="fx-card p-5 text-xs hidden"></div>
+        </div>
+        <div data-ppane="rewards" class="space-y-4 hidden">
+          <p id="profile-rewards-out" class="fx-card p-5 text-sm fx-muted hidden">Create a free account to earn Cred and Coins.</p>
+          <div id="profile-cred-card" class="fx-card p-5 text-xs hidden"></div>
+          <div id="profile-coins-card" class="fx-card p-5 text-xs hidden"></div>
+        </div>
+        <div data-ppane="account" class="space-y-4 hidden">
+          <div id="profile-account-card" class="fx-card p-5 space-y-3 text-xs"></div>
+          <div class="fx-card p-5 space-y-3 text-xs">
+            <div><div class="text-sm font-semibold text-slate-900 dark:text-white">Backup</div><div class="fx-muted mt-0.5">Save your portfolios to a file, or bring them back.</div></div>
+            <div class="flex gap-2"><button id="btn-download-backup" type="button" class="fx-chip">Download</button><button id="btn-restore-backup" type="button" class="fx-chip">Restore</button></div>
+            <div class="pt-3 border-t border-slate-100 dark:border-slate-800">
+              <button id="btn-reset-local" type="button" class="px-3 py-2 -ml-3 rounded-xl font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition-colors">Clear everything in this browser</button>
+            </div>
+          </div>
         <div class="fx-card p-5 space-y-4 text-xs">
           <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Preferences</h2>
           <div id="prof-local-name-row">
@@ -2668,22 +2689,12 @@
           </div>
         </div>
         </div>
-        <div class="space-y-4">
-          <div id="profile-account-card" class="fx-card p-5 space-y-3 text-xs"></div>
-          <div class="fx-card p-5 space-y-3 text-xs">
-            <div><div class="text-sm font-semibold text-slate-900 dark:text-white">Backup</div><div class="fx-muted mt-0.5">Save your portfolios to a file, or bring them back.</div></div>
-            <div class="flex gap-2"><button id="btn-download-backup" type="button" class="fx-chip">Download</button><button id="btn-restore-backup" type="button" class="fx-chip">Restore</button></div>
-            <div class="pt-3 border-t border-slate-100 dark:border-slate-800">
-              <button id="btn-reset-local" type="button" class="px-3 py-2 -ml-3 rounded-xl font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition-colors">Clear everything in this browser</button>
-            </div>
-          </div>
-        </div>
       </div>
     </section>
 
     <section id="panel-feed" class="tab-panel account-page hidden">
       <div class="max-w-2xl mx-auto pt-2 sm:pt-6 space-y-4">
-        <div class="fx-seg text-xs" role="group" aria-label="Activity"><button type="button" data-page="feed" data-activity-tab>Following</button><button type="button" data-page="alerts" data-activity-tab class="inline-flex items-center gap-1.5">Alerts <span class="notif-count hidden px-1.5 rounded-full text-[9px] font-bold bg-slate-900 dark:bg-white text-white dark:text-slate-900">0</span></button></div>
+        <div class="fx-seg text-xs" role="group" aria-label="Activity"><button type="button" data-page="feed" data-activity-tab>Following</button><button type="button" data-page="alerts" data-activity-tab class="inline-flex items-center gap-1.5">Alerts <span class="notif-count hidden px-1.5 rounded-full text-[11px] font-bold bg-slate-900 dark:bg-white text-white dark:text-slate-900">0</span></button></div>
         <div>
           <h1 class="text-xl font-bold tracking-tight text-slate-900 dark:text-white">Following</h1>
           <p class="text-sm fx-muted mt-1">Trades from the people you follow: what they bought and sold, shown as a change in position or a dollar range, as each person chooses. Each person's delay applies.</p>
@@ -2832,7 +2843,7 @@
     </section>
 
     <section id="panel-alerts" class="tab-panel account-page hidden space-y-4">
-      <div class="fx-seg text-xs" role="group" aria-label="Activity"><button type="button" data-page="feed" data-activity-tab>Following</button><button type="button" data-page="alerts" data-activity-tab class="inline-flex items-center gap-1.5">Alerts <span class="notif-count hidden px-1.5 rounded-full text-[9px] font-bold bg-slate-900 dark:bg-white text-white dark:text-slate-900">0</span></button></div>
+      <div class="fx-seg text-xs" role="group" aria-label="Activity"><button type="button" data-page="feed" data-activity-tab>Following</button><button type="button" data-page="alerts" data-activity-tab class="inline-flex items-center gap-1.5">Alerts <span class="notif-count hidden px-1.5 rounded-full text-[11px] font-bold bg-slate-900 dark:bg-white text-white dark:text-slate-900">0</span></button></div>
       <div class="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 class="text-xl font-bold tracking-tight text-slate-900 dark:text-white">Alerts</h1>
@@ -2884,7 +2895,7 @@
           <h1 class="text-xl font-bold tracking-tight text-slate-900 dark:text-white">How Cred works</h1>
           <p class="text-sm fx-muted mt-1 max-w-2xl">Every rule that adds or takes away Cred, the limits that keep it fair, and what it unlocks. Nothing here is hidden or weighted behind the scenes.</p>
         </div>
-        <button type="button" data-page="profile" class="fx-chip">Your Cred on Profile</button>
+        <button type="button" data-page="profile" data-ptab="rewards" class="fx-chip">Your Cred on Profile</button>
       </div>
       <div id="cred-guide-body" class="space-y-4 text-xs"></div>
     </section>
@@ -2924,9 +2935,9 @@
           <div role="columnheader" class="plan-cell plan-pro flex-col gap-1">
             <div class="flex items-center gap-1.5"><span class="text-sm font-semibold text-slate-900 dark:text-white">Pro</span><span data-plan-current="pro" class="hidden px-1.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200">Yours</span></div>
             <div class="flex items-baseline gap-1"><span id="pro-price" class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">$20</span><span id="pro-price-unit" class="text-[11px] fx-muted whitespace-nowrap">/ month</span></div>
-            <p id="pro-price-sub" class="text-[10px] fx-muted -mt-1">Billed monthly</p>
+            <p id="pro-price-sub" class="text-[11px] fx-muted -mt-1">Billed monthly</p>
             <button id="btn-plan-pro" type="button" class="mt-1 w-full max-w-[160px] whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900 disabled:opacity-60"></button>
-            <p id="plan-pro-note" class="hidden sm:block text-[10px] fx-muted text-center"></p>
+            <p id="plan-pro-note" class="hidden sm:block text-[11px] fx-muted text-center"></p>
           </div>
         </div>
         <div id="plan-grid-body" role="rowgroup"></div>
@@ -3176,10 +3187,10 @@
   <input id="backup-file" type="file" accept=".json,application/json" class="hidden" aria-label="Backup file" />
 
   <!-- Mobile navigation -->
-  <nav aria-label="Mobile" class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-folio-nav/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 grid grid-cols-5 text-[10px] font-medium fx-muted" style="padding-bottom:env(safe-area-inset-bottom)">
+  <nav aria-label="Mobile" class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-folio-nav/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 grid grid-cols-5 text-[11px] font-medium fx-muted" style="padding-bottom:env(safe-area-inset-bottom)">
     <button type="button" data-mnav="top-holdings" class="py-2.5 flex flex-col items-center gap-1"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h7v7H4zM13 5h7v4h-7zM13 12h7v7h-7zM4 15h7v4H4z"/></svg>Portfolio</button>
     <button type="button" data-mnav="watchlist" class="py-2.5 flex flex-col items-center gap-1"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg>Markets</button>
-    <button type="button" data-mnav="search" class="py-2.5 flex flex-col items-center gap-1"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>Search</button>
+    <button type="button" data-mnav="feed" class="relative py-2.5 flex flex-col items-center gap-1"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path stroke-linecap="round" d="M2.5 19.5a6.5 6.5 0 0 1 13 0M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.2a6.5 6.5 0 0 1 3.5 5.3"/></svg>Following</button>
     <button type="button" data-mnav="transactions" class="py-2.5 flex flex-col items-center gap-1"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>Trade</button>
     <button type="button" data-mnav="menu" class="py-2.5 flex flex-col items-center gap-1"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" d="M4 7h16M4 12h16M4 17h16"/></svg>Menu</button>
   </nav>
@@ -3187,7 +3198,7 @@
   <div id="menu-modal" role="dialog" aria-modal="true" aria-label="Menu" class="hidden fixed inset-0 z-50 flex items-end justify-center bg-slate-950/75">
     <div class="w-full bg-white dark:bg-folio-darkCard rounded-t-2xl p-4 grid grid-cols-2 gap-2 text-sm">
       <button type="button" data-menu="profile" class="fx-chip !py-3">Profile</button>
-      <button type="button" data-menu="avatar" class="fx-chip !py-3">Your avatar<span data-foo-ready class="hidden px-1.5 rounded-full text-[10px] font-bold bg-emerald-600 text-white">0</span></button>
+      <button type="button" data-menu="avatar" class="fx-chip !py-3">Your avatar<span data-foo-ready class="hidden px-1.5 rounded-full text-[11px] font-bold bg-emerald-600 text-white">0</span></button>
       <button type="button" data-menu="activity" class="fx-chip !py-3">Activity</button>
       <button type="button" data-menu="workspace" class="!hidden fx-chip !py-3">Workspace</button><!-- hidden for now -->
       <button type="button" data-menu="membership" class="fx-chip !py-3">Membership</button>

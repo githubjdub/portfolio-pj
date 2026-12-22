@@ -1,13 +1,14 @@
 // The avatar page (#/avatar): Foo beside the wardrobe. Loaded by index.html the first time the page opens.
 // Foo is shown as a still picture first. The 3D engine is only fetched when something new has to be drawn or 3D is switched on.
 const { ITEMS, LIST, SLOTS, SKINS, HAIR_COLORS, FACE_OPTIONS, BADGE_NAMES, SEASONS, SHEET, DEFAULT_AVATAR, canWear, owns, isReady, seasonOpen, seasonDay, gripOf, seenFromBehind, normalize, wornItems, avatarKey, isStandard } = await import(`./src/catalog.js${new URL(import.meta.url).search}`);
+const { LOOKS, LOOK_SHEET } = await import(`./src/looks.js${new URL(import.meta.url).search}`);
 
 const DRAFT = 'folio_avatar_draft';
 const FACE_TITLES = { hair: 'Hair', eyes: 'Eyes', mouth: 'Mouth', facial: 'Facial hair', extra: 'Details' };
 const FACE_NAMES = { none: 'None', sidepart: 'Side part', halfup: 'Half up', o: 'Surprised', sage: 'Long beard', middle: 'Middle part', sidewave: 'Side-part waves', updo: 'Loose updo', highpony: 'High ponytail', sidebob: 'Swept bob', lowpony: 'Low ponytail', brushup: 'Brushed up', tousled: 'Tousled crop' };
 const FACES = Object.entries(FACE_OPTIONS).flatMap(([k, v]) => v.map(id => `${k}:${id}`));
-const TABS = [{ id: 'outfits', name: 'Outfits' }, { id: 'wearing', name: 'Wearing' }, { id: 'face', name: 'Face and hair' }, ...SLOTS];
-const FILTERS = [['all', 'All'], ['mine', 'Yours'], ['season', 'Seasonal'], ['cred', 'Cred'], ['badge', 'Badges'], ['pro', 'Pro'], ['coins', 'Coins']];
+const TABS = [{ id: 'looks', name: 'Looks' }, { id: 'outfits', name: 'My outfits' }, { id: 'wearing', name: 'Wearing' }, { id: 'face', name: 'Face and hair' }, ...SLOTS];
+const FILTERS = [['all', 'All'], ['mine', 'Yours'], ['season', 'This season'], ['cred', 'Cred'], ['badge', 'Badges'], ['pro', 'Pro'], ['coins', 'Coins']];
 const n = (x) => Number(x).toLocaleString('en-US');
 const cap = (s) => FACE_NAMES[s] || s[0].toUpperCase() + s.slice(1);
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -94,7 +95,7 @@ export function createStage(host, ctx, { onMode = () => {}, remember = () => fal
 
 export function mountAvatarStudio(el, ctx) {
   const e = ctx.escapeHtml, base = ctx.base, v = ctx.version;
-  const S = { look: { ...DEFAULT_AVATAR }, saved: { ...DEFAULT_AVATAR }, me: null, tab: 'face', filter: 'all', q: '', past: [], buying: null, busy: false, status: 'loading', outfits: [], slots: OUTFITS.free, noOutfits: false, ask: null, naming: null, picked: null, want: null, hand: 'hand' };   // hand: which hand the next held item goes in
+  const S = { look: { ...DEFAULT_AVATAR }, saved: { ...DEFAULT_AVATAR }, me: null, tab: 'looks', filter: 'all', q: '', past: [], buying: null, busy: false, status: 'loading', outfits: [], slots: OUTFITS.free, noOutfits: false, ask: null, naming: null, picked: null, want: null, hand: 'hand' };   // hand: which hand the next held item goes in
   const thumbs = new Map();   // look key → picture address
   let stage = null;
 
@@ -102,7 +103,7 @@ export function mountAvatarStudio(el, ctx) {
   const open = (i) => canWear(i, S.me), fresh = () => LIST.filter(i => isReady(i, S.me));
   const keyOf = (i) => `${i.slot}:${i.id}`, mine = (i) => owns(i, S.me), gray = (i) => Boolean(S.me) && !mine(i); // gray = not theirs yet
   const got = new Set(), getting = new Set(); // collected just now: they stay in place under "New for you" until it's left
-  const need = (i) => ({ season: SEASONS[i.unlock.season]?.name, pro: 'Pro', cred: `${n(i.unlock.need)} Cred`, coins: `${n(i.unlock.need)} Coins`, badge: `${BADGE_NAMES[i.unlock.badge]}${i.unlock.need > 1 ? ` ${i.unlock.need}` : ''}`, free: 'Free' }[i.unlock.type]);
+  const need = (i) => ({ season: SEASONS[i.unlock.season]?.name, pro: 'Pro', cred: `${n(i.unlock.need)} Cred`, coins: `${n(i.unlock.need)} Coins`, badge: `${BADGE_NAMES[i.unlock.badge]}${i.unlock.need > 1 ? ` ${i.unlock.need}` : ''}`, free: 'Yours' }[i.unlock.type]);
   const locked = () => wornItems(S.look).map(x => x.i).filter(i => !open(i));
   // Two things can be held at once. A database without that yet says nothing about hands, so the site doesn't offer it.
   const two = () => !S.me || S.me.hands === 2, isOn = (slot, id) => S.look[slot] === id || (slot === 'hand' && Boolean(id) && S.look.hand2 === id);
@@ -127,10 +128,44 @@ export function mountAvatarStudio(el, ctx) {
     const items = wornItems(S.look).map(x => x.i).filter(i => i.id !== usual(i.slot)).map(i => { const at = Object.keys(ITEMS[i.slot]), shut = !open(i); return tile({ key: `${i.slot}:${i.id}`, on: true, name: i.name, note: shut ? 'Trying on' : SLOTS.find(s => s.id === i.slot).name, shut, style: sprite(i.slot, at.indexOf(i.id), at.length) }); });
     return items.length + face.length ? `<p class="fx-muted mb-3">Tap something to take it off.</p><div class="av-grid">${items.concat(face).join('')}</div>` : '<div class="py-12 text-center"><p class="font-semibold text-slate-900 dark:text-white">This is the standard Foo</p><p class="fx-muted mt-1">Pick a part above to put something on.</p></div>';
   }
+  // ---- complete looks, and what's within reach ----
+  const lookItems = (l) => Object.entries(l.look).map(([k, id]) => ITEMS[k === 'hand2' ? 'hand' : k][id]);
+  const plainLook = () => ({ ...DEFAULT_AVATAR, ...Object.fromEntries(['skin', 'hairColor', ...Object.keys(FACE_OPTIONS)].map(k => [k, S.look[k]])) });
+  const dressed = (l) => { const o = { ...plainLook(), ...l.look }; if (!two()) o.hand2 = null; return normalize(o); };
+  function looksHtml() {
+    const now = avatarKey(S.look);
+    const card = (l, i) => {
+      const list = lookItems(l), n = list.length, have = list.filter(mine).length, all = have === n, on = avatarKey(dressed(l)) === now, rows = Math.ceil(LOOKS.length / LOOK_SHEET.cols);
+      const at = `background-image:url('${base}items/looks.webp?v=${v}');background-size:${LOOK_SHEET.cols * 100}% ${rows * 100}%;background-position:${i % LOOK_SHEET.cols / (LOOK_SHEET.cols - 1) * 100}% ${Math.floor(i / LOOK_SHEET.cols) / (rows - 1) * 100}%`;
+      return `<button type="button" data-look="${l.id}" aria-pressed="${on}" class="av-look"><span class="av-look-pic" style="${at}" aria-hidden="true"></span><span class="av-look-text"><span class="av-look-name">${e(l.name)}</span><span class="av-look-note">${e(l.note)}</span><span class="av-look-have ${all ? 'is-all' : ''}">${all ? `${svg(ICON.check, 'w-3 h-3 shrink-0')}All yours` : `${have} of ${n} yours`}</span></span></button>`;
+    };
+    return `<div class="space-y-6">${almostHtml()}<div><h3 class="av-h">Pick a look</h3><p class="fx-muted mb-3">One tap dresses your Foo. Your face and hair stay the same, and you can change any piece after.</p><div class="av-looks">${LOOKS.map(card).join('')}</div></div></div>`;
+  }
+  // The closest few things to earn, each with how far along they are.
+  function almostHtml() {
+    const m = S.me; if (!m) return '';
+    const cred = LIST.filter(i => i.unlock.type === 'cred' && !mine(i) && !isReady(i, m) && i.unlock.need > m.cred).sort((a, b) => a.unlock.need - b.unlock.need).slice(0, 3)
+      .map(i => ({ i, pct: m.cred / i.unlock.need * 100, left: `${n(i.unlock.need - m.cred)} more Cred` }));
+    const badge = LIST.filter(i => i.unlock.type === 'badge' && !mine(i) && !isReady(i, m)).map(i => ({ i, ...ctx.badgeNear?.(i.unlock.badge, i.unlock.need) })).filter(x => x.pct > 0).sort((a, b) => b.pct - a.pct).filter((x, k, all) => all.findIndex(y => y.i.unlock.badge === x.i.unlock.badge) === k).slice(0, 2);
+    const list = [...cred, ...badge].sort((a, b) => b.pct - a.pct).slice(0, 4); if (!list.length) return '';
+    return `<div><h3 class="av-h">Almost yours!</h3><div class="av-near">${list.map(({ i, pct, left }) => { const at = Object.keys(ITEMS[i.slot]); return `<a href="#/item/${i.slot}/${i.id}" class="av-near-row"><span class="av-pic" style="${sprite(i.slot, at.indexOf(i.id), at.length)}"></span><span class="min-w-0 flex-1"><span class="block truncate font-semibold text-slate-900 dark:text-white">${e(i.name)}</span><span class="av-bar" role="progressbar" aria-valuenow="${Math.round(pct)}" aria-valuemin="0" aria-valuemax="100" aria-label="${e(i.name)}"><i style="width:${Math.max(4, Math.min(100, pct)).toFixed(0)}%"></i></span><span class="block truncate fx-muted">${e(left)}</span></span></a>`; }).join('')}</div></div>`;
+  }
+  // Hair and faces in the member's own colors. The ready-made pictures show first, then each is redrawn.
+  const faceShots = new Map(); let faceTurn = 0, facesFor = '';
+  async function ownFaces() {
+    const { skin, hairColor } = S.look, mineNow = ++faceTurn, tiles = [...el.querySelectorAll('#av-grid [data-pick]')].filter(b => FACE_TITLES[b.dataset.pick.split(':')[0]]);
+    if (!tiles.length || (stage && !stage.state.works)) return;
+    let E; try { E = await ctx.engine(); } catch { return; }
+    for (const b of tiles) {
+      if (mineNow !== faceTurn) return; const [k, id] = b.dataset.pick.split(':'), key = `${k}:${id}:${skin}:${hairColor}`, pic = b.querySelector('.av-pic'); if (!b.isConnected || !pic) continue;
+      if (!faceShots.has(key)) { await new Promise(ok => setTimeout(ok)); if (mineNow !== faceTurn) return; try { faceShots.set(key, E.facePicture(k, id, SHEET.size, { skin, hairColor }).toDataURL('image/webp', .86)); } catch { return; } }
+      pic.style.cssText = `background-image:url('${faceShots.get(key)}');background-size:cover`;
+    }
+  }
   const tile = ({ key, on, style, name, note, shut, blank, ready, has, dim }) => `<button type="button" data-pick="${e(key)}" aria-pressed="${on}" ${key.split(':')[1] && key.split(':')[1] !== usual(key.split(':')[0]) ? 'data-off' : ''} class="av-tile ${dim ? 'is-gray' : ''}" ${note ? `title="${e(name)} · ${e(note)}"` : `title="${e(name)}"`}>
       <span class="av-pic" style="${style || ''}">${blank ? svg('<circle cx="12" cy="12" r="8"/><path d="M6.5 6.5l11 11"/>', 'w-6 h-6 text-slate-300 dark:text-slate-600') : ''}</span>
       <span class="line-clamp-2 w-full leading-tight font-medium text-slate-800 dark:text-slate-100">${e(name)}</span>
-      <span class="flex items-center justify-center gap-1 w-full h-4 text-[10px] ${ready ? 'font-semibold text-emerald-700 dark:text-emerald-400' : 'fx-muted'}">${note ? `${shut ? svg(ICON.lock, 'w-2.5 h-2.5 shrink-0') : has ? svg(ICON.check, 'w-2.5 h-2.5 shrink-0') : ''}<span class="truncate">${e(note)}</span>` : ''}</span></button>`;
+      <span class="flex items-center justify-center gap-1 w-full h-4 text-[11px] ${ready ? 'font-semibold text-emerald-700 dark:text-emerald-400' : 'fx-muted'}">${note ? `${shut ? svg(ICON.lock, 'w-2.5 h-2.5 shrink-0') : has ? svg(ICON.check, 'w-2.5 h-2.5 shrink-0') : ''}<span class="truncate">${e(note)}</span>` : ''}</span></button>`;
   const swatches = (key, list, now, label) => `<div><h3 class="font-semibold text-slate-900 dark:text-white mb-2">${label}</h3><div class="flex flex-wrap gap-2">${list.map((c, i) => `<button type="button" data-set="${key}:${i}" aria-pressed="${now === i}" aria-label="${e(c.name || `${label} ${i + 1}`)}" title="${e(c.name || '')}" class="av-swatch" style="background:${c.c || c}"></button>`).join('')}</div></div>`;
   // Which hand the next tap fills, with what each one holds.
   function handsHtml() {
@@ -140,6 +175,7 @@ export function mountAvatarStudio(el, ctx) {
   function gridHtml() {
     const q = S.q.trim().toLowerCase();
     if (S.tab === 'new' && !q) return newHtml();
+    if (S.tab === 'looks' && !q) return looksHtml();
     if (S.tab === 'wearing' && !q) return wearingHtml();
     if (S.tab === 'outfits' && !q) return outfitsHtml();
     if (S.tab === 'face' && !q) {
@@ -150,7 +186,8 @@ export function mountAvatarStudio(el, ctx) {
     const list = all.filter(i => S.filter === 'all' ? true : S.filter === 'mine' ? mine(i) : i.unlock.type === S.filter);
     const none = !q && !slot.required && S.filter === 'all' ? tile({ key: `${slot.id}:`, on: !S.look[slot.id === 'hand' ? S.hand : slot.id], name: 'None', blank: true }) : '';
     if (!list.length && !none) return `<p class="py-12 text-center fx-muted">${q ? 'Nothing matches that search.' : 'Nothing here with that filter yet.'}</p>`;
-    return `<div class="av-grid">${none}${list.map(i => { const at = Object.keys(ITEMS[i.slot]), ok = mine(i), ready = !ok && isReady(i, S.me), has = ok && i.unlock.type !== 'free'; return tile({ key: keyOf(i), on: isOn(i.slot, i.id), name: i.name, note: ready ? 'Ready to get' : has ? 'Yours' : ok ? '' : need(i), shut: !ok && !ready, ready, has, dim: gray(i), style: sprite(i.slot, at.indexOf(i.id), at.length) }); }).join('')}</div>`;
+    const gift = !q && S.filter === 'all' && list.some(i => i.unlock.type === 'free') ? `<p class="fx-muted mb-3">Everything marked Yours is on us. Wear it, mix it, change your mind.</p>` : '';
+    return `${gift}<div class="av-grid">${none}${list.map(i => { const at = Object.keys(ITEMS[i.slot]), ok = mine(i), ready = !ok && isReady(i, S.me), has = ok; return tile({ key: keyOf(i), on: isOn(i.slot, i.id), name: i.name, note: ready ? 'Ready to get' : has ? 'Yours' : need(i), shut: !ok && !ready, ready, has, dim: gray(i), style: sprite(i.slot, at.indexOf(i.id), at.length) }); }).join('')}</div>`;
   }
   function outfitsHtml() {
     const pro = S.slots > OUTFITS.free, act = (kind, slot, icon, label) => `<button type="button" data-outfit="${kind}:${slot}" title="${label}" aria-label="${label}" class="av-mini">${svg(ICON[icon], 'w-3.5 h-3.5')}</button>`;
@@ -200,11 +237,11 @@ export function mountAvatarStudio(el, ctx) {
       else if (u.type === 'season') { const on = seasonOpen(u.season); why = on ? `Free until ${seasonDay(u.season, 'to')}` : `Comes back ${seasonDay(u.season, 'from')}`; act = on ? get('Get it') : ''; }
       else if (u.type === 'pro') { why = 'Part of Pro'; act = '<button type="button" data-go="membership" class="fx-chip">See Pro</button>'; }
       else if (u.type === 'cred') { why = `Unlocks at ${n(u.need)} Cred${m ? `. You have ${n(m.cred)}` : ''}`; act = '<button type="button" data-go="cred-guide" class="fx-chip">Earn Cred</button>'; }
-      else if (u.type === 'badge') { why = `Comes with the ${BADGE_NAMES[u.badge]} badge${u.need > 1 ? `, level ${u.need}` : ''}`; act = '<button type="button" data-go="profile" class="fx-chip">See badges</button>'; }
-      else { const short = m && m.coins < u.need; why = `${n(u.need)} Coins, yours to keep${m ? `. You have ${n(m.coins)}` : ''}`; act = m && !short ? `<button type="button" data-buy="${e(key)}" ${S.busy ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900 disabled:opacity-60">${S.buying === key ? `Confirm, spend ${n(u.need)}` : 'Buy'}</button>` : short ? '<button type="button" data-go="profile" class="fx-chip">About Coins</button>' : ''; }
+      else if (u.type === 'badge') { why = `Comes with the ${BADGE_NAMES[u.badge]} badge${u.need > 1 ? `, level ${u.need}` : ''}`; act = '<button type="button" data-go="badges" class="fx-chip">See badges</button>'; }
+      else { const short = m && m.coins < u.need; why = `${n(u.need)} Coins, yours to keep${m ? `. You have ${n(m.coins)}` : ''}`; act = m && !short ? `<button type="button" data-buy="${e(key)}" ${S.busy ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900 disabled:opacity-60">${S.buying === key ? `Confirm, spend ${n(u.need)}` : 'Buy'}</button>` : short ? '<button type="button" data-go="coins" class="fx-chip">About Coins</button>' : ''; }
       return `<li class="${hands && i.slot === 'hand' && mine(i) ? 'hidden lg:flex' : 'flex'} items-center gap-3 py-2"><span class="min-w-0 flex-1"><a href="#/item/${i.slot}/${i.id}" class="block font-semibold text-slate-900 dark:text-white truncate underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current" title="About ${e(i.name)}">${e(i.name)}</a><span class="block fx-muted mt-0.5">${e(why)}</span></span>${act || `<a href="#/item/${i.slot}/${i.id}" class="fx-chip">Details</a>`}${SLOTS.find(s => s.id === i.slot).required && open(i) ? '' : `<button type="button" data-pick="${e(i.slot === 'hand' ? key : `${i.slot}:`)}" aria-label="Take off ${e(i.name)}" class="fx-chip">Take off</button>`}</li>`;
     };
-    return `<div class="fx-card fx-box px-3 py-1 lg:p-4 shadow-lg lg:shadow-none">${hands}${l.length ? `<h2 class="sr-only lg:not-sr-only font-semibold text-slate-900 dark:text-white">${shut.length ? 'Trying on' : 'Wearing'}</h2><ul class="lg:mt-1 max-h-24 lg:max-h-none overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">${l.map(line).join('')}</ul>` : ''}${holding}${more}</div>`;
+    return `<div class="fx-card fx-box px-3 py-1 lg:p-4 shadow-lg lg:shadow-none">${hands}${l.length ? `<h2 class="sr-only lg:not-sr-only font-semibold text-slate-900 dark:text-white">${shut.length ? 'Trying on' : 'Wearing'}</h2><ul class="lg:mt-1 max-h-24 lg:max-h-none overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">${l.map(line).join('')}</ul>` : ''}${holding}${more}${shut.length && S.me ? `<div class="py-2 border-t border-slate-100 dark:border-slate-800"><button type="button" data-act="owned" class="fx-chip">Keep only what’s mine</button></div>` : ''}</div>`;
   }
   const saveLabel = () => S.busy ? 'Saving…' : !dirty() ? 'Saved' : !S.me ? 'Sign up to keep it' : 'Save';
   el.innerHTML = `<div class="flex flex-wrap items-end justify-between gap-3"><div><h1 class="text-xl font-bold tracking-tight text-slate-900 dark:text-white">Your Foo</h1><p id="av-count" class="text-sm fx-muted mt-1"></p></div></div>
@@ -222,7 +259,7 @@ export function mountAvatarStudio(el, ctx) {
       </div>
       <div class="min-w-0">
         <div class="fx-card p-4 space-y-4">
-          <div class="flex gap-1.5 overflow-x-auto no-scrollbar -mx-1 px-1 pb-0.5" role="group" aria-label="Parts" id="av-tabs"></div>
+          <div class="flex flex-wrap gap-1.5" role="group" aria-label="Parts" id="av-tabs"></div>
           <div class="flex flex-wrap items-center gap-2"><div class="fx-seg max-w-full !flex-nowrap overflow-x-auto no-scrollbar" role="group" aria-label="Filter" id="av-filters"></div>
             <input id="av-q" type="search" placeholder="Search all items" aria-label="Search all items" class="fx-input !w-44 sm:ml-auto"></div>
           <div id="av-grid"></div>
@@ -231,14 +268,16 @@ export function mountAvatarStudio(el, ctx) {
     </div>`;
   const $ = (id) => el.querySelector(`#${id}`);
   function paint(grid = true) {
-    $('av-count').textContent = stage && !stage.state.works ? 'This device can’t draw your look, but you can still pick and save it.' : `Mix and match. Tap an item to put it on, and again to take it off.${S.me ? ' Gray ones aren’t yours yet.' : ''}${stage?.state.mode === '3d' ? ' Drag to turn.' : ''}`;
+    $('av-count').textContent = stage && !stage.state.works ? 'This device can’t draw your look, but you can still pick and save it.' : `Yours to dress up. Tap something to put it on, tap it again to take it off.${S.me ? ' Gray ones are waiting to be earned.' : ''}${stage?.state.mode === '3d' ? ' Drag to turn.' : ''}`;
     const news = fresh().length; if (S.tab !== 'new') got.clear(); else if (!news && !got.size) S.tab = 'hat';
-    $('av-tabs').innerHTML = (news || got.size ? `<button type="button" data-tab-id="new" aria-pressed="${!S.q && S.tab === 'new'}" class="fx-chip whitespace-nowrap">New for you${news ? `<span class="px-1.5 rounded-full text-[10px] font-bold bg-emerald-600 text-white">${news}</span>` : ''}</button>` : '') + TABS.filter(t => t.id !== 'outfits' || !S.noOutfits).map(t => `<button type="button" data-tab-id="${t.id}" aria-pressed="${!S.q && S.tab === t.id}" class="fx-chip whitespace-nowrap">${t.name}</button>`).join('');
-    const outfits = S.tab === 'outfits' && !S.q, showFilters = !['face', 'outfits', 'new', 'wearing'].includes(S.tab) || S.q, hasSeason = S.q || LIST.some(i => i.slot === S.tab && i.unlock.type === 'season'); if (S.filter === 'season' && !hasSeason) S.filter = 'all'; $('av-filters').style.display = showFilters ? '' : 'none'; $('av-filters').parentElement.style.display = outfits ? 'none' : ''; $('av-side').classList.toggle('is-loose', outfits);
+    $('av-tabs').innerHTML = (news || got.size ? `<button type="button" data-tab-id="new" aria-pressed="${!S.q && S.tab === 'new'}" class="fx-chip whitespace-nowrap">New for you${news ? `<span class="px-1.5 rounded-full text-[11px] font-bold bg-emerald-600 text-white">${news}</span>` : ''}</button>` : '') + TABS.filter(t => t.id !== 'outfits' || !S.noOutfits).map(t => `<button type="button" data-tab-id="${t.id}" aria-pressed="${!S.q && S.tab === t.id}" class="fx-chip whitespace-nowrap">${t.name}</button>`).join('');
+    const outfits = S.tab === 'outfits' && !S.q, showFilters = !['looks', 'face', 'outfits', 'new', 'wearing'].includes(S.tab) || S.q, hasSeason = S.q || LIST.some(i => i.slot === S.tab && i.unlock.type === 'season'); if (S.filter === 'season' && !hasSeason) S.filter = 'all'; $('av-filters').style.display = showFilters ? '' : 'none'; $('av-filters').parentElement.style.display = outfits || (S.tab === 'looks' && !S.q) ? 'none' : ''; $('av-side').classList.toggle('is-loose', outfits);
     $('av-filters').innerHTML = FILTERS.filter(f => f[0] !== 'season' || hasSeason).map(([id, t]) => `<button type="button" data-filter="${id}" aria-pressed="${S.filter === id}">${t}</button>`).join('');
     if (grid || outfits || (S.tab === 'wearing' && !S.q)) { $('av-grid').innerHTML = gridHtml(); if (outfits) { fillThumbs(); const i = el.querySelector('[data-name-form] input'); if (i) { i.focus(); i.select(); } } }
+    else if (S.tab === 'looks' && !S.q) el.querySelectorAll('[data-look]').forEach(b => b.setAttribute('aria-pressed', String(avatarKey(dressed(LOOKS.find(l => l.id === b.dataset.look))) === avatarKey(S.look))));
     else el.querySelectorAll('[data-pick]').forEach(b => { const [k, id] = b.dataset.pick.split(':'); if (b.hasAttribute('aria-pressed')) b.setAttribute('aria-pressed', String(k === 'hand' ? (id ? isOn(k, id) : !S.look[S.hand]) : (S.look[k] || '') === id)); });
     el.querySelectorAll('[data-set]').forEach(b => { const [k, i] = b.dataset.set.split(':'); b.setAttribute('aria-pressed', String(S.look[k] === Number(i))); });
+    if (S.tab === 'face' && !S.q) { const c = `${S.look.skin}:${S.look.hairColor}`; if (grid || c !== facesFor) { facesFor = c; ownFaces(); } } else faceTurn++;
     $('av-tray').innerHTML = trayHtml();
     const s = $('av-save'); s.textContent = saveLabel(); s.disabled = S.busy || !dirty() || (Boolean(S.me) && locked().length > 0); s.title = S.me && locked().length ? 'Take off or unlock the items you are trying on first' : '';
     el.querySelector('[data-act="undo"]').disabled = !S.past.length;
@@ -303,7 +342,7 @@ export function mountAvatarStudio(el, ctx) {
   }
   async function loadOutfits() {
     if (!S.me) return; const { data, error } = await ctx.rpc('my_outfits');
-    if (error) { S.noOutfits = true; if (S.tab === 'outfits') S.tab = 'face'; if (error.code !== 'PGRST202') console.warn('Outfits:', error.message); }
+    if (error) { S.noOutfits = true; if (S.tab === 'outfits') S.tab = 'looks'; if (error.code !== 'PGRST202') console.warn('Outfits:', error.message); }
     else { S.noOutfits = false; S.outfits = data?.outfits || []; S.slots = data?.slots || OUTFITS.free; }
     paint();
   }
@@ -355,6 +394,8 @@ export function mountAvatarStudio(el, ctx) {
     else if (d.hand) { S.hand = d.hand; const here = S.tab === 'hand' && !S.q; if (!here) { S.tab = 'hand'; S.filter = 'all'; S.q = ''; $('av-q').value = ''; } if (here) S.picked = S.look[d.hand] ? ['hand', S.look[d.hand]] : null; paint(!here); }
     else if (d.pick?.startsWith('hand:')) hold(d.pick.slice(5));
     else if (d.pick != null) { const [k, to] = d.pick.split(':'), slot = SLOTS.find(s => s.id === k), off = to && (S.look[k] || '') === to, id = off ? '' : to; if (off && to === usual(k)) return; if (slot) S.picked = id ? [k, id] : null; wear({ ...S.look, [k]: id || DEFAULT_AVATAR[k] }, { yaw: seenFromBehind(k, id) ? 2.7 : Math.cos(stage.facing()) < .3 ? FRONT : null }); }
+    else if (d.look) { const l = LOOKS.find(x => x.id === d.look), on = b.getAttribute('aria-pressed') === 'true'; S.picked = null; S.hand = 'hand'; wear(on ? plainLook() : dressed(l), { yaw: FRONT }); }
+    else if (d.act === 'owned') { const next = { ...S.look }; for (const x of wornItems(S.look)) if (!open(x.i)) next[x.at] = DEFAULT_AVATAR[x.at]; S.picked = null; wear(next, { grid: true }); }
     else if (d.set) { const [k, i] = d.set.split(':'); wear({ ...S.look, [k]: Number(i) }); }
     else if (d.tabId) { S.tab = d.tabId; S.ask = S.naming = null; S.q = ''; $('av-q').value = ''; paint(); }
     else if (d.filter) { S.filter = d.filter; paint(); }

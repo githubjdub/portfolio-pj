@@ -250,11 +250,11 @@ function renderNetWorthChart() {
     .attr('x1', m.l).attr('x2', width - m.r).attr('y1', d => y(d)).attr('y2', d => y(d)).attr('stroke', d => d === 0 ? (dark ? '#475569' : '#cbd5e1') : grid);
   const short = (v) => { if (privacyOn()) return '•••'; const a = Math.abs(v); const s = a >= 1e6 ? `${+(a / 1e6).toFixed(a >= 1e7 ? 0 : 1)}M` : a >= 1e3 ? `${Math.round(a / 1e3)}K` : `${Math.round(a)}`; return `${v < 0 ? '-' : ''}$${s}`; };
   svg.append('g').selectAll('text').data(y.ticks(5)).enter().append('text')
-    .attr('x', m.l - 8).attr('y', d => y(d)).attr('dy', '0.32em').attr('text-anchor', 'end').attr('font-size', 10).attr('fill', axisInk).text(short);
+    .attr('x', m.l - 8).attr('y', d => y(d)).attr('dy', '0.32em').attr('text-anchor', 'end').attr('font-size', 11).attr('fill', axisInk).text(short);
   const n = pts.length, k = Math.min(n, width < 480 ? 4 : 8);
   const ticks = [...new Set(d3.range(k).map(i => Math.round(i * (n - 1) / Math.max(1, k - 1))))];
   svg.append('g').selectAll('text').data(ticks).enter().append('text')
-    .attr('x', i => x(pts[i].key) + x.bandwidth() / 2).attr('y', height - 6).attr('text-anchor', 'middle').attr('font-size', 10).attr('fill', axisInk).text(i => fmtMonth(pts[i].key));
+    .attr('x', i => x(pts[i].key) + x.bandwidth() / 2).attr('y', height - 6).attr('text-anchor', 'middle').attr('font-size', 11).attr('fill', axisInk).text(i => fmtMonth(pts[i].key));
 
   // Stacked columns: assets up from zero in fixed order, debts down. 2px surface gaps between segments;
   // only the outer end of each column is rounded.

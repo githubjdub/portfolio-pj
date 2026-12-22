@@ -9,6 +9,32 @@ const timeAgo = (iso) => {
   return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 };
 const pctTxt = (v) => `${Number(v).toLocaleString('en-US', { maximumFractionDigits: 1 })}%`;
+// What a stock has done since a trade, and what it means to the reader. Prices are real closes only, never estimates.
+const feedMoves = { owned: new Map(), watched: new Set(), moves: new Map() };
+const moveKey = (i) => `${String(i.t).toUpperCase()}|${i.d}`;
+function feedMine() {
+  feedMoves.owned = new Map(computePortfolio(null, 'all').openHoldings.map(h => [h.ticker.toUpperCase(), Number(h.weight) || 0]));
+  feedMoves.watched = new Set(state.watchlist.map(w => String(w.ticker).toUpperCase()));
+}
+async function loadFeedMoves() {
+  const from = shiftDate(TODAY_STR, { days: -360 });
+  const items = feedView.posts.flatMap(p => Array.isArray(p.items) ? p.items : []).filter(i => (i.k === 'buy' || i.k === 'sell') && i.t && i.d >= from && i.d < TODAY_STR && !feedMoves.moves.has(moveKey(i)));
+  const syms = [...new Set(items.map(i => String(i.t).toUpperCase()))].slice(0, 36); if (!syms.length) return;
+  const hist = await MarketClient.fetchHistory(syms, '1y', '1d');
+  for (const i of items) {
+    const s = hist[String(i.t).toUpperCase()], bars = s?.source === 'modeled' ? null : s?.bars; if (!bars?.length || bars[0].date > i.d) continue;
+    const then = closeOnOrBefore(bars, i.d), now = Number(bars[bars.length - 1].close);
+    if (then > 0 && now > 0 && bars[bars.length - 1].date > i.d) feedMoves.moves.set(moveKey(i), (now / then - 1) * 100);
+  }
+  if (state.activeTab === 'feed') renderFeed();
+}
+function itemNote(i) {
+  const t = String(i.t || '').toUpperCase(), m = feedMoves.moves.get(moveKey(i)), own = feedMoves.owned.get(t), notes = [];
+  if (m != null) notes.push(Math.abs(m) < 0.05 ? 'No change in price since' : `<span class="${m > 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'} font-semibold">${m > 0 ? 'Up' : 'Down'} ${pctTxt(Math.abs(m))}</span> since ${i.s === 'sell' ? 'they sold' : 'they bought'}`);
+  if (own != null) notes.push(`You own it too${own >= 0.1 ? `, ${pctTxt(own)} of your portfolio` : ''}`);
+  else if (feedMoves.watched.has(t)) notes.push('On your watchlist');
+  return notes.length ? `<span class="block mt-0.5 fx-muted">${notes.join(' · ')}</span>` : '';
+}
 // One line per change in a post. Tickers open the stock page.
 function postItemHtml(i) {
   const tk = i.t ? `<button type="button" data-feed-stock="${escapeHtml(i.t)}" class="font-ticker font-semibold text-slate-900 dark:text-white hover:text-slate-900 dark:hover:text-white">${escapeHtml(i.t)}</button>` : '';
@@ -22,10 +48,10 @@ function postItemHtml(i) {
       const verb = sell ? (i.all ? `Sold all of ${tk}` : `Sold some ${tk}`) : (i.new ? `Opened a position in ${tk}` : `Bought more ${tk}`);
       const chg = Number(i.chg);
       const extra = i.rng ? escapeHtml(i.rng)
-        : (!i.new && !i.all && Number.isFinite(chg) && chg !== 0) ? `position ${chg > 0 ? '+' : '−'}${pctTxt(Math.abs(chg))}` : '';
+        : (!i.new && !i.all && Number.isFinite(chg) && chg !== 0) ? `position ${pctTxt(Math.abs(chg))} ${chg > 0 ? 'bigger' : 'smaller'}` : '';
       const when = i.d ? new Date(`${i.d}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '';
       const meta = [extra, when].filter(Boolean).join(' · ');
-      return line(sell ? down : up, `${verb}${meta ? ` <span class="fx-muted">· ${meta}</span>` : ''}`);
+      return line(sell ? down : up, `${verb}${meta ? ` <span class="fx-muted">· ${meta}</span>` : ''}${itemNote(i)}`);
     }
     case 'new': return line(up, `Added ${tk} <span class="fx-muted">· now ${pctTxt(i.to)} of the portfolio</span>`);
     case 'sold': return line(down, `Sold all of ${tk}`);
@@ -43,7 +69,7 @@ function postHtml(p, author) {
   const items = Array.isArray(p.items) ? p.items : [];
   const first = items.slice(0, 4).map(postItemHtml).join('');
   const rest = items.slice(4).map(postItemHtml).join('');
-  const trades = items.filter(i => i.k === 'buy' || i.k === 'sell').length;
+  const trades = items.filter(i => i.k === 'buy' || i.k === 'sell').length, bought = items.filter(i => i.k === 'buy').length, sold = trades - bought;
   const changes = trades || items.filter(i => ['new', 'sold', 'top_in', 'top_out', 'up', 'down'].includes(i.k)).length;
   const asOf = p.as_of && Math.abs(new Date(p.created_at) - new Date(p.as_of)) > 36e5 * 12
     ? ` · <span title="This member delays their updates">as of ${escapeHtml(new Date(p.as_of).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))}</span>` : '';
@@ -54,9 +80,9 @@ function postHtml(p, author) {
     : `<div class="fx-muted">${escapeHtml(timeAgo(p.created_at))}${asOf}</div>`;
   return `<article class="${author ? 'fx-card p-4' : 'py-3'} text-xs space-y-2">
     ${head}
-    ${changes >= 3 ? `<div class="font-semibold text-slate-900 dark:text-white">Made ${changes} ${trades ? 'trades' : 'changes'}</div>` : ''}
-    <ul class="space-y-1.5 text-slate-700 dark:text-slate-200">${first}</ul>
-    ${rest ? `<details class="group"><summary class="cursor-pointer text-slate-900 dark:text-white font-semibold list-none">Show ${items.length - 4} more</summary><ul class="mt-1.5 space-y-1.5 text-slate-700 dark:text-slate-200">${rest}</ul></details>` : ''}
+    ${changes >= 3 ? `<div class="text-sm font-semibold text-slate-900 dark:text-white">${trades ? [bought ? `Bought ${bought}` : '', sold ? `${bought ? 'sold' : 'Sold'} ${sold}` : ''].filter(Boolean).join(', ') : `Made ${changes} changes`}</div>` : ''}
+    <ul class="space-y-2.5 text-sm text-slate-700 dark:text-slate-200">${first}</ul>
+    ${rest ? `<details class="group"><summary class="cursor-pointer text-slate-900 dark:text-white font-semibold list-none">Show ${items.length - 4} more</summary><ul class="mt-2.5 space-y-2.5 text-sm text-slate-700 dark:text-slate-200">${rest}</ul></details>` : ''}
     ${p.id != null && (author?.username || memberView.data?.username) ? `<div class="pt-1">${credVoteBtn(author?.username || memberView.data.username, `p:${p.id}`)}</div>` : ''}
   </article>`;
 }
@@ -98,6 +124,7 @@ async function loadFeed(more = false) {
   if (f.error) { Object.assign(feedView, { status: 'error', unavailable: f.error.code === 'PGRST202' }); return renderFeed(); }
   Object.assign(feedView, { status: 'ready', posts: [...(more ? feedView.posts : []), ...(f.data || [])], more: (f.data || []).length === 30, suggestions: sug.data || [] });
   renderFeed();
+  loadFeedMoves().catch(() => {});
 }
 function renderFeed() {
   const el = document.getElementById('feed-body');
@@ -120,6 +147,7 @@ function renderFeed() {
         ${u.ret != null ? `<span class="font-mono font-semibold ${u.ret >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${signPct(Number(u.ret))}</span>` : ''}
         <button type="button" data-feed-follow="${escapeHtml(u.username)}" class="px-3 py-1 rounded-lg font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900">Follow</button></li>`).join('')}</ul></div>` : '';
   const mode = feedView.mode;
+  feedMine();
   const items = [
     ...(mode === 'stocks' ? [] : feedView.posts.map(p => ({ at: p.created_at, html: postHtml(p, p) }))),
     ...(mode === 'people' ? [] : feedView.events.map(e => ({ at: e.at_, html: stockEventHtml(e) })))
@@ -153,7 +181,7 @@ window.openMember = async function openMember(raw, opts = {}) {
   const name = String(raw || '').trim().toLowerCase().replace(/^@/, '').slice(0, 20);
   const range = memberView.range || '1Y';
   const asVisitor = Boolean(opts.asVisitor);
-  const tab = opts.tab || (memberView.name === name ? memberView.tab : null) || 'holdings';
+  const tab = opts.tab || (memberView.name === name ? memberView.tab : null) || 'holdings', jump = opts.tab === 'changes' ? 'member-trades' : ''; // a link to someone's trades lands on them
   memberView = { name, data: null, status: 'loading', range, asVisitor, tab };
   window.switchTab('member', { push });
   let next = { name, data: null, status: 'missing', range, asVisitor };
@@ -181,7 +209,7 @@ window.openMember = async function openMember(raw, opts = {}) {
     const badges = bdg?.data && typeof bdg.data === 'object' && !Array.isArray(bdg.data) ? bdg.data : null;
     const record = rec?.data && typeof rec.data === 'object' && !Array.isArray(rec.data) ? rec.data : null;
     const filings = Array.isArray(fil?.data) ? fil.data.filter(f => f && /^\d{4}-\d{2}-\d{2}$/.test(f.period) && Array.isArray(f.snapshot?.holdings)) : [];
-    if (data?.[0]) next = { name, data: data[0], status: 'ready', range, showcase: sc, badge, follow, activity, badges, record, asVisitor, filings, tab, filing: null, trades: trd?.data && Array.isArray(trd.data.trades) ? trd.data : null, tradeFilter: 'all', tradeAll: false, cred: crd?.data && typeof crd.data === 'object' && !Array.isArray(crd.data) ? crd.data : null, monthly: Array.isArray(mon?.data) ? mon.data.filter(m => m && /^\d{4}-\d{2}-\d{2}$/.test(m.period)) : [] };
+    if (data?.[0]) next = { name, data: data[0], status: 'ready', range, showcase: sc, badge, follow, activity, badges, record, asVisitor, filings, tab, jump, filing: null, trades: trd?.data && Array.isArray(trd.data.trades) ? trd.data : null, tradeFilter: 'all', tradeAll: false, cred: crd?.data && typeof crd.data === 'object' && !Array.isArray(crd.data) ? crd.data : null, monthly: Array.isArray(mon?.data) ? mon.data.filter(m => m && /^\d{4}-\d{2}-\d{2}$/.test(m.period)) : [] };
   } catch { next = { name, data: null, status: 'error', range, asVisitor }; }
   if (memberView.name !== name) return; // they moved on to another profile
   memberView = next;
@@ -192,7 +220,7 @@ function renderMember() {
   const el = document.getElementById('member-body');
   const { name, data, status } = memberView;
   if (status === 'stale') { window.openMember(name, { push: false, asVisitor: memberView.asVisitor }); return; }
-  if (status === 'loading') { el.innerHTML = `<div class="fx-card overflow-hidden"><div class="fx-skel h-24 sm:h-32 !rounded-none"></div><div class="px-5 sm:px-7 pb-6"><div class="fx-skel w-24 h-24 sm:w-32 sm:h-32 !rounded-full -mt-12 sm:-mt-16 ring-4 ring-white dark:ring-folio-darkCard relative"></div><div class="mt-4 max-w-md">${skeletonHtml('lines', 3)}</div></div></div>`; return; }
+  if (status === 'loading') { el.innerHTML = `<div class="fx-card overflow-hidden"><div class="fx-skel av-stand !rounded-none"></div><div class="px-5 sm:px-7 pb-6"><div class="mt-5 max-w-md">${skeletonHtml('lines', 3)}</div></div></div>`; return; }
   const own = Boolean(status === 'ready' && accountPlan.username && accountPlan.username === data.username);
   // Your own profile can be previewed exactly as a visitor sees it (signed out, so private means hidden).
   const asVisitor = own && memberView.asVisitor;
@@ -213,23 +241,11 @@ function renderMember() {
   }
   const joined = new Date(data.joined);
   const sc = memberView.showcase;
-  const fol = memberView.follow;
+  const fol = memberView.follow, cr = memberView.cred;
   document.title = `${data.display_name || `@${data.username}`} · Folio`;
-  // Headline numbers, like a social profile's stat row.
-  const best = sc?.returns ? (sc.returns['1Y'] ? ['1Y', 'Past year'] : sc.returns.YTD ? ['YTD', 'This year'] : null) : null;
-  const stat = (v, label, cls = 'text-slate-900 dark:text-white', font = 'font-mono') => `<div><div class="text-lg font-bold ${font} ${cls}">${v}</div><div class="text-[11px] fx-muted">${label}</div></div>`;
-  const cr = memberView.cred;
-  const credStat = cr ? `<button type="button" data-page="cred-guide" class="text-left rounded-lg hover:opacity-80" title="Cred: reputation from upvotes, followers, on-time reports and clean books. ${fmtCount(Math.max(0, Number(cr.month) || 0))} earned in the past 30 days. Click to see how it works."><div class="text-lg font-bold font-mono text-slate-900 dark:text-white inline-flex items-center gap-1">${credIcon('w-4 h-4 text-amber-500')}${fmtCount(Number(cr.cred) || 0)}</div><div class="text-[11px] fx-muted underline decoration-dotted underline-offset-2">Cred</div></button>` : '';
-  const stats = sc ? [
-    credStat,
-    stat(Number.isNaN(joined.getTime()) ? '—' : escapeHtml(joined.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })), 'Joined', 'text-slate-900 dark:text-white', 'font-sans')
-  ].filter(Boolean) : [
-    best ? stat(signPct(sc.returns[best[0]].p), `Return, ${best[1].toLowerCase()}`, sc.returns[best[0]].p >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400') : '',
-    best && sc.returns[best[0]].b != null && sc.bench ? stat(signPct(sc.returns[best[0]].p - sc.returns[best[0]].b).replace('%', ' pts'), `vs ${escapeHtml(sc.bench)}`) : '',
-    sc ? stat(fmtCount(sc.positions || 0), 'Positions') : '',
-    credStat,
-    stat(Number.isNaN(joined.getTime()) ? '—' : escapeHtml(joined.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })), 'Joined', 'text-slate-900 dark:text-white', 'font-sans')
-  ].filter(Boolean);
+  // One quiet line under the name: followers, Cred and when they joined.
+  const credStat = cr ? `<button type="button" data-page="cred-guide" class="fp-stat inline-flex items-center gap-1" title="Cred: reputation from upvotes, followers, on-time reports and clean books. ${fmtCount(Math.max(0, Number(cr.month) || 0))} earned in the past 30 days. Click to see how it works.">${credIcon('w-3.5 h-3.5 text-amber-500')}<strong>${fmtCount(Number(cr.cred) || 0)}</strong> Cred</button>` : '';
+  const since = Number.isNaN(joined.getTime()) ? '' : `<span class="fx-muted text-xs">Joined ${escapeHtml(joined.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }))}</span>`;
   // A delay: what visitors see is older than the owner's portfolio.
   const delayDays = Number(sc?.delay_days) || 0;
   const asOf = sc?.updated_at ? new Date(sc.updated_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '';
@@ -237,11 +253,11 @@ function renderMember() {
   const quarterly = delayDays === 90 && /^\d{4}-\d{2}-\d{2}$/.test(sc?.asOf || '');
   const qNext = quarterly && own && !asVisitor ? (() => { const n = showcaseNextReport(); return ` ${quarterLabel(n.end)} goes public on ${escapeHtml(fmtShortDate(`${n.at}T12:00:00`))}.`; })() : '';
   const delayLine = quarterly
-    ? `<p class="mt-4 inline-flex flex-wrap items-center gap-2 text-xs fx-muted"><span class="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold">Reported quarterly · ${escapeHtml(quarterLabel(sc.asOf))}</span><span>Holdings as of ${escapeHtml(fmtShortDate(`${sc.asOf}T12:00:00`))}, shared 45 days after the quarter ends, like a hedge fund's 13F.${qNext}</span></p>`
-    : delayDays ? `<p class="mt-4 inline-flex flex-wrap items-center gap-2 text-xs fx-muted"><span class="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold">Updates delayed ${DELAY_WORDS[delayDays] || `${delayDays} days`}</span><span>Showing the portfolio as of ${escapeHtml(asOf)}.${ownNext}</span></p>` : '';
+    ? `<p class="inline-flex flex-wrap items-center gap-2 text-xs fx-muted"><span class="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold">Reported quarterly · ${escapeHtml(quarterLabel(sc.asOf))}</span><span class="${own && !asVisitor ? '' : 'hidden sm:inline'}">Holdings as of ${escapeHtml(fmtShortDate(`${sc.asOf}T12:00:00`))}, shared 45 days after the quarter ends.${qNext}</span></p>`
+    : delayDays ? `<p class="inline-flex flex-wrap items-center gap-2 text-xs fx-muted"><span class="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold">Updates delayed ${DELAY_WORDS[delayDays] || `${delayDays} days`}</span><span class="${own && !asVisitor ? '' : 'hidden sm:inline'}">Showing the portfolio as of ${escapeHtml(asOf)}.${ownNext}</span></p>` : '';
   const btn = 'px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-slate-400 dark:hover:border-slate-500 hover:text-slate-900 dark:hover:text-white bg-white/80 dark:bg-slate-900/60';
   const actions = own && !asVisitor
-    ? `<button type="button" data-page="profile" class="${btn}">Edit profile</button><button type="button" data-page="avatar" class="${btn}">Edit avatar</button><button type="button" data-member-share class="${btn}">${sc ? 'Change what’s shown' : 'Show my performance'}</button>`
+    ? `<button type="button" data-page="profile" data-ptab="profile" class="${btn}">Edit profile</button><button type="button" data-page="avatar" class="${btn}">Edit avatar</button><button type="button" data-member-share class="${btn}">${sc ? 'Change what’s shown' : 'Show my performance'}</button>`
     : `${fol ? (fol.i_follow
         ? `<button type="button" data-member-follow="off" class="${btn}" aria-pressed="true">Following</button>${fol.posting ? `<button type="button" data-member-notify="${fol.notify ? 'off' : 'on'}" class="${btn} ${fol.notify ? '!border-slate-900 dark:!border-white !text-slate-900 dark:!text-white' : ''}" aria-pressed="${Boolean(fol.notify)}" title="${isPro() ? (fol.notify ? 'Alerts are on: you hear about each post' : 'Get an alert in Alerts and on your phone when they post') : 'Alerts for people you follow are part of Pro'}">${fol.notify ? 'Alerts on' : 'Get alerts'}${isPro() ? '' : ' · Pro'}</button>` : ''}`
         : '<button type="button" data-member-follow="on" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900" aria-pressed="false">Follow</button>') : ''}<button type="button" data-member-copy class="${btn}">Share profile</button>`;
@@ -249,43 +265,38 @@ function renderMember() {
   if (sc) memberTabsHtml(sc, rep); // settles which tab is open before the body is built
   const ownerView = own && !asVisitor;
   const perfOn = sc && sc.show?.performance !== false && sc.returns;
+  const who = data.display_name || `@${data.username}`, record = tradeRecordHtml(memberView.record, ownerView, sc?.checked);
   const body = !sc ? arenaBadgeHtml(sc, memberView.badge, data, ownerView) + memberActivityHtml(data, ownerView)
-    : memberView.tab === 'holdings' ? memberTopHoldingsHtml(sc, rep, memberView.filings || [])
-    : memberView.tab === 'changes' ? memberChangesHtml(sc, rep, memberView.filings || [], data, ownerView)
-    : memberView.tab === 'structure' ? memberStructureHtml(sc, rep, memberView.filings || [])
-    : perfOn ? memberShowcaseHtml(sc, memberView.range, data, { holdings: false }) + memberReturnsHtml(sc) + arenaBadgeHtml(sc, memberView.badge, data, ownerView)
+    : memberView.tab === 'holdings' ? (rep.rows.length ? memberTopHoldingsHtml(sc, rep, memberView.filings || []) : '') + memberChangesHtml(rep, data, ownerView)
+    : memberView.tab === 'style' ? memberStrengthsHtml(sc, data, ownerView) + (perfOn ? window.folioArena?.memberCard(sc, who, memberView.traitsVs || 'spy') || '' : '') + memberStructureHtml(rep)
+    : perfOn ? memberShowcaseHtml(sc, memberView.range, data, { holdings: false }) + memberReturnsHtml(sc) + arenaBadgeHtml(sc, memberView.badge, data, ownerView) + (record ? `<div class="fx-card px-5 pt-4 pb-5"><h2 class="text-base font-semibold text-slate-900 dark:text-white">Track record</h2>${record}</div>` : '')
     : memberActivityHtml(data, ownerView);
   const ownerNote = own ? memberOwnerNote(sc, rep) : '';
   el.innerHTML = `${previewBar}<div class="fx-card overflow-hidden">
-    <div class="av-banner h-24 sm:h-32" data-av-tint="${escapeHtml(data.username)}" aria-hidden="true"></div>
-    <div class="px-5 sm:px-7 pb-6">
-      <div class="flex flex-wrap items-end justify-between gap-3 -mt-12 sm:-mt-16">
-        <button type="button" data-avatar-3d="${escapeHtml(data.username)}" data-title="${escapeHtml(data.display_name || `@${data.username}`)}" title="${memberView.cred?.tier === 'top_voice' ? 'Top voice. ' : ''}See the full figure" aria-label="See this avatar’s full figure" class="relative z-10 w-24 h-24 sm:w-32 sm:h-32 rounded-full ring-4 ring-white dark:ring-folio-darkCard transition-transform hover:scale-[1.03]"${memberView.cred?.tier === 'top_voice' ? ' style="box-shadow:0 0 0 7px #f59e0b"' : ''}>${avatarImg(data.username, 'w-full h-full')}<span class="absolute bottom-0 right-0 px-1.5 py-0.5 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10px] font-semibold text-slate-700 dark:text-slate-200" aria-hidden="true">View</span></button>
-        <div class="flex flex-wrap gap-2 pb-1">${actions}</div>
+    <button type="button" class="av-banner av-stand" data-av-tint="${escapeHtml(data.username)}" data-avatar-3d="${escapeHtml(data.username)}" data-title="${escapeHtml(who)}" aria-label="See ${escapeHtml(who)}’s Foo in 3D">${window.folioAvatars.banner(data.username)}<span class="av-3d" aria-hidden="true">View in 3D</span></button>
+    <div class="px-5 sm:px-7 pt-4 pb-5">
+      <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+        <div class="min-w-0"><div class="flex flex-wrap items-center gap-2"><h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">${escapeHtml(who)}</h1>${cr?.tier ? `<button type="button" data-page="cred-guide" class="hover:opacity-80" aria-label="${escapeHtml(CRED_TIERS[cr.tier]?.name || 'Cred')} tier: how Cred works">${credTierChip(cr.tier)}</button>` : ''}${data.is_pro ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200">Pro</span>' : ''}</div>
+          <div class="font-mono text-sm fx-muted mt-0.5">@${escapeHtml(data.username)}</div></div>
+        <div class="flex flex-wrap gap-2">${actions}</div>
       </div>
-      <div class="mt-3">
-        <div class="flex flex-wrap items-center gap-2"><h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">${escapeHtml(data.display_name || `@${data.username}`)}</h1>${memberView.cred?.tier ? `<button type="button" data-page="cred-guide" class="hover:opacity-80" aria-label="${escapeHtml(CRED_TIERS[memberView.cred.tier]?.name || 'Cred')} tier: how Cred works">${credTierChip(memberView.cred.tier)}</button>` : ''}${data.is_pro ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200">Pro</span>' : ''}${trustTag(data.username, 'full')}</div>
-        <div class="font-mono text-sm fx-muted mt-0.5">@${escapeHtml(data.username)}</div>
-        ${fol ? followPop.stats(data.username, fol.followers, fol.following) : ''}
-        ${data.bio ? `<p class="mt-3 text-sm text-slate-700 dark:text-slate-300 max-w-xl whitespace-pre-line leading-relaxed break-words">${richBio(data.bio)}</p>` : own && !asVisitor ? '<p class="mt-3 text-sm fx-muted">No bio yet. <button type="button" data-page="profile" class="text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current font-semibold">Add one</button> so people know how you invest.</p>' : ''}
-      </div>
-      ${memberView.badges ? badgeRowHtml(memberView.badges, { own: own && !asVisitor }) : ''}
-      ${tradeRecordHtml(memberView.record, own && !asVisitor, sc?.checked)}
-      <div class="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-wrap gap-x-8 gap-y-3">${stats.join('')}</div>
-      ${delayLine}
-      ${own && !asVisitor && !accountPlan.isPublic ? '<p class="mt-4 text-xs text-amber-700 dark:text-amber-300">Your profile is private, so only you can see this page. Switch it to Public in Profile to share it.</p>' : ''}
+      ${sc ? memberHeadlineHtml(sc, rep) : ''}
+      <div class="mt-3 flex flex-wrap items-center gap-2">${trustTag(data.username, 'full')}${delayLine}</div>
+      ${data.bio ? `<p class="mt-3 text-sm text-slate-700 dark:text-slate-300 max-w-xl whitespace-pre-line leading-relaxed break-words">${richBio(data.bio)}</p>` : ownerView ? '<p class="mt-3 text-sm fx-muted">No bio yet. <button type="button" data-page="profile" data-ptab="profile" class="text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current font-semibold">Add one</button> so people know how you invest.</p>' : ''}
+      <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1">${fol ? followPop.stats(data.username, fol.followers, fol.following) : ''}${credStat}${since}</div>
+      ${memberView.badges ? badgeRowHtml(memberView.badges, { own: ownerView, size: 34 }) : ''}
+      ${sc && perfOn ? '' : record}
+      ${ownerView && !accountPlan.isPublic ? '<p class="mt-4 text-xs text-amber-700 dark:text-amber-300">Your profile is private, so only you can see this page. Switch it to Public in Profile to share it.</p>' : ''}
     </div>
   </div>
   ${ownerNote}
-  ${sc ? memberStrengthsHtml(sc, data, ownerView) : ''}
-  ${sc && sc.show?.performance !== false ? window.folioArena?.memberCard(sc, data.display_name || `@${data.username}`, memberView.traitsVs || 'spy') || '' : ''}
-  ${sc ? memberKpisHtml(sc, rep) : ''}
   ${sc ? memberTabsHtml(sc, rep) : ''}
   ${body}
   ${!sc || memberView.tab === 'holdings' ? memberMonthlyHtml(memberView.monthly, ownerView) : ''}
   ${joinCard}`;
   if (sc && memberView.tab === 'performance') drawMemberChart();
   if (sc && memberView.tab === 'holdings') drawMemberMap(rep);
+  if (memberView.jump) { const to = document.getElementById(memberView.jump); memberView.jump = ''; setTimeout(() => to?.scrollIntoView({ block: 'start' }), 60); }
   hydrateCredVotes();
   const rEl = document.getElementById('member-radar');
   if (rEl) window.folioArena?.badge(rEl, sc?.radar);

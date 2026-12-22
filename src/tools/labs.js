@@ -238,7 +238,7 @@ function renderRetrospective() {
       <tr onclick="window.openStockModal('${escapeHtml(e.ticker)}')" class="cursor-pointer hover:bg-slate-50/70 dark:hover:bg-slate-800/35">
         <td class="py-3 px-4">
           <div class="font-bold text-slate-900 dark:text-white hover:text-slate-900 dark:hover:text-white">${escapeHtml(e.ticker)} &middot; <span class="${e.action === 'Buy' ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-900 dark:text-white'}">${escapeHtml(e.action)}</span> ${fmtNum(e.shares)} sh</div>
-          <div class="text-[10px] font-mono text-slate-400">${escapeHtml(e.date || '—')}</div>
+          <div class="text-[11px] font-mono text-slate-400">${escapeHtml(e.date || '—')}</div>
         </td>
         <td class="py-3 px-4 font-mono">${fmtPx(e.tradePx)}</td>
         <td class="py-3 px-4 font-mono">${fmtPx(e.curPx)}</td>
@@ -249,7 +249,7 @@ function renderRetrospective() {
           ${fmtPct(e.impactPct, true)}
         </td>
         <td class="py-3 px-4">
-          <span class="inline-block px-2 py-0.5 rounded text-[10px] font-bold ${badgeCls}">${escapeHtml(e.verdict)}</span>
+          <span class="inline-block px-2 py-0.5 rounded text-[11px] font-bold ${badgeCls}">${escapeHtml(e.verdict)}</span>
           <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${escapeHtml(e.insight)}</div>
         </td>
       </tr>
@@ -298,8 +298,8 @@ function renderBacktester(pData) {
         <div class="flex items-center gap-2">
           <span class="w-2 h-2 rounded-full" style="background:${SECTOR_COLORS[item.sector] || '#64748b'}"></span>
           <button type="button" onclick="window.openStockModal('${escapeHtml(item.ticker)}')" class="font-bold text-slate-900 dark:text-white hover:text-slate-900 dark:hover:text-white">${escapeHtml(item.ticker)}</button>
-          <span class="text-[10px] text-slate-400">${escapeHtml(item.sector)}</span>
-          ${item.isCustom ? `<button type="button" onclick="window.removeBtTicker('${escapeHtml(item.ticker)}')" class="text-[10px] text-slate-400 hover:text-rose-500 ml-1" title="Remove ticker">&times;</button>` : ''}
+          <span class="text-[11px] text-slate-400">${escapeHtml(item.sector)}</span>
+          ${item.isCustom ? `<button type="button" onclick="window.removeBtTicker('${escapeHtml(item.ticker)}')" class="text-[11px] text-slate-400 hover:text-rose-500 ml-1" title="Remove ticker">&times;</button>` : ''}
         </div>
         <span class="font-mono font-semibold text-slate-900 dark:text-white">${item.rawWeight.toFixed(1)}%</span>
       </div>
@@ -469,10 +469,10 @@ function renderBacktester(pData) {
     .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').attr('stroke', gridColor));
   g2.append('g').call(d3.axisLeft(y2).ticks(4).tickFormat(d => d + '%'))
     .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').remove())
-    .call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '10px').attr('font-family', 'Inter, system-ui, sans-serif'));
+    .call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '11px').attr('font-family', 'Inter, system-ui, sans-serif'));
   g2.append('g').attr('transform', `translate(0,${ih2})`).call(d3.axisBottom(x2).ticks(6))
     .call(s => s.select('.domain').attr('stroke', gridColor)).call(s => s.selectAll('line').remove())
-    .call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '10px'));
+    .call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '11px'));
 
   g2.append('path').datum(series).attr('fill', 'none').attr('stroke', '#94a3b8').attr('stroke-width', 1.3).attr('stroke-dasharray', '3,3')
     .attr('d', d3.line().x(d => x2(d.date)).y(d => y2(d.bmDD)));
@@ -547,15 +547,15 @@ function renderPortfolioOptimizer(pData, stats) {
       <div class="p-4 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200/80 dark:border-slate-800 space-y-2.5 text-xs">
         <div class="flex items-center justify-between gap-2">
           <div class="font-bold text-slate-900 dark:text-white">${c.title}</div>
-          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${c.badgeCls}">${c.badge}</span>
+          <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${c.badgeCls}">${c.badge}</span>
         </div>
         <div class="grid grid-cols-3 gap-2 font-mono pt-1">
-          <div><div class="text-[10px] text-slate-400">Return</div><div class="font-bold text-slate-900 dark:text-white">${fmtPct(c.res.annRet, true)}</div></div>
-          <div><div class="text-[10px] text-slate-400">Yearly swing</div><div class="font-bold text-slate-900 dark:text-white">${fmtPct(c.res.annVol, false)}</div></div>
-          <div><div class="text-[10px] text-slate-400">Return for risk</div><div class="font-bold text-slate-900 dark:text-white">${c.res.sharpe.toFixed(2)}</div></div>
+          <div><div class="text-[11px] text-slate-400">Return</div><div class="font-bold text-slate-900 dark:text-white">${fmtPct(c.res.annRet, true)}</div></div>
+          <div><div class="text-[11px] text-slate-400">Yearly swing</div><div class="font-bold text-slate-900 dark:text-white">${fmtPct(c.res.annVol, false)}</div></div>
+          <div><div class="text-[11px] text-slate-400">Return for risk</div><div class="font-bold text-slate-900 dark:text-white">${c.res.sharpe.toFixed(2)}</div></div>
         </div>
         <div class="flex flex-wrap gap-1.5 pt-1 border-t border-slate-200/60 dark:border-slate-800/70">
-          ${topAlloc.map(x => `<span class="px-2 py-0.5 rounded bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 font-ticker text-[10px]">${escapeHtml(x.t)} ${x.w.toFixed(1)}%</span>`).join('')}
+          ${topAlloc.map(x => `<span class="px-2 py-0.5 rounded bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 font-ticker text-[11px]">${escapeHtml(x.t)} ${x.w.toFixed(1)}%</span>`).join('')}
         </div>
       </div>
     `;
@@ -653,19 +653,19 @@ function renderRiskCorrelation(pData) {
       .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').attr('stroke', gridColor));
     g.append('g').call(d3.axisLeft(y).ticks(5).tickFormat(d => (d * 100).toFixed(0) + '%'))
       .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').remove())
-      .call(s => s.selectAll('text').attr('fill', isDark ? '#94a3b8' : '#64748b').attr('font-size', '10px').attr('font-family', 'Inter, system-ui, sans-serif'));
+      .call(s => s.selectAll('text').attr('fill', isDark ? '#94a3b8' : '#64748b').attr('font-size', '11px').attr('font-family', 'Inter, system-ui, sans-serif'));
     g.append('g').attr('transform', `translate(0,${ih})`).call(d3.axisBottom(x).ticks(5).tickFormat(d => (d * 100).toFixed(0) + '%'))
       .call(s => s.select('.domain').attr('stroke', gridColor)).call(s => s.selectAll('line').remove())
-      .call(s => s.selectAll('text').attr('fill', isDark ? '#94a3b8' : '#64748b').attr('font-size', '10px').attr('font-family', 'Inter, system-ui, sans-serif'));
+      .call(s => s.selectAll('text').attr('fill', isDark ? '#94a3b8' : '#64748b').attr('font-size', '11px').attr('font-family', 'Inter, system-ui, sans-serif'));
 
     g.append('text').attr('x', iw / 2).attr('y', ih + 32).attr('text-anchor', 'middle')
-      .attr('fill', isDark ? '#94a3b8' : '#64748b').attr('font-size', '10px').text('Yearly swing (risk)');
+      .attr('fill', isDark ? '#94a3b8' : '#64748b').attr('font-size', '11px').text('Yearly swing (risk)');
 
     // S&P 500 reference dot
     g.append('circle').attr('cx', x(stats.spyVol)).attr('cy', y(stats.spyRet)).attr('r', 5)
       .attr('fill', '#94a3b8').attr('stroke', '#ffffff').attr('stroke-width', 1.2);
     g.append('text').attr('x', x(stats.spyVol) + 8).attr('y', y(stats.spyRet) + 4)
-      .attr('fill', '#94a3b8').attr('font-size', '10px').attr('font-family', 'Inter, system-ui, sans-serif').text('S&P 500');
+      .attr('fill', '#94a3b8').attr('font-size', '11px').attr('font-family', 'Inter, system-ui, sans-serif').text('S&P 500');
 
     // Asset bubbles
     const nodes = g.selectAll('.asset-node').data(stats.assets).enter().append('g')
@@ -677,7 +677,7 @@ function renderRiskCorrelation(pData) {
       .attr('stroke', isDark ? '#e2e8f0' : '#0f172a').attr('stroke-width', 1)
       .append('title').text(d => `${d.ticker}: Return ${(d.annRet * 100).toFixed(1)}%, Vol ${(d.annVol * 100).toFixed(1)}%, Weight ${d.weightPct.toFixed(1)}%`);
     nodes.append('text').attr('y', -12).attr('text-anchor', 'middle')
-      .attr('fill', textColor).attr('font-size', '10px').attr('font-weight', '700').attr('font-family', 'Inter, system-ui, sans-serif')
+      .attr('fill', textColor).attr('font-size', '11px').attr('font-weight', '700').attr('font-family', 'Inter, system-ui, sans-serif')
       .text(d => d.ticker);
 
     // Combined Portfolio Diamond
@@ -696,7 +696,7 @@ function renderRiskCorrelation(pData) {
       <div class="flex items-center justify-between">
         <div>
           <span class="font-bold text-slate-900 dark:text-white">${escapeHtml(a.ticker)}</span>
-          <span class="text-[10px] text-slate-400 ml-1.5">${escapeHtml(a.sector)}</span>
+          <span class="text-[11px] text-slate-400 ml-1.5">${escapeHtml(a.sector)}</span>
         </div>
         <div class="font-mono text-[11px] flex items-center gap-3">
           <span class="text-slate-900 dark:text-white">Wt: ${a.weightPct.toFixed(1)}%</span>
@@ -824,10 +824,10 @@ function renderMonteCarloLab(pData) {
     .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').attr('stroke', gridColor));
   g1.append('g').call(d3.axisLeft(y1).ticks(5).tickFormat(fmtCompact))
     .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').remove())
-    .call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '10px').attr('font-family', 'Inter, system-ui, sans-serif'));
+    .call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '11px').attr('font-family', 'Inter, system-ui, sans-serif'));
   g1.append('g').attr('transform', `translate(0,${ih1})`).call(d3.axisBottom(x1).ticks(Math.min(10, years)).tickFormat(d => 'Yr ' + d))
     .call(s => s.select('.domain').attr('stroke', gridColor)).call(s => s.selectAll('line').remove())
-    .call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '10px'));
+    .call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '11px'));
 
   // Translucent sample spaghetti paths
   const spLine = d3.line().x(d => x1(d.y)).y(d => y1(Math.min(yMax1, d.v)));
@@ -847,7 +847,7 @@ function renderMonteCarloLab(pData) {
   g1.append('line').attr('x1', 0).attr('x2', iw1).attr('y1', y1(goal)).attr('y2', y1(goal))
     .attr('stroke', '#94a3b8').attr('stroke-width', 1.6).attr('stroke-dasharray', '5,4');
   g1.append('text').attr('x', iw1 - 4).attr('y', Math.max(12, y1(goal) - 6)).attr('text-anchor', 'end')
-    .attr('fill', '#94a3b8').attr('font-size', '10px').attr('font-family', 'Inter, system-ui, sans-serif')
+    .attr('fill', '#94a3b8').attr('font-size', '11px').attr('font-family', 'Inter, system-ui, sans-serif')
     .text(`Goal: ${fmtCompact(goal)}`);
 
   attachD3Crosshair({
@@ -878,10 +878,10 @@ function renderMonteCarloLab(pData) {
     .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').attr('stroke', gridColor));
   g2.append('g').call(d3.axisLeft(y2).ticks(4))
     .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').remove())
-    .call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '10px'));
+    .call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '11px'));
   g2.append('g').attr('transform', `translate(0,${ih2})`).call(d3.axisBottom(x2).ticks(6).tickFormat(fmtCompact))
     .call(s => s.select('.domain').attr('stroke', gridColor)).call(s => s.selectAll('line').remove())
-    .call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '10px').attr('font-family', 'Inter, system-ui, sans-serif'));
+    .call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '11px').attr('font-family', 'Inter, system-ui, sans-serif'));
 
   g2.selectAll('rect').data(bins).enter().append('rect')
     .attr('x', d => x2(d.x0) + 1)

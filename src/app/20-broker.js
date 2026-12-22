@@ -379,7 +379,7 @@ function renderProfileBroker() {
   if (!broker.items.length) {
     el.innerHTML = `${head()}<ol class="mt-4 grid sm:grid-cols-3 gap-2">${[
       ['Link', 'Pick your brokerage and sign in with Plaid.'], ['Check', 'Folio compares every holding and buy date.'], ['Fix or hide', 'Fix what’s off, or hide holdings you’d rather keep private.']
-    ].map(([t, d], i) => `<li class="p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-folio-darkSurface"><div class="flex items-center gap-2 font-semibold text-slate-800 dark:text-slate-100"><span class="w-5 h-5 rounded-full bg-slate-900/[.06] dark:bg-white/10 text-[10px] font-bold flex items-center justify-center">${i + 1}</span>${t}</div><div class="fx-muted mt-1">${d}</div></li>`).join('')}</ol>
+    ].map(([t, d], i) => `<li class="p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-folio-darkSurface"><div class="flex items-center gap-2 font-semibold text-slate-800 dark:text-slate-100"><span class="w-5 h-5 rounded-full bg-slate-900/[.06] dark:bg-white/10 text-[11px] font-bold flex items-center justify-center">${i + 1}</span>${t}</div><div class="fx-muted mt-1">${d}</div></li>`).join('')}</ol>
       ${testBanner}<div class="mt-4">${linkBtn()}</div>${safety}${msg}${twoStepSection()}`;
     return;
   }

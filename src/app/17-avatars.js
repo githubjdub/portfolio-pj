@@ -3,7 +3,7 @@
 // fetched in one batch; only when someone has a custom one is the 3D engine loaded, once, to draw it. The drawing is
 // kept in memory and in IndexedDB, so each look is drawn once per device. Source: avatar/src.
 window.folioAvatars = (() => {
-  const V = '9', BASE = 'avatar/', STANDARD = `${BASE}foo.webp?v=${V}`, FRESH = 10 * 60e3;
+  const V = '10', BASE = 'avatar/', STANDARD = `${BASE}foo.webp?v=${V}`, FRESH = 10 * 60e3;
   const looks = new Map(), pics = new Map(), jobs = new Map(); // username → { look, at }, look key → { url, tint }, look key → promise
   const want = new Set(); let timer = 0, chain = Promise.resolve(), engine = null, off = false, studio = null, itemPage = null, uid = null;
   const keyOf = (look) => `${V}|${Object.keys(look).sort().map(k => `${k}:${look[k]}`).join('|')}`;
@@ -12,6 +12,10 @@ window.folioAvatars = (() => {
     const n = String(name || '').toLowerCase(), look = looks.get(n)?.look, pic = look && pics.get(keyOf(look));
     return `<img data-av="${escapeHtml(n)}" src="${pic ? pic.url : STANDARD}" alt="" loading="lazy" decoding="async" class="${cls} rounded-full object-cover shrink-0 bg-slate-200 dark:bg-slate-700" />`;
   };
+
+  // The whole figure in its own scene, for the banner on a member's page.
+  const BANNER = `${BASE}foo-banner.webp?v=${V}`;
+  const banner = (name) => { const n = String(name || '').toLowerCase(), look = looks.get(n)?.look, pic = look && pics.get(`banner|${keyOf(look)}`); return `<img data-av-banner="${escapeHtml(n)}" src="${pic ? pic.url : BANNER}" alt="" decoding="async" />`; };
 
   // Drawings on this device: a tiny key → image store. Cleared when it grows past a few hundred.
   const db = () => new Promise((ok) => {
@@ -27,7 +31,7 @@ window.folioAvatars = (() => {
     let blob = await run('readonly', o => o.get(key));
     if (!(blob instanceof Blob)) {
       const E = await load();
-      blob = await E.snapshot(look, { size: 256, view });
+      blob = await E.snapshot(look, view === 'banner' ? { size: 416, width: 1536, view: 'full' } : { size: 256, view });
       if (await run('readonly', o => o.count()) > 400) await run('readwrite', o => o.clear());
       run('readwrite', o => o.put(blob, key));
     }
@@ -51,6 +55,8 @@ window.folioAvatars = (() => {
     let pic = null; if (look) { try { pic = await picture(look); } catch (err) { console.warn('Avatar not drawn:', err?.message || err); pics.set(keyOf(look), { url: STANDARD, tint: '' }); } } // no 3D here: keep the standard Foo
     document.querySelectorAll(`img[data-av="${sel}"]`).forEach(i => { const src = pic ? pic.url : STANDARD; if (i.getAttribute('src') !== src) i.src = src; });
     document.querySelectorAll(`[data-av-tint="${sel}"]`).forEach(b => pic?.tint ? b.style.setProperty('--av-tint', pic.tint) : b.style.removeProperty('--av-tint'));
+    const wide = document.querySelectorAll(`img[data-av-banner="${sel}"]`);
+    if (wide.length) { let big = null; if (look) { try { big = await picture(look, 'banner'); } catch { /* keep the standard Foo */ } } wide.forEach(i => { const src = big ? big.url : BANNER; if (i.getAttribute('src') !== src) i.src = src; }); }
     if (name === '@me') { const h = document.getElementById('auth-user-avatar'), src = pic ? pic.url : STANDARD; if (h.getAttribute('src') !== src) h.src = src; }
   }
   const known = (n) => looks.has(n) && Date.now() - looks.get(n).at < FRESH;
@@ -74,9 +80,9 @@ window.folioAvatars = (() => {
   const queue = () => { clearTimeout(timer); timer = setTimeout(fetchLooks, 60); };
   function scan() {
     let more = false;
-    document.querySelectorAll('img[data-av], [data-av-tint]').forEach(i => {
-      const n = i.dataset.av ?? i.dataset.avTint; if (!n) return;
-      if (known(n)) { const l = looks.get(n).look; if (l && (i.dataset.avTint ? !i.style.getPropertyValue('--av-tint') : i.getAttribute('src') === STANDARD)) paint(n); }
+    document.querySelectorAll('img[data-av], [data-av-tint], [data-av-banner]').forEach(i => {
+      const n = i.dataset.av ?? i.dataset.avTint ?? i.dataset.avBanner; if (!n) return;
+      if (known(n)) { const l = looks.get(n).look; if (l && (i.dataset.avTint ? !i.style.getPropertyValue('--av-tint') : i.getAttribute('src') === (i.dataset.avBanner ? BANNER : STANDARD))) paint(n); }
       else if (!off && !want.has(n)) { want.add(n); more = true; }
     });
     if (more) queue();
@@ -121,7 +127,8 @@ window.folioAvatars = (() => {
     recall: (k) => run('readonly', o => o.get(k)), keep: (k, v) => run('readwrite', o => o.put(v, k)), rpc: (n, a) => supabaseClient ? supabaseClient.rpc(n, a) : Promise.resolve({ data: null, error: new Error('Offline') }),
     signedIn: () => Boolean(accountPlan.user), signUp: () => window.openAuthModal('signup'), toast: (m, t) => window.showToast(m, t),
     message: (e, fallback) => e?.code === 'PGRST202' ? 'Avatars aren’t switched on in the database yet.' : e?.hint || fallback,
-    go: (p) => window.switchTab(p), changed: () => studio?.reload(),
+    go: (p) => p === 'badges' || p === 'coins' ? window.openProfileCard(`profile-${p}-card`) : window.switchTab(p), changed: () => studio?.reload(),
+    badgeNear: (id, need) => { const b = BADGE_BY_ID[id], have = badgeInfo(myBadges.earned[id]); if (!b || myBadges.status !== 'ready' || (have?.level || 0) + 1 !== need) return null; const x = badgeNext(b, have, myBadges.progress[id]); return x ? { pct: x.pct, left: `${b.name}: ${x.nums || x.label}` } : null; },
     badge: (id, level, have) => ({ art: badgeArt(id, { size: 64, level, locked: !have }), how: BADGE_BY_ID[id]?.how || '' }),
     tryOn: async (slot, id) => { window.switchTab('avatar'); await openStudio(); studio?.tryOn(slot, id); }, onCoins: () => refreshCoins(true), loaded: (list) => setReady(list), gotIt: (list) => { itemPage?.stale(); setReady(list); }, collected: (slot, id) => { setReady(ready.filter(r => r.slot !== slot || r.id !== id)); studio?.collected(slot, id); },
     onSaved: (look) => { itemPage?.stale(); const e = { look, at: Date.now() }; looks.set('@me', e); paint('@me'); if (accountPlan.username) { const n = accountPlan.username.toLowerCase(); looks.set(n, e); paint(n); } }
@@ -156,7 +163,7 @@ window.folioAvatars = (() => {
     try { (await code()).openAvatarViewer(looks.get(n)?.look, b.dataset.title, ctx(own)); } catch { window.showToast('That couldn’t load. Try again.', 'error'); } finally { b.removeAttribute('aria-busy'); }
   });
   if (typeof MutationObserver === 'function' && document.body) { watch(); scan(); }
-  return { html, openStudio, leaveStudio, openItem, leaveItem, userChanged, notices, openNew, checkNew };
+  return { html, banner, openStudio, leaveStudio, openItem, leaveItem, userChanged, notices, openNew, checkNew };
 })();
 window.openItem = (slot, id, { push = true } = {}) => { itemView = { slot, id }; window.switchTab('item', { push }); };
 const avatarImg = (name, cls) => window.folioAvatars.html(name, cls);
@@ -244,7 +251,7 @@ function badgeRowHtml(earned, { size = 40, own = false } = {}) {
   if (!ids.length) return own ? '<p class="mt-4 text-xs fx-muted">No badges yet. <button type="button" data-page="profile" data-badges-jump class="text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current font-semibold">See how to earn them</button></p>' : '';
   return `<div class="mt-4 flex flex-wrap items-center gap-2" aria-label="Badges">${ids.map(id => {
     const b = BADGE_BY_ID[id]; const e = badgeInfo(earned[id]);
-    return `<span class="bdg" tabindex="0">${badgeArt(id, { size, level: e.level })}<span class="bdg-tip" role="tooltip"><span class="block font-semibold text-slate-900 dark:text-white">${escapeHtml(badgeTitle(b, e.level))}</span><span class="block fx-muted mt-0.5">${escapeHtml(b.earned)}</span><span class="block text-[10px] fx-muted mt-1">Earned ${escapeHtml(badgeDate(e.at))}</span></span></span>`;
+    return `<span class="bdg" tabindex="0">${badgeArt(id, { size, level: e.level })}<span class="bdg-tip" role="tooltip"><span class="block font-semibold text-slate-900 dark:text-white">${escapeHtml(badgeTitle(b, e.level))}</span><span class="block fx-muted mt-0.5">${escapeHtml(b.earned)}</span><span class="block text-[11px] fx-muted mt-1">Earned ${escapeHtml(badgeDate(e.at))}</span></span></span>`;
   }).join('')}${own ? '<button type="button" data-page="profile" data-badges-jump class="ml-1 text-[11px] font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">All badges</button>' : ''}</div>`;
 }
 
@@ -296,7 +303,7 @@ async function refreshBadges({ announce = true } = {}) {
   if (announce && fresh.length) {
     const f = fresh[0], first = BADGE_BY_ID[f.badge];
     const one = f.from > 0 ? `Level up! ${first.name} is now level ${f.level}.` : `New badge: ${badgeTitle(first, f.level)}. ${first.earned}`;
-    window.showToast(fresh.length === 1 ? one : `${fresh.length} badge updates, including ${badgeTitle(first, f.level)}.`, 'success', { label: 'See badges', run: () => { window.switchTab('profile'); setTimeout(() => document.getElementById('profile-badges-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60); } });
+    window.showToast(fresh.length === 1 ? one : `${fresh.length} badge updates, including ${badgeTitle(first, f.level)}.`, 'success', { label: 'See badges', run: () => window.openProfileCard('profile-badges-card') });
   }
 }
 const queueBadgeRefresh = () => { clearTimeout(badgeRefreshTimer); badgeRefreshTimer = setTimeout(() => refreshBadges(), 2500); };

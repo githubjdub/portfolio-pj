@@ -98,7 +98,7 @@ function bindEvents() {
   // Header Modals: Profile, Alerts, Membership Diagnostics, Creator
   // Header pages: My Portfolio, Profile, Alerts, Workspace, Membership
   document.addEventListener('click', (e) => {
-    if (e.target.closest('[data-badges-jump]')) setTimeout(() => document.getElementById('profile-badges-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
+    if (e.target.closest('[data-badges-jump]')) return window.openProfileCard('profile-badges-card');
     const page = e.target.closest('[data-page]')?.dataset.page;
     if (!page) return;
     ({ profile: window.openProfileModal, alerts: window.openNotificationsModal, activity: openActivity, workspace: window.openMembershipModal })[page]?.() ?? window.switchTab(page);

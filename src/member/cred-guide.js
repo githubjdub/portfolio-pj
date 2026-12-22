@@ -21,7 +21,7 @@ function renderCredGuide() {
   const by = d?.by_kind || {};
   const h2 = (t, sub = '') => `<h2 class="text-sm font-semibold text-slate-900 dark:text-white">${t}</h2>${sub ? `<p class="fx-muted mt-0.5 max-w-2xl">${sub}</p>` : ''}`;
   const amt = (v, neg) => `<span class="inline-flex justify-center min-w-[2.75rem] px-1.5 py-0.5 rounded-md font-mono font-bold text-[11px] ${neg ? 'bg-rose-500/10 text-rose-700 dark:text-rose-300' : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'}">${v}</span>`;
-  const mine = (k) => { const v = by[k]; const mo = Number(v?.month) || 0; return d && mo ? `<span class="block font-mono text-[10px] ${mo < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}">${mo > 0 ? '+' : '−'}${fmtCount(Math.abs(mo))} for you in 30 days</span>` : ''; };
+  const mine = (k) => { const v = by[k]; const mo = Number(v?.month) || 0; return d && mo ? `<span class="block font-mono text-[11px] ${mo < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}">${mo > 0 ? '+' : '−'}${fmtCount(Math.abs(mo))} for you in 30 days</span>` : ''; };
   const ruleRow = ([k, v, what, detail], neg = false) => `<li class="flex items-start gap-3 py-2.5">${amt(v, neg)}<span class="min-w-0 flex-1"><span class="block font-medium text-slate-800 dark:text-slate-100">${what}</span><span class="block fx-muted mt-0.5">${detail}</span></span>${mine(k) ? `<span class="shrink-0 text-right">${mine(k)}</span>` : ''}</li>`;
 
   // You, this month
@@ -39,21 +39,21 @@ function renderCredGuide() {
     const got = (k) => (Number(by[k]?.total) || 0) > 0;
     const steps = [
       [got('welcome'), 'Finish your profile', '+10 once: a username, a short bio and a public profile, so members can find, follow and upvote you.', 'profile'],
-      [(Number(by.monthly_report?.month) || 0) > 0 || Boolean(monthly.data?.enabled), 'Switch on monthly reports', '+10 every month, filed for you. Find it under What visitors see in Profile.', 'profile'],
+      [(Number(by.monthly_report?.month) || 0) > 0 || Boolean(monthly.data?.enabled), 'Switch on monthly reports', '+10 every month, filed for you. It’s in Profile, under Sharing.', 'sharing'],
       [(Number(by.upvote?.month) || 0) > 0, 'Post something worth upvoting', 'Trades and notes in the Feed collect upvotes (+1 each).', 'feed'],
-      [got('broker'), 'Link a brokerage', '+25 once, and it can earn you the verified mark. Part of Pro.', 'profile'],
+      [got('broker'), 'Link a brokerage', '+25 once, and it can earn you the verified mark. Part of Pro.', 'sharing'],
       [(Number(by.edit?.month) || 0) === 0, 'Keep your books clean', '+10 for each month with no edits to past trades. Edits after the 7-day grace period also cost 5 each.', '']
     ];
     const step = ([done, title, why, page]) => `<li class="flex items-start gap-3 py-2.5">
       <span class="mt-0.5 w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${done ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'border border-slate-300 dark:border-slate-600'}">${done ? '<svg class="w-3 h-3" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg>' : ''}</span>
       <span class="min-w-0 flex-1"><span class="block font-medium ${done ? 'text-slate-500 dark:text-slate-400' : 'text-slate-800 dark:text-slate-100'}">${title}</span><span class="block fx-muted mt-0.5">${why}</span></span>
-      ${!done && page ? `<button type="button" data-page="${page}" class="fx-chip shrink-0">${page === 'feed' ? 'Open Feed' : 'Go to Profile'}</button>` : ''}</li>`;
+      ${!done && page ? `<button type="button" ${page === 'sharing' ? 'data-page="profile" data-ptab="sharing"' : `data-page="${page}"`} class="fx-chip shrink-0">${page === 'feed' ? 'Open Feed' : 'Go to Profile'}</button>` : ''}</li>`;
     you = `<div class="fx-card p-5">
       <div class="flex flex-wrap items-start justify-between gap-4">
         <div>${h2('Your Cred')}<div class="mt-2 flex items-center gap-2">${d.tier ? credTierChip(d.tier) : '<span class="font-semibold text-slate-800 dark:text-slate-100">No tier yet</span>'}${d.rank && d.active ? `<span class="fx-muted">#${fmtCount(d.rank)} of ${fmtCount(d.active)} this month</span>` : ''}</div></div>
         <div class="flex gap-6 text-right">
-          <div><div class="text-2xl font-bold font-mono ${month < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-white'}">${month < 0 ? '−' : ''}${fmtCount(Math.abs(month))}</div><div class="text-[10px] fx-muted">past 30 days</div></div>
-          <div><div class="text-2xl font-bold font-mono text-slate-900 dark:text-white">${fmtCount(Number(d.cred) || 0)}</div><div class="text-[10px] fx-muted">lifetime</div></div>
+          <div><div class="text-2xl font-bold font-mono ${month < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-white'}">${month < 0 ? '−' : ''}${fmtCount(Math.abs(month))}</div><div class="text-[11px] fx-muted">past 30 days</div></div>
+          <div><div class="text-2xl font-bold font-mono text-slate-900 dark:text-white">${fmtCount(Number(d.cred) || 0)}</div><div class="text-[11px] fx-muted">lifetime</div></div>
         </div>
       </div>
       <div class="mt-4"><div class="flex justify-between gap-2 fx-muted"><span>${nextT ? `${fmtCount(Math.max(0, need - month))} more Cred in the next 30 days to reach ${escapeHtml(CRED_TIERS[nextT.tier].name)}` : 'You’re at the top tier. Keep earning to stay there.'}</span><span class="font-mono">${fmtCount(month)}${nextT ? ` of ${fmtCount(need)} Cred` : ''}</span></div>
@@ -68,7 +68,7 @@ function renderCredGuide() {
     const T = CRED_TIERS[t.tier]; if (!T) return '';
     const here = d && order.indexOf(d.tier || '') >= order.indexOf(t.tier);
     return `<div class="p-4 rounded-xl border ${here ? 'border-slate-300 dark:border-slate-600' : 'border-slate-200 dark:border-slate-800'} bg-white dark:bg-folio-darkSurface">
-      <div class="flex items-center justify-between gap-2">${credTierChip(t.tier)}${here ? '<span class="text-[10px] font-bold text-emerald-700 dark:text-emerald-400">You’re here</span>' : ''}</div>
+      <div class="flex items-center justify-between gap-2">${credTierChip(t.tier)}${here ? '<span class="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">You’re here</span>' : ''}</div>
       <div class="mt-3 font-mono text-lg font-bold text-slate-900 dark:text-white">${fmtCount(t.min)}+</div>
       <div class="fx-muted">Cred in the past 30 days${t.top ? `, and the top ${Math.round(t.top * 100)}% of members${Number(t.needs) > Number(t.min) ? `. About <strong class="text-slate-700 dark:text-slate-200">${fmtCount(t.needs)}</strong> right now` : ''}` : ''}</div>
       <div class="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 text-slate-700 dark:text-slate-200">${escapeHtml(T.perk)}</div></div>`;

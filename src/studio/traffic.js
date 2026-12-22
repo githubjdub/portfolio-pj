@@ -136,10 +136,10 @@ function drawTrafficLine(container, d, m, dark) {
   const y = d3.scaleLinear().domain([0, Math.max(4, d3.max(pts, p => p[m]) || 0)]).nice(4).range([h, 0]);
   const ink = dark ? '#64748b' : '#94a3b8', accent = dark ? '#34d399' : '#059669';
   g.append('g').selectAll('line').data(y.ticks(4)).enter().append('line').attr('x1', 0).attr('x2', w).attr('y1', v => y(v)).attr('y2', v => y(v)).attr('stroke', dark ? '#1e293b' : '#eef2f6');
-  g.append('g').selectAll('text').data(y.ticks(4).filter(Number.isInteger)).enter().append('text').attr('x', -8).attr('y', v => y(v)).attr('dy', '0.32em').attr('text-anchor', 'end').attr('font-size', 10).attr('fill', ink).text(v => fmtCount(v));
+  g.append('g').selectAll('text').data(y.ticks(4).filter(Number.isInteger)).enter().append('text').attr('x', -8).attr('y', v => y(v)).attr('dy', '0.32em').attr('text-anchor', 'end').attr('font-size', 11).attr('fill', ink).text(v => fmtCount(v));
   const ticks = x.ticks(width < 500 ? 4 : 7);
   g.append('g').selectAll('text').data(ticks).enter().append('text').attr('x', t => x(t)).attr('y', h + 16).attr('text-anchor', (t, i) => i === 0 && x(t) < 30 ? 'start' : x(t) > w - 30 ? 'end' : 'middle')
-    .attr('font-size', 10).attr('fill', ink).text(t => trafficTimeLabel(t, d.bucket));
+    .attr('font-size', 11).attr('fill', ink).text(t => trafficTimeLabel(t, d.bucket));
   if (pts.length === 1) {
     g.append('circle').attr('cx', w / 2).attr('cy', y(pts[0][m])).attr('r', 4).attr('fill', accent);
   } else {
@@ -187,8 +187,8 @@ function drawTrafficHeat(container, d, m, dark) {
   const ink = dark ? '#64748b' : '#94a3b8';
   const svg = d3.select(container).append('svg').attr('width', width).attr('height', height).attr('class', 'block')
     .attr('role', 'img').attr('aria-label', `Visits by day of week and hour. ${peakEl.textContent}`);
-  svg.append('g').selectAll('text').data(DAYS).enter().append('text').attr('x', 0).attr('y', (_, i) => i * (ch + gap) + ch / 2).attr('dy', '0.32em').attr('font-size', 10).attr('fill', ink).text(t => t);
-  svg.append('g').selectAll('text').data(d3.range(0, 24, 3)).enter().append('text').attr('x', hr => left + hr * (cw + gap)).attr('y', height - 4).attr('font-size', 10).attr('fill', ink)
+  svg.append('g').selectAll('text').data(DAYS).enter().append('text').attr('x', 0).attr('y', (_, i) => i * (ch + gap) + ch / 2).attr('dy', '0.32em').attr('font-size', 11).attr('fill', ink).text(t => t);
+  svg.append('g').selectAll('text').data(d3.range(0, 24, 3)).enter().append('text').attr('x', hr => left + hr * (cw + gap)).attr('y', height - 4).attr('font-size', 11).attr('fill', ink)
     .text(hr => hr === 0 ? '12a' : hr === 12 ? '12p' : `${hr % 12}${hr < 12 ? 'a' : 'p'}`);
   const data = d3.range(1, 8).flatMap(dw => d3.range(24).map(hr => ({ dow: dw, hour: hr, c: cells.get(`${dw}-${hr}`) })));
   const tip = d3.select(container).append('div').attr('class', 'folio-chart-tip').style('opacity', 0);

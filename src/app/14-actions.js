@@ -330,9 +330,9 @@ const txEditStatus = new Map(); // id -> { kind: 'pending' | 'saved', at }
 function txStatusPill(id) {
   const s = txEditStatus.get(id);
   if (!s) return '';
-  if (s.kind === 'pending') return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-500/10 text-slate-600 dark:text-slate-300"><span class="w-1.5 h-1.5 rounded-full bg-current animate-pulse"></span>Saving…</span>';
-  if (state.portfolios[state.activePortfolioId]?.example) return '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300" title="Example portfolios reset when you leave them. Create your own portfolio to keep changes.">Changed · example not saved</span>';
-  return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" title="${escapeHtml(document.getElementById('portfolio-status-msg')?.textContent || 'Saved')}">✓ Saved</span>`;
+  if (s.kind === 'pending') return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-500/10 text-slate-600 dark:text-slate-300"><span class="w-1.5 h-1.5 rounded-full bg-current animate-pulse"></span>Saving…</span>';
+  if (state.portfolios[state.activePortfolioId]?.example) return '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300" title="Example portfolios reset when you leave them. Create your own portfolio to keep changes.">Changed · example not saved</span>';
+  return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" title="${escapeHtml(document.getElementById('portfolio-status-msg')?.textContent || 'Saved')}">✓ Saved</span>`;
 }
 function setTxStatus(id, kind) {
   const at = Date.now();
@@ -590,7 +590,7 @@ function renderHfMembers() {
       <div class="flex items-start justify-between gap-2 min-w-0">
         ${avatarImg(m.username, 'w-9 h-9')}<div class="min-w-0 flex-1"><div class="font-semibold text-slate-900 dark:text-white truncate">${name}${m.tier ? ` ${credTierChip(m.tier)}` : ''}${m.is_pro ? ' <span class="ml-1 px-1.5 py-0.5 rounded bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200 text-[11px] font-semibold align-middle">Pro</span>' : ''}</div>
           <div class="fx-muted truncate">${m.display_name ? `@${escapeHtml(m.username)} · ` : ''}${reports(m)}</div></div>
-        ${Number.isFinite(ret) ? `<div class="text-right shrink-0"><div class="font-mono font-semibold ${tone(ret)}">${escapeHtml(signPct(ret))}</div><div class="text-[10px] fx-muted">1 year</div></div>` : ''}
+        ${Number.isFinite(ret) ? `<div class="text-right shrink-0"><div class="font-mono font-semibold ${tone(ret)}">${escapeHtml(signPct(ret))}</div><div class="text-[11px] fx-muted">1 year</div></div>` : ''}
       </div>
       <div class="flex flex-wrap gap-1">${(m.top || []).slice(0, 5).map(h => `<span class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-folio-darkSurface font-ticker text-[11px] text-slate-700 dark:text-slate-300">${escapeHtml(h.t)}${Number.isFinite(Number(h.w)) ? ` <span class="fx-muted">${Number(h.w)}%</span>` : ''}</span>`).join('') || '<span class="fx-muted">Returns only</span>'}</div>
       <div class="flex flex-wrap gap-x-3 gap-y-0.5 fx-muted text-[11px]">

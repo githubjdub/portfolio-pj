@@ -95,7 +95,7 @@ function renderStudioRecent() {
     return `<li class="rv-row py-3">
       <div class="rv-who">
         <div class="font-semibold text-sm text-slate-900 dark:text-white truncate">${escapeHtml(recentPlace(v))}</div>
-        <div class="fx-muted mt-0.5 flex flex-wrap items-center gap-1.5">${DEVICE_ICONS[v.device] ? `<span class="inline-flex items-center gap-1 text-slate-600 dark:text-slate-300" title="${DEVICE_WORDS[v.device]}">${DEVICE_ICONS[v.device]}<span class="sr-only">${DEVICE_WORDS[v.device]}</span></span>` : ''}<span class="font-mono" title="Same tag = same browser">${escapeHtml(v.visitor || '')}</span>${v.member ? '<span class="px-1.5 py-0.5 rounded bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200 text-[10px] font-semibold">Member</span>' : ''}${v.referrer ? `<span>via ${escapeHtml(v.referrer)}</span>` : ''}</div>
+        <div class="fx-muted mt-0.5 flex flex-wrap items-center gap-1.5">${DEVICE_ICONS[v.device] ? `<span class="inline-flex items-center gap-1 text-slate-600 dark:text-slate-300" title="${DEVICE_WORDS[v.device]}">${DEVICE_ICONS[v.device]}<span class="sr-only">${DEVICE_WORDS[v.device]}</span></span>` : ''}<span class="font-mono" title="Same tag = same browser">${escapeHtml(v.visitor || '')}</span>${v.member ? '<span class="px-1.5 py-0.5 rounded bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200 text-[11px] font-semibold">Member</span>' : ''}${v.referrer ? `<span>via ${escapeHtml(v.referrer)}</span>` : ''}</div>
       </div>
       <div class="rv-pages flex flex-wrap items-center gap-1">${paths.length > 5 ? `<span class="fx-muted">${paths.length - 5} earlier ·</span>` : ''}${paths.slice(-5).map(x => `<span class="${pill}" title="${escapeHtml(x || '/')}">${escapeHtml(pageName(x))}</span>`).join('<span class="fx-muted" aria-hidden="true">→</span>')}</div>
       <div class="rv-when whitespace-nowrap">
@@ -207,9 +207,9 @@ function credTrendSvg(id, rows, { series = null, bar = null, unit = '' } = {}) {
   const x = (i) => L + (n === 1 ? iw / 2 : i / (n - 1) * iw);
   const y = (v) => T + ih - v / nice * ih;
   const ink = dark ? '#9c9c9c' : '#666666', grid = dark ? '#2a2f3a' : '#eef0f3', surface = dark ? '#151a23' : '#ffffff';
-  const ticks = [0, nice / 2, nice].map(v => `<line x1="${L}" x2="${L + iw}" y1="${y(v)}" y2="${y(v)}" stroke="${grid}"/><text x="${L - 6}" y="${y(v) + 3}" text-anchor="end" font-size="10" fill="${ink}">${fmtCount(v)}</text>`).join('');
+  const ticks = [0, nice / 2, nice].map(v => `<line x1="${L}" x2="${L + iw}" y1="${y(v)}" y2="${y(v)}" stroke="${grid}"/><text x="${L - 6}" y="${y(v) + 3}" text-anchor="end" font-size="11" fill="${ink}">${fmtCount(v)}</text>`).join('');
   const fmtDay = (d) => new Date(`${d}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-  const xl = n ? `<text x="${x(0)}" y="${H - 6}" font-size="10" fill="${ink}" text-anchor="${n === 1 ? 'middle' : 'start'}">${fmtDay(rows[0].day)}</text>${n > 1 ? `<text x="${x(n - 1)}" y="${H - 6}" font-size="10" fill="${ink}" text-anchor="end">${fmtDay(rows[n - 1].day)}</text>` : ''}` : '';
+  const xl = n ? `<text x="${x(0)}" y="${H - 6}" font-size="11" fill="${ink}" text-anchor="${n === 1 ? 'middle' : 'start'}">${fmtDay(rows[0].day)}</text>${n > 1 ? `<text x="${x(n - 1)}" y="${H - 6}" font-size="11" fill="${ink}" text-anchor="end">${fmtDay(rows[n - 1].day)}</text>` : ''}` : '';
   let marks = '';
   if (series) {
     const ends = [];
@@ -223,7 +223,7 @@ function credTrendSvg(id, rows, { series = null, bar = null, unit = '' } = {}) {
     });
     // End labels, nudged apart so they never overlap.
     ends.sort((a, b) => a.y - b.y).forEach((e, i, a) => { if (i && e.y - a[i - 1].y < 12) e.y = a[i - 1].y + 12; });
-    marks += ends.map(e => `<text x="${L + iw + 8}" y="${e.y + 3}" font-size="10" fill="${ink}"><tspan fill="${e.c}">●</tspan> ${escapeHtml(e.label)}</text>`).join('');
+    marks += ends.map(e => `<text x="${L + iw + 8}" y="${e.y + 3}" font-size="11" fill="${ink}"><tspan fill="${e.c}">●</tspan> ${escapeHtml(e.label)}</text>`).join('');
   } else {
     const c = dark ? '#338ced' : '#257de0';
     const bw = Math.max(2, Math.min(14, iw / Math.max(n, 1) - 2));
@@ -302,7 +302,7 @@ function renderStudioCoins() {
   if (studioCoins.error) { paint(`<div class="fx-card p-5 text-xs"><h2 class="text-sm font-semibold text-slate-900 dark:text-white">Coins</h2><p class="mt-2 text-rose-600 dark:text-rose-400">${escapeHtml(studioCoins.error)}</p></div>`); return; }
   const d = studioCoins.data, s = d.settings || {};
   const cents = (coins) => coinDollars(Math.floor((Number(coins) || 0) * (Number(s.coin_cents) || 1)));
-  const tile = (v, label, sub = '') => `<div class="p-3 rounded-xl bg-slate-50 dark:bg-folio-darkSurface"><div class="text-lg font-bold font-mono text-slate-900 dark:text-white">${v}</div><div class="text-[11px] fx-muted">${label}</div>${sub ? `<div class="text-[10px] fx-muted mt-0.5">${sub}</div>` : ''}</div>`;
+  const tile = (v, label, sub = '') => `<div class="p-3 rounded-xl bg-slate-50 dark:bg-folio-darkSurface"><div class="text-lg font-bold font-mono text-slate-900 dark:text-white">${v}</div><div class="text-[11px] fx-muted">${label}</div>${sub ? `<div class="text-[11px] fx-muted mt-0.5">${sub}</div>` : ''}</div>`;
   const field = 'px-2 py-1.5 rounded-lg bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-mono';
   const num = (k, label, extra = '', value = s[k]) => `<label class="flex items-center justify-between gap-3 py-1"><span class="text-slate-700 dark:text-slate-200">${label}</span><input name="${k}" inputmode="decimal" value="${value ?? ''}" ${extra} class="${field} ${k === 'sizes' ? 'w-32' : 'w-24'} text-right"></label>`;
   const tog = (k, label, sub) => `<label class="flex items-start justify-between gap-3 py-1.5"><span><span class="block text-slate-800 dark:text-slate-100 font-medium">${label}</span><span class="block text-[11px] fx-muted">${sub}</span></span><input type="checkbox" name="${k}" ${s[k] ? 'checked' : ''} class="mt-1 w-4 h-4 accent-slate-900 dark:accent-slate-300"></label>`;
@@ -346,7 +346,7 @@ function renderStudioCoins() {
             ${num('cred_top', 'Top share, %', 'placeholder="auto"', s.cred_top == null ? '' : Math.round(s.cred_top * 1000) / 10)}
           </div>
         </div>
-        <p class="mt-1 text-[10px] fx-muted">Leave the Cred bar blank to let it grow with Folio (40+ and top 10% under 5,000 members, then 100+ and 5%, then 250+ and 2%). 100 Coins = $1.</p>
+        <p class="mt-1 text-[11px] fx-muted">Leave the Cred bar blank to let it grow with Folio (40+ and top 10% under 5,000 members, then 100+ and 5%, then 250+ and 2%). 100 Coins = $1.</p>
         <div class="mt-2 flex items-center gap-3"><button type="submit" ${studioCoins.busy ? 'disabled' : ''} class="px-3 py-2 rounded-xl font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900 disabled:opacity-50">Save settings</button>
           ${studioCoins.msg ? `<span class="${studioCoins.tone === 'error' ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}">${escapeHtml(studioCoins.msg)}</span>` : ''}</div>
       </form>
@@ -413,8 +413,8 @@ function renderStudioCred() {
   if (el.contains(document.activeElement) && document.activeElement.matches('input')) return; // don't wipe a half-filled form
   if (studioCred.error) { paintStudioCred(el, `<div class="fx-card p-5 text-xs"><h2 class="text-sm font-semibold text-slate-900 dark:text-white">Cred</h2><p class="mt-2 text-rose-600 dark:text-rose-400">${escapeHtml(studioCred.error)}</p></div>`); return; }
   const d = studioCred.data, m = d.marks || {}, months = Array.isArray(d.months) ? d.months : [];
-  const tile = (v, label, sub = '') => `<div class="p-3 rounded-xl bg-slate-50 dark:bg-folio-darkSurface"><div class="text-lg font-bold font-mono text-slate-900 dark:text-white">${v}</div><div class="text-[11px] fx-muted">${label}</div>${sub ? `<div class="text-[10px] fx-muted mt-0.5">${sub}</div>` : ''}</div>`;
-  const mark = (k, label) => `<div class="text-center"><div class="font-mono font-semibold text-slate-900 dark:text-white">${m[k] == null ? '—' : fmtCount(m[k])}</div><div class="text-[10px] fx-muted">${label}</div></div>`;
+  const tile = (v, label, sub = '') => `<div class="p-3 rounded-xl bg-slate-50 dark:bg-folio-darkSurface"><div class="text-lg font-bold font-mono text-slate-900 dark:text-white">${v}</div><div class="text-[11px] fx-muted">${label}</div>${sub ? `<div class="text-[11px] fx-muted mt-0.5">${sub}</div>` : ''}</div>`;
+  const mark = (k, label) => `<div class="text-center"><div class="font-mono font-semibold text-slate-900 dark:text-white">${m[k] == null ? '—' : fmtCount(m[k])}</div><div class="text-[11px] fx-muted">${label}</div></div>`;
   // Coins model
   const bar = coinsBar(Number(d.members) || 0);
   const slots = Math.max(1, Math.ceil(months.length * bar.top));
