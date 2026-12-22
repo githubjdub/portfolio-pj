@@ -1,6 +1,6 @@
 // The avatar page (#/avatar): Foo beside the wardrobe. Loaded by index.html the first time the page opens.
-// Foo is shown as a still picture first. The 3D engine is only fetched when something new has to be drawn or 3D is switched on.
-const { ITEMS, LIST, SLOTS, SKINS, HAIR_COLORS, FACE_OPTIONS, BADGE_NAMES, SEASONS, SHEET, DEFAULT_AVATAR, canWear, owns, isReady, seasonOpen, seasonDay, gripOf, seenFromBehind, normalize, wornItems, avatarKey, isStandard } = await import(`./src/catalog.js${new URL(import.meta.url).search}`);
+// Foo is shown as a still picture first. The 3D engine is fetched when something new has to be drawn, 3D is switched on, or the look has something that moves.
+const { ITEMS, LIST, SLOTS, SKINS, HAIR_COLORS, FACE_OPTIONS, BADGE_NAMES, SEASONS, SHEET, DEFAULT_AVATAR, canWear, owns, isReady, seasonOpen, seasonDay, gripOf, seenFromBehind, normalize, wornItems, avatarKey, isStandard, isLively } = await import(`./src/catalog.js${new URL(import.meta.url).search}`);
 const { LOOKS, LOOK_SHEET } = await import(`./src/looks.js${new URL(import.meta.url).search}`);
 const { TAB_PICTURES, shelve } = await import(`./src/shelves.js${new URL(import.meta.url).search}`);
 
@@ -34,14 +34,15 @@ export function celebrate(host) {
 export const FRONT = -.34;
 const OUTFITS = { free: 2, pro: 8 };
 
-// Foo on a stage: a still picture, or the live 3D figure when it's asked for. It always starts, and restarts, as a picture.
-export function createStage(host, ctx, { onMode = () => {}, remember = () => false, label = 'Your avatar', near = 1 } = {}) {
+// Foo on a stage: a still picture, or the live 3D figure when it's asked for. It always starts as a picture. A look with falling snow or a
+// flickering torch then comes alive by itself, unless this device or its owner would rather not, or 2D was picked.
+export function createStage(host, ctx, { onMode = () => {}, remember = () => false, label = 'Your avatar', near = 1, open3d = false } = {}) {
   host.classList.add('relative', 'overflow-hidden', 'av-mist');
   host.innerHTML = `<div class="absolute inset-0" data-still role="img" aria-label="${ctx.escapeHtml(label)}"></div><div class="absolute inset-0 hidden" data-live></div>
     <span data-wait class="hidden absolute bottom-3 left-1/2 -translate-x-1/2 px-2.5 py-1 rounded-full bg-white/90 text-slate-600 text-[11px] font-medium shadow-sm" role="status">Drawing…</span>
     <div class="av-view" role="group" aria-label="View">${['2d', '3d'].map(m => `<button type="button" data-view="${m}" aria-pressed="${m === '2d'}">${m.toUpperCase()}</button>`).join('')}</div>`;
   const q = (s) => host.querySelector(s), pic = q('[data-still]'), live = q('[data-live]'), wait = q('[data-wait]');
-  const T = { mode: '2d', yaw: FRONT, big: false, look: DEFAULT_AVATAR, viewer: null, works: true, nod: false, wide: null };
+  const T = { mode: '2d', yaw: FRONT, big: false, look: DEFAULT_AVATAR, viewer: null, works: true, nod: false, wide: null, still: false };   // still: 2D was picked by hand
   let turn = 0, drawnAt = '', timer = 0;
   const put = (node) => { node.className = `w-full h-full object-cover${T.nod ? ' av-nod' : ''}`; T.nod = false; pic.replaceChildren(node); };
   const image = (src) => { const i = new Image(); i.alt = ''; i.src = src; put(i); return i; };
@@ -77,6 +78,8 @@ export function createStage(host, ctx, { onMode = () => {}, remember = () => fal
     c.toBlob(blob => blob && ctx.keep('stage', { key, blob }), 'image/webp', .92);
   }
   function mark() { host.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === T.mode))); live.classList.toggle('hidden', !T.viewer); pic.classList.toggle('invisible', Boolean(T.viewer)); onMode(T); }
+  const comesAlive = () => T.mode === '2d' && T.works && !T.still && (open3d || (isLively(T.look) && ctx.canMove?.()));
+  async function show() { await draw(); if (comesAlive() && host.clientWidth) to3d(); }
   function flat() { T.viewer?.destroy(); T.viewer = null; T.mode = '2d'; T.yaw = FRONT; T.big = false; mark(); }
   async function to3d() {
     if (T.mode === '3d') return; T.mode = '3d'; const mine = ++turn; mark(); busy(true);
@@ -85,15 +88,15 @@ export function createStage(host, ctx, { onMode = () => {}, remember = () => fal
       live.classList.remove('hidden'); T.viewer = new E.Viewer(live, T.look); T.viewer.yaw = T.yaw; if (zoomed() !== 1) T.viewer.setZoom(zoomed()); busy(false); mark();
     } catch (err) { if (mine !== turn) return; console.warn('3D view unavailable:', err); busy(false); ctx.toast('3D isn’t available on this device.', 'info'); live.replaceChildren(); flat(); draw(); }
   }
-  host.addEventListener('click', (ev) => { const b = ev.target.closest('[data-view]'); if (!b) return; if (b.dataset.view === '3d') to3d(); else if (T.mode !== '2d') { flat(); draw(); } });
+  host.addEventListener('click', (ev) => { const b = ev.target.closest('[data-view]'); if (!b) return; T.still = b.dataset.view === '2d'; if (!T.still) to3d(); else if (T.mode !== '2d') { flat(); draw(); } });
   let seen = 0; const ro = new ResizeObserver(() => { clearTimeout(seen); seen = setTimeout(() => { if (T.mode === '2d' && host.clientWidth && (drawnAt || !plain() ? drawnAt !== keyFor(box()) : T.wide !== null && T.wide !== wide())) draw(); }, 200); }); ro.observe(host);
   return {
-    state: T, draw, keep,
-    set(look, { pop = false, yaw = null } = {}) { T.look = look; T.nod = pop; if (yaw != null) T.yaw = yaw; if (T.viewer) { T.viewer.set(look, { pop }); if (yaw != null) T.viewer.turnTo(yaw); } else draw(); },
+    state: T, show, keep,
+    set(look, { pop = false, yaw = null } = {}) { T.look = look; T.nod = pop; if (yaw != null) T.yaw = yaw; if (T.viewer) { T.viewer.set(look, { pop }); if (yaw != null) T.viewer.turnTo(yaw); } else show(); },
     facing: () => T.viewer ? T.viewer.yaw : T.yaw,
     turn(by) { if (T.viewer) T.viewer.turnTo((T.viewer.target ?? T.viewer.yaw) + by); else { T.yaw += by; draw(); } },
     zoom() { T.big = !T.big; if (T.viewer) T.viewer.setZoom(zoomed()); else draw(); },
-    leave() { turn++; busy(false); if (T.mode === '3d' || !plain()) { flat(); pic.replaceChildren(); drawnAt = ''; } },
+    leave() { turn++; busy(false); T.still = false; if (T.mode === '3d' || !plain()) { flat(); pic.replaceChildren(); drawnAt = ''; } },
     destroy() { turn++; clearTimeout(timer); clearTimeout(seen); ro.disconnect(); T.viewer?.destroy(); T.viewer = null; }
   };
 }
@@ -121,11 +124,12 @@ export function mountAvatarStudio(el, ctx) {
   // What the standard Foo has in each place: taking something off goes back to this. Hair and face extras go back to none.
   const usual = (k) => DEFAULT_AVATAR[k] || '';
   // A picture and a name. What isn't theirs yet is gray and says what it takes, so color never carries that alone.
-  const tile = ({ key, on, style, name, note, ready, blank, dim }) => `<button type="button" data-pick="${e(key)}" aria-pressed="${on}" ${key.split(':')[1] && key.split(':')[1] !== usual(key.split(':')[0]) ? 'data-off' : ''} class="av-tile ${dim ? 'is-gray' : ''}"><span class="av-box">${blank ? svg('<circle cx="12" cy="12" r="8"/><path d="M6.5 6.5l11 11"/>', 'w-7 h-7 text-slate-300 dark:text-slate-600') : `<span class="av-pic" style="${style}"></span>`}</span><span class="av-name">${e(name)}</span>${note ? `<span class="av-price ${ready ? 'is-ready' : ''}">${e(note)}</span>` : ''}</button>`;
-  const cell = (i) => { const ok = mine(i), ready = !ok && isReady(i, S.me); return tile({ key: keyOf(i), on: isOn(i.slot, i.id), name: i.name, note: ready ? 'Ready to get' : ok ? '' : need(i), ready, dim: gray(i), style: picOf(i) }); };
+  const LIVE = '<span class="av-moves" title="Moves on your profile and in 3D">Live</span>';
+  const tile = ({ key, on, style, name, note, ready, blank, dim, live }) => `<button type="button" data-pick="${e(key)}" aria-pressed="${on}" ${key.split(':')[1] && key.split(':')[1] !== usual(key.split(':')[0]) ? 'data-off' : ''} class="av-tile ${dim ? 'is-gray' : ''}"><span class="av-box">${blank ? svg('<circle cx="12" cy="12" r="8"/><path d="M6.5 6.5l11 11"/>', 'w-7 h-7 text-slate-300 dark:text-slate-600') : `<span class="av-pic" style="${style}"></span>`}${live ? LIVE : ''}</span><span class="av-name">${e(name)}</span>${note ? `<span class="av-price ${ready ? 'is-ready' : ''}">${e(note)}</span>` : ''}</button>`;
+  const cell = (i) => { const ok = mine(i), ready = !ok && isReady(i, S.me); return tile({ key: keyOf(i), on: isOn(i.slot, i.id), name: i.name, note: ready ? 'Ready to get' : ok ? '' : need(i), ready, dim: gray(i), style: picOf(i), live: i.live }); };
   const newTile = (i) => {
     const key = keyOf(i), done = got.has(key), busy = getting.has(key);
-    return `<div class="av-tile" data-new="${e(key)}"><button type="button" data-pick="${e(key)}" ${i.id === usual(i.slot) ? '' : 'data-off'} aria-pressed="${isOn(i.slot, i.id)}" aria-label="Try on ${e(i.name)}" class="av-in"><span class="av-box"><span class="av-pic" style="${picOf(i)}"></span></span><span class="av-name">${e(i.name)}</span></button>${done ? `<span class="av-got">${YOURS}</span>` : `<button type="button" data-get="${e(key)}" ${busy ? 'disabled' : ''} aria-label="Get ${e(i.name)}" class="av-get">${busy ? 'Getting…' : 'Get it'}</button>`}</div>`;
+    return `<div class="av-tile" data-new="${e(key)}"><button type="button" data-pick="${e(key)}" ${i.id === usual(i.slot) ? '' : 'data-off'} aria-pressed="${isOn(i.slot, i.id)}" aria-label="Try on ${e(i.name)}" class="av-in"><span class="av-box"><span class="av-pic" style="${picOf(i)}"></span>${i.live ? LIVE : ''}</span><span class="av-name">${e(i.name)}</span></button>${done ? `<span class="av-got">${YOURS}</span>` : `<button type="button" data-get="${e(key)}" ${busy ? 'disabled' : ''} aria-label="Get ${e(i.name)}" class="av-get">${busy ? 'Getting…' : 'Get it'}</button>`}</div>`;
   };
   function newHtml() {
     const all = LIST.filter(i => isReady(i, S.me) || got.has(keyOf(i))), part = (title, list) => list.length ? `<section><h3 class="av-shelf">${title}</h3><div class="av-grid">${list.map(newTile).join('')}</div></section>` : '';
@@ -249,7 +253,7 @@ export function mountAvatarStudio(el, ctx) {
       else if (u.type === 'pro') { why = 'Part of Pro'; act = '<button type="button" data-go="membership" class="fx-chip">See Pro</button>'; }
       else if (u.type === 'cred') { why = m ? `${n(m.cred)} of ${n(u.need)} Cred` : `Unlocks at ${n(u.need)} Cred`; act = '<button type="button" data-go="cred-guide" class="fx-chip">Earn Cred</button>'; }
       else if (u.type === 'badge') { why = `Comes with the ${BADGE_NAMES[u.badge]} badge${u.need > 1 ? `, level ${u.need}` : ''}`; act = '<button type="button" data-go="badges" class="fx-chip">See badges</button>'; }
-      else { const short = m && m.coins < u.need; why = short ? `${n(m.coins)} of ${n(u.need)} Coins` : `${n(u.need)} Coins, yours to keep`; act = m && !short ? `<button type="button" data-buy="${e(key)}" ${S.busy ? 'disabled' : ''} class="btn btn-main">${S.buying === key ? `Confirm, spend ${n(u.need)}` : 'Buy'}</button>` : short ? '<button type="button" data-go="coins" class="fx-chip">About Coins</button>' : ''; }
+      else { const short = m && m.coins < u.need; why = short ? `${n(m.coins)} of ${n(u.need)} Coins` : `${n(u.need)} Coins, yours to keep`; act = m && !short ? `<button type="button" data-buy="${e(key)}" ${S.busy ? 'disabled' : ''} class="btn btn-main">${S.buying === key ? `Confirm, spend ${n(u.need)}` : 'Buy'}</button>` : short ? '<button type="button" data-go="coins-guide" class="fx-chip">Get Coins</button>' : ''; }
       return `<li class="av-line"><span class="av-pic" style="${picOf(i)}" aria-hidden="true"></span><span class="min-w-0 flex-1"><a href="#/item/${i.slot}/${i.id}" class="block font-semibold text-slate-900 dark:text-white truncate underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current" title="About ${e(i.name)}">${e(i.name)}</a><span class="block fx-muted mt-0.5">${e(why)}</span></span>${act || `<a href="#/item/${i.slot}/${i.id}" class="fx-chip">Details</a>`}${SLOTS.find(s => s.id === i.slot).required && open(i) ? '' : `<button type="button" data-pick="${e(i.slot === 'hand' ? key : `${i.slot}:`)}" aria-label="Take off ${e(i.name)}" class="fx-chip av-off"><span>Take off</span>${svg(ICON.close, 'w-4 h-4')}</button>`}</li>`;
     };
     return `<div class="av-tray ${S.more ? 'is-open' : ''}">${l.length ? `<ul aria-label="${shut.length ? 'Trying on' : 'Wearing'}">${l.map(line).join('')}</ul>` : ''}${foot ? `<div class="av-tray-foot">${foot}</div>` : ''}</div>`;
@@ -460,15 +464,16 @@ export function mountAvatarStudio(el, ctx) {
   // Collected on its own page: it moves from "New for you" to unlocked here, without loading everything again.
   function collected(slot, id) { if (!S.me) return; S.me.owned.add(`${slot}:${id}`); if (S.me.ready) S.me.ready = S.me.ready.filter(r => r.slot !== slot || r.id !== id); paint(); }
   function showNew() { S.q = ''; $('av-q').value = ''; S.tab = 'new'; if (S.status === 'ready') paint(); }
-  return { reload: load, collected, showNew, dirty, tryOn, show: () => stage.draw(), leave: () => stage.leave() };
+  return { reload: load, collected, showNew, dirty, tryOn, show: () => stage.show(), leave: () => stage.leave() };
 }
 
-// A member's full figure, from their page: a picture first, 3D if they ask for it.
+// A member's full figure in 3D, from their page. A picture holds the place until it's ready.
 export function openAvatarViewer(look, title, ctx) {
   const d = document.createElement('dialog'); d.className = 'av-dialog'; d.setAttribute('aria-label', `${title}, full figure`);
   d.innerHTML = `<div class="h-[min(70vh,560px)]" data-stage></div><div class="flex items-center justify-between gap-3 p-3 text-xs"><span class="font-semibold text-slate-900 dark:text-white truncate">${ctx.escapeHtml(title)}</span><span class="flex gap-2">${ctx.own ? '<button type="button" data-edit class="fx-chip">Customize</button>' : ''}<button type="button" data-close class="fx-chip">Close</button></span></div>`;
   document.body.appendChild(d); d.showModal();
-  const s = createStage(d.querySelector('[data-stage]'), ctx, { onMode: (T) => { if (!T.works) d.querySelector('.av-view')?.remove(); } }); s.set(normalize(look));
+  const s = createStage(d.querySelector('[data-stage]'), ctx, { open3d: true, onMode: (T) => { if (!T.works) d.querySelector('.av-view')?.remove(); } }); s.set(normalize(look));
   d.addEventListener('close', () => { s.destroy(); d.remove(); });
   d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('[data-close]')) d.close(); else if (e.target.closest('[data-edit]')) { d.close(); ctx.go('avatar'); } });
+  return d;
 }

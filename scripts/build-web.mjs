@@ -1,6 +1,6 @@
 // Builds what the browser downloads (app/) from the source (src/, avatar/studio.js and index.html):
 //   app/core.js                      everything the first page needs, from src/app/*.js in name order
-//   app/{tools,arena,member,studio}.js  pages fetched when someone opens them (see src/app/14a-pages.js)
+//   app/{tools,arena,member,studio,gifts}.js  fetched when someone opens them (see src/app/14a-pages.js)
 //   app/vendor.js                    supabase-js and the parts of d3 the code uses
 //   app/app.css                      src/styles.css and the Tailwind classes found in the source
 // and writes each file's version into index.html, so browsers can keep a file until it changes.
@@ -32,7 +32,8 @@ mkdirSync(join(OUT, 'fonts'), { recursive: true });
 
 // Pages first: core carries their versions.
 const versions = {};
-for (const name of ['tools', 'arena', 'member', 'studio']) {
+const LATER = ['tools', 'arena', 'member', 'studio', 'gifts'];
+for (const name of LATER) {
   const code = await minify(folder(name));
   versions[name] = hash(code);
   write(`${name}.js`, `if(!folioFile(${JSON.stringify(name)},"${versions[name]}"))throw new Error("Updating Folio");\n${code}`);
@@ -41,7 +42,7 @@ const core = await minify(folder('app'), { __PAGE_FILES__: JSON.stringify(versio
 versions.core = hash(core);
 write('core.js', `(u=>{u&&u!=="${versions.core}"&&reloadForUpdate("${versions.core}")})(new URL(document.currentScript.src).searchParams.get("v"));\n${core}`);
 
-const used = [...new Set((folder('app') + folder('tools') + folder('arena') + folder('member') + folder('studio')).match(/\bd3\.[a-zA-Z]\w*/g))].map(x => x.slice(3)).sort();
+const used = [...new Set(['app', ...LATER].map(folder).join('').match(/\bd3\.[a-zA-Z]\w*/g))].map(x => x.slice(3)).sort();
 const d3 = (await build({
   stdin: { contents: `export { ${used.join(', ')} } from 'd3';`, resolveDir: ROOT }, bundle: true, minify: true, write: false, format: 'iife', globalName: 'd3', target: 'es2020', legalComments: 'none'
 })).outputFiles[0].text;

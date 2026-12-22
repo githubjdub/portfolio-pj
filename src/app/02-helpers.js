@@ -166,7 +166,11 @@ const fmtCount = (n) => Number(n || 0).toLocaleString('en-US');
 
 // Foo in the pictures on the first page and on pages with nothing to show yet (avatar/src/poses.js), each on its own soft color.
 const FOO_PICS = { hello: 'mint', garden: 'mint', quiet: 'sky', friends: 'rose', look: 'sand', read: 'sand', trophy: 'gold', crystal: 'lilac' };
-const fooPic = (name) => `<span class="foo-pic is-${FOO_PICS[name]}" aria-hidden="true"><img src="avatar/poses/${name}.webp?v=12" alt="" decoding="async"></span>`;
+const fooPic = (name) => `<span class="foo-pic is-${FOO_PICS[name]}" aria-hidden="true"><img src="avatar/poses/${name}.webp?v=13" alt="" decoding="async"></span>`;
+// Gift boxes and the Coin, drawn in 3D once (avatar/src/gifts.js). "-s" is the small size.
+const giftPic = (name) => `avatar/gifts/${name}.webp?v=13`;
+const giftBox = (theme) => /^(launch|winter|lunar|spring)$/.test(theme) ? theme : 'team';   // which box a gift comes in
+const seasonName = (id) => id === 'lunar' ? 'Lunar New Year' : id[0].toUpperCase() + id.slice(1);
 // Nothing here yet: Foo, a few words on why, and the one thing to do next. act = attributes for the button.
 const blankHtml = ({ pic, title, text, label, act = '' }) => `${pic ? fooPic(pic) : ''}${title ? `<h3>${escapeHtml(title)}</h3>` : ''}<p>${escapeHtml(text)}</p>${label ? `<button type="button" class="btn btn-main" ${act}>${escapeHtml(label)}</button>` : ''}`;
 // Shows such a note in place of the given parts of a page; null puts the page back.

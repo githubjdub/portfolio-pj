@@ -35,7 +35,7 @@ export function mountItemPage(el, ctx) {
     }
     if (u.type === 'pro') return box('Pro', `Included with Pro, along with every other Pro item. You can wear it for as long as you’re on Pro. ${m?.pro ? '' : link('membership', 'See Pro')}`);
     if (u.type === 'cred') return box(`${n(u.need)} Cred`, has(i) ? 'You got it, so it’s yours to keep.' : `Reach ${n(u.need)} Cred, then come back and get it here. Cred isn’t spent. ${link('cred-guide', 'How to earn Cred')}`, m && !has(i) ? meter(m.cred, u.need, 'Your Cred') : '');
-    if (u.type === 'coins') return box(`${n(u.need)} Coins`, m?.owned.has(key(i)) ? 'You bought it, so it’s yours to keep.' : `Buy it once and keep it, on any plan. ${link('profile', 'How to get Coins')}`, m && !m.owned.has(key(i)) ? meter(m.coins, u.need, 'Your Coins') : '');
+    if (u.type === 'coins') return box(`${n(u.need)} Coins`, m?.owned.has(key(i)) ? 'You bought it, so it’s yours to keep.' : `Buy it once and keep it, on any plan. ${link('coins-guide', 'How to get Coins')}`, m && !m.owned.has(key(i)) ? meter(m.coins, u.need, 'Your Coins') : '');
     const b = ctx.badge(u.badge, u.need, mine(i)), lv = m?.badges?.[u.badge] || 0;
     return box(`${e(BADGE_NAMES[u.badge])} badge${u.need > 1 ? `, level ${u.need}` : ''}`, `${e(b.how)}${u.need > 1 ? ' Keep going and the badge levels up.' : ''} ${link('profile', 'See your badges')}`, m ? `<p class="mt-3 text-xs fx-muted">${lv >= u.need ? 'You have this badge.' : lv ? `You’re at level ${lv} of ${u.need}.` : 'You don’t have this badge yet.'}</p>` : '', b.art);
   }
@@ -56,7 +56,7 @@ export function mountItemPage(el, ctx) {
     if (u.type === 'pro') return `<button type="button" data-go="membership" class="${PRIMARY}">See Pro</button>${wardrobe(PLAIN, 'Try it on')}`;
     return wardrobe(PRIMARY, 'Try it on');
   }
-  const card = (i) => `<a href="#/item/${i.slot}/${i.id}" class="av-tile ${gray(i)}"><span class="av-box"><span class="av-pic" style="${sprite(i)}"></span></span><span class="av-name">${e(i.name)}</span><span class="av-price ${ready(i) && !mine(i) ? 'is-ready' : ''}">${ready(i) && !mine(i) ? 'Ready to get' : mine(i) && i.unlock.type !== 'free' ? 'Yours' : e(price(i))}</span></a>`;
+  const card = (i) => `<a href="#/item/${i.slot}/${i.id}" class="av-tile ${gray(i)}"><span class="av-box"><span class="av-pic" style="${sprite(i)}"></span>${i.live ? '<span class="av-moves">Live</span>' : ''}</span><span class="av-name">${e(i.name)}</span><span class="av-price ${ready(i) && !mine(i) ? 'is-ready' : ''}">${ready(i) && !mine(i) ? 'Ready to get' : mine(i) && i.unlock.type !== 'free' ? 'Yours' : e(price(i))}</span></a>`;
 
   // ---- drawing the page --------------------------------------------------------------------------
   function paint() {   // everything that depends on the member; the stage keeps its own state
@@ -73,8 +73,8 @@ export function mountItemPage(el, ctx) {
         <div data-stage class="h-[42vh] min-h-[300px] lg:h-[min(66vh,600px)] rounded-2xl"></div>
         <div class="min-w-0">
           <div class="flex items-center gap-4"><span data-pic class="av-pic !w-20 shrink-0 bg-slate-100 dark:bg-slate-800/60" style="${sprite(i)}" role="img" aria-label="${e(i.name)}"></span>
-            <div class="min-w-0"><h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">${e(i.name)}</h1><p class="flex items-center gap-2 text-sm fx-muted mt-0.5">${e(slotName(i.slot))}${i.unlock.type === 'season' ? `<span class="av-season">${e(SEASONS[i.unlock.season].name)}</span>` : ''}</p></div></div>
-          <p class="mt-5 text-[15px] leading-relaxed text-slate-700 dark:text-slate-200">${e(STORIES[i.id] || '')}</p>
+            <div class="min-w-0"><h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">${e(i.name)}</h1><p class="flex items-center gap-2 text-sm fx-muted mt-0.5">${e(slotName(i.slot))}${i.unlock.type === 'season' ? `<span class="av-season">${e(SEASONS[i.unlock.season].name)}</span>` : ''}${i.live ? '<span class="av-season is-live">Live</span>' : ''}</p></div></div>
+          <p class="mt-5 text-[15px] leading-relaxed text-slate-700 dark:text-slate-200">${e(STORIES[i.id] || '')}</p>${i.live ? `<p class="mt-2 text-sm fx-muted">${i.slot === 'scene' ? 'This one is live. It moves behind your Foo on your profile.' : 'This one is live. It moves on your profile and in 3D.'}</p>` : ''}
           <div data-actions class="mt-5 flex flex-wrap gap-2 text-sm"></div>
           <section class="mt-6 pt-5 border-t border-slate-200 dark:border-slate-800"><div class="flex items-baseline justify-between gap-3 mb-3"><h2 class="text-xs font-semibold fx-muted">How to get it</h2><span data-state role="status" class="text-xs font-semibold text-emerald-700 dark:text-emerald-400"></span></div><div data-how></div></section>
         </div>

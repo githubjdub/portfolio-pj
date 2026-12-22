@@ -1,5 +1,5 @@
-// ---- Founding 2026: the badge, the launch offer (banner, sign-up window) and the welcome ----
-// The database decides who gets it (founding_grant). Nothing here shows until it says the offer is open.
+// ---- Grand Opening: the Founding 2026 badge and the launch offer (banner, first page, sign-up window) ----
+// The database decides who gets it (founding_grant); it arrives as a gift (17c-gifts.js). Nothing here shows until the database says the offer is open.
 const FOUNDING = 'founding_xxvi';
 // Layers, back to front: gold rim, spinning foil, dark glass, engraving, moving glint, glare that follows the pointer.
 // Small sizes drop the fine engraving so the badge stays readable.
@@ -29,11 +29,12 @@ function foundingArt({ size = 56, locked = false, hero = false } = {}) {
 }
 
 window.folioFounding = (() => {
-  const HIDE = 'folio_founding_bar', $ = (id) => document.getElementById(id);
-  const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let offer = null, asked = false, known = false, welcomed = null, tick = null;
+  const HIDE = 'folio_opening_bar', $ = (id) => document.getElementById(id), and = (l) => l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0];
+  let offer = null, asked = false, known = false, tick = null;
   const open = () => Boolean(offer?.open) && Date.now() < offer.ends;
-  const gift = () => offer.coins > 0 ? `${fmtCount(offer.coins)} Coins` : '';
+  // Everything a new member finds: the Grand Opening gift, and the season's gift if one is on.
+  const coins = () => offer.coins + (offer.season?.coins || 0), things = () => offer.season?.items || 0;
+  const wrapped = () => ['launch', ...(offer.season ? [giftBox(offer.season.id)] : [])];
   const lastDay = (o = { month: 'short', day: 'numeric' }) => new Date(offer.ends - 1000).toLocaleString('en-US', { ...o, timeZone: 'America/Los_Angeles' });
   function left() {
     const ms = offer.ends - Date.now(), h = Math.ceil(ms / 36e5);
@@ -44,13 +45,13 @@ window.folioFounding = (() => {
     const { data, error } = await supabaseClient.rpc('founding_offer');
     const ends = Date.parse(data?.ends);
     if (error || !Number.isFinite(ends)) return; // the database update hasn't run yet: no offer, no banner
-    offer = { open: data.open === true, ends, coins: Number(data.coins) || 0 };
+    offer = { open: data.open === true, ends, coins: Number(data.coins) || 0, season: data.season?.id ? { id: String(data.season.id), coins: Number(data.season.coins) || 0, items: Number(data.season.items) || 0 } : null };
     paint();
     if (open()) tick = setInterval(paint, 60e3);
   }
   function paint() {
     if (!open() && tick) { clearInterval(tick); tick = null; }
-    paintBar(); paintSignup();
+    paintBar(); paintFirst(); paintSignup();
   }
   function paintBar() {
     const el = $('founding-bar'); if (!el) return;
@@ -59,11 +60,17 @@ window.folioFounding = (() => {
     el.classList.toggle('hidden', !show);
     if (!show) { el.innerHTML = ''; return; }
     if (el.firstChild) { el.querySelector('[data-f26-left]').textContent = left(); return; }
+    const c = coins() ? `${fmtCount(coins())} Coins` : '';
     el.innerHTML = `<div class="f26-bar-in">
-      <button type="button" data-f26-join class="f26-bar-go">${foundingArt({ size: 30 })}
-        <span class="min-w-0"><b>Founding 2026.</b> Join by ${lastDay()} for ${gift() ? `${gift()} and ` : ''}the founding badge<span class="hidden md:inline">. Only 2026 members will ever have it</span>.</span>
+      <button type="button" data-f26-join class="f26-bar-go"><span class="f26-boxes">${wrapped().map(t => `<img src="${giftPic(`${t}-s`)}" alt="" width="34" height="34" />`).join('')}</span>
+        <span class="min-w-0"><b>Grand Opening.</b> <span class="md:hidden">${and([c, 'a badge'].filter(Boolean))} until ${lastDay()}.</span><span class="hidden md:inline">Join by ${lastDay()} for ${and([c, 'the Founding 2026 badge', things() ? `${things()} ${seasonName(offer.season.id).toLowerCase().replace('lunar new year', 'Lunar New Year')} items for your Foo` : ''].filter(Boolean))}.</span></span>
         <span class="f26-pill hidden sm:inline-flex" data-f26-left>${left()}</span><span class="f26-cta">Join free</span></button>
       <button type="button" data-f26-hide aria-label="Hide this offer" class="f26-x"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></div>`;
+  }
+  // A wrapped gift next to Foo on the first page.
+  function paintFirst() {
+    const el = $('wl-gift'), show = known && !accountPlan.user && open(); el.classList.toggle('hidden', !show);
+    if (show && !el.firstChild) el.innerHTML = `<img src="${giftPic('launch')}" alt="" width="640" height="640" /><span>Open your gift</span>`;
   }
   function paintSignup() {
     const el = $('auth-founding'); if (!el) return;
@@ -71,58 +78,21 @@ window.folioFounding = (() => {
     el.classList.toggle('hidden', !show);
     if (!show) { el.innerHTML = ''; return; }
     if (el.firstChild) return;
-    el.innerHTML = `<div class="f26-offer">${foundingArt({ size: 58 })}<div class="min-w-0"><p class="text-[13px] font-semibold text-white">${gift() ? `${gift()} + the ` : 'The '}Founding 2026 badge</p>
-      <p class="mt-0.5 text-[11px] leading-snug text-slate-300">Yours once you confirm your email. The badge is only for people who join in 2026.</p>
-      <p class="mt-1 text-[11px] font-semibold text-amber-200">Ends ${lastDay()}, 11:59 PM PT</p></div></div>`;
-  }
-  // The badge leans toward the pointer and catches the light.
-  function tilt(el) {
-    const b = el.querySelector('.f26'); if (!b || reduce()) return;
-    el.addEventListener('pointermove', (e) => {
-      const r = b.getBoundingClientRect(), x = Math.max(-1, Math.min(1, (e.clientX - r.left - r.width / 2) / r.width)), y = Math.max(-1, Math.min(1, (e.clientY - r.top - r.height / 2) / r.height));
-      b.classList.add('is-held'); b.style.setProperty('--rx', `${(-y * 24).toFixed(1)}deg`); b.style.setProperty('--ry', `${(x * 28).toFixed(1)}deg`); b.style.setProperty('--gx', `${(50 + x * 45).toFixed(0)}%`); b.style.setProperty('--gy', `${(50 + y * 45).toFixed(0)}%`);
-    });
-    el.addEventListener('pointerleave', () => { b.classList.remove('is-held'); ['--rx', '--ry', '--gx', '--gy'].forEach(k => b.style.removeProperty(k)); });
-  }
-  function celebrate(coins) {
-    const d = document.createElement('dialog'); d.className = 'av-dialog f26-dialog'; d.setAttribute('aria-labelledby', 'f26-title');
-    const rays = reduce() ? '' : `<span class="f26-burst" aria-hidden="true">${Array.from({ length: 26 }, (_, i) => `<i style="--a:${(i * 360 / 26).toFixed(1)}deg;--l:${[150, 190, 170][i % 3]}px;--w:${(i % 4) * 40}ms"></i>`).join('')}</span>`;
-    d.innerHTML = `<div class="f26-stage">${rays}${foundingArt({ size: 208, hero: true })}</div>
-      <div class="px-6 pb-6 text-center"><h2 id="f26-title" class="text-xl font-bold text-white">You’re a founding member</h2>
-        <p class="mt-2 text-sm leading-relaxed text-slate-300 max-w-sm mx-auto">You joined Folio in 2026, right at the start. This badge is on your profile for good, and nobody can earn it after ${lastDay({ month: 'long', day: 'numeric' })}.</p>
-        ${coins > 0 ? `<p class="f26-coins">${coinIcon('w-4 h-4')}<span><b class="font-mono">+${fmtCount(coins)}</b> Coins, and they never expire</span></p>` : ''}
-        <div class="mt-5 flex flex-wrap justify-center gap-2"><button type="button" data-f26-go="badge" class="px-4 py-2.5 rounded-xl text-xs font-semibold bg-white text-slate-900 hover:bg-slate-200">See my badge</button>
-          <button type="button" data-f26-go="foo" class="px-4 py-2.5 rounded-xl text-xs font-semibold border border-white/20 text-white hover:bg-white/10">Dress up my Foo</button></div>
-        <button type="button" data-f26-go="" class="mt-3 text-[11px] font-medium text-slate-400 hover:text-white">Maybe later</button></div>`;
-    d.addEventListener('click', (e) => {
-      const go = e.target.closest('[data-f26-go]')?.dataset.f26Go;
-      if (go === undefined && e.target !== d) return;
-      d.close();
-      if (go === 'badge') window.openProfileCard('profile-badges-card'); else if (go === 'foo') window.switchTab('avatar');
-    });
-    d.addEventListener('close', () => d.remove());
-    document.body.append(d); d.showModal(); tilt(d); d.querySelector('[data-f26-go="badge"]').focus({ preventScroll: true });
-  }
-  const busy = () => document.querySelector('dialog[open]') || [...document.querySelectorAll('[role="dialog"][aria-modal="true"]')].some(x => x.getClientRects().length);
-  // Once per member, whichever device they sign in on first: the database remembers.
-  async function welcome(uid) {
-    if (welcomed === uid || !supabaseClient) return; welcomed = uid;
-    await load();
-    if (!offer) return;
-    const { data, error } = await supabaseClient.rpc('founding_welcome');
-    if (error || !data || accountPlan.user?.id !== uid) return;
-    refreshBadges({ announce: false }); refreshCoins(true);
-    const show = () => { if (accountPlan.user?.id !== uid) return; if (busy() || document.hidden) setTimeout(show, 1200); else celebrate(Number(data.coins) || 0); };
-    setTimeout(show, 900);
+    const s = offer.season, row = (theme, title, list) => `<li><img src="${giftPic(`${theme}-s`)}" alt="" width="44" height="44" /><span><b>${title}</b>${and(list)}</span></li>`;
+    el.innerHTML = `<div class="f26-offer"><p class="text-[13px] font-semibold text-white">${s ? 'Two gifts are' : 'A gift is'} waiting for you</p>
+      <ul>${row('launch', 'Grand Opening gift', [offer.coins ? `${fmtCount(offer.coins)} Coins` : '', 'the Founding 2026 badge'].filter(Boolean))}${s ? row(giftBox(s.id), `${seasonName(s.id)} gift`, [s.coins ? `${fmtCount(s.coins)} Coins` : '', s.items ? `${s.items} things for your Foo` : ''].filter(Boolean)) : ''}</ul>
+      <p class="text-[11px] leading-snug text-slate-300">Open ${s ? 'them' : 'it'} as soon as you confirm your email. The Grand Opening gift ends ${lastDay()}, 11:59 PM PT.</p></div>`;
   }
   document.addEventListener('click', (e) => {
     if (e.target.closest?.('[data-f26-join]')) window.openAuthModal('signup');
     else if (e.target.closest?.('[data-f26-hide]')) { try { localStorage.setItem(HIDE, '1'); } catch { /* private window */ } $('founding-bar').classList.add('hidden'); }
   });
   return {
-    auth(user) { known = true; paint(); if (user?.id) welcome(user.id); else { welcomed = null; load(); } },
+    auth(user) { known = true; paint(); if (!user) load(); },
     mode: () => { load(); paintSignup(); },
-    signupNote: () => open() ? ` Your Founding 2026 badge${gift() ? ` and ${gift()}` : ''} will be waiting.` : '',
-    open, celebrate
+    async load() { const had = offer; await load(); if (offer !== had && state.activeTab === 'coins-guide') updateAll(); },
+    offer: () => offer, lastDay,
+    signupNote: () => open() ? ` ${offer.season ? 'Two gifts' : 'A gift'} will be waiting for you.` : '',
+    open
   };
 })();

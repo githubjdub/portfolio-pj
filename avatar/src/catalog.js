@@ -340,8 +340,11 @@ const unlock = (u) => {
 };
 export const unlockText = (u) => ({ free: 'Free', season: `Free ${SEASONS[u.season]?.when}`, pro: 'Pro', cred: `${u.need.toLocaleString('en-US')} Cred`, coins: `${u.need.toLocaleString('en-US')} Coins`, badge: `${BADGE_NAMES[u.badge]}${u.need > 1 ? ` · level ${u.need}` : ''} badge` }[u.type]);
 
+// Shapes that visibly move in a live view, besides Foo breathing. Every backdrop does, except the plain colors.
+const MOVES = { hat: 'propeller ticker ufo rocket cloud bulb halo', hand: 'torch lantern coffee cocoa mug ramen dumplings balloon flag typing crystalball wand', back: 'wings butterfly batwings candlewings tail balloons jetpack rocketpack windup', shoes: 'rocketboot' };
+const lively = (slot, s) => slot === 'scene' ? s !== 'plain' : Boolean(MOVES[slot]?.split(' ').includes(s));
 export const LIST = [];
-export const ITEMS = Object.fromEntries(Object.entries(RAW).map(([slot, shapes]) => [slot, Object.fromEntries(Object.entries(shapes).flatMap(([s, rows]) => rows.map(([id, name, u, p]) => { const it = { slot, id, name, s, p, unlock: unlock(u) }; LIST.push(it); return [id, it]; })))]));
+export const ITEMS = Object.fromEntries(Object.entries(RAW).map(([slot, shapes]) => [slot, Object.fromEntries(Object.entries(shapes).flatMap(([s, rows]) => rows.map(([id, name, u, p]) => { const it = { slot, id, name, s, p, unlock: unlock(u), live: lively(slot, s) }; LIST.push(it); return [id, it]; })))]));
 
 export const DEFAULT_AVATAR = Object.freeze({ skin: 0, hairColor: 0, hair: 'none', eyes: 'classic', mouth: 'none', facial: 'none', extra: 'none', hat: null, eyewear: null, neck: null, top: 'blank_ink', bottom: 'pants_ink', shoes: 'sneaker_white', hand: null, back: null, pet: null, scene: 'plain_mist', grip: null, hand2: null });
 // Things that can be held in one hand or both, with the way each is held unless the member picks the other. Saved as `grip`.
@@ -373,6 +376,8 @@ export const owns = (i, me) => canWear(i, me && { ...me, admin: false });
 export const isReady = (i, me) => Boolean(me?.ready?.some(r => r.slot === i.slot && r.id === i.id));
 // Everything from the wardrobe that this look has on, with the part of the look it sits in.
 export const wornItems = (a) => [...SLOTS.map(s => [s.id, ITEMS[s.id][a[s.id]]]), ['hand2', ITEMS.hand[a.hand2]]].filter(x => x[1]).map(([at, i]) => ({ at, i }));
+// Does this look have anything that moves in a live view, besides Foo breathing?
+export const isLively = (a) => wornItems(normalize(a)).some(x => x.i.live);
 export const avatarKey = (a) => { const o = normalize(a); return Object.keys(DEFAULT_AVATAR).map(k => o[k] ?? '').join('.'); };
 export const isStandard = (a) => avatarKey(a) === avatarKey(DEFAULT_AVATAR);
 export const SHEET = { size: 224, cols: 10 };   // layout of the item picture sheets in avatar/items

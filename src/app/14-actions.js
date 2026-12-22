@@ -17,6 +17,7 @@ function updateAll() {
       if (state.activeTab === 'member') renderMember();
       if (state.activeTab === 'feed') renderFeed();
       if (state.activeTab === 'cred-guide') renderCredGuide();
+      if (state.activeTab === 'coins-guide') renderCoinsGuide();
       if (state.activeTab === 'leaderboard') renderLeaderboard();
       if (state.activeTab === 'post') renderThread();
       return;
@@ -114,6 +115,7 @@ window.switchTab = function switchTab(tabId, { push = true } = {}) {
   if (HEALTH_TABS.has(tabId)) loadDataHealth();
   if (tabId === 'avatar') window.folioAvatars.openStudio(); else window.folioAvatars.leaveStudio();
   if (tabId === 'item') window.folioAvatars.openItem(); else window.folioAvatars.leaveItem();
+  window.folioAvatars.enliven(); // a member's live banner runs only while their page is open
   writeRoute(tabId, push);
   trackPageView(routeFor(tabId).slice(1));
 };

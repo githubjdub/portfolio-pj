@@ -307,7 +307,7 @@ function renderMember() {
     : memberActivityHtml(data, ownerView);
   const ownerNote = own ? memberOwnerNote(sc, rep) : '';
   el.innerHTML = `${previewBar}<div class="fx-card fx-first !pt-0">
-    <button type="button" class="av-banner av-stand" data-av-tint="${escapeHtml(data.username)}" data-avatar-3d="${escapeHtml(data.username)}" data-title="${escapeHtml(who)}" aria-label="See ${escapeHtml(who)}’s Foo in 3D">${window.folioAvatars.banner(data.username)}<span class="av-3d" aria-hidden="true">View in 3D</span></button>
+    <div class="av-stand"><button type="button" class="av-banner" data-av-tint="${escapeHtml(data.username)}" data-avatar-3d="${escapeHtml(data.username)}" data-title="${escapeHtml(who)}" aria-label="See ${escapeHtml(who)}’s Foo in 3D">${window.folioAvatars.banner(data.username)}<span class="av-3d" aria-hidden="true">View in 3D</span></button><button type="button" class="av-play hidden" data-av-play></button></div>
     <div class="px-5 sm:px-7 pt-4 pb-5">
       <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
         <div class="min-w-0"><div class="flex flex-wrap items-center gap-2"><h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">${escapeHtml(who)}</h1>${cr?.tier ? `<button type="button" data-page="cred-guide" class="hover:opacity-80" aria-label="${escapeHtml(CRED_TIERS[cr.tier]?.name || 'Cred')} tier: how Cred works">${credTierChip(cr.tier)}</button>` : ''}${data.is_pro ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200" data-pill="pro">Pro</span>' : ''}</div>

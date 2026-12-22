@@ -1,11 +1,12 @@
 // ---- Studio: admin log (every admin's actions; read through the admin edge function) ----
-const AUDIT_LABELS = { view_account: 'Viewed account', edit_portfolio: 'Edited portfolio', set_plan: 'Changed plan', grant_promo: 'Gave free Pro', create_promo_code: 'Created promo code', set_username: 'Changed username', moderate_profile: 'Moderated profile', remove_comment: 'Removed comment', delete_user: 'Deleted account', export_subscribers: 'Downloaded subscribers', send_newsletter: 'Sent newsletter' };
+const AUDIT_LABELS = { view_account: 'Viewed account', edit_portfolio: 'Edited portfolio', set_plan: 'Changed plan', grant_promo: 'Gave free Pro', give_coins: 'Gave Coins', take_back_gift: 'Took back a gift', create_promo_code: 'Created promo code', set_username: 'Changed username', moderate_profile: 'Moderated profile', remove_comment: 'Removed comment', delete_user: 'Deleted account', export_subscribers: 'Downloaded subscribers', send_newsletter: 'Sent newsletter' };
 const planName = (plan, interval) => plan === 'pro' ? `Pro${interval === 'year' ? ' yearly' : interval === 'month' ? ' monthly' : ''}` : 'Free';
 function auditDetail(e) {
   const d = e.detail || {};
   const parts = [];
   if (e.action === 'set_plan') parts.push(`${planName(d.from)} → ${planName(d.to, d.interval)}`);
   if (e.action === 'grant_promo' && d.until) parts.push(`until ${fmtShortDate(d.until)}`);
+  if (/^(give_coins|take_back_gift)$/.test(e.action) && d.coins) parts.push(`${fmtCount(d.coins)} Coins`);
   if (e.action === 'create_promo_code' && d.code) parts.push(`${d.code} · ${d.days} days`);
   if (e.action === 'moderate_profile') parts.push([...(d.cleared || []).map(f => f === 'bio' ? 'removed bio' : 'removed display name'), d.made_private ? 'made private' : ''].filter(Boolean).join(', '));
   if (e.action === 'remove_comment' && d.text) parts.push(`“${d.text}”`);

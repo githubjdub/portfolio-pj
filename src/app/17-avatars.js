@@ -3,7 +3,7 @@
 // fetched in one batch; only when someone has a custom one is the 3D engine loaded, once, to draw it. The drawing is
 // kept in memory and in IndexedDB, so each look is drawn once per device. Source: avatar/src.
 window.folioAvatars = (() => {
-  const V = '12', BASE = 'avatar/', STANDARD = `${BASE}foo.webp?v=${V}`, FRESH = 10 * 60e3;
+  const V = '13', BASE = 'avatar/', STANDARD = `${BASE}foo.webp?v=${V}`, FRESH = 10 * 60e3;
   const looks = new Map(), pics = new Map(), jobs = new Map(); // username → { look, at }, look key → { url, tint }, look key → promise
   const want = new Set(); let timer = 0, chain = Promise.resolve(), engine = null, off = false, studio = null, itemPage = null, uid = null;
   const keyOf = (look) => `${V}|${Object.keys(look).sort().map(k => `${k}:${look[k]}`).join('|')}`;
@@ -56,7 +56,7 @@ window.folioAvatars = (() => {
     document.querySelectorAll(`img[data-av="${sel}"]`).forEach(i => { const src = pic ? pic.url : STANDARD; if (i.getAttribute('src') !== src) i.src = src; });
     document.querySelectorAll(`[data-av-tint="${sel}"]`).forEach(b => { b.dataset.tinted = ''; pic?.tint ? b.style.setProperty('--av-tint', pic.tint) : b.style.removeProperty('--av-tint'); });
     const wide = document.querySelectorAll(`img[data-av-banner="${sel}"]`);
-    if (wide.length) { let big = null; if (look) { try { big = await picture(look, 'banner'); } catch { /* keep the standard Foo */ } } wide.forEach(i => { const src = big ? big.url : BANNER; if (i.getAttribute('src') !== src) i.src = src; }); }
+    if (wide.length) { let big = null; if (look) { try { big = await picture(look, 'banner'); } catch { /* keep the standard Foo */ } } wide.forEach(i => { const src = big ? big.url : BANNER; if (i.getAttribute('src') !== src) i.src = src; }); enliven(); }
     if (name === '@me') { const h = document.getElementById('auth-user-avatar'), src = pic ? pic.url : STANDARD; if (h.getAttribute('src') !== src) h.src = src; }
   }
   const known = (n) => looks.has(n) && Date.now() - looks.get(n).at < FRESH;
@@ -86,9 +86,42 @@ window.folioAvatars = (() => {
       else if (!off && !want.has(n)) { want.add(n); more = true; }
     });
     if (more) queue();
+    enliven();
   }
   let pending = 0;
   const watch = () => new MutationObserver(() => { if (!pending) pending = requestAnimationFrame(() => { pending = 0; scan(); }); }).observe(document.body, { childList: true, subtree: true });
+
+  // ---- The banner on a member's page, live: snow falls, fire flickers, Foo looks around ----
+  // Its picture always comes first. It stays a picture where less motion or less data is wanted, on a modest device, or if live turns out
+  // too slow, and a small button plays or pauses it. The choice is kept on this device.
+  const MOVING = new Set('halo_gold halo_ice propeller rocket_hat bulb raincloud ufo ticker_ring rocket_boots coffee_to_go coffee_emerald cocoa mug_line flag_emerald flag_finish flag_folio balloon_red balloon_heart balloon_foil typing_bubble wand_star lantern torch crystal_ball dumplings ramen jetpack jetpack_gold wings_white wings_gold wings_ink wings_candle wings_bat wings_butterfly tail_fox windup_key balloon_bunch rocket_pack'.split(' ')); // as in avatar/src/catalog.js, so the engine isn't fetched to find out
+  const moves = (look) => Boolean(look) && (Boolean(look.scene) && !look.scene.startsWith('plain') || ['hat', 'hand', 'hand2', 'back', 'shoes'].some(k => MOVING.has(look[k])));
+  const canMove = () => !matchMedia('(prefers-reduced-motion: reduce)').matches && !navigator.connection?.saveData && !(navigator.deviceMemory <= 2) && !(navigator.hardwareConcurrency <= 2);
+  const PLAY = 'folio_foo_play', soon = window.requestIdleCallback ? (fn) => requestIdleCallback(fn, { timeout: 1500 }) : (fn) => setTimeout(fn, 400);
+  const playing = () => { let kept = null; try { kept = localStorage.getItem(PLAY); } catch { /* storage is off */ } return kept ? kept === 'on' : canMove() && !slow; };
+  let live = null, slow = false, held = false; // the banner that's moving now: { key, host, banner }
+  const stopLive = () => { live?.host.classList.remove('is-live'); live?.banner?.destroy(); live = null; };
+  function enliven() {
+    const img = document.querySelector('#panel-member:not(.hidden) img[data-av-banner]'), look = img && looks.get(img.dataset.avBanner)?.look, host = img?.parentElement, b = host?.parentElement.querySelector('[data-av-play]');
+    if (!b || !moves(look)) { if (live) stopLive(); return; }
+    const key = keyOf(look), on = playing(), label = on ? 'Pause the scene' : 'Play the scene';
+    if (b.dataset.on !== String(on)) { b.dataset.on = String(on); b.title = label; b.setAttribute('aria-label', label); b.innerHTML = `<svg viewBox="0 0 16 16" fill="currentColor" class="w-3.5 h-3.5" aria-hidden="true">${on ? '<rect x="4" y="3" width="2.8" height="10" rx="1"/><rect x="9.2" y="3" width="2.8" height="10" rx="1"/>' : '<path d="M5 3.4v9.2a.6.6 0 0 0 .92.5l7-4.6a.6.6 0 0 0 0-1l-7-4.6A.6.6 0 0 0 5 3.4z"/>'}</svg>`; b.classList.remove('hidden'); }
+    if (live && live.key !== key) stopLive();
+    if (live) {
+      if (live.host !== host) { live.host = host; if (live.banner) { live.banner.moveTo(host); host.classList.toggle('is-live', live.shown); } } // the page was drawn again around it
+      live.banner?.play(on && !held); return;
+    }
+    if (!on || img.getAttribute('src') === BANNER) return; // its own picture first; paint() comes back here
+    const mine = live = { key, host, banner: null, shown: false };
+    soon(async () => {
+      try {
+        const E = await load(); if (live !== mine) return;
+        mine.banner = new E.Banner(mine.host, look, { onReady: () => { mine.shown = true; mine.host.classList.add('is-live'); }, onStop: () => { slow = true; try { localStorage.removeItem(PLAY); } catch { /* storage is off */ } stopLive(); enliven(); } });
+        mine.banner.play(playing() && !held);
+      } catch (err) { console.warn('Live banner not available:', err?.message || err); slow = true; if (live === mine) stopLive(); }
+    });
+  }
+  const hold = (on) => { held = on; live?.banner?.play(!on && playing()); }; // something covers the page
 
   // ---- New items: what this member qualifies for and hasn't collected yet. Each one is collected on its own page. ----
   let ready = [];
@@ -101,7 +134,7 @@ window.folioAvatars = (() => {
       if (a.by === 'badge') desc = `They come with your ${BADGE_BY_ID[a.badge]?.name || 'new'} badge. Go get ${it}, and ${keep}.`.replace(/^They come/, one ? 'It comes' : 'They come');
       if (a.by === 'season') {
         const now = new Date(), m = Math.floor(a.ends / 100), d = a.ends % 100, past = (now.getMonth() + 1) * 100 + now.getDate() > a.ends, end = new Date(now.getFullYear() + (past ? 1 : 0), m - 1, d);
-        const label = a.season === 'lunar' ? 'Lunar New Year' : a.season[0].toUpperCase() + a.season.slice(1); id = `foo-${k}-${end.getFullYear()}`;
+        const label = seasonName(a.season); id = `foo-${k}-${end.getFullYear()}`;
         title = one ? `${label} is here: ${a.name} is free for your Foo` : `${label} is here: ${n} free items for your Foo`;
         desc = `${one ? '' : `${names.slice(0, 2).join(', ')}${n > 2 ? ' and more' : ''}. `}Get ${it} by ${end.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}, and ${keep}.`;
       }
@@ -110,10 +143,13 @@ window.folioAvatars = (() => {
   }
   function setReady(list) {
     ready = Array.isArray(list) ? list : [];
-    const news = notices().filter(a => !state.alertSeen[a.id] && !state.dismissedAlerts[a.id]);
     document.querySelectorAll('[data-foo-ready]').forEach(b => { b.textContent = b.dataset.fooReady === 'dot' ? '' : String(ready.length); b.classList.toggle('hidden', !ready.length); });
     renderNotifBadge(); if (state.activeTab === 'alerts') window.renderNotificationsModal();
-    if (news.length && !['avatar', 'item'].includes(state.activeTab)) window.showToast(news.length === 1 ? `${news[0].title}.` : `${ready.length} new items are ready for your Foo.`, 'success', { label: news.length === 1 && news[0].items.length === 1 ? 'Go get it' : 'Go get them', run: () => openNew(news.length === 1 ? news[0].id : '') });
+    announce();
+  }
+  function announce() {   // waits while a gift is about to open, so the two don't talk over each other
+    const news = notices().filter(a => !state.alertSeen[a.id] && !state.dismissedAlerts[a.id]);
+    if (news.length && !window.folioGifts.first() && !['avatar', 'item'].includes(state.activeTab)) window.showToast(news.length === 1 ? `${news[0].title}.` : `${ready.length} new items are ready for your Foo.`, 'success', { label: news.length === 1 && news[0].items.length === 1 ? 'Go get it' : 'Go get them', run: () => openNew(news.length === 1 ? news[0].id : '') });
   }
   async function openNew(id = '') {
     const list = notices().find(a => a.id === id)?.items || ready;
@@ -122,17 +158,32 @@ window.folioAvatars = (() => {
   }
   async function checkNew() { if (!accountPlan.user || !supabaseClient || off) return; const id = accountPlan.user.id, { data, error } = await supabaseClient.rpc('my_avatar'); if (!error && accountPlan.user?.id === id) setReady(data?.ready); }
 
+  // ---- Things from a gift ----
+  // The member's look with those things on. If a gift has two scenes, the first one wins; a second thing to hold goes in the other hand.
+  function dressed(items) {
+    const look = { ...looks.get('@me')?.look }, hands = items.filter(i => i.slot === 'hand').map(i => i.item);
+    items.filter(i => i.slot !== 'hand').reverse().forEach(i => { look[i.slot] = i.item; });
+    if (hands.length) { look.hand = hands[0]; if (hands[1]) look.hand2 = hands[1]; else if (look.hand2 === look.hand) delete look.hand2; }
+    return look;
+  }
+  async function wear(items) {
+    const { data, error } = await supabaseClient.rpc('save_avatar', { look: dressed(items) }); if (error) throw new Error(error.hint || 'Couldn’t save that. Try again.');
+    saved(data); studio?.reload();
+  }
+  function saved(look) { itemPage?.stale(); const e = { look, at: Date.now() }; looks.set('@me', e); paint('@me'); if (accountPlan.username) { const n = accountPlan.username.toLowerCase(); looks.set(n, e); paint(n); } }
+  const gifted = () => { itemPage?.stale(); studio?.reload(); checkNew(); };
+
   const ctx = (own) => ({
-    base: BASE, version: V, escapeHtml, own, engine: load, picture,
+    base: BASE, version: V, escapeHtml, own, engine: load, picture, canMove,
     recall: (k) => run('readonly', o => o.get(k)), keep: (k, v) => run('readwrite', o => o.put(v, k)), rpc: (n, a) => supabaseClient ? supabaseClient.rpc(n, a) : Promise.resolve({ data: null, error: new Error('Offline') }),
-    icons: { coin: `<span style="color:${COIN_COLOR}">${coinIcon('w-4 h-4')}</span>`, cred: `<span class="text-emerald-600 dark:text-emerald-400">${credIcon('w-4 h-4')}</span>` },
+    icons: { coin: coinIcon('w-4 h-4'), cred: `<span class="text-emerald-600 dark:text-emerald-400">${credIcon('w-4 h-4')}</span>` },
     signedIn: () => Boolean(accountPlan.user), signUp: () => window.openAuthModal('signup'), toast: (m, t) => window.showToast(m, t),
     message: (e, fallback) => e?.code === 'PGRST202' ? 'Avatars aren’t switched on in the database yet.' : e?.hint || fallback,
     go: (p) => p === 'badges' || p === 'coins' ? window.openProfileCard(`profile-${p}-card`) : window.switchTab(p), changed: () => studio?.reload(),
     badgeNear: (id, need) => { const b = BADGE_BY_ID[id], have = badgeInfo(myBadges.earned[id]); if (!b || myBadges.status !== 'ready' || (have?.level || 0) + 1 !== need) return null; const x = badgeNext(b, have, myBadges.progress[id]); return x ? { pct: x.pct, left: `${b.name}: ${x.nums || x.label}` } : null; },
     badge: (id, level, have) => ({ art: badgeArt(id, { size: 64, level, locked: !have }), how: BADGE_BY_ID[id]?.how || '' }),
     tryOn: async (slot, id) => { window.switchTab('avatar'); await openStudio(); studio?.tryOn(slot, id); }, onCoins: () => refreshCoins(true), loaded: (list) => setReady(list), gotIt: (list) => { itemPage?.stale(); setReady(list); }, collected: (slot, id) => { setReady(ready.filter(r => r.slot !== slot || r.id !== id)); studio?.collected(slot, id); },
-    onSaved: (look) => { itemPage?.stale(); const e = { look, at: Date.now() }; looks.set('@me', e); paint('@me'); if (accountPlan.username) { const n = accountPlan.username.toLowerCase(); looks.set(n, e); paint(n); } }
+    onSaved: saved
   });
   const part = (f) => import(new URL(`${BASE}${f}.js?v=${V}`, document.baseURI).href), code = () => part('studio');
   async function openStudio() {
@@ -158,13 +209,14 @@ window.folioAvatars = (() => {
     studio?.reload(); if (state.activeTab === 'item') itemPage?.reload(); else itemPage?.stale();
   }
   document.addEventListener?.('click', async (e) => {
+    if (e.target.closest?.('[data-av-play]')) { try { localStorage.setItem(PLAY, playing() ? 'off' : 'on'); } catch { /* storage is off */ } slow = false; enliven(); return; }
     const b = e.target.closest?.('[data-avatar-3d]'); if (!b) return;
     const n = b.getAttribute('data-avatar-3d').toLowerCase(), own = n === (accountPlan.username || '').toLowerCase();
     b.setAttribute('aria-busy', 'true');
-    try { (await code()).openAvatarViewer(looks.get(n)?.look, b.dataset.title, ctx(own)); } catch { window.showToast('That couldn’t load. Try again.', 'error'); } finally { b.removeAttribute('aria-busy'); }
+    try { const d = (await code()).openAvatarViewer(looks.get(n)?.look, b.dataset.title, ctx(own)); hold(true); d.addEventListener('close', () => hold(false)); } catch { window.showToast('That couldn’t load. Try again.', 'error'); } finally { b.removeAttribute('aria-busy'); }
   });
   if (typeof MutationObserver === 'function' && document.body) { watch(); scan(); }
-  return { html, banner, openStudio, leaveStudio, openItem, leaveItem, userChanged, notices, openNew, checkNew };
+  return { html, banner, enliven, hold, load, canMove, dressed, wear, gifted, announce, openStudio, leaveStudio, openItem, leaveItem, userChanged, notices, openNew, checkNew };
 })();
 window.openItem = (slot, id, { push = true } = {}) => { itemView = { slot, id }; window.switchTab('item', { push }); };
 const avatarImg = (name, cls) => window.folioAvatars.html(name, cls);

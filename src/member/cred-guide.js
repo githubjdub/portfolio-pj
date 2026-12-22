@@ -73,11 +73,6 @@ function renderCredGuide() {
       <div class="fx-muted">Cred in the past 30 days${t.top ? `, and the top ${Math.round(t.top * 100)}% of members${Number(t.needs) > Number(t.min) ? `. About <strong class="text-slate-700 dark:text-slate-200">${fmtCount(t.needs)}</strong> right now` : ''}` : ''}</div>
       <div class="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 text-slate-700 dark:text-slate-200">${escapeHtml(T.perk)}</div></div>`;
   };
-  const bars = [[5000, 'Under 5,000 members'], [50000, '5,000 to 50,000'], [Infinity, 'Over 50,000']].map(([n, label], i) => {
-    const b = coinsBar(i === 0 ? 0 : i === 1 ? 5000 : 50000);
-    return `<li class="flex justify-between gap-3 py-1.5"><span>${label}</span><span class="font-mono text-slate-800 dark:text-slate-100">${b.min}+ Cred and top ${Math.round(b.top * 100)}%</span></li>`;
-  }).join('');
-
   el.innerHTML = `${you}
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
       <div class="fx-card p-5">${h2('Ways to earn', 'Each one is counted automatically from what happens on Folio. Your Profile lists every entry with its date.')}
@@ -94,8 +89,7 @@ function renderCredGuide() {
     </div>
     <div class="fx-card p-5">${h2('Tiers', tiers.some(t => t.top) ? 'A tier needs both a minimum and a rank, so it means the same thing as Folio grows. The rank part always lets the top member through.' : 'Reach the number in any 30 days and the tier is yours. It renews as long as you keep earning, so it reflects what you’re doing now.')}
       <div class="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-3">${tiers.map(tierCard).join('')}</div></div>
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
-      <div class="fx-card p-5">${h2('Fair play', 'Limits that stop anyone from farming Cred.')}
+    <div class="fx-card p-5">${h2('Fair play', 'Limits that stop anyone from farming Cred.')}
         <ul class="mt-2 space-y-2 list-disc pl-4 text-slate-700 dark:text-slate-200">
           <li>Upvotes only count from members with a username, an account at least a week old and at least one trade.</li>
           <li>One upvote per post, report or comment, and you can’t upvote your own.</li>
@@ -103,10 +97,5 @@ function renderCredGuide() {
           <li>Upvotes add at most <strong>100 Cred a day</strong>, and each member can cast at most 200 upvotes a day.</li>
           <li>Cred can’t be bought, sold, transferred or cashed out. Coin awards don’t add Cred.</li>
         </ul></div>
-      <div class="fx-card p-5">${cashoutOpen() ? `${h2('Cred and Coins', 'Cashing out Coins you’ve been awarded needs a steady record, so new or throwaway accounts can’t pull money out.')}
-        <ul class="mt-2 divide-y divide-slate-100 dark:divide-slate-800">${bars}</ul>
-        <p class="mt-2 fx-muted">The bar uses 30-day Cred and rises as Folio grows. Cash-out also needs Pro, an account older than a week and Stripe payouts set up. Your Coins card on Profile shows what you still need.</p>` : `${h2('Cred and Coins', 'Two separate things.')}
-        <p class="mt-2 text-slate-700 dark:text-slate-200 leading-relaxed">Cred is your reputation. It’s earned, never spent, and it unlocks items for your Foo. Coins are given by members or come with Pro, and you spend them.</p>
-        <p class="mt-2 fx-muted">Cashing out Coins is coming soon. When it opens, it will need a steady Cred record.</p>`}</div>
-    </div>`;
+    ${credAndCoins()}`;
 }

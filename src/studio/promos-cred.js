@@ -310,15 +310,15 @@ function renderStudioCoins() {
   const ST = { paid: 'text-emerald-700 dark:text-emerald-400', pending: 'text-amber-700 dark:text-amber-300', failed: 'text-rose-600 dark:text-rose-400' };
   const html = `<div class="fx-card p-5 space-y-5 text-xs">
     <div class="flex flex-wrap items-start justify-between gap-3">
-      <div><h2 class="sec-title inline-flex items-center gap-1.5"><span style="color:${COIN_COLOR}">${coinIcon('w-4 h-4')}</span>Coins</h2>
-        <p class="fx-muted mt-0.5 max-w-2xl">Awards members give each other, and what Folio owes. Only received Coins can be cashed out; Pro Coins can only be given away. Cash-outs are Stripe transfers from Folio’s balance to members’ Stripe accounts.</p></div>
+      <div><h2 class="sec-title inline-flex items-center gap-1.5">${coinIcon('w-4 h-4')}Coins</h2>
+        <p class="fx-muted mt-0.5 max-w-2xl">Awards members give each other, and what Folio owes. Only Coins that members awarded can be cashed out. Pro and gift Coins can be spent on Foo or given, never cashed out. Cash-outs are Stripe transfers from Folio’s balance to members’ Stripe accounts.</p></div>
       <div class="flex items-center gap-2"><span class="px-2 py-1 rounded-full text-[11px] font-semibold ${s.cashout_enabled ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}">Cash-out ${s.cashout_enabled ? 'on' : 'off'}</span><button type="button" data-scoins-refresh class="fx-chip">${studioCoins.loading ? 'Loading…' : 'Refresh'}</button></div>
     </div>
     <div class="grid gap-2" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
       ${tile(fmtCount(d.earned), 'Ready to cash out', `${cents(d.earned)} before fees`)}
       ${tile(fmtCount(d.pending), 'On hold', `${cents(d.pending)} · ${fmtCount(s.hold_days)} day hold`)}
       ${tile(fmtCount(d.gift), 'Pro Coins unspent', `${fmtCount(d.stipends_month)} handed out this month`)}
-      ${d.promo == null ? '' : tile(fmtCount(d.promo), 'Launch Coins unspent', `${fmtCount(d.founding || 0)} founding members · never cashable`)}
+      ${d.promo == null ? '' : tile(fmtCount(d.promo), 'Gift Coins unspent', 'Never cashable')}
       ${tile(fmtCount(d.awards_30d), 'Awards, 30 days', `${fmtCount(d.coins_30d)} Coins from ${fmtCount(d.givers_30d)} members`)}
       ${tile(coinDollars(Number(d.paid_cents) || 0), 'Paid out', `${coinDollars(Number(d.fees_cents) || 0)} kept in fees`)}
       ${tile(`${fmtCount(d.connect?.payouts || 0)}<span class="text-sm fx-muted"> / ${fmtCount(d.connect?.accounts || 0)}</span>`, 'Stripe accounts ready', `${fmtCount(d.ready)} members could cash out now`)}
@@ -334,8 +334,6 @@ function renderStudioCoins() {
         <div class="mt-2 grid gap-x-6" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))">
           <div>
             ${num('stipend', 'Pro Coins a month')}
-            ${s.promo_coins == null ? '' : num('promo_coins', 'Founding 2026 Coins')}
-            ${num('rollover_months', 'Rollover, months')}
             ${num('sizes', 'Award sizes', 'inputmode="text"', (s.sizes || []).join(', '))}
             ${num('pair_cap', 'Per member a month')}
             ${num('daily_awards', 'Awards a day')}
@@ -359,10 +357,11 @@ function renderStudioCoins() {
         <div><h3 class="text-[11px] font-semibold fx-muted">Cash-outs</h3>
           ${(d.cashouts || []).length ? `<ul class="mt-1 divide-y divide-slate-100 dark:divide-slate-800">${d.cashouts.map(c => `<li class="flex items-center justify-between gap-3 py-1.5"><span class="min-w-0 truncate"><span class="font-mono">@${escapeHtml(c.username || '?')}</span> · ${coinDollars(c.net_cents)} <span class="fx-muted">(${coinDollars(c.fee_cents)} fee) · ${escapeHtml(timeAgo(c.at))}</span></span><span class="shrink-0 font-semibold ${ST[c.status] || ''}" title="${escapeHtml(c.error || c.transfer || '')}">${escapeHtml(c.status)}</span></li>`).join('')}</ul>` : '<p class="mt-2 fx-muted">None yet.</p>'}</div>
         <form id="studio-coins-adjust" class="space-y-2" novalidate>
-          <h3 class="text-[11px] font-semibold fx-muted">Give or take Coins</h3>
+          <h3 class="text-[11px] font-semibold fx-muted">Correct a balance</h3>
+          <p class="text-[11px] fx-muted">Changes the number right away, with no gift to open. Use a minus sign to take Coins.</p>
           <div class="flex gap-2"><input name="name" placeholder="@username" autocomplete="off" spellcheck="false" class="${field} flex-1 min-w-0"><input name="amount" inputmode="numeric" placeholder="100" class="${field} w-20 shrink-0 text-right">
             <select name="bucket" class="fx-input w-32 shrink-0"><option value="gift">Pro Coins</option><option value="earned">Cashable</option></select></div>
-          <div class="flex gap-2"><input name="reason" maxlength="200" placeholder="Reason, e.g. Launch bonus" class="${field} flex-1 min-w-0 font-sans"><button type="submit" ${studioCoins.busy ? 'disabled' : ''} class="btn btn-main">Save</button></div>
+          <div class="flex gap-2"><input name="reason" maxlength="200" placeholder="Reason, e.g. Refund for a wrong award" class="${field} flex-1 min-w-0 font-sans"><button type="submit" ${studioCoins.busy ? 'disabled' : ''} class="btn btn-main">Save</button></div>
         </form>
       </div>
     </div>
@@ -389,9 +388,8 @@ document.addEventListener('submit', async (e) => {
   const intOf = (k) => { const n = Number(v(k)); return Number.isFinite(n) && v(k) !== '' ? Math.trunc(n) : undefined; };
   const sizes = v('sizes').split(/[\s,]+/).map(Number).filter(n => Number.isInteger(n) && n > 0);
   const patch = {
-    ...(f.elements.promo_coins ? { promo_coins: intOf('promo_coins') } : {}),
     awards_enabled: f.elements.awards_enabled.checked, cashout_enabled: f.elements.cashout_enabled.checked, require_pro: f.elements.require_pro.checked,
-    stipend: intOf('stipend'), rollover_months: intOf('rollover_months'), pair_cap: intOf('pair_cap'), daily_awards: intOf('daily_awards'),
+    stipend: intOf('stipend'), pair_cap: intOf('pair_cap'), daily_awards: intOf('daily_awards'),
     hold_days: intOf('hold_days'), min_cashout: intOf('min_cashout'), min_age_days: intOf('min_age_days'),
     fee_pct: v('fee_pct') === '' ? undefined : Number(v('fee_pct')),
     cred_min: v('cred_min') === '' ? null : intOf('cred_min'),
@@ -520,6 +518,7 @@ function renderStudio() {
   renderStudioTraffic();
   renderStudioGeo();
   renderStudioRecent();
+  renderStudioGifts();
   renderStudioPromos();
   renderStudioCred();
   renderStudioCoins();

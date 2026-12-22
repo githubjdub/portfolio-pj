@@ -1,0 +1,73 @@
+// Gift art: wrapped boxes whose lid comes off, and the Coin. build.mjs draws it into avatar/gifts, and the site only loads those pictures.
+import { THREE, mat, group, mesh, at, rbox, ball, squ, tube, lathe, sheet, many, canvasTex, decalMat, shade, lerp } from './core.js';
+import { stillStage, aim, shrink, itemPicture, drawStill } from './engine.js';
+import { DEFAULT_AVATAR } from './catalog.js';
+
+const PI = Math.PI, both = (f) => [-1, 1].map(f), rnd = (s) => () => (s = (s * 16807) % 2147483647) / 2147483647;
+
+// ---- wrapping paper ----
+const bars = (g, x, y, k) => [[-11, 9], [0, 16], [11, 24]].forEach(([dx, h]) => { g.beginPath(); g.roundRect(x + (dx - 3.6) * k, y + (12 - h) * k, 7.2 * k, h * k, 2.4 * k); g.fill(); });
+const flake = (g, x, y, r, a) => { g.save(); g.translate(x, y); g.rotate(a); g.lineWidth = r * .15; g.lineCap = 'round'; for (let i = 0; i < 6; i++) { g.rotate(PI / 3); g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -r); g.moveTo(0, -r * .55); g.lineTo(r * .27, -r * .82); g.moveTo(0, -r * .55); g.lineTo(-r * .27, -r * .82); g.stroke(); } g.restore(); };
+const petal = (g, x, y, r, a) => { g.save(); g.translate(x, y); g.rotate(a); for (let i = 0; i < 5; i++) { g.rotate(PI * .4); g.beginPath(); g.ellipse(0, -r * .55, r * .34, r * .5, 0, 0, 7); g.fill(); } g.restore(); };
+const lantern = (g, x, y, r) => { g.beginPath(); g.ellipse(x, y, r * .8, r * .62, 0, 0, 7); g.fill(); g.fillRect(x - r * .3, y - r * .82, r * .6, r * .16); g.fillRect(x - r * .3, y + r * .66, r * .6, r * .16); g.fillRect(x - r * .05, y + r * .8, r * .1, r * .5); };
+const spread = (put, step = 118) => (g) => { for (let j = 0, n = 0; j < 6; j++) for (let i = 0; i < 6; i++, n++) put(g, i * step + (j % 2 ? step / 2 : 0), j * step * .84 + 20, n); };
+export const PAPERS = {
+  launch: { paper: '#0c8f63', ribbon: ['gold', 'gold'], mark: '#6fe0b4', print: spread((g, x, y) => bars(g, x, y, 1.5)), inside: '#0a6b4b' },
+  winter: { paper: '#7ea6ea', ribbon: ['silver', 'silver'], mark: '#ffffff', print: spread((g, x, y, n) => flake(g, x, y, n % 3 ? 20 : 34, n)), inside: '#5f86cf', snow: true },
+  lunar: { paper: '#c8232f', ribbon: ['gold', 'gold'], mark: '#f8c86a', print: spread((g, x, y) => lantern(g, x, y, 26), 132), inside: '#8f1620' },
+  spring: { paper: '#f8b2c9', ribbon: ['#7fc79a', 'gloss'], mark: '#ffffff', print: spread((g, x, y, n) => petal(g, x, y, n % 2 ? 20 : 30, n)), inside: '#e58aa9' },
+  team: { paper: '#f6f3ec', ribbon: ['#20242c', 'gloss'], mark: '#d9d3c5', print: spread((g, x, y) => bars(g, x, y, 1.35)), inside: '#dcd6c9' }
+};
+
+// ---- the box, 1 wide. Its near walls are a layer of their own, so things can rise out from behind them. ----
+const W = 1, H = .76, T = .035, R = .17;
+function box(kind) {
+  const P = PAPERS[kind], paper = mat(P.paper, 'vinyl', { roughness: .62, clearcoat: .22, clearcoatRoughness: .45, envMapIntensity: .62 }), rib = mat(...P.ribbon), print = decalMat(canvasTex(`wrap-${kind}`, 512, 512, (g) => { g.fillStyle = g.strokeStyle = P.mark; g.globalAlpha = .8; P.print(g); }), { roughness: .5 }), inside = mat(P.inside, 'soft');
+  const face = (w, h, pos, rot) => { const m = mesh(new THREE.PlaneGeometry(w, h), print, pos, rot), uv = m.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) * h / w); m.castShadow = false; return m; };
+  const wall = (turn, seen) => at(group(mesh(rbox(W, H, T, .012), paper, [0, H / 2, W / 2 - T / 2]), mesh(new THREE.PlaneGeometry(W - T * 2, H - .02), inside, [0, H / 2, W / 2 - T - .001], [0, PI, 0]), seen && [face(W - .03, H - .03, [0, H / 2, W / 2 + .0008]), mesh(rbox(R, H + .004, .016, .005), rib, [0, H / 2, W / 2 + .004])]), null, [0, turn, 0]);
+  const near = group(wall(0, true), wall(-PI / 2, true)), far = group(wall(PI), wall(PI / 2), mesh(rbox(W - T, T, W - T, .01), inside, [0, T / 2, 0]), at(mesh(new THREE.PlaneGeometry(W - T * 2, W - T * 2), mat('#ffe9a6', 'glow', { emissiveIntensity: .95 }), null, [-PI / 2, 0, 0]), [0, H * .6, 0]));
+  const LW = W + .085, LH = .2, lid = group(mesh(rbox(LW, LH, LW, .022), paper, [0, LH / 2, 0]), face(LW - .05, LW - .05, [0, LH + .0012, 0], [-PI / 2, 0, 0]), [0, -PI / 2].map(a => at(group(face(LW - .04, LH - .035, [0, LH / 2, LW / 2 + .0012]), mesh(rbox(R, LH + .006, .016, .005), rib, [0, LH / 2, LW / 2 + .004])), null, [0, a, 0])),
+    mesh(rbox(R, .014, LW + .014, .005), rib, [0, LH + .004, 0]), mesh(rbox(LW + .014, .014, R, .005), rib, [0, LH + .004, 0]), at(bow(rib), [0, LH + .02, 0], [0, YAW, 0]), P.snow && snowcap(LW, LH));
+  lid.position.y = H - .03; return { near, far, lid };
+}
+// Four loops leaning toward the viewer, a knot and two tails.
+function bow(m) {
+  const loop = (L, h, w) => mesh(sheet((u, v) => { const a = u * PI, s = Math.max(0, Math.sin(a)), k = (v - .5) * 2; return [L * (1 - Math.cos(2 * a)) / 2, h * Math.sin(2 * a) * Math.sqrt(s) * .62 * (1 - .1 * k * k), k * w * (.22 + .78 * s ** .7)]; }, .012, 90, 26), m);
+  const tail = (s) => mesh(sheet((u, v) => { const k = (v - .5) * (.12 + .06 * u); return [s * (.04 + .36 * u) + k * .75 * s, .05 + .07 * Math.sin(u * PI) - .05 * u, .05 + .36 * u - k]; }, .009, 40, 14), m);
+  return group([[0, .5, .42, .125, .98, .42], [PI, .5, .42, .125, .98, .42], [.42, .36, .32, .1, .5, .86], [PI - .42, .36, .32, .1, .5, .86]].map(([a, L, h, w, lean, lift]) => at(group(at(group(at(loop(L, h, w), null, [Math.sign(Math.cos(a)) * lean, 0, 0])), null, [0, 0, lift])), [0, .06, 0], [0, a, 0])), mesh(squ(.092, .08, .088, 2.4), m, [0, .085, .03]), both(tail));
+}
+function snowcap(w, h) {
+  const r = rnd(5), snow = mat('#ffffff', 'soft'), e = w / 2, L = [];
+  for (const side of [0, 1]) for (let i = 0; i <= 11; i++) { const t = lerp(-e, e, i / 11), k = .062 + .03 * r(); if (Math.abs(t) < R * .6) continue; L.push(at(mesh(squ(k * 1.15, k * (.75 + .35 * r()), k * .8, 2.2, 22, 16), snow), side ? [-e + .012, h + .002, t] : [t, h + .002, e - .012])); }
+  return group(L);
+}
+
+// ---- the Coin: a raised rim, a pressed-in face and three rising bars on both sides ----
+export function coin(r = .5, seg = 96) {
+  const h = r * .2, gold = mat('gold', 'gold'), face = mat('#ffc438', 'satin'), dark = mat('#8f5207', 'satin');
+  const body = lathe([[0, -h * .28], [r * .79, -h * .28, .006], [r * .82, -h * .5, .012], [r * .965, -h * .5, .012], [r, -h * .4, .01], [r, h * .4, .01], [r * .965, h * .5, .012], [r * .82, h * .5, .012], [r * .79, h * .28, .006], [0, h * .28]], seg);
+  return group(at(mesh(body, gold), null, [PI / 2, 0, 0]), mesh(many(rbox(r * .034, r * .03, h * .72, r * .008), Array.from({ length: 80 }, (_, i) => { const a = i / 80 * PI * 2, p = [Math.sin(a), Math.cos(a), 0]; return [p.map(x => x * r * .996), p, 1, [0, 0, 1]]; })), gold),
+    both(s => at(group(mesh(new THREE.CircleGeometry(r * .785, 64), face, [0, 0, h * .285]), [[-.34, .32], [0, .56], [.34, .82]].map(([x, k]) => mesh(rbox(r * .2, r * k, h * .3, r * .045), dark, [x * r, (k / 2 - .41) * r, h * .34]))), null, [0, s > 0 ? 0 : PI, 0])));
+}
+function pile() {   // one coin up front, more behind it
+  const r = rnd(9), flat = (x, y, z, k = 1) => at(coin(.3 * k, 64), [x, y, z], [PI / 2 + (r() - .5) * .05, 0, r() * 6]), stack = (x, z, n, k) => Array.from({ length: n }, (_, i) => flat(x + (r() - .5) * .03, .035 + i * .062 * k, z + (r() - .5) * .03, k));
+  return group(stack(-.42, -.28, 6, 1), stack(.4, -.34, 9, 1), stack(.02, -.5, 12, 1), stack(.66, .06, 3, .94), at(coin(.42), [-.02, .4, .12], [-.14, -.34, .1]), flat(-.6, .03, .2, .92), at(coin(.24, 64), [.36, .22, .3], [-.2, .32, -.22]), flat(.18, .028, .5, .8), at(coin(.2, 64), [-.42, .16, .42], [-1.1, .3, .4]));
+}
+
+// ---- pictures ----
+const YAW = -.56, PITCH = .36;
+function draw(parts, size, { yaw = YAW, pitch = PITCH, y = .62, half = .93, cx = 0, cy = 0 } = {}) {
+  const { r, scene, cam } = stillStage(size), g = group(parts); scene.background = null; scene.add(g); aim(cam, yaw, pitch, y, cx, cy, half); r.toneMappingExposure = 1; r.render(scene, cam); const out = shrink(r.domElement, size); scene.remove(g); return out;
+}
+// What a season's gift can hold (season_gifts in the database), big enough for the reveal. A scene is shown with Foo standing in it.
+const ITEMS = 'hat:earmuffs hand:cocoa hand:gingerbread hand:candy_cane hand:present scene:first_snow scene:hot_spring hand:red_envelope pet:pet_sheep scene:lantern_night scene:blossoms'.split(' ').map(k => k.split(':'));
+export const PICTURES = {
+  ...Object.fromEntries(ITEMS.map(([slot, id]) => [`item-${slot}-${id}`, () => slot === 'scene' ? drawStill({ ...DEFAULT_AVATAR, scene: id }, { size: 512, view: 'full', solid: true }) : itemPicture(slot, id, 512)])),
+  ...Object.fromEntries(Object.keys(PAPERS).flatMap(k => [
+    [`${k}-s`, () => { const b = box(k); return draw([b.far, b.near, b.lid], 160); }], [k, () => { const b = box(k); return draw([b.far, b.near, b.lid], 640); }], [`${k}-open`, () => { const b = box(k); return draw([b.far, b.near], 640); }],
+    [`${k}-front`, () => { const b = box(k); return draw([b.near], 640); }], [`${k}-lid`, () => { const b = box(k); return draw([b.lid], 640); }]])),
+  'coin-s': () => draw([at(coin(), [0, 0, 0], [-.1, -.42, .06])], 128, { yaw: 0, pitch: 0, y: 0, half: .56 }),
+  coin: () => draw([at(coin(), [0, 0, 0], [-.1, -.42, .06])], 480, { yaw: 0, pitch: 0, y: 0, half: .56 }),
+  coins: () => draw([pile()], 640, { yaw: 0, pitch: .3, y: .37, half: 1.0, cx: .02 }),
+  spin: () => { const n = 16, s = 192, c = document.createElement('canvas'); c.width = s * n; c.height = s; const g = c.getContext('2d'); for (let i = 0; i < n; i++) g.drawImage(draw([at(coin(), [0, 0, 0], [0, i / n * PI, 0])], s, { yaw: 0, pitch: .08, y: 0, half: .55 }), i * s, 0); return c; }
+};

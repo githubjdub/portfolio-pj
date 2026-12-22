@@ -323,9 +323,9 @@ test('The page: every element the code looks up exists, and the built files matc
 
 test('Pages loaded on demand: the first page never calls into a file that may not be there yet', () => {
   // These draw or bind a page that has already loaded, behind waitForPage() or needPage().
-  const allowed = new Set(['src/app/14-actions.js', 'src/app/22-feed.js', 'src/app/29-share.js']);
+  const allowed = new Set(['src/app/14-actions.js', 'src/app/17c-gifts.js', 'src/app/22-feed.js', 'src/app/29-share.js']);
   const core = scriptFiles('app/').filter(f => !allowed.has(f)).map(f => [f, readFileSync(path.join(ROOT_DIR, f), 'utf8')]);
-  for (const dir of ['tools/', 'arena/', 'member/', 'studio/']) for (const f of scriptFiles(dir)) {
+  for (const dir of ['tools/', 'arena/', 'member/', 'studio/', 'gifts/']) for (const f of scriptFiles(dir)) {
     for (const [, name] of readFileSync(path.join(ROOT_DIR, f), 'utf8').matchAll(/^(?:async )?(?:function|const|let) (\w+)/gm)) {
       // (a local name that happens to match is fine)
       for (const [where, text] of core) if (!new RegExp(`(?:function |[(,{] ?|const |let )${name}\\b(?! ?\\()|${name} = `).test(text)) assert.ok(!new RegExp(`(?<![\\w.$'"-])${name}\\(`).test(text), `${where} calls ${name}(), which lives in ${f}`);
@@ -818,6 +818,11 @@ test('Avatar catalogue, engine and database agree', async () => {
   // Every avatar link in the page carries the same version, so a browser never mixes old and new pictures.
   const page = pageSource(), v = page.match(/const V = '(\d+)', BASE = 'avatar\/'/)[1];
   for (const m of page.matchAll(/avatar\/[\w./-]+\?v=(\d+)/g)) assert.equal(m[1], v, m[0]);
+  // The page decides from a short list of ids whether a member's banner moves, so it doesn't fetch the engine to find out.
+  const moving = page.match(/const MOVING = new Set\('([^']+)'\.split/)[1].split(' '), live = cat.LIST.filter(i => i.live);
+  assert.deepEqual([...moving].sort(), live.filter(i => i.slot !== 'scene').map(i => i.id).sort(), 'the ids in src/app/17-avatars.js match what moves in the catalogue');
+  assert.deepEqual(live.filter(i => i.slot === 'scene' && i.id.startsWith('plain')), []); assert.deepEqual(Object.values(cat.ITEMS.scene).filter(i => !i.live && !i.id.startsWith('plain')), []);
+  assert.ok(cat.isLively({ scene: 'snow' }) && cat.isLively({ hand: 'plant', hand2: 'torch' }) && !cat.isLively({}) && !cat.isLively({ scene: 'plain_sky' }));
   // Saved outfits: the page, the Membership table and the database agree on how many slots each plan gets.
   const outfits = readFileSync(new URL('../supabase/migrations/20270208000000_outfits.sql', import.meta.url), 'utf8'), studio = readFileSync(new URL('../avatar/studio.js', import.meta.url), 'utf8');
   const [, pro, free] = outfits.match(/then (\d+) else (\d+) end;/);
@@ -839,6 +844,9 @@ test('Seasonal and collected items', async () => {
   const on = (id, d) => seasonOpen(id, new Date(`${d}T17:00:00Z`));
   assert.deepEqual(['2027-02-06', '2028-01-26', '2029-02-13', '2030-02-03', '2031-01-23', '2033-01-31', '2034-02-19'].map(d => on('lunar', d)), Array(7).fill(true), 'Lunar New Year falls inside its season every year'); assert.ok(!on('lunar', '2027-01-20') && !on('lunar', '2027-02-21') && on('spring', '2027-03-01') && on('spring', '2027-05-31') && !on('spring', '2027-06-01'));
   for (const i of LIST.filter(x => x.unlock.type === 'season')) assert.ok(SEASONS[i.unlock.season], i.id);
+  // The Coins guide says "Prices start at 100 Coins, and half of everything is 400 or less."
+  const prices = LIST.filter(i => i.unlock.type === 'coins').map(i => i.unlock.need).sort((a, b) => a - b), said = readFileSync(path.join(ROOT_DIR, 'src/member/coins-guide.js'), 'utf8').match(/start at (\d+) Coins, and half of everything is (\d+) or less/);
+  assert.equal(prices[0], Number(said[1])); assert.ok(prices.filter(p => p <= Number(said[2])).length * 2 >= prices.length);
   const cocoa = ITEMS.hand.cocoa, teddy = ITEMS.hand.teddy, ufo = ITEMS.hat.ufo, me = { cred: 10, badges: {}, pro: false, owned: new Set(), ready: [{ slot: 'hand', id: 'teddy' }] };
   assert.ok(!canWear(teddy, me) && isReady(teddy, me), 'reached, not collected yet'); assert.ok(canWear(teddy, { ...me, owned: new Set(['hand:teddy']), cred: 0 }), 'collected stays');
   assert.ok(canWear(teddy, { ...me, ready: undefined }), 'a database without collecting works as before'); assert.ok(canWear(cocoa, { ...me, ready: undefined, look: { hand: 'cocoa' } }) && canWear(ITEMS.hat.halo_gold, { ...me, cred: 0, ready: undefined, look: { hat: 'halo_gold' } }) && !canWear(cocoa, { ...me, ready: undefined })); assert.ok(!canWear(cocoa, null) && !canWear(ufo, me) && canWear(ufo, { ...me, pro: true }));
