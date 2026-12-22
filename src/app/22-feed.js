@@ -302,20 +302,20 @@ function arenaBadgeHtml(sc, b, prof, ownerView) {
   // The traits card near the top of the page draws the trait chart now, so the badge doesn't repeat it.
   const levels = null;
   if (!sc || !show || (!x && !levels)) {
-    return ownerView && sc ? `<div class="fx-card p-5 text-xs flex flex-wrap items-center justify-between gap-3"><div><div class="text-sm font-semibold text-slate-900 dark:text-white">Get an Arena badge</div><p class="fx-muted mt-0.5">Share your performance on your profile to show your star rating, how you rank against members of Congress and hedge funds, and your portfolio's traits.</p></div><button type="button" data-member-share class="px-3 py-1.5 rounded-lg font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900">Show my performance</button></div>` : '';
+    return ownerView && sc ? `<div class="fx-card p-5 text-xs flex flex-wrap items-center justify-between gap-3"><div><div class="text-sm font-semibold text-slate-900 dark:text-white">Get an Arena badge</div><p class="fx-muted mt-0.5">Share your performance on your profile to show how you rank against members of Congress and hedge funds, and your portfolio's traits.</p></div><button type="button" data-member-share class="px-3 py-1.5 rounded-lg font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900">Show my performance</button></div>` : '';
   }
   const A = window.folioArena;
   const who = escapeHtml(prof.display_name || `@${prof.username}`);
   const words = per === '1Y' ? 'over the past year' : 'this year';
   const pctOf = (g) => g && g.n > 0 ? Math.round(g.beat / g.n * 100) : null;
-  const mem = pctOf(x?.members);
+  const ranked = x?.members?.n >= MEMBERS_TO_RANK, mem = ranked ? pctOf(x.members) : null;
   const stars = mem != null ? A?.starsFor(mem) : null;
   const line = (label, g) => {
     const p = pctOf(g);
     if (p == null) return '';
     return `<li class="flex items-center gap-3"><span class="w-36 shrink-0 text-slate-600 dark:text-slate-300">${label}</span><span class="flex-1 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><span class="block h-full rounded-full ${p >= 50 ? 'bg-emerald-600 dark:bg-emerald-400' : 'bg-amber-500'}" style="width:${Math.max(3, p)}%"></span></span><span class="w-24 text-right font-semibold text-slate-900 dark:text-white">Beats ${p}%</span></li>`;
   };
-  const ranks = x ? [line(`Folio members (${fmtCount(x.members.n)})`, x.members), line(`Congress (${fmtCount(x.congress?.n || 0)})`, x.congress), line(`Hedge funds (${fmtCount(x.funds?.n || 0)})`, x.funds)].filter(Boolean).join('') : '';
+  const ranks = x ? [ranked ? line(`Folio members (${fmtCount(x.members.n)})`, x.members) : '', line(`Congress (${fmtCount(x.congress?.n || 0)})`, x.congress), line(`Hedge funds (${fmtCount(x.funds?.n || 0)})`, x.funds)].filter(Boolean).join('') : '';
   const top = mem == null ? '' : mem >= 90 ? 'Top 10%' : mem >= 75 ? 'Top quartile' : mem >= 50 ? 'Top half' : '';
   const info = levels ? A?.badge(document.createElement('div'), levels) : null;
   const cta = !accountPlan.user ? '<button type="button" data-member-join class="fx-chip">Join to compare yourself</button>' : '<button type="button" data-page="arena" class="fx-chip">Open the Arena</button>';
@@ -328,7 +328,7 @@ function arenaBadgeHtml(sc, b, prof, ownerView) {
     <div class="mt-4 grid sm:grid-cols-[minmax(0,15rem)_1fr] gap-6 items-center">
       ${levels ? `<div class="flex flex-col items-center"><div id="member-radar" class="w-full flex justify-center" role="img" aria-label="${who}'s six portfolio traits, each out of 5"></div>${info?.archetype ? `<div class="mt-1 text-center"><span class="font-semibold text-slate-900 dark:text-white">${escapeHtml(info.archetype)}</span>${info.archetype === 'All-rounder' ? ' · well balanced' : ` · strongest at ${escapeHtml(info.strongest.toLowerCase())}`}</div>` : ''}</div>` : ''}
       <div class="space-y-4 ${levels ? '' : 'sm:col-span-2'}">
-        ${stars ? `<div class="flex flex-wrap items-center gap-3">${A.starHtml(stars, 'text-2xl')}<div><div class="text-sm font-semibold text-slate-900 dark:text-white">${top || `Beats ${mem}% of members`}</div><div class="fx-muted">Among ${fmtCount(x.members.n)} Folio member${x.members.n === 1 ? '' : 's'} who share performance, ${words}${x.members.n < 10 ? ' (a small group so far)' : ''}</div></div></div>` : x ? `<p class="fx-muted">No other members share performance for this period yet, so there's no star rating.</p>` : ''}
+        ${stars ? `<div class="flex flex-wrap items-center gap-3">${A.starHtml(stars, 'text-2xl')}<div><div class="text-sm font-semibold text-slate-900 dark:text-white">${top || `Beats ${mem}% of members`}</div><div class="fx-muted">Among ${fmtCount(x.members.n)} Folio member${x.members.n === 1 ? '' : 's'} who share performance, ${words}</div></div></div>` : ''}
         ${ranks ? `<ul class="space-y-2">${ranks}</ul>` : ''}
         ${info ? `<ul class="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-1.5">${info.list.map(t => `<li><div class="flex items-center justify-between"><span class="text-slate-600 dark:text-slate-300">${escapeHtml(t.label)}</span><span class="font-mono fx-muted">${t.level ?? '—'}/5</span></div><div class="mt-0.5 flex gap-0.5">${Array.from({ length: 5 }, (_, i) => `<span class="h-1 flex-1 rounded-full ${t.level && i < t.level ? 'bg-slate-700 dark:bg-slate-300' : 'bg-slate-200 dark:bg-slate-700'}"></span>`).join('')}</div></li>`).join('')}</ul>` : ''}
       </div>

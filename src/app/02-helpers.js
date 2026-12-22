@@ -165,6 +165,9 @@ function blankNote(area, note) {
 }
 
 // ---- Data health: says so on the page when Congress, insider or hedge fund data is behind ----
+// Members are only ranked against each other once this many share their performance, so nobody is "top 10%" of three
+// people. The same number is in member_rank_pct (20270213000000_arena_benchmarks.sql).
+const MEMBERS_TO_RANK = 20;
 const HEALTH_NAMES = { sec: 'Insider trades', house: 'House trades', senate: 'Senate trades', members: 'Members of Congress', arena: 'Hedge fund data' };
 const HEALTH_TABS = new Set(['ci-watch', 'ci-insiders', 'ci-congress', 'congress-insiders', 'hedge-funds', 'studio']);
 const dataHealth = { data: null, at: 0, missing: false, studio: null }; // studio: draws the admin card, set once that page's file is loaded

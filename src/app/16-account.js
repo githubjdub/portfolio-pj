@@ -82,8 +82,8 @@ const PLAN_FEATURES = [
     ['Phone notifications', false, true]
   ]],
   ['How you compare', [
-    ['Your traits, and free members', true, true],
-    ['Congress, hedge funds and Pro members', false, true]
+    ['Your traits, the S&P 500, the Nasdaq-100 and five famous funds', true, true],
+    ['Members of Congress and every tracked hedge fund', false, true]
   ]],
   ['Your portfolios', [
     ['Performance, risk, dividends, tax and planning tools', true, true],
@@ -104,7 +104,7 @@ const PLAN_FEATURES = [
 const PRO_POINTS = [
   ['<path d="M4 17l5-6 4 4 7-9"/><path d="M15 6h5v5"/>', 'See which way they traded', 'Free shows which funds, members of Congress, insiders and Folio members are in your stocks. Pro shows who bought and who sold.'],
   ['<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5h4"/>', 'Get told when it’s filed', 'An alert in Folio, and on your phone if you like, when one of them trades a stock you own or watch.'],
-  ['<path d="M5 20V11M12 20V4M19 20v-6"/>', 'Measure up', 'Put your returns next to members of Congress, famous hedge funds and other Pro members.'],
+  ['<path d="M5 20V11M12 20V4M19 20v-6"/>', 'Measure up', 'Rank your returns against members of Congress and every hedge fund Folio tracks.'],
   ['<rect x="4" y="5" width="16" height="14" rx="2.5"/><path d="M4 15l4.5-4 4 3.5L15 12l5 4"/>', 'Skip the typing', 'Upload a screenshot of your positions and check the rows. Save up to 50 portfolios.'],
   ['<circle cx="9" cy="9" r="3.5"/><path d="M3 19c.6-3.2 2.9-5 6-5s5.4 1.8 6 5"/><path d="M16 6.2a3 3 0 0 1 0 5.6M18 14.6c1.7.7 2.7 2.2 3 4.4"/>', 'Follow more people', 'Keep up with 250 investors instead of 10, with an alert when they post.'],
   ['<path d="M8.5 4L4 7l2 4 2-1v10h8V10l2 1 2-4-4.5-3a3.5 3.5 0 0 1-7 0z"/>', 'Dress your Foo', 'Every Pro item, 8 saved outfits and 300 Coins a month to give or spend.']

@@ -211,7 +211,28 @@ html.dark .bdg-tip { background: #0f172a; border-color: rgb(51 65 85); }
 .rt:has(.rt-row:hover) .rt-row:not(:hover) .rt-bar { opacity:.35; }
 .rt-in .rt-bar { animation:rt-grow .5s cubic-bezier(.2,.8,.2,1) both; } @keyframes rt-grow { from { transform:scaleX(0); } }
 .rt-more { display:block; width:100%; padding:.55rem; margin:.25rem 0; border-radius:.75rem; font-size:12px; font-weight:600; color:#475569; } .rt-more:hover { background:#f8fafc; color:#0f172a; } .dark .rt-more { color:#94a3b8; } .dark .rt-more:hover { background:#141d2b; color:#fff; }
-.rt-tip { max-width:min(18rem, 100%); }
+.rt-tip { width:max-content; max-width:min(18rem, 100%); white-space:normal; }
+/* Benchmarks: color says who it is (you, an index, a fund, a member), never good or bad. */
+div.rt-row { cursor:default; } .rt-row.is-on { background:#f1f5f9; } .dark .rt-row.is-on { background:#1a2536; }
+.rt-row.is-you { background:#ecfdf5; } .dark .rt-row.is-you { background:rgba(16,185,129,.1); }
+.rt-row.is-you .rt-bar { background:#059669; } .rt-row.is-index .rt-bar { background:#d97706; } .rt-row.is-fund .rt-bar { background:#3b82f6; } .rt-row.is-member .rt-bar { background:#94a3b8; } .dark .rt-row.is-you .rt-bar { background:#10b981; }
+.rt-row.is-index .rt-tag, .rt-row.is-fund .rt-tag, .rt-row.is-member .rt-tag { padding-inline:.45rem; flex:none; } .rt-row.is-index .rt-tag { background:#fef0cd; color:#92400e; } .dark .rt-row.is-index .rt-tag { background:#3d2a0c; color:#fcd34d; }
+.rt-val i { font-style:normal; font-weight:400; font-size:11px; opacity:.7; }
+/* Traits: five steps per trait, colored by level, with a mark where the S&P 500 sits. */
+.tr-list { display:grid; gap:.15rem 1rem; }
+.tr-row { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:.45rem .7rem; padding:.55rem .5rem; border-radius:.75rem; font-size:12px; transition:background-color .15s; }
+.tr-row:hover, .tr-row.is-on { background:#f8fafc; } .dark .tr-row:hover, .dark .tr-row.is-on { background:#141d2b; }
+.tr-icon { display:grid; place-items:center; width:1.9rem; height:1.9rem; border-radius:.6rem; background:#f1f5f9; color:#64748b; } .dark .tr-icon { background:#1a2536; color:#94a3b8; }
+.tr-icon svg { width:.95rem; height:.95rem; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
+.tr-icon.is-good, .tr-tag.is-good { background:#d6f5e6; color:#065f46; } .tr-icon.is-mid { background:#e0edff; color:#1d4ed8; } .tr-icon.is-low, .tr-tag.is-low { background:#fef0cd; color:#92400e; }
+.dark .tr-icon.is-good, .dark .tr-tag.is-good { background:#0b3527; color:#6ee7b7; } .dark .tr-icon.is-mid { background:#17294d; color:#93c5fd; } .dark .tr-icon.is-low, .dark .tr-tag.is-low { background:#3d2a0c; color:#fcd34d; }
+.tr-name { min-width:0; display:grid; } .tr-name b { font-size:13px; font-weight:600; color:#0f172a; } .dark .tr-name b { color:#fff; }
+.tr-end { display:grid; justify-items:end; gap:.15rem; } .tr-end b { font-size:14px; font-weight:700; color:#0f172a; font-variant-numeric:tabular-nums; } .tr-end b i { font-style:normal; font-weight:400; font-size:11px; color:#64748b; } .dark .tr-end b { color:#fff; } .dark .tr-end b i { color:#94a3b8; }
+.tr-tag { max-width:9rem; overflow:hidden; text-overflow:ellipsis; padding:.05rem .45rem; border-radius:99px; font-size:10.5px; font-weight:600; white-space:nowrap; background:#f1f5f9; color:#475569; } .dark .tr-tag { background:#1a2536; color:#cbd5e1; }
+.tr-bar { position:relative; grid-column:1 / -1; display:flex; gap:3px; } .tr-bar i { flex:1; height:.5rem; border-radius:3px; background:#e2e8f0; } .dark .tr-bar i { background:#1e293b; }
+.tr-bar.is-good i.on { background:#10b981; } .tr-bar.is-mid i.on { background:#3b82f6; } .tr-bar.is-low i.on { background:#d97706; }
+.tr-bar em, .tr-key { width:2px; border-radius:2px; background:#0f172a; } .dark .tr-bar em, .dark .tr-key { background:#fff; } .tr-bar em { position:absolute; top:-.2rem; bottom:-.2rem; margin-left:-2.5px; box-shadow:0 0 0 1.5px #fff; } .dark .tr-bar em { box-shadow:0 0 0 1.5px #0b111b; } .tr-key { display:inline-block; height:.8rem; }
+.tr-wedge { transition:opacity .15s; } .tr-wedge.is-dim { opacity:.25; }
 @media (min-width:640px) {
   .rt-row { grid-template-columns:11rem minmax(0,1fr) 7.5rem; column-gap:1.5rem; padding:0 .75rem; min-height:3.25rem; }
   .rt-track { grid-column:2; grid-row:1; align-self:stretch; height:auto; margin:0; } .rt-track::before { top:0; bottom:0; } .rt-bar { top:50%; bottom:auto; height:1.1rem; margin-top:-.55rem; }

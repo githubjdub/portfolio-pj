@@ -1,22 +1,24 @@
 // =========================================================================
-// IN THE ARENA: your return vs members of Congress, hedge funds and public Pro members.
+// IN THE ARENA: your return next to the indexes and a few well-known funds. Pro adds Congress and every tracked fund;
+// Folio members join once MEMBERS_TO_RANK of them share their performance.
 // Congress and fund returns are estimates with ranges, written daily by scripts/ci-ingest (arena_perf).
 // =========================================================================
 window.folioArena = (() => {
-  const A = { period: '1Y', groups: new Set(['free']), chamber: 'all', party: 'all', style: 'all', search: '', all: false, sel: null, vs: 'spy',
-    data: {}, gen: 0, loading: new Set(), follows: null, followsLoading: false, spy: null, spyLoading: false, missing: false };
+  const A = { period: '1Y', groups: new Set(['members']), chamber: 'all', party: 'all', style: 'all', search: '', all: false, sel: null, vs: 'spy',
+    data: {}, gen: 0, loading: new Set(), follows: null, followsLoading: false, index: null, indexLoading: false, benchKey: '' };
   const $ = (id) => document.getElementById(id);
   const esc = escapeHtml;
   const pct = (v, d = 1) => v == null || !Number.isFinite(v) ? '—' : `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(d)}%`;
-  const GROUPS = { congress: { label: 'Members of Congress', short: 'Congress', est: true }, fund: { label: 'Hedge funds', short: 'Hedge fund', est: true }, users: { label: 'Folio Pro members', short: 'Pro member', est: false }, free: { label: 'Free members', short: 'Free member', est: false } };
-  const ORDER = ['congress', 'fund', 'users', 'free'];
+  const GROUPS = { congress: { label: 'Members of Congress', short: 'Congress', est: true }, fund: { label: 'Hedge funds', short: 'Fund', est: true }, members: { label: 'Folio members', short: 'Member', est: false } };
+  const ORDER = ['congress', 'fund', 'members'];
+  const INDEXES = [['SPY', 'S&P 500'], ['QQQ', 'Nasdaq-100']];
   // Hedge fund styles, set for each fund in scripts/ci-ingest/lib/funds.mjs. "cub" is a filter of its own.
   const STYLES = { value: 'Value', activist: 'Activist', growth: 'Growth & tech', picker: 'Stock pickers', multi: 'Multi-strategy', quant: 'Quant', macro: 'Macro', event: 'Event-driven & credit', cub: 'Tiger cubs' };
   const STYLE_HINT = { value: 'Buy companies trading below what they think they\'re worth', activist: 'Buy big stakes and push companies to change', growth: 'Fast-growing companies, often technology', picker: 'Pick stocks to own and to bet against', multi: 'Many teams trading many strategies', quant: 'Computer models pick the trades', macro: 'Bets on economies, rates and currencies; stocks are a small part', event: 'Mergers, bankruptcies, debt and other special situations', cub: 'Started by alumni of Julian Robertson\'s Tiger Management' };
   const STYLE_FIELD = { value: 'value funds', activist: 'activist funds', growth: 'growth & tech funds', picker: 'stock pickers', multi: 'multi-strategy funds', quant: 'quant funds', macro: 'macro funds', event: 'event-driven funds', cub: 'Tiger cubs' };
   const styleOf = (r) => r.meta?.style || null;
-  const PRO_GROUPS = ['congress', 'fund', 'users'];
-  const exact = (k) => k === 'users' || k === 'free';
+  const PRO_GROUPS = ['congress', 'fund'];
+  const exact = (k) => k === 'members';
   const signedIn = () => Boolean(accountPlan.user);
   const PERIOD_WORDS = { '3M': 'past 3 months', YTD: 'this year', '1Y': 'past year', '3Y': 'past 3 years, per year' };
   const perYr = () => A.period === '3Y' ? '<span class="fx-muted font-normal text-[10px]">/yr</span>' : '';
@@ -27,30 +29,33 @@ window.folioArena = (() => {
   const pro = () => isPro();
   const missErr = (e) => e && /does not exist|Could not find|schema cache|PGRST20[25]|42P01|42883/i.test(`${e.message} ${e.code}`);
 
-  // Signed-in members get free members who share performance; Pro members also get Pro members,
-  // Congress and hedge funds. The database enforces the same split.
+  // Everyone gets the benchmark funds. Signed-in members also get free members who share performance, and Pro members
+  // get Pro members, Congress and every tracked fund. The database enforces the same split.
   async function load(period) {
     const job = `${A.gen}:${period}`;
-    if (!supabaseClient || !signedIn() || A.loading.has(job) || A.data[period]) return;
+    if (!supabaseClient || A.loading.has(job) || A.data[period]) return;
     A.loading.add(job);
-    const gen = A.gen, withPro = pro();
-    const [free, perf, users] = await Promise.all([
-      supabaseClient.rpc('arena_members', { p_period: period, p_tier: 'free' }),
+    const gen = A.gen, inside = signedIn(), withPro = inside && pro();
+    const [bench, free, perf, paid] = await Promise.all([
+      supabaseClient.rpc('arena_benchmarks', { p_period: period }),
+      inside ? supabaseClient.rpc('arena_members', { p_period: period, p_tier: 'free' }) : null,
       withPro ? supabaseClient.from('arena_perf').select('kind,key,name,meta,est,low,high,as_of').eq('period', period).limit(2000) : null,
       withPro ? supabaseClient.rpc('arena_members', { p_period: period, p_tier: 'pro' }) : null
     ]);
     A.loading.delete(job);
     // The plan changed while this was loading: drop it, the next render loads the right set.
     if (gen !== A.gen) { if (state.activeTab === 'arena') render(); return; }
-    if (missErr(free?.error) || missErr(perf?.error) || missErr(users?.error)) A.missing = true;
-    const rows = perf?.data || [];
+    [bench, free, perf, paid].forEach(x => { if (x?.error && !missErr(x.error)) console.warn('Arena:', x.error.message); });
     const num = (r, kind) => ({ ...r, kind, est: +r.est, low: +r.low, high: +r.high });
-    const mem = (res, kind) => (res?.data || []).filter(u => !u.is_me).map(u => ({ kind, key: u.username, name: u.display_name || `@${u.username}`, username: u.username, est: +u.ret, low: +u.ret, high: +u.ret, as_of: u.updated_at, radar: u.radar || null }));
+    const people = [free, paid].flatMap(res => res?.data || []);
+    const members = people.filter(u => !u.is_me).map(u => ({ kind: 'members', key: u.username, name: u.display_name || `@${u.username}`, username: u.username, est: +u.ret, low: +u.ret, high: +u.ret, as_of: u.updated_at, radar: u.radar || null }));
+    const rows = perf?.data || [];
     A.data[period] = {
+      bench: (bench?.data || []).map(r => num(r, 'fund')),
       congress: rows.filter(r => r.kind === 'congress').map(r => num(r, 'congress')),
       fund: rows.filter(r => r.kind === 'fund').map(r => num(r, 'fund')),
-      users: mem(users, 'users'),
-      free: mem(free, 'free')
+      members: people.length >= MEMBERS_TO_RANK ? members : [],
+      sharing: people.length
     };
     if (state.activeTab === 'arena') render();
   }
@@ -65,16 +70,18 @@ window.folioArena = (() => {
       else (data || []).forEach(x => A.follows.set(`${x.kind === 'member' ? 'congress' : x.kind}|${x.key}`, { n: Number(x.followers) || 0, label: x.label }));
     }).finally(() => { A.followsLoading = false; if (state.activeTab === 'arena') render(); });
   }
+  // Follower counts stay hidden while there are only a handful.
+  const crowd = () => [...(A.follows || new Map()).values()].reduce((t, x) => t + x.n, 0) >= MEMBERS_TO_RANK;
   const followCount = (r) => A.follows?.get(`${r.kind}|${r.key}`)?.n || 0;
   function followers(r) {
     const n = followCount(r);
-    return n ? `<p class="mt-2 text-[11px] text-slate-600 dark:text-slate-300">${fmtCount(n)} Folio member${n === 1 ? ' follows' : 's follow'} ${r.kind === 'fund' ? 'this fund' : 'them'} for trade alerts.</p>` : '';
+    return n && crowd() ? `<p class="mt-2 text-[11px] text-slate-600 dark:text-slate-300">${fmtCount(n)} Folio member${n === 1 ? ' follows' : 's follow'} ${r.kind === 'fund' ? 'this fund' : 'them'} for trade alerts.</p>` : '';
   }
   // "Most followed on Folio": the funds and members of Congress members follow most.
   function popular(d) {
     const box = $('ar-popular');
     const all = [...(A.follows || new Map()).entries()].map(([k, v]) => { const [kind, ...rest] = k.split('|'); return { kind, key: rest.join('|'), ...v }; });
-    if (!signedIn() || !all.some(x => x.n > 0)) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+    if (!signedIn() || !crowd()) { box.classList.add('hidden'); box.innerHTML = ''; return; }
     const col = (kind, title) => {
       const top = all.filter(x => x.kind === kind).sort((a, b) => b.n - a.n || String(a.label).localeCompare(String(b.label))).slice(0, 5);
       if (!top.length) return '';
@@ -92,16 +99,19 @@ window.folioArena = (() => {
     box.classList.remove('hidden');
   }
 
-  function spyReturn(period) {
-    if (!A.spy && !A.spyLoading) {
-      A.spyLoading = true;
-      MarketClient.fetchHistory(['SPY'], '5y', '1d').then(h => { A.spy = isRealSeries(h.SPY) ? h.SPY.bars.map(b => [b.date, b.close, b.close]) : []; }).catch(() => { A.spy = []; })
-        .finally(() => { A.spyLoading = false; if (state.activeTab === 'arena') render(); });
+  function indexReturn(sym, period) {
+    if (!A.index && !A.indexLoading) {
+      A.indexLoading = true;
+      MarketClient.fetchHistory(INDEXES.map(x => x[0]), '5y', '1d').then(h => { A.index = Object.fromEntries(INDEXES.map(([t]) => [t, isRealSeries(h[t]) ? h[t].bars.map(b => [b.date, b.close, b.close]) : []])); }).catch(() => { A.index = {}; })
+        .finally(() => { A.indexLoading = false; if (state.activeTab === 'arena') render(); });
     }
-    if (period === '3Y') return A.spy?.length ? showcaseCagr(A.spy, 3)?.p ?? null : null;
-    const s = A.spy?.length ? showcaseRange(A.spy, period) : [];
+    const ser = A.index?.[sym];
+    if (!ser?.length) return null;
+    if (period === '3Y') return showcaseCagr(ser, 3)?.p ?? null;
+    const s = showcaseRange(ser, period);
     return s.length > 1 ? s[s.length - 1].p : null;
   }
+  const spyReturn = (period) => indexReturn('SPY', period);
   function myReturn(period) {
     if (!state.transactions.length) return { v: null, why: 'none' };
     const pts = getRealPerformance()?.pts || [];
@@ -176,10 +186,26 @@ window.folioArena = (() => {
       fill: dark ? '#34d399' : '#059669', empty: dark ? 'rgba(148,163,184,.14)' : 'rgba(100,116,139,.13)', them: dark ? '#38bdf8' : '#0284c7', core: dark ? '#064e3b' : '#d1fae5' };
   }
 
+  // The six traits as rows: what it is, five steps with a mark where the comparison sits, and how the two compare.
+  function traitRows(tr, vs, name) {
+    return TRAITS.map(t => {
+      const x = tr.T[t.k], o = vs?.[t.k], cmp = x && Number.isFinite(o) && o > 0 ? Math.sign(x.level - o) : null;
+      const tag = cmp == null ? '' : `<span class="tr-tag ${cmp > 0 ? 'is-good' : cmp < 0 ? 'is-low' : ''}">${cmp > 0 ? 'Above' : cmp < 0 ? 'Below' : 'Same as'} ${esc(name)}</span>`;
+      const tone = !x ? '' : x.level >= 4 ? 'is-good' : x.level === 3 ? 'is-mid' : 'is-low';
+      return `<li class="tr-row" data-trait-row="${t.k}"${x?.detail ? ' tabindex="0"' : ''}>
+        <span class="tr-icon ${tone}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${t.icon}"/></svg></span>
+        <span class="tr-name"><b>${t.label}</b><span class="rt-sub">${x ? esc(x.value || '') : x === null && tr.fromProfile ? 'Not scored yet' : 'Needs about 2 months of dated trades'}</span></span>
+        <span class="tr-end"><b>${x ? `${x.level}<i>/5</i>` : '—'}</b>${tag}</span>
+        <span class="tr-bar ${tone}" aria-hidden="true">${Array.from({ length: 5 }, (_, i) => `<i${x && i < x.level ? ' class="on"' : ''}></i>`).join('')}${cmp == null ? '' : `<em style="left:${o * 20}%"></em>`}</span>
+        ${x?.detail ? `<span class="sr-only">${esc(x.detail)}</span>` : ''}</li>`;
+    }).join('');
+  }
+  const traitKey = (name) => `<span class="tr-key" aria-hidden="true"></span>${esc(name)}`;
+
   // Segmented radial chart: one wedge per trait, five rings per wedge, filled up to the level.
   function radar(tr, vs, el = $('ar-radar'), main = true) {
     if (!tr && !main) { el.innerHTML = ''; return; }
-    if (!tr) { el.innerHTML = '<div class="py-16 text-center fx-muted">Add holdings to see your portfolio\'s traits.</div>'; $('ar-traits').innerHTML = ''; $('ar-arch').textContent = ''; return; }
+    if (!tr) { el.innerHTML = '<div class="py-16 text-center fx-muted">Add holdings to see your portfolio\'s traits.</div>'; $('ar-traits').innerHTML = ''; $('ar-traits-key').textContent = ''; $('ar-arch').textContent = ''; return; }
     const C = palette();
     const W = Math.min(340, Math.max(240, el.clientWidth || 300)), cx = W / 2, cy = W / 2;
     const R = W / 2 - 34, r0 = R * 0.24, gapR = 3, ringT = (R - r0 - gapR * 5) / 5;
@@ -191,7 +217,7 @@ window.folioArena = (() => {
     TRAITS.forEach((t, a) => {
       const s = a * step - step / 2 + pad, e = a * step + step / 2 - pad;
       const lvl = tr.T[t.k]?.level ?? 0;
-      const wedge = g.append('g').attr('data-trait', t.k).style('cursor', 'default');
+      const wedge = g.append('g').attr('class', 'tr-wedge').attr('data-trait', t.k).style('cursor', 'default');
       for (let i = 0; i < 5; i++) {
         wedge.append('path').attr('d', arc({ innerRadius: ringIn(i), outerRadius: ringOut(i), startAngle: s, endAngle: e }))
           .attr('fill', i < lvl ? C.fill : C.empty).attr('fill-opacity', i < lvl ? 0.55 + i * 0.1 : 1);
@@ -215,14 +241,12 @@ window.folioArena = (() => {
     el.replaceChildren(svg.node());
     if (!main) return;
     $('ar-arch').innerHTML = tr.archetype ? `<span class="font-semibold text-slate-900 dark:text-white">${esc(tr.archetype)}</span>${tr.archetype === 'All-rounder' ? ' · well balanced' : ` · strongest at ${esc(tr.strongest)}`}` : '';
-    $('ar-traits').innerHTML = TRAITS.map(t => {
-      const x = tr.T[t.k], o = vs?.levels?.[t.k];
-      const bars = Array.from({ length: 5 }, (_, i) => `<span class="h-1.5 flex-1 rounded-full ${x && i < x.level ? 'bg-slate-700 dark:bg-slate-300' : 'bg-slate-200 dark:bg-slate-700'}"></span>`).join('');
-      return `<li data-trait-row="${t.k}" class="rounded-lg px-2 py-1.5 transition-colors" title="${esc(x?.detail || '')}"><div class="flex items-center justify-between gap-2"><span class="flex items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-100"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${t.icon}"/></svg>${t.label}</span><span class="font-mono fx-muted">${x ? `${x.level}/5` : '—'}${Number.isFinite(o) ? ` <span style="color:${vs.color}">· ${o}</span>` : ''}</span></div><div class="mt-1 flex gap-1">${bars}</div><div class="mt-0.5 fx-muted text-[10px] truncate">${x ? esc(x.value) : 'Needs about 2 months of dated trades'}</div></li>`;
-    }).join('');
+    $('ar-traits').innerHTML = traitRows(tr, vs?.levels, vs?.name);
+    $('ar-traits-key').innerHTML = vs ? traitKey(vs.name) : '';
+    rowTip($('ar-traits-box'), '.tr-row', (li) => { const x = tr.T[li.dataset.traitRow]; return x?.detail ? `<div class="font-semibold text-white">${TRAITS.find(t => t.k === li.dataset.traitRow).label}, ${x.level} of 5</div><div class="text-slate-300 mt-0.5">${esc(x.detail)}</div>` : ''; }, { tap: true });
   }
   function focusTrait(k, ev) {
-    document.querySelectorAll('#ar-traits [data-trait-row]').forEach(li => li.classList.toggle('bg-slate-500/10', li.dataset.traitRow === k));
+    document.querySelectorAll('#ar-traits [data-trait-row]').forEach(li => li.classList.toggle('is-on', li.dataset.traitRow === k));
     const tip = $('ar-radar-tip'), tr = traitCache.val;
     if (!k || !tr) { tip.classList.add('hidden'); return; }
     const t = TRAITS.find(x => x.k === k), x = tr.T[k];
@@ -262,32 +286,43 @@ window.folioArena = (() => {
     return { n: v.length, p10: q(v, 0.1), p25: q(v, 0.25), p50: q(v, 0.5), p75: q(v, 0.75), p90: q(v, 0.9), list };
   }
 
-  function cards(d, me, spy) {
-    const why = { none: 'Add holdings to see where you rank.', nodates: 'Add buy dates to your trades to get a return.', loading: 'Working out your return…', short: 'Your history doesn\'t cover this period yet.' };
-    const groups = ORDER.filter(k => A.groups.has(k));
-    const per = signedIn() ? groups.map(k => { const st = groupStats(k, d); return { k, st, r: st ? rank(me.v, st.list) : null }; }) : [];
-    const ranked = per.filter(x => x.r);
-    const n = ranked.reduce((t, x) => t + x.r.n, 0);
-    const overall = n ? ranked.reduce((t, x) => t + x.r.mid * x.r.n, 0) / n : null;
-    const youCard = `<div class="fx-card p-4 sm:col-span-2 xl:col-span-1"><div class="text-[11px] fx-muted">Your return, ${PERIOD_WORDS[A.period]}</div>
-      <div class="text-2xl font-bold font-mono mt-1 ${me.v == null ? 'fx-muted' : me.v >= 0 ? 'fx-up' : 'fx-down'}">${pct(me.v)}</div>
-      <div class="text-[10px] fx-muted mt-0.5">${me.v == null ? why[me.why] || '' : `S&amp;P 500: ${pct(spy)}`}</div>
-      ${overall != null ? `<div class="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800"><div class="flex items-center justify-between gap-2"><span class="text-[11px] fx-muted">Rating in this field</span>${starHtml(starsFor(overall), 'text-base')}</div><div class="text-[10px] fx-muted mt-1">Ahead of ${Math.round(overall)}% of ${fmtCount(n)}</div></div>` : ''}
-    </div>`;
+  // You, the indexes and the benchmark funds, best first: the same kind of rows as Past trades.
+  const WHY = { none: 'Add holdings to see your own return here.', nodates: 'Add buy dates to your trades to see your own return here.', loading: 'Working out your return…', short: 'Your trades don’t go back far enough for this period.' };
+  function bench(d, me) {
+    const box = $('ar-bench'), yr = A.period === '3Y' ? '<i>/yr</i>' : '', picked = find(d, A.sel);
+    const rows = INDEXES.map(([t, name]) => ({ cls: 'is-index', tag: 'Index', name, sub: `${t} fund`, v: indexReturn(t, A.period), tip: `The ${t} fund, which follows the ${name}` })).filter(x => Number.isFinite(x.v));
+    const funds = d?.bench || [];
+    [...funds, ...(picked && !funds.some(f => f.key === picked.key) ? [picked] : [])].forEach(f => rows.push({ cls: exact(f.kind) ? 'is-member' : 'is-fund', tag: f.kind === 'fund' ? 'Fund' : GROUPS[f.kind].short, name: f.name, sub: f.kind === 'fund' ? f.meta?.manager || '' : exact(f.kind) ? `@${f.username}` : 'Congress',
+      v: f.est, est: !exact(f.kind), pick: `${f.kind}|${f.key}`, on: picked?.key === f.key, tip: exact(f.kind) ? 'Shared on their profile' : `Likely ${pct(f.low)} to ${pct(f.high)}${f.meta?.quarter ? `, from holdings reported for ${quarterName(f.meta.quarter)}` : ''}` }));
+    const others = rows.length, ahead = rows.filter(x => me.v > x.v).length, has = Number.isFinite(me.v);
+    if (has) rows.push({ cls: 'is-you', name: 'You', sub: 'Your portfolio', v: me.v, tip: 'The same return as on your Performance page' });
+    rows.sort((a, b) => b.v - a.v);
+    $('ar-bench-sub').textContent = !has ? WHY[me.why] || '' : others ? `You’re ahead of ${ahead} of ${others} over the ${A.period === 'YTD' ? 'year so far' : PERIOD_WORDS[A.period].replace(', per year', '')}.` : '';
+    $('ar-bench-note').classList.toggle('hidden', !rows.some(x => x.est));
+    const count = $('ar-bench-admin'); count.classList.toggle('hidden', !accountPlan.isAdmin || !d || d.sharing >= MEMBERS_TO_RANK);
+    count.textContent = `Only you see this: members are compared with each other once ${MEMBERS_TO_RANK} share their performance. Now: ${d?.sharing || 0}.`;
+    if (!others) { box.innerHTML = `<div class="py-10 text-center fx-muted">${A.indexLoading || !d ? 'Loading…' : 'Prices aren’t available right now. Try again in a minute.'}</div>`; A.benchKey = ''; return; }
+    const lo = Math.min(0, rows[rows.length - 1].v), hi = Math.max(0, rows[0].v), span = hi - lo || 1, zero = -lo / span * 100;
+    const key = `${A.period}:${rows.length}`, fresh = A.benchKey !== key; A.benchKey = key; // bars only grow in when the list changed
+    box.innerHTML = `<div class="rt${fresh ? ' rt-in' : ''}" style="--zero:${zero.toFixed(2)}%">${rows.map((x, i) => {
+      const len = Math.abs(x.v) / span * 100, gap = me.v - x.v;
+      return `<${x.pick ? 'button type="button"' : 'div tabindex="0"'} class="rt-row ${x.cls}${x.on ? ' is-on' : ''}" data-i="${i}"${x.pick ? ` data-ar-bench="${esc(x.pick)}" aria-pressed="${Boolean(x.on)}"` : ''}>
+        <span class="rt-name"><span class="rt-top"><b class="truncate">${esc(x.name)}</b>${x.tag ? `<span class="rt-tag">${x.tag}</span>` : ''}</span><span class="rt-sub">${esc(x.sub)}</span></span>
+        <span class="rt-track" aria-hidden="true"><span class="rt-bar ${x.v >= 0 ? 'is-up' : 'is-down'}" style="left:${(x.v >= 0 ? zero : zero - len).toFixed(2)}%;width:${len.toFixed(2)}%"></span></span>
+        <span class="rt-val"><b class="${x.v >= 0 ? 'fx-up' : 'fx-down'}">${x.est ? '≈' : ''}${pct(x.v)}${yr}</b><span class="rt-sub">${x.cls === 'is-you' || !has ? '' : Math.abs(gap) < .05 ? 'Even with you' : `${Math.abs(gap).toFixed(1)} pts ${gap > 0 ? 'behind' : 'ahead of'} you`}</span></span></${x.pick ? 'button' : 'div'}>`;
+    }).join('')}</div>`;
+    rowTip(box, '.rt-row', (el) => { const x = rows[el.dataset.i]; return `<div class="font-semibold text-white">${esc(x.name)}</div><div class="text-slate-300 mt-0.5">${esc(x.tip)}</div>${x.pick && !x.on ? '<div class="text-slate-400 mt-0.5">Click to go head-to-head</div>' : ''}`; });
+  }
+
+  function cards(d, me) {
+    const per = signedIn() ? ORDER.filter(k => A.groups.has(k)).map(k => { const st = groupStats(k, d); return { k, st, r: st ? rank(me.v, st.list) : null }; }).filter(x => x.r) : [];
     const gCards = per.map(({ k, st, r }) => {
-      const G = GROUPS[k];
-      const head = `<div class="flex items-center justify-between gap-2"><span class="text-[11px] fx-muted">vs ${k === 'fund' && A.style !== 'all' ? esc(STYLE_FIELD[A.style]) : { congress: 'Congress', fund: 'hedge funds', users: 'Pro members', free: 'free members' }[k]}</span>${st ? `<span class="text-[10px] fx-muted">median ${pct(st.p50)}</span>` : ''}</div>`;
-      if (!st) return `<div class="fx-card p-4">${head}<div class="text-xl font-bold font-mono mt-1 fx-muted">—</div><div class="text-[10px] fx-muted mt-0.5">${A.missing ? 'Not connected yet.' : !d ? 'Loading…' : k === 'free' ? 'No free members share performance yet. Turn on "Show performance" when you share your profile to be the first.' : k === 'users' ? 'No public Pro members show performance yet.' : k === 'congress' && filtered() ? 'No one matches these filters.' : 'Estimates appear after the first daily update.'}</div></div>`;
-      if (!r) return `<div class="fx-card p-4">${head}<div class="text-xl font-bold font-mono mt-1 fx-muted">—</div><div class="text-[10px] fx-muted mt-0.5">${st.n} to compare with</div>${qMeter(0)}</div>`;
       const qn = quartileOf(r.mid);
       const range = Math.round(r.low) === Math.round(r.mid) ? `${Math.round(r.mid)}%` : `${Math.round(r.low)}–${Math.round(r.mid)}%`;
-      const note = k === 'fund' ? `<p class="mt-3 pt-2 border-t border-slate-100 dark:border-slate-800 text-[10px] leading-snug fx-muted">${FUND_NOTE}</p>` : '';
-      return `<div class="fx-card p-4">${head}<div class="text-xl font-bold font-mono mt-1 ${qn <= 2 ? 'fx-up' : 'fx-down'}">${QWORD[qn]}</div><div class="text-[10px] fx-muted mt-0.5">You beat ${range} of ${st.n}${k === 'users' && st.n < 10 ? ' (small group)' : ''}</div>${qMeter(qn)}${note}</div>`;
+      return `<div class="fx-card p-4"><div class="flex items-center justify-between gap-2"><span class="text-[11px] fx-muted">vs ${k === 'fund' ? A.style !== 'all' ? esc(STYLE_FIELD[A.style]) : 'all tracked funds' : { congress: 'Congress', members: 'Folio members' }[k]}</span><span class="text-[10px] fx-muted">median ${pct(st.p50)}</span></div><div class="text-xl font-bold font-mono mt-1 ${qn <= 2 ? 'fx-up' : 'fx-down'}">${QWORD[qn]}</div><div class="text-[10px] fx-muted mt-0.5">You beat ${range} of ${st.n}</div>${qMeter(qn)}</div>`;
     });
-    const extra = !signedIn()
-      ? `<div class="fx-card p-4 flex flex-col justify-between gap-3"><div><div class="text-[11px] fx-muted">Compare with other members</div><p class="mt-1 text-slate-700 dark:text-slate-200">Log in to see how you rank against other Folio members who share their performance.</p></div><div><button type="button" data-ar-cta="auth" class="px-3 py-1.5 rounded-lg font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900">Log in or sign up</button></div></div>`
-      : !pro() ? `<div class="fx-card p-4 flex flex-col justify-between gap-3 border-dashed"><div><div class="flex items-center gap-2"><span class="text-[11px] fx-muted">Congress, hedge funds and Pro members</span><span class="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200">Pro</span></div><p class="mt-1 text-slate-700 dark:text-slate-200">See where you land against members of Congress, famous hedge funds and Pro investors, with filters and head-to-head.</p></div><div><button type="button" data-ar-cta="pro" class="px-3 py-1.5 rounded-lg font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900">See Pro</button></div></div>` : '';
-    $('ar-cards').innerHTML = [youCard, ...gCards, extra].join('');
+    const extra = pro() ? '' : `<div class="fx-card p-4 sm:col-span-2 flex flex-wrap items-center justify-between gap-3"><div class="min-w-0 flex-1 basis-60"><div class="flex items-center gap-2"><span class="font-semibold text-slate-900 dark:text-white">Compare with more</span><span class="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200">Pro</span></div><p class="mt-0.5 fx-muted">Members of Congress and every hedge fund Folio tracks, with filters, rankings and star ratings.</p></div><button type="button" data-ar-cta="pro" class="fx-chip">See Pro</button></div>`;
+    $('ar-cards').innerHTML = [...gCards, extra].join('');
   }
 
   // Strip plot of the selected groups: whiskers 10th-90th percentile, box the middle half, a dot per entry (Pro).
@@ -295,7 +330,7 @@ window.folioArena = (() => {
     const el = $('ar-chart');
     const rows = ORDER.filter(k => A.groups.has(k)).map(k => ({ k, label: GROUPS[k].label, tag: GROUPS[k].est, st: signedIn() ? groupStats(k, d) : null })).filter(r => r.st);
     const vals = rows.flatMap(r => r.st.list.map(x => x.est)).sort((a, b) => a - b);
-    if (!vals.length) { el.innerHTML = `<div class="py-10 text-center fx-muted">${!signedIn() ? 'Log in to compare your returns with other members.' : !d ? 'Loading…' : A.missing ? 'In the Arena isn\'t connected yet. Once the database update is run, the comparison appears here.' : pro() ? 'Nothing to compare with for this period yet. Estimates update daily.' : 'No free members share performance for this period yet.'}</div>`; $('ar-legend').innerHTML = ''; return; }
+    if (!vals.length) { el.innerHTML = `<div class="py-10 text-center fx-muted">No one matches these filters.</div>`; $('ar-legend').innerHTML = ''; return; }
     const C = palette();
     let lo = q(vals, 0.02), hi = q(vals, 0.98);
     [me.v, spy].forEach(v => { if (Number.isFinite(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); } });
@@ -384,11 +419,6 @@ window.folioArena = (() => {
     return { label: `${words} · ${dates}`, dates };
   }
   function board(d, me) {
-    const lock = !signedIn();
-    $('ar-lock').classList.toggle('hidden', !lock);
-    $('ar-board-wrap').classList.toggle('hidden', lock);
-    $('ar-search').disabled = lock;
-    if (lock) return;
     const many = A.groups.size > 1;
     const full = withStars(field(d)).sort((a, b) => b.est - a.est);
     const qs = A.search.trim().toLowerCase();
@@ -399,11 +429,11 @@ window.folioArena = (() => {
     $('ar-board-span').title = span.dates;
     $('ar-board-note').classList.toggle('hidden', !anyEst);
     $('ar-board-head').innerHTML = `<tr><th class="py-2 pr-2 w-10">#</th><th class="py-2 px-2">Name</th><th class="py-2 px-2 hidden sm:table-cell">Rating</th><th class="py-2 px-2 text-right">${A.period === '3Y' ? 'Return per year' : 'Return'}</th>${anyEst ? '<th class="py-2 px-2 hidden lg:table-cell" title="Estimates from public filings land somewhere in this range">Likely range</th>' : ''}<th class="py-2 pl-2 hidden md:table-cell">Details</th></tr>`;
-    if (!list.length) { $('ar-board').innerHTML = `<tr><td colspan="6" class="py-8 text-center fx-muted">${!d ? 'Loading…' : qs ? 'No one matches that search.' : A.missing ? 'Not connected yet.' : 'Nothing in this field yet. Estimates update daily.'}</td></tr>`; $('ar-board-more').classList.add('!hidden'); return; }
+    if (!list.length) { $('ar-board').innerHTML = `<tr><td colspan="6" class="py-8 text-center fx-muted">${qs ? 'No one matches that search.' : 'No one matches these filters.'}</td></tr>`; $('ar-board-more').classList.add('!hidden'); return; }
     const meta = (r) => r.kind === 'congress' ? `${esc(r.meta?.chamber === 'senate' ? 'Senate' : 'House')}${r.meta?.state ? ` · ${esc(r.meta.state)}` : ''} · ${r.meta?.trades || 0} trades`
       : r.kind === 'fund' ? [r.meta?.manager ? esc(r.meta.manager) : '', styleOf(r) ? `<span title="${esc(STYLE_HINT[styleOf(r)] || '')}">${esc(STYLES[styleOf(r)] || '')}</span>${r.meta?.cub ? ' <span title="' + esc(STYLE_HINT.cub) + '">(Tiger cub)</span>' : ''}` : '', r.meta?.size?.size ? `${fmtUsdShort(r.meta.size.size)} in hedge funds` : '', r.meta?.quarter ? `Holdings as of ${quarterName(r.meta.quarter)}` : ''].filter(Boolean).join(' · ')
       : `@${esc(r.username)}`;
-    const badge = (k) => many ? `<span class="ml-1 text-[11px] font-semibold px-1.5 py-0.5 rounded ${k === 'pro' ? 'bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200' : 'bg-slate-500/10 text-slate-600 dark:text-slate-300'}">${GROUPS[k].short}</span>` : '';
+    const badge = (k) => many ? `<span class="ml-1 text-[11px] font-semibold px-1.5 py-0.5 rounded bg-slate-500/10 text-slate-600 dark:text-slate-300">${GROUPS[k].short}</span>` : '';
     const party = (r) => r.kind === 'congress' && r.meta?.party ? ` <span class="text-[10px] fx-muted">(${esc(r.meta.party[0])})</span>` : '';
     const rows = list.map((r, i) => ({ r, i }));
     let meAt = -1;
@@ -419,7 +449,7 @@ window.folioArena = (() => {
   }
 
   // ---- Head-to-head: you against one entry ----
-  function find(d, sel) { return sel ? (d?.[sel.kind] || []).find(r => r.key === sel.key) || null : null; }
+  function find(d, sel) { return sel ? [...(d?.[sel.kind] || []), ...(sel.kind === 'fund' ? d?.bench || [] : [])].find(r => r.key === sel.key) || null : null; }
   function select(kind, key) {
     A.sel = A.sel && A.sel.kind === kind && A.sel.key === key ? null : { kind, key };
     const r = find(A.data[A.period], A.sel);
@@ -432,8 +462,7 @@ window.folioArena = (() => {
     const box = $('ar-h2h');
     const r = find(d, A.sel);
     if (!r) { box.classList.add('hidden'); box.innerHTML = ''; return; }
-    const full = withStars(field(d));
-    const them = full.find(x => x.kind === r.kind && x.key === r.key) || withStars([r])[0];
+    const full = withStars(field(d)), them = full.find(x => x.kind === r.kind && x.key === r.key); // no field, no stars
     const youPct = Number.isFinite(me.v) && full.length ? full.filter(x => x.est < me.v).length / full.length * 100 : null;
     const est = !exact(r.kind) && r.high > r.low;
     const verdict = !Number.isFinite(me.v) ? 'Add dated trades to get your return for this period.'
@@ -444,7 +473,7 @@ window.folioArena = (() => {
     const link = exact(r.kind) ? `<button type="button" data-ar-open="user" class="fx-chip">Open profile</button>` : r.kind === 'congress' && !String(r.key).startsWith('name:') ? `<button type="button" data-ar-open="congress" class="fx-chip">See their trades</button>`
       : r.kind === 'fund' ? `<button type="button" data-ar-open="follow" class="fx-chip" title="${window.folioCI?.isPro?.() ? 'Get an alert when this fund reports new holdings' : 'Hedge fund alerts are part of Pro'}">${following ? '✓ Following' : 'Follow for hedge fund alerts'}</button>` : '';
     box.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-2"><h3 class="text-sm font-semibold text-slate-900 dark:text-white">Head-to-head, ${PERIOD_WORDS[A.period]}</h3><div class="flex gap-2">${link}<button type="button" data-ar-open="clear" class="fx-chip">Clear</button></div></div>
-      <div class="mt-3 flex items-stretch gap-4">${side('You', 'Your portfolio', me.v, `S&amp;P 500 ${pct(spyReturn(A.period))}`, youPct == null ? null : starsFor(youPct))}<div class="w-px bg-slate-200 dark:bg-slate-700"></div>${side(esc(r.name), GROUPS[r.kind].short, r.est, est ? `Likely ${pct(r.low)} to ${pct(r.high)}` : exact(r.kind) ? `@${esc(r.username)}` : 'Estimate', them.stars)}</div>
+      <div class="mt-3 flex items-stretch gap-4">${side('You', 'Your portfolio', me.v, `S&amp;P 500 ${pct(spyReturn(A.period))}`, youPct == null ? null : starsFor(youPct))}<div class="w-px bg-slate-200 dark:bg-slate-700"></div>${side(esc(r.name), GROUPS[r.kind].short, r.est, est ? `Likely ${pct(r.low)} to ${pct(r.high)}` : exact(r.kind) ? `@${esc(r.username)}` : 'Estimate', them?.stars)}</div>
       <p class="mt-3 font-medium text-slate-800 dark:text-slate-100">${verdict}</p>
       ${exact(r.kind) ? `<p class="mt-1 fx-muted">${r.radar ? 'Their traits are drawn on your trait chart in blue.' : 'They haven\'t published traits yet.'}</p>` : ''}
       ${r.kind === 'fund' && styleOf(r) ? `<p class="mt-2"><span class="px-1.5 py-0.5 rounded bg-slate-500/10 text-slate-700 dark:text-slate-200 font-semibold">${esc(STYLES[styleOf(r)])}</span>${r.meta?.cub ? ' <span class="px-1.5 py-0.5 rounded bg-slate-500/10 text-slate-700 dark:text-slate-200 font-semibold">Tiger cub</span>' : ''} <span class="fx-muted">${esc(STYLE_HINT[styleOf(r)] || '')}.</span></p>` : ''}
@@ -475,10 +504,15 @@ window.folioArena = (() => {
       <div class="mt-1 fx-muted">Size growth includes money investors put in or took out and borrowing, so it isn't a return.</div></div>`;
   }
 
+  // Groups with something in them. Pro always has the first two once the daily estimates are in.
+  const present = (d) => signedIn() && d ? ORDER.filter(k => d[k].length) : [];
   function controls() {
+    const d = A.data[A.period], on = present(d);
     if (!pro()) PRO_GROUPS.forEach(g => A.groups.delete(g));
-    if (!A.groups.size) A.groups.add('free');
-    document.querySelectorAll('#ar-field [data-g]').forEach(b => { b.setAttribute('aria-pressed', String(A.groups.has(b.dataset.g))); b.dataset.locked = String(!pro() && b.dataset.g !== 'free'); });
+    if (on.length && !on.some(k => A.groups.has(k))) A.groups = new Set(on);
+    $('ar-field').classList.toggle('hidden', !on.length); $('ar-field').classList.toggle('flex', Boolean(on.length));
+    ['ar-land', 'ar-board-card'].forEach(id => $(id).classList.toggle('hidden', !on.length));
+    document.querySelectorAll('#ar-field [data-g]').forEach(b => { const g = b.dataset.g, lock = !pro() && PRO_GROUPS.includes(g); b.setAttribute('aria-pressed', String(A.groups.has(g))); b.dataset.locked = String(lock); b.classList.toggle('!hidden', !lock && !on.includes(g)); });
     $('ar-sub').classList.toggle('hidden', !A.groups.has('congress') || !pro());
     // Fund styles, with how many funds are in each (styles arrive with the daily estimates).
     const funds = A.data[A.period]?.fund || [];
@@ -503,17 +537,17 @@ window.folioArena = (() => {
     const tr = traits();
     const C = palette();
     const r = find(d, A.sel);
-    const vs = A.vs === 'them' && r?.radar ? { levels: r.radar, color: C.them } : A.vs === 'spy' && tr ? { levels: Object.fromEntries(TRAITS.map(t => [t.k, tr.T[t.k]?.bench])), color: C.spy } : null;
+    const vs = A.vs === 'them' && r?.radar ? { levels: r.radar, color: C.them, name: r.name } : A.vs === 'spy' && tr ? { levels: Object.fromEntries(TRAITS.map(t => [t.k, tr.T[t.k]?.bench])), color: C.spy, name: 'S&P' } : null;
     radar(tr, vs);
-    cards(d, me, spy);
-    chart(d, me, spy);
+    bench(d, me);
+    cards(d, me);
     h2h(d, me);
     loadFollows();
     popular(d);
-    board(d, me);
+    if (present(d).length) { chart(d, me, spy); board(d, me); }
   }
 
-  function planChanged() { A.gen++; A.data = {}; A.sel = null; A.follows = null; A.groups = new Set(pro() ? PRO_GROUPS : ['free']); if (state.activeTab === 'arena') render(); }
+  function planChanged() { A.gen++; A.data = {}; A.sel = null; A.follows = null; A.groups = new Set(pro() ? ORDER : ['members']); if (state.activeTab === 'arena') render(); }
 
   function bind() {
     const seg = (id, fn) => $(id).addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (!b) return; pressGroup(e.currentTarget, b.dataset.v); fn(b.dataset.v); render(); });
@@ -522,7 +556,7 @@ window.folioArena = (() => {
     $('ar-field').addEventListener('click', (e) => {
       const b = e.target.closest('[data-g]'); if (!b) return;
       const g = b.dataset.g;
-      if (!pro() && g !== 'free') return window.showToast('Comparing with Congress, hedge funds and Pro members is part of Pro.', 'info', { label: 'See Pro', run: () => window.switchTab('membership') });
+      if (!pro() && PRO_GROUPS.includes(g)) return window.showToast('Comparing with Congress and every tracked hedge fund is part of Pro.', 'info', { label: 'See Pro', run: () => window.switchTab('membership') });
       if (A.groups.has(g)) { if (A.groups.size > 1) A.groups.delete(g); } else A.groups.add(g);
       A.all = false; render();
     });
@@ -550,9 +584,11 @@ window.folioArena = (() => {
       if (b.dataset.arOpen === 'follow') return window.folioCI.toggleFund(r.key, r.name).then(() => { A.follows = null; render(); });
       window.switchTab('ci-congress'); window.folioCI.openMember?.(r.key, r.name);
     });
-    const cta = (kind) => (kind === 'auth' ? window.openAuthModal('signup') : window.switchTab('membership'));
-    $('ar-upgrade').addEventListener('click', () => cta(signedIn() ? 'pro' : 'auth'));
-    $('ar-cards').addEventListener('click', (e) => { const b = e.target.closest('[data-ar-cta]'); if (b) cta(b.dataset.arCta); });
+    $('ar-cards').addEventListener('click', (e) => { if (e.target.closest('[data-ar-cta]')) window.switchTab('membership'); });
+    // Pointing at a trait row picks out its wedge, the other way round from focusTrait.
+    const wedge = (e) => { const k = e.type === 'pointerleave' ? null : e.target.closest('[data-trait-row]')?.dataset.traitRow; document.querySelectorAll('#ar-radar .tr-wedge').forEach(w => w.classList.toggle('is-dim', Boolean(k) && w.dataset.trait !== k)); };
+    ['pointerover', 'pointerleave'].forEach(n => $('ar-traits').addEventListener(n, wedge));
+    $('ar-bench').addEventListener('click', (e) => { const b = e.target.closest('[data-ar-bench]'); if (!b) return; const [kind, ...rest] = b.dataset.arBench.split('|'); select(kind, rest.join('|')); });
     let t = null;
     window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => { if (state.activeTab === 'arena') render(); }, 150); });
   }
@@ -588,12 +624,7 @@ window.folioArena = (() => {
     if (!tr) return '';
     const hasBench = TRAITS.some(t => Number.isFinite(tr.T[t.k]?.bench));
     const vs = hasBench && vsPick === 'spy' ? Object.fromEntries(TRAITS.map(t => [t.k, tr.T[t.k]?.bench])) : null;
-    const C = palette();
-    const rows = TRAITS.map(t => {
-      const x = tr.T[t.k], o = vs?.[t.k];
-      const bars = Array.from({ length: 5 }, (_, i) => `<span class="h-1.5 flex-1 rounded-full ${x && i < x.level ? 'bg-slate-700 dark:bg-slate-300' : 'bg-slate-200 dark:bg-slate-700'}"></span>`).join('');
-      return `<li><div class="flex items-center justify-between gap-2"><span class="flex items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-100"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${t.icon}"/></svg>${t.label}</span><span class="font-mono fx-muted">${x ? `${x.level}/5` : '—'}${Number.isFinite(o) ? ` <span style="color:${C.spy}">· ${o}</span>` : ''}</span></div><div class="mt-1 flex gap-1">${bars}</div>${x?.value ? `<div class="mt-0.5 fx-muted text-[10px] truncate">${esc(x.value)}</div>` : !x ? '<div class="mt-0.5 fx-muted text-[10px]">Not scored yet</div>' : ''}</li>`;
-    }).join('');
+    tr.fromProfile = true;
     const asOf = /^\d{4}-\d{2}-\d{2}$/.test(sc.asOf || '') && sc.asOf < TODAY_STR ? new Date(`${sc.asOf}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
     return `<div class="fx-card p-5 sm:p-6 text-xs mt-4">
       <div class="flex flex-wrap items-start justify-between gap-3">
@@ -602,7 +633,7 @@ window.folioArena = (() => {
         ${hasBench ? `<div class="flex items-center gap-2"><span class="fx-muted">Outline</span><div class="fx-seg" role="group" aria-label="Outline on the chart">${[['spy', 'S&P 500'], ['none', 'Nothing']].map(([v, l]) => `<button type="button" data-member-traits-vs="${v}" aria-pressed="${vsPick === v}">${l}</button>`).join('')}</div></div>` : ''}
       </div>
       <div class="mt-3 flex justify-center"><div id="member-traits-radar" class="w-full max-w-[340px] flex justify-center" role="img" aria-label="Six portfolio traits, each scored out of 5"></div></div>
-      <ul class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3">${rows}</ul>
+      <ul class="tr-list mt-4 sm:grid-cols-2">${traitRows(tr, vs, 'S&P')}</ul>${vs ? `<p class="mt-2 fx-muted flex items-center gap-1.5">${traitKey('S&P 500’s level')}</p>` : ''}
       <p class="mt-4 fx-muted">Scored from the 12 months up to ${asOf ? `${asOf}, the date of the portfolio shown on this profile` : 'the portfolio shown on this profile'}, so it can differ from what they hold today.</p>
     </div>`;
   }

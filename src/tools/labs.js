@@ -166,20 +166,13 @@ function renderRetroBars(trades) {
   const more = (text) => `<button type="button" class="rt-more" data-more>${text}</button>`;
   // Bars only grow in when the list itself changed, not each time prices refresh.
   const key = `${state.retroFilter}:${rows.length}`, fresh = box.dataset.key !== key; box.dataset.key = key;
-  box.innerHTML = `<div class="rt${fresh ? ' rt-in' : ''}" style="--zero:${zero.toFixed(2)}%">${hidden ? all.slice(0, RETRO_EDGE).join('') + more(`Show ${hidden} more in between`) + all.slice(-RETRO_EDGE).join('') : all.join('') + (long ? more('Show fewer') : '')}</div><div class="folio-chart-tip rt-tip" style="opacity:0" aria-hidden="true"></div>`;
+  box.innerHTML = `<div class="rt${fresh ? ' rt-in' : ''}" style="--zero:${zero.toFixed(2)}%">${hidden ? all.slice(0, RETRO_EDGE).join('') + more(`Show ${hidden} more in between`) + all.slice(-RETRO_EDGE).join('') : all.join('') + (long ? more('Show fewer') : '')}</div>`;
 
-  const tip = box.querySelector('.rt-tip'), hide = () => { tip.style.opacity = 0; };
-  const show = (el, x) => {
-    const d = rows[el.dataset.i], up = d.impactUSD >= 0, day = retroDay(d.date);
-    tip.innerHTML = `<div class="font-semibold text-white">${d.action === 'Buy' ? 'Bought' : 'Sold'} ${escapeHtml(d.ticker)}${day ? ` on ${day}` : ''}</div>`
-      + `<div class="text-slate-300 mt-0.5">${fmtPx(d.tradePx)} then, ${fmtPx(d.curPx)} now</div><div class="${up ? 'text-emerald-400' : 'text-rose-400'} mt-0.5">${escapeHtml(d.insight)}</div>`;
-    const r = el.getBoundingClientRect(), b = box.getBoundingClientRect(), top = r.top - b.top - tip.offsetHeight - 6;
-    tip.style.left = `${Math.max(0, Math.min((x ?? r.left + r.width / 2) - b.left + 14, b.width - tip.offsetWidth))}px`;
-    tip.style.top = `${r.top - tip.offsetHeight - 6 < 70 ? r.bottom - b.top + 6 : top}px`; tip.style.opacity = 1;
-  };
-  box.onpointermove = (e) => { const el = e.pointerType === 'mouse' && e.target.closest('.rt-row'); if (el) show(el, e.clientX); else hide(); };
-  box.onpointerleave = hide; box.onfocusout = hide;
-  box.onfocusin = (e) => { if (e.target.matches('.rt-row:focus-visible')) show(e.target); };
+  rowTip(box, '.rt-row', (el) => {
+    const d = rows[el.dataset.i], day = retroDay(d.date);
+    return `<div class="font-semibold text-white">${d.action === 'Buy' ? 'Bought' : 'Sold'} ${escapeHtml(d.ticker)}${day ? ` on ${day}` : ''}</div>`
+      + `<div class="text-slate-300 mt-0.5">${fmtPx(d.tradePx)} then, ${fmtPx(d.curPx)} now</div><div class="${d.impactUSD >= 0 ? 'text-emerald-400' : 'text-rose-400'} mt-0.5">${escapeHtml(d.insight)}</div>`;
+  });
   box.onclick = (e) => {
     if (e.target.closest('[data-more]')) { state.retroMore = !state.retroMore; return renderRetroBars(trades); }
     const el = e.target.closest('.rt-row'); if (el) window.openStockModal(rows[el.dataset.i].ticker);

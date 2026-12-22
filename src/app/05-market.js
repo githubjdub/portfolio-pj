@@ -139,6 +139,23 @@ function drawTradeMarkers({ host, g, offset, items, height, dark, nowPrice, onTi
 // One-line summary of trades for chart readouts and crosshair tips.
 const tradeLine = (trades) => trades.map(t => `${t.action !== 'Sell' ? '▲ Bought' : '▼ Sold'} ${fmtNum(Number(t.shares))} ${t.ticker}`).join(' · ');
 
+// A small dark card next to the row under the mouse or keyboard focus. With tap, touch shows it too (for rows that open nothing).
+function rowTip(box, rowSel, html, { tap = false } = {}) {
+  box.querySelector(':scope > .rt-tip')?.remove(); // the one from the last draw
+  const tip = document.createElement('div'); tip.className = 'folio-chart-tip rt-tip'; tip.style.opacity = 0; tip.setAttribute('aria-hidden', 'true'); box.append(tip);
+  const hide = () => { tip.style.opacity = 0; };
+  const show = (el, x) => {
+    tip.innerHTML = html(el); if (!tip.innerHTML) return hide();
+    const r = el.getBoundingClientRect(), b = box.getBoundingClientRect(), above = r.top - tip.offsetHeight - 6;
+    tip.style.left = `${Math.max(0, Math.min((x ?? r.left + r.width / 2) - b.left + 14, b.width - tip.offsetWidth))}px`;
+    tip.style.top = `${above < 70 ? r.bottom - b.top + 6 : above - b.top}px`; tip.style.opacity = 1; // 70: clear of the pinned header
+  };
+  box.onpointermove = (e) => { const el = e.pointerType === 'mouse' && e.target.closest(rowSel); if (el) show(el, e.clientX); else if (e.pointerType === 'mouse') hide(); };
+  box.onpointerleave = (e) => { if (e.pointerType === 'mouse') hide(); }; box.onfocusout = hide;
+  box.onfocusin = (e) => { if (e.target.matches(`${rowSel}:focus-visible`)) show(e.target); };
+  box.onpointerup = tap ? (e) => { const el = e.pointerType !== 'mouse' && e.target.closest(rowSel); if (el) show(el, e.clientX); } : null;
+}
+
 function attachD3Crosshair({ container, g, width, height, xScale, data, getX, renderTipHtml, lineStroke = '#64748b', onLeave }) {
   const tip = d3.select(container).append('div').attr('class', 'folio-chart-tip opacity-0');
   const vLine = g.append('line').attr('y1', 0).attr('y2', height)
