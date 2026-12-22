@@ -836,6 +836,10 @@ test('link previews: safe text, no page for odd names, nothing about dollars', a
   assert.equal(html.match(/<script>/g).length, 1);
   assert.match(html, /og:image" content="https:\/\/folioanalyzer\.com\/u\/ana_1\/x\.jpg"/);
   assert.match(html, /location\.replace\('\/#\/u\/ana_1'\)/);
+  assert.match(html, /og:url" content="https:\/\/folioanalyzer\.com\/u\/ana_1\/"/); // the address Pages answers at, or Messenger loops
+  const stays = new RegExp(html.match(/if \(!\/(.+?)\/i\.test/)[1], 'i');
+  for (const ua of ['facebookexternalhit/1.1 Facebot Twitterbot/1.0', 'Mozilla/5.0 (compatible; Discordbot/2.0)']) assert.ok(stays.test(ua));
+  for (const ua of ['Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) Safari/604.1 [FBAN/FBIOS]', 'Mozilla/5.0 (Windows NT 10.0) Chrome/143.0 Safari/537.36']) assert.ok(!stays.test(ua));
   for (const bad of ['../x', 'a/b', "a'b", '', 'A']) assert.equal(NAME.test(bad), false);
   const sql = readFileSync(path.join(ROOT_DIR, 'supabase/migrations/20270211000000_trust_and_owners.sql'), 'utf8');
   assert.match(sql, /revoke all on function public\.link_previews\(int, int\) from public, anon, authenticated/);
