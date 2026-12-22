@@ -134,7 +134,7 @@ function memberKpisHtml(sc, rep) {
   const n = Math.min(rep.scope === 'top' ? 5 : 10, rep.rows.length);
   if (rep.rows.length >= 3) cell(`Top ${n} weight`, `${rep.rows.slice(0, n).reduce((t, r) => t + r.w, 0).toFixed(1)}%`);
   const x = memberView.badge?.['1Y'] || memberView.badge?.YTD;
-  const mem = x?.members?.n > 0 ? Math.round(x.members.beat / x.members.n * 100) : null;
+  const mem = x?.members?.n >= MEMBERS_TO_RANK ? Math.round(x.members.beat / x.members.n * 100) : null;
   if (mem != null && window.folioArena?.starHtml) cells.push(`<div class="px-4 py-3 min-w-0"><div class="text-[11px] fx-muted">Arena rating</div><div class="mt-1">${window.folioArena.starHtml(window.folioArena.starsFor(mem), 'text-xl')}</div></div>`);
   if (cells.length < 2) return '';
   return `<div class="fx-card grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-${Math.min(6, cells.length)} divide-x divide-y lg:divide-y-0 divide-slate-100 dark:divide-slate-800 overflow-hidden">${cells.join('')}</div>`;

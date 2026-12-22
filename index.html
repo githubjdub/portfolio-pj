@@ -32,9 +32,9 @@
 
   <link rel="preload" href="app/fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
   <!-- Built from src/ by "npm run build", which also fills in the versions. Edit the source, not app/. -->
-  <link rel="stylesheet" href="app/app.css?v=f67fe221bb" />
+  <link rel="stylesheet" href="app/app.css?v=096cc905f6" />
   <script defer src="app/vendor.js?v=9913acb02b"></script>
-  <script defer src="app/core.js?v=2df61361ee"></script>
+  <script defer src="app/core.js?v=f57ccd67cc"></script>
 </head>
 <body class="bg-white dark:bg-folio-darkBg text-slate-900 dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col overflow-x-hidden tabular-nums">
 
@@ -1442,16 +1442,37 @@
       <div class="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 class="text-xl font-bold text-slate-900 dark:text-white">In the Arena</h2>
-          <p class="text-xs fx-muted mt-0.5 max-w-2xl">See your portfolio's traits and how your returns stack up against other members. With Pro, compare with members of Congress, famous hedge funds and Pro investors too; their returns are estimates from public filings, so they come with a range.</p>
+          <p class="text-xs fx-muted mt-0.5 max-w-2xl">Your return next to the S&amp;P 500, the Nasdaq-100 and a few famous investors, plus what kind of portfolio you’ve built.</p>
         </div>
         <div id="ar-period" class="fx-seg text-xs"><button type="button" data-v="3M">3M</button><button type="button" data-v="YTD">YTD</button><button type="button" data-v="1Y" aria-pressed="true">1Y</button><button type="button" data-v="3Y" title="3 years, as a yearly rate (CAGR)">3Y</button></div>
       </div>
-      <div id="ar-field" class="flex flex-wrap items-center gap-2 text-xs">
-        <span class="fx-muted mr-1">Compare with</span>
+      <div class="grid lg:grid-cols-5 gap-4 items-start">
+        <div class="fx-card p-4 sm:p-5 text-xs order-2 lg:order-1 lg:col-span-2">
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <div><h3 class="text-sm font-semibold text-slate-900 dark:text-white">Your portfolio's traits</h3><p id="ar-arch" class="fx-muted mt-0.5"></p></div>
+            <div class="flex items-center gap-1.5"><span class="fx-muted text-[10px]">Outline</span><div id="ar-vs" class="fx-seg text-[11px]"></div></div>
+          </div>
+          <div class="relative mt-2 flex justify-center"><div id="ar-radar" class="w-full flex justify-center" role="img" aria-label="Your portfolio's six traits, each scored out of 5"></div><div id="ar-radar-tip" class="hidden absolute pointer-events-none z-10 w-56 px-2.5 py-1.5 rounded-lg text-[11px] bg-slate-900 text-white shadow-lg"></div></div>
+          <div id="ar-traits-box" class="relative mt-3"><ul id="ar-traits" class="tr-list is-wide sm:grid-cols-2 lg:grid-cols-1"></ul></div>
+          <p class="mt-2 text-[11px] fx-muted flex flex-wrap items-center gap-x-3 gap-y-1"><span>Scored from the last 12 months, whatever period you pick above.</span><span id="ar-traits-key" class="inline-flex items-center gap-1.5"></span></p>
+        </div>
+        <div class="order-1 lg:order-2 min-w-0 lg:col-span-3 space-y-4">
+          <div class="fx-card p-4 sm:p-5 text-xs">
+            <h3 class="text-sm font-semibold text-slate-900 dark:text-white">You and the benchmarks</h3>
+            <p id="ar-bench-sub" class="fx-muted mt-0.5"></p>
+            <div id="ar-bench" class="relative mt-3"></div>
+            <p id="ar-bench-note" class="hidden mt-3 text-[11px] fx-muted">≈ means an estimate from the US stocks each fund reports owning. Short bets, cash and fees aren’t included, so a fund’s real return can differ.</p>
+            <p id="ar-bench-admin" class="hidden mt-2 text-[11px] fx-muted"></p>
+          </div>
+          <div id="ar-cards" class="grid sm:grid-cols-2 gap-3 text-xs"></div>
+        </div>
+      </div>
+      <div id="ar-h2h" class="hidden fx-card p-4 sm:p-5 text-xs ring-1 ring-slate-300 dark:ring-slate-600"></div>
+      <div id="ar-field" class="hidden flex-wrap items-center gap-2 text-xs">
+        <span class="fx-muted mr-1">Rank me against</span>
         <button type="button" data-g="congress" aria-pressed="true" class="ar-pill">Congress</button>
         <button type="button" data-g="fund" aria-pressed="true" class="ar-pill">Hedge funds</button>
-        <button type="button" data-g="users" aria-pressed="true" class="ar-pill">Pro members</button>
-        <button type="button" data-g="free" aria-pressed="false" class="ar-pill">Free members</button>
+        <button type="button" data-g="members" aria-pressed="true" class="ar-pill">Folio members</button>
         <span id="ar-sub" class="flex flex-wrap items-center gap-2 sm:ml-2">
           <select id="ar-chamber" aria-label="Chamber" class="fx-input !py-1 !text-xs !w-auto"><option value="all">House and Senate</option><option value="house">House</option><option value="senate">Senate</option></select>
           <select id="ar-party" aria-label="Party" class="fx-input !py-1 !text-xs !w-auto"><option value="all">All parties</option><option value="D">Democrats</option><option value="R">Republicans</option><option value="I">Independents</option></select>
@@ -1460,30 +1481,15 @@
           <select id="ar-style" aria-label="Hedge fund style" class="fx-input !py-1 !text-xs !w-auto"><option value="all">All fund styles</option></select>
         </span>
       </div>
-      <div class="grid lg:grid-cols-5 gap-4 items-start">
-        <div class="fx-card p-4 sm:p-5 text-xs lg:col-span-2">
-          <div class="flex flex-wrap items-start justify-between gap-2">
-            <div><h3 class="text-sm font-semibold text-slate-900 dark:text-white">Your portfolio's traits</h3><p id="ar-arch" class="fx-muted mt-0.5"></p></div>
-            <div class="flex items-center gap-1.5"><span class="fx-muted text-[10px]">Outline</span><div id="ar-vs" class="fx-seg text-[11px]"></div></div>
-          </div>
-          <div class="relative mt-2 flex justify-center"><div id="ar-radar" class="w-full flex justify-center" role="img" aria-label="Your portfolio's six traits, each scored out of 5"></div><div id="ar-radar-tip" class="hidden absolute pointer-events-none z-10 w-56 px-2.5 py-1.5 rounded-lg text-[11px] bg-slate-900 text-white shadow-lg"></div></div>
-          <ul id="ar-traits" class="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-1"></ul>
-          <p class="mt-2 text-[10px] fx-muted">Scored from the last 12 months. Traits don't depend on the period above.</p>
-        </div>
-        <div class="lg:col-span-3 space-y-4">
-          <div id="ar-cards" class="grid sm:grid-cols-2 xl:grid-cols-2 gap-3 text-xs"></div>
-        </div>
-      </div>
-      <div class="fx-card p-4 sm:p-5 text-xs space-y-3">
+      <div id="ar-land" class="hidden fx-card p-4 sm:p-5 text-xs space-y-3">
         <div class="flex flex-wrap items-start justify-between gap-2">
           <div><h3 class="text-sm font-semibold text-slate-900 dark:text-white">Where you land</h3><p class="fx-muted mt-0.5">The shaded box holds the middle half of each group, the line runs from the 10th to the 90th percentile.</p></div>
           <div id="ar-legend" class="flex flex-wrap items-center gap-3 fx-muted text-[11px]"></div>
         </div>
         <div id="ar-chart" class="relative w-full" role="img" aria-label="Returns by group"></div>
       </div>
-      <div id="ar-h2h" class="hidden fx-card p-4 sm:p-5 text-xs ring-1 ring-slate-300 dark:ring-slate-600"></div>
       <div id="ar-popular" class="hidden fx-card p-4 sm:p-5 text-xs space-y-3"></div>
-      <div class="fx-card p-4 sm:p-5 text-xs space-y-3">
+      <div id="ar-board-card" class="hidden fx-card p-4 sm:p-5 text-xs space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div><h3 class="text-sm font-semibold text-slate-900 dark:text-white">Leaderboard <span id="ar-board-span" class="ml-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200 align-middle"></span></h3><p class="fx-muted mt-0.5">Every return covers the same dates shown here. Stars rate each one against everyone in the field you picked. Choose a row to go head-to-head.</p></div>
           <input id="ar-search" type="search" placeholder="Search names" aria-label="Search the leaderboard" class="fx-input !py-1.5 !text-xs !w-48" />
@@ -1493,18 +1499,6 @@
           <div class="flex justify-center mt-3"><button id="ar-board-more" type="button" class="fx-chip !hidden">Show all</button></div>
           <p id="ar-board-note" class="fx-muted text-[11px] mt-2 hidden">≈ means an estimate from public filings, so there's a likely range instead of one exact number. Members of Congress report trades as dollar bands (like $1,001–$15,000) up to 45 days late, so we test the low and high ends of each band. Hedge funds only report holdings at each quarter's end, so trades between quarters are missed. You and other Folio members are exact.</p>
         </div>
-        <div id="ar-lock" class="hidden relative overflow-hidden rounded-xl">
-          <div class="space-y-2 blur-[3px] select-none pointer-events-none opacity-60" aria-hidden="true">
-            <div class="h-8 rounded-lg bg-slate-100 dark:bg-slate-800"></div><div class="h-8 rounded-lg bg-slate-100 dark:bg-slate-800"></div><div class="h-8 rounded-lg bg-emerald-500/15"></div><div class="h-8 rounded-lg bg-slate-100 dark:bg-slate-800"></div><div class="h-8 rounded-lg bg-slate-100 dark:bg-slate-800"></div>
-          </div>
-          <div class="absolute inset-0 flex items-center justify-center p-4">
-            <div class="max-w-sm text-center rounded-xl bg-white/90 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-700 p-4 shadow-sm">
-              <div class="font-semibold text-sm text-slate-900 dark:text-white">See exactly who you're beating</div>
-              <p class="fx-muted mt-1">Log in to rank against other Folio members who share their performance, with star ratings and head-to-head comparisons.</p>
-              <button id="ar-upgrade" type="button" class="mt-3 px-3.5 py-2 rounded-xl font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900">Log in or sign up</button>
-            </div>
-          </div>
-        </div>
       </div>
       <details class="fx-card p-4 sm:p-5 text-xs">
         <summary class="cursor-pointer text-sm font-semibold text-slate-900 dark:text-white">How these returns are worked out</summary>
@@ -1512,9 +1506,9 @@
           <p><strong class="text-slate-700 dark:text-slate-200">You:</strong> your time-weighted return for the period, the same number as on Performance. Deposits and withdrawals don't count as gains or losses.</p>
           <p><strong class="text-slate-700 dark:text-slate-200">Members of Congress:</strong> no official source publishes their returns, so Folio estimates them. It replays every stock trade they disclosed in the last two years, buying or selling the reported amount at that day's closing price. Amounts are only reported in ranges (for example $15,001 to $50,000), so this is repeated 40 times with amounts drawn from each range. The middle result is the estimate; the range covers the middle 80% of outcomes. Holdings bought before the reports start, bonds, funds without a ticker and options are left out, and members need at least 3 priced trades.</p>
           <p><strong class="text-slate-700 dark:text-slate-200">Hedge funds:</strong> estimated from the quarterly holdings reports they file with the SEC (Form 13F), which list long US stock positions at each quarter-end and come out up to 45 days later. Folio rebalances into each quarter's largest 60 positions two ways: on the quarter-end date (the fund's own timing) and on the day the filing became public (what a follower could do). The range spans both. These reports leave out short positions, cash, bonds and non-US holdings, and fees aren't taken off, so a fund's real result can differ.</p>
-          <p><strong class="text-slate-700 dark:text-slate-200">Folio members:</strong> members with a public profile who show performance on it, updated within the last 30 days, split into free and Pro members. To appear, share your profile with "Show performance" on.</p>
+          <p><strong class="text-slate-700 dark:text-slate-200">Folio members:</strong> members with a public profile who show performance on it, updated within the last 30 days. They’re compared with each other once enough members share their performance. To appear, share your profile with "Show performance" on.</p>
           <p><strong class="text-slate-700 dark:text-slate-200">Traits (out of 5):</strong> Returns compares your last 12 months with the S&amp;P 500. Risk-adjusted is your Sharpe ratio (return for the ups and downs taken). Defense compares your worst drop with the S&amp;P 500's. Consistency is how many months you beat it. Income is your dividend yield. Diversification counts how many equal-sized holdings your mix is like, with funds counting as many. The number in the middle is the average. Pro members who share their profile publish their trait levels (never amounts), so you can compare shapes.</p>
-          <p><strong class="text-slate-700 dark:text-slate-200">Quartiles and stars:</strong> a quartile tells you which quarter of a group you land in. Stars rate a return against the whole field you picked: 5 stars for the top 10%, 4 for the next 20%, 3 for the middle 30%, 2 for the next 25% and 1 for the bottom 15%. Free members compare with other free members who share their performance; Pro adds members of Congress, hedge funds and Pro members.</p>
+          <p><strong class="text-slate-700 dark:text-slate-200">Quartiles and stars:</strong> a quartile tells you which quarter of a group you land in. Stars rate a return against the whole field you picked: 5 stars for the top 10%, 4 for the next 20%, 3 for the middle 30%, 2 for the next 25% and 1 for the bottom 15%. Everyone sees the indexes and a few well-known funds; Pro adds members of Congress, every tracked fund and rankings.</p>
           <p><strong class="text-slate-700 dark:text-slate-200">Your rank as a range:</strong> "you beat 62–75%" means you beat 62% of the group even at the top of their estimate ranges, and 75% at the middle estimate or better. Not investment advice.</p>
         </div>
       </details>
