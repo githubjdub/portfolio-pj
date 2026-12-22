@@ -21,11 +21,6 @@ async function renderStockModal() {
   const pData = computePortfolio();
   const holding = pData.openHoldings.find(h => h.ticker === sym) || pData.allHoldings.find(h => h.ticker === sym);
   const inWatchlist = state.watchlist.some(w => w.ticker === sym);
-  const prof = ASSET_RISK_PROFILES[sym] || {
-    mu: 0.095 + ((tickerHash(sym) % 9) - 4) * 0.012,
-    vol: 0.24 + (tickerHash(sym) % 10) * 0.014,
-    beta: 1.05
-  };
 
   document.getElementById('stock-modal-icon').textContent = sym.slice(0, 4);
   document.getElementById('stock-modal-ticker').textContent = sym;
@@ -53,16 +48,19 @@ async function renderStockModal() {
   watchBtn.innerHTML = `${starIcon(inWatchlist)}${inWatchlist ? 'Watching' : 'Watch'}`;
   watchBtn.setAttribute('aria-pressed', String(Boolean(inWatchlist)));
 
-  const hi52 = meta.fiftyTwoWeekHigh || meta.week52High || (meta.price * 1.18);
-  const lo52 = meta.fiftyTwoWeekLow || meta.week52Low || (meta.price * 0.72);
+  const hi52 = meta.fiftyTwoWeekHigh, lo52 = meta.fiftyTwoWeekLow;
   const divYield = meta.price > 0 ? ((meta.annualDiv || 0) / meta.price) : 0;
   const posMv = holding && holding.shares > 0 ? holding.marketValue : 0;
   const posPnl = holding ? holding.unrealizedPnL : 0;
 
+  // Typical ups and downs in a year, from up to five years of real prices.
+  const swingText = () => { const v = yearlySwing(sym); return v ? `${(v * 100).toFixed(1)}%` : '—'; };
+  if (!havePast(sym)) loadPast([sym]).then(() => { const el = document.querySelector('#stock-modal-stats .swing'); if (el && state.stockModalTicker === sym) el.textContent = swingText(); });
+
   const statCards = [
-    { k: '52W Low / High', v: `${fmtPx(lo52)} – ${fmtPx(hi52)}`, cls: 'text-slate-900 dark:text-white' },
+    { k: '52W Low / High', v: lo52 && hi52 ? `${fmtPx(lo52)} – ${fmtPx(hi52)}` : '—', cls: 'text-slate-900 dark:text-white' },
     { k: 'Forward Dividend', v: `${fmtPx(meta.annualDiv || 0)} (${fmtPct(divYield, false)})`, cls: 'text-slate-900 dark:text-white' },
-    { k: 'Est Beta / Vol', v: `${(meta.beta || prof.beta || 1.0).toFixed(2)} &middot; ${((prof.vol || 0.24) * 100).toFixed(1)}%`, cls: 'text-slate-900 dark:text-white' },
+    { k: 'Yearly swing', v: swingText(), cls: 'text-slate-900 dark:text-white swing' },
     { k: 'Your Position', v: posMv > 0 ? fmtUSD(posMv) : 'Not held', cls: 'text-slate-900 dark:text-white' },
     { k: 'Folio Weight', v: holding && holding.shares > 0 ? `${holding.weight.toFixed(1)}%` : '0.0%', cls: '' },
     { k: 'Open P&L', v: holding && holding.shares > 0 ? `${posPnl >= 0 ? '+' : ''}${fmtUSD(posPnl)}` : '—', cls: posPnl >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500' }
@@ -89,10 +87,11 @@ async function renderStockModal() {
   if (state.stockModalTicker !== sym || modal.classList.contains('hidden')) return;
 
   const ser = histMap[sym];
-  const bars = (ser && ser.bars) || [];
+  const bars = isRealSeries(ser) ? ser.bars : [];
   chartEl.innerHTML = '';
   if (!bars.length) {
-    chartEl.innerHTML = `<div class="h-full flex items-center justify-center text-xs fx-muted">No chart history available.</div>`;
+    chartEl.innerHTML = noPricesHtml();
+    document.getElementById('stock-tech-strip').innerHTML = '';
   } else {
     const w = chartEl.clientWidth || 760, h = 260, m = { top: 14, right: 20, bottom: 26, left: 56 };
     const iw = w - m.left - m.right, ih = h - m.top - m.bottom;
@@ -199,7 +198,7 @@ async function renderStockModal() {
     const latestSma50 = sma50.length ? sma50[sma50.length - 1].val : null;
     const avgVol = pts.reduce((s, p) => s + p.volume, 0) / pts.length;
     document.getElementById('stock-tech-strip').innerHTML = `
-      <span>Source: <strong>${escapeHtml(ser?.source || 'modeled')}</strong></span>
+      <span>Source: <strong>${escapeHtml(ser.source || 'live feed')}</strong></span>
       <span>${state.stockModalTf.toUpperCase()} Return: <strong class="${pRet >= 0 ? 'text-emerald-500' : 'text-rose-500'}">${fmtPct(pRet, true)}</strong></span>
       <span>SMA 20: <strong>${latestSma20 ? fmtPx(latestSma20) : '—'}</strong></span>
       <span>SMA 50: <strong>${latestSma50 ? fmtPx(latestSma50) : '—'}</strong></span>
@@ -771,7 +770,7 @@ function drawMarketOverview() {
   }).join('');
   const rows = SECTOR_FUNDS.map(([s, n]) => ({ s, n, v: mkMetrics[s]?.m[mkSectorKey] }))
     .filter(r => Number.isFinite(r.v)).sort((a, b) => b.v - a.v);
-  if (!rows.length) { sec.innerHTML = '<div class="py-8 text-center text-xs fx-muted">Sector history is unavailable right now.</div>'; return; }
+  if (!rows.length) { sec.innerHTML = `<div class="py-8">${noPricesHtml()}</div>`; return; }
   const max = Math.max(...rows.map(r => Math.abs(r.v)), 0.001);
   sec.innerHTML = rows.map(r => {
     const w = Math.abs(r.v) / max * 50;
@@ -882,7 +881,7 @@ async function renderScreener() {
 const RS = {
   sym: null, range: '1y', interval: null, type: 'candle', pane: 'volume', table: false, side: 'Buy', dollars: false,
   ov: { sma20: false, sma50: true, sma200: true, bb: false, log: false, trades: true, divs: true },
-  compare: [], bars: [], daily: null, metrics: null, real: false, cursor: null, seq: 0, view: null
+  compare: [], bars: [], daily: null, metrics: null, real: false, asked: false, cursor: null, seq: 0, view: null
 };
 const rsEl = (id) => document.getElementById('rs-' + id);
 
@@ -963,9 +962,10 @@ function drawRsStats() {
     ['vs 200-day average', m.sma200 ? pctText(px / m.sma200 - 1, 1) : '—'],
     ['RSI (14)', (() => { const r = rsiSeries(RS.daily.bars.map(b => b.close)).at(-1); return r == null ? '—' : r.toFixed(0); })()]
   ];
-  rsEl('stats').innerHTML = rows.length ? rows.map(([k, v]) => `<div class="fx-stat"><dt>${k}</dt><dd>${v}</dd></div>`).join('') : '<div class="py-4 text-xs fx-muted">Waiting for price history.</div>';
+  rsEl('stats').innerHTML = rows.length ? rows.map(([k, v]) => `<div class="fx-stat"><dt>${k}</dt><dd>${v}</dd></div>`).join('') : `<div class="py-4 text-xs fx-muted">${RS.asked ? 'These need price history.' : 'Loading…'}</div>`;
 }
 
+function reloadStock() { MarketClient.expireHistory(RS.sym); renderResearch(true); }
 async function renderResearch(force = false) {
   if (!RS.sym) RS.sym = state.recents[0] || computePortfolio().openHoldings[0]?.ticker || 'SPY';
   const sym = RS.sym, seq = ++RS.seq;
@@ -975,6 +975,7 @@ async function renderResearch(force = false) {
   rsEl('notes-status').textContent = '';
   if (!rsEl('date').value) rsEl('date').value = TODAY_STR;
   ['range', 'type', 'pane'].forEach(k => pressGroup(rsEl(k), RS[k]));
+  if (!RS.bars.length) RS.asked = false;
   drawRsHeader();
   drawRsStats();
   drawStockOwners(sym);
@@ -1007,12 +1008,11 @@ async function renderResearch(force = false) {
     }
   }
   const source = long && isRealSeries(long[sym]) ? long[sym] : RS.daily;
-  RS.chartReal = isRealSeries(source);
-  RS.raw = source.bars;
+  RS.asked = true;
+  RS.raw = source?.bars || [];
   RS.rawSpan = long ? '5y' : '2y';
   rsRollUp();
-  RS.divs = source.dividends || [];
-  rsEl('modeled').classList.toggle('hidden', RS.chartReal);
+  RS.divs = source?.dividends || [];
   drawRsHeader();
   drawRsStats();
   await drawRsChart();
@@ -1042,7 +1042,14 @@ function rsWindow() {
 
 async function drawRsChart() {
   const host = rsEl('chart');
-  if (!RS.bars.length) return;
+  if (!RS.bars.length) {
+    if (!RS.asked) return; // still loading
+    RS.view = null;
+    ['legend', 'readout', 'table'].forEach(k => { rsEl(k).textContent = ''; });
+    rsEl('table').classList.add('hidden');
+    host.innerHTML = `<div class="h-[320px]">${noPricesHtml(`Prices for ${RS.sym} aren’t loading right now.`)}</div>`;
+    return;
+  }
   const start = rsWindow(), view = RS.bars.slice(start), n = view.length;
   const comparing = RS.compare.length > 0;
   let others = {};
@@ -1190,7 +1197,7 @@ async function drawRsChart() {
 
   // Legend
   const key = (name, c, sym) => `<span class="inline-flex items-center gap-1.5 text-slate-700 dark:text-slate-200"><span class="w-3 h-0.5 inline-block" style="background:${c}"></span>${escapeHtml(name)}${sym ? `<button type="button" data-uncompare="${escapeHtml(sym)}" aria-label="Remove ${escapeHtml(sym)}" class="fx-muted hover:text-rose-500 font-bold px-1">&times;</button>` : ''}</span>`;
-  rsEl('legend').innerHTML = (comparing ? lines.map(l => key(l.s, l.color, l.s === RS.sym ? '' : l.s)) : overlays.map(o => key(iv === '1d' ? o[0] : `${o[0]} ${unit}`, o[1]))).join('') + (RS.chartReal ? '' : '<strong class="text-amber-600 dark:text-amber-300">SIMULATED</strong>');
+  rsEl('legend').innerHTML = (comparing ? lines.map(l => key(l.s, l.color, l.s === RS.sym ? '' : l.s)) : overlays.map(o => key(iv === '1d' ? o[0] : `${o[0]} ${unit}`, o[1]))).join('') ;
 
   // Cursor, keyboard reading and drag-to-measure
   const cur = g.append('line').attr('y1', 0).attr('y2', H + gap + P).attr('stroke', ink.text).attr('stroke-dasharray', '3,3').attr('opacity', 0);
@@ -1234,7 +1241,7 @@ async function drawRsMonthly(sym, fresh) {
   box.innerHTML = skeletonHtml('lines', 4);
   const ser = (await MarketClient.fetchHistory([sym], '5y', '1mo'))[sym];
   if (!fresh()) return;
-  if (!isRealSeries(ser)) { box.innerHTML = '<div class="py-6 text-xs fx-muted">Monthly history is unavailable.</div>'; return; }
+  if (!isRealSeries(ser)) { box.innerHTML = '<div class="py-6 text-xs fx-muted">Monthly prices aren’t loading right now.</div>'; return; }
   // Keep one close per calendar month; the provider can add an extra bar for the current one.
   const closes = new Map(ser.bars.map(b => [b.date.slice(0, 7), b.close]));
   const keys = [...closes.keys()].sort(), grid = {};
@@ -1353,7 +1360,8 @@ function realPerfKey() {
 }
 function getRealPerformance() {
   const key = realPerfKey();
-  if (realPerf?.key === key) return realPerf.data;
+  // A load that came back empty is tried again after a minute.
+  if (realPerf?.key === key && (realPerf.data || Date.now() - realPerf.at < 60_000)) return realPerf.data;
   if (realPerfJob === key) return null;
   realPerfJob = key;
   (async () => {
@@ -1365,7 +1373,7 @@ function getRealPerformance() {
     const tx = [...viewTransactions()], selected = new Set(state.selectedTickers);
     const hist = await MarketClient.fetchHistory([...tickers, ...mix.map(m => m[0])], range, '1d');
     if (realPerfKey() !== key) { if (realPerfJob === key) realPerfJob = null; updateAll(); return; }
-    realPerf = { key, data: buildRealPerformance(tx, selected, hist, mix, opts) };
+    realPerf = { key, at: Date.now(), data: buildRealPerformance(tx, selected, hist, mix, opts) };
     realPerfJob = null;
     // Don't redraw a trade someone is in the middle of editing.
     if (state.activeTab === 'transactions') renderKPIs(computePortfolio()); else updateAll();

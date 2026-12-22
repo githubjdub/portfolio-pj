@@ -7,15 +7,16 @@ async function renderWatchlist() {
     tbody.innerHTML = state.watchlist.map(w => {
       const m = getMeta(w.ticker);
       const chg = Number.isFinite(m.dayChangePct) ? m.dayChangePct : null;
-      const lo = m.fiftyTwoWeekLow || m.price * 0.8;
-      const hi = m.fiftyTwoWeekHigh || m.price * 1.2;
+      const lo = m.fiftyTwoWeekLow, hi = m.fiftyTwoWeekHigh;
       const posPct = hi > lo ? Math.min(100, Math.max(0, ((m.price - lo) / (hi - lo)) * 100)) : 50;
       const divYield = m.price > 0 && m.annualDiv > 0 ? (m.annualDiv / m.price) : 0;
       const tgt = Number(w.targetPrice) || 0;
       const diffPct = tgt > 0 ? ((m.price - tgt) / tgt) * 100 : null;
       let alertBadge = '<span class="text-slate-400">No target</span>';
       if (tgt > 0) {
-        if (m.price <= tgt) {
+        if (!(m.price > 0)) {
+          alertBadge = '<span class="text-slate-400">No price yet</span>';
+        } else if (m.price <= tgt) {
           alertBadge = `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25">At your price</span>`;
         } else if (diffPct <= 5) {
           alertBadge = `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/25">${diffPct.toFixed(1)}% away</span>`;
@@ -31,16 +32,16 @@ async function renderWatchlist() {
             <div class="text-[11px] fx-muted">${escapeHtml(m.sector)}</div>
           </td>
           <td class="py-3 px-4 font-mono">
-            <div class="font-bold text-slate-900 dark:text-white">${fmtPx(m.price)}</div>
+            <div class="font-bold text-slate-900 dark:text-white">${m.price > 0 ? fmtPx(m.price) : '—'}</div>
             <div class="text-[11px] ${chg == null ? 'fx-muted' : chg >= 0 ? 'text-emerald-500' : 'text-rose-500'}">${chg == null ? '—' : `${chg >= 0 ? '+' : ''}${chg.toFixed(2)}%`}</div>
           </td>
-          <td class="py-3 px-4 min-w-[140px]">
+          <td class="py-3 px-4 min-w-[140px]">${lo > 0 && hi > lo ? `
             <div class="flex justify-between text-[11px] font-mono text-slate-400 mb-1">
               <span>${fmtPx(lo)}</span><span>${fmtPx(hi)}</span>
             </div>
             <div class="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 relative">
               <div class="absolute top-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full bg-slate-700 dark:bg-slate-200 border border-white dark:border-slate-900" style="left:calc(${posPct}% - 5px)"></div>
-            </div>
+            </div>` : '&mdash;'}
           </td>
           <td class="py-3 px-4 font-mono">${divYield > 0 ? fmtPct(divYield, false) : '&mdash;'}</td>
           <td class="py-3 px-4">
@@ -62,7 +63,7 @@ async function renderWatchlist() {
   document.getElementById('wl-compare-chips').innerHTML = state.wlCompareTickers.map((t, idx) => `
     <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold bg-slate-100 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100">
       <span class="w-2 h-2 rounded-full" style="background:${compareColors[t]}"></span>
-      ${escapeHtml(t)}
+      ${escapeHtml(t)}<span data-none class="font-sans font-normal fx-muted"></span>
       <button type="button" onclick="window.removeCompareTicker('${escapeHtml(t)}')" class="text-slate-400 hover:text-rose-500 ml-0.5">&times;</button>
     </span>
   `).join('');
@@ -83,8 +84,10 @@ async function renderWatchlist() {
   const histMap = await MarketClient.fetchHistory(state.wlCompareTickers, state.wlCompareRange, interval);
   if (state.activeTab !== 'watchlist') return;
 
+  const noPrices = (sym) => !isRealSeries(histMap[sym]);
+  document.querySelectorAll('#wl-compare-chips [data-none]').forEach((el, i) => { el.textContent = noPrices(state.wlCompareTickers[i]) ? 'no prices' : ''; });
   const allSeries = state.wlCompareTickers.map((sym, idx) => {
-    const bars = histMap[sym]?.bars || [];
+    const bars = noPrices(sym) ? [] : histMap[sym].bars;
     const base = bars.length ? bars[0].close : 1;
     return {
       sym,
@@ -94,7 +97,7 @@ async function renderWatchlist() {
   }).filter(s => s.pts.length > 1);
 
   container.innerHTML = '';
-  if (!allSeries.length) return;
+  if (!allSeries.length) { container.innerHTML = noPricesHtml(); return; }
   const w = container.clientWidth || 860, h = 290, m = { top: 16, right: 20, bottom: 28, left: 50 };
   const iw = w - m.left - m.right, ih = h - m.top - m.bottom;
   const isDark = document.documentElement.classList.contains('dark');
@@ -759,9 +762,9 @@ function renderPerformance(pData) {
   const { pts: full, bmName, real, missing } = computeDynamicPerformanceSeries(pData);
   const pending = !real && realPerformancePending();
   document.getElementById('perf-bm-label').innerHTML = escapeHtml(bmName).replace(/ (\([^)]*\))$/, '<span class="hidden sm:inline"> $1</span>');
-  const srcBadge = document.getElementById('perf-source-badge');
+  const started = viewTransactions().some(t => t.date && t.date < shiftDate(TODAY_STR, { days: -4 })), srcBadge = document.getElementById('perf-source-badge');
   srcBadge.textContent = pending ? 'Loading price history' : 'Not enough history yet';
-  srcBadge.className = real ? 'hidden' : 'px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300';
+  srcBadge.className = real || (started && !pending) ? 'hidden' : 'hidden sm:inline-block whitespace-nowrap px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300';
   // A number over the chart: green or red only where up or down is good or bad.
   const stat = (id, v, unit, toned) => { const el = document.getElementById(id); el.textContent = v == null ? '—' : `${v >= 0 ? '+' : ''}${v.toFixed(2)}${unit}`; el.className = v == null ? 'fx-muted' : toned && v > 0 ? 'fx-up' : toned && v < 0 ? 'fx-down' : ''; };
   document.getElementById('perf-method-note').textContent = real
@@ -770,8 +773,7 @@ function renderPerformance(pData) {
   renderAttribution(pData);
   renderSnapshotTable(pData);
   if (!real) {
-    const started = viewTransactions().some(t => t.date && t.date < shiftDate(TODAY_STR, { days: -4 }));
-    document.getElementById('chart-perf-line').innerHTML = `<div class="h-full flex items-center justify-center text-center px-6 text-xs fx-muted">${pending ? 'Loading price history…' : started ? 'Price history is unavailable right now, so there is no chart to show.' : 'Your chart appears after a couple of trading days. To see it now, add the dates you bought on the Transactions page.'}</div>`;
+    document.getElementById('chart-perf-line').innerHTML = started && !pending ? noPricesHtml() : `<div class="h-full flex items-center justify-center text-center px-6 text-xs fx-muted">${pending ? 'Loading price history…' : 'Your chart appears after a couple of trading days. To see it now, add the dates you bought on the Transactions page.'}</div>`;
     ['perf-kpi-port', 'perf-kpi-sp', 'perf-kpi-diff', 'perf-kpi-ann'].forEach(id => stat(id, null));
     ['chart-q-returns', 'chart-drawdown'].forEach(id => { document.getElementById(id).innerHTML = ''; });
     renderRiskScorecard(null, bmName);

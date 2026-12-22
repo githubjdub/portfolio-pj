@@ -42,8 +42,7 @@ window.applyLiveQuotes = function applyLiveQuotes(quotesMap, provider = 'edge', 
         dayChangePct: Number.isFinite(dayChangePct) ? dayChangePct : undefined,
         fiftyTwoWeekHigh: Number.isFinite(Number(hi52)) ? Number(hi52) : undefined,
         fiftyTwoWeekLow: Number.isFinite(Number(lo52)) ? Number(lo52) : undefined,
-        annualDiv: Number.isFinite(Number(q?.annualDiv)) ? Number(q.annualDiv) : 0,
-        qHistory: [0, 0, 0, 0, 0]
+        annualDiv: Number.isFinite(Number(q?.annualDiv)) ? Number(q.annualDiv) : 0
       };
     } else {
       SECURITY_META[t].price = price;
@@ -76,5 +75,6 @@ window.applyLiveQuotes = function applyLiveQuotes(quotesMap, provider = 'edge', 
   lastPriceSyncAt = ts;
   document.getElementById('last-refreshed-label').textContent =
     `Live (${provider}) · ${ts.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+  keepLastPrices();
   updateAll();
 };

@@ -97,6 +97,7 @@ function bindEvents() {
 
   // Header Modals: Profile, Alerts, Membership Diagnostics, Creator
   // Header pages: My portfolio, Profile, Alerts, Workspace, Membership
+  document.addEventListener('click', (e) => { if (e.target.closest('[data-retry-prices]')) retryPrices(); });
   document.addEventListener('click', (e) => {
     if (e.target.closest('[data-badges-jump]')) return window.openProfileCard('profile-badges-card');
     const page = e.target.closest('[data-page]')?.dataset.page;
@@ -232,7 +233,7 @@ function bindEvents() {
   document.getElementById('btn-stock-sell').addEventListener('click', () => window.quickBuyTicker(state.stockModalTicker, 'Sell'));
   document.getElementById('btn-stock-refresh').addEventListener('click', async () => {
     const sym = state.stockModalTicker;
-    delete state.historyCache[`${sym}:${state.stockModalTf}:${chartInterval(state.stockModalTf, state.stockModalInterval)}`];
+    MarketClient.expireHistory(sym);
     await MarketClient.fetchQuotes([sym], { silent: false });
     renderStockModal();
   });
@@ -424,30 +425,26 @@ function bindEvents() {
     document.getElementById(id).addEventListener('input', updateTxqPreview);
     document.getElementById(id).addEventListener('change', updateTxqPreview);
   });
-  document.getElementById('btn-txq-fetch-px').addEventListener('click', async () => {
-    const sym = document.getElementById('txq-ticker').value.trim().toUpperCase().replace(/[^A-Z0-9.\-]/g, '');
+  document.getElementById('btn-txq-fetch-px').addEventListener('click', async (e) => {
+    const sym = document.getElementById('txq-ticker').value.trim().toUpperCase().replace(/[^A-Z0-9.\-]/g, ''), btn = e.currentTarget;
     if (!sym) { window.showToast('Enter a ticker first.', 'error'); return; }
-    const dt = document.getElementById('txq-date').value;
-    await MarketClient.fetchQuotes([sym], { silent: true });
-    const hist = await MarketClient.fetchHistory([sym], '2y', '1d');
-    const bars = hist[sym]?.bars || [];
-    const match = dt ? (bars.find(b => b.date >= dt) || bars[bars.length - 1]) : bars[bars.length - 1];
-    const px = match ? match.close : getMeta(sym).price;
-    document.getElementById('txq-price').value = Number(px).toFixed(2);
+    const date = document.getElementById('txq-date').value || TODAY_STR;
+    btn.disabled = true;
+    const bar = await closingBar(sym, date).finally(() => { btn.disabled = false; });
+    if (!bar) { window.showToast(`We couldn’t find ${sym}’s price on ${fullDate(date)}. Type what you paid.`, 'error'); return; }
+    document.getElementById('txq-price').value = String(Number(bar.close.toFixed(bar.close < 1 ? 4 : 2)));
     updateTxqPreview();
-    window.showToast(`Filled ${sym} reference price (${fmtPx(px)}).`);
+    window.showToast(`Filled in ${sym}’s price on ${fullDate(bar.date)}: ${fmtPx(bar.close)}.${bar.split ? ' It has split since, so use the number of shares as it counts today.' : ''}`);
   });
-  document.getElementById('tx-quick-form').addEventListener('submit', (e) => {
+  let logging = false;
+  document.getElementById('tx-quick-form').addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (logging) return;
     const ticker = document.getElementById('txq-ticker').value.trim().toUpperCase().replace(/[^A-Z0-9.\-]/g, '');
     const action = document.getElementById('txq-action').value === 'Sell' ? 'Sell' : 'Buy';
     const date = document.getElementById('txq-date').value || TODAY_STR;
     const shares = parseFloat(document.getElementById('txq-shares').value);
-    const price = parseFloat(document.getElementById('txq-price').value) || getMeta(ticker).price;
-    if (!ticker || !Number.isFinite(shares) || shares <= 0 || !Number.isFinite(price) || price <= 0) {
-      window.showToast('Provide a valid ticker, positive shares, and price.', 'error');
-      return;
-    }
+    if (!ticker || !Number.isFinite(shares) || shares <= 0) { window.showToast('Enter a ticker and how many shares.', 'error'); return; }
     if (date > TODAY_STR) { window.showToast('Trade date cannot be in the future.', 'error'); return; }
     const account = document.getElementById('txq-acct').value;
     const held = heldIn(ticker, account, date);
@@ -455,7 +452,15 @@ function bindEvents() {
       window.showToast(`You held ${fmtNum(held)} ${ticker} in ${accountById(account).name} on ${fullDate(date)}, so this sale is too large.`, 'error');
       return;
     }
-    logTrade({ ticker, action, shares, price, date, account });
+    let price = parseFloat(document.getElementById('txq-price').value), message;
+    if (!(price > 0)) { // left blank: the real price on that day
+      logging = true;
+      const bar = await closingBar(ticker, date).finally(() => { logging = false; });
+      if (!bar) { window.showToast('Enter the price per share.', 'error'); return; }
+      price = Number(bar.close.toFixed(4));
+      message = `Logged ${action.toLowerCase()} of ${fmtNum(shares)} ${ticker} at ${fmtPx(price)}, the closing price on ${fullDate(bar.date)}.${bar.split ? ' It has split since, so use the number of shares as it counts today.' : ''}`;
+    }
+    logTrade({ ticker, action, shares, price, date, account, message });
     fetchLiveStockPrices([ticker], { silent: true });
     document.getElementById('txq-shares').value = '';
     updateTxqPreview();
@@ -523,17 +528,17 @@ function bindEvents() {
     StorageEngine.save();
     renderRebalancer(pData);
   });
-  document.getElementById('btn-reb-riskparity').addEventListener('click', () => {
-    const pData = computePortfolio();
-    const stats = computePortfolioRiskStats(pData.selectedOpen);
-    if (!stats.assets.length) return;
-    const invVols = stats.assets.map(a => 1 / Math.max(0.05, a.annVol));
-    const sumInv = invVols.reduce((s, v) => s + v, 0) || 1;
-    stats.assets.forEach((a, i) => {
-      state.targetWeights[a.ticker] = Number(((invVols[i] / sumInv) * 100).toFixed(1));
-    });
+  document.getElementById('btn-reb-riskparity').addEventListener('click', async () => {
+    const tickers = computePortfolio().selectedOpen.map(h => h.ticker);
+    if (!tickers.length) return;
+    await loadPast(tickers);
+    const swings = tickers.map(yearlySwing), known = swings.filter(Boolean).sort((a, b) => a - b);
+    if (!known.length) { window.showToast('Prices aren’t loading right now. Try again in a moment.', 'error'); return; }
+    // A stock too new to have a swing of its own counts as an ordinary one of yours.
+    const calm = swings.map(v => 1 / Math.max(0.05, v || known[known.length >> 1])), sum = calm.reduce((a, b) => a + b, 0);
+    tickers.forEach((t, i) => { state.targetWeights[t] = Number((calm[i] / sum * 100).toFixed(1)); });
     StorageEngine.save();
-    renderRebalancer(pData);
+    renderRebalancer(computePortfolio());
     window.showToast('Set targets so steadier holdings get more.');
   });
   document.getElementById('btn-reb-current').addEventListener('click', () => {

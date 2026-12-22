@@ -44,7 +44,7 @@ function computeNotifications(pData) {
   // 1. Watchlist target hits
   state.watchlist.forEach(w => {
     const meta = getMeta(w.ticker);
-    if (w.targetPrice > 0 && meta.price > 0 && meta.price <= w.targetPrice) {
+    if (w.targetPrice > 0 && meta.live && meta.price <= w.targetPrice) {
       alerts.push({
         id: `wl-hit-${w.ticker}`,
         tone: 'emerald',
@@ -666,7 +666,9 @@ function drawSetupFlow() {
 // Swaps in the getting-started view when the open tab has nothing to work with.
 function syncEmptyState() {
   const noTrades = !state.transactions.length;
-  const empty = NEEDS_HOLDINGS.has(state.activeTab) && !viewTransactions().length;
+  // The mix page also works with only the stocks added to it, before anything is owned.
+  const trying = state.activeTab === 'backtester' && !!state.btCustomWeights;
+  const empty = NEEDS_HOLDINGS.has(state.activeTab) && !viewTransactions().length && !trying;
   document.getElementById(`panel-${state.activeTab}`).classList.toggle('is-empty', empty);
   document.getElementById('empty-state').classList.toggle('hidden', !empty);
   // Trial: a brand-new portfolio starts with three questions instead of the one-page card.

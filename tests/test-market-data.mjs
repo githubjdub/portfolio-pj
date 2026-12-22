@@ -418,7 +418,7 @@ test('Supabase Edge Functions parse cleanly without TypeScript syntax errors', a
   }
 });
 
-test('Portfolio accounting (FIFO/LIFO/AVG), search catalog, history synthesis, and risk engine work accurately', async () => {
+test('Portfolio accounting (FIFO/LIFO/AVG), search catalog, price history, and risk engine work accurately', async () => {
   const html = pageSource();
   const start = html.indexOf('const fmtUSD = (n) =>');
   const end = html.indexOf('function renderKPIs(pData)', start);
@@ -442,7 +442,10 @@ test('Portfolio accounting (FIFO/LIFO/AVG), search catalog, history synthesis, a
       MarketClient,
       computePortfolio,
       computePortfolioRiskStats,
-      computeNotifications
+      pastReturns,
+      computeNotifications,
+      getMeta,
+      keepLastPrices
     };`
   );
 
@@ -454,7 +457,8 @@ test('Portfolio accounting (FIFO/LIFO/AVG), search catalog, history synthesis, a
     setItem: (k, v) => mockStorage.set(k, String(v)),
     removeItem: (k) => mockStorage.delete(k)
   };
-  const noop = async () => ({ ok: false });
+  let asked = 0;
+  const noop = async (url) => { if (/history/.test(url)) asked++; return { ok: false }; };
 
   const eng = buildEngine(
     mockWindow,
@@ -473,11 +477,17 @@ test('Portfolio accounting (FIFO/LIFO/AVG), search catalog, history synthesis, a
   const byName = eng.MarketClient.searchLocal('Microsoft');
   assert.ok(byName.some(x => x.symbol === 'MSFT'));
 
-  // 2. Synthesized OHLCV history + quarterly dividends are anchored to current quote price
-  const synth = eng.MarketClient.synthesizeAnchoredHistory('AAPL', '1y');
-  assert.ok(synth.bars.length >= 200);
-  assert.equal(synth.bars[synth.bars.length - 1].close, eng.SECURITY_META.AAPL.price);
-  assert.ok(synth.dividends.length >= 3);
+  // 2. Price history is only ever what the feed sent: nothing when it has nothing, the last real prices when a refresh
+  // fails, and no asking again straight away.
+  assert.deepEqual(await eng.MarketClient.fetchHistory(['AAPL'], '1y'), {});
+  const lastYear = { source: 'yahoo', bars: [1, 2, 3].map(close => ({ close })) };
+  eng.state.historyCache['KO:1y:1d'] = { data: lastYear, fetchedAt: Date.now() - 11 * 60_000 };
+  assert.deepEqual(await eng.MarketClient.fetchHistory(['KO', 'AAPL'], '1y'), { KO: lastYear });
+  assert.deepEqual(await eng.MarketClient.fetchHistory(['KO'], '1y'), { KO: lastYear });
+  assert.equal(asked, 2, 'a miss is remembered for 30 seconds');
+  eng.MarketClient.expireHistory('AAPL');
+  await eng.MarketClient.fetchHistory(['KO', 'AAPL'], '1y');
+  assert.equal(asked, 3, 'unless someone presses Try again');
 
   const Y = new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' }).slice(0, 4);
   // 3. Multi-method accounting (FIFO vs LIFO vs AVG) on mixed buy/sell lots
@@ -511,19 +521,76 @@ test('Portfolio accounting (FIFO/LIFO/AVG), search catalog, history synthesis, a
   assert.equal(q1Snap.openHoldings[0].shares, 100);
   assert.equal(q1Snap.openHoldings[0].costBasis, 2000);
 
-  // 5. Risk & correlation matrix exposes covariance & positive metrics across presets
+  // 5. Risk figures come from real monthly returns only, and say so when there are none
   eng.state.transactions = JSON.parse(JSON.stringify(eng.PORTFOLIO_PRESETS.growth.transactions));
   eng.state.selectedTickers = new Set(eng.PORTFOLIO_PRESETS.growth.selectedTickers);
-  const growthPort = eng.computePortfolio();
-  const risk = eng.computePortfolioRiskStats(growthPort.selectedOpen);
-  assert.equal(risk.tickers.length, 6);
-  assert.equal(risk.covMat.length, 6);
-  assert.ok(risk.annVol > 0 && risk.effBets > 1);
+  const growthPort = eng.computePortfolio(), held = growthPort.selectedOpen;
+  assert.equal(held.length, 6);
+  const none = eng.computePortfolioRiskStats(held);
+  assert.equal(none.months, 0);
+  assert.equal(none.leftOut.length, 6);
+  // The market goes up 4% and down 2% in turn. The first stock moves twice as much, the rest exactly with it.
+  const market = (n) => Array.from({ length: n }, (_, i) => i % 2 ? -0.02 : 0.04);
+  eng.pastReturns.set('SPY', { rets: market(118) });
+  held.forEach((h, i) => eng.pastReturns.set(h.ticker, { rets: market(118).map(r => i ? r : r * 2) }));
+  eng.pastReturns.set(held[5].ticker, { rets: market(10) });
+  const risk = eng.computePortfolioRiskStats(held), first = held[0].weight / (growthPort.selectedOpen.reduce((s, h) => s + h.weight, 0) - held[5].weight);
+  assert.equal(risk.months, 60);
+  assert.deepEqual(risk.leftOut, [held[5].ticker]);
+  assert.equal(risk.tickers.length, 5);
+  assert.ok(Math.abs(risk.beta - (1 + first)) < 1e-9, 'twice the market for that share of the money');
+  assert.ok(Math.abs(risk.avgCorr - 1) < 1e-9 && Math.abs(risk.divRatio - 1) < 1e-9, 'everything moves as one, so spreading out does nothing');
+  assert.ok(Math.abs(risk.spyRet - ((1.04 * 0.98) ** 6 - 1)) < 1e-9, 'returns are compounded');
+  assert.ok(Math.abs(risk.assets.reduce((s, a) => s + a.riskContribPct, 0) - 100) < 1e-6);
 
-  // 6. Notifications compute trigger & dividend alerts dynamically
+  // 6. A price alert needs a live price. A missing or remembered one never sets it off.
   eng.state.watchlist = [{ ticker: 'NVDA', targetPrice: 9999 }];
-  const alerts = eng.computeNotifications(growthPort);
-  assert.ok(alerts.some(a => a.id === 'wl-hit-NVDA'));
+  const hit = () => eng.computeNotifications(growthPort).some(a => a.id === 'wl-hit-NVDA');
+  assert.equal(hit(), false);
+  Object.assign(eng.SECURITY_META.NVDA, { price: 180, live: true });
+  assert.equal(hit(), true);
+
+  // 7. Until a live price arrives: the last real one seen on this device, else the last trade, else nothing
+  eng.state.transactions = [{ id: 1, ticker: 'KO', date: `${Y}-01-05`, action: 'Buy', shares: 1, price: 60 }];
+  assert.equal(eng.getMeta('KO').price, 60);
+  assert.equal(eng.getMeta('AMD').price, 0);
+  Object.assign(eng.SECURITY_META.KO, { price: 71.5, live: true });
+  Object.assign(eng.SECURITY_META.MSFT, { price: 500, live: true });
+  eng.keepLastPrices();
+  assert.deepEqual(JSON.parse(mockStorage.get('folio_last_prices')), { KO: 71.5, NVDA: 180 }, 'only what someone owns or watches');
+  const nextVisit = buildEngine(mockWindow, mockDoc, mockLocalStorage, noop, {}, '', '', '');
+  assert.equal(nextVisit.getMeta('KO').price, 71.5);
+  assert.ok(!nextVisit.getMeta('KO').live);
+});
+
+test('Monthly returns: one price per calendar month, dividends included, never past a gap or into this month', () => {
+  const html = pageSource();
+  const helpers = new Function('TODAY_STR', `${html.slice(html.indexOf('function shiftDate('), html.indexOf('function computeSeriesMetrics('))}
+    ${html.slice(html.indexOf('function sampleMean('), html.indexOf('// =====', html.indexOf('function sampleCov(')))}
+    ${html.slice(html.indexOf('const RISK_MONTHS'), html.indexOf('// How the holdings moved'))}
+    return { monthReturns, monthEnds, monthName, yearlyGrowth, yearlySwing, pastReturns, nameList };`);
+  const at = (today) => helpers(today), page = at('2026-12-22');
+  const bar = (iso, adjClose, close = adjClose) => ({ ts: Date.parse(iso), date: iso.slice(0, 10), close, adjClose });
+  const near = (got, want) => { assert.equal(got?.length, want.length); got.forEach((v, i) => assert.ok(Math.abs(v - want[i]) < 1e-9, `${got} vs ${want}`)); };
+  // New York bars, with a second one for the month in progress. The dividend-adjusted price counts, not the plain one.
+  const ny = [bar('2026-08-01T04:00:00Z', 100, 103), bar('2026-09-01T04:00:00Z', 110, 112), bar('2026-10-01T04:00:00Z', 99, 100), bar('2026-11-01T04:00:00Z', 108.9), bar('2026-12-01T05:00:00Z', 500), bar('2026-12-22T21:00:00Z', 900)];
+  near(page.monthReturns(ny), [0.1, -0.1, 0.1]);
+  // Exchanges ahead of UTC stamp the 1st on the evening before.
+  near(page.monthReturns([bar('2026-08-31T15:00:00Z', 100), bar('2026-09-30T15:00:00Z', 105), bar('2026-10-31T15:00:00Z', 84), bar('2026-11-30T15:00:00Z', 1)]), [0.05, -0.2]);
+  // A missing month cuts the history there; prices that stopped before last month give nothing.
+  near(page.monthReturns([bar('2026-06-01T04:00:00Z', 50), bar('2026-07-01T04:00:00Z', 60), bar('2026-09-01T04:00:00Z', 110), bar('2026-10-01T04:00:00Z', 99), bar('2026-11-01T04:00:00Z', 108.9)]), [-0.1, 0.1]);
+  assert.equal(page.monthReturns(ny.slice(0, 3)), null);
+  assert.equal(page.monthReturns([]), null);
+  // On January 1 the last full month is December of the year before.
+  near(at('2027-01-01').monthReturns([bar('2026-11-01T04:00:00Z', 100), bar('2026-12-01T05:00:00Z', 120), bar('2026-12-31T21:00:00Z', 120)]), [0.2]);
+  assert.deepEqual(page.monthEnds(2).map(page.monthName), ['Sep 2026', 'Oct 2026', 'Nov 2026']);
+  assert.deepEqual(at('2027-01-01').monthEnds(1).map(page.monthName), ['Nov 2026', 'Dec 2026']);
+  // Down by half and then doubled is back where it started, not up.
+  assert.ok(Math.abs(page.yearlyGrowth([-0.5, 1])) < 1e-12);
+  page.pastReturns.set('NEW', { rets: Array(11).fill(0.01) });
+  assert.equal(page.yearlySwing('NEW'), null);
+  assert.equal(page.nameList(['A']), 'A');
+  assert.equal(page.nameList(['A', 'B', 'C', 'D', 'E', 'F']), 'A, B, C, and 3 more');
 });
 
 test('Accounts, dividends from real holdings, and upgrade from the old demo data', async () => {
@@ -628,14 +695,14 @@ test('applyLiveQuotes normalizes decimal vs percent-point changes and 52W ranges
   assert.ok(start > 0 && end > start, 'Expected applyLiveQuotes block in index.html');
 
   const quoteSnippet = html.slice(start, end);
-  const SECURITY_META = { AAPL: { name: 'Apple Inc.', sector: 'Technology', price: 242.5, annualDiv: 1.0, qHistory: [0, 0, 0, 0, 0] } };
+  const SECURITY_META = { AAPL: { name: 'Apple Inc.', sector: 'Technology', annualDiv: 1.0 } };
   const state = {
     transactions: [{ ticker: 'AAPL' }],
     watchlist: [{ ticker: 'NVDA' }],
     customSectors: {}
   };
   let refreshedText = '';
-  let updatedCount = 0;
+  let updatedCount = 0, kept = 0;
   const mockDoc = {
     getElementById: (id) => id === 'last-refreshed-label'
       ? { set textContent(v) { refreshedText = v; } }
@@ -651,6 +718,7 @@ test('applyLiveQuotes normalizes decimal vs percent-point changes and 52W ranges
     'ymdKey',
     'renderMarketStatusPill',
     'updateAll',
+    'keepLastPrices',
     quoteSnippet
   );
   const mockWin = {};
@@ -662,7 +730,8 @@ test('applyLiveQuotes normalizes decimal vs percent-point changes and 52W ranges
     () => ({ year: 2026, month: 12, day: 17 }),
     () => '2026-12-17',
     () => {},
-    () => { updatedCount += 1; }
+    () => { updatedCount += 1; },
+    () => { kept += 1; }
   );
 
   assert.deepEqual(mockWin.getTrackedTickers(), ['AAPL', 'NVDA']);
@@ -683,6 +752,7 @@ test('applyLiveQuotes normalizes decimal vs percent-point changes and 52W ranges
   assert.equal(SECURITY_META.TSLA.dayChangePct, 3.25);
   assert.ok(refreshedText.includes('Live (finnhub)'));
   assert.equal(updatedCount, 2);
+  assert.equal(kept, 2);
 });
 
 test('Price analytics: daily change, trailing returns and ledger-based performance', async () => {
@@ -694,7 +764,7 @@ test('Price analytics: daily change, trailing returns and ledger-based performan
     return { previousClose, shiftDate, computeSeriesMetrics, buildRealPerformance };`)('2026-12-17');
 
   const bar = (date, close, adjClose = close) => ({ date, ts: Date.parse(date), open: close, high: close, low: close, close, adjClose, volume: 1 });
-  const series = (bars, source = 'yahoo') => ({ bars, dividends: [], source });
+  const series = (bars) => ({ bars, dividends: [], source: 'yahoo' });
 
   // Today's bar present: compare with yesterday. Newest bar is yesterday and price has moved: compare with it.
   assert.equal(eng.previousClose([bar('2026-12-16', 100), bar('2026-12-17', 110)], 110), 100);
@@ -715,18 +785,17 @@ test('Price analytics: daily change, trailing returns and ledger-based performan
   const days = ['2026-12-14', '2026-12-15', '2026-12-16'];
   const map = {
     AAA: series([bar(days[0], 100), bar(days[1], 110), bar(days[2], 99)]),
-    SPY: series([bar(days[0], 200), bar(days[1], 202), bar(days[2], 204)]),
-    SIM: series([bar(days[0], 1), bar(days[1], 2), bar(days[2], 3)], 'modeled')
+    SPY: series([bar(days[0], 200), bar(days[1], 202), bar(days[2], 204)])
   };
   const ledger = [
     { ticker: 'AAA', date: days[0], action: 'Buy', shares: 1, price: 100 },
     { ticker: 'AAA', date: days[1], action: 'Buy', shares: 50, price: 110 },
-    { ticker: 'SIM', date: days[0], action: 'Buy', shares: 5, price: 1 }
+    { ticker: 'NOPX', date: days[0], action: 'Buy', shares: 5, price: 1 }
   ];
-  const perf = eng.buildRealPerformance(ledger, new Set(['AAA', 'SIM']), map, [['SPY', 1]]);
+  const perf = eng.buildRealPerformance(ledger, new Set(['AAA', 'NOPX']), map, [['SPY', 1]]);
   assert.ok(Math.abs(perf.pts.at(-1).portIdx - 99) < 1e-9);
   assert.ok(Math.abs(perf.pts.at(-1).spIdx - 102) < 1e-9);
-  assert.deepEqual(perf.missing, ['SIM'], 'Simulated prices never enter the real curve');
+  assert.deepEqual(perf.missing, ['NOPX'], 'a stock without prices is named, never guessed at');
   assert.equal(eng.buildRealPerformance(ledger, new Set(['AAA']), { AAA: map.AAA }, [['SPY', 1]]), null);
 });
 
