@@ -29,7 +29,7 @@ export function describe(m) {
   return parts.length ? `${parts.join('. ')}.` : 'See this member’s profile on Folio.';
 }
 export function pageHtml(m, picture) {
-  const who = m.name ? `${m.name} (@${m.username})` : `@${m.username}`, title = esc(`${who} on Folio`), text = esc(describe(m)), url = `${SITE}/u/${m.username}`, img = `${url}/${picture}`;
+  const who = m.name ? `${m.name} (@${m.username})` : `@${m.username}`, title = esc(`${who} on Folio`), text = esc(describe(m)), url = `${SITE}/u/${m.username}/`, img = `${url}${picture}`; // GitHub Pages adds the last slash; without it here, Facebook and Messenger loop between the two and show nothing
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -48,7 +48,7 @@ export function pageHtml(m, picture) {
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="${title}. ${text}">
 <meta name="twitter:card" content="summary_large_image">
-<script>location.replace('/#/u/${m.username}');</script>
+<script>if (!/facebookexternalhit|bot\\b/i.test(navigator.userAgent)) location.replace('/#/u/${m.username}');</script>
 </head>
 <body><p><a href="/#/u/${m.username}">Open ${esc(who)} on Folio</a></p></body>
 </html>
