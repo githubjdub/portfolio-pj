@@ -381,6 +381,6 @@ export class Viewer {
     this.stage.end(); this.canvas.remove();
   }
 }
-export { MAKERS, THREE };
+export { MAKERS, THREE, stillStage, aim, shrink };   // the last three are for gifts.js, which draws its pictures with them
 export * from './catalog.js';
 export const FACE = { hair: B.HAIR, eyes: B.EYES, mouth: B.MOUTHS, facial: B.FACIAL, extra: B.EXTRAS };

@@ -4,6 +4,7 @@
 //   items/<slot>.webp  one sheet of item pictures per slot, in catalogue order
 //   items/tabs.webp    the picture on each wardrobe tab
 //   poses/<name>.webp  Foo on empty pages and on the first page (poses.js)
+//   gifts/<name>.webp  gift boxes and the Coin (gifts.js)
 //   foo-*.webp         the standard Foo, so nobody has to load the 3D engine just to see a default avatar
 // Tools are not part of the site:  npm i --no-save three@0.188 esbuild playwright   then   node avatar/build.mjs [bundle|pictures [names]]
 import { createRequire } from 'node:module';
@@ -26,9 +27,11 @@ if (what !== 'pictures') {
   console.log('avatar3d.js', Math.round(Object.values(out.metafile.outputs)[0].bytes / 1024), 'KB');
 }
 if (what !== 'bundle') {
-  mkdirSync(join(HERE, 'items'), { recursive: true }); mkdirSync(join(HERE, 'poses'), { recursive: true });
+  for (const d of ['items', 'poses', 'gifts']) mkdirSync(join(HERE, d), { recursive: true });
+  const art = await need('esbuild').build({ entryPoints: [join(HERE, 'src/gifts.js')], bundle: true, format: 'esm', target: 'es2022', write: false, logLevel: 'error', nodePaths: paths.flatMap(p => [p, join(p, 'node_modules')]) });
   const srv = createServer((q, r) => {
     const path = normalize(join(HERE, new URL(q.url, 'http://x').pathname));
+    if (path === join(HERE, 'gift-art.js')) { r.setHeader('content-type', 'text/javascript'); return r.end(art.outputFiles[0].text); }
     if (path === HERE || !path.startsWith(HERE.endsWith(sep) ? HERE : HERE + sep)) { r.setHeader('content-type', 'text/html'); return r.end('<!doctype html><title>build</title>'); }
     try { const b = readFileSync(path); r.setHeader('content-type', path.endsWith('.js') ? 'text/javascript' : 'application/octet-stream'); r.end(b); } catch { r.writeHead(404); r.end(); }
   }).listen(0, '127.0.0.1');
@@ -71,8 +74,9 @@ if (what !== 'bundle') {
   const foo = async ([name, opts]) => save(name, await run(async (opts) => {
     const E = await import('/avatar3d.js'), b = await E.snapshot(E.DEFAULT_AVATAR, opts), a = new Uint8Array(await b.arrayBuffer()); let s = ''; for (const x of a) s += String.fromCharCode(x); return btoa(s);
   }, opts));
+  const gift = async (name) => save(`gifts/${name}.webp`, await run(async (name) => (await import('/gift-art.js')).PICTURES[name]().toDataURL('image/webp', .88).split(',')[1], name));
   const only = process.argv[3]?.split(',');   // e.g. "pictures tabs,hat" rebuilds just those
-  const jobs = [['looks', looks], ['tabs', tabs], ['face', faces], ...Object.entries(POSES).map(x => ['poses', () => pose(x)]), ...SLOTS.map(x => [x.id, () => sheet(x.id)]), ...[['foo.webp', { size: 256 }], ['foo-full.webp', { size: 720, width: 1728, view: 'full' }], ['foo-banner.webp', { size: 416, width: 1536, view: 'full' }]].map(f => [f[0], () => foo(f)])].filter(j => !only || only.includes(j[0]));
+  const jobs = [['looks', looks], ['tabs', tabs], ['face', faces], ...Object.entries(POSES).map(x => ['poses', () => pose(x)]), ...['launch', 'winter', 'lunar', 'spring', 'team'].flatMap(k => ['', '-open', '-front', '-lid'].map(x => k + x)).concat('coin', 'coins', 'spin').map(x => ['gifts', () => gift(x), x.split('-')[0]]), ...SLOTS.map(x => [x.id, () => sheet(x.id)]), ...[['foo.webp', { size: 256 }], ['foo-full.webp', { size: 720, width: 1728, view: 'full' }], ['foo-banner.webp', { size: 416, width: 1536, view: 'full' }]].map(f => [f[0], () => foo(f)])].filter(j => !only || only.includes(j[0]) || only.includes(j[2]));
   await Promise.all(Array.from({ length: Math.min(6, availableParallelism()) }).map(async () => { while (jobs.length) await jobs.shift()[1](); }));
   await browser.close(); srv.close();
 }
