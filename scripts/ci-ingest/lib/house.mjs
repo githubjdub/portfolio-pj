@@ -2,6 +2,10 @@
 // Each year's index is a zip holding {year}FD.txt (tab separated); each PTR is a PDF. Filings typed into the
 // e-filing system have a text layer; scanned paper filings don't and are skipped.
 
+/** Raise this after changing the parser: filings it couldn't read before are then read again. */
+export const PARSER = 1;
+/** Filings typed into the Clerk's site have 8-digit ids starting with 20 and always hold text. The rest are scanned paper. */
+export const isTyped = (docId) => /^20\d{6}$/.test(docId);
 export const indexZipUrl = (year) => `https://disclosures-clerk.house.gov/public_disc/financial-pdfs/${year}FD.zip`;
 export const ptrPdfUrl = (year, docId) => `https://disclosures-clerk.house.gov/public_disc/ptr-pdfs/${year}/${docId}.pdf`;
 

@@ -40,6 +40,8 @@ export function parseDailyIndex(idx) {
 export const filingTextUrl = (cik, accession) => `https://www.sec.gov/Archives/edgar/data/${cik}/${accession.replace(/-/g, '')}/${accession}.txt`;
 export const filingIndexUrl = (cik, accession) => `https://www.sec.gov/Archives/edgar/data/${cik}/${accession.replace(/-/g, '')}/${accession}-index.htm`;
 
+/** Raise this after changing the parser: filings it couldn't read before are then read again. */
+export const PARSER = 1;
 /** The ownership XML inside a full submission text file (or the XML itself). */
 export function ownershipXml(submission) {
   const m = submission.match(/<ownershipDocument>[\s\S]*?<\/ownershipDocument>/);
