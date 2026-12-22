@@ -43,6 +43,18 @@ function showcaseCagr(series, yrs = 3) {
   return { p: rate(base.p, end.p), b: base.b > 0 && end.b > 0 ? rate(base.b, end.b) : null, since: base.date };
 }
 
+// How much history a series has: its first day and the years since. Null without one.
+function showcaseSpan(series) {
+  const a = series?.[0]?.[0], b = series?.[series.length - 1]?.[0], years = (Date.parse(b) - Date.parse(a)) / (365.25 * 86400000);
+  return years > 0 ? { from: a, to: b, years } : null;
+}
+const FULL_YEAR = 0.98; // a week of slack
+// The ranges a profile can show. Under a year of history, "1Y" would only repeat "All" under the wrong name.
+function showcaseRanges(sc) {
+  const span = showcaseSpan(sc?.series);
+  return SHOW_RANGES.filter(([k]) => sc?.returns?.[k] && !(k === '1Y' && sc.returns.ALL && span && span.years < FULL_YEAR));
+}
+
 // Builds the snapshot of the open portfolio with only what the owner chose to show.
 // Dollar ranges members of Congress use to report trades; posts can show these instead of exact amounts.
 const TRADE_RANGES = [[1000, 'Up to $1,000'], [15000, '$1,001 – $15,000'], [50000, '$15,001 – $50,000'], [100000, '$50,001 – $100,000'], [250000, '$100,001 – $250,000'],

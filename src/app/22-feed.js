@@ -365,8 +365,8 @@ function arenaBadgeHtml(sc, b, prof, ownerView) {
 // The member's shared portfolio: returns by range, the chart, holdings by weight.
 function memberShowcaseHtml(sc, range, prof, { holdings: withHoldings = true } = {}) {
   const show = sc.show || {};
-  const ranges = SHOW_RANGES.filter(([k]) => sc.returns?.[k]);
-  const key = sc.returns?.[range] ? range : ranges.some(([k]) => k === '1Y') ? '1Y' : ranges[ranges.length - 1]?.[0];
+  const ranges = showcaseRanges(sc);
+  const key = ranges.some(([k]) => k === range) ? range : ranges.some(([k]) => k === '1Y') ? '1Y' : ranges[ranges.length - 1]?.[0];
   if (key && key !== range) memberView.range = key;
   const ret = key ? sc.returns[key] : null;
   const tone = (v) => v >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400';

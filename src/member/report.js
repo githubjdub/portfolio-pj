@@ -6,7 +6,7 @@ function memberReport(sc, filings) {
   const prev = pick ? filings[filings.indexOf(pick) + 1] || null : null;
   const snap = pick ? pick.snapshot : sc;
   const scope = sc.show?.holdings === 'all' ? 'all' : 'top';
-  const hold = (snap.holdings || []).map(h => ({ ...h, w: Number(h.w) || 0, r: Number.isFinite(Number(h.r)) ? Number(h.r) : null }));
+  const hold = (snap.holdings || []).map(h => ({ ...h, w: Number(h.w) || 0, r: Number.isFinite(Number(h.r)) ? Number(h.r) : null })).sort((a, b) => b.w - a.w);
   const before = new Map((prev?.snapshot?.holdings || []).map(h => [String(h.t), Number(h.w) || 0]));
   const rows = hold.map(h => { const was = before.get(String(h.t)); return { ...h, was: was ?? null, chg: !prev ? null : was == null ? 'new' : Math.round((h.w - was) * 10) / 10 }; });
   const gone = prev ? [...before.entries()].filter(([t]) => !hold.some(h => String(h.t) === t)).map(([t, w]) => ({ t, w: 0, was: w, r: null, chg: 'gone' })) : [];
@@ -91,21 +91,22 @@ function memberStrengthsHtml(sc, prof, ownerView) {
   </div>`;
 }
 
-// The numbers right under the name: the past year, how that compares, three years a year, and the biggest holdings.
+// The numbers right under the name: the member's own returns and biggest holdings. How they compare with an index is
+// on the Performance tab, so nothing here competes with them.
 function memberHeadlineHtml(sc, rep) {
   const tone = (v) => v >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400';
-  const tile = (label, value, sub, cls = 'text-slate-900 dark:text-white', tip = '') => `<div class="mh-tile"${tip ? ` title="${escapeHtml(tip)}"` : ''}><div class="mh-label">${label}</div><div class="mh-value ${cls}">${value}</div><div class="mh-sub">${sub}</div></div>`;
-  const cells = [], bench = escapeHtml(String(sc.bench || 'the index').replace(/\s*\(.*\)$/, ''));
+  const cells = [], perYear = '<span class="mh-unit">/yr</span>';
+  const tile = (label, v, sub, unit = '', tip = '') => cells.push(`<div class="mh-tile"${tip ? ` title="${escapeHtml(tip)}"` : ''}><div class="mh-label">${label}</div><div class="mh-value ${tone(v)}">${escapeHtml(signPct(v))}${unit}</div><div class="mh-sub">${sub}</div></div>`);
   if (sc.show?.performance !== false && sc.returns) {
-    const key = sc.returns['1Y'] ? '1Y' : sc.returns.YTD ? 'YTD' : null, y = key && sc.returns[key];
-    if (y) {
-      const d = y.b == null ? null : y.p - y.b;
-      cells.push(tile(key === '1Y' ? '1-year return' : 'Return this year', escapeHtml(signPct(y.p)), key === '1Y' ? 'Past 12 months' : 'Since January 1', tone(y.p)));
-      if (d != null) cells.push(tile(`vs ${bench}`, `${d >= 0 ? '+' : '−'}${Math.abs(d).toFixed(1)}<span class="mh-unit"> pts</span>`, `${bench} ${escapeHtml(signPct(y.b))}`, tone(d), `${d >= 0 ? 'Ahead' : 'Behind'} by ${Math.abs(d).toFixed(1)} percentage points over the same period.`));
-    }
-    const c = sc.returns['3Y'], tip = 'Compound annual growth rate: the steady yearly return that would give the same result over three years.';
-    if (c || y) cells.push(c ? tile('3-year CAGR', `${escapeHtml(signPct(c.p))}<span class="mh-unit">/yr</span>`, c.b == null ? 'Average per year' : `${bench} ${escapeHtml(signPct(c.b))}`, tone(c.p), tip)
-      : tile('3-year CAGR', '—', 'Needs 3 years of history', 'fx-muted', tip));
+    const r = sc.returns, span = showcaseSpan(sc.series), since = span && monthLabel(span.from);
+    const fullYear = r['1Y'] && (!span || span.years >= FULL_YEAR);
+    if (fullYear) tile('1-year return', r['1Y'].p, 'Past 12 months');
+    else if (r.ALL && span) tile('Total return', r.ALL.p, `Since ${since}`);
+    // Only past a year: a yearly rate from a few months would be a guess. At exactly a year it repeats the first number.
+    const yearly = r.ALL?.p > -100 && span?.years >= 1.08 ? ((1 + r.ALL.p / 100) ** (1 / span.years) - 1) * 100 : null;
+    if (yearly != null) tile('Annualized<span class="hidden sm:inline"> return</span>', yearly, `Since ${since}`, perYear, `The steady yearly return that would turn into ${signPct(r.ALL.p)} from ${since} to now (CAGR).`);
+    if (r['3Y'] && (yearly == null || span.years >= 3.1)) tile('3-year CAGR', r['3Y'].p, 'Past 3 years', perYear, 'Compound annual growth rate: the steady yearly return that would give the same result over three years.');
+    if (r.YTD && cells.length < 2 && (!span || span.from < `${span.to.slice(0, 4)}-01-01`)) tile('This year', r.YTD.p, 'Since January 1');
   }
   const top = rep.rows.slice(0, 3);
   if (!cells.length && !top.length) return '';
@@ -389,7 +390,7 @@ function memberOwnerNote(sc, rep) {
 
 // Every shared range at once: the member, the benchmark, and the difference.
 function memberReturnsHtml(sc) {
-  const rows = [...SHOW_RANGES, ['3Y', '3Y CAGR']].filter(([k]) => sc.returns?.[k]);
+  const rows = [...showcaseRanges(sc), ...(sc.returns?.['3Y'] ? [['3Y', '3Y CAGR']] : [])];
   if (!rows.length) return '';
   const tone = (v) => v >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400';
   return `<div class="fx-card p-5 sm:p-6 text-xs">

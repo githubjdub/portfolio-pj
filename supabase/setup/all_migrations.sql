@@ -10238,3 +10238,25 @@ grant execute on function public.ci_member_alerts_to_push() to service_role;
 
 -- Reports that went public in the past week become posts right away.
 select public.monthly_report_posts();
+
+-- A shared profile's holdings come back in the order they were published, biggest first. Leaving out hidden stocks
+-- could shuffle them.
+create or replace function public.public_showcase(name text)
+returns jsonb language sql stable security definer set search_path = public as $$
+  select (s.snapshot - 'trades' - 'holdings') || jsonb_build_object(
+           'show', jsonb_build_object('performance', s.show_performance, 'holdings', s.holdings, 'values', s.show_values),
+           'updated_at', coalesce(s.released_at, s.updated_at),
+           'delay_days', s.delay_days)
+         || case when jsonb_typeof(s.snapshot -> 'holdings') = 'array' then jsonb_build_object('holdings',
+              coalesce((select jsonb_agg(h order by n) from jsonb_array_elements(s.snapshot -> 'holdings') with ordinality q(h, n)
+                        where not exists (select 1 from holding_hidden hh where hh.user_id = p.id and hh.ticker = upper(h ->> 't'))), '[]'::jsonb))
+            else '{}'::jsonb end
+  from public.profiles p
+  join public.profile_showcase s on s.user_id = p.id
+  where p.username = lower(btrim(coalesce(name, '')))
+    and (p.is_public or p.id = auth.uid())
+    and s.enabled
+    and s.snapshot <> '{}'::jsonb;
+$$;
+revoke execute on function public.public_showcase(text) from public;
+grant execute on function public.public_showcase(text) to anon, authenticated, service_role;
