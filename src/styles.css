@@ -257,6 +257,10 @@ html.dark .bdg-tip { background: #0f172a; border-color: rgb(51 65 85); }
 .av-dialog { width:min(92vw, 560px); padding:0; overflow:hidden; border:0; border-radius:1.25rem; background:#fff; } .dark .av-dialog { background:#0f1621; }
 .av-get { position:relative; margin-top:.15rem; padding:.2rem .7rem; border-radius:9999px; background:#047857; color:#fff; font-size:10px; font-weight:700; transition:background .15s; } .av-get:hover { background:#065f46; } .av-get:disabled { opacity:.6; }
 .av-get::after { content:""; position:absolute; inset:-.35rem -.8rem; } /* easier to hit with a thumb */
+.av-hands { display:grid; grid-template-columns:1fr 1fr; gap:.5rem; margin:.4rem 0 .7rem; }
+.av-hands button { display:flex; align-items:center; gap:.6rem; min-width:0; padding:.4rem .7rem .4rem .4rem; border-radius:.9rem; border:1px solid #e2e8f0; text-align:left; font-size:11px; transition:border-color .15s; } .dark .av-hands button { border-color:#334155; }
+.av-hands button:hover, .av-hands button[aria-pressed="true"] { border-color:#0f172a; } .dark .av-hands button:hover, .dark .av-hands button[aria-pressed="true"] { border-color:#fff; }
+.av-hands .av-pic { flex:none; width:2.4rem; background-color:#f1f5f9; } .dark .av-hands .av-pic { background-color:#1a2536; }
 .av-got { display:inline-flex; align-items:center; gap:.2rem; margin-top:.15rem; padding:.2rem .3rem; color:#047857; font-size:10px; font-weight:700; } .dark .av-got { color:#6ee7b7; }
 .av-in { display:flex; flex:1; flex-direction:column; align-items:center; gap:.15rem; width:100%; min-width:0; }
 .av-tile:has(> .av-in[aria-pressed="true"]) { border-color:#0f172a; } .dark .av-tile:has(> .av-in[aria-pressed="true"]) { border-color:#fff; }

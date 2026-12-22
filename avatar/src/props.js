@@ -18,7 +18,7 @@ const stick = (h, r, m) => mesh(lathe([[0, 0], [r, 0, r * .6], [r, h, r * .6], [
 // How each shape is held: which arm pose, and how far it leans away from the head (radians). Anything not listed is held out to the side, upright.
 export const HOLD = {
   gingerbread: { pose: 'hug', w: .15, y: .03, front: .1 }, present: { pose: 'hug', w: .2, y: -.05, front: .1 }, candycane: { pose: 'hold', lean: .1, wide: .02 },
-  coffee: { pose: 'hug', w: .15, y: .02 }, mug: { pose: 'hug', w: .16 }, cocoa: { pose: 'hug', w: .175 }, boba: { pose: 'hug', w: .15 }, popcorn: { pose: 'hug', w: .165 }, bouquet: { pose: 'hug', w: .1, y: -.06 }, plant: { pose: 'hug', w: .165, y: -.05 }, book: { pose: 'hug', w: .19, y: -.12 }, teddy: { pose: 'hug', w: .14, front: .12 }, kitten: { pose: 'hug', w: .17, y: .0, front: .1 },
+  coffee: { pose: 'hug', w: .15, y: .02 }, mug: { pose: 'hug', w: .16 }, cocoa: { pose: 'hug', w: .175 }, boba: { pose: 'hug', w: .15 }, popcorn: { pose: 'hug', w: .165 }, bouquet: { pose: 'hug', w: .1, y: -.06 }, plant: { pose: 'hug', w: .165, y: -.05 }, book: { pose: 'hug', w: .19, y: -.12 }, teddy: { pose: 'hug', w: .14, front: .12 }, kitten: { pose: 'hug', w: .17, y: .0, front: .1, under: true },
   camera: { pose: 'hold' }, gamepad: { pose: 'hold' }, dumbbell: { wide: .04, pose: 'hold' }, piggy: { pose: 'hug', w: .17, y: -.09 },
   briefcase: { pose: 'carry' },
   sign: { lean: .2, small: .78, wide: .12 }, flag: { lean: .06, small: .6 }, balloon: { pose: 'near', small: .9 }, handbag: { pose: 'carry' }, typing: { lean: .32, small: .72, wide: .14 }, caution: { lean: .27, small: .74, wide: .1 }, umbrella: { pose: 'near', over: true }, sword: { lean: .1, small: .7 }, candlestick: { lean: .22, small: .7 }, wand: { lean: .1 },

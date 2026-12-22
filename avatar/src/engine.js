@@ -21,11 +21,29 @@ export function build(cfg, { portrait = false } = {}) {
   const hides = hat && HAT_HIDES_HAIR.has(hat.s), pressed = Boolean(hat && !HAT_KEEPS_HAIR.has(hat.s));
   const single = gripOf(cfg) === 'one', held1 = grip?.pose === 'hug', hug = held1 && !single, carried = grip?.pose === 'carry', up = portrait && grip && !carried;
   const hairRoom = !hides && WIDE[cfg.hair] || 0, room = grip && !carried ? Math.max(hat && WIDE[hat.s] || 0, hairRoom) : 0;
-  const petItem = pick('pet', cfg.pet), close = petItem && !portrait && !(hug && CLOSE[petItem.s]?.perch) ? CLOSE[petItem.s] : null, petX = close ? close.x + (close.up ? hairRoom * .7 : 0) : 0;
+  const petItem = pick('pet', cfg.pet), both = inHand && pick('hand', cfg.hand2), close = petItem && !portrait && !((hug || both) && CLOSE[petItem.s]?.perch) ? CLOSE[petItem.s] : null, petX = close ? close.x + (close.up ? hairRoom * .7 : 0) : 0;
   let pose = !grip ? 'rest' : held1 && single ? (portrait ? B.cup(.84, .62) : B.cup(.68, .42)) : hug ? (portrait ? B.hug(grip.w, .84, .62) : B.hug(grip.w, .64, .43 + (grip.front || 0) * .3)) : grip.over ? B.reachFront(room + .2)
     : up ? B.armPts(-1, grip.pose === 'near' ? 'near' : 'show').map(([x, y, z], i) => [x - (grip.pose === 'near' ? [0, .04, .12, .17][i] : 0), y + (grip.raise || 0) * [0, 0, .5, 1][i], z])
     : grip.pose === 'near' ? B.reachFront(room) : room ? B.reachPast(grip.pose === 'lamp' ? 'lamp' : 'out', room + (grip.wide || 0)) : grip.pose;
   if (close && !hug && (close.pat || close.perch)) pose = B.withRight(pose, close.pat ? B.restOn(petX, close.pat, close.z + close.reach) : [[.235, .92, .01], [.42, .8, .06], [petX - .12, .72, .16], [petX, .8, .25]]);
+
+  // Something in each hand: one arm each, and things held at the chest move apart until they don't touch.
+  const floats = (it) => HOLD[it.s]?.pose === 'near';   // balloons and umbrellas get the side where they stay over the head and in the picture
+  const pair = both && (floats(both) && !floats(inHand) ? [both, inHand] : [inHand, both]).map((it, n) => {
+    const g = { pose: 'out', lean: 0, ...HOLD[it.s] }, chest = g.pose === 'hug', o = { it, g, chest, side: n ? 1 : -1, out: 0 };
+    if (chest) { o.held = group(make('hand', it)); const b = new THREE.Box3().setFromObject(o.held), k = portrait ? .9 : 1; o.low = b.min.y * k; o.front = b.max.z * k; o.wide = (b.max.x - b.min.x) * k; o.inner = (n ? -b.min.x : b.max.x) * k - (.345 - g.w * k); }   // how far it reaches past the middle
+    return o;
+  });
+  if (pair) {
+    const [a, b] = pair; if (a.chest && b.chest) { const d = Math.max(0, a.inner + b.inner + .035); a.out = d * b.wide / (a.wide + b.wide); b.out = d - a.out; }
+    for (const o of pair) {
+      const { g } = o, near = g.pose === 'near', free = g.pose !== 'carry';
+      if (o.chest) { const [y, z] = portrait ? [.84, .62] : [.68, .42]; o.at = [-.345 - o.out + g.w * (portrait ? .9 : 1), y + (g.y || 0) + .03, z + .02]; }
+      o.pts = g.under ? B.cradle(o.at[0] + .07, o.at[1] + o.low + .035, o.at[2] + o.front - .015) : o.chest ? (portrait ? B.cup(.84, .62, o.out) : B.cup(.68, .42, o.out)) : g.over ? B.reachFront(room + .2) : portrait && free ? B.armPts(-1, near ? 'near' : 'show').map(([x, y, z], i) => [x - (near ? [0, .04, .12, .17][i] : 0), y + (g.raise || 0) * [0, 0, .5, 1][i], z])
+        : near ? B.reachFront(room) : B.armPts(-1, room && free ? B.reachPast(g.pose === 'lamp' ? 'lamp' : 'out', room + (g.wide || 0)) : g.pose);
+    }
+    pose = B.withRight(pair[0].pts, B.mirror(pair[1].pts));
+  }
 
   const eyes = (B.EYES[cfg.eyes] || B.EYES.classic), eyeG = group(eyes.make(c));
   const head = group(
@@ -40,14 +58,20 @@ export function build(cfg, { portrait = false } = {}) {
   const torso = group(make('top', top, pose), make('neck', cfg.neck), make('back', cfg.back, pose),
     B.both(s => { const po = B.armOf(s, pose); return group(B.sleeve(s, po, 1, 0, sm), mesh(ball(.093), sm, B.armPts(s, po)[3])); }));
   const legs = group(make('bottom', bottom), BARE_LEGS.has(bottom.s) && B.both(s => B.leg(s, 0, sm, .1)), make('shoes', cfg.shoes) || make('shoes', DEFAULT_AVATAR.shoes));
-  const held = make('hand', cfg.hand, grip?.over ? Math.min(new THREE.Box3().setFromObject(head).max.y, 2.85) - B.armPts(-1, pose)[3][1] : undefined);
+  let over = null;
+  if (pair) { const top = Math.min(new THREE.Box3().setFromObject(head).max.y, 2.85); for (const { it, g, chest, side, held, pts, at: spot } of pair) {
+    const h = pts[3], show = portrait && !g.over && g.pose !== 'carry', part = held || group(make('hand', it, g.over ? top - h[1] : undefined)); if (g.over) over = part;
+    torso.add(chest ? at(part, [-side * spot[0], spot[1], spot[2]], [0, 0, 0], portrait ? .9 : 1) : at(part, [-side * h[0], h[1] + .015, h[2] + (show ? .075 : .035)], [0, 0, -side * g.lean], show ? g.small || .8 : 1));
+    if (side > 0 && g.pose === 'near') part.scale.x *= -1;
+  } }
+  const held = pair ? null : make('hand', cfg.hand, grip?.over ? Math.min(new THREE.Box3().setFromObject(head).max.y, 2.85) - B.armPts(-1, pose)[3][1] : undefined);
   if (held) { const h = B.armPts(-1, pose)[3]; torso.add(held1 ? at(group(held), [hug ? 0 : h[0] + grip.w * (portrait ? .9 : 1), h[1] + (grip.y || 0) + .03, h[2] + .02], [0, 0, 0], portrait ? .9 : 1) : at(group(held), [h[0], h[1] + .015, h[2] + (up && !grip.over ? .075 : .035)], [0, 0, grip.lean], up && !grip.over ? grip.small || .8 : 1)); }
   const pet = make('pet', cfg.pet), lift = pick('shoes', cfg.shoes)?.s === 'skate' ? .05 : 0;
   root.add(head, torso, legs); root.position.y = lift;
   if (pet) { const pg = group(pet); pg.scale.setScalar(.95); root.add(pg); root.userData.pet = pg; pg.position.set(.92, 0, .18); pg.rotation.y = -.3;
     if (close) { pg.position.set(petX, close.y || 0, close.z); pg.rotation.set(0, close.turn, close.tilt); if (close.size) pg.scale.setScalar(close.size); }
     pg.userData = { y: pg.position.y, turn: pg.rotation.y, hop: !close ? .035 : close.up && !close.perch ? .05 : 0, sway: !close ? .14 : .05 }; }
-  Object.assign(root.userData, { head, torso, legs, eyes: eyes.still ? null : eyeG, held: Boolean(held), freeSide: held1 || carried, over: grip?.over ? held : null });
+  Object.assign(root.userData, { head, torso, legs, eyes: eyes.still ? null : eyeG, held: Boolean(held || pair), freeSide: !pair && (held1 || carried), full: Boolean(pair), over: over || (grip?.over ? held : null) });
   const spin = []; root.traverse(o => { if (o.userData.spin || o.userData.spinZ) spin.push(o); }); root.userData.spinners = spin;
   return root;
 }
@@ -153,7 +177,7 @@ export function drawStill(cfg, { size = 192, width = size, view = 'bust', yaw = 
   still.setScene(a.scene);
   if (clear) { scene.background = null; if (still.props) still.props.visible = false; }
   let floor = null;
-  if (view === 'bust') { if (fig.userData.pet) { const u = fig.userData, left = !u.held || u.freeSide; u.pet.position.set(left ? -.74 : .44, .8, .5); u.pet.rotation.y = left ? .35 : -.3; u.pet.scale.setScalar(.68); } scene.add(fig); frameBust(fig, cam, yaw); }
+  if (view === 'bust') { if (fig.userData.full && fig.userData.pet) fig.userData.pet.visible = false; else if (fig.userData.pet) { const u = fig.userData, left = !u.held || u.freeSide; u.pet.position.set(left ? -.74 : .44, .8, .5); u.pet.rotation.y = left ? .35 : -.3; u.pet.scale.setScalar(.68); } scene.add(fig); frameBust(fig, cam, yaw); }
   else { scene.add(fig); if (!clear) { floor = podium(still.sceneInfo); scene.add(floor); } frameFull(cam, { yaw, ...reach(fig), aspect: cam.aspect, zoom }); }
   r.toneMappingExposure = 1; r.render(scene, cam);
   scene.remove(fig); dispose(fig); if (floor) { scene.remove(floor); dispose(floor); }
