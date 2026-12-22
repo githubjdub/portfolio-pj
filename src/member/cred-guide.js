@@ -29,7 +29,7 @@ function renderCredGuide() {
   let you;
   if (!signedIn) {
     you = `<div class="fx-card p-5 flex flex-wrap items-center justify-between gap-3"><div>${h2('Your Cred', 'Sign in to see your Cred, your tier and exactly what would raise it.')}</div>
-      <button type="button" onclick="window.openAuthModal('login')" class="px-3 py-2 rounded-xl font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Sign in</button></div>`;
+      <button type="button" onclick="window.openAuthModal('login')" class="px-3 py-2 rounded-xl font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900">Sign in</button></div>`;
   } else if (!d) {
     you = `<div class="fx-card p-5">${h2('Your Cred')}<p class="fx-muted mt-2">${myCred.status === 'error' || myCred.missing ? 'Couldn’t load your Cred right now. The rules below still apply.' : 'Loading your Cred…'}</p></div>`;
   } else {

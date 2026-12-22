@@ -24,6 +24,7 @@ function bindEvents() {
   document.getElementById('btn-theme-toggle').addEventListener('click', () => {
     const isDark = document.documentElement.classList.toggle('dark');
     document.getElementById('theme-label').textContent = isDark ? 'Light mode' : 'Dark mode';
+    document.querySelector('meta[name="theme-color"]').content = isDark ? '#090e16' : '#ffffff';
     try { localStorage.setItem('folio_theme', isDark ? 'dark' : 'light'); } catch { /* private browsing */ }
     updateAll();
     if (state.activeTab === 'research') drawRsChart();
@@ -181,7 +182,6 @@ function bindEvents() {
 
   document.getElementById('btn-run-diag').addEventListener('click', window.runMarketDiagnostics);
 
-  document.getElementById('btn-open-creator').addEventListener('click', window.openCreatorModal);
   document.getElementById('btn-close-creator').addEventListener('click', () => document.getElementById('creator-modal').classList.add('hidden'));
   document.getElementById('creator-modal').addEventListener('click', (e) => { if (e.target.id === 'creator-modal') e.target.classList.add('hidden'); });
   ['creator-bio', 'creator-tags', 'creator-verified-toggle'].forEach(id => {
@@ -242,16 +242,11 @@ function bindEvents() {
     const d = document.getElementById('analysis-settings-drawer');
     const hidden = d.classList.toggle('hidden');
     document.getElementById('btn-toggle-settings').setAttribute('aria-expanded', String(!hidden));
-    document.getElementById('btn-toggle-settings').classList.toggle('!text-emerald-600', !hidden);
-  });
-  document.getElementById('setting-compact').checked = state.settings.compactHeader !== false;
-  document.getElementById('setting-compact').addEventListener('change', (e) => {
-    state.settings = { ...state.settings, compactHeader: e.target.checked };
-    StorageEngine.save();
-    applyCompactHeader();
+    document.getElementById('btn-toggle-settings').classList.toggle('!bg-slate-100', !hidden && !document.documentElement.classList.contains('dark'));
   });
   document.getElementById('btn-title-switch').addEventListener('click', () => {
     const d = document.getElementById('portfolio-ribbon'); d.open = !d.open;
+    document.getElementById('btn-title-switch').setAttribute('aria-expanded', String(d.open));
     if (d.open) document.getElementById('select-saved-portfolio').focus();
   });
   document.getElementById('setting-include-divs').addEventListener('change', (e) => {
@@ -468,7 +463,6 @@ function bindEvents() {
   });
 
   document.getElementById('btn-add-tx').addEventListener('click', () => window.openHoldingModal());
-  document.getElementById('btn-add-holding-tx').addEventListener('click', () => window.openHoldingModal());
   document.getElementById('btn-export-tx-csv').addEventListener('click', () => {
     downloadCsv('folio_transactions.csv',
       ['ID', 'Ticker', 'Date', 'Action', 'Shares', 'Price', 'TotalUSD', 'Account'],
@@ -570,7 +564,7 @@ function bindEvents() {
       document.querySelectorAll('.perf-range-btn').forEach(b => {
         const on = b.dataset.range === state.perfRange;
         b.className = on
-          ? 'perf-range-btn px-2.5 py-1 rounded-lg font-semibold bg-white dark:bg-slate-700 text-emerald-600 dark:text-emerald-400 shadow-sm'
+          ? 'perf-range-btn px-2.5 py-1 rounded-lg font-semibold bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm'
           : 'perf-range-btn px-2.5 py-1 rounded-lg text-slate-500 dark:text-slate-400';
       });
       updateAll();
@@ -601,7 +595,7 @@ function bindEvents() {
       document.querySelectorAll('.div-range-btn').forEach(b => {
         const on = b.dataset.divrange === state.divRange;
         b.className = on
-          ? 'div-range-btn px-3 py-1 rounded-lg font-semibold bg-white dark:bg-slate-700 text-emerald-600 dark:text-emerald-400 shadow-sm'
+          ? 'div-range-btn px-3 py-1 rounded-lg font-semibold bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm'
           : 'div-range-btn px-3 py-1 rounded-lg text-slate-500 dark:text-slate-400';
       });
       renderDividends();

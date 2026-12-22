@@ -428,20 +428,20 @@ window.cloudSync = (() => {
     const msg = document.getElementById('portfolio-status-msg');
     if (msg) {
       msg.className = s.tone === 'warn' ? 'text-amber-600 dark:text-amber-400' : '';
-      msg.innerHTML = escapeHtml(s.text) + (s.upgrade ? ' <button type="button" data-cloud-upgrade class="font-semibold underline underline-offset-2 hover:text-emerald-600 dark:hover:text-emerald-400">Upgrade</button>' : '');
+      msg.innerHTML = escapeHtml(s.text) + (s.upgrade ? ' <button type="button" data-cloud-upgrade class="font-semibold underline underline-offset-2 hover:text-slate-900 dark:hover:text-white">Upgrade</button>' : '');
     }
     renderChip(p);
     const usage = document.getElementById('cloud-usage');
     if (usage) {
       const L = limits();
       let html;
-      if (!me()) html = `<button type="button" data-cloud-signup class="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">Create a free account</button> to save portfolios to your account and open them on any device. Free keeps ${CLOUD_LIMITS.free.portfolios} portfolio with up to ${CLOUD_LIMITS.free.securities} securities; Pro keeps ${CLOUD_LIMITS.pro.portfolios} with up to ${CLOUD_LIMITS.pro.securities} each.`;
+      if (!me()) html = `<button type="button" data-cloud-signup class="font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Create a free account</button> to save portfolios to your account and open them on any device. Free keeps ${CLOUD_LIMITS.free.portfolios} portfolio with up to ${CLOUD_LIMITS.free.securities} securities; Pro keeps ${CLOUD_LIMITS.pro.portfolios} with up to ${CLOUD_LIMITS.pro.securities} each.`;
       else if (sync.unavailable) html = 'Saving to your account isn’t set up yet, so portfolios stay in this browser.';
       else if (!sync.pulled) html = 'Checking your account…';
       else {
         const held = p && !p.example ? heldSecurities(p.transactions) : 0;
         html = `<span class="font-medium text-slate-700 dark:text-slate-200">${tier() === 'pro' ? 'Pro' : 'Free'} account:</span> ${fmtCount(cloudCount())} of ${fmtCount(L.portfolios)} portfolio${L.portfolios === 1 ? '' : 's'} saved${p && !p.example ? ` · this one holds ${fmtCount(held)} of ${fmtCount(L.securities)} securities` : ''}.`
-          + (tier() === 'pro' ? '' : ` <button type="button" data-cloud-upgrade class="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">Pro keeps ${CLOUD_LIMITS.pro.portfolios} portfolios with ${CLOUD_LIMITS.pro.securities} securities each</button>`);
+          + (tier() === 'pro' ? '' : ` <button type="button" data-cloud-upgrade class="font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Pro keeps ${CLOUD_LIMITS.pro.portfolios} portfolios with ${CLOUD_LIMITS.pro.securities} securities each</button>`);
       }
       usage.innerHTML = html;
       usage.classList.remove('hidden');
@@ -834,7 +834,7 @@ function renderMarketStatusPill() {
 
   if (info.state === 'live') {
     dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)] animate-pulse';
-    label.className = 'font-semibold text-emerald-300';
+    label.className = 'font-semibold text-emerald-700 dark:text-emerald-300';
   } else if (info.state === 'extended') {
     dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400 shadow-[0_0_6px_rgba(251,191,36,0.7)]';
     label.className = 'font-semibold text-amber-200';

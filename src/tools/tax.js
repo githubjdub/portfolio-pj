@@ -434,15 +434,15 @@ function renderTaxEstimator() {
 function renderTaxSteps() {
   const r = taxReturnState();
   document.getElementById('tx-steps').innerHTML = TX_STEPS.map((s, i) => `<button type="button" data-tx-step="${i}" aria-current="${i === r.step ? 'step' : 'false'}"
-    class="shrink-0 inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold border transition-colors ${i === r.step ? 'border-emerald-500 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300' : 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:border-emerald-500/60'}">
-    <span class="w-5 h-5 rounded-full grid place-items-center text-[10px] ${i < r.step ? 'bg-emerald-600 text-white' : i === r.step ? 'bg-emerald-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}">${i < r.step ? '✓' : i + 1}</span>${escapeHtml(s.title)}</button>`).join('');
+    class="shrink-0 inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold border transition-colors ${i === r.step ? 'border-slate-900 dark:border-white bg-slate-50 dark:bg-white/5 text-slate-900 dark:text-white' : 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:border-slate-400 dark:hover:border-slate-500'}">
+    <span class="w-5 h-5 rounded-full grid place-items-center text-[10px] ${i < r.step ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900' : i === r.step ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}">${i < r.step ? '✓' : i + 1}</span>${escapeHtml(s.title)}</button>`).join('');
   document.getElementById('btn-tx-back').disabled = r.step === 0;
   document.getElementById('btn-tx-next').textContent = r.step === TX_STEPS.length - 1 ? 'Back to start' : `Continue to ${TX_STEPS[r.step + 1].title.toLowerCase()}`;
 }
 
 const txSource = (key, usingFolio) => usingFolio
   ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">From Folio</span>'
-  : `<button type="button" data-tx-folio="${key}" class="text-[11px] text-emerald-700 dark:text-emerald-400 hover:underline">Use Folio (${fmtUSD0(txFacts[key])})</button>`;
+  : `<button type="button" data-tx-folio="${key}" class="text-[11px] text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Use Folio (${fmtUSD0(txFacts[key])})</button>`;
 const txInputCls = 'w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white';
 function txMoney(key, { signed = false, percent = false } = {}) {
   const r = taxReturnState();
@@ -456,7 +456,7 @@ function txMoney(key, { signed = false, percent = false } = {}) {
     <div class="relative">${percent ? '' : '<span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">$</span>'}<input id="tx-${key}" data-tx="${key}" type="number" ${signed ? '' : 'min="0"'} step="any" inputmode="decimal" value="${value === '' ? '' : value}" placeholder="0" class="${txInputCls} font-mono ${percent ? '' : 'pl-7'}" aria-describedby="tx-${key}-help" /></div>
     <p id="tx-${key}-help" class="fx-muted">${escapeHtml(help)}</p></div>`;
 }
-const txCheck = (key, label) => `<label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" data-tx="${key}" ${taxReturnState()[key] ? 'checked' : ''} class="rounded accent-emerald-600" /> <span class="text-slate-700 dark:text-slate-200">${escapeHtml(label)}</span></label>`;
+const txCheck = (key, label) => `<label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" data-tx="${key}" ${taxReturnState()[key] ? 'checked' : ''} class="rounded accent-slate-900 dark:accent-slate-300" /> <span class="text-slate-700 dark:text-slate-200">${escapeHtml(label)}</span></label>`;
 const txCount = (key, label, help) => `<div class="space-y-1"><label for="tx-${key}" class="font-medium text-slate-700 dark:text-slate-200">${escapeHtml(label)}</label><input id="tx-${key}" data-tx="${key}" type="number" min="0" max="20" step="1" value="${taxReturnState()[key] || ''}" placeholder="0" class="${txInputCls.replace('w-full', 'w-28')} font-mono" /><p class="fx-muted">${escapeHtml(help)}</p></div>`;
 function txStatePick() {
   const r = taxReturnState();
@@ -475,7 +475,7 @@ function renderTaxForm() {
   let body = '';
   if (r.step === 0) {
     body = `<fieldset class="space-y-2"><legend class="text-sm font-bold text-slate-900 dark:text-white mb-2">Filing status</legend><div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-      ${Object.entries(FILING).map(([k, [name, desc]]) => `<label class="flex gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${r.status === k ? 'border-emerald-500 bg-emerald-500/5' : 'border-slate-200 dark:border-slate-800 hover:border-emerald-500/50'}"><input type="radio" name="tx-status" data-tx="status" value="${k}" ${r.status === k ? 'checked' : ''} class="mt-0.5 accent-emerald-600" /><span><span class="block font-semibold text-slate-900 dark:text-white">${escapeHtml(name)}</span><span class="fx-muted">${escapeHtml(desc)}</span></span></label>`).join('')}</div></fieldset>
+      ${Object.entries(FILING).map(([k, [name, desc]]) => `<label class="flex gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${r.status === k ? 'border-slate-900 dark:border-white bg-slate-50 dark:bg-white/5' : 'border-slate-200 dark:border-slate-800 hover:border-slate-400 dark:hover:border-slate-500'}"><input type="radio" name="tx-status" data-tx="status" value="${k}" ${r.status === k ? 'checked' : ''} class="mt-0.5 accent-slate-900 dark:accent-slate-300" /><span><span class="block font-semibold text-slate-900 dark:text-white">${escapeHtml(name)}</span><span class="fx-muted">${escapeHtml(desc)}</span></span></label>`).join('')}</div></fieldset>
       ${txGroup('Age and vision', `<div class="space-y-2">${txCheck('you65', 'I was born before January 2, 1962')}${txCheck('youBlind', 'I am legally blind')}</div>${mfj ? `<div class="space-y-2">${txCheck('sp65', 'My spouse was born before January 2, 1962')}${txCheck('spBlind', 'My spouse is legally blind')}</div>` : ''}`, 'Being 65 or older raises your standard deduction and, through 2028, adds a $6,000 senior deduction.')}
       ${txGroup('Dependents', txCount('kids', 'Children under 17', 'With a Social Security number. Worth up to $2,200 each.') + txCount('otherDeps', 'Other dependents', 'Older children, students or relatives you support. $500 each.'))}
       ${txGroup('Where you live', txStatePick(), 'Your state on December 31, 2026. We estimate its income tax from the same answers.')}`;
@@ -483,7 +483,7 @@ function renderTaxForm() {
     const f = txFacts;
     body = `${txGroup('Work', txMoney('wages') + (mfj ? txMoney('spouseWages') : '') + txMoney('seProfit'))}
       ${txGroup('Investments', txMoney('interest') + txMoney('ordDiv') + txMoney('qualDiv') + txMoney('stGain', { signed: true }) + txMoney('ltGain', { signed: true }) + txMoney('lossCarry'),
-        `Filled in from ${fmtCount(viewTransactions('all').length)} Folio trades in taxable accounts (retirement accounts left out). Dividends are assumed qualified. Add anything held elsewhere. ${f.unrealizedLoss > 0 ? `<button type="button" data-tx-tab="tax-harvester" class="text-emerald-700 dark:text-emerald-400 hover:underline">You have ${fmtUSD0(f.unrealizedLoss)} of unsold losses that could offset gains.</button>` : ''}`)}
+        `Filled in from ${fmtCount(viewTransactions('all').length)} Folio trades in taxable accounts (retirement accounts left out). Dividends are assumed qualified. Add anything held elsewhere. ${f.unrealizedLoss > 0 ? `<button type="button" data-tx-tab="tax-harvester" class="text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">You have ${fmtUSD0(f.unrealizedLoss)} of unsold losses that could offset gains.</button>` : ''}`)}
       ${txGroup('Retirement and other', txMoney('retirement') + txMoney('socialSecurity') + txMoney('otherIncome'))}`;
   } else if (r.step === 2) {
     body = `<div id="tx-deduction-pick"></div>
@@ -494,7 +494,7 @@ function renderTaxForm() {
     body = `<div id="tx-credit-info"></div>${txGroup('Anything else', txMoney('otherCredits'), 'Not sure? Leave it blank.')}`;
   } else if (r.step === 4) {
     const stName = STATE_TAX_2026[r.state] ? US_STATES[r.state] : '';
-    const stateNote = !stName ? 'Pick your state on the first step to estimate its tax. <button type="button" data-tx-step="0" class="text-emerald-700 dark:text-emerald-400 hover:underline">Choose a state</button>'
+    const stateNote = !stName ? 'Pick your state on the first step to estimate its tax. <button type="button" data-tx-step="0" class="text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Choose a state</button>'
       : STATE_TAX_2026[r.state].none ? `${escapeHtml(stName)} doesn’t tax wages, so there’s nothing to enter here.` : `Tax already paid to ${escapeHtml(stName)}.`;
     body = `${txGroup('Federal', txMoney('withheld') + txMoney('estimated'))}${txGroup(stName ? `State: ${stName}` : 'State', stName && !STATE_TAX_2026[r.state].none ? txMoney('stateWithheld') + txMoney('stateEstimated') : '', stateNote)}`;
   } else {
@@ -543,7 +543,7 @@ function renderTaxResults() {
     ${L.state ? `<div class="space-y-1.5 border-t border-slate-200 dark:border-slate-700 pt-3"><h4 class="text-[11px] font-semibold fx-muted">${escapeHtml(US_STATES[L.state])}</h4>
       ${L.stateNone ? '<p class="fx-muted">No state tax on wages.</p>' : `${line('State taxable income', L.stateTaxable)}${line('State income tax', L.stateTax)}${line('State payments', L.statePaid, { minus: true })}
       <div class="flex justify-between gap-3 border-t border-slate-100 dark:border-slate-800 pt-2 mt-1 font-bold ${L.stateResult >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'}"><span>${L.stateResult >= 0 ? 'State refund' : 'State amount you owe'}</span><span class="font-mono">${fmtUSD0(Math.abs(L.stateResult))}</span></div>`}</div>`
-      : `<p class="border-t border-slate-200 dark:border-slate-700 pt-3 fx-muted">Add your state on the first step to estimate state tax too. <button type="button" data-tx-step="0" class="text-emerald-700 dark:text-emerald-400 hover:underline">Choose a state</button></p>`}`;
+      : `<p class="border-t border-slate-200 dark:border-slate-700 pt-3 fx-muted">Add your state on the first step to estimate state tax too. <button type="button" data-tx-step="0" class="text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Choose a state</button></p>`}`;
 
   // Live notes inside the current step.
   const pick = document.getElementById('tx-deduction-pick');
@@ -554,8 +554,8 @@ function renderTaxResults() {
   const credit = document.getElementById('tx-credit-info');
   if (credit) {
     const kids = Number(r.kids) || 0, others = Number(r.otherDeps) || 0;
-    credit.innerHTML = kids + others ? `<div class="rounded-xl bg-emerald-500/10 border border-emerald-500/25 p-4 space-y-1"><div class="font-semibold text-slate-900 dark:text-white">Child tax credit: ${fmtUSD0(L.childCredit)}</div><p class="text-slate-600 dark:text-slate-300">For ${kids} child${kids === 1 ? '' : 'ren'}${others ? ` and ${others} other dependent${others === 1 ? '' : 's'}` : ''}. ${fmtUSD0(L.childCreditUsed)} lowers your tax${L.actc ? `, and ${fmtUSD0(L.actc)} is paid to you even without tax owed` : ''}.</p></div>`
-      : `<div class="rounded-xl bg-slate-50 dark:bg-folio-darkSurface p-4 fx-muted">No dependents entered. <button type="button" data-tx-step="0" class="text-emerald-700 dark:text-emerald-400 hover:underline">Add children or dependents</button></div>`;
+    credit.innerHTML = kids + others ? `<div class="rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-slate-700 p-4 space-y-1"><div class="font-semibold text-slate-900 dark:text-white">Child tax credit: ${fmtUSD0(L.childCredit)}</div><p class="text-slate-600 dark:text-slate-300">For ${kids} child${kids === 1 ? '' : 'ren'}${others ? ` and ${others} other dependent${others === 1 ? '' : 's'}` : ''}. ${fmtUSD0(L.childCreditUsed)} lowers your tax${L.actc ? `, and ${fmtUSD0(L.actc)} is paid to you even without tax owed` : ''}.</p></div>`
+      : `<div class="rounded-xl bg-slate-50 dark:bg-folio-darkSurface p-4 fx-muted">No dependents entered. <button type="button" data-tx-step="0" class="text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Add children or dependents</button></div>`;
   }
   const review = document.getElementById('tx-review');
   if (review) review.innerHTML = renderTaxReview(r, L, marginal);
@@ -574,7 +574,7 @@ function renderTaxReview(r, L, marginal) {
   const tips = [];
   if (L.result < -1000) tips.push(`You may owe an underpayment penalty unless withholding and estimated payments cover 90% of this year’s tax or 100% of last year’s (110% if your income is over $150,000). Raising your W-4 withholding now counts as if paid all year.`);
   if (marginal > 0.1 && r.status !== 'mfs') tips.push(`Each $1,000 you put into a deductible traditional IRA before April 15, 2027 would cut this bill by about ${fmtUSD0(marginal * 1000)}.`);
-  if (txFacts.unrealizedLoss > 500 && (L.capital > 0 || L.ordinaryTaxable > 0)) tips.push(`You have ${fmtUSD0(txFacts.unrealizedLoss)} of unsold losses in Folio. Selling before December 31 can offset gains plus up to $3,000 of other income. <button type="button" data-tx-tab="tax-harvester" class="text-emerald-700 dark:text-emerald-400 hover:underline">Open Tax Harvester</button>`);
+  if (txFacts.unrealizedLoss > 500 && (L.capital > 0 || L.ordinaryTaxable > 0)) tips.push(`You have ${fmtUSD0(txFacts.unrealizedLoss)} of unsold losses in Folio. Selling before December 31 can offset gains plus up to $3,000 of other income. <button type="button" data-tx-tab="tax-harvester" class="text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Open Tax Harvester</button>`);
   if (!L.itemizes && L.itemized > 0) tips.push(`The standard deduction beats itemizing by ${fmtUSD0(L.standard - L.itemized)}, so receipts for mortgage interest and property tax won’t change this result.`);
   if (L.lossCarryForward > 0) tips.push(`${fmtUSD0(L.lossCarryForward)} of capital losses carry over to 2027.`);
   if (L.at0 > 0) tips.push(`${fmtUSD0(L.at0)} of your dividends and long-term gains are taxed at 0%.`);

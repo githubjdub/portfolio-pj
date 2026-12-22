@@ -83,7 +83,7 @@ function paintCoinPop() {
   else if (s.awards_enabled === false) body = '<p class="fx-muted">Coin awards are paused right now.</p>';
   else body = `<div class="grid grid-cols-3 gap-1.5">${sizes.map(n => `<button type="button" data-coin-give="${n}" ${n > give || coinPop.busy ? 'disabled' : ''} class="flex flex-col items-center gap-0.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-amber-500 disabled:opacity-40 disabled:hover:border-slate-200 dark:disabled:hover:border-slate-700 transition-colors"><span style="color:${COIN_COLOR}">${coinIcon('w-4 h-4')}</span><span class="font-mono font-bold text-slate-900 dark:text-white">${fmtCount(n)}</span></button>`).join('')}</div>
       <p class="mt-2 fx-muted">${give ? `You have <span class="font-mono font-semibold text-slate-800 dark:text-slate-100">${fmtCount(give)}</span> Coins to give.` : pro ? 'You’ve given all your Coins this month. More arrive next month.' : `Pro members get ${fmtCount(s.stipend || 0)} Coins a month to award.`}</p>
-      ${!give && !pro ? '<button type="button" data-coin-pro class="mt-1 font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">See Pro</button>' : ''}`;
+      ${!give && !pro ? '<button type="button" data-coin-pro class="mt-1 font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">See Pro</button>' : ''}`;
   el.innerHTML = `<div class="flex items-center justify-between gap-2"><span class="text-[13px] font-semibold text-slate-900 dark:text-white inline-flex items-center gap-1.5"><span style="color:${COIN_COLOR}">${coinIcon('w-4 h-4')}</span>Award @${escapeHtml(btn.dataset.u)}</span>
       <button type="button" data-coin-close aria-label="Close" class="p-1 rounded-lg fx-muted hover:text-slate-900 dark:hover:text-white"><svg class="w-3.5 h-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></div>
     <div class="mt-2">${body}</div>
@@ -151,14 +151,14 @@ function renderProfileCoins() {
   const check = (ok, text, sub = '') => `<li class="flex items-start gap-2 py-1.5"><span class="mt-px w-4 h-4 rounded-full flex items-center justify-center shrink-0 ${ok ? 'bg-emerald-500 text-white' : 'border border-slate-300 dark:border-slate-600'}">${ok ? '<svg class="w-2.5 h-2.5" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.2 5 8.6l4.5-5"/></svg>' : ''}</span>
       <span class="min-w-0"><span class="block ${ok ? 'text-slate-800 dark:text-slate-100' : 'text-slate-600 dark:text-slate-300'}">${text}</span>${sub ? `<span class="block text-[11px] fx-muted">${sub}</span>` : ''}</span></li>`;
   const checks = [
-    s.require_pro !== false ? check(c.pro, 'Pro member', c.pro ? '' : '<button type="button" onclick="window.switchTab(\'membership\')" class="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">See Pro</button>') : '',
+    s.require_pro !== false ? check(c.pro, 'Pro member', c.pro ? '' : '<button type="button" onclick="window.switchTab(\'membership\')" class="font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">See Pro</button>') : '',
     check(c.age, `Account over ${fmtCount(s.min_age_days || 7)} days old`, c.age ? '' : `From ${escapeHtml(fmtDate(c.age_ok_at))}`),
     check(c.cred, `30-day Cred of ${fmtCount(bar.min || 0)}+ and in the top ${Math.round((Number(bar.top) || 0) * 100)}%`, `You: ${fmtCount(Number(bar.month) || 0)}${bar.rank && bar.active ? ` · #${fmtCount(bar.rank)} of ${fmtCount(bar.active)}` : ''}. The bar rises as Folio grows.`),
     check(c.payouts, 'Payouts set up with Stripe', c.payouts ? '' : conn?.details_submitted ? 'Stripe is checking your details.' : 'Stripe checks your identity and bank account. Folio never sees them.'),
     check(c.amount, `At least ${fmtCount(s.min_cashout || 0)} Coins ready (${coinDollars(minPay.gross)})`, c.amount ? '' : `${fmtCount(Math.max(0, (s.min_cashout || 0) - earned))} to go`)
   ].join('');
   const busy = myCoins.busy;
-  const btn = (act, label, primary = false, disabled = false) => `<button type="button" data-coins-act="${act}" ${disabled || busy ? 'disabled' : ''} class="px-3 py-2 rounded-xl font-semibold disabled:opacity-50 ${primary ? 'bg-emerald-600 hover:bg-emerald-500 text-white' : 'border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800'}">${busy === act ? 'Working…' : label}</button>`;
+  const btn = (act, label, primary = false, disabled = false) => `<button type="button" data-coins-act="${act}" ${disabled || busy ? 'disabled' : ''} class="px-3 py-2 rounded-xl font-semibold disabled:opacity-50 ${primary ? 'bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900' : 'border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800'}">${busy === act ? 'Working…' : label}</button>`;
   const stripeBtn = !conn ? btn('onboard', 'Set up payouts') : !conn.payouts_enabled ? btn('onboard', 'Finish Stripe setup') : btn('dashboard', 'Stripe dashboard');
   const recent = (Array.isArray(d.recent) ? d.recent : []).slice(0, 10);
   const line = (r) => {
@@ -239,18 +239,18 @@ function renderProfileBadges() {
     const e = earned(b.id); const p = myBadges.progress[b.id];
     const nx = badgeNext(b, e, p);
     const top = e && p && p.next == null && b.unit;
-    const prog = nx ? `<div class="mt-2"><div class="h-1 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden"><div class="h-full rounded-full bg-emerald-500" style="width:${nx.pct.toFixed(0)}%"></div></div><div class="mt-1 flex justify-between gap-2 text-[10px] fx-muted"><span>${escapeHtml(nx.label)}</span>${nx.nums ? `<span class="font-mono shrink-0">${escapeHtml(nx.nums)}</span>` : ''}</div></div>` : '';
+    const prog = nx ? `<div class="mt-2"><div class="h-1 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden"><div class="h-full rounded-full bg-slate-700 dark:bg-slate-300" style="width:${nx.pct.toFixed(0)}%"></div></div><div class="mt-1 flex justify-between gap-2 text-[10px] fx-muted"><span>${escapeHtml(nx.label)}</span>${nx.nums ? `<span class="font-mono shrink-0">${escapeHtml(nx.nums)}</span>` : ''}</div></div>` : '';
     return `<li class="bdg-tile ${e ? 'is-earned' : ''} flex gap-3 p-3 rounded-xl border ${e ? 'border-slate-200 dark:border-slate-700 bg-white dark:bg-folio-darkSurface' : 'border-dashed border-slate-200 dark:border-slate-700/80 bg-slate-50/60 dark:bg-slate-900/30'}">
       <span class="shrink-0">${badgeArt(b.id, { size: 52, locked: !e, level: e?.level || 1 })}</span>
       <span class="min-w-0 flex-1"><span class="flex flex-wrap items-center gap-1.5"><span class="text-[13px] font-semibold ${e ? 'text-slate-900 dark:text-white' : 'text-slate-600 dark:text-slate-300'}">${escapeHtml(b.name)}</span>${e ? `<span class="px-1.5 py-px rounded-md text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">Level ${e.level}</span>` : ''}</span>
       <span class="block fx-muted mt-0.5 leading-snug">${escapeHtml(e ? b.earned : b.how)}</span>
-      ${e ? `<span class="block mt-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">Earned ${escapeHtml(badgeDate(e.at))}${top ? ' · Top level reached' : ''}</span>` : ''}${prog}</span></li>`;
+      ${e ? `<span class="block mt-1 text-[10px] font-semibold text-slate-900 dark:text-white">Earned ${escapeHtml(badgeDate(e.at))}${top ? ' · Top level reached' : ''}</span>` : ''}${prog}</span></li>`;
   };
   el.innerHTML = `<div class="flex flex-wrap items-end justify-between gap-3">
       <div><h2 class="text-sm font-semibold text-slate-900 dark:text-white">Badges</h2><p class="fx-muted mt-0.5">${accountPlan.isPublic ? 'Badges you earn show on your public profile.' : 'Badges show on your profile when it’s public.'} Each one levels up as you go, and what you earn is yours to keep. Holdings count once they’ve been in your portfolio for 30 days.</p></div>
       <div class="flex gap-5 text-right"><div><div class="text-lg font-bold text-slate-900 dark:text-white">${got}<span class="text-sm fx-muted font-semibold"> / ${BADGES.length}</span></div><div class="text-[10px] fx-muted">badges</div></div><div><div class="text-lg font-bold text-slate-900 dark:text-white">${levels}</div><div class="text-[10px] fx-muted">levels</div></div></div>
     </div>
-    <div class="mt-2 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><div class="h-full rounded-full bg-gradient-to-r from-emerald-500 to-sky-500" style="width:${(got / BADGES.length * 100).toFixed(0)}%"></div></div>
+    <div class="mt-2 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><div class="h-full rounded-full bg-slate-700 dark:bg-slate-300" style="width:${(got / BADGES.length * 100).toFixed(0)}%"></div></div>
     ${BADGE_GROUPS.map(g => `<h3 class="mt-5 mb-2 text-[11px] font-semibold fx-muted">${escapeHtml(g.name)}</h3>
       <ul class="grid grid-cols-1 sm:grid-cols-2 gap-2">${BADGES.filter(b => b.group === g.id).sort((x, y) => Boolean(earned(y.id)) - Boolean(earned(x.id))).map(tile).join('')}</ul>`).join('')}`;
 }

@@ -26,7 +26,7 @@
   });
   document.getElementById('btn-run-mc').addEventListener('click', () => {
     if (renderRetirement() === false) return window.showToast('Fill in the blank boxes first.');
-    window.showToast('Completed 2,000 Monte Carlo market simulations.');
+    window.showToast('Plan updated.');
   });
 
   document.getElementById('drip-years').addEventListener('change', (e) => {
@@ -115,13 +115,13 @@
     if (!state.optMaxSharpeWeights) return;
     state.btCustomWeights = { ...state.optMaxSharpeWeights };
     window.switchTab('backtester');
-    window.showToast('Applied Max-Sharpe efficient frontier weights to Backtester.');
+    window.showToast('The best mix is ready to test.');
   });
 
   // Experimental Tab 12: Monte Carlo Lab Controls
   const setMclMode = (realMode) => {
     state.mclRealMode = realMode;
-    const onCls = 'px-3 py-1.5 rounded-lg font-semibold bg-white dark:bg-slate-700 text-emerald-600 dark:text-emerald-400 shadow-sm';
+    const onCls = 'px-3 py-1.5 rounded-lg font-semibold bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm';
     const offCls = 'px-3 py-1.5 rounded-lg font-medium text-slate-500 dark:text-slate-400';
     document.getElementById('btn-mcl-real').className = realMode ? onCls : offCls;
     document.getElementById('btn-mcl-nom').className = !realMode ? onCls : offCls;
@@ -131,7 +131,7 @@
   document.getElementById('btn-mcl-nom').addEventListener('click', () => setMclMode(false));
   document.getElementById('btn-mcl-rerun').addEventListener('click', () => {
     renderMonteCarloLab(computePortfolio());
-    window.showToast('Resimulated 1,000 Monte Carlo wealth paths.');
+    window.showToast('Ran 1,000 new futures.');
   });
   document.getElementById('btn-mcl-sync').addEventListener('click', () => {
     const pData = computePortfolio();

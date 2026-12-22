@@ -66,7 +66,7 @@ async function guessBuyDate() {
   }
   const stretchWord = g.spans.length === 1 ? 'one stretch' : `${g.spans.length} stretches`;
   show(`<p class="font-semibold text-slate-800 dark:text-slate-100">${escapeHtml(ticker)} traded near ${fmtPx(price)} in ${stretchWord}${g.more > 0 ? ` (plus ${g.more} shorter)` : ''}. Pick the one that sounds right:</p>
-    <div class="mt-2 grid gap-1.5">${g.spans.map(x => `<button type="button" data-hd-pick="${x.pick}" class="w-full text-left px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-emerald-500 flex items-center justify-between gap-3"><span><span class="font-semibold text-slate-900 dark:text-white">${x.from.slice(0, 7) === x.to.slice(0, 7) ? monthLabel(x.from) : `${monthLabel(x.from)} – ${monthLabel(x.to)}`}</span>${x.raw ? ' <span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 font-semibold">before split</span>' : ''}<span class="block fx-muted">${x.weeks} week${x.weeks === 1 ? '' : 's'} · traded ${fmtPx(x.low)}–${fmtPx(x.high)}</span></span><span class="font-mono fx-muted whitespace-nowrap">${dayLabel(x.pick)}</span></button>`).join('')}</div>
+    <div class="mt-2 grid gap-1.5">${g.spans.map(x => `<button type="button" data-hd-pick="${x.pick}" class="w-full text-left px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-slate-400 dark:hover:border-slate-500 flex items-center justify-between gap-3"><span><span class="font-semibold text-slate-900 dark:text-white">${x.from.slice(0, 7) === x.to.slice(0, 7) ? monthLabel(x.from) : `${monthLabel(x.from)} – ${monthLabel(x.to)}`}</span>${x.raw ? ' <span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 font-semibold">before split</span>' : ''}<span class="block fx-muted">${x.weeks} week${x.weeks === 1 ? '' : 's'} · traded ${fmtPx(x.low)}–${fmtPx(x.high)}</span></span><span class="font-mono fx-muted whitespace-nowrap">${dayLabel(x.pick)}</span></button>`).join('')}</div>
     <p class="mt-2 fx-muted">If you bought in several rounds, pick when you bought the most.</p>${splitNote}`);
 }
 // Steps: 1 stock (+account), 2 shares, 3 date, 4 price. "Show all fields" switches to the classic form.
@@ -337,9 +337,9 @@ function bindAccounts() {
   hd('guess').addEventListener('click', (e) => {
     const b = e.target.closest('[data-hd-pick]'); if (!b) return;
     hd('date').value = b.dataset.hdPick;
-    hd('guess').querySelectorAll('[data-hd-pick]').forEach(x => x.classList.toggle('!border-emerald-500', x === b));
+    hd('guess').querySelectorAll('[data-hd-pick]').forEach(x => ['!border-slate-900', 'dark:!border-white'].forEach(c => x.classList.toggle(c, x === b)));
     let n = hd('guess').querySelector('[data-hd-note]');
-    if (!n) { n = document.createElement('p'); n.dataset.hdNote = ''; n.className = 'mt-2 font-medium text-emerald-700 dark:text-emerald-400'; hd('guess').appendChild(n); }
+    if (!n) { n = document.createElement('p'); n.dataset.hdNote = ''; n.className = 'mt-2 font-medium text-slate-900 dark:text-white'; hd('guess').appendChild(n); }
     n.textContent = `Date set to ${dayLabel(b.dataset.hdPick)}, an estimate. You can change it any time in Transactions.`;
   });
   on('holding-form', 'submit', (e) => {

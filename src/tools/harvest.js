@@ -57,7 +57,7 @@ function renderHarvestExplain(lots, pData, rates, allLots, example) {
   const sellIds = new Set(lots.map(l => l.lotId));
   const tickers = [...new Set(lots.map(l => l.ticker))];
   const pct = (x) => `${(x * 100).toFixed(x * 100 % 1 ? 1 : 0)}%`;
-  const step = (n, title, body) => `<li class="flex gap-3"><span class="shrink-0 w-5 h-5 rounded-full grid place-items-center text-[10px] font-bold bg-emerald-600 text-white">${n}</span><div class="space-y-1"><div class="font-semibold text-slate-900 dark:text-white">${title}</div><div class="text-slate-500 dark:text-slate-400 space-y-1">${body}</div></div></li>`;
+  const step = (n, title, body) => `<li class="flex gap-3"><span class="shrink-0 w-5 h-5 rounded-full grid place-items-center text-[10px] font-bold bg-slate-900 dark:bg-white text-white dark:text-slate-900">${n}</span><div class="space-y-1"><div class="font-semibold text-slate-900 dark:text-white">${title}</div><div class="text-slate-500 dark:text-slate-400 space-y-1">${body}</div></div></li>`;
 
   const lossLines = lots.map(l => `${escapeHtml(l.ticker)} bought ${harvDate(l.date)}: paid ${fmtUSD(l.basis)}, worth ${fmtUSD(l.mv)} now, so a <span class="text-rose-500 font-semibold">${fmtUSD(-l.pnl)}</span> loss. ${l.term === 'Long-term' ? 'Held over a year, so it is a long-term loss.' : 'Held a year or less, so it is a short-term loss.'}`).join('<br>');
 
@@ -115,6 +115,10 @@ function renderTaxHarvester(pData) {
   document.getElementById('harv-st-unreal').textContent = fmtUSD(pData.stUnrealized);
   document.getElementById('harv-lt-unreal').textContent = fmtUSD(pData.ltUnrealized);
   document.getElementById('harv-tot-unreal').textContent = fmtUSD(pData.stUnrealized + pData.ltUnrealized);
+  [['harv-st-real', isIra ? 0 : pData.ytdStRealized], ['harv-lt-real', isIra ? 0 : pData.ytdLtRealized], ['harv-tot-real', isIra ? 0 : pData.ytdStRealized + pData.ytdLtRealized],
+   ['harv-st-unreal', pData.stUnrealized], ['harv-lt-unreal', pData.ltUnrealized], ['harv-tot-unreal', pData.stUnrealized + pData.ltUnrealized]].forEach(([id, v]) => {
+    document.getElementById(id).className = `text-xl font-bold font-mono mt-1 ${v > 0 ? 'fx-up' : v < 0 ? 'fx-down' : 'text-slate-900 dark:text-white'}`;
+  });
 
   const losingLots = pData.taxLots.filter(l => l.pnl < 0);
   const harvestable = Math.abs(losingLots.reduce((s, l) => s + l.pnl, 0));
@@ -145,7 +149,7 @@ function renderTaxHarvester(pData) {
         <div class="font-bold text-emerald-700 dark:text-emerald-300">${simLots.length} lot(s) selected &middot; ${fmtUSD(e.stLoss + e.ltLoss)} loss${e.saved != null ? ` &rarr; ~${fmtUSD(e.saved)} less tax this year${washCount ? ' (only once the wash sale is avoided)' : ''}` : ''}${e.d.carry > 0.005 ? ` &middot; ${fmtUSD(e.d.carry)} carried to next year` : ''}</div>
         <div class="text-[11px] text-slate-500 dark:text-slate-300 mt-0.5">${washCount ? `⚠ ${washCount} ticker(s) have other shares bought in the last 30 days (wash sale). See step 3 below.` : 'Wash-sale check is clear for the selected lots.'}</div>
       </div>
-      <button type="button" onclick="window.executeHarvestSimulation()" class="px-3 py-1.5 rounded-lg font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Log Harvest Sale(s)</button>
+      <button type="button" onclick="window.executeHarvestSimulation()" class="px-3 py-1.5 rounded-lg font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900">Log Harvest Sale(s)</button>
     `;
   } else {
     banner.classList.add('hidden');
@@ -165,13 +169,13 @@ function renderTaxHarvester(pData) {
       <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/35">
         <td class="py-3 px-4 font-mono">
           <div class="flex items-center gap-2">
-            ${isLoss && !isIra ? `<input type="checkbox" ${checked ? 'checked' : ''} onchange="window.toggleHarvestLot('${escapeHtml(l.lotId)}')" class="accent-emerald-600 rounded cursor-pointer" aria-label="Simulate selling ${escapeHtml(l.ticker)} bought ${escapeHtml(l.date)}" />` : '<span class="w-3.5 inline-block"></span>'}
-            <button type="button" onclick="window.openStockModal('${escapeHtml(l.ticker)}')" class="font-bold text-slate-900 dark:text-white hover:text-emerald-500">${escapeHtml(l.ticker)}</button>
+            ${isLoss && !isIra ? `<input type="checkbox" ${checked ? 'checked' : ''} onchange="window.toggleHarvestLot('${escapeHtml(l.lotId)}')" class="accent-slate-900 dark:accent-slate-300 rounded cursor-pointer" aria-label="Simulate selling ${escapeHtml(l.ticker)} bought ${escapeHtml(l.date)}" />` : '<span class="w-3.5 inline-block"></span>'}
+            <button type="button" onclick="window.openStockModal('${escapeHtml(l.ticker)}')" class="font-bold text-slate-900 dark:text-white hover:text-slate-900 dark:hover:text-white">${escapeHtml(l.ticker)}</button>
             <span class="text-slate-400">${l.date}</span>
           </div>
         </td>
         <td class="py-3 px-4">
-          <span class="px-2 py-0.5 rounded text-[10px] font-semibold ${l.term === 'Long-term' ? 'bg-sky-500/15 text-sky-600 dark:text-sky-300' : 'bg-slate-500/15 text-slate-600 dark:text-slate-300'}">${l.term}</span>
+          <span class="px-2 py-0.5 rounded text-[10px] font-semibold ${l.term === 'Long-term' ? 'bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200' : 'bg-slate-500/15 text-slate-600 dark:text-slate-300'}">${l.term}</span>
         </td>
         <td class="py-3 px-4 font-mono">${fmtNum(l.shares)}</td>
         <td class="py-3 px-4 font-mono">${fmtUSD(l.basis)}</td>
@@ -204,16 +208,6 @@ function inputNumber(id) {
 }
 
 // Shown in place of a chart until the inputs it needs are filled in.
-function needInputsHtml(missing, extra = '') {
-  return `<div class="h-full min-h-[200px] grid place-items-center text-center px-6"><div class="space-y-1.5 max-w-sm">
-    <div class="text-sm font-semibold text-slate-700 dark:text-slate-200">Add your numbers to see this</div>
-    <div class="text-xs text-slate-500 dark:text-slate-400">Still needed: ${missing.map(escapeHtml).join(', ')}.${extra}</div></div></div>`;
-}
-
 function showRetirementEmpty(missing) {
-  document.getElementById('mc-success').textContent = '--%';
-  document.getElementById('mc-ret-median').textContent = '$--';
-  document.getElementById('mc-ret-p10').textContent = '$--';
-  document.getElementById('chart-mc-fan').innerHTML = needInputsHtml(missing, ' Gray numbers are only examples.');
-  document.getElementById('ret-paths-note').textContent = '2,000 simulated paths';
+  blankNote('ret-results', { text: `Add ${missing.length > 2 ? `${missing.slice(0, -1).join(', ')} and ${missing.at(-1)}` : missing.join(' and ')} to see whether your savings will last.`, label: 'Answer a few questions instead', go: () => document.getElementById('btn-ret-intro').click() });
 }

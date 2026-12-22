@@ -121,7 +121,7 @@ function renderImportPreview() {
     found.some(t => t.dateUnknown) ? 'Rows without a date start their history today.' : '',
     found.some(t => !(t.price > 0)) ? 'Rows without a price paid use today\'s price until you edit them.' : ''
   ].filter(Boolean).join(' ');
-  const cell = 'w-full min-w-0 px-1.5 py-1 rounded-md bg-transparent border border-transparent hover:border-slate-200 dark:hover:border-slate-700 focus:border-emerald-500 focus:outline-none';
+  const cell = 'w-full min-w-0 px-1.5 py-1 rounded-md bg-transparent border border-transparent hover:border-slate-200 dark:hover:border-slate-700 focus:border-slate-400 focus:outline-none';
   document.getElementById('import-preview-body').innerHTML = found.map((t, i) => `
     <tr data-row="${i}">
       <td class="py-1 px-2 w-24"><input data-f="ticker" value="${escapeHtml(t.ticker)}" aria-label="Ticker, row ${i + 1}" class="${cell} font-bold uppercase" /></td>
@@ -156,7 +156,7 @@ function setShotStatus(text, { busy = false, tone = 'info', signIn = false, plan
   el.classList.toggle('hidden', !text);
   if (!text) { el.innerHTML = ''; return; }
   const color = tone === 'error' ? 'text-rose-600 dark:text-rose-400' : tone === 'ok' ? 'text-emerald-700 dark:text-emerald-400' : '';
-  el.innerHTML = `${busy ? '<span class="w-3.5 h-3.5 rounded-full border-2 border-emerald-500 border-t-transparent animate-spin shrink-0" aria-hidden="true"></span>' : ''}<span class="${color}">${escapeHtml(text)}</span>${signIn ? ' <button type="button" data-shot-signin class="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">Sign in or create a free account</button>' : ''}${plans ? ' <button type="button" data-shot-plans class="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">See Pro</button>' : ''}`;
+  el.innerHTML = `${busy ? '<span class="w-3.5 h-3.5 rounded-full border-2 border-slate-500 border-t-transparent animate-spin shrink-0" aria-hidden="true"></span>' : ''}<span class="${color}">${escapeHtml(text)}</span>${signIn ? ' <button type="button" data-shot-signin class="font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Sign in or create a free account</button>' : ''}${plans ? ' <button type="button" data-shot-plans class="font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">See Pro</button>' : ''}`;
 }
 
 // Shrinks a screenshot so the upload stays small, keeping text readable.

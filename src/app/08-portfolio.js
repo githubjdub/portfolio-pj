@@ -27,7 +27,7 @@ async function renderWatchlist() {
       return `
         <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/35">
           <td class="py-3 px-4 cursor-pointer" onclick="window.openStock('${escapeHtml(w.ticker)}')">
-            <div class="font-bold text-slate-900 dark:text-white hover:text-emerald-500">${escapeHtml(w.ticker)}</div>
+            <div class="font-bold text-slate-900 dark:text-white hover:text-slate-900 dark:hover:text-white">${escapeHtml(w.ticker)}</div>
             <div class="text-[11px] text-slate-400">${escapeHtml(m.name)}</div>
             <div class="text-[10px] text-slate-400">${escapeHtml(m.sector)}</div>
           </td>
@@ -40,7 +40,7 @@ async function renderWatchlist() {
               <span>${fmtPx(lo)}</span><span>${fmtPx(hi)}</span>
             </div>
             <div class="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 relative">
-              <div class="absolute top-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full bg-emerald-500 border border-white dark:border-slate-900" style="left:calc(${posPct}% - 5px)"></div>
+              <div class="absolute top-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full bg-slate-700 dark:bg-slate-200 border border-white dark:border-slate-900" style="left:calc(${posPct}% - 5px)"></div>
             </div>
           </td>
           <td class="py-3 px-4 font-mono">${divYield > 0 ? fmtPct(divYield, false) : '&mdash;'}</td>
@@ -49,8 +49,8 @@ async function renderWatchlist() {
           </td>
           <td class="py-3 px-4">${alertBadge}</td>
           <td class="py-3 px-4 text-right space-x-1.5 whitespace-nowrap">
-            <button type="button" onclick="window.openStockModal('${escapeHtml(w.ticker)}')" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-folio-darkSurface hover:text-emerald-500 font-semibold">Inspect</button>
-            <button type="button" onclick="window.quickBuyTicker('${escapeHtml(w.ticker)}')" class="px-2 py-1 rounded-lg bg-emerald-600/15 text-emerald-700 dark:text-emerald-300 font-semibold hover:bg-emerald-600/25">+ Buy</button>
+            <button type="button" onclick="window.openStockModal('${escapeHtml(w.ticker)}')" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-folio-darkSurface hover:text-slate-900 dark:hover:text-white font-semibold">Inspect</button>
+            <button type="button" onclick="window.quickBuyTicker('${escapeHtml(w.ticker)}')" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white font-semibold hover:bg-slate-200 dark:hover:bg-slate-700">+ Buy</button>
             <button type="button" onclick="window.removeWatchlistTicker('${escapeHtml(w.ticker)}')" class="px-1.5 py-1 rounded-lg text-slate-400 hover:text-rose-500 font-bold">&times;</button>
           </td>
         </tr>
@@ -71,7 +71,7 @@ async function renderWatchlist() {
   document.querySelectorAll('.wl-tf-btn').forEach(b => {
     const on = b.dataset.wltf === state.wlCompareRange;
     b.className = on
-      ? 'wl-tf-btn px-2.5 py-1 rounded-lg font-semibold bg-white dark:bg-slate-700 text-emerald-600 dark:text-emerald-400 shadow-sm'
+      ? 'wl-tf-btn px-2.5 py-1 rounded-lg font-semibold bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm'
       : 'wl-tf-btn px-2.5 py-1 rounded-lg text-slate-500 dark:text-slate-400';
   });
 
@@ -198,7 +198,7 @@ function renderTransactions() {
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
               <div class="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <button type="button" onclick="window.openStockModal('${escapeHtml(tx.ticker)}')" class="hover:text-emerald-500 underline decoration-dotted">${escapeHtml(tx.ticker || 'NEW')}</button>
+                <button type="button" onclick="window.openStockModal('${escapeHtml(tx.ticker)}')" class="hover:text-slate-900 dark:hover:text-white underline decoration-dotted">${escapeHtml(tx.ticker || 'NEW')}</button>
                 <span>&middot;</span>
                 <span class="${actionCls}">${escapeHtml(tx.action)}</span>
                 <span>&middot; ${fmtNum(tx.shares)} shares</span>
@@ -207,7 +207,7 @@ function renderTransactions() {
             </div>
             <div class="flex items-center gap-3 text-xs">
               <span data-tx-status="${tx.id}" aria-live="polite">${txStatusPill(tx.id)}</span>
-              <button type="button" onclick="window.toggleTxCollapse(${tx.id})" class="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">
+              <button type="button" onclick="window.toggleTxCollapse(${tx.id})" class="font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">
                 ${tx.collapsed ? '&#9662; Edit' : '&#9652; Collapse'}
               </button>
               <button type="button" onclick="window.removeTx(${tx.id})" title="Delete transaction" class="text-slate-400 hover:text-rose-500 font-bold text-sm">&times;</button>
@@ -253,7 +253,7 @@ function renderTransactions() {
     html.push(`
       <div class="rounded-xl border border-slate-200/80 dark:border-slate-800 overflow-hidden bg-slate-50/60 dark:bg-folio-darkSurface/50">
         <button type="button" onclick="window.toggleBucket('${label.replace(/'/g, "\\'")}')" class="w-full px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-left hover:bg-slate-100/70 dark:hover:bg-slate-800/60 transition-colors">
-          <span class="text-xs font-bold text-emerald-700 dark:text-emerald-400 flex items-center gap-2">
+          <span class="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-2">
             <span>${isOpen ? '&#9662;' : '&#9656;'}</span> ${label}
           </span>
           <span class="text-[11px] text-slate-400 font-mono">${items.length} tx &middot; ${secCnt} sec &middot; ${buys} buys &middot; ${sells} sells ${rangeStr ? '· ' + rangeStr : ''}</span>
@@ -435,11 +435,11 @@ function renderSnapshotTable(pData) {
       <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/35 ${checked ? '' : 'opacity-50'}">
         <td class="py-3 px-4">
           <div class="flex items-start gap-2.5">
-            <input type="checkbox" ${checked ? 'checked' : ''} onchange="window.toggleSelectTicker('${escapeHtml(h.ticker)}')" class="mt-1 accent-emerald-600 rounded cursor-pointer" />
+            <input type="checkbox" ${checked ? 'checked' : ''} onchange="window.toggleSelectTicker('${escapeHtml(h.ticker)}')" class="mt-1 accent-slate-900 dark:accent-slate-300 rounded cursor-pointer" />
             <div class="space-y-1">
               <div class="flex items-center gap-2">
                 <span class="w-2 h-2 rounded-full" style="background:${color}"></span>
-                <button type="button" onclick="window.openStockModal('${escapeHtml(h.ticker)}')" class="font-bold text-slate-900 dark:text-white hover:text-emerald-500">${escapeHtml(h.ticker)}</button>
+                <button type="button" onclick="window.openStockModal('${escapeHtml(h.ticker)}')" class="font-bold text-slate-900 dark:text-white hover:text-slate-900 dark:hover:text-white">${escapeHtml(h.ticker)}</button>
                 <span class="text-[11px] text-slate-400">${escapeHtml(h.name)}</span>
               </div>
               <select onchange="window.updateCustomSector('${escapeHtml(h.ticker)}', this.value)" class="px-2 py-1 rounded-lg text-[11px] bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200">
@@ -482,7 +482,7 @@ function renderAttribution(pData) {
     const pos = item.contribPP >= 0;
     const barW = Math.max(4, Math.round((Math.abs(item.contribPP) / maxAbs) * 100));
     return `
-      <div onclick="window.openStockModal('${escapeHtml(item.ticker)}')" class="cursor-pointer rounded-xl p-3 bg-slate-50/90 dark:bg-folio-darkSurface border border-slate-200/70 dark:border-slate-800 hover:border-emerald-500/40 flex flex-col gap-2 transition-colors">
+      <div onclick="window.openStockModal('${escapeHtml(item.ticker)}')" class="cursor-pointer rounded-xl p-3 bg-slate-50/90 dark:bg-folio-darkSurface border border-slate-200/70 dark:border-slate-800 hover:border-slate-400 dark:hover:border-slate-500 flex flex-col gap-2 transition-colors">
         <div class="flex items-center justify-between gap-2 text-xs">
           <div class="flex items-center gap-2 min-w-0">
             <span class="font-bold text-slate-900 dark:text-white">${escapeHtml(item.ticker)}</span>
@@ -729,7 +729,7 @@ function renderRiskHow(series, m, bmName) {
   document.getElementById('rk-how-body').innerHTML = `
     <div class="flex flex-wrap items-center justify-between gap-2">
       <p class="max-w-3xl">These use the same range and benchmark as the scorecard. Download the daily data to check any number: columns A–F are the date, your value and ${bn}'s value (both start at 100), your daily return, its daily return, and the difference. The spreadsheet formulas below point at those columns.</p>
-      <button id="rk-how-csv" type="button" class="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 font-semibold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/10">Download daily returns (CSV)</button>
+      <button id="rk-how-csv" type="button" class="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 font-semibold text-slate-900 dark:text-white hover:bg-slate-50 dark:hover:bg-white/5">Download daily returns (CSV)</button>
     </div>
     <div class="grid grid-cols-1 xl:grid-cols-2 gap-2.5">${blocks.join('')}</div>`;
   document.getElementById('rk-how-csv').onclick = downloadRiskCsv;
@@ -765,7 +765,7 @@ function renderPerformance(pData) {
   if (!real) {
     const started = viewTransactions().some(t => t.date && t.date < shiftDate(TODAY_STR, { days: -4 }));
     document.getElementById('chart-perf-line').innerHTML = `<div class="h-full flex items-center justify-center text-center px-6 text-xs fx-muted">${pending ? 'Loading price history…' : started ? 'Price history is unavailable right now, so there is no chart to show.' : 'Your chart appears after a couple of trading days. To see it now, add the dates you bought on the Transactions page.'}</div>`;
-    ['perf-kpi-port', 'perf-kpi-sp', 'perf-kpi-diff', 'perf-kpi-ann'].forEach(id => { document.getElementById(id).textContent = '—'; });
+    ['perf-kpi-port', 'perf-kpi-sp', 'perf-kpi-diff', 'perf-kpi-ann'].forEach(id => { const el = document.getElementById(id); el.textContent = '—'; el.className = 'text-xl font-bold font-mono fx-muted mt-1'; });
     ['chart-q-returns', 'chart-drawdown'].forEach(id => { document.getElementById(id).innerHTML = ''; });
     renderRiskScorecard(null, bmName);
     return;

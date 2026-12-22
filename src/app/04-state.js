@@ -146,13 +146,13 @@ function restorePrefsOnPage() {
     if (id === 'ret-savings' || id === 'mcl-start') typedValue.add(id);
   });
   const press = (sel, on, off, match) => document.querySelectorAll(sel).forEach(b => { b.className = match(b) ? on : off; });
-  press('.perf-range-btn', 'perf-range-btn px-2.5 py-1 rounded-lg font-semibold bg-white dark:bg-slate-700 text-emerald-600 dark:text-emerald-400 shadow-sm',
+  press('.perf-range-btn', 'perf-range-btn px-2.5 py-1 rounded-lg font-semibold bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm',
     'perf-range-btn px-2.5 py-1 rounded-lg text-slate-500 dark:text-slate-400', b => b.dataset.range === state.perfRange);
-  press('.div-range-btn', 'div-range-btn px-3 py-1 rounded-lg font-semibold bg-white dark:bg-slate-700 text-emerald-600 dark:text-emerald-400 shadow-sm',
+  press('.div-range-btn', 'div-range-btn px-3 py-1 rounded-lg font-semibold bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm',
     'div-range-btn px-3 py-1 rounded-lg text-slate-500 dark:text-slate-400', b => b.dataset.divrange === state.divRange);
   press('.perf-weight-btn', 'perf-weight-btn px-3 py-1.5 rounded-lg font-semibold bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm',
     'perf-weight-btn px-3 py-1.5 rounded-lg font-medium text-slate-500 dark:text-slate-400', b => b.dataset.weight === state.perfWeightMode);
-  const mclOn = 'px-3 py-1.5 rounded-lg font-semibold bg-white dark:bg-slate-700 text-emerald-600 dark:text-emerald-400 shadow-sm';
+  const mclOn = 'px-3 py-1.5 rounded-lg font-semibold bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm';
   const mclOff = 'px-3 py-1.5 rounded-lg font-medium text-slate-500 dark:text-slate-400';
   document.getElementById('btn-mcl-real').className = state.mclRealMode ? mclOn : mclOff;
   document.getElementById('btn-mcl-nom').className = state.mclRealMode ? mclOff : mclOn;

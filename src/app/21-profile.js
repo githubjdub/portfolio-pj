@@ -114,7 +114,7 @@ function renderProfileIdentity() {
   if (!a.user) {
     el.innerHTML = `<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Your profile</h2>
       <p class="fx-muted mt-1">Create a free account to pick a username and get a profile page you can share.</p>
-      <button type="button" data-acct-action="signup" class="mt-3 px-3 py-2 rounded-xl font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Create free account</button>`;
+      <button type="button" data-acct-action="signup" class="mt-3 px-3 py-2 rounded-xl font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900">Create free account</button>`;
     return;
   }
   if (a.status === 'loading') { el.innerHTML = skeletonHtml('people', 2); return; }
@@ -129,7 +129,7 @@ function renderProfileIdentity() {
   el.innerHTML = `<div class="space-y-5">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div class="flex items-center gap-3 min-w-0">
-        <button type="button" data-page="avatar" title="Customize your avatar" aria-label="Customize your avatar" class="relative shrink-0 group">${avatarImg('@me', 'w-16 h-16')}<span class="absolute -bottom-0.5 -right-0.5 w-6 h-6 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-200 group-hover:text-emerald-600" aria-hidden="true"><svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19z"/></svg></span></button>
+        <button type="button" data-page="avatar" title="Customize your avatar" aria-label="Customize your avatar" class="relative shrink-0 group">${avatarImg('@me', 'w-16 h-16')}<span class="absolute -bottom-0.5 -right-0.5 w-6 h-6 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-200 group-hover:text-slate-900 dark:hover:text-white" aria-hidden="true"><svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19z"/></svg></span></button>
         <div class="min-w-0">
           <div class="text-base font-semibold text-slate-900 dark:text-white truncate">${escapeHtml(a.displayName || (a.username ? `@${a.username}` : 'Your profile'))}</div>
           <div class="${a.displayName ? 'font-mono ' : ''}fx-muted truncate">${!a.username ? 'No username yet' : a.displayName ? `@${escapeHtml(a.username)}` : 'No display name yet'}</div>
@@ -140,18 +140,18 @@ function renderProfileIdentity() {
           <button type="button" data-prof-act="vis-public" data-tone="public" aria-pressed="${shownPublic}" ${profEdit.busy ? 'disabled' : ''}><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/></svg>Public</button>
           <button type="button" data-prof-act="vis-private" aria-pressed="${!shownPublic}" ${profEdit.busy ? 'disabled' : ''}><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path stroke-linecap="round" d="M8 11V8a4 4 0 018 0v3"/></svg>Private</button>
         </div>
-        ${a.username ? `<button type="button" data-prof-act="view" class="fx-chip">View profile</button><button type="button" data-prof-act="copy" class="fx-chip inline-flex items-center gap-1.5 !border-emerald-500/50 !text-emerald-700 dark:!text-emerald-300" title="Send your profile link to friends"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M8.7 10.7l6.6-3.4M8.7 13.3l6.6 3.4M18 8a3 3 0 100-6 3 3 0 000 6zM6 15a3 3 0 100-6 3 3 0 000 6zm12 7a3 3 0 100-6 3 3 0 000 6z"/></svg>Share profile</button>` : ''}
+        ${a.username ? `<button type="button" data-prof-act="view" class="fx-chip">View profile</button><button type="button" data-prof-act="copy" class="fx-chip inline-flex items-center gap-1.5 !border-slate-400 dark:!border-slate-500 !text-slate-900 dark:!text-white" title="Send your profile link to friends"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M8.7 10.7l6.6-3.4M8.7 13.3l6.6 3.4M18 8a3 3 0 100-6 3 3 0 000 6zM6 15a3 3 0 100-6 3 3 0 000 6zm12 7a3 3 0 100-6 3 3 0 000 6z"/></svg>Share profile</button>` : ''}
       </div>
     </div>
 
     <div class="space-y-1.5">
-      <div class="flex items-center justify-between gap-2"><span class="font-medium text-slate-700 dark:text-slate-200">Username</span>${!editing ? '<button type="button" data-prof-act="username-open" class="text-emerald-700 dark:text-emerald-400 font-semibold hover:underline">Change</button>' : ''}</div>
+      <div class="flex items-center justify-between gap-2"><span class="font-medium text-slate-700 dark:text-slate-200">Username</span>${!editing ? '<button type="button" data-prof-act="username-open" class="text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current font-semibold hover:underline">Change</button>' : ''}</div>
       ${editing ? `<div class="p-3 rounded-xl border ${needsName ? 'border-amber-500/40 bg-amber-500/5' : 'border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-folio-darkSurface/60'} space-y-2">
         ${needsName ? '<p class="font-medium text-slate-800 dark:text-slate-100">Choose your username. Your first one is free.</p>' : ''}
         <div class="flex flex-wrap gap-2">
           <div class="relative flex-1 min-w-[180px]"><span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-mono" aria-hidden="true">@</span>
             <input id="prof-username" type="text" maxlength="20" autocapitalize="none" spellcheck="false" value="${escapeHtml(profEdit.draft)}" placeholder="${escapeHtml(a.username || 'yourname')}" aria-label="New username" aria-describedby="prof-username-status" class="${fieldCls} pl-7 font-mono" /></div>
-          <button type="button" data-prof-act="username-save" class="px-3 py-2 rounded-xl font-semibold bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50" ${profEdit.busy ? 'disabled' : ''}>${saveLabel}</button>
+          <button type="button" data-prof-act="username-save" class="px-3 py-2 rounded-xl font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900 disabled:opacity-50" ${profEdit.busy ? 'disabled' : ''}>${saveLabel}</button>
           ${!needsName ? '<button type="button" data-prof-act="username-cancel" class="fx-chip">Cancel</button>' : ''}
         </div>
         <p id="prof-username-status" data-base="text-[11px]" class="text-[11px] text-slate-500 dark:text-slate-400">${USERNAME_HINT}</p>
@@ -178,7 +178,7 @@ function renderProfileIdentity() {
         <p id="prof-bio-help" class="mt-1 text-[11px] ${bioLinkProblem(a.bio) ? 'text-rose-600 dark:text-rose-400' : 'fx-muted'}">${escapeHtml(bioLinkProblem(a.bio) || BIO_HELP)}</p>
       </div>
     </div>
-    <div class="flex flex-wrap items-center justify-end gap-3">${msg}<button type="button" data-prof-act="save" class="px-4 py-2 rounded-xl font-semibold bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50" ${profEdit.busy ? 'disabled' : ''}>Save profile</button></div>
+    <div class="flex flex-wrap items-center justify-end gap-3">${msg}<button type="button" data-prof-act="save" class="px-4 py-2 rounded-xl font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900 disabled:opacity-50" ${profEdit.busy ? 'disabled' : ''}>Save profile</button></div>
   </div>`;
   drafts.forEach(([id, val, base]) => {
     const f = document.getElementById(id); if (!f) return;
@@ -340,7 +340,7 @@ function renderFollowing() {
       ${f.ret != null ? `<span class="text-right"><span class="block font-mono font-semibold ${f.ret >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${signPct(Number(f.ret))}</span><span class="block text-[10px] fx-muted">${f.period === '1Y' ? 'past year' : 'this year'}</span></span>` : ''}
       <button type="button" data-follow-remove="${escapeHtml(f.username)}" class="fx-chip">Unfollow</button></li>`;
   const upsell = !isPro() && following.count >= following.limit
-    ? `<div class="mt-3 p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 flex flex-wrap items-center justify-between gap-2"><span class="text-amber-800 dark:text-amber-200">${following.count > following.limit ? `You're following ${following.count} people. The free plan now allows ${following.limit}, so you can keep these but can't add more.` : `You've reached the free limit of ${following.limit}.`} Pro lets you follow up to ${FOLLOW_LIMIT.pro} people.</span><button type="button" data-page="membership" class="px-3 py-1.5 rounded-lg font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">See Pro</button></div>` : '';
+    ? `<div class="mt-3 p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 flex flex-wrap items-center justify-between gap-2"><span class="text-amber-800 dark:text-amber-200">${following.count > following.limit ? `You're following ${following.count} people. The free plan now allows ${following.limit}, so you can keep these but can't add more.` : `You've reached the free limit of ${following.limit}.`} Pro lets you follow up to ${FOLLOW_LIMIT.pro} people.</span><button type="button" data-page="membership" class="px-3 py-1.5 rounded-lg font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900">See Pro</button></div>` : '';
   el.innerHTML = `${head}${upsell}${list.length ? `<ul class="mt-3 divide-y divide-slate-100 dark:divide-slate-800">${list.map(row).join('')}</ul>` : '<p class="mt-4 fx-muted">You aren\'t following anyone yet. Search for people at the top, then press Follow on their profile.</p>'}`;
 }
 
@@ -365,11 +365,11 @@ function memberListHtml(owner) {
   const row = (f) => {
     const btn = f.is_me ? '<span class="text-[11px] fx-muted">You</span>'
       : f.i_follow ? `<button type="button" data-list-follow="off" data-name="${escapeHtml(f.username)}" class="fx-chip">Following</button>`
-      : `<button type="button" data-list-follow="on" data-name="${escapeHtml(f.username)}" class="px-3 py-1 rounded-lg font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Follow</button>`;
+      : `<button type="button" data-list-follow="on" data-name="${escapeHtml(f.username)}" class="px-3 py-1 rounded-lg font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900">Follow</button>`;
     return `<li class="flex items-center gap-3 py-2.5">
       ${avatarImg(f.username, 'w-9 h-9')}
       <button type="button" data-follow-open="${escapeHtml(f.username)}" class="min-w-0 flex-1 text-left">
-        <span class="flex items-center gap-1.5"><span class="font-semibold text-slate-900 dark:text-white truncate">${escapeHtml(f.display_name || `@${f.username}`)}</span>${f.is_pro ? '<span class="px-1.5 py-px rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">Pro</span>' : ''}</span>
+        <span class="flex items-center gap-1.5"><span class="font-semibold text-slate-900 dark:text-white truncate">${escapeHtml(f.display_name || `@${f.username}`)}</span>${f.is_pro ? '<span class="px-1.5 py-px rounded-full text-[11px] font-semibold bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200">Pro</span>' : ''}</span>
         <span class="block fx-muted font-mono truncate">@${escapeHtml(f.username)}</span></button>${btn}</li>`;
   };
   const empty = L.which === 'followers' ? `No one with a public profile follows ${who} yet.` : `${who} isn't following anyone with a public profile yet.`;

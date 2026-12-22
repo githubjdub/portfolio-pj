@@ -15,7 +15,7 @@ window.setAuthMessage = function setAuthMessage(message, tone = 'info') {
     ? 'bg-rose-500/10 border-rose-500/30 text-rose-600 dark:text-rose-300'
     : tone === 'success'
       ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
-      : 'bg-sky-500/10 border-sky-500/30 text-sky-700 dark:text-sky-300';
+      : 'bg-slate-50 dark:bg-white/5 border-slate-300 dark:border-slate-600 text-slate-800 dark:text-slate-100';
   box.className = `px-3.5 py-2.5 rounded-xl text-xs font-medium border ${cls}`;
   box.textContent = message;
 };
@@ -83,7 +83,7 @@ const PLAN_FEATURES = [
   ]],
   ['Planning & tax', [
     ['Tax-loss harvesting and tax estimates', true, true],
-    ['Retirement, backtests and Monte Carlo', true, true]
+    ['Retirement planning and what-if tools', true, true]
   ]],
   ['Markets', [
     ['Watchlist, research and screener', true, true],
@@ -180,7 +180,7 @@ function renderPlanEverywhere() {
   badge.title = isPro() ? 'Folio Pro' : 'Free plan · see Pro';
   document.getElementById('auth-studio-link').classList.toggle('hidden', !accountPlan.isAdmin);
   document.getElementById('menu-studio').classList.toggle('!hidden', !accountPlan.isAdmin);
-  badge.className = `${showBadge ? '' : 'hidden '}px-2 py-0.5 rounded-full text-[11px] font-semibold ${isPro() ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-800 text-slate-300 hover:text-white'}`;
+  badge.className = `${showBadge ? '' : 'hidden '}px-2 py-0.5 rounded-full text-[11px] font-semibold ${isPro() ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}`;
   document.getElementById('user-menu-name').textContent = accountPlan.displayName || (accountPlan.username ? `@${accountPlan.username}` : 'Your account');
   document.getElementById('user-menu-handle').textContent = accountPlan.username ? (accountPlan.displayName ? `@${accountPlan.username}` : '') : 'No username yet';
   window.folioAvatars?.userChanged();
@@ -213,13 +213,13 @@ function renderProfileAccount() {
     </div>
     ${accountPlan.hasEmailPrefs ? `<label class="flex items-start justify-between gap-3 p-3 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200/80 dark:border-slate-800 cursor-pointer">
       <span><span class="block font-semibold text-slate-900 dark:text-white">Email updates</span><span class="block fx-muted mt-0.5">New features, investing tools and member offers.</span></span>
-      <input id="prof-marketing" type="checkbox" ${accountPlan.marketingOptIn ? 'checked' : ''} class="mt-1 w-4 h-4 rounded accent-emerald-600 shrink-0" />
+      <input id="prof-marketing" type="checkbox" ${accountPlan.marketingOptIn ? 'checked' : ''} class="mt-1 w-4 h-4 rounded accent-slate-900 dark:accent-slate-300 shrink-0" />
     </label>` : ''}
     <button type="button" data-acct-action="logout" class="fx-chip">Log out</button>`
     : `
     <div class="text-sm font-semibold text-slate-900 dark:text-white">Account</div>
     <p class="fx-muted">You're using Folio without an account. Everything is saved in this browser only. A free account syncs your portfolio across devices.</p>
-    <div class="flex gap-2"><button type="button" data-acct-action="signup" class="px-3 py-2 rounded-xl font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Create free account</button><button type="button" data-acct-action="login" class="fx-chip">Log in</button></div>`;
+    <div class="flex gap-2"><button type="button" data-acct-action="signup" class="px-3 py-2 rounded-xl font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900">Create free account</button><button type="button" data-acct-action="login" class="fx-chip">Log in</button></div>`;
 }
 
 // ---- Usernames, display names, bios and public profiles ----

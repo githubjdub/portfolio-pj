@@ -65,7 +65,7 @@ const recentPlace = (r) => {
 };
 
 // Routes are short ids (e.g. /top-holdings); Studio shows the tab name people actually see.
-const PAGE_NAMES = { 'top-holdings': 'Overview', transactions: 'Transactions', structure: 'Diversification', performance: 'Performance', arena: 'In the Arena', dividends: 'Dividends', 'passive-income': 'Passive Income', 'tax-estimator': 'Tax Return', 'tax-harvester': 'Tax Harvester', 'net-worth': 'Net Worth', retirement: 'Retirement', 'drip-sim': 'DRIP Simulator', retrospective: 'Retrospective', backtester: 'Backtester', 'risk-corr': 'Risk & Correlation', 'mc-lab': 'Monte Carlo Lab', 'ci-watch': 'My holdings (Signals)', 'congress-insiders': 'Signals', 'ci-insiders': 'Insider Trades', 'ci-congress': 'Congress Trades', watchlist: 'Markets & Watchlist', research: 'Research', screener: 'Screener', 'hedge-funds': 'Hedge Funds', profile: 'Profile', membership: 'Membership', studio: 'Studio', alerts: 'Alerts', '': 'Home' };
+const PAGE_NAMES = { 'top-holdings': 'Overview', transactions: 'Transactions', structure: 'Diversification', performance: 'Performance', arena: 'In the Arena', dividends: 'Dividends', 'passive-income': 'Income plan', 'tax-estimator': 'Tax Return', 'tax-harvester': 'Tax losses', 'net-worth': 'Net Worth', retirement: 'Retirement', 'drip-sim': 'Reinvesting', retrospective: 'Past trades', backtester: 'Test a mix', 'risk-corr': 'Risk', 'mc-lab': 'Possible futures', 'ci-watch': 'My holdings (Signals)', 'congress-insiders': 'Signals', 'ci-insiders': 'Insider Trades', 'ci-congress': 'Congress Trades', watchlist: 'Markets & Watchlist', research: 'Research', screener: 'Screener', 'hedge-funds': 'Hedge Funds', profile: 'Profile', membership: 'Membership', studio: 'Studio', alerts: 'Alerts', '': 'Home' };
 function pageName(path) {
   const p = String(path || '/').replace(/^#?\/*/, '').split(/[?#]/)[0];
   const m = p.match(/^u\/([^/]+)/);
@@ -94,7 +94,7 @@ function renderStudioRecent() {
     return `<li class="rv-row py-3">
       <div class="rv-who">
         <div class="font-semibold text-sm text-slate-900 dark:text-white truncate">${escapeHtml(recentPlace(v))}</div>
-        <div class="fx-muted mt-0.5 flex flex-wrap items-center gap-1.5">${DEVICE_ICONS[v.device] ? `<span class="inline-flex items-center gap-1 text-slate-600 dark:text-slate-300" title="${DEVICE_WORDS[v.device]}">${DEVICE_ICONS[v.device]}<span class="sr-only">${DEVICE_WORDS[v.device]}</span></span>` : ''}<span class="font-mono" title="Same tag = same browser">${escapeHtml(v.visitor || '')}</span>${v.member ? '<span class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-semibold">Member</span>' : ''}${v.referrer ? `<span>via ${escapeHtml(v.referrer)}</span>` : ''}</div>
+        <div class="fx-muted mt-0.5 flex flex-wrap items-center gap-1.5">${DEVICE_ICONS[v.device] ? `<span class="inline-flex items-center gap-1 text-slate-600 dark:text-slate-300" title="${DEVICE_WORDS[v.device]}">${DEVICE_ICONS[v.device]}<span class="sr-only">${DEVICE_WORDS[v.device]}</span></span>` : ''}<span class="font-mono" title="Same tag = same browser">${escapeHtml(v.visitor || '')}</span>${v.member ? '<span class="px-1.5 py-0.5 rounded bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200 text-[10px] font-semibold">Member</span>' : ''}${v.referrer ? `<span>via ${escapeHtml(v.referrer)}</span>` : ''}</div>
       </div>
       <div class="rv-pages flex flex-wrap items-center gap-1">${paths.length > 5 ? `<span class="fx-muted">${paths.length - 5} earlier ·</span>` : ''}${paths.slice(-5).map(x => `<span class="${pill}" title="${escapeHtml(x || '/')}">${escapeHtml(pageName(x))}</span>`).join('<span class="fx-muted" aria-hidden="true">→</span>')}</div>
       <div class="rv-when whitespace-nowrap">
@@ -141,7 +141,7 @@ function renderStudioPromos() {
       <label class="space-y-1"><span class="block fx-muted">Max uses</span><input name="maxUses" type="number" min="1" step="1" placeholder="No limit" class="${field} w-28"></label>
       <label class="space-y-1"><span class="block fx-muted">Code expires</span><input name="expiresAt" type="date" min="${new Date().toISOString().slice(0, 10)}" class="${field}"></label>
       <label class="space-y-1 flex-1 min-w-[160px]"><span class="block fx-muted">Note (only admins see it)</span><input name="note" maxlength="200" placeholder="e.g. January newsletter" class="${field} w-full"></label>
-      <button type="submit" class="px-3 py-2 rounded-xl font-semibold bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50" ${studioPromos.busy ? 'disabled' : ''}>Create code</button>
+      <button type="submit" class="px-3 py-2 rounded-xl font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900 disabled:opacity-50" ${studioPromos.busy ? 'disabled' : ''}>Create code</button>
     </form>
     ${studioPromos.msg ? `<p class="${studioPromos.tone === 'error' ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}" role="status">${escapeHtml(studioPromos.msg)}</p>` : ''}
     ${studioPromos.error ? `<p class="text-rose-600 dark:text-rose-400">${escapeHtml(studioPromos.error)}</p>` : ''}
@@ -304,7 +304,7 @@ function renderStudioCoins() {
   const tile = (v, label, sub = '') => `<div class="p-3 rounded-xl bg-slate-50 dark:bg-folio-darkSurface"><div class="text-lg font-bold font-mono text-slate-900 dark:text-white">${v}</div><div class="text-[11px] fx-muted">${label}</div>${sub ? `<div class="text-[10px] fx-muted mt-0.5">${sub}</div>` : ''}</div>`;
   const field = 'px-2 py-1.5 rounded-lg bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-mono';
   const num = (k, label, extra = '', value = s[k]) => `<label class="flex items-center justify-between gap-3 py-1"><span class="text-slate-700 dark:text-slate-200">${label}</span><input name="${k}" inputmode="decimal" value="${value ?? ''}" ${extra} class="${field} ${k === 'sizes' ? 'w-32' : 'w-24'} text-right"></label>`;
-  const tog = (k, label, sub) => `<label class="flex items-start justify-between gap-3 py-1.5"><span><span class="block text-slate-800 dark:text-slate-100 font-medium">${label}</span><span class="block text-[11px] fx-muted">${sub}</span></span><input type="checkbox" name="${k}" ${s[k] ? 'checked' : ''} class="mt-1 w-4 h-4 accent-emerald-600"></label>`;
+  const tog = (k, label, sub) => `<label class="flex items-start justify-between gap-3 py-1.5"><span><span class="block text-slate-800 dark:text-slate-100 font-medium">${label}</span><span class="block text-[11px] fx-muted">${sub}</span></span><input type="checkbox" name="${k}" ${s[k] ? 'checked' : ''} class="mt-1 w-4 h-4 accent-slate-900 dark:accent-slate-300"></label>`;
   const ST = { paid: 'text-emerald-700 dark:text-emerald-400', pending: 'text-amber-700 dark:text-amber-300', failed: 'text-rose-600 dark:text-rose-400' };
   const html = `<div class="fx-card p-5 space-y-5 text-xs">
     <div class="flex flex-wrap items-start justify-between gap-3">
@@ -346,7 +346,7 @@ function renderStudioCoins() {
           </div>
         </div>
         <p class="mt-1 text-[10px] fx-muted">Leave the Cred bar blank to let it grow with Folio (40+ and top 10% under 5,000 members, then 100+ and 5%, then 250+ and 2%). 100 Coins = $1.</p>
-        <div class="mt-2 flex items-center gap-3"><button type="submit" ${studioCoins.busy ? 'disabled' : ''} class="px-3 py-2 rounded-xl font-semibold bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50">Save settings</button>
+        <div class="mt-2 flex items-center gap-3"><button type="submit" ${studioCoins.busy ? 'disabled' : ''} class="px-3 py-2 rounded-xl font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900 disabled:opacity-50">Save settings</button>
           ${studioCoins.msg ? `<span class="${studioCoins.tone === 'error' ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}">${escapeHtml(studioCoins.msg)}</span>` : ''}</div>
       </form>
       <div class="space-y-4 min-w-0">
@@ -358,7 +358,7 @@ function renderStudioCoins() {
           <h3 class="text-[11px] font-semibold fx-muted">Give or take Coins</h3>
           <div class="flex gap-2"><input name="name" placeholder="@username" autocomplete="off" spellcheck="false" class="${field} flex-1 min-w-0"><input name="amount" inputmode="numeric" placeholder="100" class="${field} w-20 text-right">
             <select name="bucket" class="${field} w-28"><option value="gift">Pro Coins</option><option value="earned">Cashable</option></select></div>
-          <div class="flex gap-2"><input name="reason" maxlength="200" placeholder="Reason, e.g. Launch bonus" class="${field} flex-1 min-w-0 font-sans"><button type="submit" ${studioCoins.busy ? 'disabled' : ''} class="px-3 py-2 rounded-xl font-semibold bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50">Save</button></div>
+          <div class="flex gap-2"><input name="reason" maxlength="200" placeholder="Reason, e.g. Launch bonus" class="${field} flex-1 min-w-0 font-sans"><button type="submit" ${studioCoins.busy ? 'disabled' : ''} class="px-3 py-2 rounded-xl font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900 disabled:opacity-50">Save</button></div>
         </form>
       </div>
     </div>
@@ -471,7 +471,7 @@ function renderStudioCred() {
         <p class="fx-muted">For content you removed (−20 is the guide) or a correction. The reason is kept and the member sees it.</p>
         <form id="studio-cred-form" class="space-y-2" novalidate>
           <div class="flex gap-2"><input name="name" placeholder="@username" autocomplete="off" spellcheck="false" class="${field} flex-1 min-w-0 font-mono"><input name="amount" type="number" min="-1000" max="1000" step="1" placeholder="−20" class="${field} w-24 font-mono"></div>
-          <div class="flex gap-2"><input name="reason" maxlength="200" placeholder="Reason, e.g. Removed misleading post" class="${field} flex-1 min-w-0"><button type="submit" class="px-3 py-2 rounded-xl font-semibold bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50" ${studioCred.busy ? 'disabled' : ''}>Save</button></div>
+          <div class="flex gap-2"><input name="reason" maxlength="200" placeholder="Reason, e.g. Removed misleading post" class="${field} flex-1 min-w-0"><button type="submit" class="px-3 py-2 rounded-xl font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900 disabled:opacity-50" ${studioCred.busy ? 'disabled' : ''}>Save</button></div>
         </form>
         ${studioCred.msg ? `<p class="${studioCred.tone === 'error' ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}" role="status">${escapeHtml(studioCred.msg)}</p>` : ''}
         ${(d.adjustments || []).length ? `<ul class="divide-y divide-slate-100 dark:divide-slate-800">${d.adjustments.map(a => `<li class="py-1.5 flex items-center justify-between gap-3"><span class="min-w-0 truncate"><span class="font-mono">@${escapeHtml(a.username)}</span> · ${escapeHtml(a.reason)}</span><span class="shrink-0 font-mono font-semibold ${a.amount < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}">${a.amount > 0 ? '+' : '−'}${Math.abs(a.amount)}</span></li>`).join('')}</ul>` : ''}
@@ -562,8 +562,8 @@ function renderStudio() {
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
       <div class="fx-card p-5 text-xs"><div class="flex items-baseline justify-between mb-3"><h2 class="text-sm font-semibold text-slate-900 dark:text-white">Most-held stocks</h2><span class="text-[11px] fx-muted">Across saved portfolios</span></div>
         ${pf.top_tickers.length ? `<ul class="space-y-2">${pf.top_tickers.map(t => `<li class="grid grid-cols-[56px_1fr_auto] items-center gap-3">
-          <button type="button" data-studio-sym="${escapeHtml(t.ticker)}" class="font-ticker font-semibold text-left text-slate-800 dark:text-slate-100 hover:text-emerald-600 dark:hover:text-emerald-400">${escapeHtml(t.ticker)}</button>
-          <span class="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><span class="block h-full rounded-full bg-emerald-600 dark:bg-emerald-400" style="width:${(t.holders / maxHolders * 100).toFixed(1)}%"></span></span>
+          <button type="button" data-studio-sym="${escapeHtml(t.ticker)}" class="font-ticker font-semibold text-left text-slate-800 dark:text-slate-100 hover:text-slate-900 dark:hover:text-white">${escapeHtml(t.ticker)}</button>
+          <span class="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><span class="block h-full rounded-full bg-slate-700 dark:bg-slate-300" style="width:${(t.holders / maxHolders * 100).toFixed(1)}%"></span></span>
           <span class="font-mono text-right text-slate-700 dark:text-slate-300">${fmtCount(t.holders)} <span class="fx-muted">· ${pf.with_holdings ? Math.round(t.holders / pf.with_holdings * 100) : 0}%</span></span></li>`).join('')}</ul>`
           : '<p class="fx-muted py-6 text-center">No saved portfolios with holdings yet.</p>'}
       </div>

@@ -13,6 +13,9 @@ function renderDividends(pData) {
     .filter(p => keepMonths.includes(p.activeMonth));
   document.getElementById('div-source').textContent = events.some(p => p.estimated) ? 'Some payments are estimated from yearly rates, because their real history has not loaded.' : 'Real dividends per share, times the shares you held before each ex-dividend date.';
 
+  blankNote(['div-results', 'div-ledger'], events.length ? null : { text: 'None of your holdings have paid you a dividend yet. When one does, it shows up here.', label: 'Find stocks that pay', go: () => window.switchTab('screener') });
+  if (!events.length) return;
+
   const total = filtered.reduce((s, p) => s + p.amount, 0);
   const secCnt = new Set(filtered.map(p => p.ticker)).size;
   document.getElementById('div-kpi-cash').textContent = fmtUSD(total);
@@ -52,7 +55,7 @@ function renderDividends(pData) {
     .on('mouseenter', (event, d) => {
       const [mx, my] = d3.pointer(event, container);
       tip.style('opacity', 1).style('left', `${Math.min(mx + 12, width - 130)}px`).style('top', `${Math.max(8, my - 24)}px`)
-        .html(`<span class="font-mono font-bold text-emerald-300">${d.month}</span>: ${fmtUSD(d.val)}`);
+        .html(`<span class="font-mono font-bold text-white">${d.month}</span>: ${fmtUSD(d.val)}`);
     })
     .on('mouseleave', () => tip.style('opacity', 0));
 
@@ -71,13 +74,13 @@ function renderDividends(pData) {
     return `<details class="group py-1"${gi === 0 ? ' open' : ''}>
       <summary class="list-none cursor-pointer flex items-center justify-between gap-3 py-2 text-xs">
         <span class="flex items-center gap-2 font-semibold text-slate-800 dark:text-slate-100"><svg class="w-3 h-3 fx-muted transition-transform group-open:rotate-90" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>${escapeHtml(monthLabel(k))} <span class="font-normal fx-muted">${rows.length} payment${rows.length === 1 ? '' : 's'}</span></span>
-        <span class="font-mono font-bold text-emerald-600 dark:text-emerald-400">${fmtUSD(sum)}</span>
+        <span class="font-mono font-bold text-slate-900 dark:text-white">${fmtUSD(sum)}</span>
       </summary>
       <table class="w-full text-xs mb-2"><tbody>
         ${rows.map(p => `<tr class="border-t border-slate-100 dark:border-slate-800/80 align-top">
-          <td class="py-2 pl-5 pr-2"><button type="button" onclick="window.openStockModal('${escapeHtml(p.ticker)}')" class="font-bold text-slate-900 dark:text-white hover:text-emerald-500">${escapeHtml(p.ticker)}</button></td>
+          <td class="py-2 pl-5 pr-2"><button type="button" onclick="window.openStockModal('${escapeHtml(p.ticker)}')" class="font-bold text-slate-900 dark:text-white hover:text-slate-900 dark:hover:text-white">${escapeHtml(p.ticker)}</button></td>
           <td class="py-2 pr-2 fx-muted text-[11px]">Ex-div <span class="font-mono">${p.exDate}</span>${p.estimated ? ' · estimated' : ''}
-            <button type="button" onclick="window.toggleDivDetail(${p.idx})" class="ml-1 font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">How?</button>
+            <button type="button" onclick="window.toggleDivDetail(${p.idx})" class="ml-1 font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">How?</button>
             <div id="div-detail-${p.idx}" class="hidden mt-1 font-mono">${fmtNum(p.shares)} shares &times; $${p.rate.toFixed(4)} = ${fmtUSD(p.amount)}</div></td>
           <td class="py-2 text-right font-mono font-semibold text-slate-800 dark:text-slate-100 whitespace-nowrap">${fmtUSD(p.amount)}</td>
         </tr>`).join('')}
@@ -93,6 +96,8 @@ function renderPassiveIncome(pData) {
   const mAvg = annual / 12;
   const yoc = pData.totalSelectedBasis > 0 ? (annual / pData.totalSelectedBasis) : 0;
 
+  blankNote('pi-results', annual > 0 ? null : { text: 'Nothing you own pays a dividend right now, so there’s no income to plan.', label: 'Find stocks that pay', go: () => window.switchTab('screener') });
+  if (!(annual > 0)) return;
   document.getElementById('pi-annual').textContent = fmtUSD(annual);
   document.getElementById('pi-quarter').textContent = fmtUSD(qAvg);
   document.getElementById('pi-month').textContent = fmtUSD(mAvg);
@@ -120,7 +125,7 @@ function renderPassiveIncome(pData) {
   g.append('g').call(d3.axisLeft(y).ticks(5).tickFormat(maskAxis(d => '$' + d)))
     .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').remove())
     .call(s => s.selectAll('text').attr('fill', isDark ? '#94a3b8' : '#64748b').attr('font-size', '11px'));
-  g.append('g').attr('transform', `translate(0,${innerH})`).call(d3.axisBottom(x))
+  g.append('g').attr('transform', `translate(0,${innerH})`).call(d3.axisBottom(x).tickValues(x.domain().filter((_, i, a) => width >= 500 || (a.length - 1 - i) % 2 === 0)))
     .call(s => s.select('.domain').attr('stroke', isDark ? '#334155' : '#cbd5e1')).call(s => s.selectAll('line').remove())
     .call(s => s.selectAll('text').attr('fill', isDark ? '#94a3b8' : '#64748b').attr('font-size', '11px'));
 
@@ -132,15 +137,15 @@ function renderPassiveIncome(pData) {
     .on('mouseenter', (event, d) => {
       const [mx, my] = d3.pointer(event, container);
       tip.style('opacity', 1).style('left', `${Math.min(mx + 12, width - 130)}px`).style('top', `${Math.max(8, my - 24)}px`)
-        .html(`<span class="font-mono font-bold text-emerald-300">${d.q}</span>: ${fmtUSD(d.v)}`);
+        .html(`<span class="font-mono font-bold text-white">${d.q}</span>: ${fmtUSD(d.v)}`);
     })
     .on('mouseleave', () => tip.style('opacity', 0));
 
   g.append('line').attr('x1', 0).attr('x2', innerW).attr('y1', y(qAvg)).attr('y2', y(qAvg))
-    .attr('stroke', isDark ? '#38bdf8' : '#3b5998').attr('stroke-width', 1.8).attr('stroke-dasharray', '4,4');
+    .attr('stroke', '#94a3b8').attr('stroke-width', 1.8).attr('stroke-dasharray', '4,4');
 
   g.append('text').attr('x', innerW - 4).attr('y', y(qAvg) - 6).attr('text-anchor', 'end')
-    .attr('fill', isDark ? '#38bdf8' : '#3b5998').attr('font-size', '11px').attr('font-family', 'Inter, system-ui, sans-serif')
+    .attr('fill', '#94a3b8').attr('font-size', '11px').attr('font-family', 'Inter, system-ui, sans-serif')
     .text(`Est. avg quarter: ${fmtUSD(qAvg)}`);
 
   // Forward 12-Month Calendar Grid
@@ -162,10 +167,10 @@ function renderPassiveIncome(pData) {
     <div class="rounded-xl p-3 bg-slate-50 dark:bg-folio-darkSurface border border-slate-200/80 dark:border-slate-800 space-y-1.5">
       <div class="flex items-center justify-between">
         <span class="font-semibold text-slate-500 dark:text-slate-400">${b.m}</span>
-        <span class="font-mono font-bold ${b.total > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}">${fmtUSD(b.total)}</span>
+        <span class="font-mono font-bold ${b.total > 0 ? 'text-slate-900 dark:text-white' : 'text-slate-400'}">${fmtUSD(b.total)}</span>
       </div>
       <div class="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
-        <div class="h-full rounded-full bg-emerald-500" style="width:${Math.round((b.total / maxMo) * 100)}%"></div>
+        <div class="h-full rounded-full bg-slate-700 dark:bg-slate-300" style="width:${Math.round((b.total / maxMo) * 100)}%"></div>
       </div>
       <div class="text-[10px] font-mono text-slate-400 truncate">${b.payers.length ? [...new Set(b.payers)].join(', ') : '—'}</div>
     </div>
@@ -175,10 +180,10 @@ function renderPassiveIncome(pData) {
     const secAnn = h.shares * h.annualDiv;
     const secYoc = h.costBasis > 0 ? secAnn / h.costBasis : 0;
     return `
-      <div onclick="window.openStockModal('${escapeHtml(h.ticker)}')" class="cursor-pointer inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder hover:border-emerald-500/40 rounded-2xl p-4 space-y-3 transition-colors">
+      <div onclick="window.openStockModal('${escapeHtml(h.ticker)}')" class="cursor-pointer inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder hover:border-slate-400 dark:hover:border-slate-500 rounded-2xl p-4 space-y-3 transition-colors">
         <div class="flex items-center justify-between">
           <div class="font-bold text-sm text-slate-900 dark:text-white">${escapeHtml(h.ticker)} <span class="text-xs font-normal text-slate-400">&middot; ${escapeHtml(h.name)}</span></div>
-          <span class="text-[11px] font-mono text-emerald-600 dark:text-emerald-400">${fmtUSD(h.annualDiv)}/sh</span>
+          <span class="text-[11px] font-mono text-slate-900 dark:text-white">${fmtUSD(h.annualDiv)}/sh</span>
         </div>
         <div class="grid grid-cols-3 gap-2 text-xs">
           <div>
@@ -191,7 +196,7 @@ function renderPassiveIncome(pData) {
           </div>
           <div>
             <div class="text-[10px] text-slate-400">Yield on cost</div>
-            <div class="font-mono font-bold text-sky-600 dark:text-sky-400 mt-0.5">${fmtPct(secYoc, false)}</div>
+            <div class="font-mono font-bold text-slate-900 dark:text-white mt-0.5">${fmtPct(secYoc, false)}</div>
           </div>
         </div>
         <div class="text-[11px] text-slate-400 font-mono">${fmtNum(h.shares)} shares &middot; ${state.settings.accountingMethod} basis ${fmtUSD(h.costBasis)}</div>

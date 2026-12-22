@@ -682,7 +682,7 @@ function bindStockAutocomplete({ inputEl, dropdownEl, onSelect, onPerson = null 
     const s = String(text ?? '');
     const i = q ? s.toLowerCase().indexOf(q.toLowerCase()) : -1;
     if (i < 0) return escapeHtml(s);
-    return `${escapeHtml(s.slice(0, i))}<span class="text-emerald-600 dark:text-emerald-400">${escapeHtml(s.slice(i, i + q.length))}</span>${escapeHtml(s.slice(i + q.length))}`;
+    return `${escapeHtml(s.slice(0, i))}<span class="underline decoration-2 decoration-slate-400 underline-offset-2">${escapeHtml(s.slice(i, i + q.length))}</span>${escapeHtml(s.slice(i + q.length))}`;
   };
 
   const render = (q, searching) => {
@@ -699,7 +699,7 @@ function bindStockAutocomplete({ inputEl, dropdownEl, onSelect, onPerson = null 
             <div class="flex items-center gap-2">
               <span class="font-ticker font-bold text-xs text-slate-900 dark:text-white">${mark(item.symbol, q)}</span>
               <span class="text-[10px] fx-muted">${escapeHtml(item.exchange || m.exchange || '')}</span>
-              ${tag ? `<span class="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">${tag}</span>` : ''}
+              ${tag ? `<span class="text-[10px] font-semibold fx-muted">${tag}</span>` : ''}
             </div>
             <div class="text-[11px] fx-muted truncate">${mark(item.name || m.name, q)}</div>
           </div>
@@ -713,7 +713,7 @@ function bindStockAutocomplete({ inputEl, dropdownEl, onSelect, onPerson = null 
         <div id="${uid}-${items.length + k}" role="option" aria-selected="false" data-user="${escapeHtml(u.username)}" class="ac-item cursor-pointer w-full px-3.5 py-2 flex items-center gap-2.5 text-left">
           ${avatarImg(u.username, 'w-7 h-7')}
           <div class="min-w-0">
-            <div class="text-xs font-semibold text-slate-900 dark:text-white truncate">${mark(u.display_name || u.username, q.replace(/^@/, ''))}${u.is_pro ? ' <span class="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">Pro</span>' : ''}</div>
+            <div class="text-xs font-semibold text-slate-900 dark:text-white truncate">${mark(u.display_name || u.username, q.replace(/^@/, ''))}${u.is_pro ? ' <span class="text-[10px] font-semibold fx-muted">Pro</span>' : ''}</div>
             <div class="text-[11px] fx-muted truncate">@${mark(u.username, q.replace(/^@/, ''))}</div>
           </div>
         </div>`).join('');

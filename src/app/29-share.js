@@ -21,11 +21,11 @@ const shareModel = () => cardModel(shareUI.checked || shareUI.snap, shareUI.rang
 
 function renderShareProof() {
   const el = document.getElementById('share-proof'), c = shareUI.checked?.checked;
-  const line = (title, text) => `<div class="flex gap-2.5"><svg class="w-4 h-4 shrink-0 mt-0.5 ${c ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3l7.5 3v5.5c0 4.6-3.2 8.3-7.5 9.5-4.3-1.2-7.5-4.9-7.5-9.5V6z"/>${c ? '<path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4"/>' : ''}</svg><div class="min-w-0 leading-relaxed"><div class="font-semibold text-slate-900 dark:text-white">${title}</div><p class="fx-muted">${text}</p></div></div>`;
+  const line = (title, text) => `<div class="flex gap-2.5"><svg class="w-4 h-4 shrink-0 mt-0.5 ${c ? 'text-slate-900 dark:text-white' : 'text-slate-400'}" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3l7.5 3v5.5c0 4.6-3.2 8.3-7.5 9.5-4.3-1.2-7.5-4.9-7.5-9.5V6z"/>${c ? '<path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4"/>' : ''}</svg><div class="min-w-0 leading-relaxed"><div class="font-semibold text-slate-900 dark:text-white">${title}</div><p class="fx-muted">${text}</p></div></div>`;
   if (!accountPlan.user) { el.innerHTML = line('Self-reported', 'The card says so. Sign in and Folio works out the numbers itself and prints a code people can check.'); return; }
   if (proof.off) { el.innerHTML = line('Self-reported', 'Card checking isn’t turned on yet, so the card says these are your own numbers.'); return; }
   if (shareUI.checking) { el.innerHTML = line('Checking the numbers', 'Working out your return from your saved trades and real closing prices.'); return; }
-  if (!c) { el.innerHTML = line('Self-reported', `${escapeHtml(shareUI.checkError || 'Couldn’t check these figures.')} The card will say these are your own numbers. <button type="button" data-share-act="recheck" class="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">Try again</button>`); return; }
+  if (!c) { el.innerHTML = line('Self-reported', `${escapeHtml(shareUI.checkError || 'Couldn’t check these figures.')} The card will say these are your own numbers. <button type="button" data-share-act="recheck" class="font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Try again</button>`); return; }
   const mine = shareUI.snap.returns?.[shareUI.range]?.p, theirs = shareUI.checked.returns?.[shareUI.range]?.p;
   const notes = [
     Number.isFinite(mine) && Number.isFinite(theirs) && Math.abs(mine - theirs) > 0.5 ? `Your Performance page shows ${signPct(mine)}. The card uses ${signPct(theirs)}: every holding, weighted by value, with dividends.` : '',
@@ -33,7 +33,7 @@ function renderShareProof() {
     c.odd ? `${fmtCount(c.odd)} trade${c.odd === 1 ? ' has a price' : 's have prices'} the stock never traded at that day. People who check the card see this.` : ''
   ].filter(Boolean).join(' ');
   el.innerHTML = line(c.src === 'broker' ? 'Matches your brokerage' : 'Calculated by Folio',
-    `${c.src === 'broker' ? 'Shares and buy dates match your linked brokerage.' : 'Worked out from your saved trades and real closing prices. The card says those trades are typed in, unless you <button type="button" data-share-act="broker" class="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">link a brokerage</button>.'} Each image carries a code that opens the original.${notes ? ` ${escapeHtml(notes)}` : ''}`);
+    `${c.src === 'broker' ? 'Shares and buy dates match your linked brokerage.' : 'Worked out from your saved trades and real closing prices. The card says those trades are typed in, unless you <button type="button" data-share-act="broker" class="font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">link a brokerage</button>.'} Each image carries a code that opens the original.${notes ? ` ${escapeHtml(notes)}` : ''}`);
 }
 
 function renderShareModal() {
@@ -179,7 +179,7 @@ function shareSteps(show) {
     steps: [
       { id: 'username', type: 'custom', when: () => signedIn && !accountPlan.username, q: 'Pick a username for your profile link',
         hint: `${USERNAME_HINT} People will find you at ${SHARE_SITE}/u/yourname.`,
-        html: () => `<div class="relative max-w-xs"><span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-mono">@</span><input data-sf-username maxlength="20" autocapitalize="none" spellcheck="false" placeholder="yourname" class="w-full pl-8 pr-3 py-3 rounded-xl text-base font-mono bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40" aria-label="Username" /></div>`,
+        html: () => `<div class="relative max-w-xs"><span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-mono">@</span><input data-sf-username maxlength="20" autocapitalize="none" spellcheck="false" placeholder="yourname" class="w-full pl-8 pr-3 py-3 rounded-xl text-base font-mono bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-400/60" aria-label="Username" /></div>`,
         read: async (box) => {
           const name = (box.querySelector('[data-sf-username]').value || '').trim().toLowerCase().replace(/^@/, '');
           const check = await checkUsername(name);
@@ -368,8 +368,8 @@ function bindImportAndShareEvents() {
   const shotInput = document.getElementById('shot-file-input');
   shotInput.addEventListener('change', () => { importScreenshot(shotInput.files && shotInput.files[0]); shotInput.value = ''; });
   const drop = document.getElementById('shot-drop');
-  ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('!border-emerald-500', '!bg-emerald-500/10'); }));
-  ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, () => drop.classList.remove('!border-emerald-500', '!bg-emerald-500/10')));
+  ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('!border-slate-500', '!bg-slate-500/10'); }));
+  ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, () => drop.classList.remove('!border-slate-500', '!bg-slate-500/10')));
   drop.addEventListener('drop', (e) => { e.preventDefault(); importScreenshot([...(e.dataTransfer?.files || [])].find(f => f.type.startsWith('image/'))); });
   // Paste a screenshot straight from the clipboard while the import window is open.
   document.addEventListener('paste', (e) => {

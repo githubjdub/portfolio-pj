@@ -9,7 +9,7 @@ function renderWorkspacePlan() {
   </div>`;
 }
 
-const planMark = (v) => v === true ? '<svg class="w-4 h-4 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24" role="img" aria-label="Included"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>'
+const planMark = (v) => v === true ? '<svg class="w-4 h-4 text-slate-900 dark:text-white" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24" role="img" aria-label="Included"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>'
   : v === false ? '<span class="text-slate-300 dark:text-slate-600" aria-label="Not included">—</span>'
   : `<span class="text-xs font-medium text-slate-700 dark:text-slate-200">${escapeHtml(v)}</span>`;
 
@@ -81,7 +81,7 @@ function renderPromoPanel(promo = promoInfo()) {
           ? `Subscribe now to keep Pro at ${PRO_PRICE.month.price}/month or ${PRO_PRICE.year.price}/year. You won't be charged until ${escapeHtml(promo.date)}. If you do nothing, you go back to Free and nothing is charged.`
           : `You're on Free now. Pick monthly or yearly above to get Pro back.`}</p>
       </div>
-      <button type="button" data-promo-keep class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">${promo.active ? 'Keep Pro' : 'Get Pro'}</button>`;
+      <button type="button" data-promo-keep class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900">${promo.active ? 'Keep Pro' : 'Get Pro'}</button>`;
   }
   // Paying members have nothing to redeem.
   document.getElementById('promo-form').classList.toggle('hidden', !PROMO_CODES_ENABLED || (PAYING_STATUSES.has(accountPlan.subStatus || '') && isPro()));

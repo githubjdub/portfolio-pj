@@ -73,7 +73,7 @@ function drawRetIntro(dir = 1) {
   let body = '';
   if (q.type === 'choice') {
     body = `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">${q.opts.map(([v, t, d], k) => `<button type="button" data-q style="--q-i:${2 + k}" data-ret-choice="${v}" aria-pressed="${val === v}"
-      class="text-left p-4 rounded-xl border transition-colors ${val === v ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-500/10' : 'border-slate-200 dark:border-slate-700 hover:border-emerald-500/60'}">
+      class="text-left p-4 rounded-xl border transition-colors ${val === v ? 'border-slate-900 dark:border-white bg-slate-50 dark:bg-white/5' : 'border-slate-200 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-500'}">
       <div class="text-sm font-semibold text-slate-900 dark:text-white">${t}</div><div class="text-xs fx-muted mt-0.5">${d}</div></button>`).join('')}</div>`;
   } else {
     const money = q.type === 'money';
@@ -81,7 +81,7 @@ function drawRetIntro(dir = 1) {
     body = `<div class="flex items-center gap-2 max-w-xs">
         ${money ? '<span class="text-lg fx-muted">$</span>' : ''}
         <input id="ret-q-input" type="number" inputmode="${money ? 'decimal' : 'numeric'}" min="${q.min ?? 0}" ${q.max ? `max="${q.max}"` : ''} step="${money ? 'any' : '1'}" value="${val ?? ''}" aria-label="${escapeHtml(q.q(a))}"
-          class="w-full px-4 py-3 rounded-xl text-lg font-mono bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40" />
+          class="w-full px-4 py-3 rounded-xl text-lg font-mono bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-400/60" />
         ${q.unit ? `<span class="text-sm fx-muted whitespace-nowrap">${q.unit}</span>` : ''}
       </div>
       ${q.chips ? `<div class="flex flex-wrap gap-2">${q.chips.filter(c => !(a.age >= c)).map(c => `<button type="button" data-ret-chip="${c}" class="fx-chip">${c}</button>`).join('')}</div>` : ''}
@@ -91,14 +91,14 @@ function drawRetIntro(dir = 1) {
   box.innerHTML = `<div data-ret-card class="fx-card p-6 sm:p-8 max-w-2xl mx-auto space-y-5">
     <div class="space-y-2" data-q style="--q-i:0">
       <div class="flex items-center justify-between text-[11px] fx-muted"><span>${i === 0 && !a.status ? 'A few quick questions' : `Question ${i + 1} of ${n}`}</span><button type="button" data-ret-skip class="hover:underline">Skip, show me the full planner</button></div>
-      <div class="h-1 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><div class="fx-q-bar h-full bg-emerald-500" style="width:${pct}%"></div></div>
+      <div class="h-1 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><div class="fx-q-bar h-full bg-slate-700 dark:bg-slate-300" style="width:${pct}%"></div></div>
     </div>
     <div data-q style="--q-i:1"><h3 class="text-lg font-bold text-slate-900 dark:text-white">${escapeHtml(q.q(a))}</h3>${q.hint ? `<p class="text-xs fx-muted mt-1">${escapeHtml(q.hint(a))}</p>` : ''}</div>
     <div class="space-y-3" ${q.type === 'choice' ? '' : 'data-q style="--q-i:2"'}>${body}</div>
     <p id="ret-q-error" class="text-xs text-rose-600 dark:text-rose-400 min-h-[1rem]" role="alert"></p>
     <div class="flex items-center justify-between gap-3" data-q style="--q-i:${q.type === 'choice' ? 2 + q.opts.length : 3}">
       ${i > 0 ? '<button type="button" data-ret-back class="fx-chip">Back</button>' : '<span></span>'}
-      ${q.type === 'choice' ? '' : `<button type="button" data-ret-next class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">${i === n - 1 ? 'See my plan' : 'Continue'}</button>`}
+      ${q.type === 'choice' ? '' : `<button type="button" data-ret-next class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900">${i === n - 1 ? 'See my plan' : 'Continue'}</button>`}
     </div>
   </div>`;
   const card = box.querySelector('[data-ret-card]');
@@ -149,7 +149,7 @@ function renderRetirement() {
   const v = {};
   const missing = [];
   [['ret-age', 'your age'], ['ret-savings', 'savings'], ['ret-target-age', 'retirement age'], ['ret-spend', 'yearly spending'],
-   ['ret-return', 'expected return'], ['ret-vol', 'volatility']].forEach(([id, label]) => {
+   ['ret-return', 'yearly growth'], ['ret-vol', 'yearly ups and downs']].forEach(([id, label]) => {
     v[id] = inputNumber(id);
     if (v[id] == null) missing.push(label);
   });
@@ -157,6 +157,7 @@ function renderRetirement() {
     showRetirementEmpty(missing);
     return false;
   }
+  blankNote('ret-results', null);
   const age = Math.min(100, Math.max(18, Math.round(v['ret-age'])));
   const startVal = Math.max(0, v['ret-savings']);
   // A retirement age at or below today's age means already retired: withdrawals start now.
@@ -167,7 +168,7 @@ function renderRetirement() {
   const ssIncome = Math.max(0, inputNumber('ret-ss') ?? 0);
   const mu = v['ret-return'] / 100;
   const sigma = Math.max(0.02, v['ret-vol'] / 100);
-  document.getElementById('ret-paths-note').textContent = `2,000 simulated paths · ${(sigma * 100).toFixed(sigma * 100 % 1 ? 1 : 0)}% real vol`;
+  document.getElementById('ret-paths-note').textContent = `2,000 simulated paths · ${(sigma * 100).toFixed(sigma * 100 % 1 ? 1 : 0)}% yearly swings`;
   const endAge = Math.max(90, age + 10);
   const years = endAge - age;
   const paths = 2000;
@@ -249,8 +250,8 @@ function renderRetirement() {
 
   if (!retired) {
     g.append('line').attr('x1', x(retAge)).attr('x2', x(retAge)).attr('y1', 0).attr('y2', innerH)
-      .attr('stroke', '#38bdf8').attr('stroke-width', 1.5).attr('stroke-dasharray', '4,4');
-    g.append('text').attr('x', x(retAge) + 6).attr('y', 14).attr('fill', '#38bdf8').attr('font-size', '11px').text(`Retire (${retAge})`);
+      .attr('stroke', '#94a3b8').attr('stroke-width', 1.5).attr('stroke-dasharray', '4,4');
+    g.append('text').attr('x', x(retAge) + 6).attr('y', 14).attr('fill', '#94a3b8').attr('font-size', '11px').text(`Retire (${retAge})`);
   }
 
   attachD3Crosshair({

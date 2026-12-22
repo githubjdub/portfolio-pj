@@ -50,7 +50,7 @@ function renderStudioAudit() {
   const target = (e) => {
     if (e.action === 'export_subscribers' || e.action === 'send_newsletter') return '<span class="fx-muted">Newsletter list</span>';
     const email = escapeHtml(e.target_email || '—');
-    return e.target_user_id && e.action !== 'delete_user' ? `<button type="button" data-open-user="${escapeHtml(e.target_user_id)}" class="text-left hover:text-emerald-600 dark:hover:text-emerald-400 underline decoration-dotted underline-offset-2 truncate max-w-[220px]">${email}</button>` : `<span class="truncate max-w-[220px]">${email}</span>`;
+    return e.target_user_id && e.action !== 'delete_user' ? `<button type="button" data-open-user="${escapeHtml(e.target_user_id)}" class="text-left hover:text-slate-900 dark:hover:text-white underline decoration-dotted underline-offset-2 truncate max-w-[220px]">${email}</button>` : `<span class="truncate max-w-[220px]">${email}</span>`;
   };
   document.getElementById('studio-audit-rows').innerHTML = studioAudit.error ? `<p class="py-6 text-center text-rose-600 dark:text-rose-400">${escapeHtml(studioAudit.error)}</p>`
     : studioAudit.loading && !list.length ? '<p class="py-6 text-center fx-muted">Loading the log…</p>'

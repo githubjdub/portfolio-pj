@@ -29,14 +29,14 @@ window.showToast = function showToast(message, type = 'info', action = null) {
   const el = document.createElement('div');
   const tone = type === 'error'
     ? 'bg-rose-950/95 border-rose-500/40 text-rose-100'
-    : 'bg-folio-nav/95 border-emerald-500/40 text-slate-100';
+    : 'bg-folio-nav/95 border-slate-700 text-slate-100';
   el.className = `pointer-events-auto px-4 py-2.5 rounded-xl border text-xs font-medium shadow-2xl backdrop-blur-md transition-all duration-200 opacity-0 translate-y-2 ${tone}`;
   el.textContent = message;
   el.setAttribute('role', type === 'error' ? 'alert' : 'status');
   if (action) {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'ml-3 font-bold text-emerald-300 underline';
+    btn.className = 'ml-3 font-bold text-white underline';
     btn.textContent = action.label;
     btn.addEventListener('click', () => { el.remove(); action.run(); });
     el.appendChild(btn);
@@ -115,7 +115,7 @@ function richBio(text) {
     out += escapeHtml(s.slice(last, m.index));
     if (url && /^https?:$/.test(url.protocol) && !url.username && !url.password) {
       const shown = (url.host + url.pathname.replace(/\/$/, '') + url.search).replace(/^www\./, '');
-      out += `<a href="${escapeHtml(url.href)}" data-outbound target="_blank" rel="nofollow noopener noreferrer ugc" class="font-medium text-emerald-700 dark:text-emerald-400 underline decoration-emerald-500/40 underline-offset-2 hover:decoration-emerald-500 break-all">${escapeHtml(shown.length > 48 ? `${shown.slice(0, 46)}…` : shown)}</a>${escapeHtml(tail)}`;
+      out += `<a href="${escapeHtml(url.href)}" data-outbound target="_blank" rel="nofollow noopener noreferrer ugc" class="font-medium text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-2 hover:decoration-current break-all">${escapeHtml(shown.length > 48 ? `${shown.slice(0, 46)}…` : shown)}</a>${escapeHtml(tail)}`;
     } else out += escapeHtml(m[0]);
     last = m.index + m[0].length;
   }
@@ -149,3 +149,17 @@ const reportMonth = (d) => new Date(`${d}T12:00:00`).toLocaleDateString('en-US',
 const TODAY_STR = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 
 const fmtCount = (n) => Number(n || 0).toLocaleString('en-US');
+
+// One sentence and one button in place of rows of blank numbers. `area` is hidden while the
+// note shows; pass null to bring it back.
+function blankNote(area, note) {
+  const els = [].concat(area).map(a => typeof a === 'string' ? document.getElementById(a) : a).filter(Boolean);
+  if (!els.length) return;
+  let box = els[0].previousElementSibling;
+  if (!box?.classList.contains('blank-note')) box = null;
+  els.forEach(el => el.classList.toggle('is-blank', !!note));
+  if (!note) { box?.remove(); return; }
+  if (!box) { box = document.createElement('div'); box.className = ['blank-note', ...[...els[0].classList].filter(c => c.includes('col-span'))].join(' '); els[0].before(box); }
+  box.innerHTML = `<p>${escapeHtml(note.text)}</p>${note.label ? `<button type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900 transition-colors">${escapeHtml(note.label)}</button>` : ''}`;
+  if (note.label) box.querySelector('button').addEventListener('click', note.go);
+}

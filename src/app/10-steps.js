@@ -44,15 +44,15 @@ window.stepFlow = function stepFlow(host, cfg) {
     let body = '';
     if (st.type === 'choice') {
       body = `<div class="grid grid-cols-1 ${st.opts.length > 2 ? 'sm:grid-cols-2' : 'sm:grid-cols-2'} gap-3">${st.opts.map(([v, t, d], k) => `<button type="button" data-q style="--q-i:${2 + k}" data-sf-choice="${escapeHtml(v)}" aria-pressed="${val === v}"
-        class="text-left p-4 rounded-xl border transition-colors ${val === v ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-500/10' : 'border-slate-200 dark:border-slate-700 hover:border-emerald-500/60'}">
+        class="text-left p-4 rounded-xl border transition-colors ${val === v ? 'border-slate-900 dark:border-white bg-slate-50 dark:bg-white/5' : 'border-slate-200 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-500'}">
         <div class="text-sm font-semibold text-slate-900 dark:text-white">${escapeHtml(t)}</div>${d ? `<div class="text-xs fx-muted mt-0.5">${escapeHtml(d)}</div>` : ''}</button>`).join('')}</div>`;
     } else if (st.type === 'multi') {
       const sel = new Set(val || []);
-      body = `<div class="flex flex-wrap gap-2" role="group">${st.opts.map(([v, t]) => `<button type="button" data-sf-multi="${escapeHtml(v)}" aria-pressed="${sel.has(v)}" class="fx-chip !text-sm !px-3.5 !py-2 ${sel.has(v) ? '!border-emerald-500 !bg-emerald-50 dark:!bg-emerald-500/10 !text-emerald-800 dark:!text-emerald-200' : ''}">${sel.has(v) ? '✓ ' : ''}${escapeHtml(t)}</button>`).join('')}</div>`;
+      body = `<div class="flex flex-wrap gap-2" role="group">${st.opts.map(([v, t]) => `<button type="button" data-sf-multi="${escapeHtml(v)}" aria-pressed="${sel.has(v)}" class="fx-chip !text-sm !px-3.5 !py-2 ${sel.has(v) ? '!border-slate-900 dark:!border-white !bg-slate-50 dark:!bg-white/5 !text-slate-900 dark:!text-white' : ''}">${sel.has(v) ? '✓ ' : ''}${escapeHtml(t)}</button>`).join('')}</div>`;
     } else if (st.type === 'money') {
       body = `<div class="flex items-center gap-2 max-w-xs"><span class="text-lg fx-muted">$</span>
         <input data-sf-input type="number" inputmode="decimal" min="0" step="any" value="${val ?? ''}" placeholder="0" aria-label="${escapeHtml(txt(st.q))}"
-          class="w-full px-4 py-3 rounded-xl text-lg font-mono bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40" /></div>
+          class="w-full px-4 py-3 rounded-xl text-lg font-mono bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-400/60" /></div>
         ${st.chips ? `<div class="flex flex-wrap gap-2">${txt(st.chips).map(([v, t]) => `<button type="button" data-sf-chip="${v}" class="fx-chip">${escapeHtml(t)}</button>`).join('')}</div>` : ''}`;
     } else body = st.html(f.a);
     const last = i === n - 1;
@@ -60,14 +60,14 @@ window.stepFlow = function stepFlow(host, cfg) {
     host.innerHTML = `<div data-sf-card class="${cfg.bare ? '' : 'fx-card p-6 sm:p-8 '}max-w-2xl mx-auto space-y-5">
       <div class="space-y-2" data-q style="--q-i:0">
         <div class="flex items-center justify-between gap-3 text-[11px] fx-muted"><span>${i === 0 && cfg.intro ? escapeHtml(cfg.intro) : `Question ${i + 1} of ${n}`}</span>${cfg.skipLabel ? `<button type="button" data-sf-skip class="hover:underline text-right">${escapeHtml(cfg.skipLabel)}</button>` : ''}</div>
-        <div class="h-1 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><div class="fx-q-bar h-full bg-emerald-500" style="width:${pct}%"></div></div>
+        <div class="h-1 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><div class="fx-q-bar h-full bg-slate-700 dark:bg-slate-300" style="width:${pct}%"></div></div>
       </div>
       <div data-q style="--q-i:1"><h3 class="text-lg font-bold text-slate-900 dark:text-white">${escapeHtml(txt(st.q))}</h3>${st.hint ? `<p class="text-xs fx-muted mt-1">${escapeHtml(txt(st.hint))}</p>` : ''}</div>
       <div class="space-y-3 text-xs" ${st.type === 'choice' ? '' : 'data-q style="--q-i:2"'}>${body}</div>
       <p data-sf-error class="text-xs text-rose-600 dark:text-rose-400 min-h-[1rem]" role="alert"></p>
       <div class="flex items-center justify-between gap-3" data-q style="--q-i:${st.type === 'choice' ? 2 + st.opts.length : 3}">
         ${i > 0 ? '<button type="button" data-sf-back class="fx-chip">Back</button>' : '<span></span>'}
-        ${st.type === 'choice' ? '' : `<button type="button" data-sf-next class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">${last ? escapeHtml(cfg.doneLabel || 'Done') : 'Continue'}</button>`}
+        ${st.type === 'choice' ? '' : `<button type="button" data-sf-next class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900">${last ? escapeHtml(cfg.doneLabel || 'Done') : 'Continue'}</button>`}
       </div>
     </div>`;
     const card = host.querySelector('[data-sf-card]');

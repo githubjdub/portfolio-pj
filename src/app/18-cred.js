@@ -118,7 +118,7 @@ function renderProfileCred() {
       <span class="block mt-1 text-slate-700 dark:text-slate-200">${escapeHtml(T.perk)}</span></span></li>`;
   };
   el.innerHTML = `<div class="flex flex-wrap items-start justify-between gap-3">
-      <div class="max-w-xl"><div class="flex flex-wrap items-center gap-2"><h2 class="text-sm font-semibold text-slate-900 dark:text-white inline-flex items-center gap-1.5">${credIcon('w-4 h-4 text-amber-500')}Cred</h2><button type="button" data-page="cred-guide" class="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">How Cred works →</button></div>
+      <div class="max-w-xl"><div class="flex flex-wrap items-center gap-2"><h2 class="text-sm font-semibold text-slate-900 dark:text-white inline-flex items-center gap-1.5">${credIcon('w-4 h-4 text-amber-500')}Cred</h2><button type="button" data-page="cred-guide" class="text-[11px] font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">How Cred works →</button></div>
         <p class="fx-muted mt-0.5">Your reputation on Folio, shown on your profile next to your badges. You earn it when members upvote your posts and reports, follow you, and when you keep clean books. It can't be bought, sold or cashed out.</p></div>
       <div class="flex gap-6 text-right">
         <div><div class="text-2xl font-bold font-mono text-slate-900 dark:text-white">${fmtCount(Number(d.cred) || 0)}</div><div class="text-[10px] fx-muted">lifetime</div></div>
@@ -137,5 +137,5 @@ function renderProfileCred() {
       <div><h3 class="text-[11px] font-semibold fx-muted">Tiers</h3><ul class="mt-2 space-y-2">${tiers.map(tierRow).join('')}</ul>
         ${recent.length ? `<h3 class="mt-4 text-[11px] font-semibold fx-muted">Latest</h3><ul class="mt-1 divide-y divide-slate-100 dark:divide-slate-800">${recent.map(recentLine).join('')}</ul>` : ''}</div>
     </div>
-    <p class="mt-4 text-[11px] fx-muted">Fair play: upvotes count from members with a username, a week-old account and at least one trade. One member can give you at most 10 Cred a month, and upvotes add at most 100 a day. Upvoting your own posts isn't possible. <button type="button" data-page="cred-guide" class="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">See every rule</button></p>`;
+    <p class="mt-4 text-[11px] fx-muted">Fair play: upvotes count from members with a username, a week-old account and at least one trade. One member can give you at most 10 Cred a month, and upvotes add at most 100 a day. Upvoting your own posts isn't possible. <button type="button" data-page="cred-guide" class="font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">See every rule</button></p>`;
 }

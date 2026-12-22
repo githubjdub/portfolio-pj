@@ -11,7 +11,7 @@ const timeAgo = (iso) => {
 const pctTxt = (v) => `${Number(v).toLocaleString('en-US', { maximumFractionDigits: 1 })}%`;
 // One line per change in a post. Tickers open the stock page.
 function postItemHtml(i) {
-  const tk = i.t ? `<button type="button" data-feed-stock="${escapeHtml(i.t)}" class="font-ticker font-semibold text-slate-900 dark:text-white hover:text-emerald-600 dark:hover:text-emerald-400">${escapeHtml(i.t)}</button>` : '';
+  const tk = i.t ? `<button type="button" data-feed-stock="${escapeHtml(i.t)}" class="font-ticker font-semibold text-slate-900 dark:text-white hover:text-slate-900 dark:hover:text-white">${escapeHtml(i.t)}</button>` : '';
   const dot = (c) => `<span class="w-1.5 h-1.5 rounded-full shrink-0 mt-1.5 ${c}" aria-hidden="true"></span>`;
   const line = (c, html) => `<li class="flex items-start gap-2">${dot(c)}<span>${html}</span></li>`;
   const up = 'bg-emerald-500', down = 'bg-rose-500', neutral = 'bg-slate-400', star = 'bg-amber-400';
@@ -49,14 +49,14 @@ function postHtml(p, author) {
     ? ` · <span title="This member delays their updates">as of ${escapeHtml(new Date(p.as_of).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))}</span>` : '';
   const head = author ? `<div class="flex items-center gap-3">
       <button type="button" data-follow-open="${escapeHtml(author.username)}" aria-label="${escapeHtml(author.display_name || author.username)}" class="shrink-0">${avatarImg(author.username, 'w-10 h-10')}</button>
-      <div class="min-w-0 flex-1"><button type="button" data-follow-open="${escapeHtml(author.username)}" class="font-semibold text-slate-900 dark:text-white hover:underline">${escapeHtml(author.display_name || `@${author.username}`)}</button>${author.is_pro ? ' <span class="px-1.5 py-px rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">Pro</span>' : ''}
+      <div class="min-w-0 flex-1"><button type="button" data-follow-open="${escapeHtml(author.username)}" class="font-semibold text-slate-900 dark:text-white hover:underline">${escapeHtml(author.display_name || `@${author.username}`)}</button>${author.is_pro ? ' <span class="px-1.5 py-px rounded-full text-[11px] font-semibold bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200">Pro</span>' : ''}
         <div class="fx-muted"><span class="font-mono">@${escapeHtml(author.username)}</span> · ${escapeHtml(timeAgo(p.created_at))}${asOf}</div></div></div>`
     : `<div class="fx-muted">${escapeHtml(timeAgo(p.created_at))}${asOf}</div>`;
   return `<article class="${author ? 'fx-card p-4' : 'py-3'} text-xs space-y-2">
     ${head}
     ${changes >= 3 ? `<div class="font-semibold text-slate-900 dark:text-white">Made ${changes} ${trades ? 'trades' : 'changes'}</div>` : ''}
     <ul class="space-y-1.5 text-slate-700 dark:text-slate-200">${first}</ul>
-    ${rest ? `<details class="group"><summary class="cursor-pointer text-emerald-700 dark:text-emerald-400 font-semibold list-none">Show ${items.length - 4} more</summary><ul class="mt-1.5 space-y-1.5 text-slate-700 dark:text-slate-200">${rest}</ul></details>` : ''}
+    ${rest ? `<details class="group"><summary class="cursor-pointer text-slate-900 dark:text-white font-semibold list-none">Show ${items.length - 4} more</summary><ul class="mt-1.5 space-y-1.5 text-slate-700 dark:text-slate-200">${rest}</ul></details>` : ''}
     ${p.id != null && (author?.username || memberView.data?.username) ? `<div class="pt-1">${credVoteBtn(author?.username || memberView.data.username, `p:${p.id}`)}</div>` : ''}
   </article>`;
 }
@@ -64,7 +64,7 @@ function postHtml(p, author) {
 const feedView = { uid: null, status: 'idle', posts: [], more: false, suggestions: null, unavailable: false, events: [], mode: 'all' };
 // One trade by an insider or a member of Congress in a stock you own.
 function stockEventHtml(e) {
-  const tk = `<button type="button" data-feed-stock="${escapeHtml(e.ticker)}" class="font-ticker font-semibold text-slate-900 dark:text-white hover:text-emerald-600 dark:hover:text-emerald-400">${escapeHtml(e.ticker)}</button>`;
+  const tk = `<button type="button" data-feed-stock="${escapeHtml(e.ticker)}" class="font-ticker font-semibold text-slate-900 dark:text-white hover:text-slate-900 dark:hover:text-white">${escapeHtml(e.ticker)}</button>`;
   const buy = e.side === 'buy', pro = isPro();
   const who = e.src === 'congress' ? `${e.role === 'Senator' ? 'Sen.' : 'Rep.'} ${escapeHtml(e.who)}${e.party ? ` (${escapeHtml(e.party)})` : ''}` : `${escapeHtml(e.who)}${e.role ? `, ${escapeHtml(e.role)}` : ''}`;
   const size = e.src === 'congress' ? (e.amount ? ` · ${escapeHtml(e.amount)}` : '') : (Number(e.value) > 0 ? ` · about $${Number(e.value) >= 1e6 ? `${(e.value / 1e6).toFixed(1)}M` : `${Math.max(1, Math.round(e.value / 1e3))}K`}` : '');
@@ -74,7 +74,7 @@ function stockEventHtml(e) {
     <div class="min-w-0 flex-1 space-y-1">
       <div class="fx-muted">${e.src === 'congress' ? 'Congress' : 'Company insider'} · in a stock you own · ${escapeHtml(timeAgo(e.at_))}</div>
       <div class="text-slate-700 dark:text-slate-200"><span class="font-semibold">${who}</span> ${!pro ? 'reported a trade in' : buy ? '<span class="font-semibold text-emerald-700 dark:text-emerald-400">bought</span>' : e.side === 'exchange' ? 'exchanged' : '<span class="font-semibold text-rose-600 dark:text-rose-400">sold</span>'} ${tk}<span class="fx-muted">${size}${when}</span></div>
-      ${pro ? '' : `<div class="text-[11px] fx-muted"><button type="button" onclick="window.switchTab('membership')" class="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">Pro</button> shows whether they bought or sold.</div>`}
+      ${pro ? '' : `<div class="text-[11px] fx-muted"><button type="button" onclick="window.switchTab('membership')" class="font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Pro</button> shows whether they bought or sold.</div>`}
     </div></article>`;
 }
 async function loadFeed(more = false) {
@@ -104,7 +104,7 @@ function renderFeed() {
   if (!el) return;
   const uid = accountPlan.user?.id || null;
   if (!uid) {
-    el.innerHTML = `<div class="fx-card p-6 text-center space-y-3 text-sm"><p class="fx-muted">Follow investors on Folio and see what they buy and sell, in percentages, right here.</p><button type="button" data-acct-action="signup" class="px-4 py-2 rounded-xl font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Create a free account</button></div>`;
+    el.innerHTML = `<div class="fx-card p-6 text-center space-y-3 text-sm"><p class="fx-muted">Follow investors on Folio and see what they buy and sell, in percentages, right here.</p><button type="button" data-acct-action="signup" class="px-4 py-2 rounded-xl font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900">Create a free account</button></div>`;
     return;
   }
   if (feedView.uid !== uid || feedView.status === 'idle') { loadFeed().catch(() => {}); return; }
@@ -117,7 +117,7 @@ function renderFeed() {
         ${avatarImg(u.username, 'w-8 h-8')}
         <button type="button" data-follow-open="${escapeHtml(u.username)}" class="min-w-0 flex-1 text-left"><span class="block font-semibold text-slate-900 dark:text-white truncate">${escapeHtml(u.display_name || `@${u.username}`)}</span><span class="block fx-muted truncate">@${escapeHtml(u.username)} · ${fmtCount(u.followers)} follower${Number(u.followers) === 1 ? '' : 's'}</span></button>
         ${u.ret != null ? `<span class="font-mono font-semibold ${u.ret >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${signPct(Number(u.ret))}</span>` : ''}
-        <button type="button" data-feed-follow="${escapeHtml(u.username)}" class="px-3 py-1 rounded-lg font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Follow</button></li>`).join('')}</ul></div>` : '';
+        <button type="button" data-feed-follow="${escapeHtml(u.username)}" class="px-3 py-1 rounded-lg font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900">Follow</button></li>`).join('')}</ul></div>` : '';
   const mode = feedView.mode;
   const items = [
     ...(mode === 'stocks' ? [] : feedView.posts.map(p => ({ at: p.created_at, html: postHtml(p, p) }))),
@@ -195,19 +195,19 @@ function renderMember() {
   const own = Boolean(status === 'ready' && accountPlan.username && accountPlan.username === data.username);
   // Your own profile can be previewed exactly as a visitor sees it (signed out, so private means hidden).
   const asVisitor = own && memberView.asVisitor;
-  const previewBar = own ? `<div class="fx-card px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs ${asVisitor ? 'ring-1 ring-sky-500/40 bg-sky-500/5' : ''}">
-      <span class="${asVisitor ? 'text-sky-800 dark:text-sky-200 font-medium' : 'fx-muted'}">${asVisitor ? (accountPlan.isPublic ? 'Previewing your profile as a visitor. This is exactly what other people see.' : 'Previewing as a visitor. Your profile is private, so visitors only see this message.') : 'This is your profile. Only you see the edit buttons.'}</span>
+  const previewBar = own ? `<div class="fx-card px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs ${asVisitor ? 'ring-1 ring-slate-300 dark:ring-slate-600 bg-sky-500/5' : ''}">
+      <span class="${asVisitor ? 'text-slate-900 dark:text-white font-medium' : 'fx-muted'}">${asVisitor ? (accountPlan.isPublic ? 'Previewing your profile as a visitor. This is exactly what other people see.' : 'Previewing as a visitor. Your profile is private, so visitors only see this message.') : 'This is your profile. Only you see the edit buttons.'}</span>
       <div class="fx-seg" role="group" aria-label="View profile as"><button type="button" data-member-as="me" aria-pressed="${!asVisitor}">You</button><button type="button" data-member-as="visitor" aria-pressed="${Boolean(asVisitor)}">Visitor</button></div>
     </div>` : '';
   const joinCard = (!accountPlan.user || asVisitor) ? `<div class="fx-card p-6 flex flex-wrap items-center justify-between gap-4">
     <div><div class="text-sm font-semibold text-slate-900 dark:text-white">Track your own portfolio on Folio</div><p class="text-xs fx-muted mt-1">Performance, dividends, taxes and risk in one place. Free, no card needed.</p></div>
-    <button type="button" data-member-join class="px-4 py-2 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Create a free account</button></div>` : '';
+    <button type="button" data-member-join class="px-4 py-2 rounded-xl text-sm font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900">Create a free account</button></div>` : '';
   if (status !== 'ready' || (asVisitor && !accountPlan.isPublic)) {
     document.title = 'Profile · Folio';
     el.innerHTML = `${previewBar}<div class="fx-card p-8 text-center space-y-3">
       <div class="font-mono text-sm text-slate-700 dark:text-slate-200">@${escapeHtml(name)}</div>
       <p class="text-sm fx-muted">${status === 'error' ? "Couldn't load this profile. Check your connection and try again." : "This profile is private or doesn't exist."}</p>
-      ${asVisitor ? '<button type="button" data-page="profile" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Make my profile public</button>' : '<button type="button" data-page="top-holdings" class="fx-chip">Go to my portfolio</button>'}</div>${asVisitor ? joinCard : ''}`;
+      ${asVisitor ? '<button type="button" data-page="profile" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900">Make my profile public</button>' : '<button type="button" data-page="top-holdings" class="fx-chip">Go to my portfolio</button>'}</div>${asVisitor ? joinCard : ''}`;
     return;
   }
   const joined = new Date(data.joined);
@@ -217,7 +217,7 @@ function renderMember() {
   // Headline numbers, like a social profile's stat row.
   const best = sc?.returns ? (sc.returns['1Y'] ? ['1Y', 'Past year'] : sc.returns.YTD ? ['YTD', 'This year'] : null) : null;
   const stat = (v, label, cls = 'text-slate-900 dark:text-white', font = 'font-mono') => `<div><div class="text-lg font-bold ${font} ${cls}">${v}</div><div class="text-[11px] fx-muted">${label}</div></div>`;
-  const listStat = (which, n, label) => `<button type="button" data-member-list="${which}" aria-expanded="${memberView.list?.which === which}" class="text-left rounded-lg -m-1 p-1 hover:bg-slate-50 dark:hover:bg-slate-800/60 ${memberView.list?.which === which ? 'ring-1 ring-emerald-500/50' : ''}"><div class="text-lg font-bold font-sans text-slate-900 dark:text-white">${fmtCount(n)}</div><div class="text-[11px] fx-muted underline decoration-dotted underline-offset-2">${label}</div></button>`;
+  const listStat = (which, n, label) => `<button type="button" data-member-list="${which}" aria-expanded="${memberView.list?.which === which}" class="text-left rounded-lg -m-1 p-1 hover:bg-slate-50 dark:hover:bg-slate-800/60 ${memberView.list?.which === which ? 'ring-1 ring-slate-400' : ''}"><div class="text-lg font-bold font-sans text-slate-900 dark:text-white">${fmtCount(n)}</div><div class="text-[11px] fx-muted underline decoration-dotted underline-offset-2">${label}</div></button>`;
   const cr = memberView.cred;
   const credStat = cr ? `<button type="button" data-page="cred-guide" class="text-left rounded-lg hover:opacity-80" title="Cred: reputation from upvotes, followers, on-time reports and clean books. ${fmtCount(Math.max(0, Number(cr.month) || 0))} earned in the past 30 days. Click to see how it works."><div class="text-lg font-bold font-mono text-slate-900 dark:text-white inline-flex items-center gap-1">${credIcon('w-4 h-4 text-amber-500')}${fmtCount(Number(cr.cred) || 0)}</div><div class="text-[11px] fx-muted underline decoration-dotted underline-offset-2">Cred</div></button>` : '';
   const stats = sc ? [
@@ -243,12 +243,12 @@ function renderMember() {
   const delayLine = quarterly
     ? `<p class="mt-4 inline-flex flex-wrap items-center gap-2 text-xs fx-muted"><span class="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold">Reported quarterly · ${escapeHtml(quarterLabel(sc.asOf))}</span><span>Holdings as of ${escapeHtml(fmtShortDate(`${sc.asOf}T12:00:00`))}, shared 45 days after the quarter ends, like a hedge fund's 13F.${qNext}</span></p>`
     : delayDays ? `<p class="mt-4 inline-flex flex-wrap items-center gap-2 text-xs fx-muted"><span class="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold">Updates delayed ${DELAY_WORDS[delayDays] || `${delayDays} days`}</span><span>Showing the portfolio as of ${escapeHtml(asOf)}.${ownNext}</span></p>` : '';
-  const btn = 'px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-emerald-500 hover:text-emerald-700 dark:hover:text-emerald-300 bg-white/80 dark:bg-slate-900/60';
+  const btn = 'px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-slate-400 dark:hover:border-slate-500 hover:text-slate-900 dark:hover:text-white bg-white/80 dark:bg-slate-900/60';
   const actions = own && !asVisitor
     ? `<button type="button" data-page="profile" class="${btn}">Edit profile</button><button type="button" data-page="avatar" class="${btn}">Edit avatar</button><button type="button" data-member-share class="${btn}">${sc ? 'Change what’s shown' : 'Show my performance'}</button>`
     : `${fol ? (fol.i_follow
-        ? `<button type="button" data-member-follow="off" class="${btn}" aria-pressed="true">Following</button>${fol.posting ? `<button type="button" data-member-notify="${fol.notify ? 'off' : 'on'}" class="${btn} ${fol.notify ? '!border-emerald-500 !text-emerald-700 dark:!text-emerald-300' : ''}" aria-pressed="${Boolean(fol.notify)}" title="${isPro() ? (fol.notify ? 'Alerts are on: you hear about each post' : 'Get an alert in Alerts and on your phone when they post') : 'Alerts for people you follow are part of Pro'}">${fol.notify ? 'Alerts on' : 'Get alerts'}${isPro() ? '' : ' · Pro'}</button>` : ''}`
-        : '<button type="button" data-member-follow="on" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white" aria-pressed="false">Follow</button>') : ''}<button type="button" data-member-copy class="${btn}">Share profile</button>`;
+        ? `<button type="button" data-member-follow="off" class="${btn}" aria-pressed="true">Following</button>${fol.posting ? `<button type="button" data-member-notify="${fol.notify ? 'off' : 'on'}" class="${btn} ${fol.notify ? '!border-slate-900 dark:!border-white !text-slate-900 dark:!text-white' : ''}" aria-pressed="${Boolean(fol.notify)}" title="${isPro() ? (fol.notify ? 'Alerts are on: you hear about each post' : 'Get an alert in Alerts and on your phone when they post') : 'Alerts for people you follow are part of Pro'}">${fol.notify ? 'Alerts on' : 'Get alerts'}${isPro() ? '' : ' · Pro'}</button>` : ''}`
+        : '<button type="button" data-member-follow="on" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900" aria-pressed="false">Follow</button>') : ''}<button type="button" data-member-copy class="${btn}">Share profile</button>`;
   const rep = sc ? memberReport(sc, memberView.filings || []) : null;
   if (sc) memberTabsHtml(sc, rep); // settles which tab is open before the body is built
   const ownerView = own && !asVisitor;
@@ -268,9 +268,9 @@ function renderMember() {
         <div class="flex flex-wrap gap-2 pb-1">${actions}</div>
       </div>
       <div class="mt-3">
-        <div class="flex flex-wrap items-center gap-2"><h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">${escapeHtml(data.display_name || `@${data.username}`)}</h1>${memberView.cred?.tier ? `<button type="button" data-page="cred-guide" class="hover:opacity-80" aria-label="${escapeHtml(CRED_TIERS[memberView.cred.tier]?.name || 'Cred')} tier: how Cred works">${credTierChip(memberView.cred.tier)}</button>` : ''}${data.is_pro ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">Pro</span>' : ''}${memberView.record?.broker?.verified ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200" title="Holdings and buy dates match a brokerage linked through Plaid${memberView.record.broker.synced_at ? `, checked ${escapeHtml(new Date(memberView.record.broker.synced_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))}` : ''}"><span class="text-sky-600 dark:text-sky-400">${shieldIcon('w-3 h-3')}</span>Verified</span>` : ''}</div>
+        <div class="flex flex-wrap items-center gap-2"><h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">${escapeHtml(data.display_name || `@${data.username}`)}</h1>${memberView.cred?.tier ? `<button type="button" data-page="cred-guide" class="hover:opacity-80" aria-label="${escapeHtml(CRED_TIERS[memberView.cred.tier]?.name || 'Cred')} tier: how Cred works">${credTierChip(memberView.cred.tier)}</button>` : ''}${data.is_pro ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200">Pro</span>' : ''}${memberView.record?.broker?.verified ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200" title="Holdings and buy dates match a brokerage linked through Plaid${memberView.record.broker.synced_at ? `, checked ${escapeHtml(new Date(memberView.record.broker.synced_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))}` : ''}"><span class="text-emerald-600 dark:text-emerald-400">${shieldIcon('w-3 h-3')}</span>Verified</span>` : ''}</div>
         <div class="font-mono text-sm fx-muted mt-0.5">@${escapeHtml(data.username)}</div>
-        ${data.bio ? `<p class="mt-3 text-sm text-slate-700 dark:text-slate-300 max-w-xl whitespace-pre-line leading-relaxed break-words">${richBio(data.bio)}</p>` : own && !asVisitor ? '<p class="mt-3 text-sm fx-muted">No bio yet. <button type="button" data-page="profile" class="text-emerald-700 dark:text-emerald-400 font-semibold">Add one</button> so people know how you invest.</p>' : ''}
+        ${data.bio ? `<p class="mt-3 text-sm text-slate-700 dark:text-slate-300 max-w-xl whitespace-pre-line leading-relaxed break-words">${richBio(data.bio)}</p>` : own && !asVisitor ? '<p class="mt-3 text-sm fx-muted">No bio yet. <button type="button" data-page="profile" class="text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current font-semibold">Add one</button> so people know how you invest.</p>' : ''}
       </div>
       ${memberView.badges ? badgeRowHtml(memberView.badges, { own: own && !asVisitor }) : ''}
       ${tradeRecordHtml(memberView.record, own && !asVisitor, sc?.checked)}
@@ -306,7 +306,7 @@ function arenaBadgeHtml(sc, b, prof, ownerView) {
   // The traits card near the top of the page draws the trait chart now, so the badge doesn't repeat it.
   const levels = null;
   if (!sc || !show || (!x && !levels)) {
-    return ownerView && sc ? `<div class="fx-card p-5 text-xs flex flex-wrap items-center justify-between gap-3"><div><div class="text-sm font-semibold text-slate-900 dark:text-white">Get an Arena badge</div><p class="fx-muted mt-0.5">Share your performance on your profile to show your star rating, how you rank against members of Congress and hedge funds, and your portfolio's traits.</p></div><button type="button" data-member-share class="px-3 py-1.5 rounded-lg font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Show my performance</button></div>` : '';
+    return ownerView && sc ? `<div class="fx-card p-5 text-xs flex flex-wrap items-center justify-between gap-3"><div><div class="text-sm font-semibold text-slate-900 dark:text-white">Get an Arena badge</div><p class="fx-muted mt-0.5">Share your performance on your profile to show your star rating, how you rank against members of Congress and hedge funds, and your portfolio's traits.</p></div><button type="button" data-member-share class="px-3 py-1.5 rounded-lg font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900">Show my performance</button></div>` : '';
   }
   const A = window.folioArena;
   const who = escapeHtml(prof.display_name || `@${prof.username}`);
@@ -334,7 +334,7 @@ function arenaBadgeHtml(sc, b, prof, ownerView) {
       <div class="space-y-4 ${levels ? '' : 'sm:col-span-2'}">
         ${stars ? `<div class="flex flex-wrap items-center gap-3">${A.starHtml(stars, 'text-2xl')}<div><div class="text-sm font-semibold text-slate-900 dark:text-white">${top || `Beats ${mem}% of members`}</div><div class="fx-muted">Among ${fmtCount(x.members.n)} Folio member${x.members.n === 1 ? '' : 's'} who share performance, ${words}${x.members.n < 10 ? ' (a small group so far)' : ''}</div></div></div>` : x ? `<p class="fx-muted">No other members share performance for this period yet, so there's no star rating.</p>` : ''}
         ${ranks ? `<ul class="space-y-2">${ranks}</ul>` : ''}
-        ${info ? `<ul class="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-1.5">${info.list.map(t => `<li><div class="flex items-center justify-between"><span class="text-slate-600 dark:text-slate-300">${escapeHtml(t.label)}</span><span class="font-mono fx-muted">${t.level ?? '—'}/5</span></div><div class="mt-0.5 flex gap-0.5">${Array.from({ length: 5 }, (_, i) => `<span class="h-1 flex-1 rounded-full ${t.level && i < t.level ? 'bg-emerald-600 dark:bg-emerald-400' : 'bg-slate-200 dark:bg-slate-700'}"></span>`).join('')}</div></li>`).join('')}</ul>` : ''}
+        ${info ? `<ul class="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-1.5">${info.list.map(t => `<li><div class="flex items-center justify-between"><span class="text-slate-600 dark:text-slate-300">${escapeHtml(t.label)}</span><span class="font-mono fx-muted">${t.level ?? '—'}/5</span></div><div class="mt-0.5 flex gap-0.5">${Array.from({ length: 5 }, (_, i) => `<span class="h-1 flex-1 rounded-full ${t.level && i < t.level ? 'bg-slate-700 dark:bg-slate-300' : 'bg-slate-200 dark:bg-slate-700'}"></span>`).join('')}</div></li>`).join('')}</ul>` : ''}
       </div>
     </div>
   </div>`;
@@ -370,8 +370,8 @@ function memberShowcaseHtml(sc, range, prof, { holdings: withHoldings = true } =
     ${ranges.length ? `<div><div id="member-chart" class="h-64 relative"></div>${sc.bench ? `<div class="flex items-center gap-4 text-[11px] fx-muted mt-2"><span class="inline-flex items-center gap-1.5"><span class="w-3 h-0.5 rounded bg-emerald-600 dark:bg-emerald-400"></span>Portfolio</span><span class="inline-flex items-center gap-1.5"><span class="w-3 border-t border-dashed border-slate-400"></span>${escapeHtml(sc.bench)}</span></div>` : ''}</div>` : ''}
     ${hold.length ? `<div><h3 class="text-xs font-semibold text-slate-900 dark:text-white mb-2">${show.holdings === 'all' ? 'Holdings' : 'Top holdings'} <span class="fx-muted font-normal">by weight</span></h3>
       <ul class="space-y-1.5">${hold.map(h => `<li class="grid grid-cols-[4.5rem_1fr_3.5rem_4rem] items-center gap-3 text-xs">
-        <button type="button" data-member-sym="${escapeHtml(h.t)}" class="text-left font-ticker font-semibold text-slate-800 dark:text-slate-100 hover:text-emerald-600 truncate">${escapeHtml(h.t)}</button>
-        <span class="h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><span class="block h-full rounded-full bg-emerald-600 dark:bg-emerald-400" style="width:${Math.max(2, (Number(h.w) || 0) / maxW * 100).toFixed(1)}%"></span></span>
+        <button type="button" data-member-sym="${escapeHtml(h.t)}" class="text-left font-ticker font-semibold text-slate-800 dark:text-slate-100 hover:text-slate-900 dark:hover:text-white truncate">${escapeHtml(h.t)}</button>
+        <span class="h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><span class="block h-full rounded-full bg-slate-700 dark:bg-slate-300" style="width:${Math.max(2, (Number(h.w) || 0) / maxW * 100).toFixed(1)}%"></span></span>
         <span class="text-right font-mono text-slate-700 dark:text-slate-300">${escapeHtml(String(h.w))}%</span>
         <span class="text-right font-mono ${tone(Number(h.r) || 0)}" title="Return on cost">${Number.isFinite(Number(h.r)) ? escapeHtml(signPct(Number(h.r))) : ''}</span></li>`).join('')}</ul></div>` : ''}
   </div>`;

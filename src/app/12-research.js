@@ -63,10 +63,10 @@ async function renderStockModal() {
 
   const statCards = [
     { k: '52W Low / High', v: `${fmtPx(lo52)} – ${fmtPx(hi52)}`, cls: 'text-slate-900 dark:text-white' },
-    { k: 'Forward Dividend', v: `${fmtPx(meta.annualDiv || 0)} (${fmtPct(divYield, false)})`, cls: 'text-sky-600 dark:text-sky-400' },
+    { k: 'Forward Dividend', v: `${fmtPx(meta.annualDiv || 0)} (${fmtPct(divYield, false)})`, cls: 'text-slate-900 dark:text-white' },
     { k: 'Est Beta / Vol', v: `${(meta.beta || prof.beta || 1.0).toFixed(2)} &middot; ${((prof.vol || 0.24) * 100).toFixed(1)}%`, cls: 'text-slate-900 dark:text-white' },
     { k: 'Your Position', v: posMv > 0 ? fmtUSD(posMv) : 'Not held', cls: 'text-slate-900 dark:text-white' },
-    { k: 'Folio Weight', v: holding && holding.shares > 0 ? `${holding.weight.toFixed(1)}%` : '0.0%', cls: 'text-emerald-600 dark:text-emerald-400' },
+    { k: 'Folio Weight', v: holding && holding.shares > 0 ? `${holding.weight.toFixed(1)}%` : '0.0%', cls: '' },
     { k: 'Open P&L', v: holding && holding.shares > 0 ? `${posPnl >= 0 ? '+' : ''}${fmtUSD(posPnl)}` : '—', cls: posPnl >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500' }
   ];
   document.getElementById('stock-modal-stats').innerHTML = statCards.map(c => `
@@ -79,7 +79,7 @@ async function renderStockModal() {
   document.querySelectorAll('.stock-tf-btn').forEach(btn => {
     const on = btn.dataset.tf === state.stockModalTf;
     btn.className = on
-      ? 'stock-tf-btn px-2.5 py-1 rounded-lg font-semibold bg-slate-100 dark:bg-slate-700 text-emerald-600 dark:text-emerald-400'
+      ? 'stock-tf-btn px-2.5 py-1 rounded-lg font-semibold bg-slate-100 dark:bg-slate-700 text-slate-900 dark:text-white'
       : 'stock-tf-btn px-2.5 py-1 rounded-lg text-slate-500 dark:text-slate-400';
   });
 
@@ -154,7 +154,7 @@ async function renderStockModal() {
         .attr('d', d3.line().x(d => x(d.date)).y(d => y(d.val)).curve(d3.curveMonotoneX));
     }
     if (showSma50 && sma50.length > 2) {
-      g.append('path').datum(sma50).attr('fill', 'none').attr('stroke', '#38bdf8').attr('stroke-width', 1.4).attr('stroke-dasharray', '4,3')
+      g.append('path').datum(sma50).attr('fill', 'none').attr('stroke', '#94a3b8').attr('stroke-width', 1.4).attr('stroke-dasharray', '4,3')
         .attr('d', d3.line().x(d => x(d.date)).y(d => y(d.val)).curve(d3.curveMonotoneX));
     }
 
@@ -201,7 +201,7 @@ async function renderStockModal() {
     const latestSma50 = sma50.length ? sma50[sma50.length - 1].val : null;
     const avgVol = pts.reduce((s, p) => s + p.volume, 0) / pts.length;
     document.getElementById('stock-tech-strip').innerHTML = `
-      <span>Source: <strong class="text-emerald-500">${escapeHtml(ser?.source || 'modeled')}</strong></span>
+      <span>Source: <strong>${escapeHtml(ser?.source || 'modeled')}</strong></span>
       <span>${state.stockModalTf.toUpperCase()} Return: <strong class="${pRet >= 0 ? 'text-emerald-500' : 'text-rose-500'}">${fmtPct(pRet, true)}</strong></span>
       <span>SMA 20: <strong>${latestSma20 ? fmtPx(latestSma20) : '—'}</strong></span>
       <span>SMA 50: <strong>${latestSma50 ? fmtPx(latestSma50) : '—'}</strong></span>
@@ -243,7 +243,7 @@ async function renderStockModal() {
   // Who else owns or trades this stock (public filings).
   const intel = document.getElementById('stock-modal-intel');
   const swapPeer = harvestSwaps(sym).map(x => x[0]).join(' / ');
-  const intelHead = `<div class="flex items-center justify-between"><h3 class="font-bold text-slate-900 dark:text-white">Funds, Congress &amp; insiders</h3>${swapPeer ? `<span class="text-[10px] font-mono text-slate-400">Tax-loss swap idea: <strong class="text-sky-400">${escapeHtml(swapPeer)}</strong></span>` : ''}</div>`;
+  const intelHead = `<div class="flex items-center justify-between"><h3 class="font-bold text-slate-900 dark:text-white">Funds, Congress &amp; insiders</h3>${swapPeer ? `<span class="text-[10px] font-mono text-slate-400">Tax-loss swap idea: <strong>${escapeHtml(swapPeer)}</strong></span>` : ''}</div>`;
   intel.innerHTML = `${intelHead}<p class="text-[11px] fx-muted">Checking filings…</p>`;
   intel.dataset.sym = sym;
   (supabaseClient ? supabaseClient.rpc('portfolio_backers', { p_tickers: [sym] }) : Promise.resolve({ error: true })).then(({ data, error }) => {
@@ -252,7 +252,7 @@ async function renderStockModal() {
     if (!b) { intel.innerHTML = `${intelHead}<p class="text-[11px] fx-muted">${error ? 'Fund and Congress data isn\'t available right now.' : 'Nothing on file.'}</p>`; return; }
     const row = (l, r) => `<div class="p-2.5 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200/70 dark:border-slate-800 flex items-center justify-between gap-2">${l}${r}</div>`;
     const funds = (b.funds || []).slice(0, 6).map(f => row(`<div><div class="font-bold text-slate-900 dark:text-white">${escapeHtml(f.name)}</div><div class="text-slate-400">${escapeHtml(f.manager || '')}</div></div>`,
-      `<div class="text-right font-mono"><div class="font-bold text-sky-600 dark:text-sky-400">${Number(f.w).toFixed(1)}% of fund</div><div class="text-[10px] text-slate-400">${!isPro() ? '' : f.new ? 'New last quarter' : f.chg > 0 ? `+${f.chg} pts` : f.chg < 0 ? `${f.chg} pts` : ''}</div></div>`)).join('');
+      `<div class="text-right font-mono"><div class="font-bold text-slate-900 dark:text-white">${Number(f.w).toFixed(1)}% of fund</div><div class="text-[10px] text-slate-400">${!isPro() ? '' : f.new ? 'New last quarter' : f.chg > 0 ? `+${f.chg} pts` : f.chg < 0 ? `${f.chg} pts` : ''}</div></div>`)).join('');
     const c = b.congress, i = b.insiders;
     if (!isPro()) {
       const nm = (c?.members || []).length, ni = (i?.buyers || 0) + (i?.sellers || 0);
@@ -260,7 +260,7 @@ async function renderStockModal() {
         ${funds || '<div class="p-2.5 rounded-xl bg-slate-50 dark:bg-folio-darkSurface text-slate-400">Not among the largest positions of the hedge funds Folio tracks.</div>'}
         ${c ? row(`<div><div class="font-semibold text-slate-800 dark:text-slate-200">Congress, last 6 months</div><div class="text-slate-400 truncate max-w-[16rem]">${(c.members || []).slice(0, 4).map(m => escapeHtml(m.name)).join(', ')}</div></div>`, `<div class="text-right font-mono font-bold">${nm} member${nm === 1 ? '' : 's'} traded</div>`) : ''}
         ${ni ? row('<div class="font-semibold text-slate-800 dark:text-slate-200">Company insiders, last 90 days</div>', `<div class="text-right font-mono font-bold">${ni} traded</div>`) : ''}
-        ${c || ni ? `<p class="text-slate-400"><button type="button" onclick="window.switchTab('membership')" class="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">Pro</button> shows whether they bought or sold, and alerts you when they trade.</p>` : ''}
+        ${c || ni ? `<p class="text-slate-400"><button type="button" onclick="window.switchTab('membership')" class="font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Pro</button> shows whether they bought or sold, and alerts you when they trade.</p>` : ''}
       </div>`;
       return;
     }
@@ -315,35 +315,35 @@ function buildCmdkItems(query) {
   // 3. Tabs
   const tabs = [
     ['top-holdings', 'Tab: Top Holdings', 'FIFO cost basis, open positions & treemap'],
-    ['watchlist', 'Tab: Markets & Watchlist', 'Price alerts, discovery packs & normalized chart comparison'],
-    ['research', 'Tab: Research', 'Charts, indicators, statistics & trade ticket for one stock'],
-    ['screener', 'Tab: Screener', 'Filter stocks by return, yield, volatility & trend'],
-    ['transactions', 'Tab: Transactions', 'Quick trade composer, inline lot edits & CSV import'],
-    ['structure', 'Tab: Diversification', 'Sector breakdown & Rebalance Planner'],
-    ['performance', 'Tab: Performance', 'Trajectory vs SPY / QQQ / 60-40 benchmark'],
-    ['dividends', 'Tab: Dividends', 'Monthly dividend payout history'],
-    ['passive-income', 'Tab: Passive Income', 'Yield-on-cost, forward payouts & 12M calendar'],
-    ['tax-estimator', 'Tab: Tax Return', 'Guided 2026 federal and state return estimate: refund or amount owed'],
-    ['tax-harvester', 'Tab: Tax Harvester', 'Tax-loss candidates, 30d wash-sale check & replacement swaps'],
-    ['net-worth', 'Tab: Net Worth', 'Cash, investments, real estate and debts over time'],
-    ['retirement', 'Tab: Retirement MC', '2,000-path simulation with Social Security'],
-    ['hedge-funds', 'Tab: Hedge Funds', 'Superinvestor overlap & SEC Form 4 insiders'],
-    ['drip-sim', 'Tab: DRIP Simulator', 'Dividend reinvestment compounding projection'],
-    ['retrospective', 'Tab: Retrospective', 'Buy/sell decision scorecard'],
-    ['backtester', 'Tab: Backtester (Exp)', 'Rebalance frequency, DCA & benchmark Sharpe/Sortino'],
-    ['risk-corr', 'Tab: Risk & Correlation (Exp)', 'Correlation matrix & Max-Sharpe optimizer'],
-    ['mc-lab', 'Tab: Monte Carlo Lab (Exp)', 'Goal probability & fan percentile wealth paths']
+    ['watchlist', 'Markets & Watchlist', 'Price alerts and side-by-side charts'],
+    ['research', 'Research', 'Charts and numbers for one stock'],
+    ['screener', 'Screener', 'Filter stocks by return, dividend and risk'],
+    ['transactions', 'Transactions', 'Log buys and sells, import a file'],
+    ['structure', 'Diversification', 'Sectors and the rebalance planner'],
+    ['performance', 'Performance', 'You against the market'],
+    ['dividends', 'Dividends', 'What you’ve been paid'],
+    ['passive-income', 'Income plan', 'What you could be paid next'],
+    ['tax-estimator', 'Tax return', 'Refund or amount owed, federal and state'],
+    ['tax-harvester', 'Tax losses', 'Losses you could use, wash-sale check'],
+    ['net-worth', 'Net worth', 'Cash, investments, property and debts over time'],
+    ['retirement', 'Retirement', 'Will your savings last? Includes Social Security'],
+    ['hedge-funds', 'Hedge funds', 'What the big funds own'],
+    ['drip-sim', 'Reinvesting', 'What reinvested dividends could do (DRIP)'],
+    ['retrospective', 'Past trades', 'Which buys and sells helped'],
+    ['backtester', 'Test a mix', 'How a different mix would have done (backtest)'],
+    ['risk-corr', 'Risk', 'How your stocks move together (correlation)'],
+    ['mc-lab', 'Possible futures', 'Where your money could end up (Monte Carlo)']
   ];
   tabs.forEach(([id, title, sub]) => {
     if (!q || title.toLowerCase().includes(q) || sub.toLowerCase().includes(q)) {
-      items.push({ kind: 'TAB', title, sub, run: () => window.switchTab(id) });
+      items.push({ kind: 'PAGE', title, sub, run: () => window.switchTab(id) });
     }
   });
 
   // 4. Actions
   const actions = [
-    { kind: 'ACTION', title: 'Sync Live Market Quotes', sub: 'Refresh quotes across open positions & watchlist', run: () => document.getElementById('btn-refresh').click() },
-    { kind: 'ACTION', title: 'Open Quick Trade Composer', sub: 'Jump to Transactions tab to log a Buy or Sell', run: () => { window.switchTab('transactions'); setTimeout(() => document.getElementById('txq-ticker').focus(), 60); } },
+    { kind: 'ACTION', title: 'Update prices', sub: 'For everything you own and watch', run: () => document.getElementById('btn-refresh').click() },
+    { kind: 'ACTION', title: 'Log a trade', sub: 'Add a buy or a sell', run: () => { window.switchTab('transactions'); setTimeout(() => document.getElementById('txq-ticker').focus(), 60); } },
     { kind: 'ACTION', title: 'Import Broker CSV Trades', sub: 'Paste or upload Fidelity / Schwab / Robinhood CSV', run: () => window.openImportModal() },
     { kind: 'ACTION', title: 'Export Holdings CSV', sub: 'Download current open holdings & cost basis as CSV', run: () => document.getElementById('btn-export-holdings-csv').click() },
     { kind: 'ACTION', title: 'Toggle Dark / Light Theme', sub: 'Switch workspace visual theme', run: () => document.getElementById('btn-theme-toggle').click() },
@@ -383,7 +383,7 @@ function renderCmdk(remoteExtras = []) {
     const active = idx === cmdkSelectedIdx;
     const badgeCls = it.kind === 'STOCK' || it.kind === 'LIVE' || it.kind === 'LOOKUP'
       ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-      : (it.kind === 'TAB' ? 'bg-sky-500/15 text-sky-600 dark:text-sky-400' : 'bg-amber-500/15 text-amber-600 dark:text-amber-300');
+      : (it.kind === 'PAGE' ? 'bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200' : 'bg-amber-500/15 text-amber-600 dark:text-amber-300');
     return `
       <button type="button" data-cidx="${idx}" class="cmdk-row w-full px-4 py-2.5 flex items-center justify-between gap-3 text-left ${active ? 'bg-slate-100 dark:bg-slate-800/80' : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'} transition-colors">
         <div class="min-w-0">
@@ -432,18 +432,18 @@ function renderProAlertsCard() {
   const parts = [['ticker', 'stock', 'stocks'], ['member', 'member of Congress', 'members of Congress'], ['fund', 'hedge fund', 'hedge funds']]
     .map(([k, one, many]) => { const c = count(k); return c ? `${c} ${c === 1 ? one : many}` : ''; }).filter(Boolean);
   box.classList.remove('hidden');
-  box.innerHTML = `<div class="fx-card p-4 sm:p-5 text-xs border border-emerald-500/30 bg-emerald-500/5 flex flex-wrap items-start justify-between gap-4">
+  box.innerHTML = `<div class="fx-card p-4 sm:p-5 text-xs border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-white/5 flex flex-wrap items-start justify-between gap-4">
     <div class="space-y-1.5 max-w-2xl">
-      <div class="flex items-center gap-2"><svg aria-hidden="true" class="w-4 h-4 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
-        <span class="font-semibold text-sm text-slate-900 dark:text-white">Trade alerts for Congress, insiders and hedge funds</span><span class="px-1.5 py-0.5 rounded text-[11px] font-semibold bg-emerald-600 text-white">Pro</span></div>
+      <div class="flex items-center gap-2"><svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+        <span class="font-semibold text-sm text-slate-900 dark:text-white">Trade alerts for Congress, insiders and hedge funds</span><span class="px-1.5 py-0.5 rounded text-[11px] font-semibold bg-slate-900 dark:bg-white text-white dark:text-slate-900">Pro</span></div>
       <p class="text-slate-600 dark:text-slate-300">Get an alert here and on your phone when a company insider or member of Congress trades a stock you watch, or a hedge fund you follow reports new holdings showing what it bought and sold.</p>
       <p class="fx-muted">${!signedIn ? 'Create a free account to build your watch list, then add Pro to get the alerts.'
         : W.length ? `You're watching ${parts.join(', ')}${names.length ? ` (${names.join(', ')}${W.length > names.length ? ', …' : ''})` : ''}. With Pro, their new trades show up here.`
         : 'Your watch list is empty. Add stocks, members of Congress or hedge funds in Alerts & Watch.'}</p>
     </div>
     <div class="flex flex-wrap gap-2">
-      ${signedIn ? `<button type="button" onclick="window.switchTab('ci-watch')" class="fx-chip">Edit watch list</button><button type="button" onclick="window.switchTab('membership')" class="px-3 py-1.5 rounded-lg font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">See Pro</button>`
-        : `<button type="button" onclick="window.openAuthModal('signup')" class="px-3 py-1.5 rounded-lg font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Create free account</button>`}
+      ${signedIn ? `<button type="button" onclick="window.switchTab('ci-watch')" class="fx-chip">Edit watch list</button><button type="button" onclick="window.switchTab('membership')" class="px-3 py-1.5 rounded-lg font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900">See Pro</button>`
+        : `<button type="button" onclick="window.openAuthModal('signup')" class="px-3 py-1.5 rounded-lg font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900">Create free account</button>`}
     </div></div>`;
 }
 
@@ -475,7 +475,7 @@ window.renderNotificationsModal = function renderNotificationsModal() {
   const toolbar = `<div class="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-2 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-folio-darkSurface/60">
     <div class="flex items-center gap-1.5 min-h-[32px]">
       <label class="inline-flex items-center justify-center w-7 h-7 rounded-lg hover:bg-slate-200/70 dark:hover:bg-slate-700/60 cursor-pointer" title="${nSel && nSel === shown.length ? 'Select none' : 'Select all'}">
-        <input type="checkbox" data-alert-all class="w-3.5 h-3.5 accent-emerald-600 cursor-pointer" ${shown.length ? '' : 'disabled'} ${nSel && nSel === shown.length ? 'checked' : ''} aria-label="Select all alerts shown"></label>
+        <input type="checkbox" data-alert-all class="w-3.5 h-3.5 accent-slate-900 dark:accent-slate-300 cursor-pointer" ${shown.length ? '' : 'disabled'} ${nSel && nSel === shown.length ? 'checked' : ''} aria-label="Select all alerts shown"></label>
       ${nSel ? `<span class="px-1 font-semibold text-slate-700 dark:text-slate-200">${nSel} selected</span>
         ${selAlerts.some(a => !isRead(a)) ? toolBtn('read-sel', 'Mark read', 'read') : ''}
         ${selAlerts.some(isRead) ? toolBtn('unread-sel', 'Mark unread', 'unread') : ''}
@@ -487,10 +487,10 @@ window.renderNotificationsModal = function renderNotificationsModal() {
   const empty = !all.length ? 'All clear: no alerts right now.' : alertInbox.filter === 'unread' ? 'No unread alerts. You\'re all caught up.' : 'No read alerts.';
   const rows = shown.map(a => {
     const unread = !isRead(a), picked = sel.has(a.id);
-    const dot = a.tone === 'emerald' ? 'bg-emerald-500' : a.tone === 'amber' ? 'bg-amber-500' : 'bg-sky-500';
+    const dot = a.tone === 'emerald' ? 'bg-emerald-500' : a.tone === 'amber' ? 'bg-amber-500' : 'bg-slate-500';
     const w = a.at ? alertWhen(a.at, a.ongoing) : null;
-    return `<div role="listitem" data-alert-row="${escapeHtml(a.id)}" class="group relative flex items-start gap-2.5 px-3 sm:px-4 py-3 border-b border-slate-100 dark:border-slate-800/80 last:border-b-0 transition-colors ${picked ? 'bg-emerald-500/10' : unread ? 'bg-white dark:bg-folio-darkCard hover:bg-slate-50 dark:hover:bg-slate-800/40' : 'bg-slate-50/70 dark:bg-folio-darkSurface/50 hover:bg-slate-100/70 dark:hover:bg-slate-800/40'}">
-      <label class="shrink-0 inline-flex items-center justify-center w-7 h-7 -my-1 rounded-lg hover:bg-slate-200/70 dark:hover:bg-slate-700/60 cursor-pointer"><input type="checkbox" data-alert-check="${escapeHtml(a.id)}" class="w-3.5 h-3.5 accent-emerald-600 cursor-pointer" ${picked ? 'checked' : ''} aria-label="Select: ${escapeHtml(a.title)}"></label>
+    return `<div role="listitem" data-alert-row="${escapeHtml(a.id)}" class="group relative flex items-start gap-2.5 px-3 sm:px-4 py-3 border-b border-slate-100 dark:border-slate-800/80 last:border-b-0 transition-colors ${picked ? 'bg-slate-100 dark:bg-white/10' : unread ? 'bg-white dark:bg-folio-darkCard hover:bg-slate-50 dark:hover:bg-slate-800/40' : 'bg-slate-50/70 dark:bg-folio-darkSurface/50 hover:bg-slate-100/70 dark:hover:bg-slate-800/40'}">
+      <label class="shrink-0 inline-flex items-center justify-center w-7 h-7 -my-1 rounded-lg hover:bg-slate-200/70 dark:hover:bg-slate-700/60 cursor-pointer"><input type="checkbox" data-alert-check="${escapeHtml(a.id)}" class="w-3.5 h-3.5 accent-slate-900 dark:accent-slate-300 cursor-pointer" ${picked ? 'checked' : ''} aria-label="Select: ${escapeHtml(a.title)}"></label>
       <span class="w-2 h-2 rounded-full mt-1.5 shrink-0 ${unread ? dot : 'bg-transparent'}" ${unread ? 'aria-label="Unread"' : ''}></span>
       <button type="button" data-alert-open="${escapeHtml(a.id)}" data-tab="${escapeHtml(a.actionTab || '')}" class="flex-1 min-w-0 text-left">
         <div class="${unread ? 'font-bold text-slate-900 dark:text-white' : 'font-medium text-slate-600 dark:text-slate-300'}">${escapeHtml(a.title)}</div>
@@ -499,7 +499,7 @@ window.renderNotificationsModal = function renderNotificationsModal() {
       <div class="shrink-0 flex flex-col items-end gap-1">
         ${w ? `<time datetime="${escapeHtml(a.at)}" title="${escapeHtml(w.full)}" class="text-[10px] whitespace-nowrap ${unread ? 'font-bold text-slate-700 dark:text-slate-200' : 'text-slate-400'}">${escapeHtml(w.label)}</time>` : ''}
         <div class="flex items-center gap-0.5 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100 transition-opacity">
-          ${a.ticker ? `<button type="button" data-alert-act="research" data-id="${escapeHtml(a.ticker)}" class="px-2 py-1 rounded-lg text-[10px] font-semibold text-slate-500 hover:text-emerald-600 hover:bg-slate-200/70 dark:hover:bg-slate-700/60">Research</button>` : ''}
+          ${a.ticker ? `<button type="button" data-alert-act="research" data-id="${escapeHtml(a.ticker)}" class="px-2 py-1 rounded-lg text-[10px] font-semibold text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-700/60">Research</button>` : ''}
           ${unread ? iconBtn('read-one', a.id, 'read', 'Mark read') : iconBtn('unread-one', a.id, 'unread', 'Mark unread')}
           ${iconBtn('remove-one', a.id, 'trash', 'Remove')}
         </div>
@@ -651,7 +651,7 @@ window.runMarketDiagnostics = async function runMarketDiagnostics() {
     setStatus('diag-edge-sq-status', 'Unreachable', 'text-slate-400');
   }
 
-  setStatus('diag-finnhub-status', `${Number(state.settings.rfRate).toFixed(2)}%`, 'text-sky-400');
+  setStatus('diag-finnhub-status', `${Number(state.settings.rfRate).toFixed(2)}%`, 'text-slate-300');
 };
 
 window.openMembershipModal = function openMembershipModal() {
@@ -678,15 +678,15 @@ window.renderCreatorPreview = function renderCreatorPreview() {
     <div class="flex items-center justify-between gap-2">
       <div>
         <div class="font-bold text-sm text-white">${escapeHtml(state.profile.displayName || 'Your name')} <span class="text-slate-400 font-mono text-xs">${escapeHtml(state.profile.handle)}</span></div>
-        <div class="text-[11px] text-emerald-400 font-semibold">${escapeHtml(portName)}</div>
+        <div class="text-[11px] text-slate-300 font-semibold">${escapeHtml(portName)}</div>
       </div>
     </div>
     <p class="text-[11px] text-slate-300 leading-relaxed">${escapeHtml(bio)}</p>
-    <div class="flex flex-wrap gap-1.5">${tags.map(t => `<span class="px-2 py-0.5 rounded-md bg-white/10 text-[10px] text-sky-300">${escapeHtml(t)}</span>`).join('')}</div>
+    <div class="flex flex-wrap gap-1.5">${tags.map(t => `<span class="px-2 py-0.5 rounded-md bg-white/10 text-[10px] text-slate-200">${escapeHtml(t)}</span>`).join('')}</div>
     <div class="grid grid-cols-3 gap-2 pt-2 border-t border-slate-800 text-[11px] font-mono">
       <div><span class="text-slate-400 block text-[10px]">Total Return</span><span class="font-bold text-emerald-400">${fmtPct(pData.totalReturnPct, true)}</span></div>
       <div><span class="text-slate-400 block text-[10px]">Annualized</span><span class="font-bold text-white">${pData.annualizedReturnPct == null ? '—' : fmtPct(pData.annualizedReturnPct, true)}</span></div>
-      <div><span class="text-slate-400 block text-[10px]">Top Holdings</span><span class="font-bold text-sky-300">${top.map(h => h.ticker).slice(0, 3).join(', ') || '—'}</span></div>
+      <div><span class="text-slate-400 block text-[10px]">Top Holdings</span><span class="font-bold">${top.map(h => h.ticker).slice(0, 3).join(', ') || '—'}</span></div>
     </div>
   `;
 };
@@ -763,7 +763,7 @@ function drawMarketOverview() {
   }
   idx.innerHTML = INDEX_FUNDS.map(([s, n]) => {
     const r = mkMetrics[s];
-    return `<button type="button" data-sym="${s}" class="fx-card p-3 text-left hover:!border-emerald-500/60 transition-colors">
+    return `<button type="button" data-sym="${s}" class="fx-card p-3 text-left hover:!border-slate-400 dark:hover:!border-slate-500 transition-colors">
       <div class="text-[11px] fx-muted truncate">${escapeHtml(n)}</div>
       <div class="font-mono font-bold text-sm text-slate-900 dark:text-white mt-0.5">${r ? fmtPx(r.m.price) : '—'}</div>
       <div class="font-mono text-[11px] font-semibold ${toneCls(r?.m.d1)}">${r ? `${pctText(r.m.d1)} 1D` : 'Unavailable'}</div>
@@ -837,7 +837,7 @@ function screenerRows() {
 function drawScreener() {
   document.getElementById('sc-presets').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === SC.preset)));
   document.getElementById('sc-head').innerHTML = `<tr>${SC_COLS.map(([k, label]) => k
-    ? `<th scope="col" class="py-2.5 px-3 whitespace-nowrap" aria-sort="${SC.sort === k ? (SC.dir > 0 ? 'ascending' : 'descending') : 'none'}"><button type="button" data-sort="${k}" class="font-semibold hover:text-emerald-600">${label}${SC.sort === k ? (SC.dir > 0 ? ' ↑' : ' ↓') : ''}</button></th>`
+    ? `<th scope="col" class="py-2.5 px-3 whitespace-nowrap" aria-sort="${SC.sort === k ? (SC.dir > 0 ? 'ascending' : 'descending') : 'none'}"><button type="button" data-sort="${k}" class="font-semibold hover:text-slate-900 dark:hover:text-white">${label}${SC.sort === k ? (SC.dir > 0 ? ' ↑' : ' ↓') : ''}</button></th>`
     : `<th scope="col" class="py-2.5 px-3 font-semibold">${label || '<span class="sr-only">Watch</span>'}</th>`).join('')}</tr>`;
   const rows = screenerRows();
   const total = screenerUniverse().length;
@@ -848,11 +848,11 @@ function drawScreener() {
     const m = getMeta(r.symbol), on = state.watchlist.some(w => w.ticker === r.symbol), e = escapeHtml(r.symbol);
     const num = (v) => `<td class="py-2.5 px-3 font-mono whitespace-nowrap ${toneCls(v)}">${pctText(v, 1)}</td>`;
     return `<tr class="hover:bg-slate-500/5">
-      <td class="py-2.5 px-3"><button type="button" data-sym="${e}" class="text-left"><span class="font-bold font-mono text-slate-900 dark:text-white hover:text-emerald-600">${e}</span><span class="block text-[11px] fx-muted max-w-[190px] truncate">${escapeHtml(m.name)}</span></button></td>
+      <td class="py-2.5 px-3"><button type="button" data-sym="${e}" class="text-left"><span class="font-bold font-mono text-slate-900 dark:text-white hover:text-slate-900 dark:hover:text-white">${e}</span><span class="block text-[11px] fx-muted max-w-[190px] truncate">${escapeHtml(m.name)}</span></button></td>
       <td class="py-2.5 px-3 font-mono font-semibold">${fmtPx(r.price)}</td>${num(r.d1)}${num(r.m1)}${num(r.ytd)}${num(r.y1)}
       <td class="py-2.5 px-3 font-mono">${r.yield > 0 ? (r.yield * 100).toFixed(2) + '%' : '—'}</td>
       <td class="py-2.5 px-3 font-mono">${r.vol != null ? (r.vol * 100).toFixed(0) + '%' : '—'}</td>
-      <td class="py-2.5 px-3 min-w-[110px]" title="${fmtPx(r.lo)} to ${fmtPx(r.hi)}"><div class="h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 relative"><span class="absolute -top-0.5 w-2.5 h-2.5 rounded-full bg-emerald-600 ring-2 ring-white dark:ring-slate-900" style="left:calc(${(r.pos52 * 100).toFixed(0)}% - 5px)"></span></div></td>
+      <td class="py-2.5 px-3 min-w-[110px]" title="${fmtPx(r.lo)} to ${fmtPx(r.hi)}"><div class="h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 relative"><span class="absolute -top-0.5 w-2.5 h-2.5 rounded-full bg-slate-700 dark:bg-slate-200 ring-2 ring-white dark:ring-slate-900" style="left:calc(${(r.pos52 * 100).toFixed(0)}% - 5px)"></span></div></td>
       <td class="py-2.5 px-3 w-24 min-w-[80px]">${sparkSvg(r.closes, 80, 24)}</td>
       <td class="py-2.5 px-3"><button type="button" data-watch="${e}" aria-label="${on ? 'Stop watching' : 'Watch'} ${e}" aria-pressed="${on}" class="text-base ${on ? 'text-amber-500' : 'fx-muted'}">${on ? '★' : '☆'}</button></td>
     </tr>`;
@@ -1256,7 +1256,7 @@ async function drawRsPeers(sym, fresh) {
   if (!fresh()) return;
   box.innerHTML = peers.map(s => {
     const m = isRealSeries(hist[s]) ? computeSeriesMetrics(hist[s]) : null;
-    return `<button type="button" data-sym="${escapeHtml(s)}" class="rounded-xl border border-slate-200 dark:border-slate-800 p-3 text-left hover:border-emerald-500/60">
+    return `<button type="button" data-sym="${escapeHtml(s)}" class="rounded-xl border border-slate-200 dark:border-slate-800 p-3 text-left hover:border-slate-400 dark:hover:border-slate-500">
       <div class="flex justify-between gap-2 font-mono text-xs"><strong class="text-slate-900 dark:text-white">${escapeHtml(s)}</strong><span>${m ? fmtPx(m.price) : '—'}</span></div>
       <div class="text-[11px] fx-muted truncate">${escapeHtml(getMeta(s).name)}</div>
       <div class="my-1.5">${m ? sparkSvg(hist[s].bars.map(b => b.close)) : ''}</div>
@@ -1405,7 +1405,7 @@ function syncNavigation(tab) {
     b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false');
     if (b.dataset.tab === tab) { const strip = b.parentElement.parentElement; strip.scrollLeft = b.offsetLeft - 40; }
   });
-  document.querySelectorAll('[data-mnav]').forEach(b => b.classList.toggle('text-emerald-400', b.dataset.mnav === tab));
+  document.querySelectorAll('[data-mnav]').forEach(b => b.setAttribute('aria-current', b.dataset.mnav === tab ? 'page' : 'false'));
   const navTab = tab === 'feed' || tab === 'alerts' ? 'activity' : tab;
   document.querySelectorAll('.hdr-link[data-page]').forEach(b => b.setAttribute('aria-current', (isAccountPage(tab) ? b.dataset.page === navTab : b.dataset.page === 'top-holdings') ? 'page' : 'false'));
   document.querySelectorAll('[data-activity-tab]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.page === tab)));

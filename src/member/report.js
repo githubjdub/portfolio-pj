@@ -177,7 +177,7 @@ function memberTopHoldingsHtml(sc, rep, filings) {
   const aside = g
     ? `<div class="divide-y divide-slate-100 dark:divide-slate-800">${group('New positions', g.new, green)}${group('Added to', g.up, green)}${group('Trimmed', g.down, red)}${group(rep.scope === 'all' ? 'Sold out' : 'Left the top 5', g.gone, red)}</div><p class="mt-3 text-[11px] fx-muted">Since the ${escapeHtml(quarterLabel(rep.prev.period))} report, by change in weight.</p>`
     : `<div class="text-sm font-semibold text-slate-900 dark:text-white">Changes</div><p class="mt-1 fx-muted">${rep.pick ? 'Quarter-over-quarter changes appear from the second report.' : 'Members who report quarterly show what they bought, added, trimmed and sold here, report by report.'}</p>
-       <div class="mt-4 space-y-2">${rep.rows.slice(0, 5).map(r => `<div class="flex items-center gap-2"><span class="w-12 font-ticker font-semibold text-slate-800 dark:text-slate-200">${escapeHtml(r.t)}</span><span class="flex-1 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><span class="block h-full rounded-full bg-emerald-600 dark:bg-emerald-400" style="width:${Math.min(100, r.w).toFixed(1)}%"></span></span><span class="w-12 text-right font-mono">${r.w}%</span></div>`).join('')}</div>`;
+       <div class="mt-4 space-y-2">${rep.rows.slice(0, 5).map(r => `<div class="flex items-center gap-2"><span class="w-12 font-ticker font-semibold text-slate-800 dark:text-slate-200">${escapeHtml(r.t)}</span><span class="flex-1 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><span class="block h-full rounded-full bg-slate-700 dark:bg-slate-300" style="width:${Math.min(100, r.w).toFixed(1)}%"></span></span><span class="w-12 text-right font-mono">${r.w}%</span></div>`).join('')}</div>`;
   return `${memberAsOfHtml(sc, rep, filings)}
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
       <div class="fx-card p-3 sm:p-4 lg:col-span-8 min-w-0 flex flex-col">
@@ -201,8 +201,8 @@ function memberHoldingsTableHtml(sc, rep) {
     : r.chg === 'gone' ? `<span class="px-1.5 py-0.5 rounded bg-rose-500/10 text-rose-700 dark:text-rose-300 text-[11px] font-semibold">${rep.scope === 'all' ? 'Sold out' : 'Left top 5'}</span>`
     : Math.abs(r.chg) < 0.05 ? '<span class="fx-muted">—</span>' : `<span class="font-mono ${tone(r.chg)}">${r.chg > 0 ? '▲' : '▼'} ${Math.abs(r.chg).toFixed(1)} pts</span>`;
   const row = (r) => `<tr class="border-t border-slate-100 dark:border-slate-800 ${r.chg === 'gone' ? 'opacity-70' : ''}">
-      <td class="py-2.5 pr-3"><button type="button" data-member-sym="${escapeHtml(r.t)}" class="font-ticker font-semibold text-slate-800 dark:text-slate-100 hover:text-emerald-600">${escapeHtml(r.t)}</button>${hasS && r.s ? `<div class="fx-muted text-[11px] truncate max-w-[11rem]">${escapeHtml(r.s)}</div>` : ''}</td>
-      <td class="py-2.5 pr-3"><div class="flex items-center gap-2"><span class="font-mono w-12 text-slate-800 dark:text-slate-200">${r.chg === 'gone' ? '0%' : `${r.w}%`}</span><span class="hidden sm:block w-24 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><span class="block h-full rounded-full bg-emerald-600 dark:bg-emerald-400" style="width:${r.chg === 'gone' ? 0 : Math.max(2, r.w / maxW * 100).toFixed(1)}%"></span></span></div></td>
+      <td class="py-2.5 pr-3"><button type="button" data-member-sym="${escapeHtml(r.t)}" class="font-ticker font-semibold text-slate-800 dark:text-slate-100 hover:text-slate-900 dark:hover:text-white">${escapeHtml(r.t)}</button>${hasS && r.s ? `<div class="fx-muted text-[11px] truncate max-w-[11rem]">${escapeHtml(r.s)}</div>` : ''}</td>
+      <td class="py-2.5 pr-3"><div class="flex items-center gap-2"><span class="font-mono w-12 text-slate-800 dark:text-slate-200">${r.chg === 'gone' ? '0%' : `${r.w}%`}</span><span class="hidden sm:block w-24 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><span class="block h-full rounded-full bg-slate-700 dark:bg-slate-300" style="width:${r.chg === 'gone' ? 0 : Math.max(2, r.w / maxW * 100).toFixed(1)}%"></span></span></div></td>
       ${rep.prev ? `<td class="py-2.5 pr-3">${chgCell(r)}</td><td class="py-2.5 pr-3 text-right font-mono fx-muted">${r.was == null ? '—' : `${r.was}%`}</td>` : ''}
       ${hasR ? `<td class="py-2.5 pr-3 text-right font-mono ${r.r == null ? 'fx-muted' : tone(r.r)}">${r.r == null ? '—' : escapeHtml(signPct(r.r))}</td>` : ''}
       ${hasV ? `<td class="py-2.5 text-right font-mono text-slate-700 dark:text-slate-300">${Number.isFinite(Number(r.v)) ? escapeHtml(fmtUSD(Number(r.v))) : ''}</td>` : ''}
@@ -231,7 +231,7 @@ function memberChangesHtml(sc, rep, filings, prof, ownerView) {
       <h2 class="text-base font-semibold text-slate-900 dark:text-white">Largest changes</h2>
       <p class="fx-muted mt-0.5">Change in weight from ${escapeHtml(quarterLabel(rep.prev.period))} to ${escapeHtml(quarterLabel(rep.pick.period))}, in percentage points.</p>
       ${moves.length ? `<ul class="mt-4 space-y-2">${moves.map(m => `<li class="grid items-center gap-2" style="grid-template-columns:4rem minmax(0,1fr) minmax(0,1fr) 6.5rem">
-          <button type="button" data-member-sym="${escapeHtml(m.t)}" class="text-left font-ticker font-semibold text-slate-800 dark:text-slate-100 hover:text-emerald-600">${escapeHtml(m.t)}</button>
+          <button type="button" data-member-sym="${escapeHtml(m.t)}" class="text-left font-ticker font-semibold text-slate-800 dark:text-slate-100 hover:text-slate-900 dark:hover:text-white">${escapeHtml(m.t)}</button>
           <span class="flex justify-end" style="height:12px">${m.d < 0 ? `<span class="block rounded-l" style="background:#f43f5e;opacity:.85;height:12px;width:${(Math.abs(m.d) / max * 100).toFixed(1)}%"></span>` : ''}</span>
           <span class="flex border-l border-slate-300 dark:border-slate-600" style="height:12px">${m.d > 0 ? `<span class="block rounded-r" style="background:#10b981;opacity:.85;height:12px;width:${(m.d / max * 100).toFixed(1)}%"></span>` : ''}</span>
           <span class="text-right font-mono ${m.d >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${m.d >= 0 ? '+' : '−'}${Math.abs(m.d).toFixed(1)}<span class="fx-muted font-sans text-[10px] ml-1">${label(m)}</span></span></li>`).join('')}</ul>`
@@ -265,7 +265,7 @@ function memberTradesHtml(prof, ownerView) {
     return `<li class="flex items-center gap-3 py-2.5">
       <span class="w-12 shrink-0 font-mono fx-muted">${escapeHtml(new Date(`${x.d}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))}</span>
       <span class="w-11 shrink-0 text-center px-1.5 py-0.5 rounded-md text-[11px] font-semibold ${sell ? 'bg-rose-500/10 text-rose-700 dark:text-rose-300' : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'}">${sell ? 'Sell' : 'Buy'}</span>
-      <button type="button" data-member-sym="${escapeHtml(x.t)}" class="w-14 shrink-0 text-left font-ticker font-semibold text-slate-900 dark:text-white hover:text-emerald-600">${escapeHtml(x.t)}</button>
+      <button type="button" data-member-sym="${escapeHtml(x.t)}" class="w-14 shrink-0 text-left font-ticker font-semibold text-slate-900 dark:text-white hover:text-slate-900 dark:hover:text-white">${escapeHtml(x.t)}</button>
       <span class="min-w-0 flex-1 truncate text-slate-700 dark:text-slate-300">${what(x)}${x.new && !sell ? ' <span class="ml-1 px-1.5 py-px rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-[11px] font-semibold">New</span>' : ''}</span>
       ${x.rng ? `<span class="shrink-0 font-mono fx-muted text-[11px]">${escapeHtml(x.rng)}</span>` : ''}
     </li>`;
@@ -282,7 +282,7 @@ function memberTradesHtml(prof, ownerView) {
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div><h2 class="text-base font-semibold text-slate-900 dark:text-white">Trade history</h2>
         <p class="fx-muted mt-0.5 max-w-xl">Every buy and sell ${who} shares, from ${escapeHtml(span)}${Number(t.delay_days) ? `, shown ${t.delay_days === 90 ? 'up to the last reported quarter' : `${escapeHtml(DELAY_WORDS[t.delay_days] || '')} late`}` : ''}. ${t.detail === 'range' ? 'Sizes are dollar ranges, like Congress reports.' : 'Sizes are percent of the position.'} Share counts and prices are never shown.</p></div>
-      <button type="button" data-member-share-trades class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold bg-emerald-600 hover:bg-emerald-500 text-white"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15V3m0 0L8 7m4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>Share</button>
+      <button type="button" data-member-share-trades class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15V3m0 0L8 7m4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>Share</button>
     </div>
     <div class="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2">
       ${stat('Trades', fmtCount(list.length))}${stat('Buys', fmtCount(buys), 'text-emerald-700 dark:text-emerald-400')}${stat('Sells', fmtCount(sells), 'text-rose-600 dark:text-rose-400')}${stat('Most traded', busiest ? `${escapeHtml(busiest[0])} <span class="fx-muted font-normal">×${busiest[1]}</span>` : '—')}
@@ -334,7 +334,7 @@ function memberStructureHtml(sc, rep, filings) {
       </div>
       <div class="fx-card p-5 sm:p-6 text-xs lg:col-span-4 space-y-4">
         <div><h2 class="text-base font-semibold text-slate-900 dark:text-white">Concentration</h2><p class="fx-muted mt-0.5">How much rides on the biggest positions.</p></div>
-        ${conc.map(([label, v]) => `<div><div class="flex justify-between"><span class="text-slate-700 dark:text-slate-300">${label}</span><span class="font-mono font-semibold text-slate-900 dark:text-white">${v.toFixed(1)}%</span></div><div class="mt-1 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><span class="block h-full rounded-full bg-emerald-600 dark:bg-emerald-400" style="width:${Math.min(100, v).toFixed(1)}%"></span></div></div>`).join('')}
+        ${conc.map(([label, v]) => `<div><div class="flex justify-between"><span class="text-slate-700 dark:text-slate-300">${label}</span><span class="font-mono font-semibold text-slate-900 dark:text-white">${v.toFixed(1)}%</span></div><div class="mt-1 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><span class="block h-full rounded-full bg-slate-700 dark:bg-slate-300" style="width:${Math.min(100, v).toFixed(1)}%"></span></div></div>`).join('')}
         <div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex justify-between"><span class="text-slate-700 dark:text-slate-300">Positions</span><span class="font-mono font-semibold text-slate-900 dark:text-white">${fmtCount(rep.snap.positions || rep.rows.length)}</span></div>
       </div>
     </div>`;
@@ -385,7 +385,7 @@ function drawMemberMap(rep) {
 // For the owner only: why visitors see little or nothing, and the one step that fixes it.
 function memberOwnerNote(sc, rep) {
   const row = showcase.row;
-  const btn = (label, attr = 'data-page="profile"') => `<button type="button" ${attr} class="px-3 py-1.5 rounded-lg font-semibold bg-emerald-600 hover:bg-emerald-500 text-white whitespace-nowrap">${label}</button>`;
+  const btn = (label, attr = 'data-page="profile"') => `<button type="button" ${attr} class="px-3 py-1.5 rounded-lg font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900 whitespace-nowrap">${label}</button>`;
   let msg = '', action = btn('Choose what visitors see');
   if (showcase.unavailable) return '';
   if (!row) msg = "You haven't chosen what visitors see yet, so they only get your name, bio and badges.";

@@ -97,7 +97,7 @@ window.folioAvatars = (() => {
     const el = document.getElementById('panel-avatar'); if (studio) { studio.show(); return; }
     el.innerHTML = skeletonHtml('page');
     try { const m = await code(); if (!studio) studio = m.mountAvatarStudio(el, ctx(true)); }
-    catch (err) { console.warn('Avatar page failed:', err); el.innerHTML = '<div class="fx-card p-8 text-center text-sm fx-muted">The avatar page couldn’t load. Check your connection and <button type="button" data-page="avatar" class="font-semibold text-emerald-700 dark:text-emerald-400">try again</button>.</div>'; }
+    catch (err) { console.warn('Avatar page failed:', err); el.innerHTML = '<div class="fx-card p-8 text-center text-sm fx-muted">The avatar page couldn’t load. Check your connection and <button type="button" data-page="avatar" class="font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">try again</button>.</div>'; }
   }
   const leaveStudio = () => studio?.leave(); // always a still picture next time, and no 3D running out of sight
   function userChanged() {
@@ -196,11 +196,11 @@ const badgeDate = (iso) => { const d = new Date(iso); return Number.isNaN(d.getT
 // A row of earned badges for a profile header. Hover or focus shows what each one means.
 function badgeRowHtml(earned, { size = 40, own = false } = {}) {
   const ids = BADGES.map(b => b.id).filter(id => earned?.[id]);
-  if (!ids.length) return own ? '<p class="mt-4 text-xs fx-muted">No badges yet. <button type="button" data-page="profile" data-badges-jump class="text-emerald-700 dark:text-emerald-400 font-semibold">See how to earn them</button></p>' : '';
+  if (!ids.length) return own ? '<p class="mt-4 text-xs fx-muted">No badges yet. <button type="button" data-page="profile" data-badges-jump class="text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current font-semibold">See how to earn them</button></p>' : '';
   return `<div class="mt-4 flex flex-wrap items-center gap-2" aria-label="Badges">${ids.map(id => {
     const b = BADGE_BY_ID[id]; const e = badgeInfo(earned[id]);
     return `<span class="bdg" tabindex="0">${badgeArt(id, { size, level: e.level })}<span class="bdg-tip" role="tooltip"><span class="block font-semibold text-slate-900 dark:text-white">${escapeHtml(badgeTitle(b, e.level))}</span><span class="block fx-muted mt-0.5">${escapeHtml(b.earned)}</span><span class="block text-[10px] fx-muted mt-1">Earned ${escapeHtml(badgeDate(e.at))}</span></span></span>`;
-  }).join('')}${own ? '<button type="button" data-page="profile" data-badges-jump class="ml-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">All badges</button>' : ''}</div>`;
+  }).join('')}${own ? '<button type="button" data-page="profile" data-badges-jump class="ml-1 text-[11px] font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">All badges</button>' : ''}</div>`;
 }
 
 // Trade-history honesty line for profiles: how long the portfolio has been on Folio, and edits to past trades.
@@ -209,7 +209,7 @@ function brokerLine(b) {
   if (!b) return '';
   const hid = Number(b.hidden) || 0;
   const hidTxt = hid ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300" title="Holdings this member chose not to show. Folio still checks them against their brokerage.">${fmtCount(hid)} ${hid === 1 ? 'security' : 'securities'} hidden</span>` : '';
-  const main = b.verified ? '' : `<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-violet-500/10 text-violet-800 dark:text-violet-200" title="This member linked a brokerage. Holdings that check out match it in shares and buy dates."><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 10h16M5.5 10v7M10 10v7M14 10v7M18.5 10v7M3.5 20h17M12 3.5 20 8H4z"/></svg><span class="opacity-80">Brokerage linked</span><span class="font-semibold">${fmtCount(b.checked)} of ${fmtCount(b.total)} check out</span></span>`;
+  const main = b.verified ? '' : `<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200" title="This member linked a brokerage. Holdings that check out match it in shares and buy dates."><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 10h16M5.5 10v7M10 10v7M14 10v7M18.5 10v7M3.5 20h17M12 3.5 20 8H4z"/></svg><span class="opacity-80">Brokerage linked</span><span class="font-semibold">${fmtCount(b.checked)} of ${fmtCount(b.total)} check out</span></span>`;
   return main + hidTxt;
 }
 function tradeRecordHtml(rec, own = false, checked = null) {
@@ -223,7 +223,7 @@ function tradeRecordHtml(rec, own = false, checked = null) {
     <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full font-semibold ${clean ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : 'bg-amber-500/15 text-amber-800 dark:text-amber-300'}">
       <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3l7.5 3v5.5c0 4.6-3.2 8.3-7.5 9.5-4.3-1.2-7.5-4.9-7.5-9.5V6z"/>${clean ? '<path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4"/>' : '<path stroke-linecap="round" d="M12 8v4.5M12 16h.01"/>'}</svg>
       ${clean ? 'No edits to past trades' : `${fmtCount(n)} edit${n === 1 ? '' : 's'} to past trades`}<span class="font-normal opacity-80">· last 90 days</span></span>
-    <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-sky-500/10 text-sky-800 dark:text-sky-200">
+    <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-sky-500/10 text-slate-900 dark:text-white">
       <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path stroke-linecap="round" d="M3.5 9.5h17M8 3v4M16 3v4"/></svg>
       <span class="opacity-80">Tracked since</span><span class="font-semibold">${escapeHtml(since)}</span></span>
     ${!clean && last ? `<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-slate-500/10 text-slate-700 dark:text-slate-300"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path stroke-linecap="round" d="M12 7.5V12l3 2"/></svg><span class="opacity-80">Last edit</span><span class="font-semibold">${escapeHtml(last)}</span></span>` : ''}
