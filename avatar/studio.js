@@ -41,11 +41,13 @@ export function createStage(host, ctx, { onMode = () => {}, remember = () => fal
     <span data-wait class="hidden absolute bottom-3 left-1/2 -translate-x-1/2 px-2.5 py-1 rounded-full bg-white/90 text-slate-600 text-[11px] font-medium shadow-sm" role="status">Drawing…</span>
     <div class="av-view" role="group" aria-label="View">${['2d', '3d'].map(m => `<button type="button" data-view="${m}" aria-pressed="${m === '2d'}">${m.toUpperCase()}</button>`).join('')}</div>`;
   const q = (s) => host.querySelector(s), pic = q('[data-still]'), live = q('[data-live]'), wait = q('[data-wait]');
-  const T = { mode: '2d', yaw: FRONT, big: false, look: DEFAULT_AVATAR, viewer: null, works: true, nod: false };
+  const T = { mode: '2d', yaw: FRONT, big: false, look: DEFAULT_AVATAR, viewer: null, works: true, nod: false, wide: null };
   let turn = 0, drawnAt = '', timer = 0;
   const put = (node) => { node.className = `w-full h-full object-cover${T.nod ? ' av-nod' : ''}`; T.nod = false; pic.replaceChildren(node); };
   const image = (src) => { const i = new Image(); i.alt = ''; i.src = src; put(i); return i; };
-  const standard = () => image(`${ctx.base}foo-full.webp?v=${ctx.version}`);
+  // The standard Foo is a ready-made picture. A phone on its side has a stage too wide for the usual one, which would trim the head.
+  const wide = () => host.clientWidth > host.clientHeight * 2.4;
+  const standard = () => { T.wide = wide(); image(`${ctx.base}foo-${T.wide ? 'banner' : 'full'}.webp?v=${ctx.version}`); };
   const busy = (on) => { clearTimeout(timer); if (on) timer = setTimeout(() => wait.classList.remove('hidden'), 250); else wait.classList.add('hidden'); };
   const plain = () => T.yaw === FRONT && !T.big && near === 1, zoomed = () => T.big ? 1.9 : near;
   function box() {   // rounded, so a small resize can reuse a kept picture
@@ -84,7 +86,7 @@ export function createStage(host, ctx, { onMode = () => {}, remember = () => fal
     } catch (err) { if (mine !== turn) return; console.warn('3D view unavailable:', err); busy(false); ctx.toast('3D isn’t available on this device.', 'info'); live.replaceChildren(); flat(); draw(); }
   }
   host.addEventListener('click', (ev) => { const b = ev.target.closest('[data-view]'); if (!b) return; if (b.dataset.view === '3d') to3d(); else if (T.mode !== '2d') { flat(); draw(); } });
-  let seen = 0; const ro = new ResizeObserver(() => { clearTimeout(seen); seen = setTimeout(() => { if (T.mode === '2d' && host.clientWidth && (drawnAt || !plain()) && drawnAt !== keyFor(box())) draw(); }, 200); }); ro.observe(host);
+  let seen = 0; const ro = new ResizeObserver(() => { clearTimeout(seen); seen = setTimeout(() => { if (T.mode === '2d' && host.clientWidth && (drawnAt || !plain() ? drawnAt !== keyFor(box()) : T.wide !== null && T.wide !== wide())) draw(); }, 200); }); ro.observe(host);
   return {
     state: T, draw, keep,
     set(look, { pop = false, yaw = null } = {}) { T.look = look; T.nod = pop; if (yaw != null) T.yaw = yaw; if (T.viewer) { T.viewer.set(look, { pop }); if (yaw != null) T.viewer.turnTo(yaw); } else draw(); },
@@ -281,7 +283,7 @@ export function mountAvatarStudio(el, ctx) {
   function paint(grid = true) {
     const q = S.q.trim(), news = fresh().length; if (S.tab !== 'new') got.clear(); else if (!news && !got.size) S.tab = 'looks';
     const at = q ? 'search' : S.tab, part = ALL_TABS.find(t => t.id === at), plain = PLAIN_TABS.includes(at), changed = at !== shown;
-    $('av-count').innerHTML = stage && !stage.state.works ? 'This device can’t draw your look, but you can still pick and save it.' : `Tap something to put it on. Tap it again to take it off.${stage?.state.mode === '3d' ? '<span class="max-sm:hidden"> Drag to turn.</span>' : ''}`;
+    $('av-count').innerHTML = stage && !stage.state.works ? 'This device can’t draw your look, but you can still pick and save it.' : `Tap to put it on. Tap again to take it off.${stage?.state.mode === '3d' ? '<span class="max-sm:hidden"> Drag to turn.</span>' : ''}`;
     $('av-purse').innerHTML = S.me ? `<button type="button" data-go="coins" title="Your Coins">${ctx.icons.coin}<b>${n(S.me.coins)}</b></button><button type="button" data-go="cred-guide" title="Your Cred">${ctx.icons.cred}<b>${n(S.me.cred)}</b></button>` : '';
     for (const b of el.querySelectorAll('[data-tab-id]')) { const id = b.dataset.tabId; b.hidden = id === 'new' ? !news && !got.size : id === 'outfits' && S.noOutfits; b.setAttribute('aria-pressed', String(id === at)); }
     const count = el.querySelector('[data-news]'); count.textContent = news || ''; count.hidden = !news;
