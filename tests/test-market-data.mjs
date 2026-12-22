@@ -826,3 +826,17 @@ test('Published figures: the server works them out like the page does, and spots
   assert.deepEqual(Object.keys(card.snap.returns), ['3M']); assert.equal(card.who, '@ana'); assert.equal(card.snap.pid, undefined);
   assert.ok(card.snap.series.length < c.series.length);
 });
+
+test('link previews: safe text, no page for odd names, nothing about dollars', async () => {
+  const { describe, pageHtml, NAME } = await import('../scripts/link-previews/build.mjs');
+  const m = { username: 'ana_1', name: '"><script>alert(1)</script>', returns: { '1Y': { p: -3.21, b: 10 } }, bench: 'S&P 500', top: [{ t: 'AAPL', w: 20 }], trust: { step: 2 } };
+  assert.equal(describe(m), '−3.2% past year (S&P 500 +10.0%). Top holdings: AAPL. Calculated by Folio.');
+  assert.equal(describe({ username: 'ana_1' }), 'See this member’s profile on Folio.');
+  const html = pageHtml(m, 'x.jpg');
+  assert.equal(html.match(/<script>/g).length, 1);
+  assert.match(html, /og:image" content="https:\/\/folioanalyzer\.com\/u\/ana_1\/x\.jpg"/);
+  assert.match(html, /location\.replace\('\/#\/u\/ana_1'\)/);
+  for (const bad of ['../x', 'a/b', "a'b", '', 'A']) assert.equal(NAME.test(bad), false);
+  const sql = readFileSync(path.join(ROOT_DIR, 'supabase/migrations/20270211000000_trust_and_owners.sql'), 'utf8');
+  assert.match(sql, /revoke all on function public\.link_previews\(int, int\) from public, anon, authenticated/);
+});

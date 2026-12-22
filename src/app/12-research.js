@@ -978,6 +978,8 @@ async function renderResearch(force = false) {
   ['range', 'type', 'pane'].forEach(k => pressGroup(rsEl(k), RS[k]));
   drawRsHeader();
   drawRsStats();
+  drawStockOwners(sym);
+  loadStockOwners(sym);
   rsEl('notfound').classList.add('hidden');
   rsEl('body').classList.remove('hidden');
   rsEl('chart').classList.add('is-loading');

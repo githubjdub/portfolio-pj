@@ -133,6 +133,7 @@ function renderProfileIdentity() {
         <div class="min-w-0">
           <div class="text-base font-semibold text-slate-900 dark:text-white truncate">${escapeHtml(a.displayName || (a.username ? `@${a.username}` : 'Your profile'))}</div>
           <div class="${a.displayName ? 'font-mono ' : ''}fx-muted truncate">${!a.username ? 'No username yet' : a.displayName ? `@${escapeHtml(a.username)}` : 'No display name yet'}</div>
+          ${a.username ? `<div class="mt-1.5">${trustTag(a.username, 'full')}</div>` : ''}
         </div>
       </div>
       <div class="flex flex-wrap items-center gap-2">
@@ -337,6 +338,7 @@ function renderFollowing() {
       <button type="button" data-follow-open="${escapeHtml(f.username)}" class="min-w-0 flex-1 text-left">
         <span class="block font-semibold text-slate-900 dark:text-white truncate">${escapeHtml(f.display_name || `@${f.username}`)}</span>
         <span class="block fx-muted truncate">${f.is_public ? `@${escapeHtml(f.username)}${f.delay_days ? ` · delayed ${DELAY_WORDS[f.delay_days] || `${f.delay_days} days`}` : ''}` : 'Profile is private now'}</span></button>
+      ${trustTag(f.username, 'icon')}
       ${f.ret != null ? `<span class="text-right"><span class="block font-mono font-semibold ${f.ret >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${signPct(Number(f.ret))}</span><span class="block text-[10px] fx-muted">${f.period === '1Y' ? 'past year' : 'this year'}</span></span>` : ''}
       <button type="button" data-follow-remove="${escapeHtml(f.username)}" class="fx-chip">Unfollow</button></li>`;
   const upsell = !isPro() && following.count >= following.limit

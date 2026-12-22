@@ -102,7 +102,7 @@ const PLAN_FEATURES = [
 ];
 // The short pitch above the grid: [icon, title, text].
 const PRO_POINTS = [
-  ['<path d="M4 17l5-6 4 4 7-9"/><path d="M15 6h5v5"/>', 'See which way they traded', 'Free shows which funds, members of Congress and insiders are in your stocks. Pro shows who bought and who sold.'],
+  ['<path d="M4 17l5-6 4 4 7-9"/><path d="M15 6h5v5"/>', 'See which way they traded', 'Free shows which funds, members of Congress, insiders and Folio members are in your stocks. Pro shows who bought and who sold.'],
   ['<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5h4"/>', 'Get told when it’s filed', 'An alert in Folio, and on your phone if you like, when one of them trades a stock you own or watch.'],
   ['<path d="M5 20V11M12 20V4M19 20v-6"/>', 'Measure up', 'Put your returns next to members of Congress, famous hedge funds and other Pro members.'],
   ['<rect x="4" y="5" width="16" height="14" rx="2.5"/><path d="M4 15l4.5-4 4 3.5L15 12l5 4"/>', 'Skip the typing', 'Upload a screenshot of your positions and check the rows. Save up to 50 portfolios.'],
@@ -283,7 +283,9 @@ function watchUsernameInput(input, statusEl, isCurrent = () => false) {
 let profEdit = { usernameOpen: false, draft: '', busy: false, msg: '', tone: '' };
 const nameUnlocksAt = () => accountPlan.nameChangedAt ? new Date(new Date(accountPlan.nameChangedAt).getTime() + NAME_LOCK_DAYS * 864e5) : null;
 const nameLocked = () => { const t = nameUnlocksAt(); return Boolean(t && t > new Date()); };
-const profileLink = (u) => `${location.origin}${location.pathname}#/u/${encodeURIComponent(u)}`;
+// On the live site a profile has its own address, which shows a picture when pasted in a chat (scripts/link-previews).
+// New names work at once too: 404.html sends them to the same page.
+const profileLink = (u) => location.hostname === 'folioanalyzer.com' ? `${location.origin}/u/${encodeURIComponent(u)}` : `${location.origin}${location.pathname}#/u/${encodeURIComponent(u)}`;
 // Grey shapes in the size of what's coming, read out as "Loading" to screen readers.
 function skeletonHtml(kind = 'lines', n = 3) {
   const bar = (w, h = 'h-3') => `<div class="fx-skel ${h}" style="width:${w}"></div>`, row = `<div class="flex items-center gap-3 py-2.5"><div class="fx-skel w-9 h-9 !rounded-full shrink-0"></div><div class="flex-1 space-y-2">${bar('38%')}${bar('62%', 'h-2.5')}</div></div>`;

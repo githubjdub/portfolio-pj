@@ -22,10 +22,10 @@ const shareModel = () => cardModel(shareUI.checked || shareUI.snap, shareUI.rang
 function renderShareProof() {
   const el = document.getElementById('share-proof'), c = shareUI.checked?.checked;
   const line = (title, text) => `<div class="flex gap-2.5"><svg class="w-4 h-4 shrink-0 mt-0.5 ${c ? 'text-slate-900 dark:text-white' : 'text-slate-400'}" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3l7.5 3v5.5c0 4.6-3.2 8.3-7.5 9.5-4.3-1.2-7.5-4.9-7.5-9.5V6z"/>${c ? '<path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4"/>' : ''}</svg><div class="min-w-0 leading-relaxed"><div class="font-semibold text-slate-900 dark:text-white">${title}</div><p class="fx-muted">${text}</p></div></div>`;
-  if (!accountPlan.user) { el.innerHTML = line('Self-reported', 'The card says so. Sign in and Folio works out the numbers itself and prints a code people can check.'); return; }
-  if (proof.off) { el.innerHTML = line('Self-reported', 'Card checking isn’t turned on yet, so the card says these are your own numbers.'); return; }
+  if (!accountPlan.user) { el.innerHTML = line('Typed in', 'The card says so. Sign in and Folio works out the numbers itself and prints a code people can check.'); return; }
+  if (proof.off) { el.innerHTML = line('Typed in', 'Card checking isn’t turned on yet, so the card says these are your own numbers.'); return; }
   if (shareUI.checking) { el.innerHTML = line('Checking the numbers', 'Working out your return from your saved trades and real closing prices.'); return; }
-  if (!c) { el.innerHTML = line('Self-reported', `${escapeHtml(shareUI.checkError || 'Couldn’t check these figures.')} The card will say these are your own numbers. <button type="button" data-share-act="recheck" class="font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Try again</button>`); return; }
+  if (!c) { el.innerHTML = line('Typed in', `${escapeHtml(shareUI.checkError || 'Couldn’t check these figures.')} The card will say these are your own numbers. <button type="button" data-share-act="recheck" class="font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Try again</button>`); return; }
   const mine = shareUI.snap.returns?.[shareUI.range]?.p, theirs = shareUI.checked.returns?.[shareUI.range]?.p;
   const notes = [
     Number.isFinite(mine) && Number.isFinite(theirs) && Math.abs(mine - theirs) > 0.5 ? `Your Performance page shows ${signPct(mine)}. The card uses ${signPct(theirs)}: every holding, weighted by value, with dividends.` : '',
@@ -91,13 +91,13 @@ function renderShareLink() {
 
 const shareFileName = () => `folio-${(shareUI.snap?.portfolio || 'portfolio').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'portfolio'}-${shareUI.range.toLowerCase()}.png`;
 // The card to send. Signed in, Folio keeps a copy under a code and prints the code on it; if that fails, the card
-// goes out marked self-reported rather than not at all.
+// goes out marked as typed in rather than not at all.
 async function finalCard() {
   if (canCheck()) {
     try {
       const { code, card } = await callProof('card', { ...checkChoices(), range: shareUI.range });
       return cardModel({ ...card.snap, code }, card.range);
-    } catch (err) { if (!proof.off) window.showToast(`${err.message} This card is marked self-reported.`, 'error'); }
+    } catch (err) { if (!proof.off) window.showToast(`${err.message} This card is marked “Typed in”.`, 'error'); }
   }
   return cardModel(shareUI.snap, shareUI.range);
 }

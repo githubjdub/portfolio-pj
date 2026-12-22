@@ -356,9 +356,9 @@ function sparkPath(pts, w, h, pad = 4) {
 const SHARE_SITE = 'folioanalyzer.com';
 // Where a card's numbers come from. src: 'broker' | 'typed' (both worked out by Folio's server) or none.
 const CARD_SOURCE = {
-  broker: 'Matches a linked brokerage',
-  typed: 'Calculated by Folio from typed-in trades',
-  none: 'Self-reported'
+  broker: 'Matches brokerage',
+  typed: 'Calculated by Folio',
+  none: 'Typed in'
 };
 const cardCodeText = (c) => `${c.slice(0, 4)}-${c.slice(4)}`;
 const logoImg = (() => { let p; return () => p || (p = new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = 'favicon.svg'; })); })();
@@ -465,6 +465,7 @@ async function checkPublished() {
   try {
     const out = await callProof('check');
     Object.assign(proof, { key, at: Date.now() });
+    if (out.checked) window.folioTrust.forget(accountPlan.username);
     if (out.checked && memberView.name === accountPlan.username && memberView.status === 'ready') { memberView.status = 'stale'; if (state.activeTab === 'member') renderMember(); }
   } catch (err) { proof.at = Date.now() - 13 * 60_000; proof.key = key; if (!proof.off) console.warn('Figures not checked:', err.message); }
   finally { proof.running = false; }
