@@ -110,7 +110,16 @@ function cachedCloseOn(sym, date) {
   });
   return best?.px ?? null;
 }
-let quarterHistAsked = '';
+let closesAsked = '', closesAskedAt = 0;
+// Asks for the closes still needed for a date, and again five minutes later if they didn't come. Returns those missing.
+function askCloses(tickers, date) {
+  const missing = tickers.filter(t => cachedCloseOn(t, date) == null), key = missing.join();
+  if (missing.length && (closesAsked !== key || Date.now() - closesAskedAt > 300_000)) {
+    closesAsked = key; closesAskedAt = Date.now();
+    MarketClient.fetchHistory(missing, '2y', '1d').catch(() => {});
+  }
+  return missing;
+}
 // Portfolio size as a range, for members who'd rather not show an exact amount.
 const SIZE_STEPS = [1e4, 2.5e4, 5e4, 1e5, 2.5e5, 5e5, 1e6, 2.5e6, 5e6, 1e7];
 const sizeK = (v) => v >= 1e6 ? `$${v / 1e6}M` : `$${v / 1e3}K`;
@@ -126,8 +135,7 @@ function buildShowcase({ perf = true, holdings = 'top', values = false, activity
   // Quarterly: value each position at its quarter-end close, so weights are as of that day.
   let open = pData.selectedOpen;
   if (qEnd) {
-    const missing = open.map(h => h.ticker).filter(t => cachedCloseOn(t, qEnd) == null);
-    if (missing.length && quarterHistAsked !== missing.join()) { quarterHistAsked = missing.join(); MarketClient.fetchHistory(missing, '2y', '1d').catch(() => {}); }
+    askCloses(open.map(h => h.ticker), qEnd);
     open = open.map(h => { const px = cachedCloseOn(h.ticker, qEnd) ?? h.price, mv = h.shares * px; return { ...h, marketValue: mv, priceReturn: h.costBasis > 0 ? mv / h.costBasis - 1 : 0, unrealizedPnL: mv - h.costBasis }; });
     const tot = open.reduce((s, h) => s + h.marketValue, 0);
     open.forEach(h => { h.weight = tot > 0 ? h.marketValue / tot * 100 : 0; });
@@ -298,6 +306,16 @@ async function saveShowcase({ enabled = true, perf, holdings, values, delay = 7,
   if (enabled) checkPublished();
   return data;
 }
+// Automatic updates wait while the prices they need are loading, or the feed is down, so old prices never reach a public
+// profile. Quarterly ones need closes from the quarter's end. A stock the feed doesn't know can't hold them up.
+function showcasePricesPending(delay) {
+  const qEnd = Number(delay) === 90 ? showcaseReportDate() : null;
+  const held = computePortfolio(qEnd, 'all').selectedOpen.map(h => h.ticker);
+  const answered = Object.values(state.historyCache).some(h => h.data);
+  if (!qEnd) return held.length > 0 && !answered && !held.some(t => getMeta(t).live);
+  const missing = askCloses(held, qEnd);
+  return missing.length > 0 && (!answered || missing.some(t => !state.historyCache[`${t}:2y:1d`]));
+}
 // New public accounts start out sharing something, like a fund's public report: returns and top 5
 // holdings as percentages, quarterly (45 days after each quarter ends), no dollar amounts. Accounts
 // from before this existed keep whatever they chose. Runs once per account; Profile changes it.
@@ -306,7 +324,7 @@ async function maybeDefaultShowcase() {
   const u = accountPlan.user;
   if (!u || showcase.row || showcase.unavailable || showcase.uid !== u.id || accountPlan.status !== 'ready') return false;
   if (!accountPlan.isPublic || !accountPlan.username || String(u.created_at || '').slice(0, 10) < SHOWCASE_DEFAULT_FROM) return false;
-  if (window.isExamplePortfolio() || !(state.transactions || []).length) return false;
+  if (window.isExamplePortfolio() || !(state.transactions || []).length || showcasePricesPending(90)) return false;
   const key = `folio_sc_default_${u.id}`;
   if (localStorage.getItem(key)) return false;
   localStorage.setItem(key, '1');
@@ -346,10 +364,9 @@ async function maybePublishShowcase() {
   if (showcase.sending || showcase.row !== r) return;
   if ((r.snapshot?.pid && r.snapshot.pid !== state.activePortfolioId) || window.isExamplePortfolio()) return;
   if (Date.now() - showcase.lastAt < 60_000) return;
-  // The price feed hasn't answered at all: still loading, or down. Weights and returns would be out of date, so wait.
-  const held = computePortfolio(null, 'all').openHoldings;
-  if (held.length && !held.some(h => getMeta(h.ticker).live) && !Object.values(state.historyCache).some(h => h.data)) return;
-  const set = showcaseSettings(r), full = state.accountView === 'all' ? buildShowcase(set) : null;
+  const set = showcaseSettings(r);
+  if (showcasePricesPending(set.delay)) return;
+  const full = state.accountView === 'all' ? buildShowcase(set) : null;
   const snap = full && !(set.perf && !full.series && r.snapshot?.series) ? full : showcaseTradesOnly(r, set);
   if (!snap) return; // nothing new to send yet: keep the chart that's there
   const text = JSON.stringify(snap);
