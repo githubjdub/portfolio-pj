@@ -183,6 +183,18 @@ end $$;
 revoke execute on function public.accept_gift_part(bigint) from public, anon;
 grant execute on function public.accept_gift_part(bigint) to authenticated;
 
+-- What the banner and the sign-up window promise: the launch gift, and the season's gift if one is on.
+create or replace function public.founding_offer()
+returns jsonb language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('open', now() < promo_ends, 'ends', promo_ends, 'coins', promo_coins, 'season',
+    (select jsonb_build_object('id', s.id, 'coins', g.coins, 'items', least(g.picks, cardinality(g.items)))
+     from public.season_gifts g join public.avatar_seasons s on s.id = g.season
+     where g.enabled and public.avatar_season_open(s.id) order by s.starts, s.id limit 1))
+  from public.coin_settings where id = 1;
+$$;
+revoke execute on function public.founding_offer() from public;
+grant execute on function public.founding_offer() to anon, authenticated, service_role;
+
 -- Pages that were open before the gift screen existed still call this. It accepts the whole launch gift at once, as it always did.
 create or replace function public.founding_welcome()
 returns jsonb language plpgsql security definer set search_path = public as $$

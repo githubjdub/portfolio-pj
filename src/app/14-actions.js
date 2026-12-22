@@ -17,6 +17,7 @@ function updateAll() {
       if (state.activeTab === 'member') renderMember();
       if (state.activeTab === 'feed') renderFeed();
       if (state.activeTab === 'cred-guide') renderCredGuide();
+      if (state.activeTab === 'coins-guide') renderCoinsGuide();
       if (state.activeTab === 'leaderboard') renderLeaderboard();
       if (state.activeTab === 'post') renderThread();
       return;

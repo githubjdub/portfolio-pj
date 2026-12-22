@@ -1396,7 +1396,7 @@ const groupOf = (tab) => Object.keys(NAV_GROUPS).find(g => NAV_GROUPS[g].include
 // in the menu only while open.
 const LINK_ONLY_TABS = new Set(['congress-insiders', 'ci-insiders', 'ci-congress']);
 // Header pages that sit outside the portfolio workspace (no KPI strip or tool tabs).
-const ACCOUNT_PAGES = { profile: 'Profile', feed: 'Feed', alerts: 'Alerts', workspace: 'Workspace', membership: 'Membership', studio: 'Studio', member: 'Profile', 'cred-guide': 'How Cred works', leaderboard: 'Leaderboard', avatar: 'Your avatar', item: 'Foo item', verify: 'Check a card', post: 'Post' };
+const ACCOUNT_PAGES = { profile: 'Profile', feed: 'Feed', alerts: 'Alerts', workspace: 'Workspace', membership: 'Membership', studio: 'Studio', member: 'Profile', 'cred-guide': 'How Cred works', 'coins-guide': 'How Coins work', leaderboard: 'Leaderboard', avatar: 'Your avatar', item: 'Foo item', verify: 'Check a card', post: 'Post' };
 const cardCheck = { code: '', status: 'idle', card: null }; // a shared card being checked at #/v/<code>
 let memberView = { name: '', data: null, status: 'idle' }; // the public profile at #/u/<username>
 let itemView = { slot: '', id: '' }; // the wardrobe item at #/item/<part>/<id>
@@ -1430,7 +1430,7 @@ function syncNavigation(tab) {
   requestAnimationFrame(showActiveTabs); // again once the row has its final width
   // Pages without a menu entry of their own light up the one they belong to.
   const mine = tab === 'member' && memberView.name && memberView.name === accountPlan.username;
-  const navTab = mine ? 'profile' : { feed: 'activity', alerts: 'activity', post: 'activity', member: 'activity', avatar: 'profile', item: 'profile', 'cred-guide': 'profile' }[tab] || tab;
+  const navTab = mine ? 'profile' : { feed: 'activity', alerts: 'activity', post: 'activity', member: 'activity', avatar: 'profile', item: 'profile', 'cred-guide': 'profile', 'coins-guide': 'profile' }[tab] || tab;
   document.querySelectorAll('.hdr-link[data-page]').forEach(b => b.setAttribute('aria-current', (isAccountPage(tab) ? b.dataset.page === navTab : b.dataset.page === 'top-holdings') ? 'page' : 'false'));
   document.querySelectorAll('[data-mnav]').forEach(b => b.setAttribute('aria-current', b.dataset.mnav === (navTab === 'activity' ? 'feed' : tab) ? 'page' : 'false'));
   document.querySelectorAll('[data-activity-tab]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.page === tab)));

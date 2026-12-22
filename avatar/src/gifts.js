@@ -1,6 +1,7 @@
 // Gift art: wrapped boxes whose lid comes off, and the Coin. build.mjs draws it into avatar/gifts, and the site only loads those pictures.
 import { THREE, mat, group, mesh, at, rbox, ball, squ, tube, lathe, sheet, many, canvasTex, decalMat, shade, lerp } from './core.js';
-import { stillStage, aim, shrink } from './engine.js';
+import { stillStage, aim, shrink, itemPicture, drawStill } from './engine.js';
+import { DEFAULT_AVATAR } from './catalog.js';
 
 const PI = Math.PI, both = (f) => [-1, 1].map(f), rnd = (s) => () => (s = (s * 16807) % 2147483647) / 2147483647;
 
@@ -58,10 +59,14 @@ const YAW = -.56, PITCH = .36;
 function draw(parts, size, { yaw = YAW, pitch = PITCH, y = .62, half = .93, cx = 0, cy = 0 } = {}) {
   const { r, scene, cam } = stillStage(size), g = group(parts); scene.background = null; scene.add(g); aim(cam, yaw, pitch, y, cx, cy, half); r.toneMappingExposure = 1; r.render(scene, cam); const out = shrink(r.domElement, size); scene.remove(g); return out;
 }
+// What a season's gift can hold (season_gifts in the database), big enough for the reveal. A scene is shown with Foo standing in it.
+const ITEMS = 'hat:earmuffs hand:cocoa hand:gingerbread hand:candy_cane hand:present scene:first_snow scene:hot_spring hand:red_envelope pet:pet_sheep scene:lantern_night scene:blossoms'.split(' ').map(k => k.split(':'));
 export const PICTURES = {
+  ...Object.fromEntries(ITEMS.map(([slot, id]) => [`item-${slot}-${id}`, () => slot === 'scene' ? drawStill({ ...DEFAULT_AVATAR, scene: id }, { size: 512, view: 'full', solid: true }) : itemPicture(slot, id, 512)])),
   ...Object.fromEntries(Object.keys(PAPERS).flatMap(k => [
-    [k, () => { const b = box(k); return draw([b.far, b.near, b.lid], 640); }], [`${k}-open`, () => { const b = box(k); return draw([b.far, b.near], 640); }],
+    [`${k}-s`, () => { const b = box(k); return draw([b.far, b.near, b.lid], 160); }], [k, () => { const b = box(k); return draw([b.far, b.near, b.lid], 640); }], [`${k}-open`, () => { const b = box(k); return draw([b.far, b.near], 640); }],
     [`${k}-front`, () => { const b = box(k); return draw([b.near], 640); }], [`${k}-lid`, () => { const b = box(k); return draw([b.lid], 640); }]])),
+  'coin-s': () => draw([at(coin(), [0, 0, 0], [-.1, -.42, .06])], 128, { yaw: 0, pitch: 0, y: 0, half: .56 }),
   coin: () => draw([at(coin(), [0, 0, 0], [-.1, -.42, .06])], 480, { yaw: 0, pitch: 0, y: 0, half: .56 }),
   coins: () => draw([pile()], 640, { yaw: 0, pitch: .3, y: .37, half: 1.0, cx: .02 }),
   spin: () => { const n = 16, s = 192, c = document.createElement('canvas'); c.width = s * n; c.height = s; const g = c.getContext('2d'); for (let i = 0; i < n; i++) g.drawImage(draw([at(coin(), [0, 0, 0], [0, i / n * PI, 0])], s, { yaw: 0, pitch: .08, y: 0, half: .55 }), i * s, 0); return c; }

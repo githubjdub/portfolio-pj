@@ -323,9 +323,9 @@ test('The page: every element the code looks up exists, and the built files matc
 
 test('Pages loaded on demand: the first page never calls into a file that may not be there yet', () => {
   // These draw or bind a page that has already loaded, behind waitForPage() or needPage().
-  const allowed = new Set(['src/app/14-actions.js', 'src/app/22-feed.js', 'src/app/29-share.js']);
+  const allowed = new Set(['src/app/14-actions.js', 'src/app/17c-gifts.js', 'src/app/22-feed.js', 'src/app/29-share.js']);
   const core = scriptFiles('app/').filter(f => !allowed.has(f)).map(f => [f, readFileSync(path.join(ROOT_DIR, f), 'utf8')]);
-  for (const dir of ['tools/', 'arena/', 'member/', 'studio/']) for (const f of scriptFiles(dir)) {
+  for (const dir of ['tools/', 'arena/', 'member/', 'studio/', 'gifts/']) for (const f of scriptFiles(dir)) {
     for (const [, name] of readFileSync(path.join(ROOT_DIR, f), 'utf8').matchAll(/^(?:async )?(?:function|const|let) (\w+)/gm)) {
       // (a local name that happens to match is fine)
       for (const [where, text] of core) if (!new RegExp(`(?:function |[(,{] ?|const |let )${name}\\b(?! ?\\()|${name} = `).test(text)) assert.ok(!new RegExp(`(?<![\\w.$'"-])${name}\\(`).test(text), `${where} calls ${name}(), which lives in ${f}`);

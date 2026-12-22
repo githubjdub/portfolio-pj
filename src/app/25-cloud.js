@@ -15,6 +15,7 @@ window.updateAuthUI = function updateAuthUI(user) {
     userPill.classList.add('hidden');
   }
   window.folioFounding.auth(user);
+  window.folioGifts.auth(user);
 };
 
 // =========================================================================

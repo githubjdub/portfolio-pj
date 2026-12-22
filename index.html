@@ -34,9 +34,9 @@
 
   <link rel="preload" href="app/fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
   <!-- Built from src/ by "npm run build", which also fills in the versions. Edit the source, not app/. -->
-  <link rel="stylesheet" href="app/app.css?v=cc4de9a8da" />
+  <link rel="stylesheet" href="app/app.css?v=e6a6b57f50" />
   <script defer src="app/vendor.js?v=9913acb02b"></script>
-  <script defer src="app/core.js?v=d0b8efcfd9"></script>
+  <script defer src="app/core.js?v=a9218b4a1f"></script>
 </head>
 <body class="bg-white dark:bg-folio-darkBg text-slate-900 dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col overflow-x-hidden">
 
@@ -459,6 +459,9 @@
           </button>
         </div>
 
+        <!-- A gift is waiting (src/app/17c-gifts.js) -->
+        <button id="gift-btn" type="button" data-gift-open class="gift-btn hidden"></button>
+
         <!-- Auth Controls: Logged In -->
         <div id="auth-user-pill" class="hidden relative">
           <button id="btn-user-menu" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="user-menu" aria-label="Your account" class="relative block w-9 h-9 rounded-full ring-1 ring-slate-900/10 dark:ring-white/15 hover:ring-slate-400 dark:hover:ring-white/50 transition-shadow">
@@ -652,10 +655,11 @@
           <p class="wl-fine">Free. No card and no brokerage login.</p>
           <p class="wl-fine sm:hidden">Already a member? <button type="button" onclick="window.openAuthModal('login')" class="fx-link !text-[13px]">Log in</button></p>
         </div>
-        <div class="wl-stage" aria-hidden="true">
+        <div class="wl-stage">
           <img src="avatar/poses/hello.webp?v=13" alt="" width="687" height="955" fetchpriority="high" />
-          <span class="wl-card wl-left">Your return<svg viewBox="0 0 96 34" fill="none"><path pathLength="1" d="M2 28C16 26 20 14 34 17s18 10 30 2S82 6 94 4"/></svg></span>
-          <span class="wl-card wl-right">Dividends<svg viewBox="0 0 80 34"><rect x="0" y="18" width="12" height="16" rx="4" opacity=".45"/><rect x="22" y="10" width="12" height="24" rx="4" opacity=".7"/><rect x="44" y="14" width="12" height="20" rx="4" opacity=".55"/><rect x="66" y="2" width="12" height="32" rx="4"/></svg></span>
+          <span class="wl-card wl-left" aria-hidden="true">Your return<svg viewBox="0 0 96 34" fill="none"><path pathLength="1" d="M2 28C16 26 20 14 34 17s18 10 30 2S82 6 94 4"/></svg></span>
+          <span class="wl-card wl-right" aria-hidden="true">Dividends<svg viewBox="0 0 80 34"><rect x="0" y="18" width="12" height="16" rx="4" opacity=".45"/><rect x="22" y="10" width="12" height="24" rx="4" opacity=".7"/><rect x="44" y="14" width="12" height="20" rx="4" opacity=".55"/><rect x="66" y="2" width="12" height="32" rx="4"/></svg></span>
+          <button id="wl-gift" type="button" data-f26-join class="wl-gift hidden"></button>
         </div>
         <ul class="wl-points">
           <li><b>Your real numbers</b><p>Returns, risk, dividends and tax, worked out for you.</p><button type="button" data-example="sample" data-example-tab="performance" class="fx-link">See an example</button></li>
@@ -2597,9 +2601,21 @@
           <h1 class="page-title">How Cred works</h1>
           <p class="page-sub">Every rule that adds or takes away Cred, the limits that keep it fair, and what it unlocks. Nothing is hidden.</p>
         </div>
-        <div class="flex flex-wrap gap-2"><button type="button" data-page="leaderboard" class="fx-chip">Leaderboard</button><button type="button" data-page="profile" data-ptab="rewards" class="fx-chip">Your Cred on Profile</button></div>
+        <div class="fx-seg" role="group" aria-label="Guide"><button type="button" data-page="cred-guide" aria-pressed="true">Cred</button><button type="button" data-page="coins-guide" aria-pressed="false">Coins</button></div>
       </div>
       <div id="cred-guide-body" class="space-y-4 text-xs"></div>
+      </div>
+    </section>
+    <section id="panel-coins-guide" class="tab-panel account-page hidden">
+      <div class="max-w-3xl mx-auto space-y-4">
+      <div class="page-head">
+        <div>
+          <h1 class="page-title">How Coins work</h1>
+          <p class="page-sub">Coins are for spending and giving. They buy things for your Foo, and they thank members who help you.</p>
+        </div>
+        <div class="fx-seg" role="group" aria-label="Guide"><button type="button" data-page="cred-guide" aria-pressed="false">Cred</button><button type="button" data-page="coins-guide" aria-pressed="true">Coins</button></div>
+      </div>
+      <div id="coins-guide-body" class="space-y-4 text-xs"></div>
       </div>
     </section>
 
@@ -2937,7 +2953,7 @@
   <!-- Footer -->
   <footer class="max-w-[1380px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 text-[11px] fx-muted flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/60 dark:border-slate-800/60 mt-6">
     <div>&copy; <span id="footer-year">2026</span> Folio Portfolio Analyzer</div>
-    <div>Estimates only, not investment or tax advice &middot; <button type="button" data-page="cred-guide" class="underline">How Cred works</button><span class="hidden sm:inline"> &middot; </span><button id="btn-open-shortcuts" type="button" class="hidden sm:inline underline">Keyboard shortcuts</button></div>
+    <div>Estimates only, not investment or tax advice &middot; <button type="button" data-page="cred-guide" class="underline">How Cred works</button> &middot; <button type="button" data-page="coins-guide" class="underline">How Coins work</button><span class="hidden sm:inline"> &middot; </span><button id="btn-open-shortcuts" type="button" class="hidden sm:inline underline">Keyboard shortcuts</button></div>
   </footer>
 </body>
 </html>

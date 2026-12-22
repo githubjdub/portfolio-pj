@@ -134,7 +134,7 @@ window.folioAvatars = (() => {
       if (a.by === 'badge') desc = `They come with your ${BADGE_BY_ID[a.badge]?.name || 'new'} badge. Go get ${it}, and ${keep}.`.replace(/^They come/, one ? 'It comes' : 'They come');
       if (a.by === 'season') {
         const now = new Date(), m = Math.floor(a.ends / 100), d = a.ends % 100, past = (now.getMonth() + 1) * 100 + now.getDate() > a.ends, end = new Date(now.getFullYear() + (past ? 1 : 0), m - 1, d);
-        const label = a.season === 'lunar' ? 'Lunar New Year' : a.season[0].toUpperCase() + a.season.slice(1); id = `foo-${k}-${end.getFullYear()}`;
+        const label = seasonName(a.season); id = `foo-${k}-${end.getFullYear()}`;
         title = one ? `${label} is here: ${a.name} is free for your Foo` : `${label} is here: ${n} free items for your Foo`;
         desc = `${one ? '' : `${names.slice(0, 2).join(', ')}${n > 2 ? ' and more' : ''}. `}Get ${it} by ${end.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}, and ${keep}.`;
       }
@@ -143,10 +143,13 @@ window.folioAvatars = (() => {
   }
   function setReady(list) {
     ready = Array.isArray(list) ? list : [];
-    const news = notices().filter(a => !state.alertSeen[a.id] && !state.dismissedAlerts[a.id]);
     document.querySelectorAll('[data-foo-ready]').forEach(b => { b.textContent = b.dataset.fooReady === 'dot' ? '' : String(ready.length); b.classList.toggle('hidden', !ready.length); });
     renderNotifBadge(); if (state.activeTab === 'alerts') window.renderNotificationsModal();
-    if (news.length && !['avatar', 'item'].includes(state.activeTab)) window.showToast(news.length === 1 ? `${news[0].title}.` : `${ready.length} new items are ready for your Foo.`, 'success', { label: news.length === 1 && news[0].items.length === 1 ? 'Go get it' : 'Go get them', run: () => openNew(news.length === 1 ? news[0].id : '') });
+    announce();
+  }
+  function announce() {   // waits while a gift is about to open, so the two don't talk over each other
+    const news = notices().filter(a => !state.alertSeen[a.id] && !state.dismissedAlerts[a.id]);
+    if (news.length && !window.folioGifts.first() && !['avatar', 'item'].includes(state.activeTab)) window.showToast(news.length === 1 ? `${news[0].title}.` : `${ready.length} new items are ready for your Foo.`, 'success', { label: news.length === 1 && news[0].items.length === 1 ? 'Go get it' : 'Go get them', run: () => openNew(news.length === 1 ? news[0].id : '') });
   }
   async function openNew(id = '') {
     const list = notices().find(a => a.id === id)?.items || ready;
@@ -155,17 +158,32 @@ window.folioAvatars = (() => {
   }
   async function checkNew() { if (!accountPlan.user || !supabaseClient || off) return; const id = accountPlan.user.id, { data, error } = await supabaseClient.rpc('my_avatar'); if (!error && accountPlan.user?.id === id) setReady(data?.ready); }
 
+  // ---- Things from a gift ----
+  // The member's look with those things on. If a gift has two scenes, the first one wins; a second thing to hold goes in the other hand.
+  function dressed(items) {
+    const look = { ...looks.get('@me')?.look }, hands = items.filter(i => i.slot === 'hand').map(i => i.item);
+    items.filter(i => i.slot !== 'hand').reverse().forEach(i => { look[i.slot] = i.item; });
+    if (hands.length) { look.hand = hands[0]; if (hands[1]) look.hand2 = hands[1]; else if (look.hand2 === look.hand) delete look.hand2; }
+    return look;
+  }
+  async function wear(items) {
+    const { data, error } = await supabaseClient.rpc('save_avatar', { look: dressed(items) }); if (error) throw new Error(error.hint || 'Couldn’t save that. Try again.');
+    saved(data); studio?.reload();
+  }
+  function saved(look) { itemPage?.stale(); const e = { look, at: Date.now() }; looks.set('@me', e); paint('@me'); if (accountPlan.username) { const n = accountPlan.username.toLowerCase(); looks.set(n, e); paint(n); } }
+  const gifted = () => { itemPage?.stale(); studio?.reload(); checkNew(); };
+
   const ctx = (own) => ({
     base: BASE, version: V, escapeHtml, own, engine: load, picture, canMove,
     recall: (k) => run('readonly', o => o.get(k)), keep: (k, v) => run('readwrite', o => o.put(v, k)), rpc: (n, a) => supabaseClient ? supabaseClient.rpc(n, a) : Promise.resolve({ data: null, error: new Error('Offline') }),
-    icons: { coin: `<span style="color:${COIN_COLOR}">${coinIcon('w-4 h-4')}</span>`, cred: `<span class="text-emerald-600 dark:text-emerald-400">${credIcon('w-4 h-4')}</span>` },
+    icons: { coin: coinIcon('w-4 h-4'), cred: `<span class="text-emerald-600 dark:text-emerald-400">${credIcon('w-4 h-4')}</span>` },
     signedIn: () => Boolean(accountPlan.user), signUp: () => window.openAuthModal('signup'), toast: (m, t) => window.showToast(m, t),
     message: (e, fallback) => e?.code === 'PGRST202' ? 'Avatars aren’t switched on in the database yet.' : e?.hint || fallback,
     go: (p) => p === 'badges' || p === 'coins' ? window.openProfileCard(`profile-${p}-card`) : window.switchTab(p), changed: () => studio?.reload(),
     badgeNear: (id, need) => { const b = BADGE_BY_ID[id], have = badgeInfo(myBadges.earned[id]); if (!b || myBadges.status !== 'ready' || (have?.level || 0) + 1 !== need) return null; const x = badgeNext(b, have, myBadges.progress[id]); return x ? { pct: x.pct, left: `${b.name}: ${x.nums || x.label}` } : null; },
     badge: (id, level, have) => ({ art: badgeArt(id, { size: 64, level, locked: !have }), how: BADGE_BY_ID[id]?.how || '' }),
     tryOn: async (slot, id) => { window.switchTab('avatar'); await openStudio(); studio?.tryOn(slot, id); }, onCoins: () => refreshCoins(true), loaded: (list) => setReady(list), gotIt: (list) => { itemPage?.stale(); setReady(list); }, collected: (slot, id) => { setReady(ready.filter(r => r.slot !== slot || r.id !== id)); studio?.collected(slot, id); },
-    onSaved: (look) => { itemPage?.stale(); const e = { look, at: Date.now() }; looks.set('@me', e); paint('@me'); if (accountPlan.username) { const n = accountPlan.username.toLowerCase(); looks.set(n, e); paint(n); } }
+    onSaved: saved
   });
   const part = (f) => import(new URL(`${BASE}${f}.js?v=${V}`, document.baseURI).href), code = () => part('studio');
   async function openStudio() {
@@ -198,7 +216,7 @@ window.folioAvatars = (() => {
     try { const d = (await code()).openAvatarViewer(looks.get(n)?.look, b.dataset.title, ctx(own)); hold(true); d.addEventListener('close', () => hold(false)); } catch { window.showToast('That couldn’t load. Try again.', 'error'); } finally { b.removeAttribute('aria-busy'); }
   });
   if (typeof MutationObserver === 'function' && document.body) { watch(); scan(); }
-  return { html, banner, enliven, hold, load, openStudio, leaveStudio, openItem, leaveItem, userChanged, notices, openNew, checkNew };
+  return { html, banner, enliven, hold, load, canMove, dressed, wear, gifted, announce, openStudio, leaveStudio, openItem, leaveItem, userChanged, notices, openNew, checkNew };
 })();
 window.openItem = (slot, id, { push = true } = {}) => { itemView = { slot, id }; window.switchTab('item', { push }); };
 const avatarImg = (name, cls) => window.folioAvatars.html(name, cls);

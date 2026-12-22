@@ -75,8 +75,9 @@ if (what !== 'bundle') {
     const E = await import('/avatar3d.js'), b = await E.snapshot(E.DEFAULT_AVATAR, opts), a = new Uint8Array(await b.arrayBuffer()); let s = ''; for (const x of a) s += String.fromCharCode(x); return btoa(s);
   }, opts));
   const gift = async (name) => save(`gifts/${name}.webp`, await run(async (name) => (await import('/gift-art.js')).PICTURES[name]().toDataURL('image/webp', .88).split(',')[1], name));
+  const giftNames = await run(async () => Object.keys((await import('/gift-art.js')).PICTURES));
   const only = process.argv[3]?.split(',');   // e.g. "pictures tabs,hat" rebuilds just those
-  const jobs = [['looks', looks], ['tabs', tabs], ['face', faces], ...Object.entries(POSES).map(x => ['poses', () => pose(x)]), ...['launch', 'winter', 'lunar', 'spring', 'team'].flatMap(k => ['', '-open', '-front', '-lid'].map(x => k + x)).concat('coin', 'coins', 'spin').map(x => ['gifts', () => gift(x), x.split('-')[0]]), ...SLOTS.map(x => [x.id, () => sheet(x.id)]), ...[['foo.webp', { size: 256 }], ['foo-full.webp', { size: 720, width: 1728, view: 'full' }], ['foo-banner.webp', { size: 416, width: 1536, view: 'full' }]].map(f => [f[0], () => foo(f)])].filter(j => !only || only.includes(j[0]) || only.includes(j[2]));
+  const jobs = [['looks', looks], ['tabs', tabs], ['face', faces], ...Object.entries(POSES).map(x => ['poses', () => pose(x)]), ...giftNames.map(x => ['gifts', () => gift(x), x.split('-')[0]]), ...SLOTS.map(x => [x.id, () => sheet(x.id)]), ...[['foo.webp', { size: 256 }], ['foo-full.webp', { size: 720, width: 1728, view: 'full' }], ['foo-banner.webp', { size: 416, width: 1536, view: 'full' }]].map(f => [f[0], () => foo(f)])].filter(j => !only || only.includes(j[0]) || only.includes(j[2]));
   await Promise.all(Array.from({ length: Math.min(6, availableParallelism()) }).map(async () => { while (jobs.length) await jobs.shift()[1](); }));
   await browser.close(); srv.close();
 }
