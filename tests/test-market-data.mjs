@@ -757,13 +757,14 @@ test('Avatar catalogue, engine and database agree', async () => {
 });
 
 test('Seasonal and collected items', async () => {
-  const { LIST, SEASONS, GRIPS, ITEMS, DEFAULT_AVATAR, seasonOpen, canWear, isReady, gripOf, normalize } = await import('../avatar/src/catalog.js');
+  const { LIST, SEASONS, GRIPS, ITEMS, DEFAULT_AVATAR, seasonOpen, canWear, owns, isReady, gripOf, normalize } = await import('../avatar/src/catalog.js');
   const at = (d) => seasonOpen('winter', new Date(d));
   assert.deepEqual(['2026-12-01T04:59:00Z', '2026-12-01T05:00:00Z', '2026-12-31T23:00:00Z', '2027-03-01T04:59:00Z', '2027-03-01T05:00:00Z', '2027-07-01T12:00:00Z'].map(at), [false, true, true, true, false, false], 'New York days, across New Year');
   for (const i of LIST.filter(x => x.unlock.type === 'season')) assert.ok(SEASONS[i.unlock.season], i.id);
   const cocoa = ITEMS.hand.cocoa, teddy = ITEMS.hand.teddy, ufo = ITEMS.hat.ufo, me = { cred: 10, badges: {}, pro: false, owned: new Set(), ready: [{ slot: 'hand', id: 'teddy' }] };
   assert.ok(!canWear(teddy, me) && isReady(teddy, me), 'reached, not collected yet'); assert.ok(canWear(teddy, { ...me, owned: new Set(['hand:teddy']), cred: 0 }), 'collected stays');
   assert.ok(canWear(teddy, { ...me, ready: undefined }), 'a database without collecting works as before'); assert.ok(canWear(cocoa, { ...me, ready: undefined, look: { hand: 'cocoa' } }) && canWear(ITEMS.hat.halo_gold, { ...me, cred: 0, ready: undefined, look: { hat: 'halo_gold' } }) && !canWear(cocoa, { ...me, ready: undefined })); assert.ok(!canWear(cocoa, null) && !canWear(ufo, me) && canWear(ufo, { ...me, pro: true }));
+  const boss = { ...me, admin: true }; assert.ok(canWear(teddy, boss) && !owns(teddy, boss) && !owns(ufo, boss) && isReady(teddy, boss), 'an admin can wear everything but still collects'); assert.ok(owns(teddy, { ...boss, owned: new Set(['hand:teddy']) }) && owns(ufo, { ...me, pro: true }) && !owns(teddy, null) && owns(ITEMS.top[DEFAULT_AVATAR.top], null));
   const shapes = new Set(Object.values(ITEMS.hand).map(i => i.s)); for (const s in GRIPS) assert.ok(shapes.has(s), s);
   assert.equal(gripOf({ hand: 'coffee_to_go' }), 'one'); assert.equal(gripOf({ hand: 'coffee_to_go', grip: 'both' }), 'both'); assert.equal(gripOf({ hand: 'phone', grip: 'both' }), null);
   assert.equal(normalize({ ...DEFAULT_AVATAR, hand: 'coffee_to_go', grip: 'both' }).grip, 'both'); assert.equal(normalize({ hand: 'coffee_to_go', grip: 'one' }).grip, null, 'the usual way isn’t stored'); assert.equal(normalize({ hand: 'phone', grip: 'both' }).grip, null);

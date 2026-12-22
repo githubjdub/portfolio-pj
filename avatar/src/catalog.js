@@ -354,6 +354,8 @@ export function canWear(i, me) {
   if (u.type === 'pro') return me.pro; if (me.owned.has(`${i.slot}:${i.id}`)) return true;
   return !me.ready && (me.look?.[i.slot] === i.id || (u.type === 'cred' ? me.cred >= u.need : u.type === 'badge' && (me.badges?.[u.badge] || 0) >= u.need));
 }
+// Really theirs, not just wearable: admins may wear everything, but still collect like everyone else.
+export const owns = (i, me) => canWear(i, me && { ...me, admin: false });
 export const isReady = (i, me) => Boolean(me?.ready?.some(r => r.slot === i.slot && r.id === i.id));
 export const avatarKey = (a) => { const o = normalize(a); return Object.keys(DEFAULT_AVATAR).map(k => o[k] ?? '').join('.'); };
 export const isStandard = (a) => avatarKey(a) === avatarKey(DEFAULT_AVATAR);
