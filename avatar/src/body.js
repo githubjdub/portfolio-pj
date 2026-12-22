@@ -57,14 +57,24 @@ export function armPts(side, pose) {
   if (Array.isArray(pose)) return pose;   // worked out for this figure, see reachPast
   if (pose === 'hold') return [[side * .235, .92, .01], [side * .4, .8, .07], [side * .54, .73, .18], [side * .63, .79, .28]];
   if (pose === 'out') return [[side * .235, .92, .01], [side * .42, .82, .04], [side * .62, .79, .12], [side * .79, .87, .2]];      // held up and clear of the head
+  if (pose === 'near') return [[side * .235, .92, .01], [side * .37, .79, .12], [side * .45, .74, .27], [side * .46, .84, .4]];     // close in front, for a balloon that floats past the head
   if (pose === 'show') return [[side * .235, .92, .01], [side * .43, .8, .2], [side * .56, .74, .46], [side * .58, .8, .66]];     // held up in front, for head-and-shoulders pictures
   if (pose === 'carry') return [[side * .235, .92, 0], [side * .39, .8, .01], [side * .53, .67, .03], [side * .59, .54, .06]];       // hanging at the side
   if (pose === 'wave') return [[side * .235, .92, .01], [side * .4, .86, .04], [side * .54, .92, .1], [side * .64, 1.06, .14]];
-  if (pose === 'hug') return [[side * .235, .92, .01], [side * .4, .78, .08], [side * .38, .68, .26], [side * .2, .67, .36]];
+  if (pose === 'lamp') return [[side * .235, .92, .01], [side * .4, .81, .08], [side * .56, .85, .2], [side * .64, 1.0, .32]];       // raised beside the cheek, for something that hangs and glows
   return [[side * .235, .92, .0], [side * .355, .8, .015], [side * .42, .67, .05], [side * .435, .545, .1]];
 }
 // The same pose with the hand moved out past wide hair, a helmet or a hood.
 export const reachPast = (pose, by) => armPts(-1, pose).map(([x, y, z], i) => { const k = [0, .3, .7, 1][i] * by; return [x - k, y, z + k * .12]; });
+// Close in front, moved forward just enough to clear big hair or a hood.
+export const reachFront = (by) => armPts(-1, 'near').map(([x, y, z], i) => { const k = [0, .3, .7, 1][i] * by; return [x - k * .35, y, z + k]; });
+// Poses that use both arms carry the other arm along as `right`; every other pose leaves it resting.
+export const armOf = (s, pose) => (s < 0 ? pose : pose?.right || 'rest');
+export const withRight = (pose, right) => Object.assign(armPts(-1, pose).map(q => q), { right });
+// Both hands around something at the chest. w = half the gap between the hands.
+export const hug = (w, y, z) => { const L = [[-.235, .92, .01], [-.4, .79, .1], [-.38, lerp(.71, y, .4), z * .62], [-w, y, z]]; return withRight(L, L.map(([x, ...r]) => [-x, ...r])); };
+// The free hand resting on something at this spot, such as a pet's head.
+export const restOn = (x, y, z) => [[.235, .92, .01], [.4, .85, .07], [x - .02, y + .1, z - .09], [x, y, z]];
 const armR = (t) => lerp(.092, .078, t);
 // Part of an arm, slightly thicker: a sleeve. to = how far down the arm it reaches (0..1)
 export function sleeve(side, pose, to, thick, material, cuff = null) {
@@ -176,5 +186,44 @@ export const HAIR = {
   swoop: { name: 'Swoop', make: (c, h) => H(c, (d, f, az) => { const l = lerp(.12, .56, smooth(.75, -.7, az)); const line = f < .5 ? lerp(l, .12, smooth(.26, .46, f)) : lerp(.12, -.25, smooth(.5, .72, f)); return puff(smooth(line - .03, line + .085, d.y), .09 + .05 * smooth(-.5, .6, d.x) * smooth(.1, .8, d.y) + .009 * Math.sin((d.x * 1.4 + d.y) * 17)); }, h) },
   mullet: { name: 'Mullet', make: (c, h) => group(H(c, (d, f, az) => puff(cut(.42, .2, -.9)(d, f), .075 + .012 * Math.sin(az * 10) + .04 * smooth(.4, 1, d.y)), h), mesh(ballGeo((d, p) => p.set(d.x * .42 * (1 - .3 * smooth(.2, -1, d.y)), d.y * .3, d.z * .15), 40, 28), mat(c.hair), [0, -.5, -.42])) }
 };
+
+// Styles with a parting, a fringe or loose pieces around the face.
+const lock = (c, pts, r, end = .3) => mesh(taper(pts, t => r * Math.pow(Math.sin(Math.PI * Math.min(1, .2 + .8 * t)), .75) * (1 - .4 * end * t) + .002, 40, 16), mat(c.hair));
+const curtain = (d, az, top, slope, half) => { const a = Math.abs(az); return 1 - smooth(half + .1, half - .05, a) * smooth(top - slope * a * a + .07, top - slope * a * a - .08, d.y); };
+const sweep = (az, from, to) => lerp(from, to, smooth(.85, -.75, az));          // a fringe line that falls across the forehead
+Object.assign(HAIR, {
+  middle: { name: 'Middle part', make: (c, h) => group(
+    H(c, (d, f, az) => puff(curtain(d, az, .66, .95, .86), .088 + .02 * smooth(.3, -.4, d.y) - .045 * Math.exp(-((d.x / .035) ** 2)) * smooth(-.5, .2, d.z) * smooth(.3, .6, d.y) + .005 * Math.sin(az * 15) * smooth(.8, 1.3, Math.abs(az))), h),
+    mesh(squ(.62, .58, .23, 2.7, 60, 40), mat(c.hair), [0, -.5, -.32]),
+    both(s => lock(c, [[s * .6, .1, .14], [s * .66, -.25, .22], [s * .6, -.6, .3], [s * .54, -.9, .31]], .115, .55))) },
+  sidewave: { name: 'Side-part waves', make: (c, h) => group(
+    H(c, (d, f, az) => { const line = sweep(-az, .2, .66); const open = smooth(.88, .72, Math.abs(az)) * smooth(line + .07, line - .08, d.y); return puff(1 - open, .1 + .05 * smooth(.2, .9, d.y) * smooth(.5, -.4, d.x) + .02 * Math.sin(d.y * 12 + az * 2) * smooth(.3, -.1, d.y) - .05 * Math.exp(-(((d.x - .3) / .04) ** 2)) * smooth(-.4, .3, d.z) * smooth(.4, .7, d.y)); }, h),
+    mesh(ballGeo((d, p) => { p.set(d.x * .6, d.y * .36, d.z * .26); p.x += Math.sign(d.x) * .04 * Math.sin(d.y * 7) * Math.abs(d.x); }, 60, 40), mat(c.hair), [0, -.4, -.3]),
+    both(s => [lock(c, [[s * .56, .06, .16], [s * .67, -.18, .22], [s * .58, -.42, .26], [s * .64, -.68, .2]], .17, .3), lock(c, [[s * .56, 0, -.1], [s * .68, -.24, -.06], [s * .6, -.46, -.02], [s * .67, -.74, -.04]], .21, .3)])) },
+  updo: { name: 'Loose updo', make: (c, h) => { const m = cut(.44, .1, -.42); return group(
+    H(c, (d, f, az) => { const l = sweep(az, .3, .54), line = f < .4 ? lerp(l, .1, smooth(.2, .4, f)) : 0; return puff(f < .4 ? smooth(line - .03, line + .085, d.y) : m(d, f), .075 + .03 * smooth(.3, .9, d.y) + .012 * Math.sin(az * 9 + d.y * 8)); }, h),
+    !h && bobble(c, [[0, .68, -.2, .22], [-.19, .64, -.16, .16], [.2, .65, -.18, .17], [.08, .82, -.16, .15], [-.1, .83, -.22, .14], [.14, .77, -.34, .16], [-.12, .7, -.36, .17], [.02, .6, -.42, .18], [.02, .7, -.02, .14]]),
+    !h && [[-1, .72, -.12], [1, .8, -.2]].map(([s, y, z]) => lock(c, [[s * .14, y, z], [s * .32, y + .1, z], [s * .42, y - .02, z + .02]], .045, .6)),
+    both(s => [lock(c, [[s * .5, .3, .38], [s * .64, .08, .36], [s * .61, -.18, .36], [s * .66, -.44, .3]], .05, .7), lock(c, [[s * .58, .1, .2], [s * .69, -.14, .18], [s * .65, -.36, .2]], .042, .7)])); } },
+  highpony: { name: 'High ponytail', make: (c, h) => group(
+    H(c, (d, f, az) => puff(curtain(d, az, .5, .5, .8), .075 + .006 * Math.sin(az * 16)), h),
+    mesh(squ(.6, .56, .22, 2.7, 60, 40), mat(c.hair), [0, -.48, -.33]),
+    both(s => lock(c, [[s * .58, .14, .2], [s * .68, -.16, .24], [s * .6, -.45, .3], [s * .64, -.78, .27]], .08, .6)),
+    !h && [mesh(torus(.095, .035), mat(c.accent, 'soft'), [0, .62, -.16], [Math.PI / 2 - .35, 0, 0]), lock(c, [[0, .58, -.14], [.03, .88, -.24], [.12, .84, -.56], [.2, .46, -.76], [.2, .02, -.74]], .175, .5), lock(c, [[-.02, .62, -.14], [-.12, .86, -.26], [-.17, .72, -.52], [-.16, .42, -.66]], .1, .7)]) },
+  sidebob: { name: 'Swept bob', make: (c, h) => group(
+    H(c, (d, f, az) => { const line = sweep(az, .0, .6), open = smooth(.86, .72, Math.abs(az)) * smooth(line + .07, line - .08, d.y); return puff((1 - open) * smooth(-.8, -.62, d.y), .092 + .05 * smooth(.25, .9, d.y) + .035 * smooth(.2, -.4, d.y) + .007 * Math.sin((d.x * 1.3 + d.y) * 18) * smooth(-.2, .5, d.z)); }, h),
+    lock(c, [[.6, .06, .24], [.68, -.16, .3], [.62, -.38, .38], [.5, -.5, .42]], .09, .6), lock(c, [[-.6, .06, .2], [-.68, -.16, .24], [-.62, -.38, .32], [-.52, -.5, .36]], .09, .6)) },
+  lowpony: { name: 'Low ponytail', make: (c, h) => group(
+    H(c, (d, f, az) => { const l = sweep(-az, .14, .58), line = f < .5 ? lerp(l, .06, smooth(.24, .44, f)) : lerp(.06, -.5, smooth(.5, .75, f)); return puff(smooth(line - .03, line + .085, d.y), .085 + .04 * smooth(-.4, .6, -d.x) * smooth(.2, .8, d.y) + .008 * Math.sin((d.y - d.x * 1.3) * 17)); }, h),
+    mesh(torus(.085, .034), mat(c.accent, 'soft'), [.2, -.38, -.54], [.3, .5, 0]),
+    lock(c, [[.1, -.28, -.48], [.36, -.46, -.56], [.6, -.52, -.3], [.62, -.68, .06], [.5, -.9, .28]], .15, .45),
+    lock(c, [[-.56, .16, .28], [-.68, -.08, .28], [-.64, -.34, .32]], .055, .7), lock(c, [[.57, .12, .24], [.67, -.1, .24], [.63, -.3, .28]], .042, .7)) },
+  brushup: { name: 'Brushed up', make: (c, h) => { const m = cut(.5, .27, -.12, .07); return H(c, (d, f) => {
+    const top = smooth(.42, .78, d.y) * smooth(-.75, .5, d.z), u = d.x * 8.5 + .9 * Math.sin(d.y * 5 + d.x * 3) - d.z * 1.1, strand = Math.pow(Math.abs(Math.sin(u)), .55);
+    return puff(m(d, f), .035 + top * (.13 + .085 * strand + .04 * d.x) + .012 * strand * smooth(.3, .5, d.y)); }, h); } },
+  tousled: { name: 'Tousled crop', make: (c, h) => { const m = cut(.46, .22, -.18, .07); return H(c, (d, f, az) => {
+    const top = smooth(.36, .7, d.y), u = (d.x * .75 + d.z * .8) * 7 + 1.3 * Math.sin(d.x * 5.5 - d.z * 3.5), piece = Math.pow(Math.abs(Math.sin(u)), .6), broken = .5 + .5 * Math.sin(d.x * 8 - d.z * 10 + 1.2);
+    return puff(m(d, f), .055 + top * (.05 + .07 * piece + .04 * piece * broken) + .01 * Math.sin(az * 11) * (1 - top)); }, h); } }
+});
 
 export { THREE, mat, mesh, group, at, onFace, facePatch, facePts, both, flat, INK };

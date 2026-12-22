@@ -6,10 +6,10 @@ export const SKINS = [
   { name: 'Shell', c: '#ffe1cc' }, { name: 'Peach', c: '#f6c7a4' }, { name: 'Honey', c: '#e0a47a' }, { name: 'Amber', c: '#bd7c52' }, { name: 'Umber', c: '#8a5438' }, { name: 'Cocoa', c: '#5c3626' },
   { name: 'Mint', c: '#9fe3c4' }, { name: 'Sky', c: '#a9cdf7' }, { name: 'Lilac', c: '#cbb8f5' }, { name: 'Rose', c: '#f7b6cc' }, { name: 'Butter', c: '#f5dd8f' }, { name: 'Slate', c: '#8d97a6' }
 ];
-export const HAIR_COLORS = ['#25211f', '#4a2f22', '#7d4a2a', '#b5713a', '#dfb25f', '#c4c0ba', '#f3efe8', '#b83a2e', '#e889ad', '#7d6be0', '#3f8fe0', '#12a071'];
+export const HAIR_COLORS = ['#25211f', '#4a2f22', '#7d4a2a', '#b5713a', '#dfb25f', '#c4c0ba', '#f3efe8', '#b83a2e', '#e889ad', '#7d6be0', '#3f8fe0', '#12a071', '#8c3d22'];
 // Faces and hair are never locked.
 export const FACE_OPTIONS = {
-  hair: ['none', 'buzz', 'crop', 'sidepart', 'swoop', 'quiff', 'spiky', 'mohawk', 'mullet', 'bangs', 'bob', 'long', 'wavy', 'curls', 'afro', 'locs', 'bun', 'halfup', 'ponytail', 'pigtails', 'braids'],
+  hair: ['none', 'buzz', 'crop', 'sidepart', 'swoop', 'quiff', 'spiky', 'mohawk', 'mullet', 'bangs', 'bob', 'long', 'wavy', 'curls', 'afro', 'locs', 'bun', 'halfup', 'ponytail', 'pigtails', 'braids', 'middle', 'sidewave', 'updo', 'highpony', 'sidebob', 'lowpony', 'brushup', 'tousled'],
   eyes: ['classic', 'bright', 'dot', 'lashes', 'happy', 'sleepy', 'wink', 'focused', 'curious', 'star', 'heart', 'dollar'],
   mouth: ['none', 'smile', 'grin', 'calm', 'smirk', 'cat', 'o', 'tongue', 'flat'],
   facial: ['none', 'stubble', 'mustache', 'goatee', 'beard', 'sage'],
@@ -80,6 +80,7 @@ const RAW = {
   eyewear: {
     round: [['round_ink', 'Round glasses', 'f', { a: INK }], ['round_gold', 'Gold round glasses', 'c25', { a: GOLD, f: 'gold' }], ['round_red', 'Red round glasses', 'f', { a: RED }]],
     square: [['square_ink', 'Square glasses', 'f', { a: INK }], ['square_tort', 'Tortoiseshell glasses', 'f', { a: '#7a4a28' }], ['square_clear', 'Clear frame glasses', 'c25', { a: '#dfe8f2', f: 'tint' }]],
+    bold: [['bold_ink', 'Bold black glasses', 'f', { a: INK }]],
     shades: [['shades_ink', 'Sunglasses', 'f', { a: INK, l: '#15181d', lo: .93 }], ['shades_snow', 'White sunglasses', 'f', { a: SNOW, l: '#20242c', lo: .9 }], ['shades_emerald', 'Emerald sunglasses', 'c50', { a: DEEP, l: '#0ea271' }], ['shades_rose', 'Rose sunglasses', 'p', { a: PINK, l: '#e2557f' }]],
     aviator: [['aviator_gold', 'Aviators', 'c75', { a: GOLD, f: 'gold', l: '#3a3021', lo: .88 }], ['aviator_silver', 'Silver aviators', 'p', { a: GRY, f: 'silver', l: '#33445e', lo: .86 }], ['aviator_sunset', 'Sunset aviators', 'p', { a: GOLD, f: 'gold', l: '#f2743f' }]],
     cateye: [['cateye_ink', 'Cat-eye glasses', 'f', { a: INK }], ['cateye_ruby', 'Ruby cat-eye glasses', 'c50', { a: '#c4304a', l: '#5b1626' }]],
@@ -108,6 +109,7 @@ const RAW = {
     pearls: [['pearls', 'Pearls', 'c100', { a: '#fbf4ea' }]],
     medal: [['medal_gold', 'Gold medal', 'b:trendsetter:3', { a: RED, f: 'gold' }], ['medal_silver', 'Silver medal', 'b:trendsetter:2', { a: SKY, f: 'silver' }], ['medal_bronze', 'Bronze medal', 'c75', { a: EM, f: 'bronze' }]],
     bandana: [['bandana_red', 'Red bandana', 'f', { a: '#c4304a', b: '#ffffff' }], ['bandana_navy', 'Navy bandana', 'f', { a: NAVY, b: '#ffffff' }]],
+    silk: [['silk_deco', 'Patterned silk scarf', 'c75', { a: '#f3e9d6', b: '#b3262e', c: '#1f5c46' }]],
     lanyard: [['lanyard_press', 'Press pass', 'b:capitol', { a: RED, t: 'PRESS' }], ['lanyard_vip', 'VIP pass', 'p', { a: GOLD, t: 'VIP' }]],
     lei: [['lei', 'Flower garland', 'c50', { a: PINK, b: ORG }]],
     ruff: [['ruff', 'Grand ruff', '$250', { a: '#ffffff' }]],
@@ -125,13 +127,18 @@ const RAW = {
     oxford: [['oxford_white', 'White button-down', 'f', { a: '#ffffff', b: '#cbd5e1' }], ['oxford_blue', 'Blue button-down', 'f', { a: '#a9c8f2' }], ['oxford_striped', 'Striped button-down', 'c25', { a: '#ffffff', p: '#7da7e8' }]],
     vest: [['vest_grey', 'Finance vest', 'c50', { a: '#5a6472' }], ['vest_navy', 'Navy finance vest', 'c75', { a: NAVY, b: '#cfe0f7' }], ['vest_emerald', 'Emerald finance vest', 'p', { a: DEEP, b: '#ffffff' }]],
     suit: [['suit_navy', 'Navy suit', 'c100', { a: '#22335c', b: RED }], ['suit_charcoal', 'Charcoal suit', 'c100', { a: '#3a4049', b: SKY }], ['suit_pinstripe', 'Pinstripe suit', 'c250', { a: '#20242e', b: '#c4304a', p: 'pin', c: '#ffffff' }], ['suit_executive', 'Executive suit', 'p', { a: '#14171d', b: EM, c: EM }], ['suit_check', 'Checked suit', 'p', { a: '#7a6a55', b: DEEP, p: 'check' }], ['suit_gold', 'Gold suit', '$2000', { a: GOLD, b: INK, f: 'gold' }]],
+    blazer: [['blazer_grey', 'Gray blazer', 'f', { a: '#8b929c', b: '#ffffff' }], ['blazer_magenta', 'Magenta blazer', 'c50', { a: '#a3195b', b: '#1b1e24' }], ['blazer_coral', 'Coral blazer', 'c150', { a: '#ef7f73', b: '#1d2026', c: '#4b5058', s: true, e: '#1d2026' }], ['blazer_stripe', 'Striped blazer', 'p', { a: '#f0ebe0', b: '#22335c', p: '#4a4f5c', r: true, d: true, g: '#ffffff' }]],
+    shortcoat: [['coat_teal', 'Teal short coat', '$300', { a: '#2f7488', b: '#f1ead2', c: '#b7b58a', d: true }]],
+    cardigan: [['cardigan_grey', 'Gray cardigan', 'f', { a: '#8f949c', b: '#ffffff' }]],
+    pajama: [['pj_stars', 'Starry pajama top', 'f', { a: '#5f86c9', b: '#cfe0ff', c: '#ffe9a6', t: '#ffffff' }], ['pj_plaid', 'Plaid pajama top', 'c25', { a: '#c23a45', b: '#7d1f2c', c: '#f7e6cf', t: '#fbf3e6', k: true }]],
+    tank: [['tank_ruby', 'Ruby sleeveless top', 'c10', { a: '#a8182f' }]],
     tux: [['tux_black', 'Tuxedo', 'c500', { a: '#15181e', b: '#15181e', l: '#2a2e37' }], ['tux_white', 'White tuxedo', 'p', { a: '#f5f2ea', b: '#15181e', l: '#ffffff' }]],
     puffer: [['puffer_ink', 'Ink puffer', 'c50', { a: '#23272f' }], ['puffer_orange', 'Summit puffer', 'p', { a: ORG }], ['puffer_silver', 'Silver puffer', '$500', { a: '#dfe5ee', f: 'satin' }]],
     bomber: [['bomber_olive', 'Olive bomber', 'c50', { a: '#5f6b3d', b: '#2f351f', f: 'soft' }], ['bomber_satin', 'Satin bomber', 'p', { a: '#7d2f4f', b: '#ffd6e2', i: 'candles' }]],
     varsity: [['varsity_emerald', 'Folio varsity jacket', 'c150', { a: DEEP, b: CREAM }], ['varsity_navy', 'Navy varsity jacket', 'p', { a: NAVY, b: GOLD, t: 'A' }]],
     leather: [['leather_black', 'Leather jacket', 'c200', { a: '#1d2026' }], ['leather_brown', 'Brown leather jacket', 'p', { a: '#7a4a2c' }]],
     denim: [['denim_blue', 'Denim jacket', 'c50', { a: '#4b77b3' }]],
-    overalls: [['overalls_denim', 'Denim overalls', 'f', { a: '#4b77b3', b: '#ffffff', c: RED }], ['overalls_mustard', 'Mustard overalls', 'c25', { a: '#dba32f', b: '#ffffff', c: NAVY }]],
+    overalls: [['overalls_denim', 'Denim overalls', 'f', { a: '#4b77b3', b: '#ffffff', c: RED }], ['overalls_mustard', 'Mustard overalls', 'c25', { a: '#dba32f', b: '#ffffff', c: NAVY }], ['overalls_wash', 'Light wash overalls', 'f', { a: '#8fb4de', b: '#ffffff', k: true }]],
     coat: [['coat_lab', 'Lab coat', 'b:insider:3', { a: '#f8fafc', b: TEAL, pens: true }], ['coat_trench', 'Trench coat', 'p', { a: '#c9a878', b: BRN, c: '#ffffff', belt: true }]],
     robe: [['robe_royal', 'Velvet robe', '$700', { a: '#6d1f3a', b: GOLD }], ['robe_sage', "Sage's robe", 'b:diamond:2', { a: '#3f5f52', b: '#d9c48f' }]],
     spacesuit: [['spacesuit_white', 'Space suit', 'p', { a: '#f4f6f9', b: ORG }], ['spacesuit_ink', 'Dark matter suit', '$900', { a: '#262b34', b: EM }]],
@@ -142,8 +149,10 @@ const RAW = {
     glowsuit: [['glow_green', 'Circuit suit', 'p', { a: '#12161c', b: '#3ff0a8' }], ['glow_pink', 'Neon circuit suit', '$800', { a: '#170d24', b: '#ff5fa8' }]]
   },
   bottom: {
+    pajama: [['pjs_stars', 'Starry pajama bottoms', 'f', { a: '#5f86c9', b: '#cfe0ff', c: '#ffe9a6', t: '#ffffff' }], ['pjs_plaid', 'Plaid pajama bottoms', 'c25', { a: '#c23a45', b: '#7d1f2c', c: '#f7e6cf', t: '#fbf3e6', k: true }]],
     pants: [['pants_ink', 'Standard ink trousers', 'f', { a: INK, f: 'matte' }], ['pants_snow', 'Standard snow trousers', 'f', { a: SNOW, f: 'matte' }], ['pants_khaki', 'Khakis', 'f', { a: '#c8ab7e' }], ['pants_grey', 'Gray trousers', 'f', { a: '#7d8694' }], ['pants_navy', 'Navy suit trousers', 'f', { a: '#22335c' }], ['pants_pin', 'Pinstripe trousers', 'c100', { a: '#20242e', p: '#6b7280' }], ['pants_leather', 'Leather trousers', 'p', { a: '#1d2026', f: 'leather' }], ['pants_gold', 'Gold trousers', '$1200', { a: GOLD, f: 'gold' }]],
     jeans: [['jeans_blue', 'Blue jeans', 'f', { a: '#41689f' }], ['jeans_black', 'Black jeans', 'f', { a: '#2b2f38' }]],
+    chained: [['pants_chain', 'Pinstripe trousers and chain', 'c25', { a: '#2b2329', p: '#5a4a53' }]],
     joggers: [['joggers_grey', 'Gray joggers', 'f', { a: '#aab1bc' }], ['joggers_track', 'Track joggers', 'c25', { a: '#23272f', b: EM }]],
     shorts: [['shorts_khaki', 'Khaki shorts', 'f', { a: '#c8ab7e' }], ['shorts_sport', 'Sport shorts', 'c10', { a: RED, b: '#ffffff' }], ['shorts_denim', 'Denim shorts', 'f', { a: '#5a86c0', b: '#a9c6ea' }]],
     skirt: [['skirt_ink', 'Pleated skirt', 'f', { a: INK }], ['skirt_tennis', 'Tennis skirt', 'f', { a: '#ffffff', b: EM }]],
@@ -153,7 +162,7 @@ const RAW = {
     sneaker: [['sneaker_white', 'White sneakers', 'f', { a: '#ffffff', b: INK, d: INK }], ['sneaker_ink', 'Ink sneakers', 'f', { a: INK }], ['sneaker_emerald', 'Emerald sneakers', 'f', { a: EM, c: '#ffffff' }], ['sneaker_red', 'Red runners', 'f', { a: RED, c: '#ffffff' }], ['sneaker_retro', 'Retro runners', 'c25', { a: '#f1e8d8', b: '#c98b4b', c: ORG, d: ORG }], ['sneaker_gold', 'Gold sneakers', '$700', { a: GOLD, f: 'gold' }], ['sneaker_glow', 'Glow sole sneakers', 'p', { a: '#15181e', b: '#3ff0a8', g: 'glow', d: '#3ff0a8' }], ['sneaker_holo', 'Prism sneakers', '$600', { a: '#cfd8ff', f: 'holo' }]],
     hightop: [['hightop_ink', 'Black high-tops', 'f', { a: INK }], ['hightop_red', 'Red high-tops', 'c10', { a: '#d1344b' }], ['hightop_mustard', 'Mustard high-tops', 'c25', { a: '#dba32f' }]],
     loafer: [['loafer_brown', 'Brown loafers', 'c50', { a: '#6b3f22' }], ['loafer_black', 'Black loafers', 'f', { a: '#17191f' }], ['loafer_velvet', 'Velvet loafers', 'p', { a: '#6d1f3a', f: 'soft' }]],
-    boot: [['boot_tan', 'Work boots', 'c50', { a: '#b98146' }], ['boot_ink', 'Black boots', 'f', { a: '#1d2026', b: '#111317' }], ['boot_winter', 'Winter boots', 'p', { a: '#7a5a43', c: '#fff6ea' }]],
+    boot: [['boot_tan', 'Work boots', 'c50', { a: '#b98146' }], ['boot_ink', 'Black boots', 'f', { a: '#1d2026', b: '#111317' }], ['boot_oxblood', 'Oxblood boots', 'c50', { a: '#6b1a24', b: '#1a1214', f: 'gloss' }], ['boot_winter', 'Winter boots', 'p', { a: '#7a5a43', c: '#fff6ea' }]],
     wellie: [['wellie_yellow', 'Rain boots', 'c25', { a: '#ffcb2f', b: '#3a3f49' }]],
     slipper: [['slipper_bunny', 'Bunny slippers', 'c100', { a: '#ffffff', b: PINK, ears: true }], ['slipper_bear', 'Bear slippers', 'p', { a: '#8a5a3a', b: INK }]],
     sandal: [['sandal', 'Slides', 'f', { a: INK, b: EM }]],
@@ -162,6 +171,8 @@ const RAW = {
   },
   hand: {
     coffee: [['coffee_to_go', 'Coffee to go', 'f', { a: '#ffffff', b: '#b98a5a' }], ['coffee_emerald', 'Morning brew', 'f', { a: DEEP, b: '#ffffff' }]],
+    cocoa: [['cocoa', 'Hot cocoa', 'f', { a: '#c7383f', b: '#ffffff' }]],
+    teddy: [['teddy', 'Teddy bear', 'c10', { a: '#b07a4a', b: '#ecd2ac', c: '#c7383f' }]],
     mug: [['mug_line', 'Up and right mug', 'c10', { a: '#ffffff', b: EM }]],
     phone: [['phone', 'Phone', 'f', { a: '#20242c' }]],
     tablet: [['tablet_up', 'Green day tablet', 'c25', { a: '#c9ced6' }]],
@@ -171,6 +182,9 @@ const RAW = {
     sign: [['sign_dip', 'Buy the dip sign', 'c25', { a: EM, b: '#ffffff', t: 'BUY THE\nDIP' }], ['sign_long', 'LONG sign', 'c25', { a: '#ffffff', b: EM, t: 'LONG' }], ['sign_gm', 'GM sign', 'f', { a: '#ffe08a', b: INK, t: 'GM' }], ['sign_thesis', 'Read the 10-K sign', 'b:filing_nerd:2', { a: NAVY, b: '#ffffff', t: 'READ THE\n10-K' }]],
     flag: [['flag_emerald', 'Emerald flag', 'c50', { a: EM, b: '#ffffff', p: 'line' }], ['flag_finish', 'Finish line flag', 'c150', { a: '#ffffff', b: INK, p: 'check' }], ['flag_folio', 'Folio flag', 'f', { a: INK, b: '#ffffff', p: 'bars' }]],
     balloon: [['balloon_red', 'Red balloon', 'f', { a: RED }], ['balloon_heart', 'Heart balloon', '$100', { a: PINK, h: true }], ['balloon_foil', 'Foil balloon', 'p', { a: '#dfe5ee', f: 'chrome' }]],
+    handbag: [['bag_ruby', 'Ruby chain bag', '$200', { a: '#a8182f' }]],
+    typing: [['typing_bubble', 'Typing bubble', 'c25', { a: '#ffffff', b: '#8b93a1' }]],
+    caution: [['sign_caution', 'Caution sign', 'c10', { a: '#ffc21f', b: '#15181d' }]],
     lollipop: [['lollipop', 'Swirl lollipop', 'c10', { a: '#ff7fa9', b: '#ffffff' }]],
     boba: [['boba', 'Bubble tea', 'c25', { a: '#c99a6b', b: RED }]],
     icecream: [['icecream', 'Ice cream', 'f', { a: '#ffc1d6', b: '#fff6e2' }]],
@@ -274,12 +288,14 @@ const RAW = {
     coinrain: [['coin_rain', 'Coin rain', '$300', {}]],
     confetti: [['confetti', 'Confetti', 'b:founding', {}]],
     hearts: [['hearts', 'Hearts', 'c50', {}]],
+    lovenotes: [['love_notes', 'Love notes', '$250', {}]],
     space: [['space', 'Deep space', 'p', {}]],
     vault: [['vault', 'The vault', '$1500', {}]],
     tradingfloor: [['trading_floor', 'Trading floor', 'p', {}]],
     neon: [['neon_grid', 'Neon grid', '$500', {}]],
     halo: [['ring_emerald', 'Emerald ring', 'p', { a: '#0f3b30', b: '#071a16', c: '#34e0a1' }], ['ring_gold', 'Gold ring', 'c500', { a: '#fff6da', b: '#f3d48a', c: GOLD, f: 'gold' }]],
     bubbles: [['bubbles', 'Bubbles', '$150', {}]],
+    fireside: [['fireside', 'Fireside', 'c50', {}]],
     garden: [['garden', 'Garden', 'c50', {}]],
     rocketpad: [['launch_pad', 'Launch pad', '$700', {}]]
   }

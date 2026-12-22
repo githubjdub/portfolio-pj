@@ -24,6 +24,7 @@ const bar = (w, h, r, depth, m, z = .0, seg = 40) => { const g = ballGeo((d, q) 
 
 export const EYEWEAR = {
   round: (p) => glasses(oval(.165, .165), p),
+  bold: (p) => glasses(oval(.17, .14, 5), p, { r: .03, half: .185, bridgeY: .05 }),
   square: (p) => glasses(oval(.175, .135, 4.5), p, { half: .19 }),
   shades: (p) => glasses(oval(.19, .135, 3.4), p, { r: .024, half: .2 }),
   aviator: (p) => glasses(aviator, p, { r: .013, bridgeY: .08 }),
