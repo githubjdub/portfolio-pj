@@ -6,6 +6,8 @@ function computeNotifications(pData) {
   const alerts = [];
   // Congress & insider trade alerts from the filing job (Pro). folioCI loads later in the page.
   if (window.folioCI) alerts.push(...window.folioCI.notifications());
+  // New things for this member's Foo, waiting to be collected
+  if (window.folioAvatars) alerts.push(...window.folioAvatars.notices());
   // Free Pro: when it ends and how to keep it
   // promoInfo lives with the account code; the engine tests load this part on its own.
   const promo = typeof promoInfo === 'function' ? promoInfo() : {};

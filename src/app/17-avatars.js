@@ -3,7 +3,7 @@
 // fetched in one batch; only when someone has a custom one is the 3D engine loaded, once, to draw it. The drawing is
 // kept in memory and in IndexedDB, so each look is drawn once per device. Source: avatar/src.
 window.folioAvatars = (() => {
-  const V = '4', BASE = 'avatar/', STANDARD = `${BASE}foo.webp?v=${V}`, FRESH = 10 * 60e3;
+  const V = '5', BASE = 'avatar/', STANDARD = `${BASE}foo.webp?v=${V}`, FRESH = 10 * 60e3;
   const looks = new Map(), pics = new Map(), jobs = new Map(); // username → { look, at }, look key → { url, tint }, look key → promise
   const want = new Set(); let timer = 0, chain = Promise.resolve(), engine = null, off = false, studio = null, itemPage = null, uid = null;
   const keyOf = (look) => `${V}|${Object.keys(look).sort().map(k => `${k}:${look[k]}`).join('|')}`;
@@ -60,7 +60,7 @@ window.folioAvatars = (() => {
     try {
       if (mine) {
         const { data, error } = accountPlan.user ? await supabaseClient.rpc('my_avatar') : { data: null, error: null };
-        if (error) throw error; looks.set('@me', { look: data?.look || null, at });
+        if (error) throw error; looks.set('@me', { look: data?.look || null, at }); setReady(data?.ready);
         if (accountPlan.username) looks.set(accountPlan.username.toLowerCase(), { look: data?.look || null, at });
       }
       if (others.length) {
@@ -84,6 +84,38 @@ window.folioAvatars = (() => {
   let pending = 0;
   const watch = () => new MutationObserver(() => { if (!pending) pending = requestAnimationFrame(() => { pending = 0; scan(); }); }).observe(document.body, { childList: true, subtree: true });
 
+  // ---- New items: what this member qualifies for and hasn't collected yet. Each one is collected on its own page. ----
+  let ready = [];
+  // One notice per reason (a season, a badge, the highest Cred reached), so reaching something new is one alert, not ten.
+  function notices() {
+    const by = new Map(); for (const r of ready) { const k = r.by === 'cred' ? 'cred' : `${r.by}-${r.season || r.badge}`; by.set(k, [...(by.get(k) || []), r]); }
+    return [...by].map(([k, list]) => {
+      const n = list.length, one = n === 1, top = Math.max(...list.map(r => Number(r.need) || 0)), a = list[0], names = list.map(r => r.name), it = one ? 'it' : 'them', keep = one ? 'it’s yours to keep' : 'they’re yours to keep';
+      let id = `foo-${k}-${top}`, title = one ? `${a.name} is ready for your Foo` : `${n} new items are ready for your Foo`, desc = `You reached ${fmtCount(top)} Cred. Go get ${it}, and ${keep}.`;
+      if (a.by === 'badge') desc = `They come with your ${BADGE_BY_ID[a.badge]?.name || 'new'} badge. Go get ${it}, and ${keep}.`.replace(/^They come/, one ? 'It comes' : 'They come');
+      if (a.by === 'season') {
+        const now = new Date(), m = Math.floor(a.ends / 100), d = a.ends % 100, past = (now.getMonth() + 1) * 100 + now.getDate() > a.ends, end = new Date(now.getFullYear() + (past ? 1 : 0), m - 1, d);
+        const label = a.season[0].toUpperCase() + a.season.slice(1); id = `foo-${k}-${end.getFullYear()}`;
+        title = one ? `${label} is here: ${a.name} is free for your Foo` : `${label} is here: ${n} free items for your Foo`;
+        desc = `${one ? '' : `${names.slice(0, 2).join(', ')}${n > 2 ? ' and more' : ''}. `}Get ${it} by ${end.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}, and ${keep}.`;
+      }
+      return { id, tone: 'emerald', title, desc, actionTab: 'avatar', items: list };
+    });
+  }
+  function setReady(list) {
+    ready = Array.isArray(list) ? list : [];
+    const news = notices().filter(a => !state.alertSeen[a.id] && !state.dismissedAlerts[a.id]);
+    document.querySelectorAll('[data-foo-ready]').forEach(b => { b.textContent = b.dataset.fooReady === 'dot' ? '' : String(ready.length); b.classList.toggle('hidden', !ready.length); });
+    renderNotifBadge(); if (state.activeTab === 'alerts') window.renderNotificationsModal();
+    if (news.length && !['avatar', 'item'].includes(state.activeTab)) window.showToast(news.length === 1 ? `${news[0].title}.` : `${ready.length} new items are ready for your Foo.`, 'success', { label: news.length === 1 && news[0].items.length === 1 ? 'Go get it' : 'Go get them', run: () => openNew(news.length === 1 ? news[0].id : '') });
+  }
+  async function openNew(id = '') {
+    const list = notices().find(a => a.id === id)?.items || ready;
+    if (list.length === 1) return window.openItem(list[0].slot, list[0].id);
+    window.switchTab('avatar'); await openStudio(); studio?.showNew();
+  }
+  async function checkNew() { if (!accountPlan.user || !supabaseClient || off) return; const id = accountPlan.user.id, { data, error } = await supabaseClient.rpc('my_avatar'); if (!error && accountPlan.user?.id === id) setReady(data?.ready); }
+
   const ctx = (own) => ({
     base: BASE, version: V, escapeHtml, own, engine: load, picture,
     recall: (k) => run('readonly', o => o.get(k)), keep: (k, v) => run('readwrite', o => o.put(v, k)), rpc: (n, a) => supabaseClient ? supabaseClient.rpc(n, a) : Promise.resolve({ data: null, error: new Error('Offline') }),
@@ -91,7 +123,7 @@ window.folioAvatars = (() => {
     message: (e, fallback) => e?.code === 'PGRST202' ? 'Avatars aren’t switched on in the database yet.' : e?.hint || fallback,
     go: (p) => window.switchTab(p), changed: () => studio?.reload(),
     badge: (id, level, have) => ({ art: badgeArt(id, { size: 64, level, locked: !have }), how: BADGE_BY_ID[id]?.how || '' }),
-    tryOn: async (slot, id) => { window.switchTab('avatar'); await openStudio(); studio?.tryOn(slot, id); }, onCoins: () => refreshCoins(true),
+    tryOn: async (slot, id) => { window.switchTab('avatar'); await openStudio(); studio?.tryOn(slot, id); }, onCoins: () => refreshCoins(true), loaded: (list) => setReady(list), collected: (slot, id) => { setReady(ready.filter(r => r.slot !== slot || r.id !== id)); studio?.collected(slot, id); },
     onSaved: (look) => { itemPage?.stale(); const e = { look, at: Date.now() }; looks.set('@me', e); paint('@me'); if (accountPlan.username) { const n = accountPlan.username.toLowerCase(); looks.set(n, e); paint(n); } }
   });
   const part = (f) => import(new URL(`${BASE}${f}.js?v=${V}`, document.baseURI).href), code = () => part('studio');
@@ -114,7 +146,7 @@ window.folioAvatars = (() => {
   const leaveStudio = () => studio?.leave(); // always a still picture next time, and no 3D running out of sight
   function userChanged() {
     const id = accountPlan.user?.id || null; if (accountPlan.user && accountPlan.status !== 'ready' && accountPlan.status !== 'unavailable') return;
-    if (id === uid) return; uid = id; looks.delete('@me'); if (id) { want.add('@me'); queue(); } else paint('@me');
+    if (id === uid) return; uid = id; looks.delete('@me'); setReady([]); if (id) { want.add('@me'); queue(); } else paint('@me');
     studio?.reload(); if (state.activeTab === 'item') itemPage?.reload(); else itemPage?.stale();
   }
   document.addEventListener?.('click', async (e) => {
@@ -124,7 +156,7 @@ window.folioAvatars = (() => {
     try { (await code()).openAvatarViewer(looks.get(n)?.look, b.dataset.title, ctx(own)); } catch { window.showToast('That couldn’t load. Try again.', 'error'); } finally { b.removeAttribute('aria-busy'); }
   });
   if (typeof MutationObserver === 'function' && document.body) { watch(); scan(); }
-  return { html, openStudio, leaveStudio, openItem, leaveItem, userChanged };
+  return { html, openStudio, leaveStudio, openItem, leaveItem, userChanged, notices, openNew, checkNew };
 })();
 window.openItem = (slot, id, { push = true } = {}) => { itemView = { slot, id }; window.switchTab('item', { push }); };
 const avatarImg = (name, cls) => window.folioAvatars.html(name, cls);
@@ -261,6 +293,7 @@ async function refreshBadges({ announce = true } = {}) {
   renderProfileBadges();
   if (memberView.name && memberView.name === accountPlan.username && memberView.status === 'ready') { memberView.badges = myBadges.earned; if (state.activeTab === 'member') renderMember(); }
   const fresh = (data?.new || []).map(x => typeof x === 'string' ? { badge: x, level: 1, from: 0 } : x).filter(x => BADGE_BY_ID[x.badge]);
+  if (fresh.length) window.folioAvatars.checkNew();   // a badge can bring something for Foo
   if (announce && fresh.length) {
     const f = fresh[0], first = BADGE_BY_ID[f.badge];
     const one = f.from > 0 ? `Level up! ${first.name} is now level ${f.level}.` : `New badge: ${badgeTitle(first, f.level)}. ${first.earned}`;

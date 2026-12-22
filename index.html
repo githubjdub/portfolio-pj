@@ -27,9 +27,9 @@
 
   <link rel="preload" href="app/fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
   <!-- Built from src/ by "npm run build", which also fills in the versions. Edit the source, not app/. -->
-  <link rel="stylesheet" href="app/app.css?v=8f7b9eb1e2" />
+  <link rel="stylesheet" href="app/app.css?v=27531351fd" />
   <script defer src="app/vendor.js?v=9913acb02b"></script>
-  <script defer src="app/core.js?v=d672ffe695"></script>
+  <script defer src="app/core.js?v=c09b51a23d"></script>
 </head>
 <body class="bg-white dark:bg-folio-darkBg text-slate-900 dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col overflow-x-hidden tabular-nums">
 
@@ -452,15 +452,16 @@
 
         <!-- Auth Controls: Logged In -->
         <div id="auth-user-pill" class="hidden relative">
-          <button id="btn-user-menu" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="user-menu" aria-label="Your account" class="block w-9 h-9 rounded-full ring-1 ring-slate-900/10 dark:ring-white/15 hover:ring-slate-400 dark:hover:ring-white/50 transition-shadow">
-            <img id="auth-user-avatar" src="avatar/foo.webp?v=4" alt="" width="36" height="36" class="w-full h-full rounded-full object-cover" />
+          <button id="btn-user-menu" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="user-menu" aria-label="Your account" class="relative block w-9 h-9 rounded-full ring-1 ring-slate-900/10 dark:ring-white/15 hover:ring-slate-400 dark:hover:ring-white/50 transition-shadow">
+            <img id="auth-user-avatar" src="avatar/foo.webp?v=5" alt="" width="36" height="36" class="w-full h-full rounded-full object-cover" />
+            <span data-foo-ready="dot" class="hidden absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-folio-nav" title="New items for your Foo"></span>
           </button>
           <div id="user-menu" role="menu" class="hidden absolute right-0 mt-2 w-60 p-1.5 rounded-2xl bg-white dark:bg-folio-nav border border-slate-200 dark:border-slate-700/80 shadow-2xl text-xs z-50">
             <div class="flex items-center justify-between gap-2 px-3 py-2"><div class="min-w-0"><div id="user-menu-name" class="font-semibold truncate"></div><div id="user-menu-handle" class="fx-muted truncate"></div></div>
               <button id="auth-plan-badge" type="button" role="menuitem" data-page="membership" class="hidden"></button></div>
             <div class="my-1 border-t border-slate-100 dark:border-slate-800"></div>
             <button type="button" role="menuitem" data-user-menu="mypage" class="flex w-full items-center gap-2.5 px-3 py-2 rounded-lg text-left text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 hover:text-slate-900 dark:hover:text-white"><svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>My page</button>
-            <button type="button" role="menuitem" data-page="avatar" class="flex w-full items-center gap-2.5 px-3 py-2 rounded-lg text-left text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 hover:text-slate-900 dark:hover:text-white"><svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="12" rx="5"/><path d="M9.5 9.5v1.5M14.5 9.5v1.5M9 16v4M15 16v4"/></svg>Customize avatar</button>
+            <button type="button" role="menuitem" data-page="avatar" class="flex w-full items-center gap-2.5 px-3 py-2 rounded-lg text-left text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 hover:text-slate-900 dark:hover:text-white"><svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="12" rx="5"/><path d="M9.5 9.5v1.5M14.5 9.5v1.5M9 16v4M15 16v4"/></svg>Customize avatar<span data-foo-ready class="hidden ml-auto px-1.5 rounded-full text-[10px] font-bold bg-emerald-600 text-white">0</span></button>
             <button type="button" role="menuitem" data-page="profile" class="flex w-full items-center gap-2.5 px-3 py-2 rounded-lg text-left text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 hover:text-slate-900 dark:hover:text-white"><svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Profile and settings</button>
             <button id="auth-studio-link" type="button" role="menuitem" data-page="studio" class="hidden flex w-full items-center gap-2.5 px-3 py-2 rounded-lg text-left text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 hover:text-slate-900 dark:hover:text-white"><svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V9m6 10V5m6 14v-7m4 7H3"/></svg>Studio</button>
             <div class="my-1 border-t border-slate-100 dark:border-slate-800"></div>
@@ -3185,7 +3186,7 @@
   <div id="menu-modal" role="dialog" aria-modal="true" aria-label="Menu" class="hidden fixed inset-0 z-50 flex items-end justify-center bg-slate-950/75">
     <div class="w-full bg-white dark:bg-folio-darkCard rounded-t-2xl p-4 grid grid-cols-2 gap-2 text-sm">
       <button type="button" data-menu="profile" class="fx-chip !py-3">Profile</button>
-      <button type="button" data-menu="avatar" class="fx-chip !py-3">Your avatar</button>
+      <button type="button" data-menu="avatar" class="fx-chip !py-3">Your avatar<span data-foo-ready class="hidden px-1.5 rounded-full text-[10px] font-bold bg-emerald-600 text-white">0</span></button>
       <button type="button" data-menu="activity" class="fx-chip !py-3">Activity</button>
       <button type="button" data-menu="workspace" class="!hidden fx-chip !py-3">Workspace</button><!-- hidden for now -->
       <button type="button" data-menu="membership" class="fx-chip !py-3">Membership</button>

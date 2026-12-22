@@ -133,6 +133,7 @@ window.handleNotifAction = function handleNotifAction(alertId, tabId) {
   window.folioCI?.markRead([alertId]);
   const trade = String(alertId).startsWith('ci-') && window.folioCI?.notifications().find(a => a.id === alertId);
   if (trade?.ciTicker) return window.folioCI.openDetail(trade.ciTicker);
+  if (String(alertId).startsWith('foo-')) return window.folioAvatars.openNew(alertId);
   if (tabId) window.switchTab(tabId);
   updateAll();
 };
