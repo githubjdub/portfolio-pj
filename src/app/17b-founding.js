@@ -63,7 +63,7 @@ window.folioFounding = (() => {
     const c = coins() ? `${fmtCount(coins())} Coins` : '';
     el.innerHTML = `<div class="f26-bar-in">
       <button type="button" data-f26-join class="f26-bar-go"><span class="f26-boxes">${wrapped().map(t => `<img src="${giftPic(`${t}-s`)}" alt="" width="34" height="34" />`).join('')}</span>
-        <span class="min-w-0"><b>Grand Opening.</b> <span class="md:hidden">Join by ${lastDay()} for ${and([c, 'the founding badge'].filter(Boolean))}.</span><span class="hidden md:inline">Join by ${lastDay()} for ${and([c, 'the Founding 2026 badge', things() ? `${things()} ${seasonName(offer.season.id).toLowerCase().replace('lunar new year', 'Lunar New Year')} items for your Foo` : ''].filter(Boolean))}.</span></span>
+        <span class="min-w-0"><b>Grand Opening.</b> <span class="md:hidden">${and([c, 'a badge'].filter(Boolean))} until ${lastDay()}.</span><span class="hidden md:inline">Join by ${lastDay()} for ${and([c, 'the Founding 2026 badge', things() ? `${things()} ${seasonName(offer.season.id).toLowerCase().replace('lunar new year', 'Lunar New Year')} items for your Foo` : ''].filter(Boolean))}.</span></span>
         <span class="f26-pill hidden sm:inline-flex" data-f26-left>${left()}</span><span class="f26-cta">Join free</span></button>
       <button type="button" data-f26-hide aria-label="Hide this offer" class="f26-x"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></div>`;
   }
@@ -90,6 +90,8 @@ window.folioFounding = (() => {
   return {
     auth(user) { known = true; paint(); if (!user) load(); },
     mode: () => { load(); paintSignup(); },
+    async load() { const had = offer; await load(); if (offer !== had && state.activeTab === 'coins-guide') updateAll(); },
+    offer: () => offer, lastDay,
     signupNote: () => open() ? ` ${offer.season ? 'Two gifts' : 'A gift'} will be waiting for you.` : '',
     open
   };

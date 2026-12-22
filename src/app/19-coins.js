@@ -139,6 +139,7 @@ window.addEventListener('scroll', () => placeCoinPop(), { passive: true, capture
 const cashoutOpen = () => myCoins.data?.settings?.cashout_enabled === true;
 
 function renderProfileCoins() {
+  if (state.activeTab === 'coins-guide') updateAll();
   const el = document.getElementById('profile-coins-card'); if (!el) return;
   const signedIn = Boolean(accountPlan.user);
   el.classList.toggle('hidden', !signedIn || myCoins.missing);

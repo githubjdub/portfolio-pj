@@ -844,6 +844,9 @@ test('Seasonal and collected items', async () => {
   const on = (id, d) => seasonOpen(id, new Date(`${d}T17:00:00Z`));
   assert.deepEqual(['2027-02-06', '2028-01-26', '2029-02-13', '2030-02-03', '2031-01-23', '2033-01-31', '2034-02-19'].map(d => on('lunar', d)), Array(7).fill(true), 'Lunar New Year falls inside its season every year'); assert.ok(!on('lunar', '2027-01-20') && !on('lunar', '2027-02-21') && on('spring', '2027-03-01') && on('spring', '2027-05-31') && !on('spring', '2027-06-01'));
   for (const i of LIST.filter(x => x.unlock.type === 'season')) assert.ok(SEASONS[i.unlock.season], i.id);
+  // The Coins guide says "Prices start at 100 Coins, and half of everything is 400 or less."
+  const prices = LIST.filter(i => i.unlock.type === 'coins').map(i => i.unlock.need).sort((a, b) => a - b), said = readFileSync(path.join(ROOT_DIR, 'src/member/coins-guide.js'), 'utf8').match(/start at (\d+) Coins, and half of everything is (\d+) or less/);
+  assert.equal(prices[0], Number(said[1])); assert.ok(prices.filter(p => p <= Number(said[2])).length * 2 >= prices.length);
   const cocoa = ITEMS.hand.cocoa, teddy = ITEMS.hand.teddy, ufo = ITEMS.hat.ufo, me = { cred: 10, badges: {}, pro: false, owned: new Set(), ready: [{ slot: 'hand', id: 'teddy' }] };
   assert.ok(!canWear(teddy, me) && isReady(teddy, me), 'reached, not collected yet'); assert.ok(canWear(teddy, { ...me, owned: new Set(['hand:teddy']), cred: 0 }), 'collected stays');
   assert.ok(canWear(teddy, { ...me, ready: undefined }), 'a database without collecting works as before'); assert.ok(canWear(cocoa, { ...me, ready: undefined, look: { hand: 'cocoa' } }) && canWear(ITEMS.hat.halo_gold, { ...me, cred: 0, ready: undefined, look: { hat: 'halo_gold' } }) && !canWear(cocoa, { ...me, ready: undefined })); assert.ok(!canWear(cocoa, null) && !canWear(ufo, me) && canWear(ufo, { ...me, pro: true }));

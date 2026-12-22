@@ -195,6 +195,7 @@ function renderStudioUserDetail() {
         ${Object.keys(studioUser.badges).length ? Object.keys(studioUser.badges).map(id => { const e = badgeInfo(studioUser.badges[id]); return `<span title="${escapeHtml(BADGE_BY_ID[id] ? badgeTitle(BADGE_BY_ID[id], e.level) : id)}">${badgeArt(id, { size: 28, level: e.level })}</span>`; }).join('') : '<span class="fx-muted">None yet</span>'}
         ${(() => { const lv = badgeInfo(studioUser.badges.bug_hunter)?.level || 0; return `<button type="button" data-user-act="badge-bug" data-lv="${lv + 1}" class="fx-chip ml-1" ${studioUser.busy ? 'disabled' : ''}>${lv ? `Bug Hunter level ${lv + 1}` : 'Give Bug Hunter badge'}</button>${lv ? `<button type="button" data-user-act="badge-bug" data-lv="${lv - 1}" class="fx-chip" ${studioUser.busy ? 'disabled' : ''}>${lv === 1 ? 'Remove Bug Hunter' : `Back to level ${lv - 1}`}</button>` : ''}`; })()}
         <span class="fx-muted">One level per bug they reported that we fixed.</span></div>` : ''}
+      <div class="flex flex-wrap items-center gap-2"><span class="fx-muted mr-1">Coins:</span><button type="button" data-user-act="coins" class="fx-chip">Give Coins</button><span class="fx-muted">A gift with a note, opened the next time they visit.</span></div>
       <div class="flex flex-wrap items-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
         <label class="space-y-1"><span class="block fx-muted">Plan</span>
           <select id="studio-user-plan" class="fx-input w-auto">
@@ -252,6 +253,7 @@ function renderStudioUserDetail() {
 async function studioUserAction(act, actEl = null) {
   const u = studioUser;
   if (!u?.data || u.busy) return;
+  if (act === 'coins') return pickGiftMember({ id: u.id, ...u.data.profile }, true);
   const done = (msg, tone = 'ok') => { if (studioUser === u) { u.busy = false; u.msg = msg; u.tone = tone; renderStudioUserDetail(); } };
   if (act === 'add') {
     u.draft.push({ id: Date.now(), ticker: '', date: TODAY_STR, action: 'Buy', shares: '', price: '', account: userAccounts(u.data.holdings)[0]?.id || undefined });

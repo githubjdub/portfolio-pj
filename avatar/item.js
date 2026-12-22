@@ -35,7 +35,7 @@ export function mountItemPage(el, ctx) {
     }
     if (u.type === 'pro') return box('Pro', `Included with Pro, along with every other Pro item. You can wear it for as long as you’re on Pro. ${m?.pro ? '' : link('membership', 'See Pro')}`);
     if (u.type === 'cred') return box(`${n(u.need)} Cred`, has(i) ? 'You got it, so it’s yours to keep.' : `Reach ${n(u.need)} Cred, then come back and get it here. Cred isn’t spent. ${link('cred-guide', 'How to earn Cred')}`, m && !has(i) ? meter(m.cred, u.need, 'Your Cred') : '');
-    if (u.type === 'coins') return box(`${n(u.need)} Coins`, m?.owned.has(key(i)) ? 'You bought it, so it’s yours to keep.' : `Buy it once and keep it, on any plan. ${link('profile', 'How to get Coins')}`, m && !m.owned.has(key(i)) ? meter(m.coins, u.need, 'Your Coins') : '');
+    if (u.type === 'coins') return box(`${n(u.need)} Coins`, m?.owned.has(key(i)) ? 'You bought it, so it’s yours to keep.' : `Buy it once and keep it, on any plan. ${link('coins-guide', 'How to get Coins')}`, m && !m.owned.has(key(i)) ? meter(m.coins, u.need, 'Your Coins') : '');
     const b = ctx.badge(u.badge, u.need, mine(i)), lv = m?.badges?.[u.badge] || 0;
     return box(`${e(BADGE_NAMES[u.badge])} badge${u.need > 1 ? `, level ${u.need}` : ''}`, `${e(b.how)}${u.need > 1 ? ' Keep going and the badge levels up.' : ''} ${link('profile', 'See your badges')}`, m ? `<p class="mt-3 text-xs fx-muted">${lv >= u.need ? 'You have this badge.' : lv ? `You’re at level ${lv} of ${u.need}.` : 'You don’t have this badge yet.'}</p>` : '', b.art);
   }

@@ -298,8 +298,11 @@ begin
     'team', coalesce((select jsonb_agg(jsonb_strip_nulls(jsonb_build_object('id', g.id, 'email', p.email, 'username', p.username, 'coins', (select sum(amount) from public.gift_parts where gift_id = g.id),
                  'note', g.note, 'at', g.created_at, 'opened', g.opened_at, 'back', g.taken_back_at)) order by g.id desc)
                from (select * from public.gifts where kind = 'team' order by id desc limit 30) g left join public.profiles p on p.id = g.user_id), '[]'::jsonb),
-    'launch', (select jsonb_build_object('made', count(*), 'opened', count(opened_at)) from public.gifts where kind = 'launch'),
+    'launch', (select jsonb_build_object('coins', c.promo_coins, 'ends', c.promo_ends, 'made', (select count(*) from public.gifts where kind = 'launch'),
+                 'opened', (select count(opened_at) from public.gifts where kind = 'launch')) from public.coin_settings c where c.id = 1),
     'seasons', (select jsonb_agg(jsonb_build_object('id', s.id, 'name', s.name, 'starts', s.starts, 'ends', s.ends, 'open', public.avatar_season_open(s.id), 'coins', sg.coins, 'enabled', sg.enabled,
+                  'items', coalesce((select jsonb_agg(jsonb_build_object('slot', i.slot, 'item', i.id, 'name', i.name) order by w.n) from unnest(sg.items) with ordinality w (k, n)
+                             join public.avatar_items i on i.slot = split_part(w.k, ':', 1) and i.id = split_part(w.k, ':', 2) where w.n <= sg.picks), '[]'::jsonb),
                   'made', (select count(*) from public.gifts where kind = 'season' and theme = s.id), 'opened', (select count(opened_at) from public.gifts where kind = 'season' and theme = s.id)) order by s.starts < 1000, s.starts)
                 from public.season_gifts sg join public.avatar_seasons s on s.id = sg.season));
 end $$;
