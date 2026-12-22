@@ -158,7 +158,7 @@ function memberTopHoldingsHtml(sc, rep, filings) {
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
       <div class="fx-card p-3 sm:p-4 lg:col-span-8 min-w-0 flex flex-col">
         <div class="flex flex-wrap items-baseline justify-between gap-2 px-1 pb-3"><h2 class="text-sm font-bold text-slate-900 dark:text-white">Top holdings</h2><p class="text-[11px] fx-muted">Tile size = share of portfolio · color = gain or loss since bought</p></div>
-        <div id="member-map" role="img" aria-label="Holdings map" class="relative w-full flex-1 min-h-[280px] sm:min-h-[360px] rounded-xl overflow-hidden"></div>
+        <div id="member-map" role="img" aria-label="Holdings map" class="relative w-full flex-1 min-h-[240px] sm:min-h-[320px] rounded-xl overflow-hidden"></div>
       </div>
       <aside class="fx-card p-4 sm:p-5 lg:col-span-4 min-w-0 text-xs">${aside}</aside>
     </div>
@@ -335,6 +335,7 @@ function drawMemberMap(rep) {
   box.innerHTML = '';
   const rows = rep.rows.filter(r => r.w > 0);
   if (!rows.length) { box.innerHTML = '<div class="absolute inset-0 flex items-center justify-center text-xs fx-muted">No holdings in this report.</div>'; return; }
+  mapHeight(box, rows.length);
   const width = box.clientWidth || 700, height = box.clientHeight || 360;
   const root = d3.hierarchy({ children: rows }).sum(d => d.w || 0).sort((a, b) => b.value - a.value);
   d3.treemap().tile(d3.treemapSquarify.ratio(1.4)).size([width, height]).paddingInner(3).round(true)(root);
@@ -342,7 +343,7 @@ function drawMemberMap(rep) {
   const tip = d3.select(box).append('div').attr('class', 'folio-chart-tip').style('opacity', 0);
   const chgText = (r) => r.chg === 'new' ? 'New' : typeof r.chg === 'number' && Math.abs(r.chg) >= 0.1 ? `${r.chg > 0 ? '▲' : '▼'}${Math.abs(r.chg).toFixed(1)}` : r.r != null ? signPct(r.r) : '';
   const leaf = svg.selectAll('g').data(root.leaves()).enter().append('g')
-    .attr('transform', d => `translate(${d.x0},${d.y0})`).attr('class', 'cursor-pointer').attr('tabindex', 0).attr('role', 'button')
+    .attr('transform', d => `translate(${d.x0},${d.y0})`).attr('class', d => `${returnTile(d.data.r == null ? NaN : d.data.r / 100)} cursor-pointer`).attr('tabindex', 0).attr('role', 'button')
     .attr('aria-label', d => `${d.data.t}, ${d.data.w}% of portfolio${d.data.r != null ? `, ${signPct(d.data.r)}` : ''}`)
     .on('click', (_, d) => window.openStock(d.data.t))
     .on('keydown', (e, d) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); window.openStock(d.data.t); } })
@@ -352,8 +353,7 @@ function drawMemberMap(rep) {
         .html(`<div class="font-bold">${escapeHtml(r.t)}${r.s ? ` <span class="font-normal text-slate-300">${escapeHtml(r.s)}</span>` : ''}</div><div class="font-mono mt-0.5">${r.w}% of portfolio${r.r != null ? ` · ${escapeHtml(signPct(r.r))}` : ''}</div>${r.chg === 'new' ? '<div class="text-emerald-300">New this report</div>' : typeof r.chg === 'number' && Math.abs(r.chg) >= 0.1 ? `<div>${r.chg > 0 ? 'Added' : 'Trimmed'} ${Math.abs(r.chg).toFixed(1)} pts</div>` : ''}`);
     })
     .on('mouseleave', () => tip.style('opacity', 0));
-  leaf.append('rect').attr('width', d => Math.max(0, d.x1 - d.x0)).attr('height', d => Math.max(0, d.y1 - d.y0)).attr('rx', 3)
-    .attr('fill', d => d.data.r == null ? '#64748b' : returnTileColor(d.data.r / 100)).attr('class', 'transition-[filter] duration-150 hover:brightness-110');
+  leaf.append('rect').attr('width', d => Math.max(0, d.x1 - d.x0)).attr('height', d => Math.max(0, d.y1 - d.y0)).attr('rx', 6);
   leaf.each(function (d) {
     const w = d.x1 - d.x0, h = d.y1 - d.y0;
     if (w < 30 || h < 20) return;
@@ -361,12 +361,12 @@ function drawMemberMap(rep) {
     const big = Math.max(10, Math.min(24, w / 4.2, h / 3)), small = Math.max(9, Math.min(13, big * 0.58));
     const two = h >= big + small + 10 && w >= 54;
     const cy = h / 2 - (two ? small * 0.7 : 0);
-    g.append('text').attr('x', w / 2).attr('y', cy).attr('dy', '0.35em').attr('text-anchor', 'middle').attr('fill', '#fff').attr('font-weight', 700).attr('font-size', `${big}px`).attr('pointer-events', 'none').text(d.data.t);
+    g.append('text').attr('x', w / 2).attr('y', cy).attr('dy', '0.35em').attr('text-anchor', 'middle').attr('font-weight', 700).attr('font-size', `${big}px`).attr('pointer-events', 'none').text(d.data.t);
     if (!two) return;
     const line = g.append('text').attr('x', w / 2).attr('y', cy + big * 0.62 + small * 0.9).attr('dy', '0.35em').attr('text-anchor', 'middle').attr('font-size', `${small}px`).attr('pointer-events', 'none');
-    line.append('tspan').attr('fill', 'rgba(255,255,255,.92)').text(`${d.data.w}%  `);
+    line.append('tspan').text(`${d.data.w}%  `);
     const c = chgText(d.data);
-    if (c) line.append('tspan').attr('fill', d.data.chg === 'new' || (typeof d.data.chg === 'number' ? d.data.chg > 0 : (d.data.r || 0) >= 0) ? '#bbf7d0' : '#fecaca').attr('font-weight', 600).text(c);
+    if (c) line.append('tspan').attr('font-weight', 600).text(c);
   });
 }
 
@@ -434,6 +434,6 @@ function drawMemberChart() {
   g.append('path').datum(pts).attr('fill', 'none').attr('stroke', port).attr('stroke-width', 2).attr('d', d3.line().x(p => x(p.date)).y(p => y(p.p)).curve(d3.curveMonotoneX));
   attachD3Crosshair({
     container: el, g, width: w, height: h, xScale: x, data: pts, getX: p => p.date,
-    renderTipHtml: (p) => `<div class="text-slate-400 font-mono">${p.date.toISOString().slice(0, 10)}</div><div class="font-mono text-emerald-400">Portfolio ${escapeHtml(signPct(p.p, 2))}</div>${hasB ? `<div class="font-mono text-slate-300">${escapeHtml(sc.bench || 'Benchmark')} ${escapeHtml(signPct(p.b, 2))}</div>` : ''}`
+    renderTipHtml: (p) => `<div class="text-slate-400 font-mono">${fullDate(p.date)}</div><div class="font-mono text-emerald-400">Portfolio ${escapeHtml(signPct(p.p, 2))}</div>${hasB ? `<div class="font-mono text-slate-300">${escapeHtml(sc.bench || 'Benchmark')} ${escapeHtml(signPct(p.b, 2))}</div>` : ''}`
   });
 }

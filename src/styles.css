@@ -213,11 +213,11 @@ html.dark .bdg-tip { background: #0f172a; border-color: rgb(51 65 85); }
 .rt-in .rt-bar { animation:rt-grow .5s cubic-bezier(.2,.8,.2,1) both; } @keyframes rt-grow { from { transform:scaleX(0); } }
 .rt-more { display:block; width:100%; padding:.55rem; margin:.25rem 0; border-radius:.75rem; font-size:12px; font-weight:600; color:#475569; } .rt-more:hover { background:#f8fafc; color:#0f172a; } .dark .rt-more { color:#94a3b8; } .dark .rt-more:hover { background:#141d2b; color:#fff; }
 .rt-tip { width:max-content; max-width:min(18rem, 100%); white-space:normal; }
-/* Benchmarks: color says who it is (you, an index, a fund, a member), never good or bad. */
+/* Benchmarks: you are green, everyone else is gray. */
 div.rt-row { cursor:default; } .rt-row.is-on { background:#f1f5f9; } .dark .rt-row.is-on { background:#1a2536; }
 .rt-row.is-you { background:#ecfdf5; } .dark .rt-row.is-you { background:rgba(16,185,129,.1); }
-.rt-row.is-you .rt-bar { background:#059669; } .rt-row.is-index .rt-bar { background:#d97706; } .rt-row.is-fund .rt-bar { background:#3b82f6; } .rt-row.is-member .rt-bar { background:#94a3b8; } .dark .rt-row.is-you .rt-bar { background:#10b981; }
-.rt-row.is-index .rt-tag, .rt-row.is-fund .rt-tag, .rt-row.is-member .rt-tag { padding-inline:.45rem; flex:none; } .rt-row.is-index .rt-tag { background:#fef0cd; color:#92400e; } .dark .rt-row.is-index .rt-tag { background:#3d2a0c; color:#fcd34d; }
+.rt-row.is-you .rt-bar { background:#059669; } .rt-row.is-index .rt-bar { background:#94a3b8; } .rt-row.is-fund .rt-bar { background:#64748b; } .rt-row.is-member .rt-bar { background:#b6c2d1; } .dark .rt-row.is-you .rt-bar { background:#10b981; }
+.rt-row.is-index .rt-tag, .rt-row.is-fund .rt-tag, .rt-row.is-member .rt-tag { padding-inline:.45rem; flex:none; background:#eef2f6; color:#475569; } .dark .rt-row.is-index .rt-tag, .dark .rt-row.is-fund .rt-tag, .dark .rt-row.is-member .rt-tag { background:#1e293b; color:#cbd5e1; }
 .rt-val i { font-style:normal; font-weight:400; font-size:11px; opacity:.7; }
 /* Traits: five steps per trait, colored by level, with a mark where the S&P 500 sits. */
 .tr-list { display:grid; gap:.15rem 1rem; }
@@ -470,9 +470,10 @@ nav[aria-label="Mobile"] [aria-current="page"] { color:#0f172a; font-weight:600;
 .cm-body { color:#334155; line-height:1.55; white-space:pre-line; overflow-wrap:anywhere; }
 .dark .cm-body { color:#dbe3ec; }
 .cm-acts { display:flex; flex-wrap:wrap; align-items:center; gap:.15rem; margin:.3rem 0 .15rem -.5rem; }
-.cm-acts .cred-vote { border-color:transparent; }
-.cm-acts .cred-vote:hover { background:#eef2f6; }
-.dark .cm-acts .cred-vote:hover { background:#1e293b; }
+.cm-acts .cred-vote, .post-acts .cred-vote { border-color:transparent; }
+.cm-acts .cred-vote:hover, .post-acts .cred-vote:hover { background:#eef2f6; }
+.dark .cm-acts .cred-vote:hover, .dark .post-acts .cred-vote:hover { background:#1e293b; }
+.post-acts { margin-left:-.5rem; } .dark .cred-vote { border-color:#334155; } .dark .cm-acts .cred-vote, .dark .post-acts .cred-vote { border-color:transparent; }
 .cm-menu { position:absolute; z-index:20; top:100%; left:0; min-width:10.5rem; padding:.25rem 0; border-radius:.75rem; font-size:.75rem; background:#fff; border:1px solid #e2e8f0; box-shadow:0 12px 28px -12px rgba(15,23,42,.35); }
 .cm-menu-left { left:auto; right:0; }
 .dark .cm-menu { background:#0f1621; border-color:#334155; }
@@ -488,3 +489,16 @@ nav[aria-label="Mobile"] [aria-current="page"] { color:#0f172a; font-weight:600;
 .dark .cm-gate { background:#141d2b; }
 @media (max-width:639px) { .cm { --face:1.5rem; column-gap:.5rem; } .cm-acts { gap:0; } .cm-acts button { padding-left:.4rem; padding-right:.4rem; } .cm-box textarea { font-size:1rem; } }
 @media (prefers-reduced-motion:reduce) { .cm-new > div:last-child { animation:none; } }
+
+.post { display:flex; align-items:flex-start; gap:.75rem; padding-block:.8rem !important; }
+.post-bar { max-width:30rem; }
+#feed-body > div:first-of-type > .post:first-child { border-top-width:0; }
+
+/* Holdings map: soft tints with dark text, light text on dark tints in dark mode */
+.tile rect { fill:#e2e8f0; transition:filter .15s; } .tile text { fill:#0f172a; } .tile:hover rect, .tile:focus-visible rect { filter:brightness(.96); }
+.tile:focus-visible { outline:none; } .tile:focus-visible rect { stroke:#0f172a; stroke-width:2; }
+.tile-up1 rect { fill:#dcf3e6; } .tile-up2 rect { fill:#bfe8d0; } .tile-up3 rect { fill:#9bdab6; } .tile-up1 text, .tile-up2 text, .tile-up3 text { fill:#0b3d2a; }
+.tile-dn1 rect { fill:#fbe6e4; } .tile-dn2 rect { fill:#f6cdc9; } .tile-dn3 rect { fill:#eeaea8; } .tile-dn1 text, .tile-dn2 text, .tile-dn3 text { fill:#5c1512; }
+.dark .tile rect { fill:#1e293b; } .dark .tile text { fill:#f1f5f9; } .dark .tile:hover rect, .dark .tile:focus-visible rect { filter:brightness(1.15); } .dark .tile:focus-visible rect { stroke:#fff; }
+.dark .tile-up1 rect { fill:#12352a; } .dark .tile-up2 rect { fill:#174a38; } .dark .tile-up3 rect { fill:#1d6148; } .dark .tile-up1 text, .dark .tile-up2 text, .dark .tile-up3 text { fill:#d1fae5; }
+.dark .tile-dn1 rect { fill:#3a1d20; } .dark .tile-dn2 rect { fill:#532629; } .dark .tile-dn3 rect { fill:#6e3032; } .dark .tile-dn1 text, .dark .tile-dn2 text, .dark .tile-dn3 text { fill:#ffe4e1; }

@@ -32,9 +32,9 @@
 
   <link rel="preload" href="app/fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
   <!-- Built from src/ by "npm run build", which also fills in the versions. Edit the source, not app/. -->
-  <link rel="stylesheet" href="app/app.css?v=56b097fd9a" />
+  <link rel="stylesheet" href="app/app.css?v=d1e2bf5152" />
   <script defer src="app/vendor.js?v=9913acb02b"></script>
-  <script defer src="app/core.js?v=53744a69fc"></script>
+  <script defer src="app/core.js?v=114bd3cff2"></script>
 </head>
 <body class="bg-white dark:bg-folio-darkBg text-slate-900 dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col overflow-x-hidden tabular-nums">
 
@@ -779,7 +779,7 @@
             <h2 class="text-sm font-bold text-slate-900 dark:text-white">Top holdings</h2>
             <p class="text-[11px] fx-muted">Tile size = share of portfolio &middot; color = gain or loss since you bought</p>
           </div>
-          <div id="ov-treemap" role="img" aria-label="Holdings map" class="relative w-full flex-1 min-h-[300px] sm:min-h-[380px] lg:min-h-[420px] rounded-xl overflow-hidden"></div>
+          <div id="ov-treemap" role="img" aria-label="Holdings map" class="relative w-full flex-1 min-h-[260px] sm:min-h-[340px] lg:min-h-[360px] rounded-xl overflow-hidden"></div>
         </div>
         <aside class="fx-card p-4 sm:p-5 lg:col-span-4 xl:col-span-3 min-w-0">
           <div class="flex items-baseline justify-between">
@@ -872,7 +872,7 @@
           <p class="text-xs text-slate-500 dark:text-slate-400">Look up any stock or fund, follow the ones you like, and compare how they’ve done.</p>
         </div>
         <button id="btn-wl-refresh" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-700 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900  transition-colors">
-          &#8635; Sync Watchlist Quotes
+          &#8635; Refresh prices
         </button>
       </div>
 
@@ -1204,7 +1204,7 @@
         <form id="tx-quick-form" novalidate class="grid grid-cols-2 sm:grid-cols-7 gap-2.5 text-xs items-end">
           <div class="relative col-span-2 sm:col-span-2">
             <label for="txq-ticker" class="block text-[11px] text-slate-400 mb-1">Ticker / company search</label>
-            <input id="txq-ticker" type="text" autocomplete="off" placeholder="Search NVDA, AAPL, VOO..." class="w-full px-3 py-2 rounded-xl font-ticker uppercase bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-400/60" />
+            <input id="txq-ticker" type="text" autocomplete="off" placeholder="Search a ticker or company" class="placeholder:normal-case placeholder:font-sans w-full px-3 py-2 rounded-xl font-ticker uppercase bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-400/60" />
             <div id="txq-dropdown" class="hidden absolute left-0 right-0 mt-1 bg-white dark:bg-folio-nav border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl overflow-hidden z-30 max-h-60 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800"></div>
           </div>
           <div>
@@ -1250,7 +1250,6 @@
             <button id="btn-open-import" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-folio-darkCard border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-slate-400 dark:hover:border-slate-500">
               Import CSV / Paste
             </button>
-            <span class="px-1.5 py-0.5 rounded text-[11px] font-bold bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200">Live</span>
           </div>
         </div>
 
@@ -1565,7 +1564,7 @@
           </div>
           <div class="p-3.5">
             <div class="text-[11px] text-slate-400">Difference</div>
-            <div id="perf-kpi-diff" class="text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1">+59.03 pp</div>
+            <div id="perf-kpi-diff" class="text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1">+59.03 pts</div>
           </div>
           <div class="p-3.5">
             <div class="text-[11px] text-slate-400">Your return per year</div>
@@ -2693,30 +2692,28 @@
     </section>
 
     <section id="panel-feed" class="tab-panel account-page hidden">
-      <div class="max-w-2xl mx-auto pt-2 sm:pt-6 space-y-4">
+      <div class="max-w-2xl mx-auto space-y-4">
         <div class="fx-seg text-xs" role="group" aria-label="Activity"><button type="button" data-page="feed" data-activity-tab>Following</button><button type="button" data-page="alerts" data-activity-tab class="inline-flex items-center gap-1.5">Alerts <span class="notif-count hidden px-1.5 rounded-full text-[11px] font-bold bg-slate-900 dark:bg-white text-white dark:text-slate-900">0</span></button></div>
-        <div>
-          <h1 class="text-xl font-bold tracking-tight text-slate-900 dark:text-white">Following</h1>
-          <p class="text-sm fx-muted mt-1">Trades from the people you follow: what they bought and sold, shown as a change in position or a dollar range, as each person chooses. Each person's delay applies.</p>
-        </div>
+        <h1 class="sr-only">Following</h1>
+        <p class="text-sm fx-muted !mt-2.5">Trades and monthly reports from the people you follow.</p>
         <div id="feed-body" class="space-y-3"></div>
       </div>
     </section>
 
     <section id="panel-member" class="tab-panel account-page hidden">
-      <div id="member-body" class="max-w-3xl mx-auto pt-2 sm:pt-6 space-y-4"></div>
+      <div id="member-body" class="max-w-3xl mx-auto space-y-4"></div>
     </section>
 
     <!-- One post and its comments -->
     <section id="panel-post" class="tab-panel account-page hidden">
-      <div class="max-w-2xl mx-auto pt-2 sm:pt-6 space-y-3">
+      <div class="max-w-2xl mx-auto space-y-3">
         <button type="button" id="btn-post-back" class="inline-flex items-center gap-1 text-xs font-semibold fx-muted hover:text-slate-900 dark:hover:text-white"><svg class="w-3.5 h-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3L5 8l5 5"/></svg>Back</button>
         <div id="post-body"></div>
       </div>
     </section>
 
     <section id="panel-verify" class="tab-panel account-page hidden">
-      <div class="max-w-xl mx-auto pt-2 sm:pt-6 space-y-4 text-sm">
+      <div class="max-w-xl mx-auto space-y-4 text-sm">
         <div>
           <h1 class="text-xl font-bold tracking-tight text-slate-900 dark:text-white">Check a shared card</h1>
           <p class="fx-muted mt-1">Type the code at the bottom of a Folio card to see the original.</p>

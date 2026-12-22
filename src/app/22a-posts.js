@@ -12,7 +12,7 @@ function postActionsHtml(username, id) {
   const pid = Number(id), n = commentCounts.get(pid);
   const talk = `<button type="button" data-post-open="${pid}" class="cred-vote inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-semibold transition-colors ${n == null ? 'hidden' : ''}">${commentIcon}<span data-post-n>${commentWords(n)}</span></button>`;
   const share = `<button type="button" data-post-share="${pid}" class="cred-vote inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-semibold transition-colors ${n == null ? 'hidden' : ''}">${linkIcon}Share</button>`;
-  return `<div class="pt-1 flex flex-wrap items-center gap-1.5">${credVoteBtn(username, `p:${pid}`, '', talk)}${share}</div>`;
+  return `<div class="post-acts flex flex-wrap items-center gap-0.5">${credVoteBtn(username, `p:${pid}`, '', talk)}${share}</div>`;
 }
 // Fills in the counts for posts on screen. Until the database update has run the comment buttons stay out of sight.
 async function hydrateComments() {

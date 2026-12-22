@@ -238,7 +238,7 @@ function renderRetrospective() {
       <tr onclick="window.openStockModal('${escapeHtml(e.ticker)}')" class="cursor-pointer hover:bg-slate-50/70 dark:hover:bg-slate-800/35">
         <td class="py-3 px-4">
           <div class="font-bold text-slate-900 dark:text-white hover:text-slate-900 dark:hover:text-white">${escapeHtml(e.ticker)} &middot; <span class="${e.action === 'Buy' ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-900 dark:text-white'}">${escapeHtml(e.action)}</span> ${fmtNum(e.shares)} sh</div>
-          <div class="text-[11px] font-mono text-slate-400">${escapeHtml(e.date || '—')}</div>
+          <div class="text-[11px] font-mono text-slate-400">${e.date ? fullDate(e.date) : '—'}</div>
         </td>
         <td class="py-3 px-4 font-mono">${fmtPx(e.tradePx)}</td>
         <td class="py-3 px-4 font-mono">${fmtPx(e.curPx)}</td>

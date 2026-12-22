@@ -189,7 +189,7 @@ async function renderStockModal() {
     attachD3Crosshair({
       container: chartEl, g, width: iw, height: ih, xScale: x, data: pts, getX: d => d.date,
       renderTipHtml: (pt) =>
-        `<div class="text-slate-400 font-mono">${pt.date.toISOString().slice(0, 10)}</div>` +
+        `<div class="text-slate-400 font-mono">${fullDate(pt.date)}</div>` +
         `<div class="font-mono font-bold text-white">${fmtPx(pt.close)}</div>` +
         `<div class="font-mono text-[11px] text-slate-300">H: ${fmtPx(pt.high)} · L: ${fmtPx(pt.low)}</div>`
     });
@@ -709,7 +709,7 @@ const toneCls = (v) => v == null || !Number.isFinite(v) ? 'fx-muted' : (v >= 0 ?
 const fmtBig = (n) => n >= 1e9 ? `${(n / 1e9).toFixed(2)}B` : n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(0)}K` : String(Math.round(n || 0));
 // Bar intervals each chart range offers. Weekly and monthly bars need enough of them to be worth drawing.
 const RANGE_INTERVALS = { '1mo': ['1d'], '3mo': ['1d', '1wk'], '6mo': ['1d', '1wk'], ytd: ['1d', '1wk'], '1y': ['1d', '1wk'], '2y': ['1d', '1wk', '1mo'], '5y': ['1d', '1wk', '1mo'] };
-const INTERVAL_UNIT = { '1d': 'sessions', '1wk': 'weeks', '1mo': 'months' };
+const INTERVAL_UNIT = { '1d': 'trading days', '1wk': 'weeks', '1mo': 'months' };
 // The interval to use: the one the person picked if this range offers it, else the range's default.
 const chartInterval = (range, picked) => (RANGE_INTERVALS[range] || ['1d']).includes(picked) ? picked : (range === '5y' ? '1wk' : '1d');
 // Mark the interval buttons: pressed for the one in use, disabled where the range doesn't offer it.
@@ -767,7 +767,7 @@ function drawMarketOverview() {
       <div class="text-[11px] fx-muted truncate">${escapeHtml(n)}</div>
       <div class="font-mono font-bold text-sm text-slate-900 dark:text-white mt-0.5">${r ? fmtPx(r.m.price) : '—'}</div>
       <div class="font-mono text-[11px] font-semibold ${toneCls(r?.m.d1)}">${r ? `${pctText(r.m.d1)} 1D` : 'Unavailable'}</div>
-      <div class="mt-1.5" title="Last 30 sessions">${r ? sparkSvg(r.closes) : ''}</div><div class="text-[11px] fx-muted">30 sessions</div>
+      <div class="mt-1.5" title="Last 30 trading days">${r ? sparkSvg(r.closes) : ''}</div><div class="text-[11px] fx-muted">30 trading days</div>
     </button>`;
   }).join('');
   const rows = SECTOR_FUNDS.map(([s, n]) => ({ s, n, v: mkMetrics[s]?.m[mkSectorKey] }))
@@ -1396,6 +1396,17 @@ let memberView = { name: '', data: null, status: 'idle' }; // the public profile
 let itemView = { slot: '', id: '' }; // the wardrobe item at #/item/<part>/<id>
 const isAccountPage = (tab) => Object.hasOwn(ACCOUNT_PAGES, tab);
 
+// On a narrow screen the tab rows scroll: keep the open tab and its group in the middle.
+function showActiveTabs() {
+  document.querySelectorAll('.tab-btn[aria-current="page"], .nav-group-btn[aria-pressed="true"]').forEach(b => {
+    const strip = b.closest('.overflow-x-auto');
+    if (!strip || strip.scrollWidth <= strip.clientWidth) return;
+    const s = strip.getBoundingClientRect(), r = b.getBoundingClientRect();
+    strip.scrollLeft += r.left + r.width / 2 - s.left - s.width / 2;
+  });
+}
+document.fonts?.ready.then(() => showActiveTabs()).catch(() => {});
+
 function syncNavigation(tab) {
   const adv = document.getElementById('btn-advanced');
   adv.setAttribute('aria-pressed', String(Boolean(state.settings.advanced)));
@@ -1406,8 +1417,9 @@ function syncNavigation(tab) {
   document.querySelectorAll('.tab-btn').forEach(b => {
     b.classList.toggle('!hidden', groupOf(b.dataset.tab) !== group || ((LINK_ONLY_TABS.has(b.dataset.tab) || (!state.settings.advanced && ADVANCED_TABS.has(b.dataset.tab))) && b.dataset.tab !== tab));
     b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false');
-    if (b.dataset.tab === tab) { const strip = b.parentElement.parentElement; strip.scrollLeft = b.offsetLeft - 40; }
   });
+  showActiveTabs();
+  requestAnimationFrame(showActiveTabs); // again once the row has its final width
   document.querySelectorAll('[data-mnav]').forEach(b => b.setAttribute('aria-current', b.dataset.mnav === tab ? 'page' : 'false'));
   const navTab = tab === 'feed' || tab === 'alerts' ? 'activity' : tab;
   document.querySelectorAll('.hdr-link[data-page]').forEach(b => b.setAttribute('aria-current', (isAccountPage(tab) ? b.dataset.page === navTab : b.dataset.page === 'top-holdings') ? 'page' : 'false'));
