@@ -719,6 +719,10 @@ nav[aria-label="Mobile"] [aria-current="page"] { color:#0f172a; font-weight:600;
 .lb-init { display:grid; place-items:center; flex:none; width:2.25rem; height:2.25rem; border-radius:99px; background:#e8edf3; color:#475569; font-size:12px; font-weight:600; letter-spacing:.02em; } .dark .lb-init { background:#1e293b; color:#cbd5e1; } .lb-face > .lb-init { width:100%; height:100%; font-size:1.3rem; } .is-1 > .lb-face > .lb-init { font-size:1.7rem; }
 @media (max-width:420px) { .fx-seg[data-seg-key="lb-board"] button { padding-left:.42rem; padding-right:.42rem; } }
 .lb-tops { display:flex; flex-wrap:wrap; gap:.75rem 2.5rem; } .lb-tops > div { min-width:0; } .lb-tops dt { font-size:13px; font-weight:600; color:#0f172a; } .dark .lb-tops dt { color:#fff; } .lb-tops dd { display:flex; flex-wrap:wrap; align-items:baseline; gap:0 .45rem; } .lb-tops small { font-size:12px; color:#64748b; } .dark .lb-tops small { color:#94a3b8; }
+/* Membership: the top Pro players next to the top free members */
+.pro-tops { padding:1rem 1.15rem; border-radius:1rem; background:#ecfdf5; } .pro-tops.hidden { display:none; } .dark .pro-tops { background:rgba(16,185,129,.1); }
+.pro-tops dl { display:flex; flex-wrap:wrap; gap:.6rem 2.75rem; } .pro-tops dt { font-size:13px; font-weight:600; color:#334155; } .dark .pro-tops dt { color:#cbd5e1; } .pro-tops dd { font-size:1.35rem; font-weight:700; letter-spacing:-.02em; color:#334155; font-variant-numeric:tabular-nums; } .dark .pro-tops dd { color:#cbd5e1; }
+.pro-tops .is-pro dt { color:#0f172a; } .dark .pro-tops .is-pro dt { color:#fff; } .pro-tops .is-pro dd { color:#047857; } .dark .pro-tops .is-pro dd { color:#34d399; } .pro-tops p { margin-top:.5rem; font-size:12px; color:#475569; } .dark .pro-tops p { color:#b6c2d1; }
 .lb-gap { padding:.1rem 0; text-align:center; color:#94a3b8; font-weight:700; letter-spacing:.15em; }
 .lb-rule { font-size:11px; line-height:1.5; }
 .av-draft { display:flex; align-items:center; justify-content:space-between; gap:.75rem; color:#64748b; } .dark .av-draft { color:#94a3b8; } .av-draft.hidden { display:none; } .av-draft .fx-chip { flex:none; }

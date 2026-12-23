@@ -33,6 +33,7 @@ function renderMembership() {
   }
   if (state.activeTab === 'membership' && !isPro()) loadBackers(computePortfolio().selectedOpen.map(h => h.ticker));
   const now = document.getElementById('pro-now'), nowText = proNowText(); now.classList.toggle('hidden', !nowText); now.innerHTML = nowText;
+  if (state.activeTab === 'membership') loadProTops().catch(() => {});
   const p = PRO_PRICE[billingPeriod];
   document.querySelectorAll('[data-billing]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.billing === billingPeriod)));
   document.getElementById('pro-price').textContent = p.show || p.price;

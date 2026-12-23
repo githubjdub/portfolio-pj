@@ -54,7 +54,7 @@ async function lbCongress(period) {
   if (!est.error) lbView.data.set(`congress|${period}`, { at: Date.now(), rows: con.length ? [...con, ...(club?.data?.rows || [])] : [] });
   return { status: est.error ? 'error' : 'ready' };
 }
-// The Returns board also asks how the top Pro players and the top hedge funds did.
+// The Returns board also asks how the top Pro players, free members and hedge funds did.
 async function lbReturns(period) {
   const [got, tops] = await Promise.all([lbFetch('returns', period), groupTops(period)]);
   lbView.tops.set(period, tops);
@@ -161,14 +161,18 @@ function lbCongressHtml(rows) {
 
 // How the best of each group did: the average of its top 25%, which says more than one unusual number.
 function lbTops(board, d) {
-  const best = 'average of the top 25%'; let items = [];
-  if (board === 'returns') items = (lbView.tops.get(lbPeriod()) || []).filter(t => t.who !== 'one').sort((a, b) => (b.kind === 'pro') - (a.kind === 'pro'))
-    .map(t => t.kind === 'pro' ? [GROUP_TOPS[t.who]?.[0], t.ret, t.who === 'top' ? best : 'average return'] : ['Top hedge funds', t.ret, `${best}, estimated`, true]);
-  else {
+  const best = 'average of the top 25%'; let items = [], more = false;
+  if (board === 'returns') {
+    const tops = lbView.tops.get(lbPeriod()) || [], { pro, free } = proFree(tops), fund = tops.find(t => t.kind === 'fund');
+    items = [pro && (free || pro.who !== 'one') && [GROUP_TOPS.pro[pro.who], pro], free && [GROUP_TOPS.free[free.who], free]].filter(Boolean)   // a single Pro member is only worth a line next to something
+      .map(([name, t]) => [name, t.ret, { top: best, all: 'average return', one: '' }[t.who]]);
+    if (fund) items.push(['Top hedge funds', fund.ret, `${best}, estimated`, true]);
+    more = !isPro() && pro && free && Number(free.ret) < Number(pro.ret);
+  } else {
     const v = d.rows.filter(r => r.con).map(r => r.value).sort((a, b) => b - a), top = v.slice(0, Math.ceil(v.length / 4)), mid = v.length >> 1;
     if (v.length >= 10) items = [['Top members of Congress', top.reduce((a, b) => a + b, 0) / top.length, best, true], ['The middle member', v.length % 2 ? v[mid] : (v[mid - 1] + v[mid]) / 2, 'half did better, half did worse', true]];
   }
-  return items.some(([name]) => !name) || !items.length ? '' : `<dl class="lb-tops">${items.map(([name, v, how, est]) => `<div><dt>${name}</dt><dd><span class="lb-num">${est ? '<i>≈</i>' : ''}${signPct(Number(v))}${lbPeriod(board) === '3Y' ? '<i>/yr</i>' : ''}</span><small>${how}</small></dd></div>`).join('')}</dl>`;
+  return !items.length ? '' : `<dl class="lb-tops">${items.map(([name, v, how, est]) => `<div><dt>${name}</dt><dd><span class="lb-num">${est ? '<i>≈</i>' : ''}${signPct(Number(v))}${lbPeriod(board) === '3Y' ? '<i>/yr</i>' : ''}</span><small>${how}</small></dd></div>`).join('')}</dl>${more ? '<p class="!mt-2"><button type="button" data-page="membership" class="fx-link">See what Pro adds</button></p>' : ''}`;
 }
 
 // Your own place, or the one thing that would put you on the board.
