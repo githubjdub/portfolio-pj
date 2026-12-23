@@ -9,7 +9,7 @@ async function loadSpotlight() {
   const old = m.as_of && Date.now() - Date.parse(`${m.as_of}T12:00:00`) > 8 * 864e5;   // a quarterly or delayed profile shows an earlier year
   const typical = (kind) => { const r = (sums || []).find(x => x.kind === kind); return r && Number(r.n) >= 10 && Number.isFinite(Number(r.p50)) ? Number(r.p50) : null; };
   const rows = [['Typical hedge fund we track', typical('fund')], ['Typical member of Congress', typical('congress')]].filter(([, v]) => v !== null);
-  el.innerHTML = `<button type="button" data-spot><span class="min-w-0 flex-1"><b>${m.top ? 'Top Pro member' : 'Pro member'}</b>${m.creator ? '<small>Creator of Folio</small>' : ''}</span><strong>${signPct(Number(m.value))}</strong></button>
+  el.innerHTML = `<button type="button" data-spot><span class="min-w-0 flex-1"><b>${m.top ? 'Top Pro member' : 'Pro member'}</b></span><strong>${signPct(Number(m.value))}</strong></button>
     ${rows.length ? `<dl>${rows.map(([t, v]) => `<div><dt>${t}</dt><dd>${signPct(v)}</dd></div>`).join('')}</dl>` : ''}
     <small>${old ? `Member: the year to ${escapeHtml(fmtShortDate(`${m.as_of}T12:00:00`))}.` : 'Past year.'}${rows.length ? ' Funds and Congress are estimates from public filings.' : ''} Past returns don’t predict future ones.</small>`;
   el.classList.remove('hidden');
