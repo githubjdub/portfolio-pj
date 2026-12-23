@@ -303,6 +303,7 @@ svg [font-family="sans-serif"] { font-family:inherit; } /* chart axes: the page'
 .rt-tip { width:max-content; max-width:min(18rem, 100%); white-space:normal; }
 /* Benchmarks: you are green, everyone else is gray. */
 div.rt-row { cursor:default; } .rt-row.is-on { background:#f1f5f9; } .dark .rt-row.is-on { background:#1a2536; }
+.rt-row.is-on .rt-tag { background:#e2e8f0; } .dark .rt-row.is-on .rt-tag { background:#2b394e; }
 .rt-row.is-you { background:#ecfdf5; } .dark .rt-row.is-you { background:rgba(16,185,129,.1); }
 .rt-row.is-you .rt-bar { background:#059669; } .rt-row.is-index .rt-bar { background:#94a3b8; } .rt-row.is-fund .rt-bar { background:#64748b; } .rt-row.is-member .rt-bar { background:#b6c2d1; } .dark .rt-row.is-you .rt-bar { background:#10b981; }
 .rt-val i { font-style:normal; font-weight:400; font-size:11px; opacity:.7; }

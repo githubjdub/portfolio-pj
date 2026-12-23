@@ -257,6 +257,7 @@ window.folioArena = (() => {
     if (k === 'fund' && A.style !== 'all') list = list.filter(r => A.style === 'cub' ? r.meta?.cub : styleOf(r) === A.style);
     return list;
   }
+  const seat = (r) => `${r.meta?.chamber === 'senate' ? 'Senate' : 'House'}${r.meta?.state ? ` · ${r.meta.state}` : ''}`;   // a member of Congress
   const filtered = () => A.chamber !== 'all' || A.party !== 'all' || A.style !== 'all';
   // Share of the group you beat, at their estimates (mid) and even at the top of their ranges (low).
   function rank(you, list) {
@@ -282,7 +283,7 @@ window.folioArena = (() => {
     const box = $('ar-bench'), yr = A.period === '3Y' ? '<i>/yr</i>' : '', picked = find(d, A.sel);
     const rows = INDEXES.map(([t, name]) => ({ cls: 'is-index', tag: 'Index', name, sub: `${t} fund`, v: indexReturn(t, A.period), tip: `The ${t} fund, which follows the ${name}` })).filter(x => Number.isFinite(x.v));
     const funds = d?.bench || [];
-    [...funds, ...(picked && !funds.some(f => f.key === picked.key) ? [picked] : [])].forEach(f => rows.push({ cls: exact(f.kind) ? 'is-member' : 'is-fund', tag: f.kind === 'fund' ? 'Fund' : GROUPS[f.kind].short, name: f.name, sub: f.kind === 'fund' ? f.meta?.manager || '' : exact(f.kind) ? `@${f.username}` : 'Congress',
+    [...funds, ...(picked && !funds.some(f => f.key === picked.key) ? [picked] : [])].forEach(f => rows.push({ cls: exact(f.kind) ? 'is-member' : 'is-fund', tag: f.kind === 'fund' ? 'Fund' : GROUPS[f.kind].short, name: f.name, sub: f.kind === 'fund' ? f.meta?.manager || '' : exact(f.kind) ? `@${f.username}` : seat(f),
       v: f.est, est: !exact(f.kind), pick: `${f.kind}|${f.key}`, on: picked?.key === f.key, tip: exact(f.kind) ? 'Shared on their profile' : `Likely ${pct(f.low)} to ${pct(f.high)}${f.meta?.quarter ? `, from holdings reported for ${quarterName(f.meta.quarter)}` : ''}` }));
     const others = rows.length, ahead = rows.filter(x => me.v > x.v).length, has = Number.isFinite(me.v);
     if (has) rows.push({ cls: 'is-you', name: 'You', sub: 'Your portfolio', v: me.v, tip: 'The same return as on your Performance page' });
@@ -420,7 +421,7 @@ window.folioArena = (() => {
     $('ar-board-note').classList.toggle('hidden', !anyEst);
     $('ar-board-head').innerHTML = `<tr><th class="py-2 pr-2 w-10">#</th><th class="py-2 px-2">Name</th><th class="py-2 px-2 hidden sm:table-cell">Rating</th><th class="py-2 px-2 text-right">${A.period === '3Y' ? 'Return per year' : 'Return'}</th>${anyEst ? '<th class="py-2 px-2 hidden lg:table-cell" title="Estimates from public filings land somewhere in this range">Likely range</th>' : ''}<th class="py-2 pl-2 hidden md:table-cell">Details</th></tr>`;
     if (!list.length) { $('ar-board').innerHTML = `<tr><td colspan="6" class="py-8 text-center fx-muted">${qs ? 'No one matches that search.' : 'No one matches these filters.'}</td></tr>`; $('ar-board-more').classList.add('!hidden'); return; }
-    const meta = (r) => r.kind === 'congress' ? `${esc(r.meta?.chamber === 'senate' ? 'Senate' : 'House')}${r.meta?.state ? ` · ${esc(r.meta.state)}` : ''} · ${r.meta?.trades || 0} trades`
+    const meta = (r) => r.kind === 'congress' ? `${esc(seat(r))} · ${r.meta?.trades || 0} trades`
       : r.kind === 'fund' ? [r.meta?.manager ? esc(r.meta.manager) : '', styleOf(r) ? `<span title="${esc(STYLE_HINT[styleOf(r)] || '')}">${esc(STYLES[styleOf(r)] || '')}</span>${r.meta?.cub ? ' <span title="' + esc(STYLE_HINT.cub) + '">(Tiger cub)</span>' : ''}` : '', r.meta?.size?.size ? `${fmtUsdShort(r.meta.size.size)} in hedge funds` : '', r.meta?.quarter ? `Holdings as of ${quarterName(r.meta.quarter)}` : ''].filter(Boolean).join(' · ')
       : `@${esc(r.username)}`;
     const badge = (k) => many ? `<span class="ml-1 text-[11px] font-semibold px-1.5 py-0.5 rounded bg-slate-500/10 text-slate-600 dark:text-slate-300">${GROUPS[k].short}</span>` : '';
