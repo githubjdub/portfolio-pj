@@ -102,30 +102,40 @@ function showAuthProblem(error) {
   window.setAuthMessage(text, 'error', step);
 }
 
-// "Check your email": takes the form's place once an email is on its way.
+// A picture and a few words, in the form's place.
+function authPanel(title, subtitle, pic, html) {
+  const $ = (id) => document.getElementById(id);
+  $('auth-modal-title').textContent = title; $('auth-modal-subtitle').textContent = subtitle;
+  $('auth-form').classList.add('hidden'); $('auth-sent').classList.remove('hidden');
+  $('auth-sent').innerHTML = `<div class="blank-note !px-0 !pt-3 !pb-2">${fooPic(pic)}${html}
+    <p id="auth-sent-msg" role="status" class="mt-2 text-xs text-rose-600 dark:text-rose-400 empty:hidden"></p></div>`;
+}
+const authWho = (email) => `<b class="text-slate-900 dark:text-white [overflow-wrap:anywhere]">${escapeHtml(email)}</b>`;
+
+// "Check your email": once an email is on its way.
 const authSent = { kind: '', email: '', timer: null };
 function showAuthSent(kind, email) {
-  const $ = (id) => document.getElementById(id), mine = accountPlan.user?.email === email, who = `<b class="text-slate-900 dark:text-white [overflow-wrap:anywhere]">${escapeHtml(email)}</b>`;
-  $('auth-modal-title').textContent = 'Check your email';
-  $('auth-modal-subtitle').textContent = kind === 'reset' ? 'One more step to your new password' : 'One more step to your new account';
-  $('auth-form').classList.add('hidden'); $('auth-sent').classList.remove('hidden');
-  $('auth-sent').innerHTML = `<div class="blank-note !px-0 !pt-3 !pb-2">${fooPic('read')}
-    <p>${kind === 'signup' ? `We sent a link to ${who}. Open it to finish creating your account.${escapeHtml(window.folioFounding.signupNote())}`
+  const $ = (id) => document.getElementById(id), joining = kind === 'signup', mine = accountPlan.user?.email === email, who = authWho(email);
+  const link = (step, label) => `<button type="button" data-auth-do="${step}" class="fx-link">${label}</button>`;
+  if (joining) signupHere(String(Date.now()));
+  authPanel('Check your email', joining ? 'One more step to your new account' : 'One more step to your new password', 'read', `
+    <p>${joining ? `We sent a link to ${who}. Open it on any device to finish creating your account.${escapeHtml(window.folioFounding.signupNote())}`
       : mine ? `We sent a link to ${who}. Open it to choose a new password.`
       : `If ${who} has a Folio account, a link to choose a new password is on its way.`}</p>
-    <p class="text-xs">Nothing after a few minutes? Look in your spam folder, or <button type="button" data-auth-do="help" class="fx-link">message us</button>.</p>
-    <div class="flex flex-wrap justify-center gap-2">${accountPlan.user ? '' : '<button type="button" data-auth-do="login" class="btn">Back to log in</button>'}<button type="button" data-auth-do="again" class="btn tabular-nums"></button></div>
-    <p id="auth-sent-msg" role="status" class="text-xs text-rose-600 dark:text-rose-400 empty:hidden"></p></div>`;
+    <p class="text-xs">Nothing after a few minutes? Look in your spam folder, ${mine ? '' : `${link(kind, 'change the address')}, `}or ${link('help', 'message us')}.</p>
+    <div class="flex flex-wrap justify-center gap-2">${accountPlan.user ? '' : `<button type="button" data-auth-do="${joining ? 'done' : 'login'}" class="btn">${joining ? 'I’ve confirmed it' : 'Back to log in'}</button>`}<button type="button" data-auth-do="again" class="btn tabular-nums"></button></div>`);
   // Supabase sends one email a minute to the same address.
   const again = $('auth-sent').querySelector('[data-auth-do="again"]'), from = Date.now() + 60e3;
   const tick = () => { const left = Math.ceil((from - Date.now()) / 1000); again.disabled = left > 0; again.textContent = left > 0 ? `Send again in ${left}s` : 'Send it again'; if (left <= 0) clearInterval(authSent.timer); };
   clearInterval(authSent.timer); Object.assign(authSent, { kind, email, timer: setInterval(tick, 1000) }); tick();
-  $('auth-sent').focus(); // the box that was typed in is gone
+  $('auth-modal-card').scrollTop = 0; $('auth-sent').focus({ preventScroll: true }); // the box that was typed in is gone
 }
 // The things to press inside the log-in window's messages.
 async function authDo(step, btn) {
   const $ = (id) => document.getElementById(id), email = $('auth-form').classList.contains('hidden') ? authSent.email : $('auth-email').value.trim();
   if (step === 'help') { window.closeAuthModal(); return window.openFeedback(`I can’t get into my account. My email is ${email || '…'}`); }
+  if (step === 'open') return confirmEmail(btn);
+  if (step === 'done') { setAuthMode('login'); return $('btn-auth-submit').click(); } // what they signed up with is still in the form
   if (step !== 'again' && step !== 'resend') { setAuthMode(step); return $(step === 'login' ? 'auth-password' : 'auth-email').focus(); }
   const kind = step === 'again' ? authSent.kind : 'signup';
   btn.disabled = true;
@@ -139,26 +149,78 @@ async function authDo(step, btn) {
 const LINK_IS_OVER = 'That link has expired or was already used. We can send you a new one.';
 // Choose a new password: from a link, or on the Profile page (src/member/password.js).
 const passwordWindow = () => needPage('member').then(() => window.openPassword(), () => window.showToast('That didn’t load. Check your connection and try again.', 'error'));
-// folioanalyzer.com/#/reset/KEY, the link in Folio's own email. The key isn't used until a new password is saved, so a mail
-// program that opens links to check them can't use it up. Without a key, it goes straight to "email me a link".
-function openResetLink(key) {
+// folioanalyzer.com/#/reset/KEY and #/confirm/KEY, the links in Folio's own emails (supabase/setup). Some mail programs open
+// every link to check it, so opening one uses nothing up: a key goes when a new password is saved, or a new account is opened.
+// #/reset alone goes straight to "email me a link".
+function openMailedLink(kind, key) {
+  const whole = key.length >= 16;
+  emailLink.key = kind === 'confirm' && whole ? key : '';
+  if (!whole && (key || kind === 'confirm')) emailLink.off = kind; // cut short on the way
+  else if (kind === 'reset') { if (key) keepReset(key); else emailLink.ask = true; }
   try { history.replaceState(null, '', '#/top-holdings'); } catch { /* file:// previews */ }
   window.switchTab('top-holdings', { push: false });
-  if (key) keepReset(key); else emailLink.ask = true;
+  // This one stays in the address until it's used, for people who move from their mail program's browser to their own.
+  if (emailLink.key) { try { history.replaceState(null, '', `#/confirm/${key}`); } catch { /* file:// previews */ } }
   if (emailLink.ready) openEmailLink();
 }
 // Finishes what an emailed link started. Called once it's known who is signed in.
 function openEmailLink() {
-  const { signIn, off, ask } = emailLink, me = accountPlan.user?.id || '';
-  Object.assign(emailLink, { signIn: '', off: '', ask: false, ready: true });
+  const { signIn, off, ask, key, joined } = emailLink, me = accountPlan.user?.id || '', signedUp = signupHere();
+  Object.assign(emailLink, { signIn: '', off: '', ask: false, joined: false, ready: true });
   const refused = signIn && signIn !== me; // the sign-in that came with the link was turned down
   if (refused) { try { history.replaceState(null, '', location.pathname); } catch { /* file:// previews */ } applyRoute(); }
   if (refused || off === 'reset') { window.openAuthModal('reset'); return window.setAuthMessage(LINK_IS_OVER); }
   if (ask) return window.openAuthModal('reset');
-  if (off && !me) { window.openAuthModal('login'); return window.setAuthMessage('That link has expired or was already used. Try logging in. If your email still needs confirming, we’ll send a new link.'); }
+  if (off) return confirmIsOver();
+  if (key && key === signedUp) return confirmIsOver(true);
+  // A mail program checking links doesn't have the note this browser made at sign-up, so here the account can open at once.
+  if (key) return !me && Date.now() - signedUp < 864e5 ? confirmEmail() : askToConfirm();
+  if (joined && me) welcomeMember();
   if (signIn) keepReset(`user:${me}`);
   else if (resetNote.startsWith('user:') && resetNote !== `user:${me}`) keepReset(''); // that member has logged out since
   if (resetNote) passwordWindow();
+}
+
+// The last step of a new account, after opening the link in Folio's own sign-up email.
+function askToConfirm() {
+  const other = accountPlan.user?.email;
+  setAuthMode('login'); document.getElementById('auth-modal').classList.remove('hidden');
+  authPanel('Welcome to Folio', 'One last step', 'hello', `<p>Press the button to confirm your email and open your account.</p>
+    ${other ? `<p class="text-xs">You’re logged in as ${authWho(other)}. This opens the new account instead.</p>` : ''}
+    <button type="button" data-auth-do="open" class="btn btn-main mt-3">Open my account</button>`);
+  document.querySelector('[data-auth-do="open"]').focus();
+}
+// Confirms the email and logs them in. btn: "Open my account", when that's what was pressed.
+async function confirmEmail(btn) {
+  const { key } = emailLink, slow = btn ? 0 : setTimeout(() => _folioNotify('Opening your account…'), 1000);
+  if (btn) { btn.disabled = true; btn.textContent = 'Opening…'; document.getElementById('auth-sent-msg').textContent = ''; }
+  const { data, error } = await supabaseClient.auth.verifyOtp({ token_hash: key, type: 'email' }).catch((e) => ({ error: e }));
+  clearTimeout(slow);
+  if (/^(otp_expired|validation_failed)$/.test(error?.code)) return confirmIsOver();
+  if (error) { // it can be tried again
+    askToConfirm();
+    const { text, step } = authProblem(error);
+    document.getElementById('auth-sent-msg').innerHTML = `${escapeHtml(text)}${step?.[0] === 'help' ? ' <button type="button" data-auth-do="help" class="fx-link">Message us</button>' : ''}`;
+    return;
+  }
+  signupHere(key); forgetConfirmLink();
+  window.closeAuthModal();
+  window.updateAuthUI(data.user);
+  welcomeMember();
+  await loadUserPortfolio();
+}
+const welcomeMember = () => _folioNotify(`Welcome to Folio, ${accountPlan.user.email}!`);
+function forgetConfirmLink() {
+  emailLink.key = '';
+  if (location.hash.startsWith('#/confirm')) writeRoute(state.activeTab, false);
+}
+// A sign-up link with nothing left to do. confirmed: it was used in this browser.
+function confirmIsOver(confirmed = false) {
+  const me = accountPlan.user?.email, what = confirmed ? 'Your email is already confirmed.' : 'That link has expired or was already used.';
+  forgetConfirmLink();
+  if (me) { window.closeAuthModal(); return _folioNotify(`${what} You’re logged in as ${me}.`); }
+  window.openAuthModal('login');
+  window.setAuthMessage(`${what} ${confirmed ? 'Log in to open your account.' : 'Try logging in. If your email still needs confirming, we’ll send a new link.'}`);
 }
 
 // =========================================================================

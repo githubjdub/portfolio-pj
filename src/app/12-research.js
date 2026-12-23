@@ -1454,8 +1454,8 @@ function applyRoute() {
   let sym = '';
   try { sym = stock ? decodeURIComponent(stock[1]) : ''; } catch { /* malformed link */ }
   if (sym) return window.openStock(sym, { push: false });
-  const reset = location.hash.match(/^#\/reset(?:\/([A-Za-z0-9_-]{16,200}))?\/?$/);
-  if (reset) return openResetLink(reset[1] || '');
+  const mailed = location.hash.match(/^#\/(reset|confirm)\b\/?([\w-]*)/);
+  if (mailed) return openMailedLink(mailed[1], mailed[2]);
   const redeem = location.hash.match(/^#\/redeem\/([^/?]+)/);
   if (redeem) { try { return openRedeemLink(decodeURIComponent(redeem[1])); } catch { /* malformed link */ } }
   const member = location.hash.match(/^#\/u\/([^/?]+)(\/activity)?/);
