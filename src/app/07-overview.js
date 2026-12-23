@@ -213,6 +213,7 @@ function renderKPIs(pData) {
   set('kpi-holdings-sub', usedAccounts > 1 ? `in ${usedAccounts} accounts` : '');
   const top = [...pData.selectedOpen].sort((a, b) => b.weight - a.weight)[0];
   const top5 = [...pData.selectedOpen].sort((a, b) => b.weight - a.weight).slice(0, 5).reduce((s, h) => s + h.weight, 0);
+  document.getElementById('kpi-largest').parentElement.classList.toggle('hidden', pData.selectedOpen.length <= 5);   // five or fewer always make up 100%
   set('kpi-largest', top ? `${top5.toFixed(1)}%` : '—');
   set('kpi-largest-sub', top ? `Biggest: ${top.ticker} at ${top.weight.toFixed(1)}%` : '');
 
@@ -383,7 +384,7 @@ function renderStory(p) {
   if (top.length) {
     const g = p.investmentProfit;
     parts.push(`${where} worth ${fmtUSD(p.totalSelectedMV)}. ${Math.abs(g) < 0.005 ? "So far you're even with what you paid." : `Overall you've ${g > 0 ? 'gained' : 'lost'} ${fmtUSD(Math.abs(g))}, or ${fmtPct(Math.abs(p.totalReturnPct))} of what you paid${p.totalDivEarned > 0 ? ', counting dividends' : ''}.`}`);
-    parts.push(top.length === 1 ? `Everything here is in ${top[0].name}.` : `Your biggest holding is ${top[0].name} at ${top[0].weight.toFixed(0)}% of the total.`);
+    parts.push(top.length === 1 ? `Everything here is in ${top[0].name.replace(/\.$/, '')}.` : `Your biggest holding is ${top[0].name} at ${top[0].weight.toFixed(0)}% of the total.`);
     if (sectors.length > 1) parts.push(sectors[0][0] === FUND ? `${sectors[0][1].toFixed(0)}% is in funds, which each hold many companies.` : `The largest share by type of business is ${sectors[0][0]}, at ${sectors[0][1].toFixed(0)}%.`);
   } else parts.push('You no longer hold any shares here. Past trades are on the Transactions page.');
   document.getElementById('ov-story').textContent = parts.join(' ');
@@ -540,12 +541,15 @@ function renderBackersSummary(p) {
   const topFunds = [...fundCount.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3);
   const con = open.filter(h => backerOf(h.ticker)?.congress);
   const buys = con.reduce((s, h) => s + (backerOf(h.ticker).congress.buys || 0), 0), sells = con.reduce((s, h) => s + (backerOf(h.ticker).congress.sells || 0), 0);
-  const lines = [];
-  lines.push(funded.length
-    ? `<strong>${funded.length} of your ${open.length} holdings</strong> (${share.toFixed(0)}% of your money) are among the largest positions of hedge funds Folio tracks${topFunds.length ? `, most often ${topFunds.map(([n, c]) => `${escapeHtml(n)} (${c})`).join(', ')}` : ''}.`
-    : 'None of your holdings are among the largest positions of the hedge funds Folio tracks. Funds like those usually hold individual stocks rather than ETFs.');
-  if (con.length && !isPro()) lines.push(`Members of Congress traded <strong>${con.length} of your stocks</strong> in the last 6 months. <button type="button" onclick="window.switchTab('membership')" class="font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Pro</button> shows whether they bought or sold, and alerts you when it happens.`);
-  else if (con.length) lines.push(`Members of Congress reported <strong>${buys} buy${buys === 1 ? '' : 's'} and ${sells} sale${sells === 1 ? '' : 's'}</strong> of ${con.length} of your stocks in the last 6 months.`);
+  const lines = [], one = open.length === 1 ? escapeHtml(open[0].ticker) : '', names = topFunds.map(([n, c]) => `${escapeHtml(n)}${one ? '' : ` (${c})`}`).join(', ');
+  if (funded.length) lines.push(one
+    ? `<strong>${one}</strong> is among the largest positions of ${fundCount.size === 1 ? 'a hedge fund' : `${fundCount.size} hedge funds`} Folio tracks${names ? `${fundCount.size > topFunds.length ? ', including' : ':'} ${names}` : ''}.`
+    : `<strong>${funded.length} of your ${open.length} holdings</strong> (${share.toFixed(0)}% of your money) are among the largest positions of hedge funds Folio tracks${names ? `, most often ${names}` : ''}.`);
+  else if (!fewStocks()) lines.push('None of your holdings are among the largest positions of the hedge funds Folio tracks. Funds like those usually hold individual stocks rather than ETFs.');
+  const which = one || `${con.length} of your stocks`;
+  if (con.length && !isPro()) lines.push(`Members of Congress traded <strong>${which}</strong> in the last 6 months. <button type="button" onclick="window.switchTab('membership')" class="font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Pro</button> shows whether they bought or sold, and alerts you when it happens.`);
+  else if (con.length) lines.push(`Members of Congress reported <strong>${buys} buy${buys === 1 ? '' : 's'} and ${sells} sale${sells === 1 ? '' : 's'}</strong> of ${which} in the last 6 months.`);
+  if (!lines.length) { el.classList.add('hidden'); return; }
   el.innerHTML = `<div class="flex items-center justify-between gap-2 mb-1.5"><h3 class="text-xs font-semibold fx-muted">Who else owns your stocks</h3>
     <button type="button" onclick="window.switchTab('ci-watch')" class="text-xs font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">See who</button></div>
     <p class="text-sm leading-relaxed text-slate-700 dark:text-slate-200">${lines.join(' ')}</p>`;
@@ -554,12 +558,17 @@ function renderBackersSummary(p) {
 backers.listeners.add(() => { if (state.activeTab === 'membership') renderMembership(); });
 backers.listeners.add(() => { if (state.activeTab === 'top-holdings') renderTopHoldings(computePortfolio()); });
 
+// One or two stocks: just the numbers and a nudge to add the next one. A map, sectors and search come with the third.
+const fewStocks = () => new Set(state.transactions.map(t => (t.ticker || '').toUpperCase())).size < 3;
 function renderTopHoldings(pData) {
+  renderFit();
+  document.getElementById('panel-top-holdings').classList.toggle('is-few', fewStocks());
   loadBackers(pData.selectedOpen.map(h => h.ticker));
   renderBackersSummary(pData);
   const qi = QUARTER_LABELS.indexOf(state.thQuarter);
   const asOf = qi >= 0 && qi < 8 ? QUARTER_END_DATES[qi] : null;
   const viewData = asOf ? computePortfolio(asOf) : pData;
+  loadShotReads();
   renderStory(pData);
   renderOverviewTreemap(pData);
   renderOverviewActivity(pData);
@@ -623,47 +632,40 @@ function drawNavPick(order) {
   document.getElementById('nav-pick-menu').innerHTML = order.map(g => `<button type="button" role="menuitemradio" data-group="${escapeHtml(g)}">${icon(g)}<span><b>${escapeHtml(g)}</b><i>${escapeHtml(pages(g))}</i></span></button>`).join('')
     + `<hr class="sm:hidden"><button type="button" role="menuitem" data-nav-act="more" class="sm:!hidden">${icon('more')}<span><b>${on ? 'Fewer tools' : 'More tools'}</b><i>${on ? 'Back to the everyday pages' : 'Past trades, screener, risk and other extras'}</i></span></button><button type="button" role="menuitem" data-nav-act="numbers" class="sm:!hidden">${icon('numbers')}<span><b>How numbers are worked out</b><i>Dividends, live prices, which shares sell first</i></span></button>`;
 }
-const setupFlow = { running: false, started: false }, HOME_TITLE = document.title; // the title in index.html, for the first page
+const setup = { started: false }, HOME_TITLE = document.title; // the title in index.html, for the first page
 // Signed in, or about to be: the session is read a moment after the page opens.
 const maybeSignedIn = () => { try { return Boolean(accountPlan.user) || Object.keys(localStorage).some(k => /^sb-.+-auth-token$/.test(k)); } catch { return Boolean(accountPlan.user); } };
-function drawSetupFlow() {
-  if (setupFlow.running) return;
-  setupFlow.running = true;
-  const host = document.getElementById('gs-flow');
-  const finish = (a) => {
-    const want = new Set(a.accounts);
-    want.forEach(type => { if (!state.accounts.some(x => x.type === type)) addAccount(type); });
-    // Nothing has been added yet, so unpicked accounts can go (keep at least one).
-    const keep = state.accounts.filter(x => want.has(x.type));
-    if (keep.length) state.accounts = keep;
-    state.settings = { ...state.settings, focus: a.focus, setupDone: true };
-    window.markPortfolioUnsaved();
-    StorageEngine.save();
-    renderNavGroups();
-    setupFlow.running = false;
-    updateAll();
-    ({ type: () => window.openHoldingModal(), shot: () => window.openImportModal({ screenshot: true }), file: () => window.openImportModal(),
-       example: () => document.querySelector('[data-example="sample"]')?.click() })[a.how]?.();
-  };
-  window.stepFlow(host, {
-    intro: 'Let’s set up your portfolio', skipLabel: 'Show everything on one page', doneLabel: 'Continue',
-    answers: { accounts: [...new Set(state.accounts.map(x => x.type))] },
-    onSkip: () => { state.settings = { ...state.settings, setupSteps: false }; StorageEngine.save(); setupFlow.running = false; updateAll(); },
-    onDone: finish,
-    steps: [
-      { id: 'accounts', type: 'multi', min: true, minMsg: 'Pick at least one account.', q: 'Which kinds of accounts do you have?',
-        hint: 'Pick every one that applies. You can rename them or add more later.',
-        opts: Object.entries(ACCOUNT_TYPES).filter(([k]) => k !== 'other').map(([k, t]) => [k, t.label]) },
-      { id: 'focus', type: 'choice', q: 'What matters most to you right now?', hint: 'Folio puts the tools for it right next to your portfolio. Everything else stays one tap away.',
-        opts: [['growth', 'Growing my money', 'Returns, how you compare, stocks to watch'], ['income', 'Income from dividends', 'What you’ll be paid and when'],
-               ['retirement', 'Retiring comfortably', 'Whether your savings will last'], ['taxes', 'Paying less tax', 'Estimates and losses you could use']] },
-      { id: 'how', type: 'choice', q: 'How would you like to add what you own?', hint: 'You can mix these later.',
-        opts: [['type', 'Type them in', 'One at a time: the stock, shares, when you bought, the price'], ['shot', 'Upload a screenshot', 'From your broker’s app or website; Folio reads it'],
-               ['file', 'Import a file', 'A spreadsheet or CSV export from your broker'], ['example', 'Just look around first', 'Open an example portfolio']] }
-    ]
-  });
+// After the first holdings: where they're held and what matters most, two taps on one small card. Both can wait.
+const FOCUS_OPTS = [['growth', 'Growing my money'], ['income', 'Income from dividends'], ['retirement', 'Retiring comfortably'], ['taxes', 'Paying less tax']];
+function renderFit() {
+  const el = document.getElementById('ov-fit'), on = Boolean(state.settings.askFit) && state.transactions.length > 0 && !window.isExamplePortfolio();
+  el.classList.toggle('hidden', !on); if (!on) { el.innerHTML = ''; return; }
+  const one = state.accounts.length === 1, coins = window.folioGifts.steps().find(s => s.id === 'holding')?.coins;
+  const row = (q, k, opts, now) => `<div class="fit-row"><h3 id="fit-${k}">${q}</h3><div role="group" aria-labelledby="fit-${k}">${opts.map(([v, t]) => `<button type="button" data-fit="${k}" data-v="${v}" aria-pressed="${v === now}" class="fx-chip">${escapeHtml(t)}</button>`).join('')}</div></div>`;
+  const at = document.activeElement?.dataset?.fit ? [document.activeElement.dataset.fit, document.activeElement.dataset.v] : null;
+  const answered = Boolean(state.settings.focus);
+  el.innerHTML = `${accountPlan.user || maybeSignedIn() ? '' : `<div class="fit-join">${coins ? `<img src="${giftPic('coin')}" alt="" width="44" height="44" />` : ''}<p><b>${coins ? `Keep it, and get ${fmtCount(coins)} Coins` : 'Keep it on every device'}</b><span>With a free account, your portfolio saves by itself.</span></p><button type="button" data-fit-join class="btn btn-main">Create a free account</button></div>`}
+    <div class="fit-top"><h2 class="sec-title">${one ? 'Two quick questions' : 'One quick question'}</h2><button type="button" data-fit-done class="${answered ? 'btn btn-main' : 'btn'}">${answered ? 'Done' : 'Skip'}</button></div>
+    ${one ? row(state.transactions.length > 1 ? 'Where are they held?' : 'Where is it held?', 'account', Object.entries(ACCOUNT_TYPES).filter(([k]) => k !== 'other').map(([k, t]) => [k, t.label]), state.accounts[0].type) : ''}
+    ${row('What matters most to you? <span class="font-normal fx-muted">Its tools go right next to your portfolio.</span>', 'focus', FOCUS_OPTS, state.settings.focus)}`;
+  if (at) el.querySelector(`[data-fit="${at[0]}"][data-v="${at[1]}"]`)?.focus();
 }
-// Swaps in the getting-started view when the open tab has nothing to work with.
+function pickFit(b) {
+  if (b.dataset.fit === 'focus') { state.settings = { ...state.settings, focus: b.dataset.v }; renderNavGroups(); }
+  else {
+    const a = state.accounts[0], label = ACCOUNT_TYPES[a.type]?.label;
+    if (a.name === label) a.name = ACCOUNT_TYPES[b.dataset.v].label;
+    a.type = b.dataset.v; window.markPortfolioUnsaved();
+  }
+  StorageEngine.save(); updateAll();
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest?.('#ov-fit button'); if (!b) return;
+  if (b.dataset.fit) return pickFit(b);
+  if ('fitJoin' in b.dataset) return window.openAuthModal('signup');
+  const { askFit, ...rest } = state.settings; state.settings = rest; StorageEngine.save(); updateAll();
+});
+// Swaps in the setup card when the open tab has nothing to work with.
 function syncEmptyState() {
   const noTrades = !state.transactions.length;
   // The mix page also works with only the stocks added to it, before anything is owned.
@@ -671,22 +673,20 @@ function syncEmptyState() {
   const empty = NEEDS_HOLDINGS.has(state.activeTab) && !viewTransactions().length && !trying;
   document.getElementById(`panel-${state.activeTab}`).classList.toggle('is-empty', empty);
   document.getElementById('empty-state').classList.toggle('hidden', !empty);
-  // Trial: a brand-new portfolio starts with three questions instead of the one-page card.
-  const guided = empty && noTrades && !window.isExamplePortfolio() && state.settings.setupSteps !== false && !state.settings.setupDone;
+  const starting = empty && noTrades;
   // Someone new gets the first page instead, without the portfolio bar and menus, until they press Start.
-  const welcome = guided && !setupFlow.started && !maybeSignedIn();
+  const welcome = starting && !window.isExamplePortfolio() && state.settings.setupSteps !== false && !state.settings.setupDone && !setup.started && !maybeSignedIn();
   document.documentElement.classList.remove('first-visit');
+  document.documentElement.classList.toggle('is-starting', starting);
   document.getElementById('welcome').classList.toggle('hidden', !welcome); if (welcome) loadSpotlight();
   if (welcome) ['command-header', 'workspace-nav'].forEach(id => document.getElementById(id).classList.add('hidden'));
   if (welcome) document.title = HOME_TITLE; else if (document.title === HOME_TITLE) document.title = 'Overview · Folio';
-  document.getElementById('getting-started').classList.toggle('hidden', !noTrades || guided);
-  document.getElementById('gs-flow').classList.toggle('hidden', !guided || welcome);
-  if (guided && !welcome) drawSetupFlow(); else setupFlow.running = false;
+  document.getElementById('setup').classList.toggle('hidden', !starting || welcome);
+  placeHoldingForm(starting && !welcome); if (starting && !welcome) { paintSetupCoins(); loadShotReads(); }
   document.getElementById('empty-account').classList.toggle('hidden', noTrades);
   // The numbers strip belongs to Overview; other tabs have their own headline numbers.
   document.getElementById('kpi-strip').classList.toggle('hidden', noTrades || state.activeTab !== 'top-holdings');
   document.getElementById('bar-value').classList.toggle('hidden', noTrades || state.activeTab === 'top-holdings');
-  if (empty && noTrades) document.getElementById('gs-accounts').innerHTML = Object.entries(ACCOUNT_TYPES).filter(([k]) => k !== 'other').map(([k, t]) => `<button type="button" data-type="${k}" aria-pressed="${state.accounts.some(a => a.type === k)}" class="fx-chip !text-xs !px-3 !py-2">${t.label}</button>`).join('');
   if (empty && !noTrades) document.getElementById('empty-account-title').textContent = `Nothing in ${accountById(state.accountView).name} yet`;
   return empty;
 }

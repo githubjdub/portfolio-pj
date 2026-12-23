@@ -1,17 +1,20 @@
 // Supabase Edge Function: parse-holdings
 // Reads a brokerage screenshot (positions or trade history) with Claude and returns the rows as JSON.
-// Only signed-in users on the Pro plan can call it (public.profiles.plan = 'pro'), and each
-// person gets DAILY_LIMIT reads a day, so the public anon key can't be used to run up the bill.
+// Only signed-in members can send one. Pro gets DAILY_LIMIT reads a day; everyone else gets FREE_READS to try it.
+// Reads are counted per person, so the public key can't be used to run up the bill.
 //
 // 1. Run the migration in supabase/migrations (creates profiles and screenshot_imports).
 // 2. Link project:   supabase link --project-ref ngfirkcsgpitfgfimitj
 // 3. Store secret:   supabase secrets set ANTHROPIC_API_KEY="sk-ant-..."
-// 4. Deploy:         supabase functions deploy parse-holdings
+// 4. Deploy:         supabase functions deploy parse-holdings --no-verify-jwt
+//    (It checks the sign-in itself. Visitors can only ask how many free reads an account starts with.)
 // SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase automatically.
 //
 // Request:  POST { image: "<base64, no data: prefix>", mediaType: "image/jpeg" | "image/png" | "image/webp" | "image/gif" }
 //           Authorization: Bearer <the signed-in user's access token>
-// Response: { rows: ParsedRow[], notes: string }
+// Response: { rows: ParsedRow[], notes: string, left: number }
+// Request:  GET, how many reads this person has left. Works signed out too.
+// Response: { left: number, free: number }
 
 import Anthropic from 'npm:@anthropic-ai/sdk@^1.22.0';
 import { zodOutputFormat } from 'npm:@anthropic-ai/sdk@^1.22.0/helpers/zod';
@@ -20,11 +23,13 @@ import { z } from 'npm:zod@^4.0.0';
 const CORS_HEADERS: Record<string, string> = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
 };
 const MEDIA_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'] as const;
 const MAX_BASE64_CHARS = 7_000_000; // ~5 MB image; the browser downsizes before sending
-const DAILY_LIMIT = 50; // screenshot reads per person per rolling 24 hours
+const DAILY_LIMIT = 50; // Pro: reads per person per rolling 24 hours
+const FREE_READS = 3;   // Free: screenshots with holdings in them, per person, ever
+const FREE_TRIES = 10;  // Free: pictures sent in all, because one with nothing in it doesn't use up a free read
 
 const Row = z.object({
   ticker: z.string().describe('Exchange ticker in upper case, e.g. AAPL or BRK.B. Empty string if none is visible.'),
@@ -85,34 +90,69 @@ async function planOf(userId: string): Promise<string | null> {
   return row.plan === 'pro' && !ended ? 'pro' : 'free';
 }
 
-async function readsInLastDay(userId: string): Promise<number | null> {
-  const since = new Date(Date.now() - 86_400_000).toISOString();
-  const res = await db(`screenshot_imports?user_id=eq.${userId}&created_at=gte.${since}&select=id`, {
-    method: 'HEAD', headers: { Prefer: 'count=exact' },
-  });
+async function countReads(userId: string, filter: string): Promise<number | null> {
+  const res = await db(`screenshot_imports?user_id=eq.${userId}${filter}&select=id`, { method: 'HEAD', headers: { Prefer: 'count=exact' } });
   const total = Number(res.headers.get('content-range')?.split('/')[1]);
   return res.ok && Number.isFinite(total) ? total : null;
 }
 
+// How many reads this person has left, leaving out read `mine` (the one being taken now). Null when it couldn't be checked.
+async function readsLeft(userId: string, plan: string, mine = 0): Promise<number | null> {
+  const others = `&id=neq.${mine}`;
+  if (plan === 'pro') {
+    const used = await countReads(userId, `${others}&created_at=gte.${new Date(Date.now() - 86_400_000).toISOString()}`);
+    return used === null ? null : Math.max(0, DAILY_LIMIT - used);
+  }
+  const [found, sent] = await Promise.all([countReads(userId, `${others}&rows_found=gt.0`), countReads(userId, others)]);
+  return found === null || sent === null ? null : Math.max(0, Math.min(FREE_READS - found, FREE_TRIES - sent));
+}
+
+async function takeRead(userId: string): Promise<number | null> {
+  const res = await db('screenshot_imports?select=id', {
+    method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ user_id: userId }),
+  });
+  const row = res.ok ? (await res.json().catch(() => []))?.[0] : null;
+  return typeof row?.id === 'number' ? row.id : null;
+}
+
+async function giveBack(id: number): Promise<void> {
+  const res = await db(`screenshot_imports?id=eq.${id}`, { method: 'DELETE' }).catch(() => null);
+  if (!res?.ok) console.error('could not give a read back', id);
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS_HEADERS });
-  if (req.method !== 'POST') return json({ error: 'Use POST.' }, 405);
-  if (!Deno.env.get('ANTHROPIC_API_KEY')) return json({ error: 'Screenshot reading is not set up on the server yet.' }, 503);
-  if (!Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) return json({ error: 'Screenshot reading is not set up on the server yet.' }, 503);
+  if (req.method !== 'POST' && req.method !== 'GET') return json({ error: 'Use POST.' }, 405);
+  if (!Deno.env.get('ANTHROPIC_API_KEY') || !Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) {
+    return json({ error: 'Screenshot reading is not set up on the server yet.' }, 503);
+  }
+  const asking = req.method === 'GET';
   const userId = await signedInUserId(req);
-  if (!userId) return json({ error: 'Sign in to import from a screenshot.', code: 'sign_in' }, 401);
+  if (!userId) return asking ? json({ left: FREE_READS, free: FREE_READS }) : json({ error: 'Sign in to import from a screenshot.', code: 'sign_in' }, 401);
   const plan = await planOf(userId);
   if (plan === null) return json({ error: 'Could not check your plan. Try again.' }, 503);
-  if (plan !== 'pro') return json({ error: 'Screenshot import is part of Folio Pro.', code: 'pro_required' }, 403);
-  const used = await readsInLastDay(userId);
-  if (used === null) return json({ error: 'Could not check your usage. Try again.' }, 503);
-  if (used >= DAILY_LIMIT) return json({ error: `You've used all ${DAILY_LIMIT} screenshot reads for today. Try again tomorrow.`, code: 'daily_limit' }, 429);
+  if (asking) {
+    const left = await readsLeft(userId, plan);
+    return left === null ? json({ error: 'Could not check your usage. Try again.' }, 503) : json({ left, free: FREE_READS });
+  }
 
   const body = await req.json().catch(() => null);
   const image = typeof body?.image === 'string' ? body.image : '';
   const mediaType = MEDIA_TYPES.find(t => t === body?.mediaType);
   if (!image || !mediaType) return json({ error: 'Send a PNG, JPEG, WebP or GIF image.' }, 400);
   if (image.length > MAX_BASE64_CHARS) return json({ error: 'That image is too large. Try a smaller screenshot.' }, 413);
+
+  // The read is counted before the picture is sent, so several at once can't get past the limit.
+  const readId = await takeRead(userId);
+  if (readId === null) return json({ error: 'Could not check your usage. Try again.' }, 503);
+  const left = await readsLeft(userId, plan, readId);
+  if (!left) {
+    await giveBack(readId);
+    if (left === null) return json({ error: 'Could not check your usage. Try again.' }, 503);
+    return plan === 'pro'
+      ? json({ error: `You've used all ${DAILY_LIMIT} screenshot reads for today. Try again tomorrow.`, code: 'daily_limit' }, 429)
+      : json({ error: `You've used your ${FREE_READS} free screenshots. Pro reads up to ${DAILY_LIMIT} a day.`, code: 'free_used' }, 403);
+  }
 
   const client = new Anthropic(); // reads ANTHROPIC_API_KEY
   try {
@@ -134,11 +174,12 @@ Deno.serve(async (req: Request) => {
     if (response.stop_reason === 'refusal') return json({ error: 'This image could not be read.' }, 422);
     const parsed = response.parsed_output;
     if (!parsed) return json({ error: 'Could not read any holdings from that image.' }, 422);
-    // Count the read toward today's limit; a failed insert shouldn't cost the user their result.
-    await db('screenshot_imports', { method: 'POST', body: JSON.stringify({ user_id: userId, rows_found: parsed.rows.length }) })
-      .catch(err => console.error('usage insert failed', err));
-    return json({ ...parsed, usedToday: used + 1, dailyLimit: DAILY_LIMIT });
+    // Trouble noting how many rows were found shouldn't cost the member their result.
+    await db(`screenshot_imports?id=eq.${readId}`, { method: 'PATCH', body: JSON.stringify({ rows_found: parsed.rows.length }) })
+      .catch(err => console.error('could not save rows_found', err));
+    return json({ ...parsed, left: await readsLeft(userId, plan).catch(() => null) });
   } catch (err) {
+    await giveBack(readId); // our trouble, so it doesn't count
     if (err instanceof Anthropic.RateLimitError) return json({ error: 'Busy right now. Try again in a minute.' }, 429);
     if (err instanceof Anthropic.APIError) {
       console.error('Anthropic API error', err.status, err.message);

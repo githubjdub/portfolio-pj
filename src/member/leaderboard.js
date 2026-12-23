@@ -1,14 +1,14 @@
 // ---- Leaderboard (#/leaderboard): members with a public profile, ranked five ways. Free, and open to visitors.
 // The database does the ranking (leaderboard() in 20270219000000_leaderboard.sql) and only counts what a profile shows.
 const LB_BOARDS = {
-  returns: { name: 'Returns', periods: [['YTD', 'This year'], ['1Y', '1 year'], ['3Y', '3 years']], start: '1Y', note: 'The best returns, in percent.', rule: 'Folio works these out from saved trades and real closing prices. Typed-in numbers don’t count, and neither does a history shorter than the period.' },
+  returns: { name: 'Returns', periods: [['YTD', 'This year'], ['1Y', '1 year'], ['3Y', '3 years']], start: '1Y', note: 'The best returns, in percent.', rule: 'Folio works out members’ returns from saved trades and real closing prices. Typed-in numbers don’t count, and neither does a history shorter than the period.' },
   cred: { name: 'Cred', start: '30D', note: 'Who the community rates most.', rule: 'Cred comes from upvotes, followers, monthly reports and clean books. No one can buy it.' },
   posts: { name: 'Posts', start: '30D', note: 'Upvotes on posts.', rule: 'It counts upvotes, not how much someone posts. One member can give the same person at most 10 a month.' },
   coins: { name: 'Coins', start: '30D', note: 'Coins awarded by other members.', rule: 'Only awards from other members count. Balances stay private.' },
   followers: { name: 'Followers', start: 'ALL', note: 'The most followed members.', rule: 'The follow every new account makes automatically at sign-up isn’t counted.' }
 };
 const LB_TIMES = [['30D', '30 days'], ['ALL', 'All time']];
-const lbView = { board: 'returns', period: Object.fromEntries(Object.entries(LB_BOARDS).map(([k, b]) => [k, b.start])), data: new Map(), status: 'idle', uid: undefined, drawn: '' };
+const lbView = { board: 'returns', period: Object.fromEntries(Object.entries(LB_BOARDS).map(([k, b]) => [k, b.start])), data: new Map(), status: 'idle', uid: undefined, drawn: '', picked: false, finding: null, big: new Map() };
 const lbKey = () => `${lbView.board}|${lbView.period[lbView.board]}`;
 const lbPlural = (n, one) => `${fmtCount(n)} ${one}${Number(n) === 1 ? '' : 's'}`;
 function lbValue(board, r) {
@@ -22,21 +22,61 @@ function lbSub(board, r) {
   if (board === 'cred') return lbView.period.cred === '30D' ? `${fmtCount(r.extra || 0)} in total` : '';
   return '';
 }
+async function lbFetch(board, period) {
+  const uid = accountPlan.user?.id || null;
+  const { data, error } = await supabaseClient.rpc('leaderboard', { p_board: board, p_period: period }).then(r => r, (err) => ({ error: err }));
+  if (lbView.uid !== uid) return null; // signed in or out meanwhile: a new request is on its way
+  if (!error && data) lbView.data.set(`${board}|${period}`, { at: Date.now(), ...data });
+  return { data, status: error ? (error.code === 'PGRST202' ? 'off' : 'error') : 'ready' };
+}
 async function loadLeaderboard(force = false) {
-  const key = lbKey(), had = lbView.data.get(key), uid = accountPlan.user?.id || null;
+  const key = lbKey(), had = lbView.data.get(key);
   if (!supabaseClient) { lbView.status = 'error'; return; }
   if (!force && had && Date.now() - had.at < 60e3 && had.at > boardPref.changed) { lbView.status = 'ready'; return; }
   if (lbView.status === `loading:${key}`) return;
   lbView.status = `loading:${key}`;
-  const { data, error } = await supabaseClient.rpc('leaderboard', { p_board: lbView.board, p_period: lbView.period[lbView.board] }).then(r => r, (err) => ({ error: err }));
-  if (lbView.uid !== uid) return; // signed in or out meanwhile: a new request is on its way
-  if (!error && data) lbView.data.set(key, { at: Date.now(), ...data });
-  if (key === lbKey()) { lbView.status = error ? (error.code === 'PGRST202' ? 'off' : 'error') : 'ready'; if (state.activeTab === 'leaderboard') drawLeaderboard(); }
+  const got = await lbFetch(lbView.board, lbView.period[lbView.board]);
+  if (got && key === lbKey()) { lbView.status = got.status; if (state.activeTab === 'leaderboard') drawLeaderboard(); }
+}
+// Returns needs three members with a full year, so early on it's often empty. Until someone picks a board, open the first one with people on it.
+const LB_NEXT = [['returns', 'YTD'], ['cred', '30D'], ['cred', 'ALL'], ['followers', 'ALL'], ['posts', 'ALL'], ['coins', 'ALL']];
+async function openFirstBoard() {
+  if (lbView.finding || !supabaseClient) return;
+  const mine = lbView.finding = {}, first = await lbFetch('returns', '1Y');
+  let at = ['returns', '1Y'];
+  if (first?.status === 'ready' && !first.data?.rows?.length) {
+    await Promise.all(LB_NEXT.map(b => lbFetch(...b)));
+    at = LB_NEXT.find(b => lbView.data.get(b.join('|'))?.rows?.length) || at;
+  }
+  if (lbView.finding !== mine) return;   // a board was picked by hand, or someone signed in, meanwhile
+  Object.assign(lbView, { board: at[0], picked: true, finding: null, status: first.status });
+  lbView.period[at[0]] = at[1];
+  if (state.activeTab === 'leaderboard') drawLeaderboard();
 }
 function renderLeaderboard() {
   const uid = accountPlan.user?.id || null;
-  if (lbView.uid !== uid) Object.assign(lbView, { uid, data: new Map(), status: 'idle', drawn: '' });
-  loadLeaderboard().catch(() => {}); drawLeaderboard();
+  if (lbView.uid !== uid) Object.assign(lbView, { uid, data: new Map(), status: 'idle', drawn: '', finding: null });
+  (lbView.picked || !supabaseClient ? loadLeaderboard() : openFirstBoard()).catch(() => {}); drawLeaderboard();
+}
+// An empty Returns board shows the big investors instead: the well-known funds everyone may see, and the typical fund and
+// member of Congress. The full lists are part of Pro, in the Arena.
+async function loadBig(period) {
+  lbView.big.set(period, []);
+  const ask = (name) => supabaseClient.rpc(name, { p_period: period }).then(r => r.data || [], () => []);
+  const [funds, sums] = await Promise.all([ask('arena_benchmarks'), ask('arena_summary')]);
+  const typical = (kind, name) => { const r = sums.find(x => x.kind === kind); return r && Number(r.n) >= 10 ? [{ name, est: Number(r.p50) }] : []; };
+  lbView.big.set(period, [...funds.map(r => ({ key: r.key, name: r.name, by: r.meta?.manager, est: Number(r.est) })), ...typical('fund', 'Typical hedge fund we track'), ...typical('congress', 'Typical member of Congress')]
+    .filter(r => Number.isFinite(r.est)).sort((a, b) => b.est - a.est));
+  if (state.activeTab === 'leaderboard') drawLeaderboard();
+}
+function lbBig() {
+  const period = lbView.period.returns, rows = lbView.big.get(period);
+  if (!rows) { if (supabaseClient) loadBig(period); return ''; }
+  if (!rows.length) return '';
+  const text = (r) => `<span class="min-w-0 flex-1"><span class="block truncate ${r.key ? 'font-semibold text-slate-900 dark:text-white' : ''}">${escapeHtml(r.name)}</span>${r.by ? `<span class="block fx-muted truncate">${escapeHtml(r.by)}</span>` : ''}</span><span class="lb-num">${signPct(r.est)}${period === '3Y' ? '<i>/yr</i>' : ''}</span>`;
+  return `<div class="pt-4"><h2 class="sec-title">Until then: the big investors, ${{ YTD: 'this year', '1Y': 'past year', '3Y': 'past 3 years' }[period]}</h2>
+    <ul class="lb-list !mt-2">${rows.map(r => `<li>${r.key ? `<button type="button" data-lb-fund="${escapeHtml(r.key)}" class="lb-row" title="See what it owns">${text(r)}</button>` : `<div class="lb-row is-plain">${text(r)}</div>`}</li>`).join('')}</ul>
+    <p class="fx-muted mt-2">Estimates from public filings, which come out up to 45 days late. <button type="button" data-lb-arena class="fx-link">See yourself next to them</button></p></div>`;
 }
 // Your own place, or the one thing that would put you on the board.
 function lbMine(d) {
@@ -69,9 +109,12 @@ function lbRow(r) {
       <span class="min-w-0 flex-1"><span class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5"><span class="font-semibold text-slate-900 dark:text-white truncate">${escapeHtml(r.display_name || `@${r.username}`)}</span>${lbView.board === 'returns' ? trustTag(r.username, 'icon') : ''}${r.is_me ? '<span class="lb-you">You</span>' : ''}${r.tier ? credTierChip(r.tier) : ''}</span>${r.display_name ? `<span class="block fx-muted truncate">@${escapeHtml(r.username)}</span>` : ''}</span>
       <span class="text-right shrink-0"><span class="lb-num">${lbValue(lbView.board, r)}</span><span class="block fx-muted">${lbSub(lbView.board, r)}</span></span></button></li>`;
 }
+// Says why Returns isn't first yet.
+const lbLater = (board) => { const r = lbView.data.get('returns|1Y'); return board !== 'returns' && r && !r.rows?.length ? ` Returns opens once ${fmtCount(r.open_at)} members have a full year of history.` : ''; };
 function drawLeaderboard() {
   const el = document.getElementById('leaderboard-body'); if (!el) return;
-  const board = lbView.board, B = LB_BOARDS[board], d = lbView.data.get(lbKey()), key = JSON.stringify([lbKey(), lbView.status, d, accountPlan.user?.id]);
+  const board = lbView.board, B = LB_BOARDS[board], d = lbView.picked ? lbView.data.get(lbKey()) : null, big = d && !d.rows?.length && board === 'returns' ? lbBig() : '';
+  const key = JSON.stringify([lbKey(), lbView.picked, lbView.status, d, big, accountPlan.user?.id]);
   if (lbView.drawn === key && el.childElementCount) return;
   lbView.drawn = key;
   const seg = (attr, items, cur, label) => `<div class="fx-seg" role="group" aria-label="${label}" data-seg-key="lb-${attr}">${items.map(([k, t]) => `<button type="button" data-lb-${attr}="${k}" aria-pressed="${k === cur}">${t}</button>`).join('')}</div>`;
@@ -81,16 +124,19 @@ function drawLeaderboard() {
     : lbView.status === 'off' ? '<p class="fx-muted py-12 text-center">The leaderboard isn’t switched on in the database yet.</p>'
     : lbView.status === 'error' ? '<p class="fx-muted py-12 text-center">The leaderboard couldn’t load. <button type="button" data-lb-retry class="underline font-semibold">Try again</button></p>'
     : skeletonHtml('people', 6);
-  el.innerHTML = `<div class="flex flex-wrap items-center gap-2"><div class="overflow-x-auto no-scrollbar max-w-full">${seg('board', Object.entries(LB_BOARDS).map(([k, b]) => [k, b.name]), board, 'Rank by')}</div>${seg('period', B.periods || LB_TIMES, lbView.period[board], 'Period')}</div>
-    ${d?.rows?.length || !d ? `<p class="fx-muted">${B.note}</p>` : ''}
-    ${d?.me?.place ? lbMine(d) : ''}${main}${d && !d.me?.place ? lbMine(d) : ''}
+  el.innerHTML = `<div class="flex flex-wrap items-center gap-2"><div class="overflow-x-auto no-scrollbar max-w-full">${seg('board', Object.entries(LB_BOARDS).map(([k, b]) => [k, b.name]), lbView.picked ? board : '', 'Rank by')}</div>${lbView.picked ? seg('period', B.periods || LB_TIMES, lbView.period[board], 'Period') : ''}</div>
+    ${d?.rows?.length ? `<p class="fx-muted">${B.note}${lbLater(board)}</p>` : ''}
+    ${d?.me?.place ? lbMine(d) : ''}${main}${d && !d.me?.place ? lbMine(d) : ''}${big}
     <p class="fx-muted lb-rule">${B.rule} Only public profiles are listed, and you can leave any time in Profile, under Sharing.</p>`;
 }
 document.getElementById('leaderboard-body')?.addEventListener('click', (e) => {
   const at = (k) => e.target.closest(`[data-lb-${k}]`);
   const open = at('open'); if (open) return window.openMember(open.dataset.lbOpen);
   if (at('retry')) { lbView.status = 'idle'; loadLeaderboard(true); return drawLeaderboard(); }
+  if (at('arena')) return window.switchTab('arena');
+  const fund = at('fund'); if (fund) { state.selectedHfId = fund.dataset.lbFund; window.switchTab('hedge-funds'); return document.getElementById('hf-book')?.scrollIntoView({ block: 'center' }); }
   const b = at('board'), p = at('period');
+  if (b || p) Object.assign(lbView, { picked: true, finding: null });
   if (b) lbView.board = b.dataset.lbBoard; else if (p) lbView.period[lbView.board] = p.dataset.lbPeriod; else return;
   lbView.status = 'idle'; loadLeaderboard().catch(() => {}); drawLeaderboard();
 });

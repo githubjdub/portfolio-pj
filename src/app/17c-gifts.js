@@ -31,7 +31,7 @@ window.folioGifts = (() => {
     const me = accountPlan.user?.id || null; if (!supabaseClient) return; stepsFor = me;
     const { data, error } = await supabaseClient.rpc('first_steps').then(r => r, (e) => ({ error: e }));
     if (stepsFor !== me || error || !Array.isArray(data)) return;
-    steps = data; renderProfileCoins();
+    steps = data; renderProfileCoins(); paintSetupCoins(); renderFit();
   }
   // Called when a member may have just finished a step. The database decides whether they have.
   function step(id) {

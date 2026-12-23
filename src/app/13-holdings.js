@@ -69,55 +69,54 @@ async function guessBuyDate() {
     <div class="mt-2 grid gap-1.5">${g.spans.map(x => `<button type="button" data-hd-pick="${x.pick}" class="w-full text-left px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-slate-400 dark:hover:border-slate-500 flex items-center justify-between gap-3"><span><span class="font-semibold text-slate-900 dark:text-white">${x.from.slice(0, 7) === x.to.slice(0, 7) ? monthLabel(x.from) : `${monthLabel(x.from)} – ${monthLabel(x.to)}`}</span>${x.raw ? ' <span class="text-[11px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 font-semibold">before split</span>' : ''}<span class="block fx-muted">${x.weeks} week${x.weeks === 1 ? '' : 's'} · traded ${fmtPx(x.low)}–${fmtPx(x.high)}</span></span><span class="font-mono fx-muted whitespace-nowrap">${dayLabel(x.pick)}</span></button>`).join('')}</div>
     <p class="mt-2 fx-muted">If you bought in several rounds, pick when you bought the most.</p>${splitNote}`);
 }
-// Steps: 1 stock (+account), 2 shares, 3 date, 4 price. "Show all fields" switches to the classic form.
-const hdStep = { on: true, i: 1 };
-function hdShowStep(i) {
-  const f = document.getElementById('holding-form');
-  hdStep.on = state.settings.holdingSteps !== false;
-  hdStep.i = Math.min(4, Math.max(1, i));
-  f.classList.toggle('hd-steps', hdStep.on);
-  f.classList.toggle('hd-first', hdStep.i === 1);
-  f.classList.toggle('hd-last', hdStep.i === 4);
-  f.querySelectorAll('[data-hd-step]').forEach(el => el.classList.toggle('hd-on', Number(el.dataset.hdStep) === hdStep.i));
-  document.getElementById('hd-step-label').textContent = `Step ${hdStep.i} of 4`;
-  document.getElementById('hd-step-bar').style.width = `${hdStep.i * 25}%`;
-  hd('save').textContent = hdStep.on ? 'Save holding' : 'Save';
-  hd('err').classList.add('hidden');
-  if (hdStep.on) setTimeout(() => hd(['ticker', 'shares', 'date', 'price'][hdStep.i - 1]).focus(), 20);
+// The form lives in the "Add a holding" window. While a portfolio is empty it sits on the setup card instead.
+function placeHoldingForm(onCard) {
+  const form = document.getElementById('holding-form'), home = document.getElementById(onCard ? 'setup-form' : 'holding-modal');
+  if (form.parentElement === home) return;
+  document.getElementById('holding-modal').classList.add('hidden');
+  home.append(form); clearHoldingForm();
 }
-function hdNext() {
-  const fail = (msg, at) => { hd('err').textContent = msg; hd('err').classList.remove('hidden'); hd(at).focus(); };
-  if (hdStep.i === 1) {
-    const t = hd('ticker').value.trim();
-    if (!t || /\s/.test(t)) return fail('Choose a stock or fund from the list, or type its symbol.', 'ticker');
-    if (!hdTicker || hdTicker !== t.toUpperCase()) pickHolding(t.toUpperCase().replace(/[^A-Z0-9.\-]/g, ''));
-  }
-  if (hdStep.i === 2 && !(parseFloat(hd('shares').value) > 0)) return fail('Enter how many shares you own.', 'shares');
-  if (hdStep.i === 3 && hd('date').value > TODAY_STR) return fail('The date bought can\'t be in the future.', 'date');
-  hdShowStep(hdStep.i + 1);
-}
-window.openHoldingModal = function openHoldingModal(sym = '') {
+const holdingOnCard = () => Boolean(document.getElementById('holding-form').closest('#setup'));
+function clearHoldingForm() {
   hdGuessSeq++;
   hd('guess').classList.add('hidden'); hd('guess').innerHTML = '';
   ['ticker', 'shares', 'price', 'date'].forEach(k => { hd(k).value = ''; });
   hdTicker = '';
-  hd('price-hint').textContent = 'Optional. Leave it blank and Folio uses the closing price on the day you bought, or today\'s price.';
   hd('picked').textContent = '';
   hd('err').classList.add('hidden');
   hd('date').max = TODAY_STR;
   hd('account').innerHTML = accountOptions(defaultAccountId());
-  document.getElementById('hd-account-wrap').classList.toggle('hidden', state.accounts.length < 2 && state.settings.holdingSteps !== false);
-  document.getElementById('holding-modal').classList.remove('hidden');
+  document.getElementById('hd-account-wrap').classList.toggle('hidden', state.accounts.length < 2);
+  hd('save').textContent = holdingOnCard() ? 'Add it' : 'Save holding';
+  syncGuessLink();
+}
+// Finding the date from the price only helps once there's a price and no date.
+const syncGuessLink = () => hd('guess-btn').classList.toggle('hidden', !(parseFloat(hd('price').value) > 0) || Boolean(hd('date').value));
+window.openHoldingModal = function openHoldingModal(sym = '') {
+  // Already on the page: go to it rather than open a second one.
+  const card = document.getElementById('setup');
+  if (holdingOnCard() && card.getClientRects().length) card.scrollIntoView({ block: 'nearest' });
+  else { placeHoldingForm(false); clearHoldingForm(); document.getElementById('holding-modal').classList.remove('hidden'); }
   if (sym) pickHolding(sym);
-  hdShowStep(sym ? 2 : 1);
-  if (state.settings.holdingSteps === false) setTimeout(() => hd(sym ? 'shares' : 'ticker').focus(), 30);
+  setTimeout(() => hd(sym ? 'shares' : 'ticker').focus(), 30);
 };
+// "+100 Coins for your first one", from the amounts set in Studio. Says nothing once it's done.
+function paintSetupCoins() {
+  const el = document.getElementById('setup-coins'); if (!document.getElementById('setup').getClientRects().length) return;
+  const step = window.folioGifts.steps().find(s => s.id === 'holding' && !s.done);
+  el.classList.toggle('hidden', !step);
+  if (step) el.innerHTML = `${coinIcon('w-4 h-4 shrink-0')}<span><b>+${fmtCount(step.coins)} Coins</b> for your first one${accountPlan.user || maybeSignedIn() ? '' : ', with a free account'}</span>`;
+}
+// Someone's first holdings are about to be added: Overview then asks where they're held and what matters most.
+function firstHoldings() {
+  if (!state.transactions.length && !state.settings.focus && !window.isExamplePortfolio()) state.settings = { ...state.settings, askFit: true };
+}
 let hdBusy = false;
 async function submitHolding(again) {
   if (hdBusy) return;
   const ticker = hd('ticker').value.trim().toUpperCase().replace(/[^A-Z0-9.\-]/g, '');
   const shares = parseFloat(hd('shares').value), typed = parseFloat(hd('price').value), date = hd('date').value;
-  const fail = (msg, at) => { if (hdStep.on) hdShowStep({ ticker: 1, shares: 2, date: 3, price: 4 }[at]); hd('err').textContent = msg; hd('err').classList.remove('hidden'); hd(at).focus(); };
+  const fail = (msg, at) => { hd('err').textContent = msg; hd('err').classList.remove('hidden'); hd(at).focus(); };
   if (!ticker || /\s/.test(hd('ticker').value.trim())) return fail('Choose a stock or fund from the list, or type its symbol.', 'ticker');
   if (!(shares > 0)) return fail('Enter how many shares you own.', 'shares');
   if (hd('price').value && !(typed > 0)) return fail('Enter a price above zero, or leave it blank.', 'price');
@@ -138,6 +137,7 @@ async function submitHolding(again) {
   } finally { hdBusy = false; saveBtn.disabled = false; saveBtn.textContent = saveLabel; }
   if (!(price > 0)) return fail('We couldn\'t find a price. Enter what you paid per share.', 'price');
   state.lastAccount = hd('account').value;
+  firstHoldings();
   logTrade({ ticker, action: 'Buy', shares, price: Number(price.toFixed(4)), date: date || TODAY_STR, dateUnknown: !date, account: hd('account').value, message: `Added ${fmtNum(shares)} ${ticker}.${note}` });
   fetchLiveStockPrices([ticker], { silent: true });
   if (again) { const acct = hd('account').value; window.openHoldingModal(); hd('account').value = acct; }
@@ -272,23 +272,11 @@ function bindAccounts() {
     document.querySelector(`#th-head [data-sort="${k}"]`).focus();
   });
 
-  on('gs-accounts', 'click', (e) => {
-    const type = e.target.closest('[data-type]')?.dataset.type;
-    if (!type) return;
-    const has = state.accounts.filter(a => a.type === type);
-    if (!has.length) addAccount(type);
-    else if (state.accounts.length > has.length) state.accounts = state.accounts.filter(a => a.type !== type);
-    else { window.showToast('Keep at least one account.'); return; }
-    window.markPortfolioUnsaved();
-    updateAll();
-    document.querySelector(`#gs-accounts [data-type="${type}"]`).focus();
-  });
-  ['gs-add', 'ea-add', 'btn-add-holding'].forEach(id => on(id, 'click', () => window.openHoldingModal()));
+  ['ea-add', 'ov-add', 'btn-add-holding'].forEach(id => on(id, 'click', () => window.openHoldingModal()));
   on('gs-import', 'click', () => window.openImportModal());
-  on('gs-shot', 'click', () => window.openImportModal({ screenshot: true }));
   on('ea-all', 'click', () => setAccountView('all'));
   document.querySelectorAll('[data-example]').forEach(b => b.addEventListener('click', () => { openExample(b.dataset.example); if (b.dataset.exampleTab) window.switchTab(b.dataset.exampleTab); window.scrollTo(0, 0); }));
-  on('wl-start', 'click', () => { setupFlow.started = true; updateAll(); window.scrollTo(0, 0); });
+  on('wl-start', 'click', () => { setup.started = true; updateAll(); window.scrollTo(0, 0); });
   document.querySelectorAll('[data-wl-tab]').forEach(b => b.addEventListener('click', () => { window.switchTab(b.dataset.wlTab); window.scrollTo(0, 0); }));
   on('btn-leave-example', 'click', leaveExample);
 
@@ -317,21 +305,8 @@ function bindAccounts() {
     accountsChanged();
   });
 
-  bindStockAutocomplete({ inputEl: hd('ticker'), dropdownEl: hd('dropdown'), onSelect: (s) => {
-    pickHolding(s);
-    // With one account there's nothing else on step 1, so move straight on.
-    if (hdStep.on && hdStep.i === 1 && state.accounts.length < 2) hdShowStep(2); else hd('shares').focus();
-  } });
-  on('hd-next', 'click', hdNext);
-  on('hd-back', 'click', () => hdShowStep(hdStep.i - 1));
-  on('hd-nodate', 'click', () => { hd('date').value = ''; hdShowStep(4); hd('price-hint').textContent = 'Enter roughly what you paid, then tap the link below to estimate when you bought it.'; });
-  on('hd-classic', 'click', () => {
-    state.settings = { ...state.settings, holdingSteps: false };
-    StorageEngine.save();
-    document.getElementById('hd-account-wrap').classList.remove('hidden');
-    hdShowStep(1); hd('ticker').focus();
-  });
-  hd('account').closest('form').addEventListener('input', () => hd('err').classList.add('hidden'));
+  bindStockAutocomplete({ inputEl: hd('ticker'), dropdownEl: hd('dropdown'), onSelect: (s) => { pickHolding(s); hd('shares').focus(); } });
+  hd('account').closest('form').addEventListener('input', () => { hd('err').classList.add('hidden'); syncGuessLink(); });
   hd('ticker').addEventListener('input', () => { hdTicker = ''; hd('picked').textContent = ''; });
   on('hd-guess-btn', 'click', guessBuyDate);
   ['ticker', 'price'].forEach(k => hd(k).addEventListener('input', () => { if (!hd('guess').classList.contains('hidden') && hd('guess').querySelector('[data-hd-pick]')) { hdGuessSeq++; hd('guess').classList.add('hidden'); } }));
@@ -345,10 +320,9 @@ function bindAccounts() {
   });
   on('holding-form', 'submit', (e) => {
     e.preventDefault();
-    // Enter on an earlier step means "Continue", not "Save".
-    if (hdStep.on && hdStep.i < 4) return hdNext();
-    submitHolding(e.submitter?.value === 'another');
+    submitHolding();
   });
+  on('hd-another', 'click', () => submitHolding(true));
 
   on('btn-advanced', 'click', () => {
     state.settings.advanced = !state.settings.advanced;
@@ -365,7 +339,6 @@ function bindResearchAndNav() {
     b.dataset.label = [...b.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent.trim()).join(' ').trim();
   });
   renderNavGroups();
-  on('gs-guided', 'click', () => { state.settings = { ...state.settings, setupSteps: true, setupDone: false }; StorageEngine.save(); updateAll(); });
   on('nav-groups', 'click', (e) => {
     const b = e.target.closest('[data-group]');
     if (b && b.getAttribute('aria-pressed') !== 'true') window.switchTab(NAV_GROUPS[b.dataset.group][0]);
@@ -523,7 +496,7 @@ function bindResearchAndNav() {
     const to = e.target.closest('[data-menu]')?.dataset.menu;
     if (!to && e.target.id !== 'menu-modal') return;
     document.getElementById('menu-modal').classList.add('hidden');
-    ({ profile: window.openProfileModal, avatar: () => window.switchTab('avatar'), alerts: window.openNotificationsModal, workspace: window.openMembershipModal, membership: () => window.switchTab('membership'), leaderboard: () => window.switchTab('leaderboard'), activity: openActivity, studio: () => window.switchTab('studio'), import: window.openImportModal, accounts: openAccountsModal, advanced: () => document.getElementById('btn-advanced').click() })[to]?.();
+    ({ profile: window.openProfileModal, avatar: () => window.switchTab('avatar'), alerts: window.openNotificationsModal, workspace: window.openMembershipModal, membership: () => window.switchTab('membership'), leaderboard: () => window.switchTab('leaderboard'), activity: openActivity, studio: () => window.switchTab('studio'), import: window.openImportModal, accounts: openAccountsModal, feedback: window.openFeedback, advanced: () => document.getElementById('btn-advanced').click() })[to]?.();
   });
 
   // Shortcuts
@@ -534,7 +507,7 @@ function bindResearchAndNav() {
   const openDialog = () => dialogs.find(d => !d.classList.contains('hidden'));
   document.addEventListener('keydown', (e) => {
     const dlg = openDialog();
-    if (e.key === 'Escape') { ['menu-modal', 'shortcuts-modal'].forEach(id => document.getElementById(id).classList.add('hidden')); return; }
+    if (e.key === 'Escape') { ['menu-modal', 'shortcuts-modal', 'feedback-modal'].forEach(id => document.getElementById(id).classList.add('hidden')); return; }
     if (e.key === 'Tab' && dlg) {
       const f = [...dlg.querySelectorAll('button, input, select, textarea, a[href]')].filter(x => !x.disabled && x.offsetParent !== null);
       if (!f.length) return;
@@ -561,7 +534,7 @@ function bindResearchAndNav() {
       wasOpen = isOpen;
       if (isOpen) {
         if (!dialogs.some(x => x.contains(document.activeElement))) opener = document.activeElement;
-        if (!d.contains(document.activeElement)) d.querySelector('input:not([type=checkbox]):not([type=file]), button')?.focus();
+        if (!d.contains(document.activeElement)) (d.querySelector('[data-first-focus]') || d.querySelector('input:not([type=checkbox]):not([type=file]), button'))?.focus();
       } else if (!openDialog() && opener?.isConnected && (document.activeElement === document.body || d.contains(document.activeElement))) opener.focus({ preventScroll: true });
     }).observe(d, { attributes: true, attributeFilter: ['class'] });
   });

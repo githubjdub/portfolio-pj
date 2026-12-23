@@ -414,6 +414,7 @@ function bindImportAndShareEvents() {
       return addAccount(type, name).id;
     };
     const replace = document.getElementById('import-replace-check').checked;
+    if (usable.length) firstHoldings();
     if (replace) {
       state.transactions = [];
       state.selectedTickers.clear();

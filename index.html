@@ -34,9 +34,9 @@
 
   <link rel="preload" href="app/fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
   <!-- Built from src/ by "npm run build", which also fills in the versions. Edit the source, not app/. -->
-  <link rel="stylesheet" href="app/app.css?v=c14d6b246b" />
+  <link rel="stylesheet" href="app/app.css?v=22646372d0" />
   <script defer src="app/vendor.js?v=9913acb02b"></script>
-  <script defer src="app/core.js?v=d4e317ce82"></script>
+  <script defer src="app/core.js?v=fb44fe8657"></script>
 </head>
 <body class="bg-white dark:bg-folio-darkBg text-slate-900 dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col overflow-x-hidden">
 
@@ -65,7 +65,7 @@
             <div class="flex-1 min-w-0">
               <div class="flex items-center gap-2">
                 <span class="font-semibold text-sm text-slate-900 dark:text-white">Import from a screenshot</span>
-                <span class="px-1.5 py-0.5 rounded text-[11px] font-semibold bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200">Pro</span>
+                <span data-shot-tag></span>
               </div>
               <p class="mt-1 fx-muted">Take a screenshot of your broker's positions or trade history. Folio reads the symbols, shares and cost for you to check before importing. Drop it here, paste it, or choose a file.</p>
             </div>
@@ -401,7 +401,7 @@
        TOP DARK NAVIGATION BAR (Institutional Obsidian Header)
        ========================================================================= -->
   <!-- Launch offer (src/app/17b-founding.js); empty and hidden unless the offer is open -->
-  <div id="founding-bar" class="f26-bar hidden" role="region" aria-label="Launch offer"></div>
+  <div id="founding-bar" class="f26-bar hidden" role="region" aria-label="Gifts for new members"></div>
   <header class="sticky top-0 z-40 bg-white/90 dark:bg-folio-nav/95 backdrop-blur-md text-slate-900 dark:text-white border-b border-slate-200 dark:border-slate-800/80" style="padding-top:env(safe-area-inset-top);padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)">
     <div class="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-3">
       <!-- Left: Brand + Primary Nav -->
@@ -475,7 +475,7 @@
             <button type="button" role="menuitem" data-user-menu="mypage" class="flex w-full items-center gap-2.5 px-3 py-2 rounded-lg text-left text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 hover:text-slate-900 dark:hover:text-white"><svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>My page</button>
             <button type="button" role="menuitem" data-page="avatar" class="flex w-full items-center gap-2.5 px-3 py-2 rounded-lg text-left text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 hover:text-slate-900 dark:hover:text-white"><svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="12" rx="5"/><path d="M9.5 9.5v1.5M14.5 9.5v1.5M9 16v4M15 16v4"/></svg>Customize avatar<span data-foo-ready class="hidden ml-auto px-1.5 rounded-full text-[11px] font-bold bg-emerald-600 text-white">0</span></button>
             <button type="button" role="menuitem" data-page="profile" class="flex w-full items-center gap-2.5 px-3 py-2 rounded-lg text-left text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 hover:text-slate-900 dark:hover:text-white"><svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Profile and settings</button>
-            <button id="auth-studio-link" type="button" role="menuitem" data-page="studio" class="hidden flex w-full items-center gap-2.5 px-3 py-2 rounded-lg text-left text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 hover:text-slate-900 dark:hover:text-white"><svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V9m6 10V5m6 14v-7m4 7H3"/></svg>Studio</button>
+            <button id="auth-studio-link" type="button" role="menuitem" data-page="studio" class="hidden flex w-full items-center gap-2.5 px-3 py-2 rounded-lg text-left text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 hover:text-slate-900 dark:hover:text-white"><svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V9m6 10V5m6 14v-7m4 7H3"/></svg>Studio<span data-fb-open class="hidden ml-auto px-1.5 rounded-full text-[11px] font-bold bg-emerald-600 text-white">0</span></button>
             <div class="my-1 border-t border-slate-100 dark:border-slate-800"></div>
             <button id="btn-logout" type="button" role="menuitem" class="flex w-full items-center gap-2.5 px-3 py-2 rounded-lg text-left text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 hover:text-slate-900 dark:hover:text-white"><svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M9 16l-4-4 4-4M5 12h11"/></svg>Log out</button>
           </div>
@@ -566,7 +566,7 @@
           <button data-tab="backtester" type="button" class="tab-btn">Test a mix</button>
           <button data-tab="risk-corr" type="button" class="tab-btn">Risk</button>
           <button data-tab="mc-lab" type="button" class="tab-btn">Possible futures</button>
-          <button data-tab="ci-watch" type="button" class="tab-btn">My holdings<span class="tab-tag">Pro</span></button>
+          <button data-tab="ci-watch" type="button" class="tab-btn">My holdings</button>
           <button data-tab="congress-insiders" type="button" class="tab-btn">Signals</button>
           <button data-tab="ci-insiders" type="button" class="tab-btn">Insider trades<span class="tab-tag">Form 4</span></button>
           <button data-tab="ci-congress" type="button" class="tab-btn">Congress trades</button>
@@ -667,37 +667,23 @@
           <li><b>Your own Foo</b><p>Dress it up as you go. Badges and Cred unlock more.</p><button type="button" data-wl-tab="avatar" class="fx-link">Meet Foo</button></li>
         </ul>
       </div>
-      <div id="gs-flow" class="hidden"></div>
-      <div id="getting-started" class="fx-card p-5 sm:p-8 space-y-7">
-        <div class="max-w-2xl space-y-2">
-          <h2 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">See all your investments in one place</h2>
-          <p class="text-sm fx-muted">Add what you own. Folio shows what it's worth, how much you've gained or lost, and how spread out your money is.</p>
-        </div>
-        <div class="grid lg:grid-cols-2 gap-5">
-          <div class="space-y-3">
-            <h3 class="sec-title">1. Choose your accounts</h3>
-            <p class="text-xs fx-muted">Pick every kind you have. You can rename them or add more later.</p>
-            <div id="gs-accounts" class="flex flex-wrap gap-2" role="group" aria-label="Your accounts"></div>
+      <!-- An empty portfolio: the first holding, on one screen. The form itself is #holding-form, moved here while this shows. -->
+      <div id="setup" class="setup hidden">
+        <div class="fx-card p-5 sm:p-8">
+          <div class="setup-top">
+            <div class="min-w-0"><h2>What do you own?</h2><p>Start with one stock or fund, even a single share.</p></div>
+            <p id="setup-coins" class="setup-coins hidden"></p>
           </div>
-          <div class="space-y-3">
-            <h3 class="sec-title">2. Add what you own</h3>
-            <p class="text-xs fx-muted">You need the stock or fund, how many shares, and roughly what you paid. Or upload a screenshot from your broker and Folio fills it in.</p>
+          <div id="setup-form"></div>
+          <div class="setup-more">
+            <h3>Or add everything at once</h3>
             <div class="flex flex-wrap gap-2">
-              <button id="gs-add" type="button" class="btn btn-main btn-md">Add a holding</button>
-              <button id="gs-shot" type="button" class="btn btn-md">Import from a screenshot <span class="px-1.5 py-0.5 rounded text-[11px] font-semibold bg-slate-900/[.06] dark:bg-white/10">Pro</span></button>
-              <button id="gs-import" type="button" class="btn btn-md">Import a broker file</button>
+              <button type="button" data-open-shot class="btn">Upload a screenshot <span data-shot-tag></span></button>
+              <button id="gs-import" type="button" class="btn">Import a broker file</button>
             </div>
+            <p>Just looking? Open the <button type="button" data-example="sample" class="fx-link">steady income</button> or <button type="button" data-example="growth" class="fx-link">tech growth</button> example. Been here before? <button id="gs-restore" type="button" class="fx-link">Restore a backup</button></p>
           </div>
         </div>
-        <div class="pt-5 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs">
-          <div class="flex flex-wrap items-center gap-2">
-            <span class="fx-muted">Just looking?</span>
-            <button type="button" data-example="sample" class="fx-chip">Open the steady income example</button>
-            <button type="button" data-example="growth" class="fx-chip">Open the tech growth example</button>
-          </div>
-          <span class="flex items-center gap-4"><button id="gs-guided" type="button" class="font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Set up step by step</button><button id="gs-restore" type="button" class="font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Restore a backup</button></span>
-        </div>
-        <p class="text-[11px] fx-muted">Your holdings are saved in this browser. Create a free account and they also save to your account automatically, so you can open them on any device.</p>
       </div>
       <div id="empty-account" class="hidden blank-note">
         <span class="foo-pic is-sand" aria-hidden="true"><img src="avatar/poses/look.webp?v=13" alt="" loading="lazy" /></span>
@@ -708,6 +694,7 @@
     </section>
 
     <section id="panel-top-holdings" class="tab-panel space-y-4">
+      <div id="ov-fit" class="hidden fx-card p-4 sm:p-5 text-xs"></div>
       <div class="grid lg:grid-cols-3 gap-4 items-start">
         <div class="fx-card p-4 sm:p-5 lg:col-span-2">
           <h2 class="sec-title">In plain English</h2>
@@ -715,7 +702,12 @@
           <ul id="ov-notes" class="mt-3 space-y-2 text-xs"></ul>
           <div id="ov-backers" class="hidden mt-4 pt-4 border-t border-slate-100 dark:border-slate-800"></div>
         </div>
-        <div class="fx-card p-4 sm:p-5 min-w-0">
+        <div id="ov-next" class="fx-card p-4 sm:p-5 min-w-0">
+          <h3 class="sec-title">What else do you own?</h3>
+          <p class="mt-1 text-xs fx-muted">With three or more, Folio maps your portfolio and shows which sectors it leans on.</p>
+          <div class="mt-3 flex flex-wrap gap-2"><button id="ov-add" type="button" class="btn">Add another</button><button type="button" data-open-shot class="btn">Upload a screenshot <span data-shot-tag></span></button></div>
+        </div>
+        <div class="not-few fx-card p-4 sm:p-5 min-w-0">
           <div class="flex items-center justify-between gap-2">
             <h3 class="sec-title">Where it's held</h3>
             <button type="button" data-open-accounts class="text-xs font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Edit accounts</button>
@@ -724,7 +716,7 @@
         </div>
       </div>
       <!-- Holdings map + this quarter's activity -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+      <div class="not-few grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
         <div class="fx-card p-4 sm:p-5 lg:col-span-8 xl:col-span-9 min-w-0 flex flex-col">
           <div class="flex flex-wrap items-baseline justify-between gap-2 pb-3">
             <h2 class="sec-title">Top holdings</h2>
@@ -742,7 +734,7 @@
       </div>
 
       <!-- Sector allocation: current mix + quarterly history, folded until opened -->
-      <details id="ov-sector-details" class="fold fx-card py-4">
+      <details id="ov-sector-details" class="not-few fold fx-card py-4">
         <summary class="flex-wrap">
           <span class="flex flex-1 items-baseline gap-2 min-w-0"><span class="sec-title">Sectors</span><span id="ov-sector-teaser" class="text-xs fx-muted truncate"></span></span>
           <button type="button" onclick="event.preventDefault(); window.switchTab('structure')" class="text-xs font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Full breakdown</button>
@@ -770,15 +762,15 @@
             <p class="text-xs fx-muted"><span id="th-open-count">0 holdings</span> worth <span id="th-open-value" class="font-mono">$0.00</span><span id="th-table-quarter"></span></p>
             <p id="th-synced" class="text-[11px] fx-muted mt-0.5"></p>
           </div>
-          <div class="flex flex-wrap items-center gap-2">
+          <div class="not-few flex flex-wrap items-center gap-2">
             <label for="th-quarter-select" class="sr-only">Show holdings as of</label>
             <select id="th-quarter-select" class="fx-input !w-auto"></select>
-            <button type="button" data-open-shot class="btn">Import screenshot <span class="px-1 rounded text-[11px] font-semibold bg-slate-900/[.06] dark:bg-white/10">Pro</span></button>
+            <button type="button" data-open-shot class="btn">Import screenshot <span data-shot-tag></span></button>
             <button id="btn-export-holdings-csv" type="button" class="fx-chip">Download CSV</button>
           </div>
         </div>
 
-        <div class="flex flex-col sm:flex-row gap-2.5 text-xs">
+        <div class="not-few flex flex-col sm:flex-row gap-2.5 text-xs">
           <label for="th-search" class="sr-only">Find a holding</label>
           <input id="th-search" type="text" placeholder="Find a holding" class="fx-input flex-1" />
           <label for="th-filter-status" class="sr-only">Which holdings</label>
@@ -2514,25 +2506,25 @@
       </div>
       <div id="ci-intro" class="hidden"></div>
       <div id="ci-watch-main" class="space-y-4">
-      <div id="ci-watch-gate" class="text-xs"></div>
       <div id="ci-holdings" class="fx-card p-4 sm:p-5 text-xs"></div>
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div id="ci-watch-gate" class="text-xs"></div>
+      <div id="ci-w-tools" class="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div class="fx-card p-4 sm:p-5 text-xs space-y-3">
           <h3 class="sec-title">Add to your watch list</h3>
           <div class="relative"><input id="ci-w-ticker" type="text" placeholder="Search a stock" autocomplete="off" class="fx-input" aria-label="Stock to watch"><div id="ci-w-dropdown" class="hidden absolute z-30 mt-1 w-full fx-card shadow-xl max-h-64 overflow-y-auto"></div></div>
           <div class="flex flex-wrap gap-2"><button id="ci-w-holdings" type="button" class="fx-chip">Add all my holdings</button><button id="ci-w-watchlist" type="button" class="fx-chip">Add my Markets watchlist</button></div>
-          <div class="relative"><input id="ci-w-member" type="text" placeholder="Search a member of Congress" autocomplete="off" class="fx-input" aria-label="Member of Congress to watch"><div id="ci-w-mdrop" class="hidden absolute z-30 mt-1 w-full fx-card shadow-xl max-h-64 overflow-y-auto"></div></div>
-          <div class="relative"><input id="ci-w-fund" type="text" placeholder="Search a hedge fund" autocomplete="off" class="fx-input" aria-label="Hedge fund to follow"><div id="ci-w-fdrop" class="hidden absolute z-30 mt-1 w-full fx-card shadow-xl max-h-64 overflow-y-auto"></div></div>
+          <div class="relative ci-pro"><input id="ci-w-member" type="text" placeholder="Search a member of Congress" autocomplete="off" class="fx-input" aria-label="Member of Congress to watch"><div id="ci-w-mdrop" class="hidden absolute z-30 mt-1 w-full fx-card shadow-xl max-h-64 overflow-y-auto"></div></div>
+          <div class="relative ci-pro"><input id="ci-w-fund" type="text" placeholder="Search a hedge fund" autocomplete="off" class="fx-input" aria-label="Hedge fund to follow"><div id="ci-w-fdrop" class="hidden absolute z-30 mt-1 w-full fx-card shadow-xl max-h-64 overflow-y-auto"></div></div>
         </div>
-        <div id="ci-push" class="fx-card p-4 sm:p-5 text-xs space-y-3"></div>
-      </div>
-      <div class="fx-card p-4 sm:p-5 text-xs space-y-3">
+        <div id="ci-push" class="fx-card p-4 sm:p-5 text-xs space-y-3 ci-pro"></div>
+      <div id="ci-w-card" class="fx-card p-4 sm:p-5 text-xs space-y-3 lg:col-span-2">
         <div class="flex items-center justify-between gap-2"><h3 class="sec-title">Watching</h3><span id="ci-w-count" class="fx-muted"></span></div>
         <div id="ci-w-list" class="space-y-2"></div>
       </div>
-      <div class="fx-card p-4 sm:p-5 text-xs space-y-3">
+      <div class="fx-card p-4 sm:p-5 text-xs space-y-3 lg:col-span-2 ci-pro">
         <div class="flex items-center justify-between gap-2"><h3 class="sec-title">Recent trade alerts</h3><button type="button" class="fx-chip" onclick="window.switchTab('alerts')">Open Alerts</button></div>
         <div id="ci-w-alerts" class="space-y-2"></div>
+      </div>
       </div>
       </div>
     </section>
@@ -2694,6 +2686,7 @@
         </div>
       </div>
       <div id="studio-health" class="hidden"></div>
+      <div id="studio-feedback" class="hidden"></div>
       <div id="studio-body" class="space-y-4"></div>
       <div id="studio-traffic" class="hidden"></div>
       <div id="studio-geo" class="hidden"></div>
@@ -2704,14 +2697,10 @@
       <div id="studio-coins" class="hidden"></div>
       <div id="studio-comments" class="hidden"></div>
 
-      <div id="studio-mail" class="hidden space-y-4 pt-2">
-        <div class="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h2 class="text-base font-bold tracking-tight text-slate-900 dark:text-white">Email subscribers</h2>
-            <p class="text-xs fx-muted mt-0.5">Write once, check the preview, send a test to yourself, then send. Each email has the reader's own unsubscribe link.</p>
-          </div>
-          <span id="studio-mail-audience" class="text-xs fx-muted"></span>
-        </div>
+      <div id="studio-mail" class="hidden"><details class="sg-more">
+        <summary class="fx-card p-5 text-xs"><span class="min-w-0"><h2 class="sec-title">Email subscribers</h2><span class="block fx-muted mt-0.5"><span id="studio-mail-audience"></span><span id="studio-mail-last"></span></span></span><span class="fx-link shrink-0 sg-shut">Write an email</span><span class="fx-link shrink-0 sg-open">Close</span></summary>
+        <div class="space-y-4 pt-4">
+        <p class="text-xs fx-muted">Write once, check the preview, send a test to yourself, then send. Each email has the reader’s own unsubscribe link.</p>
         <div id="studio-mail-problems" class="hidden rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-800 dark:text-amber-200"></div>
         <div class="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-4 items-start">
           <form id="studio-mail-form" class="fx-card p-5 space-y-4 text-xs" novalidate>
@@ -2777,7 +2766,8 @@
           <h3 class="sec-title mb-3">Sent emails</h3>
           <div id="studio-mail-history"></div>
         </div>
-      </div>
+        </div>
+      </details></div>
 
       <div id="studio-users" class="hidden space-y-4 pt-2">
         <div class="flex flex-wrap items-end justify-between gap-3">
@@ -2841,53 +2831,34 @@
 
   </main>
 
-  <!-- ADD A HOLDING -->
+  <!-- ADD A HOLDING: one screen. Only the stock and the shares are needed. -->
   <div id="holding-modal" role="dialog" aria-modal="true" aria-labelledby="holding-title" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
-    <form id="holding-form" novalidate class="w-full max-w-md fx-card p-5 sm:p-6 space-y-4 text-xs max-h-[92vh] overflow-y-auto">
-      <div class="flex items-center justify-between">
+    <form id="holding-form" novalidate class="w-full max-w-xl fx-card p-5 sm:p-6 space-y-4 text-xs max-h-[92vh] overflow-y-auto">
+      <div class="hd-head flex items-center justify-between">
         <h2 id="holding-title" class="sec-title">Add a holding</h2>
         <button type="button" data-close-modal class="fx-chip" aria-label="Close">Close</button>
       </div>
-      <div class="hd-step-only space-y-1.5">
-        <div class="flex items-center justify-between text-[11px] fx-muted"><span id="hd-step-label">Step 1 of 4</span><button id="hd-classic" type="button" class="hover:underline">Show all fields at once</button></div>
-        <div class="h-1 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><div id="hd-step-bar" class="h-full bg-slate-700 dark:bg-slate-300 transition-all" style="width:25%"></div></div>
+      <div class="relative">
+        <label for="hd-ticker" class="hd-label">Stock or fund</label>
+        <input id="hd-ticker" type="text" autocomplete="off" placeholder="Name or symbol, like Apple or VOO" class="fx-input !text-sm" />
+        <div id="hd-dropdown" class="hidden absolute left-0 right-0 mt-1 bg-white dark:bg-folio-nav border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl z-30 max-h-60 overflow-y-auto"></div>
+        <p id="hd-picked" class="mt-1 fx-muted empty:hidden" aria-live="polite"></p>
       </div>
-      <div data-hd-step="1" class="space-y-4">
-        <div class="relative">
-          <label for="hd-ticker" class="block mb-1 font-semibold text-slate-700 dark:text-slate-200"><span class="hd-step-only text-base font-bold text-slate-900 dark:text-white">Which stock or fund?</span><span class="hd-classic-only">Stock or fund</span></label>
-          <input id="hd-ticker" type="text" autocomplete="off" placeholder="Company name or symbol, like Apple or VOO" class="fx-input !text-sm" />
-          <div id="hd-dropdown" class="hidden absolute left-0 right-0 mt-1 bg-white dark:bg-folio-nav border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl z-30 max-h-60 overflow-y-auto"></div>
-          <p id="hd-picked" class="mt-1 fx-muted min-h-[1rem]" aria-live="polite"></p>
-        </div>
-        <div id="hd-account-wrap">
-          <label for="hd-account" class="block mb-1 font-semibold text-slate-700 dark:text-slate-200">Account</label>
-          <select id="hd-account" class="fx-input !text-sm"></select>
-        </div>
+      <div class="hd-row">
+        <div><label for="hd-shares" class="hd-label">Shares</label><input id="hd-shares" type="number" inputmode="decimal" min="0" step="any" placeholder="10" class="fx-input !text-sm font-mono" /></div>
+        <div><label for="hd-date" class="hd-label">Date bought <span>optional</span></label><input id="hd-date" type="date" class="fx-input !text-sm font-mono" /></div>
+        <div><label for="hd-price" class="hd-label">Price paid <span>optional</span></label><input id="hd-price" type="number" inputmode="decimal" min="0" step="any" placeholder="Per share" class="fx-input !text-sm font-mono" /></div>
       </div>
-      <div data-hd-step="2">
-        <label for="hd-shares" class="block mb-1 font-semibold text-slate-700 dark:text-slate-200"><span class="hd-step-only text-base font-bold text-slate-900 dark:text-white">How many shares do you own?</span><span class="hd-classic-only">Shares</span></label>
-        <input id="hd-shares" type="number" inputmode="decimal" min="0" step="any" class="fx-input !text-sm font-mono" />
-        <p class="hd-step-only mt-1 fx-muted">Your broker's positions page shows this. Partial shares are fine.</p>
+      <div id="hd-account-wrap">
+        <label for="hd-account" class="hd-label">Account</label>
+        <select id="hd-account" class="fx-input !text-sm"></select>
       </div>
-      <div data-hd-step="3">
-        <label for="hd-date" class="block mb-1 font-semibold text-slate-700 dark:text-slate-200"><span class="hd-step-only text-base font-bold text-slate-900 dark:text-white">When did you buy it?</span><span class="hd-classic-only">Date bought <span class="font-normal fx-muted">(optional)</span></span></label>
-        <input id="hd-date" type="date" class="fx-input !text-sm font-mono" />
-        <p class="mt-1 fx-muted">Adding it gives you a performance chart, past dividends and better tax estimates.</p>
-        <button id="hd-nodate" type="button" class="hd-step-only mt-1.5 font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">I don't remember. Estimate it from what I paid</button>
-      </div>
-      <div data-hd-step="4">
-        <label for="hd-price" class="block mb-1 font-semibold text-slate-700 dark:text-slate-200"><span class="hd-step-only text-base font-bold text-slate-900 dark:text-white">What did you pay per share?</span><span class="hd-classic-only">Average price paid</span></label>
-        <input id="hd-price" type="number" inputmode="decimal" min="0" step="any" placeholder="Per share" class="fx-input !text-sm font-mono" />
-        <p id="hd-price-hint" class="hd-step-only mt-1 fx-muted">Optional. Leave it blank and Folio uses the closing price on the day you bought, or today's price.</p>
-        <button id="hd-guess-btn" type="button" class="mt-1.5 font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Don't remember the date? Estimate it from your price</button>
-        <div id="hd-guess" class="hidden mt-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 p-3" aria-live="polite"></div>
-      </div>
+      <p class="fx-muted leading-relaxed">Not sure of the date or price? Leave them blank. A date adds your performance and past dividends. <button id="hd-guess-btn" type="button" class="fx-link">Find the date from the price</button></p>
+      <div id="hd-guess" class="hidden rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 p-3" aria-live="polite"></div>
       <div id="hd-err" role="alert" class="hidden fx-down font-medium"></div>
-      <div class="flex flex-wrap items-center justify-end gap-2">
-        <button id="hd-back" type="button" class="hd-step-only fx-chip mr-auto">Back</button>
-        <button id="hd-next" type="button" class="btn btn-main btn-md hd-step-only">Continue</button>
-        <button id="hd-another" type="submit" value="another" class="btn btn-md hd-final">Save and add another</button>
-        <button id="hd-save" type="submit" value="done" class="btn btn-main btn-md hd-final">Save</button>
+      <div class="hd-acts">
+        <button id="hd-another" type="button" class="btn btn-md">Save and add another</button>
+        <button id="hd-save" type="submit" class="btn btn-main btn-md">Save holding</button>
       </div>
     </form>
   </div>
@@ -2926,11 +2897,24 @@
       <button type="button" data-menu="leaderboard" class="fx-chip !py-3">Leaderboard</button>
       <button type="button" data-menu="workspace" class="!hidden fx-chip !py-3">Workspace</button><!-- hidden for now -->
       <button type="button" data-menu="membership" class="fx-chip !py-3">Membership</button>
-      <button type="button" data-menu="studio" id="menu-studio" class="!hidden fx-chip !py-3">Studio</button>
+      <button type="button" data-menu="studio" id="menu-studio" class="!hidden fx-chip !py-3">Studio<span data-fb-open class="hidden px-1.5 rounded-full text-[11px] font-bold bg-emerald-600 text-white">0</span></button>
       <button type="button" data-menu="import" class="fx-chip !py-3">Import screenshot or file</button>
       <button type="button" data-menu="accounts" class="fx-chip !py-3">Accounts</button>
       <button type="button" data-menu="advanced" class="fx-chip !py-3">Show all or fewer tools</button>
+      <button type="button" data-menu="feedback" class="fx-chip !py-3 col-span-2">Tell us what’s confusing</button>
       <button type="button" data-menu="close" class="fx-chip !py-3 col-span-2 justify-center">Close</button>
+    </div>
+  </div>
+
+  <div id="feedback-modal" role="dialog" aria-modal="true" aria-labelledby="feedback-title" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
+    <div class="w-full max-w-md fx-card p-5 text-xs">
+      <form id="feedback-form" novalidate>
+        <div class="flex items-start justify-between gap-3"><div><h2 id="feedback-title" class="sec-title">What’s confusing?</h2><p class="fx-muted mt-0.5">Or broken, or missing. Small things count too.</p></div><button type="button" data-feedback-close class="fx-chip">Close</button></div>
+        <textarea id="feedback-body" data-first-focus rows="5" maxlength="1000" aria-labelledby="feedback-title" placeholder="I was trying to…" class="fx-input resize-none mt-4 !text-sm"></textarea>
+        <p id="feedback-msg" role="status" class="mt-2 text-rose-600 dark:text-rose-400 empty:hidden"></p>
+        <div class="mt-3 flex flex-wrap items-center justify-between gap-3"><p id="feedback-who" class="fx-muted flex-1 basis-40"></p><button id="feedback-send" type="submit" class="btn btn-main">Send</button></div>
+      </form>
+      <div id="feedback-sent" class="blank-note !py-4 hidden"></div>
     </div>
   </div>
 
@@ -2952,9 +2936,14 @@
   </div>
 
   <!-- Footer -->
-  <footer class="max-w-[1380px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 text-[11px] fx-muted flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/60 dark:border-slate-800/60 mt-6">
-    <div>&copy; <span id="footer-year">2026</span> Folio Portfolio Analyzer</div>
-    <div>Estimates only, not investment or tax advice &middot; <button type="button" data-page="cred-guide" class="underline">How Cred works</button> &middot; <button type="button" data-page="coins-guide" class="underline">How Coins work</button><span class="hidden sm:inline"> &middot; </span><button id="btn-open-shortcuts" type="button" class="hidden sm:inline underline">Keyboard shortcuts</button></div>
+  <footer class="max-w-[1380px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 text-[11px] fx-muted flex flex-wrap items-center justify-between gap-x-8 gap-y-3 border-t border-slate-200/60 dark:border-slate-800/60 mt-6">
+    <div>&copy; <span id="footer-year">2026</span> Folio Portfolio Analyzer. Estimates only, not investment or tax advice.</div>
+    <nav aria-label="About Folio" class="flex flex-wrap gap-x-5 gap-y-2">
+      <button type="button" data-feedback class="fx-link">Tell us what’s confusing</button>
+      <button type="button" data-page="cred-guide" class="hover:underline">How Cred works</button>
+      <button type="button" data-page="coins-guide" class="hover:underline">How Coins work</button>
+      <button id="btn-open-shortcuts" type="button" class="hidden sm:inline hover:underline">Keyboard shortcuts</button>
+    </nav>
   </footer>
 </body>
 </html>

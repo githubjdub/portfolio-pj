@@ -35,7 +35,8 @@ function renderHedgeFunds(pData) {
   }));
   const ranked = [...overlap.values()].sort((a, b) => b.stocks.length - a.stocks.length || b.stocks.reduce((s, x) => s + x.w, 0) - a.stocks.reduce((s, x) => s + x.w, 0));
   const list = hf.list || [];
-  if (!list.some(f => f.key === state.selectedHfId)) state.selectedHfId = ranked[0]?.key || list.find(f => /berkshire/i.test(f.name))?.key || list[0]?.key || '';
+  // A fund picked on another page stays picked while the list is still loading.
+  if (!(state.selectedHfId && !hf.list) && !list.some(f => f.key === state.selectedHfId)) state.selectedHfId = ranked[0]?.key || list.find(f => /berkshire/i.test(f.name))?.key || list[0]?.key || '';
   const sel = document.getElementById('hf-select');
   const opts = list.map(f => `<option value="${escapeHtml(f.key)}">${escapeHtml(f.name)}${f.manager ? ` (${escapeHtml(f.manager.split(' (')[0])})` : ''}</option>`).join('');
   if (sel.dataset.opts !== String(list.length)) { sel.innerHTML = opts || '<option value="">Loading funds…</option>'; sel.dataset.opts = String(list.length); }
@@ -59,7 +60,7 @@ function renderHedgeFunds(pData) {
   hfLoadBook(key);
   const book = hf.books.get(key);
   const fund = list.find(f => f.key === key);
-  if (!key) { bookEl.innerHTML = '<p class="fx-muted">No funds yet. They appear after the nightly Arena job runs.</p>'; return; }
+  if (!key) { bookEl.innerHTML = '<p class="fx-muted">No funds to show yet. Check back tomorrow.</p>'; return; }
   if (!book) { bookEl.innerHTML = `<p class="fx-muted">Loading ${escapeHtml(fund?.name || 'fund')}…</p>`; return; }
   if (book.error || book.empty) { bookEl.innerHTML = `<p class="fx-muted">${book.missing ? 'This needs the latest database update.' : book.empty ? 'No holdings saved for this fund yet. They fill in after the next nightly run.' : 'Couldn\'t load this fund. Try again.'}</p>`; return; }
   const mineSet = new Set(mine);
