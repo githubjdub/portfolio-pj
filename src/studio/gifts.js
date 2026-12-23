@@ -10,9 +10,9 @@ const giftDay = (mmdd) => new Date(2024, Math.floor(mmdd / 100) - 1, mmdd % 100)
 async function loadStudioGifts() {
   if (studioGifts.loading) return; studioGifts.loading = true;
   const { data, error } = await supabaseClient.rpc('admin_gifts').then(r => r, (e) => ({ error: e }));
-  studioGifts.loading = false; studioGifts.error = !error ? '' : error.code === 'PGRST202' ? 'Run the latest database setup to give Coins.' : 'Couldn’t load gifts. Refresh to try again.';
-  if (!error) studioGifts.data = data;
-  renderStudioGifts();
+  studioGifts.error = !error ? '' : error.code === 'PGRST202' ? 'Run the latest database setup to give Coins.' : 'Couldn’t load gifts. Refresh to try again.';
+  if (!error) { studioGifts.data = data; studioGifts.data.steps = (await supabaseClient.rpc('admin_first_steps').then(r => r, () => ({}))).data || []; }
+  studioGifts.loading = false; renderStudioGifts();
 }
 function renderStudioGifts() {
   const el = document.getElementById('studio-gifts'); el.classList.toggle('hidden', !accountPlan.isAdmin);
@@ -82,7 +82,7 @@ function paintGiftSent() {
 }
 function paintGiftAuto() {
   const el = giftPart('auto'); if (el.contains(document.activeElement) && document.activeElement.matches('input')) return;   // don't wipe a half-typed number
-  const { launch = {}, seasons = [] } = studioGifts.data;
+  const { launch = {}, seasons = [], steps = [] } = studioGifts.data;
   const opened = (x) => x.made ? `${fmtCount(x.opened)} of ${fmtCount(x.made)} opened` : 'None handed out yet';
   const row = (theme, id, title, when, on, x, toggle) => `<div class="sg-row"><img src="${giftPic(`${theme}-s`)}" alt="" width="40" height="40" loading="lazy" />
     <span class="min-w-0"><b>${escapeHtml(title)}</b>${on ? '<span class="sg-on">On now</span>' : ''}<span class="block fx-muted">${escapeHtml(when)} · ${opened(x)}</span></span>
@@ -91,7 +91,8 @@ function paintGiftAuto() {
     <button type="button" data-g-preview="${id}" class="fx-chip">Preview</button></div>`;
   const ends = new Date(launch.ends), open = ends > Date.now();
   el.innerHTML = (launch.ends ? row('launch', 'launch', 'Grand Opening gift', `${open ? 'Ends' : 'Ended'} ${new Date(ends - 1000).toLocaleString('en-US', { month: 'short', day: 'numeric', timeZone: 'America/Los_Angeles' })}`, open, launch) : '')
-    + seasons.map(s => row(giftBox(s.id), s.id, `${seasonName(s.id)} gift`, `${giftDay(s.starts)} to ${giftDay(s.ends)}`, s.open && s.enabled, s, true)).join('');
+    + seasons.map(s => row(giftBox(s.id), s.id, `${seasonName(s.id)} gift`, `${giftDay(s.starts)} to ${giftDay(s.ends)}`, s.open && s.enabled, s, true)).join('')
+    + steps.map(s => row('team', `step_${s.id}`, STEP_NAMES[`step_${s.id}`] || 'First step', s.coins ? 'Once per member' : 'Off while it’s 0', false, s)).join('');
 }
 const giftSay = (msg, bad = false) => { const el = giftPart('msg'); el.textContent = msg; el.className = `mt-2 ${bad ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}`; };
 
@@ -109,6 +110,7 @@ async function previewGift(id) {
   const S = studioGifts, coins = (n) => n > 0 ? [{ type: 'coins', amount: n }] : [];
   if (id === 'team') return window.folioGifts.preview({ kind: 'team', theme: 'team', note: giftPart('note').value.trim() || undefined, parts: coins(giftCoins() || 500) });
   if (id === 'launch') return window.folioGifts.preview({ kind: 'launch', theme: 'launch', parts: [...coins(Number(S.data.launch.coins)), { type: 'badge', badge: 'founding_xxvi' }] });
+  if (/^step_/.test(id)) return window.folioGifts.preview({ kind: 'step', theme: id, parts: coins(Number(S.data.steps.find(x => `step_${x.id}` === id)?.coins) || 100) });
   const s = S.data.seasons.find(x => x.id === id);
   window.folioGifts.preview({ kind: 'season', theme: id, season: s.name, parts: [...coins(Number(s.coins)), ...(s.items || []).map(i => ({ type: 'item', ...i }))] });
 }
@@ -116,6 +118,7 @@ async function saveAutoGift(input) {
   const id = input.dataset.gSet || input.dataset.gOn, coins = input.dataset.gSet ? Number(input.value.replace(/,/g, '')) : null;
   if (coins !== null && !(Number.isInteger(coins) && coins >= 0 && coins <= 10000)) { giftSay('Pick between 0 and 10,000 Coins.', true); window.showToast('Pick between 0 and 10,000 Coins.', 'error'); return loadStudioGifts(); }
   const { error } = await (id === 'launch' ? supabaseClient.rpc('admin_coin_settings', { patch: { promo_coins: coins } })
+    : /^step_/.test(id) ? supabaseClient.rpc('admin_first_step', { p_step: id.slice(5), p_coins: coins })
     : supabaseClient.rpc('admin_season_gift', { p_season: id, p_coins: coins, p_enabled: input.dataset.gOn ? input.checked : null })).then(r => r, (e) => ({ error: e }));
   window.showToast(error ? error.hint || 'Couldn’t save that. Try again.' : 'Saved.', error ? 'error' : 'success');
   loadStudioGifts();

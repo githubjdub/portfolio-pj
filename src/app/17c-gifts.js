@@ -1,9 +1,10 @@
-// ---- Gifts: the Grand Opening gift, the season's gift, and Coins from the Folio team ----
+// ---- Gifts: the Grand Opening gift, the season's gift, Coins from the Folio team, and Coins for a member's first steps ----
 // The database makes them (my_gifts). Each thing inside is added to the account when the member accepts it, and not before.
 // The screen where they open is src/gifts, fetched when there is something to open.
 window.folioGifts = (() => {
   const SEEN = 'folio_gift_seen', AGAIN = 10 * 60e3, $ = (id) => document.getElementById(id);
-  let list = [], uid = null, at = 0, asking = false, showing = false;
+  let list = [], uid = null, at = 0, asking = false, showing = false, again = false;
+  let steps = [], stepsFor;   // what a first holding and a first shared trade are worth, and which are done; stepsFor: the member they were loaded for, null for a visitor
   const waiting = () => list.filter(g => g.parts.some(p => !p.done && !p.lost));
   const seen = () => { try { return (localStorage.getItem(SEEN) || '').split(','); } catch { return []; } };
   const remember = (some) => { try { localStorage.setItem(SEEN, [...new Set([...seen(), ...some.map(g => String(g.id))])].filter(Boolean).slice(-40).join(',')); } catch { /* storage is off */ } };
@@ -16,14 +17,26 @@ window.folioGifts = (() => {
   }
   async function check() {
     const me = accountPlan.user?.id; if (!me || !supabaseClient || asking || showing) return;
-    asking = true; at = Date.now(); let got = list;
+    asking = true; again = false; at = Date.now(); let got = list; loadSteps();
     try {
       const { data, error } = await supabaseClient.rpc('my_gifts');
       if (!error) got = Array.isArray(data) ? data : []; else if (error.code === 'PGRST202' && !list.length) got = await launchOnly();
     } catch { /* offline: ask again later */ } finally { asking = false; }
     if (accountPlan.user?.id !== me) return;
-    list = got; paint();
+    list = got; paint(); if (again) return check();
     if (fresh().length) soon(me); else window.folioAvatars.announce();
+  }
+  // The checklist. Stays empty until the database has the first-steps update.
+  async function loadSteps() {
+    const me = accountPlan.user?.id || null; if (!supabaseClient) return; stepsFor = me;
+    const { data, error } = await supabaseClient.rpc('first_steps').then(r => r, (e) => ({ error: e }));
+    if (stepsFor !== me || error || !Array.isArray(data)) return;
+    steps = data; renderProfileCoins();
+  }
+  // Called when a member may have just finished a step. The database decides whether they have.
+  function step(id) {
+    if (!uid) return;
+    if (asking || showing) again = true; else if (steps.some(s => s.id === id && !s.done)) check();
   }
   // A gift opens by itself the first time this device sees it, once nothing else is on screen and nobody is typing. After that it waits in the header.
   const busy = () => document.hidden || document.querySelector('dialog[open]') || document.activeElement?.matches('input:not([type="checkbox"]), textarea, select') || [...document.querySelectorAll('[aria-modal="true"]')].some(x => x.getClientRects().length);
@@ -51,13 +64,14 @@ window.folioGifts = (() => {
   }
   function closed(got, preview) {
     showing = false; window.folioAvatars.hold(false); if (preview) return;
-    paint(); if (got) { refreshCoins(true); refreshBadges({ announce: false }); window.folioAvatars.gifted(); } else window.folioAvatars.announce();
+    paint(); if (again) check(); if (got) { refreshCoins(true); refreshBadges({ announce: false }); window.folioAvatars.gifted(); } else window.folioAvatars.announce();
   }
   document.addEventListener('click', (e) => { if (e.target.closest?.('[data-gift-open]')) open(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && uid && Date.now() - at > AGAIN) check(); });
   return {
-    auth(user) { const id = user?.id || null; if (id === uid) return; uid = id; list = []; paint(); if (id) check(); },
-    waiting: () => waiting().length,
+    auth(user) { const id = user?.id || null; if (id === uid) return; uid = id; list = []; steps = []; stepsFor = undefined; again = false; paint(); if (id) check(); },
+    waiting: () => waiting().length, step,
+    steps: () => { if (stepsFor === undefined && !uid) loadSteps(); return steps; },
     first: () => showing || asking || Boolean(uid && fresh().length),   // true while a gift should go before any other news
     preview: (gift) => open([{ id: 'preview', ...gift }], true)
   };

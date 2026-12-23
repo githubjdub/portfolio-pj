@@ -9,8 +9,11 @@ const GIFT_LOOKS = {
   team: { sub: 'Just for you.', air: 'spark', colors: ['#fbbf24', '#ffffff', '#cbd5e1', '#34d399', '#fde68a'], coins: 'Spend them on your Foo, or award them to members who help you.' }
 };
 const GIFT_PLAIN = 'folio_gift_anim';
-const giftTitle = (g) => g.kind === 'launch' ? 'Grand Opening gift' : g.kind === 'team' ? 'Gift from the Folio team' : `${seasonName(g.theme)} gift`;
-const giftHello = (g) => g.kind === 'launch' ? 'Your Grand Opening gift' : g.kind === 'team' ? 'A gift from the Folio team' : `Your ${g.theme === 'lunar' ? 'Lunar New Year' : g.theme} gift`;
+// A first-steps gift is named after the steps in it: step_holding, step_trade or step_holding_trade.
+const GIFT_STEPS = { step_holding: ['You added your first holding', 'Nice start. Here’s something for it.'], step_trade: ['You shared your first trade', 'Thanks for sharing. Here’s something for it.'], step_holding_trade: ['A gift for your first steps', 'You added a holding and shared a trade.'] };
+const giftStep = (g) => GIFT_STEPS[g.theme] || GIFT_STEPS.step_holding_trade;
+const giftTitle = (g) => g.kind === 'step' ? giftCoinsName(g.theme) : g.kind === 'launch' ? 'Grand Opening gift' : g.kind === 'team' ? 'Gift from the Folio team' : `${seasonName(g.theme)} gift`;
+const giftHello = (g) => g.kind === 'step' ? giftStep(g)[0] : g.kind === 'launch' ? 'Your Grand Opening gift' : g.kind === 'team' ? 'A gift from the Folio team' : `Your ${g.theme === 'lunar' ? 'Lunar New Year' : g.theme} gift`;
 const giftNoteHtml = (note) => note ? `<blockquote class="gft-note"><p>${escapeHtml(note)}</p><cite>The Folio team</cite></blockquote>` : '';
 const giftCross = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>';
 const giftTick = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg>';
@@ -112,7 +115,7 @@ function openGiftScreen({ gifts, preview = false, accept, closed }) {
     body.innerHTML = `<div class="gft-show"><div class="gft-stage" data-gft-stage>
         <img class="gft-back" src="${giftPic(`${theme}-open`)}" alt=""><div class="gft-prize" data-gft-prize></div><img class="gft-front" src="${giftPic(`${theme}-front`)}" alt=""><img class="gft-lid" src="${giftPic(`${theme}-lid`)}" alt="">
         <button type="button" data-gft="open" class="gft-tap" tabindex="-1" aria-hidden="true"></button></div>
-      <div class="gft-words" data-gft-words><h2 id="gft-title">${giftHello(g)}</h2><p>${some ? `${n} ${n === 1 ? 'thing is' : 'things are'} still inside.` : GIFT_LOOKS[theme].sub}</p><button type="button" data-gft="open" class="gft-go">Open gift</button></div>
+      <div class="gft-words" data-gft-words><h2 id="gft-title">${giftHello(g)}</h2><p>${some ? `${n} ${n === 1 ? 'thing is' : 'things are'} still inside.` : g.kind === 'step' ? giftStep(g)[1] : GIFT_LOOKS[theme].sub}</p><button type="button" data-gft="open" class="gft-go">Open gift</button></div>
       <ol class="gft-tray" aria-hidden="true" data-gft-tray>${trayHtml(g)}</ol></div>`;
     say(giftHello(g)); point($('.gft-go'));
   }
