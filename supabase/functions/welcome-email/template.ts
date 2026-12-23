@@ -18,7 +18,8 @@ const INK = '#0f172a', BODY = '#334155', MUTED = '#64748b', LINE = '#e2e8f0', GR
 const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Helvetica,Arial,sans-serif";
 
 const STEPS: [string, string][] = [
-  ['Add what you own', 'Type in a few trades, import a CSV from your broker, or, with Pro, just upload a screenshot of your positions.'],
+  // The 3 is FREE_READS in parse-holdings: change both together.
+  ['Add what you own', 'Type in a few trades, import a CSV from your broker, or just upload a screenshot of your positions. Your first 3 screenshots are free.'],
   ['See the whole picture', 'The Overview shows a map of your holdings, your sector mix, and what changed this quarter.'],
   ['Know how you are really doing', 'Performance compares you with the S&P 500 and rates your risk with Sharpe and Sortino ratios.'],
 ];
