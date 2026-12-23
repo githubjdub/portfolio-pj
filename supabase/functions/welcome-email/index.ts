@@ -32,6 +32,15 @@ function sameSecret(a: string, b: string): boolean {
   return diff === 0;
 }
 
+// What the first steps are worth right now, as set in Studio. The email goes out without them if this can't be read.
+async function stepCoins(): Promise<Record<string, number>> {
+  try {
+    const res = await db('rpc/first_steps', { method: 'POST', body: '{}' });
+    const steps: { id: string; coins: number }[] = res.ok ? await res.json() : [];
+    return Object.fromEntries(steps.map(s => [s.id, s.coins]));
+  } catch { return {}; }
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method !== 'POST') return json({ error: 'Use POST.' }, 405);
   const secret = Deno.env.get('WELCOME_WEBHOOK_SECRET') || '';
@@ -54,10 +63,10 @@ Deno.serve(async (req: Request) => {
   const site = (Deno.env.get('SITE_URL') || 'https://folioanalyzer.com').replace(/\/$/, '');
   const replyTo = Deno.env.get('EMAIL_REPLY_TO') || '';
   try {
-    const [optInUrl, optOutUrl] = await Promise.all([preferenceLink(record.id, 'in'), preferenceLink(record.id, 'out')]);
+    const [optInUrl, optOutUrl, coins] = await Promise.all([preferenceLink(record.id, 'in'), preferenceLink(record.id, 'out'), stepCoins()]);
     const mail = welcomeEmail({
       name: record.display_name, email: record.email, optedIn: Boolean(record.marketing_opt_in), siteUrl: site,
-      optInUrl, optOutUrl, canReply: Boolean(replyTo), postalAddress: Deno.env.get('COMPANY_POSTAL_ADDRESS') || null,
+      optInUrl, optOutUrl, canReply: Boolean(replyTo), postalAddress: Deno.env.get('COMPANY_POSTAL_ADDRESS') || null, coins,
     });
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
