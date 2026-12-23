@@ -270,8 +270,7 @@ Deno.serve(async (req: Request) => {
       const [profile] = await rows(`profiles?id=eq.${userId}&select=id,email,username`);
       if (!profile) return json({ error: 'That account no longer exists.' }, 404);
       if (profile.username === wanted) return json({ ok: true });
-      const [clash] = await rows(`profiles?username=eq.${wanted}&select=id&limit=1`);
-      if (clash) return json({ error: 'That username is taken.' }, 409);
+      // The database refuses a name another member has, and frees one held by a sign-up that was never confirmed.
       const res = await db(`profiles?id=eq.${userId}`, { method: 'PATCH', body: JSON.stringify({ username: wanted, username_changed_at: new Date().toISOString() }) });
       if (!res.ok) {
         const text = await res.text();
