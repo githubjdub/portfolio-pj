@@ -8,6 +8,8 @@ function computeNotifications(pData) {
   if (window.folioCI) alerts.push(...window.folioCI.notifications());
   // New things for this member's Foo, waiting to be collected
   if (window.folioAvatars) alerts.push(...window.folioAvatars.notices());
+  // Last month against their rival, and the last days of the leaderboard's Coins
+  if (window.folioMonth) alerts.push(...window.folioMonth.notices());
   // Free Pro: when it ends and how to keep it
   // promoInfo lives with the account code; the engine tests load this part on its own.
   const promo = typeof promoInfo === 'function' ? promoInfo() : {};
@@ -555,7 +557,7 @@ backers.listeners.add(() => { if (state.activeTab === 'top-holdings') renderTopH
 // One or two stocks: just the numbers and a nudge to add the next one. A map, sectors and search come with the third.
 const fewStocks = () => new Set(state.transactions.map(t => (t.ticker || '').toUpperCase())).size < 3;
 function renderTopHoldings(pData) {
-  renderFit();
+  renderFit(); window.folioMonth.draw();
   document.getElementById('panel-top-holdings').classList.toggle('is-few', fewStocks());
   loadBackers(pData.selectedOpen.map(h => h.ticker));
   renderBackersSummary(pData);

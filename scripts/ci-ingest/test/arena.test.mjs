@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { periodStart, align, copycat, congressEstimate, fundEstimate, weightsFrom, idxOnOrBefore } from '../lib/arena.mjs';
+import { periodStart, align, copycat, congressEstimate, fundEstimate, fundMonths, monthSpans, weightsFrom, idxOnOrBefore } from '../lib/arena.mjs';
 import { parseInfoTable, recent13F, infoTableName } from '../lib/thirteenf.mjs';
 import { parseChart, closeOn } from '../lib/prices.mjs';
 
@@ -66,6 +66,29 @@ test('fund estimate: quarter-end vs filing-day rebalancing gives a range', () =>
   assert.ok(e['1Y'] && e['1Y'].low < e['1Y'].high, JSON.stringify(e));
   assert.ok(e['3M'].est < 0); // all in DN lately
   assert.ok(e['1Y'].high - e['1Y'].low > 1); // six weeks in the wrong stock either way
+});
+
+test('months run from the last close of the month before, over the turn of a year too', () => {
+  const days = (from, to) => { const out = []; for (let d = new Date(`${from}T12:00:00Z`); d <= new Date(`${to}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + 1)) if (d.getUTCDay() % 6) out.push(d.toISOString().slice(0, 10)); return out; };
+  const spans = (c) => monthSpans(c).map(s => [s.m, c[s.a], c[s.b]]);
+  assert.deepEqual(spans(days('2026-01-02', '2027-01-04')), [['2026-10', '2026-09-30', '2026-10-30'], ['2026-11', '2026-10-30', '2026-11-30'], ['2026-12', '2026-11-30', '2026-12-31'], ['2027-01', '2026-12-31', '2027-01-04']]);
+  assert.deepEqual(spans(days('2026-11-10', '2026-12-22')), [['2026-12', '2026-11-30', '2026-12-22']]);   // no close before November, so no November
+});
+
+test('monthly results for rivals: a member of Congress and a fund', () => {
+  const prices = new Map([['UP', grows], ['DN', falls]]), buy = (d) => ({ ticker: 'UP', type: 'purchase', trade_date: d, amount_min: 1001, amount_max: 15000 });
+  const { months } = congressEstimate(['2025-02-03', '2025-02-04', '2025-02-05'].map(buy), prices, cal);
+  assert.deepEqual(months.map(x => x.m), ['2026-09', '2026-10', '2026-11', '2026-12']);
+  const at = (d) => grows[idxOnOrBefore(cal, d)].close, nov = (at('2026-11-30') / at('2026-10-31') - 1) * 100;
+  assert.ok(Math.abs(months[2].est - nov) < 0.01 && months[2].low === months[2].high);   // one stock, so every run agrees
+  assert.equal(months[3].to, '2026-12-17');
+  // Sold out in October: nothing invested in November, so no result for it.
+  const out = congressEstimate([...['2025-02-03', '2025-02-04', '2025-02-05'].map(buy), { ...buy('2026-10-20'), type: 'sale' }], prices, cal).months.map(x => x.m);
+  assert.deepEqual(out, ['2026-09', '2026-10']);
+  const f = fundMonths([{ period: '2026-09-30', filed: '2026-11-13', weights: new Map([['UP', 1]]) }, { period: '2026-06-30', filed: '2026-08-14', weights: new Map([['DN', 1]]) }], prices, cal);
+  assert.deepEqual(f.map(x => x.m), ['2026-09', '2026-10', '2026-11', '2026-12']);
+  assert.ok(f[1].low < 0 && f[1].high > 0 && f[1].est > f[1].low && f[1].est < f[1].high);   // October depends on when you copy it
+  assert.ok(f[3].low === f[3].high && f[3].est > 0);                                          // by December both ways hold UP
 });
 
 test('13F: info table parse merges share classes and skips options', () => {

@@ -445,6 +445,13 @@ const CARD_SOURCE = {
 const cardCodeText = (c) => `${c.slice(0, 4)}-${c.slice(4)}`;
 const logoImg = (() => { let p; return () => p || (p = new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = 'favicon.svg'; })); })();
 
+// Writing on a canvas in the site's font. fit shortens text to a width, so a long name never runs into its neighbor.
+const canvasPen = (x) => ({
+  font(w, s) { x.font = `${w} ${s}px Inter, ui-sans-serif, system-ui, sans-serif`; },
+  fit(t, max) { t = String(t || ''); if (x.measureText(t).width <= max) return t; while (t && x.measureText(`${t}…`).width > max) t = t.slice(0, -1); return `${t.trimEnd()}…`; },
+  text(t, px, py, color, align = 'left') { x.textAlign = align; x.fillStyle = color; x.fillText(t, px, py); }
+});
+
 // The card at 1200×630: the preview, the downloaded image and the check page all draw this, so they always match.
 async function shareCardCanvas(m) {
   const W = 1200, H = 630, P = 64, c = document.createElement('canvas');
@@ -456,10 +463,7 @@ async function shareCardCanvas(m) {
   bg.addColorStop(0, '#0b1220'); bg.addColorStop(.55, '#0f1a2b'); bg.addColorStop(1, '#07101c');
   x.fillStyle = bg; x.fillRect(0, 0, W, H);
   const shown = m.ret ?? m.total, up = (shown ?? 0) >= 0, accent = up ? '#34d399' : '#fb7185';
-  const font = (w, s) => { x.font = `${w} ${s}px Inter, ui-sans-serif, system-ui, sans-serif`; };
-  // Shortens text to a width, so a long name never runs into its neighbor.
-  const fit = (t, max) => { t = String(t || ''); if (x.measureText(t).width <= max) return t; while (t && x.measureText(`${t}…`).width > max) t = t.slice(0, -1); return `${t.trimEnd()}…`; };
-  const text = (t, px, py, color, align = 'left') => { x.textAlign = align; x.fillStyle = color; x.fillText(t, px, py); };
+  const { font, fit, text } = canvasPen(x);
   x.textBaseline = 'alphabetic';
 
   if (logo) x.drawImage(logo, P, 48, 48, 48);

@@ -94,7 +94,8 @@ async function openFirstBoard() {
 function renderLeaderboard() {
   const uid = accountPlan.user?.id || null;
   if (lbView.uid !== uid) Object.assign(lbView, { uid, data: new Map(), status: 'idle', drawn: '', finding: null, noCongress: false });
-  if (boardWanted) { Object.assign(lbView, { board: boardWanted, picked: true, finding: null, status: 'idle', all: false }); boardWanted = null; }
+  if (boardWanted) { const { board, period } = boardWanted; Object.assign(lbView, { board, picked: true, finding: null, status: 'idle', all: false }); if (period) lbView.period[board] = period; boardWanted = null; }
+  window.folioMonth.load();
   (lbView.picked || !supabaseClient ? loadLeaderboard() : openFirstBoard()).catch(() => {}); drawLeaderboard();
 }
 // An empty Returns board shows the big investors instead: the well-known funds everyone may see, and the typical fund and
@@ -116,6 +117,22 @@ function lbBig() {
   return `<div class="pt-4"><h2 class="sec-title">Until then: the big investors, ${{ YTD: 'this year', '1Y': 'past year', '3Y': 'past 3 years' }[period]}</h2>
     <ul class="lb-list !mt-2">${rows.map(r => `<li>${r.key ? `<button type="button" data-lb-fund="${escapeHtml(r.key)}" class="lb-row" title="See what it owns">${text(r)}</button>` : `<div class="lb-row is-plain">${text(r)}</div>`}</li>`).join('')}</ul>
     <p class="fx-muted mt-2">Estimates from public filings, which come out up to 45 days late. <button type="button" data-lb-arena class="fx-link">See yourself next to them</button></p></div>`;
+}
+// ---- The monthly prize (board_prize): Coins for the top part of the one-year Returns board ----
+// It shows above every board except Congress, whose reports may not be used to promote anything.
+const lbPrize = () => window.folioMonth.prize(), lbPaid = () => Boolean(lbPrize()) && lbKey() === 'returns|1Y';
+const lbWins = (r) => { const p = lbPaid() && lbPrize(); return Boolean(p) && p.total >= p.open_at && r.place <= p.cut; };
+// The line under the last place that gets Coins, drawn before row i.
+const lbCut = (rows, i) => lbWins(rows[i - 1]) && !lbWins(rows[i]) ? `<li class="lb-cut">${coinIcon('w-4 h-4')}${fmtCount(lbPrize().coins)} Coins each above this line</li>` : '';
+function lbPrizeHtml() {
+  const p = lbPrize(); if (!p || lbView.board === 'congress') return '';
+  const n = fmtCount, gap = p.place - p.cut, here = lbView.picked && lbPaid(), l = p.last, was = l && fullMonth(l.month), won = l && `${n(l.coins)} Coins`;
+  const now = p.total < p.open_at ? `It starts once ${n(p.open_at)} members are listed${p.total ? `. ${n(p.total)} so far` : ''}.`
+    : p.place ? gap > 0 ? `You’re #${n(p.place)} of ${n(p.total)}. ${gap === 1 ? 'One more place' : `${n(gap)} more places`} and you’re in.` : `You’re #${n(p.place)} of ${n(p.total)}, so the Coins are yours if it stays that way.`
+    : p.cut === 1 ? 'Right now that’s first place.' : `Right now that’s the first ${n(p.cut)} of ${n(p.total)} members.`;
+  const then = !l?.winners ? '' : l.won ? `${was}: you finished #${n(l.place)} of ${n(l.total)} and got ${n(l.won)} Coins.` : l.place ? `${was}: you finished #${n(l.place)} of ${n(l.total)}. The first ${n(l.winners)} got ${won}.` : `${was}: ${l.winners === 1 ? `one member got ${won}` : `${n(l.winners)} members got ${won} each`}.`;
+  return `<div class="lb-prize"><img src="${giftPic('board')}" alt="" width="84" height="84" /><div class="min-w-0 flex-1"><h2>${n(p.coins)} Coins for ${topPart(p.share)}, every month</h2>
+    <p>Finish ${fullMonth(p.month)} ${p.share >= 100 ? 'on' : `in ${topPart(p.share)} of`} the one-year Returns board. <b>${capital(timeLeft(Date.parse(p.ends)))}.</b></p><p>${now}</p>${then ? `<small>${then}</small>` : ''}</div>${here ? '' : `<button type="button" data-lb-prize class="btn btn-main">${p.place ? 'See the board' : 'See how it works'}</button>`}</div>`;
 }
 const lbLine = (title, text, act = '') => `<div class="lb-me"><div class="min-w-0 flex-1"><div class="font-semibold text-slate-900 dark:text-white">${title}</div><div class="fx-muted mt-0.5">${text}</div></div>${act}</div>`;
 
@@ -181,7 +198,7 @@ function lbMine(d) {
   const sharing = (label) => `<button type="button" data-page="profile" data-ptab="sharing" ${dark}>${label}</button>`;
   if (!accountPlan.user) return line('Want to be up here?', 'Create a free account, save your portfolio and make your profile public.', `<button type="button" data-acct-action="signup" ${dark}>Create a free account</button>`);
   if (!me) return '';
-  if (me.place) return d.rows.some(r => r.is_me) && me.place <= 3 ? '' : line(`You’re #${fmtCount(me.place)} of ${fmtCount(d.total)}`, { returns: 'By return', cred: 'By Cred', posts: 'By upvotes on your posts', coins: 'By Coins awarded to you', followers: 'By followers' }[b], `<span class="lb-num">${lbValue(b, me)}</span>`);
+  if (me.place) return d.rows.some(r => r.is_me) && (me.place <= 3 || lbPaid()) ? '' : line(`You’re #${fmtCount(me.place)} of ${fmtCount(d.total)}`, { returns: 'By return', cred: 'By Cred', posts: 'By upvotes on your posts', coins: 'By Coins awarded to you', followers: 'By followers' }[b], `<span class="lb-num">${lbValue(b, me)}</span>`);
   const why = {
     private: ['You’re not listed yet', 'Only public profiles can be on the leaderboard.', `<button type="button" data-page="profile" data-ptab="profile" ${dark}>Make my profile public</button>`],
     off: ['You left the leaderboard', 'Turn it back on in Sharing any time.', sharing('Open Sharing')],
@@ -193,11 +210,10 @@ function lbMine(d) {
   return why ? line(...why) : '';
 }
 // Where a tap goes, the picture, the name and the lines under it: for a Folio member, a member of Congress, or you.
-const lbInitials = (name) => { const w = String(name).replace(/,|\b(Jr|Sr|II|III|IV)\b\.?/g, ' ').trim().split(/\s+/); return ((w[0]?.[0] || '') + (w.length > 1 ? w[w.length - 1][0] : '')).toUpperCase(); };
 function lbWho(r) {
   if (r.con) {
     const m = r.meta, party = m.party ? `<span class="fx-muted">(${escapeHtml(m.party[0])})</span>` : '', from = escapeHtml(US_STATES[m.state] || m.state || ''), where = from && `<span class="sm:hidden">${escapeHtml(m.state)}</span><span class="hidden sm:inline">${from}</span>`;
-    return { go: `data-lb-con="${escapeHtml(r.key)}" data-lb-name="${escapeHtml(r.name)}" title="See their trades"`, face: () => `<span class="lb-init" aria-hidden="true">${escapeHtml(lbInitials(r.name))}</span>`,
+    return { go: `data-lb-con="${escapeHtml(r.key)}" data-lb-name="${escapeHtml(r.name)}" title="See their trades"`, face: () => `<span class="lb-init" aria-hidden="true">${escapeHtml(initials(r.name))}</span>`,
       name: escapeHtml(r.name), tags: party, short: `${party}<span class="fx-muted">${from}</span>`, under: [m.chamber === 'senate' ? 'Senate' : 'House', where, m.trades ? lbPlural(m.trades, 'trade') : ''].filter(Boolean).join(' · ') };
   }
   const face = (size) => avatarImg(r.username, size), you = r.is_me ? '<span class="lb-you">You</span>' : '';
@@ -207,7 +223,7 @@ function lbWho(r) {
 }
 function lbPodium(rows) {
   const spot = (r, i) => { const w = lbWho(r); return `<button type="button" ${w.go} class="lb-spot is-${i + 1}${r.is_me ? ' is-me' : ''}">
-      <span class="lb-face">${w.face('w-full h-full')}<span class="lb-medal">${Number(r.place)}</span></span>
+      <span class="lb-face">${w.face('w-full h-full')}${lbWins(r) ? `<span class="lb-coin" title="In the Coins this month">${coinIcon('w-full h-full')}</span>` : ''}<span class="lb-medal">${Number(r.place)}</span></span>
       <span class="lb-name">${w.name}</span>
       <span class="lb-tags">${w.short}</span>
       <span class="lb-step"><b>${lbValue(lbView.board, r)}</b><span>${lbSub(lbView.board, r) || '&nbsp;'}</span></span></button>`; };
@@ -225,25 +241,27 @@ function drawLeaderboard() {
   const el = document.getElementById('leaderboard-body'); if (!el) return;
   const board = lbView.board, B = LB_BOARDS[board], d = lbView.picked ? lbView.data.get(lbKey()) : null, big = d && !d.rows?.length && board === 'returns' ? lbBig() : '';
   const among = d && board === 'congress', tops = d?.rows?.length && B.periods ? lbTops(board, d) : '', you = among && d.rows.length ? lbYou(lbPeriod()) : null, field = you ? lbField(d, you) : [];
-  const key = JSON.stringify([lbKey(), lbView.picked, lbView.status, d, big, tops, accountPlan.user?.id, you, lbView.all, lbView.noCongress]);
+  const prize = lbPrizeHtml(), paid = lbView.picked && lbPaid();
+  const key = JSON.stringify([lbKey(), lbView.picked, lbView.status, d, big, tops, accountPlan.user?.id, you, lbView.all, lbView.noCongress, prize]);
   if (lbView.drawn === key && el.childElementCount) return;
   lbView.drawn = key;
   const seg = (attr, items, cur, label) => `<div class="fx-seg" role="group" aria-label="${label}" data-seg-key="lb-${attr}">${items.map(([k, t]) => `<button type="button" data-lb-${attr}="${k}" aria-pressed="${k === cur}">${t}</button>`).join('')}</div>`;
   const main = among ? (field.length ? lbCongressHtml(field) : '<p class="fx-muted py-12 text-center">There aren’t enough reported trades for this period yet. Try a longer one.</p>') : d ? (!d.rows?.length
       ? `<div class="blank-note">${blankHtml({ pic: 'trophy', title: `This board opens at ${fmtCount(d.open_at)} members`, text: `${d.total ? `${lbPlural(d.total, 'member')} so far. ` : ''}Be one of the first.` })}</div>`
-      : `${lbPodium(d.rows)}${d.rows.length > 3 ? `<ol class="lb-list">${d.rows.slice(3).map(lbRow).join('')}</ol>` : ''}${d.total > d.rows.length ? `<p class="fx-muted text-center">Top ${fmtCount(d.rows.length)} of ${fmtCount(d.total)}</p>` : ''}`)
+      : `${lbPodium(d.rows)}${d.rows.length > 3 ? `<ol class="lb-list">${d.rows.slice(3).map((r, i) => lbCut(d.rows, i + 3) + lbRow(r)).join('')}</ol>` : ''}${d.total > d.rows.length ? `<p class="fx-muted text-center">Top ${fmtCount(d.rows.length)} of ${fmtCount(d.total)}</p>` : ''}`)
     : lbView.status === 'off' ? '<p class="fx-muted py-12 text-center">The leaderboard isn’t switched on in the database yet.</p>'
     : lbView.status === 'error' ? '<p class="fx-muted py-12 text-center">The leaderboard couldn’t load. <button type="button" data-lb-retry class="underline font-semibold">Try again</button></p>'
     : skeletonHtml('people', 6);
-  el.innerHTML = `<div class="flex flex-wrap items-center gap-2"><div class="overflow-x-auto no-scrollbar max-w-full">${seg('board', Object.entries(LB_BOARDS).filter(([k]) => k !== 'congress' || !lbView.noCongress).map(([k, b]) => [k, b.name]), lbView.picked ? board : '', 'Rank by')}</div>${lbView.picked ? seg('period', B.periods || LB_TIMES, lbPeriod(), 'Period') : ''}</div>
+  el.innerHTML = `${prize}<div class="flex flex-wrap items-center gap-2"><div class="overflow-x-auto no-scrollbar max-w-full">${seg('board', Object.entries(LB_BOARDS).filter(([k]) => k !== 'congress' || !lbView.noCongress).map(([k, b]) => [k, b.name]), lbView.picked ? board : '', 'Rank by')}</div>${lbView.picked ? seg('period', B.periods || LB_TIMES, lbPeriod(), 'Period') : ''}</div>
     ${d?.rows?.length ? `<p class="fx-muted">${B.note}${lbLater(board)}</p>` : ''}
-    ${tops}${you ? lbAmong(field, you) : d?.me?.place ? lbMine(d) : ''}${main}${d && !among && !d.me?.place ? lbMine(d) : ''}${big}
-    <p class="fx-muted lb-rule">${B.rule} ${board === 'congress' ? 'Folio members are in the list when their returns are public. <button type="button" data-lb-arena class="fx-link">Go one-on-one in the Arena</button>' : 'Only public profiles are listed, and you can leave any time in Profile, under Sharing.'}</p>`;
+    ${tops}${you ? lbAmong(field, you) : d?.me?.place || (d && paid) ? lbMine(d) : ''}${main}${d && !among && !paid && !d.me?.place ? lbMine(d) : ''}${big}
+    <p class="fx-muted lb-rule">${B.rule} ${paid ? 'The Coins go by the order at midnight New York time when the month ends, and a tie counts for everyone in it. They’re waiting as a gift the next time you open Folio, once your email is confirmed. ' : ''}${board === 'congress' ? 'Folio members are in the list when their returns are public. <button type="button" data-lb-arena class="fx-link">Go one-on-one in the Arena</button>' : 'Only public profiles are listed, and you can leave any time in Profile, under Sharing.'}</p>`;
 }
 document.getElementById('leaderboard-body')?.addEventListener('click', (e) => {
   const at = (k) => e.target.closest(`[data-lb-${k}]`);
   const open = at('open'); if (open) return window.openMember(open.dataset.lbOpen);
   const con = at('con'); if (con) { const k = con.dataset.lbCon; window.folioCI.openMember(k.startsWith('name:') ? null : k, con.dataset.lbName); return window.scrollTo(0, 0); }
+  if (at('prize')) return window.openBoard('returns', '1Y');
   const go = at('go')?.dataset.lbGo; if (go === 'add') return window.openHoldingModal(); if (go) { window.switchTab(go); return window.scrollTo(0, 0); }
   if (at('all')) { lbView.all = true; return drawLeaderboard(); }
   if (at('retry')) { lbView.status = 'idle'; loadLeaderboard(true); return drawLeaderboard(); }

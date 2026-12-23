@@ -10,7 +10,7 @@ async function loadCoinRules() {
 function credAndCoins() {
   const rows = [
     ['What it is', 'Your reputation.', 'Something to spend or give.'],
-    ['How you get it', 'Upvotes, followers, monthly reports and clean books.', 'Gifts, Pro, and awards from members.'],
+    ['How you get it', 'Upvotes, followers, monthly reports and clean books.', 'Gifts, the leaderboard, Pro, and awards from members.'],
     ['What it does', 'Sets your tier, and opens some things for your Foo that Coins can’t buy.', 'Buys things for your Foo, and thanks members who help you.'],
     ['Does it run out?', 'It’s never spent. Tiers count your past 30 days.', 'They never expire. You choose when to use them.']
   ];
@@ -23,11 +23,11 @@ function renderCoinsGuide() {
   if (!el || state.activeTab !== 'coins-guide') return;
   const signedIn = Boolean(accountPlan.user);
   if (signedIn) refreshCoins(); else loadCoinRules(); // repaint when they land
-  window.folioFounding.load();
+  window.folioFounding.load(); window.folioMonth.load();
   const d = signedIn && myCoins.uid === accountPlan.user.id ? myCoins.data : null;
   const s = { stipend: 300, pair_cap: 600, hold_days: 30, sizes: [25, 100, 300], fee_pct: 0, ...(d?.settings || coinRules.s || {}) };
   const F = window.folioFounding, launch = F.open(), seasons = F.seasons(), start = F.coins(), gifts = window.folioGifts.waiting();
-  const steps = window.folioGifts.steps(), first = firstStepsHtml(), worth = Object.fromEntries(steps.map(x => [x.id, fmtCount(x.coins)]));
+  const steps = window.folioGifts.steps(), first = firstStepsHtml(), month = window.folioMonth.rows(), board = F.board(), worth = Object.fromEntries(steps.map(x => [x.id, fmtCount(x.coins)]));
   const have = (Number(d?.gift) || 0) + (Number(d?.earned) || 0);
 
   const you = !signedIn
@@ -46,6 +46,8 @@ function renderCoinsGuide() {
     seasons.length ? seasons.map(x => way(`${giftBox(x.id)}-s`, `${seasonName(x.id)} gift`, `One for every member${F.seasonEnds(x) ? ` until ${F.seasonEnds(x)}` : ''}${x.items ? `, with ${x.items === 1 ? 'something' : 'things'} for your Foo` : ''}. A new season brings a new gift.`, x.coins ? `+${fmtCount(x.coins)}` : 'Gift')).join('')
       : way('winter-s', 'Season gifts', 'Some seasons bring one, with Coins and things for your Foo.', 'Gift'),
     steps.length ? way('team-s', 'First steps', [worth.holding ? `${worth.holding} for adding your first holding` : '', worth.trade ? `${worth.trade} for sharing your first trade` : ''].filter(Boolean).join(', and ') + '. For every member, once.', `+${fmtCount(steps.reduce((n, x) => n + x.coins, 0))}`) : '',
+    board ? way('board-s', 'Leaderboard', `For ${boardPart(board.share)} when a month ends, by one-year return.`, `+${fmtCount(board.coins)}<small>a month</small>`) : '',
+    F.checkin() ? way('coin-s', 'Monthly check-in', 'Confirm what you own and see how your month went.', `+${fmtCount(F.checkin())}<small>a month</small>`) : '',
     way('coins', 'Pro', 'Added the first time you open Folio each month. What you don’t use stays with you.', `+${fmtCount(s.stipend)}<small>a month</small>`),
     way('coin-s', 'Awards from members', 'When a post, report or comment of yours helps someone.', `+${sizes.length > 1 ? `${sizes[0]} to ${sizes.at(-1)}` : sizes[0]}`)
   ].join('');
@@ -60,7 +62,7 @@ function renderCoinsGuide() {
   ].filter(Boolean).map(([t, x]) => `<li><b>${t}</b><span class="block fx-muted">${x}</span></li>`).join('');
 
   el.innerHTML = `${you}
-    ${first ? `<div class="fx-card p-5">${first}</div>` : ''}
+    ${[first, month].filter(Boolean).map(x => `<div class="fx-card p-5">${x}</div>`).join('')}
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
       ${use('item-hat-earmuffs', 'Dress up your Foo', 'Hats, pets, places and more. Prices start at 100 Coins, and half of everything is 400 or less.', 'avatar', 'See what they buy')}
       ${use('coins', 'Thank a member', `Award ${sizeText} Coins to a post, report or comment that helped you. They go to whoever wrote it.`, 'feed', 'Open Feed')}

@@ -66,7 +66,7 @@ window.folioAvatars = (() => {
     try {
       if (mine) {
         const { data, error } = accountPlan.user ? await supabaseClient.rpc('my_avatar') : { data: null, error: null };
-        if (error) throw error; looks.set('@me', { look: data?.look || null, at }); setReady(data?.ready);
+        if (error) throw error; looks.set('@me', { look: data?.look || null, at }); has = data; setReady(data?.ready);
         if (accountPlan.username) looks.set(accountPlan.username.toLowerCase(), { look: data?.look || null, at });
       }
       if (others.length) {
@@ -124,7 +124,7 @@ window.folioAvatars = (() => {
   const hold = (on) => { held = on; live?.banner?.play(!on && playing()); }; // something covers the page
 
   // ---- New items: what this member qualifies for and hasn't collected yet. Each one is collected on its own page. ----
-  let ready = [];
+  let ready = [], has = null;   // has: the last answer of my_avatar, with what they own
   // One notice per reason (a season, a badge, the highest Cred reached), so reaching something new is one alert, not ten.
   function notices() {
     const by = new Map(); for (const r of ready) { const k = r.by === 'cred' ? 'cred' : `${r.by}-${r.season || r.badge}`; by.set(k, [...(by.get(k) || []), r]); }
@@ -142,7 +142,7 @@ window.folioAvatars = (() => {
     });
   }
   function setReady(list) {
-    ready = Array.isArray(list) ? list : [];
+    ready = Array.isArray(list) ? list : []; window.folioMonth?.changed();
     document.querySelectorAll('[data-foo-ready]').forEach(b => { b.textContent = b.dataset.fooReady === 'dot' ? '' : String(ready.length); b.classList.toggle('hidden', !ready.length); });
     renderNotifBadge(); if (state.activeTab === 'alerts') window.renderNotificationsModal();
     announce();
@@ -156,7 +156,7 @@ window.folioAvatars = (() => {
     if (list.length === 1) return window.openItem(list[0].slot, list[0].id);
     window.switchTab('avatar'); await openStudio(); studio?.showNew();
   }
-  async function checkNew() { if (!accountPlan.user || !supabaseClient || off) return; const id = accountPlan.user.id, { data, error } = await supabaseClient.rpc('my_avatar'); if (!error && accountPlan.user?.id === id) setReady(data?.ready); }
+  async function checkNew() { if (!accountPlan.user || !supabaseClient || off) return; const id = accountPlan.user.id, { data, error } = await supabaseClient.rpc('my_avatar'); if (!error && accountPlan.user?.id === id) { has = data; setReady(data?.ready); } }
 
   // ---- Things from a gift ----
   // The member's look with those things on. If a gift has two scenes, the first one wins; a second thing to hold goes in the other hand.
@@ -166,6 +166,8 @@ window.folioAvatars = (() => {
     if (hands.length) { look.hand = hands[0]; if (hands[1]) look.hand2 = hands[1]; else if (look.hand2 === look.hand) delete look.hand2; }
     return look;
   }
+  // Their own look, asked for if it isn't here yet.
+  async function mine() { if (!known('@me')) { want.add('@me'); await fetchLooks(); } return dressed([]); }
   async function wear(items) {
     const { data, error } = await supabaseClient.rpc('save_avatar', { look: dressed(items) }); if (error) throw new Error(error.hint || 'Couldn’t save that. Try again.');
     saved(data); studio?.reload();
@@ -173,6 +175,7 @@ window.folioAvatars = (() => {
   function saved(look) { itemPage?.stale(); const e = { look, at: Date.now() }; looks.set('@me', e); paint('@me'); if (accountPlan.username) { const n = accountPlan.username.toLowerCase(); looks.set(n, e); paint(n); } }
   const gifted = () => { itemPage?.stale(); studio?.reload(); checkNew(); };
 
+  const badgeNear = (id, need) => { const b = BADGE_BY_ID[id], have = badgeInfo(myBadges.earned[id]); if (!b || myBadges.status !== 'ready' || (have?.level || 0) + 1 !== need) return null; const x = badgeNext(b, have, myBadges.progress[id]); return x ? { pct: x.pct, left: `${b.name}: ${x.nums || x.label}` } : null; };
   const ctx = (own) => ({
     base: BASE, version: V, escapeHtml, own, engine: load, picture, canMove,
     recall: (k) => run('readonly', o => o.get(k)), keep: (k, v) => run('readwrite', o => o.put(v, k)), rpc: (n, a) => supabaseClient ? supabaseClient.rpc(n, a) : Promise.resolve({ data: null, error: new Error('Offline') }),
@@ -180,12 +183,19 @@ window.folioAvatars = (() => {
     signedIn: () => Boolean(accountPlan.user), signUp: () => window.openAuthModal('signup'), toast: (m, t) => window.showToast(m, t),
     message: (e, fallback) => e?.code === 'PGRST202' ? 'Avatars aren’t switched on in the database yet.' : e?.hint || fallback,
     go: (p) => p === 'badges' || p === 'coins' ? window.openProfileCard(`profile-${p}-card`) : window.switchTab(p), changed: () => studio?.reload(),
-    badgeNear: (id, need) => { const b = BADGE_BY_ID[id], have = badgeInfo(myBadges.earned[id]); if (!b || myBadges.status !== 'ready' || (have?.level || 0) + 1 !== need) return null; const x = badgeNext(b, have, myBadges.progress[id]); return x ? { pct: x.pct, left: `${b.name}: ${x.nums || x.label}` } : null; },
+    badgeNear,
     badge: (id, level, have) => ({ art: badgeArt(id, { size: 64, level, locked: !have }), how: BADGE_BY_ID[id]?.how || '' }),
     tryOn: async (slot, id) => { window.switchTab('avatar'); await openStudio(); studio?.tryOn(slot, id); }, onCoins: () => refreshCoins(true), loaded: (list) => setReady(list), gotIt: (list) => { itemPage?.stale(); setReady(list); }, collected: (slot, id) => { setReady(ready.filter(r => r.slot !== slot || r.id !== id)); studio?.collected(slot, id); },
     onSaved: saved
   });
   const part = (f) => import(new URL(`${BASE}${f}.js?v=${V}`, document.baseURI).href), code = () => part('studio');
+  // One item's picture, cut out of its slot's sheet. cat: the catalogue.
+  const catalog = () => part('src/catalog'), itemStyle = ({ ITEMS, SHEET }, slot, id) => { const all = Object.keys(ITEMS[slot]), n = all.indexOf(id), c = SHEET.cols, rows = Math.ceil(all.length / c); return `background-image:url('${BASE}items/${slot}.webp?v=${V}');background-size:${c * 100}% ${rows * 100}%;background-position:${n % c / (c - 1) * 100}% ${rows > 1 ? Math.floor(n / c) / (rows - 1) * 100 : 0}%`; };
+  // The one thing this member is closest to earning, for Foo's line on the Overview. Null until their account has answered.
+  async function nearest() {
+    if (!has) return null; const mine = has, [cat, { closest }] = await Promise.all([catalog(), part('src/closest')]), x = closest(mine, badgeNear)[0];
+    return x ? { slot: x.i.slot, id: x.i.id, name: x.i.name, pct: x.pct, left: x.left, style: itemStyle(cat, x.i.slot, x.i.id) } : null;
+  }
   async function openStudio() {
     const el = document.getElementById('panel-avatar'); if (studio) { studio.show(); return; }
     el.innerHTML = skeletonHtml('page');
@@ -205,7 +215,7 @@ window.folioAvatars = (() => {
   const leaveStudio = () => studio?.leave(); // always a still picture next time, and no 3D running out of sight
   function userChanged() {
     const id = accountPlan.user?.id || null; if (accountPlan.user && accountPlan.status !== 'ready' && accountPlan.status !== 'unavailable') return;
-    if (id === uid) return; uid = id; looks.delete('@me'); setReady([]); if (id) { want.add('@me'); queue(); } else paint('@me');
+    if (id === uid) return; uid = id; has = null; looks.delete('@me'); setReady([]); if (id) { want.add('@me'); queue(); } else paint('@me');
     studio?.reload(); if (state.activeTab === 'item') itemPage?.reload(); else itemPage?.stale();
   }
   document.addEventListener?.('click', async (e) => {
@@ -216,7 +226,7 @@ window.folioAvatars = (() => {
     try { const d = (await code()).openAvatarViewer(looks.get(n)?.look, b.dataset.title, ctx(own)); hold(true); d.addEventListener('close', () => hold(false)); } catch { window.showToast('That couldn’t load. Try again.', 'error'); } finally { b.removeAttribute('aria-busy'); }
   });
   if (typeof MutationObserver === 'function' && document.body) { watch(); scan(); }
-  return { html, banner, enliven, hold, load, canMove, dressed, wear, gifted, announce, openStudio, leaveStudio, openItem, leaveItem, userChanged, notices, openNew, checkNew };
+  return { html, banner, enliven, hold, load, canMove, dressed, mine, wear, gifted, announce, openStudio, leaveStudio, openItem, leaveItem, userChanged, notices, openNew, checkNew, catalog, itemStyle, nearest };
 })();
 window.openItem = (slot, id, { push = true } = {}) => { itemView = { slot, id }; window.switchTab('item', { push }); };
 const avatarImg = (name, cls) => window.folioAvatars.html(name, cls);
@@ -360,7 +370,7 @@ async function refreshBadges({ announce = true } = {}) {
   if (accountPlan.user?.id !== uid) return;
   if (error) { if (/refresh_my_badges|function|schema cache/i.test(error.message || '')) myBadges.missing = true; myBadges.status = 'error'; renderProfileBadges(); return; }
   Object.assign(myBadges, { status: 'ready', earned: data?.earned || {}, progress: data?.progress || {} });
-  renderProfileBadges();
+  renderProfileBadges(); window.folioMonth.changed();
   if (memberView.name && memberView.name === accountPlan.username && memberView.status === 'ready') { memberView.badges = myBadges.earned; if (state.activeTab === 'member') renderMember(); }
   const fresh = (data?.new || []).map(x => typeof x === 'string' ? { badge: x, level: 1, from: 0 } : x).filter(x => BADGE_BY_ID[x.badge]);
   if (fresh.length) window.folioAvatars.checkNew();   // a badge can bring something for Foo
