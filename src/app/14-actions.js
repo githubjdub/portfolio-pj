@@ -144,7 +144,7 @@ window.addWatchlistTicker = function addWatchlistTicker(sym) {
   StorageEngine.save();
   updateAll();
   fetchLiveStockPrices([t], { silent: true });
-  window.showToast(`Added ${t} to Markets & watchlist.`);
+  window.showToast(`Added ${t} to your watchlist.`, 'success', state.activeTab === 'watchlist' ? undefined : { label: 'See it', run: () => window.switchTab('watchlist') });
 };
 
 window.removeWatchlistTicker = function removeWatchlistTicker(sym) {

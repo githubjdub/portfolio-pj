@@ -398,7 +398,7 @@ window.folioCI = (() => {
     if (!rows.length) { window.showToast(items.length === 1 ? `Already watching ${items[0].label || items[0].key}.` : 'Already watching all of these.'); return; }
     const { error } = await supabaseClient.from('ci_watch').insert(rows);
     if (error) { fail(error, 'add watch'); window.showToast(/limit|200/i.test(error.message) ? 'You can watch up to 200 stocks, members and funds.' : /kind_check|check constraint/i.test(error.message) ? 'Following hedge funds needs the latest database update.' : 'Couldn\'t save that. Try again.', 'error'); return; }
-    window.showToast(rows.length === 1 ? `Watching ${rows[0].label || rows[0].key} for new trades.${pro() ? '' : ' Alerts need Pro.'}` : `Watching ${rows.length} more.${pro() ? '' : ' Alerts need Pro.'}`);
+    window.showToast(rows.length === 1 ? `Watching ${rows[0].label || rows[0].key} for new trades.${pro() ? '' : ' Alerts need Pro.'}` : `Watching ${rows.length} more.${pro() ? '' : ' Alerts need Pro.'}`, 'info', !pro() ? { label: 'See Pro', run: () => window.switchTab('membership') } : state.activeTab === 'ci-watch' ? undefined : { label: 'See your list', run: () => window.switchTab('ci-watch') });
     await loadWatch(true);
   }
   async function removeWatch(kind, key) {
@@ -619,7 +619,7 @@ window.folioCI = (() => {
     on('ci-con-clear', 'click', () => { CI.con.member = null; $('ci-member').classList.add('hidden'); loadCongress(); });
     on('ci-ins-more', 'click', () => loadInsiders(true));
     on('ci-con-more', 'click', () => loadCongress(true));
-    on('ci-w-holdings', 'click', () => { const t = myTickers(); if (!t.length) return window.showToast('Add holdings in Portfolio first.'); addWatch(t.map(k => ({ kind: 'ticker', key: k, label: k }))); });
+    on('ci-w-holdings', 'click', () => { const t = myTickers(); if (!t.length) return window.showToast('Add a holding first.', 'info', { label: 'Add one', run: () => { window.switchTab('top-holdings'); window.openHoldingModal(); } }); addWatch(t.map(k => ({ kind: 'ticker', key: k, label: k }))); });
     on('ci-w-watchlist', 'click', () => { const t = state.watchlist.map(w => cleanTicker(w.ticker)).filter(Boolean); if (!t.length) return window.showToast('Your Markets watchlist is empty.'); addWatch(t.map(k => ({ kind: 'ticker', key: k, label: k }))); });
     bindStockAutocomplete({ inputEl: $('ci-w-ticker'), dropdownEl: $('ci-w-dropdown'), onSelect: (s) => { $('ci-w-ticker').value = ''; addWatch([{ kind: 'ticker', key: cleanTicker(s), label: cleanTicker(s) }]); } });
     on('ci-w-member', 'input', (e) => debounced(() => memberSearch(e.target.value)));

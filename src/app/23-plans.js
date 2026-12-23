@@ -252,7 +252,7 @@ function handleCheckoutReturn() {
   const poll = async () => {
     if (!accountPlan.user) { if (++tries < 15) setTimeout(poll, 2000); return; }
     await loadAccountPlan(accountPlan.user);
-    if (isPro()) return window.showToast('Welcome to Folio Pro. Everything is on.');
+    if (isPro()) return window.showToast('Welcome to Folio Pro. Everything is on.', 'success', { label: 'See Congress trades', run: () => window.switchTab('ci-congress') });
     if (++tries < 15) setTimeout(poll, 2000);
     else window.showToast('Pro is taking longer than usual to turn on. Reload in a minute.', 'error');
   };

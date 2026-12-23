@@ -62,7 +62,7 @@ async function hydrateCredVotes() {
 }
 async function toggleCredVote(b) {
   if (!accountPlan.user) return window.openAuthModal('signup');
-  if (b.dataset.own) return window.showToast('That’s your own. Upvotes from other members give you Cred.');
+  if (b.dataset.own) return window.showToast('That’s your own. Upvotes from other members give you Cred.', 'info', { label: 'How Cred works', run: () => window.switchTab('cred-guide') });
   const key = `${b.dataset.u}|${b.dataset.t}`;
   const was = credVotes.get(key) || { count: 0, mine: false };
   const on = !was.mine;

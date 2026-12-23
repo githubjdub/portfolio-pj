@@ -1,13 +1,13 @@
 {
-  "source": "68012e1406857ad5",
+  "source": "5c1dc1883deabd10",
   "versions": {
     "tools": "24c3fc9c44",
     "arena": "ebd0507234",
     "member": "fc05836e6b",
     "studio": "1c7bf4671a",
-    "gifts": "285f324585",
-    "core": "0c98aa9943",
+    "gifts": "faca461436",
+    "core": "431ffc5769",
     "vendor": "9913acb02b",
-    "app": "e3fc1ba546"
+    "app": "c1bd9149d8"
   }
 }
