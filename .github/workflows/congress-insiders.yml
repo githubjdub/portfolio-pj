@@ -1,5 +1,5 @@
 # Loads insider (SEC Form 4) and Congress (House and Senate) trades into Supabase,
-# creates alerts for Pro members' watch lists and sends phone notifications.
+# creates alerts for members' watch lists and sends phone notifications.
 # Secrets to add (Settings > Secrets and variables > Actions):
 #   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, SEC_USER_AGENT ("Folio Analyzer you@yourdomain.com"),
 #   VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT (e.g. "mailto:you@yourdomain.com")

@@ -69,12 +69,15 @@ async function setState(source, patch) { await db.upsert('ci_ingest_state', [{ s
 const send = pushSender({ publicKey: env.VAPID_PUBLIC_KEY, privateKey: env.VAPID_PRIVATE_KEY, subject: env.VAPID_SUBJECT });
 if (env.VAPID_PUBLIC_KEY) await db.upsert('public_config', [{ key: 'vapid_public_key', value: env.VAPID_PUBLIC_KEY, updated_at: new Date().toISOString() }], 'key');
 
-/** Creates alerts for Pro watchers of the new trades, then sends them to their phones. */
+const groups = (list, n) => Array.from({ length: Math.ceil(list.length / n) }, (_, i) => list.slice(i * n, i * n + n));
+
+/** Creates alerts for the members watching the new trades (Congress: everyone, insiders: Pro), then sends them to their phones. */
 async function fanout(source, ids) {
   if (!ids.length) return 0;
   const alerts = [];
-  for (let i = 0; i < ids.length; i += 200) alerts.push(...await db.rpc('ci_fanout', { p_source: source, p_trade_ids: ids.slice(i, i + 200) }));
-  await pushAlerts(alerts);
+  // Small batches: one answer holds at most 1,000 alerts.
+  for (const some of groups(ids, 25)) alerts.push(...await db.rpc('ci_fanout', { p_source: source, p_trade_ids: some }));
+  await pushAlerts(alerts.map(a => ({ ...a, source })));
   log(`${source}: ${alerts.length} alerts`);
   return alerts.length;
 }
@@ -82,8 +85,8 @@ async function fanout(source, ids) {
 /** Sends new alerts to the phones of the members they're for. */
 async function pushAlerts(alerts) {
   if (alerts.length && send) {
-    const users = [...new Set(alerts.map(a => a.user_id))];
-    const subs = await db.select('push_subscriptions', `user_id=in.(${users.join(',')})&select=endpoint,user_id,p256dh,auth,fail_count`);
+    const subs = [];
+    for (const users of groups([...new Set(alerts.map(a => a.user_id))], 100)) subs.push(...await db.select('push_subscriptions', `user_id=in.(${users.join(',')})&select=endpoint,user_id,p256dh,auth,fail_count`));
     for (const { user, payload } of buildPushes(alerts)) {
       for (const s of subs.filter(x => x.user_id === user)) {
         const res = await send(s, payload);
@@ -93,7 +96,7 @@ async function pushAlerts(alerts) {
         else await db.update('push_subscriptions', q, { fail_count: s.fail_count + 1 });
       }
     }
-    await db.update('ci_alerts', `id=in.(${alerts.map(a => a.alert_id).join(',')})`, { pushed_at: new Date().toISOString() });
+    for (const some of groups(alerts, 500)) await db.update('ci_alerts', `id=in.(${some.map(a => a.alert_id).join(',')})`, { pushed_at: new Date().toISOString() });
   }
 }
 
@@ -275,7 +278,7 @@ async function runArena() {
   const now = new Date().toISOString();
   const rows = [];
 
-  // Members of Congress: replay their disclosed stock trades from the last two years.
+  // Members of Congress: replay their disclosed stock trades from the last three years (CONGRESS_YEARS).
   const trades = await selectAll('congress_trades', `select=id,bioguide,member,chamber,party,state,ticker,type,trade_date,amount_min,amount_max&ticker=not.is.null&trade_date=gte.${cal[0]}&order=id`);
   const byMember = new Map();
   for (const t of trades) { const k = t.bioguide || `name:${t.member}`; (byMember.get(k) || byMember.set(k, []).get(k)).push(t); }

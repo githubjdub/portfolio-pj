@@ -5,7 +5,9 @@ let lastTrackedPath = null, trackedReferrer = false;
 // Visits wait until we know who is signed in, so an admin's first page view isn't counted.
 // A browser that has been used as an admin is never counted again, signed in or not.
 let trackAuthKnown = false, pendingViews = [];
-setTimeout(() => { trackAuthKnown = true; flushPageViews(); }, 10_000); // in case sign-in never reports back
+setTimeout(() => { trackAuthKnown = true; flushPageViews(); settleProPage(); }, 10_000); // in case sign-in never reports back
+// True on a fresh page load until we know who is signed in and which plan they have.
+const planPending = () => Boolean(supabaseClient) && (!trackAuthKnown || accountPlan.status === 'loading');
 const isStaffBrowser = () => { try { return localStorage.getItem('folio_staff') === '1'; } catch { return false; } };
 function visitorId() {
   let vid = localStorage.getItem('folio_vid');
@@ -59,7 +61,7 @@ addEventListener('pagehide', () => { pageTimer.pause(); pageTimer.flush(); });
 function trackPageView(path) {
   if (!supabaseClient || location.protocol === 'file:' || navigator.doNotTrack === '1' || accountPlan.isAdmin || isStaffBrowser()) return;
   const clean = String(path || '/').split('?')[0].slice(0, 120) || '/';
-  if (!trackAuthKnown || accountPlan.status === 'loading') {
+  if (planPending()) {
     if (pendingViews[pendingViews.length - 1] !== clean) pendingViews = [...pendingViews, clean].slice(-5);
     return;
   }
@@ -90,7 +92,7 @@ function trackPageView(path) {
 
 // Runs once sign-in and the plan are known: drops the waiting visits for admins, records them for everyone else.
 function flushPageViews() {
-  if (!trackAuthKnown || accountPlan.status === 'loading') return;
+  if (planPending()) return;
   if (accountPlan.isAdmin) { pendingViews = []; markStaffBrowser(); return; }
   const waiting = pendingViews; pendingViews = [];
   waiting.forEach(trackPageView);

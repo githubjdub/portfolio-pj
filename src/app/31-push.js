@@ -25,7 +25,6 @@ window.folioPush = (() => {
   }
   async function enable(silent = false) {
     if (!accountPlan.user) return window.openAuthModal('signup');
-    if (!window.folioCI.isPro()) { if (!silent) window.showToast('Phone notifications are part of Pro.', 'info', { label: 'See Pro', run: () => window.switchTab('membership') }); return; }
     if (!reg) return;
     P.busy = true; P.msg = ''; draw();
     try {
@@ -60,7 +59,7 @@ window.folioPush = (() => {
   }
   async function test() {
     if (!reg) return;
-    await reg.showNotification('NVDA: insider buy', { body: 'This is how a trade alert looks on this device.', icon: 'icon-192.png', tag: 'folio-test' });
+    await reg.showNotification('NVDA: new trade', { body: 'This is how a trade alert looks on this device.', icon: 'icon-192.png', tag: 'folio-test' });
   }
 
   function draw() {
@@ -69,7 +68,6 @@ window.folioPush = (() => {
     const head = '<div class="flex items-center justify-between gap-2"><h3 class="sec-title">Phone notifications</h3>' + (P.status === 'on' ? '<span class="px-1.5 py-0.5 rounded text-[11px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">On for this device</span>' : '') + '</div>';
     const steps = (items) => `<ol class="list-decimal pl-4 space-y-1 fx-muted">${items.map(s => `<li>${s}</li>`).join('')}</ol>`;
     let body;
-    if (P.status !== 'on' && !window.folioCI?.isPro()) { el.innerHTML = ''; return; }   // the page's own note covers it
     if (P.status === 'ios-install') body = `<p class="fx-muted">On iPhone and iPad, notifications work once Folio is on your Home Screen (iOS 16.4 or later):</p>${steps(['Open folioanalyzer.com in Safari.', 'Tap the Share button, then <b>Add to Home Screen</b>.', 'Open Folio from your Home Screen, come back here and tap <b>Turn on notifications</b>.'])}`;
     else if (P.status === 'unsupported') body = '<p class="fx-muted">This browser can\'t show notifications. Try Chrome, Edge, Firefox or Safari, or add Folio to your phone\'s home screen.</p>';
     else if (P.status === 'denied') body = '<p class="fx-muted">Notifications are blocked for Folio in this browser. Allow them in your browser or phone settings for folioanalyzer.com, then come back.</p>';

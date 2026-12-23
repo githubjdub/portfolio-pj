@@ -236,30 +236,32 @@ const PRO_PRICE = {
 };
 const BILLING_URL = `${SUPABASE_URL}/functions/v1/billing`;
 // The Membership cards. [line, detail]: Free lists what everyone gets, Pro only what it adds.
+// Don't sell anything about Congress here: federal law limits commercial use of their reports (5 U.S.C. 13107(c)).
 const PLAN_CARDS = {
   free: [
     ['Every tool for your own portfolio', 'Performance, risk, dividends, tax and planning'],
-    ['The big investors in your stocks', 'Which funds, members of Congress and insiders are in them'],
+    ['Everything about Congress', 'Every reported trade, alerts for your stocks and where you’d rank'],
+    ['The big investors in your stocks', 'Which hedge funds and company insiders are in them'],
     ['Your own alerts', 'Price targets, dividends and tax-loss chances'],
     ['Your profile and Foo', 'Share your picks and follow up to 10 people']
   ],
   pro: [
-    ['See who bought and who sold', 'Every trade by funds, Congress and insiders'],
+    ['See which way they traded', 'What hedge funds and company insiders bought and sold'],
     ['Get told when they trade', 'Alerts for your stocks, in Folio and on your phone'],
     ['Pro-only posts', 'Keep your trades between Pro members, and see theirs'],
-    ['Compare with all of them', 'Your returns next to Congress and every fund Folio tracks'],
+    ['Compare with every fund', 'Your returns next to every hedge fund Folio tracks'],
     ['Skip the typing', 'Add positions from a screenshot, up to 50 a day'],
     ['More room, more Foo', '50 portfolios, 250 people to follow, Pro outfits']
   ]
 };
 // "See every difference": only what isn't the same on both plans. [feature, free, pro].
 const PLAN_DIFFERENCES = [
-  ['Who bought and who sold your stocks', false, true],
-  ['Full insider and Congress trade history', false, true],
+  ['Which insiders bought or sold your stocks', false, true],
+  ['Full insider trade history', false, true],
   ['What each fund added, cut and sold', false, true],
-  ['Compare with Congress and every tracked fund', false, true],
-  ['Follow hedge funds and members of Congress', false, true],
-  ['Trade alerts and phone notifications', false, true],
+  ['Compare with every tracked hedge fund', false, true],
+  ['Follow hedge funds', false, true],
+  ['Alerts when insiders and hedge funds trade', false, true],
   ['Alerts when people you follow post', false, true],
   ['See trades shared with Pro members only', false, true],
   ['Share your own trades with Pro members only', false, true],
@@ -349,6 +351,7 @@ async function saveCloudDisplayName(name) {
   } catch (err) { console.warn('Display name not synced:', err.message || err); }
 }
 
+let menuForPro = false;   // the menu has one more page for Pro
 function renderPlanEverywhere() {
   const badge = document.getElementById('auth-plan-badge');
   const showBadge = accountPlan.user && accountPlan.status === 'ready';
@@ -369,6 +372,13 @@ function renderPlanEverywhere() {
   window.folioShowcase?.userChanged();
   window.folioCI?.userChanged();
   flushPageViews();
+  if (menuForPro !== isPro()) { menuForPro = isPro(); renderNavGroups(); }
+  settleProPage();
+}
+// A Pro-only page opened from a link waits for the plan. Then Pro sees it, and everyone else goes to their own holdings.
+function settleProPage() {
+  if (!LINK_ONLY_TABS.has(state.activeTab) || planPending()) return;
+  if (isPro()) updateAll(); else window.switchTab(state.activeTab, { push: false });
 }
 
 const planLabel = () => accountPlan.status === 'loading' ? 'Checking…'

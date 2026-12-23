@@ -251,20 +251,22 @@ async function renderStockModal() {
     const funds = (b.funds || []).slice(0, 6).map(f => row(`<div><div class="font-bold text-slate-900 dark:text-white">${escapeHtml(f.name)}</div><div class="text-slate-400">${escapeHtml(f.manager || '')}</div></div>`,
       `<div class="text-right font-mono"><div class="font-bold text-slate-900 dark:text-white">${Number(f.w).toFixed(1)}% of fund</div><div class="text-[11px] fx-muted">${!isPro() ? '' : f.new ? 'New last quarter' : f.chg > 0 ? `+${f.chg} pts` : f.chg < 0 ? `${f.chg} pts` : ''}</div></div>`)).join('');
     const c = b.congress, i = b.insiders;
+    // Congress trades show in full to everyone; which way insiders went is part of Pro.
+    const con = c ? row(`<div><div class="font-semibold text-slate-800 dark:text-slate-200">Congress, last 6 months</div><div class="text-slate-400 truncate max-w-[16rem]">${(c.members || []).slice(0, 4).map(m => escapeHtml(m.name)).join(', ')}</div></div>`, `<div class="text-right font-mono font-bold">${c.buys} buy${c.buys === 1 ? '' : 's'} · ${c.sells} sale${c.sells === 1 ? '' : 's'}</div>`) : '';
     if (!isPro()) {
-      const nm = (c?.members || []).length, ni = (i?.buyers || 0) + (i?.sellers || 0);
+      const ni = (i?.buyers || 0) + (i?.sellers || 0);
       intel.innerHTML = `${intelHead}<div class="space-y-2 text-[11px]">
         ${funds || '<div class="p-2.5 rounded-xl bg-slate-50 dark:bg-folio-darkSurface text-slate-400">Not among the largest positions of the hedge funds Folio tracks.</div>'}
-        ${c ? row(`<div><div class="font-semibold text-slate-800 dark:text-slate-200">Congress, last 6 months</div><div class="text-slate-400 truncate max-w-[16rem]">${(c.members || []).slice(0, 4).map(m => escapeHtml(m.name)).join(', ')}</div></div>`, `<div class="text-right font-mono font-bold">${nm} member${nm === 1 ? '' : 's'} traded</div>`) : ''}
+        ${con}
         ${ni ? row('<div class="font-semibold text-slate-800 dark:text-slate-200">Company insiders, last 90 days</div>', `<div class="text-right font-mono font-bold">${ni} traded</div>`) : ''}
-        ${c || ni ? `<p class="text-slate-400"><button type="button" onclick="window.switchTab('membership')" class="font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Pro</button> shows whether they bought or sold, and alerts you when they trade.</p>` : ''}
+        ${ni ? `<p class="text-slate-400"><button type="button" onclick="window.switchTab('membership')" class="font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Pro</button> shows whether insiders bought or sold, and alerts you when they trade.</p>` : ''}
       </div>`;
       return;
     }
     intel.innerHTML = `${intelHead}<div class="space-y-2 text-[11px]">
       ${funds || '<div class="p-2.5 rounded-xl bg-slate-50 dark:bg-folio-darkSurface text-slate-400">Not among the largest positions of the hedge funds Folio tracks.</div>'}
       ${(b.funds || []).length > 6 ? `<div class="text-slate-400">and ${b.funds.length - 6} more funds</div>` : ''}
-      ${c ? row(`<div><div class="font-semibold text-slate-800 dark:text-slate-200">Congress, last 6 months</div><div class="text-slate-400 truncate max-w-[16rem]">${(c.members || []).slice(0, 4).map(m => escapeHtml(m.name)).join(', ')}</div></div>`, `<div class="text-right font-mono font-bold">${c.buys} buy${c.buys === 1 ? '' : 's'} · ${c.sells} sale${c.sells === 1 ? '' : 's'}</div>`) : ''}
+      ${con}
       ${i ? row('<div class="font-semibold text-slate-800 dark:text-slate-200">Company insiders, last 90 days</div>', `<div class="text-right font-mono font-bold">${i.buyers} buying · ${i.sellers} selling</div>`) : ''}
     </div>`;
   });
@@ -417,26 +419,23 @@ window.openProfileModal = function openProfileModal() {
   if (state.activeTab !== 'profile') window.switchTab('profile');
 };
 
-// Free accounts: what trade alerts would cover, and how to get them.
+// Free accounts: the trade alerts Pro adds. Alerts about members of Congress are free, so they aren't sold here.
 function renderProAlertsCard() {
   const box = document.getElementById('notif-pro');
   const signedIn = Boolean(accountPlan.user);
   const pro = isPro();
   if (signedIn && pro) { box.classList.add('hidden'); box.innerHTML = ''; return; }
   const W = (signedIn && window.folioCI?.watchList?.()) || [];
-  const count = (k) => W.filter(w => w.kind === k).length;
-  const names = W.slice(0, 6).map(w => escapeHtml(w.kind === 'ticker' ? w.key : (w.label || w.key)));
-  const parts = [['ticker', 'stock', 'stocks'], ['member', 'member of Congress', 'members of Congress'], ['fund', 'hedge fund', 'hedge funds']]
-    .map(([k, one, many]) => { const c = count(k); return c ? `${c} ${c === 1 ? one : many}` : ''; }).filter(Boolean);
+  const stocks = W.filter(w => w.kind === 'ticker').map(w => escapeHtml(w.key));
   box.classList.remove('hidden');
   box.innerHTML = `<div class="fx-card p-4 sm:p-5 text-xs border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-white/5 flex flex-wrap items-start justify-between gap-4">
     <div class="space-y-1.5 max-w-2xl">
       <div class="flex items-center gap-2"><svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
-        <span class="font-semibold text-sm text-slate-900 dark:text-white">Trade alerts for Congress, insiders and hedge funds</span><span class="px-1.5 py-0.5 rounded text-[11px] font-semibold bg-slate-900 dark:bg-white text-white dark:text-slate-900">Pro</span></div>
-      <p class="text-slate-600 dark:text-slate-300">Get an alert here and on your phone when a company insider or member of Congress trades a stock you watch, or a hedge fund you follow reports new holdings showing what it bought and sold.</p>
-      <p class="fx-muted">${!signedIn ? 'Create a free account to build your watch list, then add Pro to get the alerts.'
-        : W.length ? `You're watching ${parts.join(', ')}${names.length ? ` (${names.join(', ')}${W.length > names.length ? ', …' : ''})` : ''}. With Pro, their new trades show up here.`
-        : 'Your watch list is empty. Add stocks, members of Congress or hedge funds in Alerts & watch.'}</p>
+        <span class="font-semibold text-sm text-slate-900 dark:text-white">Trade alerts for insiders and hedge funds</span><span class="px-1.5 py-0.5 rounded text-[11px] font-semibold bg-slate-900 dark:bg-white text-white dark:text-slate-900">Pro</span></div>
+      <p class="text-slate-600 dark:text-slate-300">Get an alert here and on your phone when a company insider trades a stock you watch, or a hedge fund you follow reports what it bought and sold.</p>
+      <p class="fx-muted">${!signedIn ? 'Create a free account to build your watch list.'
+        : stocks.length ? `You're watching ${fmtCount(stocks.length)} stock${stocks.length === 1 ? '' : 's'}: ${stocks.slice(0, 6).join(', ')}${stocks.length > 6 ? ', …' : ''}.`
+        : 'You aren’t watching any stocks yet. Add some in Alerts & watch.'} Alerts about members of Congress are free for every account.</p>
     </div>
     <div class="flex flex-wrap gap-2">
       ${signedIn ? `<button type="button" onclick="window.switchTab('ci-watch')" class="fx-chip">Edit watch list</button><button type="button" onclick="window.switchTab('membership')" class="btn btn-main">See Pro</button>`
@@ -1387,14 +1386,14 @@ const NAV_GROUPS = {
   Portfolio: ['top-holdings', 'transactions', 'structure', 'performance', 'arena', 'retrospective'],
   'Income & tax': ['dividends', 'passive-income', 'drip-sim', 'tax-estimator', 'tax-harvester'],
   'Planning & risk': ['net-worth', 'retirement', 'backtester', 'risk-corr', 'mc-lab'],
-  'Alerts & watch': ['ci-watch', 'congress-insiders', 'ci-insiders', 'ci-congress'],
+  'Alerts & watch': ['ci-watch', 'ci-congress', 'ci-insiders', 'congress-insiders'],
   Markets: ['watchlist', 'research', 'screener', 'hedge-funds']
 };
 const groupOf = (tab) => Object.keys(NAV_GROUPS).find(g => NAV_GROUPS[g].includes(tab));
-// Market-wide insider and Congress pages are off the menu for now: Alerts & watch is about
-// your own holdings. They still open from a link (a member or stock you clicked), and show
-// in the menu only while open.
-const LINK_ONLY_TABS = new Set(['congress-insiders', 'ci-insiders', 'ci-congress']);
+// Market-wide insider pages are part of Pro. Insider trades is on the menu for Pro members;
+// Insider activity opens from a link there and shows in the menu only while open.
+const LINK_ONLY_TABS = new Set(['congress-insiders', 'ci-insiders']);
+const offMenu = (tab) => LINK_ONLY_TABS.has(tab) && !(tab === 'ci-insiders' && isPro());
 // Header pages that sit outside the portfolio workspace (no KPI strip or tool tabs).
 const ACCOUNT_PAGES = { profile: 'Profile', feed: 'Feed', alerts: 'Alerts', workspace: 'Workspace', membership: 'Membership', studio: 'Studio', member: 'Profile', 'cred-guide': 'How Cred works', 'coins-guide': 'How Coins work', leaderboard: 'Leaderboard', avatar: 'Your avatar', item: 'Foo item', verify: 'Check a card', post: 'Post' };
 const cardCheck = { code: '', status: 'idle', card: null }; // a shared card being checked at #/v/<code>
@@ -1423,7 +1422,7 @@ function syncNavigation(tab) {
   document.querySelectorAll('#nav-pick-menu [data-group]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.group === group)));
   if (group) document.getElementById('nav-pick-name').textContent = group;
   document.querySelectorAll('.tab-btn').forEach(b => {
-    b.classList.toggle('!hidden', groupOf(b.dataset.tab) !== group || ((LINK_ONLY_TABS.has(b.dataset.tab) || (!state.settings.advanced && ADVANCED_TABS.has(b.dataset.tab))) && b.dataset.tab !== tab));
+    b.classList.toggle('!hidden', groupOf(b.dataset.tab) !== group || ((offMenu(b.dataset.tab) || (!state.settings.advanced && ADVANCED_TABS.has(b.dataset.tab))) && b.dataset.tab !== tab));
     b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false');
   });
   showActiveTabs();

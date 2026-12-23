@@ -105,7 +105,7 @@ const feedView = { uid: null, status: 'idle', posts: [], more: false, suggestion
 // One trade by an insider or a member of Congress in a stock you own.
 function stockEventHtml(e) {
   const tk = `<button type="button" data-feed-stock="${escapeHtml(e.ticker)}" class="font-ticker font-semibold text-slate-900 dark:text-white hover:text-slate-900 dark:hover:text-white">${escapeHtml(e.ticker)}</button>`;
-  const buy = e.side === 'buy', pro = isPro();
+  const buy = e.side === 'buy', shown = e.src === 'congress' || isPro();   // which way insiders went is part of Pro
   const who = e.src === 'congress' ? `${e.role === 'Senator' ? 'Sen.' : 'Rep.'} ${escapeHtml(e.who)}${e.party ? ` (${escapeHtml(e.party)})` : ''}` : `${escapeHtml(e.who)}${e.role ? `, ${escapeHtml(e.role)}` : ''}`;
   const size = e.src === 'congress' ? (e.amount ? ` · ${escapeHtml(e.amount)}` : '') : (Number(e.value) > 0 ? ` · about $${Number(e.value) >= 1e6 ? `${(e.value / 1e6).toFixed(1)}M` : `${Math.max(1, Math.round(e.value / 1e3))}K`}` : '');
   const when = e.trade_date ? ` · traded ${new Date(`${e.trade_date}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : '';
@@ -113,8 +113,8 @@ function stockEventHtml(e) {
     <span class="w-9 h-9 rounded-full ${e.src === 'congress' ? 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200'} font-semibold flex items-center justify-center shrink-0 text-[11px]">${e.src === 'congress' ? 'Gov' : 'Ins'}</span>
     <div class="min-w-0 flex-1 space-y-1">
       <div class="fx-muted">${e.src === 'congress' ? 'Congress' : 'Company insider'} · in a stock you own · ${escapeHtml(timeAgo(e.at_))}</div>
-      <div class="text-slate-700 dark:text-slate-200"><span class="font-semibold">${who}</span> ${!pro ? 'reported a trade in' : buy ? '<span class="font-semibold text-emerald-700 dark:text-emerald-400">bought</span>' : e.side === 'exchange' ? 'exchanged' : '<span class="font-semibold text-rose-600 dark:text-rose-400">sold</span>'} ${tk}<span class="fx-muted">${size}${when}</span></div>
-      ${pro ? '' : `<div class="text-[11px] fx-muted"><button type="button" onclick="window.switchTab('membership')" class="font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Pro</button> shows whether they bought or sold.</div>`}
+      <div class="text-slate-700 dark:text-slate-200"><span class="font-semibold">${who}</span> ${!shown ? 'reported a trade in' : buy ? '<span class="font-semibold text-emerald-700 dark:text-emerald-400">bought</span>' : e.side === 'exchange' ? 'exchanged' : '<span class="font-semibold text-rose-600 dark:text-rose-400">sold</span>'} ${tk}<span class="fx-muted">${size}${when}</span></div>
+      ${shown ? '' : `<div class="text-[11px] fx-muted"><button type="button" onclick="window.switchTab('membership')" class="font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Pro</button> shows whether they bought or sold.</div>`}
     </div></article>`;
 }
 // More than three posts from one person at one moment: the first two show, the rest fold behind a button.

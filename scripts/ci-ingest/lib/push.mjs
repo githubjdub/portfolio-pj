@@ -19,7 +19,8 @@ export function pushSender({ publicKey, privateKey, subject }) {
 export function buildPushes(alerts) {
   const byUser = new Map();
   for (const a of alerts) (byUser.get(a.user_id) || byUser.set(a.user_id, []).get(a.user_id)).push(a);
+  const kind = (list) => ['Congress', 'insider'].find(k => list.every(a => a.source === k.toLowerCase())) || 'Congress & insider';
   return [...byUser.entries()].map(([user, list]) => list.length === 1
-    ? { user, payload: { title: list[0].title, body: list[0].body, url: list[0].url || `/#/congress-insiders${list[0].ticker ? `?t=${encodeURIComponent(list[0].ticker)}` : ''}`, tag: `ci-${list[0].alert_id}` } }
-    : { user, payload: { title: list.every(a => a.url === '/#/feed') ? `${list.length} updates from people you follow` : `${list.length} new Congress & insider trades`, body: list.slice(0, 3).map(a => a.title).join(' · ') + (list.length > 3 ? ' …' : ''), url: list.every(a => a.url === '/#/feed') ? '/#/feed' : '/#/alerts', tag: `ci-batch-${list[0].alert_id}` } });
+    ? { user, payload: { title: list[0].title, body: list[0].body, url: list[0].url || (list[0].ticker ? `/#/congress-insiders?t=${encodeURIComponent(list[0].ticker)}` : '/#/alerts'), tag: `ci-${list[0].alert_id}` } }
+    : { user, payload: { title: list.every(a => a.url === '/#/feed') ? `${list.length} updates from people you follow` : `${list.length} new ${kind(list)} trades`, body: list.slice(0, 3).map(a => a.title).join(' · ') + (list.length > 3 ? ' …' : ''), url: list.every(a => a.url === '/#/feed') ? '/#/feed' : '/#/alerts', tag: `ci-batch-${list[0].alert_id}` } });
 }

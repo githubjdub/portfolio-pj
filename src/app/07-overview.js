@@ -4,7 +4,7 @@
 let accountActivity = []; // admin changes to the signed-in account, from my_account_activity()
 function computeNotifications(pData) {
   const alerts = [];
-  // Congress & insider trade alerts from the filing job (Pro). folioCI loads later in the page.
+  // Trade alerts from the filing job. folioCI loads later in the page.
   if (window.folioCI) alerts.push(...window.folioCI.notifications());
   // New things for this member's Foo, waiting to be collected
   if (window.folioAvatars) alerts.push(...window.folioAvatars.notices());
@@ -455,33 +455,28 @@ function backerChips(t) {
   const chip = (cls, text, kind) => `<span data-hc="${kind}" data-hc-sym="${escapeHtml(t)}" class="hc-tag inline-flex items-center gap-1 px-1.5 py-px rounded-md text-[11px] font-semibold ${cls}">${text}</span>`;
   const out = [];
   const f = b.funds || [];
-  // Free sees who is in the stock (counts); Pro also sees which way they traded.
+  // Everyone sees what Congress bought and sold. For funds and insiders, free sees who is in the stock and Pro which way they traded.
   const pro = isPro();
   if (f.length) {
     const added = pro ? f.filter(x => x.new || x.chg > 0).length : 0, cut = pro ? f.filter(x => x.chg < 0).length : 0;
     out.push(chip('bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200', `${f.length} fund${f.length === 1 ? '' : 's'}${added ? ` · ${added} added` : ''}${cut && !added ? ` · ${cut} trimmed` : ''}`,
       'funds'));
   }
-  const c = b.congress, i = b.insiders;
-  if (!pro) {
-    const nm = (c?.members || []).length || (c && (c.buys || c.sells) ? 1 : 0), ni = (i?.buyers || 0) + (i?.sellers || 0);
-    if (nm) out.push(chip('bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200', `${nm} in Congress`, 'congress'));
-    if (ni) out.push(chip('bg-amber-500/10 text-amber-700 dark:text-amber-300', `${ni} insider${ni === 1 ? '' : 's'}`, 'insiders'));
-    return out.length ? `<button type="button" data-backer-sym="${escapeHtml(t)}" class="mt-1 flex flex-wrap gap-1 text-left">${out.join('')}</button>` : '';
-  }
+  const c = b.congress, i = b.insiders, ni = (i?.buyers || 0) + (i?.sellers || 0);
   if (c && (c.buys || c.sells)) out.push(chip('bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200', `Congress ${[c.buys ? `${c.buys} buy${c.buys === 1 ? '' : 's'}` : '', c.sells ? `${c.sells} sale${c.sells === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ')}`,
     'congress'));
-  if (i && (i.buyers || i.sellers)) out.push(i.buyers >= i.sellers
+  if (ni && !pro) out.push(chip('bg-amber-500/10 text-amber-700 dark:text-amber-300', `${ni} insider${ni === 1 ? '' : 's'}`, 'insiders'));
+  else if (ni) out.push(i.buyers >= i.sellers
     ? chip('bg-emerald-500/10 text-emerald-700 dark:text-emerald-300', `${tri(true)}Insiders buying${i.buyers > 1 ? ` (${i.buyers})` : ''}`, 'insiders')
     : chip('bg-amber-500/10 text-amber-700 dark:text-amber-300', `${tri(false)}Insiders selling${i.sellers > 1 ? ` (${i.sellers})` : ''}`, 'insiders'));
   return out.length ? `<button type="button" data-backer-sym="${escapeHtml(t)}" class="mt-1 flex flex-wrap gap-1 text-left">${out.join('')}</button>` : '';
 }
 // Hover card for the fund / Congress / insider tags: the dark trade-card look used on the charts.
-// Pro sees which way each one traded (up or down); Free sees who, with a note that Pro shows the direction.
+// Everyone sees what Congress did. For funds and insiders, Pro sees which way each one traded; Free sees who, with a note that Pro shows the direction.
 const hc = { el: null, anchor: null, timer: 0 };
 function backerCardHtml(kind, sym) {
   const b = backerOf(sym); if (!b) return '';
-  const pro = isPro(), up = '#34d399', down = '#fb7185';
+  const pro = isPro() || kind === 'congress', up = '#34d399', down = '#fb7185';
   const arrow = (v) => v > 0 ? tri(true, up) : v < 0 ? tri(false, down) : '';
   const head = (title, sub) => `<div class="flex items-baseline justify-between gap-3 pb-1.5 mb-1 border-b border-slate-700/70"><span class="font-semibold">${title}</span><span class="text-[11px] fx-muted">${sub}</span></div>`;
   const lock = pro ? '' : '<div class="pt-1.5 mt-1 border-t border-slate-700/70 text-slate-300"><span class="px-1 py-px mr-1 rounded text-[11px] font-semibold bg-white/15 text-slate-100">Pro</span>See whether they bought or sold, and get alerts.</div>';
@@ -547,8 +542,7 @@ function renderBackersSummary(p) {
     : `<strong>${funded.length} of your ${open.length} holdings</strong> (${share.toFixed(0)}% of your money) are among the largest positions of hedge funds Folio tracks${names ? `, most often ${names}` : ''}.`);
   else if (!fewStocks()) lines.push('None of your holdings are among the largest positions of the hedge funds Folio tracks. Funds like those usually hold individual stocks rather than ETFs.');
   const which = one || `${con.length} of your stocks`;
-  if (con.length && !isPro()) lines.push(`Members of Congress traded <strong>${which}</strong> in the last 6 months. <button type="button" onclick="window.switchTab('membership')" class="font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Pro</button> shows whether they bought or sold, and alerts you when it happens.`);
-  else if (con.length) lines.push(`Members of Congress reported <strong>${buys} buy${buys === 1 ? '' : 's'} and ${sells} sale${sells === 1 ? '' : 's'}</strong> of ${which} in the last 6 months.`);
+  if (con.length) lines.push(`Members of Congress reported <strong>${buys} buy${buys === 1 ? '' : 's'} and ${sells} sale${sells === 1 ? '' : 's'}</strong> of ${which} in the last 6 months.`);
   if (!lines.length) { el.classList.add('hidden'); return; }
   el.innerHTML = `<div class="flex items-center justify-between gap-2 mb-1.5"><h3 class="text-xs font-semibold fx-muted">Who else owns your stocks</h3>
     <button type="button" onclick="window.switchTab('ci-watch')" class="text-xs font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">See who</button></div>
@@ -628,7 +622,7 @@ const NAV_ICONS = { Portfolio: '<path d="M4 5h7v7H4zM13 5h7v4h-7zM13 12h7v7h-7zM
   more: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>', numbers: '<path d="M5 4h14v16H5zM8.5 8h7M9 12.5h.01M12 12.5h.01M15 12.5h.01M9 16h.01M12 16h.01M15 16h.01"/>' };
 function drawNavPick(order) {
   const icon = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true">${NAV_ICONS[k]}</svg>`, on = state.settings.advanced;
-  const pages = (g) => NAV_GROUPS[g].filter(t => !LINK_ONLY_TABS.has(t) && (on || !ADVANCED_TABS.has(t))).map(t => document.querySelector(`.tab-btn[data-tab="${t}"]`)?.dataset.label).filter(Boolean).map((n, i) => i && !/^In the Arena/.test(n) ? n[0].toLowerCase() + n.slice(1) : n).join(', ');
+  const pages = (g) => NAV_GROUPS[g].filter(t => !offMenu(t) && (on || !ADVANCED_TABS.has(t))).map(t => document.querySelector(`.tab-btn[data-tab="${t}"]`)?.dataset.label).filter(Boolean).map((n, i) => i && !/^In the Arena/.test(n) ? n[0].toLowerCase() + n.slice(1) : n).join(', ');
   document.getElementById('nav-pick-menu').innerHTML = order.map(g => `<button type="button" role="menuitemradio" data-group="${escapeHtml(g)}">${icon(g)}<span><b>${escapeHtml(g)}</b><i>${escapeHtml(pages(g))}</i></span></button>`).join('')
     + `<hr class="sm:hidden"><button type="button" role="menuitem" data-nav-act="more" class="sm:!hidden">${icon('more')}<span><b>${on ? 'Fewer tools' : 'More tools'}</b><i>${on ? 'Back to the everyday pages' : 'Past trades, screener, risk and other extras'}</i></span></button><button type="button" role="menuitem" data-nav-act="numbers" class="sm:!hidden">${icon('numbers')}<span><b>How numbers are worked out</b><i>Dividends, live prices, which shares sell first</i></span></button>`;
 }
