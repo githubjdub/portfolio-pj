@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { stripTypeScriptTypes } from 'node:module';
@@ -858,6 +858,18 @@ test('Seasonal and collected items', async () => {
   const shapes = new Set(Object.values(ITEMS.hand).map(i => i.s)); for (const s in GRIPS) assert.ok(shapes.has(s), s);
   assert.equal(gripOf({ hand: 'coffee_to_go' }), 'one'); assert.equal(gripOf({ hand: 'coffee_to_go', grip: 'both' }), 'both'); assert.equal(gripOf({ hand: 'phone', grip: 'both' }), null);
   assert.equal(normalize({ ...DEFAULT_AVATAR, hand: 'coffee_to_go', grip: 'both' }).grip, 'both'); assert.equal(normalize({ hand: 'coffee_to_go', grip: 'one' }).grip, null, 'the usual way isn’t stored'); assert.equal(normalize({ hand: 'phone', grip: 'both' }).grip, null);
+});
+
+test('Database files can be pasted again: an older list of allowed values knows the ones added later', () => {
+  const dir = path.join(ROOT_DIR, 'supabase/migrations'), rules = {};
+  for (const file of readdirSync(dir).sort()) {
+    for (const [, name, list] of readFileSync(path.join(dir, file), 'utf8').matchAll(/^alter table \S+ add constraint (\w+) check \(\w+ in \(([^)]*)\)\)/gm)) (rules[name] ??= []).push({ file, values: list.split(',').map(v => v.trim()) });
+  }
+  assert.ok(rules.gifts_kind_check?.length >= 2);
+  for (const [name, uses] of Object.entries(rules)) {
+    const newest = uses.at(-1);
+    for (const { file, values } of uses) assert.deepEqual(newest.values.filter(v => !values.includes(v)), [], `${name} in ${file} refuses what ${newest.file} allows`);
+  }
 });
 
 test('Published figures: the server works them out like the page does, and spots impossible ones', async () => {

@@ -11746,7 +11746,7 @@ end $$;
 -- Run after 20270222000000_gifts.sql. Safe to run more than once.
 
 alter table public.gifts drop constraint if exists gifts_kind_check;
-alter table public.gifts add constraint gifts_kind_check check (kind in ('launch', 'season', 'team', 'step'));
+alter table public.gifts add constraint gifts_kind_check check (kind in ('launch', 'season', 'team', 'step', 'board'));   -- 'board' comes later; listed so this file can run again
 
 create table if not exists public.first_steps (
   step   text primary key check (step in ('holding', 'trade')),
