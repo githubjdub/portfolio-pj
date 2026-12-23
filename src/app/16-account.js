@@ -226,7 +226,10 @@ function renderProfileAccount() {
       <span><span class="block font-semibold text-slate-900 dark:text-white">Email updates</span><span class="block fx-muted mt-0.5">New features, investing tools and member offers.</span></span>
       <input id="prof-marketing" type="checkbox" ${accountPlan.marketingOptIn ? 'checked' : ''} class="mt-1" />
     </label>` : ''}
-    <button type="button" data-acct-action="logout" class="fx-chip">Log out</button>`
+    <div class="flex items-center justify-between gap-3">
+      <button type="button" data-acct-action="logout" class="fx-chip">Log out</button>
+      <button type="button" data-acct-action="delete" class="px-3 py-2 -mr-3 rounded-xl font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition-colors">Delete my account</button>
+    </div>`
     : `
     <div class="text-sm font-semibold text-slate-900 dark:text-white">Account</div>
     <p class="fx-muted">You're using Folio without an account. Everything is saved in this browser only. A free account syncs your portfolio across devices.</p>
