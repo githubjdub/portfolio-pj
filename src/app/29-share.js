@@ -322,13 +322,13 @@ function renderCardCheck() {
     el.innerHTML = `<div class="fx-card p-6"><div class="font-semibold text-slate-900 dark:text-white">${status === 'error' ? 'Couldn’t check that code' : 'No card has this code'}</div><p class="fx-muted mt-1 leading-relaxed">${status === 'error' ? 'Check your connection and try again.' : 'Check the code for typos. If it’s right, the member deleted the card, nobody opened it for a year, or the image didn’t come from Folio.'}</p></div>`;
     return;
   }
-  const c = card.snap.checked || {}, when = new Date(card.created_at);
+  const c = card.snap.checked || {}, when = new Date(card.created_at), year = /^\d{4}$/.test(card.range);   // a year card (src/month/year-card.js) shows more than Folio keeps
   const row = (label, value, warn) => `<div class="py-3 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1"><dt class="fx-muted">${label}</dt><dd class="font-medium ${warn ? 'text-amber-700 dark:text-amber-300' : 'text-slate-900 dark:text-white'}">${value}</dd></div>`;
   const live = c.live;
   el.innerHTML = `<div id="verify-card" class="rounded-2xl overflow-hidden shadow-xl ring-1 ring-black/5 aspect-[1200/630] bg-[#0b1220]"></div>
     <div class="fx-card p-5 sm:p-6">
       <h2 class="font-semibold text-slate-900 dark:text-white">This is the original</h2>
-      <p class="fx-muted mt-1 leading-relaxed">Folio saved it on ${escapeHtml(when.toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }))}. If the image you saw shows anything different, it was edited.${card.until ? ` This code works until ${escapeHtml(fmtShortDate(`${card.until}T12:00:00`))}, and each check keeps it going for another year.` : ''}</p>
+      <p class="fx-muted mt-1 leading-relaxed">Folio saved it on ${escapeHtml(when.toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }))}. ${year ? 'If the card you saw shows another return, it was edited. The code covers the return, not the other boxes on it.' : 'If the image you saw shows anything different, it was edited.'}${card.until ? ` This code works until ${escapeHtml(fmtShortDate(`${card.until}T12:00:00`))}, and each check keeps it going for another year.` : ''}</p>
       <dl class="mt-3 divide-y divide-slate-100 dark:divide-slate-800 text-xs">
         ${row('Numbers', 'Calculated by Folio with real closing prices')}
         ${row('Trades', c.src === 'broker' ? 'Match a linked brokerage' : 'Typed in by the member, not confirmed by a brokerage', c.src !== 'broker')}

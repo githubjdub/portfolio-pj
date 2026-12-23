@@ -13,7 +13,7 @@ import { pushSender, buildPushes } from './lib/push.mjs';
 import { priceLoader } from './lib/prices.mjs';
 import * as tf from './lib/thirteenf.mjs';
 import { figiMapper } from './lib/openfigi.mjs';
-import { congressEstimate, fundEstimate, weightsFrom, hashSeed, PERIODS } from './lib/arena.mjs';
+import { congressEstimate, fundEstimate, fundMonths, weightsFrom, hashSeed, PERIODS } from './lib/arena.mjs';
 import * as adv from './lib/adv.mjs';
 import { tally, formatProblem, dropProblem } from './lib/health.mjs';
 import { execFile } from 'node:child_process';
@@ -276,7 +276,7 @@ async function runArena() {
   const prices = new Map();
   const load = async (tickers) => { for (const t of tickers) if (!prices.has(t)) prices.set(t, await price(t)); };
   const now = new Date().toISOString();
-  const rows = [];
+  const rows = [], monthly = [];   // monthly: each one's last few months, for members who picked them as a rival
 
   // Members of Congress: replay their disclosed stock trades from the last three years (CONGRESS_YEARS).
   const trades = await selectAll('congress_trades', `select=id,bioguide,member,chamber,party,state,ticker,type,trade_date,amount_min,amount_max&ticker=not.is.null&trade_date=gte.${cal[0]}&order=id`);
@@ -292,6 +292,7 @@ async function runArena() {
     const m = list[list.length - 1];
     for (const [period, v] of Object.entries(est.periods)) rows.push({ kind: 'congress', key, period, name: m.member, as_of: asOf, updated_at: now, ...v,
       meta: { party: m.party, chamber: m.chamber, state: m.state, trades: est.trades, coverage: est.coverage } });
+    if (est.months.length) monthly.push({ kind: 'congress', key, name: m.member, months: est.months, updated_at: now });
   }
   log(`arena: ${new Set(rows.map(r => r.key)).size} members estimated`);
 
@@ -381,6 +382,8 @@ async function runArena() {
         meta: { manager: f.manager, style: f.style, cub: f.cub || undefined, positions: latest?.positions, coverage: Math.round((latest?.coverage || 0) * 100), quarter: latest?.period, filed: latest?.filed,
           quarters: book.length, ...(size ? { size } : {}) } });
       if (Object.keys(est).length) funds++;
+      const months = fundMonths(book, prices, cal);
+      if (months.length) monthly.push({ kind: 'fund', key, name: f.name, months, updated_at: now });
     } catch (e) { log(`arena: ${f.name}: ${e.message}`); }
   }
   log(`arena: ${funds} funds estimated (${downloaded} new 13F filings downloaded, ${fundAlerts} fund alerts)`);
@@ -399,7 +402,12 @@ async function runArena() {
     }
   }
   if (!saved && rows.length) throw new Error(`arena: no results saved (refused: ${refused.join(', ')})`);
-  await db.remove('arena_perf', `updated_at=lt.${encodeURIComponent(new Date(Date.now() - 7 * 864e5).toISOString())}`);
+  const old = `updated_at=lt.${encodeURIComponent(new Date(Date.now() - 7 * 864e5).toISOString())}`;
+  await db.remove('arena_perf', old);
+  try {
+    for (let i = 0; i < monthly.length; i += 500) await db.upsert('arena_months', monthly.slice(i, i + 500), 'kind,key');
+    await db.remove('arena_months', old);
+  } catch (e) { log(`::warning::arena: couldn't save the monthly results for rivals (${e.message.slice(0, 160)}). Run the latest database update.`); }
   const before = await getState('arena'), counts = { members: new Set(rows.filter(r => r.kind === 'congress').map(r => r.key)).size, funds };
   const health = [dropProblem(counts.members, before.members || 0, 'members of Congress could be estimated'), dropProblem(funds, before.funds || Math.round(tf.FUNDS.length * .8), 'hedge funds could be read')].filter(Boolean);
   // After a drop the old, higher counts stay as the yardstick, so the problem doesn't hide itself tomorrow.
@@ -483,6 +491,9 @@ catch (e) { if (!/PGRST202| 404 /.test(e.message)) log(`::warning::alerts: clean
 // Delayed profile updates go public once they've waited out the member's delay.
 try { const n = await db.rpc('showcase_release', {}); if (n) log(`profiles: released ${n} delayed update${n === 1 ? '' : 's'}`); }
 catch (e) { if (!/PGRST202| 404 /.test(e.message)) log(`::warning::profiles: release skipped (${e.message.slice(0, 120)})`); }
+// The leaderboard's month closes on the first run after it ends, and the top of it gets Coins.
+try { const n = await db.rpc('board_close', {}); if (n) log(`leaderboard: last month is closed, ${n} member${n === 1 ? ' gets' : 's get'} Coins`); }
+catch (e) { if (!/PGRST202| 404 /.test(e.message)) log(`::warning::leaderboard: the month couldn't be closed (${e.message.slice(0, 120)})`); }
 // Pro members' alerts for people they follow (made in the database when someone posts) go to their phones.
 try { const made = await db.rpc('ci_member_alerts_to_push', {}); if (made.length) { await pushAlerts(made.map(a => ({ ...a, url: '/#/feed' }))); log(`feed: ${made.length} alert${made.length === 1 ? '' : 's'} sent`); } }
 catch (e) { if (!/PGRST202| 404 /.test(e.message)) log(`::warning::feed: alerts skipped (${e.message.slice(0, 120)})`); }

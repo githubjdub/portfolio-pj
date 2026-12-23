@@ -6,14 +6,15 @@ const GIFT_LOOKS = {
   winter: { sub: 'Something warm for the season.', air: 'flake', colors: ['#ffffff', '#bfdbfe', '#93c5fd', '#e2e8f0', '#fcd34d'], coins: 'A little extra for the season. Spend them on your Foo, or award them to members.' },
   lunar: { sub: 'Wishing you a lucky year.', air: 'spark', colors: ['#fbbf24', '#ef4444', '#fde68a', '#fca5a5', '#ffffff'], coins: 'Good luck comes in gold. Spend them on your Foo, or award them to members.' },
   spring: { sub: 'The trees are in bloom.', air: 'petal', colors: ['#f9a8d4', '#fbcfe8', '#86efac', '#ffffff', '#fde68a'], coins: 'A little extra for the season. Spend them on your Foo, or award them to members.' },
+  board: { sub: 'Nicely done.', air: 'spark', colors: ['#fbbf24', '#fde68a', '#ffffff', '#34d399', '#f59e0b'], coins: 'Spend them on your Foo, or award them to members who help you.' },
   team: { sub: 'Just for you.', air: 'spark', colors: ['#fbbf24', '#ffffff', '#cbd5e1', '#34d399', '#fde68a'], coins: 'Spend them on your Foo, or award them to members who help you.' }
 };
 const GIFT_PLAIN = 'folio_gift_anim';
 // A first-steps gift is named after the steps in it: step_holding, step_trade or step_holding_trade.
 const GIFT_STEPS = { step_holding: ['You added your first holding', 'Nice start. Here’s something for it.'], step_trade: ['You shared your first trade', 'Thanks for sharing. Here’s something for it.'], step_holding_trade: ['A gift for your first steps', 'You added a holding and shared a trade.'] };
 const giftStep = (g) => GIFT_STEPS[g.theme] || GIFT_STEPS.step_holding_trade;
-const giftTitle = (g) => g.kind === 'step' ? giftCoinsName(g.theme) : g.kind === 'launch' ? 'Grand Opening gift' : g.kind === 'team' ? 'Gift from the Folio team' : `${seasonName(g.theme)} gift`;
-const giftHello = (g) => g.kind === 'step' ? giftStep(g)[0] : g.kind === 'launch' ? 'Your Grand Opening gift' : g.kind === 'team' ? 'A gift from the Folio team' : `Your ${g.theme === 'lunar' ? 'Lunar New Year' : g.theme} gift`;
+const giftTitle = (g) => g.kind === 'board' ? `${fullMonth(g.month)} leaderboard` : g.kind === 'step' ? giftCoinsName(g.theme) : g.kind === 'launch' ? 'Grand Opening gift' : g.kind === 'team' ? 'Gift from the Folio team' : `${seasonName(g.theme)} gift`;
+const giftHello = (g) => g.kind === 'board' ? `You finished #${fmtCount(g.place)} in ${fullMonth(g.month)}` : g.kind === 'step' ? giftStep(g)[0] : g.kind === 'launch' ? 'Your Grand Opening gift' : g.kind === 'team' ? 'A gift from the Folio team' : `Your ${g.theme === 'lunar' ? 'Lunar New Year' : g.theme} gift`;
 const giftNoteHtml = (note) => note ? `<blockquote class="gft-note"><p>${escapeHtml(note)}</p><cite>The Folio team</cite></blockquote>` : '';
 const giftCross = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>';
 const giftTick = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg>';
@@ -117,7 +118,7 @@ function openGiftScreen({ gifts, preview = false, accept, closed }) {
     body.innerHTML = `<div class="gft-show"><div class="gft-stage" data-gft-stage>
         <img class="gft-back" src="${giftPic(`${theme}-open`)}" alt=""><div class="gft-prize" data-gft-prize></div><img class="gft-front" src="${giftPic(`${theme}-front`)}" alt=""><img class="gft-lid" src="${giftPic(`${theme}-lid`)}" alt="">
         <button type="button" data-gft="open" class="gft-tap" tabindex="-1" aria-hidden="true"></button></div>
-      <div class="gft-words" data-gft-words><h2 id="gft-title">${giftHello(g)}</h2><p>${some ? `${n} ${n === 1 ? 'thing is' : 'things are'} still inside.` : g.kind === 'step' ? giftStep(g)[1] : GIFT_LOOKS[theme].sub}</p><button type="button" data-gft="open" class="gft-go">Open gift</button></div>
+      <div class="gft-words" data-gft-words><h2 id="gft-title">${giftHello(g)}</h2><p>${some ? `${n} ${n === 1 ? 'thing is' : 'things are'} still inside.` : g.kind === 'step' ? giftStep(g)[1] : g.kind === 'board' ? `Out of ${fmtCount(g.total)} members on the leaderboard. Nicely done.` : GIFT_LOOKS[theme].sub}</p><button type="button" data-gft="open" class="gft-go">Open gift</button></div>
       <ol class="gft-tray" aria-hidden="true" data-gft-tray>${trayHtml(g)}</ol></div>`;
     say(giftHello(g)); point($('.gft-go'));
   }
@@ -195,21 +196,19 @@ function openGiftScreen({ gifts, preview = false, accept, closed }) {
   }
   // Three things for sale that the member can pay for right now: something special, something in the middle and something small.
   let picks = null;
-  const catalog = () => import(new URL('avatar/src/catalog.js?v=13', document.baseURI).href);
   async function showPicks(host, coins) {
     const r = run;
     try {
-      const [{ ITEMS, SHEET }, me] = await Promise.all([catalog(), preview ? { coins, owned: [] } : supabaseClient.rpc('my_avatar').then(x => { if (x.error || !x.data) throw x.error || new Error('no avatar'); return x.data; })]);
+      const [cat, me] = await Promise.all([F.catalog(), preview ? { coins, owned: [] } : supabaseClient.rpc('my_avatar').then(x => { if (x.error || !x.data) throw x.error || new Error('no avatar'); return x.data; })]);
       if (r !== run || !host.isConnected) return;
-      const owned = new Set(me.owned), can = Object.values(ITEMS).flatMap(Object.values).filter(i => i.unlock.type === 'coins' && i.unlock.need <= me.coins && !owned.has(`${i.slot}:${i.id}`)).sort((a, b) => b.unlock.need - a.unlock.need);
+      const owned = new Set(me.owned), can = cat.LIST.filter(i => i.unlock.type === 'coins' && i.unlock.need <= me.coins && !owned.has(`${i.slot}:${i.id}`)).sort((a, b) => b.unlock.need - a.unlock.need);
       const some = [];
       [0, 1, 2].forEach(k => {
         const third = can.slice(Math.floor(can.length * k / 3), Math.ceil(can.length * (k + 1) / 3)).filter(i => !some.includes(i)), other = third.filter(i => !some.some(x => x.slot === i.slot)), from = other.length ? other : third;
         if (from.length) some.push(from[Math.floor(Math.random() * from.length)]);
       });
       if (!some.length) return host.remove();
-      const pic = (i) => { const all = Object.keys(ITEMS[i.slot]), n = all.indexOf(i.id), c = SHEET.cols, rows = Math.ceil(all.length / c); return `background-image:url('avatar/items/${i.slot}.webp?v=13');background-size:${c * 100}% ${rows * 100}%;background-position:${n % c / (c - 1) * 100}% ${rows > 1 ? Math.floor(n / c) / (rows - 1) * 100 : 0}%`; };
-      picks = { coins: me.coins, sure: '', busy: '', items: some.map(i => ({ key: `${i.slot}:${i.id}`, slot: i.slot, item: i.id, name: i.name, need: i.unlock.need, pic: pic(i), state: '' })) };
+      picks = { coins: me.coins, sure: '', busy: '', items: some.map(i => ({ key: `${i.slot}:${i.id}`, slot: i.slot, item: i.id, name: i.name, need: i.unlock.need, pic: F.itemStyle(cat, i.slot, i.id), state: '' })) };
       host.innerHTML = `<h3></h3><ul>${picks.items.map((i, n) => `<li><span class="gft-pic" style="${i.pic}"></span><b>${escapeHtml(i.name)}</b><small>${coinIcon('w-3.5 h-3.5')}${fmtCount(i.need)}</small><button type="button" data-gft-pick="${n}"></button></li>`).join('')}</ul><p class="gft-err" role="alert" hidden></p>`;
       paintPicks(host);
     } catch (err) { console.warn('Picks not shown:', err?.message || err); host.remove(); }
@@ -274,6 +273,6 @@ function openGiftScreen({ gifts, preview = false, accept, closed }) {
   at = Math.max(0, gifts.findIndex(g => todo(g).length)); if (plain) showList(); else showBox();
   // Have the rest ready before it's needed.
   const later = window.requestIdleCallback || ((f) => setTimeout(f, 300));
-  later(() => { if (gifts.some(g => g.parts.some(p => p.type === 'coins'))) catalog().catch(() => {}); gifts.forEach(g => { ['-open', '-front', '-lid'].forEach(x => { new Image().src = giftPic(giftBox(g.theme) + x); }); g.parts.forEach(p => { if (p.type !== 'badge') new Image().src = picOf(p); }); }); if (gifts.some(g => g.parts.some(p => p.type === 'item'))) F.load().catch(() => {}); });
+  later(() => { if (gifts.some(g => g.parts.some(p => p.type === 'coins'))) F.catalog().catch(() => {}); gifts.forEach(g => { ['-open', '-front', '-lid'].forEach(x => { new Image().src = giftPic(giftBox(g.theme) + x); }); g.parts.forEach(p => { if (p.type !== 'badge') new Image().src = picOf(p); }); }); if (gifts.some(g => g.parts.some(p => p.type === 'item'))) F.load().catch(() => {}); });
   if (gifts.some(g => g.parts.some(p => p.type === 'item'))) import(new URL('avatar/src/stories.js?v=13', document.baseURI).href).then(m => { stories = m.STORIES; if (plain && !took.length) showList(); }).catch(() => {});
 }

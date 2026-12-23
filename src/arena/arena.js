@@ -463,7 +463,8 @@ window.folioArena = (() => {
     const following = r.kind === 'fund' && window.folioCI?.isFollowing?.(r.key);
     const link = exact(r.kind) ? `<button type="button" data-ar-open="user" class="fx-chip">Open profile</button>` : r.kind === 'congress' && !String(r.key).startsWith('name:') ? `<button type="button" data-ar-open="congress" class="fx-chip">See their trades</button>`
       : r.kind === 'fund' ? `<button type="button" data-ar-open="follow" class="fx-chip" title="${window.folioCI?.isPro?.() ? 'Get an alert when this fund reports new holdings' : 'Hedge fund alerts are part of Pro'}">${following ? '✓ Following' : 'Follow for hedge fund alerts'}</button>` : '';
-    box.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-2"><h3 class="sec-title">Head-to-head, ${PERIOD_WORDS[A.period]}</h3><div class="flex gap-2">${link}<button type="button" data-ar-open="clear" class="fx-chip">Clear</button></div></div>
+    const mine = isRival(r), rival = signedIn() && window.folioMonth.known() ? `<button type="button" data-ar-open="rival" aria-pressed="${mine}" class="fx-chip">${mine ? 'Your rival' : 'Make them my rival'}</button>` : '';
+    box.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-2"><h3 class="sec-title">Head-to-head, ${PERIOD_WORDS[A.period]}</h3><div class="flex flex-wrap gap-2">${link}${rival}<button type="button" data-ar-open="clear" class="fx-chip">Clear</button></div></div>
       <div class="mt-3 flex items-stretch gap-4">${side('You', 'Your portfolio', me.v, `S&amp;P 500 ${pct(spyReturn(A.period))}`, youPct == null ? null : starsFor(youPct))}<div class="w-px bg-slate-200 dark:bg-slate-700"></div>${side(esc(r.name), GROUPS[r.kind].short, r.est, est ? `Likely ${pct(r.low)} to ${pct(r.high)}` : exact(r.kind) ? `@${esc(r.username)}` : 'Estimate', them?.stars)}</div>
       <p class="mt-3 font-medium text-slate-800 dark:text-slate-100">${verdict}</p>
       ${exact(r.kind) ? `<p class="mt-1 fx-muted">${r.radar ? 'Their traits are drawn on your trait chart in blue.' : 'They haven\'t published traits yet.'}</p>` : ''}
@@ -521,7 +522,7 @@ window.folioArena = (() => {
 
   function render() {
     if (!$('panel-arena')) return;
-    load(A.period);
+    load(A.period); window.folioMonth.load(); drawRival();
     const d = A.data[A.period];
     const me = myReturn(A.period), spy = spyReturn(A.period);
     controls();
@@ -572,6 +573,7 @@ window.folioArena = (() => {
       if (b.dataset.arOpen === 'clear') { A.sel = null; if (A.vs === 'them') A.vs = 'spy'; return render(); }
       if (!r) return;
       if (b.dataset.arOpen === 'user') return window.openMember(r.username);
+      if (b.dataset.arOpen === 'rival') return isRival(r) ? showRival() : pickRival(r.kind, r.key);
       if (b.dataset.arOpen === 'follow') return window.folioCI.toggleFund(r.key, r.name).then(() => { A.follows = null; render(); });
       window.folioCI.openMember(r.key, r.name); window.scrollTo(0, 0);
     });
@@ -640,7 +642,7 @@ window.folioArena = (() => {
     radar(tr, null, el, false);
     return tr ? { archetype: tr.archetype, strongest: tr.strongest, overall: tr.overall, list: TRAITS.map(t => ({ k: t.k, label: t.label, level: tr.T[t.k]?.level ?? null })) } : null;
   }
-  return { render, bind, planChanged, traits: () => traits()?.levels || null, compact, memberCard, drawMember, badge, starsFor, starHtml };
+  return { render, bind, planChanged, field: () => A.data[A.period], traits: () => traits()?.levels || null, compact, memberCard, drawMember, badge, starsFor, starHtml };
 })();
 window.folioArena.bind();
 window.folioArena.planChanged(); // the plan is usually known before this file loads

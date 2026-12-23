@@ -11,11 +11,14 @@ const flake = (g, x, y, r, a) => { g.save(); g.translate(x, y); g.rotate(a); g.l
 const petal = (g, x, y, r, a) => { g.save(); g.translate(x, y); g.rotate(a); for (let i = 0; i < 5; i++) { g.rotate(PI * .4); g.beginPath(); g.ellipse(0, -r * .55, r * .34, r * .5, 0, 0, 7); g.fill(); } g.restore(); };
 const lantern = (g, x, y, r) => { g.beginPath(); g.ellipse(x, y, r * .8, r * .62, 0, 0, 7); g.fill(); g.fillRect(x - r * .3, y - r * .82, r * .6, r * .16); g.fillRect(x - r * .3, y + r * .66, r * .6, r * .16); g.fillRect(x - r * .05, y + r * .8, r * .1, r * .5); };
 const spread = (put, step = 118) => (g) => { for (let j = 0, n = 0; j < 6; j++) for (let i = 0; i < 6; i++, n++) put(g, i * step + (j % 2 ? step / 2 : 0), j * step * .84 + 20, n); };
+// A trophy cup: a bowl with two handles on a stem and a foot.
+const cup = (g, x, y, r) => { g.save(); g.translate(x, y); g.beginPath(); g.moveTo(-r * .52, -r * .82); g.lineTo(r * .52, -r * .82); g.bezierCurveTo(r * .52, -r * .12, r * .3, r * .16, 0, r * .22); g.bezierCurveTo(-r * .3, r * .16, -r * .52, -r * .12, -r * .52, -r * .82); g.fill(); g.fillRect(-r * .09, r * .1, r * .18, r * .42); g.beginPath(); g.roundRect(-r * .38, r * .48, r * .76, r * .2, r * .07); g.fill(); g.lineWidth = r * .13; both(s => { g.beginPath(); g.arc(s * r * .54, -r * .44, r * .25, s > 0 ? -PI * .5 : -PI * 1.5, s > 0 ? PI * .5 : -PI * .5); g.stroke(); }); g.restore(); };
 export const PAPERS = {
   launch: { paper: '#0c8f63', ribbon: ['gold', 'gold'], mark: '#6fe0b4', print: spread((g, x, y) => bars(g, x, y, 1.5)), inside: '#0a6b4b' },
   winter: { paper: '#7ea6ea', ribbon: ['silver', 'silver'], mark: '#ffffff', print: spread((g, x, y, n) => flake(g, x, y, n % 3 ? 20 : 34, n)), inside: '#5f86cf', snow: true },
   lunar: { paper: '#c8232f', ribbon: ['gold', 'gold'], mark: '#f8c86a', print: spread((g, x, y) => lantern(g, x, y, 26), 132), inside: '#8f1620' },
   spring: { paper: '#f8b2c9', ribbon: ['#7fc79a', 'gloss'], mark: '#ffffff', print: spread((g, x, y, n) => petal(g, x, y, n % 2 ? 20 : 30, n)), inside: '#e58aa9' },
+  board: { paper: '#f3b430', ribbon: ['#0b8f63', 'gloss'], mark: '#fff0bd', print: spread((g, x, y, n) => cup(g, x, y, n % 2 ? 24 : 30)), inside: '#c98412' },
   team: { paper: '#f6f3ec', ribbon: ['#20242c', 'gloss'], mark: '#d9d3c5', print: spread((g, x, y) => bars(g, x, y, 1.35)), inside: '#dcd6c9' }
 };
 

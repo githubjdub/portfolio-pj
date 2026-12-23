@@ -34,9 +34,9 @@
 
   <link rel="preload" href="app/fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
   <!-- Built from src/ by "npm run build", which also fills in the versions. Edit the source, not app/. -->
-  <link rel="stylesheet" href="app/app.css?v=e489c86c7d" />
+  <link rel="stylesheet" href="app/app.css?v=92b0fb8124" />
   <script defer src="app/vendor.js?v=9913acb02b"></script>
-  <script defer src="app/core.js?v=22d5d0b579"></script>
+  <script defer src="app/core.js?v=a9d7515cff"></script>
 </head>
 <body class="bg-white dark:bg-folio-darkBg text-slate-900 dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col overflow-x-hidden">
 
@@ -664,7 +664,7 @@
         </div>
         <ul class="wl-points">
           <li><b>Your real numbers</b><p>Returns, risk, dividends and tax, worked out for you.</p><button type="button" data-example="sample" data-example-tab="performance" class="fx-link">See an example</button></li>
-          <li><b>Public trades</b><p>What members, funds and Congress bought and sold.</p><div id="wl-spot" class="wl-spot hidden"></div><div class="flex flex-wrap gap-x-5 gap-y-2"><button type="button" data-wl-tab="leaderboard" class="fx-link">See the leaderboard</button><button type="button" data-wl-tab="ci-congress" class="fx-link">See Congress trades</button><button type="button" data-wl-tab="hedge-funds" class="fx-link">Browse hedge funds</button></div></li>
+          <li><b>Public trades</b><p>What members, funds and Congress bought and sold.</p><div id="wl-spot" class="wl-spot hidden"></div><button id="wl-prize" type="button" data-wl-tab="leaderboard" class="wl-prize hidden"></button><div class="flex flex-wrap gap-x-5 gap-y-2"><button type="button" data-wl-tab="leaderboard" class="fx-link">See the leaderboard</button><button type="button" data-wl-tab="ci-congress" class="fx-link">See Congress trades</button><button type="button" data-wl-tab="hedge-funds" class="fx-link">Browse hedge funds</button></div></li>
           <li><b>Your own Foo</b><p>Dress it up as you go. Badges and Cred unlock more.</p><button type="button" data-wl-tab="avatar" class="fx-link">Meet Foo</button></li>
         </ul>
       </div>
@@ -695,6 +695,7 @@
     </section>
 
     <section id="panel-top-holdings" class="tab-panel space-y-4">
+      <div id="ov-foo" class="hidden ovf" role="group" aria-label="Your month and your Foo"></div>
       <div id="ov-fit" class="hidden fx-card p-4 sm:p-5 text-xs"></div>
       <div class="grid lg:grid-cols-3 gap-4 items-start">
         <div class="fx-card p-4 sm:p-5 lg:col-span-2">
@@ -1377,6 +1378,7 @@
           <div id="ar-cards" class="grid sm:grid-cols-2 gap-3 text-xs"></div>
         </div>
       </div>
+      <div id="ar-rival" class="hidden fx-card p-4 sm:p-5 text-xs"></div>
       <div id="ar-h2h" class="hidden fx-card p-4 sm:p-5 text-xs ring-1 ring-slate-300 dark:ring-slate-600"></div>
       <div id="ar-field" class="hidden flex-wrap items-center gap-2 text-xs">
         <span class="fx-muted mr-1">Rank me against</span>

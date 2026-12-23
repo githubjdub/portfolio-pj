@@ -100,18 +100,20 @@ export function liveRecord(log, series, bench, asOf) {
   return { since: calendar[0], days: pts.length - 1, p: r2(last[1] - 100), b: r2(last[2] - 100) };
 }
 
+// key: one of RANGES, or a calendar year such as '2026', from the last close before it to the last one in it.
+const isYear = (key) => /^20\d\d$/.test(key);
 function rangeOf(daily, key) {
   if (daily.length < 2) return null;
-  const last = daily[daily.length - 1], end = at(last[0]);
-  const from = key === 'YTD' ? Date.UTC(new Date(end).getUTCFullYear() - 1, 11, 31, 23) : RANGE_DAYS[key] ? end - RANGE_DAYS[key] * DAY : 0;
+  const last = daily[daily.length - 1], end = at(last[0]), year = isYear(key) ? Number(key) : key === 'YTD' ? new Date(end).getUTCFullYear() : 0;
+  const from = year ? Date.UTC(year - 1, 11, 31, 23) : RANGE_DAYS[key] ? end - RANGE_DAYS[key] * DAY : 0;
   const i = daily.findIndex(x => at(x[0]) > from);
-  const slice = i < 0 ? [] : daily.slice(Math.max(0, i - 1));
+  const slice = i < 0 ? [] : daily.slice(Math.max(0, i - 1)).filter(x => !year || at(x[0]) <= Date.UTC(year, 11, 31, 23));
   return slice.length > 1 ? slice : null;
 }
 
-export function returnsOf(daily) {
+export function returnsOf(daily, year = '') {
   const out = {};
-  for (const k of RANGES) {
+  for (const k of isYear(year) ? [...RANGES, year] : RANGES) {
     const s = rangeOf(daily, k);
     if (s) { const a = s[0], b = s[s.length - 1]; out[k] = { p: r2((b[1] / a[1] - 1) * 100), b: r2((b[2] / a[2] - 1) * 100) }; }
   }
@@ -213,12 +215,12 @@ export function check(snap, facts, series, asOf, now = new Date().toISOString())
   const pos = positionsOf(trades, series, asOf);
   const hidden = new Set((facts.hidden || []).map(sym));
   const out = { ...snap, positions: pos.open.length };
-  delete out.unchecked;
+  delete out.unchecked; delete out.year;
 
   if (snap.returns || snap.series || Number.isFinite(snap.total)) {
     ['returns', 'series', 'total', 'bench'].forEach(k => delete out[k]);
     if (daily.length > 2) {
-      out.bench = bench; out.returns = returnsOf(daily); out.series = thin(daily);
+      out.bench = bench; out.returns = returnsOf(daily, snap.year); out.series = thin(daily);
       out.total = out.returns.ALL?.p ?? null;
       if (out.total == null) delete out.total;
     }
@@ -261,11 +263,11 @@ export function cardOf(snap, range, facts) {
   const key = snap.returns?.[range] ? range : snap.returns?.ALL ? 'ALL' : null;
   const daily = (snap.series || []);
   const pts = key ? rangeOf(daily, key) || [] : [];
-  const { portfolio, asOf, positions, bench, holdings, value, gain, checked } = snap;
+  const { portfolio, asOf, positions, bench, holdings, value, gain, checked } = snap, named = isYear(key) ? { portfolio: `${key} in Folio` } : { portfolio, positions };
   return {
     who: facts.username ? `@${facts.username}` : String(facts.display_name || ''),
     range: key || range,
-    snap: JSON.parse(JSON.stringify({ portfolio, asOf, positions, bench, ...(key ? { returns: { [key]: snap.returns[key] }, series: pts } : {}),
+    snap: JSON.parse(JSON.stringify({ ...named, asOf, bench, ...(key ? { returns: { [key]: snap.returns[key] }, series: pts } : {}),
       ...(holdings ? { holdings: holdings.slice(0, 4).map(({ t, w }) => ({ t, w })) } : {}), value, gain, checked })),
   };
 }

@@ -3,6 +3,7 @@
 const { ITEMS, LIST, SLOTS, SKINS, HAIR_COLORS, FACE_OPTIONS, BADGE_NAMES, SEASONS, SHEET, DEFAULT_AVATAR, canWear, owns, isReady, seasonOpen, seasonDay, gripOf, seenFromBehind, normalize, wornItems, avatarKey, isStandard, isLively } = await import(`./src/catalog.js${new URL(import.meta.url).search}`);
 const { LOOKS, LOOK_SHEET } = await import(`./src/looks.js${new URL(import.meta.url).search}`);
 const { TAB_PICTURES, shelve } = await import(`./src/shelves.js${new URL(import.meta.url).search}`);
+const { closest } = await import(`./src/closest.js${new URL(import.meta.url).search}`);
 
 const DRAFT = 'folio_avatar_draft';
 const FACE_TITLES = { hair: 'Hair', eyes: 'Eyes', mouth: 'Mouth', facial: 'Facial hair', extra: 'Details' };
@@ -156,11 +157,7 @@ export function mountAvatarStudio(el, ctx) {
   }
   // The closest few things to earn, each with how far along they are.
   function almostHtml() {
-    const m = S.me; if (!m) return '';
-    const cred = LIST.filter(i => i.unlock.type === 'cred' && !mine(i) && !isReady(i, m) && i.unlock.need > m.cred).sort((a, b) => a.unlock.need - b.unlock.need).slice(0, 3)
-      .map(i => ({ i, pct: m.cred / i.unlock.need * 100, left: `${n(i.unlock.need - m.cred)} more Cred` }));
-    const badge = LIST.filter(i => i.unlock.type === 'badge' && !mine(i) && !isReady(i, m)).map(i => ({ i, ...ctx.badgeNear?.(i.unlock.badge, i.unlock.need) })).filter(x => x.pct > 0).sort((a, b) => b.pct - a.pct).filter((x, k, all) => all.findIndex(y => y.i.unlock.badge === x.i.unlock.badge) === k).slice(0, 2);
-    const list = [...cred, ...badge].sort((a, b) => b.pct - a.pct).slice(0, 4); if (!list.length) return '';
+    const list = S.me ? closest(S.me, ctx.badgeNear).slice(0, 4) : []; if (!list.length) return '';
     return `<section><h2 class="av-h">Almost yours!</h2><div class="av-near no-scrollbar">${list.map(({ i, pct, left }) => `<a href="#/item/${i.slot}/${i.id}" class="av-near-row"><span class="av-pic" style="${picOf(i)}"></span><span class="min-w-0 flex-1"><span class="block truncate font-semibold text-slate-900 dark:text-white">${e(i.name)}</span><span class="av-bar" role="progressbar" aria-valuenow="${Math.round(pct)}" aria-valuemin="0" aria-valuemax="100" aria-label="${e(i.name)}"><i style="width:${Math.max(4, Math.min(100, pct)).toFixed(0)}%"></i></span><span class="block truncate fx-muted">${e(left)}</span></span></a>`).join('')}</div></section>`;
   }
   // Hair and faces in the member's own colors. The ready-made pictures show first, then each is redrawn.

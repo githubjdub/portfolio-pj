@@ -43,16 +43,12 @@ window.folioFounding = (() => {
   const forFoo = () => things() ? `${things()} ${seasons().length === 1 ? `${calls(seasons()[0])} ` : ''}items for your Foo` : '';
   // Hiding the Grand Opening doesn't hide the next season's gift.
   const hideKey = () => open() ? ['folio_opening_bar', '1'] : ['folio_gift_bar', seasons().map(s => s.id + (Number.isFinite(s.ends) ? new Date(s.ends).getFullYear() : '')).join()];
-  function left() {
-    const ms = offer.ends - Date.now(), h = Math.ceil(ms / 36e5);
-    return h > 48 ? `${Math.floor(ms / 864e5)} days left` : h > 1 ? `${h} hours left` : `${Math.max(1, Math.ceil(ms / 6e4))} min left`;
-  }
   async function load() {
     if (asked || !supabaseClient) return; asked = true;
     const { data, error } = await supabaseClient.rpc('founding_offer');
     const ends = Date.parse(data?.ends);
     if (error || !Number.isFinite(ends)) return; // the database update hasn't run yet: no offer, no banner
-    offer = { open: data.open === true, ends, coins: Number(data.coins) || 0,
+    offer = { open: data.open === true, ends, coins: Number(data.coins) || 0, board: data.board || null, checkin: Number(data.checkin) || 0,
       seasons: (data.seasons || [data.season]).filter(s => s?.id).map(s => ({ id: String(s.id), coins: Number(s.coins) || 0, items: Number(s.items) || 0, ends: Date.parse(s.ends) || Infinity })) };
     paint();
     if (waiting()) tick = setInterval(paint, 60e3);
@@ -63,7 +59,7 @@ window.folioFounding = (() => {
   }
   // Draws only when what's on has changed, so the page stays still.
   function draw(el, show, html) {
-    const now = show ? wrapped().join() : '';
+    const now = show ? `${wrapped().join()}|${JSON.stringify(offer.board)}` : '';
     el.classList.toggle('hidden', !show);
     if (el.dataset.now !== now) { el.innerHTML = show ? html() : ''; el.dataset.now = now; }
   }
@@ -79,20 +75,23 @@ window.folioFounding = (() => {
         <span class="min-w-0">${text}</span>${open() ? '<span class="f26-pill hidden sm:inline-flex" data-f26-left></span>' : ''}<span class="f26-cta">Join free</span></button>
       <button type="button" data-f26-hide aria-label="Hide this offer" class="f26-x"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></div>`;
     });
-    const clock = el.querySelector('[data-f26-left]'); if (clock) clock.textContent = left();
+    const clock = el.querySelector('[data-f26-left]'); if (clock) clock.textContent = timeLeft(offer.ends);
   }
   // A wrapped gift next to Foo on the first page.
   function paintFirst() {
     draw($('wl-gift'), known && !accountPlan.user && waiting() > 0, () => `<img src="${giftPic(wrapped()[0])}" alt="" width="640" height="640" /><span>Open your gift</span>`);
+    draw($('wl-prize'), Boolean(offer?.board), () => `<img src="${giftPic('board-s')}" alt="" width="44" height="44" /><span><b>${fmtCount(offer.board.coins)} Coins every month</b><small>${capital(boardPart(offer.board.share))} gets them.</small></span>`);
   }
   function paintSignup() {
     const el = $('auth-founding'); if (!el) return;
-    draw(el, waiting() > 0 && authModalMode === 'signup', () => {
+    draw(el, (waiting() > 0 || Boolean(offer?.board)) && authModalMode === 'signup', () => {
       const list = seasons(), it = waiting() > 1 ? 'them' : 'it', row = (theme, title, parts) => `<li><img src="${giftPic(`${theme}-s`)}" alt="" width="44" height="44" /><span><b>${title}</b>${and(parts.filter(Boolean))}</span></li>`;
       const ends = open() ? ` The Grand Opening gift ends ${lastDay()}, 11:59 PM PT.` : list.length === 1 && seasonEnds(list[0]) ? ` It’s here until ${seasonEnds(list[0])}.` : '';
+      const b = offer.board, monthly = b ? `${capital(boardPart(b.share))} gets ${fmtCount(b.coins)} Coins every month.` : '';
+      if (!waiting()) return `<div class="f26-offer"><ul class="!my-0">${row('board', 'Play for Coins', [monthly])}</ul></div>`;
       return `<div class="f26-offer"><p class="text-[13px] font-semibold text-white">${gifts()} waiting for you</p>
       <ul>${open() ? row('launch', 'Grand Opening gift', [offer.coins ? `${fmtCount(offer.coins)} Coins` : '', 'the Founding 2026 badge']) : ''}${list.map(s => row(giftBox(s.id), `${seasonName(s.id)} gift`, [s.coins ? `${fmtCount(s.coins)} Coins` : '', s.items ? `${s.items} things for your Foo` : ''])).join('')}</ul>
-      <p class="text-[11px] leading-snug text-slate-300">Open ${it} as soon as you confirm your email.${ends}</p></div>`;
+      <p class="text-[11px] leading-snug text-slate-300">Open ${it} as soon as you confirm your email.${ends}${monthly ? ` On top of that, ${monthly[0].toLowerCase()}${monthly.slice(1)}` : ''}</p></div>`;
     });
   }
   document.addEventListener('click', (e) => {
@@ -103,7 +102,7 @@ window.folioFounding = (() => {
     auth(user) { known = true; paint(); if (!user) load(); },
     mode: () => { load(); paintSignup(); },
     async load() { const had = offer; await load(); if (offer !== had && state.activeTab === 'coins-guide') updateAll(); },
-    launchCoins: () => offer?.coins || 0, open, lastDay, seasons, seasonEnds, coins, gifts,
+    launchCoins: () => offer?.coins || 0, board: () => offer?.board || null, checkin: () => offer?.checkin || 0, open, lastDay, seasons, seasonEnds, coins, gifts,
     signupNote: () => waiting() ? ` ${gifts().replace(/ (is|are)$/, '')} will be waiting for you.` : ''
   };
 })();

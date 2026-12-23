@@ -6,8 +6,9 @@
 const SHOW_RANGES = [['1M', '1M'], ['3M', '3M'], ['YTD', 'YTD'], ['1Y', '1Y'], ['ALL', 'All']];
 const SHOW_DAYS = { '1M': 30, '3M': 91, '1Y': 365 };
 const SHOW_RANGE_WORDS = { '1M': 'past month', '3M': 'past 3 months', 'YTD': 'this year', '1Y': 'past year', 'ALL': 'since the start' };
+const rangeWords = (range) => SHOW_RANGE_WORDS[range] || `in ${range}`;   // or a calendar year, on a year card
 const r1 = (n) => Math.round(n * 10) / 10, r2 = (n) => Math.round(n * 100) / 100;
-const signPct = (n, d = 1) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toFixed(d)}%`;
+const signPct = (n, d = 1) => { const t = Math.abs(n).toFixed(d); return `${Number(t) === 0 ? '' : n > 0 ? '+' : '−'}${t}%`; };   // no sign on 0.0%
 
 // One range of a showcase series ([date, portfolio index, benchmark index]), rebased to 0%.
 function showcaseRange(series, key) {
@@ -445,6 +446,13 @@ const CARD_SOURCE = {
 const cardCodeText = (c) => `${c.slice(0, 4)}-${c.slice(4)}`;
 const logoImg = (() => { let p; return () => p || (p = new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = 'favicon.svg'; })); })();
 
+// Writing on a canvas in the site's font. fit shortens text to a width, so a long name never runs into its neighbor.
+const canvasPen = (x) => ({
+  font(w, s) { x.font = `${w} ${s}px Inter, ui-sans-serif, system-ui, sans-serif`; },
+  fit(t, max) { t = String(t || ''); if (x.measureText(t).width <= max) return t; while (t && x.measureText(`${t}…`).width > max) t = t.slice(0, -1); return `${t.trimEnd()}…`; },
+  text(t, px, py, color, align = 'left') { x.textAlign = align; x.fillStyle = color; x.fillText(t, px, py); }
+});
+
 // The card at 1200×630: the preview, the downloaded image and the check page all draw this, so they always match.
 async function shareCardCanvas(m) {
   const W = 1200, H = 630, P = 64, c = document.createElement('canvas');
@@ -456,10 +464,7 @@ async function shareCardCanvas(m) {
   bg.addColorStop(0, '#0b1220'); bg.addColorStop(.55, '#0f1a2b'); bg.addColorStop(1, '#07101c');
   x.fillStyle = bg; x.fillRect(0, 0, W, H);
   const shown = m.ret ?? m.total, up = (shown ?? 0) >= 0, accent = up ? '#34d399' : '#fb7185';
-  const font = (w, s) => { x.font = `${w} ${s}px Inter, ui-sans-serif, system-ui, sans-serif`; };
-  // Shortens text to a width, so a long name never runs into its neighbor.
-  const fit = (t, max) => { t = String(t || ''); if (x.measureText(t).width <= max) return t; while (t && x.measureText(`${t}…`).width > max) t = t.slice(0, -1); return `${t.trimEnd()}…`; };
-  const text = (t, px, py, color, align = 'left') => { x.textAlign = align; x.fillStyle = color; x.fillText(t, px, py); };
+  const { font, fit, text } = canvasPen(x);
   x.textBaseline = 'alphabetic';
 
   if (logo) x.drawImage(logo, P, 48, 48, 48);
@@ -475,7 +480,7 @@ async function shareCardCanvas(m) {
   while (size > 64 && P + x.measureText(headline).width + 24 + 190 > right) font(700, size -= 4);
   text(headline, P - 4, 272, shown != null ? accent : '#fff');
   const hx = P + x.measureText(headline).width + 24;
-  const words = m.ret != null ? SHOW_RANGE_WORDS[m.range] : m.total != null ? 'total return' : `position${m.positions === 1 ? '' : 's'}`;
+  const words = m.ret != null ? rangeWords(m.range) : m.total != null ? 'total return' : `position${m.positions === 1 ? '' : 's'}`;
   const vs = m.ret != null && m.bench != null && m.benchName ? `${m.benchName} ${signPct(m.bench)}` : '';
   font(500, 28); text(words, hx, vs ? 232 : 270, '#e2e8f0');
   if (vs) { font(400, 26); text(fit(vs, right - hx), hx, 270, '#94a3b8'); }
@@ -514,7 +519,7 @@ async function shareCardCanvas(m) {
   text(m.code ? `${SHARE_SITE}/v/${cardCodeText(m.code)}` : SHARE_SITE, W - P, 592, m.code ? '#e2e8f0' : '#94a3b8', 'right');
   return c;
 }
-const cardAlt = (m) => [m.title, m.ret != null ? `${signPct(m.ret)} ${SHOW_RANGE_WORDS[m.range]}` : m.total != null ? `${signPct(m.total)} total return` : '', m.ret != null && m.bench != null ? `${m.benchName} ${signPct(m.bench)}` : '', m.holdings.length ? `Holdings: ${m.holdings.slice(0, 4).map(h => `${h.t} ${h.w}%`).join(', ')}` : '', CARD_SOURCE[m.src] || CARD_SOURCE.none].filter(Boolean).join('. ');
+const cardAlt = (m) => [m.title, m.ret != null ? `${signPct(m.ret)} ${rangeWords(m.range)}` : m.total != null ? `${signPct(m.total)} total return` : '', m.ret != null && m.bench != null ? `${m.benchName} ${signPct(m.bench)}` : '', m.holdings.length ? `Holdings: ${m.holdings.slice(0, 4).map(h => `${h.t} ${h.w}%`).join(', ')}` : '', CARD_SOURCE[m.src] || CARD_SOURCE.none].filter(Boolean).join('. ');
 async function drawCard(el, m) {
   const turn = el.cardTurn = (el.cardTurn || 0) + 1;
   const c = await shareCardCanvas(m);

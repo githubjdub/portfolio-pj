@@ -6,6 +6,7 @@
 // Requests (POST, Authorization: Bearer <the signed-in user's access token>):
 //   { action: "preview", pid, bench, perf, holdings, values }        -> { snap }  figures for the card, nothing saved
 //   { action: "card", ...the same, range }                           -> { code, card }  keeps a copy under a code
+//        range is one the site shows, or a calendar year such as "2026" (also in a preview, for the year card)
 //   { action: "check" }                                              -> { checked }  recalculates what the member's
 //        profile shows, and updates still waiting out their delay
 
@@ -54,7 +55,7 @@ async function current(userId: string, body: any) {
   if (!series.SPY) throw new Refusal('Price history isn’t available right now. Try again in a minute.', 503);
   const ask = {
     v: 1, asOf, portfolio: facts.name, bench,
-    ...(body.perf !== false ? { returns: {} } : {}),
+    ...(body.perf !== false ? { returns: {}, year: String(body.range || '') } : {}),
     ...(body.holdings === 'none' ? {} : { holdings: [], ...(body.holdings === 'all' ? { all: true } : {}) }),
     ...(body.values === true ? { value: 0 } : {}),
   };

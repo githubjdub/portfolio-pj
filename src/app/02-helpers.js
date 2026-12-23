@@ -163,13 +163,25 @@ const reportMonth = (d) => new Date(`${d}T12:00:00`).toLocaleDateString('en-US',
 const TODAY_STR = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 
 const fmtCount = (n) => Number(n || 0).toLocaleString('en-US');
+// Two letters for someone without a Foo: "Nancy Pelosi" is NP.
+const initials = (name) => { const w = String(name).replace(/,|\b(Jr|Sr|II|III|IV)\b\.?/g, ' ').trim().split(/\s+/); return ((w[0]?.[0] || '') + (w.length > 1 ? w[w.length - 1][0] : '')).toUpperCase(); };
 
 // Foo in the pictures on the first page and on pages with nothing to show yet (avatar/src/poses.js), each on its own soft color.
 const FOO_PICS = { hello: 'mint', garden: 'mint', quiet: 'sky', friends: 'rose', look: 'sand', read: 'sand', trophy: 'gold', crystal: 'lilac' };
 const fooPic = (name) => `<span class="foo-pic is-${FOO_PICS[name]}" aria-hidden="true"><img src="avatar/poses/${name}.webp?v=13" alt="" decoding="async"></span>`;
 // Gift boxes and the Coin, drawn in 3D once (avatar/src/gifts.js). "-s" is the small size.
 const giftPic = (name) => `avatar/gifts/${name}.webp?v=13`;
-const giftBox = (theme) => /^(launch|winter|lunar|spring)$/.test(theme) ? theme : 'team';   // which box a gift comes in
+const giftBox = (theme) => /^(launch|winter|lunar|spring|board)$/.test(theme) ? theme : 'team';   // which box a gift comes in
+// Months are 'YYYY-MM'. topPart: how much of the leaderboard gets Coins, in words.
+const fullMonth = (ym) => new Date(`${ym}-15T12:00:00`).toLocaleDateString('en-US', { month: 'long' });
+const topPart = (share) => share >= 100 ? 'everyone' : `the top ${{ 50: 'half', 25: 'quarter' }[share] || `${share}%`}`;
+const boardPart = (share) => `${topPart(share)} ${share >= 100 ? 'on' : 'of'} the leaderboard`;
+const capital = (s) => s[0].toUpperCase() + s.slice(1);
+// "8 days left", "5 hours left". ends: a time in milliseconds.
+function timeLeft(ends) {
+  const ms = ends - Date.now(), h = Math.ceil(ms / 36e5);
+  return h > 48 ? `${Math.floor(ms / 864e5)} days left` : h > 1 ? `${h} hours left` : `${Math.max(1, Math.ceil(ms / 6e4))} min left`;
+}
 const seasonName = (id) => id === 'lunar' ? 'Lunar New Year' : id[0].toUpperCase() + id.slice(1);
 // Nothing here yet: Foo, a few words on why, and the one thing to do next. act = attributes for the button.
 const blankHtml = ({ pic, title, text, label, act = '' }) => `${pic ? fooPic(pic) : ''}${title ? `<h3>${escapeHtml(title)}</h3>` : ''}<p>${escapeHtml(text)}</p>${label ? `<button type="button" class="btn btn-main" ${act}>${escapeHtml(label)}</button>` : ''}`;

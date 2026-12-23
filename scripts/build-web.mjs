@@ -1,6 +1,6 @@
 // Builds what the browser downloads (app/) from the source (src/, avatar/studio.js and index.html):
 //   app/core.js                      everything the first page needs, from src/app/*.js in name order
-//   app/{tools,arena,member,studio,gifts}.js  fetched when someone opens them (see src/app/14a-pages.js)
+//   app/{tools,arena,member,studio,gifts,month}.js  fetched when someone opens them (see src/app/14a-pages.js)
 //   app/vendor.js                    supabase-js and the parts of d3 the code uses
 //   app/app.css                      src/styles.css and the Tailwind classes found in the source
 // and writes each file's version into index.html, so browsers can keep a file until it changes.
@@ -32,7 +32,7 @@ mkdirSync(join(OUT, 'fonts'), { recursive: true });
 
 // Pages first: core carries their versions.
 const versions = {};
-const LATER = ['tools', 'arena', 'member', 'studio', 'gifts'];
+const LATER = ['tools', 'arena', 'member', 'studio', 'gifts', 'month'];
 for (const name of LATER) {
   const code = await minify(folder(name));
   versions[name] = hash(code);

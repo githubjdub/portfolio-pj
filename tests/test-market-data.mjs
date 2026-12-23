@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { stripTypeScriptTypes } from 'node:module';
@@ -323,9 +323,10 @@ test('The page: every element the code looks up exists, and the built files matc
 
 test('Pages loaded on demand: the first page never calls into a file that may not be there yet', () => {
   // These draw or bind a page that has already loaded, behind waitForPage() or needPage().
-  const allowed = new Set(['src/app/14-actions.js', 'src/app/17c-gifts.js', 'src/app/22-feed.js', 'src/app/29-share.js']);
+  const allowed = new Set(['src/app/14-actions.js', 'src/app/17c-gifts.js', 'src/app/17e-month.js', 'src/app/22-feed.js', 'src/app/29-share.js']);
   const core = scriptFiles('app/').filter(f => !allowed.has(f)).map(f => [f, readFileSync(path.join(ROOT_DIR, f), 'utf8')]);
-  for (const dir of ['tools/', 'arena/', 'member/', 'studio/', 'gifts/']) for (const f of scriptFiles(dir)) {
+  assert.equal(scriptFiles('arena/').at(-1), 'src/arena/arena.js', 'arena.js draws as soon as it is read, so the files it draws with come before it');
+  for (const dir of ['tools/', 'arena/', 'member/', 'studio/', 'gifts/', 'month/']) for (const f of scriptFiles(dir)) {
     for (const [, name] of readFileSync(path.join(ROOT_DIR, f), 'utf8').matchAll(/^(?:async )?(?:function|const|let) (\w+)/gm)) {
       // (a local name that happens to match is fine)
       for (const [where, text] of core) if (!new RegExp(`(?:function |[(,{] ?|const |let )${name}\\b(?! ?\\()|${name} = `).test(text)) assert.ok(!new RegExp(`(?<![\\w.$'"-])${name}\\(`).test(text), `${where} calls ${name}(), which lives in ${f}`);
@@ -859,6 +860,18 @@ test('Seasonal and collected items', async () => {
   assert.equal(normalize({ ...DEFAULT_AVATAR, hand: 'coffee_to_go', grip: 'both' }).grip, 'both'); assert.equal(normalize({ hand: 'coffee_to_go', grip: 'one' }).grip, null, 'the usual way isn’t stored'); assert.equal(normalize({ hand: 'phone', grip: 'both' }).grip, null);
 });
 
+test('Database files can be pasted again: an older list of allowed values knows the ones added later', () => {
+  const dir = path.join(ROOT_DIR, 'supabase/migrations'), rules = {};
+  for (const file of readdirSync(dir).sort()) {
+    for (const [, name, list] of readFileSync(path.join(dir, file), 'utf8').matchAll(/^alter table \S+ add constraint (\w+) check \(\w+ in \(([^)]*)\)\)/gm)) (rules[name] ??= []).push({ file, values: list.split(',').map(v => v.trim()) });
+  }
+  assert.ok(rules.gifts_kind_check?.length >= 2);
+  for (const [name, uses] of Object.entries(rules)) {
+    const newest = uses.at(-1);
+    for (const { file, values } of uses) assert.deepEqual(newest.values.filter(v => !values.includes(v)), [], `${name} in ${file} refuses what ${newest.file} allows`);
+  }
+});
+
 test('Published figures: the server works them out like the page does, and spots impossible ones', async () => {
   const R = await import('../supabase/functions/_shared/record.mjs');
   const html = pageSource();
@@ -915,6 +928,13 @@ test('Published figures: the server works them out like the page does, and spots
   const card = R.cardOf(c, '3M', { username: 'ana' });
   assert.deepEqual(Object.keys(card.snap.returns), ['3M']); assert.equal(card.who, '@ana'); assert.equal(card.snap.pid, undefined);
   assert.ok(card.snap.series.length < c.series.length);
+
+  // A calendar year, for the year card: this one so far is the same as YTD, a finished one ends at its last close.
+  const y26 = R.check({ asOf, bench: '', returns: {}, year: '2026' }, facts, series, asOf); assert.deepEqual(y26.returns['2026'], ret.YTD); assert.equal(y26.year, undefined);
+  const y25 = R.check({ asOf, bench: '', returns: {}, year: '2025' }, facts, series, asOf).returns['2025'], cut25 = mine.filter(x => x[0] <= '2025-12-31'), a25 = cut25.filter(x => x[0] <= '2024-12-31').at(-1), b25 = cut25.at(-1);
+  assert.ok(Math.abs(y25.p - (b25[1] / a25[1] - 1) * 100) < 0.006 && Math.abs(y25.b - (b25[2] / a25[2] - 1) * 100) < 0.006);
+  assert.equal(R.check({ asOf, bench: '', returns: {}, year: '2019' }, facts, series, asOf).returns['2019'], undefined);
+  const yc = R.cardOf(y26, '2026', { username: 'ana' }); assert.equal(yc.range, '2026'); assert.equal(yc.snap.portfolio, '2026 in Folio'); assert.equal(yc.snap.positions, undefined); assert.ok(yc.snap.series.every(x => x[0] > '2025-12-20'));
 });
 
 test('link previews: safe text, no page for odd names, nothing about dollars', async () => {

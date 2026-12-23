@@ -43,6 +43,15 @@ export function rng(seed) { // mulberry32: same inputs, same estimates
   return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
 export const hashSeed = (s) => [...String(s)].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0, 7);
+// The running month and the three before it, for rivals: from the last close of the month before to the month's last close so far.
+export const MONTHS = 4;
+export function monthSpans(cal, count = MONTHS) {
+  const asOf = cal[cal.length - 1], y = Number(asOf.slice(0, 4)), mo = Number(asOf.slice(5, 7)) - 1, day = (...a) => new Date(Date.UTC(...a)).toISOString().slice(0, 10);
+  return Array.from({ length: count }, (_, i) => mo - (count - 1 - i)).map(k => ({ m: day(y, k, 1).slice(0, 7), a: idxOnOrBefore(cal, day(y, k, 0)), b: idxOnOrBefore(cal, day(y, k + 1, 0)) }))
+    .filter(s => s.a >= 0 && s.b > s.a);
+}
+const spanPct = (index, s) => (index[s.b] / index[s.a] - 1) * 100;
+
 const quantile = (sorted, q) => { if (!sorted.length) return NaN; const p = (sorted.length - 1) * q, lo = Math.floor(p), hi = Math.ceil(p); return sorted[lo] + (sorted[hi] - sorted[lo]) * (p - lo); };
 const r2 = (x) => Math.round(x * 100) / 100;
 
@@ -115,7 +124,11 @@ export function congressEstimate(trades, prices, cal, { sims = 40, seed = 1, min
     const rets = runs.map(r => asReported(period, (r.index[n - 1] / r.index[a] - 1) * 100, cal[a], asOf)).sort((x, y) => x - y);
     out[period] = { est: r2(quantile(rets, 0.5)), low: r2(quantile(rets, 0.1)), high: r2(quantile(rets, 0.9)) };
   }
-  return { periods: out, trades: usable.length, coverage: r2(coverage * 100) };
+  const months = monthSpans(cal).filter(s => { let inv = 0; for (let t = s.a + 1; t <= s.b; t++) inv += runs[0].invested[t]; return inv / (s.b - s.a) >= minInvested; }).map(s => {
+    const rets = runs.map(r => spanPct(r.index, s)).sort((x, y) => x - y);
+    return { m: s.m, to: cal[s.b], est: r2(quantile(rets, 0.5)), low: r2(quantile(rets, 0.1)), high: r2(quantile(rets, 0.9)) };
+  });
+  return { periods: out, months, trades: usable.length, coverage: r2(coverage * 100) };
 }
 
 /**
@@ -148,12 +161,24 @@ export function fundIndex(filings, px, cal, on) {
   }
 }
 
+// Both of a fund's daily indexes: rebalanced at quarter-end, and on the filing date.
+function fundLines(filings, prices, cal) {
+  const px = new Map();
+  for (const f of filings) for (const tk of f.weights.keys()) if (!px.has(tk) && prices.get(tk)) px.set(tk, align(cal, prices.get(tk)));
+  return [fundIndex(filings, px, cal, 'period'), fundIndex(filings, px, cal, 'filed')];
+}
+
+/** A fund's estimate for each recent month, the same two ways. */
+export function fundMonths(filings, prices, cal) {
+  const [a, b] = fundLines(filings, prices, cal);
+  return monthSpans(cal).map(s => ({ s, r: [spanPct(a, s), spanPct(b, s)] })).filter(x => x.r.every(Number.isFinite))
+    .map(({ s, r }) => ({ m: s.m, to: cal[s.b], est: r2((r[0] + r[1]) / 2), low: r2(Math.min(...r)), high: r2(Math.max(...r)) }));
+}
+
 /** A fund's estimated returns: between rebalancing at quarter-end and on the filing date. */
 export function fundEstimate(filings, prices, cal) {
   const n = cal.length, asOf = cal[n - 1];
-  const px = new Map();
-  for (const f of filings) for (const tk of f.weights.keys()) if (!px.has(tk) && prices.get(tk)) px.set(tk, align(cal, prices.get(tk)));
-  const a = fundIndex(filings, px, cal, 'period'), b = fundIndex(filings, px, cal, 'filed');
+  const [a, b] = fundLines(filings, prices, cal);
   const out = {};
   for (const period of PERIODS) {
     const s = idxOnOrBefore(cal, periodStart(asOf, period));
