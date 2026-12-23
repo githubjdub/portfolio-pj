@@ -1,5 +1,6 @@
 // ---- Your rival (a card in the Arena): one member, fund or member of Congress, and who did better each month ----
 // The months and the rule for who won are in src/app/17e-month.js. Only the member sees who they picked.
+// The number puts this file ahead of arena.js, which draws as soon as it's read.
 const rv = { uid: null, picking: false, people: [], near: null, busy: false, said: '', drawn: '', turn: 0 };
 const rvEl = (id) => document.getElementById(id === 'card' ? 'ar-rival' : `rv-${id}`);
 const rvFace = (x, size) => x.username ? avatarImg(x.username, size) : `<span class="lb-init ${size}" aria-hidden="true">${escapeHtml(initials(x.name))}</span>`;
@@ -30,12 +31,12 @@ function rvMatch(r, d) {
   const last = months[0]?.to, old = !est && r.series?.length && r.series.at(-1)[0] < shiftDate(TODAY_STR, { days: -35 }) ? ` It covers up to ${fullDate(r.series.at(-1)[0])}.` : '';
   const row = (e) => {
     const tag = e.done ? { win: 'You won', loss: 'They won', even: est ? 'Too close to call' : 'Even' }[e.result] : { win: 'You’re ahead', loss: 'They’re ahead', even: est ? 'Too close to call' : 'Even' }[e.result];
-    return `<li class="rv-row is-${e.result}${e.done ? '' : ' is-now'}"><span class="rv-n"><span class="sr-only">You: </span>${signPct(e.you)}</span><span class="rv-when"><b>${fullMonth(e.m)}${e.done ? '' : ' so far'}</b><small>${tag}</small></span><span class="rv-n"><span class="sr-only">${name}: </span>${est ? '≈' : ''}${signPct(e.them)}${est ? `<small>${signPct(e.low)} to ${signPct(e.high)}</small>` : ''}</span></li>`;
+    return `<li class="riv-row is-${e.result}${e.done ? '' : ' is-now'}"><span class="riv-n"><span class="sr-only">You: </span>${signPct(e.you)}</span><span class="riv-when"><b>${fullMonth(e.m)}${e.done ? '' : ' so far'}</b><small>${tag}</small></span><span class="riv-n"><span class="sr-only">${name}: </span>${est ? '≈' : ''}${signPct(e.them)}${est ? `<small>${signPct(e.low)} to ${signPct(e.high)}</small>` : ''}</span></li>`;
   };
-  return `<div class="rv"><div class="min-w-0"><h3 class="sec-title">You and ${name}</h3><p class="rv-verdict">${verdict}</p>
+  return `<div class="riv"><div class="min-w-0"><h3 class="sec-title">You and ${name}</h3><p class="riv-verdict">${verdict}</p>
       ${months.length ? `<p class="fx-muted">${est ? `≈ is an estimate from ${r.kind === 'fund' ? 'the stocks they report owning' : 'the trades they report'}, with its likely range. Land inside the range and the month is too close to call.` : `Theirs come from the returns on their profile.${old}`} Both sides cover the same days${last ? `, up to ${fullDate(last)}` : ''}.</p>` : ''}
       <div class="flex flex-wrap items-center gap-x-4 gap-y-2 mt-3">${r.why === 'pro' ? '<button type="button" data-rv="pro" class="btn btn-main">See Pro</button>' : d?.why === 'none' ? '<button type="button" data-rv="add" class="btn btn-main">Add a holding</button>' : ''}<button type="button" data-rv="change" class="btn">Change rival</button><button type="button" data-rv="open" class="fx-link">${{ member: 'See their profile', fund: 'See what it owns', congress: 'See their trades' }[r.kind]}</button></div></div>
-    <div class="rv-match"><div class="rv-row rv-top"><span class="rv-who">${avatarImg('@me', 'rv-face')}<b>You</b></span>${done ? `<span class="rv-score" role="img" aria-label="You won ${d.won}, they won ${d.lost}${d.even ? `, ${d.even} too close to call` : ''}"><b>${d.won}</b><i>–</i><b>${d.lost}</b></span>` : '<span class="rv-score"><i>vs</i></span>'}<span class="rv-who">${rvFace(r, 'rv-face')}<b>${name}</b></span></div>
+    <div class="riv-match"><div class="riv-row riv-top"><span class="riv-who">${avatarImg('@me', 'riv-face')}<b>You</b></span>${done ? `<span class="riv-score" role="img" aria-label="You won ${d.won}, they won ${d.lost}${d.even ? `, ${d.even} too close to call` : ''}"><b>${d.won}</b><i>–</i><b>${d.lost}</b></span>` : '<span class="riv-score"><i>vs</i></span>'}<span class="riv-who">${rvFace(r, 'riv-face')}<b>${name}</b></span></div>
       ${months.length ? `<ul>${months.map(row).join('')}</ul>` : ''}</div></div>`;
 }
 
@@ -61,8 +62,8 @@ function rvList() {
   const funds = [...new Map([...(f.bench || []), ...(f.fund || [])].map(x => [x.key, x])).values()], has = (x) => `${x.name} ${x.meta?.manager || ''}`.toLowerCase().includes(q);
   const groups = q ? [['', [...rv.people.map(u => ({ kind: 'member', key: u.username, username: u.username, name: u.display_name || `@${u.username}`, under: `@${u.username}` })).slice(0, 4), ...funds.filter(has).map(fund).slice(0, 4), ...(f.congress || []).filter(has).map(con).slice(0, 6)].slice(0, 9)]]
     : [['Near you on the leaderboard', rv.near || []], ['Well-known funds', (f.bench || []).map(fund)]];
-  const opt = (x) => `<button type="button" data-rv-pick="${escapeHtml(`${x.kind}|${x.key}`)}" class="rv-opt"${rv.busy ? ' disabled' : ''}>${rvFace(x, 'w-9 h-9')}<span class="min-w-0"><b>${escapeHtml(x.name)}</b><small>${escapeHtml(x.under)}</small></span></button>`;
-  const html = groups.filter(([, l]) => l.length).map(([t, l]) => `${t ? `<h4 class="rv-h">${t}</h4>` : ''}<div class="rv-opts">${l.map(opt).join('')}</div>`).join('');
+  const opt = (x) => `<button type="button" data-rv-pick="${escapeHtml(`${x.kind}|${x.key}`)}" class="riv-opt"${rv.busy ? ' disabled' : ''}>${rvFace(x, 'w-9 h-9')}<span class="min-w-0"><b>${escapeHtml(x.name)}</b><small>${escapeHtml(x.under)}</small></span></button>`;
+  const html = groups.filter(([, l]) => l.length).map(([t, l]) => `${t ? `<h4 class="riv-h">${t}</h4>` : ''}<div class="riv-opts">${l.map(opt).join('')}</div>`).join('');
   el.innerHTML = html || (q.length > 1 ? `<p class="fx-muted">${rv.looking ? 'Searching…' : 'No one by that name yet.'}</p>` : '');
 }
 async function rvSearch() {

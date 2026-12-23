@@ -193,7 +193,7 @@ window.folioAvatars = (() => {
   const catalog = () => part('src/catalog'), itemStyle = ({ ITEMS, SHEET }, slot, id) => { const all = Object.keys(ITEMS[slot]), n = all.indexOf(id), c = SHEET.cols, rows = Math.ceil(all.length / c); return `background-image:url('${BASE}items/${slot}.webp?v=${V}');background-size:${c * 100}% ${rows * 100}%;background-position:${n % c / (c - 1) * 100}% ${rows > 1 ? Math.floor(n / c) / (rows - 1) * 100 : 0}%`; };
   // The one thing this member is closest to earning, for Foo's line on the Overview. Null until their account has answered.
   async function nearest() {
-    if (!has) return null; const mine = has, [cat, { closest }] = await Promise.all([catalog(), part('src/closest')]), x = closest(mine, badgeNear)[0];
+    if (!has) return null; const mine = { ...has, owned: new Set(has.owned || []) }, [cat, { closest }] = await Promise.all([catalog(), part('src/closest')]), x = closest(mine, badgeNear)[0];
     return x ? { slot: x.i.slot, id: x.i.id, name: x.i.name, pct: x.pct, left: x.left, style: itemStyle(cat, x.i.slot, x.i.id) } : null;
   }
   async function openStudio() {

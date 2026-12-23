@@ -129,7 +129,7 @@ function lbPrizeHtml() {
   const n = fmtCount, gap = p.place - p.cut, here = lbView.picked && lbPaid(), l = p.last, was = l && fullMonth(l.month), won = l && `${n(l.coins)} Coins`;
   const now = p.total < p.open_at ? `It starts once ${n(p.open_at)} members are listed${p.total ? `. ${n(p.total)} so far` : ''}.`
     : p.place ? gap > 0 ? `You’re #${n(p.place)} of ${n(p.total)}. ${gap === 1 ? 'One more place' : `${n(gap)} more places`} and you’re in.` : `You’re #${n(p.place)} of ${n(p.total)}, so the Coins are yours if it stays that way.`
-    : p.cut === 1 ? 'Right now that’s first place.' : `Right now that’s the first ${n(p.cut)} of ${n(p.total)} members.`;
+    : p.cut === 1 ? 'Right now that’s first place.' : p.cut >= p.total ? `Right now that’s all ${n(p.total)} members.` : `Right now that’s the first ${n(p.cut)} of ${n(p.total)} members.`;
   const then = !l?.winners ? '' : l.won ? `${was}: you finished #${n(l.place)} of ${n(l.total)} and got ${n(l.won)} Coins.` : l.place ? `${was}: you finished #${n(l.place)} of ${n(l.total)}. The first ${n(l.winners)} got ${won}.` : `${was}: ${l.winners === 1 ? `one member got ${won}` : `${n(l.winners)} members got ${won} each`}.`;
   return `<div class="lb-prize"><img src="${giftPic('board')}" alt="" width="84" height="84" /><div class="min-w-0 flex-1"><h2>${n(p.coins)} Coins for ${topPart(p.share)}, every month</h2>
     <p>Finish ${fullMonth(p.month)} ${p.share >= 100 ? 'on' : `in ${topPart(p.share)} of`} the one-year Returns board. <b>${capital(timeLeft(Date.parse(p.ends)))}.</b></p><p>${now}</p>${then ? `<small>${then}</small>` : ''}</div>${here ? '' : `<button type="button" data-lb-prize class="btn btn-main">${p.place ? 'See the board' : 'See how it works'}</button>`}</div>`;

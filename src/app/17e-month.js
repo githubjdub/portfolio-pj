@@ -72,7 +72,7 @@ window.folioMonth = (() => {
       const you = over(pts, e.from, e.to); if (!you) return null;
       const est = Number.isFinite(e.low), gap = r1(you.p) - r1(e.them);
       return { ...e, est, you: you.p, done: e.m < NOW && e.until >= monthOf(pts, e.m)?.to, result: est ? (you.p > e.high ? 'win' : you.p < e.low ? 'loss' : 'even') : gap > 0 ? 'win' : gap < 0 ? 'loss' : 'even' };
-    }).filter(Boolean).reverse();
+    }).filter(Boolean).sort((a, b) => b.m.localeCompare(a.m));
     const done = months.filter(e => e.done).slice(0, 3), n = (r) => done.filter(e => e.result === r).length;
     return { months: [...months.filter(e => !e.done).slice(0, 1), ...done], last: done[0] || null, won: n('win'), lost: n('loss'), even: n('even') };
   }
@@ -95,7 +95,8 @@ window.folioMonth = (() => {
   const RESULT = { win: (who, m) => `You beat ${who} in ${m}`, loss: (who, m) => `${who} won ${m}`, even: (who, m) => `${m} was too close to call` };
 
   // ---- the year card: from mid-December ("so far") to the end of January ----
-  function yearOn() { const [y, m, d] = TODAY_STR.split('-').map(Number); return m === 12 && d >= 10 ? { year: y, done: false } : m === 1 ? { year: y - 1, done: true } : null; }
+  // It needs at least one trade with a date.
+  function yearOn() { const [y, m, d] = TODAY_STR.split('-').map(Number); return !viewTransactions('all').some(t => t.date) ? null : m === 12 && d >= 10 ? { year: y, done: false } : m === 1 ? { year: y - 1, done: true } : null; }
 
   // ---- Foo's line on the Overview: the one thing worth doing now, your place, and what you're closest to unlocking ----
   const seen = () => { try { return JSON.parse(localStorage.getItem(SEEN)) || []; } catch { return []; } };
@@ -119,7 +120,7 @@ window.folioMonth = (() => {
     recheck();
     if (!S.at) { if (!el.childElementCount) el.innerHTML = '<span class="ovf-wait" aria-hidden="true"></span>'; return; }
     const h = headline(), p = S.data.prize, x = S.next, facts = [
-      p?.place && h?.[0] !== 'board' ? `<button type="button" data-month="board" class="ovf-fact"><img src="${giftPic('board-s')}" alt="" width="40" height="40" /><span><b>#${fmtCount(p.place)} of ${fmtCount(p.total)}</b><small>${standing(p)}</small></span></button>` : '',
+      p?.place && h?.[0] !== 'board' ? `<button type="button" data-month="board" class="ovf-fact"><img src="${giftPic('board-s')}" alt="" width="40" height="40" /><span><b>Leaderboard: #${fmtCount(p.place)}</b><small>${p.place > p.cut ? `${p.place - p.cut === 1 ? 'One place' : `${fmtCount(p.place - p.cut)} places`} from` : 'In line for'} ${fmtCount(p.coins)} Coins</small></span></button>` : '',
       x ? `<a href="#/item/${escapeHtml(x.slot)}/${escapeHtml(x.id)}" class="ovf-fact"><span class="av-pic" style="${x.style}"></span><span><b>${escapeHtml(x.name)}</b><span class="av-bar" role="progressbar" aria-valuenow="${Math.round(x.pct)}" aria-valuemin="0" aria-valuemax="100" aria-label="${escapeHtml(x.name)}"><i style="width:${Math.max(4, Math.min(100, x.pct))}%"></i></span><small>${escapeHtml(x.left)}</small></span></a>` : ''].join('');
     const html = `<button type="button" data-page="avatar" class="ovf-foo" title="Dress up your Foo" aria-label="Dress up your Foo">${avatarImg('@me', 'w-full h-full')}</button>
       ${h ? `<div class="ovf-say"><b>${h[1]}</b><span>${h[2]}</span></div><button type="button" data-month="${h[0]}" class="btn btn-main ovf-go">${h[3]}</button>` : '<div class="ovf-say"><b>Next for your Foo</b><span>Badges and Cred unlock more.</span></div>'}${facts ? `<div class="ovf-facts">${facts}</div>` : ''}`;

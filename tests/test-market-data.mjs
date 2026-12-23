@@ -325,6 +325,7 @@ test('Pages loaded on demand: the first page never calls into a file that may no
   // These draw or bind a page that has already loaded, behind waitForPage() or needPage().
   const allowed = new Set(['src/app/14-actions.js', 'src/app/17c-gifts.js', 'src/app/17e-month.js', 'src/app/22-feed.js', 'src/app/29-share.js']);
   const core = scriptFiles('app/').filter(f => !allowed.has(f)).map(f => [f, readFileSync(path.join(ROOT_DIR, f), 'utf8')]);
+  assert.equal(scriptFiles('arena/').at(-1), 'src/arena/arena.js', 'arena.js draws as soon as it is read, so the files it draws with come before it');
   for (const dir of ['tools/', 'arena/', 'member/', 'studio/', 'gifts/', 'month/']) for (const f of scriptFiles(dir)) {
     for (const [, name] of readFileSync(path.join(ROOT_DIR, f), 'utf8').matchAll(/^(?:async )?(?:function|const|let) (\w+)/gm)) {
       // (a local name that happens to match is fine)
@@ -915,6 +916,13 @@ test('Published figures: the server works them out like the page does, and spots
   const card = R.cardOf(c, '3M', { username: 'ana' });
   assert.deepEqual(Object.keys(card.snap.returns), ['3M']); assert.equal(card.who, '@ana'); assert.equal(card.snap.pid, undefined);
   assert.ok(card.snap.series.length < c.series.length);
+
+  // A calendar year, for the year card: this one so far is the same as YTD, a finished one ends at its last close.
+  const y26 = R.check({ asOf, bench: '', returns: {}, year: '2026' }, facts, series, asOf); assert.deepEqual(y26.returns['2026'], ret.YTD); assert.equal(y26.year, undefined);
+  const y25 = R.check({ asOf, bench: '', returns: {}, year: '2025' }, facts, series, asOf).returns['2025'], cut25 = mine.filter(x => x[0] <= '2025-12-31'), a25 = cut25.filter(x => x[0] <= '2024-12-31').at(-1), b25 = cut25.at(-1);
+  assert.ok(Math.abs(y25.p - (b25[1] / a25[1] - 1) * 100) < 0.006 && Math.abs(y25.b - (b25[2] / a25[2] - 1) * 100) < 0.006);
+  assert.equal(R.check({ asOf, bench: '', returns: {}, year: '2019' }, facts, series, asOf).returns['2019'], undefined);
+  const yc = R.cardOf(y26, '2026', { username: 'ana' }); assert.equal(yc.range, '2026'); assert.equal(yc.snap.portfolio, '2026 in Folio'); assert.equal(yc.snap.positions, undefined); assert.ok(yc.snap.series.every(x => x[0] > '2025-12-20'));
 });
 
 test('link previews: safe text, no page for odd names, nothing about dollars', async () => {

@@ -91,7 +91,7 @@ window.folioFounding = (() => {
       if (!waiting()) return `<div class="f26-offer"><ul class="!my-0">${row('board', 'Play for Coins', [monthly])}</ul></div>`;
       return `<div class="f26-offer"><p class="text-[13px] font-semibold text-white">${gifts()} waiting for you</p>
       <ul>${open() ? row('launch', 'Grand Opening gift', [offer.coins ? `${fmtCount(offer.coins)} Coins` : '', 'the Founding 2026 badge']) : ''}${list.map(s => row(giftBox(s.id), `${seasonName(s.id)} gift`, [s.coins ? `${fmtCount(s.coins)} Coins` : '', s.items ? `${s.items} things for your Foo` : ''])).join('')}</ul>
-      <p class="text-[11px] leading-snug text-slate-300">Open ${it} as soon as you confirm your email.${ends}${monthly ? ` After that, ${monthly[0].toLowerCase()}${monthly.slice(1)}` : ''}</p></div>`;
+      <p class="text-[11px] leading-snug text-slate-300">Open ${it} as soon as you confirm your email.${ends}${monthly ? ` On top of that, ${monthly[0].toLowerCase()}${monthly.slice(1)}` : ''}</p></div>`;
     });
   }
   document.addEventListener('click', (e) => {

@@ -6,8 +6,9 @@
 const SHOW_RANGES = [['1M', '1M'], ['3M', '3M'], ['YTD', 'YTD'], ['1Y', '1Y'], ['ALL', 'All']];
 const SHOW_DAYS = { '1M': 30, '3M': 91, '1Y': 365 };
 const SHOW_RANGE_WORDS = { '1M': 'past month', '3M': 'past 3 months', 'YTD': 'this year', '1Y': 'past year', 'ALL': 'since the start' };
+const rangeWords = (range) => SHOW_RANGE_WORDS[range] || `in ${range}`;   // or a calendar year, on a year card
 const r1 = (n) => Math.round(n * 10) / 10, r2 = (n) => Math.round(n * 100) / 100;
-const signPct = (n, d = 1) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toFixed(d)}%`;
+const signPct = (n, d = 1) => { const t = Math.abs(n).toFixed(d); return `${Number(t) === 0 ? '' : n > 0 ? '+' : '−'}${t}%`; };   // no sign on 0.0%
 
 // One range of a showcase series ([date, portfolio index, benchmark index]), rebased to 0%.
 function showcaseRange(series, key) {
@@ -479,7 +480,7 @@ async function shareCardCanvas(m) {
   while (size > 64 && P + x.measureText(headline).width + 24 + 190 > right) font(700, size -= 4);
   text(headline, P - 4, 272, shown != null ? accent : '#fff');
   const hx = P + x.measureText(headline).width + 24;
-  const words = m.ret != null ? SHOW_RANGE_WORDS[m.range] : m.total != null ? 'total return' : `position${m.positions === 1 ? '' : 's'}`;
+  const words = m.ret != null ? rangeWords(m.range) : m.total != null ? 'total return' : `position${m.positions === 1 ? '' : 's'}`;
   const vs = m.ret != null && m.bench != null && m.benchName ? `${m.benchName} ${signPct(m.bench)}` : '';
   font(500, 28); text(words, hx, vs ? 232 : 270, '#e2e8f0');
   if (vs) { font(400, 26); text(fit(vs, right - hx), hx, 270, '#94a3b8'); }
@@ -518,7 +519,7 @@ async function shareCardCanvas(m) {
   text(m.code ? `${SHARE_SITE}/v/${cardCodeText(m.code)}` : SHARE_SITE, W - P, 592, m.code ? '#e2e8f0' : '#94a3b8', 'right');
   return c;
 }
-const cardAlt = (m) => [m.title, m.ret != null ? `${signPct(m.ret)} ${SHOW_RANGE_WORDS[m.range]}` : m.total != null ? `${signPct(m.total)} total return` : '', m.ret != null && m.bench != null ? `${m.benchName} ${signPct(m.bench)}` : '', m.holdings.length ? `Holdings: ${m.holdings.slice(0, 4).map(h => `${h.t} ${h.w}%`).join(', ')}` : '', CARD_SOURCE[m.src] || CARD_SOURCE.none].filter(Boolean).join('. ');
+const cardAlt = (m) => [m.title, m.ret != null ? `${signPct(m.ret)} ${rangeWords(m.range)}` : m.total != null ? `${signPct(m.total)} total return` : '', m.ret != null && m.bench != null ? `${m.benchName} ${signPct(m.bench)}` : '', m.holdings.length ? `Holdings: ${m.holdings.slice(0, 4).map(h => `${h.t} ${h.w}%`).join(', ')}` : '', CARD_SOURCE[m.src] || CARD_SOURCE.none].filter(Boolean).join('. ');
 async function drawCard(el, m) {
   const turn = el.cardTurn = (el.cardTurn || 0) + 1;
   const c = await shareCardCanvas(m);

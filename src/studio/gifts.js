@@ -109,19 +109,20 @@ function paintGiftAuto() {
   // What members get by themselves right now, in one line.
   const D = studioGifts.data, M = D.monthly, on = [[D.launch && new Date(D.launch.ends) > Date.now(), 'Grand Opening', D.launch?.coins], ...(D.seasons || []).map(s => [s.open && s.enabled, seasonName(s.id), s.coins]), ...(D.steps || []).map(s => [Number(s.coins) > 0, { holding: 'First holding', trade: 'First shared trade' }[s.id] || 'First step', s.coins]), [M.board?.enabled && M.board.coins > 0, 'Leaderboard', M.board?.coins], [M.checkin?.enabled && M.checkin.coins > 0, 'Check-in', M.checkin?.coins]].filter(([x]) => x);
   giftPart('autosum').textContent = on.length ? `On now: ${on.map(([, t, n]) => `${t} ${fmtCount(Number(n) || 0)}`).join(' · ')}` : 'None on right now';
-  const el = giftPart('auto'); if (el.contains(document.activeElement) && document.activeElement.matches('input')) return;   // don't wipe a half-typed number
+  const el = giftPart('auto'), at = el.contains(document.activeElement) ? document.activeElement : null; if (at?.matches('input:not([type="checkbox"])')) return;   // don't wipe a half-typed number
   const { launch = {}, seasons = [], steps = [] } = studioGifts.data;
   const opened = (x) => x.made ? `${fmtCount(x.opened)} of ${fmtCount(x.made)} opened` : 'None handed out yet';
   // extra: another box next to the Coins. preview: off when there's no gift to look at.
   const row = (theme, id, title, when, on, x, { toggle = false, state = opened(x), extra = '', preview = true } = {}) => `<div class="sg-row"><img src="${giftPic(`${theme}-s`)}" alt="" width="40" height="40" loading="lazy" />
     <span class="min-w-0"><b>${escapeHtml(title)}</b>${on ? '<span class="sg-on">On now</span>' : ''}<span class="block fx-muted">${[escapeHtml(when), state].filter(Boolean).join(' · ')}</span></span>
-    <span class="sg-row-n"><label><input data-g-set="${id}" inputmode="numeric" maxlength="6" value="${Number(x.coins) || 0}" aria-label="Coins in the ${escapeHtml(title)}" class="fx-input !w-20 font-mono text-right" />Coins</label>${extra}</span>
-    ${toggle ? `<input type="checkbox" role="switch" data-g-on="${id}" ${x.enabled ? 'checked' : ''} aria-label="Hand out the ${escapeHtml(title)}" class="fx-switch" />` : '<i></i>'}
-    ${preview ? `<button type="button" data-g-preview="${id}" class="fx-link">Preview</button>` : ''}</div>`;
+    <span class="sg-row-n"><label><input data-g-set="${id}" inputmode="numeric" maxlength="6" value="${Number(x.coins) || 0}" aria-label="Coins: ${escapeHtml(title)}" class="fx-input !w-20 font-mono text-right" />Coins</label>${extra}</span>
+    ${toggle ? `<input type="checkbox" role="switch" data-g-on="${id}" ${x.enabled ? 'checked' : ''} aria-label="Hand out: ${escapeHtml(title)}" class="fx-switch" />` : '<i></i>'}
+    ${preview ? `<button type="button" data-g-preview="${id}" class="fx-link">Preview</button>` : '<span class="fx-link invisible" aria-hidden="true">Preview</span>'}</div>`;
   const ends = new Date(launch.ends), open = ends > Date.now();
   el.innerHTML = (launch.ends ? row('launch', 'launch', 'Grand Opening gift', `${open ? 'Ends' : 'Ended'} ${new Date(ends - 1000).toLocaleString('en-US', { month: 'short', day: 'numeric', timeZone: 'America/Los_Angeles' })}`, open, launch) : '')
     + seasons.map(s => row(giftBox(s.id), s.id, `${seasonName(s.id)} gift`, `${giftDay(s.starts)} to ${giftDay(s.ends)}`, s.open && s.enabled, s, { toggle: true })).join('')
     + steps.map(s => row('team', `step_${s.id}`, STEP_NAMES[`step_${s.id}`] || 'First step', s.coins ? 'Once per member' : 'Off while it’s 0', false, s)).join('') + monthly();
+  if (at?.dataset.gOn) el.querySelector(`[data-g-on="${at.dataset.gOn}"]`)?.focus();   // the switch just pressed was drawn again
   // Coins that come around every month (admin_monthly): the leaderboard's top part, and the check-in.
   function monthly() {
     const { board: b, checkin: c } = D.monthly, last = b?.months?.[0];
