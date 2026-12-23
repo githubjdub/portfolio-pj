@@ -93,12 +93,12 @@ function paintCoinPop() {
       <button type="button" data-coin-close aria-label="Close" class="p-1 rounded-lg fx-muted hover:text-slate-900 dark:hover:text-white"><svg class="w-3.5 h-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></div>
     <div class="mt-2">${body}</div>
     ${coinPop.msg ? `<p class="mt-2 text-rose-600 dark:text-rose-400">${escapeHtml(coinPop.msg)}</p>` : ''}
-    <p class="mt-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-[11px] fx-muted">${cashoutOpen() ? '100 Coins = $1. Members can cash out Coins they receive.' : 'Members can spend Coins on their Foo.'} Awards don’t add Cred.</p>`;
+    <p class="mt-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-[11px] fx-muted">${cashoutOpen() ? '100 Coins = $1. Members can cash out Coins they receive.' : 'Members can spend Coins on <button type="button" data-coin-foo class="fx-link !text-[11px]">their Foo</button>.'} Awards don’t add Cred.</p>`;
   placeCoinPop();
 }
 function openCoinPop(b) {
   if (!accountPlan.user) return window.openAuthModal('signup');
-  if (b.dataset.own) return window.showToast('Coins members award you land in your wallet on your Profile.');
+  if (b.dataset.own) return window.showToast('Coins members award you land in your wallet on your Profile.', 'info', { label: 'See your Coins', run: () => window.openProfileCard('profile-coins-card') });
   if (coinPop.btn === b) return closeCoinPop();
   closeCoinPop();
   const el = document.createElement('div');
@@ -119,7 +119,7 @@ async function giveCoins(n) {
   credVotes.set(key, { ...(credVotes.get(key) || { count: 0, mine: false }), coins: Number(data?.coins) || 0, awards: Number(data?.awards) || 0 });
   paintCoinAwards();
   closeCoinPop();
-  window.showToast(`Awarded ${fmtCount(n)} Coins to @${b.dataset.u}.`, 'success');
+  window.showToast(`Awarded ${fmtCount(n)} Coins to @${b.dataset.u}.`, 'success', { label: 'See your Coins', run: () => window.openProfileCard('profile-coins-card') });
   refreshCoins(true);
 }
 document.addEventListener('click', (e) => {
@@ -130,6 +130,7 @@ document.addEventListener('click', (e) => {
   const g = e.target.closest('[data-coin-give]');
   if (g) giveCoins(Number(g.dataset.coinGive));
   else if (e.target.closest('[data-coin-close]')) closeCoinPop();
+  else if (e.target.closest('[data-coin-foo]')) { closeCoinPop(); window.switchTab('avatar'); }
   else if (e.target.closest('[data-coin-pro]')) { closeCoinPop(); window.switchTab('membership'); }
 }, true);
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && coinPop.el) closeCoinPop(); });
@@ -199,7 +200,7 @@ function renderProfileCoins() {
     <div class="mt-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
       <div class="flex items-center gap-3 min-w-0"><img src="${giftPic('coin')}" alt="" width="56" height="56" class="w-14 h-14 shrink-0" />
         <div class="min-w-0"><div class="text-3xl leading-none font-bold font-mono text-slate-900 dark:text-white">${fmtCount(give)}</div>
-          <div class="mt-1.5 fx-muted">${give ? 'Yours to spend or give. They never expire.' : `Members award Coins for posts that help them.${isPro() ? '' : ` Pro comes with ${fmtCount(s.stipend || 0)} a month.`}`}</div></div></div>
+          <div class="mt-1.5 fx-muted">${give ? 'Yours to spend, or to <button type="button" data-page="feed" class="fx-link">award to members</button>. They never expire.' : `Members award Coins for posts that help them.${isPro() ? '' : ` <button type="button" data-page="membership" class="fx-link">Pro</button> comes with ${fmtCount(s.stipend || 0)} a month.`}`}</div></div></div>
       <button type="button" data-page="avatar" class="btn ${give ? 'btn-main' : ''}">${give ? 'Spend on your Foo' : 'See what they buy'}</button>
     </div>
     ${pending ? `<p class="mt-3 px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface text-slate-600 dark:text-slate-300"><b class="font-mono text-slate-800 dark:text-slate-100">+${fmtCount(pending)}</b> on the way from members.${soon}</p>` : ''}

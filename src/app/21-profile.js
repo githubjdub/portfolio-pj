@@ -325,7 +325,7 @@ async function profileAction(act) {
       if (error) return done(error.message || "Couldn't save that username.", 'error');
       profEdit = { usernameOpen: false, draft: '', busy: false, msg: '', tone: '' };
       await loadAccountPlan(a.user);
-      window.showToast(`Your username is now @${name}.`);
+      window.showToast(`Your username is now @${name}.`, 'success', { label: 'See your profile', run: () => window.openMember(name) });
       return;
     }
     // Paid change: Stripe Checkout, then the webhook applies it.
@@ -425,7 +425,7 @@ async function followMember(name, on) {
       if (f.i_follow !== on) memberView.follow = { ...f, i_follow: on, followers: Math.max(0, f.followers + (on ? 1 : -1)) };
       renderMember();
     }
-    window.showToast(on ? `Following @${name}.${data.limit == null ? '' : ` ${data.count} of ${data.limit} used.`}` : `Unfollowed @${name}.`);
+    window.showToast(on ? `Following @${name}.${data.limit == null ? '' : ` ${data.count} of ${data.limit} used.`}` : `Unfollowed @${name}.`, 'info', !on ? undefined : state.activeTab === 'member' && memberView.name === name ? { label: 'See your feed', run: () => window.switchTab('feed') } : { label: 'See their trades', run: () => window.openMember(name, { tab: 'changes' }) });
     loadFollowing(true).catch(() => {});
   } catch (err) {
     window.showToast(`Couldn't update that: ${err.message || err}`, 'error');

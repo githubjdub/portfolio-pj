@@ -1,7 +1,7 @@
 // ---- Studio: gifts. Give Coins to members with a note, and look after the Grand Opening and season gifts. ----
 // Each member gets a wrapped gift the next time they open Folio, and the Coins are theirs once they accept it (admin_give_coins).
 const newGiftKey = () => crypto.randomUUID?.() || [...crypto.getRandomValues(new Uint8Array(16))].map((n, i) => ([4, 6, 8, 10].includes(i) ? '-' : '') + (i === 6 ? n & 15 | 64 : i === 8 ? n & 63 | 128 : n).toString(16).padStart(2, '0')).join('');
-const studioGifts = { data: null, error: '', loading: false, picked: [], hits: null, ask: 0, key: newGiftKey(), busy: false, all: false };
+const studioGifts = { data: null, error: '', loading: false, picked: [], known: new Map(), hits: null, at: 0, moved: false, open: false, wait: false, said: '', ask: 0, key: newGiftKey(), busy: false, all: false };
 const giftWho = (u) => u.username ? `@${u.username}` : u.email || u.display_name || 'Member';
 const giftPart = (sel) => document.querySelector(`#studio-gifts [data-g="${sel}"]`);
 const giftCoins = () => { const n = Number((giftPart('coins')?.value || '').replace(/,/g, '')); return Number.isInteger(n) && n >= 1 && n <= 10000 ? n : 0; };
@@ -27,8 +27,8 @@ function renderStudioGifts() {
         <h2 class="sec-title inline-flex items-center gap-1.5">${coinIcon('w-4 h-4')}Give Coins</h2>
         <p class="fx-muted mt-0.5">They get a gift to open the next time they visit, with your note inside.</p>
         <label class="sg-label" for="sg-q">To</label>
-        <div class="sg-to"><span data-g="picked" class="contents"></span><input id="sg-q" data-g="q" type="text" placeholder="Search by @username, email or name" autocapitalize="none" spellcheck="false" /></div>
-        <div data-g="hits" class="sg-hits"></div>
+        <div class="sg-find"><div class="sg-to"><span data-g="picked" class="contents"></span><span class="sg-type"><span data-g="ghost" class="sg-ghost" aria-hidden="true"></span><input id="sg-q" data-g="q" type="text" role="combobox" aria-autocomplete="both" aria-expanded="false" aria-controls="sg-hits" placeholder="Search by @username, email or name" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" /></span></div>
+        <div data-g="hits" id="sg-hits" role="listbox" aria-label="Members" class="sg-hits"></div></div>
         <label class="sg-label" for="sg-coins">Coins each</label>
         <div class="flex flex-wrap items-center gap-2">${[100, 300, 500, 1000].map(n => `<button type="button" data-g-n="${n}" class="fx-chip sg-n">${fmtCount(n)}</button>`).join('')}<input id="sg-coins" data-g="coins" inputmode="numeric" maxlength="6" value="500" class="fx-input !w-24 font-mono text-right" /></div>
         <label class="sg-label" for="sg-note">Note <span class="font-normal">(optional)</span><span data-g="left" class="float-right font-normal"></span></label>
@@ -51,27 +51,47 @@ function paintGiftForm() {
   const b = giftPart('send'); b.disabled = S.busy || !to || !n;
   b.textContent = S.busy ? 'Sending…' : !n ? 'Pick 1 to 10,000 Coins' : `Send ${fmtCount(n)} Coin${n === 1 ? '' : 's'}${to > 1 ? ` to each of ${to} members` : to ? ` to ${giftWho(S.picked[0])}` : ''}`;
 }
+// Autofill for "To". Accounts seen so far are matched as you type, so the list is instant; the server then fills in the rest.
+const giftTyped = () => (giftPart('q')?.value || '').trim().replace(/^@/, '').toLowerCase();
+function giftRank(u, q) {   // 0 is the best match, -1 is no match
+  const [user, name, email] = [u.username, u.display_name, u.email].map(x => (x || '').toLowerCase());
+  const at = [user.startsWith(q), name.startsWith(q), email.startsWith(q), name.split(/\s+/).some(w => w.startsWith(q)), [user, name, email].some(x => x.includes(q))].indexOf(true);
+  return user && user === q ? 0 : at < 0 ? -1 : at + 1;
+}
+function matchGiftMembers(keep) {
+  const S = studioGifts, q = giftTyped(), free = [...S.known.values()].filter(u => !S.picked.some(p => p.id === u.id));
+  S.hits = (q ? free.map(u => [giftRank(u, q), u]).filter(([n]) => n >= 0).sort((a, b) => a[0] - b[0] || giftWho(a[1]).length - giftWho(b[1]).length || giftWho(a[1]).localeCompare(giftWho(b[1]))).map(([, u]) => u)
+    : free.sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')))).slice(0, 6);
+  S.at = Math.max(0, S.hits.findIndex(u => u.id === keep));   // late answers never move the highlight to someone else
+}
+const giftMark = (text, q) => { const i = q ? text.toLowerCase().indexOf(q) : -1; return i < 0 ? escapeHtml(text) : `${escapeHtml(text.slice(0, i))}<mark>${escapeHtml(text.slice(i, i + q.length))}</mark>${escapeHtml(text.slice(i + q.length))}`; };
 function paintGiftHits() {
-  const S = studioGifts, el = giftPart('hits'); if (!el) return;
-  const list = Array.isArray(S.hits) ? S.hits.filter(u => !S.picked.some(p => p.id === u.id)).slice(0, 6) : [];
-  el.innerHTML = S.hits === null ? '' : typeof S.hits === 'string' ? `<p class="fx-muted px-3 py-2">${escapeHtml(S.hits)}</p>`
-    : list.map(u => `<button type="button" data-g-add="${escapeHtml(u.id)}"><b>${escapeHtml(giftWho(u))}</b><span class="fx-muted truncate">${escapeHtml([u.display_name, u.username ? u.email : ''].filter(Boolean).join(' · '))}</span></button>`).join('')
-      || '<p class="fx-muted px-3 py-2">No other accounts match. Someone new needs to sign up first.</p>';
+  const S = studioGifts, el = giftPart('hits'), box = giftPart('q'); if (!el) return;
+  const q = giftTyped(), list = S.open ? S.hits || [] : [], on = q || S.moved ? list[S.at] : null, note = (t) => `<p class="fx-muted px-3 py-2">${t}</p>`;
+  el.innerHTML = !S.open ? '' : list.length ? `${q ? '' : note('Newest members')}${list.map((u, i) => `<button type="button" role="option" tabindex="-1" id="sg-hit-${i}" aria-selected="${u === on}" data-g-add="${escapeHtml(u.id)}">${avatarImg(u.username || '', 'w-8 h-8')}<span class="min-w-0"><b class="block truncate">${giftMark(giftWho(u), q)}</b><span class="block fx-muted truncate">${[u.display_name, u.username ? u.email : ''].filter(Boolean).map(x => giftMark(x, q)).join(' · ')}</span></span></button>`).join('')}`
+    : S.wait ? note('Looking…') : S.said ? note(escapeHtml(S.said)) : q ? note('No other accounts match. Someone new needs to sign up first.') : '';
+  box.setAttribute('aria-expanded', String(list.length > 0));
+  if (on) box.setAttribute('aria-activedescendant', `sg-hit-${S.at}`); else box.removeAttribute('aria-activedescendant');
+  // The rest of the highlighted name, in gray after the cursor. The typed part is there too, invisible, to hold the place.
+  const raw = box.value, typed = raw.replace(/^@/, '').toLowerCase(), full = on && typed ? (raw[0] === '@' ? [on.username] : [on.username, on.display_name, on.email]).find(x => x?.toLowerCase().startsWith(typed)) : '';
+  giftPart('ghost').innerHTML = full ? `<i>${escapeHtml(raw)}</i>${escapeHtml(full.slice(typed.length))}` : '';
 }
 let giftFind = 0;
-function findGiftMember(q) {
-  clearTimeout(giftFind); const S = studioGifts, ask = ++S.ask; q = q.trim().replace(/^@/, '');
-  if (!q) { S.hits = null; return paintGiftHits(); }
+function findGiftMember() {
+  clearTimeout(giftFind); const S = studioGifts, ask = ++S.ask, q = giftTyped(), was = S.moved ? S.hits?.[S.at]?.id : null;
+  Object.assign(S, { open: true, wait: true, said: '' }); matchGiftMembers(was); paintGiftHits();
   giftFind = setTimeout(async () => {
-    let hits; try { hits = (await adminCall('list', { q, page: 0 })).users || []; } catch (err) { hits = err.message; }
-    if (ask === S.ask) { S.hits = hits; paintGiftHits(); }
-  }, 250);
+    let said = ''; try { ((await adminCall('list', { q, page: 0 })).users || []).forEach(u => S.known.set(u.id, u)); } catch (err) { said = err.message; }
+    if (ask !== S.ask) return;
+    const at = S.hits?.[S.at]?.id; Object.assign(S, { wait: false, said }); matchGiftMembers(at); paintGiftHits();
+  }, q ? 180 : 0);
 }
+function closeGiftHits() { const S = studioGifts; clearTimeout(giftFind); S.ask++; Object.assign(S, { open: false, wait: false, moved: false, at: 0 }); paintGiftHits(); }
 function pickGiftMember(u, jump = false) {
   const S = studioGifts; if (!S.picked.some(p => p.id === u.id)) { S.picked.push({ id: u.id, email: u.email, username: u.username, display_name: u.display_name }); S.key = newGiftKey(); }
   if (jump) document.getElementById('studio-gifts').scrollIntoView({ behavior: 'smooth', block: 'center' });
   if (!giftPart('send')) return;
-  S.hits = null; S.ask++; giftPart('q').value = ''; giftPart('msg').textContent = ''; paintGiftHits(); paintGiftForm(); (jump ? giftPart('note') : giftPart('q')).focus({ preventScroll: true });
+  giftPart('q').value = ''; giftPart('msg').textContent = ''; closeGiftHits(); paintGiftForm(); (jump ? giftPart('note') : giftPart('q')).focus({ preventScroll: true });
 }
 function paintGiftSent() {
   const S = studioGifts, all = S.data.team || [], rows = S.all ? all : all.slice(0, 5);
@@ -127,19 +147,32 @@ async function saveAutoGift(input) {
   const el = document.getElementById('studio-gifts'), S = studioGifts;
   el.addEventListener('submit', (e) => { e.preventDefault(); sendGift(); });
   el.addEventListener('input', (e) => {
-    const k = e.target.dataset.g; if (k === 'q') return findGiftMember(e.target.value);
+    const k = e.target.dataset.g; if (k === 'q') { S.moved = false; return findGiftMember(); }
     if (k === 'coins' || k === 'note') { S.key = newGiftKey(); giftPart('msg').textContent = ''; paintGiftForm(); }
   });
   el.addEventListener('change', (e) => { if (e.target.matches('[data-g-set], [data-g-on]')) saveAutoGift(e.target); });
   el.addEventListener('keydown', (e) => {
     if (e.target.dataset.g !== 'q') { if (e.key === 'Enter' && e.target.matches('[data-g-set]')) e.target.blur(); return; }
-    if (e.key === 'Enter') { e.preventDefault(); el.querySelector('[data-g-add]')?.click(); }
-    else if (e.key === 'Backspace' && !e.target.value && S.picked.length) { S.picked.pop(); S.key = newGiftKey(); paintGiftForm(); }
-    else if (e.key === 'Escape') { S.hits = null; S.ask++; e.target.value = ''; paintGiftHits(); }
+    const on = S.open && S.hits?.[S.at], end = e.target.selectionStart === e.target.value.length;
+    if (e.isComposing) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault(); if (!S.open) return findGiftMember();
+      const n = S.hits?.length; if (!n) return;
+      const first = !giftTyped() && !S.moved && e.key === 'ArrowDown'; S.at = first ? 0 : (S.at + (e.key === 'ArrowDown' ? 1 : n - 1)) % n; S.moved = true; paintGiftHits(); giftPart('hits').querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
+    }
+    else if (e.key === 'Enter') { e.preventDefault(); if (on && (giftTyped() || S.moved)) pickGiftMember(on); }
+    else if (on && giftTyped() && ((e.key === 'Tab' && !e.shiftKey) || (e.key === 'ArrowRight' && end && giftPart('ghost').textContent))) { e.preventDefault(); pickGiftMember(on); }
+    else if (e.key === 'Backspace' && !e.target.value && S.picked.length) { S.picked.pop(); S.key = newGiftKey(); paintGiftForm(); if (S.open) { matchGiftMembers(); paintGiftHits(); } }
+    else if (e.key === 'Escape' && S.open) { e.preventDefault(); e.stopPropagation(); closeGiftHits(); }
+  });
+  el.addEventListener('focusin', (e) => { if (e.target.dataset.g === 'q' && !S.open) findGiftMember(); });
+  el.addEventListener('focusout', (e) => { if (e.target.dataset.g === 'q' && S.open) closeGiftHits(); });
+  el.addEventListener('mousedown', (e) => {   // choosing someone keeps the cursor in the box, and so does a click on the space around it
+    const box = e.target.closest('.sg-to'); if (e.target.closest('.sg-hits') || (box && !e.target.closest('button, input'))) e.preventDefault(); if (box && !e.target.closest('button')) { giftPart('q').focus(); if (!S.open) findGiftMember(); }
   });
   el.addEventListener('click', async (e) => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
-    if (d.gAdd) pickGiftMember(S.hits.find(u => u.id === d.gAdd));
+    if (d.gAdd) { const u = S.known.get(d.gAdd); if (u) pickGiftMember(u); }
     else if (d.gDrop) { S.picked = S.picked.filter(u => u.id !== d.gDrop); S.key = newGiftKey(); paintGiftForm(); paintGiftHits(); }
     else if (d.gN) { giftPart('coins').value = d.gN; S.key = newGiftKey(); paintGiftForm(); }
     else if (d.gPreview) previewGift(d.gPreview);

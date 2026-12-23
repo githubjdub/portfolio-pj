@@ -3,9 +3,9 @@
 // "Skip animation" shows the same things as a plain list. Either way, each one waits for its own Accept.
 const GIFT_LOOKS = {
   launch: { sub: 'Thanks for being here from the start.', air: 'spark', colors: ['#34d399', '#fbbf24', '#fff3c4', '#ffffff', '#5eead4', '#f59e0b'], coins: 'Spend them on your Foo, or award them to members who help you. They never expire.' },
-  winter: { sub: 'Something warm for the season.', air: 'flake', colors: ['#ffffff', '#bfdbfe', '#93c5fd', '#e2e8f0', '#fcd34d'], coins: 'A little extra for the season.' },
-  lunar: { sub: 'Wishing you a lucky year.', air: 'spark', colors: ['#fbbf24', '#ef4444', '#fde68a', '#fca5a5', '#ffffff'], coins: 'Good luck comes in gold.' },
-  spring: { sub: 'The trees are in bloom.', air: 'petal', colors: ['#f9a8d4', '#fbcfe8', '#86efac', '#ffffff', '#fde68a'], coins: 'A little extra for the season.' },
+  winter: { sub: 'Something warm for the season.', air: 'flake', colors: ['#ffffff', '#bfdbfe', '#93c5fd', '#e2e8f0', '#fcd34d'], coins: 'A little extra for the season. Spend them on your Foo, or award them to members.' },
+  lunar: { sub: 'Wishing you a lucky year.', air: 'spark', colors: ['#fbbf24', '#ef4444', '#fde68a', '#fca5a5', '#ffffff'], coins: 'Good luck comes in gold. Spend them on your Foo, or award them to members.' },
+  spring: { sub: 'The trees are in bloom.', air: 'petal', colors: ['#f9a8d4', '#fbcfe8', '#86efac', '#ffffff', '#fde68a'], coins: 'A little extra for the season. Spend them on your Foo, or award them to members.' },
   team: { sub: 'Just for you.', air: 'spark', colors: ['#fbbf24', '#ffffff', '#cbd5e1', '#34d399', '#fde68a'], coins: 'Spend them on your Foo, or award them to members who help you.' }
 };
 const GIFT_PLAIN = 'folio_gift_anim';
@@ -90,6 +90,8 @@ function openGiftScreen({ gifts, preview = false, accept, closed }) {
   // ---- what each thing is called, says and looks like ----
   const nameOf = (p) => p.type === 'coins' ? `${fmtCount(p.amount)} Coins` : p.type === 'badge' ? `${BADGE_BY_ID[p.badge]?.name || 'New'} badge` : p.name || 'Something for your Foo';
   const lineOf = (g, p) => p.type === 'coins' ? (g.note ? '' : GIFT_LOOKS[giftBox(g.theme)].coins) : p.type === 'badge' ? BADGE_BY_ID[p.badge]?.earned || '' : stories[p.item] || 'New for your Foo.';
+  // The same line with its places as links. Following one accepts the Coins first, then opens the page. where: "gift:part" in the list.
+  const linkOf = (g, p, where = '') => p.type !== 'coins' ? escapeHtml(lineOf(g, p)) : ['your Foo|avatar', 'award them to members|feed'].reduce((t, x) => { const [words, page] = x.split('|'); return t.replace(words, `<a href="#/${page}" data-gft-link="${page}" data-gft-at="${where}" class="gft-link">${words}</a>`); }, escapeHtml(lineOf(g, p)));
   const picOf = (p) => p.type === 'coins' ? giftPic('coins') : giftPic(`item-${p.slot}-${p.item}`);
   const artOf = (p, size) => p.type === 'badge' ? (p.badge === FOUNDING ? foundingArt({ size, hero: size > 90 }) : badgeArt(p.badge, { size, level: 1 }))
     : `<img src="${size < 90 && p.type === 'coins' ? giftPic('coin-s') : picOf(p)}" alt="" ${p.type === 'item' ? `data-gft-item="${escapeHtml(p.slot)}:${escapeHtml(p.item)}"` : ''} class="${p.slot === 'scene' ? 'is-scene' : ''}" />`;
@@ -138,16 +140,17 @@ function openGiftScreen({ gifts, preview = false, accept, closed }) {
     const rise = move(prize, [{ transform: 'translateY(74%) scale(.16)', opacity: 0, zIndex: 2 }, { transform: 'translateY(48%) scale(.36)', opacity: 1, zIndex: 2, offset: .3 }, { transform: 'translateY(-7%) scale(1.05)', opacity: 1, zIndex: 6, offset: .74 }, { transform: 'none', opacity: 1, zIndex: 6 }], { duration: 760, easing: 'cubic-bezier(.3,.7,.3,1)' });
     await wait(430); if (r !== run) return;
     if (p.type === 'coins') throwUp({ n: 26, kinds: ['coin'], power: .86, wide: .6, low: .62 }); else throwUp({ n: 34, power: .7, low: .4 });
-    words.innerHTML = `<p class="gft-kind">${giftTitle(g)}${g.parts.length > 1 ? ` · ${i + 1} of ${g.parts.length}` : ''}</p><h2 id="gft-title">${escapeHtml(nameOf(p))}</h2>${lineOf(g, p) ? `<p>${escapeHtml(lineOf(g, p))}</p>` : ''}${p.type === 'coins' ? giftNoteHtml(g.note) : ''}<button type="button" data-gft="take" class="gft-go">Accept</button><p class="gft-err" role="alert" hidden></p>`;
+    words.innerHTML = `<p class="gft-kind">${giftTitle(g)}${g.parts.length > 1 ? ` · ${i + 1} of ${g.parts.length}` : ''}</p><h2 id="gft-title">${escapeHtml(nameOf(p))}</h2>${lineOf(g, p) ? `<p>${linkOf(g, p)}</p>` : ''}${p.type === 'coins' ? giftNoteHtml(g.note) : ''}<button type="button" data-gft="take" class="gft-go">Accept</button><p class="gft-err" role="alert" hidden></p>`;
     words.classList.remove('is-off'); say(`You got ${nameOf(p)}. ${p.type === 'coins' && g.note ? g.note : lineOf(g, p)}`); point($('.gft-go')); busy = false;
     if (p.type === 'coins') { const h = $('#gft-title'), t0 = performance.now(), tick = (t) => { if (r !== run || !h.isConnected) return; const x = Math.min(1, (t - t0) / 700); h.textContent = `${fmtCount(Math.round(p.amount * (1 - (1 - x) ** 3)))} Coins`; if (x < 1) requestAnimationFrame(tick); }; requestAnimationFrame(tick); }
     await rise;
   }
-  async function takeNow() {
+  function leave(page, p) { d.close(); window.switchTab(page); window.scrollTo(0, 0); if (p) window.showToast(`${nameOf(p)} added to your account.`, 'success'); }
+  async function takeNow(page) {
     if (busy || !now) return; busy = true; const g = gifts[at], p = now, r = run, b = $('.gft-go'), words = $('[data-gft-words]');
     b.setAttribute('aria-busy', 'true'); const slow = setTimeout(() => { b.textContent = 'Adding…'; }, 350); words.querySelector('.gft-err').hidden = true;
     try { await take(p); } catch (err) { clearTimeout(slow); if (r !== run) return; b.textContent = err.gone ? 'Continue' : 'Try again'; b.dataset.gft = err.gone ? 'skip' : 'take'; b.removeAttribute('aria-busy'); fail(words, err); busy = false; return; }
-    clearTimeout(slow); if (r !== run) return;
+    clearTimeout(slow); if (r !== run) return; if (page) return leave(page, p);
     now = null; const prize = $('[data-gft-prize]'), slot = d.querySelector(`[data-slot="${g.parts.indexOf(p)}"]`), a = prize.getBoundingClientRect(), z = slot.getBoundingClientRect();
     words.classList.add('is-off'); say(`${nameOf(p)} added to your account.`);
     const dx = z.left + z.width / 2 - a.left - a.width / 2, dy = z.top + z.height / 2 - a.top - a.height / 2, s = z.width / a.width;
@@ -163,13 +166,13 @@ function openGiftScreen({ gifts, preview = false, accept, closed }) {
   function showList() {
     run++; busy = false; now = null; d.classList.remove('is-lit'); dress(gifts.find(g => todo(g).length) || gifts[0]); fx?.air(null); paintTop(); const many = gifts.length > 1;
     body.innerHTML = `<div class="gft-list"><h2 id="gft-title">${many ? 'Your gifts' : giftHello(gifts[0])}</h2><p>Accept each one to add it to your account.</p>${gifts.map((g, i) => `<section>${many ? `<h3><img src="${giftPic(`${giftBox(g.theme)}-s`)}" alt="" width="28" height="28">${giftTitle(g)}</h3>` : ''}${giftNoteHtml(g.note)}
-      <ul>${g.parts.map((p, j) => `<li><span class="gft-thumb${p.slot === 'scene' ? ' is-scene' : ''}">${artOf(p, 48)}</span><div><b>${escapeHtml(nameOf(p))}</b><p>${escapeHtml(lineOf(g, p) || 'Yours to spend or give.')}</p><p class="gft-err" role="alert" hidden></p></div>${p.done ? `<span class="gft-in">${giftTick}Added</span>` : `<button type="button" data-gft-take="${i}:${j}" class="gft-small">Accept</button>`}</li>`).join('')}</ul></section>`).join('')}</div>`;
+      <ul>${g.parts.map((p, j) => `<li><span class="gft-thumb${p.slot === 'scene' ? ' is-scene' : ''}">${artOf(p, 48)}</span><div><b>${escapeHtml(nameOf(p))}</b><p>${linkOf(g, p, `${i}:${j}`) || 'Yours to spend or give.'}</p><p class="gft-err" role="alert" hidden></p></div>${p.done ? `<span class="gft-in">${giftTick}Added</span>` : `<button type="button" data-gft-take="${i}:${j}" class="gft-small">Accept</button>`}</li>`).join('')}</ul></section>`).join('')}</div>`;
     point(d.querySelector('[data-gft-take]') || $('.gft-x'));
   }
-  async function takeRow(b) {
+  async function takeRow(b, page) {
     const [i, j] = b.dataset.gftTake.split(':'), p = gifts[i].parts[j], li = b.closest('li'); if (b.getAttribute('aria-busy')) return; b.setAttribute('aria-busy', 'true'); li.querySelector('.gft-err').hidden = true;
     try { await take(p); } catch (err) { b.removeAttribute('aria-busy'); if (err.gone) { p.lost = true; b.remove(); } fail(li, err); return; }
-    if (!b.isConnected) return;
+    if (!b.isConnected) return; if (page) return leave(page, p);
     const next = [...d.querySelectorAll('[data-gft-take]')].find(x => x !== b && !x.getAttribute('aria-busy')); b.outerHTML = `<span class="gft-in">${giftTick}Added</span>`; say(`${nameOf(p)} added to your account.`); next?.focus();
     if (!gifts.some(g => todo(g).length)) { const r = run; await wait(650); if (r === run) finish(); }
   }
@@ -182,11 +185,58 @@ function openGiftScreen({ gifts, preview = false, accept, closed }) {
     const next = [['avatar', 'Customize my avatar', coins ? 'Spend your Coins and dress up your Foo.' : 'Dress up your Foo.'], isPro() ? ['ci-congress', 'Explore Congress trades', 'See what members of Congress bought and sold.'] : ['hedge-funds', 'Explore hedge fund trades', 'See what big funds bought and sold.'], ['leaderboard', 'Explore top member trades', 'See who’s ahead and what they own.']];
     body.innerHTML = `<div class="gft-end">${items.length ? '<div class="gft-foo" data-gft-foo></div>' : `<div class="gft-end-art">${artOf(all.find(p => p.type === 'coins') || all[0], 190)}</div>`}
       <h2 id="gft-title">It’s all yours</h2><p>${escapeHtml(got.length > 1 ? `${got.slice(0, -1).join(', ')} and ${got.at(-1)}.` : `${got[0].replace(/^the /, 'The ')} ${coins || items.length > 1 ? 'are' : 'is'} on your account.`)}</p>
+      ${coins ? '<section class="gft-picks" data-gft-picks aria-label="Things you can get now"><h3>&nbsp;</h3><ul><li></li><li></li><li></li></ul></section>' : ''}
       <div class="gft-next">${next.map(([page, title, text], i) => `<button type="button" data-gft-go="${page}" class="${i ? '' : 'is-main'}"><b>${title}</b><span>${text}</span></button>`).join('')}</div>
       <button type="button" data-gft="later" class="gft-quiet">Maybe later</button></div>`;
     say(`Everything is on your account. ${got.join(', ')}.`); point($('.is-main'));
     if (!plain && !calm) { const L = GIFT_LOOKS[theme]; fx.burst(0, innerHeight * .8, { n: 70, colors: L.colors, aim: .45, wide: .4, power: 1.15 }); fx.burst(innerWidth, innerHeight * .8, { n: 70, colors: L.colors, aim: -.45, wide: .4, power: 1.15 }); }
     if (items.length) showFoo($('[data-gft-foo]'), items);
+    if (coins) showPicks($('[data-gft-picks]'), coins);
+  }
+  // Three things for sale that the member can pay for right now: something special, something in the middle and something small.
+  let picks = null;
+  const catalog = () => import(new URL('avatar/src/catalog.js?v=13', document.baseURI).href);
+  async function showPicks(host, coins) {
+    const r = run;
+    try {
+      const [{ ITEMS, SHEET }, me] = await Promise.all([catalog(), preview ? { coins, owned: [] } : supabaseClient.rpc('my_avatar').then(x => { if (x.error || !x.data) throw x.error || new Error('no avatar'); return x.data; })]);
+      if (r !== run || !host.isConnected) return;
+      const owned = new Set(me.owned), can = Object.values(ITEMS).flatMap(Object.values).filter(i => i.unlock.type === 'coins' && i.unlock.need <= me.coins && !owned.has(`${i.slot}:${i.id}`)).sort((a, b) => b.unlock.need - a.unlock.need);
+      const some = [];
+      [0, 1, 2].forEach(k => {
+        const third = can.slice(Math.floor(can.length * k / 3), Math.ceil(can.length * (k + 1) / 3)).filter(i => !some.includes(i)), other = third.filter(i => !some.some(x => x.slot === i.slot)), from = other.length ? other : third;
+        if (from.length) some.push(from[Math.floor(Math.random() * from.length)]);
+      });
+      if (!some.length) return host.remove();
+      const pic = (i) => { const all = Object.keys(ITEMS[i.slot]), n = all.indexOf(i.id), c = SHEET.cols, rows = Math.ceil(all.length / c); return `background-image:url('avatar/items/${i.slot}.webp?v=13');background-size:${c * 100}% ${rows * 100}%;background-position:${n % c / (c - 1) * 100}% ${rows > 1 ? Math.floor(n / c) / (rows - 1) * 100 : 0}%`; };
+      picks = { coins: me.coins, sure: '', busy: '', items: some.map(i => ({ key: `${i.slot}:${i.id}`, slot: i.slot, item: i.id, name: i.name, need: i.unlock.need, pic: pic(i), state: '' })) };
+      host.innerHTML = `<h3></h3><ul>${picks.items.map((i, n) => `<li><span class="gft-pic" style="${i.pic}"></span><b>${escapeHtml(i.name)}</b><small>${coinIcon('w-3.5 h-3.5')}${fmtCount(i.need)}</small><button type="button" data-gft-pick="${n}"></button></li>`).join('')}</ul><p class="gft-err" role="alert" hidden></p>`;
+      paintPicks(host);
+    } catch (err) { console.warn('Picks not shown:', err?.message || err); host.remove(); }
+  }
+  function paintPicks(host = $('[data-gft-picks]')) {
+    host.querySelector('h3').innerHTML = `You have ${fmtCount(picks.coins)} Coins${picks.items.some(i => i.state) ? '' : ` <span>· enough for ${picks.items.length > 1 ? 'any of these' : 'this'}</span>`}`;
+    host.querySelectorAll('[data-gft-pick]').forEach((b, n) => {
+      const i = picks.items[n], short = i.need - picks.coins, off = picks.busy || (!i.state && short > 0) || i.state === 'worn';
+      b.textContent = picks.busy === i.key ? 'One moment…' : i.state === 'worn' ? 'Wearing it' : i.state === 'mine' ? 'Wear it' : short > 0 ? `${fmtCount(short)} more` : picks.sure === i.key ? `Spend ${fmtCount(i.need)}?` : 'Get it';
+      b.setAttribute('aria-label', `${i.name}: ${b.textContent}`); b.disabled = Boolean(off); b.className = i.state === 'mine' ? 'is-mine' : picks.sure === i.key ? 'is-sure' : '';
+    });
+  }
+  // The first tap asks, the second one spends. Once it's theirs, the same button puts it on.
+  async function pick(b) {
+    const i = picks.items[Number(b.dataset.gftPick)], host = b.closest('[data-gft-picks]'), err = host.querySelector('.gft-err'); if (picks.busy) return;
+    err.hidden = true;
+    if (!i.state && picks.sure !== i.key) { picks.sure = i.key; return paintPicks(host); }
+    picks.busy = i.key; paintPicks(host);
+    try {
+      if (i.state) { if (!preview) await F.wear([i]); i.state = 'worn'; say(`Your Foo is wearing ${i.name}.`); }
+      else {
+        const { data, error } = preview ? { data: { coins: picks.coins - i.need } } : await supabaseClient.rpc('buy_avatar_item', { p_slot: i.slot, p_item: i.item }).then(x => x, (e) => ({ error: e }));
+        if (error) throw new Error(error.code === 'P0001' && error.hint ? error.hint : 'That didn’t go through. Check your Coins on your Profile before you try again.');
+        picks.coins = data?.coins ?? picks.coins - i.need; i.state = 'mine'; say(`${i.name} is yours.`);
+      }
+    } catch (e) { err.textContent = e.message; err.hidden = false; }
+    picks.busy = picks.sure = ''; if (host.isConnected) { paintPicks(host); if (keys) b.focus({ preventScroll: true }); }
   }
   // The member's own Foo with the new things on, moving where the device can take it.
   async function showFoo(host, items) {
@@ -212,8 +262,9 @@ function openGiftScreen({ gifts, preview = false, accept, closed }) {
   d.addEventListener('pointerdown', () => { keys = false; }, true);
   d.addEventListener('keydown', (e) => { if (e.key === 'Tab') keys = true; else if ((e.key === 'Enter' || e.key === ' ') && e.target === d) { e.preventDefault(); if (!e.repeat) main?.click(); } });
   d.addEventListener('click', (e) => {
-    const b = e.target.closest('button'); if (!b) return; const act = b.dataset.gft;
-    if (b.dataset.gftTake) takeRow(b); else if (b.dataset.gftGo) { d.close(); window.switchTab(b.dataset.gftGo); window.scrollTo(0, 0); }
+    const b = e.target.closest('button, a'); if (!b) return; const act = b.dataset.gft;
+    if (b.dataset.gftLink) { e.preventDefault(); const page = b.dataset.gftLink, row = b.dataset.gftAt && d.querySelector(`[data-gft-take="${b.dataset.gftAt}"]`); if (row) takeRow(row, page); else if (b.dataset.gftAt) leave(page); else takeNow(page); }
+    else if (b.dataset.gftPick) pick(b); else if (b.dataset.gftTake) takeRow(b); else if (b.dataset.gftGo) leave(b.dataset.gftGo);
     else if (act === 'open') openBox(); else if (act === 'take') takeNow(); else if (act === 'skip') skipGift(); else if (act === 'wear') wearIt(b); else if (act === 'later') d.close();
     else if (act === 'mode') { plain = !plain; try { localStorage.setItem(GIFT_PLAIN, plain ? 'off' : 'on'); } catch { /* storage is off */ } if (plain) showList(); else { theme = ''; at = gifts.findIndex(g => todo(g).length); showBox(); } }
   });
@@ -223,6 +274,6 @@ function openGiftScreen({ gifts, preview = false, accept, closed }) {
   at = Math.max(0, gifts.findIndex(g => todo(g).length)); if (plain) showList(); else showBox();
   // Have the rest ready before it's needed.
   const later = window.requestIdleCallback || ((f) => setTimeout(f, 300));
-  later(() => { gifts.forEach(g => { ['-open', '-front', '-lid'].forEach(x => { new Image().src = giftPic(giftBox(g.theme) + x); }); g.parts.forEach(p => { if (p.type !== 'badge') new Image().src = picOf(p); }); }); if (gifts.some(g => g.parts.some(p => p.type === 'item'))) F.load().catch(() => {}); });
+  later(() => { if (gifts.some(g => g.parts.some(p => p.type === 'coins'))) catalog().catch(() => {}); gifts.forEach(g => { ['-open', '-front', '-lid'].forEach(x => { new Image().src = giftPic(giftBox(g.theme) + x); }); g.parts.forEach(p => { if (p.type !== 'badge') new Image().src = picOf(p); }); }); if (gifts.some(g => g.parts.some(p => p.type === 'item'))) F.load().catch(() => {}); });
   if (gifts.some(g => g.parts.some(p => p.type === 'item'))) import(new URL('avatar/src/stories.js?v=13', document.baseURI).href).then(m => { stories = m.STORIES; if (plain && !took.length) showList(); }).catch(() => {});
 }

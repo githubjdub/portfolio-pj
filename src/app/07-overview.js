@@ -676,7 +676,7 @@ function syncEmptyState() {
   // Someone new gets the first page instead, without the portfolio bar and menus, until they press Start.
   const welcome = guided && !setupFlow.started && !maybeSignedIn();
   document.documentElement.classList.remove('first-visit');
-  document.getElementById('welcome').classList.toggle('hidden', !welcome);
+  document.getElementById('welcome').classList.toggle('hidden', !welcome); if (welcome) loadSpotlight();
   if (welcome) ['command-header', 'workspace-nav'].forEach(id => document.getElementById(id).classList.add('hidden'));
   if (welcome) document.title = HOME_TITLE; else if (document.title === HOME_TITLE) document.title = 'Overview · Folio';
   document.getElementById('getting-started').classList.toggle('hidden', !noTrades || guided);
