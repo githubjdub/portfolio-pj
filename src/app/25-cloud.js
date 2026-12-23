@@ -177,6 +177,8 @@ window.cloudSync = (() => {
     Object.assign(sync, { user: user || null, pulled: false, pulling: null, timer: null, unavailable: false, error: null, lastPull: 0, lastTier: null });
     sync.pending.clear(); sync.again.clear();
     render();
+    // Logged in from another tab, say by an emailed link: nothing here loads their portfolios, so this does.
+    if (user) setTimeout(() => { if (me() === user.id && !sync.pulled && !sync.pulling) pull(user); }, 1500);
   }
 
   async function pull(user, { notify = false } = {}) {
@@ -202,9 +204,18 @@ window.cloudSync = (() => {
       StorageEngine.save(); // capture the open portfolio before merging
       const startActive = state.activePortfolioId;
       const first = state.portfolios[startActive];
-      const startedBlank = Boolean(first && !first.owner && !first.example && !first.transactions?.length);
+      // Nothing of theirs is open yet: a blank starter portfolio, or one another member left here.
+      const startedBlank = Boolean(first && !first.example && (first.owner ? first.owner !== uid : !first.transactions?.length));
       const toPush = [];
       let activeReplaced = false;
+
+      // Another member was logged in here and never logged out, say because this one opened an emailed link.
+      // What's safe in that member's account leaves this browser, as when logging out.
+      Object.values(state.portfolios).forEach(p => {
+        if (p.owner === uid || !inAccountOf(p, p.owner)) return;
+        delete state.portfolios[p.id];
+        if (p.id === state.activePortfolioId) activeReplaced = true;
+      });
 
       // Saved portfolios deleted from the account on another device.
       const rowIds = new Set(rows.map(r => r.id));
@@ -251,7 +262,7 @@ window.cloudSync = (() => {
         if (p.id === state.activePortfolioId) { state.activePortfolioId = match; activeReplaced = true; }
       });
 
-      // Opening on a blank starter portfolio: show the latest saved one instead.
+      // Opening on a blank starter portfolio, or someone else's: show the latest saved one instead.
       if (rows.length && startedBlank && state.activePortfolioId !== rows[0].local_id) {
         const blank = state.portfolios[state.activePortfolioId];
         if (blank && !blank.owner && !blank.transactions?.length && blank.id === 'main') delete state.portfolios.main;
@@ -544,10 +555,14 @@ function bindAuthEvents() {
     btn.textContent = showing ? 'Show' : 'Hide';
   });
 
-  // Forgot password
-  document.getElementById('btn-forgot-pw').addEventListener('click', async () => {
-    const email = document.getElementById('auth-email').value.trim();
-    await resetUserPassword(email);
+  // "Forgot password?" and the way back
+  document.getElementById('btn-forgot-pw').addEventListener('click', () => {
+    setAuthMode(authModalMode === 'reset' ? 'login' : 'reset');
+    document.getElementById('auth-email').focus();
+  });
+  document.getElementById('auth-modal').addEventListener('click', (e) => {
+    const step = e.target.closest('[data-auth-do]');
+    if (step) authDo(step.dataset.authDo, step);
   });
 
   // Auth form submit
@@ -561,7 +576,11 @@ function bindAuthEvents() {
     spinner.classList.remove('hidden');
     try {
       if (authModalMode === 'signup') await signUpUser(email, password);
-      else await signInUser(email, password);
+      else if (authModalMode === 'login') await signInUser(email, password);
+      else {
+        const bad = await sendAuthEmail('reset', email);
+        if (bad) window.setAuthMessage(bad.text, 'error', bad.step); else showAuthSent('reset', email);
+      }
     } finally {
       submitBtn.disabled = false;
       spinner.classList.add('hidden');
@@ -599,10 +618,14 @@ function bindAuthEvents() {
       window.updateAuthUI(user);
       if (user) loadUserPortfolio(false);
       handleCheckoutReturn();
+      openEmailLink();
     }).catch((err) => console.warn('Session check skipped:', err));
 
     supabaseClient.auth.onAuthStateChange((_event, session) => {
-      window.updateAuthUI(session ? session.user : null);
+      const user = session ? session.user : null;
+      // Their emailed link was opened in another tab: nothing left to do in this tab's log-in window.
+      if (emailLink.ready && user && !accountPlan.user) window.closeAuthModal();
+      window.updateAuthUI(user);
     });
   }
 }

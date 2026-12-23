@@ -11,6 +11,31 @@ function reloadForUpdate(version) {
 const SUPABASE_URL = 'https://ngfirkcsgpitfgfimitj.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_4vtPHiEi5uRwA7jNjNicCA_It3s-4-n';
 
+// Links in the emails about a member's account. Supabase's own link comes back here with a sign-in in the address
+// (type=recovery when it's for a new password), or with an error when it has expired or was already used. Both are
+// noted before Supabase's code reads the address. The link in Folio's own email is #/reset/KEY (see applyRoute).
+// signIn: the member a new-password link belongs to · off: 'reset' or 'confirm', for a link that no longer works
+// ask: open "email me a link" · ready: the page has started and dealt with these
+const emailLink = { signIn: '', off: '', ask: false, ready: false };
+(() => {
+  const memberIn = (token) => { try { return JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub || '?'; } catch { return '?'; } };
+  const hash = new URLSearchParams(location.hash.slice(1)), query = new URLSearchParams(location.search), asked = query.has('reset');
+  const off = hash.has('error') || hash.has('error_code');
+  if (off) emailLink.off = asked ? 'reset' : 'confirm';
+  else if (hash.get('type') === 'recovery') emailLink.signIn = memberIn(hash.get('access_token') || '');
+  if (!off && !asked) return;
+  query.delete('reset');
+  try { history.replaceState(null, '', `${location.pathname}${String(query) && `?${query}`}${off ? '' : location.hash}`); } catch { /* file:// previews */ }
+})();
+// The new password someone still has to choose. Kept for this tab, so a reload brings the window back:
+// the one-time key of Folio's own link, or "user:ID" once a link has signed them in.
+let resetNote = '';
+try { resetNote = sessionStorage.getItem('folio_reset') || ''; } catch { /* storage is off */ }
+function keepReset(note) {
+  resetNote = note;
+  try { if (note) sessionStorage.setItem('folio_reset', note); else sessionStorage.removeItem('folio_reset'); } catch { /* storage is off */ }
+}
+
 // Initialize Supabase client safely so the app still renders cleanly if offline
 var supabaseClient = null;
 try {
@@ -33,7 +58,7 @@ function _folioModalMsg(message, tone) {
 // Sign Up Function (creates user & handles email-confirmation or immediate session)
 async function signUpUser(email, password) {
   if (!supabaseClient) {
-    _folioModalMsg('Supabase client is unavailable in this environment.', 'error');
+    showAuthProblem();
     return { error: new Error('Supabase client unavailable') };
   }
   const marketing = document.getElementById('auth-marketing')?.checked === true;
@@ -47,9 +72,11 @@ async function signUpUser(email, password) {
   }
   // The database copies these onto the new profile (marketing_opt_in, username).
   const { data, error } = await supabaseClient.auth.signUp({ email, password, options: { data: { marketing_opt_in: marketing, username } } });
-  if (error) {
-    _folioModalMsg(error.message, 'error');
-    return { data, error };
+  // Where new emails must be confirmed, Supabase answers an address that already has an account with an empty one, and sends nothing.
+  const taken = !error && !data?.session && data?.user?.identities?.length === 0;
+  if (error || taken) {
+    showAuthProblem(error || { code: 'user_already_exists' });
+    return { data, error: error || new Error('Already registered') };
   }
   if (data && data.session && data.user) {
     if (typeof window.updateAuthUI === 'function') window.updateAuthUI(data.user);
@@ -57,7 +84,7 @@ async function signUpUser(email, password) {
     _folioNotify(`Welcome to Folio, ${data.user.email}!`);
     await loadUserPortfolio();
   } else {
-    _folioModalMsg(`Account created! Check your email for the confirmation link, then log in.${window.folioFounding.signupNote()}`, 'success');
+    showAuthSent('signup', email);
   }
   return { data, error: null };
 }
@@ -65,12 +92,12 @@ async function signUpUser(email, password) {
 // Log In Function (authenticates & automatically loads saved cloud portfolio)
 async function signInUser(email, password) {
   if (!supabaseClient) {
-    _folioModalMsg('Supabase client is unavailable in this environment.', 'error');
+    showAuthProblem();
     return { error: new Error('Supabase client unavailable') };
   }
   const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
   if (error) {
-    _folioModalMsg(error.message, 'error');
+    showAuthProblem(error);
     return { data, error };
   }
   if (typeof window.updateAuthUI === 'function') window.updateAuthUI(data.user);
@@ -80,25 +107,15 @@ async function signInUser(email, password) {
   return { data, error: null };
 }
 
-// Password Reset Function
-async function resetUserPassword(email) {
-  if (!supabaseClient) {
-    _folioModalMsg('Supabase client is unavailable in this environment.', 'error');
-    return { error: new Error('Supabase client unavailable') };
-  }
-  if (!email) {
-    _folioModalMsg('Enter your email address first to receive a password reset link.', 'info');
-    return { error: new Error('Email required') };
-  }
-  const { error } = await supabaseClient.auth.resetPasswordForEmail(email, {
-    redirectTo: window.location.origin + window.location.pathname
-  });
-  if (error) {
-    _folioModalMsg(error.message, 'error');
-    return { error };
-  }
-  _folioModalMsg('Password reset link sent — check your inbox.', 'success');
-  return { error: null };
+// Emails the link to choose a new password ('reset'), or the one that confirms a new account ('signup') once more.
+// Returns null, or what went wrong (see authProblem).
+async function sendAuthEmail(kind, email) {
+  if (!supabaseClient) return authProblem();
+  const sent = kind === 'reset'
+    ? supabaseClient.auth.resetPasswordForEmail(email, { redirectTo: `${location.origin}${location.pathname}?reset=1` })
+    : supabaseClient.auth.resend({ type: 'signup', email });
+  const { error } = await sent.catch((e) => ({ error: e }));
+  return error ? authProblem(error) : null;
 }
 
 // Log Out Function

@@ -161,6 +161,7 @@ function bindEvents() {
     if (act === 'login') window.openAuthModal('login');
     if (act === 'signup') window.openAuthModal('signup');
     if (act === 'logout') signOutUser();
+    if (act === 'password') passwordWindow();
     if (act === 'delete') needPage('member').then(() => window.openDeleteAccount(), () => window.showToast('That didn’t load. Check your connection and try again.', 'error'));
   });
   document.getElementById('btn-save-profile').addEventListener('click', () => {

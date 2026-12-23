@@ -1,9 +1,10 @@
 // =========================================================================
 // 8. SUPABASE AUTH MODAL, ACCOUNT STATUS & CLOUD PORTFOLIO SYNC
 // =========================================================================
-let authModalMode = 'login';
+let authModalMode = 'login';   // 'login', 'signup' or 'reset' (we email a link to choose a new password)
 
-window.setAuthMessage = function setAuthMessage(message, tone = 'info') {
+// step: something to press after the message, as [what it does (see authDo), its label].
+window.setAuthMessage = function setAuthMessage(message, tone = 'info', step = null) {
   const box = document.getElementById('auth-modal-msg');
   if (!box) return;
   if (!message) {
@@ -18,42 +19,147 @@ window.setAuthMessage = function setAuthMessage(message, tone = 'info') {
       : 'bg-slate-50 dark:bg-white/5 border-slate-300 dark:border-slate-600 text-slate-800 dark:text-slate-100';
   box.className = `px-3.5 py-2.5 rounded-xl text-xs font-medium border ${cls}`;
   box.textContent = message;
+  if (step) box.insertAdjacentHTML('beforeend', ` <button type="button" data-auth-do="${step[0]}" class="font-semibold underline underline-offset-4">${step[1]}</button>`);
 };
 
+const AUTH_STEPS = {
+  login: ['Sign in to Folio', 'Your saved portfolios open here and stay in sync', 'Log in'],
+  signup: ['Create your Folio account', 'Save your portfolio to your account and open it on any device. Free, no card needed.', 'Create account'],
+  reset: ['Forgot your password?', 'We’ll email you a link to choose a new one', 'Email me a link']
+};
 function setAuthMode(mode) {
-  authModalMode = mode === 'signup' ? 'signup' : 'login';
-  const isSignup = authModalMode === 'signup';
+  authModalMode = AUTH_STEPS[mode] ? mode : 'login';
+  const isSignup = authModalMode === 'signup', isReset = authModalMode === 'reset', $ = (id) => document.getElementById(id);
   const onCls = 'py-1.5 rounded-lg font-semibold bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm transition-all';
   const offCls = 'py-1.5 rounded-lg font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all';
 
-  document.getElementById('tab-auth-login').className = isSignup ? offCls : onCls;
-  document.getElementById('tab-auth-signup').className = isSignup ? onCls : offCls;
-  document.getElementById('auth-modal-title').textContent = isSignup ? 'Create your Folio account' : 'Sign in to Folio';
-  document.getElementById('auth-modal-subtitle').textContent = isSignup
-    ? 'Save your portfolio to your account and open it on any device. Free, no card needed.'
-    : 'Your saved portfolios open here and stay in sync';
-  document.getElementById('auth-submit-label').textContent = isSignup ? 'Create account' : 'Log in';
-  document.getElementById('auth-password').setAttribute('autocomplete', isSignup ? 'new-password' : 'current-password');
-  document.getElementById('btn-forgot-pw').classList.toggle('invisible', isSignup);
-  document.getElementById('auth-marketing-row').classList.toggle('hidden', !isSignup);
-  document.getElementById('auth-marketing-row').classList.toggle('flex', isSignup);
-  document.getElementById('auth-marketing').checked = false; // consent is never pre-ticked
-  document.getElementById('auth-username-row').classList.toggle('hidden', !isSignup);
-  document.getElementById('auth-username').required = isSignup;
+  $('tab-auth-login').className = isSignup ? offCls : onCls;
+  $('tab-auth-signup').className = isSignup ? onCls : offCls;
+  ['auth-modal-title', 'auth-modal-subtitle', 'auth-submit-label'].forEach((id, i) => { $(id).textContent = AUTH_STEPS[authModalMode][i]; });
+  $('auth-password').setAttribute('autocomplete', isSignup ? 'new-password' : 'current-password');
+  $('auth-password').disabled = isReset; // or a half-typed password would hold up a form that doesn't show it
+  ['auth-tabs', 'auth-password-row'].forEach(id => $(id).classList.toggle('hidden', isReset));
+  $('btn-forgot-pw').textContent = isReset ? 'Back to log in' : 'Forgot password?';
+  $('btn-forgot-pw').classList.toggle('invisible', isSignup || (isReset && Boolean(accountPlan.user)));
+  $('auth-marketing-row').classList.toggle('hidden', !isSignup);
+  $('auth-marketing-row').classList.toggle('flex', isSignup);
+  $('auth-marketing').checked = false; // consent is never pre-ticked
+  $('auth-username-row').classList.toggle('hidden', !isSignup);
+  $('auth-username').required = isSignup;
+  $('auth-form').classList.remove('hidden');
+  $('auth-form').classList.toggle('!pt-2', isReset); // no tabs on top
+  $('auth-sent').classList.add('hidden'); clearInterval(authSent.timer);
   window.setAuthMessage('');
   window.folioFounding.mode();
 }
 
 window.openAuthModal = function openAuthModal(mode = 'login') {
   setAuthMode(mode);
+  const email = document.getElementById('auth-email');
+  if (authModalMode === 'reset' && accountPlan.user?.email) email.value = accountPlan.user.email;
   document.getElementById('auth-modal').classList.remove('hidden');
-  setTimeout(() => document.getElementById('auth-email').focus(), 40);
+  setTimeout(() => email.focus(), 40);
 };
 
 window.closeAuthModal = function closeAuthModal() {
   document.getElementById('auth-modal').classList.add('hidden');
+  clearInterval(authSent.timer);
   window.setAuthMessage('');
 };
+
+// Why a password was turned down.
+function passwordProblem(error) {
+  const why = error.reasons || [], said = String(error.message || ''), most = /longer than (\d+)/.exec(said)?.[1];
+  if (most) return `Use ${most} characters or fewer.`;
+  return [
+    why.includes('length') && `Use at least ${/at least (\d+) characters/.exec(said)?.[1] || 6} characters.`,
+    why.includes('characters') && 'Mix small and capital letters, numbers and symbols.',
+    why.includes('pwned') && 'That one has turned up in a data leak, so it’s easy to guess. Pick another.'
+  ].filter(Boolean).join(' ') || 'That one is too easy to guess. Pick another.';
+}
+// What went wrong with signing in, signing up or an email, in plain words: { text, step }, with the step as in setAuthMessage.
+// Called without an error when Supabase's code didn't load.
+function authProblem(error) {
+  const code = error?.code || '', said = String(error?.message || ''), help = ['help', 'Message us'];
+  if (!error || (error.name === 'AuthRetryableFetchError' && !error.status)) return { text: 'Couldn’t reach Folio. Check your connection and try again.' };
+  if (code === 'invalid_credentials') return { text: 'That email and password don’t match.', step: ['reset', 'Forgot your password?'] };
+  if (code === 'email_not_confirmed') return { text: 'Confirm your email first: open the link we sent you.', step: ['resend', 'Send it again'] };
+  if (code === 'user_already_exists' || code === 'email_exists') return { text: 'There’s already an account with that email.', step: ['login', 'Log in'] };
+  if (code === 'weak_password' || /longer than/.test(said)) return { text: passwordProblem(error) };
+  if (code === 'email_address_invalid' || /validate email/i.test(said)) return { text: 'That email address doesn’t look right. Check it and try again.' };
+  if (code === 'over_email_send_rate_limit') {
+    const wait = /after (\d+) second/.exec(said)?.[1];
+    return wait ? { text: `We just sent one. You can ask again in ${wait} seconds.` } : { text: 'We can’t send more emails right now. Try again in an hour.', step: help };
+  }
+  if (code === 'over_request_rate_limit') return { text: 'That’s a lot of tries. Wait a few minutes, then try again.' };
+  if (/^email_(address_not_authorized|provider_disabled)$/.test(code) || /sending \w+ email/i.test(said)) return { text: 'Our email isn’t working right now.', step: help };
+  if (code === 'user_banned') return { text: 'This account is switched off.', step: help };
+  if (code === 'signup_disabled') return { text: 'New accounts are closed right now.', step: help };
+  return { text: 'That didn’t go through. Try again in a few minutes.', step: help };
+}
+function showAuthProblem(error) {
+  const { text, step } = authProblem(error);
+  window.setAuthMessage(text, 'error', step);
+}
+
+// "Check your email": takes the form's place once an email is on its way.
+const authSent = { kind: '', email: '', timer: null };
+function showAuthSent(kind, email) {
+  const $ = (id) => document.getElementById(id), mine = accountPlan.user?.email === email, who = `<b class="text-slate-900 dark:text-white [overflow-wrap:anywhere]">${escapeHtml(email)}</b>`;
+  $('auth-modal-title').textContent = 'Check your email';
+  $('auth-modal-subtitle').textContent = kind === 'reset' ? 'One more step to your new password' : 'One more step to your new account';
+  $('auth-form').classList.add('hidden'); $('auth-sent').classList.remove('hidden');
+  $('auth-sent').innerHTML = `<div class="blank-note !px-0 !pt-3 !pb-2">${fooPic('read')}
+    <p>${kind === 'signup' ? `We sent a link to ${who}. Open it to finish creating your account.${escapeHtml(window.folioFounding.signupNote())}`
+      : mine ? `We sent a link to ${who}. Open it to choose a new password.`
+      : `If ${who} has a Folio account, a link to choose a new password is on its way.`}</p>
+    <p class="text-xs">Nothing after a few minutes? Look in your spam folder, or <button type="button" data-auth-do="help" class="fx-link">message us</button>.</p>
+    <div class="flex flex-wrap justify-center gap-2">${accountPlan.user ? '' : '<button type="button" data-auth-do="login" class="btn">Back to log in</button>'}<button type="button" data-auth-do="again" class="btn tabular-nums"></button></div>
+    <p id="auth-sent-msg" role="status" class="text-xs text-rose-600 dark:text-rose-400 empty:hidden"></p></div>`;
+  // Supabase sends one email a minute to the same address.
+  const again = $('auth-sent').querySelector('[data-auth-do="again"]'), from = Date.now() + 60e3;
+  const tick = () => { const left = Math.ceil((from - Date.now()) / 1000); again.disabled = left > 0; again.textContent = left > 0 ? `Send again in ${left}s` : 'Send it again'; if (left <= 0) clearInterval(authSent.timer); };
+  clearInterval(authSent.timer); Object.assign(authSent, { kind, email, timer: setInterval(tick, 1000) }); tick();
+  $('auth-sent').focus(); // the box that was typed in is gone
+}
+// The things to press inside the log-in window's messages.
+async function authDo(step, btn) {
+  const $ = (id) => document.getElementById(id), email = $('auth-form').classList.contains('hidden') ? authSent.email : $('auth-email').value.trim();
+  if (step === 'help') { window.closeAuthModal(); return window.openFeedback(`I can’t get into my account. My email is ${email || '…'}`); }
+  if (step !== 'again' && step !== 'resend') { setAuthMode(step); return $(step === 'login' ? 'auth-password' : 'auth-email').focus(); }
+  const kind = step === 'again' ? authSent.kind : 'signup';
+  btn.disabled = true;
+  const bad = await sendAuthEmail(kind, email);
+  if (!bad) return showAuthSent(kind, email);
+  btn.disabled = false;
+  if (step === 'again') $('auth-sent-msg').textContent = bad.text; else window.setAuthMessage(bad.text, 'error', bad.step);
+}
+
+// ---- Emailed links ----
+const LINK_IS_OVER = 'That link has expired or was already used. We can send you a new one.';
+// Choose a new password: from a link, or on the Profile page (src/member/password.js).
+const passwordWindow = () => needPage('member').then(() => window.openPassword(), () => window.showToast('That didn’t load. Check your connection and try again.', 'error'));
+// folioanalyzer.com/#/reset/KEY, the link in Folio's own email. The key isn't used until a new password is saved, so a mail
+// program that opens links to check them can't use it up. Without a key, it goes straight to "email me a link".
+function openResetLink(key) {
+  try { history.replaceState(null, '', '#/top-holdings'); } catch { /* file:// previews */ }
+  window.switchTab('top-holdings', { push: false });
+  if (key) keepReset(key); else emailLink.ask = true;
+  if (emailLink.ready) openEmailLink();
+}
+// Finishes what an emailed link started. Called once it's known who is signed in.
+function openEmailLink() {
+  const { signIn, off, ask } = emailLink, me = accountPlan.user?.id || '';
+  Object.assign(emailLink, { signIn: '', off: '', ask: false, ready: true });
+  const refused = signIn && signIn !== me; // the sign-in that came with the link was turned down
+  if (refused) { try { history.replaceState(null, '', location.pathname); } catch { /* file:// previews */ } applyRoute(); }
+  if (refused || off === 'reset') { window.openAuthModal('reset'); return window.setAuthMessage(LINK_IS_OVER); }
+  if (ask) return window.openAuthModal('reset');
+  if (off && !me) { window.openAuthModal('login'); return window.setAuthMessage('That link has expired or was already used. Try logging in. If your email still needs confirming, we’ll send a new link.'); }
+  if (signIn) keepReset(`user:${me}`);
+  else if (resetNote.startsWith('user:') && resetNote !== `user:${me}`) keepReset(''); // that member has logged out since
+  if (resetNote) passwordWindow();
+}
 
 // =========================================================================
 // ACCOUNT PLAN (Free / Pro) — read from public.profiles, set by the owner in Supabase
@@ -226,6 +332,10 @@ function renderProfileAccount() {
       <span><span class="block font-semibold text-slate-900 dark:text-white">Email updates</span><span class="block fx-muted mt-0.5">New features, investing tools and member offers.</span></span>
       <input id="prof-marketing" type="checkbox" ${accountPlan.marketingOptIn ? 'checked' : ''} class="mt-1" />
     </label>` : ''}
+    <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200/80 dark:border-slate-800">
+      <div><div class="fx-muted">Password</div><div class="font-semibold text-slate-900 dark:text-white mt-0.5 tracking-widest" aria-hidden="true">••••••••</div></div>
+      <button type="button" data-acct-action="password" aria-label="Change your password" class="fx-chip">Change</button>
+    </div>
     <div class="flex items-center justify-between gap-3">
       <button type="button" data-acct-action="logout" class="fx-chip">Log out</button>
       <button type="button" data-acct-action="delete" class="px-3 py-2 -mr-3 rounded-xl font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition-colors">Delete my account</button>

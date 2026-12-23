@@ -39,12 +39,6 @@ window.openDeleteAccount = function openDeleteAccount() {
     </div></form>`;
   const $ = (sel) => d.querySelector(sel);
 
-  // Without the password, or if this doesn't work, we do it for them.
-  function askUs(text) {
-    d.close(); window.openFeedback();
-    const box = document.getElementById('feedback-body');
-    if (!box.value.trim()) box.value = text;
-  }
   function say(text, code = '') {
     const ask = !/^(password|sign_in)$/.test(code);
     $('#del-msg').innerHTML = `${escapeHtml(text)}${ask ? ' <button type="button" data-del="stuck" class="fx-link !text-sm">Or ask us to do it</button>' : ''}`;
@@ -89,8 +83,8 @@ window.openDeleteAccount = function openDeleteAccount() {
     const act = e.target === d ? 'close' : e.target.closest('[data-del]')?.dataset.del;
     if (act === 'close' || e.target.closest('[data-page]')) d.close();
     if (act === 'copy') downloadBackup();
-    if (act === 'help') askUs('Please delete my account. I don’t remember my password.');
-    if (act === 'stuck') askUs('Please delete my account. The button on my Profile page didn’t work.');
+    if (act === 'help') { d.close(); window.openAuthModal('reset'); }
+    if (act === 'stuck') { d.close(); window.openFeedback('Please delete my account. The button on my Profile page didn’t work.'); }
   });
   document.body.append(d); d.showModal(); $('[data-del="close"]').focus({ preventScroll: true });
 };
