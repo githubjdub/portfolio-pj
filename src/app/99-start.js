@@ -18,6 +18,8 @@ document.addEventListener('DOMContentLoaded', () => {
   restorePrefsOnPage();
   bindPrefTracking();
   window.addEventListener('pagehide', () => window.prefSync.flush());
+  // Cleared in another tab (Clear everything, or a deleted account): start over here too, so this tab doesn't save it all back.
+  window.addEventListener('storage', (e) => { if (e.key === STORAGE_KEY && e.newValue === null) { StorageEngine.save = () => {}; location.reload(); } });
   applyRoute();
   MarketClient.fetchTreasuryRate().then(r => { if (r) updateAll(); });
   // Silently check for live quotes from local proxy / Edge Function on load

@@ -1,5 +1,5 @@
 // ---- Studio: admin log (every admin's actions; read through the admin edge function) ----
-const AUDIT_LABELS = { view_account: 'Viewed account', edit_portfolio: 'Edited portfolio', set_plan: 'Changed plan', grant_promo: 'Gave free Pro', give_coins: 'Gave Coins', take_back_gift: 'Took back a gift', create_promo_code: 'Created promo code', set_username: 'Changed username', moderate_profile: 'Moderated profile', remove_comment: 'Removed comment', delete_user: 'Deleted account', export_subscribers: 'Downloaded subscribers', send_newsletter: 'Sent newsletter' };
+const AUDIT_LABELS = { view_account: 'Viewed account', edit_portfolio: 'Edited portfolio', set_plan: 'Changed plan', grant_promo: 'Gave free Pro', give_coins: 'Gave Coins', take_back_gift: 'Took back a gift', create_promo_code: 'Created promo code', set_username: 'Changed username', moderate_profile: 'Moderated profile', remove_comment: 'Removed comment', delete_user: 'Deleted account', self_delete: 'Deleted their own account', export_subscribers: 'Downloaded subscribers', send_newsletter: 'Sent newsletter' };
 const planName = (plan, interval) => plan === 'pro' ? `Pro${interval === 'year' ? ' yearly' : interval === 'month' ? ' monthly' : ''}` : 'Free';
 function auditDetail(e) {
   const d = e.detail || {};
@@ -12,7 +12,7 @@ function auditDetail(e) {
   if (e.action === 'remove_comment' && d.text) parts.push(`“${d.text}”`);
   if (e.action === 'set_username') parts.push(`${d.from ? `@${d.from}` : 'none'} → @${d.to}`);
   if (e.action === 'edit_portfolio' && d.trades_after != null) parts.push(`${fmtCount(d.trades_before)} → ${fmtCount(d.trades_after)} trades`);
-  if (e.action === 'delete_user' && d.subscription_canceled) parts.push('subscription canceled');
+  if (/^(delete_user|self_delete)$/.test(e.action) && d.subscription_canceled) parts.push('subscription canceled');
   if (e.action === 'export_subscribers' && d.count != null) parts.push(`${fmtCount(d.count)} emails`);
   if (e.action === 'send_newsletter') parts.push(`“${d.subject || ''}” to ${fmtCount(d.recipients || 0)} subscribers`);
   if (d.note) parts.push(`“${d.note}”`);
@@ -48,7 +48,7 @@ function renderStudioAudit() {
   document.getElementById('studio-audit-kind').value = studioAudit.kind;
 
   const list = studioAudit.list || [];
-  const who = (e) => e.admin_id === studioAudit.me ? '<span class="font-semibold text-slate-800 dark:text-slate-100">You</span>' : escapeHtml(e.admin_email || 'Removed admin');
+  const who = (e) => e.action === 'self_delete' ? 'A member' : e.admin_id === studioAudit.me ? '<span class="font-semibold text-slate-800 dark:text-slate-100">You</span>' : escapeHtml(e.admin_email || 'Removed admin');
   const target = (e) => {
     if (e.action === 'export_subscribers' || e.action === 'send_newsletter') return '<span class="fx-muted">Newsletter list</span>';
     const email = escapeHtml(e.target_email || '—');
