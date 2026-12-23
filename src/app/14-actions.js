@@ -97,9 +97,9 @@ function switchPortfolio(id) {
 window.switchTab = function switchTab(tabId, { push = true } = {}) {
   // Workspace (plan card + price-feed diagnostics) is staff-only for now.
   if (tabId === 'workspace' && !accountPlan.isAdmin) tabId = 'membership';
-  // Market-wide insider and Congress pages show who bought and sold: Pro only.
-  if (LINK_ONLY_TABS.has(tabId) && !isPro()) {
-    window.showToast('Full insider and Congress trade history is part of Pro.', 'info', { label: 'See Pro', run: () => window.switchTab('membership') });
+  // Market-wide insider pages show who bought and sold: Pro only. Congress trades are free for everyone.
+  if (LINK_ONLY_TABS.has(tabId) && !isPro() && !planPending()) {
+    window.showToast('Full insider trade history is part of Pro.', 'info', { label: 'See Pro', run: () => window.switchTab('membership') });
     tabId = 'ci-watch';
   }
   if (!document.getElementById(`panel-${tabId}`)) return;

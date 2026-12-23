@@ -43,6 +43,21 @@ function showcaseCagr(series, yrs = 3) {
   return { p: rate(base.p, end.p), b: base.b > 0 && end.b > 0 ? rate(base.b, end.b) : null, since: base.date };
 }
 
+// Your own return for a period (3Y is per year) and the day it starts from, or why there isn't one yet.
+// The Arena and the leaderboard's Congress board use it. Prices load on the first call, and the page redraws when they're in.
+function myReturn(period) {
+  if (!state.transactions.length) return { v: null, why: 'none' };
+  const pts = getRealPerformance()?.pts || [];
+  if (pts.length < 3 || !(pts[0].portIdx > 0)) {
+    const first = viewTransactions().reduce((m, t) => t.date && (!m || t.date < m) ? t.date : m, '');
+    return { v: null, why: realPerformancePending() ? 'loading' : !first ? 'nodates' : first > shiftDate(TODAY_STR, { days: -7 }) ? 'new' : 'noprice' };
+  }
+  const series = pts.map(d => [d.date.toISOString().slice(0, 10), d.portIdx / pts[0].portIdx * 100, null]);
+  if (period === '3Y') { const c = showcaseCagr(series, 3); return c ? { v: c.p, since: c.since } : { v: null, why: 'short' }; }
+  const s = showcaseRange(series, period);
+  return s.length > 1 ? { v: s[s.length - 1].p, since: s[0].date } : { v: null, why: 'short' };
+}
+
 // How much history a series has: its first day and the years since. Null without one.
 function showcaseSpan(series) {
   const a = series?.[0]?.[0], b = series?.[series.length - 1]?.[0], years = (Date.parse(b) - Date.parse(a)) / (365.25 * 86400000);

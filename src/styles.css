@@ -106,7 +106,7 @@ html.first-visit #command-header, html.first-visit #workspace-nav, html.first-vi
 .wl-card svg { display:block; width:5.6rem; margin-top:.35rem; fill:#10b981; } .wl-card path { fill:none; stroke:#10b981; stroke-width:3; stroke-linecap:round; stroke-dasharray:1; animation:wl-draw 1.2s .7s ease-out both; } @keyframes wl-draw { from { stroke-dashoffset:1; } } .wl-left { left:1.1rem; bottom:24%; } .wl-right { right:1.1rem; top:9%; animation-delay:.55s; }
 .wl-gift { position:absolute; right:4%; bottom:4%; width:min(38%, 12rem); text-align:center; animation:wl-pop .6s .75s cubic-bezier(.2,1.3,.4,1) both; } .wl-gift.hidden { display:none; } .wl-stage .wl-gift img { position:static; width:100%; height:auto; margin:0; transform-origin:50% 80%; animation:gift-nudge 4.5s 2s ease-in-out infinite; } .wl-gift span { position:relative; display:inline-block; margin-top:-.9rem; padding:.4rem .85rem; border-radius:9999px; background:#0f172a; color:#fff; font-size:12.5px; font-weight:600; white-space:nowrap; box-shadow:0 10px 22px -10px rgba(15,23,42,.6); transition:transform .15s; } .wl-gift:hover span { transform:scale(1.05); } .dark .wl-gift span { background:#fff; color:#0f172a; }
 .wl-points { display:grid; gap:1.4rem; } .wl-points b { font-size:15px; font-weight:650; letter-spacing:-.01em; } .wl-points p { margin:.1rem 0 .45rem; font-size:14px; color:#64748b; } .dark .wl-points p { color:#94a3b8; } .wl-points .fx-link { font-size:13px; }
-/* One Pro member's past year next to typical funds and Congress */
+/* The top Pro players' past year, next to the top hedge funds */
 .wl-spot { margin:.75rem 0 .7rem; font-size:14px; } .wl-spot.hidden { display:none; } .wl-spot > small { margin:.55rem 0 .6rem; } .wl-spot + .fx-link { margin-top:.1rem; } .wl-spot button { display:flex; align-items:center; gap:.7rem; width:100%; padding:.6rem .7rem; border-radius:.9rem; text-align:left; background:#ecfdf5; transition:background-color .15s; } .wl-spot button:hover { background:#d9fbea; } .dark .wl-spot button { background:rgba(16,185,129,.12); } .dark .wl-spot button:hover { background:rgba(16,185,129,.18); }
 .wl-spot button b { display:block; } .wl-spot small { display:block; font-size:12px; color:#64748b; } .dark .wl-spot small { color:#94a3b8; } .wl-spot button small { color:#475569; } .dark .wl-spot button small { color:#b6c2d1; } .wl-spot strong { flex:none; font-size:1.15rem; font-weight:750; letter-spacing:-.01em; color:#047857; font-variant-numeric:tabular-nums; } .dark .wl-spot strong { color:#34d399; }
 .wl-spot dl { margin:.35rem 0 .5rem; padding:0 .7rem; } .wl-spot dl div { display:flex; justify-content:space-between; gap:1rem; padding:.4rem 0; font-size:13px; color:#475569; } .wl-spot dl div + div { border-top:1px solid #f1f5f9; } .dark .wl-spot dl div { color:#b6c2d1; border-color:#1e293b; } .wl-spot dd { font-weight:600; font-variant-numeric:tabular-nums; }
@@ -290,7 +290,7 @@ svg [font-family="sans-serif"] { font-family:inherit; } /* chart axes: the page'
 .rt-row { display:grid; grid-template-columns:minmax(0,1fr) auto; column-gap:1rem; align-items:center; width:100%; padding:.6rem .5rem; border-radius:.75rem; text-align:left; font-size:12px; cursor:pointer; transition:background-color .15s; }
 .rt-row:hover { background:#f8fafc; } .dark .rt-row:hover { background:#141d2b; }
 .rt-name, .rt-val { min-width:0; display:grid; gap:.1rem; } .rt-val { text-align:right; font-variant-numeric:tabular-nums; } .rt-val b { font-weight:600; font-size:13px; }
-.rt-top { display:flex; align-items:center; gap:.45rem; } .rt-top b { font-weight:700; font-size:14px; letter-spacing:-.01em; color:#0f172a; } .dark .rt-top b { color:#fff; }
+.rt-top { display:flex; align-items:center; gap:.45rem; min-width:0; } .rt-top b { font-weight:700; font-size:14px; letter-spacing:-.01em; color:#0f172a; } .dark .rt-top b { color:#fff; }
 .rt-sub { font-size:11px; color:#64748b; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .dark .rt-sub { color:#94a3b8; }
 .rt-tag { flex:none; padding:.05rem .45rem; border-radius:99px; font-size:11px; font-weight:600; background:#eef2f6; color:#475569; } .dark .rt-tag { background:#1e293b; color:#cbd5e1; }
 .rt-track { position:relative; grid-column:1 / -1; grid-row:2; height:.5rem; margin-top:.5rem; }
@@ -303,6 +303,7 @@ svg [font-family="sans-serif"] { font-family:inherit; } /* chart axes: the page'
 .rt-tip { width:max-content; max-width:min(18rem, 100%); white-space:normal; }
 /* Benchmarks: you are green, everyone else is gray. */
 div.rt-row { cursor:default; } .rt-row.is-on { background:#f1f5f9; } .dark .rt-row.is-on { background:#1a2536; }
+.rt-row.is-on .rt-tag { background:#e2e8f0; } .dark .rt-row.is-on .rt-tag { background:#2b394e; }
 .rt-row.is-you { background:#ecfdf5; } .dark .rt-row.is-you { background:rgba(16,185,129,.1); }
 .rt-row.is-you .rt-bar { background:#059669; } .rt-row.is-index .rt-bar { background:#94a3b8; } .rt-row.is-fund .rt-bar { background:#64748b; } .rt-row.is-member .rt-bar { background:#b6c2d1; } .dark .rt-row.is-you .rt-bar { background:#10b981; }
 .rt-val i { font-style:normal; font-weight:400; font-size:11px; opacity:.7; }
@@ -322,7 +323,7 @@ div.rt-row { cursor:default; } .rt-row.is-on { background:#f1f5f9; } .dark .rt-r
 .tr-bar em, .tr-key { width:2px; border-radius:2px; background:#0f172a; } .dark .tr-bar em, .dark .tr-key { background:#fff; } .tr-bar em { position:absolute; top:-.2rem; bottom:-.2rem; margin-left:-2.5px; box-shadow:0 0 0 1.5px #fff; } .dark .tr-bar em { box-shadow:0 0 0 1.5px #0b111b; } .tr-key { display:inline-block; height:.8rem; }
 .tr-wedge { transition:opacity .15s; } .tr-wedge.is-dim { opacity:.25; }
 @media (min-width:640px) {
-  .rt-row { grid-template-columns:11rem minmax(0,1fr) 7.5rem; column-gap:1.5rem; padding:0 .75rem; min-height:3.25rem; }
+  .rt-row { grid-template-columns:12.75rem minmax(0,1fr) 7.5rem; column-gap:1.5rem; padding:0 .75rem; min-height:3.25rem; }
   .rt-track { grid-column:2; grid-row:1; align-self:stretch; height:auto; margin:0; } .rt-track::before { top:0; bottom:0; } .rt-bar { top:50%; bottom:auto; height:1.1rem; margin-top:-.55rem; }
 }
 .fx-chip { display:inline-flex; align-items:center; gap:.4rem; min-height:2.125rem; padding:.3rem .85rem; border-radius:.65rem; font-size:12px; font-weight:600; border:1px solid #e2e8f0; background-color:#fff; color:#334155; transition:background-color .15s, border-color .15s, color .15s; }
@@ -397,7 +398,7 @@ img[data-av], #auth-user-avatar, .av-banner > img, .av-live, .av-mist, .av-shot 
 .mh-chips button { display:inline-flex; align-items:center; gap:.4rem; min-height:2rem; padding:.2rem .7rem; border-radius:9999px; background:#f1f5f9; font-size:12px; color:#475569; transition:background .15s; } .mh-chips button:hover { background:#e2e8f0; }
 .mh-chips .font-ticker { font-weight:700; color:#0f172a; } .dark .mh-chips button { background:#1a2536; color:#94a3b8; } .dark .mh-chips button:hover { background:#253246; } .dark .mh-chips .font-ticker { color:#fff; }
 @media (min-width:640px) { .mh { grid-template-columns:minmax(0,3fr) minmax(0,1.5fr); gap:1.5rem; } .mh-solo { grid-template-columns:1fr; } .mh-value { font-size:1.75rem; } .mh-top { padding-left:1.5rem; border-left:1px solid #e9eef4; } .mh-solo .mh-top { padding-left:0; border:0; } .dark .mh-top { border-color:#1e293b; } }
-#member-trades { scroll-margin-top:5rem; } #member-trades:empty { display:none; }
+#member-trades, #ci-detail { scroll-margin-top:5rem; } #member-trades:empty { display:none; }
 /* The wardrobe. On a phone Foo and the tabs stay in view while the shelves scroll under them. On a wide screen the tabs run
    across the top, with Foo on the left and the shelves on the right. */
 .av-page { --head:3.5rem; --stage:max(31vh, 14.5rem); display:flex; flex-direction:column; }
@@ -715,6 +716,14 @@ nav[aria-label="Mobile"] [aria-current="page"] { color:#0f172a; font-weight:600;
 .lb-row.is-plain { color:#64748b; } .lb-row.is-plain:hover { background:none; } .dark .lb-row.is-plain { color:#94a3b8; }
 .lb-you { padding:.05rem .4rem; border-radius:99px; font-size:11px; font-weight:600; background:#059669; color:#fff; }
 .lb-me { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.75rem 1rem; padding:.85rem 1rem; border-radius:1rem; background:#f8fafc; } .dark .lb-me { background:#111a28; } .lb-me > div { flex-basis:14rem; }
+.lb-init { display:grid; place-items:center; flex:none; width:2.25rem; height:2.25rem; border-radius:99px; background:#e8edf3; color:#475569; font-size:12px; font-weight:600; letter-spacing:.02em; } .dark .lb-init { background:#1e293b; color:#cbd5e1; } .lb-face > .lb-init { width:100%; height:100%; font-size:1.3rem; } .is-1 > .lb-face > .lb-init { font-size:1.7rem; }
+@media (max-width:420px) { .fx-seg[data-seg-key="lb-board"] button { padding-left:.42rem; padding-right:.42rem; } }
+.lb-tops { display:flex; flex-wrap:wrap; gap:.75rem 2.5rem; } .lb-tops > div { min-width:0; } .lb-tops dt { font-size:13px; font-weight:600; color:#0f172a; } .dark .lb-tops dt { color:#fff; } .lb-tops dd { display:flex; flex-wrap:wrap; align-items:baseline; gap:0 .45rem; } .lb-tops small { font-size:12px; color:#64748b; } .dark .lb-tops small { color:#94a3b8; }
+/* Membership: the top Pro players next to the top free members */
+.pro-tops { padding:1rem 1.15rem; border-radius:1rem; background:#ecfdf5; } .pro-tops.hidden { display:none; } .dark .pro-tops { background:rgba(16,185,129,.1); }
+.pro-tops dl { display:flex; flex-wrap:wrap; gap:.6rem 2.75rem; } .pro-tops dt { font-size:13px; font-weight:600; color:#334155; } .dark .pro-tops dt { color:#cbd5e1; } .pro-tops dd { font-size:1.35rem; font-weight:700; letter-spacing:-.02em; color:#334155; font-variant-numeric:tabular-nums; } .dark .pro-tops dd { color:#cbd5e1; }
+.pro-tops .is-pro dt { color:#0f172a; } .dark .pro-tops .is-pro dt { color:#fff; } .pro-tops .is-pro dd { color:#047857; } .dark .pro-tops .is-pro dd { color:#34d399; } .pro-tops p { margin-top:.5rem; font-size:12px; color:#475569; } .dark .pro-tops p { color:#b6c2d1; }
+.lb-gap { padding:.1rem 0; text-align:center; color:#94a3b8; font-weight:700; letter-spacing:.15em; }
 .lb-rule { font-size:11px; line-height:1.5; }
 .av-draft { display:flex; align-items:center; justify-content:space-between; gap:.75rem; color:#64748b; } .dark .av-draft { color:#94a3b8; } .av-draft.hidden { display:none; } .av-draft .fx-chip { flex:none; }
 @media (prefers-reduced-motion: reduce) { #pill-card, #pill-card.is-on, .lb-face { transition:none; } .lb-spot:hover .lb-face { transform:none; } }
@@ -794,7 +803,7 @@ nav[aria-label="Mobile"] [aria-current="page"] { color:#0f172a; font-weight:600;
 
 /* ---- Studio: gifts ---- */
 /* Trades in your stocks: what only works with Pro stays out of the way until then */
-.is-free .ci-pro { display:none; } .is-free #ci-w-card { grid-column:auto; }
+.is-free .ci-pro { display:none; }
 .fb-badge { display:flex; align-items:center; gap:.6rem; padding:.6rem .85rem; border-radius:.85rem; background:#f1f5f9; color:#334155; font-size:12px; text-align:left; } .dark .fb-badge { background:rgba(255,255,255,.06); color:#cbd5e1; } .fb-badge svg { flex:none; }
 .sg-grid { display:grid; gap:1.5rem 2.25rem; } @media (min-width:900px) { .sg-grid { grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); } }
 .sg-label { display:block; margin:1rem 0 .35rem; font-weight:600; color:#334155; } .sg-label span { color:#64748b; } .dark .sg-label { color:#e2e8f0; } .dark .sg-label span { color:#94a3b8; }

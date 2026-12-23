@@ -4,6 +4,7 @@ window.updateAuthUI = function updateAuthUI(user) {
   if ((user?.id || null) !== (accountPlan.user?.id || null)) loadAccountPlan(user);
   trackAuthKnown = true;
   flushPageViews();
+  settleProPage();
   window.cloudSync.setUser(user);
   window.prefSync.setUser(user);
   if (user && user.email) {

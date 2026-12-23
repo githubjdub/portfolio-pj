@@ -1,7 +1,7 @@
 # Congress & Insiders ingest
 
-Loads trades from official filings into Supabase for the **Congress & Insiders** tab, creates alerts for
-Pro members' watch lists, and sends phone/desktop notifications (Web Push).
+Loads trades from official filings into Supabase for the **Congress trades** and **Insider activity** pages, creates
+alerts for members' watch lists, and sends phone/desktop notifications (Web Push).
 
 | Source | Where | How often |
 | --- | --- | --- |
@@ -58,7 +58,10 @@ suddenly can't be read, a list that came back empty or much shorter, or no new f
 
 - The Senate site uses bot protection. If it refuses GitHub's servers, the run logs a warning and continues; insider and House trades still load.
 - Congress trades are reported in dollar ranges up to 45 days after the trade. Insider trades are filed within 2 business days.
-- Alerts are only created for members whose plan is Pro (or admins), per `ci_fanout` in the migration.
+- Congress alerts go to everyone who watches a stock or member. Insider and hedge fund alerts are part of Pro, per
+  `ci_fanout` and `ci_fanout_fund` in the migrations.
+- **Nothing about Congress is part of Pro.** Federal law (5 U.S.C. 13107(c)) limits commercial use of members' reports, so
+  their trades, alerts and estimated returns are free for everyone, and Folio doesn't use them to sell Pro.
 - **Hedge funds** are listed in `lib/funds.mjs` (about 100 well-known funds, checked against SEC records). A manager whose
   13F moved to a new filer lists both CIKs, newest first. Periods are 3M, YTD, 1Y and 3Y; 3Y is a yearly rate (CAGR).
 - **Fund size is not a return.** Form ADV reports each private fund's gross asset value (before debts, not NAV, which

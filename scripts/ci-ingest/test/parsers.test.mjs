@@ -131,6 +131,16 @@ test('Push: one per alert, summary when several', () => {
   assert.equal(p[1].payload.title, '2 new Congress & insider trades');
 });
 
+test('Push: says which kind of trades, and opens Alerts when a trade has no ticker', () => {
+  const p = buildPushes([
+    { alert_id: 1, user_id: 'a', title: 'NVDA: Pat bought', body: 'x', ticker: 'NVDA', source: 'congress' },
+    { alert_id: 2, user_id: 'a', title: 'Trade: Pat sold', body: 'y', ticker: null, source: 'congress' },
+    { alert_id: 3, user_id: 'b', title: 'Trade: Pat sold', body: 'y', ticker: null, source: 'congress' }
+  ]);
+  assert.equal(p[0].payload.title, '2 new Congress trades');
+  assert.equal(p[1].payload.url, '/#/alerts');
+});
+
 test('Push: several feed alerts are summarized as feed updates', () => {
   const p = buildPushes([
     { alert_id: 7, user_id: 'a', title: 'Maya made 3 changes', body: 'x', url: '/#/feed' },

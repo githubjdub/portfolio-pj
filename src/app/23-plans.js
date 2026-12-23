@@ -17,12 +17,12 @@ const planMark = (v) => v === true ? planCheck('', 'Included')
 // "In your portfolio now": how many big investors are in the member's own stocks. Real counts only, so it hides when there are none.
 function proNowText() {
   if (isPro() || !backers.data || window.isExamplePortfolio()) return '';
-  const funds = new Set(), people = new Set(); let insiders = 0;
+  const funds = new Set(); let insiders = 0;
   for (const b of Object.values(backers.data)) {   // only ever loaded for stocks the member owns
-    (b.funds || []).forEach(f => funds.add(f.name)); (b.congress?.members || []).forEach(m => people.add(m.name)); insiders += (b.insiders?.buyers || 0) + (b.insiders?.sellers || 0);
+    (b.funds || []).forEach(f => funds.add(f.name)); insiders += (b.insiders?.buyers || 0) + (b.insiders?.sellers || 0);
   }
   const say = (n, one, many) => n ? `<strong class="text-slate-900 dark:text-white">${fmtCount(n)} ${n === 1 ? one : many}</strong>` : '';
-  const parts = [say(funds.size, 'hedge fund', 'hedge funds'), say(people.size, 'member of Congress', 'members of Congress'), say(insiders, 'company insider', 'company insiders')].filter(Boolean);
+  const parts = [say(funds.size, 'hedge fund', 'hedge funds'), say(insiders, 'company insider', 'company insiders')].filter(Boolean);
   return parts.length ? `In your stocks right now: ${parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0]}. Pro shows who’s buying and who’s selling.` : '';
 }
 
@@ -33,6 +33,7 @@ function renderMembership() {
   }
   if (state.activeTab === 'membership' && !isPro()) loadBackers(computePortfolio().selectedOpen.map(h => h.ticker));
   const now = document.getElementById('pro-now'), nowText = proNowText(); now.classList.toggle('hidden', !nowText); now.innerHTML = nowText;
+  if (state.activeTab === 'membership') loadProTops().catch(() => {});
   const p = PRO_PRICE[billingPeriod];
   document.querySelectorAll('[data-billing]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.billing === billingPeriod)));
   document.getElementById('pro-price').textContent = p.show || p.price;
@@ -250,7 +251,7 @@ function handleCheckoutReturn() {
   const poll = async () => {
     if (!accountPlan.user) { if (++tries < 15) setTimeout(poll, 2000); return; }
     await loadAccountPlan(accountPlan.user);
-    if (isPro()) return window.showToast('Welcome to Folio Pro. Everything is on.', 'success', { label: 'See Congress trades', run: () => window.switchTab('ci-congress') });
+    if (isPro()) return window.showToast('Welcome to Folio Pro. Everything is on.', 'success', { label: 'See hedge funds', run: () => window.switchTab('hedge-funds') });
     if (++tries < 15) setTimeout(poll, 2000);
     else window.showToast('Pro is taking longer than usual to turn on. Reload in a minute.', 'error');
   };

@@ -50,6 +50,10 @@ function waitForPage(tab) {
   });
   return true;
 }
+// Opens the leaderboard on one board. Its file may still be on the way, so the choice waits here.
+let boardWanted = null;
+window.openBoard = function openBoard(board) { boardWanted = board; window.switchTab('leaderboard'); window.scrollTo(0, 0); };
+
 // Fetch the common ones in the background once the first page has settled, so opening them feels instant.
 // Skipped on slow or metered connections.
 function warmPages() {
