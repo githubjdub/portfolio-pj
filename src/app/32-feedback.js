@@ -4,11 +4,13 @@
 const feedback = { busy: false, from: '', data: null, at: 0, missing: false };
 const fbEl = (id) => document.getElementById(`feedback-${id}`);
 
-window.openFeedback = () => {
+// text: a first draft of the message, unless they have already typed one.
+window.openFeedback = (text = '') => {
   // The first page and setup have no address of their own, so they are named.
   feedback.from = `/${['welcome', 'setup'].find(id => document.getElementById(id).getClientRects().length) || routeFor(state.activeTab).slice(2)}`;
   fbEl('form').classList.remove('hidden'); fbEl('sent').classList.add('hidden'); fbEl('msg').textContent = '';
   fbEl('who').textContent = accountPlan.user ? `We’ll see ${accountPlan.username ? `@${accountPlan.username}` : 'your account'} and the page you’re on.` : 'We’ll see which page you’re on, but not who you are.';
+  if (text && !fbEl('body').value.trim()) fbEl('body').value = text;
   fbEl('modal').classList.remove('hidden');
 };
 const closeFeedback = () => fbEl('modal').classList.add('hidden');   // what was typed stays for next time

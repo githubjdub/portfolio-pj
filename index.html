@@ -34,9 +34,9 @@
 
   <link rel="preload" href="app/fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
   <!-- Built from src/ by "npm run build", which also fills in the versions. Edit the source, not app/. -->
-  <link rel="stylesheet" href="app/app.css?v=3a84e08b46" />
+  <link rel="stylesheet" href="app/app.css?v=04cdcd9900" />
   <script defer src="app/vendor.js?v=9913acb02b"></script>
-  <script defer src="app/core.js?v=a93ebc242f"></script>
+  <script defer src="app/core.js?v=3e487e01fb"></script>
 </head>
 <body class="bg-white dark:bg-folio-darkBg text-slate-900 dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col overflow-x-hidden">
 
@@ -214,12 +214,12 @@
 
       <!-- Mode Switcher + Form -->
       <form id="auth-form" class="p-6 space-y-4">
-        <div class="grid grid-cols-2 p-1 rounded-xl bg-slate-100 dark:bg-folio-darkSurface border border-slate-200/80 dark:border-slate-800 text-xs">
+        <div id="auth-tabs" class="grid grid-cols-2 p-1 rounded-xl bg-slate-100 dark:bg-folio-darkSurface border border-slate-200/80 dark:border-slate-800 text-xs">
           <button id="tab-auth-login" type="button" class="py-1.5 rounded-lg font-semibold bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm transition-all">Log in</button>
           <button id="tab-auth-signup" type="button" class="py-1.5 rounded-lg font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all">Sign up</button>
         </div>
 
-        <div id="auth-modal-msg" class="hidden px-3.5 py-2.5 rounded-xl text-xs font-medium border"></div>
+        <div id="auth-modal-msg" role="status" class="hidden px-3.5 py-2.5 rounded-xl text-xs font-medium border"></div>
 
         <div class="space-y-3 text-xs">
           <div>
@@ -234,7 +234,7 @@
             </div>
             <p id="auth-username-status" class="mt-1 text-[11px] text-slate-500 dark:text-slate-400">3–20 lowercase letters, numbers or underscores.</p>
           </div>
-          <div>
+          <div id="auth-password-row">
             <div class="flex items-center justify-between mb-1">
               <label for="auth-password" class="block text-[11px] font-medium text-slate-600 dark:text-slate-300">Password</label>
               <button id="btn-toggle-pw" type="button" class="text-[11px] font-medium text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Show</button>
@@ -261,6 +261,7 @@
           </span>
         </div>
       </form>
+      <div id="auth-sent" tabindex="-1" class="hidden px-6 pb-5 outline-none"></div>
     </div>
   </div>
 
