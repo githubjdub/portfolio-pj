@@ -12,17 +12,20 @@ const SUPABASE_URL = 'https://ngfirkcsgpitfgfimitj.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_4vtPHiEi5uRwA7jNjNicCA_It3s-4-n';
 
 // Links in the emails about a member's account. Supabase's own link comes back here with a sign-in in the address
-// (type=recovery when it's for a new password), or with an error when it has expired or was already used. Both are
-// noted before Supabase's code reads the address. The link in Folio's own email is #/reset/KEY (see applyRoute).
+// (type=recovery when it's for a new password, signup for a new account), or with an error when it has expired or was
+// already used. Both are noted before Supabase's code reads the address. The links in Folio's own emails are #/reset/KEY
+// and #/confirm/KEY (see openMailedLink).
 // signIn: the member a new-password link belongs to · off: 'reset' or 'confirm', for a link that no longer works
-// ask: open "email me a link" · ready: the page has started and dealt with these
-const emailLink = { signIn: '', off: '', ask: false, ready: false };
+// ask: open "email me a link" · key: finishes a new account, once · joined: Supabase's link just finished one
+// ready: the page has started and dealt with these
+const emailLink = { signIn: '', off: '', ask: false, key: '', joined: false, ready: false };
 (() => {
   const memberIn = (token) => { try { return JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub || '?'; } catch { return '?'; } };
   const hash = new URLSearchParams(location.hash.slice(1)), query = new URLSearchParams(location.search), asked = query.has('reset');
   const off = hash.has('error') || hash.has('error_code');
   if (off) emailLink.off = asked ? 'reset' : 'confirm';
   else if (hash.get('type') === 'recovery') emailLink.signIn = memberIn(hash.get('access_token') || '');
+  else if (hash.get('type') === 'signup') emailLink.joined = true;
   if (!off && !asked) return;
   query.delete('reset');
   try { history.replaceState(null, '', `${location.pathname}${String(query) && `?${query}`}${off ? '' : location.hash}`); } catch { /* file:// previews */ }
@@ -34,6 +37,11 @@ try { resetNote = sessionStorage.getItem('folio_reset') || ''; } catch { /* stor
 function keepReset(note) {
   resetNote = note;
   try { if (note) sessionStorage.setItem('folio_reset', note); else sessionStorage.removeItem('folio_reset'); } catch { /* storage is off */ }
+}
+// When someone last signed up in this browser, so the link in their email opens the account here without another press.
+// Then it's that link's used-up key: people open the email again later to get back to Folio.
+function signupHere(note) {
+  try { if (note) localStorage.setItem('folio_signup', note); return localStorage.getItem('folio_signup') || ''; } catch { return ''; }
 }
 
 // Initialize Supabase client safely so the app still renders cleanly if offline
@@ -81,7 +89,7 @@ async function signUpUser(email, password) {
   if (data && data.session && data.user) {
     if (typeof window.updateAuthUI === 'function') window.updateAuthUI(data.user);
     if (typeof window.closeAuthModal === 'function') window.closeAuthModal();
-    _folioNotify(`Welcome to Folio, ${data.user.email}!`);
+    welcomeMember();
     await loadUserPortfolio();
   } else {
     showAuthSent('signup', email);
