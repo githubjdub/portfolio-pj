@@ -27,6 +27,7 @@ function renderCoinsGuide() {
   const d = signedIn && myCoins.uid === accountPlan.user.id ? myCoins.data : null;
   const s = { stipend: 300, pair_cap: 600, hold_days: 30, sizes: [25, 100, 300], fee_pct: 0, ...(d?.settings || coinRules.s || {}) };
   const offer = window.folioFounding.offer(), launch = window.folioFounding.open(), season = offer?.season, gifts = window.folioGifts.waiting();
+  const steps = window.folioGifts.steps(), first = firstStepsHtml(), worth = Object.fromEntries(steps.map(x => [x.id, fmtCount(x.coins)]));
   const have = (Number(d?.gift) || 0) + (Number(d?.earned) || 0);
 
   const you = !signedIn
@@ -44,6 +45,7 @@ function renderCoinsGuide() {
     launch ? way('launch-s', 'Grand Opening gift', `For joining by ${window.folioFounding.lastDay()}. The Founding 2026 badge comes with it.`, `+${fmtCount(offer.coins)}`) : '',
     season ? way(`${giftBox(season.id)}-s`, `${seasonName(season.id)} gift`, `One for every member${season.items ? `, with ${season.items === 1 ? 'something' : 'things'} for your Foo` : ''}. A new season brings a new gift.`, season.coins ? `+${fmtCount(season.coins)}` : 'Gift')
       : way('winter-s', 'Season gifts', 'Some seasons bring one, with Coins and things for your Foo.', 'Gift'),
+    steps.length ? way('team-s', 'First steps', [worth.holding ? `${worth.holding} for adding your first holding` : '', worth.trade ? `${worth.trade} for sharing your first trade` : ''].filter(Boolean).join(', and ') + '. For every member, once.', `+${fmtCount(steps.reduce((n, x) => n + x.coins, 0))}`) : '',
     way('coins', 'Pro', 'Added the first time you open Folio each month. What you don’t use stays with you.', `+${fmtCount(s.stipend)}<small>a month</small>`),
     way('coin-s', 'Awards from members', 'When a post, report or comment of yours helps someone.', `+${sizes.length > 1 ? `${sizes[0]} to ${sizes.at(-1)}` : sizes[0]}`)
   ].join('');
@@ -58,6 +60,7 @@ function renderCoinsGuide() {
   ].filter(Boolean).map(([t, x]) => `<li><b>${t}</b><span class="block fx-muted">${x}</span></li>`).join('');
 
   el.innerHTML = `${you}
+    ${first ? `<div class="fx-card p-5">${first}</div>` : ''}
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
       ${use('item-hat-earmuffs', 'Dress up your Foo', 'Hats, pets, places and more. Prices start at 100 Coins, and half of everything is 400 or less.', 'avatar', 'See what they buy')}
       ${use('coins', 'Thank a member', `Award ${sizeText} Coins to a post, report or comment that helped you. They go to whoever wrote it.`, 'feed', 'Open Feed')}

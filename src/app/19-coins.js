@@ -5,8 +5,9 @@ const COIN_COLOR = '#d97706';
 // The Coin: a gold rim, a pressed-in face and Folio's three rising bars. Flat colors only, so every copy on a page draws the same.
 const coinIcon = (cls = 'w-3.5 h-3.5') => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="10.6" fill="#a8590a"/><circle cx="12" cy="11.3" r="10.6" fill="#ffd566"/><circle cx="12" cy="11.3" r="8.3" fill="#f7b02e"/><path d="M3.7 11.3a8.3 8.3 0 0 1 16.6 0q0 .6-.1 1.2a8.3 8.3 0 0 0-16.4 0q-.1-.6-.1-1.2z" fill="#dc9010"/><path d="M3.5 7.9a9.2 9.2 0 0 1 4.3-4.6" fill="none" stroke="#fffbe8" stroke-width="1.15" stroke-linecap="round"/><g fill="#7a3d04"><rect x="7.15" y="12" width="2.6" height="3.6" rx=".8"/><rect x="10.7" y="9.7" width="2.6" height="5.9" rx=".8"/><rect x="14.25" y="7.3" width="2.6" height="8.3" rx=".8"/></g></svg>`;
 const COIN_KINDS = { stipend: 'Monthly Pro Coins', award_sent: 'You awarded', award_received: 'Award from', cashout: 'Cashed out', refund: 'Cash-out returned to you', expire: 'Unused Coins expired', adjust: 'Adjustment by Folio', item: 'Foo item' };
-// Gift Coins remember the gift they came in: founding_2026, winter_2026, team:<id>.
-const giftCoinsName = (ref) => ref === 'founding_2026' ? 'Grand Opening gift' : /^team:/.test(ref || '') ? 'Gift from the Folio team' : ref ? `${seasonName(ref.split('_')[0])} gift` : 'Gift from Folio';
+// Gift Coins remember the gift they came in: founding_2026, winter_2026, team:<id>, step_holding_trade.
+const STEP_NAMES = { step_holding: 'First holding', step_trade: 'First shared trade' };
+const giftCoinsName = (ref) => /^step_/.test(ref || '') ? STEP_NAMES[ref] || 'First steps' : ref === 'founding_2026' ? 'Grand Opening gift' : /^team:/.test(ref || '') ? 'Gift from the Folio team' : ref ? `${seasonName(ref.split('_')[0])} gift` : 'Gift from Folio';
 const coinDollars = (cents) => `$${(Math.max(0, cents) / 100).toLocaleString('en-US', { minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
 // What a cash-out of n Coins pays, after Folio's fee (same rounding as coin_cashout_begin).
 function coinPayout(n, s) {
@@ -138,6 +139,22 @@ window.addEventListener('scroll', () => placeCoinPop(), { passive: true, capture
 // Turning Coins into money is off until it's switched on in Studio. Until then the site says "Coming soon" and shows no dollar amounts.
 const cashoutOpen = () => myCoins.data?.settings?.cashout_enabled === true;
 
+// First steps: 100 Coins for a first holding and for a first shared trade. Shown until both are done.
+function firstStepsHtml() {
+  const steps = window.folioGifts.steps(); if (!accountPlan.user || steps.every(s => s.done)) return '';
+  const sharing = showcase.row?.enabled && showcase.row?.post_activity;
+  const say = { holding: ['Add your first holding', 'Anything you own, even one share.', 'Add it'],
+    trade: ['Share your first trade', sharing ? 'You’re all set. Your Coins come when your first trade shows on your profile.' : 'It shows on your profile as a percentage. You choose how soon.', sharing ? '' : 'Share it'] };
+  return `<h3 class="sec-title">First steps</h3><p class="fx-muted mt-0.5">A few Coins for getting set up.</p><ul class="fs-list">${steps.filter(s => say[s.id]).map(s => { const [title, text, act] = say[s.id];
+    return `<li class="${s.done ? 'is-done' : ''}"><i>${s.done ? '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 6.2 5 8.6l4.5-5"/></svg>' : ''}</i>
+      <span class="min-w-0 flex-1"><b>${title}</b><span class="block fx-muted">${s.done ? 'Done' : text}</span></span><span class="cg-amt">+${fmtCount(s.coins)}</span>${!s.done && act ? `<button type="button" data-first-step="${s.id}" class="btn btn-sm">${act}</button>` : ''}</li>`; }).join('')}</ul>`;
+}
+document.addEventListener('click', (e) => {
+  const id = e.target.closest?.('[data-first-step]')?.dataset.firstStep; if (!id) return;
+  window.switchTab('top-holdings');
+  if (id === 'holding' || !state.transactions?.length) window.openHoldingModal(); else window.openShareModal();
+});
+
 function renderProfileCoins() {
   if (state.activeTab === 'coins-guide') updateAll();
   const el = document.getElementById('profile-coins-card'); if (!el) return;
@@ -176,7 +193,7 @@ function renderProfileCoins() {
   };
   const cashouts = Array.isArray(d.cashouts) ? d.cashouts : [], open = cashoutOpen();
   const ST = { paid: ['Paid', 'text-emerald-700 dark:text-emerald-400'], pending: ['On its way', 'text-amber-700 dark:text-amber-300'], failed: ['Returned', 'text-rose-600 dark:text-rose-400'] };
-  const gifts = window.folioGifts.waiting(), soon = d.next_release ? ` The next ones are ready ${escapeHtml(fmtDate(d.next_release))}.` : '';
+  const gifts = window.folioGifts.waiting(), first = firstStepsHtml(), soon = d.next_release ? ` The next ones are ready ${escapeHtml(fmtDate(d.next_release))}.` : '';
   el.innerHTML = `<div class="flex items-center justify-between gap-3">${title}<button type="button" data-page="coins-guide" class="fx-link">How Coins work</button></div>
     ${gifts ? `<button type="button" data-gift-open class="gift-row"><img src="${giftPic('launch')}" alt="" width="44" height="44" /><span class="min-w-0"><b>${gifts === 1 ? 'You have a gift' : `You have ${gifts} gifts`}</b><span class="block fx-muted">Open ${gifts === 1 ? 'it' : 'them'} to see what’s inside.</span></span><span class="btn btn-main">Open</span></button>` : ''}
     <div class="mt-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
@@ -186,6 +203,7 @@ function renderProfileCoins() {
       <button type="button" data-page="avatar" class="btn ${give ? 'btn-main' : ''}">${give ? 'Spend on your Foo' : 'See what they buy'}</button>
     </div>
     ${pending ? `<p class="mt-3 px-3 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface text-slate-600 dark:text-slate-300"><b class="font-mono text-slate-800 dark:text-slate-100">+${fmtCount(pending)}</b> on the way from members.${soon}</p>` : ''}
+    ${first ? `<div class="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800">${first}</div>` : ''}
     ${recent.length ? `<h3 class="mt-4 text-[11px] font-semibold fx-muted">Latest</h3><ul class="mt-1 divide-y divide-slate-100 dark:divide-slate-800">${recent.map(line).join('')}</ul>` : ''}
     <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800">
       ${open ? `<h3 class="text-[11px] font-semibold fx-muted">Cash out</h3>

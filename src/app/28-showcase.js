@@ -304,6 +304,7 @@ async function saveShowcase({ enabled = true, perf, holdings, values, delay = 7,
   Object.assign(showcase, { row: data, lastSent: JSON.stringify(snapshot), lastAt: Date.now() });
   loadShowcaseDelay().catch(() => {});
   if (enabled) checkPublished();
+  if (enabled && activity) window.folioGifts.step('trade');
   return data;
 }
 // Automatic updates wait while the prices they need are loading, or the feed is down, so old prices never reach a public
@@ -375,7 +376,7 @@ async function maybePublishShowcase() {
   const newTrades = set.activity && set.delay === 0 && tradeKeys(snap) !== tradeKeys(r.snapshot), before = Date.now() - 60_000;
   try {
     const { data, error } = await supabaseClient.from('profile_showcase').update({ snapshot: snap }).eq('user_id', showcase.uid).select(showcaseCols()).single();
-    if (!error && data) { showcase.row = data; showcase.lastSent = text; if ((data.delay_days ?? 0) > 0) loadShowcaseDelay().catch(() => {}); checkPublished(); if (newTrades) notePosted(before).catch(() => {}); }
+    if (!error && data) { showcase.row = data; showcase.lastSent = text; if ((data.delay_days ?? 0) > 0) loadShowcaseDelay().catch(() => {}); checkPublished(); if (set.activity) window.folioGifts.step('trade'); if (newTrades) notePosted(before).catch(() => {}); }
   } finally { showcase.sending = false; showcase.lastAt = Date.now(); }
 }
 setInterval(() => { maybePublishShowcase().catch(() => {}); loadMonthly().then(() => maybeFileMonthly()).catch(() => {}); }, 30_000);

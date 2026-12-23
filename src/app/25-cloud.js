@@ -321,7 +321,7 @@ window.cloudSync = (() => {
         return { error, kind };
       }
       sync.error = null;
-      window.folioBadges?.queue();
+      window.folioBadges?.queue(); if (p.transactions?.length) window.folioGifts.step('holding');
       Object.assign(cur, { cloudId: data.id, cloudCreatedAt: cur.cloudCreatedAt || data.created_at, owner: uid, syncedAt: data.updated_at });
       delete cur.localOnly;
       if (cur.editedAt === editedAt) cur.dirty = false;
