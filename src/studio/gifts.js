@@ -1,7 +1,7 @@
 // ---- Studio: gifts. Give Coins to members with a note, and look after the Grand Opening and season gifts. ----
 // Each member gets a wrapped gift the next time they open Folio, and the Coins are theirs once they accept it (admin_give_coins).
 const newGiftKey = () => crypto.randomUUID?.() || [...crypto.getRandomValues(new Uint8Array(16))].map((n, i) => ([4, 6, 8, 10].includes(i) ? '-' : '') + (i === 6 ? n & 15 | 64 : i === 8 ? n & 63 | 128 : n).toString(16).padStart(2, '0')).join('');
-const studioGifts = { data: null, error: '', loading: false, picked: [], known: new Map(), hits: null, at: 0, moved: false, open: false, wait: false, said: '', ask: 0, key: newGiftKey(), busy: false, all: false };
+const studioGifts = { data: null, error: '', loading: false, picked: [], other: false, known: new Map(), hits: null, at: 0, moved: false, open: false, wait: false, said: '', ask: 0, key: newGiftKey(), busy: false, all: false };
 const giftWho = (u) => u.username ? `@${u.username}` : u.email || u.display_name || 'Member';
 const giftPart = (sel) => document.querySelector(`#studio-gifts [data-g="${sel}"]`);
 const giftCoins = () => { const n = Number((giftPart('coins')?.value || '').replace(/,/g, '')); return Number.isInteger(n) && n >= 1 && n <= 10000 ? n : 0; };
@@ -25,20 +25,21 @@ function renderStudioGifts() {
     <div class="sg-grid">
       <form class="min-w-0" novalidate autocomplete="off">
         <h2 class="sec-title inline-flex items-center gap-1.5">${coinIcon('w-4 h-4')}Give Coins</h2>
-        <p class="fx-muted mt-0.5">They get a gift to open the next time they visit, with your note inside.</p>
+        <p class="fx-muted mt-0.5">It’s waiting as a gift the next time they visit.</p>
         <label class="sg-label" for="sg-q">To</label>
         <div class="sg-find"><div class="sg-to"><span data-g="picked" class="contents"></span><span class="sg-type"><span data-g="ghost" class="sg-ghost" aria-hidden="true"></span><input id="sg-q" data-g="q" type="text" role="combobox" aria-autocomplete="both" aria-expanded="false" aria-controls="sg-hits" placeholder="Search by @username, email or name" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" /></span></div>
         <div data-g="hits" id="sg-hits" role="listbox" aria-label="Members" class="sg-hits"></div></div>
-        <label class="sg-label" for="sg-coins">Coins each</label>
-        <div class="flex flex-wrap items-center gap-2">${[100, 300, 500, 1000].map(n => `<button type="button" data-g-n="${n}" class="fx-chip sg-n">${fmtCount(n)}</button>`).join('')}<input id="sg-coins" data-g="coins" inputmode="numeric" maxlength="6" value="500" class="fx-input !w-24 font-mono text-right" /></div>
-        <label class="sg-label" for="sg-note">Note <span class="font-normal">(optional)</span><span data-g="left" class="float-right font-normal"></span></label>
-        <textarea id="sg-note" data-g="note" rows="3" maxlength="200" placeholder="Thanks for trying Folio early! Have a look around and tell me what feels confusing." class="fx-input resize-none"></textarea>
-        <div class="mt-3 flex flex-wrap items-center gap-2"><button type="submit" data-g="send" class="btn btn-main"></button><button type="button" data-g-preview="team" class="btn">Preview</button></div>
+        <div class="sg-label" id="sg-amount">Coins</div>
+        <div class="flex flex-wrap items-center gap-2" role="group" aria-labelledby="sg-amount">${[100, 300, 500, 1000].map(n => `<button type="button" data-g-n="${n}" class="fx-chip sg-n">${fmtCount(n)}</button>`).join('')}<button type="button" data-g-other class="fx-chip sg-n">Other</button><input id="sg-coins" data-g="coins" inputmode="numeric" maxlength="6" value="500" aria-label="Another amount, 1 to 10,000" class="fx-input !w-24 font-mono text-right hidden" /></div>
+        <button type="button" data-g-note class="fx-link mt-3">Add a note</button>
+        <div data-g="notebox" class="hidden"><label class="sg-label" for="sg-note">Note<span data-g="left" class="float-right font-normal"></span></label>
+        <textarea id="sg-note" data-g="note" rows="2" maxlength="200" placeholder="Thanks for trying Folio early!" class="fx-input resize-none"></textarea></div>
+        <div class="mt-4 flex flex-wrap items-center gap-4"><button type="submit" data-g="send" class="btn btn-main"></button><button type="button" data-g-preview="team" class="fx-link">Preview</button></div>
         <p data-g="msg" role="status" class="mt-2"></p>
       </form>
       <div class="min-w-0"><h3 class="sec-title">Sent</h3><div data-g="sent"></div></div>
     </div>
-    <div class="mt-6 pt-5 border-t border-slate-100 dark:border-slate-800"><h3 class="sec-title">Gifts everyone gets</h3><p class="fx-muted mt-0.5">One per member. A change applies to gifts that haven’t been handed out yet.</p><div data-g="auto" class="sg-auto"></div></div>
+    <details class="sg-more mt-6 pt-4 border-t border-slate-100 dark:border-slate-800"><summary><span class="min-w-0"><b>Automatic gifts</b><span data-g="autosum" class="block fx-muted"></span></span><span class="fx-link shrink-0 sg-shut">Change</span><span class="fx-link shrink-0 sg-open">Done</span></summary><p class="fx-muted mt-2">One per member. A change applies to gifts that haven’t been handed out yet.</p><div data-g="auto" class="sg-auto"></div></details>
   </div>`;
   paintGiftForm(); paintGiftSent(); paintGiftAuto();
 }
@@ -47,7 +48,8 @@ function paintGiftForm() {
   giftPart('picked').innerHTML = S.picked.map(u => `<span class="sg-pill">${escapeHtml(giftWho(u))}<button type="button" data-g-drop="${escapeHtml(u.id)}" aria-label="Remove ${escapeHtml(giftWho(u))}">×</button></span>`).join('');
   giftPart('q').placeholder = to ? 'Add another' : 'Search by @username, email or name';
   giftPart('left').textContent = left ? `${left} of 200` : '';
-  document.querySelectorAll('#studio-gifts [data-g-n]').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.gN) === n)));
+  document.querySelectorAll('#studio-gifts [data-g-n]').forEach(b => b.setAttribute('aria-pressed', String(!S.other && Number(b.dataset.gN) === n)));
+  const other = S.other || ![100, 300, 500, 1000].includes(n); giftPart('coins').classList.toggle('hidden', !other); document.querySelector('#studio-gifts [data-g-other]').setAttribute('aria-pressed', String(other));
   const b = giftPart('send'); b.disabled = S.busy || !to || !n;
   b.textContent = S.busy ? 'Sending…' : !n ? 'Pick 1 to 10,000 Coins' : `Send ${fmtCount(n)} Coin${n === 1 ? '' : 's'}${to > 1 ? ` to each of ${to} members` : to ? ` to ${giftWho(S.picked[0])}` : ''}`;
 }
@@ -91,16 +93,19 @@ function pickGiftMember(u, jump = false) {
   const S = studioGifts; if (!S.picked.some(p => p.id === u.id)) { S.picked.push({ id: u.id, email: u.email, username: u.username, display_name: u.display_name }); S.key = newGiftKey(); }
   if (jump) document.getElementById('studio-gifts').scrollIntoView({ behavior: 'smooth', block: 'center' });
   if (!giftPart('send')) return;
-  giftPart('q').value = ''; giftPart('msg').textContent = ''; closeGiftHits(); paintGiftForm(); (jump ? giftPart('note') : giftPart('q')).focus({ preventScroll: true });
+  giftPart('q').value = ''; giftPart('msg').textContent = ''; closeGiftHits(); paintGiftForm(); (jump ? document.querySelector('#studio-gifts .sg-n[aria-pressed="true"]') : giftPart('q')).focus({ preventScroll: true });
 }
 function paintGiftSent() {
-  const S = studioGifts, all = S.data.team || [], rows = S.all ? all : all.slice(0, 5);
-  giftPart('sent').innerHTML = !all.length ? '<p class="fx-muted mt-2">Nothing yet. Gifts you send show up here, and you can take one back until it’s opened.</p>'
+  const S = studioGifts, all = S.data.team || [], rows = S.all ? all : all.slice(0, 3);
+  giftPart('sent').innerHTML = !all.length ? '<p class="fx-muted mt-2">Nothing yet. You can take a gift back until it’s opened.</p>'
     : `<ul class="mt-1 divide-y divide-slate-100 dark:divide-slate-800">${rows.map(g => `<li class="flex items-start justify-between gap-3 py-2"><span class="min-w-0"><span class="block font-medium text-slate-800 dark:text-slate-100 truncate">${escapeHtml(giftWho(g))} · ${fmtCount(g.coins)} Coins</span>${g.note ? `<span class="block fx-muted">“${escapeHtml(g.note)}”</span>` : ''}</span>
         <span class="shrink-0 text-right">${g.back ? '<span class="fx-muted">Taken back</span>' : g.opened ? `<span class="font-semibold text-emerald-700 dark:text-emerald-400">Opened</span><span class="block fx-muted">${escapeHtml(timeAgo(g.opened))}</span>` : `<span class="fx-muted">Waiting</span><button type="button" data-g-back="${Number(g.id)}" class="block ml-auto fx-link">Take back</button>`}</span></li>`).join('')}</ul>
       ${all.length > rows.length ? '<button type="button" data-g-all class="fx-link mt-2">Show more</button>' : ''}`;
 }
 function paintGiftAuto() {
+  // What members get by themselves right now, in one line.
+  const D = studioGifts.data, on = [[D.launch && new Date(D.launch.ends) > Date.now(), 'Grand Opening', D.launch?.coins], ...(D.seasons || []).map(s => [s.open && s.enabled, seasonName(s.id), s.coins]), ...(D.steps || []).map(s => [Number(s.coins) > 0, { holding: 'First holding', trade: 'First shared trade' }[s.id] || 'First step', s.coins])].filter(([x]) => x);
+  giftPart('autosum').textContent = on.length ? `On now: ${on.map(([, t, n]) => `${t} ${fmtCount(Number(n) || 0)}`).join(' · ')}` : 'None on right now';
   const el = giftPart('auto'); if (el.contains(document.activeElement) && document.activeElement.matches('input')) return;   // don't wipe a half-typed number
   const { launch = {}, seasons = [], steps = [] } = studioGifts.data;
   const opened = (x) => x.made ? `${fmtCount(x.opened)} of ${fmtCount(x.made)} opened` : 'None handed out yet';
@@ -108,7 +113,7 @@ function paintGiftAuto() {
     <span class="min-w-0"><b>${escapeHtml(title)}</b>${on ? '<span class="sg-on">On now</span>' : ''}<span class="block fx-muted">${escapeHtml(when)} · ${opened(x)}</span></span>
     <label class="sg-row-n"><input data-g-set="${id}" inputmode="numeric" maxlength="6" value="${Number(x.coins) || 0}" aria-label="Coins in the ${escapeHtml(title)}" class="fx-input !w-20 font-mono text-right" />Coins</label>
     ${toggle ? `<input type="checkbox" role="switch" data-g-on="${id}" ${x.enabled ? 'checked' : ''} aria-label="Hand out the ${escapeHtml(title)}" class="fx-switch" />` : '<i></i>'}
-    <button type="button" data-g-preview="${id}" class="fx-chip">Preview</button></div>`;
+    <button type="button" data-g-preview="${id}" class="fx-link">Preview</button></div>`;
   const ends = new Date(launch.ends), open = ends > Date.now();
   el.innerHTML = (launch.ends ? row('launch', 'launch', 'Grand Opening gift', `${open ? 'Ends' : 'Ended'} ${new Date(ends - 1000).toLocaleString('en-US', { month: 'short', day: 'numeric', timeZone: 'America/Los_Angeles' })}`, open, launch) : '')
     + seasons.map(s => row(giftBox(s.id), s.id, `${seasonName(s.id)} gift`, `${giftDay(s.starts)} to ${giftDay(s.ends)}`, s.open && s.enabled, s, true)).join('')
@@ -116,6 +121,7 @@ function paintGiftAuto() {
 }
 const giftSay = (msg, bad = false) => { const el = giftPart('msg'); el.textContent = msg; el.className = `mt-2 ${bad ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}`; };
 
+function showGiftNote(on) { giftPart('notebox').classList.toggle('hidden', !on); document.querySelector('#studio-gifts [data-g-note]').classList.toggle('hidden', on); if (on) giftPart('note').focus(); }
 async function sendGift() {
   const S = studioGifts, n = giftCoins(), to = S.picked; if (S.busy || !n || !to.length) return;
   S.busy = true; giftSay(''); paintGiftForm();
@@ -123,7 +129,7 @@ async function sendGift() {
   S.busy = false;
   if (error) { paintGiftForm(); return giftSay(error.hint || 'That didn’t go through. Press Send again. It won’t send twice.', true); }
   giftSay(data?.sent === 0 ? 'Those gifts were already sent.' : `Sent. ${to.length === 1 ? giftWho(to[0]) : 'They’ll each'} ${to.length === 1 ? 'will see' : 'see'} a gift the next time they open Folio.`);
-  Object.assign(S, { picked: [], key: newGiftKey() }); giftPart('note').value = ''; paintGiftForm();
+  Object.assign(S, { picked: [], key: newGiftKey() }); giftPart('note').value = giftPart('q').value = ''; closeGiftHits(); showGiftNote(false); paintGiftForm();
   loadStudioGifts(); studioAudit.list = null; renderStudioAudit();
 }
 async function previewGift(id) {
@@ -174,7 +180,9 @@ async function saveAutoGift(input) {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
     if (d.gAdd) { const u = S.known.get(d.gAdd); if (u) pickGiftMember(u); }
     else if (d.gDrop) { S.picked = S.picked.filter(u => u.id !== d.gDrop); S.key = newGiftKey(); paintGiftForm(); paintGiftHits(); }
-    else if (d.gN) { giftPart('coins').value = d.gN; S.key = newGiftKey(); paintGiftForm(); }
+    else if ('gNote' in d) showGiftNote(true);
+    else if ('gOther' in d) { S.other = true; paintGiftForm(); giftPart('coins').focus(); giftPart('coins').select(); }
+    else if (d.gN) { S.other = false; giftPart('coins').value = d.gN; S.key = newGiftKey(); paintGiftForm(); }
     else if (d.gPreview) previewGift(d.gPreview);
     else if ('gAll' in d) { S.all = true; paintGiftSent(); }
     else if (d.gBack) {
