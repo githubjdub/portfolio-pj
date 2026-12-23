@@ -247,6 +247,10 @@ async function handlePayoutsReturn(result) {
   refreshCoins(true);
 }
 
+// Easiest first: one sitting, then a week, then a month or longer. Progress moves a badge up to three places forward.
+const BADGE_EASE = ['founding_xxvi', 'skin', 'full_house', 'whale', 'insider', 'capitol', 'clean_books', 'diamond', 'diversifier', 'dividends', 'copycat', 'filing_nerd', 'bug_hunter', 'trendsetter', 'founding'];
+// Where to go to earn one. The others come with time.
+const BADGE_GO = { skin: ['Add a holding', 'top-holdings'], full_house: ['Finish your profile', 'profile-identity-card'], whale: ['Open hedge funds', 'hedge-funds'], insider: ['See insider trades', 'ci-insiders'], capitol: ['See Congress trades', 'ci-congress'], bug_hunter: ['Tell us what’s confusing', 'feedback'] };
 function renderProfileBadges() {
   const el = document.getElementById('profile-badges-card'); if (!el) return;
   const signedIn = Boolean(accountPlan.user);
@@ -256,10 +260,12 @@ function renderProfileBadges() {
   const earned = (id) => badgeInfo(myBadges.earned[id]);
   // A badge nobody can earn anymore only shows for members who have it.
   const all = BADGES.filter(b => !b.limited || earned(b.id) || window.folioFounding.open());
-  const got = all.filter(b => earned(b.id)).length;
+  const got = all.filter(b => earned(b.id));
+  const place = (b) => BADGE_EASE.indexOf(b.id) - (badgeNext(b, null, myBadges.progress[b.id])?.pct || 0) / 100 * 3;
+  const left = all.filter(b => !earned(b.id)).sort((x, y) => place(x) - place(y));
   const levels = BADGES.reduce((n, b) => n + (earned(b.id)?.level || 0), 0);
-  const tile = (b) => {
-    const e = earned(b.id); const p = myBadges.progress[b.id];
+  const tile = (b, next) => {
+    const e = earned(b.id), go = (next === true || !e && b.id === 'bug_hunter') && BADGE_GO[b.id]; const p = myBadges.progress[b.id];
     const nx = badgeNext(b, e, p);
     const top = e && p && p.next == null && b.unit;
     const prog = nx ? `<div class="mt-2"><div class="h-1 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden"><div class="h-full rounded-full bg-slate-700 dark:bg-slate-300" style="width:${nx.pct.toFixed(0)}%"></div></div><div class="mt-1 flex justify-between gap-2 text-[11px] fx-muted"><span>${escapeHtml(nx.label)}</span>${nx.nums ? `<span class="font-mono shrink-0">${escapeHtml(nx.nums)}</span>` : ''}</div></div>` : '';
@@ -267,16 +273,23 @@ function renderProfileBadges() {
       <span class="shrink-0">${badgeArt(b.id, { size: 52, locked: !e, level: e?.level || 1 })}</span>
       <span class="min-w-0 flex-1"><span class="flex flex-wrap items-center gap-1.5"><span class="text-[13px] font-semibold ${e ? 'text-slate-900 dark:text-white' : 'text-slate-600 dark:text-slate-300'}">${escapeHtml(b.name)}</span>${e && !b.limited ? `<span class="px-1.5 py-px rounded-md text-[11px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">Level ${e.level}</span>` : ''}</span>
       <span class="block fx-muted mt-0.5 leading-snug">${escapeHtml(e ? b.earned : b.how)}</span>
-      ${e ? `<span class="block mt-1 text-[11px] font-semibold text-slate-900 dark:text-white">Earned ${escapeHtml(badgeDate(e.at))}${top ? ' · Top level reached' : ''}</span>` : ''}${prog}</span></li>`;
+      ${e ? `<span class="block mt-1 text-[11px] font-semibold text-slate-900 dark:text-white">Earned ${escapeHtml(badgeDate(e.at))}${top ? ' · Top level reached' : ''}</span>` : ''}${prog}${go ? `<button type="button" data-badge-go="${go[1]}" class="fx-link mt-1.5">${go[0]}</button>` : ''}</span></li>`;
   };
-  el.innerHTML = `<div class="flex flex-wrap items-end justify-between gap-3">
-      <div><h2 class="sec-title">Badges</h2><p class="fx-muted mt-0.5">${accountPlan.isPublic ? 'Badges you earn show on your public profile.' : 'Badges show on your profile when it’s public.'} Each one levels up as you go, and what you earn is yours to keep. Holdings count once they’ve been in your portfolio for 30 days.</p></div>
-      <div class="flex gap-5 text-right"><div><div class="text-lg font-bold text-slate-900 dark:text-white">${got}<span class="text-sm fx-muted font-semibold"> / ${all.length}</span></div><div class="text-[11px] fx-muted">badges</div></div><div><div class="text-lg font-bold text-slate-900 dark:text-white">${levels}</div><div class="text-[11px] fx-muted">levels</div></div></div>
+  const list = (name, items, next) => items.length ? `<h3 class="mt-5 mb-2 text-[11px] font-semibold fx-muted">${name}</h3><ul class="grid grid-cols-1 sm:grid-cols-2${next ? ' lg:grid-cols-3' : ''} gap-2">${items.map(b => tile(b, next)).join('')}</ul>` : '';
+  const open = el.querySelector('details')?.open, num = (n, t) => `<div><div class="text-lg font-bold text-slate-900 dark:text-white">${n}</div><div class="text-[11px] fx-muted">${t}</div></div>`;
+  el.innerHTML = `<div class="flex items-start justify-between gap-4">
+      <div><h2 class="sec-title">Badges</h2><p class="fx-muted mt-0.5">They show on your ${accountPlan.isPublic ? 'public profile' : 'profile once it’s public'}, level up as you go, and are yours to keep.</p></div>
+      ${got.length ? `<div class="flex gap-5 text-right shrink-0">${num(got.length, 'earned')}${levels > got.length ? num(levels, 'levels') : ''}</div>` : ''}
     </div>
-    <div class="mt-2 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><div class="h-full rounded-full bg-slate-700 dark:bg-slate-300" style="width:${(got / all.length * 100).toFixed(0)}%"></div></div>
-    ${BADGE_GROUPS.map(g => `<h3 class="mt-5 mb-2 text-[11px] font-semibold fx-muted">${escapeHtml(g.name)}</h3>
-      <ul class="grid grid-cols-1 sm:grid-cols-2 gap-2">${all.filter(b => b.group === g.id).sort((x, y) => Boolean(earned(y.id)) - Boolean(earned(x.id))).map(tile).join('')}</ul>`).join('')}`;
+    ${list('Yours', got)}${list('Next up', left.slice(0, 3), true)}
+    ${left.length > 3 ? `<details class="fold mt-4"${open ? ' open' : ''}><summary class="font-semibold text-slate-900 dark:text-white">See all badges</summary>
+      <p class="fx-muted mt-3 -mb-2">Holdings count once they’ve been in your portfolio for 30 days.</p>${list('Later', left.slice(3))}</details>` : ''}`;
 }
+
+document.getElementById('profile-badges-card')?.addEventListener('click', (e) => {
+  const to = e.target.closest('[data-badge-go]')?.dataset.badgeGo; if (!to) return;
+  if (to === 'feedback') window.openFeedback(); else if (to.endsWith('-card')) window.openProfileCard(to); else window.switchTab(LINK_ONLY_TABS.has(to) && !isPro() ? 'ci-watch' : to);   // the full lists are Pro; free members look stocks up here
+});
 
 function coinsBar(members) {
   return members < 5000 ? { min: 40, top: 0.10 } : members < 50000 ? { min: 100, top: 0.05 } : { min: 250, top: 0.02 };

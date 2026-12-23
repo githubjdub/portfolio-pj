@@ -85,10 +85,9 @@ let pendingImportTrades = [];
 window.openImportModal = function openImportModal({ screenshot = false } = {}) {
   pendingImportTrades = [];
   document.getElementById('import-paste-area').value = '';
-  // Say up front when screenshot import isn't available, instead of after a file is chosen.
-  const gate = !accountPlan.user ? ['Screenshot import is part of Folio Pro and needs an account.', { signIn: true }]
-    : accountPlan.status === 'ready' && !isPro() ? ['Screenshot import is part of Folio Pro. You can still import a CSV below or add trades by hand.', { plans: true }] : null;
-  if (gate) setShotStatus(gate[0], gate[1]); else setShotStatus('');
+  const gate = shotGate();
+  setShotStatus(...(gate || ['']));
+  if (shotsLeft() === null) loadShotReads(true).then(() => { const now = shotGate(); if (now && !document.querySelector('#shot-status [data-busy]')) setShotStatus(...now); });
   document.getElementById('import-account').innerHTML = accountOptions(defaultAccountId());
   renderImportPreview();
   document.getElementById('import-modal').classList.remove('hidden');
@@ -151,12 +150,44 @@ function editImportRow(input) {
 // ---- Screenshot import (read by the parse-holdings Supabase function) ----
 const PARSE_HOLDINGS_URL = `${SUPABASE_URL}/functions/v1/parse-holdings`;
 
+// How many screenshots this person can still have read: Pro has a daily number, everyone else a few free ones.
+// The reader itself says. An older copy of it, for Pro only, turns the question down, and the label stays "Pro".
+let shotReads = { who: '', left: null, free: 0 };   // left: null until the answer is in
+const shotWho = () => accountPlan.user?.id || 'visitor';
+const shotsLeft = () => isPro() ? Infinity : shotReads.who === shotWho() ? shotReads.left : null;
+async function loadShotReads(again = false) {
+  const who = shotWho();
+  paintShotTags();
+  if (accountPlan.user ? accountPlan.status !== 'ready' : maybeSignedIn()) return;   // the plan comes first
+  if (shotReads.who === who && !again) return;
+  shotReads = { ...shotReads, who, left: null };
+  try {
+    const session = accountPlan.user ? (await supabaseClient.auth.getSession()).data.session : null;
+    const res = await fetch(PARSE_HOLDINGS_URL, { headers: { apikey: SUPABASE_KEY, ...(session ? { Authorization: `Bearer ${session.access_token}` } : {}) } });
+    const out = res.ok ? await res.json() : {};
+    if (shotReads.who === who) shotReads = { who, left: Number(out.left) || 0, free: Number(out.free) || 0 };
+  } catch { return; }   // couldn't reach it: no label, and the import window asks again
+  paintShotTags();
+  if (state.activeTab === 'membership') renderMembership();
+}
+function paintShotTags() {
+  const left = shotsLeft(), text = left === null || left === Infinity ? '' : left > 0 ? `${left} free` : 'Pro';
+  document.querySelectorAll('[data-shot-tag]').forEach(el => { if (el.textContent !== text) el.textContent = text; });
+}
+// Why a screenshot can't be read right now, said before a picture is picked. Null when it can.
+function shotGate() {
+  const { free } = shotReads, left = shotsLeft();
+  if (!accountPlan.user) return [left === null ? 'You need an account to use a screenshot.' : free ? `Create a free account and Folio reads your first ${free} screenshots free.` : 'Screenshot import is part of Folio Pro and needs an account.', { signIn: true }];
+  if (left === 0) return [`${free ? `You've used your ${free} free screenshots. Pro reads up to 50 a day.` : 'Screenshot import is part of Folio Pro.'} You can still import a file below or add stocks by hand.`, { plans: true }];
+  return null;
+}
+
 function setShotStatus(text, { busy = false, tone = 'info', signIn = false, plans = false } = {}) {
   const el = document.getElementById('shot-status');
   el.classList.toggle('hidden', !text);
   if (!text) { el.innerHTML = ''; return; }
   const color = tone === 'error' ? 'text-rose-600 dark:text-rose-400' : tone === 'ok' ? 'text-emerald-700 dark:text-emerald-400' : '';
-  el.innerHTML = `${busy ? '<span class="w-3.5 h-3.5 rounded-full border-2 border-slate-500 border-t-transparent animate-spin shrink-0" aria-hidden="true"></span>' : ''}<span class="${color}">${escapeHtml(text)}</span>${signIn ? ' <button type="button" data-shot-signin class="font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Sign in or create a free account</button>' : ''}${plans ? ' <button type="button" data-shot-plans class="font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">See Pro</button>' : ''}`;
+  el.innerHTML = `${busy ? '<span data-busy class="w-3.5 h-3.5 rounded-full border-2 border-slate-500 border-t-transparent animate-spin shrink-0" aria-hidden="true"></span>' : ''}<span class="${color}">${escapeHtml(text)}</span>${signIn ? ' <button type="button" data-shot-signin class="shrink-0 font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Sign in or create a free account</button>' : ''}${plans ? ' <button type="button" data-shot-plans class="shrink-0 whitespace-nowrap font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">See Pro</button>' : ''}`;
 }
 
 // Shrinks a screenshot so the upload stays small, keeping text readable.
@@ -182,8 +213,9 @@ async function importScreenshot(file) {
   if (!file) return;
   if (!/^image\/(png|jpe?g|webp|gif)$/.test(file.type)) return setShotStatus('Use a PNG, JPEG or WebP screenshot. iPhone HEIC photos can be shared as JPEG from the Photos app.', { tone: 'error' });
   const session = supabaseClient ? (await supabaseClient.auth.getSession()).data.session : null;
-  if (!session) return setShotStatus('Screenshot import is part of Folio Pro and needs an account.', { tone: 'error', signIn: true });
-  if (accountPlan.status === 'ready' && !isPro()) return setShotStatus('Screenshot import is part of Folio Pro. You can still import a CSV below or add trades by hand.', { tone: 'error', plans: true });
+  if (!session) return setShotStatus(accountPlan.user ? 'Sign in again to use a screenshot.' : shotGate()[0], { tone: 'error', signIn: true });
+  const gate = shotGate();
+  if (gate) return setShotStatus(gate[0], { tone: 'error', ...gate[1] });
   setShotStatus('Reading your screenshot. This usually takes 10 to 30 seconds.', { busy: true });
   try {
     const { data, mediaType } = await imageToBase64(file);
@@ -193,9 +225,14 @@ async function importScreenshot(file) {
       body: JSON.stringify({ image: data, mediaType })
     });
     const out = await res.json().catch(() => ({}));
-    if (out.code === 'pro_required') { loadAccountPlan(session.user); return setShotStatus(out.error, { tone: 'error', plans: true }); }
+    if (out.code === 'pro_required' || out.code === 'free_used') {
+      shotReads = { ...shotReads, who: shotWho(), left: 0 }; loadAccountPlan(session.user);
+      return setShotStatus(out.error, { tone: 'error', plans: true });
+    }
     if (out.code === 'sign_in') return setShotStatus(out.error, { tone: 'error', signIn: true });
     if (!res.ok) throw new Error(out.error || (res.status === 404 ? 'Screenshot reading is not available yet.' : 'The screenshot could not be read.'));
+    const freeLeft = !isPro() && Number.isFinite(out.left) ? out.left : null;
+    if (freeLeft !== null) { shotReads = { ...shotReads, who: shotWho(), left: freeLeft }; paintShotTags(); }
     const rows = (out.rows || []).map(r => {
       const date = parseTradeDate(r.date);
       const known = date && date <= TODAY_STR;
@@ -208,10 +245,10 @@ async function importScreenshot(file) {
         accountName: String(r.account || '').trim()
       };
     }).filter(r => r.shares > 0);
-    if (!rows.length) throw new Error(out.notes || 'No holdings were found in that image.');
+    if (!rows.length) throw new Error(`${out.notes || 'No holdings were found in that image.'}${freeLeft ? ` You still have ${freeLeft} free.` : ''}`);
     pendingImportTrades = [...pendingImportTrades, ...rows];
     renderImportPreview();
-    setShotStatus(`Found ${rows.length} row${rows.length === 1 ? '' : 's'}. Check them below before importing.${out.notes ? ` ${out.notes}` : ''}`, { tone: 'ok' });
+    setShotStatus(`Found ${rows.length} row${rows.length === 1 ? '' : 's'}. Check them below before importing.${out.notes ? ` ${out.notes}` : ''}${freeLeft === null ? '' : freeLeft ? ` You have ${freeLeft} free left.` : ' That was your last free one.'}`, { tone: 'ok' });
   } catch (err) {
     const msg = err.message === 'unreadable' ? 'That file could not be opened as an image.'
       : err instanceof TypeError ? "Couldn't reach the screenshot reader. Check your connection and try again." : err.message;

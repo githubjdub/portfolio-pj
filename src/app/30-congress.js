@@ -130,11 +130,11 @@ window.folioCI = (() => {
   const holdingTickers = () => window.isExamplePortfolio() ? null
     : [...new Set(computePortfolio(null, 'all').openHoldings.map(h => cleanTicker(h.ticker)).filter(Boolean))];
   function autoWatchHtml() {
-    if (!userId()) return '<button type="button" class="fx-chip" data-ci-watch-holdings>Get alerts for my holdings</button>';
+    if (!userId()) return '';   // the note below asks visitors to join
     const n = (CI.watch || []).filter(w => w.kind === 'ticker' && w.label === AUTO_LABEL).length;
-    return `<label class="flex items-center gap-2 cursor-pointer" title="Adds the stocks you own to your watch list and keeps it in step as you buy and sell.">
-      <span class="text-right"><span class="block font-semibold text-slate-700 dark:text-slate-200">Alert me about my holdings</span><span class="block fx-muted">${autoWatchOn() ? (pro() ? 'On · kept in step as you trade' : 'On · alerts need Pro') : 'Off'}</span></span>
-      <input type="checkbox" class="fx-switch" data-ci-autowatch ${autoWatchOn() ? 'checked' : ''} aria-label="Alert me about trades in my holdings${n ? ` (${n} stocks)` : ''}" /></label>`;
+    return `<label class="flex items-center justify-between gap-3 cursor-pointer w-full sm:w-auto" title="Adds the stocks you own to your watch list and keeps it in step as you buy and sell.">
+      <span class="sm:text-right"><span class="block font-semibold text-slate-700 dark:text-slate-200">${pro() ? 'Alert me about' : 'Watch'} my holdings</span><span class="block fx-muted">${autoWatchOn() ? 'On · kept in step as you trade' : 'Off'}</span></span>
+      <input type="checkbox" class="fx-switch" data-ci-autowatch ${autoWatchOn() ? 'checked' : ''} aria-label="${pro() ? 'Alert me about trades in' : 'Watch'} my holdings${n ? ` (${n} stocks)` : ''}" /></label>`;
   }
   async function syncAutoWatch() {
     if (CI.autoSyncing || !userId() || !CI.watch || CI.setupMissing || !supabaseClient) return;
@@ -166,7 +166,7 @@ window.folioCI = (() => {
     CI.autoSig = '';
     if (!CI.watch) await loadWatch(true); else await syncAutoWatch();
     drawHoldings();
-    window.showToast(on ? `Watching your holdings for insider and Congress trades.${pro() ? '' : ' Alerts need Pro.'}` : 'Stopped watching your holdings automatically. Stocks you added yourself stay.');
+    window.showToast(on ? 'Watching your holdings for insider and Congress trades.' : 'Stopped watching your holdings automatically. Stocks you added yourself stay.');
   }
 
   backers.listeners.add(() => { if (state.activeTab === 'ci-watch') drawHoldings(); });
@@ -184,7 +184,7 @@ window.folioCI = (() => {
       el.innerHTML = head + (active.length ? `<div class="overflow-x-auto"><table class="w-full text-left"><thead class="text-[11px] fx-muted"><tr><th class="py-2 pr-3">Stock</th><th class="py-2 px-3">Insiders</th><th class="py-2 px-3">Congress</th><th class="py-2 pl-3 text-right">Last trade</th></tr></thead><tbody class="divide-y divide-slate-100 dark:divide-slate-800">${active.map(r => {
           const ni = n(r.insider_buys, r.insider_sells), nc = n(r.congress_buyers, r.congress_sellers) || n(r.congress_buys, r.congress_sells);
           return `<tr class="align-top"><td class="py-2.5 pr-3">${tickerBtn(r.ticker, r.company)}</td><td class="py-2.5 px-3 font-mono">${ni ? `${ni} trade${ni === 1 ? '' : 's'}` : '<span class="fx-muted">—</span>'}</td><td class="py-2.5 px-3 font-mono">${nc ? `${nc} member${nc === 1 ? '' : 's'}` : '<span class="fx-muted">—</span>'}</td><td class="py-2.5 pl-3 text-right whitespace-nowrap fx-muted">${shortDate(r.last_activity)}</td></tr>`;
-        }).join('')}</tbody></table></div><p class="fx-muted mt-2"><button type="button" onclick="window.switchTab('membership')" class="font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Pro</button> shows whether they bought or sold, scores each stock, and alerts you when it happens.</p>` : '<p class="fx-muted">No insider or Congress trades in your stocks in this window.</p>')
+        }).join('')}</tbody></table></div>` : '<p class="fx-muted">No insider or Congress trades in your stocks in this window.</p>')
         + (quiet.length && active.length ? `<p class="fx-muted mt-2">No activity: ${quiet.slice(0, 20).map(esc).join(', ')}${quiet.length > 20 ? '…' : ''}</p>` : '')
         + suggestHtml(mine);
       return;
@@ -208,10 +208,10 @@ window.folioCI = (() => {
     if (!f.length && !m.length) return '';
     const card = (label, sub, stocks, btn) => `<div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200/70 dark:border-slate-800">
         <div class="min-w-0"><div class="font-semibold text-slate-900 dark:text-white truncate">${label}</div><div class="fx-muted truncate">${sub}</div><div class="mt-0.5 text-[11px] text-slate-600 dark:text-slate-300 truncate">Your stocks: <span class="font-mono">${stocks.slice(0, 5).map(esc).join(', ')}${stocks.length > 5 ? '…' : ''}</span></div></div>${btn}</div>`;
-    const followBtn = (attr, on) => `<button type="button" ${attr} class="fx-chip shrink-0 ${on ? '' : '!border-slate-400 dark:!border-slate-500 !text-slate-900 dark:!text-white'}">${on ? 'Following' : pro() ? 'Follow' : 'Follow · Pro'}</button>`;
+    const followBtn = (attr, on) => !pro() && !on ? '' : `<button type="button" ${attr} class="fx-chip shrink-0 ${on ? '' : '!border-slate-400 dark:!border-slate-500 !text-slate-900 dark:!text-white'}">${on ? 'Following' : 'Follow'}</button>`;
     return `<div class="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800">
       <h4 class="sec-title">Who else is in your stocks</h4>
-      <p class="fx-muted mt-0.5 mb-3">Hedge funds with your stocks among their largest positions, and members of Congress who traded them in the last 6 months. Follow them to see their next moves.</p>
+      <p class="fx-muted mt-0.5 mb-3">Hedge funds with your stocks among their largest positions, and members of Congress who traded them in the last 6 months.${pro() ? ' Follow them to see their next moves.' : ''}</p>
       <div class="grid sm:grid-cols-2 gap-2">
         ${f.map(x => card(esc(x.name), esc(x.manager || 'Hedge fund'), x.stocks, followBtn(`data-ci-follow-fund="${esc(x.key)}" data-ci-name="${esc(x.name)}"`, watched('fund', x.key)))).join('')}
         ${m.map(x => card(esc(x.name), `${x.chamber === 'senate' ? 'Senator' : 'Representative'}${x.party ? ` · ${esc(x.party)}` : ''}`, x.stocks, followBtn(`data-ci-watch-member="${esc(x.bioguide)}" data-ci-name="${esc(x.name)}"`, watched('member', x.bioguide)))).join('')}
@@ -398,7 +398,7 @@ window.folioCI = (() => {
     if (!rows.length) { window.showToast(items.length === 1 ? `Already watching ${items[0].label || items[0].key}.` : 'Already watching all of these.'); return; }
     const { error } = await supabaseClient.from('ci_watch').insert(rows);
     if (error) { fail(error, 'add watch'); window.showToast(/limit|200/i.test(error.message) ? 'You can watch up to 200 stocks, members and funds.' : /kind_check|check constraint/i.test(error.message) ? 'Following hedge funds needs the latest database update.' : 'Couldn\'t save that. Try again.', 'error'); return; }
-    window.showToast(rows.length === 1 ? `Watching ${rows[0].label || rows[0].key} for new trades.${pro() ? '' : ' Alerts need Pro.'}` : `Watching ${rows.length} more.${pro() ? '' : ' Alerts need Pro.'}`, 'info', !pro() ? { label: 'See Pro', run: () => window.switchTab('membership') } : state.activeTab === 'ci-watch' ? undefined : { label: 'See your list', run: () => window.switchTab('ci-watch') });
+    window.showToast(rows.length === 1 ? `Watching ${rows[0].label || rows[0].key} for new trades.` : `Watching ${rows.length} more.`, 'info', state.activeTab === 'ci-watch' ? undefined : { label: 'See your list', run: () => window.switchTab('ci-watch') });
     await loadWatch(true);
   }
   async function removeWatch(kind, key) {
@@ -416,16 +416,17 @@ window.folioCI = (() => {
   function drawWatch() {
     const gate = $('ci-watch-gate'); if (!gate) return;
     const uid = userId();
-    gate.innerHTML = !uid ? `<div class="fx-card p-4 flex flex-wrap items-center justify-between gap-3"><div><div class="font-semibold text-slate-900 dark:text-white">Sign in to build a watch list</div><div class="fx-muted mt-0.5">Follow stocks, members of Congress and hedge funds, then get an alert when they trade.</div></div><button type="button" class="btn btn-main" onclick="window.openAuthModal('signup')">Create free account</button></div>`
-      : !pro() ? `<div class="p-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-white/5 flex flex-wrap items-center justify-between gap-3"><div><div class="font-semibold text-slate-900 dark:text-white">Trade alerts are part of Pro</div><div class="fx-muted mt-0.5">You can build your watch list now. With Pro, every new insider or Congress trade in it, and every new holdings report from a fund you follow, shows up in Alerts and on your phone.</div></div><button type="button" class="btn btn-main" onclick="window.switchTab('membership')">See Pro</button></div>`
-      : '';
+    const note = (title, text, btn, act) => `<div class="p-4 sm:p-5 rounded-2xl bg-slate-50 dark:bg-white/5 flex flex-wrap items-center justify-between gap-x-6 gap-y-3"><div class="flex-1 basis-72"><div class="font-semibold text-sm text-slate-900 dark:text-white">${title}</div><div class="fx-muted mt-0.5">${text}</div></div><button type="button" class="btn btn-main" onclick="${act}">${btn}</button></div>`;
+    $('ci-watch-main').classList.toggle('is-free', !pro());
+    $('ci-w-tools').classList.toggle('hidden', !uid);
+    gate.innerHTML = pro() ? '' : uid ? note('Hear about it when it happens', 'New trades in the stocks you watch reach you in Folio and on your phone, with who bought, who sold and how much. You can follow hedge funds and members of Congress, too.', 'Get it with Pro', "window.switchTab('membership')")
+      : note('Keep an eye on more stocks', 'With a free account you can build a watch list. Pro tells you when someone trades them.', 'Create free account', "window.openAuthModal('signup')");
     const list = $('ci-w-list');
     const W = CI.watch || [];
     $('ci-w-count').textContent = uid && CI.watch ? `${W.length} of 200` : '';
     if (CI.setupMissing) { list.innerHTML = `<p class="fx-muted">${setupMsg}</p>`; }
-    else if (!uid) list.innerHTML = '<p class="fx-muted">Sign in to see your watch list.</p>';
     else if (!CI.watch) list.innerHTML = '<p class="fx-muted">Loading…</p>';
-    else if (!W.length) list.innerHTML = '<p class="fx-muted">Nothing yet. Add a stock, your holdings, a member of Congress or a hedge fund above.</p>';
+    else if (!W.length) list.innerHTML = `<p class="fx-muted">Nothing yet. Add a stock${pro() ? ', your holdings, a member of Congress or a hedge fund' : ' or your holdings'}.</p>`;
     else list.innerHTML = W.map(w => {
       const isT = w.kind === 'ticker', isF = w.kind === 'fund';
       const k = `data-k="${esc(w.kind)}" data-key="${esc(w.key)}"`;
@@ -434,9 +435,9 @@ window.folioCI = (() => {
         : isF ? `<button type="button" onclick="window.switchTab('arena')" class="font-semibold text-slate-900 dark:text-white hover:opacity-80 truncate" title="See it in the Arena">${esc(w.label || w.key)}</button>`
         : `<button type="button" data-ci-member="${esc(w.key)}" data-ci-name="${esc(w.label || w.key)}" class="font-semibold text-slate-900 dark:text-white hover:opacity-80 truncate">${esc(w.label || w.key)}</button>`;
       return `<div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200/70 dark:border-slate-800"><div class="flex items-center gap-2 min-w-0"><span class="px-1.5 py-0.5 rounded text-[11px] font-semibold ${tag[1]}">${tag[0]}</span>${nameBtn}</div>
-        <div class="flex flex-wrap items-center gap-1.5"><select ${k} data-f="sides" class="fx-input !w-auto !py-1" aria-label="Which trades"><option value="both" ${w.sides === 'both' ? 'selected' : ''}>${isF ? 'Buys and sales' : 'Buys and sells'}</option><option value="buy" ${w.sides === 'buy' ? 'selected' : ''}>${isF ? 'New and bigger positions' : 'Buys only'}</option><option value="sell" ${w.sides === 'sell' ? 'selected' : ''}>${isF ? 'Sold and cut positions' : 'Sells only'}</option></select>
+        <div class="flex flex-wrap items-center gap-1.5">${!pro() ? '' : `<select ${k} data-f="sides" class="fx-input !w-auto !py-1" aria-label="Which trades"><option value="both" ${w.sides === 'both' ? 'selected' : ''}>${isF ? 'Buys and sales' : 'Buys and sells'}</option><option value="buy" ${w.sides === 'buy' ? 'selected' : ''}>${isF ? 'New and bigger positions' : 'Buys only'}</option><option value="sell" ${w.sides === 'sell' ? 'selected' : ''}>${isF ? 'Sold and cut positions' : 'Sells only'}</option></select>
         ${isT ? `<select ${k} data-f="sources" class="fx-input !w-auto !py-1" aria-label="From whom"><option value="both" ${w.sources === 'both' ? 'selected' : ''}>Insiders and Congress</option><option value="insider" ${w.sources === 'insider' ? 'selected' : ''}>Insiders only</option><option value="congress" ${w.sources === 'congress' ? 'selected' : ''}>Congress only</option></select>` : ''}
-        ${isF ? '' : `<select ${k} data-f="min_value" class="fx-input !w-auto !py-1" aria-label="Minimum size">${[[0, 'Any size'], [15000, '$15K+'], [50000, '$50K+'], [100000, '$100K+'], [1000000, '$1M+']].map(([v, l]) => `<option value="${v}" ${Number(w.min_value) === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`}
+        ${isF ? '' : `<select ${k} data-f="min_value" class="fx-input !w-auto !py-1" aria-label="Minimum size">${[[0, 'Any size'], [15000, '$15K+'], [50000, '$50K+'], [100000, '$100K+'], [1000000, '$1M+']].map(([v, l]) => `<option value="${v}" ${Number(w.min_value) === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`}`}
         <button type="button" ${k} data-ci-unwatch class="fx-chip" aria-label="Stop watching ${esc(w.label || w.key)}">Remove</button></div></div>`;
     }).join('');
     drawAlertsList();
@@ -533,10 +534,10 @@ window.folioCI = (() => {
     const el = $('ci-w-alerts'); if (!el) return;
     if (!userId()) { el.innerHTML = '<p class="fx-muted">Sign in to see trade alerts.</p>'; return; }
     el.innerHTML = CI.alerts.slice(0, 10).map(a => `<div class="p-2.5 rounded-xl ${a.read_at ? 'bg-slate-50 dark:bg-folio-darkSurface' : 'bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-slate-700'}"><div class="flex items-center justify-between gap-2"><button type="button" data-ci-sym="${esc(a.ticker || '')}" class="font-semibold text-left text-slate-900 dark:text-white hover:opacity-80">${esc(a.title)}</button><span class="fx-muted text-[11px] whitespace-nowrap">${timeAgo(a.created_at)}</span></div><div class="fx-muted mt-0.5">${esc(a.body)}</div></div>`).join('')
-      || `<p class="fx-muted">${pro() ? 'No trade alerts yet. They arrive here as soon as a stock or member you watch shows up in a new filing.' : 'Trade alerts start once you have Pro.'}</p>`;
+      || '<p class="fx-muted">No trade alerts yet. They arrive here as soon as a stock or member you watch shows up in a new filing.</p>';
   }
 
-  // ---- First visit: three plain questions before the full page ----
+  // ---- First visit with Pro: three plain questions about alerts before the full page ----
   const intro = { running: false };
   function introSuggestions() {
     if (!backers.data) return [];
@@ -550,7 +551,7 @@ window.folioCI = (() => {
   }
   function ciIntro() {
     const host = $('ci-intro'), main = $('ci-watch-main');
-    const due = !state.settings.ciIntroDone && myTickers().length > 0 && !window.isExamplePortfolio();
+    const due = pro() && !state.settings.ciIntroDone && myTickers().length > 0 && !window.isExamplePortfolio();
     if (!due) { host.classList.add('hidden'); main.classList.remove('hidden'); return false; }
     host.classList.remove('hidden'); main.classList.add('hidden');
     loadBackers(myTickers());
@@ -565,7 +566,6 @@ window.folioCI = (() => {
       render('ci-watch');
       if (!a) return;
       if (a.watch !== 'yes') { state.settings = { ...state.settings, autoWatchHoldings: false }; StorageEngine.save(); }
-      else if (!userId()) { state.settings = { ...state.settings, autoWatchHoldings: true }; StorageEngine.save(); window.showToast('Create a free account and Folio starts watching your stocks.'); window.openAuthModal('signup'); return; }
       else await setAutoWatch(true);
       const picks = (a.follow || []).map(k => introSuggestions().find(x => `${x.kind}:${x.key}` === k)).filter(Boolean);
       if (picks.length) await addWatch(picks.map(x => ({ kind: x.kind, key: x.key, label: x.name })));
@@ -579,9 +579,9 @@ window.folioCI = (() => {
           hint: 'Company executives and members of Congress have to report their trades. Folio checks those reports every day.',
           opts: [['yes', 'Yes, watch my stocks', `Folio watches your ${myTickers().length} stock${myTickers().length === 1 ? '' : 's'} and keeps up as you buy and sell`], ['no', 'Not now', 'You can turn it on any time on this page']] },
         { id: 'phone', type: 'choice', when: a => a.watch === 'yes', q: 'Should alerts reach your phone too?',
-          hint: pro() ? 'Notifications are free and need no phone number.' : 'Trade alerts and phone notifications are part of Pro. You’ll still see the activity here for free.',
+          hint: 'Notifications are free and need no phone number.',
           opts: [['yes', 'Yes, send notifications', 'Your browser will ask for permission'], ['no', 'Just show them in Folio', 'Change this any time']] },
-        { id: 'follow', type: 'multi', when: () => pro() && introSuggestions().length > 0, q: 'Follow anyone who’s in your stocks?',
+        { id: 'follow', type: 'multi', when: () => introSuggestions().length > 0, q: 'Follow anyone who’s in your stocks?',
           hint: 'Hedge funds that hold your stocks among their largest positions, and members of Congress who traded them recently. Pick any, or none.',
           get opts() { return introSuggestions().map(x => [`${x.kind}:${x.key}`, `${x.name} · ${x.n} of your stocks`]); } }
       ]
@@ -636,7 +636,6 @@ window.folioCI = (() => {
       if (b('[data-ci-unwatch]')) { const x = b('[data-ci-unwatch]'); return removeWatch(x.dataset.k, x.dataset.key); }
       if (b('[data-ci-watch]')) return toggleTicker(b('[data-ci-watch]').dataset.ciWatch);
       if (b('[data-ci-watch-member]')) { const x = b('[data-ci-watch-member]'); if (!pro()) return addWatch([{ kind: 'member', key: x.dataset.ciWatchMember, label: x.dataset.ciName }]); const on2 = (CI.watch || []).some(w => w.kind === 'member' && w.key === x.dataset.ciWatchMember); return (on2 ? removeWatch('member', x.dataset.ciWatchMember) : addWatch([{ kind: 'member', key: x.dataset.ciWatchMember, label: x.dataset.ciName }])).then(() => openMember(x.dataset.ciWatchMember, x.dataset.ciName)); }
-      if (b('[data-ci-watch-holdings]')) return $('ci-w-holdings').click();
       if (b('[data-ci-follow-fund]')) { const x = b('[data-ci-follow-fund]'); return toggleFund(x.dataset.ciFollowFund, x.dataset.ciName).then(drawHoldings); }
       if (b('[data-ci-autowatch]')) return setAutoWatch(b('[data-ci-autowatch]').checked);
       if (b('[data-ci-close]')) { CI.detail = null; return drawDetail(); }

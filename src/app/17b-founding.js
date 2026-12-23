@@ -1,5 +1,5 @@
-// ---- Grand Opening: the Founding 2026 badge and the launch offer (banner, first page, sign-up window) ----
-// The database decides who gets it (founding_grant); it arrives as a gift (17c-gifts.js). Nothing here shows until the database says the offer is open.
+// ---- What a new member finds: the Grand Opening gift with its Founding 2026 badge, and the season's gift (banner, first page, sign-up window) ----
+// The database decides who gets them (founding_grant, season_grant); they arrive as gifts (17c-gifts.js). Nothing here shows until the database says one is on.
 const FOUNDING = 'founding_xxvi';
 // Layers, back to front: gold rim, spinning foil, dark glass, engraving, moving glint, glare that follows the pointer.
 // Small sizes drop the fine engraving so the badge stays readable.
@@ -29,13 +29,20 @@ function foundingArt({ size = 56, locked = false, hero = false } = {}) {
 }
 
 window.folioFounding = (() => {
-  const HIDE = 'folio_opening_bar', $ = (id) => document.getElementById(id), and = (l) => l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0];
+  const $ = (id) => document.getElementById(id), and = (l) => l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0];
   let offer = null, asked = false, known = false, tick = null;
-  const open = () => Boolean(offer?.open) && Date.now() < offer.ends;
-  // Everything a new member finds: the Grand Opening gift, and the season's gift if one is on.
-  const coins = () => offer.coins + (offer.season?.coins || 0), things = () => offer.season?.items || 0;
-  const wrapped = () => ['launch', ...(offer.season ? [giftBox(offer.season.id)] : [])];
-  const lastDay = (o = { month: 'short', day: 'numeric' }) => new Date(offer.ends - 1000).toLocaleString('en-US', { ...o, timeZone: 'America/Los_Angeles' });
+  const open = () => Boolean(offer?.open) && Date.now() < offer.ends;   // the Grand Opening
+  const seasons = () => (offer?.seasons || []).filter(s => Date.now() < s.ends);   // two can overlap, like winter and Lunar New Year
+  const waiting = () => (open() ? 1 : 0) + seasons().length;
+  const coins = () => (open() ? offer.coins : 0) + seasons().reduce((n, s) => n + s.coins, 0), things = () => seasons().reduce((n, s) => n + s.items, 0);
+  const wrapped = () => [...(open() ? ['launch'] : []), ...seasons().map(s => giftBox(s.id))];
+  const gifts = () => ['', 'A gift is', 'Two gifts are', 'Three gifts are'][waiting()] || 'Gifts are';
+  const day = (ends, timeZone) => new Date(ends - 1000).toLocaleString('en-US', { month: 'short', day: 'numeric', timeZone });
+  const lastDay = () => day(offer.ends, 'America/Los_Angeles'), seasonEnds = (s) => Number.isFinite(s.ends) ? day(s.ends, 'America/New_York') : '';
+  const calls = (s) => s.id === 'lunar' ? seasonName(s.id) : seasonName(s.id).toLowerCase();
+  const forFoo = () => things() ? `${things()} ${seasons().length === 1 ? `${calls(seasons()[0])} ` : ''}items for your Foo` : '';
+  // Hiding the Grand Opening doesn't hide the next season's gift.
+  const hideKey = () => open() ? ['folio_opening_bar', '1'] : ['folio_gift_bar', seasons().map(s => s.id + (Number.isFinite(s.ends) ? new Date(s.ends).getFullYear() : '')).join()];
   function left() {
     const ms = offer.ends - Date.now(), h = Math.ceil(ms / 36e5);
     return h > 48 ? `${Math.floor(ms / 864e5)} days left` : h > 1 ? `${h} hours left` : `${Math.max(1, Math.ceil(ms / 6e4))} min left`;
@@ -45,54 +52,58 @@ window.folioFounding = (() => {
     const { data, error } = await supabaseClient.rpc('founding_offer');
     const ends = Date.parse(data?.ends);
     if (error || !Number.isFinite(ends)) return; // the database update hasn't run yet: no offer, no banner
-    offer = { open: data.open === true, ends, coins: Number(data.coins) || 0, season: data.season?.id ? { id: String(data.season.id), coins: Number(data.season.coins) || 0, items: Number(data.season.items) || 0 } : null };
+    offer = { open: data.open === true, ends, coins: Number(data.coins) || 0,
+      seasons: (data.seasons || [data.season]).filter(s => s?.id).map(s => ({ id: String(s.id), coins: Number(s.coins) || 0, items: Number(s.items) || 0, ends: Date.parse(s.ends) || Infinity })) };
     paint();
-    if (open()) tick = setInterval(paint, 60e3);
+    if (waiting()) tick = setInterval(paint, 60e3);
   }
   function paint() {
-    if (!open() && tick) { clearInterval(tick); tick = null; }
+    if (!waiting() && tick) { clearInterval(tick); tick = null; }
     paintBar(); paintFirst(); paintSignup();
+  }
+  // Draws only when what's on has changed, so the page stays still.
+  function draw(el, show, html) {
+    const now = show ? wrapped().join() : '';
+    el.classList.toggle('hidden', !show);
+    if (el.dataset.now !== now) { el.innerHTML = show ? html() : ''; el.dataset.now = now; }
   }
   function paintBar() {
     const el = $('founding-bar'); if (!el) return;
-    let hidden = false; try { hidden = localStorage.getItem(HIDE) === '1'; } catch { /* private window */ }
-    const show = known && !accountPlan.user && open() && !hidden;
-    el.classList.toggle('hidden', !show);
-    if (!show) { el.innerHTML = ''; return; }
-    if (el.firstChild) { el.querySelector('[data-f26-left]').textContent = left(); return; }
-    const c = coins() ? `${fmtCount(coins())} Coins` : '';
-    el.innerHTML = `<div class="f26-bar-in">
+    let hidden = false; try { const [k, v] = hideKey(); hidden = localStorage.getItem(k) === v; } catch { /* private window */ }
+    draw(el, known && !accountPlan.user && waiting() > 0 && !hidden, () => {
+      const c = coins() ? `${fmtCount(coins())} Coins` : '', list = seasons(), until = list.length === 1 ? seasonEnds(list[0]) : '';
+      const text = open() ? `<b>Grand Opening.</b> <span class="md:hidden">${and([c, 'a badge'].filter(Boolean))} until ${lastDay()}.</span><span class="hidden md:inline">Join by ${lastDay()} for ${and([c, 'the Founding 2026 badge', forFoo()].filter(Boolean))}.</span>`
+        : `<b>${list.length > 1 ? 'Season gifts' : `${seasonName(list[0].id)} gift`}.</b> <span class="md:hidden">${c || forFoo()}${until ? ` until ${until}` : ''}.</span><span class="hidden md:inline">Join${until ? ` by ${until}` : ''} for ${and([c, forFoo()].filter(Boolean))}.</span>`;
+      return `<div class="f26-bar-in">
       <button type="button" data-f26-join class="f26-bar-go"><span class="f26-boxes">${wrapped().map(t => `<img src="${giftPic(`${t}-s`)}" alt="" width="34" height="34" />`).join('')}</span>
-        <span class="min-w-0"><b>Grand Opening.</b> <span class="md:hidden">${and([c, 'a badge'].filter(Boolean))} until ${lastDay()}.</span><span class="hidden md:inline">Join by ${lastDay()} for ${and([c, 'the Founding 2026 badge', things() ? `${things()} ${seasonName(offer.season.id).toLowerCase().replace('lunar new year', 'Lunar New Year')} items for your Foo` : ''].filter(Boolean))}.</span></span>
-        <span class="f26-pill hidden sm:inline-flex" data-f26-left>${left()}</span><span class="f26-cta">Join free</span></button>
+        <span class="min-w-0">${text}</span>${open() ? '<span class="f26-pill hidden sm:inline-flex" data-f26-left></span>' : ''}<span class="f26-cta">Join free</span></button>
       <button type="button" data-f26-hide aria-label="Hide this offer" class="f26-x"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></div>`;
+    });
+    const clock = el.querySelector('[data-f26-left]'); if (clock) clock.textContent = left();
   }
   // A wrapped gift next to Foo on the first page.
   function paintFirst() {
-    const el = $('wl-gift'), show = known && !accountPlan.user && open(); el.classList.toggle('hidden', !show);
-    if (show && !el.firstChild) el.innerHTML = `<img src="${giftPic('launch')}" alt="" width="640" height="640" /><span>Open your gift</span>`;
+    draw($('wl-gift'), known && !accountPlan.user && waiting() > 0, () => `<img src="${giftPic(wrapped()[0])}" alt="" width="640" height="640" /><span>Open your gift</span>`);
   }
   function paintSignup() {
     const el = $('auth-founding'); if (!el) return;
-    const show = open() && authModalMode === 'signup';
-    el.classList.toggle('hidden', !show);
-    if (!show) { el.innerHTML = ''; return; }
-    if (el.firstChild) return;
-    const s = offer.season, row = (theme, title, list) => `<li><img src="${giftPic(`${theme}-s`)}" alt="" width="44" height="44" /><span><b>${title}</b>${and(list)}</span></li>`;
-    el.innerHTML = `<div class="f26-offer"><p class="text-[13px] font-semibold text-white">${s ? 'Two gifts are' : 'A gift is'} waiting for you</p>
-      <ul>${row('launch', 'Grand Opening gift', [offer.coins ? `${fmtCount(offer.coins)} Coins` : '', 'the Founding 2026 badge'].filter(Boolean))}${s ? row(giftBox(s.id), `${seasonName(s.id)} gift`, [s.coins ? `${fmtCount(s.coins)} Coins` : '', s.items ? `${s.items} things for your Foo` : ''].filter(Boolean)) : ''}</ul>
-      <p class="text-[11px] leading-snug text-slate-300">Open ${s ? 'them' : 'it'} as soon as you confirm your email. The Grand Opening gift ends ${lastDay()}, 11:59 PM PT.</p></div>`;
+    draw(el, waiting() > 0 && authModalMode === 'signup', () => {
+      const list = seasons(), it = waiting() > 1 ? 'them' : 'it', row = (theme, title, parts) => `<li><img src="${giftPic(`${theme}-s`)}" alt="" width="44" height="44" /><span><b>${title}</b>${and(parts.filter(Boolean))}</span></li>`;
+      const ends = open() ? ` The Grand Opening gift ends ${lastDay()}, 11:59 PM PT.` : list.length === 1 && seasonEnds(list[0]) ? ` It’s here until ${seasonEnds(list[0])}.` : '';
+      return `<div class="f26-offer"><p class="text-[13px] font-semibold text-white">${gifts()} waiting for you</p>
+      <ul>${open() ? row('launch', 'Grand Opening gift', [offer.coins ? `${fmtCount(offer.coins)} Coins` : '', 'the Founding 2026 badge']) : ''}${list.map(s => row(giftBox(s.id), `${seasonName(s.id)} gift`, [s.coins ? `${fmtCount(s.coins)} Coins` : '', s.items ? `${s.items} things for your Foo` : ''])).join('')}</ul>
+      <p class="text-[11px] leading-snug text-slate-300">Open ${it} as soon as you confirm your email.${ends}</p></div>`;
+    });
   }
   document.addEventListener('click', (e) => {
     if (e.target.closest?.('[data-f26-join]')) window.openAuthModal('signup');
-    else if (e.target.closest?.('[data-f26-hide]')) { try { localStorage.setItem(HIDE, '1'); } catch { /* private window */ } $('founding-bar').classList.add('hidden'); }
+    else if (e.target.closest?.('[data-f26-hide]')) { try { localStorage.setItem(...hideKey()); } catch { /* private window */ } $('founding-bar').classList.add('hidden'); }
   });
   return {
     auth(user) { known = true; paint(); if (!user) load(); },
     mode: () => { load(); paintSignup(); },
     async load() { const had = offer; await load(); if (offer !== had && state.activeTab === 'coins-guide') updateAll(); },
-    offer: () => offer, lastDay,
-    signupNote: () => open() ? ` ${offer.season ? 'Two gifts' : 'A gift'} will be waiting for you.` : '',
-    open
+    launchCoins: () => offer?.coins || 0, open, lastDay, seasons, seasonEnds, coins, gifts,
+    signupNote: () => waiting() ? ` ${gifts().replace(/ (is|are)$/, '')} will be waiting for you.` : ''
   };
 })();

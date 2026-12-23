@@ -65,13 +65,14 @@ const recentPlace = (r) => {
 };
 
 // Routes are short ids (e.g. /top-holdings); Studio shows the tab name people actually see.
-const PAGE_NAMES = { item: 'Foo item', leaderboard: 'Leaderboard', 'top-holdings': 'Overview', transactions: 'Transactions', structure: 'Diversification', performance: 'Performance', arena: 'In the Arena', dividends: 'Dividends', 'passive-income': 'Income plan', 'tax-estimator': 'Tax Return', 'tax-harvester': 'Tax losses', 'net-worth': 'Net Worth', retirement: 'Retirement', 'drip-sim': 'Reinvesting', retrospective: 'Past trades', backtester: 'Test a mix', 'risk-corr': 'Risk', 'mc-lab': 'Possible futures', 'ci-watch': 'My holdings (Signals)', 'congress-insiders': 'Signals', 'ci-insiders': 'Insider Trades', 'ci-congress': 'Congress Trades', watchlist: 'Markets & Watchlist', research: 'Research', screener: 'Screener', 'hedge-funds': 'Hedge Funds', profile: 'Profile', membership: 'Membership', studio: 'Studio', alerts: 'Alerts', '': 'Home' };
+const PAGE_NAMES = { welcome: 'First page', setup: 'Setup', avatar: 'Your avatar', activity: 'Activity', feed: 'Following', 'cred-guide': 'How Cred works', 'coins-guide': 'How Coins work', item: 'Foo item', leaderboard: 'Leaderboard', 'top-holdings': 'Overview', transactions: 'Transactions', structure: 'Diversification', performance: 'Performance', arena: 'In the Arena', dividends: 'Dividends', 'passive-income': 'Income plan', 'tax-estimator': 'Tax Return', 'tax-harvester': 'Tax losses', 'net-worth': 'Net Worth', retirement: 'Retirement', 'drip-sim': 'Reinvesting', retrospective: 'Past trades', backtester: 'Test a mix', 'risk-corr': 'Risk', 'mc-lab': 'Possible futures', 'ci-watch': 'My holdings (Signals)', 'congress-insiders': 'Signals', 'ci-insiders': 'Insider Trades', 'ci-congress': 'Congress Trades', watchlist: 'Markets & Watchlist', research: 'Research', screener: 'Screener', 'hedge-funds': 'Hedge Funds', profile: 'Profile', membership: 'Membership', studio: 'Studio', alerts: 'Alerts', '': 'Home' };
 function pageName(path) {
   const p = String(path || '/').replace(/^#?\/*/, '').split(/[?#]/)[0];
   const m = p.match(/^u\/([^/]+)/);
   if (m) { try { return `@${decodeURIComponent(m[1])}`; } catch { return `@${m[1]}`; } }
   const first = p.split('/')[0];
   if (first === 'p') return 'Post';
+  if (first === 'stock') return `${decodeURIComponent(p.split('/')[1] || '')} stock page`.trim();
   if (first === 'item') return `Foo item: ${p.split('/').slice(2).join(' ').replaceAll('_', ' ')}`;
   return PAGE_NAMES[first] || PAGE_NAMES[p] || `/${p}`;
 }
@@ -307,11 +308,12 @@ function renderStudioCoins() {
   const field = 'fx-input font-mono';
   const num = (k, label, extra = '', value = s[k]) => `<label class="flex items-center justify-between gap-3 py-1"><span class="text-slate-700 dark:text-slate-200">${label}</span><input name="${k}" inputmode="decimal" value="${value ?? ''}" ${extra} class="${field} ${k === 'sizes' ? 'w-32' : 'w-24'} shrink-0 text-right"></label>`;
   const tog = (k, label, sub) => `<label class="flex items-start justify-between gap-3 py-1.5"><span><span class="block text-slate-800 dark:text-slate-100 font-medium">${label}</span><span class="block text-[11px] fx-muted">${sub}</span></span><input type="checkbox" name="${k}" ${s[k] ? 'checked' : ''} class="mt-1"></label>`;
+  const open = el.querySelector('details')?.open;
   const ST = { paid: 'text-emerald-700 dark:text-emerald-400', pending: 'text-amber-700 dark:text-amber-300', failed: 'text-rose-600 dark:text-rose-400' };
   const html = `<div class="fx-card p-5 space-y-5 text-xs">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div><h2 class="sec-title inline-flex items-center gap-1.5">${coinIcon('w-4 h-4')}Coins</h2>
-        <p class="fx-muted mt-0.5 max-w-2xl">Awards members give each other, and what Folio owes. Only Coins that members awarded can be cashed out. Pro and gift Coins can be spent on Foo or given, never cashed out. Cash-outs are Stripe transfers from Folio’s balance to members’ Stripe accounts.</p></div>
+        <p class="fx-muted mt-0.5">Awards members give each other, and what Folio owes.</p></div>
       <div class="flex items-center gap-2"><span class="px-2 py-1 rounded-full text-[11px] font-semibold ${s.cashout_enabled ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}">Cash-out ${s.cashout_enabled ? 'on' : 'off'}</span><button type="button" data-scoins-refresh class="fx-chip">${studioCoins.loading ? 'Loading…' : 'Refresh'}</button></div>
     </div>
     <div class="grid gap-2" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
@@ -324,8 +326,15 @@ function renderStudioCoins() {
       ${tile(`${fmtCount(d.connect?.payouts || 0)}<span class="text-sm fx-muted"> / ${fmtCount(d.connect?.accounts || 0)}</span>`, 'Stripe accounts ready', `${fmtCount(d.ready)} members could cash out now`)}
     </div>
     <div class="grid gap-x-6 gap-y-4" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))">
+      <div class="min-w-0"><h3 class="text-[11px] font-semibold fx-muted">Most awarded, 30 days</h3>
+          ${(d.top || []).length ? `<ul class="mt-1 divide-y divide-slate-100 dark:divide-slate-800">${d.top.map(r => `<li class="flex items-center justify-between gap-3 py-1.5"><button type="button" data-follow-open="${escapeHtml(r.username)}" class="min-w-0 truncate text-left font-semibold text-slate-800 dark:text-slate-100 hover:underline">${escapeHtml(r.display_name || `@${r.username}`)}</button><span class="shrink-0 font-mono"><span class="fx-muted">${fmtCount(r.awards)} awards</span> <span class="font-semibold" style="color:${COIN_COLOR}">${fmtCount(r.received)}</span></span></li>`).join('')}</ul>` : '<p class="mt-2 fx-muted">No awards yet.</p>'}</div>
+      <div class="min-w-0"><h3 class="text-[11px] font-semibold fx-muted">Cash-outs</h3>
+          ${(d.cashouts || []).length ? `<ul class="mt-1 divide-y divide-slate-100 dark:divide-slate-800">${d.cashouts.map(c => `<li class="flex items-center justify-between gap-3 py-1.5"><span class="min-w-0 truncate"><span class="font-mono">@${escapeHtml(c.username || '?')}</span> · ${coinDollars(c.net_cents)} <span class="fx-muted">(${coinDollars(c.fee_cents)} fee) · ${escapeHtml(timeAgo(c.at))}</span></span><span class="shrink-0 font-semibold ${ST[c.status] || ''}" title="${escapeHtml(c.error || c.transfer || '')}">${escapeHtml(c.status)}</span></li>`).join('')}</ul>` : '<p class="mt-2 fx-muted">None yet.</p>'}</div>
+    </div>
+    <details class="sg-more pt-4 border-t border-slate-100 dark:border-slate-800"${open ? ' open' : ''}><summary><span class="min-w-0"><b>Settings and corrections</b><span class="block fx-muted">${s.awards_enabled ? 'Awards on' : 'Awards off'} · Cash-out ${s.cashout_enabled ? 'on' : 'off'} · ${fmtCount(s.stipend)} a month with Pro</span></span><span class="fx-link shrink-0 sg-shut">Change</span><span class="fx-link shrink-0 sg-open">Close</span></summary>
+    <p class="mt-3 fx-muted max-w-2xl">Only Coins that members awarded can be cashed out. Pro and gift Coins can be spent on Foo or given. Cash-outs are Stripe transfers from Folio’s balance to members’ Stripe accounts.</p>
+    <div class="mt-3 grid gap-x-6 gap-y-4" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))">
       <form id="studio-coins-form" class="min-w-0" novalidate>
-        <h3 class="text-[11px] font-semibold fx-muted">Settings</h3>
         <div class="mt-1 divide-y divide-slate-100 dark:divide-slate-800">
           ${tog('awards_enabled', 'Awards on', 'Members can award Coins on posts and reports.')}
           ${tog('cashout_enabled', 'Cash-out on', 'Members who pass every check can send received Coins to their bank.')}
@@ -351,20 +360,14 @@ function renderStudioCoins() {
         <div class="mt-2 flex items-center gap-3"><button type="submit" ${studioCoins.busy ? 'disabled' : ''} class="btn btn-main">Save settings</button>
           ${studioCoins.msg ? `<span class="${studioCoins.tone === 'error' ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}">${escapeHtml(studioCoins.msg)}</span>` : ''}</div>
       </form>
-      <div class="space-y-4 min-w-0">
-        <div><h3 class="text-[11px] font-semibold fx-muted">Most awarded, 30 days</h3>
-          ${(d.top || []).length ? `<ul class="mt-1 divide-y divide-slate-100 dark:divide-slate-800">${d.top.map(r => `<li class="flex items-center justify-between gap-3 py-1.5"><button type="button" data-follow-open="${escapeHtml(r.username)}" class="min-w-0 truncate text-left font-semibold text-slate-800 dark:text-slate-100 hover:underline">${escapeHtml(r.display_name || `@${r.username}`)}</button><span class="shrink-0 font-mono"><span class="fx-muted">${fmtCount(r.awards)} awards</span> <span class="font-semibold" style="color:${COIN_COLOR}">${fmtCount(r.received)}</span></span></li>`).join('')}</ul>` : '<p class="mt-2 fx-muted">No awards yet.</p>'}</div>
-        <div><h3 class="text-[11px] font-semibold fx-muted">Cash-outs</h3>
-          ${(d.cashouts || []).length ? `<ul class="mt-1 divide-y divide-slate-100 dark:divide-slate-800">${d.cashouts.map(c => `<li class="flex items-center justify-between gap-3 py-1.5"><span class="min-w-0 truncate"><span class="font-mono">@${escapeHtml(c.username || '?')}</span> · ${coinDollars(c.net_cents)} <span class="fx-muted">(${coinDollars(c.fee_cents)} fee) · ${escapeHtml(timeAgo(c.at))}</span></span><span class="shrink-0 font-semibold ${ST[c.status] || ''}" title="${escapeHtml(c.error || c.transfer || '')}">${escapeHtml(c.status)}</span></li>`).join('')}</ul>` : '<p class="mt-2 fx-muted">None yet.</p>'}</div>
-        <form id="studio-coins-adjust" class="space-y-2" novalidate>
-          <h3 class="text-[11px] font-semibold fx-muted">Correct a balance</h3>
-          <p class="text-[11px] fx-muted">Changes the number right away, with no gift to open. Use a minus sign to take Coins.</p>
-          <div class="flex gap-2"><input name="name" placeholder="@username" autocomplete="off" spellcheck="false" class="${field} flex-1 min-w-0"><input name="amount" inputmode="numeric" placeholder="100" class="${field} w-20 shrink-0 text-right">
-            <select name="bucket" class="fx-input w-32 shrink-0"><option value="gift">Pro Coins</option><option value="earned">Cashable</option></select></div>
-          <div class="flex gap-2"><input name="reason" maxlength="200" placeholder="Reason, e.g. Refund for a wrong award" class="${field} flex-1 min-w-0 font-sans"><button type="submit" ${studioCoins.busy ? 'disabled' : ''} class="btn btn-main">Save</button></div>
-        </form>
-      </div>
-    </div>
+      <form id="studio-coins-adjust" class="space-y-2 min-w-0" novalidate>
+        <h3 class="text-[11px] font-semibold fx-muted">Correct a balance</h3>
+        <p class="text-[11px] fx-muted">Changes the number right away, with no gift to open. Use a minus sign to take Coins.</p>
+        <div class="flex gap-2"><input name="name" placeholder="@username" autocomplete="off" spellcheck="false" class="${field} flex-1 min-w-0"><input name="amount" inputmode="numeric" placeholder="100" class="${field} w-20 shrink-0 text-right">
+          <select name="bucket" class="fx-input w-32 shrink-0"><option value="gift">Pro Coins</option><option value="earned">Cashable</option></select></div>
+        <div class="flex gap-2"><input name="reason" maxlength="200" placeholder="Reason, e.g. Refund for a wrong award" class="${field} flex-1 min-w-0 font-sans"><button type="submit" ${studioCoins.busy ? 'disabled' : ''} class="btn btn-main">Save</button></div>
+      </form>
+    </div></details>
   </div>`;
   paint(html);
 }
@@ -441,16 +444,17 @@ function renderStudioCred() {
       ${tile(fmtCount(d.pro), 'Pro members')}
     </div>
     ${credTrendsHtml()}
-    <div class="grid gap-4" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))">
+    <details class="sg-more py-4 border-y border-slate-100 dark:border-slate-800"${el.querySelector('details')?.open ? ' open' : ''}><summary><span class="min-w-0"><b>Marks and cash-out bar</b><span class="block fx-muted">${fmtCount(qualify)} ${qualify === 1 ? 'member' : 'members'} would qualify for cash-out today</span></span><span class="fx-link shrink-0 sg-shut">Look</span><span class="fx-link shrink-0 sg-open">Close</span></summary>
+    <div class="mt-3 grid gap-4" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))">
       <div class="p-4 rounded-xl border border-slate-200 dark:border-slate-700">
         <h3 class="font-semibold text-slate-900 dark:text-white">30-day Cred at each mark</h3>
         <p class="fx-muted mt-0.5">Among the ${fmtCount(d.earning)} members who earned any this month. “Top 15%” is what a member needs to be ahead of 85% of them.</p>
         <div class="mt-3 grid gap-2" style="grid-template-columns:repeat(auto-fit,minmax(64px,1fr))">${mark('p50', 'Middle')}${mark('p85', 'Top 15%')}${mark('p90', 'Top 10%')}${mark('p95', 'Top 5%')}${mark('p98', 'Top 2%')}${mark('max', 'Highest')}</div>
         <div class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2"><span class="fx-muted">Tiers now:</span>${T('contributor')}${T('trusted')}${T('top_voice')}</div>
       </div>
-      <div class="p-4 rounded-xl border border-amber-500/30 bg-amber-500/5">
-        <h3 class="font-semibold text-slate-900 dark:text-white">Coins preview <span class="fx-muted font-normal">· not live</span></h3>
-        <p class="fx-muted mt-0.5">The plan: Pro members get a monthly stipend to award; only Coins received from others can be cashed out, by members whose 30-day Cred clears the bar and whose account is over a week old.</p>
+      <div class="p-4 rounded-xl border border-slate-200 dark:border-slate-700">
+        <h3 class="font-semibold text-slate-900 dark:text-white">What cash-out could cost</h3>
+        <p class="fx-muted mt-0.5">Only Coins received from others can be cashed out, by members whose 30-day Cred clears the bar and whose account is over a week old. Try another stipend to see the difference; nothing is saved.</p>
         <dl class="mt-3 grid grid-cols-2 gap-x-4 gap-y-2">
           <dt class="fx-muted">Cash-out bar at ${fmtCount(d.members)} members</dt><dd class="text-right font-mono font-semibold text-slate-900 dark:text-white">${fmtCount(bar.min)}+ and top ${Math.round(bar.top * 100)}%</dd>
           <dt class="fx-muted">Cred that clears it today</dt><dd class="text-right font-mono font-semibold text-slate-900 dark:text-white">${fmtCount(needs)}</dd>
@@ -461,7 +465,7 @@ function renderStudioCred() {
         </dl>
         <p class="mt-2 text-[11px] fx-muted">100 Coins = $1. Assumes every Pro member gives away the whole stipend; the real figure will be lower.</p>
       </div>
-    </div>
+    </div></details>
     <div class="grid gap-x-6 gap-y-4" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))">
       <div class="min-w-0">
         <h3 class="font-semibold text-slate-900 dark:text-white">Top this month</h3>
@@ -512,6 +516,7 @@ function renderStudio() {
   const body = document.getElementById('studio-body');
   const controls = document.getElementById('studio-controls');
   const allowed = accountPlan.isAdmin;
+  renderStudioFeedback();
   renderStudioMail();
   renderStudioUsers();
   renderStudioAudit();

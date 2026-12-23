@@ -37,14 +37,12 @@ function renderMembership() {
   document.querySelectorAll('[data-billing]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.billing === billingPeriod)));
   document.getElementById('pro-price').textContent = p.show || p.price;
   document.getElementById('pro-price-unit').textContent = p.showUnit || p.unit;
-  const body = document.getElementById('plan-grid-body');
-  if (!body.childElementCount) {
-    body.innerHTML = PLAN_DIFFERENCES.map(([name, free, pro]) => `<div role="row" class="plan-row border-t border-slate-100 dark:border-slate-800/60">
+  loadShotReads();
+  document.getElementById('plan-grid-body').innerHTML = PLAN_DIFFERENCES.map(([name, free, pro]) => `<div role="row" class="plan-row border-t border-slate-100 dark:border-slate-800/60">
         <div role="rowheader" class="plan-cell text-xs font-medium text-slate-800 dark:text-slate-200">${escapeHtml(name)}</div>
-        <div role="cell" class="plan-cell">${planMark(free)}</div>
+        <div role="cell" class="plan-cell">${planMark(typeof free === 'function' ? free() : free)}</div>
         <div role="cell" class="plan-cell">${planMark(pro)}</div>
       </div>`).join('');
-  }
   const signedIn = Boolean(accountPlan.user), ready = accountPlan.status === 'ready';
   document.querySelector('[data-plan-current="free"]').classList.toggle('hidden', !(signedIn && ready && !isPro()));
   document.querySelector('[data-plan-current="pro"]').classList.toggle('hidden', !isPro());

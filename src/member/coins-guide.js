@@ -26,13 +26,13 @@ function renderCoinsGuide() {
   window.folioFounding.load();
   const d = signedIn && myCoins.uid === accountPlan.user.id ? myCoins.data : null;
   const s = { stipend: 300, pair_cap: 600, hold_days: 30, sizes: [25, 100, 300], fee_pct: 0, ...(d?.settings || coinRules.s || {}) };
-  const offer = window.folioFounding.offer(), launch = window.folioFounding.open(), season = offer?.season, gifts = window.folioGifts.waiting();
+  const F = window.folioFounding, launch = F.open(), seasons = F.seasons(), start = F.coins(), gifts = window.folioGifts.waiting();
   const steps = window.folioGifts.steps(), first = firstStepsHtml(), worth = Object.fromEntries(steps.map(x => [x.id, fmtCount(x.coins)]));
   const have = (Number(d?.gift) || 0) + (Number(d?.earned) || 0);
 
   const you = !signedIn
-    ? `<div class="cg-you"><img src="${giftPic(launch ? 'launch' : 'coin')}" alt="" width="84" height="84" />
-        <div class="min-w-0 flex-1"><h2 class="cg-big">${launch ? `Start with ${fmtCount((offer.coins || 0) + (season?.coins || 0))} Coins` : 'Start your Coins'}</h2><p class="fx-muted mt-1">${launch ? `Join by ${window.folioFounding.lastDay()} and ${season ? 'two gifts are' : 'a gift is'} waiting for you, with the Founding 2026 badge inside.` : 'Make a free account and dress up your own Foo.'}</p></div>
+    ? `<div class="cg-you"><img src="${giftPic(launch ? 'launch' : seasons.length ? giftBox(seasons[0].id) : 'coin')}" alt="" width="84" height="84" />
+        <div class="min-w-0 flex-1"><h2 class="cg-big">${start ? `Start with ${fmtCount(start)} Coins` : 'Start your Coins'}</h2><p class="fx-muted mt-1">${launch ? `Join by ${F.lastDay()} and ${F.gifts().toLowerCase()} waiting for you, with the Founding 2026 badge inside.` : seasons.length ? `${F.gifts()} waiting for you${seasons.length === 1 && F.seasonEnds(seasons[0]) ? ` until ${F.seasonEnds(seasons[0])}` : ''}.` : 'Make a free account and dress up your own Foo.'}</p></div>
         <button type="button" onclick="window.openAuthModal('signup')" class="btn btn-main">Join free</button></div>`
     : `<div class="cg-you"><img src="${giftPic(gifts ? 'launch' : 'coin')}" alt="" width="84" height="84" />
         <div class="min-w-0 flex-1"><p class="fx-muted">You have</p><p class="cg-big font-mono">${d ? fmtCount(have) : '…'}</p>${gifts ? `<p class="fx-muted mt-1">${gifts === 1 ? 'A gift is' : `${gifts} gifts are`} waiting for you.</p>` : ''}</div>
@@ -42,8 +42,8 @@ function renderCoinsGuide() {
   const way = (pic, title, text, amount) => `<li><img src="${giftPic(pic)}" alt="" width="40" height="40" loading="lazy" /><span class="min-w-0 flex-1"><b>${title}</b><span class="block fx-muted">${text}</span></span><span class="cg-amt">${amount}</span></li>`;
   const sizes = s.sizes.map(fmtCount), sizeText = sizes.length > 1 ? `${sizes.slice(0, -1).join(', ')} or ${sizes.at(-1)}` : sizes[0];
   const ways = [
-    launch ? way('launch-s', 'Grand Opening gift', `For joining by ${window.folioFounding.lastDay()}. The Founding 2026 badge comes with it.`, `+${fmtCount(offer.coins)}`) : '',
-    season ? way(`${giftBox(season.id)}-s`, `${seasonName(season.id)} gift`, `One for every member${season.items ? `, with ${season.items === 1 ? 'something' : 'things'} for your Foo` : ''}. A new season brings a new gift.`, season.coins ? `+${fmtCount(season.coins)}` : 'Gift')
+    launch ? way('launch-s', 'Grand Opening gift', `For joining by ${F.lastDay()}. The Founding 2026 badge comes with it.`, `+${fmtCount(F.launchCoins())}`) : '',
+    seasons.length ? seasons.map(x => way(`${giftBox(x.id)}-s`, `${seasonName(x.id)} gift`, `One for every member${F.seasonEnds(x) ? ` until ${F.seasonEnds(x)}` : ''}${x.items ? `, with ${x.items === 1 ? 'something' : 'things'} for your Foo` : ''}. A new season brings a new gift.`, x.coins ? `+${fmtCount(x.coins)}` : 'Gift')).join('')
       : way('winter-s', 'Season gifts', 'Some seasons bring one, with Coins and things for your Foo.', 'Gift'),
     steps.length ? way('team-s', 'First steps', [worth.holding ? `${worth.holding} for adding your first holding` : '', worth.trade ? `${worth.trade} for sharing your first trade` : ''].filter(Boolean).join(', and ') + '. For every member, once.', `+${fmtCount(steps.reduce((n, x) => n + x.coins, 0))}`) : '',
     way('coins', 'Pro', 'Added the first time you open Folio each month. What you don’t use stays with you.', `+${fmtCount(s.stipend)}<small>a month</small>`),

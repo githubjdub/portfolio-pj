@@ -80,7 +80,7 @@ const PLAN_CARDS = {
     ['Get told when they trade', 'Alerts for your stocks, in Folio and on your phone'],
     ['Pro-only posts', 'Keep your trades between Pro members, and see theirs'],
     ['Compare with all of them', 'Your returns next to Congress and every fund Folio tracks'],
-    ['Skip the typing', 'Add positions from a screenshot'],
+    ['Skip the typing', 'Add positions from a screenshot, up to 50 a day'],
     ['More room, more Foo', '50 portfolios, 250 people to follow, Pro outfits']
   ]
 };
@@ -95,7 +95,7 @@ const PLAN_DIFFERENCES = [
   ['Alerts when people you follow post', false, true],
   ['See trades shared with Pro members only', false, true],
   ['Share your own trades with Pro members only', false, true],
-  ['Screenshot import', false, '50 a day'],
+  ['Screenshot import', () => shotReads.free ? `${shotReads.free} to start` : false, '50 a day'],
   ['Saved portfolios', '1', '50'],
   ['Securities in each portfolio', '20', '500'],
   ['People you can follow', '10', '250'],
@@ -189,10 +189,12 @@ function renderPlanEverywhere() {
   badge.dataset.pill = isPro() ? 'pro' : 'free';
   document.getElementById('auth-studio-link').classList.toggle('hidden', !accountPlan.isAdmin);
   document.getElementById('menu-studio').classList.toggle('!hidden', !accountPlan.isAdmin);
+  loadFeedback();
   badge.className = `${showBadge ? '' : 'hidden '}px-2 py-0.5 rounded-full text-[11px] font-semibold ${isPro() ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}`;
   document.getElementById('user-menu-name').textContent = accountPlan.displayName || (accountPlan.username ? `@${accountPlan.username}` : 'Your account');
   document.getElementById('user-menu-handle').textContent = accountPlan.username ? (accountPlan.displayName ? `@${accountPlan.username}` : '') : 'No username yet';
   window.folioAvatars?.userChanged();
+  if (document.querySelector('.tab-panel:not(.hidden) [data-shot-tag], #setup:not(.hidden) [data-shot-tag]')) loadShotReads();
   if (isAccountPage(state.activeTab)) updateAll();
   window.cloudSync?.planChanged();
   window.folioArena?.planChanged();

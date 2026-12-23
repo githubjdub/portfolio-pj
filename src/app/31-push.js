@@ -69,8 +69,8 @@ window.folioPush = (() => {
     const head = '<div class="flex items-center justify-between gap-2"><h3 class="sec-title">Phone notifications</h3>' + (P.status === 'on' ? '<span class="px-1.5 py-0.5 rounded text-[11px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">On for this device</span>' : '') + '</div>';
     const steps = (items) => `<ol class="list-decimal pl-4 space-y-1 fx-muted">${items.map(s => `<li>${s}</li>`).join('')}</ol>`;
     let body;
-    if (P.status !== 'on' && !window.folioCI?.isPro()) body = `<p class="fx-muted">Phone notifications for trade alerts are part of Pro. On Free, trades in your stocks still show on this page and in your feed.</p><div>${btn('pro', 'See Pro', true)}</div>`;
-    else if (P.status === 'ios-install') body = `<p class="fx-muted">On iPhone and iPad, notifications work once Folio is on your Home Screen (iOS 16.4 or later):</p>${steps(['Open folioanalyzer.com in Safari.', 'Tap the Share button, then <b>Add to Home Screen</b>.', 'Open Folio from your Home Screen, come back here and tap <b>Turn on notifications</b>.'])}`;
+    if (P.status !== 'on' && !window.folioCI?.isPro()) { el.innerHTML = ''; return; }   // the page's own note covers it
+    if (P.status === 'ios-install') body = `<p class="fx-muted">On iPhone and iPad, notifications work once Folio is on your Home Screen (iOS 16.4 or later):</p>${steps(['Open folioanalyzer.com in Safari.', 'Tap the Share button, then <b>Add to Home Screen</b>.', 'Open Folio from your Home Screen, come back here and tap <b>Turn on notifications</b>.'])}`;
     else if (P.status === 'unsupported') body = '<p class="fx-muted">This browser can\'t show notifications. Try Chrome, Edge, Firefox or Safari, or add Folio to your phone\'s home screen.</p>';
     else if (P.status === 'denied') body = '<p class="fx-muted">Notifications are blocked for Folio in this browser. Allow them in your browser or phone settings for folioanalyzer.com, then come back.</p>';
     else if (P.status === 'checking') body = '<p class="fx-muted">Checking this device…</p>';
@@ -80,7 +80,7 @@ window.folioPush = (() => {
   }
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-push]'); if (!b) return;
-    ({ on: () => enable(), off: disable, test, pro: () => window.switchTab('membership') })[b.dataset.push]?.();
+    ({ on: () => enable(), off: disable, test })[b.dataset.push]?.();
   });
   // New alerts may have arrived by push while the page was in the background.
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && accountPlan.user) window.folioCI.refreshAlerts(); });

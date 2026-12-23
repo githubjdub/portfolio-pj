@@ -58,11 +58,18 @@ function renderStudioMail() {
   const wrap = document.getElementById('studio-mail');
   wrap.classList.toggle('hidden', !accountPlan.isAdmin);
   if (!accountPlan.isAdmin) return;
-  if (!wrap.dataset.ready) { wrap.dataset.ready = '1'; restoreMailDraft(); schedulePreview(0); }
+  const fold = wrap.querySelector('details');
+  if (!wrap.dataset.ready) {
+    wrap.dataset.ready = '1'; restoreMailDraft();
+    fold.addEventListener('toggle', () => { if (fold.open && !wrap.dataset.seen) { wrap.dataset.seen = '1'; schedulePreview(0); } });   // the preview is drawn by the server, so only once it's wanted
+  }
+  if (studioMail.sending) fold.open = true;
   if (studioMail.status === null && !studioMail.loading && !studioMail.error) { loadStudioMail(); return; }
   const st = studioMail.status;
   const n = st?.audience ?? null;
-  document.getElementById('studio-mail-audience').textContent = n == null ? '' : `${fmtCount(n)} subscriber${n === 1 ? '' : 's'} with a confirmed email`;
+  document.getElementById('studio-mail-audience').textContent = n == null ? (studioMail.loading ? 'Loading…' : 'Write to everyone who asked for updates.') : `${fmtCount(n)} subscriber${n === 1 ? '' : 's'} with a confirmed email`;
+  const last = st?.campaigns?.[0], paused = st?.campaigns?.some(c => c.status === 'paused');
+  document.getElementById('studio-mail-last').textContent = `${paused ? ' · one is paused' : last ? ` · last one ${timeAgo(last.created_at)}` : ''}${Object.values(mailDraft()).some(v => v.trim()) ? ' · draft saved' : ''}`;
   const problems = [...(studioMail.error ? [studioMail.error] : []), ...(st?.problems || [])];
   const pb = document.getElementById('studio-mail-problems');
   pb.classList.toggle('hidden', !problems.length);
