@@ -1204,28 +1204,120 @@ test('Studio’s Retention page: shares, weeks and groups say what the numbers s
   assert.equal(plain(stayPath({ path: { joined: 8, confirmed: 7, stock: 4, back: 3, recent: 0 } })), 'Joined 8 100% Confirmed their email 7 88% Added a stock 4 50% Came back another day 3 38% Back in the past 7 days 0 0%');
 });
 
+test('Retention: what stands out is more than chance, and every line has a name', () => {
+  const src = srcOf('studio/retention.js');
+  const at = (d, extra = '') => new Function('d', `const pageName = (p) => 'Page ' + p, escapeHtml = (x) => x, studioDate = (x) => x, d3 = { sum: (a, f) => a.reduce((t, x) => t + f(x), 0) };
+    ${readFileSync(path.join(ROOT_DIR, 'src/app/02-helpers.js'), 'utf8').split('\n').filter(l => l.startsWith('const fmtCount =')).join('')}
+    ${src.slice(src.indexOf('const shareOf ='), src.indexOf('async function loadStudioStay'))}\n${src.slice(src.indexOf('// ---- What brings them back'), src.indexOf('function renderStudioStay()'))}\n${extra}`)(d);
+  const names = at(null, 'return { CAME_BY, FIRST_DID, WHY_LEFT };'), sql = readFileSync(path.join(ROOT_DIR, 'supabase/migrations/20270314000000_what_keeps_members.sql'), 'utf8');
+  const listed = (after) => sql.slice(sql.indexOf(after)).match(/ in \(([^)]*)\)/)[1].match(/'([a-z]+)'/g).map(x => x.slice(1, -1)).sort();
+  assert.deepEqual(Object.keys(names.CAME_BY).sort(), listed('page_views_came_from')); assert.deepEqual(Object.keys(names.WHY_LEFT).sort(), listed('create table if not exists public.leaving'));
+  const kinds = [...sql.slice(sql.indexOf('compared as ('), sql.indexOf('select jsonb_build_object(\n')).matchAll(/unnest\(array\[([^\]]*)\]\)/g)].flatMap(m => m[1].match(/[a-z]+/g)).sort(); assert.deepEqual(Object.keys(names.FIRST_DID).sort(), kinds);
+
+  // [what, did, of them back, didn't, of them back]
+  const far = (...n) => at([['x', ...n]], 'return farApart(d[0]);');
+  assert.equal(far(40, 30, 60, 20), true); assert.equal(far(60, 20, 40, 30), true, 'the other way around stands out too'); assert.equal(far(40, 20, 60, 28), false, 'close'); assert.equal(far(4, 4, 80, 10), false, 'too few did'); assert.equal(far(80, 70, 4, 0), false, 'or didn’t'); assert.equal(far(10, 10, 20, 20), false, 'all the same');
+  const first = { members: 100, stayed: 50, next: null, did: [['arena', 20, 10, 80, 40], ['push', 40, 30, 60, 20], ['five', 50, 40, 50, 10], ['unknown', 50, 40, 50, 10]] };
+  const html = at({ first }, 'return stayFirst(d);'), rows = [...html.matchAll(/<th scope="row">([^<]*)</g)].map(m => m[1]);
+  assert.deepEqual(rows, ['Added 5 or more stocks', 'Turned on notifications'], 'largest gap first'); assert.match(html, /<b>50%<\/b> opened Folio in their second week/); assert.match(html, /Too close to call:<\/b> went to the Arena\./); assert.ok(!html.includes('unknown'));
+  assert.match(html, /--a:0\.800;--b:0\.200/); assert.match(html, /doesn’t prove/);
+  const early = at({ first: { members: 3, stayed: 3, next: '2027-01-09', did: [['five', 3, 3, 0, 0]] } }, 'return stayFirst(d);'); assert.ok(!early.includes('%')); assert.match(early, /So far: 3\. The next one counts on 2027-01-09\./);
+  assert.match(at({ first: { ...first, did: [first.did[0]] } }, 'return stayFirst(d);'), /No first step stands out yet/);
+
+  // The other parts, and the page in words: totals, and nothing that isn't known.
+  const d = { today: '2027-01-20', counted: '2026-12-17', members: 30, new_today: 0, path: { joined: 30, confirmed: 20, stock: 15, back: 12, recent: 6 }, groups: { stock: [15, 9], none: [15, 3], friend: [0, 0], own: [30, 12] }, active: { today: 1, week: 6, week_before: null, month: 14, month_before: null, days: null },
+    everyone: [[20, 8], null], joined: [{ week: '2026-12-14', members: 30, weeks: [[20, 8], null] }], by_week: [{ day: '2027-01-11', members: 9, visitors: 4, new: 2, back: 3, quiet: 1 }, { day: '2027-01-18', members: 6, visitors: 2, new: 1, back: 1, quiet: null }],
+    came: { since: '2027-01-02', by: [['alert', 6, 3], ['direct', 2, 2]] }, reach: { mail: 5, push: 1 }, use: { members: 4, pages: [['top-holdings', 4, 9], ['stock', 2, 3], ['feed', 1, 1]] }, first, left: { all: 3, why: [['missing', 2], [null, 1]], stayed: { week: 1, longer: 2 } } };
+  assert.equal(at(d, 'return lastWeek(d);'), ' The week of 2027-01-11: 2 new, 4 active again from the week before and 3 back after a break. 1 who were active the week before didn’t open Folio.'.replace('1 who were', '1 who was'));
+  const why = at(d, 'return stayReasons(d);'); assert.match(why, /A notification<\/b><\/span><strong><i>6 visits<\/i> 75%/); assert.match(why, /Noted since 2027-01-02/); assert.ok(!why.includes('top-holdings')); assert.match(why, /Stock pages<\/b><\/span><strong><i>2 members<\/i> 50%/); assert.match(why, /reach 5 members, a notification 1\./);
+  assert.match(at(d, 'return stayLeft(d);'), /3 people have deleted[^]*Something they need is missing<\/span><i><\/i><b>2[^]*Didn’t say<\/span><i><\/i><b>1[^]*A week or less<\/span><i><\/i><b>1[^]*Longer<\/span><i><\/i><b>2/); assert.equal(at({ left: { all: 0 } }, 'return stayLeft(d);'), '');
+  const words = at(d, 'return stayWords(d);'); assert.match(words, /2027-01-11: 9, 4, 2, 3, 1; 2027-01-18: 6, 2, 1, 1, -/); assert.match(words, /Turned on notifications 30 of 40, 20 of 60/); assert.ok(!/undefined|null|NaN|\[object/.test(words + why), words);
+  const { came, reach, use, first: f, left, ...before } = d; assert.ok(!/undefined|What brings/.test(at({ ...before, by_week: [{ day: '2027-01-18', members: 6, visitors: 2 }] }, 'return stayWords(d) + lastWeek(d);')), 'before the database has the new part');
+});
+// The visit counter on its own, with a browser that can be steered: the clock, the address, what the tab shows and what the database says.
+function visitCounter({ stored = {}, account = { user: null }, ref = '', url = '/', nav = 'navigate', home = false, shown = 'visible', dnt = null, refuse = () => null } = {}) {
+  const sent = [], on = {}, waits = [], [, search, hash] = url.match(/^\/([^#]*)(.*)$/), env = { sent, waits, now: Date.UTC(2027, 0, 5, 15), accountPlan: { status: 'ready', ...account }, store: { folio_vid: 'browser-1', ...stored },
+    state: { activeTab: 'arena' }, location: { protocol: 'https:', hostname: 'folioanalyzer.com', pathname: '/', search, hash }, document: { visibilityState: shown, referrer: ref, addEventListener: (name, f) => { on[name] = f; } },
+    listen: (name, f) => { on[name] = f; }, navigator: { doNotTrack: dnt }, window: { matchMedia: () => ({ matches: home }) }, performance: { getEntriesByType: () => [{ type: nav }] }, refuse };
+  const src = srcOf('app/24-visits.js'), upTo = src.slice(0, src.indexOf('// Country and US state'));
+  const page = new Function('env', `const { accountPlan, sent, store, state, location, document, navigator, window, performance } = env, localStorage = { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); } };
+    const Date = class extends globalThis.Date { constructor(...a) { super(...(a.length ? a : [env.now])); } static now() { return env.now; } }, openedAt = { search: location.search, hash: location.hash };
+    const addEventListener = env.listen, setTimeout = (f, ms) => { env.waits.push([f, ms]); }, settleProPage = () => {}, routeFor = (tab) => '#/' + tab;
+    const history = { replaceState: (a, b, to) => { const [, q, h] = to.match(/^\\/([^#]*)(.*)$/); location.search = q; location.hash = h; } };
+    const SUPABASE_URL = '', SUPABASE_KEY = 'public', fetch = () => ({ catch() {} }), visitorCountry = () => null, visitorGeo = () => ({ then(f) { f({}); return { then() {} }; } });
+    const supabaseClient = { rpc: (name, x) => { sent.push([name, x]); return Promise.resolve({}); },
+      from: () => ({ insert: (r) => { const error = env.refuse(r); sent.push([error ? 'refused' : 'visit', r.path, r.user_id, r.came_from]); return Promise.resolve({ error }); } }) };
+    ${upTo}\nreturn { track: trackPageView, flush: flushPageViews, noteFrom, noteAction, known: () => { trackAuthKnown = true; } };`)(env);
+  return Object.assign(env, page, { names: () => sent.map(x => x[0]), visits: () => sent.filter(x => x[0] === 'visit').map(x => x.slice(1).map(v => v ?? '-').join(' ')),
+    later: (minutes) => { env.now += minutes * 60e3; }, look: (how) => { env.document.visibilityState = how; on.visibilitychange(); }, press: () => on.pointerdown(),
+    settle: () => { waits.splice(0).filter(([, ms]) => ms === 2000).forEach(([f]) => f()); } });
+}
 test('Visits: logging in on a page makes it the member’s visit once, and an admin’s browser is never counted', () => {
-  const at = (stored, account) => { const sent = [];
-    const env = { sent, accountPlan: { status: 'ready', ...account }, store: { folio_vid: 'browser-1', ...stored } };
-    const src = srcOf('app/24-visits.js'), upTo = src.slice(0, src.indexOf('// Country and US state'));
-    return Object.assign(env, new Function('env', `const { accountPlan, sent, store } = env, localStorage = { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; } };
-      const document = { visibilityState: 'visible', referrer: '', addEventListener() {} }, addEventListener = () => {}, setTimeout = () => {}, settleProPage = () => {}, location = { protocol: 'https:', hostname: 'folioanalyzer.com' }, navigator = {};
-      const SUPABASE_URL = '', SUPABASE_KEY = 'public', fetch = () => ({ catch() {} }), visitorCountry = () => null, visitorGeo = () => ({ then(f) { f({}); return { then() {} }; } });
-      const supabaseClient = { rpc: (name, x) => { sent.push([name, x]); return Promise.resolve({}); }, from: () => ({ insert: (r) => { sent.push(['visit', r.path, r.user_id]); return Promise.resolve({}); } }) };
-      ${upTo}\nreturn { track: trackPageView, flush: flushPageViews, known: () => { trackAuthKnown = true; } };`)(env)); };
-  const names = (v) => v.sent.map(x => x[0]);
+  const at = (stored, account) => visitCounter({ stored, account });
+  const v = at({}, { user: null }); v.track('/arena'); assert.deepEqual(v.sent, [], 'waits until it knows who is signed in'); v.known(); v.flush(); assert.deepEqual(v.sent, [['visit', '/arena', null, 'direct']]);
+  v.accountPlan.user = { id: 'me' }; v.flush(); v.flush(); assert.deepEqual(v.names(), ['visit', 'record_view_time'], 'logging in claims the page once'); assert.equal(v.sent[1][1].p_visitor, 'browser-1');
+  v.track('/history'); assert.deepEqual(v.sent[2], ['visit', '/history', 'me', undefined]); v.flush(); assert.equal(v.sent.length, 3, 'a visit that is already the member’s isn’t claimed again');
 
-  const v = at({}, { user: null }); v.track('/arena'); assert.deepEqual(v.sent, [], 'waits until it knows who is signed in'); v.known(); v.flush(); assert.deepEqual(v.sent, [['visit', '/arena', null]]);
-  v.accountPlan.user = { id: 'me' }; v.flush(); v.flush(); assert.deepEqual(names(v), ['visit', 'record_view_time'], 'logging in claims the page once'); assert.equal(v.sent[1][1].p_visitor, 'browser-1');
-  v.track('/history'); assert.deepEqual(v.sent[2], ['visit', '/history', 'me']); v.flush(); assert.equal(v.sent.length, 3, 'a visit that is already the member’s isn’t claimed again');
-
-  const admin = at({}, { user: { id: 'boss' }, isAdmin: true }); admin.track('/studio'); admin.known(); admin.flush(); assert.deepEqual(names(admin), ['mark_staff_visitor']);
-  const late = at({}, { user: null }); late.known(); late.track('/arena'); late.accountPlan.user = { id: 'boss' }; late.accountPlan.isAdmin = true; late.flush(); assert.deepEqual(names(late), ['visit', 'mark_staff_visitor'], 'an admin who logs in claims nothing');
+  const admin = at({}, { user: { id: 'boss' }, isAdmin: true }); admin.track('/studio'); admin.known(); admin.flush(); assert.deepEqual(admin.names(), ['mark_staff_visitor']);
+  const late = at({}, { user: null }); late.known(); late.track('/arena'); late.accountPlan.user = { id: 'boss' }; late.accountPlan.isAdmin = true; late.flush(); assert.deepEqual(late.names(), ['visit', 'mark_staff_visitor'], 'an admin who logs in claims nothing');
   const out = at({ folio_staff: '1', folio_staff_marked: 'browser-1' }, { user: null }); out.known(); out.track('/arena'); assert.deepEqual(out.sent, [], 'an admin’s browser, logged out');
-  const own = at({ folio_staff: '1', folio_staff_marked: 'browser-1' }, { user: { id: 'test' } }); own.known(); own.track('/arena'); assert.deepEqual(own.sent, [['visit', '/arena', 'test']], 'noted, so Studio knows whose account it is');
+  const own = at({ folio_staff: '1', folio_staff_marked: 'browser-1' }, { user: { id: 'test' } }); own.known(); own.track('/arena'); assert.deepEqual(own.visits(), ['/arena test direct'], 'noted, so Studio knows whose account it is');
   const unmarked = at({ folio_staff: '1' }, { user: { id: 'test' } }); unmarked.known(); unmarked.track('/arena'); assert.deepEqual(unmarked.sent, [], 'not until the database knows this browser');
 });
+test('Visits: coming back to an open tab counts, and the first page of a visit says what brought it', async () => {
+  const me = { user: { id: 'me' } }, open = (o = {}) => { const v = visitCounter({ account: me, ...o }); v.known(); return v; };
+  const from = (o) => { const v = open(o); v.noteFrom(); v.track('/arena'); return v.sent[0][3]; };
+  const site = 'https://folioanalyzer.com', was = (minutes) => ({ folio_here: String(Date.UTC(2027, 0, 5, 15) - minutes * 60e3) });
+  for (const [what, o] of [['direct', {}], ['home', { home: true }], ['search', { ref: 'https://www.google.com/' }], ['search', { ref: 'https://search.brave.com/' }], ['site', { ref: 'https://www.reddit.com/r/stocks' }], ['email', { ref: 'https://mail.google.com/' }],
+    ['friend', { url: '/?friend=abcd2345#/u/ana', ref: 'https://t.co/x' }], ['share', { url: '/#/u/ana', ref: `${site}/u/ana` }], ['share', { url: '/#/v/ABCD-2345' }], ['share', { url: '/#/p/12' }], ['direct', { url: '/#/stock/NVDA', ref: `${site}/` }],
+    ['email', { url: '/#/reset/KEY' }], ['email', { url: '/#/avatar?from=email', ref: 'https://www.google.com/' }], ['email', { url: '/?from=email' }], ['alert', { url: '/#/feed?from=alert', home: true }], ['alert', { url: '/#/feed?from=alert', stored: was(3) }],
+    ['tab', { nav: 'reload', ref: 'https://www.google.com/' }], ['home', { nav: 'reload', home: true }], [undefined, { nav: 'reload', stored: was(5) }], [undefined, { ref: 'https://www.google.com/', stored: was(29) }], ['search', { ref: 'https://www.google.com/', stored: was(31) }]])
+    assert.equal(from(o), what, JSON.stringify(o));
 
+  // The ending goes out of the address again, and nothing else does.
+  for (const [url, left] of [['/#/feed?from=alert', '#/feed'], ['/#/congress-insiders?t=NVDA&from=alert', '#/congress-insiders?t=NVDA'], ['/#/congress-insiders?from=alert&t=NVDA', '#/congress-insiders?t=NVDA'], ['/?from=email', ''], ['/?x=1&from=email#/u/ana', '?x=1#/u/ana'],
+    ['/#/feed?from=elsewhere', '#/feed?from=elsewhere'], ['/#/stock/FROM', '#/stock/FROM']]) { const v = open({ url }); v.noteFrom(); assert.equal(v.location.search + v.location.hash, left); }
+
+  // A tab left open: the same page counts again after half an hour away, not after a few minutes, and not for a glance.
+  const v = open(); v.track('/arena'); v.look('hidden'); v.later(10); v.look('visible'); v.settle(); assert.deepEqual(v.visits(), ['/arena me direct'], 'back after ten minutes');
+  v.look('hidden'); v.later(600); v.look('visible'); v.look('hidden'); v.settle(); assert.equal(v.visits().length, 1, 'a glance'); v.later(1); v.look('visible'); v.settle(); assert.deepEqual(v.visits(), ['/arena me direct', '/arena me tab'], 'then really back');
+  v.settle(); v.press(); v.settle(); assert.equal(v.visits().length, 2, 'once'); v.track('/history'); assert.equal(v.visits()[2], '/history me -', 'the next page of the same visit');
+  // Left on screen overnight, then used again without ever being hidden.
+  v.later(500); v.press(); v.settle(); assert.equal(v.visits()[3], '/arena me tab'); v.later(5); v.press(); v.settle(); assert.equal(v.visits().length, 4);
+  // Another tab was in use meanwhile: that isn't time away.
+  v.later(45); v.store.folio_here = String(v.now - 60e3); v.look('visible'); v.settle(); assert.equal(v.visits().length, 4);
+
+  // A notification brings an open tab to the front and then to a page: one visit, also when it's the page they were on.
+  const a = open(); a.track('/arena'); a.look('hidden'); a.later(90); a.look('visible'); a.location.hash = '#/arena?from=alert'; a.noteFrom(); a.track('/arena'); a.settle(); assert.deepEqual(a.visits(), ['/arena me direct', '/arena me alert']);
+  // A page that loads where nobody can see it counts once it's looked at.
+  const b = open({ shown: 'hidden' }); b.track('/arena'); b.flush(); assert.deepEqual(b.sent, []); b.look('visible'); b.settle(); assert.deepEqual(b.visits(), ['/arena me direct']);
+  const d = open({ dnt: '1' }); d.track('/arena'); d.noteAction('share'); assert.deepEqual(d.sent, [], 'asked not to be tracked');
+
+  // A database without the newest column: counted all the same.
+  const old = open({ refuse: (r) => 'came_from' in r ? { message: "Could not find the 'came_from' column of 'page_views' in the schema cache" } : null }); old.track('/arena'); await new Promise(setImmediate); assert.deepEqual(old.visits(), ['/arena me -']);
+
+  // What members do: once a day each, never for an admin or nobody.
+  const n = open(); n.noteAction('share'); n.noteAction('share'); n.noteAction('stock'); n.later(24 * 60); n.noteAction('share'); assert.deepEqual(n.sent.map(x => x[1].p_kind), ['share', 'stock', 'share']);
+  for (const o of [{ account: { user: null } }, { account: { user: { id: 'boss' }, isAdmin: true } }, { stored: { folio_staff: '1' } }]) { const x = open(o); x.noteAction('share'); assert.deepEqual(x.sent, []); }
+});
+test('What brought someone: notifications and emails mark their links, and every value sent is one the database takes', async () => {
+  const sql = readFileSync(path.join(ROOT_DIR, 'supabase/migrations/20270314000000_what_keeps_members.sql'), 'utf8'), listed = (after) => sql.slice(sql.indexOf(after)).match(/ in \(([^)]*)\)/)[1].match(/'([a-z]+)'/g).map(x => x.slice(1, -1)).sort();
+  const visits = srcOf('app/24-visits.js'), brought = visits.slice(visits.indexOf('function broughtBy'), visits.indexOf('function noteFrom'));
+  assert.deepEqual([...new Set([...[...brought.matchAll(/(?:return|\?|:) '([a-z]+)'/g)].map(m => m[1]), 'alert', 'email'])].sort(), listed('page_views_came_from'));
+  const kinds = [...new Set(scriptFiles().flatMap(f => [...readFileSync(path.join(ROOT_DIR, f), 'utf8').matchAll(/noteAction\('([a-z]+)'\)/g)].map(m => m[1])))].sort(); assert.deepEqual(kinds, listed('create table if not exists public.member_actions'));
+  const leave = Function(`${srcOf('member/delete-account.js').match(/const LEAVE_WHY = \{[^]*?\};/)[0]} return Object.keys(LEAVE_WHY);`)(); assert.deepEqual([...leave].sort(), listed('create table if not exists public.leaving'));
+
+  // Notifications, wherever they lead.
+  const sw = readFileSync(path.join(ROOT_DIR, 'sw.js'), 'utf8'), on = {}, went = [];
+  const self = { addEventListener: (name, f) => { on[name] = f; }, location: { origin: 'https://folioanalyzer.com' }, clients: { matchAll: async () => [], openWindow: async (to) => { went.push(to); } } }; Function('self', 'caches', sw)(self, {});
+  for (const url of ['/#/feed', '/#/congress-insiders?t=NVDA', undefined]) { let done; on.notificationclick({ notification: { close() {}, data: { url } }, waitUntil: (p) => { done = p; } }); await done; }
+  assert.deepEqual(went, ['/#/feed?from=alert', '/#/congress-insiders?t=NVDA&from=alert', '/#/alerts?from=alert'].map(x => `https://folioanalyzer.com${x}`));
+  // Emails from Studio: only Folio's own links, only on the way out.
+  const { mailOut } = Function('SHARE_SITE', `${srcOf('studio/mail.js').match(/function fromMail[^]*?const mailOut = [^\n]*/)[0]} return { mailOut };`)('folioanalyzer.com');
+  assert.deepEqual(mailOut({ subject: 'Hi', body: 'See [your Foo](https://folioanalyzer.com/#/avatar), [the site](https://folioanalyzer.com), [a page](https://www.folioanalyzer.com/?x=1#/u/ana) or [news](https://example.com/#/avatar). Plain https://folioanalyzer.com stays.', ctaUrl: 'https://folioanalyzer.com/#/top-holdings' }),
+    { subject: 'Hi', body: 'See [your Foo](https://folioanalyzer.com/#/avatar?from=email), [the site](https://folioanalyzer.com/?from=email), [a page](https://www.folioanalyzer.com/?x=1#/u/ana?from=email) or [news](https://example.com/#/avatar). Plain https://folioanalyzer.com stays.', ctaUrl: 'https://folioanalyzer.com/#/top-holdings?from=email' });
+  assert.equal(mailOut({ body: '', ctaUrl: '' }).ctaUrl, ''); assert.equal(mailOut({ body: '', ctaUrl: 'mailto:hi@folioanalyzer.com' }).ctaUrl, 'mailto:hi@folioanalyzer.com');
+});
 test('Foo’s weekly recap: the week by day, a new high, a first dividend and a year with a stock', () => {
   const read = (f) => readFileSync(path.join(ROOT_DIR, 'src/app', f), 'utf8'), fn = (f, name) => { const s = read(f), i = s.indexOf(`function ${name}(`); assert.ok(i >= 0, name); return s.slice(i, s.indexOf('\n}', i) + 2); }, window = {};
   new Function('window', `const TODAY_STR = '2026-12-19', r2 = (n) => Math.round(n * 100) / 100;\n${['shiftDate', 'closeOnOrBefore'].map(n => fn('05-market.js', n)).join('\n')}\n${fn('04-state.js', 'heldBefore')}\n${fn('25-cloud.js', 'getUSMarketHolidays')}\n${read('17f-week.js')}`)(window);

@@ -12,6 +12,8 @@ function reloadForUpdate(version) {
 function timeLimit(ms) { const c = new AbortController(); setTimeout(() => c.abort(), ms); return c.signal; }
 const SUPABASE_URL = 'https://ngfirkcsgpitfgfimitj.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_4vtPHiEi5uRwA7jNjNicCA_It3s-4-n';
+// The address this page was opened with, before anything tidies it: 24-visits.js reads from it what brought someone here.
+const openedAt = { search: location.search, hash: location.hash };
 
 // Links in the emails about a member's account. Supabase's own link comes back here with a sign-in in the address
 // (type=recovery when it's for a new password, signup for a new account), or with an error when it has expired or was

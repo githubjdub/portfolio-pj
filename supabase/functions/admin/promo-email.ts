@@ -22,7 +22,7 @@ export function promoEmail(i: PromoEmailInput): { subject: string; html: string;
   const when = longDate(i.until);
   const subject = `You have Folio Pro free until ${when}`;
   const preheader = `Pro is on us until ${when}. Keep it after that for ${i.monthly}, only if you want to.`;
-  const membership = `${i.siteUrl}/#/membership`;
+  const membership = `${i.siteUrl}/#/membership?from=email`;   // tells the page what brought them (src/app/24-visits.js)
   const perks = [
     ['Which way they traded', 'See whether hedge funds and company insiders bought or sold the stocks you own.'],
     ['Alerts', 'Hear about it in Folio, and on your phone if you like, when one of their trades is filed.'],

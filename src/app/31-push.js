@@ -3,7 +3,6 @@ window.folioPush = (() => {
   const P = { status: 'checking', busy: false, msg: '' };
   const supported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
   const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  const standalone = () => window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true;
   const canRegister = () => location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
   let reg = null;
   const b64ToBytes = (b64) => { const s = atob((b64 + '='.repeat((4 - b64.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(s, c => c.charCodeAt(0)); };
@@ -16,7 +15,7 @@ window.folioPush = (() => {
 
   async function init() {
     if ('serviceWorker' in navigator && canRegister()) navigator.serviceWorker.register('sw.js').then(() => setTimeout(() => keepFiles().catch(() => {}), 4000), () => {});
-    if (!supported() || !canRegister()) { P.status = isIOS() && !standalone() ? 'ios-install' : 'unsupported'; return draw(); }
+    if (!supported() || !canRegister()) { P.status = isIOS() && !onHomeScreen() ? 'ios-install' : 'unsupported'; return draw(); }
     try { reg = await navigator.serviceWorker.register('sw.js'); } catch (err) { console.warn('Service worker:', err); P.status = 'unsupported'; return draw(); }
     navigator.serviceWorker.addEventListener('message', (e) => {
       if (e.data?.type === 'folio-open' && e.data.url) { location.href = e.data.url; }

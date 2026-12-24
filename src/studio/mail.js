@@ -116,11 +116,21 @@ function renderStudioMail() {
         ${c.status === 'sent' ? '' : c.status === 'paused' && !sending ? `<button type="button" data-mail-resume="${escapeHtml(c.id)}" class="fx-chip shrink-0">Finish sending</button>` : '<span class="shrink-0 fx-muted">Sending…</span>'}</li>`).join('')}</ul>`;
 }
 
+// On the way out, links back to Folio get an ending that says they came from an email, so Retention can tell what brings members back
+// (24-visits.js). The draft stays as it was written.
+function fromMail(url) {
+  let to; try { to = new URL(url); } catch { return url; }
+  if (to.hostname.replace(/^www\./, '') !== SHARE_SITE) return url;
+  const [page, hash] = to.href.split('#'), mark = (s) => `${s}${s.includes('?') ? '&' : '?'}from=email`;
+  return hash ? `${page}#${mark(hash)}` : mark(page);
+}
+const mailOut = (d) => ({ ...d, body: d.body.replace(/\]\((https?:[^)\s]+)\)/g, (all, url) => `](${fromMail(url)})`), ctaUrl: fromMail(d.ctaUrl) });
+
 async function sendMailTest() {
   const d = readyMail(); if (!d) return;
   studioMail.busy = 'test'; setMailMsg(''); renderStudioMail();
   try {
-    const out = await newsletterCall('test', d);
+    const out = await newsletterCall('test', mailOut(d));
     setMailMsg(`Test sent to ${out.sentTo}. Look for it in your inbox.`, 'ok');
   } catch (err) { setMailMsg(err.message, 'error'); }
   studioMail.busy = ''; renderStudioMail();
@@ -138,7 +148,7 @@ async function sendMailNow() {
   const d = readyMail(); if (!d) { studioMail.confirming = false; return renderStudioMail(); }
   studioMail.confirming = false; studioMail.busy = 'send'; renderStudioMail();
   try {
-    const out = await newsletterCall('send', { ...d, confirm: studioMail.status?.audience || 0 });
+    const out = await newsletterCall('send', { ...mailOut(d), confirm: studioMail.status?.audience || 0 });
     studioMail.busy = '';
     await followCampaign(out);
   } catch (err) {

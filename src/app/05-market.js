@@ -2,6 +2,7 @@
 // 3C. UNIFIED MARKET DATA CLIENT, CSV EXPORT, AUTOCOMPLETE & D3 CROSSHAIR
 // =========================================================================
 function downloadCsv(filename, headers, rows) {
+  noteAction('export');
   const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const csv = [headers.map(esc).join(','), ...rows.map(r => r.map(esc).join(','))].join('\n');
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });

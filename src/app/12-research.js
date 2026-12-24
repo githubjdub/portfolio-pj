@@ -276,7 +276,7 @@ window.openStockModal = function openStockModal(ticker) {
   const sym = String(ticker || 'AAPL').toUpperCase().replace(/[^A-Z0-9.\-]/g, '') || 'AAPL';
   state.stockModalTicker = sym;
   document.getElementById('stock-modal').classList.remove('hidden');
-  renderStockModal();
+  renderStockModal(); noteAction('stock');
   if (!getMeta(sym).live) MarketClient.fetchQuotes([sym], { silent: true }).then(() => { if (state.stockModalTicker === sym) renderStockModal(); });
 };
 
@@ -1358,6 +1358,7 @@ function writeRoute(tab, push) {
   try { history[push ? 'pushState' : 'replaceState'](null, '', routeFor(tab)); } catch { /* file:// previews */ }
 }
 function applyRoute() {
+  noteFrom();
   const stock = location.hash.match(/^#\/stock\/([^/?]+)/);
   let sym = '';
   try { sym = stock ? decodeURIComponent(stock[1]) : ''; } catch { /* malformed link */ }

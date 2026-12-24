@@ -31,13 +31,13 @@ function steps({ siteUrl, coins = {} }: WelcomeEmailInput): Step[] {
       // The 3 is FREE_READS in parse-holdings: change both together.
       text: 'Anything you own, even one share. Type it in, import a CSV from your broker, or upload a screenshot. Your first 3 are free.',
       reward: holding && `+${holding} Coins`,
-      go: { label: 'Open your portfolio', href: siteUrl, main: true },
+      go: { label: 'Open your portfolio', href: `${siteUrl}/?from=email`, main: true },   // tells the page what brought them (src/app/24-visits.js)
     },
     { title: 'See how you’re really doing', text: 'Your return next to the S&P 500, your risk, your dividends, and what changed this quarter.' },
     {
       title: 'Dress up your Foo',
       text: `Foo is your character on Folio. Spend your Coins on clothes, pets and scenes.${trade && ` Share your first trade and get ${trade} ${holding ? 'more' : 'Coins'}.`}`,
-      go: { label: 'Meet your Foo', href: `${siteUrl}/#/avatar` },
+      go: { label: 'Meet your Foo', href: `${siteUrl}/#/avatar?from=email` },
     },
   ];
 }

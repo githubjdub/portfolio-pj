@@ -139,7 +139,7 @@ async function withShareBusy(run) {
   const btns = ['btn-share-download', 'btn-share-native', 'btn-share-text'].map(id => document.getElementById(id));
   if (btns.some(b => b.disabled)) return;
   btns.forEach(b => { b.disabled = true; });
-  try { await run(); } finally { btns.forEach(b => { b.disabled = false; }); }
+  try { if (await run()) noteAction('share'); } finally { btns.forEach(b => { b.disabled = false; }); }
 }
 function shareText(m) {
   const parts = [`${m.title} on Folio`], c = cardWords(m);
@@ -172,7 +172,7 @@ async function shareAction(act) {
         accountPlan.isPublic = true;
       }
       await saveShowcase({ enabled: true, ...shareUI });
-      const ok = await copyText(ownLink());
+      const ok = await copyText(ownLink()); if (ok) noteAction('share');
       window.showToast(ok ? 'Invite link copied. Your profile shows what you picked here.' : 'Your profile is updated. Copy the link above to share it.');
       if (memberView.name === accountPlan.username) memberView.status = 'stale';
     } else if (act === 'hide') {
@@ -288,7 +288,7 @@ function bindShare() {
     const as = e.target.closest('[data-member-as]')?.dataset.memberAs;
     if (as) { memberView.asVisitor = as === 'visitor'; return renderMember(); }
     if (e.target.closest('[data-member-copy]')) {
-      const link = profileLink(memberView.name);
+      const link = profileLink(memberView.name); noteAction('share');
       return navigator.clipboard?.writeText(link).then(() => window.showToast('Profile link copied.'), () => window.prompt('Copy this link:', link));
     }
     const sym = e.target.closest('[data-member-sym]')?.dataset.memberSym;
@@ -306,17 +306,19 @@ function bindShare() {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = shareFileName(); a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    return true;
   }));
   document.getElementById('btn-share-native').addEventListener('click', () => withShareBusy(async () => {
     const m = await finalCard(), blob = await shareImageBlob(m);
     const file = blob ? new File([blob], shareFileName(), { type: 'image/png' }) : null;
     const data = { title: 'My portfolio on Folio', text: shareText(m), url: inviteLink() };
-    try { await navigator.share(file && navigator.canShare?.({ files: [file] }) ? { ...data, files: [file] } : data); }
+    try { await navigator.share(file && navigator.canShare?.({ files: [file] }) ? { ...data, files: [file] } : data); return true; }
     catch (err) { if (err?.name !== 'AbortError') window.showToast('Sharing was blocked. Try Download image instead.', 'error'); }
   }));
   document.getElementById('btn-share-text').addEventListener('click', () => withShareBusy(async () => {
     const m = await finalCard();
-    window.showToast(await copyText(`${shareText(m)}${m.code ? '' : ` ${inviteLink()}`}`) ? 'Copied.' : 'Couldn’t copy in this browser.');
+    const ok = await copyText(`${shareText(m)}${m.code ? '' : ` ${inviteLink()}`}`); window.showToast(ok ? 'Copied.' : 'Couldn’t copy in this browser.');
+    return ok;
   }));
   document.getElementById('verify-form').addEventListener('submit', (e) => { e.preventDefault(); const v = document.getElementById('verify-code').value.trim(); if (v) window.openCard(v.split('/').pop()); });
   document.getElementById('verify-body').addEventListener('click', async (e) => {
@@ -446,7 +448,7 @@ function bindImportAndShareEvents() {
       return addAccount(type, name).id;
     };
     const replace = document.getElementById('import-replace-check').checked;
-    if (usable.length) firstHoldings();
+    if (usable.length) { firstHoldings(); noteAction('import'); }
     if (replace) {
       state.transactions = [];
       state.selectedTickers.clear();

@@ -28,9 +28,9 @@ function openBringFriend() {
     if (act === 'again') { field.value = 'Getting your link…'; score.innerHTML = ''; start(); }
     if (act === 'copy') {
       if (!await copyText(link())) { field.focus(); field.select(); return window.showToast('Couldn’t copy in this browser. The link is selected, so you can copy it yourself.', 'error'); }
-      b.textContent = 'Copied'; d.querySelector('[data-bf-say]').textContent = 'Link copied'; setTimeout(() => { b.textContent = 'Copy'; }, 2200);
+      noteAction('invite'); b.textContent = 'Copied'; d.querySelector('[data-bf-say]').textContent = 'Link copied'; setTimeout(() => { b.textContent = 'Copy'; }, 2200);
     }
-    if (act === 'share') try { await navigator.share({ title: 'Join me on Folio', text: `I use Folio to see my real return next to the S&P 500. Join with my link and add your first stock, and we both get ${window.folioFriends.coins() ? `${fmtCount(window.folioFriends.coins())} Folio Coins` : 'a gift'}.`, url: link() }); }
+    if (act === 'share') try { await navigator.share({ title: 'Join me on Folio', text: `I use Folio to see my real return next to the S&P 500. Join with my link and add your first stock, and we both get ${window.folioFriends.coins() ? `${fmtCount(window.folioFriends.coins())} Folio Coins` : 'a gift'}.`, url: link() }); noteAction('invite'); }
     catch (err) { if (err?.name !== 'AbortError') window.showToast('Sharing was blocked. Copy the link instead.', 'error'); }
   });
   offer(); start();
