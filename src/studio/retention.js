@@ -139,7 +139,7 @@ function renderStudioStay() {
         <li><b>Your own accounts are left out${d.left_out > 1 ? ` (${fmtCount(d.left_out)})` : ''}</b>: admins, the same mailbox with a “+” in the address, and accounts only ever used in an admin’s browser.</li>
         <li><b>A visit</b> starts when someone opens Folio, or comes back to it after more than 30 minutes away.</li>
         <li><b>Not in here</b>: ${d.came ? 'the visits of deleted accounts' : 'accounts that were deleted'}. Browsers that ask not to be tracked only count on the day of their last log-in.</li>
-        <li>Folio counts this itself, without other companies. It shows totals, never who.</li>
+        <li>Folio counts this itself, with no outside trackers. It shows totals, never who.</li>
       </ul></details>
     ${d.members ? '<div class="flex flex-wrap items-center gap-x-3 gap-y-2"><button type="button" data-stay-copy class="btn">Copy the numbers</button><p class="fx-muted text-xs">Everything on this page as text. Totals only, no names.</p></div>' : ''}`;
   const box = document.getElementById('studio-stay-chart'); if (!box) return;
