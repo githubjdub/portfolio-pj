@@ -417,7 +417,7 @@ const MarketClient = {
         else if (symL.startsWith(q)) score = 80;
         else if (nameL.startsWith(q)) score = 70;
         // "co" is after Coca-Cola and Costco, not every "… Corporation"
-        else if (nameL.split(/[^a-z0-9]+/).some(w => w.startsWith(q) && !/^(corp|corporation|company|co|inc|holdings?|group|trust|fund|etf|ltd|plc)$/.test(w))) score = 60;
+        else if (nameL.split(/[^a-z0-9]+/).some(w => w.startsWith(q) && !/^(com|corp|corporation|company|companies|co|inc|incorporated|holdings?|group|trust|fund|etf|ltd|limited|plc)$/.test(w))) score = 60;
         else if (symL.includes(q)) score = 50;
         else if (nameL.includes(q)) score = 30;
         return { item, score };
@@ -425,7 +425,16 @@ const MarketClient = {
       .filter(x => x.score > 0)
       .sort((a, b) => b.score - a.score || a.item.symbol.localeCompare(b.item.symbol))
       .slice(0, 10)
-      .map(x => x.item);
+      .map(x => ({ ...x.item, score: x.score }));
+  },
+
+  // The order both search boxes use: that exact symbol, sure matches, what the online search found, then names that only
+  // contain the text ("Broadcom" for "co"). Until the online results are in (remote null), only what won't move later.
+  orderMatches(query, local, remote, max) {
+    const sym = String(query).trim().toUpperCase(), sure = local.filter(x => x.score >= 60), first = sure.length ? sure : local.slice(0, 3);
+    const seen = new Set();
+    return (remote ? [...remote.filter(x => x.symbol === sym), ...first, ...remote, ...local] : first)
+      .filter(x => x.symbol && !seen.has(x.symbol) && seen.add(x.symbol)).slice(0, max);
   },
 
   async searchRemote(query) {
@@ -628,6 +637,7 @@ function bindStockAutocomplete({ inputEl, dropdownEl, onSelect, onPerson = null 
   let items = [];
   let people = []; // public profiles, when onPerson is given
   let active = -1;
+  let moved = false; // a row was picked with the arrows or the mouse, so it stays picked when more results arrive
 
   inputEl.setAttribute('role', 'combobox');
   inputEl.setAttribute('aria-autocomplete', 'list');
@@ -713,7 +723,7 @@ function bindStockAutocomplete({ inputEl, dropdownEl, onSelect, onPerson = null 
     inputEl.setAttribute('aria-expanded', 'true');
     dropdownEl.querySelectorAll('.ac-item').forEach((row, idx) => {
       row.addEventListener('mousedown', (e) => { e.preventDefault(); pick(idx); });
-      row.addEventListener('mousemove', () => { if (active !== idx) setActive(idx); });
+      row.addEventListener('mousemove', () => { moved = true; if (active !== idx) setActive(idx); });
     });
     if (q && (items.length || people.length)) setActive(0);
   };
@@ -733,7 +743,9 @@ function bindStockAutocomplete({ inputEl, dropdownEl, onSelect, onPerson = null 
     }
     // "@name" looks for people only.
     const personOnly = Boolean(onPerson) && q.startsWith('@');
-    items = personOnly ? [] : MarketClient.searchLocal(q);
+    const local = personOnly ? [] : MarketClient.searchLocal(q);
+    items = MarketClient.orderMatches(q, local, null, 10);
+    moved = false;
     render(q, true);
     debounceTimer = setTimeout(async () => {
       const [remote, found] = await Promise.all([
@@ -741,12 +753,11 @@ function bindStockAutocomplete({ inputEl, dropdownEl, onSelect, onPerson = null 
         onPerson ? searchPeople(q) : []
       ]);
       if (inputEl.value.trim() !== q || dropdownEl.classList.contains('hidden')) return;
-      const keep = active >= 0 ? items[active]?.symbol : null;
-      const seen = new Set(items.map(x => x.symbol));
-      items = [...items, ...remote.filter(r => r.symbol && !seen.has(r.symbol))].slice(0, personOnly ? 0 : (found.length ? 6 : 10));
+      const keep = moved && active >= 0 ? items[active]?.symbol : null;
+      items = MarketClient.orderMatches(q, local, remote, found.length ? 6 : 10);
       people = found;
       render(q, false);
-      const at = items.findIndex(x => x.symbol === keep);
+      const at = keep ? items.findIndex(x => x.symbol === keep) : -1;
       if (at > 0) setActive(at);
     }, 220);
   };
@@ -759,7 +770,7 @@ function bindStockAutocomplete({ inputEl, dropdownEl, onSelect, onPerson = null 
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       if (!open) runSearch();
-      else setActive(active + (e.key === 'ArrowDown' ? 1 : -1));
+      else { moved = true; setActive(active + (e.key === 'ArrowDown' ? 1 : -1)); }
     } else if (e.key === 'Enter') {
       const typed = inputEl.value.trim().toUpperCase().replace(/[^A-Z0-9.\-]/g, '');
       if (open && active >= 0 && active < items.length + people.length) { e.preventDefault(); pick(active); }

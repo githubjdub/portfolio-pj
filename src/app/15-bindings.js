@@ -63,8 +63,8 @@ function bindEvents() {
     clearTimeout(cmdkDebounce);
     if (q.length >= 2) {
       cmdkDebounce = setTimeout(async () => {
-        const rem = await MarketClient.searchRemote(q);
-        if (document.getElementById('cmdk-input').value.trim() === q && rem.length) renderCmdk(rem);
+        const [remote, people] = await Promise.all([MarketClient.searchRemote(q), searchPeople(q)]);
+        if (document.getElementById('cmdk-input').value.trim() === q) renderCmdk(remote, people);
       }, 260);
     }
   });
@@ -72,11 +72,11 @@ function bindEvents() {
     if (e.key === 'ArrowDown') {
       e.preventDefault();
       cmdkSelectedIdx = Math.min(Math.max(0, cmdkItems.length - 1), cmdkSelectedIdx + 1);
-      renderCmdk();
+      paintCmdk();
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
       cmdkSelectedIdx = Math.max(0, cmdkSelectedIdx - 1);
-      renderCmdk();
+      paintCmdk();
     } else if (e.key === 'Enter' && cmdkItems.length) {
       e.preventDefault();
       const chosen = cmdkItems[cmdkSelectedIdx] || cmdkItems[0];

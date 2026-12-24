@@ -284,35 +284,26 @@ window.openStockModal = function openStockModal(ticker) {
 let cmdkItems = [];
 let cmdkSelectedIdx = 0;
 
-function buildCmdkItems(query) {
-  const q = String(query || '').trim().toLowerCase();
-  const items = [];
+// remote and people: what the online search found, or null until it has answered
+function buildCmdkItems(query, remote = null, people = []) {
+  const q = String(query || '').trim().toLowerCase(), typed = q.toUpperCase().replace(/[^A-Z0-9.\-]/g, '');
 
-  // 1. Stocks from local search
-  const stocks = MarketClient.searchLocal(q || '').slice(0, q ? 8 : 5);
-  stocks.forEach(s => {
-    const m = getMeta(s.symbol);
-    items.push({
-      kind: 'STOCK',
-      title: `${s.symbol} — ${s.name}`,
-      sub: m.live ? `${s.sector} · ${fmtPx(m.price)}` : s.sector,
+  const local = MarketClient.searchLocal(q), stocks = q ? MarketClient.orderMatches(q, local, remote, 8) : local.slice(0, 5);
+  const found = stocks.map(s => {
+    const m = getMeta(s.symbol), name = s.name || m.name;
+    return {
+      kind: 'STOCK', symbol: s.symbol,
+      title: name && name !== s.symbol ? `${s.symbol} — ${name}` : s.symbol,
+      sub: [m.sector, m.live ? fmtPx(m.price) : exchangeName(s.exchange || m.exchange)].filter(Boolean).join(' · '),
       run: () => window.openStock(s.symbol)
-    });
+    };
   });
+  const members = people.slice(0, 3).map(u => ({ kind: 'MEMBER', title: u.display_name || u.username, sub: `@${u.username}`, run: () => window.openMember(u.username) }));
+  // A symbol Folio didn't find can still be looked up
+  const lookup = typed && typed.length <= 6 && !stocks.some(s => s.symbol === typed)
+    ? [{ kind: 'LOOKUP', title: `Look up ${typed}`, sub: 'Chart, price and your position', run: () => window.openStock(typed) }] : [];
 
-  // 2. If user typed a valid custom ticker not in top matches
-  const cleanUpper = q.toUpperCase().replace(/[^A-Z0-9.\-]/g, '');
-  if (cleanUpper && cleanUpper.length <= 6 && !stocks.some(s => s.symbol === cleanUpper)) {
-    items[stocks.length ? 'push' : 'unshift']({
-      kind: 'LOOKUP',
-      title: `Look up ${cleanUpper}`,
-      sub: 'Chart, price and your position',
-      run: () => window.openStock(cleanUpper)
-    });
-  }
-
-  // 3. Tabs
-  const tabs = [
+  const pages = [
     ['top-holdings', 'Overview', 'What you own, what it’s worth and how it’s doing'],
     ['watchlist', 'Markets & watchlist', 'Price alerts and side-by-side charts'],
     ['research', 'Research', 'Charts and numbers for one stock'],
@@ -320,6 +311,9 @@ function buildCmdkItems(query) {
     ['transactions', 'Transactions', 'Log buys and sells, import a file'],
     ['structure', 'Diversification', 'Sectors and the rebalance planner'],
     ['performance', 'Performance', 'You against the market'],
+    ['arena', 'In the Arena', 'Your return next to a few famous investors'],
+    ['leaderboard', 'Leaderboard', 'Who’s doing well, and where you stand'],
+    ['feed', 'Following', 'Posts and trades from the people you follow'],
     ['dividends', 'Dividends', 'What you’ve been paid'],
     ['passive-income', 'Income plan', 'What you could be paid next'],
     ['tax-estimator', '2026 taxes', 'What you’d owe or get back, federal and state'],
@@ -327,19 +321,19 @@ function buildCmdkItems(query) {
     ['net-worth', 'Net worth', 'Cash, investments, property and debts over time'],
     ['retirement', 'Retirement', 'Will your savings last? Includes Social Security'],
     ['hedge-funds', 'Hedge funds', 'What the big funds own'],
+    ['ci-congress', 'Congress trades', 'What members of Congress bought and sold'],
     ['drip-sim', 'Reinvesting', 'What reinvested dividends could do (DRIP)'],
     ['retrospective', 'Past trades', 'Which buys and sells helped'],
     ['backtester', 'Test a mix', 'How a different mix would have done (backtest)'],
     ['risk-corr', 'Risk', 'How your stocks move together (correlation)'],
-    ['mc-lab', 'Possible futures', 'Where your money could end up (Monte Carlo)']
-  ];
-  tabs.forEach(([id, title, sub]) => {
-    if (!q || title.toLowerCase().includes(q) || sub.toLowerCase().includes(q)) {
-      items.push({ kind: 'PAGE', title, sub, run: () => window.switchTab(id) });
-    }
-  });
+    ['mc-lab', 'Possible futures', 'Where your money could end up (Monte Carlo)'],
+    ['alerts', 'Alerts', 'News about your stocks and the people you follow'],
+    ['profile', 'Profile', 'Your page, badges, social links, password and settings'],
+    ['avatar', 'Edit avatar', 'Dress your Foo'],
+    ['cred-guide', 'How Cred works', 'What earns it and what it opens up'],
+    ['coins-guide', 'How Coins work', 'How to get them and what they’re for']
+  ].map(([id, title, sub]) => ({ kind: 'PAGE', title, sub, run: () => id === 'profile' ? window.openProfileModal() : window.switchTab(id) }));
 
-  // 4. Actions
   const actions = [
     { kind: 'ACTION', title: 'Update prices', sub: 'For everything you own and watch', run: () => document.getElementById('btn-refresh').click() },
     { kind: 'ACTION', title: 'Log a trade', sub: 'Add a buy or a sell', run: () => { window.switchTab('transactions'); setTimeout(() => document.getElementById('txq-ticker').focus(), 60); } },
@@ -349,39 +343,29 @@ function buildCmdkItems(query) {
     { kind: 'ACTION', title: 'Membership & plans', sub: 'Compare Free and Pro', run: () => window.switchTab('membership') }
   ];
   actions.unshift({ kind: 'ACTION', title: 'Add a holding', sub: 'Stock or fund, shares and what you paid', run: () => window.openHoldingModal() }, { kind: 'ACTION', title: 'Edit accounts', sub: 'Brokerage, Roth IRA, 401(k) and more', run: openAccountsModal });
-  actions.forEach(a => {
-    if (!q || a.title.toLowerCase().includes(q) || a.sub.toLowerCase().includes(q)) items.push(a);
-  });
 
-  return items.slice(0, 14);
+  // That exact symbol, then a page or action called that ("tax", "perf"), then stocks and people, then looser matches.
+  const places = [...pages, ...actions], named = q.length > 2 ? places.filter(x => ` ${x.title.toLowerCase()}`.includes(` ${q}`)) : [];
+  const loose = places.filter(x => !named.includes(x) && `${x.title} ${x.sub}`.toLowerCase().includes(q)), exact = found.filter(x => x.symbol === typed);
+  return [...exact, ...named, ...found.filter(x => !exact.includes(x)), ...members, ...lookup, ...loose].slice(0, 14);
 }
 
-function renderCmdk(remoteExtras = []) {
-  const q = document.getElementById('cmdk-input').value;
-  cmdkItems = buildCmdkItems(q);
-  remoteExtras.forEach(r => {
-    if (r.symbol && !cmdkItems.some(i => i.kind === 'STOCK' && i.title.startsWith(r.symbol + ' '))) {
-      cmdkItems.splice(1, 0, {
-        kind: 'LIVE',
-        title: `${r.symbol} — ${r.name || r.symbol}`,
-        sub: `${r.sector || 'Equity'} · ${r.exchange || 'US'}`,
-        run: () => window.openStock(r.symbol)
-      });
-    }
-  });
-  cmdkItems = cmdkItems.slice(0, 14);
-  if (cmdkSelectedIdx >= cmdkItems.length) cmdkSelectedIdx = 0;
+function renderCmdk(remote = null, people = []) {
+  const picked = cmdkSelectedIdx ? cmdkItems[cmdkSelectedIdx]?.title : null; // stays picked when more results arrive
+  cmdkItems = buildCmdkItems(document.getElementById('cmdk-input').value, remote, people);
+  cmdkSelectedIdx = Math.max(0, cmdkItems.findIndex(i => i.title === picked));
+  paintCmdk();
+}
 
+function paintCmdk() {
   const box = document.getElementById('cmdk-results');
   if (!cmdkItems.length) {
-    box.innerHTML = `<div class="p-6 text-center text-slate-400">Nothing matches. Try a company name or a symbol.</div>`;
+    box.innerHTML = `<div class="p-6 text-center text-slate-400">Nothing matches. Try a company, a symbol or a username.</div>`;
     return;
   }
   box.innerHTML = cmdkItems.map((it, idx) => {
     const active = idx === cmdkSelectedIdx;
-    const badgeCls = it.kind === 'STOCK' || it.kind === 'LIVE' || it.kind === 'LOOKUP'
-      ? 'bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200'
-      : (it.kind === 'PAGE' ? 'bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200' : 'bg-amber-500/15 text-amber-600 dark:text-amber-300');
+    const badgeCls = it.kind === 'ACTION' ? 'bg-amber-500/15 text-amber-600 dark:text-amber-300' : 'bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200';
     return `
       <button type="button" data-cidx="${idx}" class="cmdk-row w-full px-4 py-2.5 flex items-center justify-between gap-3 text-left ${active ? 'bg-slate-100 dark:bg-slate-800/80' : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'} transition-colors">
         <div class="min-w-0">
@@ -392,6 +376,7 @@ function renderCmdk(remoteExtras = []) {
       </button>
     `;
   }).join('');
+  box.children[cmdkSelectedIdx]?.scrollIntoView({ block: 'nearest' });
 
   box.querySelectorAll('.cmdk-row').forEach(btn => {
     btn.addEventListener('click', () => {

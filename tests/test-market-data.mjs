@@ -481,6 +481,15 @@ test('Portfolio accounting (FIFO/LIFO/AVG), search catalog, price history, and r
   assert.equal(exactNvda[0].symbol, 'NVDA');
   const co = eng.MarketClient.searchLocal('co').map(x => x.symbol);
   assert.ok(co.indexOf('KO') < co.indexOf('AMT') || !co.includes('AMT'), 'Coca-Cola comes before every "… Corporation"');
+  // What the online search found goes above names that only contain the text, and an exact symbol goes to the top.
+  const online = ['COIN', 'COP', 'KO'].map(symbol => ({ symbol })), order = (q, remote, max = 10) => eng.MarketClient.orderMatches(q, eng.MarketClient.searchLocal(q), remote, max).map(x => x.symbol);
+  const early = order('co', null), late = order('co', online);
+  assert.ok(early.includes('KO') && !early.includes('AMZN') && !early.includes('AMT'), 'only sure matches show before the online results are in');
+  assert.deepEqual(late.slice(0, early.length), early, 'rows already on screen stay where they are');
+  assert.deepEqual(late.slice(early.length, early.length + 2), ['COIN', 'COP']);
+  assert.equal(new Set(late).size, late.length, 'no stock is listed twice');
+  assert.equal(order('cop', online)[0], 'COP');
+  assert.deepEqual(order('zzzz', []), []);
   assert.deepEqual([eng.getMeta('ZZZZQ').name, eng.getMeta('ZZZZQ').exchange, eng.getMeta('ZZZZQ').placeholder], ['', '', true], 'a symbol we know nothing about gets no made-up name');
   assert.deepEqual(['NMS', 'NasdaqGS', 'NYSEArca', 'NYQ', 'NYSE American', 'OTC Markets OTCQB', 'CRYPTO', '', null, 'Toronto'].map(eng.exchangeName), ['Nasdaq', 'Nasdaq', 'NYSE Arca', 'NYSE', 'NYSE American', 'OTC', 'Crypto', '', '', 'Toronto']);
   const byName = eng.MarketClient.searchLocal('Microsoft');

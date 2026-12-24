@@ -130,7 +130,7 @@ function richBio(text) {
     out += escapeHtml(s.slice(last, m.index));
     if (url && /^https?:$/.test(url.protocol) && !url.username && !url.password) {
       const shown = (url.host + url.pathname.replace(/\/$/, '') + url.search).replace(/^www\./, '');
-      out += `<a href="${escapeHtml(url.href)}" data-outbound target="_blank" rel="nofollow noopener noreferrer ugc" class="font-medium text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-2 hover:decoration-current break-all">${escapeHtml(shown.length > 48 ? `${shown.slice(0, 46)}…` : shown)}</a>${escapeHtml(tail)}`;
+      out += `<a href="${escapeHtml(url.href)}" data-outbound target="_blank" rel="nofollow noopener noreferrer ugc" class="font-medium text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-2 hover:decoration-current [overflow-wrap:anywhere]">${escapeHtml(shown.length > 48 ? `${shown.slice(0, 46)}…` : shown)}</a>${escapeHtml(tail)}`;
     } else out += escapeHtml(m[0]);
     last = m.index + m[0].length;
   }
