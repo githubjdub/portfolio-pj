@@ -176,9 +176,9 @@ const initials = (name) => { const w = String(name).replace(/,|\b(Jr|Sr|II|III|I
 
 // Foo in the pictures on the first page and on pages with nothing to show yet (avatar/src/poses.js), each on its own soft color.
 const FOO_PICS = { hello: 'mint', garden: 'mint', quiet: 'sky', friends: 'rose', look: 'sand', read: 'sand', trophy: 'gold', crystal: 'lilac' };
-const fooPic = (name) => `<span class="foo-pic is-${FOO_PICS[name]}" aria-hidden="true"><img src="avatar/poses/${name}.webp?v=13" alt="" decoding="async"></span>`;
+const fooPic = (name) => `<span class="foo-pic is-${FOO_PICS[name]}" aria-hidden="true"><img src="avatar/poses/${name}.webp?v=14" alt="" decoding="async"></span>`;
 // Gift boxes and the Coin, drawn in 3D once (avatar/src/gifts.js). "-s" is the small size.
-const giftPic = (name) => `avatar/gifts/${name}.webp?v=13`;
+const giftPic = (name) => `avatar/gifts/${name}.webp?v=14`;
 const giftBox = (theme) => /^(launch|winter|lunar|spring|board)$/.test(theme) ? theme : 'team';   // which box a gift comes in
 // Months are 'YYYY-MM'. topPart: how much of the leaderboard gets Coins, in words.
 const fullMonth = (ym) => new Date(`${ym}-15T12:00:00`).toLocaleDateString('en-US', { month: 'long' });

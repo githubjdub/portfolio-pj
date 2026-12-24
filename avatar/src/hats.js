@@ -1,5 +1,5 @@
 // Headwear. Origin = centre of the head; the crown is at y .565 and the eyes end at y .04, so a brim or cuff sits around y .2.
-import { THREE, mat, mesh, group, at, ballGeo, squ, ball, disc, cone, lathe, profile, surf, sheet, leaf, orient, flush, onSurf, rbox, torus, tube, taper, rope, extrude, starShape, textTex, canvasTex, fireball, many, around, egg, lerp, smooth, shade } from './core.js';
+import { THREE, mat, printed, mesh, group, at, ballGeo, squ, ball, disc, cone, lathe, profile, surf, sheet, leaf, orient, flush, onSurf, rbox, torus, tube, taper, rope, extrude, starShape, textTex, canvasTex, fireball, many, around, egg, lerp, smooth, shade } from './core.js';
 import { shell, headAt, headSpot, headZ, both, pinch, wear, HEAD, HEAD_Y, BODY_Y } from './body.js';
 import { girth } from './tailor.js';
 import { napper, chick } from './pets.js';
@@ -77,6 +77,51 @@ const flopFn = (y, path, { out = .03, k = .85, folds = 0, tip = .02 } = {}) => {
   const c = new THREE.CatmullRomCurve3(path.map(p => new V3(...p))), P = new V3(), T = new V3(), S = new V3();
   return (a, v) => { c.getPoint(v, P); c.getTangent(v, T); S.set(T.y, -T.x, 0).normalize(); const [x, , z] = edge(y, a, out), r = (1 - tip) * Math.pow(1 - v, k) + tip * (v < 1 ? Math.sqrt(1 - v) : 0), w = 1 + folds * Math.sin(v * 21 + a * 1.5) * smooth(0, .2, v) * smooth(1, .7, v); return [P.x + S.x * x * r * w, P.y + S.y * x * r * w, P.z + z * r * w]; };
 };
+
+// Hair bows -----------------------------------------------------------------------------------
+// One loop of a soft bow: pinched at the knot, full at the end, with two folds running out of the knot. s = which side, k = its size, tile = how big its pattern is.
+const bowLoop = (s, m, k = 1, tile = .1) => {
+  const uv = [], g = ballGeo((d, q) => {
+    const u = (d.y + 1) / 2, r = Math.hypot(d.x, d.z) || 1, a = -s * d.x / r, f = d.z / r, end = Math.sqrt(Math.max(0, 1 - Math.pow(Math.max(0, (u - .6) / .4), 2.4))) * Math.min(1, u * 14);
+    const w = lerp(.3, 1, smooth(0, .66, u)) * end, t = lerp(.6, 1, smooth(0, .5, u)) * end, fold = (1 - smooth(.1, .75, u)) * (Math.exp(-(((a - .42) / .17) ** 2)) + Math.exp(-(((a + .42) / .17) ** 2)));
+    q.set(s * (.015 + .275 * u) * k, a * .152 * w * k, (f * .088 * t * (1 - .42 * fold) - .02 * u * u) * k); uv.push(s * (.015 + .275 * u) / tile, Math.atan2(a, f) * .115 * w / tile);
+  }, 56, 44);
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); return mesh(g, m);
+};
+// Its cloth: one color, or dots or checks in a second one
+const CLOTH = {
+  dots: (p) => (g, w) => { g.fillStyle = p.a; g.fillRect(0, 0, w, w); g.fillStyle = p.b; for (const q of [.25, .75]) { g.beginPath(); g.arc(q * w, q * w, w * .13, 0, 7); g.fill(); } },
+  checks: (p) => (g, w) => { g.fillStyle = p.b; g.fillRect(0, 0, w, w); g.fillStyle = p.a; g.globalAlpha = .5; g.fillRect(0, 0, w / 2, w); g.fillRect(0, 0, w, w / 2); }
+};
+const softBow = (p, k) => {
+  const plain = mat(p.a, 'soft'), m = p.t ? printed(canvasTex(`bow${p.t}${p.a}${p.b}`, 128, 128, CLOTH[p.t](p), { repeat: [1, 1] }), 'soft') : plain;
+  return group(both(s => at(bowLoop(s, m, k, p.t === 'checks' ? .1 : .12), null, [0, 0, s * .13])), mesh(squ(.058 * k, .076 * k, .08 * k, 2.5, 26, 20), plain));
+};
+// Where the bow goes: a direction from the middle of the head, its size and how it leans. Most hairstyles wear it up on the right.
+const BOW_SPOTS = {
+  any: [{ on: [.4, .74, .56], k: 1.12, lean: -.3 }], bun: [{ at: [0, .665, .26], k: 1, lean: -.06 }], halfup: [-1, 1].map(s => ({ at: [s * .42, .6, .17], k: .74, lean: -s * .3 }))
+};
+// How far the hair reaches from the middle of the head in each direction: its furthest point nearby, or the bare head.
+const reaches = (hair, dirs, near = .985) => {
+  const D = dirs.map(d => new V3(...d).normalize()), R = D.map(d => headAt(d, new V3()).length()), v = new V3(); if (!hair) return R;
+  hair.updateMatrixWorld(true); hair.traverse(o => { if (!o.isMesh || o.userData.noframe) return; const P = o.geometry.attributes.position; for (let i = 0; i < P.count; i++) { const r = v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld).length(); D.forEach((d, k) => { if (r > R[k] && v.dot(d) > near * r) R[k] = r; }); } });
+  return R;
+};
+const headOut = (d) => { const e = .01, a = headAt(d, new V3()), u = new V3(0, 1, 0).cross(d).normalize(), w = d.clone().cross(u), p = (q) => headAt(d.clone().addScaledVector(q, e).normalize(), new V3()).sub(a); return p(u).cross(p(w)).normalize(); };   // which way the head faces there
+// The big cheese ------------------------------------------------------------------------------
+// Soft edges and real holes: every point is found by walking in from outside until the distance to the wedge says "here". Worked out once, then kept.
+let wedge = null;
+const cheeseGeo = () => wedge ||= (() => {
+  const side = [[-.35, -.085], [.32, -.085], [.32, .215], [.255, .23]], D = .175, R = .05, k = .022, H = [[.17, .06, .247, .08], [-.035, -.022, .24, .054], [.268, -.05, .234, .036], [-.195, -.052, .234, .034], [.062, .11, .234, .035], [.1, .185, .02, .07], [-.1, .118, -.04, .05], [.397, .07, .05, .08], [.384, -.03, -.1, .046], [.16, .04, -.246, .076], [-.06, -.03, -.238, .05]];
+  const body = (x, y, z) => { y += .36 * (x * x + z * z);   // bent a little, to lie on a round head
+    let d = 9, s = 1; side.forEach(([ax, ay], i) => { const [bx, by] = side[(i + 3) % 4], ex = bx - ax, ey = by - ay, wx = x - ax, wy = y - ay, t = Math.min(1, Math.max(0, (wx * ex + wy * ey) / (ex * ex + ey * ey))), c = [y >= ay, y < by, ex * wy > ey * wx]; d = Math.min(d, Math.hypot(wx - ex * t, wy - ey * t)); if (c.every(Boolean) || !c.some(Boolean)) s = -s; });
+    const a = d * s, b = Math.abs(z) - D; return Math.min(Math.max(a, b), 0) + Math.hypot(Math.max(a, 0), Math.max(b, 0)) - R; };
+  const dist = (x, y, z) => { const a = body(x, y, z), b = Math.max(...H.map(([hx, hy, hz, r]) => r - Math.hypot(x - hx, y - hy, z - hz))), t = Math.min(1, Math.max(0, .5 + .5 * (a - b) / k)); return b + (a - b) * t + k * t * (1 - t); };
+  const g = ballGeo((d, q) => { let r = .5; for (let i = 0; i < 60; i++) { const f = dist(d.x * (r + .26), d.y * r, d.z * r); if (f < .0004 || r < .02) break; r -= f * .9; } q.set(d.x * (r + .26), d.y * r, d.z * r); }, 190, 124);
+  const P = g.attributes.position, N = g.attributes.normal, C = new Float32Array(P.count * 3), c = new THREE.Color(), rind = new THREE.Color('#ffd24a'), deep = new THREE.Color('#ea9a1e'), n = new V3(), e = .002;
+  for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i); n.set(dist(x + e, y, z) - dist(x - e, y, z), dist(x, y + e, z) - dist(x, y - e, z), dist(x, y, z + e) - dist(x, y, z - e)).normalize(); N.setXYZ(i, n.x, n.y, n.z); c.copy(rind).lerp(deep, smooth(.002, .055, -body(x, y, z))).toArray(C, i * 3); }
+  g.setAttribute('color', new THREE.BufferAttribute(C, 3)); return g;
+})();
 
 export const HATS = {
   beanie: (p) => group(mesh(over(.3, .16, .02, .05, dome(.13)), mat(p.a, 'knit')), mesh(hoop(.205, .09, .085, { tilt: .16 }), mat(p.b || shade(p.a, p.a === '#1b1e24' ? 1.25 : .93), 'rib'))),
@@ -209,14 +254,20 @@ export const HATS = {
       Array.from({ length: 7 }, (_, i) => at(group(at(mesh(leaf(.066, .235, { fold: .18, tip: 1.15, curl: -.3, thick: .013, U: 18, V: 16 }), mat(i % 2 ? '#4fae5f' : '#5dbd6c', 'soft')), [0, 0, 0], [1.42, 0, 0])), [0, top - .006 - (i % 2) * .006, 0], [0, i / 7 * 2 * PI + .2, 0])), mesh(taper([[0, top - .02, 0], [.004, top + .05, 0], [.03, top + .115, .006]], t => .025 - .004 * t, 16, 12), g), mesh(ball(.0215, 14, 10), g, [.03, top + .115, .006]));
   },
   // The best seat in the house
-  catnap: (p) => napper(p, (x, y, z, off) => headAt(new V3(x, y, z).normalize(), new V3(), off))
+  catnap: (p) => napper(p, (x, y, z, off) => headAt(new V3(x, y, z).normalize(), new V3(), off)),
+  // A soft bow that sits wherever the hairstyle has room for one
+  bow: (p, { style, hair } = {}) => {
+    const spots = BOW_SPOTS[style] || BOW_SPOTS.any, R = reaches(hair, spots.map(q => q.on || q.at));
+    return group(spots.map((q, i) => { const n = new V3(...(q.on || q.at)).normalize(), out = headOut(n).add(new V3(0, 0, .95)).normalize(), P = q.at ? new V3(...q.at) : n.clone().multiplyScalar(R[i]).addScaledVector(out, .1 * q.k); return flush(group(at(softBow(p, q.k), null, [0, 0, q.lean])), P, out); }));
+  },
+  cheese: () => at(mesh(cheeseGeo(), mat('#ffffff', 'vinyl', { vertexColors: true, roughness: .5, clearcoat: .3, clearcoatRoughness: .4 })), [.05, .7, .03], [.04, -.2, -.08])
 };
 export function rocketModel(p = {}) {
   const fin = new THREE.Shape(); fin.moveTo(0, 0); fin.quadraticCurveTo(.16, -.02, .17, -.2); fin.lineTo(0, -.12);
   return group(mesh(lathe([[0, 0], [.1, 0, .02], [.16, .25, .1], [.12, .48, .1], [0, .68]], 40), mat(p.a || '#f8fafc', 'gloss')), mesh(lathe([[.101, .5], [.115, .49], [.07, .6, .03], [0, .69]], 40), mat(p.b || '#e2435b', 'gloss')), mesh(torus(.055, .014), mat('#b6bec9', 'steel'), [0, .33, .148]), mesh(squ(.052, .052, .02, 2), mat('#4fb7f5', 'gloss'), [0, .33, .148]), ...[0, 1, 2].map(i => at(group(mesh(extrude(fin, .025, .012), mat(p.b || '#e2435b', 'gloss'), [.115, .17, 0])), null, [0, i * PI * 2 / 3 + .52, 0])), mesh(torus(.074, .012, undefined, 10, 36), mat('#b6bec9', 'steel'), [0, .004, 0], [PI / 2, 0, 0]), at(fireball(.078, .3, undefined, .08), [0, .02, 0], [0, 0, PI]));
 }
 // How each hat treats hair: 'keep' sits above or beside it, everything else presses it flat on top.
-export const HAT_KEEPS_HAIR = new Set(['earmuffs', 'halo', 'headphones', 'horns', 'ticker', 'ufo', 'cloud', 'space']);
+export const HAT_KEEPS_HAIR = new Set(['bow', 'earmuffs', 'halo', 'headphones', 'horns', 'ticker', 'ufo', 'cloud', 'space']);
 export const HAT_HIDES_HAIR = new Set(['scarfwrap', 'knight', 'frog', 'dino', 'shark', 'turban']);
 // Hair and hats that reach past the side of the head, so a held item needs more room.
 export const WIDE = { middle: .14, sidewave: .2, updo: .08, highpony: .14, sidebob: .12, lowpony: .08, bob: .15, long: .12, wavy: .12, pigtails: .06, bangs: .02, locs: .17, braids: .16, afro: .09, curls: .03, space: .2, knight: .1, frog: .05, dino: .05, shark: .05, headphones: .09, earmuffs: .07, bucket: .06, scarfwrap: .06, tophat: .04, cowboy: .16, straw: .16, wizard: .14, fedora: .06, pirate: .12 };

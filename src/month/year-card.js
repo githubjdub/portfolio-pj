@@ -46,7 +46,7 @@ const yearFoos = new Map();
 async function yearFoo(w, h) {
   const look = await window.folioAvatars.mine(), key = `${w}x${h}|${JSON.stringify(look)}`;
   if (!yearFoos.has(key)) { yearFoos.clear(); yearFoos.set(key, window.folioAvatars.load().then(E => E.snapshot(look, { size: h, width: w, view: 'full', solid: true, type: 'image/png' })).then(b => yearImage(URL.createObjectURL(b))).catch(() => null)); }
-  return await yearFoos.get(key) || yearImage('avatar/poses/hello.webp?v=13');
+  return await yearFoos.get(key) || yearImage('avatar/poses/hello.webp?v=14');
 }
 // A badge as an image. The founding badge is made of two drawings with foil and dark glass between them, so those are painted here.
 async function yearBadge(x, b, px, py, s) {

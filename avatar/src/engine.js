@@ -20,10 +20,10 @@ const make = (slot, v, ...a) => { const it = pick(slot, v); return it ? MAKERS[s
 // Builds the whole figure. Returns the group plus the parts that move.
 // `portrait` brings a held item forward, where a head-and-shoulders picture can show all of it.
 export function build(cfg, { portrait = false } = {}) {
-  const root = group(), skin = SKINS[cfg.skin] || SKINS[0], hair = HAIR_COLORS[cfg.hairColor] || HAIR_COLORS[0];
+  const root = group(), skin = SKINS[cfg.skin] || SKINS[0], hair = HAIR_COLORS[cfg.hairColor] || HAIR_COLORS[0], hat = pick('hat', cfg.hat);
   B.setInk(skin.ink || '#14171c', skin.lip || skin.ink);
-  const c = { skin: skin.c, hair, hairInk: shade(hair, .8), eye: '#3a7d5f', accent: '#10b981' };
-  const sm = mat(skin.c, 'skin'), hat = pick('hat', cfg.hat), inHand = pick('hand', cfg.hand), grip = inHand && { pose: 'out', lean: 0, ...HOLD[inHand.s] };
+  const c = { skin: skin.c, hair, hairInk: shade(hair, .8), eye: '#3a7d5f', accent: hat?.s === 'bow' ? hat.p.a : '#10b981' };   // a tie in the hair matches the bow
+  const sm = mat(skin.c, 'skin'), inHand = pick('hand', cfg.hand), grip = inHand && { pose: 'out', lean: 0, ...HOLD[inHand.s] };
   const hides = hat && HAT_HIDES_HAIR.has(hat.s), pressed = Boolean(hat && !HAT_KEEPS_HAIR.has(hat.s));
   const single = gripOf(cfg) === 'one', held1 = grip?.pose === 'hug', hug = held1 && !single, carried = grip?.pose === 'carry', up = portrait && grip && !carried;
   const hairRoom = !hides && WIDE[cfg.hair] || 0, room = grip && !carried ? Math.max(hat && WIDE[hat.s] || 0, hairRoom) : 0;
@@ -52,10 +52,11 @@ export function build(cfg, { portrait = false } = {}) {
   }
 
   const eyes = (B.EYES[cfg.eyes] || B.EYES.classic), eyeG = group(eyes.make(c));
+  const locks = hides ? null : (B.HAIR[cfg.hair] || B.HAIR.none).make(c, pressed);
   const head = group(
     mesh(B.shell(() => 0, 80, 56), sm), B.both(s => mesh(squ(.075, .095, .06, 2.2), sm, [s * .625, -.06, -.02])),
     eyeG, (B.MOUTHS[cfg.mouth] || B.MOUTHS.smile).make(c), (B.EXTRAS[cfg.extra] || B.EXTRAS.none).make(c), (B.FACIAL[cfg.facial] || B.FACIAL.none).make(c),
-    hides ? null : (B.HAIR[cfg.hair] || B.HAIR.none).make(c, pressed), make('hat', hat), make('eyewear', cfg.eyewear));
+    locks, make('hat', hat, { style: cfg.hair, hair: locks }), make('eyewear', cfg.eyewear));
   head.position.y = B.HEAD_Y;
 
   const bottom = pick('bottom', cfg.bottom) || pick('bottom', DEFAULT_AVATAR.bottom);
@@ -155,10 +156,10 @@ function aim(cam, yaw, pitch, y, cx, cy, half) {   // look at height y, then sli
   const e = cam.matrixWorld.elements; cam.position.x += e[0] * cx + e[4] * cy; cam.position.y += e[1] * cx + e[5] * cy; cam.position.z += e[2] * cx + e[6] * cy;
   cam.updateMatrixWorld(); cam.updateProjectionMatrix();
 }
-// Head and shoulders. Tall hats and wings zoom it out a little; the shoulders always stay at the bottom edge.
+// Head and shoulders. Tall hats, wings and pigtails zoom it out a little; the shoulders always stay at the bottom edge.
 function frameBust(fig, cam, yaw) {
   aim(cam, yaw, .02, B.HEAD_Y, 0, 0, 1); const b = viewBox([fig.userData.head, fig.userData.over].filter(Boolean), cam);
-  const top = clamp(b.max.y, .56, 1.4), low = -.8, half = (top - low) / 2 + .1; aim(cam, yaw, .02, B.HEAD_Y, clamp((b.min.x + b.max.x) / 2, -.1, .1), (top + low) / 2 + .02, half);
+  const cx = clamp((b.min.x + b.max.x) / 2, -.1, .1), half = Math.max((clamp(b.max.y, .56, 1.4) + 1) / 2, Math.min(Math.max(b.max.x - cx, cx - b.min.x) + .015, 1.12)); aim(cam, yaw, .02, B.HEAD_Y, cx, half - .88, half);
 }
 // Frames exactly these parts, with a margin.
 function frameParts(parts, cam, yaw, pitch, margin = 1.1, least = .2) {
