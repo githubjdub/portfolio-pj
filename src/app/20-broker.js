@@ -406,18 +406,18 @@ function renderProfileBroker() {
       : `<div class="mt-4 p-3 rounded-xl bg-amber-500/10 border border-amber-500/30"><div class="font-semibold text-amber-900 dark:text-amber-200">${fmtCount(s.verified)} of ${fmtCount(s.total)} holdings check out${issues ? ` · ${fmtCount(issues)} to fix` : ''}</div><div class="text-amber-900/80 dark:text-amber-200/80 mt-0.5">${(Number(s.total) || 0) === 0 ? 'Add your holdings to Folio, then sync.' : c.synced_at && Date.now() - Date.parse(c.synced_at) > 7 * 86400_000 ? 'Your last sync is over a week old. Sync to check again.' : 'Fix the rows below in Folio, or hide holdings that are only at your brokerage. Your profile shows Verified once every row matches.'}</div></div>`;
     const rows = [...(c.rows || [])].sort((a, b) => (a.status === 'verified') - (b.status === 'verified') || String(a.ticker).localeCompare(b.ticker));
     const num = (v) => v == null ? '<span class="fx-muted">—</span>' : Number(v).toLocaleString('en-US', { maximumFractionDigits: 4 });
-    table = `<div class="mt-4 overflow-x-auto"><table class="w-full text-left">
+    table = `<div class="mt-4 overflow-x-auto pl-box"><table class="pl w-full text-left">
       <thead class="text-[11px] fx-muted"><tr><th class="py-1.5 pr-3 font-semibold">Holding</th><th class="py-1.5 pr-3 font-semibold text-right">In Folio</th><th class="py-1.5 pr-3 font-semibold text-right">At brokerage</th><th class="py-1.5 pr-3 font-semibold">Buy dates</th><th class="py-1.5 pr-3 font-semibold">Check</th><th class="py-1.5 font-semibold text-right">On profile</th></tr></thead>
       <tbody class="divide-y divide-slate-100 dark:divide-slate-800">${rows.map(r => {
         const st = BROKER_STATUS[r.status] || BROKER_STATUS.not_at_broker;
         const hidden = broker.hidden.has(r.ticker);
         const dates = r.lots ? `${fmtCount(Math.min(r.lots, r.dates_ok + r.dates_old))} of ${fmtCount(r.lots)} match${r.dates_old ? ` <span class="fx-muted" title="Bought before your brokerage’s trade history starts${c.history_from ? ` (${escapeHtml(c.history_from)})` : ''}. These pass when the brokerage already held that many shares then.">(${fmtCount(r.dates_old)} older)</span>` : ''}` : '<span class="fx-muted">—</span>';
         return `<tr class="${hidden ? 'opacity-60' : ''}">
-          <td class="py-2 pr-3 font-ticker font-semibold text-slate-800 dark:text-slate-100">${escapeHtml(r.ticker)}</td>
-          <td class="py-2 pr-3 text-right font-mono">${num(r.folio)}</td><td class="py-2 pr-3 text-right font-mono">${num(r.broker)}</td>
-          <td class="py-2 pr-3">${dates}</td>
-          <td class="py-2 pr-3"><span class="inline-flex items-center gap-1 font-semibold ${st.cls}" title="${escapeHtml(st.tip)}">${r.status === 'verified' ? '✓' : '•'} ${st.label}</span></td>
-          <td class="py-2 text-right"><button type="button" data-broker-hide="${escapeHtml(r.ticker)}" aria-pressed="${!hidden}" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-semibold ${hidden ? 'border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400' : 'border-emerald-500/40 text-emerald-700 dark:text-emerald-300'}" title="${hidden ? 'Hidden from visitors. Click to show it again.' : 'Shown to visitors. Click to hide it from your profile.'}">${hidden ? 'Hidden' : 'Shown'}</button></td></tr>`;
+          <td class="pl-a py-2 pr-3 font-ticker font-semibold text-slate-800 dark:text-slate-100">${escapeHtml(r.ticker)}</td>
+          <td class="pl-f py-2 pr-3 text-right font-mono" data-l="In Folio">${num(r.folio)}</td><td class="pl-f py-2 pr-3 text-right font-mono" data-l="At brokerage">${num(r.broker)}</td>
+          <td class="${r.lots ? 'pl-f' : 'pl-gone'} py-2 pr-3" data-l="Buy dates">${dates}</td>
+          <td class="pl-b py-2 pr-3"><span class="inline-flex items-center gap-1 font-semibold ${st.cls}" title="${escapeHtml(st.tip)}">${r.status === 'verified' ? '✓' : '•'} ${st.label}</span></td>
+          <td class="pl-f max-sm:ml-auto py-2 text-right"><button type="button" data-broker-hide="${escapeHtml(r.ticker)}" aria-pressed="${!hidden}" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-semibold ${hidden ? 'border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400' : 'border-emerald-500/40 text-emerald-700 dark:text-emerald-300'}" title="${hidden ? 'Hidden from visitors. Click to show it again.' : 'Shown to visitors. Click to hide it from your profile.'}">${hidden ? 'Hidden' : 'Shown'}</button></td></tr>`;
       }).join('')}</tbody></table></div>
       <p class="mt-3 fx-muted">Hidden holdings stay in your portfolio and are still checked; your returns don’t change. Visitors don’t see which ones you hid, only how many${broker.hidden.size ? ` (now ${fmtCount(broker.hidden.size)})` : ''}.</p>`;
   } else {

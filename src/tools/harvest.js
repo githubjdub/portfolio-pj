@@ -168,23 +168,23 @@ function renderTaxHarvester(pData) {
     const saved = isLoss && rates ? harvestEffect([l], pData, rates).saved : null;
     return `
       <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/35">
-        <td class="py-3 px-4 font-mono whitespace-nowrap">
-          <div class="flex items-center gap-2">
-            ${isLoss && !isIra ? `<input type="checkbox" ${checked ? 'checked' : ''} onchange="window.toggleHarvestLot('${escapeHtml(l.lotId)}')" aria-label="Simulate selling ${escapeHtml(l.ticker)} bought ${escapeHtml(l.date)}" />` : '<span class="w-3.5 inline-block"></span>'}
+        <td class="pl-a py-3 px-4 font-mono sm:whitespace-nowrap">
+          <div class="flex items-center gap-2 flex-wrap">
+            ${isLoss && !isIra ? `<input type="checkbox" ${checked ? 'checked' : ''} onchange="window.toggleHarvestLot('${escapeHtml(l.lotId)}')" aria-label="Simulate selling ${escapeHtml(l.ticker)} bought ${escapeHtml(l.date)}" />` : '<span class="w-3.5 inline-block max-sm:hidden"></span>'}
             <button type="button" onclick="window.openStockModal('${escapeHtml(l.ticker)}')" class="font-bold text-slate-900 dark:text-white hover:text-slate-900 dark:hover:text-white">${escapeHtml(l.ticker)}</button>
             <span class="fx-muted">${fullDate(l.date)}</span>
           </div>
         </td>
-        <td class="py-3 px-4">
+        <td class="pl-f py-3 px-4">
           <span class="whitespace-nowrap px-2 py-0.5 rounded text-[11px] font-semibold ${l.term === 'Long-term' ? 'bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200' : 'bg-slate-500/15 text-slate-600 dark:text-slate-300'}">${l.term}</span>
         </td>
-        <td class="py-3 px-4 font-mono">${fmtNum(l.shares)}</td>
-        <td class="py-3 px-4 font-mono">${fmtUSD(l.basis)}</td>
-        <td class="py-3 px-4 font-mono">${fmtUSD(l.mv)}</td>
-        <td class="py-3 px-4 font-mono font-bold ${isLoss ? 'text-rose-500' : 'text-emerald-600 dark:text-emerald-400'}">
+        <td class="pl-f py-3 px-4 font-mono" data-l="Shares">${fmtNum(l.shares)}</td>
+        <td class="pl-f py-3 px-4 font-mono" data-l="Paid">${fmtUSD(l.basis)}</td>
+        <td class="pl-f py-3 px-4 font-mono" data-l="Worth">${fmtUSD(l.mv)}</td>
+        <td class="pl-b py-3 px-4 font-mono font-bold ${isLoss ? 'text-rose-500' : 'text-emerald-600 dark:text-emerald-400'}">
           ${l.pnl >= 0 ? '+' : ''}${fmtUSD(l.pnl)}
         </td>
-        <td class="py-3 px-4 min-w-[11rem]">
+        <td class="${isLoss || isIra ? 'pl-w' : 'pl-gone'} py-3 px-4 min-w-[11rem] max-sm:!mt-1.5">
           ${isIra
             ? `<span class="text-[11px] fx-muted">Not taxed in this account</span>`
             : (isLoss

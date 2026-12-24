@@ -19,6 +19,7 @@ const state = {
   targetWeights: {},
   sortKey: 'weight',
   sortDir: 'desc',
+  thShow: 'day', // on a phone, the number under each holding's value: day, gain or weight
   searchTopHoldings: '',
   filterStatus: 'open',
   searchStructure: '',

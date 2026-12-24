@@ -26,32 +26,32 @@ async function renderWatchlist() {
       }
       return `
         <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/35">
-          <td class="py-3 px-4 cursor-pointer" onclick="window.openStock('${escapeHtml(w.ticker)}')">
+          <td class="pl-a py-3 px-4 cursor-pointer" onclick="window.openStock('${escapeHtml(w.ticker)}')">
             <div class="font-bold text-slate-900 dark:text-white hover:text-slate-900 dark:hover:text-white">${escapeHtml(w.ticker)}</div>
             <div class="text-[11px] fx-muted">${escapeHtml(m.name)}</div>
-            <div class="text-[11px] fx-muted">${escapeHtml(m.sector)}</div>
+            <div class="max-sm:hidden text-[11px] fx-muted">${escapeHtml(m.sector)}</div>
           </td>
-          <td class="py-3 px-4 font-mono">
+          <td class="pl-b py-3 px-4 font-mono">
             <div class="font-bold text-slate-900 dark:text-white">${m.price > 0 ? fmtPx(m.price) : '—'}</div>
             <div class="text-[11px] ${chg == null ? 'fx-muted' : chg >= 0 ? 'text-emerald-500' : 'text-rose-500'}">${chg == null ? '—' : `${chg >= 0 ? '+' : ''}${chg.toFixed(2)}%`}</div>
           </td>
-          <td class="py-3 px-4 min-w-[140px]">${lo > 0 && hi > lo ? `
+          <td class="${lo > 0 && hi > lo ? 'pl-w' : 'pl-gone'} py-3 px-4 min-w-[140px] max-sm:!mt-2.5">${lo > 0 && hi > lo ? `
             <div class="flex justify-between text-[11px] font-mono text-slate-400 mb-1">
-              <span>${fmtPx(lo)}</span><span>${fmtPx(hi)}</span>
+              <span>${fmtPx(lo)}</span><span class="sm:hidden font-sans fx-muted">52-week range</span><span>${fmtPx(hi)}</span>
             </div>
             <div class="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 relative">
               <div class="absolute top-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full bg-slate-700 dark:bg-slate-200 border border-white dark:border-slate-900" style="left:calc(${posPct}% - 5px)"></div>
             </div>` : '&mdash;'}
           </td>
-          <td class="py-3 px-4 font-mono">${divYield > 0 ? fmtPct(divYield, false) : '&mdash;'}</td>
-          <td class="py-3 px-4">
-            <input type="number" step="0.5" min="0" value="${tgt || ''}" placeholder="Set $" onchange="window.updateWatchlistTarget('${escapeHtml(w.ticker)}', this.value)" class="fx-input !min-h-[1.75rem] !py-0.5 w-24 font-mono" />
+          <td class="${divYield > 0 ? 'pl-f' : 'pl-gone'} py-3 px-4 font-mono max-sm:!order-5 max-sm:!mt-4" data-l="Dividend yield">${divYield > 0 ? fmtPct(divYield, false) : '&mdash;'}</td>
+          <td class="pl-f py-3 px-4 max-sm:!mt-2.5" data-l="Buy price">
+            <input type="number" step="0.5" min="0" value="${tgt || ''}" placeholder="Set $" aria-label="Buy price for ${escapeHtml(w.ticker)}" onchange="window.updateWatchlistTarget('${escapeHtml(w.ticker)}', this.value)" class="fx-input !min-h-[1.75rem] !py-0.5 w-24 font-mono" />
           </td>
-          <td class="py-3 px-4">${alertBadge}</td>
-          <td class="py-3 px-4 text-right space-x-1.5 whitespace-nowrap">
+          <td class="${tgt > 0 ? 'pl-f' : 'pl-gone'} py-3 px-4 max-sm:!mt-3.5">${alertBadge}</td>
+          <td class="py-3 px-4 text-right space-x-1.5 whitespace-nowrap max-sm:!mt-2.5 max-sm:!order-6 max-sm:ml-auto">
             <button type="button" onclick="window.openStockModal('${escapeHtml(w.ticker)}')" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-folio-darkSurface hover:text-slate-900 dark:hover:text-white font-semibold">Inspect</button>
             <button type="button" onclick="window.quickBuyTicker('${escapeHtml(w.ticker)}')" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white font-semibold hover:bg-slate-200 dark:hover:bg-slate-700">+ Buy</button>
-            <button type="button" onclick="window.removeWatchlistTicker('${escapeHtml(w.ticker)}')" class="px-1.5 py-1 rounded-lg text-slate-400 hover:text-rose-500 font-bold">&times;</button>
+            <button type="button" onclick="window.removeWatchlistTicker('${escapeHtml(w.ticker)}')" class="px-1.5 py-1 rounded-lg text-slate-400 hover:text-rose-500 font-bold max-sm:min-w-[2.125rem]" aria-label="Remove ${escapeHtml(w.ticker)} from your watchlist">&times;</button>
           </td>
         </tr>
       `;
@@ -341,14 +341,14 @@ function renderRebalancer(pData) {
       : '<span class="text-slate-400">On target</span>';
     return `
       <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/35">
-        <td class="py-2.5 px-4 font-bold text-slate-900 dark:text-white">${escapeHtml(h.ticker)}</td>
-        <td class="py-2.5 px-4 font-mono">${h.weight.toFixed(1)}% <span class="text-slate-400">· ${fmtUSD(h.marketValue)}</span></td>
-        <td class="py-2.5 px-4">
+        <td class="pl-a py-2.5 px-4 font-bold text-slate-900 dark:text-white"><span class="max-sm:text-sm">${escapeHtml(h.ticker)}</span><div class="sm:hidden text-[11px] font-normal fx-muted">Now ${h.weight.toFixed(1)}% · ${fmtUSD(h.marketValue)}</div></td>
+        <td class="pl-gone py-2.5 px-4 font-mono">${h.weight.toFixed(1)}% <span class="text-slate-400">· ${fmtUSD(h.marketValue)}</span></td>
+        <td class="pl-b py-2.5 px-4"><span class="sm:hidden mr-2 text-[11px] fx-muted">Target %</span>
           <input type="number" min="0" max="100" step="0.5" value="${pct.toFixed(1)}" aria-label="Target percent for ${escapeHtml(h.ticker)}" onchange="window.updateRebalanceTarget('${escapeHtml(h.ticker)}', this.value)" class="fx-input !min-h-[1.75rem] !py-0.5 w-20 font-mono" />
         </td>
-        <td class="py-2.5 px-4 font-mono">${over ? '—' : fmtUSD(tgtVal)}</td>
-        <td class="py-2.5 px-4 font-mono font-semibold ${over || Math.abs(delta) < 0.005 ? 'text-slate-400' : delta > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}">${over ? '—' : `${delta > 0 ? '+' : ''}${fmtUSD(delta)}`}</td>
-        <td class="py-2.5 px-4 font-mono">${actionHtml}</td>
+        <td class="${over ? 'pl-gone' : 'pl-f'} py-2.5 px-4 font-mono max-sm:!mt-2.5" data-l="Target">${over ? '—' : fmtUSD(tgtVal)}</td>
+        <td class="${over ? 'pl-gone' : 'pl-f'} py-2.5 px-4 max-sm:!mt-2.5 font-mono font-semibold ${over || Math.abs(delta) < 0.005 ? 'text-slate-400' : delta > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}">${over ? '—' : `${delta > 0 ? '+' : ''}${fmtUSD(delta)}`}</td>
+        <td class="${over ? 'pl-gone' : 'max-sm:ml-auto max-sm:!mt-1.5'} py-2.5 px-4 font-mono">${actionHtml}</td>
       </tr>
     `;
   }).join('');
@@ -432,37 +432,38 @@ function renderSnapshotTable(pData) {
   document.getElementById('struct-table-body').innerHTML = rows.map(h => {
     const checked = state.selectedTickers.has(h.ticker);
     const color = SECTOR_COLORS[h.sector] || '#64748b';
-    const opts = SECTOR_LIST.map(s => `<option value="${s}" ${s === h.sector ? 'selected' : ''}>${s}</option>`).join('');
+    // A sector named outside our list keeps its own name here, so the menu never shows one nobody picked.
+    const opts = (SECTOR_LIST.includes(h.sector) ? SECTOR_LIST : [h.sector, ...SECTOR_LIST]).map(s => `<option value="${escapeHtml(s)}" ${s === h.sector ? 'selected' : ''}>${escapeHtml(s)}</option>`).join('');
     return `
       <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/35 ${checked ? '' : 'opacity-50'}">
-        <td class="py-3 px-4">
+        <td class="pl-a py-3 px-4">
           <div class="flex items-start gap-2.5">
-            <input type="checkbox" ${checked ? 'checked' : ''} onchange="window.toggleSelectTicker('${escapeHtml(h.ticker)}')" class="mt-1" />
-            <div class="space-y-1">
+            <input type="checkbox" ${checked ? 'checked' : ''} aria-label="Include ${escapeHtml(h.ticker)}" onchange="window.toggleSelectTicker('${escapeHtml(h.ticker)}')" class="mt-1" />
+            <div class="space-y-1 min-w-0">
               <div class="flex items-center gap-2">
-                <span class="w-2 h-2 rounded-full" style="background:${color}"></span>
+                <span class="flex-none w-2 h-2 rounded-full" style="background:${color}"></span>
                 <button type="button" onclick="window.openStockModal('${escapeHtml(h.ticker)}')" class="font-bold text-slate-900 dark:text-white hover:text-slate-900 dark:hover:text-white">${escapeHtml(h.ticker)}</button>
-                <span class="text-[11px] fx-muted">${escapeHtml(h.name)}</span>
+                <span class="text-[11px] fx-muted max-sm:truncate">${escapeHtml(h.name)}</span>
               </div>
-              <select onchange="window.updateCustomSector('${escapeHtml(h.ticker)}', this.value)" class="fx-input !min-h-[1.75rem] !py-0.5 text-[11px] w-auto">
+              <select aria-label="Sector for ${escapeHtml(h.ticker)}" onchange="window.updateCustomSector('${escapeHtml(h.ticker)}', this.value)" class="fx-input !min-h-[1.75rem] !py-0.5 text-[11px] w-auto max-w-full">
                 ${opts}
               </select>
             </div>
           </div>
         </td>
-        <td class="py-3 px-4 font-mono">${fmtNum(h.shares)}</td>
-        <td class="py-3 px-4 font-mono">
+        <td class="pl-f py-3 px-4 font-mono" data-l="Shares">${fmtNum(h.shares)}</td>
+        <td class="pl-b py-3 px-4 font-mono">
           <div class="font-semibold text-slate-900 dark:text-white">${fmtUSD(h.marketValue)}</div>
           <div class="text-[11px] fx-muted">${h.weight.toFixed(1)}% of total</div>
         </td>
-        <td class="py-3 px-4 font-mono font-semibold ${h.totalPnL >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}">
-          ${h.totalPnL >= 0 ? '+' : ''}${fmtUSD(h.totalPnL)}
+        <td class="pl-f py-3 px-4 font-mono font-semibold ${h.totalPnL >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}">
+          ${h.totalPnL >= 0 ? '+' : ''}${fmtUSD(h.totalPnL)}<span class="sm:hidden"> (${fmtPct(h.returnOnBuys, true)})</span>
         </td>
-        <td class="py-3 px-4 font-mono font-semibold ${h.returnOnBuys >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}">
+        <td class="pl-gone py-3 px-4 font-mono font-semibold ${h.returnOnBuys >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}">
           ${fmtPct(h.returnOnBuys, true)}
         </td>
-        <td class="py-3 px-4 font-mono">${fmtPx(h.avgBuy)}</td>
-        <td class="py-3 px-4 font-mono">${h.avgSell ? fmtPx(h.avgSell) : '—'}</td>
+        <td class="pl-f py-3 px-4 font-mono" data-l="Average buy">${fmtPx(h.avgBuy)}</td>
+        <td class="${h.avgSell ? 'pl-f' : 'pl-gone'} py-3 px-4 font-mono" data-l="Average sale">${h.avgSell ? fmtPx(h.avgSell) : '—'}</td>
       </tr>
     `;
   }).join('');

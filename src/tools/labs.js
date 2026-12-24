@@ -237,19 +237,19 @@ function renderRetrospective() {
       : 'bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-500/20';
     return `
       <tr onclick="window.openStockModal('${escapeHtml(e.ticker)}')" class="cursor-pointer hover:bg-slate-50/70 dark:hover:bg-slate-800/35">
-        <td class="py-3 px-4 whitespace-nowrap">
+        <td class="pl-a py-3 px-4 whitespace-nowrap">
           <div class="font-bold text-slate-900 dark:text-white">${escapeHtml(e.ticker)} &middot; ${escapeHtml(e.action)} ${fmtNum(e.shares)} sh</div>
           <div class="text-[11px] fx-muted">${e.date ? fullDate(e.date) : '—'}</div>
         </td>
-        <td class="py-3 px-4 font-mono">${fmtPx(e.tradePx)}</td>
-        <td class="py-3 px-4 font-mono">${fmtPx(e.curPx)}</td>
-        <td class="py-3 px-4 font-mono font-bold ${isPos ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}">
-          ${isPos ? '+' : ''}${fmtUSD(e.impactUSD)}
+        <td class="pl-f py-3 px-4 font-mono max-sm:!order-5" data-l="Trade price">${fmtPx(e.tradePx)}</td>
+        <td class="pl-f py-3 px-4 font-mono max-sm:!order-5" data-l="Price now">${fmtPx(e.curPx)}</td>
+        <td class="pl-b py-3 px-4 font-mono font-bold ${isPos ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}">
+          ${isPos ? '+' : ''}${fmtUSD(e.impactUSD)}<div class="sm:hidden text-[11px] font-semibold">${fmtPct(e.impactPct, true)}</div>
         </td>
-        <td class="py-3 px-4 font-mono font-semibold ${isPos ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}">
+        <td class="pl-gone py-3 px-4 font-mono font-semibold ${isPos ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}">
           ${fmtPct(e.impactPct, true)}
         </td>
-        <td class="py-3 px-4 min-w-[12rem]">
+        <td class="pl-w py-3 px-4 min-w-[12rem] max-sm:!mt-1.5">
           <span class="inline-block px-2 py-0.5 rounded text-[11px] font-bold ${badgeCls}">${escapeHtml(e.verdict)}</span>
           <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${escapeHtml(e.insight)}</div>
         </td>

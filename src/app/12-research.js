@@ -696,6 +696,8 @@ const SC_COLS = [
   ['symbol', 'Security'], ['price', 'Price'], ['d1', '1D'], ['m1', '1M'], ['ytd', 'YTD'], ['y1', '1Y'],
   ['yield', 'Yield'], ['vol', 'Volatility'], ['pos52', '52-week range'], [null, '30 days'], [null, '']
 ];
+// On a phone: the same choices in a "Sort by" menu, and the number it sorts by under each price.
+const SC_SORTS = { symbol: 'Name', price: 'Price', d1: 'Today', m1: '1 month', ytd: 'This year', y1: '1 year', yield: 'Yield', vol: 'Volatility', pos52: '52-week range' };
 const SC_PRESETS = {
   all: () => true,
   'near-high': r => r.pos52 >= 0.9,
@@ -728,6 +730,9 @@ function drawScreener() {
   document.getElementById('sc-head').innerHTML = `<tr>${SC_COLS.map(([k, label]) => k
     ? `<th scope="col" class="py-2.5 px-3 whitespace-nowrap" aria-sort="${SC.sort === k ? (SC.dir > 0 ? 'ascending' : 'descending') : 'none'}"><button type="button" data-sort="${k}" class="font-semibold hover:text-slate-900 dark:hover:text-white">${label}${SC.sort === k ? (SC.dir > 0 ? ' ↑' : ' ↓') : ''}</button></th>`
     : `<th scope="col" class="py-2.5 px-3 font-semibold">${label || '<span class="sr-only">Watch</span>'}</th>`).join('')}</tr>`;
+  document.getElementById('sc-sort').innerHTML = Object.entries(SC_SORTS).map(([k, label]) => `<option value="${k}" ${SC.sort === k ? 'selected' : ''}>Sort: ${label}</option>`).join('');
+  const dir = document.getElementById('sc-dir'), az = SC.sort === 'symbol';
+  dir.textContent = SC.dir > 0 ? '↑' : '↓'; dir.setAttribute('aria-label', SC.dir > 0 ? (az ? 'A to Z' : 'Lowest first') : az ? 'Z to A' : 'Highest first'); dir.title = dir.getAttribute('aria-label');
   const rows = screenerRows();
   const total = screenerUniverse().length;
   document.getElementById('sc-status').textContent = SC.loading
@@ -735,15 +740,17 @@ function drawScreener() {
     : `${rows.length} of ${SC.rows.size} securities match${SC.failed.size ? `. Price history unavailable for ${SC.failed.size}.` : '.'}`;
   document.getElementById('sc-body').innerHTML = rows.map(r => {
     const m = getMeta(r.symbol), on = state.watchlist.some(w => w.ticker === r.symbol), e = escapeHtml(r.symbol);
-    const num = (v) => `<td class="py-2.5 px-3 font-mono whitespace-nowrap ${toneCls(v)}">${pctText(v, 1)}</td>`;
-    return `<tr class="hover:bg-slate-500/5">
-      <td class="py-2.5 px-3"><button type="button" data-sym="${e}" class="text-left"><span class="font-bold font-mono text-slate-900 dark:text-white hover:text-slate-900 dark:hover:text-white">${e}</span><span class="block text-[11px] fx-muted max-w-[190px] truncate">${escapeHtml(m.name)}</span></button></td>
-      <td class="py-2.5 px-3 font-mono font-semibold">${fmtPx(r.price)}</td>${num(r.d1)}${num(r.m1)}${num(r.ytd)}${num(r.y1)}
-      <td class="py-2.5 px-3 font-mono">${r.yield > 0 ? (r.yield * 100).toFixed(2) + '%' : '—'}</td>
-      <td class="py-2.5 px-3 font-mono">${r.vol != null ? (r.vol * 100).toFixed(0) + '%' : '—'}</td>
-      <td class="py-2.5 px-3 min-w-[110px]" title="${fmtPx(r.lo)} to ${fmtPx(r.hi)}"><div class="h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 relative"><span class="absolute -top-0.5 w-2.5 h-2.5 rounded-full bg-slate-700 dark:bg-slate-200 ring-2 ring-white dark:ring-slate-900" style="left:calc(${(r.pos52 * 100).toFixed(0)}% - 5px)"></span></div></td>
-      <td class="py-2.5 px-3 w-24 min-w-[80px]">${sparkSvg(r.closes, 80, 24)}</td>
-      <td class="py-2.5 px-3"><button type="button" data-watch="${e}" aria-label="${on ? 'Stop watching' : 'Watch'} ${e}" aria-pressed="${on}" class="btn btn-icon btn-sm !border-transparent">${starIcon(on)}</button></td>
+    const num = (v, l) => `<td class="pl-x py-2.5 px-3 font-mono whitespace-nowrap ${toneCls(v)}" data-l="${l}">${pctText(v, 1)}</td>`;
+    const paid = r.yield > 0 ? (r.yield * 100).toFixed(2) + '%' : '—', swings = r.vol != null ? (r.vol * 100).toFixed(0) + '%' : '—', key = `sc-${r.symbol}`;
+    const moves = ['m1', 'ytd', 'y1'].includes(SC.sort) ? SC.sort : 'd1', [now, about, look] = SC.sort === 'yield' ? [paid, 'yield', ''] : SC.sort === 'vol' ? [swings, 'volatility', ''] : SC.sort === 'pos52' ? [`${(r.pos52 * 100).toFixed(0)}%`, 'of its range', ''] : [pctText(r[moves], 1), SC_SORTS[moves].toLowerCase(), toneCls(r[moves])];
+    return `<tr class="hover:bg-slate-500/5 ${openRows.has(key) ? 'is-open' : ''}">
+      <td class="pl-a py-2.5 px-3"><button type="button" data-sym="${e}" class="max-w-full text-left"><span class="font-bold font-mono text-slate-900 dark:text-white hover:text-slate-900 dark:hover:text-white">${e}</span><span class="block text-[11px] fx-muted sm:max-w-[190px] truncate">${escapeHtml(m.name)}</span></button>${rowMore(key, r.symbol)}</td>
+      <td class="pl-b py-2.5 px-3 font-mono font-semibold">${fmtPx(r.price)}<div class="sm:hidden text-[11px] font-normal fx-muted"><span class="font-semibold ${look}">${now}</span> ${about}</div></td>${num(r.d1, 'Today')}${num(r.m1, '1 month')}${num(r.ytd, 'This year')}${num(r.y1, '1 year')}
+      <td class="pl-x py-2.5 px-3 font-mono" data-l="Yield">${paid}</td>
+      <td class="pl-x py-2.5 px-3 font-mono" data-l="Volatility">${swings}</td>
+      <td class="pl-x py-2.5 px-3 min-w-[110px]" data-l="52-week range" title="${fmtPx(r.lo)} to ${fmtPx(r.hi)}"><span class="sm:hidden font-mono">${fmtPx(r.lo)} to ${fmtPx(r.hi)}</span><div class="max-sm:w-28 max-sm:mt-2 h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 relative"><span class="absolute -top-0.5 w-2.5 h-2.5 rounded-full bg-slate-700 dark:bg-slate-200 ring-2 ring-white dark:ring-slate-900" style="left:calc(${(r.pos52 * 100).toFixed(0)}% - 5px)"></span></div></td>
+      <td class="pl-x py-2.5 px-3 w-24 min-w-[80px]" data-l="30 days">${sparkSvg(r.closes, 80, 24)}</td>
+      <td class="pl-x py-2.5 px-3" data-l="${on ? 'Watching' : 'Watch'}"><button type="button" data-watch="${e}" aria-label="${on ? 'Stop watching' : 'Watch'} ${e}" aria-pressed="${on}" class="btn btn-icon btn-sm !border-transparent">${starIcon(on)}</button></td>
     </tr>`;
   }).join('') || `<tr><td colspan="${SC_COLS.length}" class="py-10 text-center fx-muted">${SC.loading ? 'Loading…' : 'Nothing matches. Loosen a filter or reset.'}</td></tr>`;
 }
@@ -1138,9 +1145,14 @@ async function drawRsMonthly(sym, fresh) {
   const keys = [...closes.keys()].sort(), grid = {};
   keys.forEach((k, i) => { if (i) (grid[k.slice(0, 4)] = grid[k.slice(0, 4)] || {})[Number(k.slice(5)) - 1] = closes.get(k) / closes.get(keys[i - 1]) - 1; });
   const names = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const years = Object.keys(grid).sort().reverse(), total = (yr) => Object.values(grid[yr]).reduce((p, v) => p * (1 + v), 1) - 1;
   const cell = (v) => v == null ? '<td></td>' : `<td class="p-0.5"><div class="rounded py-1.5 text-center text-slate-900 dark:text-white" style="background:rgba(${v >= 0 ? '16,185,129' : '244,63,94'},${(0.1 + Math.min(1, Math.abs(v) / 0.15) * 0.5).toFixed(2)})">${v >= 0 ? '+' : ''}${(v * 100).toFixed(1)}</div></td>`;
-  box.innerHTML = `<table class="w-full min-w-[620px] text-[11px] font-mono"><thead><tr class="fx-muted"><th scope="col" class="text-left py-1">Year</th>${names.map(n => `<th scope="col" class="py-1 font-medium">${n}</th>`).join('')}<th scope="col" class="py-1 text-right">Total</th></tr></thead><tbody>${Object.keys(grid).sort().reverse().map(yr => {
-    const vals = Object.values(grid[yr]), tot = vals.reduce((p, v) => p * (1 + v), 1) - 1;
+  if (onPhone.matches) { // six years at most, newest first
+    box.innerHTML = `<table class="w-full table-fixed text-[11px] font-mono"><thead><tr class="fx-muted"><th scope="col" class="w-9 text-left py-1"><span class="sr-only">Month</span></th>${years.map(yr => `<th scope="col" class="py-1 font-medium">${yr}</th>`).join('')}</tr></thead><tbody>${names.map((n, i) => `<tr><th scope="row" class="text-left font-medium fx-muted">${n}</th>${years.map(yr => cell(grid[yr][i])).join('')}</tr>`).join('')}</tbody><tfoot><tr><th scope="row" class="pt-2 text-left font-semibold">Total</th>${years.map(yr => `<td class="pt-2 text-center font-bold ${toneCls(total(yr))}">${pctText(total(yr), 1)}</td>`).join('')}</tr></tfoot></table>`;
+    return;
+  }
+  box.innerHTML = `<table class="w-full min-w-[620px] text-[11px] font-mono"><thead><tr class="fx-muted"><th scope="col" class="text-left py-1">Year</th>${names.map(n => `<th scope="col" class="py-1 font-medium">${n}</th>`).join('')}<th scope="col" class="py-1 text-right">Total</th></tr></thead><tbody>${years.map(yr => {
+    const tot = total(yr);
     return `<tr><th scope="row" class="text-left font-semibold pr-2">${yr}</th>${names.map((_, i) => cell(grid[yr][i])).join('')}<td class="text-right font-bold pl-2 ${toneCls(tot)}">${pctText(tot, 1)}</td></tr>`;
   }).join('')}</tbody></table>`;
 }

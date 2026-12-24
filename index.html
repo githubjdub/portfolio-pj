@@ -58,9 +58,9 @@
   <link rel="preconnect" href="https://ngfirkcsgpitfgfimitj.supabase.co" crossorigin />
   <link rel="preload" href="app/fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
   <!-- Built from src/ by "npm run build", which also fills in the versions. Edit the source, not app/. -->
-  <link rel="stylesheet" href="app/app.css?v=3095312320" onerror="folioRetry()" />
+  <link rel="stylesheet" href="app/app.css?v=89f62d2549" onerror="folioRetry()" />
   <script defer src="app/vendor.js?v=f762fd9256" onerror="folioRetry()"></script>
-  <script defer src="app/core.js?v=0e9d2dfb8f" onerror="folioRetry()"></script>
+  <script defer src="app/core.js?v=5fd573d5ff" onerror="folioRetry()"></script>
 </head>
 <body class="bg-white dark:bg-folio-darkBg text-slate-900 dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col overflow-x-hidden">
 
@@ -725,7 +725,7 @@
       </details>
 
 
-      <div class="fx-card p-4 sm:p-5 space-y-4">
+      <div id="ov-list" class="fx-card p-4 sm:p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 class="sec-title">Your holdings</h3>
@@ -736,31 +736,35 @@
             <label for="th-quarter-select" class="sr-only">Show holdings as of</label>
             <select id="th-quarter-select" class="fx-input !w-auto"></select>
             <button type="button" data-open-shot class="btn">Import screenshot <span data-shot-tag></span></button>
-            <button id="btn-export-holdings-csv" type="button" class="fx-chip">Download CSV</button>
+            <button id="btn-export-holdings-csv" type="button" class="fx-chip max-sm:!hidden">Download CSV</button>
           </div>
         </div>
 
-        <div class="not-few flex flex-col sm:flex-row gap-2.5 text-xs">
+        <div class="not-few flex gap-2.5 text-xs">
           <label for="th-search" class="sr-only">Find a holding</label>
-          <input id="th-search" type="text" placeholder="Find a holding" class="fx-input flex-1" />
+          <input id="th-search" type="text" placeholder="Find a holding" class="fx-input flex-1 min-w-0" />
           <label for="th-filter-status" class="sr-only">Which holdings</label>
-          <select id="th-filter-status" class="fx-input sm:!w-auto">
+          <select id="th-filter-status" class="fx-input !w-auto max-w-[55%]">
             <option value="open">What I own now</option>
             <option value="all">Include ones I've sold</option>
           </select>
         </div>
 
+        <!-- Phones: which number each holding shows. Tapping one sorts by it, and again flips the order. -->
+        <div id="th-show" class="fx-seg fx-seg-lg fx-seg-fill sm:!hidden" role="group" aria-label="Number shown for each holding"></div>
+
         <div id="th-table-wrapper" class="overflow-x-auto border border-slate-200/80 dark:border-slate-800 rounded-xl">
-          <table class="w-full text-left border-collapse text-xs">
+          <table class="pl pl-fold w-full text-left border-collapse text-xs">
             <thead>
               <tr id="th-head" class="bg-slate-50/90 dark:bg-folio-darkSurface border-b border-slate-200 dark:border-slate-800 text-[11px] fx-muted"></tr>
             </thead>
             <tbody id="th-table-body" class="divide-y divide-slate-100 dark:divide-slate-800/80"></tbody>
           </table>
         </div>
+        <button type="button" onclick="document.getElementById('btn-export-holdings-csv').click()" class="not-few sm:hidden fx-link min-h-[2.75rem]">Download as a spreadsheet</button>
       </div>
 
-      <details class="fold fx-card py-4 text-xs">
+      <details id="ov-totals" class="fold fx-card py-4 text-xs">
         <summary class="sec-title">How the totals add up</summary>
         <dl class="mt-3">
           <div class="fx-stat"><dt>What you paid for everything you bought</dt><dd id="anat-buy-cap"></dd></div>
@@ -828,7 +832,7 @@
           <span class="text-[11px] fx-muted">Set a buy price to get an alert</span>
         </div>
         <div class="overflow-x-auto border border-slate-200/80 dark:border-slate-800 rounded-xl">
-          <table class="w-full text-left border-collapse text-xs">
+          <table class="pl w-full text-left border-collapse text-xs">
             <thead>
               <tr class="bg-slate-50/90 dark:bg-folio-darkSurface border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                 <th class="py-3 px-4">Security</th>
@@ -1070,9 +1074,12 @@
           <div><label for="sc-sector" class="block mb-1 fx-muted">Sector</label><select id="sc-sector" class="fx-input"></select></div>
           <div><label for="sc-minret" class="block mb-1 fx-muted">1-year return over (%)</label><input id="sc-minret" type="number" step="5" placeholder="Any" class="fx-input font-mono" /></div>
         </div>
-        <div id="sc-status" class="text-[11px] fx-muted" role="status"></div>
+        <div class="flex items-center justify-between gap-3">
+          <div id="sc-status" class="text-[11px] fx-muted" role="status"></div>
+          <div class="sm:hidden flex flex-none items-center gap-1.5 text-xs"><label for="sc-sort" class="sr-only">Sort by</label><select id="sc-sort" class="fx-input !w-auto"></select><button id="sc-dir" type="button" class="btn btn-icon"></button></div>
+        </div>
         <div class="relative overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-xl">
-          <table class="w-full text-left text-xs">
+          <table class="pl pl-fold w-full text-left text-xs">
             <thead id="sc-head" class="bg-slate-50 dark:bg-folio-darkSurface fx-muted"></thead>
             <tbody id="sc-body" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody>
           </table>
@@ -1247,7 +1254,7 @@
         <input id="struct-search" type="text" placeholder="Filter ticker, company, or sector..." class="fx-input" />
 
         <div class="overflow-x-auto border border-slate-200/80 dark:border-slate-800 rounded-xl">
-          <table class="w-full text-left border-collapse text-xs">
+          <table class="pl w-full text-left border-collapse text-xs">
             <thead>
               <tr class="bg-slate-50/90 dark:bg-folio-darkSurface border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                 <th class="py-3 px-4">Stock and sector</th>
@@ -1285,7 +1292,7 @@
         </div>
         <div id="reb-status" class="flex flex-wrap items-center gap-2 text-xs"></div>
         <div class="overflow-x-auto border border-slate-200/80 dark:border-slate-800 rounded-xl">
-          <table class="w-full text-left border-collapse text-xs">
+          <table class="pl w-full text-left border-collapse text-xs">
             <thead>
               <tr class="bg-slate-50/90 dark:bg-folio-darkSurface border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                 <th class="py-2.5 px-4">Holding</th>
@@ -1632,7 +1639,7 @@
         </div>
         <div id="harv-sim-banner" class="hidden rounded-xl p-3.5 bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3 text-xs"></div>
         <div class="overflow-x-auto border border-slate-200/80 dark:border-slate-800 rounded-xl">
-          <table class="w-full text-left border-collapse text-xs">
+          <table class="pl w-full text-left border-collapse text-xs">
             <thead>
               <tr class="bg-slate-50/90 dark:bg-folio-darkSurface border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                 <th class="py-2.5 px-4">Purchase</th>
@@ -1688,7 +1695,7 @@
         </div>
         <div id="nw-legend" class="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-600 dark:text-slate-300"></div>
         <div id="nw-chart" class="relative h-[300px]"></div>
-        <div id="nw-table" class="hidden overflow-x-auto"></div>
+        <div id="nw-table" class="hidden overflow-x-auto pl-box"></div>
         <form id="nw-backfill" class="hidden rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-folio-darkSurface p-4 space-y-3 text-xs" novalidate>
           <div class="flex items-baseline justify-between gap-2"><h4 class="font-semibold text-slate-900 dark:text-white">Add a past month</h4><span class="fx-muted">Use statements from that month. Totals only.</span></div>
           <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
@@ -1934,7 +1941,7 @@
       <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4 sm:p-5 space-y-3">
         <h3 class="sec-title">Every trade</h3>
         <div class="overflow-x-auto border border-slate-200/80 dark:border-slate-800 rounded-xl">
-          <table class="w-full text-left border-collapse text-xs">
+          <table class="pl w-full text-left border-collapse text-xs">
             <thead>
               <tr class="bg-slate-50/90 dark:bg-folio-darkSurface border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                 <th class="py-2.5 px-4">Trade</th>
@@ -2360,7 +2367,7 @@
           <div><h3 class="sec-title">Strongest activity</h3><p class="fx-muted mt-0.5">Ranked by the insider score below. Click a stock to see every trade and how the price moved since.</p></div>
           <div id="ci-sig-filter" class="fx-seg"><button type="button" data-v="all" aria-pressed="true">All</button><button type="button" data-v="buying">Net buying</button><button type="button" data-v="selling">Net selling</button><button type="button" data-v="cluster">Cluster buys</button></div>
         </div>
-        <div class="overflow-x-auto"><table class="w-full text-left"><thead class="text-[11px] fx-muted"><tr><th class="py-2 pr-3">Stock</th><th class="py-2 px-3">Insider score</th><th class="py-2 px-3">Insiders</th><th class="py-2 pl-3">Why</th></tr></thead><tbody id="ci-sig-body" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody></table></div>
+        <div class="overflow-x-auto pl-box"><table class="pl w-full text-left"><thead class="text-[11px] fx-muted"><tr><th class="py-2 pr-3">Stock</th><th class="py-2 px-3">Insider score</th><th class="py-2 px-3">Insiders</th><th class="py-2 pl-3">Why</th></tr></thead><tbody id="ci-sig-body" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody></table></div>
       </div>
       <details class="fold fx-card py-4 text-xs">
         <summary class="sec-title">How to read these signals</summary>
@@ -2392,7 +2399,7 @@
         <label class="fx-chip cursor-pointer"><input id="ci-ins-mine" type="checkbox" > My holdings</label>
         <label class="fx-chip cursor-pointer"><input id="ci-ins-noplan" type="checkbox" > Hide 10b5-1 plans</label>
       </div>
-      <div class="fx-card p-0 overflow-x-auto text-xs"><table class="w-full text-left"><thead class="text-[11px] fx-muted bg-slate-50/70 dark:bg-folio-darkSurface/60"><tr><th class="py-2.5 px-4">Filed</th><th class="py-2.5 px-4">Stock</th><th class="py-2.5 px-4">Insider</th><th class="py-2.5 px-4">Trade</th><th class="py-2.5 px-4 text-right">Shares</th><th class="py-2.5 px-4 text-right">Price</th><th class="py-2.5 px-4 text-right">Value</th><th class="py-2.5 px-4 text-right">Stake change</th><th class="py-2.5 px-4"></th></tr></thead><tbody id="ci-ins-body" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody></table></div>
+      <div class="fx-card p-0 overflow-x-auto text-xs pl-box"><table class="pl pl-duo w-full text-left"><thead class="text-[11px] fx-muted bg-slate-50/70 dark:bg-folio-darkSurface/60"><tr><th class="py-2.5 px-4">Filed</th><th class="py-2.5 px-4">Stock</th><th class="py-2.5 px-4">Insider</th><th class="py-2.5 px-4">Trade</th><th class="py-2.5 px-4 text-right">Shares</th><th class="py-2.5 px-4 text-right">Price</th><th class="py-2.5 px-4 text-right">Value</th><th class="py-2.5 px-4 text-right">Stake change</th><th class="py-2.5 px-4"></th></tr></thead><tbody id="ci-ins-body" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody></table></div>
       <div class="flex justify-center"><button id="ci-ins-more" type="button" class="fx-chip hidden">Load more</button></div>
     </section>
 
@@ -2412,12 +2419,12 @@
       <div class="grid grid-cols-1 xl:grid-cols-5 gap-4">
         <div class="xl:col-span-3 space-y-3">
           <div class="fx-card p-3 flex flex-wrap items-center gap-2 text-xs">
-            <input id="ci-con-ticker" type="text" maxlength="12" placeholder="Ticker" class="fx-input !w-28 uppercase" aria-label="Filter by ticker">
+            <input id="ci-con-ticker" type="text" maxlength="12" placeholder="Ticker" class="fx-input max-sm:flex-1 max-sm:min-w-[4.5rem] !w-28 uppercase" aria-label="Filter by ticker">
             <select id="ci-con-party" class="fx-input !w-auto" aria-label="Party"><option value="">Any party</option><option value="Democrat">Democrats</option><option value="Republican">Republicans</option><option value="Independent">Independents</option></select>
             <label class="fx-chip cursor-pointer"><input id="ci-con-mine" type="checkbox" > My holdings</label>
             <button id="ci-con-clear" type="button" class="fx-chip hidden">Clear member</button>
           </div>
-          <div class="fx-card p-0 overflow-x-auto text-xs"><table class="w-full text-left"><thead class="text-[11px] fx-muted bg-slate-50/70 dark:bg-folio-darkSurface/60"><tr><th class="py-2.5 px-3">Disclosed</th><th class="py-2.5 px-3">Member</th><th class="py-2.5 px-3">Stock</th><th class="py-2.5 px-3">Trade</th><th class="py-2.5 px-3">Amount</th><th class="py-2.5 px-3 text-right">Reported after</th><th class="py-2.5 px-3"></th></tr></thead><tbody id="ci-con-body" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody></table></div>
+          <div class="fx-card p-0 overflow-x-auto text-xs pl-box"><table class="pl pl-duo w-full text-left"><thead class="text-[11px] fx-muted bg-slate-50/70 dark:bg-folio-darkSurface/60"><tr><th class="py-2.5 px-3">Disclosed</th><th class="py-2.5 px-3">Member</th><th class="py-2.5 px-3">Stock</th><th class="py-2.5 px-3">Trade</th><th class="py-2.5 px-3">Amount</th><th class="py-2.5 px-3 text-right">Reported after</th><th class="py-2.5 px-3"></th></tr></thead><tbody id="ci-con-body" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody></table></div>
           <div class="flex justify-center"><button id="ci-con-more" type="button" class="fx-chip hidden">Load more</button></div>
         </div>
         <div class="xl:col-span-2 space-y-4 self-start">

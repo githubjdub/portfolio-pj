@@ -1,14 +1,14 @@
 {
-  "source": "9311dd5a8a8c2a80",
+  "source": "deb9fc98ed103143",
   "versions": {
-    "tools": "987bc2549a",
+    "tools": "bb55a115a4",
     "arena": "3bb557959a",
-    "member": "5ba611eca3",
+    "member": "b01dc8ad6e",
     "studio": "a01bb6c179",
     "gifts": "bbc665c342",
     "month": "723cbc1855",
-    "core": "0e9d2dfb8f",
+    "core": "5fd573d5ff",
     "vendor": "f762fd9256",
-    "app": "3095312320"
+    "app": "89f62d2549"
   }
 }

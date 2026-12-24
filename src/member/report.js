@@ -193,12 +193,12 @@ function memberHoldingsTableHtml(sc, rep) {
     : r.chg === 'gone' ? `<span class="px-1.5 py-0.5 rounded bg-rose-500/10 text-rose-700 dark:text-rose-300 text-[11px] font-semibold">${rep.scope === 'all' ? 'Sold out' : 'Left top 5'}</span>`
     : Math.abs(r.chg) < 0.05 ? '<span class="fx-muted">—</span>' : `<span class="font-mono ${tone(r.chg)}">${tri(r.chg > 0)} ${Math.abs(r.chg).toFixed(1)} pts</span>`;
   const row = (r) => `<tr class="border-t border-slate-100 dark:border-slate-800 ${r.chg === 'gone' ? 'opacity-70' : ''}">
-      <td class="py-2.5 pr-3"><button type="button" data-member-sym="${escapeHtml(r.t)}" class="font-ticker font-semibold text-slate-800 dark:text-slate-100 hover:text-slate-900 dark:hover:text-white">${escapeHtml(r.t)}</button>${hasS && r.s ? `<div class="fx-muted text-[11px] truncate max-w-[11rem]">${escapeHtml(r.s)}</div>` : ''}</td>
-      <td class="py-2.5 pr-3"><div class="flex items-center gap-2"><span class="font-mono w-12 text-slate-800 dark:text-slate-200">${r.chg === 'gone' ? '0%' : `${r.w}%`}</span><span class="hidden sm:block w-24 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><span class="block h-full rounded-full bg-slate-700 dark:bg-slate-300" style="width:${r.chg === 'gone' ? 0 : Math.max(2, r.w / maxW * 100).toFixed(1)}%"></span></span></div></td>
-      ${rep.prev ? `<td class="py-2.5 pr-3">${chgCell(r)}</td><td class="hidden sm:table-cell py-2.5 pr-3 text-right font-mono fx-muted">${r.was == null ? '—' : `${r.was}%`}</td>` : ''}
-      ${hasT ? `<td class="py-2.5 pr-3 whitespace-nowrap">${lastCell(r)}</td>` : ''}
-      ${hasR ? `<td class="py-2.5 pr-3 text-right font-mono ${r.r == null ? 'fx-muted' : tone(r.r)}">${r.r == null ? '—' : escapeHtml(signPct(r.r))}</td>` : ''}
-      ${hasV ? `<td class="py-2.5 text-right font-mono text-slate-700 dark:text-slate-300">${Number.isFinite(Number(r.v)) ? escapeHtml(fmtUSD(Number(r.v))) : ''}</td>` : ''}
+      <td class="pl-a py-2.5 pr-3"><button type="button" data-member-sym="${escapeHtml(r.t)}" class="font-ticker font-semibold text-slate-800 dark:text-slate-100 hover:text-slate-900 dark:hover:text-white">${escapeHtml(r.t)}</button>${hasS && r.s ? `<div class="fx-muted text-[11px] truncate max-w-[11rem]">${escapeHtml(r.s)}</div>` : ''}</td>
+      <td class="pl-b py-2.5 pr-3"><div class="flex items-center gap-2 max-sm:justify-end"><span class="font-mono sm:w-12 text-slate-800 dark:text-slate-200 max-sm:text-sm max-sm:font-semibold">${r.chg === 'gone' ? '0%' : `${r.w}%`}</span><span class="hidden sm:block w-24 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><span class="block h-full rounded-full bg-slate-700 dark:bg-slate-300" style="width:${r.chg === 'gone' ? 0 : Math.max(2, r.w / maxW * 100).toFixed(1)}%"></span></span></div></td>
+      ${rep.prev ? `<td class="${r.chg == null || Math.abs(r.chg) < 0.05 ? 'pl-gone' : 'pl-f'} py-2.5 pr-3" ${typeof r.chg === 'number' ? `data-l="Change"` : ''}>${chgCell(r)}</td><td class="pl-gone hidden sm:table-cell py-2.5 pr-3 text-right font-mono fx-muted">${r.was == null ? '—' : `${r.was}%`}</td>` : ''}
+      ${hasT ? `<td class="${last.has(r.t) ? 'pl-f pl-line' : 'pl-gone'} py-2.5 pr-3 whitespace-nowrap">${lastCell(r)}</td>` : ''}
+      ${hasR ? `<td class="${r.r == null ? 'pl-gone' : 'pl-f'} py-2.5 pr-3 text-right font-mono ${r.r == null ? 'fx-muted' : tone(r.r)}" data-l="Since bought">${r.r == null ? '—' : escapeHtml(signPct(r.r))}</td>` : ''}
+      ${hasV ? `<td class="${Number.isFinite(Number(r.v)) ? 'pl-f' : 'pl-gone'} py-2.5 text-right font-mono text-slate-700 dark:text-slate-300" data-l="Value">${Number.isFinite(Number(r.v)) ? escapeHtml(fmtUSD(Number(r.v))) : ''}</td>` : ''}
     </tr>`;
   const filters = rep.prev ? `<div class="fx-seg" role="group" aria-label="Filter holdings" data-seg-key="member-hold-filter">${[['any', 'Any'], ['up', 'Increased'], ['down', 'Decreased'], ['new', 'New'], ['gone', rep.scope === 'all' ? 'Closed' : 'Left top 5']].map(([k, t]) => `<button type="button" data-member-hfilter="${k}" aria-pressed="${k === f}">${t}</button>`).join('')}</div>` : '';
   return `<div class="fx-card p-5 sm:p-6 text-xs space-y-4">
@@ -206,7 +206,7 @@ function memberHoldingsTableHtml(sc, rep) {
       <div><h2 class="sec-title">${rep.scope === 'all' ? `${who}'s holdings` : `${who}'s top 5 holdings`}</h2><p class="fx-muted mt-0.5">Weights are percent of the portfolio. Share counts are never shown.</p></div>
       ${filters}
     </div>
-    ${list.length ? `<div class="overflow-x-auto -mx-1 px-1"><table class="w-full sm:min-w-[440px]">
+    ${list.length ? `<div class="overflow-x-auto sm:-mx-1 sm:px-1 pl-box"><table class="pl w-full sm:min-w-[440px]">
       <thead><tr class="text-left fx-muted text-[11px]"><th scope="col" class="pb-2 font-medium">Stock</th><th scope="col" class="pb-2 font-medium">% of portfolio</th>${rep.prev ? `<th scope="col" class="pb-2 font-medium">Latest activity</th><th scope="col" class="hidden sm:table-cell pb-2 font-medium text-right">${escapeHtml(quarterLabel(rep.prev.period))}</th>` : ''}${hasT ? '<th scope="col" class="pb-2 font-medium">Last trade</th>' : ''}${hasR ? '<th scope="col" class="pb-2 font-medium text-right">Gain since bought</th>' : ''}${hasV ? '<th scope="col" class="pb-2 font-medium text-right">Value</th>' : ''}</tr></thead>
       <tbody>${list.map(row).join('')}</tbody></table></div>` : '<p class="fx-muted py-4 text-center">Nothing matches this filter.</p>'}
   </div>`;

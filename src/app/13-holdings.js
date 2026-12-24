@@ -226,7 +226,7 @@ function restoreBackup(text) {
 function bindAccounts() {
   const on = (id, ev, fn) => document.getElementById(id).addEventListener(ev, fn);
   document.getElementById('ac-type').innerHTML = Object.entries(ACCOUNT_TYPES).map(([k, t]) => `<option value="${k}">${t.label}</option>`).join('');
-  document.getElementById('th-quarter-select').innerHTML = [8, 7, 6, 5, 4].map(i => `<option value="${QUARTER_LABELS[i]}">${i === 8 ? 'Today' : `End of ${QUARTER_LABELS[i]}`}</option>`).join('');
+  document.getElementById('th-quarter-select').innerHTML = [8, 7, 6, 5, 4].map(i => `<option value="${QUARTER_LABELS[i]}">${i === 8 ? 'As of today' : `End of ${QUARTER_LABELS[i]}`}</option>`).join('');
   document.getElementById('struct-quarter-select').innerHTML = [8, 7, 6, 5, 4].map(i => `<option value="${i}">${QUARTER_LABELS[i]}${i === 8 ? ' · latest' : ''}</option>`).join('');
 
   document.addEventListener('click', (e) => {
@@ -270,6 +270,15 @@ function bindAccounts() {
     else { state.sortKey = k; state.sortDir = k === 'ticker' ? 'asc' : 'desc'; }
     updateAll();
     document.querySelector(`#th-head [data-sort="${k}"]`).focus();
+  });
+
+  on('th-show', 'click', (e) => {
+    const v = e.target.closest('[data-v]')?.dataset.v; if (!v) return;
+    const by = TH_SHOW.find(x => x[0] === v)[2];
+    state.sortDir = state.thShow === v && state.sortKey === by && state.sortDir === 'desc' ? 'asc' : 'desc';
+    state.thShow = v; state.sortKey = by;
+    updateAll();
+    document.querySelector(`#th-show [data-v="${v}"]`).focus();
   });
 
   ['ea-add', 'ov-add', 'btn-add-holding'].forEach(id => on(id, 'click', () => window.openHoldingModal()));
@@ -381,6 +390,8 @@ function bindResearchAndNav() {
   // Screener
   document.getElementById('sc-sector').innerHTML = '<option value="">All sectors</option>' + SECTOR_LIST.filter(s => SCREENER_CATALOG.some(sym => SECURITY_META[sym].sector === s)).map(s => `<option>${escapeHtml(s)}</option>`).join('');
   on('sc-presets', 'click', (e) => { const b = e.target.closest('[data-v]'); if (b) { SC.preset = b.dataset.v; drawScreener(); } });
+  on('sc-sort', 'change', (e) => { SC.sort = e.target.value; SC.dir = SC.sort === 'symbol' ? 1 : -1; drawScreener(); });
+  on('sc-dir', 'click', () => { SC.dir = -SC.dir; drawScreener(); });
   on('sc-head', 'click', (e) => {
     const b = e.target.closest('[data-sort]'); if (!b) return;
     const k = b.dataset.sort;
