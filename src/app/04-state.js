@@ -54,10 +54,7 @@ const state = {
   profile: {
     displayName: '',
     handle: '',
-    defaultBenchmark: 'SPY',
-    bio: '',
-    tags: '',
-    verifiedBadge: true
+    defaultBenchmark: 'SPY'
   },
   recents: [],
   notes: {},

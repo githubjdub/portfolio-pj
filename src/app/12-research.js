@@ -198,11 +198,11 @@ async function renderStockModal() {
     const latestSma50 = sma50.length ? sma50[sma50.length - 1].val : null;
     const avgVol = pts.reduce((s, p) => s + p.volume, 0) / pts.length;
     document.getElementById('stock-tech-strip').innerHTML = `
-      <span>Source: <strong>${escapeHtml(ser.source || 'live feed')}</strong></span>
+      <span>Prices: <strong>${escapeHtml(PRICE_SOURCES[ser.source] || 'live')}</strong></span>
       <span>${state.stockModalTf.toUpperCase()} Return: <strong class="${pRet >= 0 ? 'text-emerald-500' : 'text-rose-500'}">${fmtPct(pRet, true)}</strong></span>
       <span>SMA 20: <strong>${latestSma20 ? fmtPx(latestSma20) : '—'}</strong></span>
       <span>SMA 50: <strong>${latestSma50 ? fmtPx(latestSma50) : '—'}</strong></span>
-      <span>Avg Vol: <strong>${avgVol > 1e6 ? (avgVol / 1e6).toFixed(1) + 'M' : Math.round(avgVol / 1e3) + 'K'}</strong></span>
+      <span>Avg Vol: <strong>${avgVol >= 999500 ? (avgVol / 1e6).toFixed(1) + 'M' : Math.round(avgVol / 1e3) + 'K'}</strong></span>
     `;
   }
 
@@ -212,8 +212,8 @@ async function renderStockModal() {
   const posEl = document.getElementById('stock-modal-position');
   posEl.innerHTML = `
     <div class="flex items-center justify-between">
-      <h3 class="font-bold text-slate-900 dark:text-white">Your Folio Tax Lots (${state.settings.accountingMethod})</h3>
-      <span class="font-mono text-[11px] fx-muted">${openLots.length} open lot(s) &middot; ${txHist.length} trade(s)</span>
+      <h3 class="font-bold text-slate-900 dark:text-white">What you’ve bought</h3>
+      <span class="font-mono text-[11px] fx-muted">${openLots.length} purchase${openLots.length === 1 ? '' : 's'} still held &middot; ${txHist.length} trade${txHist.length === 1 ? '' : 's'}</span>
     </div>
     ${openLots.length ? `
       <div class="overflow-x-auto border border-slate-200/80 dark:border-slate-800 rounded-xl">
@@ -280,7 +280,7 @@ window.openStockModal = function openStockModal(ticker) {
   if (!getMeta(sym).live) MarketClient.fetchQuotes([sym], { silent: true }).then(() => { if (state.stockModalTicker === sym) renderStockModal(); });
 };
 
-// Command Palette (⌘K)
+// Search window (⌘K)
 let cmdkItems = [];
 let cmdkSelectedIdx = 0;
 
@@ -305,8 +305,8 @@ function buildCmdkItems(query) {
   if (cleanUpper && cleanUpper.length <= 6 && !stocks.some(s => s.symbol === cleanUpper)) {
     items[stocks.length ? 'push' : 'unshift']({
       kind: 'LOOKUP',
-      title: `Inspect live ticker "${cleanUpper}"`,
-      sub: 'Open chart, fetch quote & add to watchlist or portfolio',
+      title: `Look up ${cleanUpper}`,
+      sub: 'Chart, price and your position',
       run: () => window.openStock(cleanUpper)
     });
   }
@@ -343,13 +343,12 @@ function buildCmdkItems(query) {
   const actions = [
     { kind: 'ACTION', title: 'Update prices', sub: 'For everything you own and watch', run: () => document.getElementById('btn-refresh').click() },
     { kind: 'ACTION', title: 'Log a trade', sub: 'Add a buy or a sell', run: () => { window.switchTab('transactions'); setTimeout(() => document.getElementById('txq-ticker').focus(), 60); } },
-    { kind: 'ACTION', title: 'Import Broker CSV Trades', sub: 'Paste or upload Fidelity / Schwab / Robinhood CSV', run: () => window.openImportModal() },
-    { kind: 'ACTION', title: 'Export Holdings CSV', sub: 'Download current open holdings & cost basis as CSV', run: () => document.getElementById('btn-export-holdings-csv').click() },
-    { kind: 'ACTION', title: 'Toggle Dark / Light Theme', sub: 'Switch workspace visual theme', run: () => document.getElementById('btn-theme-toggle').click() },
-    ...(accountPlan.isAdmin ? [{ kind: 'ACTION', title: 'Open Provider Diagnostics', sub: 'Probe local proxy, edge functions & T-Bill feed', run: () => window.openMembershipModal() }] : []),
+    { kind: 'ACTION', title: 'Import from your broker', sub: 'A screenshot, or a CSV from Fidelity, Schwab, Robinhood and others', run: () => window.openImportModal() },
+    { kind: 'ACTION', title: 'Download your holdings', sub: 'A CSV with what you own and what you paid', run: () => document.getElementById('btn-export-holdings-csv').click() },
+    { kind: 'ACTION', title: 'Light or dark mode', sub: 'Switch how Folio looks', run: () => document.getElementById('btn-theme-toggle').click() },
     { kind: 'ACTION', title: 'Membership & plans', sub: 'Compare Free and Pro', run: () => window.switchTab('membership') }
   ];
-  actions.unshift({ kind: 'ACTION', title: 'Add a Holding', sub: 'Stock or fund, shares and what you paid', run: () => window.openHoldingModal() }, { kind: 'ACTION', title: 'Edit Accounts', sub: 'Brokerage, Roth IRA, 401(k) and more', run: openAccountsModal });
+  actions.unshift({ kind: 'ACTION', title: 'Add a holding', sub: 'Stock or fund, shares and what you paid', run: () => window.openHoldingModal() }, { kind: 'ACTION', title: 'Edit accounts', sub: 'Brokerage, Roth IRA, 401(k) and more', run: openAccountsModal });
   actions.forEach(a => {
     if (!q || a.title.toLowerCase().includes(q) || a.sub.toLowerCase().includes(q)) items.push(a);
   });
@@ -375,7 +374,7 @@ function renderCmdk(remoteExtras = []) {
 
   const box = document.getElementById('cmdk-results');
   if (!cmdkItems.length) {
-    box.innerHTML = `<div class="p-6 text-center text-slate-400">No matching stocks, tabs, or actions.</div>`;
+    box.innerHTML = `<div class="p-6 text-center text-slate-400">Nothing matches. Try a company name or a symbol.</div>`;
     return;
   }
   box.innerHTML = cmdkItems.map((it, idx) => {
@@ -602,98 +601,6 @@ function bindAlertsInbox() {
 
 window.openNotificationsModal = function openNotificationsModal() {
   if (state.activeTab !== 'alerts') window.switchTab('alerts');
-};
-
-window.runMarketDiagnostics = async function runMarketDiagnostics() {
-  const setStatus = (id, text, cls) => {
-    const el = document.getElementById(id);
-    if (el) {
-      el.textContent = text;
-      el.className = `font-mono font-semibold ${cls}`;
-    }
-  };
-  setStatus('diag-local-status', 'Probing…', 'text-amber-400');
-  setStatus('diag-edge-md-status', 'Probing…', 'text-amber-400');
-  setStatus('diag-edge-sq-status', 'Probing…', 'text-amber-400');
-
-  const t0 = performance.now();
-  try {
-    const r = await fetch('/api/health');
-    const j = r.ok ? await r.json().catch(() => null) : null;
-    if (j && j.ok) setStatus('diag-local-status', `OK (${Math.round(performance.now() - t0)}ms)`, 'text-emerald-500');
-    else setStatus('diag-local-status', 'Unavailable', 'text-slate-400');
-  } catch {
-    setStatus('diag-local-status', 'Offline', 'text-slate-400');
-  }
-
-  const t1 = performance.now();
-  try {
-    const r = await fetch(`${MARKET_DATA_FUNCTION_URL}?action=health`, { headers: MarketClient.getAuthHeaders() });
-    if (r.ok) setStatus('diag-edge-md-status', `OK (${Math.round(performance.now() - t1)}ms)`, 'text-emerald-500');
-    else setStatus('diag-edge-md-status', `HTTP ${r.status}`, 'text-amber-400');
-  } catch {
-    setStatus('diag-edge-md-status', 'Unreachable', 'text-slate-400');
-  }
-
-  const t2 = performance.now();
-  try {
-    const r = await fetch(STOCK_QUOTES_FUNCTION_URL, {
-      method: 'POST',
-      headers: MarketClient.getAuthHeaders(),
-      body: JSON.stringify({ tickers: ['AAPL'] })
-    });
-    if (r.ok) setStatus('diag-edge-sq-status', `OK (${Math.round(performance.now() - t2)}ms)`, 'text-emerald-500');
-    else setStatus('diag-edge-sq-status', `HTTP ${r.status}`, 'text-amber-400');
-  } catch {
-    setStatus('diag-edge-sq-status', 'Unreachable', 'text-slate-400');
-  }
-
-  setStatus('diag-finnhub-status', `${Number(state.settings.rfRate).toFixed(2)}%`, 'text-slate-300');
-};
-
-window.openMembershipModal = function openMembershipModal() {
-  if (!accountPlan.isAdmin) { window.switchTab('membership'); return; }
-  if (state.activeTab !== 'workspace') window.switchTab('workspace');
-  window.runMarketDiagnostics();
-};
-
-window.renderCreatorPreview = function renderCreatorPreview() {
-  const pData = computePortfolio();
-  const bio = document.getElementById('creator-bio').value || state.profile.bio;
-  const tagsStr = document.getElementById('creator-tags').value || state.profile.tags;
-  const verified = document.getElementById('creator-verified-toggle').checked;
-  state.profile.bio = bio;
-  state.profile.tags = tagsStr;
-  state.profile.verifiedBadge = verified;
-  StorageEngine.save();
-
-  const tags = tagsStr.split(',').map(s => s.trim()).filter(Boolean).slice(0, 5);
-  const top = [...pData.selectedOpen].sort((a, b) => b.weight - a.weight).slice(0, 5);
-  const portName = document.getElementById('input-portfolio-name').value || DEFAULT_NAME;
-
-  document.getElementById('creator-preview-card').innerHTML = `
-    <div class="flex items-center justify-between gap-2">
-      <div>
-        <div class="font-bold text-sm text-white">${escapeHtml(state.profile.displayName || 'Your name')} <span class="text-slate-400 font-mono text-xs">${escapeHtml(state.profile.handle)}</span></div>
-        <div class="text-[11px] text-slate-300 font-semibold">${escapeHtml(portName)}</div>
-      </div>
-    </div>
-    <p class="text-[11px] text-slate-300 leading-relaxed">${escapeHtml(bio)}</p>
-    <div class="flex flex-wrap gap-1.5">${tags.map(t => `<span class="px-2 py-0.5 rounded-md bg-white/10 text-[11px] text-slate-200">${escapeHtml(t)}</span>`).join('')}</div>
-    <div class="grid grid-cols-3 gap-2 pt-2 border-t border-slate-800 text-[11px] font-mono">
-      <div><span class="text-slate-400 block text-[11px]">Total Return</span><span class="font-bold text-emerald-400">${fmtPct(pData.totalReturnPct, true)}</span></div>
-      <div><span class="text-slate-400 block text-[11px]">Annualized</span><span class="font-bold text-white">${pData.annualizedReturnPct == null ? '—' : fmtPct(pData.annualizedReturnPct, true)}</span></div>
-      <div><span class="text-slate-400 block text-[11px]">Top holdings</span><span class="font-bold">${top.map(h => h.ticker).slice(0, 3).join(', ') || '—'}</span></div>
-    </div>
-  `;
-};
-
-window.openCreatorModal = function openCreatorModal() {
-  document.getElementById('creator-bio').value = state.profile.bio || '';
-  document.getElementById('creator-tags').value = state.profile.tags || '';
-  document.getElementById('creator-verified-toggle').checked = state.profile.verifiedBadge !== false;
-  window.renderCreatorPreview();
-  document.getElementById('creator-modal').classList.remove('hidden');
 };
 
 // =========================================================================
@@ -1256,8 +1163,8 @@ async function drawRsMonthly(sym, fresh) {
 async function drawRsPeers(sym, fresh) {
   const sector = getMeta(sym).sector, box = rsEl('peers');
   const peers = SCREENER_CATALOG.filter(s => s !== sym && getMeta(s).sector === sector).slice(0, 6);
-  rsEl('peers-title').textContent = `Similar: ${sector}`;
-  box.innerHTML = peers.length ? skeletonHtml('lines', 3) : '<div class="text-xs fx-muted">No catalog matches in this sector.</div>';
+  rsEl('peers-title').textContent = sector === 'Other' ? 'Similar stocks' : `Similar: ${sector}`;
+  box.innerHTML = peers.length ? skeletonHtml('lines', 3) : '<div class="text-xs fx-muted">No similar stocks in Folio’s list yet.</div>';
   if (!peers.length) return;
   const hist = await MarketClient.fetchHistory(peers, '1y', '1d');
   if (!fresh()) return;
@@ -1395,7 +1302,7 @@ const groupOf = (tab) => Object.keys(NAV_GROUPS).find(g => NAV_GROUPS[g].include
 const LINK_ONLY_TABS = new Set(['congress-insiders', 'ci-insiders']);
 const offMenu = (tab) => LINK_ONLY_TABS.has(tab) && !(tab === 'ci-insiders' && isPro());
 // Header pages that sit outside the portfolio workspace (no KPI strip or tool tabs).
-const ACCOUNT_PAGES = { profile: 'Profile', feed: 'Feed', alerts: 'Alerts', workspace: 'Workspace', membership: 'Membership', studio: 'Studio', member: 'Profile', 'cred-guide': 'How Cred works', 'coins-guide': 'How Coins work', leaderboard: 'Leaderboard', avatar: 'Your avatar', item: 'Foo item', verify: 'Check a card', post: 'Post' };
+const ACCOUNT_PAGES = { profile: 'Profile', feed: 'Feed', alerts: 'Alerts', membership: 'Membership', studio: 'Studio', member: 'Profile', 'cred-guide': 'How Cred works', 'coins-guide': 'How Coins work', leaderboard: 'Leaderboard', avatar: 'Your avatar', item: 'Foo item', verify: 'Check a card', post: 'Post' };
 const cardCheck = { code: '', status: 'idle', card: null }; // a shared card being checked at #/v/<code>
 let memberView = { name: '', data: null, status: 'idle' }; // the public profile at #/u/<username>
 let itemView = { slot: '', id: '' }; // the wardrobe item at #/item/<part>/<id>

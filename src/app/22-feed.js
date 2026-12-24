@@ -164,7 +164,7 @@ function renderFeed() {
   }
   if (feedView.uid !== uid || feedView.status === 'idle') { loadFeed().catch(() => {}); return; }
   if (feedView.status === 'loading') { el.innerHTML = `<div class="fx-card p-4">${skeletonHtml('people', 4)}</div>`; return; }
-  if (feedView.status === 'error') { el.innerHTML = `<div class="fx-card p-8 text-center text-sm fx-muted">${feedView.unavailable ? 'The feed isn\'t set up on the server yet.' : 'Couldn\'t load your feed. Check your connection and try again.'}</div>`; return; }
+  if (feedView.status === 'error') { el.innerHTML = `<div class="fx-card p-8 text-center text-sm fx-muted">${feedView.unavailable ? 'The feed isn’t available yet. Check back soon.' : 'Couldn’t load your feed. Check your connection and try again.'}</div>`; return; }
   const mine = showcase.noActivity ? '' : !showcase.row?.enabled || !showcase.row?.post_activity
     ? `<div class="fx-card fx-first flex flex-wrap items-center justify-between gap-x-3 gap-y-2 text-xs !pt-0"><span class="fx-muted">Your own trades aren’t shared here yet.</span><button type="button" data-feed-act="share" class="fx-chip">Share my trades</button></div>` : '';
   const sugg = (feedView.suggestions || []).length ? `<div class="fx-card p-4 text-xs"><h2 class="sec-title">People to follow</h2>

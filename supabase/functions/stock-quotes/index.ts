@@ -198,12 +198,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
     const alphaKey = Deno.env.get('ALPHAVANTAGE_API_KEY') || '';
 
     if (!finnhubKey && !fmpKey && !alphaKey) {
-      return jsonResponse(
-        {
-          error: 'No stock API secret configured. Run: supabase secrets set FINNHUB_API_KEY=your_key',
-        },
-        500
-      );
+      console.error('No price key is set. Add FINNHUB_API_KEY to the secrets.');
+      return jsonResponse({ error: 'Prices aren’t available right now.' }, 500);
     }
 
     const provider = finnhubKey ? 'finnhub' : fmpKey ? 'fmp' : 'alphavantage';
@@ -254,7 +250,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
     }
 
     if (authRejected && Object.keys(quotes).length === 0) {
-      return jsonResponse({ error: 'Upstream stock API rejected credentials. Verify FINNHUB_API_KEY secret.' }, 502);
+      console.error('The price service refused the key. Check FINNHUB_API_KEY.');
+      return jsonResponse({ error: 'Prices aren’t available right now.' }, 502);
     }
 
     const marketStatus = finnhubKey ? await fetchFinnhubMarketStatus(finnhubKey) : null;

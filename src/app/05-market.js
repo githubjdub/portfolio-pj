@@ -348,7 +348,9 @@ const MarketClient = {
   localProbePromise: null,
   hasLocalApi: null,
 
+  // The price server that comes with the code (npm start). It never runs on the live site, so visitors don't wait for it.
   async detectLocalApi() {
+    if (/(^|\.)folioanalyzer\.com$/.test(location.hostname)) this.hasLocalApi = false;
     if (this.hasLocalApi !== null) return this.hasLocalApi;
     if (this.localProbePromise) return this.localProbePromise;
     this.localProbePromise = (async () => {
@@ -378,7 +380,7 @@ const MarketClient = {
     const entries = Object.entries(SECURITY_META).map(([symbol, m]) => ({
       symbol,
       name: m.name || symbol,
-      sector: state.customSectors[symbol] || m.sector || 'Technology',
+      sector: state.customSectors[symbol] || sectorOr(symbol, m.sector),
       exchange: m.exchange || 'US',
       type: (m.sector === 'Funds / ETFs') ? 'ETF' : 'EQUITY',
       price: m.live ? m.price : null,
@@ -423,7 +425,7 @@ const MarketClient = {
         if (!SECURITY_META[sym]) {
           SECURITY_META[sym] = {
             name: r.name || sym,
-            sector: r.sector || (/ETF|FUND/i.test(r.type || '') ? 'Funds / ETFs' : 'Technology'),
+            sector: /ETF|FUND/i.test(r.type || '') ? 'Funds / ETFs' : sectorOr(sym, r.sector),
             industry: r.industry || null,
             exchange: r.exchange || 'US',
             price: 0,
@@ -432,7 +434,7 @@ const MarketClient = {
           };
         } else {
           if (r.name && SECURITY_META[sym].name === `${sym} Equity`) SECURITY_META[sym].name = r.name;
-          if (r.sector && !SECURITY_META[sym].sector) SECURITY_META[sym].sector = r.sector;
+          if (r.sector && [undefined, 'Other'].includes(SECURITY_META[sym].sector)) SECURITY_META[sym].sector = r.sector;
           if (r.exchange && !SECURITY_META[sym].exchange) SECURITY_META[sym].exchange = r.exchange;
         }
       });
@@ -481,7 +483,7 @@ const MarketClient = {
         const data = await resp.json().catch(() => null);
         if (resp.ok && data?.quotes && Object.keys(data.quotes).length) {
           window.applyLiveQuotes(data.quotes, 'local-proxy', data.fetchedAt, null);
-          if (!silent) window.showToast(`Synced ${Object.keys(data.quotes).length} live quotes via local proxy.`);
+          if (!silent) window.showToast('Prices updated.');
           return data;
         }
       } catch { /* fallback to edge */ }

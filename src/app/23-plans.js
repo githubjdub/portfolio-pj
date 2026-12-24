@@ -1,14 +1,3 @@
-function renderWorkspacePlan() {
-  const el = document.getElementById('workspace-plan-card');
-  const proLine = isPro() ? 'Everything is on: trade directions, alerts, screenshot import and more.'
-    : accountPlan.user ? 'Every tool for your own portfolio is included. Pro adds what the big investors are doing.'
-    : 'Every tool for your own portfolio works without an account. Sign in to sync across devices.';
-  el.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-3">
-    <div><div class="fx-muted">Current plan</div><div class="text-base font-semibold text-slate-900 dark:text-white mt-0.5">${escapeHtml(planLabel())}</div><div class="fx-muted mt-1">${proLine}</div></div>
-    <button type="button" data-page="membership" class="fx-chip">${isPro() ? 'View membership' : 'Compare plans'}</button>
-  </div>`;
-}
-
 const planCheck = (cls = '', label = '') => `<svg class="w-4 h-4 shrink-0 text-emerald-600 dark:text-emerald-400 ${cls}" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24" ${label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"'}><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>`;
 const planMark = (v) => v === true ? planCheck('', 'Included')
   : v === false ? '<span class="text-slate-300 dark:text-slate-600" aria-label="Not included">—</span>'
@@ -132,7 +121,7 @@ async function redeemPromo(raw) {
     const { data, error } = await supabaseClient.rpc('redeem_promo', { p_code: code });
     if (error) {
       const key = Object.keys(PROMO_ERRORS).find(k => (error.message || '').includes(k));
-      if (!key && error.code === 'PGRST202') throw new Error('Promo codes are not set up on the server yet.');
+      if (!key && error.code === 'PGRST202') throw new Error('Promo codes aren’t available yet.');
       throw new Error(PROMO_ERRORS[key] || error.message || "Couldn't redeem that code.");
     }
     document.getElementById('promo-code').value = '';

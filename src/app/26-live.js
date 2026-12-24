@@ -36,7 +36,7 @@ window.applyLiveQuotes = function applyLiveQuotes(quotesMap, provider = 'edge', 
     if (!SECURITY_META[t]) {
       SECURITY_META[t] = {
         name: q?.name || `${t} Equity`,
-        sector: state.customSectors[t] || q?.sector || 'Technology',
+        sector: state.customSectors[t] || sectorOr(t, q?.sector),
         exchange: q?.exchange || 'US',
         price,
         dayChangePct: Number.isFinite(dayChangePct) ? dayChangePct : undefined,
@@ -74,7 +74,7 @@ window.applyLiveQuotes = function applyLiveQuotes(quotesMap, provider = 'edge', 
   const ts = updatedAt ? new Date(updatedAt) : new Date();
   lastPriceSyncAt = ts;
   document.getElementById('last-refreshed-label').textContent =
-    `Live (${provider}) · ${ts.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+    `Prices updated ${ts.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
   keepLastPrices();
   updateAll();
 };

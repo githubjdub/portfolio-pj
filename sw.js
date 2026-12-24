@@ -1,5 +1,5 @@
 // Folio service worker: shows trade alerts as phone/desktop notifications.
-// It deliberately does not cache pages, so every visit gets the latest site from GitHub Pages.
+// It deliberately does not cache pages, so every visit gets the latest version of the site.
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
 

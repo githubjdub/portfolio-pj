@@ -76,7 +76,7 @@ function renderProfileVisibility() {
   if (el.dataset.key === key && el.contains(document.activeElement)) return;
   el.dataset.key = key;
   if (showcase.uid !== a.user.id) { el.innerHTML = skeletonHtml('lines', 4); return; }
-  if (showcase.unavailable) { el.innerHTML = '<h2 class="sec-title">What visitors see</h2><p class="fx-muted mt-1">Portfolio sharing isn’t set up on the server yet.</p>'; return; }
+  if (showcase.unavailable) { el.innerHTML = '<h2 class="sec-title">What visitors see</h2><p class="fx-muted mt-1">Sharing isn’t available yet. Check back soon.</p>'; return; }
   const dis = visUI.busy ? 'disabled' : '';
   const text = (label, note) => `<span class="min-w-0"><span class="block font-medium text-slate-800 dark:text-slate-100">${label}</span><span class="block fx-muted mt-0.5 leading-relaxed">${note}</span></span>`;
   const switchRow = (id, label, note, checked, extra = '') => `<label class="flex items-start justify-between gap-4 py-3 cursor-pointer ${extra}">${text(label, note)}<input type="checkbox" class="fx-switch mt-0.5" data-vis="${id}" ${checked ? 'checked' : ''} ${dis} /></label>`;

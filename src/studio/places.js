@@ -17,7 +17,7 @@ const countryName = (cc) => {
 function loadTopojson() {
   return window.topojson ? Promise.resolve() : new Promise((resolve, reject) => {
     const el = document.createElement('script');
-    el.src = TOPOJSON_URL; el.async = true; el.onload = resolve; el.onerror = () => reject(new Error('Map library did not load.'));
+    el.src = TOPOJSON_URL; el.async = true; el.onload = resolve; el.onerror = () => reject(new Error('The map didn’t load.'));
     document.head.appendChild(el);
   });
 }
@@ -27,7 +27,7 @@ function loadMapShapes(scope) {
   if (mapShapes[scope]) return Promise.resolve(mapShapes[scope]);
   if (mapLoading[scope]) return mapLoading[scope];
   const byName = Object.fromEntries(Object.entries(US_STATES).map(([c, n]) => [n, c]));
-  mapLoading[scope] = Promise.all([loadTopojson(), fetch(scope === 'US' ? US_URL : WORLD_URL).then(r => { if (!r.ok) throw new Error('The map did not load.'); return r.json(); })])
+  mapLoading[scope] = Promise.all([loadTopojson(), fetch(scope === 'US' ? US_URL : WORLD_URL).then(r => { if (!r.ok) throw new Error('The map didn’t load.'); return r.json(); })])
     .then(([, topo]) => {
       const obj = scope === 'US' ? topo.objects.states : topo.objects.countries;
       let features = window.topojson.feature(topo, obj).features;

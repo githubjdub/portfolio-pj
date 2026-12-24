@@ -2,7 +2,9 @@
 <html lang="en" class="dark">
 <head>
   <meta charset="UTF-8" />
-  <!-- Social Link Preview (Open Graph) & Favicon -->
+  <meta name="description" content="Track your portfolio, compare it with the market, and see what big investors and other members own." />
+  <link rel="canonical" href="https://folioanalyzer.com/" />
+  <!-- Link previews and icons -->
   <meta property="og:title" content="Folio — Share your portfolio. See theirs." />
   <meta property="og:description" content="Track what you own, and compare it with people who share theirs." />
   <meta property="og:url" content="https://folioanalyzer.com" />
@@ -34,18 +36,16 @@
 
   <link rel="preload" href="app/fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
   <!-- Built from src/ by "npm run build", which also fills in the versions. Edit the source, not app/. -->
-  <link rel="stylesheet" href="app/app.css?v=a07685437e" />
+  <link rel="stylesheet" href="app/app.css?v=5fdfd6f874" />
   <script defer src="app/vendor.js?v=9913acb02b"></script>
-  <script defer src="app/core.js?v=708a2cdc63"></script>
+  <script defer src="app/core.js?v=df750acfe0"></script>
 </head>
 <body class="bg-white dark:bg-folio-darkBg text-slate-900 dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col overflow-x-hidden">
 
-  <!-- Toast Container (replaces alert/confirm) -->
+  <!-- Short messages at the bottom of the screen -->
   <div id="toast-container" class="fixed bottom-5 right-5 z-[60] flex flex-col gap-2 pointer-events-none"></div>
 
-  <!-- =========================================================================
-       BROKER CSV / SPREADSHEET IMPORT MODAL
-       ========================================================================= -->
+  <!-- Import: a screenshot, or a CSV from a broker -->
   <div id="import-modal" role="dialog" aria-modal="true" aria-labelledby="import-modal-title" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
     <div class="w-full max-w-2xl bg-white dark:bg-folio-darkCard border border-slate-200 dark:border-slate-700/80 rounded-2xl shadow-2xl overflow-hidden inst-glow">
       <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800/90 flex items-center justify-between">
@@ -84,7 +84,7 @@
           <label class="flex flex-col items-center justify-center p-4 rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-500 bg-slate-50/70 dark:bg-folio-darkSurface/60 cursor-pointer transition-colors text-center">
             <svg class="w-6 h-6 text-slate-400 mb-1.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
             <span class="font-semibold text-slate-800 dark:text-slate-200">Choose .CSV / .TSV file</span>
-            <span class="text-[11px] fx-muted mt-0.5">Parsed locally in your browser</span>
+            <span class="text-[11px] fx-muted mt-0.5">Read right here in your browser</span>
             <input id="import-file-input" type="file" accept=".csv,.tsv,.txt" class="hidden" />
           </label>
 
@@ -129,9 +129,7 @@
     </div>
   </div>
 
-  <!-- =========================================================================
-       SHARE: a card to post or send, and a link to your public profile
-       ========================================================================= -->
+  <!-- Share: a card to post or send, and a link to your public profile -->
   <div id="share-modal" role="dialog" aria-modal="true" aria-labelledby="share-modal-title" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/75 backdrop-blur-sm">
     <div class="w-full max-w-4xl max-h-full flex flex-col bg-white dark:bg-folio-darkCard border border-slate-200 dark:border-slate-700/80 rounded-2xl shadow-2xl overflow-hidden">
       <div class="shrink-0 px-5 sm:px-6 py-4 border-b border-slate-100 dark:border-slate-800/90 flex items-start justify-between gap-3">
@@ -194,18 +192,15 @@
     </div>
   </div>
 
-  <!-- =========================================================================
-       SUPABASE AUTH MODAL (Institutional Sign Up / Log In)
-       ========================================================================= -->
+  <!-- Log in and sign up -->
   <div id="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
     <div id="auth-modal-card" class="w-full max-w-md max-h-full overflow-y-auto bg-white dark:bg-folio-darkCard border border-slate-200 dark:border-slate-700/80 rounded-2xl shadow-2xl inst-glow">
-      <!-- Modal Header -->
       <div class="px-6 pt-5 pb-4 border-b border-slate-100 dark:border-slate-800/90 flex items-center justify-between">
         <div class="flex items-center gap-2.5">
           <img src="favicon.svg" alt="" width="32" height="32" class="w-8 h-8 shrink-0" />
           <div>
             <h2 id="auth-modal-title" class="sec-title">Sign in to Folio</h2>
-            <p id="auth-modal-subtitle" class="text-[11px] text-slate-500 dark:text-slate-400">Sync your holdings, FIFO trades, and custom sectors</p>
+            <p id="auth-modal-subtitle" class="text-[11px] text-slate-500 dark:text-slate-400">Your portfolio, on every device</p>
           </div>
         </div>
         <button id="btn-close-auth" type="button" aria-label="Close modal" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
@@ -213,7 +208,6 @@
         </button>
       </div>
 
-      <!-- Mode Switcher + Form -->
       <form id="auth-form" class="p-6 space-y-4">
         <div id="auth-tabs" class="grid grid-cols-2 p-1 rounded-xl bg-slate-100 dark:bg-folio-darkSurface border border-slate-200/80 dark:border-slate-800 text-xs">
           <button id="tab-auth-login" type="button" class="py-1.5 rounded-lg font-semibold bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm transition-all">Log in</button>
@@ -258,7 +252,7 @@
           <button id="btn-forgot-pw" type="button" class="text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors">Forgot password?</button>
           <span class="text-slate-400 flex items-center gap-1">
             <svg class="w-3 h-3 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
-            Secured by Supabase
+            Encrypted connection
           </span>
         </div>
       </form>
@@ -266,30 +260,24 @@
     </div>
   </div>
 
-  <!-- =========================================================================
-       COMMAND PALETTE MODAL (⌘K / Ctrl+K Global Stock & Action Launcher)
-       ========================================================================= -->
-  <div id="cmdk-modal" role="dialog" aria-modal="true" aria-label="Command palette and stock search" class="hidden fixed inset-0 z-50 flex items-start justify-center pt-[10vh] p-4 bg-slate-950/75 backdrop-blur-sm">
+  <!-- Search window (Ctrl+K or ⌘K) -->
+  <div id="cmdk-modal" role="dialog" aria-modal="true" aria-label="Search" class="hidden fixed inset-0 z-50 flex items-start justify-center pt-[10vh] p-4 bg-slate-950/75 backdrop-blur-sm">
     <div class="w-full max-w-xl bg-white dark:bg-folio-darkCard border border-slate-200 dark:border-slate-700/80 rounded-2xl shadow-2xl overflow-hidden inst-glow">
       <div class="px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center gap-3">
         <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-        <input id="cmdk-input" type="text" autocomplete="off" placeholder="Search stocks (NVDA, AAPL, SCHD...), jump to tab, or run action..." class="flex-1 bg-transparent text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none" />
+        <input id="cmdk-input" type="text" autocomplete="off" placeholder="Search stocks, funds, people or pages" class="flex-1 bg-transparent text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none" />
         <kbd class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[11px] font-mono text-slate-400 border border-slate-200 dark:border-slate-700">ESC</kbd>
       </div>
       <div id="cmdk-results" class="max-h-[380px] overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/70 text-xs"></div>
       <div class="px-4 py-2 bg-slate-50 dark:bg-folio-darkSurface border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] fx-muted">
-        <span>&#8593;&#8595; Navigate &middot; &#9166; Open / Execute</span>
-        <span>Live Search: Yahoo + Local Catalog</span>
+        <span>&#8593; &#8595; to move &middot; Enter to open</span>
       </div>
     </div>
   </div>
 
-  <!-- =========================================================================
-       STOCK RESEARCH & POSITION DRILL-DOWN MODAL
-       ========================================================================= -->
+  <!-- Stock window -->
   <div id="stock-modal" role="dialog" aria-modal="true" aria-labelledby="stock-modal-ticker" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-950/75 backdrop-blur-sm">
     <div class="w-full max-w-4xl max-h-[90vh] flex flex-col bg-white dark:bg-folio-darkCard border border-slate-200 dark:border-slate-700/80 rounded-2xl shadow-2xl overflow-hidden inst-glow">
-      <!-- Stock Modal Header -->
       <div class="relative px-5 py-4 border-b border-slate-100 dark:border-slate-800/90 flex flex-wrap items-center justify-between gap-3 shrink-0">
         <div class="flex items-center gap-3 min-w-0">
           <div id="stock-modal-icon" class="w-10 h-10 rounded-xl bg-folio-nav text-white font-mono font-bold text-xs flex items-center justify-center shrink-0">EQ</div>
@@ -321,12 +309,11 @@
         </div>
       </div>
 
-      <!-- Stock Modal Scrollable Content -->
       <div class="p-5 overflow-y-auto space-y-4 text-xs">
-        <!-- Key Stats Strip -->
+        <!-- Key numbers -->
         <div id="stock-modal-stats" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5"></div>
 
-        <!-- Price & Technicals Chart Card -->
+        <!-- Price chart -->
         <div class="rounded-2xl p-4 bg-slate-50/70 dark:bg-folio-darkSurface border border-slate-200/80 dark:border-slate-800 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="inline-flex rounded-xl border border-slate-200 dark:border-slate-700 p-0.5 bg-white dark:bg-folio-darkCard text-[11px]">
@@ -352,7 +339,7 @@
           <div id="stock-tech-strip" class="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] font-mono text-slate-400"></div>
         </div>
 
-        <!-- Lower 2-Column Intel: Folio Position + 13F / Insider / Dividends -->
+        <!-- Your purchases, and who else owns it -->
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <div id="stock-modal-position" class="rounded-2xl p-4 bg-white dark:bg-folio-darkCard border border-slate-200/80 dark:border-slate-800 space-y-2.5"></div>
           <div id="stock-modal-intel" class="rounded-2xl p-4 bg-white dark:bg-folio-darkCard border border-slate-200/80 dark:border-slate-800 space-y-2.5"></div>
@@ -361,52 +348,12 @@
     </div>
   </div>
 
-  <!-- =========================================================================
-       CREATOR STUDIO & PUBLIC PROFILE CARD MODAL
-       ========================================================================= -->
-  <div id="creator-modal" role="dialog" aria-modal="true" aria-labelledby="creator-modal-title" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
-    <div class="w-full max-w-lg bg-white dark:bg-folio-darkCard border border-slate-200 dark:border-slate-700/80 rounded-2xl shadow-2xl overflow-hidden inst-glow">
-      <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800/90 flex items-center justify-between">
-        <div>
-          <h2 id="creator-modal-title" class="sec-title">Creator Studio &amp; Strategy Card</h2>
-          <p class="text-[11px] text-slate-500 dark:text-slate-400">Publish your portfolio thesis, strategy tags, and track record summary.</p>
-        </div>
-        <button id="btn-close-creator" type="button" aria-label="Close creator modal" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
-        </button>
-      </div>
-      <div class="p-6 space-y-4 text-xs">
-        <div class="space-y-2.5">
-          <div>
-            <label for="creator-bio" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Investment thesis / bio</label>
-            <textarea id="creator-bio" rows="2" class="fx-input">Concentrated value &amp; special-situation equities with disciplined FIFO tax-lot management.</textarea>
-          </div>
-          <div class="grid grid-cols-2 gap-3">
-            <div>
-              <label for="creator-tags" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Strategy tags</label>
-              <input id="creator-tags" type="text" value="Value, Income, Special Situations" class="fx-input" />
-            </div>
-            <label class="flex items-center gap-2 pt-5 text-slate-600 dark:text-slate-300 cursor-pointer">
-              <input id="creator-verified-toggle" type="checkbox" checked /> Show rank vs. sample funds
-            </label>
-          </div>
-        </div>
-        <div id="creator-preview-card" class="rounded-2xl p-4 bg-gradient-to-br from-folio-nav via-slate-900 to-slate-950 border border-slate-700 text-white space-y-3"></div>
-        <div class="flex justify-end gap-2">
-          <button id="btn-copy-creator-card" type="button" class="btn btn-main">Copy Creator Markdown</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- =========================================================================
-       TOP DARK NAVIGATION BAR (Institutional Obsidian Header)
-       ========================================================================= -->
-  <!-- Launch offer (src/app/17b-founding.js); empty and hidden unless the offer is open -->
+  <!-- Header -->
+  <!-- Launch offer; empty and hidden unless the offer is open -->
   <div id="founding-bar" class="f26-bar hidden" role="region" aria-label="Gifts for new members"></div>
   <header class="sticky top-0 z-40 bg-white/90 dark:bg-folio-nav/95 backdrop-blur-md text-slate-900 dark:text-white border-b border-slate-200 dark:border-slate-800/80" style="padding-top:env(safe-area-inset-top);padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)">
     <div class="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-3">
-      <!-- Left: Brand + Primary Nav -->
+      <!-- Left: logo and pages -->
       <div class="flex items-center gap-4 xl:gap-6 shrink-0">
         <a href="#top" class="flex items-center gap-2.5 shrink-0 group">
           <img src="favicon.svg" alt="" width="32" height="32" class="w-8 h-8 shrink-0" />
@@ -415,7 +362,6 @@
           </div>
         </a>
 
-        <!-- Desktop Navigation Links -->
         <nav aria-label="Main" class="hidden lg:flex items-center gap-0.5 xl:gap-1 text-xs">
           <button type="button" data-page="top-holdings" class="hdr-link">My portfolio</button>
           <button id="btn-open-profile" type="button" data-page="profile" class="hdr-link">
@@ -427,23 +373,22 @@
             Activity
             <span id="notif-badge" class="hidden px-1.5 py-0.2 rounded-full text-[11px] font-bold bg-slate-900 dark:bg-white text-white dark:text-slate-900">0</span>
           </button>
-          <button id="btn-open-membership" type="button" data-page="workspace" class="hdr-link !hidden">Workspace</button><!-- hidden for now -->
           <button type="button" data-page="leaderboard" class="hdr-link">Leaderboard</button>
           <button type="button" data-page="membership" class="hdr-link">Membership</button>
         </nav>
       </div>
 
-      <!-- Center: Global Live Stock Search Bar -->
+      <!-- Center: search -->
       <div class="relative flex-1 min-w-0 max-w-xs sm:max-w-sm">
         <div class="flex items-center bg-slate-100 dark:bg-slate-900/95 border border-transparent dark:border-slate-700/80 focus-within:border-slate-400 rounded-xl px-3 py-1.5 gap-2 transition-colors">
           <svg class="w-3.5 h-3.5 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
           <input id="global-stock-search" type="text" autocomplete="off" placeholder="Search stocks or people" aria-label="Search stocks, ETFs and people" class="w-full bg-transparent text-xs placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none" />
-          <button id="btn-open-cmdk" type="button" title="Open Command Palette (Ctrl+K / Cmd+K)" class="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-mono text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white shrink-0">&#8984;K</button>
+          <button id="btn-open-cmdk" type="button" title="Search (Ctrl+K or ⌘K)" class="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-mono text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white shrink-0">&#8984;K</button>
         </div>
         <div id="global-search-dropdown" class="hidden absolute left-0 right-0 min-w-[16rem] mt-1.5 bg-white dark:bg-folio-nav border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl overflow-hidden z-50 max-h-80 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800"></div>
       </div>
 
-      <!-- Right: Live Market Status + Account + Theme Toggle -->
+      <!-- Right: market hours, account and theme -->
       <div class="flex items-center gap-2 shrink-0">
         <div id="market-status-pill" title="US Equity Market Hours (NYSE / Nasdaq · Eastern Time)" class="hidden 2xl:flex items-center gap-2 px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-900/90 text-[11px] cursor-default">
           <span id="market-status-dot" class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
@@ -451,7 +396,7 @@
           <span id="market-status-sub" class="hidden">ET</span>
         </div>
 
-        <!-- Auth Controls: Logged Out -->
+        <!-- Signed out -->
         <div id="auth-logged-out-group" class="flex items-center gap-1.5">
           <button id="btn-open-login" type="button" class="hidden sm:block px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition-colors">
             Log in
@@ -461,10 +406,10 @@
           </button>
         </div>
 
-        <!-- A gift is waiting (src/app/17c-gifts.js) -->
+        <!-- A gift is waiting -->
         <button id="gift-btn" type="button" data-gift-open class="gift-btn hidden"></button>
 
-        <!-- Auth Controls: Logged In -->
+        <!-- Signed in -->
         <div id="auth-user-pill" class="hidden relative">
           <button id="btn-user-menu" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="user-menu" aria-label="Your account" class="relative block w-9 h-9 rounded-full ring-1 ring-slate-900/10 dark:ring-white/15 hover:ring-slate-400 dark:hover:ring-white/50 transition-shadow">
             <img id="auth-user-avatar" src="avatar/foo.webp?v=13" alt="" width="36" height="36" class="w-full h-full rounded-full object-cover" />
@@ -497,12 +442,10 @@
     </div>
   </header>
 
-  <!-- =========================================================================
-       MAIN WORKSPACE CONTAINER
-       ========================================================================= -->
+  <!-- Main content -->
   <main id="top" class="flex-1 max-w-[1380px] w-full mx-auto px-4 sm:px-6 lg:px-8 pt-3 pb-5 sm:pt-4 space-y-3 sm:space-y-4">
 
-    <!-- PORTFOLIO BAR: name, value, accounts and actions in one row; the tools menu sits right below -->
+    <!-- Portfolio bar: name, value, accounts and actions in one row; the tools menu sits right below -->
     <section id="command-header" class="space-y-2.5">
       <div class="pf-bar">
         <div class="pf-name">
@@ -541,9 +484,7 @@
       </details>
     </section>
 
-    <!-- =========================================================================
-         TOOLS MENU
-         ========================================================================= -->
+    <!-- Tools menu -->
     <section id="workspace-nav" class="border-b border-slate-200 dark:border-slate-800">
       <div class="tools-bar">
         <div id="account-strip" class="hidden"><div id="account-chips" role="group" aria-label="Show one account or all" class="flex items-center gap-1 overflow-x-auto no-scrollbar"></div></div>
@@ -580,7 +521,7 @@
         <div class="tools-end"><button id="btn-advanced" type="button" class="tools-more hidden sm:inline-flex" aria-pressed="false"></button><button id="btn-toggle-settings" type="button" aria-expanded="false" aria-controls="analysis-settings-drawer" title="Analysis settings" aria-label="Analysis settings" class="tools-gear hidden sm:inline-flex"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M10.3 4.3c.4-1.8 3-1.8 3.4 0a1.7 1.7 0 002.6 1.1c1.6-1 3.4.8 2.4 2.4a1.7 1.7 0 001.1 2.6c1.8.4 1.8 3 0 3.4a1.7 1.7 0 00-1.1 2.6c1 1.6-.8 3.4-2.4 2.4a1.7 1.7 0 00-2.6 1.1c-.4 1.8-3 1.8-3.4 0a1.7 1.7 0 00-2.6-1.1c-1.6 1-3.4-.8-2.4-2.4a1.7 1.7 0 00-1.1-2.6c-1.8-.4-1.8-3 0-3.4a1.7 1.7 0 001.1-2.6c-1-1.6.8-3.4 2.4-2.4a1.7 1.7 0 002.6-1.1z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
       </div>
 
-      <!-- Analysis Settings Sub-Bar & Drawer -->
+      <!-- Settings -->
       <div class="hidden">
         <div>
           <span id="settings-arrow"></span>
@@ -611,7 +552,7 @@
       </div>
     </section>
 
-    <!-- SUMMARY STRIP -->
+    <!-- Summary -->
     <section id="kpi-strip" class="hidden pt-1">
       <dl class="grid grid-cols-2 lg:grid-cols-5 gap-x-6 gap-y-5">
         <div class="min-w-0 col-span-2 lg:col-span-1">
@@ -643,9 +584,7 @@
       </dl>
     </section>
 
-    <!-- =========================================================================
-         TAB 1: TOP HOLDINGS (Screenshots 2, 3, 4 + Heatmap Treemap & Q4 Badges)
-         ========================================================================= -->
+    <!-- Overview -->
     <!-- Shown instead of any tab that needs holdings -->
     <section id="empty-state" class="hidden">
       <!-- First page: someone new, signed out, with nothing added yet -->
@@ -807,9 +746,7 @@
       </details>
     </section>
 
-    <!-- =========================================================================
-         TAB 1B: MARKETS, LIVE STOCK SEARCH, WATCHLIST & COMPARE
-         ========================================================================= -->
+    <!-- Markets and watchlist -->
     <section id="panel-watchlist" class="tab-panel hidden space-y-4">
       <div class="page-head">
         <div>
@@ -838,7 +775,7 @@
         <div id="mk-sectors" class="space-y-1"></div>
       </div>
 
-      <!-- Stock Search & Quick Packs -->
+      <!-- Stock search and starter lists -->
       <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4 sm:p-5 space-y-3">
         <div class="relative">
           <div class="flex items-center gap-2 bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 focus-within:border-slate-400 rounded-xl px-3.5 py-2.5">
@@ -856,7 +793,7 @@
         </div>
       </div>
 
-      <!-- Watchlist Table -->
+      <!-- Watchlist -->
       <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4 sm:p-5 space-y-3">
         <div class="flex items-center justify-between">
           <h3 class="sec-title">Your watchlist</h3>
@@ -880,7 +817,7 @@
         </div>
       </div>
 
-      <!-- Multi-Ticker Performance Comparison Chart -->
+      <!-- Compare stocks -->
       <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4 sm:p-5 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -911,9 +848,7 @@
       </div>
     </section>
 
-    <!-- =========================================================================
-         RESEARCH: FULL-PAGE STOCK VIEW (#/stock/SYMBOL)
-         ========================================================================= -->
+    <!-- Research: a page for one stock (#/stock/SYMBOL) -->
     <section id="panel-research" class="tab-panel hidden space-y-4">
       <div class="fx-card p-4 space-y-3">
         <div class="relative">
@@ -929,7 +864,7 @@
 
       <div id="rs-notfound" class="hidden fx-card p-10 text-center space-y-2">
         <h2 id="rs-notfound-title" class="sec-title"></h2>
-        <p class="text-xs fx-muted">No provider returned a quote or price history. Check the spelling, or search by company name above.</p>
+        <p class="text-xs fx-muted">No price found. Check the spelling, or search by company name above.</p>
         <button id="rs-retry" type="button" class="fx-chip">Try again</button>
       </div>
 
@@ -1021,7 +956,7 @@
             <form id="rs-ticket" class="fx-card p-4 space-y-3 text-xs" novalidate>
               <div class="flex items-center justify-between">
                 <h3 class="sec-title">Log a trade</h3>
-                <span class="text-[11px] fx-muted">Records to your ledger only</span>
+                <span class="text-[11px] fx-muted">Saved to your transactions. No order is placed.</span>
               </div>
               <div id="rs-side" class="fx-seg w-full" role="group" aria-label="Trade side">
                 <button type="button" data-v="Buy" aria-pressed="true" class="flex-1">Buy</button><button type="button" data-v="Sell" aria-pressed="false" class="flex-1">Sell</button>
@@ -1059,7 +994,7 @@
                 <div><label for="rs-al-low" class="block mb-1 fx-muted">Falls to</label><input id="rs-al-low" type="number" min="0" step="any" placeholder="None" class="fx-input font-mono" /></div>
                 <div><label for="rs-al-high" class="block mb-1 fx-muted">Rises to</label><input id="rs-al-high" type="number" min="0" step="any" placeholder="None" class="fx-input font-mono" /></div>
               </div>
-              <p class="text-[11px] fx-muted">Checked when quotes sync while Folio is open.</p>
+              <p class="text-[11px] fx-muted">Checked while Folio is open, each time prices update.</p>
             </div>
 
             <div class="fx-card p-4">
@@ -1079,14 +1014,12 @@
       </div>
     </section>
 
-    <!-- =========================================================================
-         SCREENER
-         ========================================================================= -->
+    <!-- Screener -->
     <section id="panel-screener" class="tab-panel hidden space-y-4">
       <div class="page-head">
         <div>
           <h2 class="page-title">Screener</h2>
-          <p class="page-sub">Find stocks by size, price and yield. Covers the Folio catalog, your holdings and your watchlist.</p>
+          <p class="page-sub">Find stocks by size, price and yield. Covers Folio’s list of well-known stocks and funds, plus what you own and watch.</p>
         </div>
         <div class="flex items-center gap-2">
           <button id="sc-reset" type="button" class="fx-chip">Reset filters</button>
@@ -1119,9 +1052,7 @@
       </div>
     </section>
 
-    <!-- =========================================================================
-         TAB 2: TRANSACTIONS (Screenshots 5, 6, 7, 8 — Live FIFO Ledger)
-         ========================================================================= -->
+    <!-- Transactions -->
     <section id="panel-transactions" class="tab-panel hidden space-y-4">
       <div class="page-head">
         <div>
@@ -1135,7 +1066,7 @@
         </div>
       </div>
 
-      <!-- Quick Trade Composer with Stock Search Autocomplete -->
+      <!-- Log a trade -->
       <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4 sm:p-5 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h3 class="text-xs font-semibold fx-muted">Log a trade</h3>
@@ -1180,7 +1111,7 @@
       </div>
 
       <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4 sm:p-5 space-y-4">
-        <!-- Broker Import Banner -->
+        <!-- Import from a broker -->
         <div class="rounded-xl p-3.5 bg-slate-50 dark:bg-folio-darkSurface border border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
           <div>
             <div class="text-xs font-bold text-slate-900 dark:text-white">Bring your holdings with you</div>
@@ -1191,7 +1122,7 @@
           </div>
         </div>
 
-        <!-- Grouping, Filter & Expand Controls -->
+        <!-- Grouping and filters -->
         <div class="flex flex-wrap items-center justify-between gap-3 text-xs">
           <div class="flex flex-wrap items-center gap-2">
             <label for="tx-group-select" class="text-[11px] font-medium text-slate-400">View</label>
@@ -1207,20 +1138,17 @@
             <input id="tx-filter-search" type="text" placeholder="Filter ticker..." class="fx-input w-32" />
           </div>
           <div class="flex flex-wrap items-center gap-3 font-semibold text-slate-700 dark:text-slate-300">
-            <button id="btn-tx-regroup" type="button" class="hover:underline">Regroup</button>
             <button id="btn-tx-collapse-all" type="button" class="hover:underline">Collapse sections</button>
             <button id="btn-tx-expand-all" type="button" class="hover:underline">Expand sections</button>
           </div>
         </div>
 
-        <!-- Dynamic Transaction Groups -->
+        <!-- The trades -->
         <div id="tx-groups-container" class="space-y-2.5"></div>
       </div>
     </section>
 
-    <!-- =========================================================================
-         TAB 3: PORTFOLIO STRUCTURE (Screenshots 9, 10, 11)
-         ========================================================================= -->
+    <!-- Diversification -->
     <section id="panel-structure" class="tab-panel hidden space-y-4">
       <div class="page-head">
         <div>
@@ -1236,7 +1164,7 @@
         </div>
       </div>
 
-      <!-- Sector Breakdown List + Interactive 100% Quarterly Stacked Bar Chart -->
+      <!-- Mix by sector, now and by quarter -->
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <div class="lg:col-span-4 inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4 sm:p-5 flex flex-col justify-between">
           <div>
@@ -1264,7 +1192,7 @@
         </div>
       </div>
 
-      <!-- Portfolio Totals & Methodology Grid -->
+      <!-- Totals -->
       <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4 sm:p-5 space-y-3">
         <h3 class="sec-title">In numbers</h3>
         <dl class="stats sm:!grid-cols-3">
@@ -1309,7 +1237,7 @@
       </div>
       </div>
 
-      <!-- Target Allocation & Rebalance Order Planner -->
+      <!-- Rebalance planner -->
       <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4 sm:p-5 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -1347,9 +1275,7 @@
       </div>
     </section>
 
-    <!-- =========================================================================
-         TAB 4: PERFORMANCE HISTORY (Screenshot 12 + Return Attribution)
-         ========================================================================= -->
+    <!-- Performance -->
     <section id="panel-arena" class="tab-panel hidden space-y-4">
       <div class="page-head">
         <div>
@@ -1460,7 +1386,7 @@
           <p id="perf-method-note" class="perf-note"></p>
         </div>
 
-        <!-- Risk & reward scorecard (follows the selected range and benchmark) -->
+        <!-- Risk and reward (follows the chosen range and benchmark) -->
         <div class="pt-4 border-t border-slate-100 dark:border-slate-800/90 space-y-3">
           <div class="flex flex-wrap items-baseline justify-between gap-2">
             <div>
@@ -1481,7 +1407,7 @@
           </details>
         </div>
 
-        <!-- Return Attribution Panel ("What Drove Your Return") -->
+        <!-- What drove your return -->
         <div class="pt-4 border-t border-slate-100 dark:border-slate-800/90 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -1494,7 +1420,7 @@
           <button type="button" id="perf-attr-more" class="fx-chip hidden" aria-controls="perf-attribution-list"></button>
         </div>
 
-        <!-- Collapsible Quarterly Returns & Drawdown -->
+        <!-- Quarterly returns and drops -->
         <div class="pt-3 border-t border-slate-100 dark:border-slate-800/90">
           <button id="btn-toggle-qrd" type="button" class="text-xs font-bold text-slate-800 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white flex items-center gap-1.5">
             <span id="qrd-arrow" class="fold-arrow"></span> Quarter by quarter, and drops from the high
@@ -1514,9 +1440,7 @@
       <div id="snap-slot-performance"></div>
     </section>
 
-    <!-- =========================================================================
-         TAB 5: DIVIDENDS (Screenshots 13, 14)
-         ========================================================================= -->
+    <!-- Dividends -->
     <section id="panel-dividends" class="tab-panel hidden space-y-4">
       <div class="page-head">
         <div>
@@ -1550,16 +1474,14 @@
         </div>
       </div>
 
-      <!-- Payment Ledger -->
+      <!-- Payments -->
       <div id="div-ledger" class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4 sm:p-5">
         <h3 class="sec-title mb-3">Payments in this period</h3>
         <div id="div-payments-list" class="divide-y divide-slate-100 dark:divide-slate-800/80"></div>
       </div>
     </section>
 
-    <!-- =========================================================================
-         TAB 6: PASSIVE INCOME (Screenshots 15, 16)
-         ========================================================================= -->
+    <!-- Income plan -->
     <section id="panel-passive-income" class="tab-panel hidden space-y-4">
       <div class="page-head">
         <div>
@@ -1570,7 +1492,7 @@
       </div>
 
       <div id="pi-results" class="space-y-4">
-      <!-- 2x2 Income Projection Cards -->
+      <!-- Income in numbers -->
       <dl class="stats sm:!grid-cols-4">
           <div><dt>A year</dt><dd id="pi-annual">$0.00</dd><dd class="sub">Your shares &times; what each paid in the last 12 months</dd></div>
           <div><dt>An average quarter</dt><dd id="pi-quarter">$0.00</dd><dd class="sub">Real payments vary</dd></div>
@@ -1578,7 +1500,7 @@
           <div><dt>Yield on what you paid</dt><dd id="pi-yoc">0.00%</dd><dd class="sub">A year &divide; what your shares cost</dd></div>
         </dl>
 
-      <!-- 8-Quarter Dividend Cash Bar Chart with Dashed Average Benchmark -->
+      <!-- Dividends by quarter -->
       <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4 sm:p-5 space-y-3">
         <div>
           <h3 class="sec-title">Dividends by quarter</h3>
@@ -1587,7 +1509,7 @@
         <div id="chart-pi-quarterly" class="w-full h-[250px] relative"></div>
       </div>
 
-      <!-- 12-Month Projected Dividend Calendar -->
+      <!-- The next 12 months -->
       <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4 sm:p-5 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -1599,7 +1521,7 @@
         <div id="chart-pi-calendar" class="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-2.5 text-xs"></div>
       </div>
 
-      <!-- Income by Security -->
+      <!-- Income by stock -->
       <div class="space-y-3">
         <h3 class="sec-title">Holding by holding</h3>
         <div id="pi-security-cards" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
@@ -1607,9 +1529,7 @@
       </div>
     </section>
 
-    <!-- =========================================================================
-         TAB 7: TAX ESTIMATOR (Screenshot 17)
-         ========================================================================= -->
+    <!-- Tax return -->
     <section id="panel-tax-estimator" class="tab-panel hidden space-y-4">
       <div class="page-head">
         <div>
@@ -1640,9 +1560,7 @@
       <p class="text-[11px] fx-muted">An estimate for planning, not a tax return and not tax advice. Uses 2026 IRS figures, including the 2025 tax law changes (senior, tips, overtime and car loan deductions, the higher SALT cap and $2,200 child credit). Leaves out the alternative minimum tax, the earned income credit, the qualified business income deduction and education credits. State estimates follow each state’s 2026 rules as modeled by <a href="https://github.com/PolicyEngine/policyengine-us" target="_blank" rel="noopener" class="underline hover:text-slate-900 dark:hover:text-white">PolicyEngine</a> from state tax forms and law; city and county income taxes aren’t included. Saved with your account when you’re signed in.</p>
     </section>
 
-    <!-- =========================================================================
-         TAB 8: TAX HARVESTER (Screenshot 18)
-         ========================================================================= -->
+    <!-- Tax losses -->
     <section id="panel-tax-harvester" class="tab-panel hidden space-y-4">
       <div class="page-head">
         <div>
@@ -1655,7 +1573,7 @@
         </select>
       </div>
 
-      <!-- 2x3 Realized / Unrealized Grid -->
+      <!-- Gains and losses -->
       <div class="overflow-x-auto">
         <table class="harv-sum">
           <thead><tr><th><span class="sr-only">Which shares</span></th><th scope="col">Held a year or less</th><th scope="col">Held longer</th><th scope="col">Total</th></tr></thead>
@@ -1667,7 +1585,7 @@
         </table>
       </div>
 
-      <!-- Lot-Level Harvesting Table + Interactive Simulator Banner -->
+      <!-- Losses you could use, purchase by purchase -->
       <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4 sm:p-5 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -1706,9 +1624,7 @@
       </div>
     </section>
 
-    <!-- =========================================================================
-         NET WORTH: cash, investments, real estate, other assets and debts, by month
-         ========================================================================= -->
+    <!-- Net worth: cash, investments, real estate, other assets and debts, by month -->
     <section id="panel-net-worth" class="tab-panel hidden space-y-4">
       <div class="page-head">
         <div>
@@ -1765,9 +1681,7 @@
       </div>
     </section>
 
-    <!-- =========================================================================
-         TAB 9: RETIREMENT (Screenshot 19 — 2,000-Path Monte Carlo Simulator)
-         ========================================================================= -->
+    <!-- Retirement -->
     <section id="panel-retirement" class="tab-panel hidden space-y-4">
       <div class="page-head">
         <div>
@@ -1778,7 +1692,7 @@
 
       <div id="ret-intro" class="hidden"></div>
       <div id="ret-main" class="space-y-4">
-      <!-- Starting Point & Assumptions Card -->
+      <!-- Starting point -->
       <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h3 class="sec-title">Your starting point &amp; plan assumptions</h3>
@@ -1825,14 +1739,14 @@
         </div>
 
         <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
-          <div id="ret-sync-note" class="text-[11px] fx-muted">Latest synced portfolio value: $0 </div>
+          <div id="ret-sync-note" class="text-[11px] fx-muted"></div>
           <button id="btn-run-mc" type="button" class="btn btn-main">
             Update my plan
           </button>
         </div>
       </div>
 
-      <!-- Monte Carlo Results & Fan Chart -->
+      <!-- Results -->
       <div id="ret-results" class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-5 space-y-4">
         <dl class="stats !grid-cols-1 sm:!grid-cols-3">
             <div><dt id="mc-success-label">Chance it lasts to age 90</dt><dd id="mc-success">--%</dd></div>
@@ -1850,9 +1764,7 @@
       </div>
     </section>
 
-    <!-- =========================================================================
-         TAB 9B (ANVIL PORT): HEDGE FUND 13F COMPARISON & INSIDER WATCH
-         ========================================================================= -->
+    <!-- Hedge funds -->
     <section id="panel-hedge-funds" class="tab-panel hidden space-y-4">
       <p data-health-note="arena" class="hidden text-xs text-amber-700 dark:text-amber-300" role="status"></p>
       <div class="page-head">
@@ -1870,9 +1782,7 @@
       <div id="hf-members" class="fx-card p-4 sm:p-5 text-xs"></div>
     </section>
 
-    <!-- =========================================================================
-         TAB 9C (ANVIL PORT): DRIP COMPOUNDING SIMULATOR
-         ========================================================================= -->
+    <!-- Reinvesting -->
     <section id="panel-drip-sim" class="tab-panel hidden space-y-4">
       <div class="page-head">
         <div>
@@ -1881,7 +1791,7 @@
         </div>
       </div>
 
-      <!-- DRIP Configuration Strip -->
+      <!-- Choices -->
       <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4 grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
         <div>
           <label for="drip-years" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">How long</label>
@@ -1915,7 +1825,7 @@
       </div>
 
       <div id="drip-results" class="space-y-4">
-      <!-- DRIP KPI Strip -->
+      <!-- In numbers -->
       <dl class="stats sm:!grid-cols-3 lg:!grid-cols-5">
         <div><dt>If you reinvest</dt><dd id="drip-kpi-total">$--</dd><dd class="sub">Dividends buy more shares</dd></div>
         <div><dt>If you keep the cash</dt><dd id="drip-kpi-cash">$--</dd><dd class="sub">Shares plus the cash</dd></div>
@@ -1924,7 +1834,7 @@
         <div><dt>Dividends a year by then</dt><dd id="drip-kpi-income">$--/yr</dd><dd id="drip-kpi-yoc" class="sub"></dd></div>
       </dl>
 
-      <!-- D3 DRIP Growth Comparison Chart -->
+      <!-- Growth chart -->
       <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4 sm:p-5 space-y-2">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h3 class="sec-title">Reinvesting or keeping the cash, over time</h3>
@@ -1936,7 +1846,7 @@
         <div id="chart-drip-growth" class="w-full h-[290px] relative"></div>
       </div>
 
-      <!-- Security-Level DRIP Breakdown Table -->
+      <!-- Stock by stock -->
       <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4 sm:p-5 space-y-3">
         <div>
           <h3 class="sec-title">For each holding</h3>
@@ -1962,9 +1872,7 @@
       </div>
     </section>
 
-    <!-- =========================================================================
-         TAB 9D (ANVIL PORT): TRADE RETROSPECTIVE & DECISION SCORECARD
-         ========================================================================= -->
+    <!-- Past trades -->
     <section id="panel-retrospective" class="tab-panel hidden space-y-4">
       <div class="page-head">
         <div>
@@ -1978,7 +1886,7 @@
         </div>
       </div>
 
-      <!-- 4-Card Retrospective Scorecard Strip -->
+      <!-- In numbers -->
       <dl class="stats sm:!grid-cols-4">
         <div><dt>Trades that helped</dt><dd id="retro-kpi-winrate">--%</dd><dd id="retro-kpi-winsub" class="sub"></dd></div>
         <div><dt>From buying</dt><dd id="retro-kpi-buy-pnl">$--</dd><dd class="sub">Since you bought</dd></div>
@@ -1986,7 +1894,7 @@
         <div><dt>Best trade</dt><dd id="retro-kpi-best">&mdash;</dd><dd id="retro-kpi-best-sub" class="sub"></dd></div>
       </dl>
 
-      <!-- Diverging Dollar Impact Chart -->
+      <!-- What each trade added or cost -->
       <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4 sm:p-5 space-y-2">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h3 class="sec-title">Impact of each trade</h3>
@@ -1995,7 +1903,7 @@
         <div id="chart-retro-impact" class="w-full relative"></div>
       </div>
 
-      <!-- Full Trade Decision Ledger -->
+      <!-- Every trade -->
       <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4 sm:p-5 space-y-3">
         <h3 class="sec-title">Every trade</h3>
         <div class="overflow-x-auto border border-slate-200/80 dark:border-slate-800 rounded-xl">
@@ -2016,9 +1924,7 @@
       </div>
     </section>
 
-    <!-- =========================================================================
-         TAB 10 (EXPERIMENTAL): REAL-TIME PORTFOLIO BACKTESTING
-         ========================================================================= -->
+    <!-- Test a mix -->
     <section id="panel-backtester" class="tab-panel hidden space-y-4">
       <div class="page-head">
         <div>
@@ -2027,7 +1933,7 @@
         </div>
       </div>
 
-      <!-- Backtest Configuration Bar -->
+      <!-- Choices -->
       <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4 grid grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
         <div>
           <label for="bt-horizon" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">How far back</label>
@@ -2078,9 +1984,8 @@
         </dl>
       </div>
 
-      <!-- Main Backtest Layout: Weight Sliders + Growth & Drawdown Charts -->
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <!-- Interactive Weight Editor -->
+        <!-- The mix -->
         <div class="lg:col-span-4 inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4 sm:p-5 space-y-3">
           <div class="flex items-center justify-between">
             <div>
@@ -2100,7 +2005,7 @@
           <div id="bt-weights-list" class="space-y-3 pt-1"></div>
         </div>
 
-        <!-- Growth & Underwater Charts -->
+        <!-- Growth and drops -->
         <div class="lg:col-span-8 space-y-4">
           <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4 sm:p-5 space-y-2">
             <div class="flex flex-wrap items-center justify-between gap-2">
@@ -2125,9 +2030,7 @@
       </div>
     </section>
 
-    <!-- =========================================================================
-         TAB 11 (EXPERIMENTAL): RISK & CORRELATION ANALYTICS
-         ========================================================================= -->
+    <!-- Risk -->
     <section id="panel-risk-corr" class="tab-panel hidden space-y-4">
       <div class="page-head">
         <div>
@@ -2137,7 +2040,7 @@
         </div>
       </div>
 
-      <!-- 6-Card Risk KPI Strip -->
+      <!-- In numbers -->
       <dl class="stats sm:!grid-cols-3 lg:!grid-cols-6">
         <div><dt>Typical swing</dt><dd id="rc-kpi-vol">--%</dd><dd class="sub">Up or down in a year</dd></div>
         <div><dt>Against the market</dt><dd id="rc-kpi-beta">--</dd><dd class="sub">1.0 moves like the S&amp;P 500</dd></div>
@@ -2147,7 +2050,7 @@
         <div><dt>Separate bets</dt><dd id="rc-kpi-bets">--</dd><dd class="sub">Holdings that really count</dd></div>
       </dl>
 
-      <!-- Heatmap + Risk/Return Scatter Grid -->
+      <!-- How stocks move together, and risk against return -->
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <div class="lg:col-span-6 inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4 sm:p-5 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
@@ -2176,7 +2079,7 @@
         </div>
       </div>
 
-      <!-- Marginal Risk Contribution Breakdown -->
+      <!-- Where the risk comes from -->
       <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4 sm:p-5 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -2191,7 +2094,7 @@
         <div id="rc-contrib-list" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
       </div>
 
-      <!-- Portfolio Optimizer: Min-Variance & Max-Sharpe -->
+      <!-- Other mixes -->
       <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4 sm:p-5 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -2204,9 +2107,7 @@
       </div>
     </section>
 
-    <!-- =========================================================================
-         TAB 12 (EXPERIMENTAL): LIVE MONTE CARLO WEALTH LAB
-         ========================================================================= -->
+    <!-- Possible futures -->
     <section id="panel-mc-lab" class="tab-panel hidden space-y-4">
       <div class="page-head">
         <div>
@@ -2221,9 +2122,8 @@
         </div>
       </div>
 
-      <!-- Interactive Controls + Live Output Layout -->
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <!-- Sliders Card -->
+        <!-- Choices -->
         <div class="lg:col-span-4 inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4 sm:p-5 space-y-4 text-xs">
           <div class="flex items-center justify-between">
             <h3 class="sec-title">Your plan</h3>
@@ -2291,7 +2191,7 @@
           </div>
         </div>
 
-        <!-- KPIs + Dual Charts -->
+        <!-- Results -->
         <div id="mcl-results" class="lg:col-span-8 space-y-4">
           <dl class="stats sm:!grid-cols-4">
             <div><dt>Chance of reaching your goal</dt><dd id="mcl-kpi-prob">--%</dd><dd id="mcl-kpi-prob-sub" class="sub"></dd></div>
@@ -2300,7 +2200,7 @@
             <div><dt>If it goes well</dt><dd id="mcl-kpi-p90">$--</dd><dd class="sub">1 in 10 end higher</dd></div>
           </dl>
 
-          <!-- Sample Paths + Percentile Cone -->
+          <!-- Possible paths -->
           <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4 sm:p-5 space-y-2">
             <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] fx-muted">
               <span class="text-xs font-semibold text-slate-800 dark:text-slate-200">Simulated range and sample paths</span>
@@ -2309,7 +2209,7 @@
             <div id="chart-mcl-paths" class="w-full h-[260px] relative"></div>
           </div>
 
-          <!-- Terminal Wealth Distribution Histogram -->
+          <!-- Where it could end up -->
           <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4 sm:p-5 space-y-2">
             <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] fx-muted">
               <span class="text-xs font-semibold text-slate-800 dark:text-slate-200">Where you could end up</span>
@@ -2321,9 +2221,7 @@
       </div>
     </section>
 
-    <!-- =========================================================================
-         ACCOUNT PAGES: Profile, Alerts, Workspace, Membership
-         ========================================================================= -->
+    <!-- Account pages: Profile, Alerts, Membership -->
     <section id="panel-profile" class="tab-panel account-page hidden">
       <div class="max-w-3xl mx-auto space-y-4">
         <div>
@@ -2413,7 +2311,7 @@
       </div>
     </section>
 
-    <!-- ===== Congress & Insiders ===== -->
+    <!-- Congress and insiders -->
     <section id="panel-congress-insiders" class="tab-panel hidden space-y-4">
       <p data-health-note="sec" class="hidden text-xs text-amber-700 dark:text-amber-300" role="status"></p>
       <div class="page-head">
@@ -2501,7 +2399,7 @@
         </div>
         <div class="fx-card p-4 text-xs space-y-3">
           <div class="flex items-center justify-between gap-2"><h3 class="sec-title">Most active traders</h3><span class="fx-muted">Last 12 months</span></div>
-          <div class="overflow-x-auto"><table class="w-full text-left"><thead class="text-[11px] fx-muted"><tr><th class="py-2 pr-2">Member</th><th class="py-2 px-2 text-right">Trades</th><th class="py-2 px-2 text-right">Est. volume</th><th class="py-2 pl-2 text-right" title="Average days between trade and report">Avg lag</th></tr></thead><tbody id="ci-traders" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody></table></div>
+          <div class="overflow-x-auto"><table class="w-full text-left"><thead class="text-[11px] fx-muted"><tr><th class="py-2 pr-2">Member</th><th class="py-2 px-2 text-right">Trades</th><th class="py-2 px-2 text-right">Est. volume</th><th class="py-2 pl-2 text-right" title="Average days between trade and report">Avg delay</th></tr></thead><tbody id="ci-traders" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody></table></div>
           <p class="text-[11px] fx-muted">Reports give dollar ranges and can come 45 days after a trade. Volume uses the midpoint of each range. Late = reported more than 45 days after the trade.</p>
         </div>
         </div>
@@ -2551,38 +2449,6 @@
       <div id="notif-pro" class="hidden"></div>
       <div id="notif-list" class="fx-card overflow-hidden text-xs"></div>
       <p class="text-[11px] fx-muted">Alerts clear themselves 2 weeks after you read them, or after 4 weeks unread. Notices about your account stay until you remove them.</p>
-      </div>
-    </section>
-
-    <section id="panel-workspace" class="tab-panel account-page hidden space-y-4">
-      <div>
-        <h1 class="page-title">Workspace</h1>
-        <p class="page-sub">Your plan and whether live market data is reaching Folio.</p>
-      </div>
-      <div id="workspace-plan-card" class="fx-card p-5 text-xs"></div>
-      <div class="fx-card p-5 space-y-3 text-xs">
-        <div class="flex items-center justify-between gap-3">
-          <div><div class="text-sm font-semibold text-slate-900 dark:text-white">Market data</div><div class="fx-muted mt-0.5">Checks each live price source.</div></div>
-          <button id="btn-run-diag" type="button" class="fx-chip">Check again</button>
-        </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          <div class="p-3 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
-            <span class="text-slate-500 dark:text-slate-400">Local proxy (/api/health)</span>
-            <span id="diag-local-status" class="font-mono font-semibold text-slate-400">Untested</span>
-          </div>
-          <div class="p-3 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
-            <span class="text-slate-500 dark:text-slate-400">Edge: market-data</span>
-            <span id="diag-edge-md-status" class="font-mono font-semibold text-slate-400">Untested</span>
-          </div>
-          <div class="p-3 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
-            <span class="text-slate-500 dark:text-slate-400">Edge: stock-quotes</span>
-            <span id="diag-edge-sq-status" class="font-mono font-semibold text-slate-400">Untested</span>
-          </div>
-          <div class="p-3 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
-            <span class="text-slate-500 dark:text-slate-400">Risk-free rate (T-Bill)</span>
-            <span id="diag-finnhub-status" class="font-mono font-semibold text-slate-400">Local default</span>
-          </div>
-        </div>
       </div>
     </section>
 
@@ -2820,7 +2686,7 @@
 
   </main>
 
-  <!-- ADD A HOLDING: one screen. Only the stock and the shares are needed. -->
+  <!-- Add a holding: one screen. Only the stock and the shares are needed. -->
   <div id="holding-modal" role="dialog" aria-modal="true" aria-labelledby="holding-title" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
     <form id="holding-form" novalidate class="w-full max-w-xl fx-card p-5 sm:p-6 space-y-4 text-xs max-h-[92vh] overflow-y-auto">
       <div class="hd-head flex items-center justify-between">
@@ -2852,7 +2718,7 @@
     </form>
   </div>
 
-  <!-- ACCOUNTS -->
+  <!-- Accounts -->
   <div id="accounts-modal" role="dialog" aria-modal="true" aria-labelledby="accounts-title" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
     <div class="w-full max-w-xl fx-card p-5 sm:p-6 space-y-4 text-xs max-h-[92vh] overflow-y-auto">
       <div class="flex items-center justify-between">
@@ -2869,7 +2735,7 @@
   </div>
   <input id="backup-file" type="file" accept=".json,application/json" class="hidden" aria-label="Backup file" />
 
-  <!-- Mobile navigation -->
+  <!-- Phone navigation -->
   <nav aria-label="Mobile" class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-folio-nav/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 grid grid-cols-5 text-[11px] font-medium fx-muted" style="padding-bottom:env(safe-area-inset-bottom)">
     <button type="button" data-mnav="top-holdings" class="py-2.5 flex flex-col items-center gap-1"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h7v7H4zM13 5h7v4h-7zM13 12h7v7h-7zM4 15h7v4H4z"/></svg>Portfolio</button>
     <button type="button" data-mnav="watchlist" class="py-2.5 flex flex-col items-center gap-1"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg>Markets</button>
@@ -2884,13 +2750,12 @@
       <button type="button" data-menu="avatar" class="fx-chip !py-3">Your avatar<span data-foo-ready class="hidden px-1.5 rounded-full text-[11px] font-bold bg-emerald-600 text-white">0</span></button>
       <button type="button" data-menu="activity" class="fx-chip !py-3">Activity</button>
       <button type="button" data-menu="leaderboard" class="fx-chip !py-3">Leaderboard</button>
-      <button type="button" data-menu="workspace" class="!hidden fx-chip !py-3">Workspace</button><!-- hidden for now -->
       <button type="button" data-menu="membership" class="fx-chip !py-3">Membership</button>
       <button type="button" data-menu="studio" id="menu-studio" class="!hidden fx-chip !py-3">Studio<span data-fb-open class="hidden px-1.5 rounded-full text-[11px] font-bold bg-emerald-600 text-white">0</span></button>
       <button type="button" data-menu="import" class="fx-chip !py-3">Import screenshot or file</button>
       <button type="button" data-menu="accounts" class="fx-chip !py-3">Accounts</button>
       <button type="button" data-menu="advanced" class="fx-chip !py-3">Show all or fewer tools</button>
-      <button type="button" data-menu="feedback" class="fx-chip !py-3 col-span-2">Tell us what’s confusing</button>
+      <button type="button" data-menu="feedback" class="fx-chip !py-3 col-span-2">Send feedback</button>
       <button type="button" data-menu="close" class="fx-chip !py-3 col-span-2 justify-center">Close</button>
     </div>
   </div>
@@ -2898,7 +2763,7 @@
   <div id="feedback-modal" role="dialog" aria-modal="true" aria-labelledby="feedback-title" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
     <div class="w-full max-w-md fx-card p-5 text-xs">
       <form id="feedback-form" novalidate>
-        <div class="flex items-start justify-between gap-3"><div><h2 id="feedback-title" class="sec-title">What’s confusing?</h2><p class="fx-muted mt-0.5">Or broken, or missing. Small things count too.</p></div><button type="button" data-feedback-close class="fx-chip">Close</button></div>
+        <div class="flex items-start justify-between gap-3"><div><h2 id="feedback-title" class="sec-title">Send feedback</h2><p class="fx-muted mt-0.5">Tell us what’s confusing, broken or missing. Small things count too.</p></div><button type="button" data-feedback-close class="fx-chip">Close</button></div>
         <textarea id="feedback-body" data-first-focus rows="5" maxlength="1000" aria-labelledby="feedback-title" placeholder="I was trying to…" class="fx-input resize-none mt-4 !text-sm"></textarea>
         <p id="feedback-msg" role="status" class="mt-2 text-rose-600 dark:text-rose-400 empty:hidden"></p>
         <div class="mt-3 flex flex-wrap items-center justify-between gap-3"><p id="feedback-who" class="fx-muted flex-1 basis-40"></p><button id="feedback-send" type="submit" class="btn btn-main">Send</button></div>
@@ -2912,7 +2777,7 @@
       <div class="flex items-center justify-between"><h2 id="shortcuts-title" class="sec-title">Keyboard shortcuts</h2><button id="btn-close-shortcuts" type="button" class="fx-chip">Close</button></div>
       <dl>
         <div class="fx-stat"><dt>Search stocks</dt><dd>/</dd></div>
-        <div class="fx-stat"><dt>Command palette</dt><dd>Ctrl K or &#8984; K</dd></div>
+        <div class="fx-stat"><dt>Search everything</dt><dd>Ctrl K or &#8984; K</dd></div>
         <div class="fx-stat"><dt>Add a holding</dt><dd>N</dd></div>
         <div class="fx-stat"><dt>Markets</dt><dd>M</dd></div>
         <div class="fx-stat"><dt>Portfolio</dt><dd>P</dd></div>
@@ -2928,7 +2793,7 @@
   <footer class="max-w-[1380px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 text-[11px] fx-muted flex flex-wrap items-center justify-between gap-x-8 gap-y-3 border-t border-slate-200/60 dark:border-slate-800/60 mt-6">
     <div>&copy; <span id="footer-year">2026</span> Folio Portfolio Analyzer. Estimates only, not investment or tax advice.</div>
     <nav aria-label="About Folio" class="flex flex-wrap gap-x-5 gap-y-2">
-      <button type="button" data-feedback class="fx-link">Tell us what’s confusing</button>
+      <button type="button" data-feedback class="hover:underline">Send feedback</button>
       <button type="button" data-page="cred-guide" class="hover:underline">How Cred works</button>
       <button type="button" data-page="coins-guide" class="hover:underline">How Coins work</button>
       <button id="btn-open-shortcuts" type="button" class="hidden sm:inline hover:underline">Keyboard shortcuts</button>

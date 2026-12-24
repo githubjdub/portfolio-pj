@@ -3,7 +3,7 @@
 // (studioArea, in src/app/12-research.js). draw: what's in it. load: what Refresh reads again, as promises.
 const STUDIO_PANES = {
   overview: { draw: [renderStudioHealth, renderStudioFeedback, renderStudioComments, renderStudioTodo, renderStudioOverview],
-    load: () => [loadDataHealth(true), loadFeedback(true).then(renderStudioFeedback), loadStudioComments(true), loadStudio(true), !studioMail.sending && loadStudioMail()] },
+    load: () => [loadDataHealth(true), checkPrices(true), loadFeedback(true).then(renderStudioFeedback), loadStudioComments(true), loadStudio(true), !studioMail.sending && loadStudioMail()] },
   members: { draw: [renderStudioUsers, renderStudioHeld, renderStudioAudit], load: () => [loadStudioUsers(), loadStudio(true), loadStudioAudit()] },
   rewards: { draw: [renderStudioGifts, renderStudioPromos, renderStudioCoins, renderStudioCred],
     load: () => [loadStudioGifts(), loadStudioCoins(true), loadStudioCred(true), PROMO_CODES_ENABLED && loadStudioPromos()] },

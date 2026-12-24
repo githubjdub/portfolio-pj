@@ -32,7 +32,7 @@ Deno.serve(async (req: Request) => {
   if (req.method !== 'POST') return json({ error: 'Use POST.' }, 405);
   const prices = { month: Deno.env.get('STRIPE_PRICE_MONTHLY'), year: Deno.env.get('STRIPE_PRICE_YEARLY') };
   if (!Deno.env.get('STRIPE_SECRET_KEY') || !Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) {
-    return json({ error: 'Checkout is not set up on the server yet.' }, 503);
+    return json({ error: 'Checkout isn’t available right now. Please try again later.' }, 503);
   }
 
   const user = await signedInUser(req);
@@ -83,12 +83,12 @@ Deno.serve(async (req: Request) => {
         success_url: `${site}/?username=paid#/profile`,
         cancel_url: `${site}/?username=cancelled#/profile`,
       });
-      if (!session.url) return json({ error: 'Stripe did not return a checkout page.' }, 502);
+      if (!session.url) return json({ error: 'The checkout page didn’t open. Please try again.' }, 502);
       return json({ url: session.url });
     }
 
     if (body?.action !== 'checkout') return json({ error: 'Unknown action.' }, 400);
-    if (!prices.month || !prices.year) return json({ error: 'Checkout is not set up on the server yet.' }, 503);
+    if (!prices.month || !prices.year) return json({ error: 'Checkout isn’t available right now. Please try again later.' }, 503);
     const interval = body?.interval === 'year' ? 'year' : 'month';
     if (profile.plan === 'pro' && profile.subscription_status && ACTIVE.has(profile.subscription_status)) {
       return json({ error: 'You already have Pro. Use Manage billing to change it.', code: 'already_pro' }, 409);
@@ -116,7 +116,7 @@ Deno.serve(async (req: Request) => {
       success_url: `${site}/?checkout=success#/membership`,
       cancel_url: `${site}/?checkout=cancelled#/membership`,
     });
-    if (!session.url) return json({ error: 'Stripe did not return a checkout page.' }, 502);
+    if (!session.url) return json({ error: 'The checkout page didn’t open. Please try again.' }, 502);
     return json({ url: session.url });
   } catch (err) {
     if (err instanceof Stripe.errors.StripeError) {

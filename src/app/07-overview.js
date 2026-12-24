@@ -89,7 +89,7 @@ function computeNotifications(pData) {
       id: `conc-${top.ticker}`,
       tone: 'sky',
       title: `${top.ticker} is ${top.weight.toFixed(1)}% of your portfolio`,
-      desc: `One stock moves the whole total when it’s this big. Diversification shows how your money is spread, with a rebalance planner.`,
+      desc: `One holding moves the whole total when it’s this big. Diversification shows how your money is spread, with a rebalance planner.`,
       actionTab: 'structure'
     });
   }
@@ -387,14 +387,15 @@ function renderStory(p) {
     const g = p.investmentProfit;
     parts.push(`${where} worth ${fmtUSD(p.totalSelectedMV)}. ${Math.abs(g) < 0.005 ? "So far you're even with what you paid." : `Overall you've ${g > 0 ? 'gained' : 'lost'} ${fmtUSD(Math.abs(g))}, or ${fmtPct(Math.abs(p.totalReturnPct))} of what you paid${p.totalDivEarned > 0 ? ', counting dividends' : ''}.`}`);
     parts.push(top.length === 1 ? `Everything here is in ${top[0].name.replace(/\.$/, '')}.` : `Your biggest holding is ${top[0].name} at ${top[0].weight.toFixed(0)}% of the total.`);
-    if (sectors.length > 1) parts.push(sectors[0][0] === FUND ? `${sectors[0][1].toFixed(0)}% is in funds, which each hold many companies.` : `The largest share by type of business is ${sectors[0][0]}, at ${sectors[0][1].toFixed(0)}%.`);
+    const [most, share] = sectors[0];
+    if (sectors.length > 1 && most !== 'Other') parts.push(most === FUND ? `${share.toFixed(0)}% is in funds, which each hold many companies.` : most === 'Crypto' ? `${share.toFixed(0)}% is in crypto.` : `The largest share by type of business is ${most}, at ${share.toFixed(0)}%.`);
   } else parts.push('You no longer hold any shares here. Past trades are on the Transactions page.');
   document.getElementById('ov-story').textContent = parts.join(' ');
 
   const notes = [];
   const single = top.find(h => h.sector !== FUND && h.weight > 25);
   if (single && top.length > 1) notes.push(`${single.ticker} is ${single.weight.toFixed(0)}% of the total. A 10% drop in it would lower the whole portfolio by about ${(single.weight / 10).toFixed(1)}%.`);
-  const heavy = sectors.find(([k, w]) => k !== FUND && w > 50);
+  const heavy = sectors.find(([k, w]) => !NOT_A_BUSINESS.has(k) && w > 50);
   if (heavy && sectors.length > 1) notes.push(`More than half is in one type of business: ${heavy[0]}.`);
   const down = top.filter(h => h.priceReturn <= -0.2);
   if (down.length) notes.push(`${down.map(h => h.ticker).join(', ')} ${down.length === 1 ? 'is' : 'are'} down 20% or more from what you paid.`);
@@ -572,7 +573,7 @@ function renderTopHoldings(pData) {
   document.getElementById('th-open-count').textContent = `${viewData.selectedOpen.length} holding${viewData.selectedOpen.length === 1 ? '' : 's'}`;
   document.getElementById('th-open-value').textContent = fmtUSD(viewData.totalSelectedMV);
   document.getElementById('th-table-quarter').textContent = asOf ? `. Shares you held on ${fullDate(asOf)}, at today's prices.` : '';
-  document.getElementById('th-synced').textContent = lastPriceSyncAt ? `Prices last synced ${lastPriceSyncAt.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` : 'Prices not synced yet this session';
+  document.getElementById('th-synced').textContent = lastPriceSyncAt ? `Prices updated ${lastPriceSyncAt.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` : 'Prices update when you open Folio';
   document.getElementById('th-head').innerHTML = HOLDING_COLUMNS.map(([k, l]) => `<th scope="col" aria-sort="${state.sortKey === k ? (state.sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}" class="py-2 px-4"><button type="button" data-sort="${k}" class="font-semibold whitespace-nowrap hover:text-slate-900 dark:hover:text-white">${l}${state.sortKey === k ? (state.sortDir === 'asc' ? ' ↑' : ' ↓') : ''}</button></th>`).join('') + '<th scope="col" class="py-2 px-4 font-semibold">Account</th>';
 
   const q = state.searchTopHoldings.toLowerCase().trim();
@@ -865,7 +866,7 @@ const allocationRowHtml = (label, weight, delta, color) => `
       <span class="font-mono font-semibold text-slate-900 dark:text-white">${weight.toFixed(1)}%</span>
       <span class="mt-1.5 block h-[3px] rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><span class="block h-full rounded-full" style="width:${Math.min(100, weight)}%;background:${color}"></span></span>
     </span>
-    <span class="w-10 text-right font-mono text-xs ${delta > 0.05 ? 'fx-up' : delta < -0.05 ? 'fx-down' : 'fx-muted'}">${delta > 0 ? '+' : ''}${delta.toFixed(1)}</span>
+    <span class="w-10 text-right font-mono text-xs ${delta > 0.05 ? 'fx-up' : delta < -0.05 ? 'fx-down' : 'fx-muted'}">${Math.abs(delta) < 0.05 ? '0.0' : `${delta > 0 ? '+' : '−'}${Math.abs(delta).toFixed(1)}`}</span>
   </div>`;
 
 function renderOverviewSectors(pData) {

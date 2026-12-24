@@ -124,7 +124,7 @@ Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS_HEADERS });
   if (req.method !== 'POST' && req.method !== 'GET') return json({ error: 'Use POST.' }, 405);
   if (!Deno.env.get('ANTHROPIC_API_KEY') || !Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) {
-    return json({ error: 'Screenshot reading is not set up on the server yet.' }, 503);
+    return json({ error: 'Reading screenshots isn’t available right now. Please try again later, or type your holdings in.' }, 503);
   }
   const asking = req.method === 'GET';
   const userId = await signedInUserId(req);

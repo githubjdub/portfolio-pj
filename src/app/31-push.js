@@ -74,7 +74,7 @@ window.folioPush = (() => {
     else if (P.status === 'checking') body = '<p class="fx-muted">Checking this device…</p>';
     else if (P.status === 'on') body = `<p class="fx-muted">You'll get a notification here whenever a stock or member you watch shows up in a new filing. They also appear in Alerts.</p><div class="flex flex-wrap gap-2">${btn('test', 'Send a test')}${btn('off', 'Turn off on this device')}</div>`;
     else body = `<p class="fx-muted">Get trade alerts on this device the moment a new filing comes in.${isIOS() ? '' : ' On a phone, add Folio to your home screen for an app-like experience.'}</p><div>${btn('on', P.busy ? 'Turning on…' : 'Turn on notifications', true)}</div>`;
-    el.innerHTML = head + body + (P.msg ? `<p class="text-rose-600 dark:text-rose-400">${escapeHtml(P.msg)}</p>` : '') + '<p class="text-[11px] fx-muted">Text messages aren\'t offered: push notifications are free, instant and need no phone number.</p>';
+    el.innerHTML = head + body + (P.msg ? `<p class="text-rose-600 dark:text-rose-400">${escapeHtml(P.msg)}</p>` : '');
   }
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-push]'); if (!b) return;

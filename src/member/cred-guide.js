@@ -13,7 +13,7 @@ const CRED_GUIDE_EARN = [
 function renderCredGuide() {
   const el = document.getElementById('cred-guide-body');
   if (!el || state.activeTab !== 'cred-guide') return;
-  const signedIn = Boolean(accountPlan.user);
+  const signedIn = Boolean(accountPlan.user), linking = Boolean(broker.access?.open); // brokerage linking is only named once it's open
   if (signedIn) { refreshCred(); if (monthly.status === 'idle') loadMonthly().then(renderCredGuide); } // repaint when they land
   const d = signedIn && myCred.uid === accountPlan.user.id ? myCred.data : null;
   const order = ['contributor', 'trusted', 'top_voice'];
@@ -41,7 +41,7 @@ function renderCredGuide() {
       [got('welcome'), 'Finish your profile', '+10 once: a username, a short bio and a public profile, so members can find, follow and upvote you.', 'profile'],
       [(Number(by.monthly_report?.month) || 0) > 0 || Boolean(monthly.data?.enabled), 'Switch on monthly reports', '+10 every month, filed for you. It’s in Profile, under Sharing.', 'sharing'],
       [(Number(by.upvote?.month) || 0) > 0, 'Post something worth upvoting', 'Your trades, monthly reports and comments all collect upvotes (+1 each).', 'feed'],
-      [got('broker'), 'Link a brokerage', '+25 once, and it can earn you the verified mark. Part of Pro.', 'sharing'],
+      ...(linking ? [[got('broker'), 'Link a brokerage', '+25 once, and it can earn you the verified mark. Part of Pro.', 'sharing']] : []),
       [(Number(by.edit?.month) || 0) === 0, 'Keep your books clean', '+10 for each month with no edits to past trades. Edits after the 7-day grace period also cost 5 each.', '']
     ];
     const step = ([done, title, why, page]) => `<li class="flex items-start gap-3 py-2.5">
@@ -76,7 +76,7 @@ function renderCredGuide() {
   el.innerHTML = `${you}
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
       <div class="fx-card p-5">${h2('Ways to earn', 'Each one is counted automatically from what happens on Folio. Your Profile lists every entry with its date.')}
-        <ul class="mt-2 divide-y divide-slate-100 dark:divide-slate-800">${CRED_GUIDE_EARN.map(r => ruleRow(r)).join('')}</ul></div>
+        <ul class="mt-2 divide-y divide-slate-100 dark:divide-slate-800">${CRED_GUIDE_EARN.filter(([k]) => k !== 'broker' || linking).map(r => ruleRow(r)).join('')}</ul></div>
       <div class="space-y-4">
         <div class="fx-card p-5">${h2('Ways to lose it')}
           <ul class="mt-2 divide-y divide-slate-100 dark:divide-slate-800">

@@ -44,7 +44,7 @@ function renderHedgeFunds(pData) {
 
   const ov = document.getElementById('hf-overlap');
   const head = '<h3 class="sec-title">Funds that own your stocks</h3>';
-  if (backers.missing) ov.innerHTML = `${head}<p class="fx-muted mt-1">This needs the latest database update.</p>`;
+  if (backers.missing) ov.innerHTML = `${head}<p class="fx-muted mt-1">This isn’t available yet. Check back soon.</p>`;
   else if (!mine.length) ov.innerHTML = `${head}<p class="fx-muted mt-1">Add holdings in Portfolio to see which funds own the same stocks.</p>`;
   else if (!backers.data) ov.innerHTML = `${head}<p class="fx-muted mt-1">Checking ${mine.length} stocks…</p>`;
   else if (!ranked.length) ov.innerHTML = `${head}<p class="fx-muted mt-1">None of your stocks are among the largest positions of the funds Folio tracks. These funds mostly hold individual companies, not index funds.</p>`;
@@ -62,7 +62,7 @@ function renderHedgeFunds(pData) {
   const fund = list.find(f => f.key === key);
   if (!key) { bookEl.innerHTML = '<p class="fx-muted">No funds to show yet. Check back tomorrow.</p>'; return; }
   if (!book) { bookEl.innerHTML = `<p class="fx-muted">Loading ${escapeHtml(fund?.name || 'fund')}…</p>`; return; }
-  if (book.error || book.empty) { bookEl.innerHTML = `<p class="fx-muted">${book.missing ? 'This needs the latest database update.' : book.empty ? 'No holdings saved for this fund yet. They fill in after the next nightly run.' : 'Couldn\'t load this fund. Try again.'}</p>`; return; }
+  if (book.error || book.empty) { bookEl.innerHTML = `<p class="fx-muted">${book.missing ? 'This isn’t available yet. Check back soon.' : book.empty ? 'No holdings for this fund yet. New ones are added overnight.' : 'Couldn’t load this fund. Try again.'}</p>`; return; }
   const mineSet = new Set(mine);
   const q = (d) => d ? new Date(`${d}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '—';
   const watching = window.folioCI?.isFollowing?.(key);

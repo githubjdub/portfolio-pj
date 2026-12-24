@@ -32,7 +32,7 @@ window.folioCI = (() => {
   const OWNER = { self: '', spouse: 'Spouse', joint: 'Joint', child: 'Child' };
   const tickerBtn = (t, sub = '') => t ? `<button type="button" data-ci-sym="${esc(t)}" class="text-left hover:opacity-80"><span class="block font-bold text-slate-900 dark:text-white">${esc(t)}</span>${sub ? `<span class="block fx-muted truncate max-w-[180px]">${esc(sub)}</span>` : ''}</button>` : `<span class="fx-muted">${esc(sub || '—')}</span>`;
   const emptyRow = (cols, msg) => `<tr><td colspan="${cols}" class="py-8 text-center fx-muted">${msg}</td></tr>`;
-  const setupMsg = 'Congress &amp; insider data isn\'t connected yet. Once the database update and the scheduled filing job are set up, trades appear here within the hour.';
+  const setupMsg = 'Congress and insider trades aren’t available yet. Check back soon.';
 
   // ---- Insider score: transparent, additive, capped. Positive = buying pressure. It's part of Pro, so Congress trades aren't in it. ----
   function score(r) {
@@ -358,7 +358,7 @@ window.folioCI = (() => {
   }
   function drawTraders() {
     const body = $('ci-traders'); if (!body) return;
-    if (CI.setupMissing) { body.innerHTML = emptyRow(4, 'Not connected yet.'); return; }
+    if (CI.setupMissing) { body.innerHTML = emptyRow(4, 'Not available yet.'); return; }
     body.innerHTML = (CI.traders || []).slice(0, 25).map(t => `<tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40"><td class="py-2 pr-2"><button type="button" data-ci-member="${esc(t.bioguide || '')}" data-ci-name="${esc(t.member)}" class="text-left hover:opacity-80"><span class="font-semibold text-slate-900 dark:text-white">${esc(t.member)}</span> ${partyTag(t.party)}<div class="fx-muted text-[11px]">${t.chamber === 'senate' ? 'Senate' : 'House'}${t.state ? ` · ${esc(t.state)}` : ''} · ${t.buys} buys, ${t.sells} sells</div></button></td><td class="py-2 px-2 text-right font-mono">${t.trades}</td><td class="py-2 px-2 text-right font-mono">${money(t.est_volume)}</td><td class="py-2 pl-2 text-right font-mono ${t.late_filings ? 'text-amber-600 dark:text-amber-300' : ''}" title="${t.late_filings} late report${t.late_filings === 1 ? '' : 's'}">${t.avg_lag_days == null ? '—' : `${Math.round(t.avg_lag_days)}d`}${t.late_filings ? ` · ${t.late_filings} late` : ''}</td></tr>`).join('') || emptyRow(4, 'No reports yet.');
   }
   async function openMember(bioguide, name) {
@@ -407,7 +407,7 @@ window.folioCI = (() => {
     const rows = items.filter(i => i.key && !have.has(`${i.kind}:${i.key}`)).map(i => ({ user_id: userId(), kind: i.kind, key: i.key, label: i.label || null }));
     if (!rows.length) { window.showToast(items.length === 1 ? `Already watching ${items[0].label || items[0].key}.` : 'Already watching all of these.'); return; }
     const { error } = await supabaseClient.from('ci_watch').insert(rows);
-    if (error) { fail(error, 'add watch'); window.showToast(/limit|200/i.test(error.message) ? 'You can watch up to 200 stocks, members and funds.' : /kind_check|check constraint/i.test(error.message) ? 'Following hedge funds needs the latest database update.' : 'Couldn\'t save that. Try again.', 'error'); return; }
+    if (error) { fail(error, 'add watch'); window.showToast(/limit|200/i.test(error.message) ? 'You can watch up to 200 stocks, members and funds.' : /kind_check|check constraint/i.test(error.message) ? 'Following hedge funds isn’t available yet.' : 'Couldn\'t save that. Try again.', 'error'); return; }
     window.showToast(rows.length === 1 ? `Watching ${rows[0].label || rows[0].key} for new trades.` : `Watching ${rows.length} more.`, 'info', state.activeTab === 'ci-watch' ? undefined : { label: 'See your list', run: () => window.switchTab('ci-watch') });
     await loadWatch(true);
   }

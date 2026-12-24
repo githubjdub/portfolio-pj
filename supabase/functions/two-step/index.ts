@@ -42,7 +42,7 @@ function same(a: string, b: string): boolean {
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS_HEADERS });
   if (req.method !== 'POST') return json({ error: 'Use POST.' }, 405);
-  if (!Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) return json({ error: 'Two-step verification is not set up on the server yet.', code: 'not_configured' }, 503);
+  if (!Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) return json({ error: 'Two-step verification isn’t available right now. Please try again later.', code: 'not_configured' }, 503);
   const user = await signedInUser(req);
   if (!user) return json({ error: 'Sign in first.', code: 'sign_in' }, 401);
   const session = tokenClaims(req).session_id;
@@ -54,7 +54,7 @@ Deno.serve(async (req: Request) => {
 
     if (body?.action === 'send') {
       const apiKey = Deno.env.get('RESEND_API_KEY');
-      if (!apiKey) return json({ error: 'Email codes are not set up on the server yet.', code: 'not_configured' }, 503);
+      if (!apiKey) return json({ error: 'Email codes aren’t available right now. An authenticator app works too.', code: 'not_configured' }, 503);
       if (!user.email) return json({ error: 'Your account has no email address.' }, 409);
       const now = Date.now();
       if (row && now - Date.parse(row.sent_at) < RESEND_SECONDS * 1000) {

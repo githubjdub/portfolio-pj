@@ -250,7 +250,7 @@ async function handlePayoutsReturn(result) {
 // Easiest first: one sitting, then a week, then a month or longer. Progress moves a badge up to three places forward.
 const BADGE_EASE = ['founding_xxvi', 'skin', 'full_house', 'whale', 'insider', 'capitol', 'clean_books', 'diamond', 'diversifier', 'dividends', 'copycat', 'filing_nerd', 'bug_hunter', 'trendsetter', 'founding'];
 // Where to go to earn one. The others come with time.
-const BADGE_GO = { skin: ['Add a holding', 'top-holdings'], full_house: ['Finish your profile', 'profile-identity-card'], whale: ['Open hedge funds', 'hedge-funds'], insider: ['See insider trades', 'ci-insiders'], capitol: ['See Congress trades', 'ci-congress'], bug_hunter: ['Tell us what’s confusing', 'feedback'] };
+const BADGE_GO = { skin: ['Add a holding', 'top-holdings'], full_house: ['Finish your profile', 'profile-identity-card'], whale: ['Open hedge funds', 'hedge-funds'], insider: ['See insider trades', 'ci-insiders'], capitol: ['See Congress trades', 'ci-congress'], bug_hunter: ['Send feedback', 'feedback'] };
 function renderProfileBadges() {
   const el = document.getElementById('profile-badges-card'); if (!el) return;
   const signedIn = Boolean(accountPlan.user);

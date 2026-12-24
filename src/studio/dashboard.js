@@ -20,7 +20,7 @@ async function loadStudio(force = false) {
     if (error) throw error;
     studioData = { ...data, pageTime: pt?.data && Array.isArray(pt.data.pages) ? pt.data : null, _at: Date.now() };
   } catch (err) {
-    studioError = err?.code === '42501' ? 'This account is not an admin.' : err?.code === 'PGRST202' ? STUDIO_LATER : (err?.message || 'Could not load stats.');
+    studioError = err?.code === '42501' ? 'This account is not an admin.' : err?.code === 'PGRST202' ? STUDIO_LATER : (err?.message || 'Couldn’t load the numbers. Press Refresh to try again.');
   }
   studioLoading = false;
   renderStudio();

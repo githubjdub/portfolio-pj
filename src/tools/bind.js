@@ -14,7 +14,7 @@
     const pData = computePortfolio();
     rememberInput('ret-savings', pData.totalSelectedMV.toFixed(2));
     renderRetirement();
-    window.showToast('Synced retirement starting balance to portfolio value.');
+    window.showToast('Starting balance set to what your portfolio is worth.');
   });
   ['ret-age', 'ret-savings', 'ret-monthly', 'ret-target-age', 'ret-spend', 'ret-ss', 'ret-return', 'ret-vol'].forEach(id => {
     document.getElementById(id).addEventListener('change', renderRetirement);

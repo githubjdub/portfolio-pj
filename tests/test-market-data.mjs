@@ -435,6 +435,7 @@ test('Portfolio accounting (FIFO/LIFO/AVG), search catalog, price history, and r
     'MARKET_DATA_FUNCTION_URL',
     'STOCK_QUOTES_FUNCTION_URL',
     'SUPABASE_KEY',
+    'location',
     `${engineSnippet}
     return {
       SECURITY_META,
@@ -458,8 +459,9 @@ test('Portfolio accounting (FIFO/LIFO/AVG), search catalog, price history, and r
     setItem: (k, v) => mockStorage.set(k, String(v)),
     removeItem: (k) => mockStorage.delete(k)
   };
-  let asked = 0;
-  const noop = async (url) => { if (/history/.test(url)) asked++; return { ok: false }; };
+  let asked = 0, local = 0;
+  const noop = async (url) => { if (/history/.test(url)) asked++; if (/^\/api\//.test(url)) local++; return { ok: false }; };
+  const address = { hostname: 'folioanalyzer.com' };
 
   const eng = buildEngine(
     mockWindow,
@@ -469,7 +471,8 @@ test('Portfolio accounting (FIFO/LIFO/AVG), search catalog, price history, and r
     {},
     'https://example.supabase.co/functions/v1/market-data',
     'https://example.supabase.co/functions/v1/stock-quotes',
-    'anon-key'
+    'anon-key',
+    address
   );
 
   // 1. Catalog search prioritizes exact symbol & matches by company name
@@ -489,6 +492,8 @@ test('Portfolio accounting (FIFO/LIFO/AVG), search catalog, price history, and r
   eng.MarketClient.expireHistory('AAPL');
   await eng.MarketClient.fetchHistory(['KO', 'AAPL'], '1y');
   assert.equal(asked, 3, 'unless someone presses Try again');
+  assert.equal(local, 0, 'visitors never ask for the price server that only runs on a developer’s machine');
+  address.hostname = 'localhost'; eng.MarketClient.hasLocalApi = null; await eng.MarketClient.detectLocalApi(); assert.equal(local, 1);
 
   const Y = new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' }).slice(0, 4);
   // 3. Multi-method accounting (FIFO vs LIFO vs AVG) on mixed buy/sell lots
@@ -720,8 +725,10 @@ test('applyLiveQuotes normalizes decimal vs percent-point changes and 52W ranges
     'renderMarketStatusPill',
     'updateAll',
     'keepLastPrices',
+    'sectorOr',
     quoteSnippet
   );
+  const sectorOr = new Function(`${html.match(/const sectorOr = .+;/)[0]} return sectorOr;`)();
   const mockWin = {};
   runQuotes(
     mockWin,
@@ -732,7 +739,8 @@ test('applyLiveQuotes normalizes decimal vs percent-point changes and 52W ranges
     () => '2026-12-17',
     () => {},
     () => { updatedCount += 1; },
-    () => { kept += 1; }
+    () => { kept += 1; },
+    sectorOr
   );
 
   assert.deepEqual(mockWin.getTrackedTickers(), ['AAPL', 'NVDA']);
@@ -749,9 +757,11 @@ test('applyLiveQuotes normalizes decimal vs percent-point changes and 52W ranges
   assert.ok(Math.abs(SECURITY_META.NVDA.dayChangePct - 2.5) < 1e-6);
 
   // Percentage-point changePct from Finnhub edge stock-quotes
-  mockWin.applyLiveQuotes({ TSLA: { price: 390.0, changePct: 3.25 } }, 'finnhub');
+  mockWin.applyLiveQuotes({ TSLA: { price: 390.0, changePct: 3.25 }, 'ETH-USD': { price: 3000 }, DUK: { price: 120, sector: 'Utilities' } }, 'finnhub');
   assert.equal(SECURITY_META.TSLA.dayChangePct, 3.25);
-  assert.ok(refreshedText.includes('Live (finnhub)'));
+  assert.match(refreshedText, /^Prices updated \d/, 'The line names no price service');
+  // A sector nobody gave is "Other", never a guess.
+  assert.deepEqual(['TSLA', 'ETH-USD', 'DUK'].map(t => SECURITY_META[t].sector), ['Other', 'Crypto', 'Utilities']);
   assert.equal(updatedCount, 2);
   assert.equal(kept, 2);
 });
@@ -988,6 +998,18 @@ test('Studio emails: the writer shows what the server sends, and every ready-mad
   const text = (id) => starts.find(s => s.id === id).body; assert.match(text('board'), /top quarter.*\*\*150 Coins\*\*/); assert.match(text('news'), /40 Coins/); assert.match(text('launch'), /\*\*300 Coins\*\*/); assert.match(starts.find(s => s.id === 'winter').subject, /winter set.*February 28/);
   const off = { launch: { coins: 300, ends: '2026-01-01T08:00:00Z' }, seasons: [season('winter', 1201, 228, false)], monthly: { board: { enabled: false, coins: 100, share: 50 }, checkin: { enabled: true, coins: 0 } } };
   assert.deepEqual(page(off, null).mailStarts().map(s => s.id), ['blank']); assert.deepEqual(page({}, null).mailStarts().map(s => s.id), ['blank']); assert.deepEqual(page(null, { year: 2026, done: false }).mailStarts().map(s => s.id), ['year', 'blank'], 'nothing to sum up with only one thing on');
+});
+
+test('The published site has every file the pages load, and none of the working files', () => {
+  const read = (f) => readFileSync(path.join(ROOT_DIR, f), 'utf8'), listed = read('.github/workflows/site.yml').match(/SITE_FILES: (.+)/)[1].trim().split(/\s+/);
+  listed.forEach(f => assert.ok(existsSync(path.join(ROOT_DIR, f)), `${f} is on the list but isn’t here`));
+  ['index.html', '404.html', 'CNAME'].forEach(f => assert.ok(listed.includes(f), `${f} has to be published`)); // no page names these
+  const built = readdirSync(path.join(ROOT_DIR, 'app')).filter(f => /\.(js|css)$/.test(f) && f !== 'vendor.js').map(f => `app/${f}`), text = ['index.html', '404.html', 'sw.js', 'manifest.webmanifest', ...built].map(read).join('\n').replace(/<!--[^]*?-->/g, '');
+  // Anything at the top of the repository that a page names as a file or a folder has to be on the list.
+  const named = (e) => { const name = e.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), folder = e.isDirectory(); return new RegExp('["\'(`=](https://folioanalyzer\\.com)?' + (folder || e.name.includes('.') ? '\\.?/?' : '\\.?/') + name + (folder ? '/' : '["\')`?#]')).test(text); };
+  const missing = readdirSync(ROOT_DIR, { withFileTypes: true }).filter(e => !listed.includes(e.name) && e.name !== 'src' && named(e)).map(e => e.name); // the src/ in the pages is avatar/src/
+  assert.deepEqual(missing, [], 'add these to SITE_FILES in .github/workflows/site.yml');
+  ['supabase', 'scripts', 'src', 'tests', 'server', 'profiles', 'package.json'].forEach(f => assert.ok(!listed.includes(f), f));
 });
 
 test('link previews: safe text, no page for odd names, nothing about dollars', async () => {

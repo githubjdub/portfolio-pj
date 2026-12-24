@@ -296,7 +296,7 @@ async function studioUserAction(act, actEl = null) {
       u.data = await adminCall('get', { userId: u.id, ...(u.data.portfolioId ? { portfolioId: u.data.portfolioId } : {}) });
       studioUsers.list = null;
       if (u.id === accountPlan.user?.id) loadAccountPlan(accountPlan.user);
-      done(`Pro is free for them until ${fmtShortDate(out.promo_until)}. ${out.emailed ? 'They were emailed.' : "The email didn't send (check RESEND_API_KEY); they'll still see it in Alerts."}`, out.emailed ? 'ok' : 'error');
+      done(`Pro is free for them until ${fmtShortDate(out.promo_until)}. ${out.emailed ? 'They were emailed.' : "The email didn’t go out, but they’ll see it in Alerts."}`, out.emailed ? 'ok' : 'error');
     } catch (err) { done(err.message, 'error'); }
     return;
   }

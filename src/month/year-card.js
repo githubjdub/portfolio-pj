@@ -116,13 +116,13 @@ function yearLeads(f) {
   const { year: y, high: h } = f.leads; if (!y) return '';
   const b = (k, name, x) => `<button type="button" data-yc-lead="${k}" aria-pressed="${f.lead === k}"><b>${name}</b>${x ? `<small>${signPct(x.p)}</small>` : ''}</button>`;
   return `<div class="fx-seg yc-lead" role="group" aria-label="Return on the card">${b('year', f.done ? 'Full year' : 'Year so far', y)}${h ? b('high', h.key.length > 7 ? 'Best week' : 'Best month', h) : ''}${b('', 'No return')}</div>
-    ${r1(y.p) < 0 ? `<p class="yc-kind">${f.lead === 'year' ? 'Showing it as it is. Respect.' : `Only you see the ${signPct(y.p)}, unless you pick it.`}</p>` : ''}`;
+    ${r1(y.p) < 0 ? `<p class="yc-kind">${f.lead === 'year' ? 'The full number, exactly as it was.' : `Only you see the ${signPct(y.p)}, unless you pick it.`}</p>` : ''}`;
 }
 
 // The line under the title. A year that's down gets a kinder one than “What a year.”
 function yearSays(f, done) {
   const down = f?.leads.year && r1(f.leads.year.p) < 0, good = down && f.lead !== 'year';
-  return done ? good ? 'Not every year goes up. Here are the good parts.' : down ? 'The whole story, ups and downs.' : 'What a year. Keep it, or show it off.' : `${good ? 'The good parts so far' : 'So far'}. The finished card is ready on January&nbsp;1.`;
+  return done ? good ? 'Not every year goes up. Here are the good parts.' : down ? 'The whole story, ups and downs.' : 'What a year. Save it, or share it.' : `${good ? 'The good parts so far' : 'So far'}. The finished card is ready on January&nbsp;1.`;
 }
 
 async function openYearCard({ year, done }) {

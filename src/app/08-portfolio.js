@@ -75,7 +75,7 @@ async function renderWatchlist() {
 
   const container = document.getElementById('chart-wl-compare');
   if (!state.wlCompareTickers.length) {
-    container.innerHTML = `<div class="h-full flex items-center justify-center text-xs fx-muted">Add tickers above to compare normalized returns.</div>`;
+    container.innerHTML = `<div class="h-full flex items-center justify-center text-xs fx-muted">Add tickers above to compare their returns.</div>`;
     return;
   }
 
@@ -150,7 +150,7 @@ function getDateBucket(dateStr) {
   if (!dateStr || dateStr.slice(0, 7) >= month) return 'This month';
   if (dateStr.slice(0, 7) === prior) return 'Last month';
   const years = Number(TODAY_STR.slice(0, 4)) - Number(dateStr.slice(0, 4));
-  return years === 0 ? 'Earlier this year' : years === 1 ? 'Last year' : 'A long time ago';
+  return years === 0 ? 'Earlier this year' : years === 1 ? 'Last year' : 'Older';
 }
 
 function renderTransactions() {
@@ -164,7 +164,7 @@ function renderTransactions() {
   });
 
   if (state.txGroupMode === 'date') {
-    ['This month', 'Last month', 'Earlier this year', 'Last year', 'A long time ago'].forEach(k => groups.set(k, []));
+    ['This month', 'Last month', 'Earlier this year', 'Last year', 'Older'].forEach(k => groups.set(k, []));
     filteredTx.forEach(tx => {
       const b = getDateBucket(tx.date);
       if (!groups.has(b)) groups.set(b, []);
@@ -768,7 +768,7 @@ function renderPerformance(pData) {
   // A number over the chart: green or red only where up or down is good or bad.
   const stat = (id, v, unit, toned) => { const el = document.getElementById(id); el.textContent = v == null ? '—' : `${v >= 0 ? '+' : ''}${v.toFixed(2)}${unit}`; el.className = v == null ? 'fx-muted' : toned && v > 0 ? 'fx-up' : toned && v < 0 ? 'fx-down' : ''; };
   document.getElementById('perf-method-note').textContent = real
-    ? `Time-weighted return from your ledger and daily closes. Trades take effect at the close on the trade date.${missing.length ? ` Excludes ${missing.join(', ')}: no price history.` : ''}`
+    ? `Time-weighted return from your trades and each day’s closing prices. A trade counts from the close on its date.${missing.length ? ` Excludes ${missing.join(', ')}: no price history.` : ''}`
     : '';
   renderAttribution(pData);
   renderSnapshotTable(pData);

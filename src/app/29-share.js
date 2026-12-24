@@ -41,7 +41,7 @@ function renderShareProof() {
     c.odd ? `${fmtCount(c.odd)} trade${c.odd === 1 ? ' has a price' : 's have prices'} the stock never traded at that day. People who check the card see this.` : ''
   ].filter(Boolean).join(' ');
   el.innerHTML = line(c.src === 'broker' ? 'Matches your brokerage' : 'Calculated by Folio',
-    `${c.src === 'broker' ? 'Shares and buy dates match your linked brokerage.' : 'Worked out from your saved trades and real closing prices. The card says those trades are typed in, unless you <button type="button" data-share-act="broker" class="font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">link a brokerage</button>.'} Each image carries a code that opens the original.${notes ? ` ${escapeHtml(notes)}` : ''}`);
+    `${c.src === 'broker' ? 'Shares and buy dates match your linked brokerage.' : 'Worked out from your saved trades and real closing prices. The card says those trades are typed in.' + (broker.access?.open ? ' <button type="button" data-share-act="broker" class="font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Link a brokerage</button> to show they match.' : '')} Each image carries a code that opens the original.${notes ? ` ${escapeHtml(notes)}` : ''}`);
 }
 
 // The periods this portfolio has: { '1Y': { p, b }, … }. Folio's own figures step in when prices didn't load here.
@@ -105,7 +105,7 @@ function renderShareLink() {
   const box = document.getElementById('share-link-box');
   const btn = (attr, text, primary) => `<button type="button" ${attr} class="w-full py-2 rounded-xl font-semibold ${primary ? 'bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900' : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100'} disabled:opacity-60" ${shareUI.busy ? 'disabled' : ''}>${text}</button>`;
   if (!accountPlan.user) { box.innerHTML = `<p class="fx-muted leading-relaxed">Get a link that opens your public profile, where friends can follow your returns and join Folio.</p>${btn('data-share-act="signup"', 'Create a free account', true)}`; return; }
-  if (showcase.unavailable) { box.innerHTML = '<p class="fx-muted leading-relaxed">Profile sharing isn’t set up on the server yet. You can still download the image.</p>'; return; }
+  if (showcase.unavailable) { box.innerHTML = '<p class="fx-muted leading-relaxed">Profile sharing isn’t available yet. You can still download the image.</p>'; return; }
   if (!accountPlan.username) { box.innerHTML = `<p class="fx-muted leading-relaxed">Pick a username to get a link to your profile.</p>${btn('data-share-act="profile"', 'Choose a username', false)}`; return; }
   const link = profileLink(accountPlan.username);
   const on = showcase.row?.enabled;

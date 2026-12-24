@@ -11,7 +11,6 @@ function updateAll() {
       if (waitForPage(state.activeTab)) return;
       if (state.activeTab === 'profile') renderProfileAccount();
       if (state.activeTab === 'alerts') window.renderNotificationsModal();
-      if (state.activeTab === 'workspace') renderWorkspacePlan();
       if (state.activeTab === 'membership') renderMembership();
       if (state.activeTab === 'studio') renderStudio();
       if (state.activeTab === 'member') renderMember();
@@ -52,7 +51,7 @@ function updateAll() {
     if (state.activeTab === 'mc-lab') { seedStartValue('mcl-start', pData.totalSelectedMV); document.getElementById('mcl-start-val').textContent = fmtUSD(Number(document.getElementById('mcl-start').value)); renderMonteCarloLab(pData); }
   } catch (err) {
     console.error('Folio render error:', err);
-    window.showToast('Chart/render error — check console for details.', 'error');
+    window.showToast('Part of this page didn’t load. Refresh to try again.', 'error');
   }
 }
 
@@ -95,8 +94,6 @@ function switchPortfolio(id) {
 }
 
 window.switchTab = function switchTab(tabId, { push = true } = {}) {
-  // Workspace (plan card + price-feed diagnostics) is staff-only for now.
-  if (tabId === 'workspace' && !accountPlan.isAdmin) tabId = 'membership';
   // Market-wide insider pages show who bought and sold: Pro only. Congress trades are free for everyone.
   if (LINK_ONLY_TABS.has(tabId) && !isPro() && !planPending()) {
     window.showToast('Full insider trade history is part of Pro.', 'info', { label: 'See Pro', run: () => window.switchTab('membership') });
@@ -190,7 +187,7 @@ window.loadWatchlistPack = function loadWatchlistPack(packName) {
   StorageEngine.save();
   updateAll();
   fetchLiveStockPrices(list, { silent: true });
-  window.showToast(`Loaded ${packName.toUpperCase()} discovery pack (${added} added).`);
+  window.showToast(added ? `Added ${added} to your watchlist.` : 'Those are already on your watchlist.');
 };
 
 window.addCompareTicker = function addCompareTicker(sym) {
@@ -276,7 +273,7 @@ window.applyRebalanceOrder = function applyRebalanceOrder(ticker, action, shares
   state.btCustomWeights = null;
   window.markPortfolioUnsaved();
   updateAll();
-  window.showToast(`Logged rebalance order: ${action} ${sh.toFixed(2)} ${ticker} @ ${fmtPx(px)}.`);
+  window.showToast(`Added to your transactions: ${action === 'Sell' ? 'sold' : 'bought'} ${sh.toFixed(2)} ${ticker} at ${fmtPx(px)}.`);
 };
 
 window.toggleHarvestLot = function toggleHarvestLot(lotId) {
@@ -514,7 +511,7 @@ window.toggleSelectTicker = function toggleSelectTicker(ticker) {
 window.updateCustomSector = function updateCustomSector(ticker, sector) {
   state.customSectors[ticker] = sector;
   window.markPortfolioUnsaved();
-  window.showToast(`Updated ${ticker} sector to ${sector}.`);
+  window.showToast(`${ticker} is now under ${sector}.`);
   updateAll();
 };
 

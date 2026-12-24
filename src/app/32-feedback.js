@@ -1,5 +1,5 @@
 // =========================================================================
-// "TELL US WHAT'S CONFUSING": one short message from any page, read in Studio (send_feedback, admin_feedback)
+// SEND FEEDBACK: one short message from any page, read in Studio (send_feedback, admin_feedback)
 // =========================================================================
 const feedback = { busy: false, from: '', data: null, at: 0, missing: false };
 const fbEl = (id) => document.getElementById(`feedback-${id}`);
