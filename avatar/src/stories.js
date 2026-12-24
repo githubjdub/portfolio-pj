@@ -86,7 +86,6 @@ export const STORIES = {
   coin_stack: 'A little stack of coins that grows while you sit there. Like dividends.',
   bulb: 'It lights up when people start following your ideas.',
   raincloud: 'A small personal cloud for red days. Everyone gets one sometimes.',
-  big_cheese: 'A wedge of Swiss for whoever is the big cheese today. The holes come with the job.',
   donut_hat: 'Pink icing, sprinkles and a hole where the calories should be.',
   mushroom_red: 'A red cap with white dots. Not for eating.',
   mushroom_violet: 'The same toadstool after sunset, in violet.',

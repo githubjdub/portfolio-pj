@@ -68,7 +68,6 @@ const RAW = {
     coins: [['coin_stack', 'Coin stack', 'b:dividends', {}]],
     bulb: [['bulb', 'Bright idea', 'b:trendsetter', {}]],
     cloud: [['raincloud', 'Rain cloud', 'c100', {}]],
-    cheese: [['big_cheese', 'Big cheese', '$150', {}]],
     donut: [['donut_hat', 'Donut hat', '$200', {}]],
     mushroom: [['mushroom_red', 'Toadstool cap', '$300', { a: '#dd3b45' }], ['mushroom_violet', 'Twilight toadstool', 'p', { a: '#7d5fe0' }]],
     pirate: [['pirate', 'Pirate hat', '$450', { a: '#1f2229' }]],

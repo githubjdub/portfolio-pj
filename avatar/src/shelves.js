@@ -10,7 +10,7 @@ export const SHELVES = {
     'Headphones, bands and wraps': 'headphones earmuffs headband scarfwrap turban',
     'Ears and hoods': 'catears bearears bunny antlers horns frog dino shark',
     'Flowers and crowns': 'flowers laurel crown tiara halo',
-    'Balanced on top': 'catnap nest pancakes sprout mushroom donut cheese coins bulb cloud candle rocket ufo crystal ticker',
+    'Balanced on top': 'catnap nest pancakes sprout mushroom donut coins bulb cloud candle rocket ufo crystal ticker',
     'Dress up': 'party chef grad hardhat santa pirate wizard viking knight space pumpkin'
   },
   eyewear: {

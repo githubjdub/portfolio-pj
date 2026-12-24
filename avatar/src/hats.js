@@ -108,7 +108,9 @@ const reaches = (hair, dirs, near = .985) => {
   return R;
 };
 const headOut = (d) => { const e = .01, a = headAt(d, new V3()), u = new V3(0, 1, 0).cross(d).normalize(), w = d.clone().cross(u), p = (q) => headAt(d.clone().addScaledVector(q, e).normalize(), new V3()).sub(a); return p(u).cross(p(w)).normalize(); };   // which way the head faces there
-// The big cheese ------------------------------------------------------------------------------
+// The big cheese: hidden for now ---------------------------------------------------------------
+// Nothing in catalog.js uses it, so no one sees it. To bring it back, add `cheese: [['big_cheese', 'Big cheese', '$150', {}]]`
+// there, a shelf, a story, and its row in the database.
 // Soft edges and real holes: every point is found by walking in from outside until the distance to the wedge says "here". Worked out once, then kept.
 let wedge = null;
 const cheeseGeo = () => wedge ||= (() => {

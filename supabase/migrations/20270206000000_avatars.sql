@@ -147,7 +147,6 @@ insert into public.avatar_items (slot, id, name, unlock, need, badge, season) va
   ('hat', 'coin_stack', 'Coin stack', 'badge', 1, 'dividends', null),
   ('hat', 'bulb', 'Bright idea', 'badge', 1, 'trendsetter', null),
   ('hat', 'raincloud', 'Rain cloud', 'cred', 100, null, null),
-  ('hat', 'big_cheese', 'Big cheese', 'coins', 150, null, null),
   ('hat', 'donut_hat', 'Donut hat', 'coins', 200, null, null),
   ('hat', 'mushroom_red', 'Toadstool cap', 'coins', 300, null, null),
   ('hat', 'mushroom_violet', 'Twilight toadstool', 'pro', 0, null, null),
