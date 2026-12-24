@@ -17,13 +17,21 @@ export const NAME = /^[a-z0-9_-]{1,40}$/;
 const sha = (...parts) => { const h = createHash('sha256'); parts.forEach(p => h.update(p)); return h.digest('hex').slice(0, 16); };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const sign = (v) => `${v < 0 ? '−' : '+'}${Math.abs(v).toFixed(1)}%`;
-const RANGE = [['1Y', 'past year'], ['YTD', 'this year'], ['3M', 'past 3 months'], ['1M', 'past month'], ['ALL', 'since the start']];
+const RANGES = [['1Y', 'past year', 365], ['ALL', 'since the start', 1e5], ['YTD', 'this year', 0], ['3M', 'past 3 months', 91], ['1M', 'past month', 30]];
 const STEPS = ['Numbers typed in by the member', 'Calculated by Folio', 'Tracked live by Folio', 'Matches their brokerage'];
 
+// The return a preview leads with: the past year, or the first range that isn't down. A link never opens on a loss: when
+// everything is down it shows the holdings, and the profile behind it still shows every range. Under a year of history has
+// no past year (FULL_YEAR in src/app/28-showcase.js).
+export function leadOf(m) {
+  const r = m.returns || {}, days = m.series?.length > 1 ? (Date.parse(m.series.at(-1)[0]) - Date.parse(m.series[0][0])) / 864e5 : 365;
+  const [key, words, span] = RANGES.find(([k]) => Number.isFinite(r[k]?.p) && r[k].p >= 0 && !(k === '1Y' && r.ALL && days < 0.98 * 365.25)) || [];
+  if (key) return { p: r[key].p, b: Number.isFinite(r[key].b) ? r[key].b : null, words, key, days: span };
+  return !m.returns && Number.isFinite(m.total) && m.total >= 0 ? { p: m.total, b: null, words: 'total return', key: 'ALL', days: 1e5 } : null;
+}
 export function describe(m) {
-  const r = RANGE.map(([k, w]) => [m.returns?.[k], w]).find(([x]) => Number.isFinite(x?.p)), parts = [];
-  if (r) parts.push(`${sign(r[0].p)} ${r[1]}${Number.isFinite(r[0].b) && m.bench ? ` (${m.bench} ${sign(r[0].b)})` : ''}`);
-  else if (Number.isFinite(m.total)) parts.push(`${sign(m.total)} total return`);
+  const h = leadOf(m), parts = [];
+  if (h) parts.push(`${sign(h.p)} ${h.words}${h.b != null && m.bench ? ` (${m.bench} ${sign(h.b)})` : ''}`);
   if (m.top?.length) parts.push(`Top holdings: ${m.top.map(t => t.t).join(', ')}`);
   if (m.trust && parts.length) parts.push(STEPS[m.trust.step - 1]);
   return parts.length ? `${parts.join('. ')}.` : 'See this member’s profile on Folio.';
@@ -94,8 +102,8 @@ async function main() {
   mkdirSync(cache, { recursive: true }); rmSync(out, { recursive: true, force: true }); mkdirSync(out, { recursive: true });
   let s = null, drawn = 0, failed = 0; const used = new Set(), seen = [];
   try {
-    for (const m of list) {
-      const id = sha(style, JSON.stringify(m)), file = join(cache, `${id}.jpg`);
+    for (const x of list) {
+      const m = { ...x, lead: leadOf(x) }, id = sha(style, JSON.stringify(m)), file = join(cache, `${id}.jpg`);
       try {
         if (!existsSync(file)) { s ||= await studio(site); writeFileSync(file, await s.draw(m)); drawn++; }
       } catch (err) { failed++; if (failed > 5) throw new Error(`Drawing keeps failing: ${String(err.message).split('\n')[0]}`); continue; } // that link still opens the profile

@@ -1,5 +1,5 @@
 // Things worn around the neck. World heights: y .935 is where the head meets the body.
-import { THREE, mat, printed, mesh, group, at, squ, ball, disc, lathe, surf, sheet, leaf, flush, orient, rbox, torus, tube, taper, rope, extrude, starShape, canvasTex, lerp, shade } from './core.js';
+import { THREE, mat, printed, mesh, group, at, squ, ball, disc, lathe, surf, sheet, leaf, flush, orient, many, puffy, rbox, torus, tube, taper, rope, extrude, starShape, canvasTex, lerp, smooth, shade } from './core.js';
 import { both, BODY_Y, wear } from './body.js';
 import { girth, around, bend, pattern, icon } from './tailor.js';
 import { pulse } from './live.js';
@@ -8,10 +8,12 @@ const V3 = THREE.Vector3, PI = Math.PI;
 
 // A point just outside the clothes: `a` around the body (0 = front), y = height, off = how far out
 const skin = (a, y, off = .055) => { const [x, , z] = girth(y - BODY_Y, a, off + wear.bulk); return [x, y, z]; };
+// Worn over a blanket: higher and further out, except at the front, where the blanket is open.
+const rides = (a) => (wear.back === 'blanket' ? smooth(.1, .75, Math.abs(Math.atan2(Math.sin(a), Math.cos(a)))) : 0);
 const chest = (x, y, off) => skin(around(x, y - BODY_Y), y, off);
 // Lies high at the back and dips to `lo` at the front
-const dip = (hi, lo, off, sharp = 2.4) => (a) => skin(a, lerp(hi, lo, ((1 + Math.cos(a)) / 2) ** sharp), off);
-const necklace = (lo, off = .055, hi = .935, sharp = 2.4) => new THREE.CatmullRomCurve3(Array.from({ length: 56 }, (_, i) => new V3(...dip(hi, lo, off, sharp)(i / 56 * 2 * PI))), true);
+const dip = (hi, lo, off, sharp = 2.4, over = 0) => (a) => { const k = over * rides(a), [x, y, z] = skin(a, lerp(hi, lo, ((1 + Math.cos(a)) / 2) ** sharp), off + .1 * k); return [x, y + .085 * k, z]; };
+const necklace = (lo, off = .055, hi = .935, sharp = 2.4, over = 0) => new THREE.CatmullRomCurve3(Array.from({ length: 56 }, (_, i) => new V3(...dip(hi, lo, off, sharp, over)(i / 56 * 2 * PI))), true);
 const outOf = (p) => new V3(p.x, .02, p.z * 1.25).normalize();
 // A soft ring around the neck. h, r = its height and thickness; lump = how uneven it lies
 const coil = (y, h, r, off, m, { tilt = 0, turn = 0, sag = .02, lump = .06, U = 110, V = 20, sq = 1 } = {}) => mesh(surf((a, v) => {
@@ -85,12 +87,20 @@ export const NECK = {
   },
   lanyard: (p) => {
     const steel = mat('#fff', 'silver'), press = p.t === 'PRESS', card = canvasTex(`card${p.a}${p.t}`, 420, 540, (g) => { g.fillStyle = '#ffffff'; g.fillRect(0, 0, 420, 540); g.fillStyle = p.a; g.fillRect(0, 0, 420, 150); g.fillRect(0, 516, 420, 24); g.fillStyle = '#c3ccda'; g.beginPath(); g.roundRect(104, 164, 212, 192, 34); g.fill(); g.save(); g.clip(); g.fillStyle = '#15181d'; g.beginPath(); g.roundRect(152, 312, 116, 60, 26); g.fill(); g.fillStyle = '#ffffff'; g.beginPath(); g.roundRect(134, 184, 152, 136, 62); g.fill(); g.fillStyle = '#15181d'; g.beginPath(); g.ellipse(182, 262, 11, 19, 0, 0, 7); g.ellipse(238, 262, 11, 19, 0, 0, 7); g.fill(); g.restore(); g.font = `800 ${press ? 104 : 128}px Inter, Arial`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#15181d'; g.fillText(p.t, 210, 436); g.fillStyle = press ? '#ffffff' : '#15181d'; g.font = '800 60px Inter, Arial'; g.fillText('FOLIO', 210, 98); });
-    const [x, y, z] = skin(0, .565, .07); return group(both(s => strip([s * .2, .955], [s * .01, .705], .034, .03, .055 + (s > 0 ? .006 : 0), mat(p.a, 'weave'), { T: .005 })), mesh(squ(.018, .022, .012, 2.4, 14, 12), steel, skin(0, .7, .07)), mesh(torus(.0135, .0045, undefined, 8, 18), steel, [x, .676, z + .002]), at(group(mesh(rbox(.166, .212, .014, .007), mat(press ? '#ffffff' : p.a, press ? 'gloss' : 'gold')), Object.assign(mesh(new THREE.PlaneGeometry(.152, .196), new THREE.MeshPhysicalMaterial({ map: card, roughness: .35, clearcoat: 1, clearcoatRoughness: .08 }), [0, 0, .0076]), { castShadow: false }), mesh(rbox(.036, .009, .016, .004), mat('#4b5563', 'matte'), [0, .088, 0])), [x, y, z], [-.05, 0, .03]));
+    const belt = wear.top === 'robe' ? 1 : 0, [x, y, z] = skin(0, .565, .07); return group(both(s => strip([s * .2, .955], [s * .01, .705], .034, .03, .055 + (s > 0 ? .006 : 0), mat(p.a, 'weave'), { T: .005 })), mesh(squ(.018, .022, .012, 2.4, 14, 12), steel, skin(0, .7, .07)), mesh(torus(.0135, .0045, undefined, 8, 18), steel, [x, .676, z + .002]), at(group(mesh(rbox(.166, .212, .014, .007), mat(press ? '#ffffff' : p.a, press ? 'gloss' : 'gold')), Object.assign(mesh(new THREE.PlaneGeometry(.152, .196), new THREE.MeshPhysicalMaterial({ map: card, roughness: .35, clearcoat: 1, clearcoatRoughness: .08 }), [0, 0, .0076]), { castShadow: false }), mesh(rbox(.036, .009, .016, .004), mat('#4b5563', 'matte'), [0, .088, 0])), [x, y + .012 * belt, z + .04 * belt], [-.05 - .3 * belt, 0, .03]));   // it hangs in front of a robe's belt
   },
   lei: (p) => {
-    const C = necklace(.745, .082, .925, 1.7), n = 27, petal = leaf(.034, .068, { fold: .3, tip: .75, sharp: .5, thick: .006, curl: .35, U: 10, V: 8 }), green = mat('#3f9d5d', 'soft'), sprig = leaf(.017, .062, { fold: .4, thick: .005, U: 8, V: 7 }), g = group();
+    const C = necklace(.745, .082, .925, 1.7, 1), n = wear.back === 'blanket' ? 33 : 27, petal = leaf(.034, .068, { fold: .3, tip: .75, sharp: .5, thick: .006, curl: .35, U: 10, V: 8 }), green = mat('#3f9d5d', 'soft'), sprig = leaf(.017, .062, { fold: .4, thick: .005, U: 8, V: 7 }), g = group();
     for (let i = 0; i < n; i++) { const t = i / n, q = C.getPointAt(t), o = outOf(q), T = C.getTangentAt(t), c = [p.a, '#ffffff', p.b][i % 3], fl = group(Array.from({ length: 5 }, (_, k) => at(group(at(mesh(petal, mat(c, 'soft')), [0, .008, 0], [.55, 0, 0])), null, [0, 0, k * 2 * PI / 5])), mesh(squ(.017, .017, .012, 2, 12, 10), mat(i % 3 === 2 ? '#fff3c9' : '#ffcf3f', 'soft'), [0, 0, .012])); g.add(flush(fl, q.clone().addScaledVector(o, .012 + .012 * (i % 2)), o.clone().add(new V3(0, .12 - .3 * Math.max(0, o.z), 0)), [Math.sin(i * 2.4), 1, 0])); for (const s of [-1, 1]) g.add(orient(mesh(sprig, green), q, T.clone().multiplyScalar(s * .5).add(new V3(0, s * (i % 2 ? .9 : -.9), 0)), o)); }
     return g;
+  },
+  // Blooms by the handful, orange and gold
+  marigolds: () => {
+    const C = necklace(.715, .092, .925, 1.7, 1), n = wear.back === 'blanket' ? 32 : 26, S = [[], []], G = [], sprig = leaf(.02, .064, { fold: .4, thick: .005, U: 8, V: 7 }), low = (y, k, i) => S[i % 2].push([new V3(...skin(0, y, .088)), k, new V3(0, .06, 1), i]);
+    for (let i = 0; i < n; i++) { const t = i / n, q = C.getPointAt(t), o = outOf(q), T = C.getTangentAt(t); S[i % 2].push([q.clone().addScaledVector(o, .004 * (i % 3)), 1 + .07 * Math.sin(i * 2.7), o.clone().add(new V3(0, .1 - .2 * Math.max(0, o.z), 0)).normalize(), i]); if (i % 3 === 0) for (const s of [-1, 1]) G.push([q, T.clone().multiplyScalar(s * .3).add(new V3(0, -s, 0)), 1, o]); }
+    low(.632, .95, 1); low(.562, .82, 0); const [x, y, z] = skin(0, .513, .088), red = mat('#d9343f', 'gloss');
+    return group([[.053, .017, .004, 11], [.045, .017, .016, 10], [.034, .016, .028, 9], [.02, .013, .038, 7]].map(([r, t, d, k], j) => { const ruffle = puffy((a) => 1 + .1 * Math.cos(a * k), r, t, 66, 10); return S.map((list, c) => mesh(many(ruffle, list.map(([q, s, o, i]) => [q.clone().addScaledVector(o, d * s), [Math.sin(i * 2.4 + j), Math.cos(i * 2.4 + j), 0], s, o])), mat(shade(c ? '#ffbe1c' : '#ff8a1e', 1 - .045 * (3 - j)), 'soft'))); }), mesh(many(sprig, G), mat('#4a9d4f', 'soft')),
+      mesh(ball(.016, 14, 12), red, [x, y, z + .004]), mesh(lathe([[0, -.075], [.021, -.075, .004], [.012, -.012, .006], [0, -.008]], 22), red, [x, y, z + .004]));
   },
   ruff: (p) => {
     const n = 19, layer = (s, y, R) => { const f = (a, v) => { const k = v ** .8, r = lerp(.24, R, k), w = s * .046 * k * bend(Math.sin(a * n), .62), b = 1 + .012 * k * Math.cos(a * n * 2); return [Math.sin(a) * r * b * 1.08, y + w - .02 * k, Math.cos(a) * r * b * .98]; }; return [mesh(surf(f, n * 20, 8), fabric), mesh(tube(Array.from({ length: n * 20 }, (_, i) => f(i / (n * 20) * 2 * PI - PI, 1)), .0046, n * 40, 6, true), mat(p.a, 'soft'))]; };
@@ -102,9 +112,9 @@ export const NECK = {
       mesh(torus(.015, .006, undefined, 8, 20), gold, [x, y + R + .012, z - .008], [0, PI / 2, 0]), at(group(mesh(ball(R, 32, 24), gold), mesh(torus(R, .0052, undefined, 8, 40), gold, null, [PI / 2, 0, 0]), mesh(tube(slot, .0062, 40, 8), dark), [-.95, .95].map(a => mesh(ball(.0125, 12, 10), dark, on(-.32, a).map(v => v * .93)))), [x, y, z]));
   },
   cans: (p) => {
-    const m = mat(p.a, 'vinyl'), soft = mat(shade(p.a, 1.6), 'soft'), acc = mat(p.b, 'gloss'), A = .66, arc = Array.from({ length: 30 }, (_, i) => { const a = lerp(A + .22, 2 * PI - A - .22, i / 29), [x, , z] = skin(a, .9, .088); return [x, .925 + .02 * Math.sin(i / 29 * PI), z]; });
+    const m = mat(p.a, 'vinyl'), soft = mat(shade(p.a, 1.6), 'soft'), acc = mat(p.b, 'gloss'), A = .66, arc = Array.from({ length: 30 }, (_, i) => { const a = lerp(A + .22, 2 * PI - A - .22, i / 29), k = rides(a), [x, , z] = skin(a, .9, .088 + .085 * k); return [x, .925 + .075 * k + .02 * Math.sin(i / 29 * PI), z]; });
     return group(mesh(tube(arc, .03, 80, 14), m), mesh(tube(arc.slice(6, 24).map(([x, y, z]) => [x * .955, y - .004, z * .955]), .028, 60, 12), soft), both(s => {
-      const c = new V3(...skin(s * A, .8, .09)), o = new V3(Math.sin(s * A) * 1.0, .3, Math.cos(A)).normalize(), cup = group(mesh(torus(.062, .029, undefined, 14, 34), soft, [0, 0, -.022]), mesh(lathe([[0, -.02], [.082, -.02, .012], [.088, .012, .014], [.066, .036, .01], [0, .038]], 44), m, null, [PI / 2, 0, 0]), mesh(torus(.062, .006, undefined, 8, 44), acc, [0, 0, .036]), Object.assign(mesh(new THREE.PlaneGeometry(.075, .075), new THREE.MeshBasicMaterial({ map: icon('bars', p.b, p.b), transparent: true, depthWrite: false }), [0, 0, .0395]), { castShadow: false }));
+      const c = new V3(...skin(s * A, .8, .09 + .07 * rides(A))), o = new V3(Math.sin(s * A) * 1.0, .3, Math.cos(A)).normalize(), cup = group(mesh(torus(.062, .029, undefined, 14, 34), soft, [0, 0, -.022]), mesh(lathe([[0, -.02], [.082, -.02, .012], [.088, .012, .014], [.066, .036, .01], [0, .038]], 44), m, null, [PI / 2, 0, 0]), mesh(torus(.062, .006, undefined, 8, 44), acc, [0, 0, .036]), Object.assign(mesh(new THREE.PlaneGeometry(.075, .075), new THREE.MeshBasicMaterial({ map: icon('bars', p.b, p.b), transparent: true, depthWrite: false }), [0, 0, .0395]), { castShadow: false }));
       const e = s > 0 ? arc[0] : arc[29]; return group(flush(cup, c, o), rope([e, [lerp(e[0], c.x, .45) + s * .012, lerp(e[1], c.y, .4) + .012, lerp(e[2], c.z, .5)], c.clone().addScaledVector(o, .004).add(new V3(s * .05, .055, -.01)).toArray()], .015, m, 16));
     }));
   }

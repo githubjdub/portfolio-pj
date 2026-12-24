@@ -119,7 +119,7 @@ async function startAppSetup() {
     // Drop half-finished setups first; Supabase refuses a second unverified app with the same name.
     const { data: all } = await supabaseClient.auth.mfa.listFactors();
     for (const f of (all?.all || []).filter(f => f.factor_type === 'totp' && f.status !== 'verified')) await supabaseClient.auth.mfa.unenroll({ factorId: f.id });
-    const { data, error } = await supabaseClient.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Folio' });
+    const { data, error } = await supabaseClient.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Folio', issuer: 'Folio' });
     if (error) throw error;
     // supabase-js returns "data:image/svg+xml;utf-8,<svg …>" unencoded; '#' in its colors would cut the URL short.
     const raw = String(data.totp?.qr_code || '');
@@ -374,7 +374,7 @@ function renderProfileBroker() {
   const closed = !broker.access || !broker.access.open;
   const testBanner = tester ? '<div class="mt-4 p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-white/5 text-slate-800 dark:text-slate-100"><span class="font-semibold">Test mode (Plaid sandbox).</span> Only admins can link right now, and members see “Coming soon”. Pick any test bank and sign in with <span class="font-mono font-semibold">user_good</span> / <span class="font-mono font-semibold">pass_good</span>. Test links never count toward Verified.</div>' : '';
   const linkBtn = (label = 'Link a brokerage') => closed
-    ? `<button type="button" disabled class="px-3 py-2 rounded-xl font-semibold bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-400 cursor-not-allowed">${broker.access?.loading ? 'Checking…' : 'Coming soon'}</button>${broker.access?.loading ? '' : '<span class="ml-3 fx-muted">Brokerage linking opens once Folio’s Plaid connection is approved.</span>'}`
+    ? `<button type="button" disabled class="px-3 py-2 rounded-xl font-semibold bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-400 cursor-not-allowed">${broker.access?.loading ? 'Checking…' : 'Coming soon'}</button>${broker.access?.loading ? '' : '<span class="ml-3 fx-muted">Brokerage linking opens soon.</span>'}`
     : `<button type="button" data-broker-act="link" ${busy ? 'disabled' : ''} class="btn btn-main">${busy === 'link' ? 'Opening Plaid…' : label}</button>`;
   if (!broker.items.length) {
     el.innerHTML = `${head()}<ol class="mt-4 grid sm:grid-cols-3 gap-2">${[

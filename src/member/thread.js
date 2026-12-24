@@ -156,7 +156,7 @@ async function reportComment(id) {
   let why = 'spam';
   const pick = (e) => { if (e.target.name === 'cm-why') why = e.target.value; };
   document.addEventListener('change', pick);
-  const ok = await window.folioAsk({ title: 'Report this comment', body: `<p>The Folio team takes a look. @${escapeHtml(c.u)} won’t know it was you.</p><div class="mt-2">${opt('spam', 'Spam or advertising')}${opt('abuse', 'Mean, hateful or harassing')}${opt('scam', 'A scam, or asks for money or passwords')}${opt('other', 'Something else')}</div>`, confirm: 'Report' });
+  const ok = await window.folioAsk({ title: 'Report this comment', body: `<p>The Folio team takes a look. @${escapeHtml(c.u)} won’t know it was you.</p><div class="mt-2">${opt('spam', 'Spam or advertising')}${opt('abuse', 'Hateful or harassing')}${opt('scam', 'A scam, or asks for money or passwords')}${opt('other', 'Something else')}</div>`, confirm: 'Report' });
   document.removeEventListener('change', pick);
   if (!ok) return;
   const { error } = await supabaseClient.rpc('comment_report', { p_id: id, p_reason: why });

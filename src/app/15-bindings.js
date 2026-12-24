@@ -35,7 +35,7 @@ function bindEvents() {
     btn.addEventListener('click', () => window.switchTab(btn.dataset.tab));
   });
 
-  // Global Search & Command Palette (⌘K / Ctrl+K)
+  // Search window (⌘K / Ctrl+K)
   bindStockAutocomplete({
     inputEl: document.getElementById('global-stock-search'),
     dropdownEl: document.getElementById('global-search-dropdown'),
@@ -63,8 +63,8 @@ function bindEvents() {
     clearTimeout(cmdkDebounce);
     if (q.length >= 2) {
       cmdkDebounce = setTimeout(async () => {
-        const rem = await MarketClient.searchRemote(q);
-        if (document.getElementById('cmdk-input').value.trim() === q && rem.length) renderCmdk(rem);
+        const [remote, people] = await Promise.all([MarketClient.searchRemote(q), searchPeople(q)]);
+        if (document.getElementById('cmdk-input').value.trim() === q) renderCmdk(remote, people);
       }, 260);
     }
   });
@@ -72,11 +72,11 @@ function bindEvents() {
     if (e.key === 'ArrowDown') {
       e.preventDefault();
       cmdkSelectedIdx = Math.min(Math.max(0, cmdkItems.length - 1), cmdkSelectedIdx + 1);
-      renderCmdk();
+      paintCmdk();
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
       cmdkSelectedIdx = Math.max(0, cmdkSelectedIdx - 1);
-      renderCmdk();
+      paintCmdk();
     } else if (e.key === 'Enter' && cmdkItems.length) {
       e.preventDefault();
       const chosen = cmdkItems[cmdkSelectedIdx] || cmdkItems[0];
@@ -89,20 +89,19 @@ function bindEvents() {
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault();
       window.openCmdk();
-    } else if (e.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) {
+    } else if (e.key === '/' && !isTyping()) {
       e.preventDefault();
       document.getElementById('global-stock-search').focus();
     }
   });
 
-  // Header Modals: Profile, Alerts, Membership Diagnostics, Creator
-  // Header pages: My portfolio, Profile, Alerts, Workspace, Membership
+  // Header pages: My portfolio, Profile, Alerts, Membership
   document.addEventListener('click', (e) => { if (e.target.closest('[data-retry-prices]')) retryPrices(); });
   document.addEventListener('click', (e) => {
     if (e.target.closest('[data-badges-jump]')) return window.openProfileCard('profile-badges-card');
     const page = e.target.closest('[data-page]')?.dataset.page;
     if (!page) return;
-    ({ profile: window.openProfileModal, alerts: window.openNotificationsModal, activity: openActivity, workspace: window.openMembershipModal })[page]?.() ?? window.switchTab(page);
+    ({ profile: window.openProfileModal, alerts: window.openNotificationsModal, activity: openActivity })[page]?.() ?? window.switchTab(page);
   });
   document.querySelectorAll('[data-billing]').forEach(b => b.addEventListener('click', () => { billingPeriod = b.dataset.billing; renderMembership(); }));
   document.getElementById('promo-form').addEventListener('submit', (e) => { e.preventDefault(); redeemPromo(document.getElementById('promo-code').value); });
@@ -183,33 +182,6 @@ function bindEvents() {
 
   bindAlertsInbox();
 
-  document.getElementById('btn-run-diag').addEventListener('click', window.runMarketDiagnostics);
-
-  document.getElementById('btn-close-creator').addEventListener('click', () => document.getElementById('creator-modal').classList.add('hidden'));
-  document.getElementById('creator-modal').addEventListener('click', (e) => { if (e.target.id === 'creator-modal') e.target.classList.add('hidden'); });
-  ['creator-bio', 'creator-tags', 'creator-verified-toggle'].forEach(id => {
-    document.getElementById(id).addEventListener('input', window.renderCreatorPreview);
-    document.getElementById(id).addEventListener('change', window.renderCreatorPreview);
-  });
-  document.getElementById('btn-copy-creator-card').addEventListener('click', () => {
-    const pData = computePortfolio();
-    const portName = document.getElementById('input-portfolio-name').value || DEFAULT_NAME;
-    const top = [...pData.selectedOpen].sort((a, b) => b.weight - a.weight).slice(0, 5)
-      .map(h => `${h.ticker} (${h.weight.toFixed(1)}%)`).join(', ');
-    const md = `### ${portName} — ${[state.profile.displayName, state.profile.handle].filter(Boolean).join(' ') || 'Folio'}\n` +
-      `> ${state.profile.bio}\n` +
-      `- **Total Return:** ${fmtPct(pData.totalReturnPct, true)}${pData.annualizedReturnPct == null ? '' : ` · **Annualized:** ${fmtPct(pData.annualizedReturnPct, true)}`}\n` +
-      `- **Tags:** ${state.profile.tags}\n` +
-      `- **Top Positions:** ${top}`;
-    const tmp = document.createElement('textarea');
-    tmp.value = md;
-    document.body.appendChild(tmp);
-    tmp.select();
-    try { document.execCommand('copy'); } catch (_) {}
-    tmp.remove();
-    window.showToast('Creator strategy Markdown copied to clipboard.');
-  });
-
   // Stock Research Modal bindings
   document.getElementById('btn-close-stock').addEventListener('click', () => document.getElementById('stock-modal').classList.add('hidden'));
   document.getElementById('stock-modal').addEventListener('click', (e) => { if (e.target.id === 'stock-modal') e.target.classList.add('hidden'); });
@@ -265,7 +237,7 @@ function bindEvents() {
     state.settings.accountingMethod = e.target.value;
     StorageEngine.save();
     updateAll();
-    window.showToast(`Cost-basis accounting switched to ${e.target.value}.`);
+    window.showToast(`${{ FIFO: 'The oldest shares now sell first', LIFO: 'The newest shares now sell first', AVG: 'Your average cost is now used' }[e.target.value]}.`);
   });
   document.getElementById('setting-rf-rate').addEventListener('change', (e) => {
     state.settings.rfRate = Math.max(0, Math.min(15, parseFloat(e.target.value) || 4.0));
@@ -324,14 +296,14 @@ function bindEvents() {
     };
     switchPortfolio(id);
     window.cloudSync.queue([id]);
-    window.showToast(`Cloned into "${name}".`);
+    window.showToast(`Copied to “${name}”.`);
   });
 
   document.getElementById('btn-del-portfolio').addEventListener('click', () => {
     const p = state.portfolios[state.activePortfolioId];
     const nextId = Object.keys(state.portfolios).find(k => k !== p.id);
     const where = p.cloudId && p.owner === accountPlan.user?.id ? 'this browser and your account' : 'this browser';
-    if (!nextId || !window.confirm(`Delete "${p.name}" and its ${state.transactions.length} trade(s) from ${where}?`)) return;
+    if (!nextId || !window.confirm(`Delete “${p.name}” and its ${state.transactions.length} trade${state.transactions.length === 1 ? '' : 's'} from ${where}?`)) return;
     switchPortfolio(nextId);
     delete state.portfolios[p.id];
     window.cloudSync.removed(p);
@@ -366,7 +338,7 @@ function bindEvents() {
       ['Ticker', 'Name', 'Sector', 'Shares', 'Price', 'AvgCost', 'CostBasis', 'MarketValue', 'UnrealizedPnL', 'WeightPct'],
       pData.selectedOpen.map(h => [h.ticker, h.name, h.sector, h.shares.toFixed(4), h.price.toFixed(2), h.avgBuy.toFixed(2), h.costBasis.toFixed(2), h.marketValue.toFixed(2), h.unrealizedPnL.toFixed(2), h.weight.toFixed(2)])
     );
-    window.showToast('Exported open holdings CSV.');
+    window.showToast('Holdings downloaded.');
   });
 
   // Markets & watchlist controls
@@ -473,7 +445,7 @@ function bindEvents() {
       ['ID', 'Ticker', 'Date', 'Action', 'Shares', 'Price', 'TotalUSD', 'Account'],
       viewTransactions().map(t => [t.id, t.ticker, t.dateUnknown ? '' : t.date, t.action, t.shares, t.price, ((Number(t.shares) || 0) * (Number(t.price) || 0)).toFixed(2), accountById(accountOf(t)).name])
     );
-    window.showToast('Exported transaction ledger CSV.');
+    window.showToast('Transactions downloaded.');
   });
   bindTxInlineEdits();
   document.getElementById('tx-filter-action').addEventListener('change', (e) => {
@@ -488,16 +460,12 @@ function bindEvents() {
     state.txGroupMode = e.target.value;
     renderTransactions();
   });
-  document.getElementById('btn-tx-regroup').addEventListener('click', () => {
-    renderTransactions();
-    window.showToast('Transactions regrouped.');
-  });
   document.getElementById('btn-tx-collapse-all').addEventListener('click', () => {
     state.openBuckets.clear();
     renderTransactions();
   });
   document.getElementById('btn-tx-expand-all').addEventListener('click', () => {
-    ['This month', 'Last month', 'Earlier this year', 'Last year', 'A long time ago'].forEach(k => state.openBuckets.add(k));
+    ['This month', 'Last month', 'Earlier this year', 'Last year', 'Older'].forEach(k => state.openBuckets.add(k));
     state.transactions.forEach(t => state.openBuckets.add((t.ticker || 'NEW').toUpperCase()));
     renderTransactions();
   });
@@ -559,12 +527,11 @@ function bindEvents() {
     });
   });
   document.querySelectorAll('.perf-range-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      state.perfRange = btn.dataset.range;
-      setPressed('.perf-range-btn', b => b.dataset.range === state.perfRange);
-      updateAll();
-    });
+    btn.addEventListener('click', () => setPerfRange(btn.dataset.range));
   });
+  ['from', 'to'].forEach(end => document.getElementById(`perf-${end}`).addEventListener('change', (e) => pickPerfDate(end, e.target.value)));
+  document.getElementById('perf-dates').addEventListener('focusout', () => setTimeout(() => drawPerfDates(computeDynamicPerformanceSeries().pts), 0)); // a half-typed date goes back to the real one
+  document.getElementById('perf-quick').addEventListener('click', (e) => { const b = e.target.closest('[data-perf-from]'); if (b) setPerfRange('CUSTOM', [b.dataset.perfFrom, b.dataset.perfTo]); });
   document.getElementById('perf-benchmark').addEventListener('change', (e) => {
     state.perfBenchmark = e.target.value;
     updateAll();

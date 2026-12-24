@@ -15,8 +15,8 @@
 //   subscribers     {}
 //   audit           { page?: number, admin?: 'all' | 'me' | <admin id>, kind?: string, q?: string }
 //   set_username    { userId, username }   (free for admins; for support or a name that breaks the rules)
-//   moderate        { userId, clear: ('display_name' | 'bio')[], makePrivate?: boolean, note?: string }
-//   flagged         {}   profiles whose username, display name or bio fail the current word checks
+//   moderate        { userId, clear: ('display_name' | 'bio' | 'links')[], makePrivate?: boolean, note?: string }
+//   flagged         {}   profiles whose username, display name, bio or social links fail today's checks
 //   grant_promo     { userId, days?: number, until?: 'YYYY-MM-DD', note? }   Pro free until then; emails them
 //   promo_codes     {}   list codes
 //   create_promo_code { code?, days, maxUses?, expiresAt?: 'YYYY-MM-DD', note? }
@@ -29,7 +29,7 @@ import { promoEmail } from './promo-email.ts';
 
 const PAGE_SIZE = 25;
 const AUDIT_PAGE_SIZE = 50;
-const AUDIT_KINDS = new Set(['view_account', 'edit_portfolio', 'set_plan', 'grant_promo', 'set_username', 'moderate_profile', 'delete_user', 'export_subscribers', 'send_newsletter', 'create_promo_code']);
+const AUDIT_KINDS = new Set(['view_account', 'edit_portfolio', 'set_plan', 'grant_promo', 'set_username', 'moderate_profile', 'delete_user', 'export_subscribers', 'send_newsletter', 'create_promo_code', 'give_coins', 'take_back_gift', 'remove_comment', 'self_delete']);
 const DAY_MS = 86_400_000;
 const VIEW_LOG_GAP_MS = 30 * 60 * 1000; // log repeat views of the same account at most every 30 minutes
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -124,14 +124,12 @@ Deno.serve(async (req: Request) => {
   try {
     const check = await db(`profiles?id=eq.${me.id}&select=is_admin`);
     if (!check.ok) {
+      // Whoever is asking isn't known to be an admin yet, so the cause goes to the function's log and not to them.
       const text = await check.text();
-      console.error('admin check failed', check.status, text);
-      const hint = check.status === 401 || /api key|jwt/i.test(text)
-        ? ' The server key was refused. In Supabase, check that legacy API keys are enabled (Project Settings > API Keys), then redeploy this function.'
-        : check.status === 403 || /permission denied/i.test(text)
-        ? ' The server role has no access to the tables: run supabase/setup/all_migrations.sql in the Supabase SQL editor.'
-        : '';
-      return json({ error: `Couldn't check admin access (database said ${check.status}).${hint}` }, 500);
+      console.error('admin check failed', check.status, text, check.status === 401 || /api key|jwt/i.test(text)
+        ? 'The server key was refused: check that legacy API keys are enabled (Project Settings > API Keys), then deploy this function again.'
+        : check.status === 403 || /permission denied/i.test(text) ? 'The server role has no access to the tables: run supabase/setup/all_migrations.sql.' : '');
+      return json({ error: 'Couldn’t check admin access. The reason is in the server log.' }, 500);
     }
     const [mine] = await check.json() as Json[];
     if (mine?.is_admin !== true) return json({ error: 'Not allowed.' }, 403);
@@ -282,7 +280,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === 'moderate') {
-      const clear = (Array.isArray(body.clear) ? body.clear : []).filter((f): f is 'display_name' | 'bio' => f === 'display_name' || f === 'bio');
+      const clear = (Array.isArray(body.clear) ? body.clear : []).map(String).filter(f => ['display_name', 'bio', 'links'].includes(f));
       const makePrivate = body.makePrivate === true;
       if (!clear.length && !makePrivate) return json({ error: 'Pick something to change.' }, 400);
       const [profile] = await rows(`profiles?id=eq.${userId}&select=id,email`);
@@ -299,7 +297,7 @@ Deno.serve(async (req: Request) => {
       const res = await db('rpc/flagged_profiles', { method: 'POST', body: '{}' });
       if (!res.ok) {
         const text = await res.text();
-        if (res.status === 404 || text.includes('PGRST202')) return json({ error: 'Run the name safety migration in Supabase first.' }, 409);
+        if (res.status === 404 || text.includes('PGRST202')) return json({ error: 'This starts with the next database update.' }, 409);
         throw new Error(`flagged: ${res.status} ${text}`);
       }
       return json({ users: await res.json() });
@@ -368,7 +366,7 @@ Deno.serve(async (req: Request) => {
     // Admins see what failed, so problems can be fixed without digging through logs.
     const detail = err instanceof Error ? err.message.slice(0, 300) : String(err).slice(0, 300);
     const missing = /saved_portfolios|PGRST205|42P01|does not exist|schema cache/.test(detail)
-      ? ' A table is missing: run supabase/setup/all_migrations.sql in the Supabase SQL editor.' : '';
-    return json({ error: isAdmin ? `Server error: ${detail}.${missing}` : 'Something went wrong on the server. Check the function logs.' }, 500);
+      ? ' The database is waiting for an update.' : '';
+    return json({ error: isAdmin ? `Server error: ${detail}.${missing}` : 'Something went wrong. Please try again.' }, 500);
   }
 });

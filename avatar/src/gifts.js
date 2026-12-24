@@ -1,7 +1,7 @@
 // Gift art: wrapped boxes whose lid comes off, and the Coin. build.mjs draws it into avatar/gifts, and the site only loads those pictures.
 import { THREE, mat, group, mesh, at, rbox, ball, squ, tube, lathe, sheet, many, canvasTex, decalMat, shade, lerp } from './core.js';
 import { stillStage, aim, shrink, itemPicture, drawStill } from './engine.js';
-import { DEFAULT_AVATAR } from './catalog.js';
+import { DEFAULT_AVATAR, LIST } from './catalog.js';
 
 const PI = Math.PI, both = (f) => [-1, 1].map(f), rnd = (s) => () => (s = (s * 16807) % 2147483647) / 2147483647;
 
@@ -13,11 +13,39 @@ const lantern = (g, x, y, r) => { g.beginPath(); g.ellipse(x, y, r * .8, r * .62
 const spread = (put, step = 118) => (g) => { for (let j = 0, n = 0; j < 6; j++) for (let i = 0; i < 6; i++, n++) put(g, i * step + (j % 2 ? step / 2 : 0), j * step * .84 + 20, n); };
 // A trophy cup: a bowl with two handles on a stem and a foot.
 const cup = (g, x, y, r) => { g.save(); g.translate(x, y); g.beginPath(); g.moveTo(-r * .52, -r * .82); g.lineTo(r * .52, -r * .82); g.bezierCurveTo(r * .52, -r * .12, r * .3, r * .16, 0, r * .22); g.bezierCurveTo(-r * .3, r * .16, -r * .52, -r * .12, -r * .52, -r * .82); g.fill(); g.fillRect(-r * .09, r * .1, r * .18, r * .42); g.beginPath(); g.roundRect(-r * .38, r * .48, r * .76, r * .2, r * .07); g.fill(); g.lineWidth = r * .13; both(s => { g.beginPath(); g.arc(s * r * .54, -r * .44, r * .25, s > 0 ? -PI * .5 : -PI * 1.5, s > 0 ? PI * .5 : -PI * .5); g.stroke(); }); g.restore(); };
+// One shape at (0, 0), r across from its middle; stamp() puts it anywhere, turned by a.
+const stamp = (draw) => (g, x, y, r, a = 0) => { g.save(); g.translate(x, y); g.rotate(a); draw(g, r); g.restore(); };
+const spokes = (g, n, from, to) => { for (let i = 0; i < n; i++) { g.rotate(PI * 2 / n); g.beginPath(); g.moveTo(0, -from); g.lineTo(0, -to); g.stroke(); } };
+const star5 = stamp((g, r) => { g.beginPath(); for (let i = 0; i < 10; i++) { const a = i * PI / 5 - PI / 2, k = i % 2 ? r * .44 : r; g[i ? 'lineTo' : 'moveTo'](Math.cos(a) * k, Math.sin(a) * k); } g.closePath(); g.lineJoin = 'round'; g.lineWidth = r * .16; g.fill(); g.stroke(); });
+const heartPath = (g, r) => { g.beginPath(); g.moveTo(0, r * .9); g.bezierCurveTo(-r * 1.5, -r * .1, -r * .75, -r * 1.15, 0, -r * .35); g.bezierCurveTo(r * .75, -r * 1.15, r * 1.5, -r * .1, 0, r * .9); };
+const burst = stamp((g, r) => { g.lineWidth = r * .1; g.lineCap = 'round'; spokes(g, 12, r * .3, r * .72); g.beginPath(); for (let i = 0; i < 12; i++) { const a = i * PI / 6; g.moveTo(Math.cos(a) * r, Math.sin(a) * r); g.arc(Math.cos(a) * r, Math.sin(a) * r, r * .075, 0, 7); } g.fill(); });
+const heart = stamp((g, r) => { heartPath(g, r); g.fill(); });
+const clover = stamp((g, r) => { for (let i = 0; i < 4; i++) { g.save(); g.rotate(i * PI / 2 + PI / 4); g.translate(0, -r * .5); g.rotate(PI); g.scale(.5, .5); g.rotate(PI); heartPath(g, r * .95); g.fill(); g.restore(); } g.lineWidth = r * .12; g.lineCap = 'round'; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(r * .1, r * .7, r * .42, r * 1.05); g.stroke(); });
+const sprig = stamp((g, r) => { g.lineWidth = r * .09; g.lineCap = 'round'; g.beginPath(); g.moveTo(0, r); g.lineTo(0, -r * .5); g.stroke(); const leaf = (x, y, a, k) => { g.save(); g.translate(x, y); g.rotate(a); g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(-r * .3 * k, -r * .4 * k, 0, -r * .75 * k); g.quadraticCurveTo(r * .3 * k, -r * .4 * k, 0, 0); g.fill(); g.restore(); }; leaf(0, -r * .4, 0, 1); both(s => { leaf(0, r * .02, s * .95, .85); leaf(0, r * .5, s * 1.05, .75); }); });
+const maple = stamp((g, r) => { const P = [[0, -1], [.18, -.62], [.42, -.74], [.4, -.38], [.92, -.42], [.76, -.12], [.98, .1], [.5, .3], [.56, .54], [.1, .42]]; g.beginPath(); P.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x * r, y * r)); P.slice().reverse().forEach(([x, y]) => g.lineTo(-x * r, y * r)); g.closePath(); g.lineJoin = 'round'; g.lineWidth = r * .08; g.fill(); g.stroke(); g.lineCap = 'round'; g.lineWidth = r * .1; g.beginPath(); g.moveTo(0, r * .3); g.lineTo(r * .06, r); g.stroke(); });
+const sunny = stamp((g, r) => { g.beginPath(); g.arc(0, 0, r * .5, 0, 7); g.fill(); g.lineWidth = r * .17; g.lineCap = 'round'; spokes(g, 8, r * .74, r); });
+const moonface = stamp((g, r) => { g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill(); g.globalCompositeOperation = 'destination-out'; g.globalAlpha = .3; [[-.35, -.3, .24], [.3, .12, .3], [-.2, .45, .16], [.38, -.5, .13]].forEach(([x, y, k]) => { g.beginPath(); g.arc(x * r, y * r, k * r, 0, 7); g.fill(); }); });
+const ghost = stamp((g, r) => { g.beginPath(); g.moveTo(-r * .66, r * .8); g.lineTo(-r * .66, -r * .2); g.arc(0, -r * .2, r * .66, PI, 0); g.lineTo(r * .66, r * .8); for (let i = 0; i < 3; i++) g.quadraticCurveTo(r * (.66 - .44 * i - .11), r * 1.12, r * (.66 - .44 * i - .22), r * .8), g.quadraticCurveTo(r * (.66 - .44 * i - .33), r * .5, r * (.66 - .44 * (i + 1)), r * .8); g.fill(); g.globalCompositeOperation = 'destination-out'; g.globalAlpha = 1; both(s => { g.beginPath(); g.ellipse(s * r * .24, -r * .18, r * .1, r * .15, 0, 0, 7); g.fill(); }); });
+const lamplet = stamp((g, r) => { g.beginPath(); g.moveTo(-r, r * .1); g.quadraticCurveTo(0, r * .5, r, r * .1); g.quadraticCurveTo(r * .55, r * .95, 0, r * .95); g.quadraticCurveTo(-r * .55, r * .95, -r, r * .1); g.fill(); g.beginPath(); g.moveTo(0, -r); g.bezierCurveTo(r * .5, -r * .3, r * .3, r * .1, 0, r * .12); g.bezierCurveTo(-r * .3, r * .1, -r * .5, -r * .3, 0, -r); g.fill(); });
+const four = stamp((g, r) => { g.beginPath(); g.moveTo(0, -r); for (const [x, y] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) g.quadraticCurveTo(0, 0, x * r, y * r); g.fill(); }), stars = (g, x, y) => { four(g, x, y, 15); four(g, x + 21, y - 17, 7); };
+const lines = (g, step, width, turn = 0) => { g.save(); if (turn) { g.translate(256, 256); g.rotate(turn); g.translate(-256, -256); } for (let x = -step * 2; x < 512 + step * 4; x += step) g.fillRect(x - width / 2, -300, width, 1200); g.restore(); };
 export const PAPERS = {
   launch: { paper: '#0c8f63', ribbon: ['gold', 'gold'], mark: '#6fe0b4', print: spread((g, x, y) => bars(g, x, y, 1.5)), inside: '#0a6b4b' },
   winter: { paper: '#7ea6ea', ribbon: ['silver', 'silver'], mark: '#ffffff', print: spread((g, x, y, n) => flake(g, x, y, n % 3 ? 20 : 34, n)), inside: '#5f86cf', snow: true },
   lunar: { paper: '#c8232f', ribbon: ['gold', 'gold'], mark: '#f8c86a', print: spread((g, x, y) => lantern(g, x, y, 26), 132), inside: '#8f1620' },
   spring: { paper: '#f8b2c9', ribbon: ['#7fc79a', 'gloss'], mark: '#ffffff', print: spread((g, x, y, n) => petal(g, x, y, n % 2 ? 20 : 30, n)), inside: '#e58aa9' },
+  newyear: { paper: '#17181f', ribbon: ['gold', 'gold'], mark: '#f0c766', print: spread((g, x, y, n) => n % 2 ? burst(g, x, y, 19) : burst(g, x, y, 36, .2)), inside: '#2b2c37' },
+  valentine: { paper: '#ee6f8d', ribbon: ['#ffffff', 'gloss'], mark: '#ffd9e2', print: spread((g, x, y, n) => heart(g, x, y, n % 2 ? 15 : 25, n % 3 * .3 - .3)), inside: '#c94c6d' },
+  patrick: { paper: '#fbf6e6', ribbon: ['#2a9a52', 'gloss'], mark: '#3fae63', print: spread((g, x, y, n) => clover(g, x, y, n % 2 ? 19 : 29, n % 4 * .35)), inside: '#dfd8c0' },
+  earth: { paper: '#c9a679', ribbon: ['#4e9a4c', 'gloss'], mark: '#4f7d3f', print: spread((g, x, y, n) => sprig(g, x, y, n % 2 ? 22 : 31, n % 4 * .4 - .6)), inside: '#a5845a' },
+  market: { paper: '#26324a', ribbon: ['#c22f36', 'gloss'], mark: '#8fa1c2', print: (g) => lines(g, 32, 2.6), inside: '#182033' },
+  summer: { paper: '#ffd34e', ribbon: ['#ff6b57', 'gloss'], mark: '#fff6cf', print: spread((g, x, y, n) => sunny(g, x, y, n % 2 ? 22 : 33, n * .3)), inside: '#e2ab2b' },
+  july: { paper: '#2b4fa3', ribbon: ['#d92b3c', 'gloss'], mark: '#ffffff', print: spread((g, x, y, n) => star5(g, x, y, n % 2 ? 15 : 24, n % 4 * .2 - .3)), inside: '#1e3a7d' },
+  fall: { paper: '#c7632b', ribbon: ['#f7e7c6', 'gloss'], mark: '#f7bd78', print: spread((g, x, y, n) => maple(g, x, y, n % 2 ? 22 : 33, n % 5 * .5 - 1)), inside: '#94441a' },
+  moon: { paper: '#33448c', ribbon: ['#f2c25b', 'satin'], mark: '#ffe9ad', print: spread((g, x, y, n) => n % 2 ? stars(g, x, y) : moonface(g, x, y, 29)), inside: '#243168' },
+  halloween: { paper: '#5e3d92', ribbon: ['#ff8b25', 'gloss'], mark: '#f1e9ff', print: spread((g, x, y, n) => ghost(g, x, y, n % 2 ? 19 : 28, n % 3 * .2 - .2)), inside: '#41286b' },
+  diwali: { paper: '#b01e62', ribbon: ['gold', 'gold'], mark: '#ffcb63', print: spread((g, x, y, n) => n % 2 ? stars(g, x, y) : lamplet(g, x, y, 28)), inside: '#7f1245' },
+  thanks: { paper: '#8d3b2a', ribbon: ['#e3ab4a', 'satin'], mark: '#f0cf9c', print: (g) => { g.globalAlpha = .26; lines(g, 85.33, 30); lines(g, 85.33, 30, PI / 2); g.globalAlpha = .7; lines(g, 85.33, 3); lines(g, 85.33, 3, PI / 2); }, inside: '#642617' },
   board: { paper: '#f3b430', ribbon: ['#0b8f63', 'gloss'], mark: '#fff0bd', print: spread((g, x, y, n) => cup(g, x, y, n % 2 ? 24 : 30)), inside: '#c98412' },
   team: { paper: '#f6f3ec', ribbon: ['#20242c', 'gloss'], mark: '#d9d3c5', print: spread((g, x, y) => bars(g, x, y, 1.35)), inside: '#dcd6c9' }
 };
@@ -63,7 +91,7 @@ function draw(parts, size, { yaw = YAW, pitch = PITCH, y = .62, half = .93, cx =
   const { r, scene, cam } = stillStage(size), g = group(parts); scene.background = null; scene.add(g); aim(cam, yaw, pitch, y, cx, cy, half); r.toneMappingExposure = 1; r.render(scene, cam); const out = shrink(r.domElement, size); scene.remove(g); return out;
 }
 // What a season's gift can hold (season_gifts in the database), big enough for the reveal. A scene is shown with Foo standing in it.
-const ITEMS = 'hat:earmuffs hand:cocoa hand:gingerbread hand:candy_cane hand:present scene:first_snow scene:hot_spring hand:red_envelope pet:pet_sheep scene:lantern_night scene:blossoms'.split(' ').map(k => k.split(':'));
+const ITEMS = LIST.filter(i => i.unlock.type === 'season').map(i => [i.slot, i.id]);
 export const PICTURES = {
   ...Object.fromEntries(ITEMS.map(([slot, id]) => [`item-${slot}-${id}`, () => slot === 'scene' ? drawStill({ ...DEFAULT_AVATAR, scene: id }, { size: 512, view: 'full', solid: true }) : itemPicture(slot, id, 512)])),
   ...Object.fromEntries(Object.keys(PAPERS).flatMap(k => [

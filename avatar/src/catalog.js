@@ -42,6 +42,7 @@ const RAW = {
     laurel: [['laurel_green', 'Laurel wreath', 'b:clean_books', { a: '#4fa663' }], ['laurel_gold', 'Gold laurel wreath', 'b:clean_books:3', { a: GOLD, f: 'gold' }]],
     halo: [['halo_gold', 'Halo', 'b:clean_books:2', { a: '#ffd95e' }], ['halo_ice', 'Ice halo', 'p', { a: '#8fe6ff' }]],
     horns: [['horns_bull', 'Bull horns', 'p', { a: '#f4ead8' }], ['horns_ember', 'Ember horns', '$500', { a: '#d92f3f', b: '#5c1420' }]],
+    bow: [['bow_red', 'Red hair bow', 'f', { a: RED }], ['bow_pink', 'Pink hair bow', 'f', { a: PINK }], ['bow_ink', 'Ink hair bow', 'f', { a: INK }], ['bow_gingham', 'Gingham bow', 'c25', { a: PINK, b: '#ffffff', t: 'checks' }], ['bow_dots', 'Polka dot bow', '$150', { a: NAVY, b: '#ffffff', t: 'dots' }]],
     bearears: [['ears_bear', 'Bear ears', 'p', { a: '#7d4f30', b: '#4b2f1c', c: '#e3b98f' }], ['ears_panda', 'Panda ears', 'p', { a: INK, b: SNOW, c: '#555b66' }]],
     catears: [['ears_cat', 'Cat ears', 'f', { a: INK, b: INK, c: PINK }], ['ears_fox', 'Fox ears', 'p', { a: '#e8763a', b: '#5b2d16', c: '#fff1e2' }]],
     bunny: [['ears_bunny', 'Bunny ears', 'c50', { a: '#ffffff', b: '#ffffff', c: PINK }]],
@@ -79,7 +80,10 @@ const RAW = {
     ticker: [['ticker_ring', 'Live ticker ring', 'p', { t: 'AAPL+1.2 NVDA+3.4 TSLA-2.1 SPY+0.4 MSFT+0.9 AMD-1.7 JPM+0.6 XOM-0.3' }]],
     pumpkin: [['pumpkin', 'Pumpkin', '$150', {}]],
     nest: [['nest_egg', 'Nest egg', '$800', {}]], pancakes: [['short_stack', 'Short stack', '$400', {}]], strawberry: [['beanie_strawberry', 'Strawberry beanie', '$250', { a: '#ee4056', b: '#d8304a' }]],
-    catnap: [['catnap_orange', 'Cat nap', '$600', { a: '#f2a24f', b: '#fff3e0', c: '#d97e2e' }], ['catnap_gray', 'Gray cat nap', '$600', { a: '#a3aab8', b: '#f5f6fa', c: '#747d90' }]]
+    catnap: [['catnap_orange', 'Cat nap', '$600', { a: '#f2a24f', b: '#fff3e0', c: '#d97e2e' }], ['catnap_gray', 'Gray cat nap', '$600', { a: '#a3aab8', b: '#f5f6fa', c: '#747d90' }]],
+    clockhat: [['midnight_hat', 'Midnight top hat', 's:newyear', { a: '#232a63' }]], heartband: [['heart_band', 'Heart headband', 's:valentine', { a: '#f0476b', b: '#f7a3b9' }]], luckyhat: [['lucky_hat', 'Lucky green hat', 's:patrick', { a: '#1f9a58' }]],
+    tricorn: [['tricorn', "Broker's tricorn", 's:market', { a: '#2a2f3d' }]], sunflower: [['sunflower', 'Sunflower', 's:summer', { a: '#ffc526', b: '#7a4a2a' }]], starhat: [['star_hat', 'Star-spangled top hat', 's:july', { a: '#2a4ea0', b: '#e0454f' }]],
+    leafcrown: [['leaf_crown', 'Autumn leaf crown', 's:thanks', { a: '#e2762b', b: '#efb13a', c: '#b83a2e' }]]
   },
   eyewear: {
     round: [['round_ink', 'Round glasses', 'f', { a: INK }], ['round_gold', 'Gold round glasses', 'c25', { a: GOLD, f: 'gold' }], ['round_red', 'Red round glasses', 'f', { a: RED }]],
@@ -118,7 +122,8 @@ const RAW = {
     lei: [['lei', 'Flower garland', 'c50', { a: PINK, b: ORG }]],
     ruff: [['ruff', 'Grand ruff', '$250', { a: '#ffffff' }]],
     bell: [['bell_collar', 'Bell collar', 'c25', { a: RED }]],
-    cans: [['neck_cans', 'Resting headphones', 'c50', { a: INK, b: EM }]]
+    cans: [['neck_cans', 'Resting headphones', 'c50', { a: INK, b: EM }]],
+    marigolds: [['marigolds', 'Marigold garland', 's:diwali', {}]]
   },
   top: {
     blank: [['blank_ink', 'Standard ink', 'f', { a: INK, b: '#ffffff' }], ['blank_snow', 'Standard snow', 'f', { a: SNOW, b: INK }], ['blank_emerald', 'Standard emerald', 'f', { a: EM, b: '#ffffff' }], ['blank_rose', 'Standard rose', 'f', { a: PINK, b: '#ffffff' }], ['blank_sky', 'Standard sky', 'f', { a: SKY, b: '#ffffff' }]],
@@ -235,7 +240,10 @@ const RAW = {
     dumbbell: [['dumbbell', 'Dumbbell', 'c25', { a: '#3a3f49' }]],
     skateboard: [['skateboard', 'Skateboard', '$300', { a: VIO, b: '#ffd23f' }]],
     rainyjar: [['rainy_day', 'Rainy-day jar', '$300', {}]], cookie: [['cookie_blue', 'Blue-chip cookie', '$200', {}]], dumplings: [['dumplings', 'Dumpling basket', '$400', {}]], ramen: [['ramen', 'Big bowl of ramen', '$400', {}]],
-    watering: [['watering_mint', 'Watering can', '$250', { a: '#8fe3c4', b: '#4fb894' }]], redenvelope: [['red_envelope', 'Red envelope', 's:lunar', {}]]
+    watering: [['watering_mint', 'Watering can', '$250', { a: '#8fe3c4', b: '#4fb894' }]], redenvelope: [['red_envelope', 'Red envelope', 's:lunar', {}]],
+    popper: [['party_popper', 'Party popper', 's:newyear', {}]], chocbox: [['choc_box', 'Box of chocolates', 's:valentine', {}]], eggbasket: [['egg_basket', 'Basket of painted eggs', 's:spring', {}]], potgold: [['pot_gold', 'Pot of gold', 's:patrick', {}]], sapling: [['sapling', 'Little sapling', 's:earth', {}]],
+    candlecake: [['candle_cake', 'Candlestick cupcake', 's:market', {}]], watermelon: [['watermelon', 'Watermelon slice', 's:summer', {}]], sparkler: [['sparkler', 'Sparkler', 's:july', {}]], caramelapple: [['caramel_apple', 'Caramel apple', 's:fall', {}]], mooncake: [['mooncake', 'Mooncake', 's:moon', {}]],
+    candybucket: [['candy_bucket', 'Candy bucket', 's:halloween', {}]], diya: [['diya', 'Diya lamp', 's:diwali', {}]], pumpkinpie: [['pumpkin_pie', 'Slice of pumpkin pie', 's:thanks', {}]]
   },
   back: {
     backpack: [['pack_emerald', 'Emerald backpack', 'f', { a: EM, b: DEEP }], ['pack_ink', 'Ink backpack', 'f', { a: '#2b2f38', b: '#4b5563' }], ['pack_sun', 'Sunny backpack', 'c25', { a: '#ffcb2f', b: ORG }]],
@@ -287,7 +295,9 @@ const RAW = {
     candlebuddy: [['pet_candle_green', 'Greenie', 'c25', { a: EM }], ['pet_candle_red', 'Reddie', 'c25', { a: '#ef4463', down: true }]],
     cloudbuddy: [['pet_cloud', 'Little cloud', 'c50', {}]],
     hedgehog: [['pet_hedgehog', 'Hedgehog', '$400', {}]], capybara: [['pet_capybara', 'Capybara', '$600', {}]], goose: [['pet_goose', 'Golden goose', '$900', {}]],
-    sheep: [['pet_sheep', 'Little sheep', 's:lunar', {}]], sloth: [['pet_sloth', 'Long-term holder', 'b:diamond', {}]]
+    sheep: [['pet_sheep', 'Little sheep', 's:lunar', {}]], sloth: [['pet_sloth', 'Long-term holder', 'b:diamond', {}]],
+    lovebirds: [['pet_lovebirds', 'Lovebirds', 's:valentine', {}]], chick: [['pet_chick', 'Little chick', 's:spring', {}]], earth: [['pet_earth', 'Tiny Earth', 's:earth', {}]], squirrel: [['pet_squirrel', 'Little squirrel', 's:fall', {}]],
+    moonrabbit: [['pet_moonrabbit', 'Moon rabbit', 's:moon', {}]], bat: [['pet_bat', 'Little bat', 's:halloween', {}]], turkey: [['pet_turkey', 'Little turkey', 's:thanks', {}]]
   },
   scene: {
     plain: [['plain_mist', 'Mist', 'f', { a: '#f5f7fa', b: '#ccd3de' }], ['plain_mint', 'Mint', 'f', { a: '#e6fbf1', b: '#a9e8cc' }], ['plain_sky', 'Sky', 'f', { a: '#e8f4ff', b: '#a9d0f7' }], ['plain_sand', 'Sand', 'f', { a: '#fff6e0', b: '#f0d49a' }], ['plain_rose', 'Rose', 'f', { a: '#fff0f3', b: '#f7b8c6' }], ['plain_lilac', 'Lilac', 'f', { a: '#f5f0ff', b: '#c9b6f5' }], ['plain_ink', 'Ink', 'f', { a: '#3a414d', b: '#14171c' }], ['plain_emerald', 'Emerald', 'c25', { a: '#23c58e', b: '#065f46' }]],
@@ -313,23 +323,48 @@ const RAW = {
     fireside: [['fireside', 'Fireside', 'c50', {}]],
     garden: [['garden', 'Garden', 'c50', {}]],
     rocketpad: [['launch_pad', 'Launch pad', '$700', {}]],
-    blossoms: [['blossoms', 'Cherry blossoms', 's:spring', {}]], nook: [['reading_nook', 'Reading nook', '$500', {}]], hotspring: [['hot_spring', 'Hot spring', 's:winter', {}]], lanternnight: [['lantern_night', 'Lantern night', 's:lunar', {}]]
+    blossoms: [['blossoms', 'Cherry blossoms', 's:spring', {}]], nook: [['reading_nook', 'Reading nook', '$500', {}]], hotspring: [['hot_spring', 'Hot spring', 's:winter', {}]], lanternnight: [['lantern_night', 'Lantern night', 's:lunar', {}]],
+    fireworks: [['fireworks', 'Midnight fireworks', 's:newyear', {}]], rainbow: [['rainbow', 'End of the rainbow', 's:patrick', {}]], meadow: [['meadow', 'Wildflower meadow', 's:earth', {}]],
+    buttonwood: [['buttonwood', 'Under the buttonwood', 's:market', {}]], lemonade: [['lemonade_stand', 'Lemonade stand', 's:summer', {}]], lakefireworks: [['lake_fireworks', 'Fireworks over the lake', 's:july', {}]],
+    leaves: [['falling_leaves', 'Falling leaves', 's:fall', {}]], fullmoon: [['full_moon', 'Full moon', 's:moon', {}]], spookyhill: [['spooky_hill', 'Spooky hill', 's:halloween', {}]], lamps: [['night_of_lamps', 'Night of lamps', 's:diwali', {}]]
   }
 };
 export const BADGE_NAMES = { founding: 'Early Member', skin: 'Skin in the Game', full_house: 'Full House', capitol: 'Capitol Watcher', whale: 'Whale Tracker', insider: 'Insider Sleuth', filing_nerd: 'Filing Nerd', diamond: 'Diamond Hands', diversifier: 'Diversifier', copycat: 'Mr Parrot', dividends: 'Dividend Collector', clean_books: 'Clean Books', trendsetter: 'Trendsetter', bug_hunter: 'Bug Hunter' };
-// Seasons repeat every year, in New York time. Both days are included; a season may run past New Year.
-export const SEASONS = {   // `when` reads after "free", `each` after "every"
+// Seasons and celebrations repeat every year, in New York time. Both days are included, and one may run past New Year.
+// `when` reads after "free", `each` after "every". `secret` keeps its things out of sight until it opens.
+// `day` is the holiday itself; the one whose day is closest goes first when two overlap. A holiday that moves has `years` instead:
+// first day, last day and the day itself in that year. In a year without an entry, the wider usual dates count.
+export const SEASONS = {
+  newyear: { name: 'New Year', when: 'around New Year', each: 'New Year', from: [12, 28], to: [1, 5], day: [1, 1], secret: true },
   winter: { name: 'Winter', when: 'in winter', each: 'winter', from: [12, 1], to: [2, 28] },
-  lunar: { name: 'Lunar New Year', when: 'around Lunar New Year', each: 'Lunar New Year', from: [1, 21], to: [2, 20] },   // the day itself moves between these two
-  spring: { name: 'Spring', when: 'in spring', each: 'spring', from: [3, 1], to: [5, 31] }
+  lunar: { name: 'Lunar New Year', when: 'around Lunar New Year', each: 'Lunar New Year', from: [1, 10], to: [2, 20], secret: true, years: { 2027: [[1, 10], [2, 20], [2, 6]] } },   // the day itself falls between January 21 and February 20
+  valentine: { name: "Valentine's Day", when: "around Valentine's Day", each: "Valentine's Day", from: [2, 7], to: [2, 16], day: [2, 14], secret: true },
+  spring: { name: 'Spring', when: 'in spring', each: 'spring', from: [3, 1], to: [5, 31] },
+  patrick: { name: "St. Patrick's Day", when: "around St. Patrick's Day", each: "St. Patrick's Day", from: [3, 10], to: [3, 20], day: [3, 17], secret: true },
+  earth: { name: 'Earth Day', when: 'around Earth Day', each: 'Earth Day', from: [4, 16], to: [4, 25], day: [4, 22], secret: true },
+  market: { name: "Wall Street's birthday", when: "around Wall Street's birthday", each: 'May', from: [5, 10], to: [5, 20], day: [5, 17], secret: true },   // in 1792: the agreement the New York Stock Exchange grew out of
+  summer: { name: 'Summer', when: 'in summer', each: 'summer', from: [6, 1], to: [8, 31] },
+  july: { name: 'Independence Day', when: 'around Independence Day', each: 'Independence Day', from: [6, 28], to: [7, 6], day: [7, 4], secret: true },
+  fall: { name: 'Fall', when: 'in fall', each: 'fall', from: [9, 1], to: [11, 30] },
+  moon: { name: 'Moon Festival', when: 'around the Moon Festival', each: 'Moon Festival', from: [9, 5], to: [10, 8], secret: true, years: { 2027: [[9, 8], [9, 19], [9, 15]] } },
+  halloween: { name: 'Halloween', when: 'around Halloween', each: 'Halloween', from: [10, 15], to: [11, 2], day: [10, 31], secret: true },
+  diwali: { name: 'Diwali', when: 'around Diwali', each: 'Diwali', from: [10, 14], to: [11, 16], secret: true, years: { 2027: [[10, 21], [11, 3], [10, 29]] } },
+  thanks: { name: 'Thanksgiving', when: 'around Thanksgiving', each: 'Thanksgiving', from: [11, 15], to: [11, 28], secret: true, years: { 2027: [[11, 15], [11, 28], [11, 25]] } }
 };
-export function seasonOpen(id, now = new Date()) {
-  const [m, d] = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', month: 'numeric', day: 'numeric' }).format(now).split('/').map(Number);
-  const { from, to } = SEASONS[id], t = m * 100 + d, a = from[0] * 100 + from[1], b = to[0] * 100 + to[1];
-  return a <= b ? t >= a && t <= b : t >= a || t <= b;
+// The dates a season is in right now, or its next ones: { from: [year, month, day], to: [year, month, day], open }
+export function seasonWindow(id, now = new Date()) {
+  const [m, d, y] = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: 'numeric', day: 'numeric' }).format(now).split('/').map(Number);
+  const s = SEASONS[id], n = (Y, M, D) => Y * 10000 + M * 100 + D, today = n(y, m, d);
+  for (const Y of [y - 1, y, y + 1]) {
+    const [a, b] = s.years?.[Y] || [s.from, s.to], last = n(0, ...a) > n(0, ...b) ? Y + 1 : Y;
+    if (n(last, ...b) >= today) return { from: [Y, ...a], to: [last, ...b], open: n(Y, ...a) <= today };
+  }
 }
+export const seasonOpen = (id, now) => seasonWindow(id, now).open;
+// Out of sight for now: a `secret` season keeps its things hidden until it opens. Whoever already has one always sees it.
+export const isAway = (i, me, now) => Boolean(SEASONS[i.unlock.season]?.secret) && !me?.owned?.has(`${i.slot}:${i.id}`) && !seasonOpen(i.unlock.season, now);
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-export const seasonDay = (id, end) => { const [m, d] = SEASONS[id][end]; return `${MONTHS[m - 1]} ${d}`; };
+export const seasonDay = (id, end, now) => { const [, m, d] = seasonWindow(id, now)[end]; return `${MONTHS[m - 1]} ${d}`; };
 const unlock = (u) => {
   if (u === 'f') return { type: 'free', need: 0, badge: null };
   if (u === 'p') return { type: 'pro', need: 0, badge: null };
@@ -341,7 +376,7 @@ const unlock = (u) => {
 export const unlockText = (u) => ({ free: 'Free', season: `Free ${SEASONS[u.season]?.when}`, pro: 'Pro', cred: `${u.need.toLocaleString('en-US')} Cred`, coins: `${u.need.toLocaleString('en-US')} Coins`, badge: `${BADGE_NAMES[u.badge]}${u.need > 1 ? ` · level ${u.need}` : ''} badge` }[u.type]);
 
 // Shapes that visibly move in a live view, besides Foo breathing. Every backdrop does, except the plain colors.
-const MOVES = { hat: 'propeller ticker ufo rocket cloud bulb halo', hand: 'torch lantern coffee cocoa mug ramen dumplings balloon flag typing crystalball wand', back: 'wings butterfly batwings candlewings tail balloons jetpack rocketpack windup', shoes: 'rocketboot' };
+const MOVES = { hat: 'propeller ticker ufo rocket cloud bulb halo heartband', hand: 'torch lantern coffee cocoa mug ramen dumplings balloon flag typing crystalball wand popper sparkler candlecake diya candybucket potgold', pet: 'bat earth lovebirds moonrabbit', back: 'wings butterfly batwings candlewings tail balloons jetpack rocketpack windup', shoes: 'rocketboot' };
 const lively = (slot, s) => slot === 'scene' ? s !== 'plain' : Boolean(MOVES[slot]?.split(' ').includes(s));
 export const LIST = [];
 export const ITEMS = Object.fromEntries(Object.entries(RAW).map(([slot, shapes]) => [slot, Object.fromEntries(Object.entries(shapes).flatMap(([s, rows]) => rows.map(([id, name, u, p]) => { const it = { slot, id, name, s, p, unlock: unlock(u), live: lively(slot, s) }; LIST.push(it); return [id, it]; })))]));

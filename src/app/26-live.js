@@ -35,9 +35,9 @@ window.applyLiveQuotes = function applyLiveQuotes(quotesMap, provider = 'edge', 
     const lo52 = q?.fiftyTwoWeekLow ?? q?.week52Low;
     if (!SECURITY_META[t]) {
       SECURITY_META[t] = {
-        name: q?.name || `${t} Equity`,
-        sector: state.customSectors[t] || q?.sector || 'Technology',
-        exchange: q?.exchange || 'US',
+        name: q?.name || '',
+        sector: state.customSectors[t] || sectorOr(t, q?.sector),
+        exchange: q?.exchange || '',
         price,
         dayChangePct: Number.isFinite(dayChangePct) ? dayChangePct : undefined,
         fiftyTwoWeekHigh: Number.isFinite(Number(hi52)) ? Number(hi52) : undefined,
@@ -47,7 +47,7 @@ window.applyLiveQuotes = function applyLiveQuotes(quotesMap, provider = 'edge', 
     } else {
       SECURITY_META[t].price = price;
       if (Number.isFinite(dayChangePct)) SECURITY_META[t].dayChangePct = dayChangePct;
-      if (q?.name && SECURITY_META[t].name === `${t} Equity`) SECURITY_META[t].name = q.name;
+      if (q?.name && !SECURITY_META[t].name) SECURITY_META[t].name = q.name;
       if (q?.sector && !state.customSectors[t]) SECURITY_META[t].sector = q.sector;
       if (q?.exchange) SECURITY_META[t].exchange = q.exchange;
       if (Number.isFinite(Number(hi52))) SECURITY_META[t].fiftyTwoWeekHigh = Number(hi52);
@@ -74,7 +74,7 @@ window.applyLiveQuotes = function applyLiveQuotes(quotesMap, provider = 'edge', 
   const ts = updatedAt ? new Date(updatedAt) : new Date();
   lastPriceSyncAt = ts;
   document.getElementById('last-refreshed-label').textContent =
-    `Live (${provider}) · ${ts.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+    `Prices updated ${ts.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
   keepLastPrices();
   updateAll();
 };

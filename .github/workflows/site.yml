@@ -3,7 +3,8 @@
 #
 # To turn it on, once: repository Settings > Pages > Build and deployment > Source > "GitHub Actions". Then open the
 # Actions tab, pick this workflow and choose Run workflow. Until then it does nothing, and GitHub keeps publishing the main branch itself.
-# To turn it off: set Source back to "Deploy from a branch" (main, / root). The site stays up, without previews.
+# To turn it off: set Source back to "Deploy from a branch" (main, / root). The site stays up, without previews, and with
+# every file of this repository on it.
 # Uses the SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY secrets the filings job already has.
 name: Publish the site
 
@@ -41,11 +42,16 @@ jobs:
         with:
           ref: main
           persist-credentials: false
+      # Only the site's own files go online, not the server code, database files, scripts or tests. A new file or folder the
+      # pages load has to be added here; npm test says so when one is missing.
       - name: Copy the site
         if: steps.setup.outputs.on == 'true'
+        env:
+          SITE_FILES: index.html 404.html CNAME sw.js manifest.webmanifest favicon.svg icon.png icon-192.png apple-touch-icon.png og.jpg app avatar
         run: |
+          set -o pipefail
           mkdir -p "$RUNNER_TEMP/site"
-          git archive HEAD | tar -x -C "$RUNNER_TEMP/site"
+          git archive HEAD $SITE_FILES | tar -x -C "$RUNNER_TEMP/site"
 
       # Previews are an extra: if any of this fails, the site is still published, and profile links still open.
       - uses: actions/setup-node@v7

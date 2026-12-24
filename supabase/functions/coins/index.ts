@@ -52,7 +52,7 @@ Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS_HEADERS });
   if (req.method !== 'POST') return json({ error: 'Use POST.' }, 405);
   if (!Deno.env.get('STRIPE_SECRET_KEY') || !Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) {
-    return json({ error: 'Payouts are not set up on the server yet.', code: 'not_configured' }, 503);
+    return json({ error: 'Payouts aren’t open yet.', code: 'not_configured' }, 503);
   }
   const user = await signedInUser(req);
   if (!user) return json({ error: 'Sign in first.', code: 'sign_in' }, 401);

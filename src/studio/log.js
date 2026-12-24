@@ -8,7 +8,7 @@ function auditDetail(e) {
   if (e.action === 'grant_promo' && d.until) parts.push(`until ${fmtShortDate(d.until)}`);
   if (/^(give_coins|take_back_gift)$/.test(e.action) && d.coins) parts.push(`${fmtCount(d.coins)} Coins`);
   if (e.action === 'create_promo_code' && d.code) parts.push(`${d.code} · ${d.days} days`);
-  if (e.action === 'moderate_profile') parts.push([...(d.cleared || []).map(f => f === 'bio' ? 'removed bio' : 'removed display name'), d.made_private ? 'made private' : ''].filter(Boolean).join(', '));
+  if (e.action === 'moderate_profile') parts.push([...(d.cleared || []).map(f => ({ bio: 'removed bio', links: 'removed social links' })[f] || 'removed display name'), d.made_private ? 'made private' : ''].filter(Boolean).join(', '));
   if (e.action === 'remove_comment' && d.text) parts.push(`“${d.text}”`);
   if (e.action === 'set_username') parts.push(`${d.from ? `@${d.from}` : 'none'} → @${d.to}`);
   if (e.action === 'edit_portfolio' && d.trades_after != null) parts.push(`${fmtCount(d.trades_before)} → ${fmtCount(d.trades_after)} trades`);
@@ -22,13 +22,14 @@ const fmtWhen = (iso) => { const d = new Date(iso); return Number.isNaN(d.getTim
 let studioAudit = { admin: 'all', kind: '', q: '', page: 0, list: null, total: 0, pageSize: 50, admins: [], me: null, loading: false, error: '' };
 
 async function loadStudioAudit() {
+  if (!document.getElementById('studio-audit').open) { studioAudit.list = null; return; } // folded away: read when it's opened
   studioAudit.loading = true; studioAudit.error = '';
   renderStudioAudit();
   try {
     const out = await adminCall('audit', { admin: studioAudit.admin, kind: studioAudit.kind, q: studioAudit.q, page: studioAudit.page });
     Object.assign(studioAudit, { list: out.entries, total: out.total, pageSize: out.pageSize, admins: out.admins || [], me: out.me });
   } catch (err) {
-    studioAudit.error = /admin_email/.test(err.message) ? 'Run the audit log migration in Supabase first.' : err.message;
+    studioAudit.error = /admin_email/.test(err.message) ? STUDIO_LATER : err.message;
     studioAudit.list = studioAudit.list || [];
   }
   studioAudit.loading = false;
@@ -45,7 +46,9 @@ function renderStudioAudit() {
   const others = studioAudit.admins.filter(a => a.id !== studioAudit.me);
   sel.innerHTML = `<option value="all">All admins</option><option value="me">Only me</option>${others.map(a => `<option value="${escapeHtml(a.id)}">${escapeHtml(a.email || a.display_name || a.id)}</option>`).join('')}`;
   sel.value = [...sel.options].some(o => o.value === studioAudit.admin) ? studioAudit.admin : 'all';
-  document.getElementById('studio-audit-kind').value = studioAudit.kind;
+  const kinds = document.getElementById('studio-audit-kind');
+  if (kinds.options.length < 2) kinds.insertAdjacentHTML('beforeend', Object.entries(AUDIT_LABELS).map(([k, t]) => `<option value="${k}">${t}</option>`).join(''));
+  kinds.value = studioAudit.kind;
 
   const list = studioAudit.list || [];
   const who = (e) => e.action === 'self_delete' ? 'A member' : e.admin_id === studioAudit.me ? '<span class="font-semibold text-slate-800 dark:text-slate-100">You</span>' : escapeHtml(e.admin_email || 'Removed admin');

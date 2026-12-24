@@ -1,7 +1,7 @@
 {
   "name": "Folio",
   "short_name": "Folio",
-  "description": "Portfolio analytics, plus insider and Congress trade alerts.",
+  "description": "Track your portfolio, compare it with the market, and see what big investors and other members own.",
   "id": "/",
   "start_url": "/#/top-holdings",
   "scope": "/",

@@ -164,7 +164,7 @@ function renderFeed() {
   }
   if (feedView.uid !== uid || feedView.status === 'idle') { loadFeed().catch(() => {}); return; }
   if (feedView.status === 'loading') { el.innerHTML = `<div class="fx-card p-4">${skeletonHtml('people', 4)}</div>`; return; }
-  if (feedView.status === 'error') { el.innerHTML = `<div class="fx-card p-8 text-center text-sm fx-muted">${feedView.unavailable ? 'The feed isn\'t set up on the server yet.' : 'Couldn\'t load your feed. Check your connection and try again.'}</div>`; return; }
+  if (feedView.status === 'error') { el.innerHTML = `<div class="fx-card p-8 text-center text-sm fx-muted">${feedView.unavailable ? 'The feed isn’t available yet. Check back soon.' : 'Couldn’t load your feed. Check your connection and try again.'}</div>`; return; }
   const mine = showcase.noActivity ? '' : !showcase.row?.enabled || !showcase.row?.post_activity
     ? `<div class="fx-card fx-first flex flex-wrap items-center justify-between gap-x-3 gap-y-2 text-xs !pt-0"><span class="fx-muted">Your own trades aren’t shared here yet.</span><button type="button" data-feed-act="share" class="fx-chip">Share my trades</button></div>` : '';
   const sugg = (feedView.suggestions || []).length ? `<div class="fx-card p-4 text-xs"><h2 class="sec-title">People to follow</h2>
@@ -219,7 +219,7 @@ window.openMember = async function openMember(raw, opts = {}) {
   let next = { name, data: null, status: 'missing', range, asVisitor };
   try {
     if (!supabaseClient) throw new Error('offline');
-    const [prof, show, rank, fol, act, bdg, rec, fil, trd, crd, mon] = await Promise.all([
+    const [prof, show, rank, fol, act, bdg, rec, fil, trd, crd, mon, soc] = await Promise.all([
       supabaseClient.rpc('public_profile', { name }),
       supabaseClient.rpc('public_showcase', { name }).then(r => r, () => ({ data: null })), // optional until its migration runs
       supabaseClient.rpc('public_arena_badge', { name }).then(r => r, () => ({ data: null })),
@@ -230,7 +230,8 @@ window.openMember = async function openMember(raw, opts = {}) {
       supabaseClient.rpc('public_filings', { name }).then(r => r, () => ({ data: null })), // optional until its migration runs
       supabaseClient.rpc('public_trades', { name }).then(r => r, () => ({ data: null })),
       supabaseClient.rpc('member_cred', { name }).then(r => r, () => ({ data: null })), // optional until its migration runs
-      supabaseClient.rpc('public_monthly_reports', { name }).then(r => r, () => ({ data: null }))
+      supabaseClient.rpc('public_monthly_reports', { name }).then(r => r, () => ({ data: null })),
+      supabaseClient.rpc('public_links', { name }).then(r => r, () => ({ data: null })) // optional until its migration runs
     ]);
     const activity = act?.data && typeof act.data === 'object' && !Array.isArray(act.data) ? act.data : null;
     if (activity?.v >= 2) postState.v2 = true;
@@ -242,7 +243,7 @@ window.openMember = async function openMember(raw, opts = {}) {
     const badges = bdg?.data && typeof bdg.data === 'object' && !Array.isArray(bdg.data) ? bdg.data : null;
     const record = rec?.data && typeof rec.data === 'object' && !Array.isArray(rec.data) ? rec.data : null;
     const filings = Array.isArray(fil?.data) ? fil.data.filter(f => f && /^\d{4}-\d{2}-\d{2}$/.test(f.period) && Array.isArray(f.snapshot?.holdings)) : [];
-    if (data?.[0]) next = { name, data: data[0], status: 'ready', range, showcase: sc, badge, follow, activity, badges, record, asVisitor, filings, tab, jump, filing: null, trades: trd?.data && Array.isArray(trd.data.trades) ? trd.data : null, tradeFilter: 'all', tradeAll: false, cred: crd?.data && typeof crd.data === 'object' && !Array.isArray(crd.data) ? crd.data : null, monthly: Array.isArray(mon?.data) ? mon.data.filter(m => m && /^\d{4}-\d{2}-\d{2}$/.test(m.period)) : [] };
+    if (data?.[0]) next = { name, data: data[0], status: 'ready', links: soc?.data, range, showcase: sc, badge, follow, activity, badges, record, asVisitor, filings, tab, jump, filing: null, trades: trd?.data && Array.isArray(trd.data.trades) ? trd.data : null, tradeFilter: 'all', tradeAll: false, cred: crd?.data && typeof crd.data === 'object' && !Array.isArray(crd.data) ? crd.data : null, monthly: Array.isArray(mon?.data) ? mon.data.filter(m => m && /^\d{4}-\d{2}-\d{2}$/.test(m.period)) : [] };
   } catch { next = { name, data: null, status: 'error', range, asVisitor }; }
   if (memberView.name !== name) return; // they moved on to another profile
   memberView = next;
@@ -315,6 +316,7 @@ function renderMember() {
         <div class="flex flex-wrap gap-2">${actions}</div>
       </div>
       ${data.bio ? `<p class="mt-2.5 text-sm text-slate-700 dark:text-slate-300 max-w-xl whitespace-pre-line leading-relaxed break-words">${richBio(data.bio)}</p>` : ownerView ? '<p class="mt-3 text-sm fx-muted">No bio yet. <button type="button" data-page="profile" data-ptab="profile" class="text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current font-semibold">Add one</button> so people know how you invest.</p>' : ''}
+      ${socialRow(memberView.links) || (ownerView && accountPlan.links ? '<button type="button" data-page="profile" data-ptab="profile" class="fx-link mt-2.5">Add your social links</button>' : '')}
       <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1">${fol ? followPop.stats(data.username, fol.followers, fol.following) : ''}${credStat}${since}</div>
       ${memberView.badges ? badgeRowHtml(memberView.badges, { own: ownerView, size: 34 }) : ''}
       ${sc ? memberHeadlineHtml(sc, rep) : ''}

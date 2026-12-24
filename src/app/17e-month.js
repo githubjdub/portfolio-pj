@@ -96,7 +96,8 @@ window.folioMonth = (() => {
 
   // ---- the year card: from mid-December ("so far") to the end of January ----
   // It needs at least one trade with a date.
-  function yearOn() { const [y, m, d] = TODAY_STR.split('-').map(Number); return !viewTransactions('all').some(t => t.date) ? null : m === 12 && d >= 10 ? { year: y, done: false } : m === 1 ? { year: y - 1, done: true } : null; }
+  function yearNow() { const [y, m, d] = TODAY_STR.split('-').map(Number); return m === 12 && d >= 10 ? { year: y, done: false } : m === 1 ? { year: y - 1, done: true } : null; }
+  const yearOn = () => viewTransactions('all').some(t => t.date) ? yearNow() : null;
 
   // ---- Foo's line on the Overview: the one thing worth doing now, your place, and what you're closest to unlocking ----
   const seen = () => { try { return JSON.parse(localStorage.getItem(SEEN)) || []; } catch { return []; } };
@@ -104,13 +105,13 @@ window.folioMonth = (() => {
   const standing = (p) => p.place > p.cut ? `${p.place - p.cut === 1 ? 'One more place' : `${fmtCount(p.place - p.cut)} more places`} to go` : `You’re in ${p.share >= 100 ? 'the Coins' : topPart(p.share)}`;
   function headline() {
     const { prize: p, check: c } = S.data, year = yearOn(), key = year && `year-${year.year}-${year.done}`, d = news();
-    const card = year && ['year', year.done ? `Your ${year.year} in Folio is ready` : `Your ${year.year} in Folio, so far`, 'Your return, your best holding and your Foo on one card.', 'See it'];
+    const card = year && ['year', year.done ? `Your ${year.year} in Folio is ready` : `Your ${year.year} in Folio, so far`, 'The best of your year and your Foo on one card.', 'See it'];
     if (card && !seen().includes(key)) return card;
     if (c && !c.done) return ['check', `Your ${fullMonth(c.month)} check-in`, `Confirm what you own and see your month.${c.coins ? ` +${fmtCount(c.coins)} Coins.` : ''}`, 'Check in'];
     if (d && Number(TODAY_STR.slice(8)) <= 14 && d.m === addMonths(NOW, -1) && !seen().includes(`rival-${d.m}`)) return ['rival', escapeHtml(RESULT[d.result](S.data.rival.name, fullMonth(d.m))), `${signPct(d.you)} for you, ${d.est ? '≈' : ''}${signPct(d.them)} for them. A new month is on.`, 'See it'];
     if (card) return card;
     if (p?.place) return ['board', standing(p), p.place <= p.cut ? `Finish ${fullMonth(p.month)} there for ${fmtCount(p.coins)} Coins. ${capital(timeLeft(Date.parse(p.ends)))}.` : `${capital(boardPart(p.share))} gets ${fmtCount(p.coins)} Coins. ${timeLeft(Date.parse(p.ends))}.`, 'Leaderboard'];
-    if (p) return ['board', `Win ${fmtCount(p.coins)} Coins a month`, `They go to ${boardPart(p.share)}.`, 'See how'];
+    if (p) return ['board', `Win ${fmtCount(p.coins)} Coins a month`, `They go to ${boardPart(p.share)}${p.starts ? `, starting ${monthDay(p.starts)}` : ''}.`, 'See how'];
     return null;
   }
   function draw() {
@@ -136,7 +137,7 @@ window.folioMonth = (() => {
   // ---- the same things as a short list, for the Coins pages ----
   function rows() {
     const { prize: p, check: c } = S.data, li = (pic, title, text, coins, act, label) => `<li><img src="${giftPic(pic)}" alt="" width="36" height="36" /><span class="min-w-0 flex-1"><b>${title}</b><span class="block fx-muted">${text}</span></span><span class="cg-amt">+${fmtCount(coins)}</span>${label ? `<button type="button" data-month="${act}" class="btn btn-sm">${label}</button>` : ''}</li>`;
-    const list = [p && me() ? li('board-s', 'Leaderboard', p.place ? `You’re #${fmtCount(p.place)} of ${fmtCount(p.total)}. ${p.place <= p.cut ? `Stay ${p.share >= 100 ? 'on the board' : `in ${topPart(p.share)}`} until ${fullMonth(p.month)} ends.` : `${standing(p)}.`}` : `Finish ${fullMonth(p.month)} ${p.share >= 100 ? 'on the board' : `in ${topPart(p.share)}`}.`, p.coins, 'board', 'See it') : '',
+    const list = [p && me() ? li('board-s', 'Leaderboard', p.place ? `You’re #${fmtCount(p.place)} of ${fmtCount(p.total)}. ${p.place <= p.cut ? `Stay ${p.share >= 100 ? 'on the board' : `in ${topPart(p.share)}`} until ${fullMonth(p.month)} ends.` : `${standing(p)}.`}` : `${p.starts ? 'The first month is' : 'Finish'} ${fullMonth(p.month)}${p.starts ? '' : p.share >= 100 ? ' on the board' : ` in ${topPart(p.share)}`}.`, p.coins, 'board', 'See it') : '',
       c?.coins ? li('coin-s', 'Check-in', c.done ? `Done for ${fullMonth(c.month)}.${c.run > 1 ? ` ${fmtCount(c.run)} months in a row.` : ''}` : 'Confirm what you own and see your month.', c.coins, 'check', c.done ? '' : 'Check in') : ''].join('');
     return list ? `<h3 class="sec-title">This month</h3><ul class="fs-list">${list}</ul>` : '';
   }
@@ -150,7 +151,7 @@ window.folioMonth = (() => {
   }
 
   async function open(what) {
-    if (what === 'board') return window.openBoard('returns', '1Y');
+    if (what === 'board') return window.openBoard('returns', 'M');
     if (what === 'rival') { const m = S.duel?.last?.m; if (m) see(`rival-${m}`); window.switchTab('arena'); return $('ar-rival')?.scrollIntoView({ block: 'center' }); }
     try { await needPage('month'); } catch { return window.showToast('That couldn’t load. Check your connection and try again.', 'error'); }
     if (what === 'check') return openCheckIn();
@@ -160,7 +161,7 @@ window.folioMonth = (() => {
   document.addEventListener('visibilitychange', () => { if (!document.hidden && me() && Date.now() - S.at > 10 * 60e3) load(); });
   return {
     auth(user) { if (user || state.activeTab === 'leaderboard') load(); else if (S.uid) reset(null); draw(); },
-    load, draw, changed, open, rows, notices, setRival, recheck, ownLine, over, monthOf, addMonths, dayBefore, yearOn, standing,
+    load, draw, changed, open, rows, notices, setRival, recheck, ownLine, over, monthOf, addMonths, dayBefore, yearNow, yearOn, standing,
     known: () => S.ok, prize: () => S.data.prize || null, check: () => S.data.check || null, rival: () => S.data.rival || null, duel: () => S.duel,
     checked(data) { S.data = { ...S.data, check: data }; paint(); }
   };

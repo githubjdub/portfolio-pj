@@ -1,21 +1,20 @@
-// ---- Studio: gifts. Give Coins to members with a note, and look after the Grand Opening and season gifts. ----
+// ---- Studio: gifts. Give Coins to members with a note, and look after the gifts Folio gives by itself. Celebrations have their own page. ----
 // Each member gets a wrapped gift the next time they open Folio, and the Coins are theirs once they accept it (admin_give_coins).
 const newGiftKey = () => crypto.randomUUID?.() || [...crypto.getRandomValues(new Uint8Array(16))].map((n, i) => ([4, 6, 8, 10].includes(i) ? '-' : '') + (i === 6 ? n & 15 | 64 : i === 8 ? n & 63 | 128 : n).toString(16).padStart(2, '0')).join('');
 const studioGifts = { data: null, error: '', loading: false, picked: [], other: false, known: new Map(), hits: null, at: 0, moved: false, open: false, wait: false, said: '', ask: 0, key: newGiftKey(), busy: false, all: false };
 const giftWho = (u) => u.username ? `@${u.username}` : u.email || u.display_name || 'Member';
 const giftPart = (sel) => document.querySelector(`#studio-gifts [data-g="${sel}"]`);
 const giftCoins = () => { const n = Number((giftPart('coins')?.value || '').replace(/,/g, '')); return Number.isInteger(n) && n >= 1 && n <= 10000 ? n : 0; };
-const giftDay = (mmdd) => new Date(2024, Math.floor(mmdd / 100) - 1, mmdd % 100).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 
 async function loadStudioGifts() {
   if (studioGifts.loading) return; studioGifts.loading = true;
   const { data, error } = await supabaseClient.rpc('admin_gifts').then(r => r, (e) => ({ error: e }));
-  studioGifts.error = !error ? '' : error.code === 'PGRST202' ? 'Run the latest database setup to give Coins.' : 'Couldn’t load gifts. Refresh to try again.';
+  studioGifts.error = !error ? '' : error.code === 'PGRST202' ? STUDIO_LATER : 'Couldn’t load gifts. Refresh to try again.';
   if (!error) {
     const [steps, monthly] = await Promise.all(['admin_first_steps', 'admin_monthly'].map(f => supabaseClient.rpc(f).then(r => r.data, () => null)));
     studioGifts.data = { ...data, steps: steps || [], monthly: monthly || {} };
   }
-  studioGifts.loading = false; renderStudioGifts();
+  studioGifts.loading = false; renderStudioGifts(); renderStudioCelebrations(); renderStudioNext(); paintMailStarts();   // the ready-made emails quote these amounts
 }
 function renderStudioGifts() {
   const el = document.getElementById('studio-gifts'); el.classList.toggle('hidden', !accountPlan.isAdmin);
@@ -94,6 +93,7 @@ function findGiftMember() {
 function closeGiftHits() { const S = studioGifts; clearTimeout(giftFind); S.ask++; Object.assign(S, { open: false, wait: false, moved: false, at: 0 }); paintGiftHits(); }
 function pickGiftMember(u, jump = false) {
   const S = studioGifts; if (!S.picked.some(p => p.id === u.id)) { S.picked.push({ id: u.id, email: u.email, username: u.username, display_name: u.display_name }); S.key = newGiftKey(); }
+  if (jump) openStudioArea('rewards');
   if (jump) document.getElementById('studio-gifts').scrollIntoView({ behavior: 'smooth', block: 'center' });
   if (!giftPart('send')) return;
   giftPart('q').value = ''; giftPart('msg').textContent = ''; closeGiftHits(); paintGiftForm(); (jump ? document.querySelector('#studio-gifts .sg-n[aria-pressed="true"]') : giftPart('q')).focus({ preventScroll: true });
@@ -110,7 +110,7 @@ function paintGiftAuto() {
   const D = studioGifts.data, M = D.monthly, on = [[D.launch && new Date(D.launch.ends) > Date.now(), 'Grand Opening', D.launch?.coins], ...(D.seasons || []).map(s => [s.open && s.enabled, seasonName(s.id), s.coins]), ...(D.steps || []).map(s => [Number(s.coins) > 0, { holding: 'First holding', trade: 'First shared trade' }[s.id] || 'First step', s.coins]), [M.board?.enabled && M.board.coins > 0, 'Leaderboard', M.board?.coins], [M.checkin?.enabled && M.checkin.coins > 0, 'Check-in', M.checkin?.coins]].filter(([x]) => x);
   giftPart('autosum').textContent = on.length ? `On now: ${on.map(([, t, n]) => `${t} ${fmtCount(Number(n) || 0)}`).join(' · ')}` : 'None on right now';
   const el = giftPart('auto'), at = el.contains(document.activeElement) ? document.activeElement : null; if (at?.matches('input:not([type="checkbox"])')) return;   // don't wipe a half-typed number
-  const { launch = {}, seasons = [], steps = [] } = studioGifts.data;
+  const { launch = {}, steps = [] } = studioGifts.data;
   const opened = (x) => x.made ? `${fmtCount(x.opened)} of ${fmtCount(x.made)} opened` : 'None handed out yet';
   // extra: another box next to the Coins. preview: off when there's no gift to look at.
   const row = (theme, id, title, when, on, x, { toggle = false, state = opened(x), extra = '', preview = true } = {}) => `<div class="sg-row"><img src="${giftPic(`${theme}-s`)}" alt="" width="40" height="40" loading="lazy" />
@@ -120,17 +120,21 @@ function paintGiftAuto() {
     ${preview ? `<button type="button" data-g-preview="${id}" class="fx-link">Preview</button>` : '<span class="fx-link invisible" aria-hidden="true">Preview</span>'}</div>`;
   const ends = new Date(launch.ends), open = ends > Date.now();
   el.innerHTML = (launch.ends ? row('launch', 'launch', 'Grand Opening gift', `${open ? 'Ends' : 'Ended'} ${new Date(ends - 1000).toLocaleString('en-US', { month: 'short', day: 'numeric', timeZone: 'America/Los_Angeles' })}`, open, launch) : '')
-    + seasons.map(s => row(giftBox(s.id), s.id, `${seasonName(s.id)} gift`, `${giftDay(s.starts)} to ${giftDay(s.ends)}`, s.open && s.enabled, s, { toggle: true })).join('')
-    + steps.map(s => row('team', `step_${s.id}`, STEP_NAMES[`step_${s.id}`] || 'First step', s.coins ? 'Once per member' : 'Off while it’s 0', false, s)).join('') + monthly();
+    + steps.map(s => row('team', `step_${s.id}`, STEP_NAMES[`step_${s.id}`] || 'First step', s.coins ? 'Once per member' : 'Off while it’s 0', false, s)).join('') + monthly()
+    + '<p class="fx-muted pt-3">Season and holiday gifts are in <button type="button" data-studio-area="celebrations" class="fx-link">Celebrations</button>.</p>';
   if (at?.dataset.gOn) el.querySelector(`[data-g-on="${at.dataset.gOn}"]`)?.focus();   // the switch just pressed was drawn again
   // Coins that come around every month (admin_monthly): the leaderboard's top part, and the check-in.
   function monthly() {
     const { board: b, checkin: c } = D.monthly, last = b?.months?.[0];
     return (b ? row('board', 'board', 'Leaderboard, every month', `Now: ${fmtCount(b.total < 3 ? 0 : Math.ceil(b.total * b.share / 100))} of ${fmtCount(b.total)} listed`, b.enabled && b.coins > 0, b, { toggle: true, state: last ? `${fullMonth(last.month)}: ${fmtCount(last.winners)} got ${fmtCount(last.coins)}` : `From ${fullMonth(b.since)} on`,
-        extra: `<label>Top<input data-g-share inputmode="numeric" maxlength="3" value="${Number(b.share)}" aria-label="Percent of the leaderboard that gets Coins" class="fx-input !w-14 font-mono text-right" />%</label>` }) : '')
+        extra: `<label>Top<input data-g-share inputmode="numeric" maxlength="3" value="${Number(b.share)}" aria-label="Percent of the leaderboard that gets Coins" class="fx-input !w-14 font-mono text-right" />%</label>` }) + (b.max_one ? boardRules(b) : '') : '')
       + (c ? row('coin', 'checkin', 'Monthly check-in', `${fmtCount(c.this_month)} this month`, c.enabled && c.coins > 0, c, { toggle: true, state: '', preview: false }) : '');
   }
 }
+// Who the Returns board ranks. The last results show who'd be left with linked brokerages only.
+const boardRules = (b) => `<div class="sg-rules"><label>Most in one stock<input data-g-max inputmode="numeric" maxlength="3" value="${Number(b.max_one)}" aria-label="Most of a portfolio that can be in one stock, in percent. 100 is no limit." class="fx-input !w-14 font-mono text-right" />%</label>
+    <label><input type="checkbox" role="switch" data-g-broker ${b.broker_only ? 'checked' : ''} class="fx-switch" />Linked brokerage only</label>
+    <span class="fx-muted">${b.as_of ? `${fmtCount(b.linked)} ${Number(b.linked) === 1 ? 'member matches' : 'members match'} a linked brokerage right now.` : 'The first results come in after the next market close.'}</span></div>`;
 const giftSay = (msg, bad = false) => { const el = giftPart('msg'); el.textContent = msg; el.className = `mt-2 ${bad ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}`; };
 
 function showGiftNote(on) { giftPart('notebox').classList.toggle('hidden', !on); document.querySelector('#studio-gifts [data-g-note]').classList.toggle('hidden', on); if (on) giftPart('note').focus(); }
@@ -153,6 +157,13 @@ async function previewGift(id) {
   const s = S.data.seasons.find(x => x.id === id);
   window.folioGifts.preview({ kind: 'season', theme: id, season: s.name, parts: [...coins(Number(s.coins)), ...(s.items || []).map(i => ({ type: 'item', ...i }))] });
 }
+async function saveBoardRule(input) {
+  const max = 'gMax' in input.dataset ? Number(input.value) : null, bad = max !== null && !(Number.isInteger(max) && max >= 10 && max <= 100);
+  const { error } = bad ? { error: { hint: 'Pick between 10 and 100 percent. 100 is no limit.' } }
+    : await supabaseClient.rpc('admin_monthly_set', { p_id: 'board', p_max_one: max, p_broker_only: max === null ? input.checked : null }).then(r => r, (e) => ({ error: e }));
+  window.showToast(error ? error.hint || 'Couldn’t save that. Try again.' : 'Saved. The board follows it right away.', error ? 'error' : 'success');
+  loadStudioGifts();
+}
 async function saveAutoGift(input) {
   const share = 'gShare' in input.dataset ? Number(input.value) : null, id = share === null ? input.dataset.gSet || input.dataset.gOn : 'board', coins = input.dataset.gSet ? Number(input.value.replace(/,/g, '')) : null;
   if (coins !== null && !(Number.isInteger(coins) && coins >= 0 && coins <= 10000)) { giftSay('Pick between 0 and 10,000 Coins.', true); window.showToast('Pick between 0 and 10,000 Coins.', 'error'); return loadStudioGifts(); }
@@ -171,7 +182,7 @@ async function saveAutoGift(input) {
     const k = e.target.dataset.g; if (k === 'q') { S.moved = false; return findGiftMember(); }
     if (k === 'coins' || k === 'note') { S.key = newGiftKey(); giftPart('msg').textContent = ''; paintGiftForm(); }
   });
-  el.addEventListener('change', (e) => { if (e.target.matches('[data-g-set], [data-g-on], [data-g-share]')) saveAutoGift(e.target); });
+  el.addEventListener('change', (e) => { if (e.target.matches('[data-g-set], [data-g-on], [data-g-share]')) saveAutoGift(e.target); else if (e.target.matches('[data-g-max], [data-g-broker]')) saveBoardRule(e.target); });
   el.addEventListener('keydown', (e) => {
     if (e.target.dataset.g !== 'q') { if (e.key === 'Enter' && e.target.matches('[data-g-set], [data-g-share]')) e.target.blur(); return; }
     const on = S.open && S.hits?.[S.at], end = e.target.selectionStart === e.target.value.length;

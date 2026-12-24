@@ -5,10 +5,11 @@
 // Members of Congress stay out of it: this is about Pro, and their reports may not be used to sell anything.
 const GROUP_TOPS = { pro: { top: 'Top Pro players', all: 'Pro members', one: 'Pro member' }, free: { top: 'Top free members', all: 'Free members' } };
 const topsAsked = new Map();   // period -> { at, got }
-function groupTops(period) {
-  const had = topsAsked.get(period); if (had && Date.now() - had.at < 60e3) return had.got;
-  const got = supabaseClient.rpc('group_tops', { p_period: period }).then(r => r.error ? [] : r.data || [], () => []);
-  topsAsked.set(period, { at: Date.now(), got });
+// confirmed: only results on the Returns board, not every return members share.
+function groupTops(period, confirmed = false) {
+  const key = `${period}|${confirmed}`, had = topsAsked.get(key); if (had && Date.now() - had.at < 60e3) return had.got;
+  const got = supabaseClient.rpc('group_tops', { p_period: period, ...(confirmed && { p_confirmed: true }) }).then(r => r.error ? [] : r.data || [], () => []);
+  topsAsked.set(key, { at: Date.now(), got });
   return got;
 }
 // Free members count next to Pro only when both are measured the same way: the top 25% of each, or everyone in each.

@@ -51,7 +51,7 @@ try {
     supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   }
 } catch (err) {
-  console.warn('Supabase initialization skipped:', err);
+  console.warn('Accounts couldn’t start:', err);
 }
 
 // Helper: route status feedback to modal / toast without browser alert()
@@ -67,7 +67,7 @@ function _folioModalMsg(message, tone) {
 async function signUpUser(email, password) {
   if (!supabaseClient) {
     showAuthProblem();
-    return { error: new Error('Supabase client unavailable') };
+    return { error: new Error('Not connected') };
   }
   const marketing = document.getElementById('auth-marketing')?.checked === true;
   // Usernames are chosen at sign-up, free. Check it before creating the account.
@@ -101,7 +101,7 @@ async function signUpUser(email, password) {
 async function signInUser(email, password) {
   if (!supabaseClient) {
     showAuthProblem();
-    return { error: new Error('Supabase client unavailable') };
+    return { error: new Error('Not connected') };
   }
   const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
   if (error) {
@@ -148,8 +148,8 @@ async function saveUserPortfolio() {
     return { error: new Error('Example portfolio') };
   }
   if (!supabaseClient) {
-    _folioNotify('Supabase client is unavailable.', 'error');
-    return { error: new Error('Supabase client unavailable') };
+    _folioNotify('Folio can’t reach your account right now. Refresh the page and try again.', 'error');
+    return { error: new Error('Not connected') };
   }
   const { data: { user } } = await supabaseClient.auth.getUser();
   if (!user) {
@@ -217,7 +217,7 @@ async function fetchLiveStockPrices(tickers, options = {}) {
     }
     return payload;
   } catch (err) {
-    console.warn('Edge stock-quotes fallback:', err.message);
+    console.warn('Prices didn’t load:', err.message);
     if (!silent) {
       _folioNotify('Live prices aren’t loading right now, so some numbers may be out of date.', 'info');
     }

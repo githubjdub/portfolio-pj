@@ -1,20 +1,20 @@
 // --- TAB 8: TAX HARVESTER + WASH-SALE & REPLACEMENT SIMULATOR ---
-// Tax rates for the savings estimate: the Tax return page's when it has been filled in, else the bracket picked here.
+// Tax rates for the savings estimate: from the taxes page when it has been filled in, else the bracket picked here.
 // Nothing is assumed: with neither, savings aren't estimated.
 function harvestRates() {
   const r = state.taxReturn;
-  let o = null, src = '';
+  let o = null, own = false;
   if (r && Number(r.wages) > 0) {
-    try { o = marginalRate(taxReturnState(), folioTaxFacts()); src = 'your tax return'; } catch { o = null; }
+    try { o = marginalRate(taxReturnState(), folioTaxFacts()); own = true; } catch { o = null; }
   }
   if (!(o > 0)) {
     const picked = parseFloat(document.getElementById('harv-bracket')?.value);
     if (!(picked > 0)) return null;
-    o = picked / 100; src = 'the bracket you picked';
+    o = picked / 100;
   }
   // Long-term gains rate by bracket (federal; the 3.8% investment income surtax isn't included).
   const l = o <= 0.12 ? 0 : o >= 0.37 ? 0.20 : 0.15;
-  return { o, l, src };
+  return { o, l, own };
 }
 
 // How net short- and long-term results are taxed after netting (IRS Schedule D order).
@@ -70,8 +70,8 @@ function renderHarvestExplain(lots, pData, rates, allLots, example) {
   if (e.d.carry > 0.005) parts.push(`carries ${g(e.d.carry)} to next year`);
   netBody.push(`Selling ${parts.length ? parts.join('; ') : 'changes nothing this year'}.`);
   netBody.push(rates
-    ? `Estimated tax saved this year: <span class="font-semibold text-emerald-600 dark:text-emerald-400">${g(e.saved)}</span> (rate from ${rates.src}; federal only).`
-    : `<span class="text-amber-600 dark:text-amber-400">Pick your federal bracket above, or fill in the Tax return page, to see the dollars saved.</span>`);
+    ? `Estimated tax saved this year: <span class="font-semibold text-emerald-600 dark:text-emerald-400">${g(e.saved)}</span> (at the rate from ${rates.own ? `your ${TAX_YEAR} taxes page` : 'the bracket you picked'}; federal only).`
+    : `<span class="text-amber-600 dark:text-amber-400">Pick your federal bracket above, or fill in <button type="button" class="underline" onclick="window.switchTab('tax-estimator')">${TAX_YEAR} taxes</button>, to see the dollars saved.</span>`);
 
   const washBody = tickers.map(t => {
     const buys = washBuys(t, sellIds, allLots);
@@ -107,6 +107,8 @@ function renderHarvestExplain(lots, pData, rates, allLots, example) {
 function renderTaxHarvester(pData) {
   const acct = document.getElementById('harv-account').value;
   const isIra = acct === 'ira' || (state.accountView !== 'all' && !isTaxable(state.accountView));
+  const year = Number(TODAY_STR.slice(0, 4)), last = lastMarketDay(year), left = daysTo(last);
+  document.getElementById('harv-sub').innerHTML = `Selling at a loss can lower your <b>${year}</b> tax. ${left < 0 ? `The market is done for ${year}: a sale now counts for ${year + 1}.` : `Sell by <b>${dayOf(last)}</b> for it to count${left <= 60 ? ` (${daysLeft(left).toLowerCase()})` : ''}.`}`;
 
   document.getElementById('harv-st-real').textContent = isIra ? '$0.00' : fmtUSD(pData.ytdStRealized);
   document.getElementById('harv-lt-real').textContent = isIra ? '$0.00' : fmtUSD(pData.ytdLtRealized);
@@ -126,12 +128,12 @@ function renderTaxHarvester(pData) {
     : (losingLots.length ? `${losingLots.length} ${losingLots.length === 1 ? 'purchase' : 'purchases'} at a loss · ${fmtUSD(harvestable)} in all` : 'Nothing is at a loss right now');
 
   const rates = isIra ? null : harvestRates();
-  const fromEstimator = rates?.src === 'your tax return';
+  const fromEstimator = Boolean(rates?.own);
   const bracketWrap = document.getElementById('harv-bracket-wrap');
   bracketWrap.classList.toggle('hidden', isIra);
   document.getElementById('harv-bracket').classList.toggle('hidden', fromEstimator);
   document.getElementById('harv-rate-note').textContent = fromEstimator
-    ? `Tax rate from your tax return: ${(rates.o * 100).toFixed(1)}% on short-term, ${(rates.l * 100).toFixed(0)}% on long-term`
+    ? `Rates from your ${TAX_YEAR} taxes page: ${(rates.o * 100).toFixed(1)}% on short-term, ${(rates.l * 100).toFixed(0)}% on long-term`
     : (rates ? `${(rates.l * 100).toFixed(0)}% on long-term gains at this bracket` : 'Needed to estimate savings');
 
   // Every open lot, retirement accounts included: buying there also counts for the wash-sale rule.

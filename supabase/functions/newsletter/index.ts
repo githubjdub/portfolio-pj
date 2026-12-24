@@ -252,7 +252,7 @@ Deno.serve(async (req: Request) => {
       const [profile] = await rows(`profiles?id=eq.${me.id}&select=display_name`);
       const email = await buildEmail(content, { id: me.id, email: me.email, display_name: (profile?.display_name as string) ?? null }, null, true);
       const res = await resend('emails', email);
-      if (!res.ok) return json({ error: `Resend did not accept the test (${res.status}): ${(await res.text()).slice(0, 200)}` }, 502);
+      if (!res.ok) return json({ error: `The email service didn’t accept the test (${res.status}): ${(await res.text()).slice(0, 200)}` }, 502);
       return json({ sentTo: me.email });
     }
 

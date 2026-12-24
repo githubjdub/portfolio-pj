@@ -138,19 +138,21 @@ async function loadCommentPrefs() {
   if (commentPrefs.uid === uid && !error && data?.who) { commentPrefs.who = data.who; commentPrefs.audience = data.trades_for || null; if (data.trades_for) postState.v2 = true; renderProfileVisibility(); if (state.activeTab === 'feed') renderFeed(); }
 }
 // ---- On the leaderboard or not (Profile, Sharing) ----
-const boardPref = { uid: null, on: null, changed: 0 };
-async function loadBoardPref() {
+// returns: on the Returns board too. Null until the database keeps confirmed results.
+const boardPref = { uid: null, on: null, returns: null, changed: 0 };
+async function loadBoardPref(again = false) {
   const uid = accountPlan.user?.id || null;
-  if (!uid || !supabaseClient || boardPref.uid === uid) return;
-  Object.assign(boardPref, { uid, on: null });
+  if (!uid || !supabaseClient || (!again && boardPref.uid === uid)) return;
+  if (boardPref.uid !== uid) Object.assign(boardPref, { uid, on: null, returns: null });
   const { data, error } = await supabaseClient.rpc('my_leaderboard').then(r => r, (err) => ({ error: err }));
-  if (boardPref.uid === uid && !error && typeof data?.on === 'boolean') { boardPref.on = data.on; renderProfileVisibility(); }
+  if (boardPref.uid === uid && !error && typeof data?.on === 'boolean') { Object.assign(boardPref, { on: data.on, returns: data.returns ?? null }); renderProfileVisibility(); }
 }
-async function setBoardPref(on) {
-  const { data, error } = await supabaseClient.rpc('set_leaderboard', { p_on: on });
+async function saveBoardPref(name, on) {
+  const { data, error } = await supabaseClient.rpc(name, { p_on: on }).then(r => r, () => ({ error: { hint: 'That didn’t save. Check your connection and try again.' } }));
   if (error) throw new Error(error.hint || error.message);
-  boardPref.on = data?.on ?? on; boardPref.changed = Date.now();
+  Object.assign(boardPref, { on: data?.on ?? on, returns: data?.returns ?? boardPref.returns, changed: Date.now() });
 }
+const setBoardPref = (on) => saveBoardPref('set_leaderboard', on), setBoardReturns = (on) => saveBoardPref('set_board_returns', on);
 async function setTradeAudience(who) {
   const { data, error } = await supabaseClient.rpc('set_trade_audience', { p_who: who });
   if (error) throw new Error(error.hint || error.message);

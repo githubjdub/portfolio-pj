@@ -75,7 +75,7 @@ async function renderWatchlist() {
 
   const container = document.getElementById('chart-wl-compare');
   if (!state.wlCompareTickers.length) {
-    container.innerHTML = `<div class="h-full flex items-center justify-center text-xs fx-muted">Add tickers above to compare normalized returns.</div>`;
+    container.innerHTML = `<div class="h-full flex items-center justify-center text-xs fx-muted">Add tickers above to compare their returns.</div>`;
     return;
   }
 
@@ -150,7 +150,7 @@ function getDateBucket(dateStr) {
   if (!dateStr || dateStr.slice(0, 7) >= month) return 'This month';
   if (dateStr.slice(0, 7) === prior) return 'Last month';
   const years = Number(TODAY_STR.slice(0, 4)) - Number(dateStr.slice(0, 4));
-  return years === 0 ? 'Earlier this year' : years === 1 ? 'Last year' : 'A long time ago';
+  return years === 0 ? 'Earlier this year' : years === 1 ? 'Last year' : 'Older';
 }
 
 function renderTransactions() {
@@ -164,7 +164,7 @@ function renderTransactions() {
   });
 
   if (state.txGroupMode === 'date') {
-    ['This month', 'Last month', 'Earlier this year', 'Last year', 'A long time ago'].forEach(k => groups.set(k, []));
+    ['This month', 'Last month', 'Earlier this year', 'Last year', 'Older'].forEach(k => groups.set(k, []));
     filteredTx.forEach(tx => {
       const b = getDateBucket(tx.date);
       if (!groups.has(b)) groups.set(b, []);
@@ -755,7 +755,43 @@ function downloadRiskCsv() {
     const pr = d.portIdx / series[i - 1].portIdx - 1, br = d.spIdx / series[i - 1].spIdx - 1;
     return [d.date.toISOString().slice(0, 10), f(pv), f(bv), f(pr), f(br), f(pr - br)];
   });
-  downloadCsv(`folio_daily_returns_${state.perfRange}.csv`, ['Date', 'Your value', `${bmName} value`, 'Your daily return', `${bmName} daily return`, 'Difference'], rows);
+  downloadCsv(`folio_daily_returns_${state.perfRange === 'CUSTOM' ? `${ptDay(series[0])}_${ptDay(series[series.length - 1])}` : state.perfRange}.csv`, ['Date', 'Your value', `${bmName} value`, 'Your daily return', `${bmName} daily return`, 'Difference'], rows);
+}
+
+// "Custom" opens on the dates already on the chart, so nothing jumps until one of them changes.
+function setPerfRange(range, dates = null) {
+  if (range === 'CUSTOM' && !dates && state.perfRange !== 'CUSTOM') {
+    const full = computeDynamicPerformanceSeries().pts, shown = perfSlice(full, state.perfRange);
+    dates = shown.length ? [shown[0] === full[0] ? ptDay(full[0]) : shiftDate(ptDay(shown[0]), { days: 1 }), ''] : ['', ''];
+  }
+  if (dates) [state.perfFrom, state.perfTo] = [dates[0], dates[1] >= TODAY_STR ? '' : dates[1]];
+  state.perfRange = range;
+  setPressed('.perf-range-btn', b => b.dataset.range === range);
+  updateAll();
+  StorageEngine.save();
+}
+// A date was picked. Typing a year passes through 0002, 0020 and 0202 first, so wait for one that can be right. When the
+// two ends cross, the other one gives way.
+function pickPerfDate(end, value) {
+  if (value && value < '1990') return;
+  let from = end === 'from' ? value : state.perfFrom, to = end === 'to' ? value : state.perfTo;
+  if (from > TODAY_STR) from = TODAY_STR;
+  if (from && to && from > to) { if (end === 'from') to = ''; else from = ''; }
+  setPerfRange('CUSTOM', [from, to]);
+}
+function drawPerfDates(full) {
+  const on = state.perfRange === 'CUSTOM', el = (id) => document.getElementById(`perf-${id}`);
+  document.querySelector('.perf-top').classList.toggle('is-custom', on);
+  document.querySelector('.perf-range-btn[data-range="CUSTOM"]').setAttribute('aria-expanded', String(on));
+  el('dates').classList.toggle('hidden', !on);
+  if (!on) return;
+  const first = full.length ? ptDay(full[0]) : '', from = state.perfFrom || first, to = state.perfTo || TODAY_STR;
+  [['from', from, first, to], ['to', to, from, TODAY_STR]].forEach(([id, value, min, max]) => {
+    const box = el(id); box.min = min; box.max = max;
+    if (document.activeElement !== box && box.value !== value) box.value = value;
+  });
+  el('quick').innerHTML = perfQuickDates().filter(q => q[2] > first).map(([label, a, b]) => `<button type="button" class="fx-chip" data-perf-from="${a}" data-perf-to="${b}" aria-pressed="${a === state.perfFrom && b === state.perfTo}">${label}</button>`).join('');
+  el('dates-note').textContent = first && from < first ? `Your history starts on ${fullDate(first)}, so the numbers do too.` : '';
 }
 
 function renderPerformance(pData) {
@@ -768,22 +804,19 @@ function renderPerformance(pData) {
   // A number over the chart: green or red only where up or down is good or bad.
   const stat = (id, v, unit, toned) => { const el = document.getElementById(id); el.textContent = v == null ? '—' : `${v >= 0 ? '+' : ''}${v.toFixed(2)}${unit}`; el.className = v == null ? 'fx-muted' : toned && v > 0 ? 'fx-up' : toned && v < 0 ? 'fx-down' : ''; };
   document.getElementById('perf-method-note').textContent = real
-    ? `Time-weighted return from your ledger and daily closes. Trades take effect at the close on the trade date.${missing.length ? ` Excludes ${missing.join(', ')}: no price history.` : ''}`
+    ? `Time-weighted return from your trades and each day’s closing prices. A trade counts from the close on its date.${missing.length ? ` Excludes ${missing.join(', ')}: no price history.` : ''}`
     : '';
   renderAttribution(pData);
   renderSnapshotTable(pData);
-  if (!real) {
-    document.getElementById('chart-perf-line').innerHTML = started && !pending ? noPricesHtml() : `<div class="h-full flex items-center justify-center text-center px-6 text-xs fx-muted">${pending ? 'Loading price history…' : 'Your chart appears after a couple of trading days. To see it now, add the dates you bought on the Transactions page.'}</div>`;
+  drawPerfDates(full);
+  const data = real ? perfSlice(full, state.perfRange, state.perfFrom, state.perfTo) : [];
+  if (data.length < 2) {
+    document.getElementById('chart-perf-line').innerHTML = real ? `<div class="h-full flex items-center justify-center text-center px-6 text-xs fx-muted">${state.perfRange === 'YTD' ? `No trading days in ${TODAY_STR.slice(0, 4)} yet.` : 'No trading days between these dates.'}</div>` : started && !pending ? noPricesHtml() : `<div class="h-full flex items-center justify-center text-center px-6 text-xs fx-muted">${pending ? 'Loading price history…' : 'Your chart appears after a couple of trading days. To see it now, add the dates you bought on the Transactions page.'}</div>`;
     ['perf-kpi-port', 'perf-kpi-sp', 'perf-kpi-diff', 'perf-kpi-ann'].forEach(id => stat(id, null));
     ['chart-q-returns', 'chart-drawdown'].forEach(id => { document.getElementById(id).innerHTML = ''; });
     renderRiskScorecard(null, bmName);
     return;
   }
-  const rangeDays = { '1M': 30, '3M': 90, '6M': 180, '1Y': 365, '3Y': 1100, 'ALL': 4000 };
-  const cutoff = state.perfRange === 'YTD' ? new Date(`${Number(TODAY_STR.slice(0, 4)) - 1}-12-31T00:00:00Z`) : new Date(SNAPSHOT_DATE.getTime() - (rangeDays[state.perfRange] || 1100) * 86400000);
-  const slice = full.filter(d => d.date >= cutoff);
-  const data = slice.length > 2 ? slice : full;
-
   const baseP = data[0].portIdx;
   const baseS = data[0].spIdx;
   data.forEach(d => {
@@ -815,8 +848,9 @@ function renderPerformance(pData) {
   const portColor = isDark ? '#34d399' : '#1e7e4f';
 
   const x = d3.scaleTime().domain(d3.extent(data, d => d.date)).range([0, innerW]);
-  const yMin = Math.min(-15, d3.min(data, d => Math.min(d.portRel, d.spRel)) - 8);
-  const yMax = Math.max(25, d3.max(data, d => Math.max(d.portRel, d.spRel)) + 12);
+  // Room above and below in proportion to the moves, so a quiet month isn't a flat line.
+  const lo = Math.min(0, d3.min(data, d => Math.min(d.portRel, d.spRel))), hi = Math.max(0, d3.max(data, d => Math.max(d.portRel, d.spRel))), room = Math.max(1, (hi - lo) * 0.14);
+  const yMin = lo - room, yMax = hi + room;
   const y = d3.scaleLinear().domain([yMin, yMax]).range([innerH, 0]);
 
   const svg = d3.select(container).append('svg').attr('width', width).attr('height', height);
@@ -837,7 +871,9 @@ function renderPerformance(pData) {
     .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').remove())
     .call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '11px').attr('font-family', 'Inter, system-ui, sans-serif'));
 
-  g.append('g').attr('transform', `translate(0,${innerH})`).call(d3.axisBottom(x).ticks(small ? 4 : 6))
+  // A handful of days: name each one, or the axis would fill up with hours.
+  const days = data.length <= (small ? 4 : 7) ? d3.axisBottom(x).tickValues(data.map(d => d.date)).tickFormat(d3.utcFormat('%b %-d')) : d3.axisBottom(x).ticks(small ? 4 : 6);
+  g.append('g').attr('transform', `translate(0,${innerH})`).call(days)
     .call(s => s.select('.domain').attr('stroke', gridColor)).call(s => s.selectAll('line').remove())
     .call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '11px'));
 

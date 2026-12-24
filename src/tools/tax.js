@@ -1,4 +1,8 @@
-// --- TAX RETURN: a guided 2026 federal estimate (Form 1040 logic, simplified) ---
+// --- TAXES: a federal and state estimate for one year (Form 1040 logic, simplified). The page is in taxes-page.js. ---
+// The year these figures are for. People file it in the months after it ends, so it stays put on January 1. For the next
+// year, change this, TAX_DATES, TAX2026, STATE_TAX_2026 and the years in index.html together.
+const TAX_YEAR = 2026;
+const TAX_DATES = { quarterly: '2027-01-15', file: '2027-04-15', extended: '2027-10-15' };
 // 2026 figures from IRS Rev. Proc. 2025-32 and the 2025 tax law (One, Big, Beautiful Bill Act).
 const TAX2026 = {
   rates: [0.10, 0.12, 0.22, 0.24, 0.32, 0.35, 0.37],
@@ -220,67 +224,27 @@ function stateTaxOnce(S, x) {
   }
   return { tax: Math.max(0, tax - credits), taxable, top: sched[sched.length - 1][0], none: false };
 }
-const FILING = {
-  single: ['Single', 'Unmarried, or legally separated.'],
-  mfj: ['Married filing jointly', 'One return for both of you. Usually the lowest tax.'],
-  mfs: ['Married filing separately', 'Each spouse files alone. Rarely lower; loses several breaks.'],
-  hoh: ['Head of household', 'Unmarried and paid over half the cost of a home for a qualifying person.']
-};
-// Fields left blank (null) on the Folio-linked lines use your Folio numbers.
-const TX_FOLIO = ['ordDiv', 'qualDiv', 'stGain', 'ltGain'];
-const TX_STEPS = [
-  { title: 'About you', blurb: 'Who is on the return. This sets your brackets and standard deduction.' },
-  { title: 'Income', blurb: 'Money you received in 2026. Use your W-2 and 1099 forms when they arrive in January.' },
-  { title: 'Deductions', blurb: 'Things that lower your taxable income. We pick standard or itemized for you, whichever is bigger.' },
-  { title: 'Credits', blurb: 'Credits cut your tax dollar for dollar.' },
-  { title: 'Payments', blurb: 'Tax already paid through your paycheck or quarterly payments.' },
-  { title: 'Review', blurb: 'Your return line by line, and ways to lower your bill.' }
-];
-const TX_FIELDS = {
-  wages: ['Wages, salary and tips', 'Form W-2, box 1.'],
-  spouseWages: ["Spouse's wages", 'Their W-2, box 1.'],
-  interest: ['Taxable interest', 'Bank and bond interest, Form 1099-INT.'],
-  ordDiv: ['Total dividends', 'Form 1099-DIV, box 1a.'],
-  qualDiv: ['Qualified dividends', 'Box 1b. Taxed at the lower capital-gains rates.'],
-  stGain: ['Short-term gains (or losses)', 'Sold within a year of buying. Taxed like wages.'],
-  ltGain: ['Long-term gains (or losses)', 'Held over a year. Taxed at 0%, 15% or 20%.'],
-  lossCarry: ['Capital loss carried over from 2025', 'From last year’s Schedule D, if you had losses over $3,000.'],
-  seProfit: ['Self-employment profit', 'Freelance or business income after expenses (Schedule C).'],
-  retirement: ['IRA, 401(k) and pension withdrawals', 'Taxable amount only (Form 1099-R, box 2a). Roth withdrawals are usually tax-free.'],
-  socialSecurity: ['Social Security benefits', 'Total for the year (Form SSA-1099, box 5). We work out how much is taxable.'],
-  otherIncome: ['Other taxable income', 'Unemployment, gambling wins, prizes, jury duty.'],
-  ira: ['Traditional IRA contributions', 'Deductible only if you or your spouse have no workplace plan, or income is under the IRS limit.'],
-  hsa: ['HSA contributions you made yourself', 'Not ones taken out of your paycheck (those are already excluded).'],
-  studentLoan: ['Student loan interest', 'Form 1098-E. Up to $2,500; the income phase-out is not applied here.'],
-  tips: ['Tips you received', 'New for 2025–2028: up to $25,000 deductible if you work in a tipped job.'],
-  overtime: ['Overtime premium pay', 'Only the extra “half” of time-and-a-half. Up to $12,500 ($25,000 joint).'],
-  carInterest: ['Car loan interest', 'New US-assembled vehicle bought after 2024. Up to $10,000.'],
-  mortgageInt: ['Mortgage interest', 'Form 1098, box 1.'],
-  salt: ['State and local taxes paid', 'State income tax (or sales tax) plus property tax. Capped at $40,400 in 2026.'],
-  charity: ['Gifts to charity', 'Cash gifts. If you don’t itemize, up to $1,000 ($2,000 joint) still counts in 2026.'],
-  medical: ['Medical and dental costs', 'Only the part above 7.5% of your income counts.'],
-  otherCredits: ['Other credits', 'Education, child care or other credits you know you qualify for.'],
-  withheld: ['Federal tax withheld', 'W-2 box 2 plus any withholding on 1099s.'],
-  estimated: ['Estimated tax payments', 'Quarterly payments made for 2026.'],
-  stateRate: ['State income tax rate (%)', 'A flat rate for a rough state figure. Leave blank to skip.'],
-  stateWithheld: ['State tax withheld', 'W-2 box 17.'],
-  stateEstimated: ['State estimated payments', 'Quarterly payments made to your state for 2026.']
-};
 
 function taxReturnState() {
   if (!state.taxReturn || typeof state.taxReturn !== 'object') state.taxReturn = {};
   const r = state.taxReturn;
-  if (!FILING[r.status]) r.status = 'single';
-  if (!Number.isInteger(r.step) || r.step < 0 || r.step >= TX_STEPS.length) r.step = 0;
+  if (!TAX2026.standard[r.status]) r.status = 'single';
+  if (!Array.isArray(r.more)) r.more = [];
   TX_FOLIO.forEach(k => { if (!(k in r)) r[k] = null; });
   return r;
 }
+// Blank (null) on these lines means "use what Folio counted".
+const TX_FOLIO = ['ordDiv', 'stGain', 'ltGain'];
 
-// Your 2026 numbers from Folio: taxable accounts only (retirement accounts are left out).
+// What Folio counted for the tax year: taxable accounts only (retirement accounts are left out).
 function folioTaxFacts() {
-  const pData = computePortfolio(null, 'all');
-  const losses = pData.taxLots.filter(l => l.pnl < 0).reduce((s, l) => s + l.pnl, 0);
-  return { ordDiv: pData.ytdTaxableDividends, qualDiv: pData.ytdTaxableDividends, stGain: pData.ytdStRealized, ltGain: pData.ytdLtRealized, unrealizedLoss: -losses };
+  const p = computePortfolio(null, 'all'), inYear = (d) => String(d).startsWith(`${TAX_YEAR}-`);
+  const sales = p.sales.filter(s => inYear(s.sold)), divs = p.dividendEvents.filter(d => d.taxable > 0 && inYear(d.payDate));
+  const sum = (list, f) => list.reduce((n, x) => n + f(x), 0);
+  return {
+    sales, divs, ordDiv: sum(divs, d => d.taxable), stGain: sum(sales, s => s.long ? 0 : s.gain), ltGain: sum(sales, s => s.long ? s.gain : 0),
+    unsoldLoss: -sum(p.taxLots, l => Math.min(0, l.pnl)), unsoldLong: sum(p.taxLots, l => l.term === 'Long-term' ? Math.max(0, l.pnl) : 0)
+  };
 }
 
 // Tax on ordinary income through the brackets.
@@ -318,13 +282,14 @@ function computeReturn(r, facts) {
   L.wages = pos(r.wages) + (mfj ? pos(r.spouseWages) : 0);
   L.interest = pos(r.interest);
   L.ordDiv = Math.max(0, folio('ordDiv'));
-  L.qualDiv = Math.min(L.ordDiv, Math.max(0, folio('qualDiv')));
-  const stNet = folio('stGain') - pos(r.lossCarry), ltNet = folio('ltGain');
-  const capTotal = stNet + ltNet;
+  // Most dividends are "qualified" (taxed at the lower rate), so all of them are until someone says otherwise.
+  L.qualDiv = r.qualDiv === null || r.qualDiv === undefined || r.qualDiv === '' ? L.ordDiv : Math.min(L.ordDiv, pos(r.qualDiv));
+  L.stGain = folio('stGain'); L.ltGain = folio('ltGain');
+  // Losses cancel gains first, then up to $3,000 of other income. The rest waits for next year.
+  const capTotal = L.stGain + L.ltGain - pos(r.lossCarry);
   const lossLimit = mfs ? TAX2026.capLossLimit.mfs : TAX2026.capLossLimit.other;
   L.capital = capTotal >= 0 ? capTotal : Math.max(capTotal, -lossLimit);
-  L.lossCarryForward = capTotal < 0 ? L.capital - capTotal : 0;
-  L.netCapGain = capTotal > 0 ? Math.max(0, Math.min(ltNet, capTotal)) : 0;
+  L.netCapGain = capTotal > 0 ? Math.max(0, Math.min(L.ltGain, capTotal)) : 0;
   L.seProfit = pos(r.seProfit);
   const seEarnings = L.seProfit >= 400 ? L.seProfit * 0.9235 : 0;
   L.seTax = 0.124 * Math.min(seEarnings, Math.max(0, TAX2026.ssWageBase - pos(r.wages))) + 0.029 * seEarnings;
@@ -368,7 +333,12 @@ function computeReturn(r, facts) {
   L.carDed = phase(Math.min(pos(r.carInterest), TAX2026.carLoan.cap), agi, TAX2026.carLoan.phaseStart[work], 0.2);
   L.charityNoItemize = L.itemizes ? 0 : Math.min(pos(r.charity), TAX2026.charityNoItemize[work]);
   L.extraDeductions = L.senior + L.tipsDed + L.overtimeDed + L.carDed + L.charityNoItemize;
-  L.taxable = Math.max(0, agi - L.deduction - L.extraDeductions);
+  const beforeFloor = agi - L.deduction - L.extraDeductions;
+  L.taxable = Math.max(0, beforeFloor);
+  // Where the losses went. Only what really lowered taxed income is used up (IRS Capital Loss Carryover Worksheet).
+  const losses = Math.max(0, -L.stGain) + Math.max(0, -L.ltGain) + pos(r.lossCarry);
+  const usedOnIncome = capTotal < 0 ? Math.min(-L.capital, Math.max(0, beforeFloor - L.capital)) : 0;
+  L.loss = { total: losses, cancels: Math.min(losses, Math.max(0, L.stGain) + Math.max(0, L.ltGain)), income: usedOnIncome, next: Math.max(0, -capTotal - usedOnIncome), limit: lossLimit };
 
   // Tax
   const it = incomeTax(L.taxable, L.qualDiv + L.netCapGain, st);
@@ -416,245 +386,14 @@ function computeReturn(r, facts) {
   return L;
 }
 
+// What the year's losses take off the federal tax.
+function lossSaving(r, facts) {
+  const L = computeReturn(r, facts);
+  return L.loss.total ? computeReturn({ ...r, stGain: Math.max(0, L.stGain), ltGain: Math.max(0, L.ltGain), lossCarry: 0 }, facts).totalTax - L.totalTax : 0;
+}
+
 // Marginal rate: how much the next $1,000 of wages would add in federal tax.
 function marginalRate(r, facts) {
   const base = computeReturn(r, facts).totalTax;
   return (computeReturn({ ...r, wages: (Number(r.wages) || 0) + 1000 }, facts).totalTax - base) / 1000;
-}
-
-let txFacts = null;
-function renderTaxEstimator() {
-  txFacts = folioTaxFacts();
-  renderTaxSteps();
-  // Live price updates re-render the page; don't rebuild the questions while someone is typing in them.
-  if (!document.getElementById('tx-form').contains(document.activeElement)) renderTaxForm();
-  renderTaxResults();
-}
-
-function renderTaxSteps() {
-  const r = taxReturnState();
-  document.getElementById('tx-steps').innerHTML = TX_STEPS.map((s, i) => `<button type="button" data-tx-step="${i}" aria-current="${i === r.step ? 'step' : 'false'}"
-    class="shrink-0 inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold border transition-colors ${i === r.step ? 'border-slate-900 dark:border-white bg-slate-50 dark:bg-white/5 text-slate-900 dark:text-white' : 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:border-slate-400 dark:hover:border-slate-500'}">
-    <span class="w-5 h-5 rounded-full grid place-items-center text-[11px] ${i < r.step ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900' : i === r.step ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}">${i < r.step ? '✓' : i + 1}</span>${escapeHtml(s.title)}</button>`).join('');
-  document.getElementById('btn-tx-back').disabled = r.step === 0;
-  document.getElementById('btn-tx-next').textContent = r.step === TX_STEPS.length - 1 ? 'Back to start' : `Continue to ${TX_STEPS[r.step + 1].title.toLowerCase()}`;
-}
-
-const txSource = (key, usingFolio) => usingFolio
-  ? '<span class="px-1.5 py-0.5 rounded text-[11px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">From Folio</span>'
-  : `<button type="button" data-tx-folio="${key}" class="text-[11px] text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Use Folio (${fmtUSD0(txFacts[key])})</button>`;
-const txInputCls = 'fx-input';
-function txMoney(key, { signed = false, percent = false } = {}) {
-  const r = taxReturnState();
-  const [label, help] = TX_FIELDS[key];
-  const linked = TX_FOLIO.includes(key);
-  const usingFolio = linked && (r[key] === null || r[key] === undefined);
-  const value = usingFolio ? Math.round(txFacts[key] * 100) / 100 : (r[key] ?? '');
-  return `<div class="space-y-1">
-    <div class="flex items-baseline justify-between gap-2"><label for="tx-${key}" class="font-medium text-slate-700 dark:text-slate-200">${escapeHtml(label)}</label>
-      ${linked ? `<span id="tx-${key}-src">${txSource(key, usingFolio)}</span>` : ''}</div>
-    <div class="relative">${percent ? '' : '<span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">$</span>'}<input id="tx-${key}" data-tx="${key}" type="number" ${signed ? '' : 'min="0"'} step="any" inputmode="decimal" value="${value === '' ? '' : value}" placeholder="0" class="${txInputCls} font-mono ${percent ? '' : 'pl-7'}" aria-describedby="tx-${key}-help" /></div>
-    <p id="tx-${key}-help" class="fx-muted">${escapeHtml(help)}</p></div>`;
-}
-const txCheck = (key, label) => `<label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" data-tx="${key}" ${taxReturnState()[key] ? 'checked' : ''} /> <span class="text-slate-700 dark:text-slate-200">${escapeHtml(label)}</span></label>`;
-const txCount = (key, label, help) => `<div class="space-y-1"><label for="tx-${key}" class="block font-medium text-slate-700 dark:text-slate-200">${escapeHtml(label)}</label><input id="tx-${key}" data-tx="${key}" type="number" min="0" max="20" step="1" value="${taxReturnState()[key] || ''}" placeholder="0" class="${txInputCls} !w-28 font-mono" /><p class="fx-muted">${escapeHtml(help)}</p></div>`;
-function txStatePick() {
-  const r = taxReturnState();
-  const opts = Object.entries(US_STATES).sort((a, b) => a[1].localeCompare(b[1]))
-    .map(([c, n]) => `<option value="${c}" ${r.state === c ? 'selected' : ''}>${escapeHtml(n)}${STATE_TAX_2026[c]?.none ? ' (no income tax)' : ''}</option>`).join('');
-  return `<div class="space-y-1"><label for="tx-state" class="font-medium text-slate-700 dark:text-slate-200">State</label>
-    <select id="tx-state" data-tx="state" class="${txInputCls}"><option value="">Skip state tax</option>${opts}</select>
-    <p class="fx-muted">Moved during the year? Pick the state you lived in longest. Part-year returns aren’t estimated.</p></div>`;
-}
-const txGroup = (title, body, note = '') => `<fieldset class="space-y-3"><legend class="text-sm font-bold text-slate-900 dark:text-white">${escapeHtml(title)}</legend>${note ? `<p class="fx-muted -mt-1">${note}</p>` : ''}<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">${body}</div></fieldset>`;
-
-function renderTaxForm() {
-  const r = taxReturnState();
-  const mfj = r.status === 'mfj';
-  const head = `<div><h3 class="sec-title">${escapeHtml(TX_STEPS[r.step].title)}</h3><p class="fx-muted mt-0.5">${escapeHtml(TX_STEPS[r.step].blurb)}</p></div>`;
-  let body = '';
-  if (r.step === 0) {
-    body = `<fieldset class="space-y-2"><legend class="text-sm font-bold text-slate-900 dark:text-white mb-2">Filing status</legend><div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-      ${Object.entries(FILING).map(([k, [name, desc]]) => `<label class="flex gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${r.status === k ? 'border-slate-900 dark:border-white bg-slate-50 dark:bg-white/5' : 'border-slate-200 dark:border-slate-800 hover:border-slate-400 dark:hover:border-slate-500'}"><input type="radio" name="tx-status" data-tx="status" value="${k}" ${r.status === k ? 'checked' : ''} class="mt-0.5" /><span><span class="block font-semibold text-slate-900 dark:text-white">${escapeHtml(name)}</span><span class="fx-muted">${escapeHtml(desc)}</span></span></label>`).join('')}</div></fieldset>
-      ${txGroup('Age and vision', `<div class="space-y-2">${txCheck('you65', 'I was born before January 2, 1962')}${txCheck('youBlind', 'I am legally blind')}</div>${mfj ? `<div class="space-y-2">${txCheck('sp65', 'My spouse was born before January 2, 1962')}${txCheck('spBlind', 'My spouse is legally blind')}</div>` : ''}`, 'Being 65 or older raises your standard deduction and, through 2028, adds a $6,000 senior deduction.')}
-      ${txGroup('Dependents', txCount('kids', 'Children under 17', 'With a Social Security number. Worth up to $2,200 each.') + txCount('otherDeps', 'Other dependents', 'Older children, students or relatives you support. $500 each.'))}
-      ${txGroup('Where you live', txStatePick(), 'Your state on December 31, 2026. We estimate its income tax from the same answers.')}`;
-  } else if (r.step === 1) {
-    const f = txFacts;
-    body = `${txGroup('Work', txMoney('wages') + (mfj ? txMoney('spouseWages') : '') + txMoney('seProfit'))}
-      ${txGroup('Investments', txMoney('interest') + txMoney('ordDiv') + txMoney('qualDiv') + txMoney('stGain', { signed: true }) + txMoney('ltGain', { signed: true }) + txMoney('lossCarry'),
-        `Filled in from ${fmtCount(viewTransactions('all').length)} Folio trades in taxable accounts (retirement accounts left out). Dividends are assumed qualified. Add anything held elsewhere. ${f.unrealizedLoss > 0 ? `<button type="button" data-tx-tab="tax-harvester" class="text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">You have ${fmtUSD0(f.unrealizedLoss)} of unsold losses that could offset gains.</button>` : ''}`)}
-      ${txGroup('Retirement and other', txMoney('retirement') + txMoney('socialSecurity') + txMoney('otherIncome'))}`;
-  } else if (r.step === 2) {
-    body = `<div id="tx-deduction-pick"></div>
-      ${txGroup('Adjustments', txMoney('ira') + txMoney('hsa') + txMoney('studentLoan'), 'Taken before your deduction, whether or not you itemize.')}
-      ${txGroup('New deductions for 2025–2028', txMoney('tips') + txMoney('overtime') + txMoney('carInterest'), r.status === 'mfs' ? 'Married filing separately can’t take the tips or overtime deductions.' : 'Available whether or not you itemize. They shrink at higher incomes.')}
-      ${txGroup('Itemized deductions', txMoney('mortgageInt') + txMoney('salt') + txMoney('charity') + txMoney('medical'), 'Only matters if these add up to more than your standard deduction.')}`;
-  } else if (r.step === 3) {
-    body = `<div id="tx-credit-info"></div>${txGroup('Anything else', txMoney('otherCredits'), 'Not sure? Leave it blank.')}`;
-  } else if (r.step === 4) {
-    const stName = STATE_TAX_2026[r.state] ? US_STATES[r.state] : '';
-    const stateNote = !stName ? 'Pick your state on the first step to estimate its tax. <button type="button" data-tx-step="0" class="text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Choose a state</button>'
-      : STATE_TAX_2026[r.state].none ? `${escapeHtml(stName)} doesn’t tax wages, so there’s nothing to enter here.` : `Tax already paid to ${escapeHtml(stName)}.`;
-    body = `${txGroup('Federal', txMoney('withheld') + txMoney('estimated'))}${txGroup(stName ? `State: ${stName}` : 'State', stName && !STATE_TAX_2026[r.state].none ? txMoney('stateWithheld') + txMoney('stateEstimated') : '', stateNote)}`;
-  } else {
-    body = '<div id="tx-review" class="space-y-5"></div>';
-  }
-  document.getElementById('tx-form').innerHTML = head + body;
-}
-
-function renderTaxResults() {
-  const r = taxReturnState();
-  const L = computeReturn(r, txFacts);
-  const refund = L.result >= 0;
-  const marginal = marginalRate(r, txFacts);
-  document.getElementById('tx-meter').innerHTML = `
-    <div class="flex items-center gap-4 min-w-0">
-      <div class="w-11 h-11 rounded-2xl grid place-items-center shrink-0 ${refund ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'}"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="${refund ? 'M12 4v12m0 0l-5-5m5 5l5-5M5 20h14' : 'M12 20V8m0 0l-5 5m5-5l5 5M5 4h14'}"/></svg></div>
-      <div class="min-w-0"><div class="text-[11px] font-semibold ${refund ? 'fx-muted' : 'text-amber-700 dark:text-amber-400'}">${refund ? 'Estimated federal refund' : 'Estimated federal amount you owe'}</div>
-      <div class="text-3xl font-bold font-mono tracking-tight text-slate-900 dark:text-white">${fmtUSD0(Math.abs(L.result))}</div></div>
-    </div>
-    <dl class="grid grid-cols-3 gap-x-6 gap-y-1 text-xs">
-      <div><dt class="fx-muted">Total tax</dt><dd class="font-mono font-semibold text-slate-900 dark:text-white">${fmtUSD0(L.totalTax)}</dd></div>
-      <div><dt class="fx-muted">Effective rate</dt><dd class="font-mono font-semibold text-slate-900 dark:text-white">${(L.effective * 100).toFixed(1)}%</dd></div>
-      <div><dt class="fx-muted">Next $1 taxed at</dt><dd class="font-mono font-semibold text-slate-900 dark:text-white">${(marginal * 100).toFixed(1)}%</dd></div>
-      ${L.state ? `<div class="col-span-3 fx-muted">${L.stateNone ? `${escapeHtml(US_STATES[L.state])}: no state income tax` : `${escapeHtml(US_STATES[L.state])}: ${L.stateResult >= 0 ? 'refund' : 'you owe'} <span class="font-mono font-semibold ${L.stateResult >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'}">${fmtUSD0(Math.abs(L.stateResult))}</span> <span class="opacity-80">· state tax ${fmtUSD0(L.stateTax)}</span>`}</div>`
-        : L.stateResult !== null ? `<div class="col-span-3 fx-muted">State (flat rate): ${L.stateResult >= 0 ? 'refund' : 'owe'} <span class="font-mono text-slate-700 dark:text-slate-200">${fmtUSD0(Math.abs(L.stateResult))}</span></div>` : ''}
-    </dl>`;
-
-  const line = (label, v, opt = {}) => `<div class="flex justify-between gap-3 ${opt.strong ? 'font-semibold text-slate-900 dark:text-white' : 'text-slate-600 dark:text-slate-300'} ${opt.top ? 'border-t border-slate-100 dark:border-slate-800 pt-2 mt-1' : ''}"><span>${escapeHtml(label)}</span><span class="font-mono">${opt.minus && v ? '−' : ''}${fmtUSD0(Math.abs(v))}</span></div>`;
-  document.getElementById('tx-summary').innerHTML = `<h3 class="sec-title">Your return at a glance</h3>
-    <div class="space-y-1.5">
-      ${line('Total income', L.totalIncome)}
-      ${L.adjustments ? line('Adjustments', L.adjustments, { minus: true }) : ''}
-      ${line('Adjusted gross income', L.agi, { strong: true, top: true })}
-      ${line(L.itemizes ? 'Itemized deductions' : 'Standard deduction', L.deduction, { minus: true })}
-      ${L.extraDeductions ? line('Senior, tips & other deductions', L.extraDeductions, { minus: true }) : ''}
-      ${line('Taxable income', L.taxable, { strong: true, top: true })}
-      ${line('Income tax', L.tax)}
-      ${L.childCreditUsed + L.otherCredits ? line('Credits', L.childCreditUsed + L.otherCredits, { minus: true }) : ''}
-      ${L.seTax ? line('Self-employment tax', L.seTax) : ''}
-      ${L.niit ? line('Net investment income tax', L.niit) : ''}
-      ${L.addlMedicare ? line('Additional Medicare tax', L.addlMedicare) : ''}
-      ${line('Total tax', L.totalTax, { strong: true, top: true })}
-      ${line('Payments & refundable credits', L.payments, { minus: true })}
-      <div class="flex justify-between gap-3 border-t border-slate-200 dark:border-slate-700 pt-2 mt-1 text-sm font-bold ${refund ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'}"><span>${refund ? 'Refund' : 'You owe'}</span><span class="font-mono">${fmtUSD0(Math.abs(L.result))}</span></div>
-    </div>
-    ${L.state ? `<div class="space-y-1.5 border-t border-slate-200 dark:border-slate-700 pt-3"><h4 class="text-[11px] font-semibold fx-muted">${escapeHtml(US_STATES[L.state])}</h4>
-      ${L.stateNone ? '<p class="fx-muted">No state tax on wages.</p>' : `${line('State taxable income', L.stateTaxable)}${line('State income tax', L.stateTax)}${line('State payments', L.statePaid, { minus: true })}
-      <div class="flex justify-between gap-3 border-t border-slate-100 dark:border-slate-800 pt-2 mt-1 font-bold ${L.stateResult >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'}"><span>${L.stateResult >= 0 ? 'State refund' : 'State amount you owe'}</span><span class="font-mono">${fmtUSD0(Math.abs(L.stateResult))}</span></div>`}</div>`
-      : `<p class="border-t border-slate-200 dark:border-slate-700 pt-3 fx-muted">Add your state on the first step to estimate state tax too. <button type="button" data-tx-step="0" class="text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Choose a state</button></p>`}`;
-
-  // Live notes inside the current step.
-  const pick = document.getElementById('tx-deduction-pick');
-  if (pick) pick.innerHTML = `<div class="rounded-xl border border-slate-200 dark:border-slate-800 p-4 grid grid-cols-2 gap-3">
-      ${[['Standard deduction', L.standard, !L.itemizes], ['Itemized deductions', L.itemized, L.itemizes]].map(([n, v, on]) => `<div class="rounded-lg p-3 ${on ? 'bg-emerald-500/10 ring-1 ring-emerald-500/40' : 'bg-slate-50 dark:bg-folio-darkSurface'}"><div class="fx-muted">${n}${on ? ' <span class="font-semibold text-emerald-700 dark:text-emerald-400">· we’ll use this</span>' : ''}</div><div class="font-mono font-bold text-base text-slate-900 dark:text-white">${fmtUSD0(v)}</div></div>`).join('')}
-      ${r.salt > L.saltCap ? `<p class="col-span-2 fx-muted">State and local taxes are capped at ${fmtUSD0(L.saltCap)} for you.</p>` : ''}
-    </div>`;
-  const credit = document.getElementById('tx-credit-info');
-  if (credit) {
-    const kids = Number(r.kids) || 0, others = Number(r.otherDeps) || 0;
-    credit.innerHTML = kids + others ? `<div class="rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-slate-700 p-4 space-y-1"><div class="font-semibold text-slate-900 dark:text-white">Child tax credit: ${fmtUSD0(L.childCredit)}</div><p class="text-slate-600 dark:text-slate-300">For ${kids} child${kids === 1 ? '' : 'ren'}${others ? ` and ${others} other dependent${others === 1 ? '' : 's'}` : ''}. ${fmtUSD0(L.childCreditUsed)} lowers your tax${L.actc ? `, and ${fmtUSD0(L.actc)} is paid to you even without tax owed` : ''}.</p></div>`
-      : `<div class="rounded-xl bg-slate-50 dark:bg-folio-darkSurface p-4 fx-muted">No dependents entered. <button type="button" data-tx-step="0" class="text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Add children or dependents</button></div>`;
-  }
-  const review = document.getElementById('tx-review');
-  if (review) review.innerHTML = renderTaxReview(r, L, marginal);
-}
-
-function renderTaxReview(r, L, marginal) {
-  const row = (n, label, v, opt = {}) => `<tr class="border-t border-slate-100 dark:border-slate-800/80 ${opt.strong ? 'font-semibold text-slate-900 dark:text-white' : ''}"><td class="py-1.5 pr-3 fx-muted font-mono w-14">${n}</td><td class="py-1.5 pr-3">${escapeHtml(label)}</td><td class="py-1.5 text-right font-mono">${fmtUSD0(v)}</td></tr>`;
-  const tops = TAX2026.brackets[r.status];
-  const dark = isDarkTheme();
-  // Where your ordinary taxable income falls in the brackets (filled = income taxed at that rate).
-  const bands = TAX2026.rates.map((rate, i) => {
-    const low = i ? tops[i - 1] : 0, high = i < tops.length ? tops[i] : null;
-    const inBand = Math.max(0, Math.min(L.ordinaryTaxable, high ?? Infinity) - low);
-    return { rate, low, high, inBand };
-  }).filter((b, i) => b.low <= Math.max(L.ordinaryTaxable, tops[1]) || i < 3);
-  const tips = [];
-  if (L.result < -1000) tips.push(`You may owe an underpayment penalty unless withholding and estimated payments cover 90% of this year’s tax or 100% of last year’s (110% if your income is over $150,000). Raising your W-4 withholding now counts as if paid all year.`);
-  if (marginal > 0.1 && r.status !== 'mfs') tips.push(`Each $1,000 you put into a deductible traditional IRA before April 15, 2027 would cut this bill by about ${fmtUSD0(marginal * 1000)}.`);
-  if (txFacts.unrealizedLoss > 500 && (L.capital > 0 || L.ordinaryTaxable > 0)) tips.push(`You have ${fmtUSD0(txFacts.unrealizedLoss)} of unsold losses in Folio. Selling before December 31 can offset gains plus up to $3,000 of other income. <button type="button" data-tx-tab="tax-harvester" class="text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Open Tax losses</button>`);
-  if (!L.itemizes && L.itemized > 0) tips.push(`The standard deduction beats itemizing by ${fmtUSD0(L.standard - L.itemized)}, so receipts for mortgage interest and property tax won’t change this result.`);
-  if (L.lossCarryForward > 0) tips.push(`${fmtUSD0(L.lossCarryForward)} of capital losses carry over to 2027.`);
-  if (L.at0 > 0) tips.push(`${fmtUSD0(L.at0)} of your dividends and long-term gains are taxed at 0%.`);
-  if (L.state && L.stateTax > 0 && !(Number(r.salt) > 0) && L.stateTax + pos0(r.mortgageInt) + pos0(r.charity) > L.standard) tips.push(`Your ${fmtUSD0(L.stateTax)} of ${escapeHtml(US_STATES[L.state])} income tax counts toward the state and local tax deduction. Add it (and any property tax) under Deductions to see whether itemizing wins.`);
-  return `<div class="overflow-x-auto"><table class="w-full text-xs"><caption class="text-left text-sm font-bold text-slate-900 dark:text-white pb-2">Form 1040, estimated</caption><tbody>
-      ${row('1z', 'Wages', L.wages)}${row('2b', 'Taxable interest', L.interest)}${row('3b', 'Ordinary dividends', L.ordDiv)}${row('3a', 'of which qualified', L.qualDiv)}
-      ${row('4b–5b', 'Retirement withdrawals', L.retirement)}${row('6b', 'Taxable Social Security', L.taxableSs)}${row('7', 'Capital gain or (loss)', L.capital)}
-      ${row('8', 'Business and other income', L.seProfit + L.otherIncome)}${row('9', 'Total income', L.totalIncome, { strong: true })}
-      ${row('10', 'Adjustments', L.adjustments)}${row('11', 'Adjusted gross income', L.agi, { strong: true })}
-      ${row('12', L.itemizes ? 'Itemized deductions' : 'Standard deduction', L.deduction)}${row('13b', 'Senior, tips, overtime, car loan, charity', L.extraDeductions)}
-      ${row('15', 'Taxable income', L.taxable, { strong: true })}${row('16', 'Tax', L.tax)}${row('19–21', 'Credits', L.childCreditUsed + L.otherCredits)}
-      ${row('23', 'Other taxes (self-employment, NIIT, Medicare)', L.seTax + L.niit + L.addlMedicare)}${row('24', 'Total tax', L.totalTax, { strong: true })}
-      ${row('25', 'Federal tax withheld', L.withheld)}${row('26', 'Estimated payments', L.estimated)}${row('28', 'Refundable child credit', L.actc)}
-      ${row(L.result >= 0 ? '34' : '37', L.result >= 0 ? 'Refund' : 'Amount you owe', Math.abs(L.result), { strong: true })}
-    </tbody></table></div>
-    <div class="space-y-2"><h4 class="sec-title">Your brackets</h4>
-      <p class="fx-muted">How much of your ordinary taxable income (${fmtUSD0(L.ordinaryTaxable)}) lands in each rate. Dividends and long-term gains are taxed separately at 0–20%.</p>
-      <div class="space-y-1.5">${bands.map(b => { const width = b.high ? b.high - b.low : Math.max(b.inBand, b.low * 0.25); const fill = width ? Math.min(1, b.inBand / width) : 0;
-        return `<div class="grid grid-cols-[44px_1fr_150px] items-center gap-3"><span class="font-mono font-semibold text-slate-800 dark:text-slate-100">${Math.round(b.rate * 100)}%</span><span class="h-2.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><span class="block h-full rounded-full" style="width:${(fill * 100).toFixed(1)}%;background:${dark ? '#34d399' : '#059669'}"></span></span><span class="font-mono text-right fx-muted">${b.inBand ? fmtUSD0(b.inBand) : '—'} <span class="opacity-70">/ ${b.high ? fmtUSD0(b.high - b.low) : 'no limit'}</span></span></div>`; }).join('')}</div></div>
-    ${renderStateReview(L)}
-    ${tips.length ? `<div class="space-y-2"><h4 class="sec-title">Ways to lower your bill</h4><ul class="space-y-2">${tips.map(t => `<li class="flex gap-2 text-slate-700 dark:text-slate-200"><span class="fold-arrow mt-0.5"></span><span>${t}</span></li>`).join('')}</ul></div>` : ''}`;
-}
-
-const pos0 = (v) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : 0; };
-function renderStateReview(L) {
-  if (!L.state) return '';
-  const name = escapeHtml(US_STATES[L.state]), S = STATE_TAX_2026[L.state];
-  const row = (label, v, strong) => `<tr class="border-t border-slate-100 dark:border-slate-800/80 ${strong ? 'font-semibold text-slate-900 dark:text-white' : ''}"><td class="py-1.5 pr-3">${escapeHtml(label)}</td><td class="py-1.5 text-right font-mono">${v}</td></tr>`;
-  const notes = [];
-  if (S.note) notes.push(escapeHtml(S.note));
-  if (L.stateSplit) notes.push('You two pay less filing separately on the same state return, so that’s what we used.');
-  if (!L.stateNone) notes.push('Uses the state’s standard deduction and exemptions. Itemized state deductions, credits for low incomes (such as a state earned income credit) and part-year moves aren’t included.');
-  if (L.stateNone) return `<div class="space-y-2"><h4 class="sec-title">${name}</h4><p class="text-slate-700 dark:text-slate-200">No state income tax on wages.</p>${notes.length ? `<p class="fx-muted">${notes.join(' ')}</p>` : ''}</div>`;
-  const eff = L.agi > 0 ? (L.stateTax / L.agi * 100).toFixed(1) + '%' : '—';
-  return `<div class="overflow-x-auto"><table class="w-full text-xs"><caption class="text-left text-sm font-bold text-slate-900 dark:text-white pb-2">${name} return, estimated</caption><tbody>
-      ${row('Federal adjusted gross income', fmtUSD0(L.agi))}${row('State taxable income', fmtUSD0(L.stateTaxable))}${row('State income tax', fmtUSD0(L.stateTax), true)}
-      ${row('Share of your income', eff)}${row('Top state rate', `${+L.stateTop.toFixed(2)}%`)}
-      ${row('State tax withheld and paid', fmtUSD0(L.statePaid))}${row(L.stateResult >= 0 ? 'State refund' : 'State amount you owe', fmtUSD0(Math.abs(L.stateResult)), true)}
-    </tbody></table><p class="fx-muted mt-2">${notes.join(' ')}</p></div>`;
-}
-
-function bindTaxReturn() {
-  const form = document.getElementById('tx-form');
-  const go = (step) => { taxReturnState().step = Math.max(0, Math.min(TX_STEPS.length - 1, step)); StorageEngine.save(); renderTaxSteps(); renderTaxForm(); renderTaxResults(); document.getElementById('tx-steps').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
-  let saveTimer = 0;
-  form.addEventListener('input', (e) => {
-    const key = e.target.dataset.tx;
-    if (!key || e.target.type === 'radio' || e.target.type === 'checkbox' || e.target.tagName === 'SELECT') return;
-    taxReturnState()[key] = e.target.value === '' ? (TX_FOLIO.includes(key) ? 0 : '') : Number(e.target.value);
-    const src = document.getElementById(`tx-${key}-src`);
-    if (src && !src.querySelector('button')) src.innerHTML = txSource(key, false);
-    markLocalEdit();
-    clearTimeout(saveTimer); saveTimer = setTimeout(() => StorageEngine.save(), 400);
-    renderTaxResults();
-  });
-  form.addEventListener('change', (e) => {
-    const key = e.target.dataset.tx;
-    if (!key) return;
-    const r = taxReturnState();
-    if (e.target.type === 'radio') r[key] = e.target.value;
-    else if (e.target.type === 'checkbox') r[key] = e.target.checked;
-    else if (e.target.tagName === 'SELECT') r[key] = e.target.value;
-    else return;
-    markLocalEdit(); StorageEngine.save();
-    renderTaxForm(); renderTaxResults();
-  });
-  form.addEventListener('submit', (e) => e.preventDefault());
-  document.getElementById('panel-tax-estimator').addEventListener('click', (e) => {
-    const step = e.target.closest('[data-tx-step]')?.dataset.txStep;
-    if (step != null) return go(Number(step));
-    const folio = e.target.closest('[data-tx-folio]')?.dataset.txFolio;
-    if (folio) { taxReturnState()[folio] = null; markLocalEdit(); StorageEngine.save(); renderTaxForm(); renderTaxResults(); return; }
-    const tab = e.target.closest('[data-tx-tab]')?.dataset.txTab;
-    if (tab) window.switchTab(tab);
-  });
-  document.getElementById('btn-tx-back').addEventListener('click', () => go(taxReturnState().step - 1));
-  document.getElementById('btn-tx-next').addEventListener('click', () => { const s = taxReturnState().step; go(s === TX_STEPS.length - 1 ? 0 : s + 1); });
-  document.getElementById('btn-tx-reset').addEventListener('click', () => {
-    if (!window.confirm('Clear every answer and start over?')) return;
-    state.taxReturn = null; markLocalEdit(); StorageEngine.save(); renderTaxEstimator();
-  });
-  document.getElementById('btn-tx-print').addEventListener('click', () => { go(TX_STEPS.length - 1); setTimeout(() => window.print(), 50); });
 }

@@ -14,13 +14,14 @@ async function loadStudio(force = false) {
   if (studioLoading || (!force && studioData?.days === studioDays && Date.now() - studioData._at < 60_000)) return;
   studioLoading = true; studioError = '';
   renderStudio();
+  const days = studioDays;
   try {
-    const [{ data, error }, pt] = await Promise.all([studioRpc('admin_stats', { days: studioDays }),
-      supabaseClient.rpc('admin_page_time', { days: studioDays }).then(r => r, () => ({ data: null }))]); // optional until its migration runs
-    if (error) throw error;
-    studioData = { ...data, pageTime: pt?.data && Array.isArray(pt.data.pages) ? pt.data : null, _at: Date.now() };
+    const [{ data, error }, pt] = await Promise.all([studioRpc('admin_stats', { days }),
+      supabaseClient.rpc('admin_page_time', { days }).then(r => r, () => ({ data: null }))]); // optional until its migration runs
+    if (error || !data) throw error || {};
+    studioData = { ...data, days, pageTime: pt?.data && Array.isArray(pt.data.pages) ? pt.data : null, _at: Date.now() };
   } catch (err) {
-    studioError = err?.code === '42501' ? 'This account is not an admin.' : err?.code === 'PGRST202' ? 'Run the creator dashboard migration in Supabase first.' : (err?.message || 'Could not load stats.');
+    studioError = err?.code === '42501' ? 'This account is not an admin.' : err?.code === 'PGRST202' ? STUDIO_LATER : (err?.message || 'Couldn’t load the numbers. Press Refresh to try again.');
   }
   studioLoading = false;
   renderStudio();
@@ -83,4 +84,58 @@ function drawDailyBars(container, points, valueKey, tipHtml) {
       tip.style('opacity', 1).style('left', `${Math.min(mx + 12, width - 150)}px`).style('top', `${Math.max(0, my - 40)}px`).html(tipHtml(p));
     })
     .on('mouseleave', () => tip.style('opacity', 0));
+}
+
+// The numbers for the chosen days, or null after saying in el that they're on the way (or why they aren't).
+function studioNumbers(el) {
+  if (!studioLoading && !studioError && studioData?.days !== studioDays) loadStudio();
+  if (studioData?.days === studioDays) return studioData;
+  el.innerHTML = `<div class="fx-card p-8 text-center text-sm ${studioError ? 'text-rose-600 dark:text-rose-400' : 'fx-muted'}">${escapeHtml(studioError || 'Loading…')}</div>`;
+  return null;
+}
+function renderStudioOverview() {
+  const body = document.getElementById('studio-body'), d = studioNumbers(body); if (!d) return;
+  const v = d.visits, u = d.users, pf = d.portfolios, sh = d.screenshots, range = `Last ${d.days} days`;
+  const chart = (title, area, link, plot) => `<div class="fx-card p-5"><div class="flex items-baseline justify-between gap-3 mb-3"><h2 class="sec-title">${title}</h2><button type="button" data-studio-area="${area}" class="fx-link text-xs">${link}</button></div>${plot}</div>`;
+  body.innerHTML = `
+    ${studioError ? `<p class="text-xs text-rose-600 dark:text-rose-400">${escapeHtml(studioError)}</p>` : ''}
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      ${studioTile('Visitors', fmtCount(v.visitors), `${fmtCount(v.visitors_today)} today · ${range.toLowerCase()}`)}
+      ${studioTile('Page views', fmtCount(v.views), `${fmtCount(v.views_today)} today${d.pageTime?.timed ? ` · ${fmtDuration(d.pageTime.per_visit)} per visit` : ''}`)}
+      ${studioTile('New sign-ups', fmtCount(u.new), `${fmtCount(u.total)} accounts in all`)}
+      ${studioTile('Pro members', fmtCount(u.pro), `${fmtCount(u.paying)} paying${u.canceling ? ` · ${fmtCount(u.canceling)} canceling` : ''}`)}
+      ${studioTile('Monthly revenue', fmtUSD(d.mrr), 'Estimate at list price')}
+      ${studioTile('Saved portfolios', fmtCount(pf.saved), `${fmtCount(pf.with_holdings)} with holdings`)}
+      ${studioTile('Avg. positions', pf.avg_positions == null ? '—' : String(pf.avg_positions), 'Per portfolio with holdings')}
+      ${studioTile('Screenshot reads', fmtCount(sh.reads), `${fmtCount(sh.people)} people · ${fmtCount(sh.rows)} rows found`)}
+    </div>
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      ${chart('Visitors per day', 'visitors', 'See visits', '<div id="studio-visits-chart" class="relative h-[180px]"></div>')}
+      ${chart('Sign-ups per day', 'members', 'See members', '<div id="studio-signups-chart" class="relative h-[180px]"></div>')}
+    </div>
+    <p class="text-[11px] fx-muted">Updated ${new Date(d.generated_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}. Visits are counted anonymously. Your own, while signed in as an admin, aren’t counted.</p>`;
+  drawDailyBars(document.getElementById('studio-visits-chart'), v.daily, 'visitors',
+    p => `<div class="font-semibold">${escapeHtml(studioDate(p.day))}</div><div class="font-mono">${fmtCount(p.visitors)} visitors · ${fmtCount(p.views)} views</div>`);
+  drawDailyBars(document.getElementById('studio-signups-chart'), u.daily, 'signups',
+    p => `<div class="font-semibold">${escapeHtml(studioDate(p.day))}</div><div class="font-mono">${fmtCount(p.signups)} sign-ups</div>`);
+}
+// Visitors: which pages, and which sites send people here.
+function renderStudioPages() {
+  const el = document.getElementById('studio-pages'), d = studioNumbers(el); if (!d) return;
+  const times = d.pageTime && new Map(d.pageTime.pages.map(t => [t.path, t.avg]));
+  const row = (p) => { const n = pageName(p.path); return [n.startsWith('/') ? n : `${n} (${p.path})`, fmtCount(p.views), fmtCount(p.visitors), ...(times ? [times.has(p.path) ? fmtDuration(times.get(p.path)) : '—'] : [])]; };
+  el.innerHTML = `<div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+    ${studioTable('Top pages', ['Page', 'Views', 'Visitors', ...(times ? ['Avg. time'] : [])], d.visits.top_pages.map(row), 'No visits recorded yet.')}
+    ${studioTable('Where visitors come from', ['Site', 'Views'], d.visits.top_referrers.map(r => [r.referrer, fmtCount(r.views)]), 'No other sites yet. Direct visits and bookmarks aren’t listed.')}</div>`;
+}
+// Members: the stocks they hold most.
+function renderStudioHeld() {
+  const el = document.getElementById('studio-held'), d = studioNumbers(el); if (!d) return;
+  const pf = d.portfolios, top = pf.top_tickers, most = Math.max(1, ...top.map(t => t.holders));
+  el.innerHTML = `<div class="fx-card p-5 text-xs"><div class="flex items-baseline justify-between gap-3 mb-3"><h2 class="sec-title">Most-held stocks</h2><span class="fx-muted">Across saved portfolios</span></div>
+    ${top.length ? `<ul class="grid gap-x-10 gap-y-2" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))">${top.map(t => `<li class="grid items-center gap-3" style="grid-template-columns:3.5rem minmax(0,1fr) 4.75rem">
+      <button type="button" data-studio-sym="${escapeHtml(t.ticker)}" class="font-ticker font-semibold text-left text-slate-800 dark:text-slate-100 hover:text-slate-900 dark:hover:text-white">${escapeHtml(t.ticker)}</button>
+      <span class="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><span class="block h-full rounded-full bg-slate-700 dark:bg-slate-300" style="width:${(t.holders / most * 100).toFixed(1)}%"></span></span>
+      <span class="font-mono text-right text-slate-700 dark:text-slate-300">${fmtCount(t.holders)} <span class="fx-muted">· ${pf.with_holdings ? Math.round(t.holders / pf.with_holdings * 100) : 0}%</span></span></li>`).join('')}</ul>`
+      : '<p class="fx-muted py-6 text-center">No saved portfolios with holdings yet.</p>'}</div>`;
 }

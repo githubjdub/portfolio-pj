@@ -10,6 +10,7 @@ alerts for members' watch lists, and sends phone/desktop notifications (Web Push
 | Senate trades | efdsearch.senate.gov, through headless Chromium | every 4 hours |
 | Members, parties, committees | unitedstates/congress-legislators | every 4 hours |
 | Arena estimates (Congress + hedge fund returns) | trades above + SEC 13F filings + Yahoo prices | daily |
+| Leaderboard results (members' returns) | members' daily holdings record + Yahoo prices | checked every run; works once after each market close |
 | Arena fund size (hedge fund gross assets) | Form ADV Schedule D 7.B.(1): SEC data files to 2024 + each adviser's current ADV PDF | weekly per adviser |
 
 It runs in GitHub Actions: `.github/workflows/congress-insiders.yml`.
@@ -34,6 +35,18 @@ For the **In the Arena** tab, run it once more with sources `arena` after Congre
 and `20270105000000_arena_funds_3y.sql` first (or paste `supabase/setup/all_migrations.sql`).
 
 The public key is copied into `public_config` on every run, so the site picks it up without a code change.
+
+## Leaderboard results
+
+`board` (`lib/board.mjs`) works out every ranked return itself, so nobody's browser can send one in:
+
+- Members who show a return on the board are measured on one portfolio, from Folio's own daily record of their holdings
+  (`holdings_log`), at real closing prices. A stock counts from the first close after it was saved, whatever buy date or
+  price was typed in.
+- Everyone's month covers the same market days. It closes on the first run after the month ends, and that's when Coins go out.
+  If a price source is down, the close waits up to 5 days.
+- The rules (one big bet, stocks under $5, linked brokerage only) are settings in Studio and live in the database
+  (`20270303000000_fair_leaderboard.sql`).
 
 ## Local runs
 

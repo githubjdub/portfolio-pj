@@ -39,7 +39,7 @@ window.folioGifts = (() => {
     if (asking || showing) again = true; else if (steps.some(s => s.id === id && !s.done)) check();
   }
   // A gift opens by itself the first time this device sees it, once nothing else is on screen and nobody is typing. After that it waits in the header.
-  const busy = () => document.hidden || document.querySelector('dialog[open]') || document.activeElement?.matches('input:not([type="checkbox"]), textarea, select') || [...document.querySelectorAll('[aria-modal="true"]')].some(x => x.getClientRects().length);
+  const busy = () => document.hidden || document.querySelector('dialog[open]') || isTyping() || [...document.querySelectorAll('[aria-modal="true"]')].some(x => x.getClientRects().length);
   const soon = (me) => setTimeout(() => { if (uid !== me || showing || !fresh().length) return; if (busy()) soon(me); else open(); }, 900);
 
   function paint() {
@@ -70,7 +70,7 @@ window.folioGifts = (() => {
   document.addEventListener('visibilitychange', () => { if (!document.hidden && uid && Date.now() - at > AGAIN) check(); });
   return {
     auth(user) { const id = user?.id || null; if (id === uid) return; uid = id; list = []; steps = []; stepsFor = undefined; again = false; paint(); if (id) check(); },
-    waiting: () => waiting().length, step,
+    waiting: () => waiting().length, step, known: () => seen().some(Boolean),   // known: a gift was opened on this device, so whoever is signed out here likely has an account
     steps: () => { if (stepsFor === undefined && !uid) loadSteps(); return steps; },
     first: () => showing || asking || Boolean(uid && fresh().length),   // true while a gift should go before any other news
     preview: (gift) => open([{ id: 'preview', ...gift }], true)

@@ -5,8 +5,8 @@
 <title>Folio</title>
 <meta name="robots" content="noindex">
 <script>
-  // GitHub Pages serves this for any unknown path. Short links, like /v/ABCD-2345 on a shared card and /u/name,
-  // open the matching page of the app; anything else goes home.
+  // Shown for any unknown address. Short links, like /v/ABCD-2345 on a shared card and /u/name, open the matching page
+  // of the app; anything else goes home.
   var m = location.pathname.match(/^\/(u|v)\/([A-Za-z0-9_-]{1,40})\/?$/);
   location.replace(m ? '/#/' + m[1] + '/' + m[2] : '/');
 </script>

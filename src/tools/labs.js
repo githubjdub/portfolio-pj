@@ -501,7 +501,7 @@ function renderPortfolioOptimizer(pData, stats) {
   if (!grid) return;
   const n = stats.tickers.length;
   if (!n) {
-    grid.innerHTML = `<div class="md:col-span-3 text-xs fx-muted py-4 text-center">Select active holdings above to run efficient-frontier optimization.</div>`;
+    grid.innerHTML = `<div class="md:col-span-3 text-xs fx-muted py-4 text-center">Choose at least one holding to compare other mixes.</div>`;
     state.optMaxSharpeWeights = null;
     return;
   }
@@ -600,7 +600,7 @@ function renderRiskCorrelation(pData) {
   const c1 = document.getElementById('chart-rc-heatmap');
   c1.innerHTML = '';
   if (!stats.tickers.length) {
-    c1.innerHTML = `<div class="h-full flex items-center justify-center text-xs fx-muted">No active holdings selected.</div>`;
+    c1.innerHTML = `<div class="h-full flex items-center justify-center text-xs fx-muted">No holdings selected.</div>`;
   } else {
     const w = c1.clientWidth || 520, h = 330, m = { top: 34, right: 16, bottom: 16, left: 54 };
     const iw = w - m.left - m.right, ih = h - m.top - m.bottom;

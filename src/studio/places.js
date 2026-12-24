@@ -17,7 +17,7 @@ const countryName = (cc) => {
 function loadTopojson() {
   return window.topojson ? Promise.resolve() : new Promise((resolve, reject) => {
     const el = document.createElement('script');
-    el.src = TOPOJSON_URL; el.async = true; el.onload = resolve; el.onerror = () => reject(new Error('Map library did not load.'));
+    el.src = TOPOJSON_URL; el.async = true; el.onload = resolve; el.onerror = () => reject(new Error('The map didn’t load.'));
     document.head.appendChild(el);
   });
 }
@@ -27,7 +27,7 @@ function loadMapShapes(scope) {
   if (mapShapes[scope]) return Promise.resolve(mapShapes[scope]);
   if (mapLoading[scope]) return mapLoading[scope];
   const byName = Object.fromEntries(Object.entries(US_STATES).map(([c, n]) => [n, c]));
-  mapLoading[scope] = Promise.all([loadTopojson(), fetch(scope === 'US' ? US_URL : WORLD_URL).then(r => { if (!r.ok) throw new Error('The map did not load.'); return r.json(); })])
+  mapLoading[scope] = Promise.all([loadTopojson(), fetch(scope === 'US' ? US_URL : WORLD_URL).then(r => { if (!r.ok) throw new Error('The map didn’t load.'); return r.json(); })])
     .then(([, topo]) => {
       const obj = scope === 'US' ? topo.objects.states : topo.objects.countries;
       let features = window.topojson.feature(topo, obj).features;
@@ -50,7 +50,7 @@ async function loadStudioGeo() {
     studioRpc('admin_geo', { days }).then(r => r, error => ({ error })),
     studioRpc('admin_geo_regions', { days, p_country: 'US' }).then(r => r, error => ({ error }))
   ]);
-  const why = (err, what) => err?.code === 'PGRST202' ? `Run the latest database setup (all_migrations.sql) to see ${what}.` : `${what[0].toUpperCase()}${what.slice(1)} didn't load: ${err?.message || err}`;
+  const why = (err, what) => err?.code === 'PGRST202' ? STUDIO_LATER : `${what[0].toUpperCase()}${what.slice(1)} didn’t load: ${err?.message || err}`;
   studioGeo.world = world.error ? null : world.data;
   studioGeo.error = world.error ? why(world.error, 'countries') : '';
   studioGeo.us = us.error ? null : us.data;
@@ -100,7 +100,7 @@ function renderStudioGeo() {
   const seg = (attr, val, text, on) => `<button type="button" ${attr}="${val}" aria-pressed="${on}">${text}</button>`;
   const head = `<div class="flex flex-wrap items-end justify-between gap-3">
       <div><h2 class="sec-title">Where visitors are</h2>
-        <p class="fx-muted mt-0.5 max-w-2xl">Last ${studioDays} days. ${dark ? 'Brighter' : 'Darker'} means more ${m === 'visitors' ? 'visitors' : 'page views'}. Locations come from an IP lookup (a VPN can move someone), or the time zone when that isn't available. Visits from browsers you've used as an admin aren't counted, including earlier ones.</p></div>
+        <p class="fx-muted mt-0.5 max-w-2xl">Last ${studioDays} days. ${dark ? 'Brighter' : 'Darker'} means more ${m === 'visitors' ? 'visitors' : 'page views'}. Locations are approximate.</p></div>
       <div class="flex flex-wrap gap-2">
         <div role="group" aria-label="Area" data-seg-key="geo-scope" class="fx-seg">${seg('data-geo-scope', 'US', 'United States', scope === 'US')}${seg('data-geo-scope', 'world', 'World', scope === 'world')}</div>
         <div role="group" aria-label="Measure" data-seg-key="geo-metric" class="fx-seg">${seg('data-geo-metric', 'visitors', 'Visitors', m === 'visitors')}${seg('data-geo-metric', 'views', 'Page views', m === 'views')}</div>
@@ -133,7 +133,7 @@ function renderStudioGeo() {
             <td class="py-1.5 text-right font-mono whitespace-nowrap text-slate-700 dark:text-slate-300">${fmtCount(r[m])} <span class="fx-muted">· ${share(r[m])}</span></td></tr>`).join('')}</tbody>
         </table>` : `<p class="fx-muted lg:pt-6">${v.us ? 'No visits with a state yet, so every state is shown at the lightest shade.' : 'No visits with a country yet. New visits are counted from now on.'}</p>`}
         ${rows.length > 12 ? `<p class="fx-muted mt-2">${fmtCount(rows.length - 12)} more ${rows.length - 12 === 1 ? v.noun[0] : v.noun[1]} on the map.</p>` : ''}
-        ${unknownNote ? `<p class="fx-muted mt-2">${unknownNote}${v.us && !rows.length ? ' If new visits keep arriving without a state, check that the visitor-geo function is deployed with its IPINFO_TOKEN.' : ''}</p>` : ''}
+        ${unknownNote ? `<p class="fx-muted mt-2">${unknownNote}${v.us && !rows.length ? ' If new visits keep arriving without a state, the location lookup needs a check.' : ''}</p>` : ''}
       </div>
     </div>
     ${sel ? `<div class="pt-4 border-t border-slate-100 dark:border-slate-800">

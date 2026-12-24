@@ -1,7 +1,9 @@
 // ---- The Share window ----
-const shareUI = { range: '1Y', perf: true, holdings: 'top', values: false, delay: 7, activity: false, detail: 'percent', busy: false, snap: null, checked: null, checkKey: '', checking: false, checkError: '' };
+// range: one of SHOW_RANGES, BEST for their best month or week, or '' for no return on the card. picked: they chose it themselves.
+const shareUI = { range: '1Y', picked: false, best: null, perf: true, holdings: 'top', values: false, delay: 7, activity: false, detail: 'percent', busy: false, snap: null, checked: null, checkKey: '', checking: false, checkError: '' };
 const canCheck = () => Boolean(accountPlan.user && supabaseClient && !proof.off);
-const checkChoices = () => ({ pid: state.activePortfolioId, bench: shareUI.snap?.bench || '', perf: shareUI.perf, holdings: shareUI.holdings, values: shareUI.values });
+const checkChoices = () => ({ pid: state.activePortfolioId, bench: shareUI.snap?.bench || '', perf: shareUI.perf, holdings: shareUI.holdings, values: shareUI.values, ...(shareUI.best ? { range: shareUI.best.key } : {}) });
+const shareRange = () => shareUI.range === 'BEST' ? shareUI.best?.key || '' : shareUI.range;
 
 // Folio's own figures for the card, asked for when the window opens and when a choice needs new ones.
 async function loadChecked() {
@@ -17,23 +19,42 @@ async function loadChecked() {
   shareUI.checking = false;
   if (!document.getElementById('share-modal').classList.contains('hidden')) renderShareModal();
 }
-const shareModel = () => cardModel(shareUI.checked || shareUI.snap, shareUI.range);
+// Folio's figures when it has them for this period, otherwise the ones worked out here.
+const shareChecked = () => shareUI.checked && (shareUI.range !== 'BEST' || shareUI.checked.returns?.[shareUI.best?.key]) ? shareUI.checked : null;
+function shareOwn() {
+  const { snap, best } = shareUI; if (shareUI.range !== 'BEST' || !best) return snap;
+  return { ...snap, returns: { [best.key]: { p: best.p, b: best.b } }, series: best.pts };
+}
+const shareModel = () => cardModel(shareChecked() || shareOwn(), shareRange());
 
 function renderShareProof() {
-  const el = document.getElementById('share-proof'), c = shareUI.checked?.checked;
+  const el = document.getElementById('share-proof'), c = shareChecked()?.checked;
   const line = (title, text) => `<div class="flex gap-2.5"><svg class="w-4 h-4 shrink-0 mt-0.5 ${c ? 'text-slate-900 dark:text-white' : 'text-slate-400'}" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3l7.5 3v5.5c0 4.6-3.2 8.3-7.5 9.5-4.3-1.2-7.5-4.9-7.5-9.5V6z"/>${c ? '<path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4"/>' : ''}</svg><div class="min-w-0 leading-relaxed"><div class="font-semibold text-slate-900 dark:text-white">${title}</div><p class="fx-muted">${text}</p></div></div>`;
   if (!accountPlan.user) { el.innerHTML = line('Typed in', 'The card says so. Sign in and Folio works out the numbers itself and prints a code people can check.'); return; }
   if (proof.off) { el.innerHTML = line('Typed in', 'Card checking isn’t turned on yet, so the card says these are your own numbers.'); return; }
-  if (shareUI.checking) { el.innerHTML = line('Checking the numbers', 'Working out your return from your saved trades and real closing prices.'); return; }
+  if (shareUI.checking || realPerformancePending()) { el.innerHTML = line('Checking the numbers', 'Working out your return from your saved trades and real closing prices.'); return; }
   if (!c) { el.innerHTML = line('Typed in', `${escapeHtml(shareUI.checkError || 'Couldn’t check these figures.')} The card will say these are your own numbers. <button type="button" data-share-act="recheck" class="font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Try again</button>`); return; }
-  const mine = shareUI.snap.returns?.[shareUI.range]?.p, theirs = shareUI.checked.returns?.[shareUI.range]?.p;
+  const key = shareRange(), mine = shareOwn().returns?.[key]?.p, theirs = shareUI.checked.returns?.[key]?.p;
   const notes = [
     Number.isFinite(mine) && Number.isFinite(theirs) && Math.abs(mine - theirs) > 0.5 ? `Your Performance page shows ${signPct(mine)}. The card uses ${signPct(theirs)}: every holding, weighted by value, with dividends.` : '',
     c.miss ? `${fmtCount(c.miss)} holding${c.miss === 1 ? ' has' : 's have'} no price history and ${c.miss === 1 ? 'is' : 'are'} left out.` : '',
     c.odd ? `${fmtCount(c.odd)} trade${c.odd === 1 ? ' has a price' : 's have prices'} the stock never traded at that day. People who check the card see this.` : ''
   ].filter(Boolean).join(' ');
   el.innerHTML = line(c.src === 'broker' ? 'Matches your brokerage' : 'Calculated by Folio',
-    `${c.src === 'broker' ? 'Shares and buy dates match your linked brokerage.' : 'Worked out from your saved trades and real closing prices. The card says those trades are typed in, unless you <button type="button" data-share-act="broker" class="font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">link a brokerage</button>.'} Each image carries a code that opens the original.${notes ? ` ${escapeHtml(notes)}` : ''}`);
+    `${c.src === 'broker' ? 'Shares and buy dates match your linked brokerage.' : 'Worked out from your saved trades and real closing prices. The card says those trades are typed in.' + (broker.access?.open ? ' <button type="button" data-share-act="broker" class="font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Link a brokerage</button> to show they match.' : '')} Each image carries a code that opens the original.${notes ? ` ${escapeHtml(notes)}` : ''}`);
+}
+
+// The periods this portfolio has: { '1Y': { p, b }, … }. Folio's own figures step in when prices didn't load here.
+const shareRanges = () => { const { snap, checked } = shareUI, s = checked && !Object.keys(snap.returns || {}).length ? checked : snap; return Object.fromEntries(showcaseRanges(s).map(([k]) => [k, s.returns[k]])); };
+// Until someone picks a period, a card doesn't open on a loss: it takes the first period that's up, then their best month, then
+// no return at all. Returns the line that says so, with a button that shows the loss after all.
+function shareOpening() {
+  const returns = shareRanges(), { best, snap } = shareUI, main = returns['1Y'] ? '1Y' : returns.ALL ? 'ALL' : '', total = main ? returns[main].p : snap.total;
+  if (shareUI.picked) return '';
+  shareUI.range = main ? upRange(returns, best) : r1(total ?? 0) < 0 ? '' : '1Y';
+  if (!shareUI.perf || total == null || r1(total) >= 0 || (!main && realPerformancePending())) return '';
+  const now = { ALL: 'your return since the start', YTD: 'this year', '3M': 'your past 3 months', '1M': 'your past month', BEST: best && (best.key.length > 7 ? 'your best week' : `your best month, ${fullMonth(best.key)}`) }[shareUI.range];
+  return `${main === '1Y' ? 'Your past year is' : 'You’re'} at ${signPct(total)}${main === '1Y' ? '' : ' overall'}, so the card starts ${now ? `with ${now}` : 'without a return'}. <button type="button" data-share-act="loss" class="fx-link">${main === '1Y' ? 'Show the year' : 'Show it'}</button>`;
 }
 
 function renderShareModal() {
@@ -41,15 +62,19 @@ function renderShareModal() {
   document.getElementById('share-opt-holdings').value = shareUI.holdings;
   document.getElementById('share-opt-values').checked = shareUI.values;
   shareUI.snap = buildShowcase({ ...shareUI, delay: 0 }); // the card and image are always current
-  loadChecked();
-  if (shareUI.perf && !shareUI.snap.returns?.[shareUI.range] && shareUI.snap.returns) shareUI.range = shareUI.snap.returns.ALL ? 'ALL' : shareUI.range;
+  const line = shareUI.perf && state.accountView === 'all' && getRealPerformance()?.pts, ranges = shareRanges();
+  shareUI.best = line ? bestStretch(line.map(d => [d.date.toISOString().slice(0, 10), d.portIdx, d.spIdx]), shiftDate(TODAY_STR, { years: -1 }), TODAY_STR) : null;
+  document.getElementById('share-range-note').innerHTML = shareOpening();
+  const has = (k) => k === 'BEST' ? Boolean(shareUI.best) : Boolean(ranges[k]);
+  if (shareUI.range && !has(shareUI.range) && has('ALL')) shareUI.range = 'ALL';
+  if (!realPerformancePending()) loadChecked();
   drawCard(document.getElementById('share-card'), shareModel());
   renderShareProof();
-  const ranges = shareUI.snap.returns || {};
   document.querySelectorAll('[data-share-range]').forEach(b => {
-    const ok = Boolean(ranges[b.dataset.shareRange]);
-    b.setAttribute('aria-pressed', String(b.dataset.shareRange === shareUI.range));
-    b.disabled = !shareUI.perf || !ok;
+    const k = b.dataset.shareRange;
+    if (k === 'BEST') b.textContent = shareUI.best?.key.length > 7 ? 'Best week' : 'Best month';
+    b.setAttribute('aria-pressed', String(k === shareUI.range));
+    b.disabled = !shareUI.perf || !has(k);
     b.classList.toggle('opacity-40', b.disabled);
   });
   document.getElementById('share-privacy-note').textContent = shareUI.values
@@ -80,7 +105,7 @@ function renderShareLink() {
   const box = document.getElementById('share-link-box');
   const btn = (attr, text, primary) => `<button type="button" ${attr} class="w-full py-2 rounded-xl font-semibold ${primary ? 'bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900' : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100'} disabled:opacity-60" ${shareUI.busy ? 'disabled' : ''}>${text}</button>`;
   if (!accountPlan.user) { box.innerHTML = `<p class="fx-muted leading-relaxed">Get a link that opens your public profile, where friends can follow your returns and join Folio.</p>${btn('data-share-act="signup"', 'Create a free account', true)}`; return; }
-  if (showcase.unavailable) { box.innerHTML = '<p class="fx-muted leading-relaxed">Profile sharing isn’t set up on the server yet. You can still download the image.</p>'; return; }
+  if (showcase.unavailable) { box.innerHTML = '<p class="fx-muted leading-relaxed">Profile sharing isn’t available yet. You can still download the image.</p>'; return; }
   if (!accountPlan.username) { box.innerHTML = `<p class="fx-muted leading-relaxed">Pick a username to get a link to your profile.</p>${btn('data-share-act="profile"', 'Choose a username', false)}`; return; }
   const link = profileLink(accountPlan.username);
   const on = showcase.row?.enabled;
@@ -89,17 +114,19 @@ function renderShareLink() {
     <p class="fx-muted leading-relaxed">${accountPlan.isPublic ? '' : 'Your profile is private right now. '}Copying the link puts these choices on your profile${on ? ', replacing what it shows now' : ''}.${on ? ' <button type="button" data-share-act="hide" class="underline underline-offset-2 hover:text-rose-600">Remove from my profile</button>' : ''}</p>`;
 }
 
-const shareFileName = () => `folio-${(shareUI.snap?.portfolio || 'portfolio').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'portfolio'}-${shareUI.range.toLowerCase()}.png`;
+const shareFileName = () => `folio-${(shareUI.snap?.portfolio || 'portfolio').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'portfolio'}-${(shareRange() || 'holdings').toLowerCase()}.png`;
 // The card to send. Signed in, Folio keeps a copy under a code and prints the code on it; if that fails, the card
 // goes out marked as typed in rather than not at all.
 async function finalCard() {
+  const key = shareRange();
   if (canCheck()) {
     try {
-      const { code, card } = await callProof('card', { ...checkChoices(), range: shareUI.range });
+      const { code, card } = await callProof('card', { ...checkChoices(), perf: shareUI.perf && Boolean(key), range: key || '1Y' });
+      if (shareUI.perf && key && card.range !== key) throw new Error('Folio can’t check this period yet.');
       return cardModel({ ...card.snap, code }, card.range);
     } catch (err) { if (!proof.off) window.showToast(`${err.message} This card is marked “Typed in”.`, 'error'); }
   }
-  return cardModel(shareUI.snap, shareUI.range);
+  return cardModel(shareOwn(), key);
 }
 async function shareImageBlob(m) {
   const canvas = await shareCardCanvas(m);
@@ -114,7 +141,7 @@ async function withShareBusy(run) {
 }
 function shareText(m) {
   const parts = [`${m.title} on Folio`];
-  if (m.ret != null) parts.push(`${signPct(m.ret)} ${SHOW_RANGE_WORDS[m.range]}${m.bench != null && m.benchName ? ` (${m.benchName} ${signPct(m.bench)})` : ''}`);
+  if (m.ret != null) parts.push(`${signPct(m.ret)} ${rangeWords(m.range)}${m.bench != null && m.benchName ? ` (${m.benchName} ${signPct(m.bench)})` : ''}`);
   else if (m.total != null) parts.push(`${signPct(m.total)} total return`);
   if (m.value != null) parts.push(`value ${fmtUSD(m.value)}`);
   if (m.holdings.length) parts.push(`top holdings ${m.holdings.slice(0, 5).map(h => `${h.t} ${h.w}%`).join(', ')}`);
@@ -131,6 +158,7 @@ async function copyText(text) {
 async function shareAction(act) {
   if (act === 'signup') { document.getElementById('share-modal').classList.add('hidden'); return window.openAuthModal('signup'); }
   if (act === 'recheck') { shareUI.checkKey = ''; return renderShareModal(); }
+  if (act === 'loss') { Object.assign(shareUI, { picked: true, range: '1Y' }); return renderShareModal(); }
   if (act === 'broker') { document.getElementById('share-modal').classList.add('hidden'); return window.openProfileCard('profile-broker-card'); }
   if (act === 'profile') { document.getElementById('share-modal').classList.add('hidden'); return window.openProfileCard('profile-visibility-card'); }
   if (shareUI.busy) return;
@@ -208,11 +236,13 @@ window.openShareModal = async function openShareModal() {
   if (showcase.row?.enabled) Object.assign(shareUI, showcaseSettings(showcase.row));
   document.getElementById('btn-share-native').classList.toggle('hidden', typeof navigator.share !== 'function');
   document.getElementById('btn-share-native').classList.toggle('inline-flex', typeof navigator.share === 'function');
-  document.getElementById('share-modal').classList.remove('hidden');
+  const modal = document.getElementById('share-modal'), again = () => { if (!modal.classList.contains('hidden')) renderShareModal(); };
+  modal.classList.remove('hidden'); shareUI.picked = false;
   renderShareModal();
-  needPage('arena').then(() => { if (!document.getElementById('share-modal').classList.contains('hidden')) renderShareModal(); }, () => {});
+  needPage('arena').then(again, () => {});
   shareSteps(!state.settings.shareIntroDone && !showcase.row?.enabled);
-  if (!getRealPerformance()) setTimeout(() => { if (!document.getElementById('share-modal').classList.contains('hidden')) renderShareModal(); }, 2500);
+  const wait = (left) => setTimeout(() => { if (left && !getRealPerformance() && realPerformancePending() && !modal.classList.contains('hidden')) wait(left - 1); else again(); }, 500);   // prices still on their way
+  if (!getRealPerformance()) wait(60);
 };
 
 function bindShare() {
@@ -223,7 +253,7 @@ function bindShare() {
   modal.addEventListener('click', (e) => {
     if (e.target === modal) return close();
     const r = e.target.closest('[data-share-range]');
-    if (r && !r.disabled) { shareUI.range = r.dataset.shareRange; return renderShareModal(); }
+    if (r && !r.disabled) { Object.assign(shareUI, { picked: true, range: r.dataset.shareRange }); return renderShareModal(); }
     const act = e.target.closest('[data-share-act]')?.dataset.shareAct;
     if (act) shareAction(act);
   });
@@ -276,7 +306,6 @@ function bindShare() {
     a.href = URL.createObjectURL(blob); a.download = shareFileName(); a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }));
-  const inviteLink = () => accountPlan.username && accountPlan.isPublic && showcase.row?.enabled ? profileLink(accountPlan.username) : `https://${SHARE_SITE}`;
   document.getElementById('btn-share-native').addEventListener('click', () => withShareBusy(async () => {
     const m = await finalCard(), blob = await shareImageBlob(m);
     const file = blob ? new File([blob], shareFileName(), { type: 'image/png' }) : null;
@@ -322,7 +351,8 @@ function renderCardCheck() {
     el.innerHTML = `<div class="fx-card p-6"><div class="font-semibold text-slate-900 dark:text-white">${status === 'error' ? 'Couldn’t check that code' : 'No card has this code'}</div><p class="fx-muted mt-1 leading-relaxed">${status === 'error' ? 'Check your connection and try again.' : 'Check the code for typos. If it’s right, the member deleted the card, nobody opened it for a year, or the image didn’t come from Folio.'}</p></div>`;
     return;
   }
-  const c = card.snap.checked || {}, when = new Date(card.created_at), year = /^\d{4}$/.test(card.range);   // a year card (src/month/year-card.js) shows more than Folio keeps
+  const c = card.snap.checked || {}, when = new Date(card.created_at), year = card.snap.year || /^\d{4}$/.test(card.range);   // a year card (src/month/year-card.js) shows more than Folio keeps
+  const part = isPeriod(card.range) && card.range.length > 4 && (card.range.length > 7 ? 'week' : 'month');
   const row = (label, value, warn) => `<div class="py-3 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1"><dt class="fx-muted">${label}</dt><dd class="font-medium ${warn ? 'text-amber-700 dark:text-amber-300' : 'text-slate-900 dark:text-white'}">${value}</dd></div>`;
   const live = c.live;
   el.innerHTML = `<div id="verify-card" class="rounded-2xl overflow-hidden shadow-xl ring-1 ring-black/5 aspect-[1200/630] bg-[#0b1220]"></div>
@@ -330,6 +360,7 @@ function renderCardCheck() {
       <h2 class="font-semibold text-slate-900 dark:text-white">This is the original</h2>
       <p class="fx-muted mt-1 leading-relaxed">Folio saved it on ${escapeHtml(when.toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }))}. ${year ? 'If the card you saw shows another return, it was edited. The code covers the return, not the other boxes on it.' : 'If the image you saw shows anything different, it was edited.'}${card.until ? ` This code works until ${escapeHtml(fmtShortDate(`${card.until}T12:00:00`))}, and each check keeps it going for another year.` : ''}</p>
       <dl class="mt-3 divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+        ${part ? row('Period', `One ${part} the member picked, not their whole record`) : ''}
         ${row('Numbers', 'Calculated by Folio with real closing prices')}
         ${row('Trades', c.src === 'broker' ? 'Match a linked brokerage' : 'Typed in by the member, not confirmed by a brokerage', c.src !== 'broker')}
         ${c.odd ? row('Trade prices', `${fmtCount(c.odd)} typed at a price the stock never traded at that day`, true) : ''}
@@ -437,4 +468,5 @@ function bindImportAndShareEvents() {
 
   bindShare();
   bindFeed();
+  bindProfileSocial();
 }

@@ -320,6 +320,27 @@ function buildRealPerformance(transactions, selected, seriesMap, benchMix, { equ
   return { pts, missing };
 }
 
+// The days the performance chart shows. Dates picked by hand, and YTD, count from the close before their first day, so
+// January 1 to December 31 is that whole year's return. The other ranges start at a day's close.
+const PERF_DAYS = { '1M': 30, '3M': 90, '6M': 180, '1Y': 365, '3Y': 1100, ALL: 4000 };
+const ptDay = (d) => d.date.toISOString().slice(0, 10);
+function perfSlice(full, range, from = '', to = '') {
+  if (range !== 'CUSTOM' && range !== 'YTD') {
+    const cut = shiftDate(TODAY_STR, { days: -(PERF_DAYS[range] || PERF_DAYS['3Y']) }), part = full.filter(d => ptDay(d) >= cut);
+    return part.length > 2 ? part : full;
+  }
+  const start = range === 'YTD' ? `${TODAY_STR.slice(0, 4)}-01-01` : from, end = range === 'YTD' ? '' : to;
+  const first = full.findIndex(d => ptDay(d) >= start);
+  return first < 0 ? [] : full.slice(Math.max(0, first - 1), end ? full.filter(d => ptDay(d) <= end).length : full.length);
+}
+// One-tap dates under "Custom": last month, last quarter and the three years before this one.
+function perfQuickDates() {
+  const month = `${TODAY_STR.slice(0, 8)}01`, y = Number(month.slice(0, 4)), q = Math.floor((Number(month.slice(5, 7)) - 1) / 3), quarter = `${y}-${['01', '04', '07', '10'][q]}-01`;
+  const span = (label, next, back) => [label, shiftDate(next, back), shiftDate(next, { days: -1 })];
+  return [span(monthLabel(shiftDate(month, { months: -1 })), month, { months: -1 }),
+    span(`Q${q || 4} ${q ? y : y - 1}`, quarter, { months: -3 }), ...[1, 2, 3].map(n => span(String(y - n), `${y - n + 1}-01-01`, { years: -1 }))];
+}
+
 function sharesHeldOn(ticker, dateStr) {
   return state.transactions
     .filter(t => (t.ticker || '').toUpperCase() === ticker && (!dateStr || (t.date || '') <= dateStr))
@@ -348,7 +369,9 @@ const MarketClient = {
   localProbePromise: null,
   hasLocalApi: null,
 
+  // The price server that comes with the code (npm start). It never runs on the live site, so visitors don't wait for it.
   async detectLocalApi() {
+    if (/(^|\.)folioanalyzer\.com$/.test(location.hostname)) this.hasLocalApi = false;
     if (this.hasLocalApi !== null) return this.hasLocalApi;
     if (this.localProbePromise) return this.localProbePromise;
     this.localProbePromise = (async () => {
@@ -377,9 +400,9 @@ const MarketClient = {
     const q = String(query || '').trim().toLowerCase();
     const entries = Object.entries(SECURITY_META).map(([symbol, m]) => ({
       symbol,
-      name: m.name || symbol,
-      sector: state.customSectors[symbol] || m.sector || 'Technology',
-      exchange: m.exchange || 'US',
+      name: m.name || '',
+      sector: state.customSectors[symbol] || sectorOr(symbol, m.sector),
+      exchange: m.exchange || '',
       type: (m.sector === 'Funds / ETFs') ? 'ETF' : 'EQUITY',
       price: m.live ? m.price : null,
       dayChangePct: m.dayChangePct
@@ -388,10 +411,13 @@ const MarketClient = {
     return entries
       .map(item => {
         const symL = item.symbol.toLowerCase();
-        const nameL = item.name.toLowerCase();
+        const nameL = item.name.toLowerCase().replace(/^the /, '');
         let score = 0;
         if (symL === q) score = 100;
         else if (symL.startsWith(q)) score = 80;
+        else if (nameL.startsWith(q)) score = 70;
+        // "co" is after Coca-Cola and Costco, not every "… Corporation"
+        else if (nameL.split(/[^a-z0-9]+/).some(w => w.startsWith(q) && !/^(com|corp|corporation|company|companies|co|inc|incorporated|holdings?|group|trust|fund|etf|ltd|limited|plc)$/.test(w))) score = 60;
         else if (symL.includes(q)) score = 50;
         else if (nameL.includes(q)) score = 30;
         return { item, score };
@@ -399,7 +425,16 @@ const MarketClient = {
       .filter(x => x.score > 0)
       .sort((a, b) => b.score - a.score || a.item.symbol.localeCompare(b.item.symbol))
       .slice(0, 10)
-      .map(x => x.item);
+      .map(x => ({ ...x.item, score: x.score }));
+  },
+
+  // The order both search boxes use: that exact symbol, sure matches, what the online search found, then names that only
+  // contain the text ("Broadcom" for "co"). Until the online results are in (remote null), only what won't move later.
+  orderMatches(query, local, remote, max) {
+    const sym = String(query).trim().toUpperCase(), sure = local.filter(x => x.score >= 60), first = sure.length ? sure : local.slice(0, 3);
+    const seen = new Set();
+    return (remote ? [...remote.filter(x => x.symbol === sym), ...first, ...remote, ...local] : first)
+      .filter(x => x.symbol && !seen.has(x.symbol) && seen.add(x.symbol)).slice(0, max);
   },
 
   async searchRemote(query) {
@@ -423,16 +458,16 @@ const MarketClient = {
         if (!SECURITY_META[sym]) {
           SECURITY_META[sym] = {
             name: r.name || sym,
-            sector: r.sector || (/ETF|FUND/i.test(r.type || '') ? 'Funds / ETFs' : 'Technology'),
+            sector: /ETF|FUND/i.test(r.type || '') ? 'Funds / ETFs' : sectorOr(sym, r.sector),
             industry: r.industry || null,
-            exchange: r.exchange || 'US',
+            exchange: r.exchange || '',
             price: 0,
             placeholder: true,
             annualDiv: 0
           };
         } else {
-          if (r.name && SECURITY_META[sym].name === `${sym} Equity`) SECURITY_META[sym].name = r.name;
-          if (r.sector && !SECURITY_META[sym].sector) SECURITY_META[sym].sector = r.sector;
+          if (r.name && !SECURITY_META[sym].name) SECURITY_META[sym].name = r.name;
+          if (r.sector && [undefined, 'Other'].includes(SECURITY_META[sym].sector)) SECURITY_META[sym].sector = r.sector;
           if (r.exchange && !SECURITY_META[sym].exchange) SECURITY_META[sym].exchange = r.exchange;
         }
       });
@@ -481,7 +516,7 @@ const MarketClient = {
         const data = await resp.json().catch(() => null);
         if (resp.ok && data?.quotes && Object.keys(data.quotes).length) {
           window.applyLiveQuotes(data.quotes, 'local-proxy', data.fetchedAt, null);
-          if (!silent) window.showToast(`Synced ${Object.keys(data.quotes).length} live quotes via local proxy.`);
+          if (!silent) window.showToast('Prices updated.');
           return data;
         }
       } catch { /* fallback to edge */ }
@@ -590,6 +625,10 @@ const MarketClient = {
 
 window.syncQuotesUnified = (tickers, opts) => MarketClient.fetchQuotes(tickers, opts);
 
+// The price feeds spell the same exchange several ways: "NasdaqGS", "NMS" and "NASDAQ" are all Nasdaq to a reader.
+const EXCHANGE_NAMES = [[/^nas|^n[mgc]m?s?$|^ncm$/i, 'Nasdaq'], [/arca|^pcx$/i, 'NYSE Arca'], [/american|^ase$|^amex/i, 'NYSE American'], [/^ny/i, 'NYSE'], [/cboe|bats|^bts$/i, 'Cboe'], [/otc|pink|^pnk$/i, 'OTC'], [/^cr?ypto|^ccc$/i, 'Crypto']];
+const exchangeName = (x) => EXCHANGE_NAMES.find(([re]) => re.test(x || ''))?.[1] || x || '';
+
 let acSeq = 0;
 function bindStockAutocomplete({ inputEl, dropdownEl, onSelect, onPerson = null }) {
   if (!inputEl || !dropdownEl) return;
@@ -598,6 +637,7 @@ function bindStockAutocomplete({ inputEl, dropdownEl, onSelect, onPerson = null 
   let items = [];
   let people = []; // public profiles, when onPerson is given
   let active = -1;
+  let moved = false; // a row was picked with the arrows or the mouse, so it stays picked when more results arrive
 
   inputEl.setAttribute('role', 'combobox');
   inputEl.setAttribute('aria-autocomplete', 'list');
@@ -644,7 +684,7 @@ function bindStockAutocomplete({ inputEl, dropdownEl, onSelect, onPerson = null 
     const watching = new Set(state.watchlist.map(w => w.ticker));
     const heading = q ? '' : `<div class="px-3.5 pt-2.5 pb-1 text-[11px] font-semibold fx-muted">${state.recents.length ? 'Recent' : 'Popular'}</div>`;
     const rows = items.map((item, idx) => {
-      const m = getMeta(item.symbol);
+      const m = getMeta(item.symbol), name = item.name || m.name;
       const tag = held.has(item.symbol) ? 'Held' : (watching.has(item.symbol) ? 'Watching' : '');
       const chg = m.dayChangePct;
       return `
@@ -652,10 +692,10 @@ function bindStockAutocomplete({ inputEl, dropdownEl, onSelect, onPerson = null 
           <div class="min-w-0">
             <div class="flex items-center gap-2">
               <span class="font-ticker font-bold text-xs text-slate-900 dark:text-white">${mark(item.symbol, q)}</span>
-              <span class="text-[11px] fx-muted">${escapeHtml(item.exchange || m.exchange || '')}</span>
+              <span class="text-[11px] fx-muted">${escapeHtml(exchangeName(item.exchange || m.exchange))}</span>
               ${tag ? `<span class="text-[11px] font-semibold fx-muted">${tag}</span>` : ''}
             </div>
-            <div class="text-[11px] fx-muted truncate">${mark(item.name || m.name, q)}</div>
+            <div class="text-[11px] fx-muted truncate empty:hidden">${name === item.symbol ? '' : mark(name, q)}</div>
           </div>
           <div class="text-right font-mono shrink-0 text-xs text-slate-900 dark:text-white">
             ${m.live ? fmtPx(m.price) : ''}
@@ -676,12 +716,14 @@ function bindStockAutocomplete({ inputEl, dropdownEl, onSelect, onPerson = null 
     const foot = searching
       ? `<div class="px-3.5 py-2 text-[11px] fx-muted">${onPerson ? 'Searching stocks and people…' : 'Searching all exchanges…'}</div>`
       : (!items.length && !people.length ? `<div class="px-3.5 py-2.5 text-[11px] fx-muted">No matches. Press Enter to look up "${escapeHtml(q.toUpperCase())}" as a ticker.</div>` : '');
+    const opening = dropdownEl.classList.contains('hidden');
     dropdownEl.innerHTML = heading + stockHead + rows + peopleBlock + foot;
     dropdownEl.classList.remove('hidden');
+    if (opening || q) dropdownEl.scrollIntoView({ block: 'nearest' }); // a box low on the screen would open its list below the edge
     inputEl.setAttribute('aria-expanded', 'true');
     dropdownEl.querySelectorAll('.ac-item').forEach((row, idx) => {
       row.addEventListener('mousedown', (e) => { e.preventDefault(); pick(idx); });
-      row.addEventListener('mousemove', () => { if (active !== idx) setActive(idx); });
+      row.addEventListener('mousemove', () => { moved = true; if (active !== idx) setActive(idx); });
     });
     if (q && (items.length || people.length)) setActive(0);
   };
@@ -691,14 +733,19 @@ function bindStockAutocomplete({ inputEl, dropdownEl, onSelect, onPerson = null 
     clearTimeout(debounceTimer);
     people = [];
     if (!q) {
-      const syms = state.recents.length ? state.recents : ['AAPL', 'MSFT', 'NVDA', 'VOO', 'SCHD'];
-      items = syms.slice(0, 6).map(symbol => ({ symbol, name: getMeta(symbol).name }));
-      render('', false);
+      const syms = (state.recents.length ? state.recents : ['AAPL', 'MSFT', 'NVDA', 'VOO', 'SCHD']).slice(0, 6);
+      // A symbol nobody has a name or a price for was most likely a typo, so it isn't offered again.
+      const show = () => { items = syms.filter(s => getMeta(s).name || getMeta(s).live).map(symbol => ({ symbol, name: getMeta(symbol).name })); render('', false); };
+      show();
+      const blank = syms.filter(s => !getMeta(s).live);
+      if (blank.length) MarketClient.fetchQuotes(blank, { silent: true }).then(() => { if (!inputEl.value.trim() && active < 0 && !dropdownEl.classList.contains('hidden')) show(); });
       return;
     }
     // "@name" looks for people only.
     const personOnly = Boolean(onPerson) && q.startsWith('@');
-    items = personOnly ? [] : MarketClient.searchLocal(q);
+    const local = personOnly ? [] : MarketClient.searchLocal(q);
+    items = MarketClient.orderMatches(q, local, null, 10);
+    moved = false;
     render(q, true);
     debounceTimer = setTimeout(async () => {
       const [remote, found] = await Promise.all([
@@ -706,12 +753,11 @@ function bindStockAutocomplete({ inputEl, dropdownEl, onSelect, onPerson = null 
         onPerson ? searchPeople(q) : []
       ]);
       if (inputEl.value.trim() !== q || dropdownEl.classList.contains('hidden')) return;
-      const keep = active >= 0 ? items[active]?.symbol : null;
-      const seen = new Set(items.map(x => x.symbol));
-      items = [...items, ...remote.filter(r => r.symbol && !seen.has(r.symbol))].slice(0, personOnly ? 0 : (found.length ? 6 : 10));
+      const keep = moved && active >= 0 ? items[active]?.symbol : null;
+      items = MarketClient.orderMatches(q, local, remote, found.length ? 6 : 10);
       people = found;
       render(q, false);
-      const at = items.findIndex(x => x.symbol === keep);
+      const at = keep ? items.findIndex(x => x.symbol === keep) : -1;
       if (at > 0) setActive(at);
     }, 220);
   };
@@ -724,7 +770,7 @@ function bindStockAutocomplete({ inputEl, dropdownEl, onSelect, onPerson = null 
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       if (!open) runSearch();
-      else setActive(active + (e.key === 'ArrowDown' ? 1 : -1));
+      else { moved = true; setActive(active + (e.key === 'ArrowDown' ? 1 : -1)); }
     } else if (e.key === 'Enter') {
       const typed = inputEl.value.trim().toUpperCase().replace(/[^A-Z0-9.\-]/g, '');
       if (open && active >= 0 && active < items.length + people.length) { e.preventDefault(); pick(active); }

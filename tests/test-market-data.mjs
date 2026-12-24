@@ -435,13 +435,15 @@ test('Portfolio accounting (FIFO/LIFO/AVG), search catalog, price history, and r
     'MARKET_DATA_FUNCTION_URL',
     'STOCK_QUOTES_FUNCTION_URL',
     'SUPABASE_KEY',
+    'location',
     `${engineSnippet}
     return {
       SECURITY_META,
       PORTFOLIO_PRESETS,
       state,
-      MarketClient,
+      MarketClient, exchangeName,
       computePortfolio,
+      heldLong,
       computePortfolioRiskStats,
       pastReturns,
       computeNotifications,
@@ -458,8 +460,9 @@ test('Portfolio accounting (FIFO/LIFO/AVG), search catalog, price history, and r
     setItem: (k, v) => mockStorage.set(k, String(v)),
     removeItem: (k) => mockStorage.delete(k)
   };
-  let asked = 0;
-  const noop = async (url) => { if (/history/.test(url)) asked++; return { ok: false }; };
+  let asked = 0, local = 0;
+  const noop = async (url) => { if (/history/.test(url)) asked++; if (/^\/api\//.test(url)) local++; return { ok: false }; };
+  const address = { hostname: 'folioanalyzer.com' };
 
   const eng = buildEngine(
     mockWindow,
@@ -469,12 +472,26 @@ test('Portfolio accounting (FIFO/LIFO/AVG), search catalog, price history, and r
     {},
     'https://example.supabase.co/functions/v1/market-data',
     'https://example.supabase.co/functions/v1/stock-quotes',
-    'anon-key'
+    'anon-key',
+    address
   );
 
   // 1. Catalog search prioritizes exact symbol & matches by company name
   const exactNvda = eng.MarketClient.searchLocal('nvda');
   assert.equal(exactNvda[0].symbol, 'NVDA');
+  const co = eng.MarketClient.searchLocal('co').map(x => x.symbol);
+  assert.ok(co.indexOf('KO') < co.indexOf('AMT') || !co.includes('AMT'), 'Coca-Cola comes before every "… Corporation"');
+  // What the online search found goes above names that only contain the text, and an exact symbol goes to the top.
+  const online = ['COIN', 'COP', 'KO'].map(symbol => ({ symbol })), order = (q, remote, max = 10) => eng.MarketClient.orderMatches(q, eng.MarketClient.searchLocal(q), remote, max).map(x => x.symbol);
+  const early = order('co', null), late = order('co', online);
+  assert.ok(early.includes('KO') && !early.includes('AMZN') && !early.includes('AMT'), 'only sure matches show before the online results are in');
+  assert.deepEqual(late.slice(0, early.length), early, 'rows already on screen stay where they are');
+  assert.deepEqual(late.slice(early.length, early.length + 2), ['COIN', 'COP']);
+  assert.equal(new Set(late).size, late.length, 'no stock is listed twice');
+  assert.equal(order('cop', online)[0], 'COP');
+  assert.deepEqual(order('zzzz', []), []);
+  assert.deepEqual([eng.getMeta('ZZZZQ').name, eng.getMeta('ZZZZQ').exchange, eng.getMeta('ZZZZQ').placeholder], ['', '', true], 'a symbol we know nothing about gets no made-up name');
+  assert.deepEqual(['NMS', 'NasdaqGS', 'NYSEArca', 'NYQ', 'NYSE American', 'OTC Markets OTCQB', 'CRYPTO', '', null, 'Toronto'].map(eng.exchangeName), ['Nasdaq', 'Nasdaq', 'NYSE Arca', 'NYSE', 'NYSE American', 'OTC', 'Crypto', '', '', 'Toronto']);
   const byName = eng.MarketClient.searchLocal('Microsoft');
   assert.ok(byName.some(x => x.symbol === 'MSFT'));
 
@@ -489,6 +506,8 @@ test('Portfolio accounting (FIFO/LIFO/AVG), search catalog, price history, and r
   eng.MarketClient.expireHistory('AAPL');
   await eng.MarketClient.fetchHistory(['KO', 'AAPL'], '1y');
   assert.equal(asked, 3, 'unless someone presses Try again');
+  assert.equal(local, 0, 'visitors never ask for the price server that only runs on a developer’s machine');
+  address.hostname = 'localhost'; eng.MarketClient.hasLocalApi = null; await eng.MarketClient.detectLocalApi(); assert.equal(local, 1);
 
   const Y = new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' }).slice(0, 4);
   // 3. Multi-method accounting (FIFO vs LIFO vs AVG) on mixed buy/sell lots
@@ -510,12 +529,21 @@ test('Portfolio accounting (FIFO/LIFO/AVG), search catalog, price history, and r
   assert.equal(lifo.openHoldings[0].shares, 100);
   assert.equal(lifo.openHoldings[0].costBasis, 2000); // $20 lot remains under LIFO
   assert.equal(lifo.ytdStRealized, -500); // Sold $30 lot @ $25 -> -$500
+  assert.deepEqual(lifo.sales.map(x => [x.bought, x.sold, x.proceeds, x.basis, x.gain, x.long]), [[`${Y}-06-10`, `${Y}-10-10`, 2500, 3000, -500, false]]);
 
   eng.state.settings.accountingMethod = 'AVG';
   const avg = eng.computePortfolio();
   assert.equal(avg.openHoldings[0].shares, 100);
   assert.equal(avg.openHoldings[0].costBasis, 2500); // Avg cost $25 remains
   assert.equal(avg.ytdStRealized, 0); // Sold @ $25 avg -> $0
+
+  // Long-term is more than a year, and a year to the day isn't. Selling more than was ever bought is marked, with no made-up gain.
+  assert.deepEqual([['2025-01-10', '2026-01-10'], ['2025-01-10', '2026-01-11'], ['2024-02-29', '2025-03-01']].map(([from, to]) => eng.heldLong(from, to)), [false, true, true]);
+  const kept = eng.state.transactions;
+  eng.state.settings.accountingMethod = 'FIFO';
+  eng.state.transactions = [{ id: 1, ticker: 'MOS', date: `${Y}-01-10`, action: 'Buy', shares: 4, price: 20 }, { id: 2, ticker: 'MOS', date: `${Y}-02-10`, action: 'Sell', shares: 10, price: 25 }];
+  assert.deepEqual(eng.computePortfolio().sales.map(x => [x.shares, x.basis, x.gain, Boolean(x.missing)]), [[4, 80, 20, false], [6, null, 0, true]]);
+  eng.state.transactions = kept; eng.state.settings.accountingMethod = 'AVG';
 
   // 4. Quarter-end snapshot filter excludes later trades
   const q1Snap = eng.computePortfolio(`${Y}-03-31`);
@@ -657,6 +685,47 @@ test('Accounts, dividends from real holdings, and upgrade from the old demo data
   assert.equal(kept.state.profile.displayName, 'Shirojo');
 });
 
+test('Taxes: losses cancel gains, then $3,000 of income, and the rest waits; the year stays put on January 1', () => {
+  const read = (f) => readFileSync(path.join(ROOT_DIR, f), 'utf8');
+  const engine = (today, sales, dividendEvents = []) => new Function('TODAY_STR', 'state', 'computePortfolio', 'viewTransactions', 'getUSMarketHolidays', 'plusDays', 'US_STATES',
+    `${read('src/tools/tax.js')}\n${read('src/tools/taxes-page.js')}
+    return { TAX_YEAR, TAX_DATES, computeReturn, lossSaving, folioTaxFacts, taxReturnState, readAmount, isMinus, amountText, lastMarketDay, boughtAround };`)(
+    today, { taxReturn: null }, () => ({ sales, dividendEvents, taxLots: [], openLots: [] }), () => [], () => new Map(),
+    (iso, n) => new Date(new Date(iso + 'T12:00:00Z').getTime() + n * 86400000).toISOString().slice(0, 10), {});
+  const sale = (sold, gain, long) => ({ ticker: 'AAA', account: 'a', sold, gain, long });
+  const T = engine('2026-12-24', [sale('2026-11-03', 340, true), sale('2025-06-02', 999, false)], [{ taxable: 448.6, payDate: '2026-05-15' }, { taxable: 70, payDate: '2025-05-15' }]);
+  const facts = T.folioTaxFacts(), me = { status: 'single', wages: 35000, state: 'TX', ordDiv: null, stGain: null, ltGain: null };
+  assert.deepEqual([facts.ordDiv, facts.stGain, facts.ltGain], [448.6, 0, 340], 'only this tax year counts');
+  // A member's own example: $35,000 of pay, then a $35,000 short-term loss.
+  assert.equal(Math.round(T.computeReturn(me, facts).result), -2020);
+  const lost = T.computeReturn({ ...me, stGain: -35000 }, facts);
+  assert.equal(Math.round(lost.result), -1660);
+  assert.deepEqual(lost.loss, { total: 35000, cancels: 340, income: 3000, next: 31660, limit: 3000 });
+  assert.equal(Math.round(T.lossSaving({ ...me, stGain: -35000 }, facts)), 360);
+  // Nothing taxed for it to come off yet: none of the loss is used up (IRS Capital Loss Carryover Worksheet).
+  assert.deepEqual(T.computeReturn({ ...me, wages: '', stGain: -35000 }, facts).loss, { total: 35000, cancels: 340, income: 0, next: 34660, limit: 3000 });
+  assert.equal(T.computeReturn({ ...me, status: 'mfs', stGain: -5000 }, facts).loss.income, 1500);
+  // Last year's leftover loss works the same way, and gains bigger than the losses leave nothing over.
+  assert.deepEqual(T.computeReturn({ ...me, lossCarry: 100 }, facts).loss, { total: 100, cancels: 100, income: 0, next: 0, limit: 3000 });
+  assert.equal(T.computeReturn({ ...me, lossCarry: 100 }, facts).capital, 240);
+  // People file in the months after the year ends: in January it's still that year's return.
+  const later = engine('2027-01-09', [sale('2026-11-03', 340, true), sale('2027-01-05', -80, false)]);
+  assert.deepEqual([later.TAX_YEAR, later.folioTaxFacts().ltGain, later.folioTaxFacts().stGain], [2026, 340, 0]);
+  // The page's own words name the same year as the figures.
+  const html = read('index.html');
+  assert.ok(html.includes(`>Your ${T.TAX_YEAR} taxes</h2>`) && html.includes(`class="tab-btn">${T.TAX_YEAR} taxes</button>`) && read('src/app/12-research.js').includes(`'${T.TAX_YEAR} taxes'`), 'the year on the page matches TAX_YEAR');
+  assert.ok(T.TAX_DATES.file.startsWith(`${T.TAX_YEAR + 1}-04-`));
+  // Amounts can be typed the way people write them.
+  assert.deepEqual(['35,000', '$35,000.50', '-35000', '(35,000)', ''].map(T.readAmount), [35000, 35000.5, 35000, 35000, null]);
+  assert.deepEqual(['35,000', '-35000', '−35000', '(35,000)', '$-20'].map(T.isMinus), [false, true, true, true, true]);
+  assert.deepEqual([448.6, -35000, 0, ''].map(T.amountText), ['448.60', '35,000', '0', '']);
+  // December 31, 2028 is a Sunday.
+  assert.deepEqual([T.lastMarketDay(2026), T.lastMarketDay(2028)], ['2026-12-31', '2028-12-29']);
+  // More of the same stock within 30 days of a loss is pointed out.
+  assert.equal(T.boughtAround({ ticker: 'AAA', sold: '2026-11-03' }, [{ ticker: 'AAA', date: '2026-11-20' }], []), '2026-11-20');
+  assert.equal(T.boughtAround({ ticker: 'AAA', sold: '2026-11-03' }, [{ ticker: 'AAA', date: '2026-12-20' }], [{ ticker: 'AAA', date: '2026-08-01' }]), null);
+});
+
 test('Broker file reader handles trades, positions and messy rows', async () => {
   const html = pageSource();
   const parse = new Function('TODAY_STR', `${html.slice(html.indexOf('function parseDelimited(text, delim)') - 0, html.indexOf('let pendingImportTrades = [];'))}\nreturn parseBrokerCsvText;`)('2026-12-17');
@@ -720,8 +789,10 @@ test('applyLiveQuotes normalizes decimal vs percent-point changes and 52W ranges
     'renderMarketStatusPill',
     'updateAll',
     'keepLastPrices',
+    'sectorOr',
     quoteSnippet
   );
+  const sectorOr = new Function(`${html.match(/const sectorOr = .+;/)[0]} return sectorOr;`)();
   const mockWin = {};
   runQuotes(
     mockWin,
@@ -732,7 +803,8 @@ test('applyLiveQuotes normalizes decimal vs percent-point changes and 52W ranges
     () => '2026-12-17',
     () => {},
     () => { updatedCount += 1; },
-    () => { kept += 1; }
+    () => { kept += 1; },
+    sectorOr
   );
 
   assert.deepEqual(mockWin.getTrackedTickers(), ['AAPL', 'NVDA']);
@@ -749,9 +821,11 @@ test('applyLiveQuotes normalizes decimal vs percent-point changes and 52W ranges
   assert.ok(Math.abs(SECURITY_META.NVDA.dayChangePct - 2.5) < 1e-6);
 
   // Percentage-point changePct from Finnhub edge stock-quotes
-  mockWin.applyLiveQuotes({ TSLA: { price: 390.0, changePct: 3.25 } }, 'finnhub');
+  mockWin.applyLiveQuotes({ TSLA: { price: 390.0, changePct: 3.25 }, 'ETH-USD': { price: 3000 }, DUK: { price: 120, sector: 'Utilities' } }, 'finnhub');
   assert.equal(SECURITY_META.TSLA.dayChangePct, 3.25);
-  assert.ok(refreshedText.includes('Live (finnhub)'));
+  assert.match(refreshedText, /^Prices updated \d/, 'The line names no price service');
+  // A sector nobody gave is "Other", never a guess.
+  assert.deepEqual(['TSLA', 'ETH-USD', 'DUK'].map(t => SECURITY_META[t].sector), ['Other', 'Crypto', 'Utilities']);
   assert.equal(updatedCount, 2);
   assert.equal(kept, 2);
 });
@@ -761,8 +835,9 @@ test('Price analytics: daily change, trailing returns and ledger-based performan
   const start = html.indexOf('const isRealSeries = (ser) =>');
   const end = html.indexOf('function sharesHeldOn(', start);
   assert.ok(start > 0 && end > start, 'Expected price analytics block in index.html');
-  const eng = new Function('TODAY_STR', `${html.slice(start, end)}
-    return { previousClose, shiftDate, computeSeriesMetrics, buildRealPerformance };`)('2026-12-17');
+  const at = (today) => new Function('TODAY_STR', 'monthLabel', `${html.slice(start, end)}
+    return { previousClose, shiftDate, computeSeriesMetrics, buildRealPerformance, perfSlice, perfQuickDates };`)(today, d => d.slice(0, 7));
+  const eng = at('2026-12-17');
 
   const bar = (date, close, adjClose = close) => ({ date, ts: Date.parse(date), open: close, high: close, low: close, close, adjClose, volume: 1 });
   const series = (bars) => ({ bars, dividends: [], source: 'yahoo' });
@@ -798,6 +873,20 @@ test('Price analytics: daily change, trailing returns and ledger-based performan
   assert.ok(Math.abs(perf.pts.at(-1).spIdx - 102) < 1e-9);
   assert.deepEqual(perf.missing, ['NOPX'], 'a stock without prices is named, never guessed at');
   assert.equal(eng.buildRealPerformance(ledger, new Set(['AAA']), { AAA: map.AAA }, [['SPY', 1]]), null);
+
+  // The chart's dates: picked ones and YTD count from the close before their first day, so a year is the whole year.
+  const full = [['2025-12-30', 90], ['2025-12-31', 100], ['2026-01-02', 110], ['2026-12-16', 121], ['2026-12-17', 120]].map(([d, v]) => ({ date: new Date(`${d}T12:00:00Z`), portIdx: v }));
+  const cut = (e, ...a) => e.perfSlice(full, ...a).map(d => d.portIdx);
+  assert.deepEqual(cut(eng, 'YTD'), [100, 110, 121, 120]);
+  assert.deepEqual(cut(eng, 'CUSTOM', '2026-01-01', '2026-12-16'), [100, 110, 121]);
+  assert.deepEqual(cut(eng, 'CUSTOM', '2026-12-17', ''), [121, 120], 'one day is enough');
+  assert.deepEqual(cut(eng, 'CUSTOM', '2020-01-01', '2025-12-31'), [90, 100], 'a start before the history begins with it');
+  assert.equal(cut(eng, 'CUSTOM', '2026-01-03', '2026-01-04').length, 1, 'a weekend has nothing to show');
+  assert.deepEqual([cut(eng, 'CUSTOM', '', '2025-01-01'), cut(eng, 'CUSTOM', '2026-12-18', '')], [[], []]);
+  assert.deepEqual([cut(eng, '1M').length, cut(eng, 'ALL').length], [5, 5], 'too little for a month: everything there is');
+  assert.deepEqual(cut(at('2027-01-01'), 'YTD'), [], 'nothing to show on January 1, rather than last year');
+  assert.deepEqual(eng.perfQuickDates(), [['2026-11', '2026-11-01', '2026-11-30'], ['Q3 2026', '2026-07-01', '2026-09-30'], ['2025', '2025-01-01', '2025-12-31'], ['2024', '2024-01-01', '2024-12-31'], ['2023', '2023-01-01', '2023-12-31']]);
+  assert.deepEqual(at('2027-01-05').perfQuickDates().slice(0, 3), [['2026-12', '2026-12-01', '2026-12-31'], ['Q4 2026', '2026-10-01', '2026-12-31'], ['2026', '2026-01-01', '2026-12-31']]);
 });
 
 test('Avatar catalogue, engine and database agree', async () => {
@@ -839,12 +928,17 @@ test('Avatar catalogue, engine and database agree', async () => {
 });
 
 test('Seasonal and collected items', async () => {
-  const { LIST, SEASONS, GRIPS, ITEMS, DEFAULT_AVATAR, seasonOpen, canWear, owns, isReady, gripOf, normalize, wornItems, avatarKey } = await import('../avatar/src/catalog.js');
+  const { LIST, SEASONS, GRIPS, ITEMS, DEFAULT_AVATAR, seasonOpen, isAway, canWear, owns, isReady, gripOf, normalize, wornItems, avatarKey } = await import('../avatar/src/catalog.js');
   const at = (d) => seasonOpen('winter', new Date(d));
   assert.deepEqual(['2026-12-01T04:59:00Z', '2026-12-01T05:00:00Z', '2026-12-31T23:00:00Z', '2027-03-01T04:59:00Z', '2027-03-01T05:00:00Z', '2027-07-01T12:00:00Z'].map(at), [false, true, true, true, false, false], 'New York days, across New Year');
   const on = (id, d) => seasonOpen(id, new Date(`${d}T17:00:00Z`));
-  assert.deepEqual(['2027-02-06', '2028-01-26', '2029-02-13', '2030-02-03', '2031-01-23', '2033-01-31', '2034-02-19'].map(d => on('lunar', d)), Array(7).fill(true), 'Lunar New Year falls inside its season every year'); assert.ok(!on('lunar', '2027-01-20') && !on('lunar', '2027-02-21') && on('spring', '2027-03-01') && on('spring', '2027-05-31') && !on('spring', '2027-06-01'));
+  assert.deepEqual(['2027-02-06', '2028-01-26', '2029-02-13', '2030-02-03', '2031-01-23', '2033-01-31', '2034-02-19'].map(d => on('lunar', d)), Array(7).fill(true), 'Lunar New Year falls inside its season every year'); assert.ok(!on('lunar', '2027-01-09') && on('lunar', '2027-01-10') && on('lunar', '2027-02-20') && !on('lunar', '2027-02-21') && on('spring', '2027-03-01') && on('spring', '2027-05-31') && !on('spring', '2027-06-01'));
   for (const i of LIST.filter(x => x.unlock.type === 'season')) assert.ok(SEASONS[i.unlock.season], i.id);
+  // A celebration's things stay out of sight until its first day in New York, for admins too. Whoever has one always sees it. The four long seasons never hide.
+  const away = (d, me = null) => LIST.filter(i => isAway(i, me, new Date(d))).map(i => i.id), lunar = ['red_envelope', 'pet_sheep', 'lantern_night'], secret = LIST.filter(i => SEASONS[i.unlock.season]?.secret);
+  const lunarSeen = (d) => lunar.filter(id => !away(d).includes(id)).length; assert.deepEqual(['2026-12-24T12:00:00Z', '2027-01-10T04:59:00Z', '2027-01-10T05:00:00Z', '2027-02-06T12:00:00Z', '2027-02-21T04:59:00Z', '2027-02-21T05:00:00Z', '2027-07-01T12:00:00Z'].map(lunarSeen), [0, 0, 3, 3, 3, 0, 0]);
+  assert.deepEqual(away('2026-12-24T12:00:00Z'), secret.map(i => i.id)); assert.deepEqual(Object.keys(SEASONS).filter(s => !SEASONS[s].secret), ['winter', 'spring', 'summer', 'fall']);
+  assert.deepEqual(away('2026-12-24T12:00:00Z', { admin: true, owned: new Set(['pet:pet_sheep']) }).filter(id => lunar.includes(id)), ['red_envelope', 'lantern_night']);
   // The Coins guide says "Prices start at 100 Coins, and half of everything is 400 or less."
   const prices = LIST.filter(i => i.unlock.type === 'coins').map(i => i.unlock.need).sort((a, b) => a - b), said = readFileSync(path.join(ROOT_DIR, 'src/member/coins-guide.js'), 'utf8').match(/start at (\d+) Coins, and half of everything is (\d+) or less/);
   assert.equal(prices[0], Number(said[1])); assert.ok(prices.filter(p => p <= Number(said[2])).length * 2 >= prices.length);
@@ -858,6 +952,64 @@ test('Seasonal and collected items', async () => {
   const shapes = new Set(Object.values(ITEMS.hand).map(i => i.s)); for (const s in GRIPS) assert.ok(shapes.has(s), s);
   assert.equal(gripOf({ hand: 'coffee_to_go' }), 'one'); assert.equal(gripOf({ hand: 'coffee_to_go', grip: 'both' }), 'both'); assert.equal(gripOf({ hand: 'phone', grip: 'both' }), null);
   assert.equal(normalize({ ...DEFAULT_AVATAR, hand: 'coffee_to_go', grip: 'both' }).grip, 'both'); assert.equal(normalize({ hand: 'coffee_to_go', grip: 'one' }).grip, null, 'the usual way isn’t stored'); assert.equal(normalize({ hand: 'phone', grip: 'both' }).grip, null);
+});
+
+test('Celebrations: dates, things, names, colors, boxes and words are there for every one, on the site and in the database', async () => {
+  const { LIST, SEASONS, seasonWindow, seasonOpen } = await import('../avatar/src/catalog.js'), read = (f) => readFileSync(path.join(ROOT_DIR, f), 'utf8'), ids = Object.keys(SEASONS), long = ['winter', 'spring', 'summer', 'fall'];
+  const sql = read('supabase/migrations/20270308000000_celebrations.sql'), older = readdirSync(path.join(ROOT_DIR, 'supabase/migrations')).filter(f => f < '20270308' && f !== '20270206000000_avatars.sql').map(f => read(`supabase/migrations/${f}`)).join('\n'), q = (t) => t.replace(/'/g, "''"), md = ([m, d]) => m * 100 + d;
+  // Dates. The database keeps them as numbers, 214 for February 14.
+  for (const [id, x] of Object.entries(SEASONS)) {
+    const years = x.years ? `'${JSON.stringify(Object.fromEntries(Object.entries(x.years).map(([y, w]) => [y, w.map(md)])))}'` : 'null', row = `('${id}', '${q(x.name)}', ${md(x.from)}, ${md(x.to)}, ${x.day ? md(x.day) : 'null'}, ${years})`;
+    if (['winter', 'spring'].includes(id)) assert.ok(older.includes(`'${id}'`), id); else assert.ok(sql.includes(row), `${id}: the database needs ${row}`);
+    if (!long.includes(id)) assert.ok(x.day || x.years?.[2027]?.[2], `${id} has its day in 2027`);
+  }
+  // The day itself is always inside. Thanksgiving is the fourth Thursday of November.
+  const on = (id, y, m, d) => seasonOpen(id, new Date(Date.UTC(y, m - 1, d, 17))), thursday = (y) => 22 + (11 - new Date(Date.UTC(y, 10, 22)).getUTCDay()) % 7;
+  for (let y = 2027; y < 2041; y++) { for (const [id, x] of Object.entries(SEASONS)) if (x.day) assert.ok(on(id, y, ...x.day), `${id} ${y}`); assert.ok(on('thanks', y, 11, thursday(y)), `Thanksgiving ${y}`); }
+  assert.equal(thursday(2027), 25); for (const [id, d] of [['lunar', [2027, 2, 6]], ['moon', [2027, 9, 15]], ['moon', [2028, 10, 3]], ['diwali', [2027, 10, 29]]]) assert.ok(on(id, ...d), `${id} ${d}`);
+  assert.deepEqual(seasonWindow('newyear', new Date('2026-12-24T12:00:00Z')).from, [2026, 12, 28]);
+  // What each one gives: three things of its own, or more, all in the database, with a picture for the gift window.
+  const gifts = Object.fromEntries([...`${older}\n${sql}`.matchAll(/\('(\w+)',\s+(?:\d+, )?'\{([\w:,]+)\}'\)/g)].map(([, id, items]) => [id, items.split(',')])); gifts.spring = sql.match(/set items = '\{([\w:,]+)\}' where season = 'spring'/)[1].split(',');
+  for (const id of ids) {
+    const own = LIST.filter(i => i.unlock.season === id); assert.ok(own.length >= 3, `${id} has three things`); assert.ok(gifts[id]?.length >= 3, `${id} has a gift`);
+    for (const g of gifts[id]) assert.ok(own.some(i => `${i.slot}:${i.id}` === g), `${id}: ${g}`);
+    for (const i of own) { assert.ok(['winter', 'lunar'].includes(id) || i.id === 'blossoms' || sql.includes(`('${i.slot}', '${i.id}', '${q(i.name)}', 'season', 0, null, '${id}')`), `${i.id} is in the database`); // the others came with the wardrobe itself
+      assert.ok(existsSync(path.join(ROOT_DIR, `avatar/gifts/item-${i.slot}-${i.id}.webp`)), `${i.id}: run npm run build:avatars -- pictures gifts`); }
+    for (const part of ['', '-s', '-open', '-front', '-lid']) assert.ok(existsSync(path.join(ROOT_DIR, `avatar/gifts/${id}${part}.webp`)), `the ${id} box`);
+  }
+  // Every place that has something to say or show about a season has it for all of them.
+  const keys = (file, start) => { const s = read(file), i = s.indexOf(start); assert.ok(i >= 0, start); return new Set([...s.slice(i + start.length, s.indexOf('\n}', i)).matchAll(/(?:^|[,\n]) *(\w+): (?=[['{])/g)].map(m => m[1])); };
+  const css = read('src/styles.css'), about = keys('src/studio/celebrations.js', 'const CEL_ABOUT = {'), names = keys('src/app/02-helpers.js', 'const SEASON_NAMES = {'), looks = keys('src/gifts/gifts.js', 'const GIFT_LOOKS = {'), papers = keys('avatar/src/gifts.js', 'export const PAPERS = {');
+  for (const id of ids) { for (const [where, set] of Object.entries({ about, names, looks, papers })) assert.ok(set.has(id), `${where}: ${id}`); assert.ok(css.includes(`[data-theme="${id}"]`), `colors: ${id}`); }
+  assert.deepEqual([...names].filter(id => !SEASONS[id]), []);
+});
+
+test('Social links: a pasted address becomes a network and a handle, and only accounts on the list get through', () => {
+  const read = (f) => readFileSync(path.join(ROOT_DIR, f), 'utf8');
+  const { SOCIAL, socialFrom, socialRow } = new Function('escapeHtml', `${read('src/app/21b-social.js')}\nreturn { SOCIAL, socialFrom, socialRow };`)((s) => String(s).replace(/[&<>"]/g, '?'));
+  const got = (text, picked = 'instagram') => { const r = socialFrom(text, picked); return r.problem ? 'no' : `${r.net.id}:${r.handle}`; };
+  for (const [text, want] of Object.entries({
+    '@Jane.Doe': 'instagram:jane.doe', ' jane_doe ': 'instagram:jane_doe', 'https://www.instagram.com/Jane.Doe/?igsh=abc123': 'instagram:jane.doe', 'instagram.com/jane': 'instagram:jane',
+    'https://twitter.com/JaneTrades/status/1234567890': 'x:janetrades', 'x.com/janetrades?s=21': 'x:janetrades', 'https://www.tiktok.com/@jane.t/video/99?lang=en': 'tiktok:jane.t', 'm.youtube.com/@JaneInvests/videos': 'youtube:janeinvests',
+    'https://www.linkedin.com/in/jane-doe-1a2b3c/': 'linkedin:jane-doe-1a2b3c', 'https://www.threads.net/@jane.doe': 'threads:jane.doe', 'https://m.facebook.com/profile.php?id=100012345678901&sk=about': 'facebook:100012345678901', 'facebook.com/jane.doe.5': 'facebook:jane.doe.5',
+    'https://stocktwits.com/JaneTrades': 'stocktwits:JaneTrades'
+  })) assert.equal(got(text), want, text);
+  // Anything else is turned away: other sites and lookalikes, pages that aren't profiles, short links, and scripts.
+  for (const text of ['', '   ', 'https://onlyfans.com/jane', 'https://linktr.ee/jane', 'bit.ly/jane', 'https://instagram.com.evil.example/jane', 'https://instagram.com@evil.example/jane', 'https://evil.example/?u=instagram.com/jane', 'javascript:alert(1)//instagram.com',
+    'https://www.instagram.com/', 'https://www.instagram.com/p/Cxyz/', 'https://www.instagram.com/reel/Cxyz/', 'https://vm.tiktok.com/ZM123/', 'https://www.youtube.com/watch?v=abc', 'https://www.youtube.com/channel/UCabc', 'https://www.linkedin.com/company/acme', 'https://www.facebook.com/groups/acme', 'https://x.com/i/lists/1',
+    'https://stocktwits.com/symbol/AAPL', 'jane doe', 'jane@example.com', '..', '<b>jane</b>', 'https://']) assert.equal(got(text), 'no', text);
+  assert.equal(got('@jane', 'nothing'), 'no');
+  assert.match(socialFrom('https://onlyfans.com/jane').problem, /^Only accounts on Instagram, .+ and Stocktwits can be linked\.$/);
+  // Folio writes each address itself, to the network's own site, and every one goes through the leaving notice.
+  const row = socialRow({ instagram: 'jane', tiktok: 'jane.t', onlyfans: 'jane', x: 'not a handle', youtube: 5 });
+  assert.deepEqual([...row.matchAll(/href="([^"]+)"/g)].map(m => m[1]), ['https://instagram.com/jane', 'https://tiktok.com/@jane.t']);
+  assert.equal(row.match(/data-outbound="social" target="_blank" rel="nofollow noopener noreferrer ugc"/g).length, 2);
+  assert.deepEqual([socialRow(null), socialRow({}), socialRow({ onlyfans: 'jane' })], ['', '', '']);
+  // The database checks the same networks and the same patterns.
+  const files = readdirSync(path.join(ROOT_DIR, 'supabase/migrations')).sort().filter(f => read(`supabase/migrations/${f}`).includes('function public.social_links_problem('));
+  const sql = Object.fromEntries([...read(`supabase/migrations/${files.at(-1)}`).matchAll(/when '(\w+)'\s+then '(\^[^']+\$)'/g)].map(m => [m[1], m[2]]));
+  assert.deepEqual(sql, Object.fromEntries(SOCIAL.map(n => [n.id, n.handle.source])));
+  for (const n of SOCIAL) { assert.ok(n.hosts.includes(n.at.split('/')[0]), n.id); assert.match(n.icon, /^[Mm][\d\sA-Za-z.,-]+$/); }
 });
 
 test('Database files can be pasted again: an older list of allowed values knows the ones added later', () => {
@@ -877,10 +1029,11 @@ test('Published figures: the server works them out like the page does, and spots
   const html = pageSource();
   const cut = (a, b) => { const i = html.indexOf(a), j = html.indexOf(b, i); assert.ok(i > 0 && j > i, `Expected ${a}`); return html.slice(i, j); };
   const page = new Function('TODAY_STR', `${cut('const isRealSeries = (ser) =>', 'function sharesHeldOn(')}
-    const SHOW_DAYS = { '1M': 30, '3M': 91, '1Y': 365 };
-    ${cut('function showcaseRange(series, key)', '// Builds the snapshot of the open portfolio')}
+    const SHOW_DAYS = { '1M': 30, '3M': 91, '1Y': 365 }, SHOW_RANGE_WORDS = {};
+    ${cut('function shiftDate(dateStr', 'function computeSeriesMetrics(')}
+    ${cut('const periodDays = (key) =>', '// Builds the snapshot of the open portfolio')}
     ${cut('function computeRiskMetrics(series, rfPct)', 'function renderRiskScorecard(')}
-    return { buildRealPerformance, showcaseRange, showcaseCagr, computeRiskMetrics };`);
+    return { buildRealPerformance, showcaseRange, showcaseCagr, computeRiskMetrics, bestStretch, upRange };`);
   // Four years of made-up daily prices; AAA pays a dividend and splits 2 for 1.
   const days = [];
   for (let t = Date.UTC(2022, 11, 1); t <= Date.UTC(2026, 11, 18); t += 864e5) { const d = new Date(t); if (d.getUTCDay() % 6) days.push(d.toISOString().slice(0, 10)); }
@@ -930,17 +1083,90 @@ test('Published figures: the server works them out like the page does, and spots
   assert.ok(card.snap.series.length < c.series.length);
 
   // A calendar year, for the year card: this one so far is the same as YTD, a finished one ends at its last close.
-  const y26 = R.check({ asOf, bench: '', returns: {}, year: '2026' }, facts, series, asOf); assert.deepEqual(y26.returns['2026'], ret.YTD); assert.equal(y26.year, undefined);
-  const y25 = R.check({ asOf, bench: '', returns: {}, year: '2025' }, facts, series, asOf).returns['2025'], cut25 = mine.filter(x => x[0] <= '2025-12-31'), a25 = cut25.filter(x => x[0] <= '2024-12-31').at(-1), b25 = cut25.at(-1);
+  const y26 = R.check({ asOf, bench: '', returns: {}, period: '2026' }, facts, series, asOf); assert.deepEqual(y26.returns['2026'], ret.YTD); assert.equal(y26.period, undefined);
+  const y25 = R.check({ asOf, bench: '', returns: {}, period: '2025' }, facts, series, asOf).returns['2025'], cut25 = mine.filter(x => x[0] <= '2025-12-31'), a25 = cut25.filter(x => x[0] <= '2024-12-31').at(-1), b25 = cut25.at(-1);
   assert.ok(Math.abs(y25.p - (b25[1] / a25[1] - 1) * 100) < 0.006 && Math.abs(y25.b - (b25[2] / a25[2] - 1) * 100) < 0.006);
-  assert.equal(R.check({ asOf, bench: '', returns: {}, year: '2019' }, facts, series, asOf).returns['2019'], undefined);
-  const yc = R.cardOf(y26, '2026', { username: 'ana' }); assert.equal(yc.range, '2026'); assert.equal(yc.snap.portfolio, '2026 in Folio'); assert.equal(yc.snap.positions, undefined); assert.ok(yc.snap.series.every(x => x[0] > '2025-12-20'));
+  assert.equal(R.check({ asOf, bench: '', returns: {}, period: '2019' }, facts, series, asOf).returns['2019'], undefined);
+  const yc = R.cardOf(y26, '2026', { username: 'ana' }, '2026'); assert.equal(yc.range, '2026'); assert.equal(yc.snap.portfolio, '2026 in Folio'); assert.equal(yc.snap.positions, undefined); assert.ok(yc.snap.series.every(x => x[0] > '2025-12-20'));
+
+  // The best month and week a card can lead with: whole finished ones only, and the server gets the same number as the page.
+  const span = (from, to) => mine.filter(x => x[0] >= from && x[0] <= to), month = eng.bestStretch(mine, '2025-12-31', '2026-12-31'), week = eng.bestStretch(span('2026-03-06', '2026-03-31'), '2026-03-06', '2026-03-31');
+  const ups = Array.from({ length: 11 }, (_, i) => { const k = `2026-${String(i + 1).padStart(2, '0')}`, s = eng.showcaseRange(mine, k); return [k, s.at(-1).p]; }).sort((a, b) => b[1] - a[1]);
+  assert.equal(month.key, ups[0][0]); assert.ok(Math.abs(month.p - ups[0][1]) < 0.006, 'December isn’t over, so it isn’t in the running');
+  for (const x of [month, week].filter(Boolean)) {
+    const r = R.check({ asOf, bench: 'S&P 500 (SPY)', returns: {}, period: x.key }, facts, series, asOf), [from, to] = R.periodOf(x.key);
+    assert.deepEqual(r.returns[x.key], { p: x.p, b: x.b }, `${x.key} differs`); assert.deepEqual(eng.showcaseRange(r.series, x.key).at(-1).p.toFixed(1), x.p.toFixed(1), 'the picture’s line has every day of it');
+    const c = R.cardOf(r, x.key, { username: 'ana' }, '2026'); assert.deepEqual([c.range, Object.keys(c.snap.returns), c.snap.year, c.snap.portfolio], [x.key, [x.key], '2026', '2026 in Folio']);
+    assert.ok(c.snap.series.slice(1).every(p => Date.parse(p[0]) >= from && Date.parse(p[0]) <= to), 'and nothing outside it');
+  }
+  const flat = (drift) => span('2026-01-01', '2026-06-30').map(([d], i) => [d, 100 * (1 + drift) ** i, 100]);
+  assert.equal(eng.bestStretch(flat(-0.001), '2025-12-31', '2026-06-30'), null, 'nothing was up'); assert.match(eng.bestStretch(flat(0.001), '2025-12-31', '2026-06-30').key, /^2026-0[2-6]$/);
+  const dip = flat(-0.002).map(([d, p, b]) => [d, d >= '2026-04-13' && d <= '2026-04-17' ? p * 1.015 : p, b]); assert.equal(eng.bestStretch(dip, '2025-12-31', '2026-06-30').key, '2026-04-13', 'no month up: the best week, by its Monday');
+  assert.equal(R.check({ asOf, bench: '', returns: {}, period: '2019-03' }, facts, series, asOf).returns['2019-03'], undefined); for (const odd of ['1Y', '2026-13', '2026-00', '2026-02-30', '2026-03-03', '2026-3', null, undefined]) assert.equal(R.periodOf(odd), null, `${odd} isn’t a period`);
+  assert.equal(R.cardOf(R.check({ asOf, bench: '', returns: {}, period: month.key }, facts, series, asOf), month.key, { username: 'ana' }, '2025').snap.year, undefined, 'a month of 2026 can’t go out as 2025’s card');
+  // What a card opens on: the past year, then the first range that isn't down, then the best month, then no return at all.
+  const down = { p: -5 }, up = { p: 5 };
+  assert.equal(eng.upRange({ '1Y': up, ALL: up }), '1Y'); assert.equal(eng.upRange({ '1M': up, '3M': down, '1Y': down, ALL: up }), 'ALL'); assert.equal(eng.upRange({ '1Y': down, ALL: down }, month), 'BEST'); assert.equal(eng.upRange({ '1Y': down }, null), '');
+});
+
+test('Studio emails: the writer shows what the server sends, and every ready-made one is complete', async () => {
+  const ts = stripTypeScriptTypes(await fs.readFile(path.join(ROOT_DIR, 'supabase/functions/newsletter/template.ts'), 'utf8'), { mode: 'strip' });
+  const T = await import(`data:text/javascript;base64,${Buffer.from(ts).toString('base64')}`);
+  const html = pageSource(), cut = (a, b) => { const i = html.indexOf(a), j = html.indexOf(b, i); assert.ok(i > 0 && j > i, `Expected ${a}`); return html.slice(i, j); };
+  const page = (gifts, year) => new Function('window', 'studioGifts', 'TODAY_STR', `${cut('const escapeHtml = (s)', '// ---- Links in member bios')}
+    ${['const fmtCount = ', 'const fullMonth = ', 'const topPart = ', 'const boardPart = ', 'const seasonName = ', 'const seasonCalled = ', 'const monthDay = ', 'const SHARE_SITE = '].map(a => cut(a, '\n')).join('\n')} ${cut('const SEASON_NAMES = {', 'const seasonName = ')} ${cut('function seasonDates(s) {', 'const studioYear = ')}
+    ${cut('const MAIL_PAGES = [', "// The editor's content, or something pasted")} ${cut('// The gray line after the subject', '// ---- typing and the buttons above it')} ${cut('function mailTopics() {', 'function paintMailStarts() {')}
+    return { mailHtml, mailTeaser, mailStarts, mailUrl, mailPage, MAIL_NAME };`)({ folioMonth: { yearNow: () => year } }, { data: gifts }, '2026-12-24');
+  // The server's email tables, written as the plain tags the writer uses.
+  const sent = (body) => T.newsletterEmail({ subject: 'S', preheader: '', body, ctaLabel: '', ctaUrl: '' }, { name: 'Ana Lee', email: 'a@example.com', unsubscribeUrl: 'https://x.example' }, { siteUrl: 'https://folioanalyzer.com', postalAddress: null, canReply: false }).html
+    .match(/<\/h1>([^]*?)<p style="margin:26px 0 0;/)[1].replace(/>\s*\n\s*</g, '><').trim().replace(/ (style|role|width|cellpadding|cellspacing|valign)="[^"]*"/g, '').replace(/<(\/?)strong>/g, '<$1b>').replace(/<(\/?)em>/g, '<$1i>')
+    .replace(/<table>((?:<tr><td>(?:&#8226;|\d+\.)<\/td><td>.*?<\/td><\/tr>)+)<\/table>/g, (all, rows) => { const tag = rows.includes('<td>&#8226;') ? 'ul' : 'ol'; return `<${tag}>${rows.replace(/<tr><td>(?:&#8226;|\d+\.)<\/td><td>(.*?)<\/td><\/tr>/g, '<li>$1</li>')}</${tag}>`; })
+    .replace(/<table><tr><td>(.*?)<\/td><\/tr><\/table>/g, '<blockquote>$1</blockquote>').replaceAll('<div></div>', '<hr>');
+  const P = page({}, null), same = (body) => assert.equal(P.mailHtml(body).replaceAll(P.MAIL_NAME, 'Ana'), sent(body), body);
+  for (const body of ['One line', 'Hi {{first_name}},\n\nTwo\nlines  \n\n\n\nafter a gap', '## Head\n\n### Small\ntext under it', '- a\n- **b** c\n* d', '1. a\n2) b *c*', '> note\n> goes on', '---', '***', 'a\r\n\r\nb', '- a\nnot a list', '**b** *i* _i_ **b *i* b** a*b*c x_y_z 2 * 3 * 4',
+    '[site](https://folioanalyzer.com/#/arena?a=1&b=2) and [mail](mailto:me@example.com)', '[bad](javascript:alert(1)) <b onclick="x()">&amp; "quotes" \'too\'</b>', '**[x](https://a.example)** {{ FIRST_NAME }}', '#nospace', '-nospace', '']) if (body) same(body);
+  // Addresses as people type them.
+  assert.deepEqual(['folioanalyzer.com', 'me@example.com', ' https://a.example/x_(y) ', 'javascript:alert(1)', 'data:text/html,x', 'two words.com', 'hello', ''].map(P.mailUrl), ['https://folioanalyzer.com', 'mailto:me@example.com', 'https://a.example/x_%28y%29', '', '', '', '', '']);
+  // The preview line: the first words after hello, without marks, ending at a word.
+  assert.equal(P.mailTeaser('Hi {{first_name}},\n\n## Head\n\n**Bold** [link](https://a.example) text'), 'Bold link text'); assert.equal(P.mailTeaser('Hi there,'), 'Hi there,'); assert.ok(P.mailTeaser('word '.repeat(60)).length <= 141 && P.mailTeaser('word '.repeat(60)).endsWith('word…'));
+  // Ready-made emails quote today's settings, skip what's off, and pass the server's own check.
+  const season = (id, starts, ends, open = true) => ({ id, starts, ends, open, enabled: true, coins: 200 });
+  const all = { launch: { coins: 300, ends: new Date(Date.now() + 9e8).toISOString() }, seasons: [season('winter', 1201, 228), { ...season('lunar', 110, 220), items: ['Red envelope', 'Little sheep', 'Lantern night'].map(name => ({ name })) }, season('spring', 301, 531, false)], monthly: { board: { enabled: true, coins: 150, share: 25 }, checkin: { enabled: true, coins: 40 } } };
+  const on = page(all, { year: 2026, done: true }), starts = on.mailStarts(); assert.deepEqual(starts.map(s => s.id), ['news', 'launch', 'year', 'board', 'check', 'winter', 'lunar', 'blank']);
+  for (const s of starts.slice(0, -1)) {
+    const c = T.cleanContent({ subject: s.subject, preheader: on.mailTeaser(s.body), body: s.body, ctaLabel: s.cta[0], ctaUrl: on.mailPage(s.cta[1]) });
+    assert.equal(typeof c, 'object', `${s.id}: ${c}`); same(s.body); assert.doesNotMatch(`${s.subject} ${s.body}`, /undefined|null|NaN|Invalid|congress|cash|\$/i, s.id);
+  }
+  const text = (id) => starts.find(s => s.id === id).body; assert.match(text('board'), /top quarter.*\*\*150 Coins\*\*/); assert.match(text('news'), /40 Coins/); assert.match(text('launch'), /\*\*300 Coins\*\*/); assert.match(text('winter'), /Log in by February 28 to claim it\. There are \*\*200 Coins\*\* inside\./); assert.match(text('lunar'), /Log in by February 20.*like Red envelope, Little sheep and Lantern night\./); assert.equal(starts.find(s => s.id === 'lunar').subject, 'Your Lunar New Year gift is waiting');
+  assert.match(page({ ...all, seasons: [{ ...season('winter', 1201, 228), enabled: false }] }, null).mailStarts().find(s => s.id === 'winter').subject, /winter set.*February 28/, 'with its gift switched off');
+  // Before the first month that pays, the email says which one it is; with linked brokerages only, it says to link one.
+  const board = (b) => page({ monthly: { board: { enabled: true, coins: 100, share: 50, ...b } } }, null).mailStarts().find(s => s.id === 'board').body;
+  assert.match(board({ since: '2027-01', broker_only: true }), /The first month is January\. Finish it in the top half .*\n\n[^]*\n3\. Link a brokerage\..*\n4\. Be in the top half/); assert.match(board({ since: '2026-12' }), /\n\nFinish the month in the top half [^]*\n3\. Be in the top half/); assert.doesNotMatch(board({ since: '2026-12' }), /brokerage|undefined/);
+  const off = { launch: { coins: 300, ends: '2026-01-01T08:00:00Z' }, seasons: [season('winter', 1201, 228, false)], monthly: { board: { enabled: false, coins: 100, share: 50 }, checkin: { enabled: true, coins: 0 } } };
+  assert.deepEqual(page(off, null).mailStarts().map(s => s.id), ['blank']); assert.deepEqual(page({}, null).mailStarts().map(s => s.id), ['blank']); assert.deepEqual(page(null, { year: 2026, done: false }).mailStarts().map(s => s.id), ['year', 'blank'], 'nothing to sum up with only one thing on');
+});
+
+test('The published site has every file the pages load, and none of the working files', () => {
+  const read = (f) => readFileSync(path.join(ROOT_DIR, f), 'utf8'), listed = read('.github/workflows/site.yml').match(/SITE_FILES: (.+)/)[1].trim().split(/\s+/);
+  listed.forEach(f => assert.ok(existsSync(path.join(ROOT_DIR, f)), `${f} is on the list but isn’t here`));
+  ['index.html', '404.html', 'CNAME'].forEach(f => assert.ok(listed.includes(f), `${f} has to be published`)); // no page names these
+  const built = readdirSync(path.join(ROOT_DIR, 'app')).filter(f => /\.(js|css)$/.test(f) && f !== 'vendor.js').map(f => `app/${f}`), text = ['index.html', '404.html', 'sw.js', 'manifest.webmanifest', ...built].map(read).join('\n').replace(/<!--[^]*?-->/g, '');
+  // Anything at the top of the repository that a page names as a file or a folder has to be on the list.
+  const named = (e) => { const name = e.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), folder = e.isDirectory(); return new RegExp('["\'(`=](https://folioanalyzer\\.com)?' + (folder || e.name.includes('.') ? '\\.?/?' : '\\.?/') + name + (folder ? '/' : '["\')`?#]')).test(text); };
+  const missing = readdirSync(ROOT_DIR, { withFileTypes: true }).filter(e => !listed.includes(e.name) && e.name !== 'src' && named(e)).map(e => e.name); // the src/ in the pages is avatar/src/
+  assert.deepEqual(missing, [], 'add these to SITE_FILES in .github/workflows/site.yml');
+  ['supabase', 'scripts', 'src', 'tests', 'server', 'profiles', 'package.json'].forEach(f => assert.ok(!listed.includes(f), f));
 });
 
 test('link previews: safe text, no page for odd names, nothing about dollars', async () => {
-  const { describe, pageHtml, NAME } = await import('../scripts/link-previews/build.mjs');
-  const m = { username: 'ana_1', name: '"><script>alert(1)</script>', returns: { '1Y': { p: -3.21, b: 10 } }, bench: 'S&P 500', top: [{ t: 'AAPL', w: 20 }], trust: { step: 2 } };
-  assert.equal(describe(m), '−3.2% past year (S&P 500 +10.0%). Top holdings: AAPL. Calculated by Folio.');
+  const { describe, leadOf, pageHtml, NAME } = await import('../scripts/link-previews/build.mjs');
+  const m = { username: 'ana_1', name: '"><script>alert(1)</script>', returns: { '1Y': { p: 13.21, b: 10 } }, bench: 'S&P 500', top: [{ t: 'AAPL', w: 20 }], trust: { step: 2 } };
+  assert.equal(describe(m), '+13.2% past year (S&P 500 +10.0%). Top holdings: AAPL. Calculated by Folio.');
+  // A link never opens on a loss: the first range that's up, or the holdings alone.
+  const bad = { '1Y': { p: -3.21, b: 10 }, ALL: { p: -1, b: 2 }, '3M': { p: -2, b: 1 }, '1M': { p: 2, b: -1 } };
+  assert.equal(describe({ ...m, returns: bad }), '+2.0% past month (S&P 500 −1.0%). Top holdings: AAPL. Calculated by Folio.');
+  assert.equal(describe({ ...m, returns: { '1Y': bad['1Y'] }, total: 4 }), 'Top holdings: AAPL. Calculated by Folio.'); assert.equal(leadOf({ total: -4 }), null); assert.equal(leadOf({ total: 4 }).words, 'total return');
+  assert.equal(leadOf({ returns: { '1Y': { p: 4 }, ALL: { p: 4 } }, series: [['2026-06-01', 100], ['2026-12-01', 104]] }).key, 'ALL', 'six months isn’t a past year');
   assert.equal(describe({ username: 'ana_1' }), 'See this member’s profile on Folio.');
   const html = pageHtml(m, 'x.jpg');
   assert.equal(html.match(/<script>/g).length, 1);

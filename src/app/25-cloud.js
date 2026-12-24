@@ -375,7 +375,7 @@ window.cloudSync = (() => {
     const p = state.portfolios[state.activePortfolioId];
     if (!p || p.example) return { error: new Error('Example portfolio') };
     if (sync.unavailable) { if (notify) _folioNotify('Saving to your account isn’t set up yet. Your portfolio is kept in this browser.', 'error'); return { error: new Error('unavailable') }; }
-    if (!syncable(p)) { if (notify) _folioNotify('This portfolio was saved by another account. Clone it to keep a copy in yours.', 'error'); return { error: new Error('Other account') }; }
+    if (!syncable(p)) { if (notify) _folioNotify('This portfolio was saved by another account. Make a copy to keep it in yours.', 'error'); return { error: new Error('Other account') }; }
     delete p.localOnly;
     p.dirty = true; p.editedAt = p.editedAt || new Date().toISOString();
     sync.pending.delete(p.id);
@@ -543,7 +543,7 @@ function bindAuthEvents() {
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       window.closeAuthModal();
-      ['import-modal', 'share-modal', 'cmdk-modal', 'stock-modal', 'creator-modal']
+      ['import-modal', 'share-modal', 'cmdk-modal', 'stock-modal']
         .forEach(id => { const el = document.getElementById(id); if (el) el.classList.add('hidden'); });
     }
   });

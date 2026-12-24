@@ -3,7 +3,7 @@
 // fetched in one batch; only when someone has a custom one is the 3D engine loaded, once, to draw it. The drawing is
 // kept in memory and in IndexedDB, so each look is drawn once per device. Source: avatar/src.
 window.folioAvatars = (() => {
-  const V = '13', BASE = 'avatar/', STANDARD = `${BASE}foo.webp?v=${V}`, FRESH = 10 * 60e3;
+  const V = '14', BASE = 'avatar/', STANDARD = `${BASE}foo.webp?v=${V}`, FRESH = 10 * 60e3;
   const looks = new Map(), pics = new Map(), jobs = new Map(); // username → { look, at }, look key → { url, tint }, look key → promise
   const want = new Set(); let timer = 0, chain = Promise.resolve(), engine = null, off = false, studio = null, itemPage = null, uid = null;
   const keyOf = (look) => `${V}|${Object.keys(look).sort().map(k => `${k}:${look[k]}`).join('|')}`;
@@ -94,7 +94,7 @@ window.folioAvatars = (() => {
   // ---- The banner on a member's page, live: snow falls, fire flickers, Foo looks around ----
   // Its picture always comes first. It stays a picture where less motion or less data is wanted, on a modest device, or if live turns out
   // too slow, and a small button plays or pauses it. The choice is kept on this device.
-  const MOVING = new Set('halo_gold halo_ice propeller rocket_hat bulb raincloud ufo ticker_ring rocket_boots coffee_to_go coffee_emerald cocoa mug_line flag_emerald flag_finish flag_folio balloon_red balloon_heart balloon_foil typing_bubble wand_star lantern torch crystal_ball dumplings ramen jetpack jetpack_gold wings_white wings_gold wings_ink wings_candle wings_bat wings_butterfly tail_fox windup_key balloon_bunch rocket_pack'.split(' ')); // as in avatar/src/catalog.js, so the engine isn't fetched to find out
+  const MOVING = new Set('halo_gold halo_ice propeller rocket_hat bulb raincloud ufo ticker_ring rocket_boots coffee_to_go coffee_emerald cocoa mug_line flag_emerald flag_finish flag_folio balloon_red balloon_heart balloon_foil typing_bubble wand_star lantern torch crystal_ball dumplings ramen jetpack jetpack_gold wings_white wings_gold wings_ink wings_candle wings_bat wings_butterfly tail_fox windup_key balloon_bunch rocket_pack heart_band party_popper pot_gold candle_cake sparkler candy_bucket diya pet_lovebirds pet_earth pet_moonrabbit pet_bat'.split(' ')); // as in avatar/src/catalog.js, so the engine isn't fetched to find out
   const moves = (look) => Boolean(look) && (Boolean(look.scene) && !look.scene.startsWith('plain') || ['hat', 'hand', 'hand2', 'back', 'shoes'].some(k => MOVING.has(look[k])));
   const canMove = () => !matchMedia('(prefers-reduced-motion: reduce)').matches && !navigator.connection?.saveData && !(navigator.deviceMemory <= 2) && !(navigator.hardwareConcurrency <= 2);
   const PLAY = 'folio_foo_play', soon = window.requestIdleCallback ? (fn) => requestIdleCallback(fn, { timeout: 1500 }) : (fn) => setTimeout(fn, 400);
@@ -134,7 +134,7 @@ window.folioAvatars = (() => {
       if (a.by === 'badge') desc = `They come with your ${BADGE_BY_ID[a.badge]?.name || 'new'} badge. Go get ${it}, and ${keep}.`.replace(/^They come/, one ? 'It comes' : 'They come');
       if (a.by === 'season') {
         const now = new Date(), m = Math.floor(a.ends / 100), d = a.ends % 100, past = (now.getMonth() + 1) * 100 + now.getDate() > a.ends, end = new Date(now.getFullYear() + (past ? 1 : 0), m - 1, d);
-        const label = seasonName(a.season); id = `foo-${k}-${end.getFullYear()}`;
+        const label = SEASON_NAMES[a.season]?.[1] ? `The ${seasonName(a.season)} set` : seasonName(a.season); id = `foo-${k}-${end.getFullYear()}`;
         title = one ? `${label} is here: ${a.name} is free for your Foo` : `${label} is here: ${n} free items for your Foo`;
         desc = `${one ? '' : `${names.slice(0, 2).join(', ')}${n > 2 ? ' and more' : ''}. `}Get ${it} by ${end.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}, and ${keep}.`;
       }
@@ -181,7 +181,7 @@ window.folioAvatars = (() => {
     recall: (k) => run('readonly', o => o.get(k)), keep: (k, v) => run('readwrite', o => o.put(v, k)), rpc: (n, a) => supabaseClient ? supabaseClient.rpc(n, a) : Promise.resolve({ data: null, error: new Error('Offline') }),
     icons: { coin: coinIcon('w-4 h-4'), cred: `<span class="text-emerald-600 dark:text-emerald-400">${credIcon('w-4 h-4')}</span>` },
     signedIn: () => Boolean(accountPlan.user), signUp: () => window.openAuthModal('signup'), toast: (m, t) => window.showToast(m, t),
-    message: (e, fallback) => e?.code === 'PGRST202' ? 'Avatars aren’t switched on in the database yet.' : e?.hint || fallback,
+    message: (e, fallback) => e?.code === 'PGRST202' ? 'Your Foo can’t be saved just yet. Please try again later.' : e?.hint || fallback,
     go: (p) => p === 'badges' || p === 'coins' ? window.openProfileCard(`profile-${p}-card`) : window.switchTab(p), changed: () => studio?.reload(),
     badgeNear,
     badge: (id, level, have) => ({ art: badgeArt(id, { size: 64, level, locked: !have }), how: BADGE_BY_ID[id]?.how || '' }),
@@ -395,7 +395,7 @@ function claimQuoteBadges(pData) {
   const held = (pData?.selectedOpen || []).map(h => h.ticker.toUpperCase());
   if (held.length < 5) return;
   const payers = held.filter(t => (getMeta(t).annualDiv || 0) > 0).sort();
-  const sectors = new Set(held.map(t => getMeta(t).sector).filter(s => s && s !== 'Funds / ETFs')).size;
+  const sectors = new Set(held.map(t => getMeta(t).sector).filter(s => s && !NOT_A_BUSINESS.has(s))).size;
   const sig = `${accountPlan.user.id}:${payers.join(',')}:${Math.min(sectors, 5)}`;
   if ((payers.length < 5 && sectors < 5) || badgeClaimSent === sig || myBadges.status !== 'ready') return;
   badgeClaimSent = sig;

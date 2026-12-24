@@ -50,6 +50,15 @@ function waitForPage(tab) {
   });
   return true;
 }
+// The average well-known hedge fund and the average member of Congress for every period (fund_vs_congress()), for the Arena
+// and the Congress board. Never next to anything that promotes Pro: reports of members of Congress may not be used to sell.
+let versusAsked = null;
+function fundVsCongress() {
+  if (versusAsked && Date.now() - versusAsked.at < 10 * 60e3) return versusAsked.got;
+  const got = supabaseClient ? supabaseClient.rpc('fund_vs_congress').then(r => { if (r.error) versusAsked = null; return r.data || []; }, () => { versusAsked = null; return []; }) : Promise.resolve([]);
+  versusAsked = { at: Date.now(), got };
+  return got.then(rows => rows.map(r => ({ ...r, average: Number(r.average), middle: Number(r.middle) })));
+}
 // Opens the leaderboard on one board, and one period if given. Its file may still be on the way, so the choice waits here.
 let boardWanted = null;
 window.openBoard = function openBoard(board, period) { boardWanted = { board, period }; window.switchTab('leaderboard'); window.scrollTo(0, 0); };

@@ -1,6 +1,7 @@
 // Works out a portfolio's published figures from its saved trades and real daily prices. Used by the `proof` edge
-// function, so what a member shares is Folio's arithmetic, not whatever their browser sent. Plain JavaScript with no
-// imports, so the tests can run it against the page's own maths (buildRealPerformance in src/app/05-market.js).
+// function, so what a member shares is Folio's arithmetic, not whatever their browser sent, and by the job that works out
+// the Returns leaderboard (scripts/ci-ingest/lib/board.mjs). Plain JavaScript with no imports, so the tests can run it
+// against the page's own maths (buildRealPerformance in src/app/05-market.js).
 //
 // Series come from the market-data function: { SYM: { bars: [{date, close, adjClose, low, high}], splits: [{date, ratio}] } }.
 // Trades: { ticker, action: 'Buy' | 'Sell', shares, price, date }. Trades take effect at the close of their date.
@@ -58,22 +59,24 @@ export function dailyIndex(trades, series, bench, asOf) {
   });
 }
 
-// Steps through the calendar: each day's return is what was held at the previous close.
-function walk(calendar, series, mix, tickers, heldAt, sharesOf = (_, n) => n) {
+// Steps through the calendar: each day's return is what was held at the previous close. `each` gets that close's holdings as
+// [[symbol, value, price]], with their total and its date.
+function walk(calendar, series, mix, tickers, heldAt, sharesOf = (_, n) => n, each = null) {
   const lookup = {}, prev = {};
   [...new Set([...tickers, ...mix.map(m => m[0])])].forEach(s => { if (usable(series[s])) lookup[s] = new Map(series[s].bars.map(b => [b.date, b])); });
   Object.keys(lookup).forEach(s => { prev[s] = lookup[s].get(calendar[0]) || null; });
   let held = heldAt(calendar[0]), port = 100, base = 100;
   const out = [[calendar[0], 100, 100]];
   for (let i = 1; i < calendar.length; i++) {
-    const day = calendar[i];
+    const day = calendar[i], parts = [];
     let w = 0, r = 0;
     for (const [s, n] of Object.entries(held)) {
       if (!(n > 1e-9) || !prev[s]) continue;
       const b = lookup[s].get(day), size = sharesOf(s, n) * prev[s].close;
-      w += size;
+      w += size; parts.push([s, size, prev[s].close]);
       if (b && prev[s].adjClose > 0) r += size * (b.adjClose / prev[s].adjClose - 1);
     }
+    each?.(parts, w, calendar[i - 1]);
     if (w > 0) port *= 1 + r / w;
     base *= 1 + mix.reduce((sum, [s, part]) => { const a = prev[s], b = lookup[s].get(day); return sum + (a && b ? part * (b.adjClose / a.adjClose - 1) : 0); }, 0);
     for (const s of Object.keys(lookup)) { const b = lookup[s].get(day); if (b) prev[s] = b; }
@@ -100,20 +103,67 @@ export function liveRecord(log, series, bench, asOf) {
   return { since: calendar[0], days: pts.length - 1, p: r2(last[1] - 100), b: r2(last[2] - 100) };
 }
 
-// key: one of RANGES, or a calendar year such as '2026', from the last close before it to the last one in it.
+// ---- The Returns leaderboard ----
+const yearsBack = (d, n) => { const x = new Date(at(d)); x.setUTCFullYear(x.getUTCFullYear() - n); return x.toISOString().slice(0, 10); };
+export const BOARD_SLACK = 5;   // market days a member's record may miss at most (board_why() in the database)
+/**
+ * A member's return for each leaderboard period up to one market close, from what Folio recorded day by day. Trade dates play
+ * no part. kinds: { SYM: { fund, geared } } as the price source describes it; a symbol it doesn't know counts toward no limit.
+ * Each row: { period, as_of, ret, since, idle, big, big_in, risky } (see board_perf in 20270303000000_fair_leaderboard.sql).
+ */
+export function boardResults(log, series, asOf, kinds = {}) {
+  const rows = (Array.isArray(log) ? log : []).filter(([d, held]) => d && held && typeof held === 'object');
+  const cal = usable(series.SPY) ? series.SPY.bars.map(b => b.date).filter(d => d <= asOf) : [], since = rows[0]?.[0] ?? null;
+  const tickers = [...new Set(rows.flatMap(([, h]) => Object.keys(h)))];
+  // Each period runs from the last close on or before this day.
+  const bases = { M: `${asOf.slice(0, 7)}-00`, YTD: `${asOf.slice(0, 4)}-00`, '1Y': yearsBack(asOf, 1), '3Y': yearsBack(asOf, 3) };
+  return Object.entries(bases).map(([period, base]) => {
+    const none = { period, as_of: asOf, ret: null, since, idle: 9999, big: null, big_in: null, risky: null };
+    const a = cal.findLastIndex(d => d <= base), days = cal.slice(a);
+    // Not enough on record, so there's nothing to work out.
+    if (a < 0 || days.length < 2 || !since || days.filter(d => d < since).length > BOARD_SLACK) return none;
+    let i = -1, idle = 0, risky = 0;
+    const share = {};
+    const heldAt = (day) => { while (i + 1 < rows.length && rows[i + 1][0] <= day) i++; return i < 0 ? {} : rows[i][1]; };
+    // Shares were counted before any later split; prices are already adjusted for it.
+    const pts = walk(days, series, [['SPY', 1]], tickers, heldAt, (s, n) => n * splitsAfter(series[s], rows[Math.max(0, i)][0]), (parts, w, day) => {
+      if (!(w > 0)) { idle++; return; }
+      for (const [s, size, price] of parts) {
+        const k = kinds[s]; if (!k) continue;
+        if (!k.fund) share[s] = (share[s] || 0) + size / w;
+        if (k.geared || (!k.fund && price * splitsAfter(series[s], day) < 5)) risky += size / w;
+      }
+    });
+    const held = days.length - 1 - idle; if (!held) return { ...none, idle };
+    const [big_in, big] = Object.entries(share).sort((x, y) => y[1] - x[1])[0] || [null, 0], grown = pts.at(-1)[1] / 100;
+    const years = (at(asOf) - at(days[0])) / (365.25 * DAY);
+    return { period, as_of: asOf, ret: r2(((period === '3Y' ? grown ** (1 / years) : grown) - 1) * 100), since, idle, big: r2(big / held * 100), big_in, risky: r2(risky / held * 100) };
+  });
+}
+
+// A calendar year ('2026'), a month ('2026-03') or a week by its Monday ('2026-03-02'), as [the evening before it, its last evening].
 const isYear = (key) => /^20\d\d$/.test(key);
+export function periodOf(key) {
+  const [, y, m, d] = /^(20\d\d)(?:-(0[1-9]|1[0-2])(?:-(\d\d))?)?$/.exec(key) || [];
+  if (!y) return null;
+  if (d) { const t = Date.UTC(y, m - 1, d); return new Date(t).getUTCDay() === 1 && new Date(t).toISOString().startsWith(key) ? [t - 36e5, t - 36e5 + 7 * DAY] : null; }
+  return m ? [Date.UTC(y, m - 1, 0, 23), Date.UTC(y, m, 0, 23)] : [Date.UTC(y - 1, 11, 31, 23), Date.UTC(y, 11, 31, 23)];
+}
+// key: one of RANGES or a period, from the last close before it to the last one in it. A year can start late, on the first
+// day there is; a month or a week can't.
 function rangeOf(daily, key) {
   if (daily.length < 2) return null;
-  const last = daily[daily.length - 1], end = at(last[0]), year = isYear(key) ? Number(key) : key === 'YTD' ? new Date(end).getUTCFullYear() : 0;
-  const from = year ? Date.UTC(year - 1, 11, 31, 23) : RANGE_DAYS[key] ? end - RANGE_DAYS[key] * DAY : 0;
+  const last = daily[daily.length - 1], end = at(last[0]), period = periodOf(key === 'YTD' ? last[0].slice(0, 4) : key);
+  const from = period ? period[0] : RANGE_DAYS[key] ? end - RANGE_DAYS[key] * DAY : 0;
   const i = daily.findIndex(x => at(x[0]) > from);
-  const slice = i < 0 ? [] : daily.slice(Math.max(0, i - 1)).filter(x => !year || at(x[0]) <= Date.UTC(year, 11, 31, 23));
+  if (i < 0 || (i === 0 && period && key.length > 4)) return null;
+  const slice = daily.slice(Math.max(0, i - 1)).filter(x => !period || at(x[0]) <= period[1]);
   return slice.length > 1 ? slice : null;
 }
 
-export function returnsOf(daily, year = '') {
+export function returnsOf(daily, period = '') {
   const out = {};
-  for (const k of isYear(year) ? [...RANGES, year] : RANGES) {
+  for (const k of periodOf(period) ? [...RANGES, period] : RANGES) {
     const s = rangeOf(daily, k);
     if (s) { const a = s[0], b = s[s.length - 1]; out[k] = { p: r2((b[1] / a[1] - 1) * 100), b: r2((b[2] / a[2] - 1) * 100) }; }
   }
@@ -128,12 +178,12 @@ export function returnsOf(daily, year = '') {
   return out;
 }
 
-/** Chart points small enough to store: daily for four months, weekly before that. */
-export function thin(daily) {
+/** Chart points small enough to store: daily for four months and for the month or week asked for, weekly before that. */
+export function thin(daily, period = '') {
   const n = daily.length - 1;
   if (n < 1) return [];
-  const recent = at(daily[n][0]) - 122 * DAY, week = (d) => Math.floor((at(d) / DAY + 3) / 7);
-  return daily.filter((x, i) => i === 0 || i === n || at(x[0]) >= recent || week(x[0]) !== week(daily[i + 1][0])).map(([d, p, b]) => [d, r2(p), r2(b)]);
+  const recent = at(daily[n][0]) - 122 * DAY, week = (d) => Math.floor((at(d) / DAY + 3) / 7), keep = new Set(periodOf(period) && period.length > 4 ? rangeOf(daily, period) : null);
+  return daily.filter((x, i) => i === 0 || i === n || at(x[0]) >= recent || keep.has(x) || week(x[0]) !== week(daily[i + 1][0])).map(([d, p, b]) => [d, r2(p), r2(b)]);
 }
 
 /** The four traits that come from performance, scored like the page does (traits() in src/arena/arena.js). */
@@ -215,12 +265,12 @@ export function check(snap, facts, series, asOf, now = new Date().toISOString())
   const pos = positionsOf(trades, series, asOf);
   const hidden = new Set((facts.hidden || []).map(sym));
   const out = { ...snap, positions: pos.open.length };
-  delete out.unchecked; delete out.year;
+  delete out.unchecked; delete out.period;
 
   if (snap.returns || snap.series || Number.isFinite(snap.total)) {
     ['returns', 'series', 'total', 'bench'].forEach(k => delete out[k]);
     if (daily.length > 2) {
-      out.bench = bench; out.returns = returnsOf(daily, snap.year); out.series = thin(daily);
+      out.bench = bench; out.returns = returnsOf(daily, snap.period); out.series = thin(daily, snap.period);
       out.total = out.returns.ALL?.p ?? null;
       if (out.total == null) delete out.total;
     }
@@ -258,12 +308,12 @@ export function check(snap, facts, series, asOf, now = new Date().toISOString())
   return out;
 }
 
-/** What a shared card stores: only the range and details the image shows. */
-export function cardOf(snap, range, facts) {
+/** What a shared card stores: only the range and details the image shows. year: set when it's that year's card. */
+export function cardOf(snap, range, facts, year = '') {
   const key = snap.returns?.[range] ? range : snap.returns?.ALL ? 'ALL' : null;
   const daily = (snap.series || []);
-  const pts = key ? rangeOf(daily, key) || [] : [];
-  const { portfolio, asOf, positions, bench, holdings, value, gain, checked } = snap, named = isYear(key) ? { portfolio: `${key} in Folio` } : { portfolio, positions };
+  const pts = key ? rangeOf(daily, key) || [] : [], y = isYear(key) || (periodOf(key) && key.slice(0, 4) === String(year)) ? key.slice(0, 4) : '';
+  const { portfolio, asOf, positions, bench, holdings, value, gain, checked } = snap, named = y ? { portfolio: `${y} in Folio`, year: y } : { portfolio, positions };
   return {
     who: facts.username ? `@${facts.username}` : String(facts.display_name || ''),
     range: key || range,

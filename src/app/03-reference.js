@@ -13,9 +13,9 @@ const SECURITY_META = {
   MSFT:  { name: 'Microsoft Corporation',          sector: 'Technology',             exchange: 'NASDAQ',   annualDiv: 3.32 },
   NVDA:  { name: 'NVIDIA Corporation',             sector: 'Technology',             exchange: 'NASDAQ',   annualDiv: 0.04 },
   GOOGL: { name: 'Alphabet Inc.',                  sector: 'Communication Services', exchange: 'NASDAQ',   annualDiv: 0.80 },
-  AMZN:  { name: 'Amazon.com, Inc.',               sector: 'Consumer Defensive',     exchange: 'NASDAQ',   annualDiv: 0 },
+  AMZN:  { name: 'Amazon.com, Inc.',               sector: 'Consumer Cyclical',      exchange: 'NASDAQ',   annualDiv: 0 },
   META:  { name: 'Meta Platforms, Inc.',           sector: 'Communication Services', exchange: 'NASDAQ',   annualDiv: 2.00 },
-  TSLA:  { name: 'Tesla, Inc.',                    sector: 'Consumer Defensive',     exchange: 'NASDAQ',   annualDiv: 0 },
+  TSLA:  { name: 'Tesla, Inc.',                    sector: 'Consumer Cyclical',      exchange: 'NASDAQ',   annualDiv: 0 },
   AVGO:  { name: 'Broadcom Inc.',                  sector: 'Technology',             exchange: 'NASDAQ',   annualDiv: 2.36 },
   AMD:   { name: 'Advanced Micro Devices, Inc.',   sector: 'Technology',             exchange: 'NASDAQ',   annualDiv: 0 },
   ORCL:  { name: 'Oracle Corporation',             sector: 'Technology',             exchange: 'NYSE',     annualDiv: 1.60 },
@@ -56,7 +56,7 @@ const SECURITY_META = {
   BND:   { name: 'Vanguard Total Bond Market ETF', sector: 'Funds / ETFs',           exchange: 'NASDAQ',   annualDiv: 2.84 },
   TLT:   { name: 'iShares 20+ Year Treasury ETF',  sector: 'Funds / ETFs',           exchange: 'NASDAQ',   annualDiv: 3.92 },
   GLD:   { name: 'SPDR Gold Shares',               sector: 'Funds / ETFs',           exchange: 'NYSEArca', annualDiv: 0 },
-  'BTC-USD': { name: 'Bitcoin USD',                sector: 'Funds / ETFs',           exchange: 'CRYPTO',   annualDiv: 0 }
+  'BTC-USD': { name: 'Bitcoin USD',                sector: 'Crypto',                 exchange: 'CRYPTO',   annualDiv: 0 }
 };
 
 const SCREENER_CATALOG = Object.keys(SECURITY_META);
@@ -110,8 +110,14 @@ function harvestSwaps(t) {
 const SECTOR_LIST = [
   'Real Estate', 'Communication Services', 'Technology',
   'Basic Materials', 'Industrials', 'Financial',
-  'Healthcare', 'Consumer Defensive', 'Energy', 'Funds / ETFs'
+  'Healthcare', 'Consumer Cyclical', 'Consumer Defensive',
+  'Energy', 'Utilities', 'Funds / ETFs', 'Crypto', 'Other'
 ];
+// A stock whose sector nobody has told us is "Other", never a guess.
+const sectorOr = (symbol, sector) => sector || (/-USD$/.test(symbol) ? 'Crypto' : 'Other');
+const NOT_A_BUSINESS = new Set(['Funds / ETFs', 'Crypto', 'Other']);
+// How a price source is named on the page.
+const PRICE_SOURCES = { yahoo: 'Yahoo Finance', stooq: 'Stooq', finnhub: 'Finnhub', 'finnhub+yahoo': 'Finnhub and Yahoo Finance' };
 
 // Muted, clearly distinct hues so stacked bars read at a glance in light and dark mode.
 const SECTOR_COLORS = {
@@ -124,7 +130,11 @@ const SECTOR_COLORS = {
   'Healthcare':             '#7ab5ae',
   'Financial':              '#ad7aa3',
   'Real Estate':            '#d9776f',
-  'Funds / ETFs':           '#9aa5b5'
+  'Funds / ETFs':           '#9aa5b5',
+  'Consumer Cyclical':      '#904a8e',
+  'Utilities':              '#8390e8',
+  'Crypto':                 '#2f7d55',
+  'Other':                  '#64748b'
 };
 
 // Account buckets. `taxable` decides what the tax pages count.

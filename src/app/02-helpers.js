@@ -1,7 +1,7 @@
 // =========================================================================
 // 1. GLOBAL TOAST & FORMATTING HELPERS
 // =========================================================================
-// A small yes/no dialog that matches the app. Resolves true on confirm. body is trusted HTML.
+// A small yes/no dialog that matches the app. Resolves true on confirm. body is trusted HTML; a button in it with data-fa="word" resolves to that word.
 window.folioAsk = function folioAsk({ title, body = '', confirm = 'Continue', cancel = 'Cancel', tone = 'ok' } = {}) {
   return new Promise(resolve => {
     const prev = document.activeElement;
@@ -16,12 +16,15 @@ window.folioAsk = function folioAsk({ title, body = '', confirm = 'Continue', ca
       </div></div>`;
     const done = (v) => { wrap.remove(); document.removeEventListener('keydown', onKey, true); try { prev?.focus?.({ preventScroll: true }); } catch (_) {} resolve(v); };
     const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(false); } };
-    wrap.addEventListener('click', (e) => { const b = e.target.closest('[data-fa]'); if (b) done(b.dataset.fa === 'yes'); else if (e.target === wrap) done(false); });
+    wrap.addEventListener('click', (e) => { const b = e.target.closest('[data-fa]')?.dataset.fa; if (b) done(b === 'yes' ? true : b === 'no' ? false : b); else if (e.target === wrap) done(false); });
     document.addEventListener('keydown', onKey, true);
     document.body.appendChild(wrap);
     wrap.querySelector('[data-fa="no"]').focus();
   });
 };
+
+// Whether someone is in the middle of typing (or picking from a list), so one-letter shortcuts and pop-ups wait.
+const isTyping = () => Boolean(document.activeElement?.matches('input:not([type="checkbox"]), textarea, select, [contenteditable="true"]'));
 
 // Marks which buttons of a group are on. The look comes from [aria-pressed] in styles.css.
 const setPressed = (sel, on) => document.querySelectorAll(sel).forEach(b => b.setAttribute('aria-pressed', String(Boolean(on(b)))));
@@ -127,31 +130,36 @@ function richBio(text) {
     out += escapeHtml(s.slice(last, m.index));
     if (url && /^https?:$/.test(url.protocol) && !url.username && !url.password) {
       const shown = (url.host + url.pathname.replace(/\/$/, '') + url.search).replace(/^www\./, '');
-      out += `<a href="${escapeHtml(url.href)}" data-outbound target="_blank" rel="nofollow noopener noreferrer ugc" class="font-medium text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-2 hover:decoration-current break-all">${escapeHtml(shown.length > 48 ? `${shown.slice(0, 46)}…` : shown)}</a>${escapeHtml(tail)}`;
+      out += `<a href="${escapeHtml(url.href)}" data-outbound target="_blank" rel="nofollow noopener noreferrer ugc" class="font-medium text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-2 hover:decoration-current [overflow-wrap:anywhere]">${escapeHtml(shown.length > 48 ? `${shown.slice(0, 46)}…` : shown)}</a>${escapeHtml(tail)}`;
     } else out += escapeHtml(m[0]);
     last = m.index + m[0].length;
   }
   return out + escapeHtml(s.slice(last));
 }
-// "You're leaving Folio": every link members wrote asks first, like Reddit does for links off the site.
-document.addEventListener?.('click', async (e) => { // ?. : the unit tests load this script with a stub document
+// "You're leaving Folio": every link members wrote asks first, like Reddit does for links off the site. auxclick is the middle button.
+// Links are only on profiles so far (bios and social links), so a report names whose profile it was on.
+async function leaveFolio(e) {
   const a = e.target.closest?.('a[data-outbound]');
-  if (!a || e.defaultPrevented) return;
+  if (!a || e.defaultPrevented || e.button > 1) return;
   e.preventDefault();
   let url;
   try { url = new URL(a.href); } catch { return; }
   if (!/^https?:$/.test(url.protocol)) return;
   if (url.origin === location.origin) { location.href = url.href; return; }
-  const host = url.hostname.replace(/^www\./, '');
+  const host = url.hostname.replace(/^www\./, ''), whose = state.activeTab === 'member' ? memberView.name : '';
   const ok = await window.folioAsk({
     title: 'You’re leaving Folio',
-    body: `<p>This link goes to <strong class="text-slate-900 dark:text-white">${escapeHtml(host)}</strong>, a site Folio doesn’t run or check.</p>
+    body: `<p>This link goes to <strong class="text-slate-900 dark:text-white">${escapeHtml(host)}</strong>, a site Folio doesn’t run or check.${a.dataset.outbound === 'social' ? ' Members add these themselves, so the account may not be theirs.' : ''}</p>
       <p class="mt-2 p-2 rounded-lg bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 font-mono text-[11px] break-all">${escapeHtml(url.href)}</p>
-      <p class="mt-2 fx-muted">Never enter your Folio password, bank or card details on a site you reached from a link. Folio will never ask you to.</p>`,
+      <p class="mt-2 fx-muted">Never enter your Folio password, bank or card details on a site you reached from a link. Folio will never ask you to.</p>${whose && whose !== accountPlan.username ? '<p class="mt-3"><button type="button" data-fa="report" class="fx-link">Report this link</button></p>' : ''}`,
     confirm: `Continue to ${escapeHtml(host.length > 28 ? `${host.slice(0, 26)}…` : host)}`, cancel: 'Go back', tone: 'warn'
   });
-  if (ok) window.open(url.href, '_blank', 'noopener,noreferrer');
-});
+  if (ok === true) return window.open(url.href, '_blank', 'noopener,noreferrer');
+  if (ok !== 'report') return;
+  const { error } = await supabaseClient.rpc('send_feedback', { p_body: `Reported link on @${whose}’s profile: ${url.href}`.slice(0, 900), p_page: 'member', p_device: deviceKind() }).then(r => r, (err) => ({ error: err }));
+  window.showToast(error ? error.hint || 'Couldn’t send the report. Try again.' : 'Thanks. The Folio team will take a look.', error ? 'error' : 'success');
+}
+['click', 'auxclick'].forEach(type => document.addEventListener?.(type, leaveFolio)); // ?. : the unit tests load this script with a stub document
 
 // Monthly report state (used by Profile, the Cred guide and the publisher further down).
 const monthly = { uid: null, status: 'idle', data: null, missing: false, filing: false, triedAt: 0 };
@@ -168,12 +176,23 @@ const initials = (name) => { const w = String(name).replace(/,|\b(Jr|Sr|II|III|I
 
 // Foo in the pictures on the first page and on pages with nothing to show yet (avatar/src/poses.js), each on its own soft color.
 const FOO_PICS = { hello: 'mint', garden: 'mint', quiet: 'sky', friends: 'rose', look: 'sand', read: 'sand', trophy: 'gold', crystal: 'lilac' };
-const fooPic = (name) => `<span class="foo-pic is-${FOO_PICS[name]}" aria-hidden="true"><img src="avatar/poses/${name}.webp?v=13" alt="" decoding="async"></span>`;
+const fooPic = (name) => `<span class="foo-pic is-${FOO_PICS[name]}" aria-hidden="true"><img src="avatar/poses/${name}.webp?v=14" alt="" decoding="async"></span>`;
 // Gift boxes and the Coin, drawn in 3D once (avatar/src/gifts.js). "-s" is the small size.
-const giftPic = (name) => `avatar/gifts/${name}.webp?v=13`;
-const giftBox = (theme) => /^(launch|winter|lunar|spring|board)$/.test(theme) ? theme : 'team';   // which box a gift comes in
+const giftPic = (name) => `avatar/gifts/${name}.webp?v=14`;
+// Seasons and celebrations that bring a gift: the name, and for a holiday the greeting on the banner. Dates, Coins and items come
+// from the database, the colors from styles.css ([data-theme]) and the boxes from avatar/src/gifts.js.
+const SEASON_NAMES = {
+  newyear: ['New Year', 'Happy New Year'], winter: ['Winter'], lunar: ['Lunar New Year', 'Celebrate Lunar New Year'], valentine: ['Valentine’s Day', 'Happy Valentine’s Day'],
+  spring: ['Spring'], patrick: ['St. Patrick’s Day', 'Happy St. Patrick’s Day'], earth: ['Earth Day', 'Happy Earth Day'], market: ['Wall Street birthday', 'Happy birthday, Wall Street'],
+  summer: ['Summer'], july: ['Independence Day', 'Happy Fourth of July'], fall: ['Fall'], moon: ['Moon Festival', 'Happy Moon Festival'],
+  halloween: ['Halloween', 'Happy Halloween'], diwali: ['Diwali', 'Happy Diwali'], thanks: ['Thanksgiving', 'Happy Thanksgiving']
+};
+const seasonName = (id) => SEASON_NAMES[id]?.[0] || id[0].toUpperCase() + id.slice(1);
+const seasonCalled = (id) => SEASON_NAMES[id]?.[1] ? seasonName(id) : seasonName(id).toLowerCase();   // inside a sentence: "your winter gift", "your Halloween gift"
+const giftBox = (theme) => SEASON_NAMES[theme] || /^(launch|board)$/.test(theme) ? theme : 'team';   // which box a gift comes in
 // Months are 'YYYY-MM'. topPart: how much of the leaderboard gets Coins, in words.
 const fullMonth = (ym) => new Date(`${ym}-15T12:00:00`).toLocaleDateString('en-US', { month: 'long' });
+const monthDay = (day) => new Date(`${day}T12:00:00`).toLocaleDateString('en-US', { month: 'long', day: 'numeric' });   // '2027-01-01' to "January 1"
 const topPart = (share) => share >= 100 ? 'everyone' : `the top ${{ 50: 'half', 25: 'quarter' }[share] || `${share}%`}`;
 const boardPart = (share) => `${topPart(share)} ${share >= 100 ? 'on' : 'of'} the leaderboard`;
 const capital = (s) => s[0].toUpperCase() + s.slice(1);
@@ -182,7 +201,6 @@ function timeLeft(ends) {
   const ms = ends - Date.now(), h = Math.ceil(ms / 36e5);
   return h > 48 ? `${Math.floor(ms / 864e5)} days left` : h > 1 ? `${h} hours left` : `${Math.max(1, Math.ceil(ms / 6e4))} min left`;
 }
-const seasonName = (id) => id === 'lunar' ? 'Lunar New Year' : id[0].toUpperCase() + id.slice(1);
 // Nothing here yet: Foo, a few words on why, and the one thing to do next. act = attributes for the button.
 const blankHtml = ({ pic, title, text, label, act = '' }) => `${pic ? fooPic(pic) : ''}${title ? `<h3>${escapeHtml(title)}</h3>` : ''}<p>${escapeHtml(text)}</p>${label ? `<button type="button" class="btn btn-main" ${act}>${escapeHtml(label)}</button>` : ''}`;
 // Shows such a note in place of the given parts of a page; null puts the page back.
@@ -202,7 +220,7 @@ function blankNote(area, note) {
 // Members are only ranked against each other once this many share their performance, so nobody is "top 10%" of three
 // people. The same number is in member_rank_pct (20270213000000_arena_benchmarks.sql).
 const MEMBERS_TO_RANK = 20;
-const HEALTH_NAMES = { sec: 'Insider trades', house: 'House trades', senate: 'Senate trades', members: 'Members of Congress', arena: 'Hedge fund data' };
+const HEALTH_NAMES = { sec: 'Insider trades', house: 'House trades', senate: 'Senate trades', members: 'Members of Congress', arena: 'Hedge fund data', board: 'Leaderboard results' };
 const HEALTH_TABS = new Set(['ci-watch', 'ci-insiders', 'ci-congress', 'congress-insiders', 'hedge-funds', 'studio']);
 const dataHealth = { data: null, at: 0, missing: false, studio: null }; // studio: draws the admin card, set once that page's file is loaded
 // The check itself runs with every load, about every 20 minutes to a few hours. A day of silence means the job stopped.

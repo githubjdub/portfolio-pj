@@ -1,19 +1,13 @@
 // Draws one 1200×630 link preview in the browser: the member's Foo on the right, their name and numbers on the left.
-// Loaded by build.mjs with the site's own avatar engine and font, so it always matches the site.
+// Loaded by build.mjs with the site's own avatar engine and font, so it always matches the site. m.lead is leadOf(m) from there.
 import { drawStill } from '/avatar/avatar3d.js';
 
 const W = 1200, H = 630, P = 64, SPLIT = 760, INK = '#0f172a', SOFT = '#64748b', UP = '#047857', DOWN = '#e11d48';
-const RANGES = [['1Y', 'past year', 365], ['YTD', 'this year', 0], ['3M', 'past 3 months', 91], ['1M', 'past month', 30], ['ALL', 'since the start', 1e5]];
 const STEPS = ['Typed in', 'Calculated by Folio', 'Tracked live', 'Matches brokerage'];
 const num = (v) => v != null && Number.isFinite(Number(v)) ? Number(v) : null;
 export const signed = (v) => `${v < 0 ? '−' : '+'}${Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
 export const stepText = (t) => t ? STEPS[t.step - 1] + (t.step === 3 && t.since ? ` since ${new Date(`${t.since}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' })}` : '') : '';
 
-// The number to lead with: the past year when it's shared, else the longest range that is.
-export function headline(m) {
-  for (const [key, words, days] of RANGES) { const p = num(m.returns?.[key]?.p); if (p != null) return { p, b: num(m.returns[key].b), words, key, days }; }
-  const t = num(m.total); return t != null ? { p: t, b: null, words: 'total return', key: 'ALL', days: 1e5 } : null;
-}
 function points(series, h) {
   const all = (Array.isArray(series) ? series : []).map(x => [Date.parse(`${x?.[0]}T12:00:00Z`), Number(x?.[1])]).filter(x => x[0] && x[1] > 0);
   if (all.length < 3 || !h) return [];
@@ -43,7 +37,7 @@ export async function drawCard(m) {
   text(fit(m.name || `@${m.username}`, room), P, 180, INK);
   if (m.name) { font(500, 26); text(fit(`@${m.username}`, room), P, 220, SOFT); }
 
-  const h = headline(m), pts = points(m.series, h), top = (m.top || []).filter(t => t?.t), n = num(m.positions);
+  const h = m.lead, pts = points(m.series, h), top = (m.top || []).filter(t => t?.t), n = num(m.positions);
   if (h) {
     const color = h.p >= 0 ? UP : DOWN; let z = 92; font(700, z); while (z > 56 && x.measureText(signed(h.p)).width > room - 220) font(700, z -= 4);
     const w = text(signed(h.p), P - 3, 338, color) + 22, bench = h.b != null && m.bench ? `${m.bench} ${signed(h.b)}` : '';

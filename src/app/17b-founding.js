@@ -32,15 +32,16 @@ window.folioFounding = (() => {
   const $ = (id) => document.getElementById(id), and = (l) => l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0];
   let offer = null, asked = false, known = false, tick = null;
   const open = () => Boolean(offer?.open) && Date.now() < offer.ends;   // the Grand Opening
-  const seasons = () => (offer?.seasons || []).filter(s => Date.now() < s.ends);   // two can overlap, like winter and Lunar New Year
+  const seasons = () => (offer?.seasons || []).filter(s => Date.now() < s.ends);   // some overlap, like winter and Lunar New Year: the holiday whose day is closest comes first
+  const theme = () => open() ? 'launch' : giftBox(seasons()[0]?.id || '');
   const waiting = () => (open() ? 1 : 0) + seasons().length;
   const coins = () => (open() ? offer.coins : 0) + seasons().reduce((n, s) => n + s.coins, 0), things = () => seasons().reduce((n, s) => n + s.items, 0);
   const wrapped = () => [...(open() ? ['launch'] : []), ...seasons().map(s => giftBox(s.id))];
   const gifts = () => ['', 'A gift is', 'Two gifts are', 'Three gifts are'][waiting()] || 'Gifts are';
   const day = (ends, timeZone) => new Date(ends - 1000).toLocaleString('en-US', { month: 'short', day: 'numeric', timeZone });
   const lastDay = () => day(offer.ends, 'America/Los_Angeles'), seasonEnds = (s) => Number.isFinite(s.ends) ? day(s.ends, 'America/New_York') : '';
-  const calls = (s) => s.id === 'lunar' ? seasonName(s.id) : seasonName(s.id).toLowerCase();
-  const forFoo = () => things() ? `${things()} ${seasons().length === 1 ? `${calls(seasons()[0])} ` : ''}items for your Foo` : '';
+  const inside = (s) => and([s.coins ? `${fmtCount(s.coins)} Coins` : '', s.items ? `${s.items} things for your Foo` : ''].filter(Boolean)) || 'it';
+  const forFoo = () => things() ? `${things()} ${seasons().length === 1 ? `${seasonCalled(seasons()[0].id)} ` : ''}items for your Foo` : '';
   // Hiding the Grand Opening doesn't hide the next season's gift.
   const hideKey = () => open() ? ['folio_opening_bar', '1'] : ['folio_gift_bar', seasons().map(s => s.id + (Number.isFinite(s.ends) ? new Date(s.ends).getFullYear() : '')).join()];
   async function load() {
@@ -57,22 +58,22 @@ window.folioFounding = (() => {
     if (!waiting() && tick) { clearInterval(tick); tick = null; }
     paintBar(); paintFirst(); paintSignup();
   }
-  // Draws only when what's on has changed, so the page stays still.
-  function draw(el, show, html) {
-    const now = show ? `${wrapped().join()}|${JSON.stringify(offer.board)}` : '';
-    el.classList.toggle('hidden', !show);
+  // Draws only when what's on has changed, so the page stays still. kind: which of its versions is showing.
+  function draw(el, show, html, kind = '') {
+    const now = show ? `${kind}|${wrapped().join()}|${JSON.stringify(offer.board)}` : '';
+    el.classList.toggle('hidden', !show); el.dataset.theme = theme();
     if (el.dataset.now !== now) { el.innerHTML = show ? html() : ''; el.dataset.now = now; }
   }
   function paintBar() {
     const el = $('founding-bar'); if (!el) return;
     let hidden = false; try { const [k, v] = hideKey(); hidden = localStorage.getItem(k) === v; } catch { /* private window */ }
     draw(el, known && !accountPlan.user && waiting() > 0 && !hidden, () => {
-      const c = coins() ? `${fmtCount(coins())} Coins` : '', list = seasons(), until = list.length === 1 ? seasonEnds(list[0]) : '';
+      const c = coins() ? `${fmtCount(coins())} Coins` : '', [s, ...more] = seasons(), by = s && seasonEnds(s) ? ` by ${seasonEnds(s)}` : '';
       const text = open() ? `<b>Grand Opening.</b> <span class="md:hidden">${and([c, 'a badge'].filter(Boolean))} until ${lastDay()}.</span><span class="hidden md:inline">Join by ${lastDay()} for ${and([c, 'the Founding 2026 badge', forFoo()].filter(Boolean))}.</span>`
-        : `<b>${list.length > 1 ? 'Season gifts' : `${seasonName(list[0].id)} gift`}.</b> <span class="md:hidden">${c || forFoo()}${until ? ` until ${until}` : ''}.</span><span class="hidden md:inline">Join${until ? ` by ${until}` : ''} for ${and([c, forFoo()].filter(Boolean))}.</span>`;
+        : `<b>${SEASON_NAMES[s.id]?.[1] || `${seasonName(s.id)} gift`}.</b> <span class="md:hidden">Claim your gift${by}.</span><span class="hidden md:inline">Log in or join free${by} to claim ${inside(s)}.</span>${more.length ? `<span class="hidden xl:inline"> The ${and(more.map(x => seasonCalled(x.id)))} ${more.length === 1 ? 'gift is' : 'gifts are'} here too.</span>` : ''}`;
       return `<div class="f26-bar-in">
       <button type="button" data-f26-join class="f26-bar-go"><span class="f26-boxes">${wrapped().map(t => `<img src="${giftPic(`${t}-s`)}" alt="" width="34" height="34" />`).join('')}</span>
-        <span class="min-w-0">${text}</span>${open() ? '<span class="f26-pill hidden sm:inline-flex" data-f26-left></span>' : ''}<span class="f26-cta">Join free</span></button>
+        <span class="min-w-0">${text}</span>${open() ? '<span class="f26-pill hidden sm:inline-flex" data-f26-left></span>' : ''}<span class="f26-cta">${open() ? 'Join free' : 'Claim yours'}</span></button>
       <button type="button" data-f26-hide aria-label="Hide this offer" class="f26-x"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></div>`;
     });
     const clock = el.querySelector('[data-f26-left]'); if (clock) clock.textContent = timeLeft(offer.ends);
@@ -84,18 +85,21 @@ window.folioFounding = (() => {
   }
   function paintSignup() {
     const el = $('auth-founding'); if (!el) return;
+    if (authModalMode === 'login') {   // a season's gift is there for everyone, so whoever comes back hears about it too
+      const s = seasons()[0]; if (s) return draw(el, true, () => `<div class="f26-offer"><ul class="!my-0"><li><img src="${giftPic(`${giftBox(s.id)}-s`)}" alt="" width="44" height="44" /><span><b>${seasonName(s.id)} gift</b>Not claimed yet? Log in${seasonEnds(s) ? ` by ${seasonEnds(s)}` : ''} and it’s yours to keep.</span></li></ul></div>`, 'login');
+    }
     draw(el, (waiting() > 0 || Boolean(offer?.board)) && authModalMode === 'signup', () => {
       const list = seasons(), it = waiting() > 1 ? 'them' : 'it', row = (theme, title, parts) => `<li><img src="${giftPic(`${theme}-s`)}" alt="" width="44" height="44" /><span><b>${title}</b>${and(parts.filter(Boolean))}</span></li>`;
       const ends = open() ? ` The Grand Opening gift ends ${lastDay()}, 11:59 PM PT.` : list.length === 1 && seasonEnds(list[0]) ? ` It’s here until ${seasonEnds(list[0])}.` : '';
       const b = offer.board, monthly = b ? `${capital(boardPart(b.share))} gets ${fmtCount(b.coins)} Coins every month.` : '';
       if (!waiting()) return `<div class="f26-offer"><ul class="!my-0">${row('board', 'Play for Coins', [monthly])}</ul></div>`;
       return `<div class="f26-offer"><p class="text-[13px] font-semibold text-white">${gifts()} waiting for you</p>
-      <ul>${open() ? row('launch', 'Grand Opening gift', [offer.coins ? `${fmtCount(offer.coins)} Coins` : '', 'the Founding 2026 badge']) : ''}${list.map(s => row(giftBox(s.id), `${seasonName(s.id)} gift`, [s.coins ? `${fmtCount(s.coins)} Coins` : '', s.items ? `${s.items} things for your Foo` : ''])).join('')}</ul>
+      <ul>${open() ? row('launch', 'Grand Opening gift', [offer.coins ? `${fmtCount(offer.coins)} Coins` : '', 'the Founding 2026 badge']) : ''}${list.map(s => row(giftBox(s.id), `${seasonName(s.id)} gift`, [inside(s)])).join('')}</ul>
       <p class="text-[11px] leading-snug text-slate-300">Open ${it} as soon as you confirm your email.${ends}${monthly ? ` On top of that, ${monthly[0].toLowerCase()}${monthly.slice(1)}` : ''}</p></div>`;
     });
   }
   document.addEventListener('click', (e) => {
-    if (e.target.closest?.('[data-f26-join]')) window.openAuthModal('signup');
+    if (e.target.closest?.('[data-f26-join]')) window.openAuthModal(!open() && window.folioGifts.known() ? 'login' : 'signup');
     else if (e.target.closest?.('[data-f26-hide]')) { try { localStorage.setItem(...hideKey()); } catch { /* private window */ } $('founding-bar').classList.add('hidden'); }
   });
   return {

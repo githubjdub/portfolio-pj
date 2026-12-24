@@ -1,6 +1,6 @@
 // One wardrobe item on its own page (#/item/<part>/<id>): what it is, your Foo wearing it, and what it takes to get it.
 const q = new URL(import.meta.url).search;
-const [{ ITEMS, LIST, SLOTS, BADGE_NAMES, SEASONS, SHEET, DEFAULT_AVATAR, canWear, owns, isReady, seasonOpen, seasonDay, seenFromBehind, normalize }, { STORIES }, { createStage, celebrate, FRONT }] = await Promise.all([import(`./src/catalog.js${q}`), import(`./src/stories.js${q}`), import(`./studio.js${q}`)]);
+const [{ ITEMS, LIST, SLOTS, BADGE_NAMES, SEASONS, SHEET, DEFAULT_AVATAR, canWear, owns, isReady, isAway, seasonOpen, seasonDay, seenFromBehind, normalize }, { STORIES }, { createStage, celebrate, FRONT }] = await Promise.all([import(`./src/catalog.js${q}`), import(`./src/stories.js${q}`), import(`./studio.js${q}`)]);
 
 const n = (x) => Number(x).toLocaleString('en-US');
 const PRIMARY = 'btn btn-main btn-md';
@@ -8,7 +8,7 @@ const PLAIN = 'btn btn-md';
 const NEAR = { eyewear: 1.45, neck: 1.45 }; // small things are shown closer
 
 export function mountItemPage(el, ctx) {
-  const e = ctx.escapeHtml, S = { item: null, me: null, at: 0, busy: false, confirm: false, got: false };
+  const e = ctx.escapeHtml, S = { item: null, away: null, me: null, at: 0, busy: false, confirm: false, got: false };
   let stage = null, turn = 0;
   const key = (i) => `${i.slot}:${i.id}`, slotName = (id) => SLOTS.find(s => s.id === id).name;
   const open = (i) => canWear(i, S.me), has = (i) => Boolean(S.me?.owned.has(key(i))), mine = (i) => owns(i, S.me), gray = (i) => Boolean(S.me) && !mine(i) ? 'is-gray' : ''; // gray = not theirs yet
@@ -19,7 +19,7 @@ export function mountItemPage(el, ctx) {
   const mineNow = () => normalize(S.me?.look), at = (i) => mineNow()[i.slot] === i.id ? i.slot : i.slot === 'hand' && mineNow().hand2 === i.id ? 'hand2' : null, worn = (i) => Boolean(S.me) && Boolean(at(i)); // where Foo has it on
   // The nearest relatives first: other versions of the same thing, then others got the same way.
   function related(i) {
-    const same = LIST.filter(x => x.slot === i.slot && x.id !== i.id), rank = (x) => (x.s === i.s ? 0 : 2) + (x.unlock.type === i.unlock.type ? 0 : 1);
+    const same = LIST.filter(x => x.slot === i.slot && x.id !== i.id && !isAway(x, S.me)), rank = (x) => (x.s === i.s ? 0 : 2) + (x.unlock.type === i.unlock.type ? 0 : 1);
     return same.map((x, k) => [rank(x), k, x]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, 6).map(r => r[2]);
   }
 
@@ -90,8 +90,13 @@ export function mountItemPage(el, ctx) {
   }
   async function show(slot, id) {
     const mine = ++turn, i = Object.hasOwn(ITEMS, slot) && Object.hasOwn(ITEMS[slot], id) ? ITEMS[slot][id] : null;
-    S.item = i; S.confirm = S.busy = S.got = false;
-    if (!i) { stage?.destroy(); stage = null; el.innerHTML = '<div class="py-16 text-center text-sm"><p class="font-semibold text-slate-900 dark:text-white">That item doesn’t exist</p><p class="fx-muted mt-1">The link may be old or mistyped.</p><a href="#/avatar" class="inline-block mt-4 ' + PRIMARY + '">Open the wardrobe</a></div>'; return null; }
+    const none = (title, text) => { stage?.destroy(); stage = S.item = null; el.innerHTML = `<div class="py-16 text-center text-sm"><p class="font-semibold text-slate-900 dark:text-white">${title}</p><p class="fx-muted mt-1">${text}</p><a href="#/avatar" class="inline-block mt-4 ${PRIMARY}">Open the wardrobe</a></div>`; };
+    S.item = i; S.away = null; S.confirm = S.busy = S.got = false;
+    if (!i) { none('That item doesn’t exist', 'The link may be old or mistyped.'); return null; }
+    if (isAway(i, S.me)) {   // its season hasn't opened, so it stays a surprise unless it's theirs already
+      stage?.destroy(); stage = null; el.replaceChildren(); await load(); if (mine !== turn) return i.name;
+      if (isAway(i, S.me)) { const day = seasonDay(i.unlock.season, 'from'); none('This one isn’t out right now', `It comes out on ${day}. See you then.`); S.away = [slot, id]; return `Coming ${day}`; }
+    }
     build(i); paint(); await load(); if (mine !== turn) return i.name;
     paint(); dress(); return i.name;
   }
@@ -127,5 +132,5 @@ export function mountItemPage(el, ctx) {
     if (go) ctx.go(go); else if (act === 'signup') ctx.signUp(); else if (act === 'buy') buy(); else if (act === 'wear') wear(); else if (act === 'too') wear(true, 'hand2'); else if (act === 'off') wear(false); else if (act === 'get') get();
     else if (act === 'try') ctx.tryOn(S.item.slot, S.item.id); else if (act === 'part') ctx.tryOn(S.item.slot, null);
   });
-  return { show, stale: () => { S.at = 0; }, reload: async () => { S.at = 0; const mine = turn; await load(true); if (mine === turn && S.item && stage) { paint(); dress(); } }, leave: () => { turn++; stage?.destroy(); stage = null; S.item = null; el.replaceChildren(); } };
+  return { show, stale: () => { S.at = 0; }, reload: async () => { S.at = 0; const mine = turn; await load(true); if (mine !== turn) return; if (S.away) show(...S.away); else if (S.item && stage) { paint(); dress(); } }, leave: () => { turn++; stage?.destroy(); stage = S.item = S.away = null; el.replaceChildren(); } };
 }

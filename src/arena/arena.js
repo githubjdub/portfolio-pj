@@ -5,7 +5,7 @@
 // =========================================================================
 window.folioArena = (() => {
   const A = { period: '1Y', groups: new Set(['congress', 'members']), chamber: 'all', party: 'all', style: 'all', search: '', all: false, sel: null, vs: 'spy',
-    data: {}, gen: 0, loading: new Set(), follows: null, followsLoading: false, index: null, indexLoading: false, benchKey: '' };
+    data: {}, gen: 0, loading: new Set(), versus: null, follows: null, followsLoading: false, index: null, indexLoading: false, benchKey: '' };
   const $ = (id) => document.getElementById(id);
   const esc = escapeHtml;
   const pct = (v, d = 1) => v == null || !Number.isFinite(v) ? '—' : `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(d)}%`;
@@ -305,6 +305,27 @@ window.folioArena = (() => {
     rowTip(box, '.rt-row', (el) => { const x = rows[el.dataset.i]; return `<div class="font-semibold text-white">${esc(x.name)}</div><div class="text-slate-300 mt-0.5">${esc(x.tip)}</div>${x.pick && !x.on ? '<div class="text-slate-400 mt-0.5">Click to go head-to-head</div>' : ''}`; });
   }
 
+  // The average well-known hedge fund next to the average member of Congress, every period at once.
+  const VS = [['3M', '3 months'], ['YTD', 'This year'], ['1Y', '1 year'], ['3Y', '3 years']];
+  function versus() {
+    if (!A.versus) { A.versus = []; fundVsCongress().then(rows => { A.versus = rows; if (state.activeTab === 'arena') versus(); }); }
+    const box = $('ar-versus'), of = (period, kind) => A.versus.find(r => r.period === period && r.kind === kind);
+    const rows = VS.map(([k, label]) => ({ k, label, fund: of(k, 'fund'), congress: of(k, 'congress'), spy: spyReturn(k) })).filter(x => x.fund && x.congress);
+    box.classList.toggle('hidden', !rows.length); if (!rows.length) return;
+    const all = rows.flatMap(x => [x.fund.average, x.congress.average, x.spy]).filter(Number.isFinite), lo = Math.min(0, ...all), span = Math.max(0, ...all) - lo || 1, at = (v) => (v - lo) / span * 100;
+    const lead = (x) => { const gap = Number((Number(x.fund.average.toFixed(1)) - Number(x.congress.average.toFixed(1))).toFixed(1)); return { gap: Math.abs(gap), who: gap > 0 ? 'fund' : gap < 0 ? 'congress' : '' }; };
+    const pts = (n) => `${n.toFixed(1)} point${n === 1 ? '' : 's'}`, name = { fund: 'Hedge funds', congress: 'Congress' }, x = rows.find(r => r.k === A.period) || rows.at(-1), l = lead(x), span1 = { '3M': 'Over the past 3 months', YTD: 'So far this year', '1Y': 'Over the past year', '3Y': 'Over the past 3 years' }[x.k];
+    const bar = (v, kind, yr) => `<span class="vs-line"><span class="vs-track"><i class="vs-bar is-${kind}${v < 0 ? ' is-down' : ''}" style="left:${at(Math.min(0, v)).toFixed(2)}%;width:${(Math.abs(v) / span * 100).toFixed(2)}%"></i></span><b>≈${pct(v)}${yr}</b></span>`;
+    box.innerHTML = `<div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-2"><div><h3 class="sec-title">Hedge funds vs Congress</h3>
+        <p class="fx-muted mt-0.5">${span1}, ${l.who ? `the average ${l.who === 'fund' ? 'well-known hedge fund' : 'member of Congress'} is ahead by ${pts(l.gap)}${x.k === '3Y' ? ' a year' : ''}.` : 'both averages came out the same.'}</p></div>
+        <div class="vs-key"><span><i class="is-fund"></i>Average hedge fund</span><span><i class="is-congress"></i>Average member of Congress</span>${rows.some(r => Number.isFinite(r.spy)) ? '<span><i class="is-spy"></i>S&amp;P 500</span>' : ''}</div></div>
+      <ul class="vs-rows">${rows.map((r, i) => { const w = lead(r), yr = r.k === '3Y' ? '<small>/yr</small>' : ''; return `<li class="vs-row" tabindex="0" data-i="${i}"><span class="vs-name">${r.label}</span>
+        <span class="vs-bars" style="--zero:${at(0).toFixed(2)}%">${bar(r.fund.average, 'fund', yr)}${bar(r.congress.average, 'congress', yr)}${Number.isFinite(r.spy) ? `<span class="vs-over" aria-hidden="true"><i class="vs-spy" style="left:${at(r.spy).toFixed(2)}%"></i></span>` : ''}</span>
+        <span class="vs-lead">${w.who ? `${name[w.who]} <span class="fx-muted">+${w.gap.toFixed(1)}</span>` : 'Even'}</span></li>`; }).join('')}</ul>
+      <p class="mt-3 text-[11px] fx-muted">≈ Estimates from public filings, which come out up to 45 days late: the US stocks ${fmtCount(x.fund.n)} well-known funds report owning, and the trades ${fmtCount(x.congress.n)} members of Congress report. A few big winners can lift an average. ${span1}, the middle fund made ${pct(x.fund.middle)} and the middle member ${pct(x.congress.middle)}${x.k === '3Y' ? ', per year' : ''}.</p>`;
+    rowTip(box, '.vs-row', (el) => { const r = rows[el.dataset.i], line = (t, v, more) => `<div class="mt-0.5"><span class="text-slate-300">${t}</span> <b class="text-white">${v}</b>${more ? ` <span class="text-slate-400">${more}</span>` : ''}</div>`; return `<div class="font-semibold text-white">${r.label}${r.k === '3Y' ? ', per year' : ''}</div>${line('Hedge funds', `≈${pct(r.fund.average)}`, `the middle one ${pct(r.fund.middle)}`)}${line('Congress', `≈${pct(r.congress.average)}`, `the middle one ${pct(r.congress.middle)}`)}${Number.isFinite(r.spy) ? line('S&amp;P 500', pct(r.spy)) : ''}`; }, { tap: true });
+  }
+
   function cards(d, me) {
     const per = ORDER.filter(k => A.groups.has(k)).map(k => { const st = groupStats(k, d); return { k, st, r: st ? rank(me.v, st.list) : null }; }).filter(x => x.r);
     const gCards = per.map(({ k, st, r }) => {
@@ -532,6 +553,7 @@ window.folioArena = (() => {
     const vs = A.vs === 'them' && r?.radar ? { levels: r.radar, color: C.them, name: r.name } : A.vs === 'spy' && tr ? { levels: Object.fromEntries(TRAITS.map(t => [t.k, tr.T[t.k]?.bench])), color: C.spy, name: 'S&P' } : null;
     radar(tr, vs);
     bench(d, me);
+    versus();
     cards(d, me);
     h2h(d, me);
     loadFollows();

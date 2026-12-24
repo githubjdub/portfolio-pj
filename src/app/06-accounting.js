@@ -15,7 +15,7 @@ function keepLastPrices() {
 
 function getMeta(ticker) {
   const t = (ticker || '').toUpperCase().trim();
-  const base = SECURITY_META[t] || { name: `${t} Equity`, sector: 'Technology', exchange: 'US', placeholder: true, annualDiv: 0 };
+  const base = SECURITY_META[t] || { name: '', sector: sectorOr(t), exchange: '', placeholder: true, annualDiv: 0 };
   return {
     ...base,
     // No live price yet: the last real one seen on this device, else what was paid in a logged trade. Never a guess, so
@@ -89,6 +89,9 @@ function computeCashLedger(txs, account = state.accountView, asOfDate = null) {
 }
 const cashInTotal = () => state.settings.cashInTotal !== false;
 
+// Held more than a year, the way the IRS counts: the day you buy doesn't count, so a year to the day is still short-term.
+const heldLong = (bought, sold) => sold > `${Number(bought.slice(0, 4)) + 1}${bought.slice(4)}`;
+
 function computePortfolio(asOfDate = null, account = state.accountView) {
   const method = state.settings.accountingMethod || 'FIFO';
   const sortedTx = [...viewTransactions(account)]
@@ -96,8 +99,7 @@ function computePortfolio(asOfDate = null, account = state.accountView) {
     .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
 
   const byTicker = {};
-  let ytdStRealized = 0;
-  let ytdLtRealized = 0;
+  const sales = [];   // what was sold from taxable accounts, one entry per purchase it came from
   const openLots = [];
   let earliestDateStr = TODAY_STR;
 
@@ -132,7 +134,7 @@ function computePortfolio(asOfDate = null, account = state.accountView) {
       rec.totalBoughtShares += sh;
       rec.totalBoughtDollars += sh * px;
     } else {
-      const sellDt = new Date((tx.date || TODAY_STR) + 'T12:00:00Z');
+      const sold = tx.date || TODAY_STR, taxed = isTaxable(acct);
       rec.totalSoldShares += sh;
       rec.totalSoldDollars += sh * px;
       // A sale only uses up shares held in the same account.
@@ -144,16 +146,15 @@ function computePortfolio(asOfDate = null, account = state.accountView) {
       for (const lot of pool) {
         if (rem <= 1e-9) break;
         const used = Math.min(rem, lot.shares);
-        const gain = used * (px - (method === 'AVG' ? avgPx : lot.price));
+        const cost = method === 'AVG' ? avgPx : lot.price;
+        const gain = used * (px - cost);
         rec.realizedPnL += gain;
-        if ((tx.date || '').slice(0, 4) === TODAY_STR.slice(0, 4) && isTaxable(acct)) {
-          const heldDays = (sellDt - new Date(lot.date + 'T12:00:00Z')) / 86400000;
-          if (heldDays > 365) ytdLtRealized += gain;
-          else ytdStRealized += gain;
-        }
+        if (taxed) sales.push({ ticker: t, account: acct, bought: lot.date, dateUnknown: lot.dateUnknown, sold, shares: used, proceeds: used * px, basis: used * cost, gain, long: heldLong(lot.date, sold) });
         lot.shares -= used;
         rem -= used;
       }
+      // Sold more than Folio knows was bought: there's no cost to work out a gain from.
+      if (taxed && rem > 1e-6) sales.push({ ticker: t, account: acct, bought: null, sold, shares: rem, proceeds: rem * px, basis: null, gain: 0, long: false, missing: true });
       // Under average cost the remaining shares all carry the average price.
       if (method === 'AVG') pool.forEach(l => { l.price = avgPx; });
       rec.lots = rec.lots.filter(l => l.shares > 1e-6);
@@ -177,15 +178,13 @@ function computePortfolio(asOfDate = null, account = state.accountView) {
 
     // Track open lots for Tax Harvester & Stock Modal
     rec.lots.forEach((l, idx) => {
-      const buyDt = new Date(l.date + 'T12:00:00Z');
-      const heldDays = (refSnapDate - buyDt) / 86400000;
       openLots.push({
         lotId: `${rec.ticker}:${l.account}:${l.date}:${idx}`,
         ticker: rec.ticker,
         account: l.account,
         taxable: isTaxable(l.account),
         date: l.date,
-        term: heldDays > 365 ? 'Long-term' : 'Short-term',
+        term: heldLong(l.date, asOfDate || TODAY_STR) ? 'Long-term' : 'Short-term',
         shares: l.shares,
         entryPrice: l.price,
         basis: l.shares * l.price,
@@ -269,6 +268,10 @@ function computePortfolio(asOfDate = null, account = state.accountView) {
   const stUnrealized = taxLots.filter(l => l.term === 'Short-term').reduce((s, l) => s + l.pnl, 0);
   const ltUnrealized = taxLots.filter(l => l.term === 'Long-term').reduce((s, l) => s + l.pnl, 0);
 
+  const soldThisYear = sales.filter(s => s.sold.slice(0, 4) === TODAY_STR.slice(0, 4));
+  const ytdStRealized = soldThisYear.reduce((n, s) => n + (s.long ? 0 : s.gain), 0);
+  const ytdLtRealized = soldThisYear.reduce((n, s) => n + (s.long ? s.gain : 0), 0);
+
   const cash = computeCashLedger(sortedTx, account, asOfDate);
   return {
     cash,
@@ -288,6 +291,7 @@ function computePortfolio(asOfDate = null, account = state.accountView) {
     investmentProfit,
     totalReturnPct,
     annualizedReturnPct,
+    sales,
     ytdStRealized,
     ytdLtRealized,
     stUnrealized,

@@ -7,8 +7,9 @@ export const HEAD_Y = 1.5, BODY_Y = .71;
 export const HEAD = { a: .64, b: .565, c: .565, n: 2.75 };
 export const TORSO = { a: .325, b: .37, c: .25, n: 2.5 };
 const INK = '#14171c';
-// How much thicker than a T-shirt the current top is, so scarves and straps lie on it instead of in it. Set while a figure is being built.
-export const wear = { bulk: 0 };
+// What the figure being built has on, so that its things lie on each other instead of in each other. Set by build().
+// bulk = how much thicker than a T-shirt the top is; the rest name the models worn; side = 1 while making what the other hand holds.
+export const wear = { bulk: 0, top: null, eyes: null, neck: null, back: null, pet: false, side: -1 };
 
 // ---------------------------------------------------------------------------------------------
 // Surfaces
@@ -171,7 +172,7 @@ const blushTex = (skin) => canvasTex(`blush${skin}`, 64, 64, (g) => { const k = 
 // Hair. A layer grown out of the scalp; "hat" keeps it low on top so headwear always fits.
 // ---------------------------------------------------------------------------------------------
 const cut = (front, side, back, k = .085) => (d, f) => { const line = f < .5 ? lerp(front, side, smooth(.13, .42, f)) : lerp(side, back, smooth(.5, .72, f)); return smooth(line - k * .4, line + k, d.y); };
-const low = (hat, d, t) => (hat ? Math.min(t, lerp(.055, .018, smooth(.05, .4, d.y))) : t);
+const low = (hat, d, t) => (hat ? Math.min(t, lerp(.055, .018, smooth(.05, .4, d.y)) + .02 * smooth(.34, -.06, d.y)) : t);   // a little fuller at the ears, or they show through
 const H = (c, fn, hat, fin = 'vinyl') => mesh(shell((d, f, az) => low(hat, d, fn(d, f, az))), mat(c.hair, fin));
 const opening = (d, az, half, top, skew = 0) => 1 - smooth(half + .1, half - .06, Math.abs(az)) * smooth(top + skew * az + .07, top + skew * az - .09, d.y);
 const puff = (m, t, dip = .035) => Math.sqrt(clamp(m)) * (t + dip) - dip;
@@ -185,9 +186,9 @@ export const HAIR = {
   quiff: { name: 'Quiff', make: (c, h) => { const m = cut(.5, .3, -.14); return H(c, (d, f, az) => puff(m(d, f), .06 + .2 * smooth(.42, .82, d.y) * smooth(-.25, .55, d.z) + .012 * Math.sin(d.x * 26)), h); } },
   spiky: { name: 'Spiky', make: (c, h) => { const m = cut(.45, .28, -.1); const g = group(H(c, (d, f) => puff(m(d, f), .06), h)); if (!h) for (let i = 0; i < 24; i++) { const a = i * 2.4, r = Math.sqrt(i / 24) * .86, d = new V3(Math.sin(a) * r, 0, Math.cos(a) * r * .92); d.y = Math.sqrt(Math.max(.08, 1 - d.lengthSq())); d.normalize(); const p = headAt(d, new V3(), -.02), q = headAt(d, new V3(), .2); g.add(mesh(taper([p.toArray(), p.clone().lerp(q, .5).add(new V3(0, .02, .0)).toArray(), q.add(new V3(0, .035, -.02)).toArray()], t => .15 * Math.pow(1 - t, .8) + .008, 12, 14), mat(c.hair))); } return g; } },
   bangs: { name: 'Bangs', make: (c, h) => { const m = cut(.2, -.28, -.4, .07); return H(c, (d, f, az) => puff(m(d, f), .085 + .012 * Math.sin(az * 14) * smooth(.8, .3, d.y)), h); } },
-  bob: { name: 'Bob', make: (c, h) => H(c, (d, f, az) => puff(opening(d, az, .78, .44, .1) * smooth(-.74, -.6, d.y), .09 + .075 * smooth(.25, -.45, d.y) + .006 * Math.sin(az * 12) * smooth(.9, 1.4, Math.abs(az))), h) },
-  long: { name: 'Long', make: (c, h) => group(H(c, (d, f, az) => puff(opening(d, az, .74, .5, -.12), .085 + .03 * smooth(.2, -.4, d.y) + .006 * Math.sin(az * 13) * smooth(.9, 1.4, Math.abs(az))), h), mesh(ballGeo((d, p) => { p.set(d.x * .56, d.y * .52, d.z * .2); const k = smooth(.5, -.9, d.y); p.x *= 1 - .1 * k + .015 * Math.sin(Math.atan2(d.x, d.z) * 11); p.z *= 1 - .2 * k; }, 60, 40), mat(c.hair), [0, -.52, -.36])) },
-  wavy: { name: 'Wavy', make: (c, h) => group(H(c, (d, f, az) => { return puff(opening(d, az, .78, .46, .08), .105 + .026 * Math.sin(d.y * 13 + az * 2) + .03 * smooth(.2, -.4, d.y)); }, h), mesh(ballGeo((d, p) => { p.set(d.x * .6, d.y * .44, d.z * .24); const w = .035 * Math.sin(d.y * 11); p.x += Math.sign(d.x) * w * Math.abs(d.x); p.z -= w * .6; }, 60, 44), mat(c.hair), [0, -.44, -.34])) },
+  bob: { name: 'Bob', make: (c, h) => H(c, (d, f, az) => puff(opening(d, az, .78, .44, .1) * smooth(-.74, -.6, d.y), .09 + .075 * smooth(.25, -.45, d.y) + .006 * Math.sin(az * 12) * smooth(.9, 1.4, Math.abs(az)) * smooth(.99, .8, d.y)), h) },
+  long: { name: 'Long', make: (c, h) => group(H(c, (d, f, az) => puff(opening(d, az, .74, .5, -.12), .085 + .03 * smooth(.2, -.4, d.y) + .006 * Math.sin(az * 13) * smooth(.9, 1.4, Math.abs(az)) * smooth(.99, .8, d.y)), h), mesh(ballGeo((d, p) => { p.set(d.x * .56, d.y * .52, d.z * .2); const k = smooth(.5, -.9, d.y); p.x *= 1 - .1 * k + .015 * Math.sin(Math.atan2(d.x, d.z) * 11); p.z *= 1 - .2 * k; }, 60, 40), mat(c.hair), [0, -.52, -.36])) },
+  wavy: { name: 'Wavy', make: (c, h) => group(H(c, (d, f, az) => { return puff(opening(d, az, .78, .46, .08), .105 + .026 * Math.sin(d.y * 13 + az * 2 * smooth(.99, .8, d.y)) + .03 * smooth(.2, -.4, d.y)); }, h), mesh(ballGeo((d, p) => { p.set(d.x * .6, d.y * .44, d.z * .24); const w = .035 * Math.sin(d.y * 11); p.x += Math.sign(d.x) * w * Math.abs(d.x); p.z -= w * .6; }, 60, 44), mat(c.hair), [0, -.44, -.34])) },
   curls: { name: 'Curls', make: (c, h) => { const g = group(H(c, (d, f) => puff(cut(.42, .05, -.35)(d, f), .06), h)); const n = 120; for (let i = 0; i < n; i++) { const y = 1 - 1.55 * (i + .5) / n, r = Math.sqrt(1 - y * y), a = i * 2.39996, d = new V3(Math.sin(a) * r, y, Math.cos(a) * r), f = Math.abs(a % (Math.PI * 2) > Math.PI ? 2 * Math.PI - a % (Math.PI * 2) : a % (Math.PI * 2)) / Math.PI; if (cut(.36, 0, -.42)(d, f) < .7 || (h && y > .12)) continue; const p = headAt(d, new V3(), .045); g.add(mesh(ball(.118 + .02 * Math.sin(i * 5), 16, 12), mat(c.hair), p.toArray())); } return g; } },
   afro: { name: 'Afro', make: (c, h) => H(c, (d, f, az) => { const m = cut(.38, -.12, -.5, .16)(d, f); return h ? puff(m, lerp(.2, .012, smooth(-.02, .3, d.y))) : puff(m, .22 + .012 * Math.sin(d.x * 40) * Math.sin(d.y * 40 + 1) * Math.sin(d.z * 40)); }, false, 'fuzzy') },
   bun: { name: 'Top bun', make: (c, h) => { const m = cut(.46, .12, -.4); return group(H(c, (d, f, az) => puff(m(d, f), .055 + .006 * Math.sin(az * 16)), h), !h && [mesh(squ(.19, .16, .19, 2.1), mat(c.hair), [0, .72, -.05]), mesh(torus(.105, .03), mat(c.accent, 'soft'), [0, .6, -.045], [Math.PI / 2, 0, 0])]); } },

@@ -13,9 +13,9 @@ async function adminCall(action, payload = {}) {
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}`, apikey: SUPABASE_KEY },
       body: JSON.stringify({ action, ...payload })
     });
-  } catch { throw new Error("Couldn't reach the admin tools. Is the admin function deployed?"); }
+  } catch { throw new Error('Couldn’t reach the admin tools. Check your connection and try again.'); }
   const out = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(out.error || (res.status === 404 ? 'Deploy the admin function first.' : `Request failed (${res.status}).`));
+  if (!res.ok) throw new Error(out.error || (res.status === 404 ? 'The admin tools aren’t set up yet.' : `That didn’t go through (${res.status}). Please try again.`));
   return out;
 }
 
@@ -86,11 +86,10 @@ function renderStudioUsers() {
   wrap.classList.toggle('hidden', !accountPlan.isAdmin);
   if (!accountPlan.isAdmin) return;
   if (studioUsers.list === null && !studioUsers.loading && !studioUsers.error) { loadStudioUsers(); return; }
-  document.getElementById('studio-subscribers').textContent = studioUsers.subscribers == null ? '' : `${fmtCount(studioUsers.subscribers)} newsletter subscriber${studioUsers.subscribers === 1 ? '' : 's'}`;
   const rowsEl = document.getElementById('studio-user-rows');
   const list = studioUsers.list || [];
   rowsEl.innerHTML = studioUsers.error ? `<p class="py-6 text-center text-rose-600 dark:text-rose-400">${escapeHtml(studioUsers.error)}</p>`
-    : studioUsers.loading && !list.length ? '<p class="py-6 text-center fx-muted">Loading users…</p>'
+    : studioUsers.loading && !list.length ? '<p class="py-6 text-center fx-muted">Loading members…</p>'
     : !list.length ? `<p class="py-6 text-center fx-muted">${studioUsers.flagged ? 'No names need review right now.' : 'No accounts match.'}</p>`
     : `<div class="overflow-x-auto"><table class="w-full min-w-[560px]"><thead><tr class="text-left fx-muted text-[11px]"><th scope="col" class="pb-2 font-medium">Account</th><th scope="col" class="pb-2 font-medium">Plan</th><th scope="col" class="pb-2 font-medium">Portfolio</th><th scope="col" class="pb-2 font-medium">Updates</th><th scope="col" class="pb-2 font-medium">Joined</th><th class="pb-2"><span class="sr-only">Open</span></th></tr></thead><tbody>
       ${list.map(u => `<tr class="border-t border-slate-100 dark:border-slate-800/80">
@@ -102,7 +101,7 @@ function renderStudioUsers() {
         <td class="py-2 text-right"><button type="button" data-open-user="${escapeHtml(u.id)}" class="fx-chip">Open</button></td></tr>`).join('')}</tbody></table></div>`;
   const pages = Math.max(1, Math.ceil(studioUsers.total / studioUsers.pageSize));
   document.getElementById('studio-user-pager').innerHTML = studioUsers.flagged
-    ? `<span>${fmtCount(list.length)} account${list.length === 1 ? '' : 's'} with a username, display name or bio that fails the word checks</span><button type="button" data-user-flagged="off" class="fx-chip">Show all accounts</button>`
+    ? `<span>${fmtCount(list.length)} account${list.length === 1 ? '' : 's'} with a name, bio or link that fails today’s checks</span><button type="button" data-user-flagged="off" class="fx-chip">Show all accounts</button>`
     : list.length ? `<span>${fmtCount(studioUsers.total)} account${studioUsers.total === 1 ? '' : 's'}${studioUsers.q ? ` matching “${escapeHtml(studioUsers.q)}”` : ''}</span>
     <span class="flex items-center gap-2"><button type="button" data-user-page="-1" class="fx-chip" ${studioUsers.page ? '' : 'disabled'}>Previous</button><span>Page ${studioUsers.page + 1} of ${pages}</span><button type="button" data-user-page="1" class="fx-chip" ${studioUsers.page + 1 < pages ? '' : 'disabled'}>Next</button></span>` : '';
   // Background refreshes must not redraw the form someone is typing in.
@@ -117,7 +116,7 @@ const userAccounts = (holdings) => Array.isArray(holdings?.accounts) ? holdings.
 async function openStudioUser(id, portfolioId) {
   const note = portfolioId && studioUser?.id === id ? studioUser.note : '';
   studioUser = { id, data: null, draft: [], dirty: false, busy: true, msg: '', tone: '', note };
-  renderStudioUserDetail();
+  openStudioArea('members'); renderStudioUserDetail();
   if (!portfolioId) document.getElementById('studio-user-detail').scrollIntoView({ behavior: 'smooth', block: 'start' });
   try {
     const data = await adminCall('get', { userId: id, ...(portfolioId ? { portfolioId } : {}) });
@@ -147,7 +146,7 @@ function renderStudioUserDetail() {
   document.getElementById('studio-user-list').classList.toggle('hidden', Boolean(studioUser));
   el.classList.toggle('hidden', !studioUser);
   if (!studioUser) { el.innerHTML = ''; return; }
-  const back = '<button type="button" data-user-back class="fx-chip">← All users</button>';
+  const back = '<button type="button" data-user-back class="fx-chip">← All members</button>';
   const note = studioUser.msg ? `<p class="text-xs ${studioUser.tone === 'error' ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}">${escapeHtml(studioUser.msg)}</p>` : '';
   if (!studioUser.data) { el.innerHTML = `<div class="fx-card p-5 space-y-3 text-xs">${back}${note || '<p class="fx-muted py-6 text-center">Loading account…</p>'}</div>`; return; }
   const { profile: pr, auth, history, holdings } = studioUser.data;
@@ -186,9 +185,11 @@ function renderStudioUserDetail() {
         ${'username_credits' in pr ? fact('Paid username changes', pr.username_credits ? `${pr.username_credits} unused` : 'None unused') : ''}
       </dl>
       ${pr.bio ? `<div><div class="fx-muted">Bio</div><p class="mt-0.5 text-slate-800 dark:text-slate-100 whitespace-pre-line">${escapeHtml(pr.bio)}</p></div>` : ''}
-      ${'is_public' in pr && (pr.display_name || pr.bio || pr.is_public) ? `<div class="flex flex-wrap items-center gap-2"><span class="fx-muted mr-1">Moderate:</span>
+      ${pr.links ? `<div><div class="fx-muted">Social links</div>${socialRow(pr.links)}</div>` : ''}
+      ${'is_public' in pr && (pr.display_name || pr.bio || pr.links || pr.is_public) ? `<div class="flex flex-wrap items-center gap-2"><span class="fx-muted mr-1">Moderate:</span>
         ${pr.display_name ? `<button type="button" data-user-act="mod-name" class="fx-chip" ${studioUser.busy ? 'disabled' : ''}>Remove display name</button>` : ''}
         ${pr.bio ? `<button type="button" data-user-act="mod-bio" class="fx-chip" ${studioUser.busy ? 'disabled' : ''}>Remove bio</button>` : ''}
+        ${pr.links ? `<button type="button" data-user-act="mod-links" class="fx-chip" ${studioUser.busy ? 'disabled' : ''}>Remove social links</button>` : ''}
         ${pr.is_public ? `<button type="button" data-user-act="mod-private" class="fx-chip" ${studioUser.busy ? 'disabled' : ''}>Make profile private</button>` : ''}
         <span class="fx-muted">They're told in their Alerts, with your message if you write one.</span></div>` : ''}
       ${studioUser.badges ? `<div class="flex flex-wrap items-center gap-2"><span class="fx-muted mr-1">Badges:</span>
@@ -244,7 +245,7 @@ function renderStudioUserDetail() {
 
     <div class="fx-card p-5 space-y-3 !border-rose-500/40">
       <div><h3 class="text-sm font-semibold text-rose-700 dark:text-rose-400">Delete account</h3><p class="fx-muted mt-0.5">Permanently removes their login, profile and saved portfolios.${pr.subscription_status && !['canceled', 'incomplete_expired'].includes(pr.subscription_status) ? ' Their Stripe subscription is canceled first, so they are not charged again.' : ''} This can't be undone.</p></div>
-      ${pr.is_admin ? '<p class="fx-muted">Admin accounts can’t be deleted here. Remove admin access in Supabase first.</p>' : `<div class="flex flex-wrap gap-2"><input id="studio-delete-confirm" type="text" autocomplete="off" placeholder="Type ${escapeHtml(pr.email || '')} to confirm" aria-label="Type the email to confirm" class="fx-input flex-1 min-w-[220px]" />
+      ${pr.is_admin ? '<p class="fx-muted">Admin accounts can’t be deleted here. Their admin access has to be removed first.</p>' : `<div class="flex flex-wrap gap-2"><input id="studio-delete-confirm" type="text" autocomplete="off" placeholder="Type ${escapeHtml(pr.email || '')} to confirm" aria-label="Type the email to confirm" class="fx-input flex-1 min-w-[220px]" />
       <button type="button" data-user-act="delete" class="btn btn-main btn-danger" ${studioUser.busy ? 'disabled' : ''}>Delete account</button></div>`}
     </div>
   </div>`;
@@ -297,16 +298,16 @@ async function studioUserAction(act, actEl = null) {
       u.data = await adminCall('get', { userId: u.id, ...(u.data.portfolioId ? { portfolioId: u.data.portfolioId } : {}) });
       studioUsers.list = null;
       if (u.id === accountPlan.user?.id) loadAccountPlan(accountPlan.user);
-      done(`Pro is free for them until ${fmtShortDate(out.promo_until)}. ${out.emailed ? 'They were emailed.' : "The email didn't send (check RESEND_API_KEY); they'll still see it in Alerts."}`, out.emailed ? 'ok' : 'error');
+      done(`Pro is free for them until ${fmtShortDate(out.promo_until)}. ${out.emailed ? 'They were emailed.' : "The email didn’t go out, but they’ll see it in Alerts."}`, out.emailed ? 'ok' : 'error');
     } catch (err) { done(err.message, 'error'); }
     return;
   }
-  if (act === 'mod-name' || act === 'mod-bio' || act === 'mod-private') {
-    const what = { 'mod-name': 'their display name', 'mod-bio': 'their bio', 'mod-private': 'their profile private' }[act];
+  if (/^mod-(name|bio|links|private)$/.test(act)) {
+    const [what, field] = { 'mod-name': ['their display name', 'display_name'], 'mod-bio': ['their bio', 'bio'], 'mod-links': ['their social links', 'links'], 'mod-private': ['their profile private'] }[act];
     if (!window.confirm(act === 'mod-private' ? `Make ${u.data.profile.email}'s profile private?` : `Remove ${what} from ${u.data.profile.email}?`)) return;
     u.busy = true; renderStudioUserDetail();
     try {
-      await adminCall('moderate', { userId: u.id, clear: act === 'mod-name' ? ['display_name'] : act === 'mod-bio' ? ['bio'] : [], makePrivate: act === 'mod-private', note: u.note || '' });
+      await adminCall('moderate', { userId: u.id, clear: field ? [field] : [], makePrivate: act === 'mod-private', note: u.note || '' });
       u.note = ''; loadStudioAudit();
       u.data = await adminCall('get', { userId: u.id });
       if (studioUsers.flagged) loadStudioUsers();
