@@ -17,7 +17,7 @@ function bindEvents() {
     syncPrivacyButton();
     updateAll();
     if (state.activeTab === 'research') drawRsChart();
-    window.showToast(on ? 'Amounts hidden. Percentages and prices still show. Press H to show them.' : 'Amounts are showing again.');
+    window.showToast(on ? 'Amounts hidden. Percentages and prices still show. ' + (matchMedia('(hover: none)').matches ? 'Tap the eye to show them.' : 'Press H to show them.') : 'Amounts are showing again.');
   };
   syncPrivacyButton();
   document.getElementById('btn-privacy-toggle').addEventListener('click', () => window.togglePrivacy());
@@ -393,7 +393,7 @@ function bindEvents() {
     const px = parseFloat(document.getElementById('txq-price').value) || 0;
     const act = document.getElementById('txq-action').value;
     const el = document.getElementById('txq-total-preview');
-    el.textContent = `Est Total: ${act === 'Sell' ? '+' : ''}${fmtUSD(sh * px)}`;
+    el.textContent = sh > 0 && px > 0 ? `Total: ${act === 'Sell' ? '+' : ''}${fmtUSD(sh * px)}` : '';
   };
   ['txq-shares', 'txq-price', 'txq-action'].forEach(id => {
     document.getElementById(id).addEventListener('input', updateTxqPreview);
@@ -418,7 +418,7 @@ function bindEvents() {
     const action = document.getElementById('txq-action').value === 'Sell' ? 'Sell' : 'Buy';
     const date = document.getElementById('txq-date').value || TODAY_STR;
     const shares = parseFloat(document.getElementById('txq-shares').value);
-    if (!ticker || !Number.isFinite(shares) || shares <= 0) { window.showToast('Enter a ticker and how many shares.', 'error'); return; }
+    if (!ticker || !(shares > 0)) { document.getElementById(ticker ? 'txq-shares' : 'txq-ticker').focus(); window.showToast(ticker ? `Enter how many shares of ${ticker}.` : 'Choose a stock first.', 'error'); return; }
     if (date > TODAY_STR) { window.showToast('Trade date cannot be in the future.', 'error'); return; }
     const account = document.getElementById('txq-acct').value;
     const held = heldIn(ticker, account, date);

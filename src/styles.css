@@ -351,6 +351,7 @@ svg [font-family="sans-serif"] { font-family:inherit; } /* chart axes: the page'
 .rt-bar.is-up { background:#10b981; border-radius:0 4px 4px 0; transform-origin:left; } .rt-bar.is-down { background:#f43f5e; border-radius:4px 0 0 4px; transform-origin:right; }
 .rt:has(.rt-row:hover) .rt-row:not(:hover) .rt-bar { opacity:.35; }
 .rt-in .rt-bar { animation:rt-grow .5s cubic-bezier(.2,.8,.2,1) both; } @keyframes rt-grow { from { transform:scaleX(0); } }
+.rt-join { margin:1.1rem 0 .35rem; padding-top:1rem; border-top:1px solid #e8ecf1; } .dark .rt-join { border-color:#1b2636; } .rt-join h4 { font-size:14px; font-weight:650; letter-spacing:-.01em; color:#0f172a; } .dark .rt-join h4 { color:#fff; } .rt-join p { margin-top:.15rem; line-height:1.5; text-wrap:pretty; }
 .rt-more { display:block; width:100%; padding:.55rem; margin:.25rem 0; border-radius:.75rem; font-size:12px; font-weight:600; color:#475569; } .rt-more:hover { background:#f8fafc; color:#0f172a; } .dark .rt-more { color:#94a3b8; } .dark .rt-more:hover { background:#141d2b; color:#fff; }
 /* Hedge funds vs Congress in the Arena: two bars per period, and a mark for the S&P 500 */
 #ar-versus { position:relative; --fund:#0284c7; --congress:#d97706; --spy:#0f172a; } .dark #ar-versus { --fund:#0ea5e9; --spy:#e2e8f0; }
@@ -630,6 +631,10 @@ img[data-av], #auth-user-avatar, .av-banner > img, .av-live, .av-mist, .av-shot 
 .is-loading { opacity:.45; transition:opacity .15s; }
 @media (max-width: 1023px) { body { padding-bottom:calc(64px + env(safe-area-inset-bottom)); } #toast-container { bottom:calc(76px + env(safe-area-inset-bottom)); } }
 @media (max-width:639px) { #toast-container { left:1rem; right:1rem; } }
+/* With a window open, notes sit at the top and leave room for its X, so they never cover the buttons below. */
+@media (max-width:1023px) { body:has([aria-modal="true"]:not(.hidden, .hidden *)) #toast-container { top:calc(.6rem + env(safe-area-inset-top)); bottom:auto; } }
+@media (max-width:639px) { body:has([aria-modal="true"]:not(.hidden, .hidden *)) #toast-container { right:4.25rem; } }
+@media (max-width:374px) { body:has([aria-modal="true"]:not(.hidden, .hidden *)) #toast-container { right:5.75rem; } }
 /* iPhone home-screen app: the page runs under the status bar and home indicator (viewport-fit=cover),
    so keep the header, pop-ups and the bottom sheet clear of them. env() is 0 everywhere else. */
 .fixed.inset-0[role="dialog"]:not(#cmdk-modal):not(#menu-modal) { padding-top: max(1rem, env(safe-area-inset-top)); padding-bottom: max(1rem, env(safe-area-inset-bottom)); }

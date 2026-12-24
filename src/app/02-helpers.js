@@ -45,9 +45,10 @@ window.showToast = function showToast(message, type = 'info', action = null) {
   const tone = type === 'error'
     ? 'bg-rose-950/95 border-rose-500/40 text-rose-100'
     : 'bg-folio-nav/95 border-slate-700 text-slate-100';
-  el.className = `pointer-events-auto flex flex-wrap items-baseline gap-x-3 gap-y-1 px-4 py-2.5 rounded-xl border text-xs font-medium shadow-2xl backdrop-blur-md transition-all duration-200 opacity-0 translate-y-2 ${tone}`;
+  el.className = `pointer-events-auto cursor-pointer flex flex-wrap items-baseline gap-x-3 gap-y-1 px-4 py-2.5 rounded-xl border text-xs font-medium shadow-2xl backdrop-blur-md transition-all duration-200 opacity-0 translate-y-2 ${tone}`;
   el.textContent = message;
   el.setAttribute('role', type === 'error' ? 'alert' : 'status');
+  el.addEventListener('click', () => el.remove()); // a tap closes it early
   if (action) {
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -191,6 +192,7 @@ const seasonName = (id) => SEASON_NAMES[id]?.[0] || id[0].toUpperCase() + id.sli
 const seasonCalled = (id) => SEASON_NAMES[id]?.[1] ? seasonName(id) : seasonName(id).toLowerCase();   // inside a sentence: "your winter gift", "your Halloween gift"
 const giftBox = (theme) => SEASON_NAMES[theme] || /^(launch|board)$/.test(theme) ? theme : 'team';   // which box a gift comes in
 // Months are 'YYYY-MM'. topPart: how much of the leaderboard gets Coins, in words.
+const nearDay = (day) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(day.slice(0, 4) === TODAY_STR.slice(0, 4) ? {} : { year: 'numeric' }), timeZone: 'UTC' }).replace(' ', '\u00a0');   // "Dec 9", with the year when it isn't this one
 const fullMonth = (ym) => new Date(`${ym}-15T12:00:00`).toLocaleDateString('en-US', { month: 'long' });
 const monthDay = (day) => new Date(`${day}T12:00:00`).toLocaleDateString('en-US', { month: 'long', day: 'numeric' });   // '2027-01-01' to "January 1"
 const topPart = (share) => share >= 100 ? 'everyone' : `the top ${{ 50: 'half', 25: 'quarter' }[share] || `${share}%`}`;

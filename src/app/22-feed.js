@@ -344,12 +344,14 @@ function renderMember() {
 // and hedge funds, and their six traits. Only for members who share performance.
 function arenaBadgeHtml(sc, b, prof, ownerView) {
   const show = sc?.show?.performance !== false;
-  const per = b?.['1Y'] ? '1Y' : b?.YTD ? 'YTD' : null;
+  // Only over a period their record covers from the start, like everyone it's compared with.
+  const span = showcaseSpan(sc?.series), per = ['1Y', 'YTD'].find(k => b?.[k] && (!span || coversPeriod(span.from, k, span.to))) || null;
   const x = per ? b[per] : null;
   // The traits card near the top of the page draws the trait chart now, so the badge doesn't repeat it.
   const levels = null;
   if (!sc || !show || (!x && !levels)) {
-    return ownerView && sc ? `<div class="fx-card p-5 text-xs flex flex-wrap items-center justify-between gap-3"><div><div class="text-sm font-semibold text-slate-900 dark:text-white">Get an Arena badge</div><p class="fx-muted mt-0.5">Share your performance on your profile to show how you rank against members of Congress and hedge funds, and your portfolio's traits.</p></div><button type="button" data-member-share class="btn btn-main">Show my performance</button></div>` : '';
+    const early = show && span && b;   // already shared, just too new to rate
+    return ownerView && sc ? `<div class="fx-card p-5 text-xs flex flex-wrap items-center justify-between gap-3"><div><div class="text-sm font-semibold text-slate-900 dark:text-white">${early ? 'Your Arena badge is on its way' : 'Get an Arena badge'}</div><p class="fx-muted mt-0.5">${early ? 'It shows up once your trades cover a whole year, or all of this year, so everyone is compared over the same dates.' : 'Share your performance on your profile to show how you rank against members of Congress and hedge funds.'}</p></div>${early ? '' : '<button type="button" data-member-share class="btn btn-main">Show my performance</button>'}</div>` : '';
   }
   const A = window.folioArena;
   const who = escapeHtml(prof.display_name || `@${prof.username}`);

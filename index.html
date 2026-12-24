@@ -58,9 +58,9 @@
   <link rel="preconnect" href="https://ngfirkcsgpitfgfimitj.supabase.co" crossorigin />
   <link rel="preload" href="app/fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
   <!-- Built from src/ by "npm run build", which also fills in the versions. Edit the source, not app/. -->
-  <link rel="stylesheet" href="app/app.css?v=89f62d2549" onerror="folioRetry()" />
+  <link rel="stylesheet" href="app/app.css?v=226c84bfdc" onerror="folioRetry()" />
   <script defer src="app/vendor.js?v=f762fd9256" onerror="folioRetry()"></script>
-  <script defer src="app/core.js?v=5fd573d5ff" onerror="folioRetry()"></script>
+  <script defer src="app/core.js?v=a49d11c185" onerror="folioRetry()"></script>
 </head>
 <body class="bg-white dark:bg-folio-darkBg text-slate-900 dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col overflow-x-hidden">
 
@@ -68,7 +68,7 @@
   <div id="boot-note" role="alert" hidden><p></p><button type="button" class="btn" onclick="try { sessionStorage.removeItem('folio_tries'); } catch (_) {} location.reload()">Try again</button></div>
 
   <!-- Short messages at the bottom of the screen -->
-  <div id="toast-container" class="fixed bottom-5 right-5 z-[60] flex flex-col gap-2 pointer-events-none"></div>
+  <div id="toast-container" class="fixed bottom-5 right-5 z-[310] flex flex-col gap-2 pointer-events-none"></div>
 
   <!-- Import: a screenshot, or a CSV from a broker -->
   <div id="import-modal" role="dialog" aria-modal="true" aria-labelledby="import-modal-title" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
@@ -1105,7 +1105,7 @@
       <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4 sm:p-5 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h3 class="text-xs font-semibold fx-muted">Log a trade</h3>
-          <span id="txq-total-preview" class="text-xs font-mono font-semibold text-slate-500 dark:text-slate-400">Est. value: $0.00</span>
+          <span id="txq-total-preview" class="text-xs font-mono font-semibold text-slate-500 dark:text-slate-400"></span>
         </div>
         <form id="tx-quick-form" novalidate class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5 text-xs items-end">
           <div class="relative col-span-2">
@@ -1130,7 +1130,7 @@
           </div>
           <div>
             <label for="txq-shares" class="block text-[11px] fx-muted mb-1">Shares</label>
-            <input id="txq-shares" type="number" min="0" step="any" value="10" class="fx-input font-mono" />
+            <input id="txq-shares" type="number" min="0" step="any" inputmode="decimal" placeholder="How many" class="fx-input font-mono" />
           </div>
           <div class="col-span-2 lg:col-span-1">
             <div class="flex items-center justify-between mb-1">
@@ -1378,7 +1378,7 @@
       <details class="fold fx-card py-4 text-xs">
         <summary class="sec-title">How these returns are worked out</summary>
         <div class="mt-3 space-y-2 fx-muted leading-relaxed max-w-3xl">
-          <p><strong class="text-slate-700 dark:text-slate-200">You:</strong> your time-weighted return for the period, the same number as on Performance. Deposits and withdrawals don't count as gains or losses.</p>
+          <p><strong class="text-slate-700 dark:text-slate-200">You:</strong> your time-weighted return for the period, the same number as on Performance. Deposits and withdrawals don't count as gains or losses. If your first trade is newer than the period, you're compared with the S&amp;P 500 and the Nasdaq-100 since that trade instead, and you join the list once your trades cover the whole period.</p>
           <p><strong class="text-slate-700 dark:text-slate-200">Members of Congress:</strong> no official source publishes their returns, so Folio estimates them. It replays every stock trade they reported in the last three years, buying or selling the reported amount at that day's closing price. Amounts are only reported in ranges (for example $15,001 to $50,000), so this is repeated 40 times with amounts drawn from each range. The middle result is the estimate; the range covers the middle 80% of outcomes. Holdings bought before the reports start, bonds, funds without a ticker and options are left out, and members need at least 3 priced trades.</p>
           <p><strong class="text-slate-700 dark:text-slate-200">Hedge funds:</strong> estimated from the quarterly holdings reports they file with the SEC (Form 13F), which list long US stock positions at each quarter-end and come out up to 45 days later. Folio rebalances into each quarter's largest 60 positions two ways: on the quarter-end date (the fund's own timing) and on the day the filing became public (what a follower could do). The range spans both. These reports leave out short positions, cash, bonds and non-US holdings, and fees aren't taken off, so a fund's real result can differ.</p>
           <p><strong class="text-slate-700 dark:text-slate-200">Folio members:</strong> members with a public profile who show performance on it, updated within the last 30 days. They’re compared with each other once enough members share their performance. To appear, share your profile with "Show performance" on.</p>

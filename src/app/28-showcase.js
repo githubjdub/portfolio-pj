@@ -66,7 +66,18 @@ function showcaseCagr(series, yrs = 3) {
   return { p: rate(base.p, end.p), b: base.b > 0 && end.b > 0 ? rate(base.b, end.b) : null, since: base.date };
 }
 
-// Your own return for a period (3Y is per year) and the day it starts from, or why there isn't one yet.
+// The first day everyone's return counts from in a period, and whether a record that starts on `from` covers all of it
+// (a week of slack). `end` is the newest day there are prices for.
+const periodStart = (period, end = TODAY_STR) => period === 'YTD' ? `${end.slice(0, 4)}-01-01` : shiftDate(end, period === '3M' ? { months: -3 } : { years: period === '3Y' ? -3 : -1 });
+const coversPeriod = (from, period, end) => from <= shiftDate(periodStart(period, end), { days: 7 });
+// The longest of some periods a record covers, if any.
+const longestPeriod = ({ from, end }, periods) => periods.filter(p => coversPeriod(from, p, end)).sort((a, b) => periodStart(a, end).localeCompare(periodStart(b, end)))[0];
+// When a record that's too short will cover a period: a day, or January for "This year", which everyone starts together.
+const joinsOn = ({ from, end }, period) => period === 'YTD' ? `${Number(end.slice(0, 4)) + 1}-01-01` : shiftDate(shiftDate(from, period === '3M' ? { months: 3 } : { years: period === '3Y' ? 3 : 1 }), { days: -7 });
+const joinWords = (rec, period) => period === 'YTD' ? 'in January' : `on ${nearDay(joinsOn(rec, period))}`;
+
+// Your own return for a period (3Y is per year), or why there isn't one. Only a record that covers the whole period gets one,
+// so everyone ranked is ranked over the same dates; a shorter one is 'late', with your return since your first trade in `own`.
 // The Arena and the leaderboard's Congress board use it. Prices load on the first call, and the page redraws when they're in.
 function myReturn(period) {
   if (!state.transactions.length) return { v: null, why: 'none' };
@@ -75,7 +86,8 @@ function myReturn(period) {
     const first = viewTransactions().reduce((m, t) => t.date && (!m || t.date < m) ? t.date : m, '');
     return { v: null, why: realPerformancePending() ? 'loading' : !first ? 'nodates' : first > shiftDate(TODAY_STR, { days: -7 }) ? 'new' : 'noprice' };
   }
-  const series = pts.map(d => [d.date.toISOString().slice(0, 10), d.portIdx / pts[0].portIdx * 100, null]);
+  const series = pts.map(d => [d.date.toISOString().slice(0, 10), d.portIdx / pts[0].portIdx * 100, null]), from = series[0][0], [end, last] = series[series.length - 1];
+  if (!coversPeriod(from, period, end)) return { v: null, why: 'late', from, end, own: last - 100 };
   if (period === '3Y') { const c = showcaseCagr(series, 3); return c ? { v: c.p, since: c.since } : { v: null, why: 'short' }; }
   const s = showcaseRange(series, period);
   return s.length > 1 ? { v: s[s.length - 1].p, since: s[0].date } : { v: null, why: 'short' };
