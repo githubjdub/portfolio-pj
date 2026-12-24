@@ -306,7 +306,6 @@ function bindShare() {
     a.href = URL.createObjectURL(blob); a.download = shareFileName(); a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }));
-  const inviteLink = () => accountPlan.username && accountPlan.isPublic && showcase.row?.enabled ? profileLink(accountPlan.username) : `https://${SHARE_SITE}`;
   document.getElementById('btn-share-native').addEventListener('click', () => withShareBusy(async () => {
     const m = await finalCard(), blob = await shareImageBlob(m);
     const file = blob ? new File([blob], shareFileName(), { type: 'image/png' }) : null;

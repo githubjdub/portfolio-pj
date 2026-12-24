@@ -12570,6 +12570,7 @@ grant execute on function public.my_month() to authenticated;
 --     by name. The first month is January 2027, because the record starts in late December 2026.
 --   * These numbers are fresher than a delayed or quarterly profile. So members who share that way join with one tap
 --     (profiles.board_returns), and members who share their returns live are in already.
+--   * Every board also comes as a list of just you and the members you follow (leaderboard_following).
 -- The averages on the first page and the Membership page stay as they were (shared_returns).
 -- Run after 20270302000000_rivals.sql. Safe to run more than once.
 
@@ -12672,23 +12673,27 @@ begin
 end $$;
 revoke all on function public.leaderboard_values(text, text) from public, anon, authenticated;
 
--- {"total", "open_at", "rows": [top 25], "me": your own place, or why you don't have one}
+-- {"total", "open_at", "rows": [top 25], "me": your own place, or why you don't have one, "follows": how many public profiles you follow}
 -- Returns also has the month its results are for, how many confirmed results each period has, and the rules in force.
-create or replace function public.leaderboard(p_board text default 'returns', p_period text default null)
+-- With p_group it ranks only you and the members you follow. A loss isn't counted there: in a small group, a total that is
+-- higher than the list would give away who is down.
+create or replace function public.leaderboard_view(p_board text, p_period text, p_group boolean)
 returns jsonb language plpgsql stable security definer set search_path = public as $$
 declare
   board text := case when p_board in ('returns', 'cred', 'posts', 'coins', 'followers') then p_board else 'returns' end;
   per text := case when board = 'returns' then case when p_period in ('YTD', '1Y', '3Y') then p_period else 'M' end
                    else case when p_period = 'ALL' then 'ALL' else '30D' end end;
-  open_at constant integer := 3;
+  open_at constant integer := case when p_group then 1 else 3 end;
   me uuid := auth.uid();
   res jsonb;
 begin
+  if p_group and me is null then raise exception 'sign_in' using errcode = 'P0001', hint = 'Sign in first.'; end if;
   with v as materialized (select * from leaderboard_values(board, per)),
   r as materialized (
     select v.*, p.username, p.display_name, p.plan = 'pro' as is_pro, rank() over (order by v.value desc) as place
     from v join profiles p on p.id = v.user_id
-    where p.is_public and p.username is not null and p.on_leaderboard and (v.value > 0 or board = 'returns')
+    where p.is_public and p.username is not null and p.on_leaderboard and (v.value > 0 or (board = 'returns' and not p_group))
+      and (not p_group or v.user_id = me or exists (select 1 from profile_follows f where f.follower = me and f.followee = v.user_id))
   ),
   n as (select count(*)::integer as total from r)
   select jsonb_build_object(
@@ -12697,7 +12702,7 @@ begin
       (select coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('place', t.place, 'username', t.username, 'display_name', t.display_name, 'is_pro', t.is_pro,
                 'tier', c.tier, 'value', t.value, 'extra', t.extra, 'as_of', t.as_of, 'src', b.src, 'is_me', t.user_id is not distinct from me))
               order by t.place, t.username), '[]'::jsonb)
-       from (select * from r where value > 0 order by place, username limit 25) t left join cred_board() c on c.user_id = t.user_id
+       from (select * from r where value > 0 order by place, username limit case when p_group then 100 else 25 end) t left join cred_board() c on c.user_id = t.user_id
          left join board_perf b on board = 'returns' and b.user_id = t.user_id and b.period = per) end,
     'me', (select jsonb_strip_nulls(jsonb_build_object(
               'username', p.username, 'display_name', p.display_name, 'on', p.on_leaderboard, 'value', v.value, 'extra', v.extra,
@@ -12715,11 +12720,20 @@ begin
       'month', (select to_char(max(v.as_of), 'YYYY-MM') from v where per = 'M'), 'as_of', (select max(v.as_of) from v),
       'periods', (select jsonb_object_agg(q.k, (select count(*) from board_counted(q.k) c where c.as_of >= ny_today() - 10)) from unnest(array['M', 'YTD', '1Y', '3Y']) q(k)),
       'broker_only', (select w.broker_only from monthly_rewards w where w.id = 'board'), 'max_one', (select w.max_one from monthly_rewards w where w.id = 'board'))) end
+    || case when me is null then '{}'::jsonb else jsonb_build_object('follows',
+      (select count(*) from profile_follows f join profiles p on p.id = f.followee where f.follower = me and p.is_public and p.username is not null)) end
   into res from n;
   return res;
 end $$;
+create or replace function public.leaderboard(p_board text default 'returns', p_period text default null)
+returns jsonb language sql stable security definer set search_path = public as $$ select public.leaderboard_view(p_board, p_period, false) $$;
+create or replace function public.leaderboard_following(p_board text default 'returns', p_period text default null)
+returns jsonb language sql stable security definer set search_path = public as $$ select public.leaderboard_view(p_board, p_period, true) $$;
+revoke execute on function public.leaderboard_view(text, text, boolean) from public, anon, authenticated;
 revoke execute on function public.leaderboard(text, text) from public;
 grant execute on function public.leaderboard(text, text) to anon, authenticated, service_role;
+revoke execute on function public.leaderboard_following(text, text) from public, anon;
+grant execute on function public.leaderboard_following(text, text) to authenticated, service_role;
 
 create or replace function public.my_leaderboard()
 returns jsonb language sql stable security definer set search_path = public as $$
