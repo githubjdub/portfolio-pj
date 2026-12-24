@@ -9,7 +9,7 @@ function openBringFriend() {
   const count = (n, one, many) => `<b>${fmtCount(n)}</b> ${n === 1 ? one : many}`, stock = 'added a first stock', put = (what, html) => { d.querySelector(`[data-bf-${what}]`).innerHTML = html; };
   function offer() {   // what a friend is worth right now, set in Studio
     const n = window.folioFriends.coins(), most = window.folioFriends.most(), c = fmtCount(n);
-    put('title', n ? `Bring a friend, get ${c} Coins` : 'Bring a friend');
+    put('title', n ? `Bring a friend, get ${c}\u00a0Coins` : 'Bring a friend');
     put('text', n ? `Your friend gets ${c} too, once they add their first stock. The first time, a tin-can phone for your Foos comes with it.` : 'When they add their first stock, you both get a tin-can phone for your Foos.');
     put('rules', n && most ? `For friends who are new to Folio, up to ${fmtCount(most)} a month.` : '');
   }
