@@ -1,7 +1,7 @@
 // ---- Studio: celebrations. What's on, what's next and the year ahead, each with its dates, what members get and the Coins. ----
 // They open and close by themselves (season_window in the database). All of it comes with admin_gifts, which gifts.js loads.
 const CEL_ABOUT = {
-  newyear: 'The last days of the old year and the first of the new one.', winter: 'The whole season, with the December holidays in it.', lunar: 'The new year in China, Korea, Vietnam and beyond.',
+  newyear: 'The last days of the old year and the first of the new one.', winter: 'The whole season, with the December holidays in it.', lunar: 'The new year in China, Korea, Vietnam and beyond. Members see a “Surprise gift” until it opens.',
   valentine: 'For the ones you love.', spring: 'The whole season, Easter included.', patrick: 'Ireland’s national day.', earth: 'A day for the planet, every April 22.',
   market: 'On May 17, 1792, 24 New York brokers signed the agreement the stock exchange grew out of.', summer: 'The whole season.', july: 'America’s birthday.', fall: 'The whole season.',
   moon: 'The Mid-Autumn Festival. Families share mooncakes under the full moon.', halloween: 'Costumes and candy.', diwali: 'The festival of lights, in India and beyond.', thanks: 'The fourth Thursday in November.'
@@ -47,7 +47,7 @@ function renderStudioCelebrations() {
     <span class="sg-row-n"><label><input data-g-set="${s.id}" inputmode="numeric" maxlength="6" value="${Number(s.coins) || 0}" aria-label="Coins: ${celName(s)}" class="fx-input !w-20 font-mono text-right" />Coins</label></span>
     <input type="checkbox" role="switch" data-g-on="${s.id}" ${s.enabled ? 'checked' : ''} aria-label="Hand out: ${celName(s)}" class="fx-switch" />
     <button type="button" data-g-preview="${s.id}" class="fx-link">Preview</button></div>`;
-  el.innerHTML = `<div><h2 class="sec-title">Celebrations</h2><p class="fx-muted text-xs mt-0.5">Each one opens and closes by itself. While it’s on, everyone who logs in finds its gift, and what they claim is theirs to wear all year.</p></div>
+  el.innerHTML = `<div><h2 class="sec-title">Celebrations</h2><p class="fx-muted text-xs mt-0.5">Each one opens and closes by itself. While it’s on, everyone who logs in finds its gift, and what they claim is theirs to wear all year.${window.folioMonth.ahead() ? ' Before that, members see a countdown on their Overview.' : ''}</p></div>
     <div class="cel-top">${on.map(s => celCard(s, `On now · ${celLeft(s)}`)).join('')}${next ? celCard(next, `Up next · ${celIn(next)}`) : ''}</div>
     <div class="fx-card p-5 text-xs"><h2 class="sec-title">The next 12 months</h2><p class="fx-muted mt-0.5">Change the Coins, or switch one off. It applies to gifts that haven’t been handed out yet.</p>
       ${[...months].map(([m, some]) => `<section class="cel-month"><h3>${celDate(`${m}-01`, { month: 'long', year: 'numeric' })}</h3><div>${some.map(row).join('')}</div></section>`).join('')}
