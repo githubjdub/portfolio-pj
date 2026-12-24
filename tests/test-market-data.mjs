@@ -826,8 +826,9 @@ test('Price analytics: daily change, trailing returns and ledger-based performan
   const start = html.indexOf('const isRealSeries = (ser) =>');
   const end = html.indexOf('function sharesHeldOn(', start);
   assert.ok(start > 0 && end > start, 'Expected price analytics block in index.html');
-  const eng = new Function('TODAY_STR', `${html.slice(start, end)}
-    return { previousClose, shiftDate, computeSeriesMetrics, buildRealPerformance };`)('2026-12-17');
+  const at = (today) => new Function('TODAY_STR', 'monthLabel', `${html.slice(start, end)}
+    return { previousClose, shiftDate, computeSeriesMetrics, buildRealPerformance, perfSlice, perfQuickDates };`)(today, d => d.slice(0, 7));
+  const eng = at('2026-12-17');
 
   const bar = (date, close, adjClose = close) => ({ date, ts: Date.parse(date), open: close, high: close, low: close, close, adjClose, volume: 1 });
   const series = (bars) => ({ bars, dividends: [], source: 'yahoo' });
@@ -863,6 +864,20 @@ test('Price analytics: daily change, trailing returns and ledger-based performan
   assert.ok(Math.abs(perf.pts.at(-1).spIdx - 102) < 1e-9);
   assert.deepEqual(perf.missing, ['NOPX'], 'a stock without prices is named, never guessed at');
   assert.equal(eng.buildRealPerformance(ledger, new Set(['AAA']), { AAA: map.AAA }, [['SPY', 1]]), null);
+
+  // The chart's dates: picked ones and YTD count from the close before their first day, so a year is the whole year.
+  const full = [['2025-12-30', 90], ['2025-12-31', 100], ['2026-01-02', 110], ['2026-12-16', 121], ['2026-12-17', 120]].map(([d, v]) => ({ date: new Date(`${d}T12:00:00Z`), portIdx: v }));
+  const cut = (e, ...a) => e.perfSlice(full, ...a).map(d => d.portIdx);
+  assert.deepEqual(cut(eng, 'YTD'), [100, 110, 121, 120]);
+  assert.deepEqual(cut(eng, 'CUSTOM', '2026-01-01', '2026-12-16'), [100, 110, 121]);
+  assert.deepEqual(cut(eng, 'CUSTOM', '2026-12-17', ''), [121, 120], 'one day is enough');
+  assert.deepEqual(cut(eng, 'CUSTOM', '2020-01-01', '2025-12-31'), [90, 100], 'a start before the history begins with it');
+  assert.equal(cut(eng, 'CUSTOM', '2026-01-03', '2026-01-04').length, 1, 'a weekend has nothing to show');
+  assert.deepEqual([cut(eng, 'CUSTOM', '', '2025-01-01'), cut(eng, 'CUSTOM', '2026-12-18', '')], [[], []]);
+  assert.deepEqual([cut(eng, '1M').length, cut(eng, 'ALL').length], [5, 5], 'too little for a month: everything there is');
+  assert.deepEqual(cut(at('2027-01-01'), 'YTD'), [], 'nothing to show on January 1, rather than last year');
+  assert.deepEqual(eng.perfQuickDates(), [['2026-11', '2026-11-01', '2026-11-30'], ['Q3 2026', '2026-07-01', '2026-09-30'], ['2025', '2025-01-01', '2025-12-31'], ['2024', '2024-01-01', '2024-12-31'], ['2023', '2023-01-01', '2023-12-31']]);
+  assert.deepEqual(at('2027-01-05').perfQuickDates().slice(0, 3), [['2026-12', '2026-12-01', '2026-12-31'], ['Q4 2026', '2026-10-01', '2026-12-31'], ['2026', '2026-01-01', '2026-12-31']]);
 });
 
 test('Avatar catalogue, engine and database agree', async () => {

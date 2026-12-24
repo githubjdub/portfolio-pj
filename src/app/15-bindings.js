@@ -527,12 +527,11 @@ function bindEvents() {
     });
   });
   document.querySelectorAll('.perf-range-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      state.perfRange = btn.dataset.range;
-      setPressed('.perf-range-btn', b => b.dataset.range === state.perfRange);
-      updateAll();
-    });
+    btn.addEventListener('click', () => setPerfRange(btn.dataset.range));
   });
+  ['from', 'to'].forEach(end => document.getElementById(`perf-${end}`).addEventListener('change', (e) => pickPerfDate(end, e.target.value)));
+  document.getElementById('perf-dates').addEventListener('focusout', () => setTimeout(() => drawPerfDates(computeDynamicPerformanceSeries().pts), 0)); // a half-typed date goes back to the real one
+  document.getElementById('perf-quick').addEventListener('click', (e) => { const b = e.target.closest('[data-perf-from]'); if (b) setPerfRange('CUSTOM', [b.dataset.perfFrom, b.dataset.perfTo]); });
   document.getElementById('perf-benchmark').addEventListener('change', (e) => {
     state.perfBenchmark = e.target.value;
     updateAll();

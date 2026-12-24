@@ -320,6 +320,27 @@ function buildRealPerformance(transactions, selected, seriesMap, benchMix, { equ
   return { pts, missing };
 }
 
+// The days the performance chart shows. Dates picked by hand, and YTD, count from the close before their first day, so
+// January 1 to December 31 is that whole year's return. The other ranges start at a day's close.
+const PERF_DAYS = { '1M': 30, '3M': 90, '6M': 180, '1Y': 365, '3Y': 1100, ALL: 4000 };
+const ptDay = (d) => d.date.toISOString().slice(0, 10);
+function perfSlice(full, range, from = '', to = '') {
+  if (range !== 'CUSTOM' && range !== 'YTD') {
+    const cut = shiftDate(TODAY_STR, { days: -(PERF_DAYS[range] || PERF_DAYS['3Y']) }), part = full.filter(d => ptDay(d) >= cut);
+    return part.length > 2 ? part : full;
+  }
+  const start = range === 'YTD' ? `${TODAY_STR.slice(0, 4)}-01-01` : from, end = range === 'YTD' ? '' : to;
+  const first = full.findIndex(d => ptDay(d) >= start);
+  return first < 0 ? [] : full.slice(Math.max(0, first - 1), end ? full.filter(d => ptDay(d) <= end).length : full.length);
+}
+// One-tap dates under "Custom": last month, last quarter and the three years before this one.
+function perfQuickDates() {
+  const month = `${TODAY_STR.slice(0, 8)}01`, y = Number(month.slice(0, 4)), q = Math.floor((Number(month.slice(5, 7)) - 1) / 3), quarter = `${y}-${['01', '04', '07', '10'][q]}-01`;
+  const span = (label, next, back) => [label, shiftDate(next, back), shiftDate(next, { days: -1 })];
+  return [span(monthLabel(shiftDate(month, { months: -1 })), month, { months: -1 }),
+    span(`Q${q || 4} ${q ? y : y - 1}`, quarter, { months: -3 }), ...[1, 2, 3].map(n => span(String(y - n), `${y - n + 1}-01-01`, { years: -1 }))];
+}
+
 function sharesHeldOn(ticker, dateStr) {
   return state.transactions
     .filter(t => (t.ticker || '').toUpperCase() === ticker && (!dateStr || (t.date || '') <= dateStr))

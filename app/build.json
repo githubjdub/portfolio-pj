@@ -1,5 +1,5 @@
 {
-  "source": "ee74a4846d21476a",
+  "source": "182e95cab3d04eb6",
   "versions": {
     "tools": "987bc2549a",
     "arena": "3bb557959a",
@@ -7,8 +7,8 @@
     "studio": "0d0d780fc0",
     "gifts": "1626cc2072",
     "month": "03a9bc1f73",
-    "core": "94e44edf91",
-    "vendor": "9913acb02b",
-    "app": "88588bc94a"
+    "core": "bc8fecca69",
+    "vendor": "f762fd9256",
+    "app": "ff69cd5dc9"
   }
 }

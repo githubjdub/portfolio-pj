@@ -36,9 +36,9 @@
 
   <link rel="preload" href="app/fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
   <!-- Built from src/ by "npm run build", which also fills in the versions. Edit the source, not app/. -->
-  <link rel="stylesheet" href="app/app.css?v=88588bc94a" />
-  <script defer src="app/vendor.js?v=9913acb02b"></script>
-  <script defer src="app/core.js?v=94e44edf91"></script>
+  <link rel="stylesheet" href="app/app.css?v=ff69cd5dc9" />
+  <script defer src="app/vendor.js?v=f762fd9256"></script>
+  <script defer src="app/core.js?v=bc8fecca69"></script>
 </head>
 <body class="bg-white dark:bg-folio-darkBg text-slate-900 dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col overflow-x-hidden">
 
@@ -1367,8 +1367,14 @@
             </select>
             <button id="btn-perf-expand" type="button" class="btn btn-icon !hidden sm:!inline-flex" aria-pressed="false" aria-label="Taller chart" title="Taller chart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></button>
           </div>
-          <div class="perf-range fx-seg" role="group" aria-label="Chart range" data-seg-key="perf-range"><button data-range="1M" type="button" class="perf-range-btn" aria-pressed="false">1M</button><button data-range="3M" type="button" class="perf-range-btn" aria-pressed="false">3M</button><button data-range="6M" type="button" class="perf-range-btn" aria-pressed="false">6M</button><button data-range="YTD" type="button" class="perf-range-btn" aria-pressed="false" title="Since January 1">YTD</button><button data-range="1Y" type="button" class="perf-range-btn" aria-pressed="false">1Y</button><button data-range="3Y" type="button" class="perf-range-btn" aria-pressed="true">3Y</button><button data-range="ALL" type="button" class="perf-range-btn" aria-pressed="false">All</button></div>
+          <div class="perf-range fx-seg" role="group" aria-label="Chart range" data-seg-key="perf-range"><button data-range="1M" type="button" class="perf-range-btn" aria-pressed="false">1M</button><button data-range="3M" type="button" class="perf-range-btn" aria-pressed="false">3M</button><button data-range="6M" type="button" class="perf-range-btn" aria-pressed="false">6M</button><button data-range="YTD" type="button" class="perf-range-btn" aria-pressed="false" title="Since January 1">YTD</button><button data-range="1Y" type="button" class="perf-range-btn" aria-pressed="false">1Y</button><button data-range="3Y" type="button" class="perf-range-btn" aria-pressed="true">3Y</button><button data-range="ALL" type="button" class="perf-range-btn" aria-pressed="false">All</button><button data-range="CUSTOM" type="button" class="perf-range-btn" aria-pressed="false" aria-expanded="false" aria-controls="perf-dates">Custom</button></div>
           <div class="perf-weight fx-seg" role="group" aria-label="How to count your holdings" data-seg-key="perf-weight"><button data-weight="manager" type="button" class="perf-weight-btn" aria-pressed="true">As you hold it</button><button data-weight="equal" type="button" class="perf-weight-btn" aria-pressed="false">If split evenly</button></div>
+          <div id="perf-dates" class="perf-dates hidden">
+            <label>From <input id="perf-from" type="date" class="fx-input" /></label>
+            <label>To <input id="perf-to" type="date" class="fx-input" /></label>
+            <div id="perf-quick" role="group" aria-label="Quick dates"></div>
+            <p id="perf-dates-note" role="status" class="fx-muted empty:hidden"></p>
+          </div>
           <dl class="stats perf-stats">
             <div><dt><i class="key-you"></i>You</dt><dd id="perf-kpi-port">—</dd></div>
             <div><dt><i class="key-index"></i><span id="perf-bm-label">S&amp;P 500</span></dt><dd id="perf-kpi-sp">—</dd></div>
