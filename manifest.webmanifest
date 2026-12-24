@@ -1,7 +1,7 @@
 {
   "name": "Folio",
   "short_name": "Folio",
-  "description": "Track your portfolio, compare it with the market, and see what big investors and other members own.",
+  "description": "See your real return next to the S&P 500, and follow the investors who are actually beating it.",
   "id": "/",
   "start_url": "/#/top-holdings",
   "scope": "/",

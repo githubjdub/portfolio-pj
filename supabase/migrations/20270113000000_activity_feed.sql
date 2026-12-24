@@ -256,6 +256,7 @@ returns jsonb language sql stable security definer set search_path = public as $
 $$;
 
 -- People to follow when the feed is empty: public profiles that post, most followed first.
+drop function if exists public.feed_suggestions(integer);   -- a later version returns one more column
 create or replace function public.feed_suggestions(lim integer default 6)
 returns table (username text, display_name text, is_pro boolean, followers bigint, ret numeric)
 language sql stable security definer set search_path = public as $$

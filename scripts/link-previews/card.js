@@ -15,6 +15,19 @@ function points(series, h) {
   return i < 0 ? [] : all.slice(Math.max(0, i - 1));
 }
 
+// The small card from the first page: your return against the S&P 500. A drawing, so it has no numbers.
+function homeChart(x, font, text) {
+  const l = SPLIT - 102, t = 422, w = 236, h = 158;
+  x.save(); x.shadowColor = 'rgba(6,78,59,.22)'; x.shadowBlur = 34; x.shadowOffsetY = 14; x.fillStyle = '#fff'; x.beginPath(); x.roundRect(l, t, w, h, 22); x.fill(); x.restore();
+  font(600, 21); text('Your return', l + 22, t + 36, INK);
+  x.save(); x.translate(l + 22, t + 48); x.scale(1.72, 1.4); x.lineCap = 'round';
+  const line = (d, color, width, dash) => { x.strokeStyle = color; x.lineWidth = width; x.setLineDash(dash); x.stroke(new Path2D(d)); };
+  line('M2 39C18 38 26 33 42 34s34-7 68-13', '#94a3b8', 1.5, [4, 4]); line('M2 39C18 36 24 21 41 24s21 12 35 1S96 8 110 5', '#10b981', 2.6, []);
+  x.restore();
+  x.strokeStyle = '#94a3b8'; x.lineWidth = 2.5; x.setLineDash([7, 6]); x.beginPath(); x.moveTo(l + 24, t + h - 24); x.lineTo(l + 48, t + h - 24); x.stroke(); x.setLineDash([]);
+  font(500, 18); text('S&P 500', l + 58, t + h - 18, SOFT);
+}
+
 const logo = new Image(); logo.src = '/favicon.svg';
 export async function drawCard(m) {
   await document.fonts.load('700 40px Inter'); await logo.decode();
@@ -29,9 +42,9 @@ export async function drawCard(m) {
   x.drawImage(logo, P, 52, 40, 40); font(700, 28); text('Folio', P + 52, 82, INK);
 
   if (m.home) {
-    font(700, 62); text('Share your portfolio.', P, 272, INK); text('See theirs.', P, 344, INK);
-    font(400, 30); text('Track what you own, and compare it', P, 420, SOFT); text('with people who share theirs.', P, 462, SOFT);
-    font(500, 24); text('folioanalyzer.com', P, H - 54, SOFT); return c;
+    font(700, 66); ['For investors', 'who care about', 'their returns.'].forEach((t, i) => text(t, P - 2, 212 + i * 74, INK));
+    font(400, 29); text('Your real return next to the S&P 500,', P, 424, SOFT); text('and who’s actually beating it.', P, 464, SOFT);
+    font(500, 24); text('folioanalyzer.com', P, H - 54, SOFT); homeChart(x, font, text); return c;
   }
   let s = 58; font(700, s); while (s > 40 && x.measureText(m.name || `@${m.username}`).width > room) font(700, s -= 2);
   text(fit(m.name || `@${m.username}`, room), P, 180, INK);

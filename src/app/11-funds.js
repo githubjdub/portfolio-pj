@@ -21,7 +21,7 @@ function hfLoadBook(key) {
 }
 backers.listeners.add(() => { if (state.activeTab === 'hedge-funds') renderHedgeFunds(computePortfolio()); });
 function renderHedgeFunds(pData) {
-  hfLoadList();
+  hfLoadList(); window.folioAhead.funds();
   renderHfMembers();
   loadHfMembers();
   const mine = pData.selectedOpen.map(h => h.ticker.toUpperCase());
@@ -49,7 +49,7 @@ function renderHedgeFunds(pData) {
   else if (!backers.data) ov.innerHTML = `${head}<p class="fx-muted mt-1">Checking ${mine.length} stocks…</p>`;
   else if (!ranked.length) ov.innerHTML = `${head}<p class="fx-muted mt-1">None of your stocks are among the largest positions of the funds Folio tracks. These funds mostly hold individual companies, not index funds.</p>`;
   else ov.innerHTML = `${head}<p class="fx-muted mt-0.5 mb-3">Ranked by how many of your stocks each fund holds among its largest positions. Choose one to see everything it owns.</p>
-    <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">${ranked.slice(0, 9).map(f => `<button type="button" data-hf-pick="${escapeHtml(f.key)}" class="text-left p-3 rounded-xl border transition-colors ${f.key === state.selectedHfId ? 'border-slate-900 dark:border-white bg-slate-50 dark:bg-white/5' : 'border-slate-200 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-500'}">
+    <div class="grid sm:grid-cols-2 gap-2">${ranked.slice(0, 8).map(f => `<button type="button" data-hf-pick="${escapeHtml(f.key)}" class="text-left p-3 rounded-xl border transition-colors ${f.key === state.selectedHfId ? 'border-slate-900 dark:border-white bg-slate-50 dark:bg-white/5' : 'border-slate-200 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-500'}">
       <div class="flex items-baseline justify-between gap-2"><span class="font-semibold text-slate-900 dark:text-white truncate">${escapeHtml(f.name)}</span><span class="fx-muted shrink-0">${f.stocks.length} of yours</span></div>
       <div class="fx-muted truncate">${escapeHtml(f.manager || '')}</div>
       <div class="mt-1.5 flex flex-wrap gap-1">${f.stocks.slice(0, 6).map(x => `<span class="px-1.5 py-px rounded-md font-mono text-[11px] bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200" title="${x.w}% of the fund${!isPro() ? '' : x.new ? ', new this quarter' : x.chg ? `, ${x.chg > 0 ? '+' : ''}${x.chg} points since last quarter` : ''}">${escapeHtml(x.t)}${!isPro() ? '' : x.new ? ' <span class="fx-up font-sans font-semibold">New</span>' : x.chg ? ` ${tri(x.chg > 0)}` : ''}</span>`).join('')}</div>

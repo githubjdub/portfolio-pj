@@ -30,7 +30,7 @@ function foundingArt({ size = 56, locked = false, hero = false } = {}) {
 
 window.folioFounding = (() => {
   const $ = (id) => document.getElementById(id), and = (l) => l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0];
-  let offer = null, asked = false, known = false, tick = null;
+  let offer = null, asked = null, known = false, tick = null;
   const open = () => Boolean(offer?.open) && Date.now() < offer.ends;   // the Grand Opening
   const seasons = () => (offer?.seasons || []).filter(s => Date.now() < s.ends);   // some overlap, like winter and Lunar New Year: the holiday whose day is closest comes first
   const theme = () => open() ? 'launch' : giftBox(seasons()[0]?.id || '');
@@ -44,15 +44,16 @@ window.folioFounding = (() => {
   const forFoo = () => things() ? `${things()} ${seasons().length === 1 ? `${seasonCalled(seasons()[0].id)} ` : ''}items for your Foo` : '';
   // Hiding the Grand Opening doesn't hide the next season's gift.
   const hideKey = () => open() ? ['folio_opening_bar', '1'] : ['folio_gift_bar', seasons().map(s => s.id + (Number.isFinite(s.ends) ? new Date(s.ends).getFullYear() : '')).join()];
-  async function load() {
-    if (asked || !supabaseClient) return; asked = true;
-    const { data, error } = await supabaseClient.rpc('founding_offer');
+  const load = () => asked ||= supabaseClient ? ask() : null;
+  async function ask() {
+    const { data, error } = await supabaseClient.rpc('founding_offer').then(r => r, (e) => ({ error: e }));
     const ends = Date.parse(data?.ends);
     if (error || !Number.isFinite(ends)) return; // the database update hasn't run yet: no offer, no banner
-    offer = { open: data.open === true, ends, coins: Number(data.coins) || 0, board: data.board || null, checkin: Number(data.checkin) || 0,
+    offer = { open: data.open === true, ends, coins: Number(data.coins) || 0, board: data.board || null, checkin: Number(data.checkin) || 0, friend: data.friend || null,
       seasons: (data.seasons || [data.season]).filter(s => s?.id).map(s => ({ id: String(s.id), coins: Number(s.coins) || 0, items: Number(s.items) || 0, ends: Date.parse(s.ends) || Infinity })) };
     paint();
     if (waiting()) tick = setInterval(paint, 60e3);
+    window.folioFriends.paint();   // an invited visitor is told what a friend's invite is worth
   }
   function paint() {
     if (!waiting() && tick) { clearInterval(tick); tick = null; }
@@ -93,12 +94,12 @@ window.folioFounding = (() => {
       const list = seasons(), it = waiting() > 1 ? 'them' : 'it', row = (theme, title, parts) => `<li><img src="${giftPic(`${theme}-s`)}" alt="" width="44" height="44" /><span><b>${title}</b>${and(parts.filter(Boolean))}</span></li>`;
       const ends = open() ? ` The Grand Opening gift ends ${lastDay()}, 11:59 PM PT.` : list.length === 1 && seasonEnds(list[0]) ? ` It’s here until ${seasonEnds(list[0])}.` : '';
       const b = offer?.board, monthly = b ? `${capital(boardPart(b.share))} gets ${fmtCount(b.coins)} Coins every month.` : '';
-      const bring = friend ? row('friend', 'Your friend’s invite', ['A tin-can phone for both your Foos, once you add your first stock.']) : '';
+      const bring = friend ? row('friend', 'Your friend’s invite', [`${capital(window.folioFriends.gets())} for both of you, once you add your first stock.`]) : '';
       if (!waiting()) return `<div class="f26-offer"><ul class="!my-0">${bring}${b ? row('board', 'Play for Coins', [monthly]) : ''}</ul></div>`;
       return `<div class="f26-offer"><p class="text-[13px] font-semibold text-white">${gifts()} waiting for you</p>
       <ul>${open() ? row('launch', 'Grand Opening gift', [offer.coins ? `${fmtCount(offer.coins)} Coins` : '', 'the Founding 2026 badge']) : ''}${list.map(s => row(giftBox(s.id), `${seasonName(s.id)} gift`, [inside(s)])).join('')}${bring}</ul>
       <p class="text-[11px] leading-snug text-slate-300">Open ${it} as soon as you confirm your email.${ends}${monthly && !friend ? ` On top of that, ${monthly[0].toLowerCase()}${monthly.slice(1)}` : ''}</p></div>`;
-    }, friend ? 'friend' : '');
+    }, friend ? `friend ${window.folioFriends.coins()}` : '');
   }
   document.addEventListener('click', (e) => {
     if (e.target.closest?.('[data-f26-join]')) window.openAuthModal(!open() && window.folioGifts.known() ? 'login' : 'signup');
@@ -108,7 +109,7 @@ window.folioFounding = (() => {
     auth(user) { known = true; paint(); if (!user) load(); },
     mode: () => { load(); paintSignup(); },
     async load() { const had = offer; await load(); if (offer !== had && state.activeTab === 'coins-guide') updateAll(); },
-    launchCoins: () => offer?.coins || 0, board: () => offer?.board || null, checkin: () => offer?.checkin || 0, open, lastDay, seasons, seasonEnds, coins, gifts,
+    launchCoins: () => offer?.coins || 0, board: () => offer?.board || null, checkin: () => offer?.checkin || 0, friend: () => offer?.friend || null, open, lastDay, seasons, seasonEnds, coins, gifts,
     signupNote: () => waiting() ? ` ${gifts().replace(/ (is|are)$/, '')} will be waiting for you.` : ''
   };
 })();

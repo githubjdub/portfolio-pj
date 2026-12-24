@@ -35,8 +35,8 @@ const fmtDuration = (sec) => {
   return `${Math.floor(n / 3600)}h${Math.floor(n % 3600 / 60) ? ` ${Math.floor(n % 3600 / 60)}m` : ''}`;
 };
 
-function studioTile(label, value, sub = '') {
-  return `<div class="fx-card p-4"><div class="text-[11px] fx-muted">${escapeHtml(label)}</div><div class="text-xl font-bold font-mono tracking-tight text-slate-900 dark:text-white mt-1">${escapeHtml(value)}</div>${sub ? `<div class="text-[11px] fx-muted mt-0.5">${escapeHtml(sub)}</div>` : ''}</div>`;
+function studioTile(label, value, sub = '', link = '') {
+  return `<div class="fx-card p-4"><div class="text-[11px] fx-muted">${escapeHtml(label)}</div><div class="text-xl font-bold font-mono tracking-tight text-slate-900 dark:text-white mt-1">${escapeHtml(value)}</div>${sub ? `<div class="text-[11px] fx-muted mt-0.5">${escapeHtml(sub)}</div>` : ''}${link}</div>`;
 }
 
 function studioTable(title, head, rows, empty) {
@@ -46,34 +46,36 @@ function studioTable(title, head, rows, empty) {
     : `<p class="fx-muted py-6 text-center">${escapeHtml(empty)}</p>`}</div>`;
 }
 
-// One series per chart: daily counts as thin bars in the accent color, hover for exact numbers.
-function drawDailyBars(container, points, valueKey, tipHtml) {
+// Counts as thin bars in the accent color, hover for exact numbers. restKey: a second count, in gray on top of the first.
+function drawDailyBars(container, points, valueKey, tipHtml, restKey) {
   container.innerHTML = '';
   const width = container.clientWidth || 600, height = container.clientHeight || 180;
   const m = { t: 8, r: 4, b: 20, l: 30 };
   const x = d3.scaleBand().domain(points.map(p => p.day)).range([m.l, width - m.r]).paddingInner(points.length > 40 ? 0.15 : 0.25);
-  const max = d3.max(points, p => p[valueKey]) || 0;
+  const rest = (p) => restKey ? p[restKey] : 0, max = d3.max(points, p => p[valueKey] + rest(p)) || 0;
   const y = d3.scaleLinear().domain([0, Math.max(4, max)]).nice(4).range([height - m.b, m.t]);
   const dark = isDarkTheme();
   const svg = d3.select(container).append('svg').attr('width', width).attr('height', height).attr('class', 'block')
-    .attr('role', 'img').attr('aria-label', `${points.length} days, highest ${fmtCount(max)}`);
+    .attr('role', 'img').attr('aria-label', restKey ? `${points.length} bars. Highest: ${fmtCount(d3.max(points, p => p[valueKey]))} ${valueKey}, ${fmtCount(d3.max(points, rest))} ${restKey}` : `${points.length} days, highest ${fmtCount(max)}`);
   svg.append('g').selectAll('line').data(y.ticks(4)).enter().append('line')
     .attr('x1', m.l).attr('x2', width - m.r).attr('y1', d => y(d)).attr('y2', d => y(d))
     .attr('stroke', dark ? '#1e293b' : '#eef2f6');
   svg.append('g').selectAll('text').data(y.ticks(4)).enter().append('text')
     .attr('x', m.l - 6).attr('y', d => y(d)).attr('dy', '0.32em').attr('text-anchor', 'end')
     .attr('font-size', 11).attr('fill', dark ? '#64748b' : '#94a3b8').text(d => fmtCount(d));
-  // A few evenly spaced dates, always including the first and last; end labels anchor inward so they never clip.
-  const n = points.length, k = Math.min(n, width < 400 ? 4 : 6);
+  // A few evenly spaced dates, always including the first and last; end labels anchor inward so they never clip. Wide bars have room below them.
+  const n = points.length, k = Math.min(n, width < 400 ? 4 : 6), roomy = x.bandwidth() > 44;
   const ticks = [...new Set(d3.range(k).map(i => Math.round(i * (n - 1) / Math.max(1, k - 1))))];
   svg.append('g').selectAll('text').data(ticks).enter().append('text')
-    .attr('x', i => i === 0 ? x(points[i].day) : i === n - 1 ? x(points[i].day) + x.bandwidth() : x(points[i].day) + x.bandwidth() / 2)
-    .attr('y', height - 5).attr('text-anchor', i => i === 0 && n > 1 ? 'start' : i === n - 1 && n > 1 ? 'end' : 'middle')
+    .attr('x', i => x(points[i].day) + (roomy ? .5 : i === 0 ? 0 : i === n - 1 ? 1 : .5) * x.bandwidth())
+    .attr('y', height - 5).attr('text-anchor', i => roomy ? 'middle' : i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle')
     .attr('font-size', 11).attr('fill', dark ? '#64748b' : '#94a3b8').text(i => studioDate(points[i].day));
-  const r = Math.min(4, x.bandwidth() / 2);
-  const bar = (p) => { const h = Math.max(0, y(0) - y(p[valueKey])); if (!h) return ''; const x0 = x(p.day), w = x.bandwidth(), top = y(0) - h, rr = Math.min(r, h);
-    return `M${x0},${y(0)}V${top + rr}Q${x0},${top} ${x0 + rr},${top}H${x0 + w - rr}Q${x0 + w},${top} ${x0 + w},${top + rr}V${y(0)}Z`; };
-  svg.append('g').selectAll('path').data(points).enter().append('path').attr('d', bar).attr('fill', dark ? '#34d399' : '#059669');
+  const w = Math.min(36, x.bandwidth()), r = Math.min(4, w / 2);
+  // From one count to another. The end of a bar is round; between two parts there's a gap.
+  const bar = (p, from, to) => { const low = y(from) - (from ? 2 : 0), h = low - y(to); if (h <= 0) return ''; const x0 = x(p.day) + (x.bandwidth() - w) / 2, top = low - h, rr = to < p[valueKey] + rest(p) ? 0 : Math.min(r, h);
+    return `M${x0},${low}V${top + rr}Q${x0},${top} ${x0 + rr},${top}H${x0 + w - rr}Q${x0 + w},${top} ${x0 + w},${top + rr}V${low}Z`; };
+  svg.append('g').selectAll('path').data(points).enter().append('path').attr('d', p => bar(p, 0, p[valueKey])).attr('fill', dark ? '#34d399' : '#059669');
+  if (restKey) svg.append('g').selectAll('path').data(points).enter().append('path').attr('d', p => bar(p, p[valueKey], p[valueKey] + rest(p))).attr('fill', dark ? '#64748b' : '#8594ac');
   const tip = d3.select(container).append('div').attr('class', 'folio-chart-tip').style('opacity', 0);
   // Full-height hit areas, wider than the bars.
   svg.append('g').selectAll('rect').data(points).enter().append('rect')
@@ -95,7 +97,8 @@ function studioNumbers(el) {
 }
 function renderStudioOverview() {
   const body = document.getElementById('studio-body'), d = studioNumbers(body); if (!d) return;
-  const v = d.visits, u = d.users, pf = d.portfolios, sh = d.screenshots, range = `Last ${d.days} days`;
+  const v = d.visits, u = d.users, pf = d.portfolios, sh = d.screenshots, range = `Last ${d.days} days`, stay = studioStay.data;
+  loadStudioStay();
   const chart = (title, area, link, plot) => `<div class="fx-card p-5"><div class="flex items-baseline justify-between gap-3 mb-3"><h2 class="sec-title">${title}</h2><button type="button" data-studio-area="${area}" class="fx-link text-xs">${link}</button></div>${plot}</div>`;
   body.innerHTML = `
     ${studioError ? `<p class="text-xs text-rose-600 dark:text-rose-400">${escapeHtml(studioError)}</p>` : ''}
@@ -103,17 +106,18 @@ function renderStudioOverview() {
       ${studioTile('Visitors', fmtCount(v.visitors), `${fmtCount(v.visitors_today)} today · ${range.toLowerCase()}`)}
       ${studioTile('Page views', fmtCount(v.views), `${fmtCount(v.views_today)} today${d.pageTime?.timed ? ` · ${fmtDuration(d.pageTime.per_visit)} per visit` : ''}`)}
       ${studioTile('New sign-ups', fmtCount(u.new), `${fmtCount(u.total)} accounts in all`)}
+      ${stay ? studioTile('Active members', fmtCount(stay.active.week), `Past 7 days · ${shareOf([stay.members, stay.active.week])} of members`, '<button type="button" data-studio-area="retention" class="fx-link text-[11px]">Who comes back</button>') : ''}
       ${studioTile('Pro members', fmtCount(u.pro), `${fmtCount(u.paying)} paying${u.canceling ? ` · ${fmtCount(u.canceling)} canceling` : ''}`)}
       ${studioTile('Monthly revenue', fmtUSD(d.mrr), 'Estimate at list price')}
-      ${studioTile('Saved portfolios', fmtCount(pf.saved), `${fmtCount(pf.with_holdings)} with holdings`)}
-      ${studioTile('Avg. positions', pf.avg_positions == null ? '—' : String(pf.avg_positions), 'Per portfolio with holdings')}
+      ${studioTile('Saved portfolios', fmtCount(pf.saved), `${fmtCount(pf.with_holdings)} with holdings${stay && pf.avg_positions != null ? `, ${pf.avg_positions} positions on average` : ''}`)}
+      ${stay ? '' : studioTile('Avg. positions', pf.avg_positions == null ? '—' : String(pf.avg_positions), 'Per portfolio with holdings')}
       ${studioTile('Screenshot reads', fmtCount(sh.reads), `${fmtCount(sh.people)} people · ${fmtCount(sh.rows)} rows found`)}
     </div>
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
       ${chart('Visitors per day', 'visitors', 'See visits', '<div id="studio-visits-chart" class="relative h-[180px]"></div>')}
       ${chart('Sign-ups per day', 'members', 'See members', '<div id="studio-signups-chart" class="relative h-[180px]"></div>')}
     </div>
-    <p class="text-[11px] fx-muted">Updated ${new Date(d.generated_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}. Visits are counted anonymously. Your own, while signed in as an admin, aren’t counted.</p>`;
+    <p class="text-[11px] fx-muted">Updated ${new Date(d.generated_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}. Visits show as totals, never by name. Your own, while signed in as an admin, aren’t counted.</p>`;
   drawDailyBars(document.getElementById('studio-visits-chart'), v.daily, 'visitors',
     p => `<div class="font-semibold">${escapeHtml(studioDate(p.day))}</div><div class="font-mono">${fmtCount(p.visitors)} visitors · ${fmtCount(p.views)} views</div>`);
   drawDailyBars(document.getElementById('studio-signups-chart'), u.daily, 'signups',

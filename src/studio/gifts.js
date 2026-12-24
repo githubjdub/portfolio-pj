@@ -107,7 +107,7 @@ function paintGiftSent() {
 }
 function paintGiftAuto() {
   // What members get by themselves right now, in one line.
-  const D = studioGifts.data, M = D.monthly, on = [[D.launch && new Date(D.launch.ends) > Date.now(), 'Grand Opening', D.launch?.coins], ...(D.seasons || []).map(s => [s.open && s.enabled, seasonName(s.id), s.coins]), ...(D.steps || []).map(s => [Number(s.coins) > 0, { holding: 'First holding', trade: 'First shared trade' }[s.id] || 'First step', s.coins]), [M.board?.enabled && M.board.coins > 0, 'Leaderboard', M.board?.coins], [M.checkin?.enabled && M.checkin.coins > 0, 'Check-in', M.checkin?.coins]].filter(([x]) => x);
+  const D = studioGifts.data, M = D.monthly, on = [[D.launch && new Date(D.launch.ends) > Date.now(), 'Grand Opening', D.launch?.coins], ...(D.seasons || []).map(s => [s.open && s.enabled, seasonName(s.id), s.coins]), ...(D.steps || []).map(s => [Number(s.coins) > 0, { holding: 'First holding', trade: 'First shared trade' }[s.id] || 'First step', s.coins]), [D.friends?.coins > 0, 'Bring a friend', D.friends?.coins], [M.board?.enabled && M.board.coins > 0, 'Leaderboard', M.board?.coins], [M.checkin?.enabled && M.checkin.coins > 0, 'Check-in', M.checkin?.coins]].filter(([x]) => x);
   giftPart('autosum').textContent = on.length ? `On now: ${on.map(([, t, n]) => `${t} ${fmtCount(Number(n) || 0)}`).join(' · ')}` : 'None on right now';
   const el = giftPart('auto'), at = el.contains(document.activeElement) ? document.activeElement : null; if (at?.matches('input:not([type="checkbox"])')) return;   // don't wipe a half-typed number
   const { launch = {}, steps = [] } = studioGifts.data;
@@ -123,10 +123,12 @@ function paintGiftAuto() {
     + steps.map(s => row('team', `step_${s.id}`, STEP_NAMES[`step_${s.id}`] || 'First step', s.coins ? 'Once per member' : 'Off while it’s 0', false, s)).join('') + friends() + monthly()
     + '<p class="fx-muted pt-3">Season and holiday gifts are in <button type="button" data-studio-area="celebrations" class="fx-link">Celebrations</button>.</p>';
   if (at?.dataset.gOn) el.querySelector(`[data-g-on="${at.dataset.gOn}"]`)?.focus();   // the switch just pressed was drawn again
-  // Bring a friend (admin_friends) gives an item instead of Coins, so there's nothing to set.
+  // Bring a friend (admin_friends). Until the database has the Coins for it, both get a phone for their Foo and there's nothing to set.
   function friends() {
     const f = D.friends; if (!f) return '';
     const some = f.joined ? `${fmtCount(f.joined)} joined with ${f.inviters === 1 ? 'a member’s link' : `the links of ${fmtCount(f.inviters)} members`} · ${fmtCount(f.done)} added a first stock` : 'Nobody has joined with a member’s link yet';
+    if (f.most) return row('friend', 'friend', 'Bring a friend', f.coins ? 'Each, for the member and the friend' : 'Only a phone for their Foos while it’s 0', false, f, { state: some,
+      extra: `<label>Up to<input data-g-most inputmode="numeric" maxlength="4" value="${Number(f.most)}" aria-label="Friends a month that earn a member Coins" class="fx-input !w-14 font-mono text-right" />a month</label>` });
     return `<div class="sg-row"><img src="${giftPic('friend-s')}" alt="" width="40" height="40" loading="lazy" /><span class="min-w-0"><b>Bring a friend</b><span class="block fx-muted">${some}</span></span><span class="sg-row-n fx-muted">A phone for both Foos</span><i></i><button type="button" data-g-preview="friend" class="fx-link">Preview</button></div>`;
   }
   // Coins that come around every month (admin_monthly): the leaderboard's top part, and the check-in.
@@ -160,26 +162,33 @@ async function previewGift(id) {
   if (id === 'launch') return window.folioGifts.preview({ kind: 'launch', theme: 'launch', parts: [...coins(Number(S.data.launch.coins)), { type: 'badge', badge: 'founding_xxvi' }] });
   if (/^step_/.test(id)) return window.folioGifts.preview({ kind: 'step', theme: id, parts: coins(Number(S.data.steps.find(x => `step_${x.id}` === id)?.coins) || 100) });
   if (id === 'board') return window.folioGifts.preview({ kind: 'board', theme: 'board', month: TODAY_STR.slice(0, 7), place: 3, total: 12, parts: coins(Number(S.data.monthly.board.coins) || 100) });
-  if (id === 'friend') return window.folioGifts.preview({ kind: 'friend', theme: 'friend', parts: [{ type: 'item', slot: 'hand', item: 'can_phone', name: 'Tin-can phone' }] });
+  if (id === 'friend') return window.folioGifts.preview({ kind: 'friend', theme: 'friend', parts: [...coins(Number(S.data.friends?.coins)), { type: 'item', slot: 'hand', item: 'can_phone', name: 'Tin-can phone' }] });
   const s = S.data.seasons.find(x => x.id === id);
   window.folioGifts.preview({ kind: 'season', theme: id, season: s.name, parts: [...coins(Number(s.coins)), ...(s.items || []).map(i => ({ type: 'item', ...i }))] });
 }
+// What a number box says. An emptied box isn't a 0: that would turn a gift off by accident.
+const boxNumber = (input) => /\d/.test(input.value) ? Number(input.value.replace(/,/g, '')) : NaN;
+// A box that couldn't be saved goes back to what it was. The list itself isn't redrawn while someone is in the next box.
+const boxSaved = (input, ok) => { if (input.type !== 'checkbox') { if (ok) input.defaultValue = input.value; else input.value = input.defaultValue; } };
 async function saveBoardRule(input) {
-  const max = 'gMax' in input.dataset ? Number(input.value) : null, bad = max !== null && !(Number.isInteger(max) && max >= 10 && max <= 100);
+  const max = 'gMax' in input.dataset ? boxNumber(input) : null, bad = max !== null && !(Number.isInteger(max) && max >= 10 && max <= 100);
   const { error } = bad ? { error: { hint: 'Pick between 10 and 100 percent. 100 is no limit.' } }
     : await supabaseClient.rpc('admin_monthly_set', { p_id: 'board', p_max_one: max, p_broker_only: max === null ? input.checked : null }).then(r => r, (e) => ({ error: e }));
-  window.showToast(error ? error.hint || 'Couldn’t save that. Try again.' : 'Saved. The board follows it right away.', error ? 'error' : 'success');
+  boxSaved(input, !error); window.showToast(error ? error.hint || 'Couldn’t save that. Try again.' : 'Saved. The board follows it right away.', error ? 'error' : 'success');
   loadStudioGifts();
 }
 async function saveAutoGift(input) {
-  const share = 'gShare' in input.dataset ? Number(input.value) : null, id = share === null ? input.dataset.gSet || input.dataset.gOn : 'board', coins = input.dataset.gSet ? Number(input.value.replace(/,/g, '')) : null;
-  if (coins !== null && !(Number.isInteger(coins) && coins >= 0 && coins <= 10000)) { giftSay('Pick between 0 and 10,000 Coins.', true); window.showToast('Pick between 0 and 10,000 Coins.', 'error'); return loadStudioGifts(); }
-  if (share !== null && !(Number.isInteger(share) && share >= 1 && share <= 100)) { window.showToast('Pick between 1 and 100 percent.', 'error'); return loadStudioGifts(); }
+  const share = 'gShare' in input.dataset ? boxNumber(input) : null, most = 'gMost' in input.dataset ? boxNumber(input) : null, id = most !== null ? 'friend' : share === null ? input.dataset.gSet || input.dataset.gOn : 'board', coins = input.dataset.gSet ? boxNumber(input) : null;
+  const no = (text) => { boxSaved(input, false); window.showToast(text, 'error'); };
+  if (coins !== null && !(Number.isInteger(coins) && coins >= 0 && coins <= 10000)) return no('Pick between 0 and 10,000 Coins.');
+  if (share !== null && !(Number.isInteger(share) && share >= 1 && share <= 100)) return no('Pick between 1 and 100 percent.');
+  if (most !== null && !(Number.isInteger(most) && most >= 1 && most <= 1000)) return no('Pick between 1 and 1,000 friends.');
   const { error } = await (id === 'board' || id === 'checkin' ? supabaseClient.rpc('admin_monthly_set', { p_id: id, p_coins: coins, p_share: share, p_enabled: input.dataset.gOn ? input.checked : null })
+    : id === 'friend' ? supabaseClient.rpc('admin_friend_set', { p_coins: coins, p_most: most })
     : id === 'launch' ? supabaseClient.rpc('admin_coin_settings', { patch: { promo_coins: coins } })
     : /^step_/.test(id) ? supabaseClient.rpc('admin_first_step', { p_step: id.slice(5), p_coins: coins })
     : supabaseClient.rpc('admin_season_gift', { p_season: id, p_coins: coins, p_enabled: input.dataset.gOn ? input.checked : null })).then(r => r, (e) => ({ error: e }));
-  window.showToast(error ? error.hint || 'Couldn’t save that. Try again.' : 'Saved.', error ? 'error' : 'success');
+  boxSaved(input, !error); window.showToast(error ? error.hint || 'Couldn’t save that. Try again.' : 'Saved.', error ? 'error' : 'success');
   loadStudioGifts();
 }
 (() => {
@@ -189,9 +198,9 @@ async function saveAutoGift(input) {
     const k = e.target.dataset.g; if (k === 'q') { S.moved = false; return findGiftMember(); }
     if (k === 'coins' || k === 'note') { S.key = newGiftKey(); giftPart('msg').textContent = ''; paintGiftForm(); }
   });
-  el.addEventListener('change', (e) => { if (e.target.matches('[data-g-set], [data-g-on], [data-g-share]')) saveAutoGift(e.target); else if (e.target.matches('[data-g-max], [data-g-broker]')) saveBoardRule(e.target); });
+  el.addEventListener('change', (e) => { if (e.target.matches('[data-g-set], [data-g-on], [data-g-share], [data-g-most]')) saveAutoGift(e.target); else if (e.target.matches('[data-g-max], [data-g-broker]')) saveBoardRule(e.target); });
   el.addEventListener('keydown', (e) => {
-    if (e.target.dataset.g !== 'q') { if (e.key === 'Enter' && e.target.matches('[data-g-set], [data-g-share]')) e.target.blur(); return; }
+    if (e.target.dataset.g !== 'q') { if (e.key === 'Enter' && e.target.matches('[data-g-set], [data-g-share], [data-g-most]')) e.target.blur(); return; }
     const on = S.open && S.hits?.[S.at], end = e.target.selectionStart === e.target.value.length;
     if (e.isComposing) return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {

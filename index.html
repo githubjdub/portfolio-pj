@@ -2,18 +2,18 @@
 <html lang="en" class="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="description" content="Track your portfolio, compare it with the market, and see what big investors and other members own." />
+  <meta name="description" content="For investors who care about their returns. See your real return next to the S&amp;P 500, and follow the investors who are actually beating it." />
   <link rel="canonical" href="https://folioanalyzer.com/" />
   <!-- Link previews and icons -->
-  <meta property="og:title" content="Folio — Share your portfolio. See theirs." />
-  <meta property="og:description" content="Track what you own, and compare it with people who share theirs." />
+  <meta property="og:title" content="Folio — For investors who care about their returns" />
+  <meta property="og:description" content="See your real return next to the S&amp;P 500, and follow the investors who are actually beating it." />
   <meta property="og:url" content="https://folioanalyzer.com" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Folio" />
-  <meta property="og:image" content="https://folioanalyzer.com/og.jpg?v=2" />
+  <meta property="og:image" content="https://folioanalyzer.com/og.jpg?v=3" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="Foo, Folio’s character, holding a coffee. Share your portfolio. See theirs." />
+  <meta property="og:image:alt" content="For investors who care about their returns. Foo, Folio’s character, next to a chart of a return above the S&amp;P 500." />
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <link rel="icon" type="image/png" sizes="512x512" href="icon.png" />
@@ -25,7 +25,7 @@
   <meta name="apple-mobile-web-app-title" content="Folio" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Folio — Personal Portfolio Analyzer</title>
+  <title>Folio — For investors who care about their returns</title>
   <script>
     // Apply the saved theme before first paint
     try { if (localStorage.getItem('folio_theme') === 'light') document.documentElement.classList.remove('dark'); else document.querySelector('meta[name="theme-color"]').content = '#090e16'; } catch (_) {}
@@ -58,9 +58,9 @@
   <link rel="preconnect" href="https://ngfirkcsgpitfgfimitj.supabase.co" crossorigin />
   <link rel="preload" href="app/fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
   <!-- Built from src/ by "npm run build", which also fills in the versions. Edit the source, not app/. -->
-  <link rel="stylesheet" href="app/app.css?v=318a4a8fb9" onerror="folioRetry()" />
+  <link rel="stylesheet" href="app/app.css?v=f4f8f53c95" onerror="folioRetry()" />
   <script defer src="app/vendor.js?v=f762fd9256" onerror="folioRetry()"></script>
-  <script defer src="app/core.js?v=e9183edb46" onerror="folioRetry()"></script>
+  <script defer src="app/core.js?v=45e8b520c2" onerror="folioRetry()"></script>
 </head>
 <body class="bg-white dark:bg-folio-darkBg text-slate-900 dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col overflow-x-hidden">
 
@@ -447,7 +447,7 @@
             <button type="button" role="menuitem" data-user-menu="mypage" class="flex w-full items-center gap-2.5 px-3 py-2 rounded-lg text-left text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 hover:text-slate-900 dark:hover:text-white"><svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>My page</button>
             <button type="button" role="menuitem" data-page="avatar" class="flex w-full items-center gap-2.5 px-3 py-2 rounded-lg text-left text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 hover:text-slate-900 dark:hover:text-white"><svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="12" rx="5"/><path d="M9.5 9.5v1.5M14.5 9.5v1.5M9 16v4M15 16v4"/></svg>Customize avatar<span data-foo-ready class="hidden ml-auto px-1.5 rounded-full text-[11px] font-bold bg-emerald-600 text-white">0</span></button>
             <button type="button" role="menuitem" data-page="profile" class="flex w-full items-center gap-2.5 px-3 py-2 rounded-lg text-left text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 hover:text-slate-900 dark:hover:text-white"><svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Profile and settings</button>
-            <button type="button" role="menuitem" data-friend-open data-friend-show class="!hidden flex w-full items-center gap-2.5 px-3 py-2 rounded-lg text-left text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 hover:text-slate-900 dark:hover:text-white"><svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9.5" cy="8" r="3.8"/><path d="M2.8 20c0-3.7 2.9-6.2 6.7-6.2s6.7 2.5 6.7 6.2M18.8 6.6v6M15.8 9.6h6"/></svg>Bring a friend</button>
+            <button type="button" role="menuitem" data-friend-open data-friend-show class="!hidden flex w-full items-center gap-2.5 px-3 py-2 rounded-lg text-left text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 hover:text-slate-900 dark:hover:text-white"><svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9.5" cy="8" r="3.8"/><path d="M2.8 20c0-3.7 2.9-6.2 6.7-6.2s6.7 2.5 6.7 6.2M18.8 6.6v6M15.8 9.6h6"/></svg>Bring a friend<span data-friend-coins class="hidden ml-auto inline-flex items-center gap-1 font-semibold text-amber-700 dark:text-amber-300"></span></button>
             <button id="auth-studio-link" type="button" role="menuitem" data-page="studio" class="hidden flex w-full items-center gap-2.5 px-3 py-2 rounded-lg text-left text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 hover:text-slate-900 dark:hover:text-white"><svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V9m6 10V5m6 14v-7m4 7H3"/></svg>Studio<span data-fb-open class="hidden ml-auto px-1.5 rounded-full text-[11px] font-bold bg-emerald-600 text-white">0</span></button>
             <div class="my-1 border-t border-slate-100 dark:border-slate-800"></div>
             <button id="btn-logout" type="button" role="menuitem" class="flex w-full items-center gap-2.5 px-3 py-2 rounded-lg text-left text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 hover:text-slate-900 dark:hover:text-white"><svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M9 16l-4-4 4-4M5 12h11"/></svg>Log out</button>
@@ -580,6 +580,7 @@
 
     <!-- Summary -->
     <section id="kpi-strip" class="hidden pt-1">
+      <div id="ret" class="ret hidden"></div><!-- drawn by src/app/07a-your-return.js -->
       <dl class="grid grid-cols-2 lg:grid-cols-5 gap-x-6 gap-y-5">
         <div class="min-w-0 col-span-2 lg:col-span-1">
           <dt id="kpi-value-label" class="text-xs fx-muted">Total value</dt>
@@ -597,12 +598,12 @@
           <dd id="kpi-income" class="text-lg sm:text-xl font-bold font-mono tracking-tight text-slate-900 dark:text-white mt-1">$0.00</dd>
           <dd id="kpi-income-sub" class="text-[11px] mt-1 fx-muted"></dd>
         </div>
-        <div class="min-w-0">
+        <div class="min-w-0 max-sm:hidden">
           <dt class="text-xs fx-muted">Holdings</dt>
           <dd id="kpi-holdings-count" class="text-lg sm:text-xl font-bold font-mono tracking-tight text-slate-900 dark:text-white mt-1">0</dd>
           <dd id="kpi-holdings-sub" class="text-[11px] mt-1 fx-muted"></dd>
         </div>
-        <div class="min-w-0">
+        <div class="min-w-0 max-sm:hidden">
           <dt class="text-xs fx-muted">Top 5 weight</dt>
           <dd id="kpi-largest" class="flex items-center gap-2 text-lg sm:text-xl font-bold font-mono tracking-tight text-slate-900 dark:text-white mt-1">—</dd>
           <dd id="kpi-largest-sub" class="text-[11px] mt-1 fx-muted"></dd>
@@ -617,21 +618,25 @@
       <div id="welcome" class="wl hidden">
         <div>
           <button type="button" data-friend-card class="fr-card hidden"></button>
-          <h1>See how your portfolio is really doing.</h1>
-          <p class="wl-lead">Add what you own. Folio works out your return, risk and dividends, and shows what funds, Congress and other members are buying.</p>
-          <div class="wl-acts"><button id="wl-start" type="button" class="btn btn-main btn-lg">Start my portfolio</button><button type="button" data-example="sample" class="btn btn-lg">Look around first</button></div>
+          <h1>For investors who care about their returns.</h1>
+          <p class="wl-lead">Add what you own. Folio shows your real return next to the S&amp;P&nbsp;500, then who’s beating it and what they buy.</p>
+          <div class="wl-acts"><button id="wl-start" type="button" class="btn btn-main btn-lg">See my real return</button><button type="button" data-example="sample" class="btn btn-lg">Look around first</button></div>
           <p class="wl-fine">Free. No card and no brokerage login.</p>
           <p class="wl-fine sm:hidden">Already a member? <button type="button" onclick="window.openAuthModal('login')" class="fx-link !text-[13px]">Log in</button></p>
         </div>
         <div class="wl-stage">
           <img src="avatar/poses/hello.webp?v=15" alt="" width="687" height="955" loading="lazy" />
-          <span class="wl-card wl-left" aria-hidden="true">Your return<svg viewBox="0 0 96 34" fill="none"><path pathLength="1" d="M2 28C16 26 20 14 34 17s18 10 30 2S82 6 94 4"/></svg></span>
-          <span class="wl-card wl-right" aria-hidden="true">Dividends<svg viewBox="0 0 80 34"><rect x="0" y="18" width="12" height="16" rx="4" opacity=".45"/><rect x="22" y="10" width="12" height="24" rx="4" opacity=".7"/><rect x="44" y="14" width="12" height="20" rx="4" opacity=".55"/><rect x="66" y="2" width="12" height="32" rx="4"/></svg></span>
+          <span class="wl-card wl-left" aria-hidden="true">Your return<svg viewBox="0 0 112 44" fill="none"><path class="is-index" d="M2 39C18 38 26 33 42 34s34-7 68-13"/><path pathLength="1" d="M2 39C18 36 24 21 41 24s21 12 35 1S96 8 110 5"/></svg><small><i class="key-index"></i>S&amp;P 500</small></span>
+          <span class="wl-card wl-right" aria-hidden="true">Who’s ahead<svg viewBox="0 0 96 34"><rect width="96" height="8" rx="4"/><rect y="13" width="71" height="8" rx="4" opacity=".7"/><rect y="26" width="46" height="8" rx="4" opacity=".45"/></svg></span>
           <button id="wl-gift" type="button" data-f26-join class="wl-gift hidden"></button>
         </div>
+        <section id="wl-ahead" class="wl-ahead">
+          <div><h2>Who’s actually beating the market</h2><p id="wl-score">Well-known funds, ranked by what they made in the past year.</p><button type="button" data-wl-tab="hedge-funds" class="fx-link">See what they own</button></div>
+          <div id="wl-beat"><i class="fx-skel"></i><i class="fx-skel"></i><i class="fx-skel"></i><i class="fx-skel"></i><i class="fx-skel"></i><i class="fx-skel"></i></div>
+        </section>
         <ul class="wl-points">
-          <li><b>Your real numbers</b><p>Returns, risk, dividends and tax, worked out for you.</p><button type="button" data-example="sample" data-example-tab="performance" class="fx-link">See an example</button></li>
-          <li><b>Public trades</b><p>What members, funds and Congress bought and sold.</p><div id="wl-spot" class="wl-spot hidden"></div><button id="wl-prize" type="button" data-wl-tab="leaderboard" class="wl-prize hidden"></button><div class="flex flex-wrap gap-x-5 gap-y-2"><button type="button" data-wl-tab="leaderboard" class="fx-link">See the leaderboard</button><button type="button" data-wl-tab="ci-congress" class="fx-link">See Congress trades</button><button type="button" data-wl-tab="hedge-funds" class="fx-link">Browse hedge funds</button></div></li>
+          <li><b>Your return, straight</b><p>Deposits don’t inflate it, stocks you sold still count, and dividends are in.</p><button type="button" data-example="sample" data-example-tab="performance" class="fx-link">See an example</button></li>
+          <li><b>Follow who’s ahead</b><p>Members and Congress are ranked by return too, with the trades behind it.</p><div id="wl-spot" class="wl-spot hidden"></div><button id="wl-prize" type="button" data-wl-tab="leaderboard" class="wl-prize hidden"></button><div class="flex flex-wrap gap-x-5 gap-y-2"><button type="button" data-wl-tab="leaderboard" class="fx-link">See the leaderboard</button><button type="button" data-wl-tab="ci-congress" class="fx-link">See Congress trades</button></div></li>
           <li><b>Your own Foo</b><p>Dress it up as you go. Badges and Cred unlock more.</p><button type="button" data-wl-tab="avatar" class="fx-link">Meet Foo</button></li>
         </ul>
       </div>
@@ -1809,14 +1814,17 @@
       <div class="page-head">
         <div>
           <h2 class="page-title">Hedge funds</h2>
-          <p class="page-sub">What big funds own, from their latest quarterly reports. Those come out up to 45 days after the quarter ends and cover US stocks and options.</p>
+          <p class="page-sub">Which funds are beating the market, and what they own. From their latest quarterly reports, which come out up to 45 days after the quarter ends and cover US stocks and options.</p>
         </div>
         <div class="flex items-center gap-2 text-xs">
           <label for="hf-select" class="text-[11px] font-medium fx-muted">Fund</label>
           <select id="hf-select" class="fx-input !w-auto max-w-[16rem]"></select>
         </div>
       </div>
-      <div id="hf-overlap" class="fx-card p-4 sm:p-5 text-xs"></div>
+      <div class="hf-two">
+        <div id="hf-top" class="fx-card p-4 sm:p-5 text-xs"></div>
+        <div id="hf-overlap" class="fx-card p-4 sm:p-5 text-xs"></div>
+      </div>
       <div id="hf-book" class="fx-card p-4 sm:p-5 text-xs"></div>
       <div id="hf-members" class="fx-card p-4 sm:p-5 text-xs"></div>
     </section>
@@ -2414,7 +2422,7 @@
       <div class="page-head">
         <div>
           <h2 class="page-title">Congress trades</h2>
-          <p class="page-sub">Stock trades that members of the House and Senate, their spouses and children reported under the STOCK Act. Free for everyone. <button type="button" onclick="window.openBoard('congress')" class="fx-link">See who did best</button></p>
+          <p class="page-sub">Stock trades that members of the House and Senate, their spouses and children reported under the STOCK Act. Free for everyone. <button type="button" onclick="window.openBoard('congress')" class="fx-link xl:hidden">See who did best</button></p>
         </div>
         <div class="flex flex-wrap items-center gap-2 text-xs">
           <div id="ci-con-type" class="fx-seg"><button type="button" data-v="all" aria-pressed="true">All</button><button type="button" data-v="purchase">Buys</button><button type="button" data-v="sale">Sells</button></div>
@@ -2434,6 +2442,7 @@
           <div class="flex justify-center"><button id="ci-con-more" type="button" class="fx-chip hidden">Load more</button></div>
         </div>
         <div class="xl:col-span-2 space-y-4 self-start">
+        <div id="ci-best" class="fx-card p-4 text-xs"></div>
         <div class="fx-card p-4 text-xs hidden">
           <div class="flex items-center justify-between gap-2"><h3 class="sec-title">Stocks they traded most</h3><span id="ci-con-days" class="fx-muted"></span></div>
           <ul id="ci-con-stocks" class="mt-1 divide-y divide-slate-100 dark:divide-slate-800"></ul>
@@ -2532,7 +2541,7 @@
       <div class="page-head">
         <div>
           <h1 class="page-title">Membership</h1>
-          <p class="page-sub">Your own portfolio is free, always. Pro shows what the big investors do with the same stocks.</p>
+          <p class="page-sub">Your own returns are free, always. Pro shows what hedge funds and company insiders do with the same stocks.</p>
         </div>
         <div role="group" aria-label="Billing period" data-seg-key="billing-period" class="fx-seg fx-seg-lg">
           <button type="button" data-billing="month" aria-pressed="true">Monthly</button>
@@ -2600,7 +2609,7 @@
       <!-- One area at a time, each with its own address: #/studio/members. The code is in src/studio/areas.js -->
       <div id="studio-bar" class="hidden st-bar">
         <div role="group" aria-label="Studio sections" data-seg-key="studio-areas" class="fx-seg fx-seg-lg fx-seg-fill">
-          <button type="button" data-studio-area="overview" aria-pressed="true">Overview<span id="studio-waiting" class="hidden st-n"></span></button><button type="button" data-studio-area="members" aria-pressed="false">Members</button><button type="button" data-studio-area="rewards" aria-pressed="false">Rewards</button><button type="button" data-studio-area="celebrations" aria-pressed="false">Celebrations</button><button type="button" data-studio-area="emails" aria-pressed="false">Emails</button><button type="button" data-studio-area="visitors" aria-pressed="false">Visitors</button>
+          <button type="button" data-studio-area="overview" aria-pressed="true">Overview<span id="studio-waiting" class="hidden st-n"></span></button><button type="button" data-studio-area="members" aria-pressed="false">Members</button><button type="button" data-studio-area="retention" aria-pressed="false">Retention</button><button type="button" data-studio-area="rewards" aria-pressed="false">Rewards</button><button type="button" data-studio-area="celebrations" aria-pressed="false">Celebrations</button><button type="button" data-studio-area="emails" aria-pressed="false">Emails</button><button type="button" data-studio-area="visitors" aria-pressed="false">Visitors</button>
         </div>
         <div id="studio-range" role="group" aria-label="Date range" data-seg-key="date-range" class="fx-seg">
           <button type="button" data-studio-days="7" aria-pressed="false">7 days</button><button type="button" data-studio-days="30" aria-pressed="true">30 days</button><button type="button" data-studio-days="90" aria-pressed="false">90 days</button>
@@ -2661,6 +2670,10 @@
             <div id="studio-audit-pager" class="flex items-center justify-between fx-muted"></div>
           </div>
         </details>
+      </div>
+
+      <div data-studio-pane="retention" class="hidden">
+        <div id="studio-stay" class="space-y-4"></div>
       </div>
 
       <div data-studio-pane="rewards" class="hidden space-y-4">
@@ -2801,7 +2814,7 @@
       <button type="button" data-menu="import" class="fx-chip !py-3">Import screenshot or file</button>
       <button type="button" data-menu="accounts" class="fx-chip !py-3">Accounts</button>
       <button type="button" data-menu="advanced" class="fx-chip !py-3">Show all or fewer tools</button>
-      <button type="button" data-menu="friend" data-friend-show class="!hidden fx-chip !py-3">Bring a friend</button>
+      <button type="button" data-menu="friend" data-friend-show class="!hidden fx-chip !py-3">Bring a friend<span data-friend-coins class="hidden inline-flex items-center gap-1 font-semibold text-amber-700 dark:text-amber-300"></span></button>
       <button type="button" data-menu="feedback" class="fx-chip !py-3">Send feedback</button>
       <button type="button" data-menu="close" class="fx-chip !py-3 basis-full justify-center">Close</button>
     </div>

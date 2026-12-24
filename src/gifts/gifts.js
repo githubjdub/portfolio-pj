@@ -31,7 +31,7 @@ const GIFT_PLAIN = 'folio_gift_anim';
 const GIFT_STEPS = { step_holding: ['You added your first holding', 'Nice start. Here’s something for it.'], step_trade: ['You shared your first trade', 'Thanks for sharing. Here’s something for it.'], step_holding_trade: ['A gift for your first steps', 'You added a holding and shared a trade.'] };
 const giftStep = (g) => GIFT_STEPS[g.theme] || GIFT_STEPS.step_holding_trade;
 // Bring a friend: friend is for the one who sent the link, friend_new for the one who came with it.
-const GIFT_FRIENDS = { friend: ['Your friend is on Folio', 'They added their first stock, so you each get one of these.'], friend_new: ['A gift for you and your friend', 'You came with a friend’s link, so you each get one of these.'] };
+const GIFT_FRIENDS = { friend: ['Your friend is on Folio', 'They added their first stock, so you both get a gift.'], friend_new: ['A gift for you and your friend', 'You came with a friend’s link, so you both get one.'] };
 const giftFriend = (g) => GIFT_FRIENDS[g.theme] || GIFT_FRIENDS.friend;
 const giftTitle = (g) => g.kind === 'board' ? `${fullMonth(g.month)} leaderboard` : g.kind === 'step' ? giftCoinsName(g.theme) : g.kind === 'launch' ? 'Grand Opening gift' : g.kind === 'team' ? 'Gift from the Folio team' : g.kind === 'friend' ? 'Bring a friend' : `${seasonName(g.theme)} gift`;
 const giftHello = (g) => g.kind === 'board' ? `You finished #${fmtCount(g.place)} in ${fullMonth(g.month)}` : g.kind === 'step' ? giftStep(g)[0] : g.kind === 'launch' ? 'Your Grand Opening gift' : g.kind === 'team' ? 'A gift from the Folio team' : g.kind === 'friend' ? giftFriend(g)[0] : `Your ${seasonCalled(g.theme)} gift`;
