@@ -55,7 +55,7 @@ export function mountItemPage(el, ctx) {
     if (ok) return `<button type="button" data-act="wear" ${S.busy ? 'disabled' : ''} class="${PRIMARY}">${S.busy ? 'Saving…' : 'Wear it'}</button>${too || wardrobe(PLAIN, 'Try it with other things')}`;
     if (u.type === 'coins' && m.coins >= u.need) return `<button type="button" data-act="buy" ${S.busy ? 'disabled' : ''} class="${PRIMARY}">${S.busy ? 'Buying…' : S.confirm ? `Confirm, spend ${n(u.need)} Coins` : `Buy for ${n(u.need)} Coins`}</button>${wardrobe(PLAIN, 'Try it on')}`;
     if (u.type === 'pro') return `<button type="button" data-go="membership" class="${PRIMARY}">See Pro</button>${wardrobe(PLAIN, 'Try it on')}`;
-    if (u.badge === 'plus_one') return `<button type="button" data-go="friend" class="${PRIMARY}">Bring a friend</button>${wardrobe(PLAIN, 'Try it on')}`;
+    if (u.badge === 'plus_one') return `<button type="button" data-go="friend" data-friend-show class="${PRIMARY} ${window.folioFriends.ready() ? '' : '!hidden'}">Bring a friend</button>${wardrobe(PLAIN, 'Try it on')}`;   // shows once their own link is here (17g-friends.js)
     return wardrobe(PRIMARY, 'Try it on');
   }
   const card = (i) => `<a href="#/item/${i.slot}/${i.id}" class="av-tile ${gray(i)}"><span class="av-box"><span class="av-pic" style="${sprite(i)}"></span>${i.live ? '<span class="av-moves">Live</span>' : ''}</span><span class="av-name">${e(i.name)}</span><span class="av-price ${ready(i) && !mine(i) ? 'is-ready' : ''}">${ready(i) && !mine(i) ? 'Ready to get' : mine(i) && i.unlock.type !== 'free' ? 'Yours' : e(price(i))}</span></a>`;
