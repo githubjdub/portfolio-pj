@@ -2,6 +2,7 @@
 //   avatar3d.js        the 3D engine with only the parts of three.js it uses
 //   items/looks.webp   one picture per complete look (looks.js)
 //   items/<slot>.webp  one sheet of item pictures per slot, in catalogue order
+//   items/one/<slot>-<id>.webp  each item alone and small, cut from those sheets, for places that show just a few
 //   items/tabs.webp    the picture on each wardrobe tab
 //   poses/<name>.webp  Foo on empty pages and on the first page (poses.js)
 //   gifts/<name>.webp  gift boxes and the Coin (gifts.js)
@@ -27,7 +28,7 @@ if (what !== 'pictures') {
   console.log('avatar3d.js', Math.round(Object.values(out.metafile.outputs)[0].bytes / 1024), 'KB');
 }
 if (what !== 'bundle') {
-  for (const d of ['items', 'poses', 'gifts']) mkdirSync(join(HERE, d), { recursive: true });
+  for (const d of ['items', 'items/one', 'poses', 'gifts']) mkdirSync(join(HERE, d), { recursive: true });
   const art = await need('esbuild').build({ entryPoints: [join(HERE, 'src/gifts.js')], bundle: true, format: 'esm', target: 'es2022', write: false, logLevel: 'error', nodePaths: paths.flatMap(p => [p, join(p, 'node_modules')]) });
   const srv = createServer((q, r) => {
     const path = normalize(join(HERE, new URL(q.url, 'http://x').pathname));
@@ -75,9 +76,13 @@ if (what !== 'bundle') {
     const E = await import('/avatar3d.js'), b = await E.snapshot(E.DEFAULT_AVATAR, opts), a = new Uint8Array(await b.arrayBuffer()); let s = ''; for (const x of a) s += String.fromCharCode(x); return btoa(s);
   }, opts));
   const gift = async (name) => save(`gifts/${name}.webp`, await run(async (name) => (await import('/gift-art.js')).PICTURES[name]().toDataURL('image/webp', .88).split(',')[1], name));
+  const one = async (slot) => { const list = await run(async (slot) => {
+    const { LIST, SHEET } = await import('/src/catalog.js'), S = SHEET.size, img = new Image(); img.src = `/items/${slot}.webp`; await img.decode();
+    return LIST.filter(i => i.slot === slot).map((it, i) => { const c = document.createElement('canvas'); c.width = c.height = 160; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(img, (i % SHEET.cols) * S, Math.floor(i / SHEET.cols) * S, S, S, 0, 0, 160, 160); return [it.id, c.toDataURL('image/webp', .84).split(',')[1]]; });
+  }, slot); list.forEach(([id, b64]) => writeFileSync(join(HERE, `items/one/${slot}-${id}.webp`), Buffer.from(b64, 'base64'))); console.log(`items/one/${slot}`, list.length); };
   const giftNames = await run(async () => Object.keys((await import('/gift-art.js')).PICTURES));
-  const only = process.argv[3]?.split(',');   // e.g. "pictures tabs,hat" rebuilds just those
-  const jobs = [['looks', looks], ['tabs', tabs], ['face', faces], ...Object.entries(POSES).map(x => ['poses', () => pose(x)]), ...giftNames.map(x => ['gifts', () => gift(x), x.split('-')[0]]), ...SLOTS.map(x => [x.id, () => sheet(x.id)]), ...[['foo.webp', { size: 256 }], ['foo-full.webp', { size: 720, width: 1728, view: 'full' }], ['foo-banner.webp', { size: 416, width: 1536, view: 'full' }]].map(f => [f[0], () => foo(f)])].filter(j => !only || only.includes(j[0]) || only.includes(j[2]));
+  const only = process.argv[3]?.split(',');   // e.g. "pictures tabs,hat" rebuilds just those, "pictures one" cuts the small ones again
+  const jobs = [['looks', looks], ['tabs', tabs], ['face', faces], ...Object.entries(POSES).map(x => ['poses', () => pose(x)]), ...giftNames.map(x => ['gifts', () => gift(x), x.split('-')[0]]), ...SLOTS.map(x => [x.id, () => sheet(x.id).then(() => one(x.id))]), ...(only?.includes('one') ? SLOTS.map(x => ['one', () => one(x.id)]) : []), ...[['foo.webp', { size: 256 }], ['foo-full.webp', { size: 720, width: 1728, view: 'full' }], ['foo-banner.webp', { size: 416, width: 1536, view: 'full' }]].map(f => [f[0], () => foo(f)])].filter(j => !only || only.includes(j[0]) || only.includes(j[2]));
   await Promise.all(Array.from({ length: Math.min(6, availableParallelism()) }).map(async () => { while (jobs.length) await jobs.shift()[1](); }));
   await browser.close(); srv.close();
 }

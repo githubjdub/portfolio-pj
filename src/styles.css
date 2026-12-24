@@ -94,6 +94,11 @@ html.dark .bdg-tip { background: #0f172a; border-color: rgb(51 65 85); }
 .foo-pic img { position:relative; height:12rem; width:auto; margin-bottom:1.1rem; animation:foo-in .5s cubic-bezier(.2,1.2,.4,1) both; } @keyframes foo-in { from { opacity:0; transform:translateY(.8rem) scale(.96); } }
 .is-mint { --foo:#d9f2e5; } .is-sky { --foo:#dfe9fb; } .is-rose { --foo:#fbe1e8; } .is-sand { --foo:#f5ead3; } .is-gold { --foo:#fcecc1; } .is-lilac { --foo:#e7e0fa; }
 .dark .is-mint { --foo:#15392d; } .dark .is-sky { --foo:#1b2b4a; } .dark .is-rose { --foo:#402431; } .dark .is-sand { --foo:#3a2f1e; } .dark .is-gold { --foo:#3f3114; } .dark .is-lilac { --foo:#2d2450; }
+/* Until the code has started (.booting is set in the page's head): placeholders where the numbers will be. */
+#boot-wait { display:none; } #boot-wait i { display:block; height:15rem; margin-top:1.5rem; } #boot-wait > div { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1.25rem 2rem; } #boot-wait > div i { height:3.6rem; margin:0; }
+html.booting:not(.first-visit) #boot-wait { display:block; } html.booting .tab-panel { display:none; } html.member-here #auth-logged-out-group { display:none; } html.member-here #auth-user-pill { display:block; }
+@media (min-width:1024px) { #boot-wait > div { grid-template-columns:repeat(5,minmax(0,1fr)); } #boot-wait > div i { height:4.5rem; } }
+#boot-note:not([hidden]) { position:fixed; left:50%; bottom:calc(5.5rem + env(safe-area-inset-bottom)); transform:translateX(-50%); z-index:70; display:flex; align-items:center; gap:1rem; width:max-content; max-width:calc(100vw - 2rem); padding:.7rem .8rem .7rem 1.1rem; border-radius:1rem; background:#fff; box-shadow:0 12px 40px -8px rgba(15,23,42,.35), 0 0 0 1px rgba(15,23,42,.08); font-size:13px; } #boot-note .btn { flex:none; } .dark #boot-note { background:#141d2b; }
 /* First page for someone new. .first-visit is set in the page's head, so it shows before the scripts have loaded. */
 html.first-visit #command-header, html.first-visit #workspace-nav, html.first-visit .tab-panel { display:none; } html.first-visit #empty-state { display:block; } html.first-visit #welcome { display:grid; }
 .wl { display:grid; gap:2rem; padding:1rem 0 1.5rem; } .wl.hidden { display:none; }

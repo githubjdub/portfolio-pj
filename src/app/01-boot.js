@@ -8,6 +8,8 @@ function reloadForUpdate(version) {
   location.reload();
   return true;
 }
+// A signal that gives up on a request after some time.
+function timeLimit(ms) { const c = new AbortController(); setTimeout(() => c.abort(), ms); return c.signal; }
 const SUPABASE_URL = 'https://ngfirkcsgpitfgfimitj.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_4vtPHiEi5uRwA7jNjNicCA_It3s-4-n';
 
@@ -48,7 +50,9 @@ function signupHere(note) {
 var supabaseClient = null;
 try {
   if (window.supabase && typeof window.supabase.createClient === 'function') {
-    supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    // A database request that gets no answer counts as failed after 20 seconds, so the page can say so instead of waiting.
+    const timed = (url, o = {}) => /\/rest\/v1\//.test(url?.url || url) && !o.signal ? fetch(url, { ...o, signal: timeLimit(20e3) }) : fetch(url, o);
+    supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { global: { fetch: timed } });
   }
 } catch (err) {
   console.warn('Accounts couldn’t start:', err);
