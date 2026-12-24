@@ -23,7 +23,7 @@ window.setAuthMessage = function setAuthMessage(message, tone = 'info', step = n
 };
 
 const AUTH_STEPS = {
-  login: ['Sign in to Folio', 'Your saved portfolios open here and stay in sync', 'Log in'],
+  login: ['Sign in to Folio', 'Your saved portfolios, on every device', 'Log in'],
   signup: ['Create your Folio account', 'Save your portfolio to your account and open it on any device. Free, no card needed.', 'Create account'],
   reset: ['Forgot your password?', 'We’ll email you a link to choose a new one', 'Email me a link']
 };
