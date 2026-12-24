@@ -10,6 +10,8 @@ function computeNotifications(pData) {
   if (window.folioAvatars) alerts.push(...window.folioAvatars.notices());
   // Last month against their rival, and the last days of the leaderboard's Coins
   if (window.folioMonth) alerts.push(...window.folioMonth.notices());
+  // Foo's weekly recap and small celebrations
+  if (window.folioWeek) alerts.push(...window.folioWeek.notices());
   // Free Pro: when it ends and how to keep it
   // promoInfo lives with the account code; the engine tests load this part on its own.
   const promo = typeof promoInfo === 'function' ? promoInfo() : {};

@@ -193,6 +193,9 @@ const seasonCalled = (id) => SEASON_NAMES[id]?.[1] ? seasonName(id) : seasonName
 const giftBox = (theme) => SEASON_NAMES[theme] || /^(launch|board)$/.test(theme) ? theme : 'team';   // which box a gift comes in
 // Months are 'YYYY-MM'. topPart: how much of the leaderboard gets Coins, in words.
 const nearDay = (day) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(day.slice(0, 4) === TODAY_STR.slice(0, 4) ? {} : { year: 'numeric' }), timeZone: 'UTC' }).replace(' ', '\u00a0');   // "Dec 9", with the year when it isn't this one
+// "Dec 14–18", or "Dec 28–Jan 1".
+const weekSpan = (from, to) => `${nearDay(from).replace(/, \d+$/, '')}–${from.slice(5, 7) === to.slice(5, 7) ? Number(to.slice(8)) : nearDay(to).replace(/, \d+$/, '')}`;
+const fmtPoints = (n) => `${Math.abs(n).toFixed(1)} point${Math.abs(n).toFixed(1) === '1.0' ? '' : 's'}`;
 const fullMonth = (ym) => new Date(`${ym}-15T12:00:00`).toLocaleDateString('en-US', { month: 'long' });
 const monthDay = (day) => new Date(`${day}T12:00:00`).toLocaleDateString('en-US', { month: 'long', day: 'numeric' });   // '2027-01-01' to "January 1"
 const topPart = (share) => share >= 100 ? 'everyone' : `the top ${{ 50: 'half', 25: 'quarter' }[share] || `${share}%`}`;

@@ -284,7 +284,6 @@ window.folioArena = (() => {
 
   // You, the indexes and the benchmark funds, best first: the same kind of rows as Past trades.
   const WHY = { none: 'Add holdings to see your own return here.', nodates: 'Add buy dates to your trades to see your own return here.', loading: 'Working out your return…', short: 'Your trades don’t go back far enough for this period.', new: 'Your trades are brand new. Your return shows up here in a few days.', noprice: 'Prices aren’t available right now. Try again in a minute.' };
-  const points = (n) => `${Math.abs(n).toFixed(1)} point${Math.abs(n).toFixed(1) === '1.0' ? '' : 's'}`;
   function bench(d, me) {
     const box = $('ar-bench'), picked = find(d, A.sel), late = me.why === 'late', has = Number.isFinite(me.v);
     const you = (v, tip) => ({ cls: 'is-you', name: 'You', sub: 'Your portfolio', v, tip }), best = (rows) => rows.filter(x => Number.isFinite(x.v)).sort((a, b) => b.v - a.v);
@@ -315,7 +314,7 @@ window.folioArena = (() => {
     rowTip(box, '.rt-row', (el) => { const x = all[el.dataset.i]; return `<div class="font-semibold text-white">${esc(x.name)}</div><div class="text-slate-300 mt-0.5">${esc(x.tip)}</div>${x.pick && !x.on ? '<div class="text-slate-400 mt-0.5">Click to go head-to-head</div>' : ''}`; });
   }
   function sinceWords(me, spy) {
-    const gap = me.own - spy, lead = !Number.isFinite(gap) ? 'Your return' : Math.abs(gap) < .05 ? 'You’re level with the S&P 500' : gap > 0 ? `You’re ${points(gap)} ahead of the S&P 500` : `The S&P 500 is ${points(gap)} ahead`;
+    const gap = me.own - spy, lead = !Number.isFinite(gap) ? 'Your return' : Math.abs(gap) < .05 ? 'You’re level with the S&P 500' : gap > 0 ? `You’re ${fmtPoints(gap)} ahead of the S&P 500` : `The S&P 500 is ${fmtPoints(gap)} ahead`;
     return `${lead} since your first trade on ${nearDay(me.from)}.`;
   }
   // When a new member joins this list, and the first one they join if that's sooner.

@@ -4,8 +4,7 @@
 // A year that's down starts with the best month; the year itself is one tap away, for anyone who wants to show it.
 const YEAR_PARTS = [['best', 'Best holding'], ['div', 'Dividends'], ['badges', 'Badges']];
 const yearDay = (iso, month = 'long') => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { month, day: 'numeric', timeZone: 'UTC' });
-const yearWeek = (monday) => { const a = yearDay(monday, 'short'), b = yearDay(shiftDate(monday, { days: 4 }), 'short'); return `${a}–${a.slice(0, 3) === b.slice(0, 3) ? b.slice(4) : b}`; };
-const yearHigh = (key) => key.length > 7 ? `best week: ${yearWeek(key)}` : `best month: ${fullMonth(key)}`;
+const yearHigh = (key) => key.length > 7 ? `best week: ${weekSpan(key, shiftDate(key, { days: 4 }))}` : `best month: ${fullMonth(key)}`;
 
 // Everything the year has to say. Null when there are no prices to work with.
 async function yearFacts({ year, done }) {
