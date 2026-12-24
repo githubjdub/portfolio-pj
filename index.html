@@ -36,9 +36,9 @@
 
   <link rel="preload" href="app/fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
   <!-- Built from src/ by "npm run build", which also fills in the versions. Edit the source, not app/. -->
-  <link rel="stylesheet" href="app/app.css?v=5fdfd6f874" />
+  <link rel="stylesheet" href="app/app.css?v=0d86b5b96c" />
   <script defer src="app/vendor.js?v=9913acb02b"></script>
-  <script defer src="app/core.js?v=acec2e23fd"></script>
+  <script defer src="app/core.js?v=4c5d37c3f4"></script>
 </head>
 <body class="bg-white dark:bg-folio-darkBg text-slate-900 dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col overflow-x-hidden">
 
@@ -500,7 +500,7 @@
           <button data-tab="arena" type="button" class="tab-btn">In the Arena</button>
           <button data-tab="dividends" type="button" class="tab-btn">Dividends</button>
           <button data-tab="passive-income" type="button" class="tab-btn">Income plan</button>
-          <button data-tab="tax-estimator" type="button" class="tab-btn">Tax return</button>
+          <button data-tab="tax-estimator" type="button" class="tab-btn">2026 taxes</button>
           <button data-tab="tax-harvester" type="button" class="tab-btn">Tax losses</button>
           <button data-tab="net-worth" type="button" class="tab-btn">Net worth</button>
           <button data-tab="retirement" type="button" class="tab-btn">Retirement</button>
@@ -1529,35 +1529,28 @@
       </div>
     </section>
 
-    <!-- Tax return -->
+    <!-- Taxes for one year (TAX_YEAR in src/tools/tax.js) -->
     <section id="panel-tax-estimator" class="tab-panel hidden space-y-4">
       <div class="page-head">
         <div>
-          <h2 class="page-title">2026 tax return</h2>
-          <p class="page-sub">See your refund or bill as you answer. Your trades and dividends are already filled in.</p>
+          <h2 class="page-title">Your 2026 taxes</h2>
+          <p class="page-sub">What you’d owe or get back for January 1 to December 31, 2026. A few answers are enough.</p>
         </div>
-        <div class="flex flex-wrap items-center gap-2 text-xs">
+        <div class="tx-tools flex flex-wrap items-center gap-2 text-xs">
           <span data-local-save role="status" aria-live="polite" data-save-tone="ok" class="save-chip"><span class="save-chip-icon" aria-hidden="true"></span><span class="save-chip-label">Saved in this browser</span></span>
           <button id="btn-tx-print" type="button" class="btn">Print</button>
           <button id="btn-tx-reset" type="button" class="btn">Start over</button>
         </div>
       </div>
-
-      <div id="tx-meter" class="fx-card p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4 lg:sticky lg:top-2 z-10" aria-live="polite"></div>
-
-      <nav id="tx-steps" aria-label="Return steps" class="flex gap-1.5 overflow-x-auto pb-1"></nav>
-
-      <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-4 items-start">
-        <div class="space-y-4">
-          <form id="tx-form" class="fx-card p-5 sm:p-6 space-y-5 text-xs" novalidate></form>
-          <div class="flex items-center justify-between">
-            <button id="btn-tx-back" type="button" class="btn">Back</button>
-            <button id="btn-tx-next" type="button" class="btn btn-main btn-md">Continue</button>
-          </div>
-        </div>
-        <aside id="tx-summary" class="fx-card p-5 text-xs space-y-3 lg:sticky lg:top-28"></aside>
+      <div id="tx-bar" class="tx-bar"></div>
+      <div class="tx-wrap">
+        <form id="tx-form" novalidate></form>
+        <aside id="tx-result" class="tx-card" aria-label="Your 2026 result" aria-live="polite"></aside>
       </div>
-      <p class="text-[11px] fx-muted">An estimate for planning, not a tax return and not tax advice. Uses 2026 IRS figures, including the 2025 tax law changes (senior, tips, overtime and car loan deductions, the higher SALT cap and $2,200 child credit). Leaves out the alternative minimum tax, the earned income credit, the qualified business income deduction and education credits. State estimates follow each state’s 2026 rules as modeled by <a href="https://github.com/PolicyEngine/policyengine-us" target="_blank" rel="noopener" class="underline hover:text-slate-900 dark:hover:text-white">PolicyEngine</a> from state tax forms and law; city and county income taxes aren’t included. Saved with your account when you’re signed in.</p>
+      <div id="tx-help" class="tx-two"></div>
+      <details id="tx-from" class="fold tx-fold"><summary>Sales and dividends Folio counted for 2026</summary><div id="tx-from-body"></div></details>
+      <details id="tx-lines" class="fold tx-fold"><summary>Every line, worked out</summary><div id="tx-lines-body"></div></details>
+      <p class="text-[11px] fx-muted">An estimate for planning, not a tax return and not tax advice. Uses the IRS figures for 2026 and each state’s 2026 rules, as modeled by <a href="https://github.com/PolicyEngine/policyengine-us" target="_blank" rel="noopener" class="underline hover:text-slate-900 dark:hover:text-white">PolicyEngine</a>. Leaves out the alternative minimum tax, the earned income credit, the qualified business income deduction, education credits, and city and county income taxes.</p>
     </section>
 
     <!-- Tax losses -->
@@ -1565,7 +1558,7 @@
       <div class="page-head">
         <div>
           <h2 class="page-title">Tax losses you could use</h2>
-          <p class="page-sub">Selling at a loss can lower your 2026 tax. Estimates through <span data-today></span>.</p>
+          <p id="harv-sub" class="page-sub">Selling at a loss can lower your tax.</p>
         </div>
         <select id="harv-account" aria-hidden="true" tabindex="-1" class="fx-input !hidden w-auto">
           <option value="taxable">US taxable account</option>

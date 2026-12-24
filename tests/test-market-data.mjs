@@ -443,6 +443,7 @@ test('Portfolio accounting (FIFO/LIFO/AVG), search catalog, price history, and r
       state,
       MarketClient,
       computePortfolio,
+      heldLong,
       computePortfolioRiskStats,
       pastReturns,
       computeNotifications,
@@ -515,12 +516,21 @@ test('Portfolio accounting (FIFO/LIFO/AVG), search catalog, price history, and r
   assert.equal(lifo.openHoldings[0].shares, 100);
   assert.equal(lifo.openHoldings[0].costBasis, 2000); // $20 lot remains under LIFO
   assert.equal(lifo.ytdStRealized, -500); // Sold $30 lot @ $25 -> -$500
+  assert.deepEqual(lifo.sales.map(x => [x.bought, x.sold, x.proceeds, x.basis, x.gain, x.long]), [[`${Y}-06-10`, `${Y}-10-10`, 2500, 3000, -500, false]]);
 
   eng.state.settings.accountingMethod = 'AVG';
   const avg = eng.computePortfolio();
   assert.equal(avg.openHoldings[0].shares, 100);
   assert.equal(avg.openHoldings[0].costBasis, 2500); // Avg cost $25 remains
   assert.equal(avg.ytdStRealized, 0); // Sold @ $25 avg -> $0
+
+  // Long-term is more than a year, and a year to the day isn't. Selling more than was ever bought is marked, with no made-up gain.
+  assert.deepEqual([['2025-01-10', '2026-01-10'], ['2025-01-10', '2026-01-11'], ['2024-02-29', '2025-03-01']].map(([from, to]) => eng.heldLong(from, to)), [false, true, true]);
+  const kept = eng.state.transactions;
+  eng.state.settings.accountingMethod = 'FIFO';
+  eng.state.transactions = [{ id: 1, ticker: 'MOS', date: `${Y}-01-10`, action: 'Buy', shares: 4, price: 20 }, { id: 2, ticker: 'MOS', date: `${Y}-02-10`, action: 'Sell', shares: 10, price: 25 }];
+  assert.deepEqual(eng.computePortfolio().sales.map(x => [x.shares, x.basis, x.gain, Boolean(x.missing)]), [[4, 80, 20, false], [6, null, 0, true]]);
+  eng.state.transactions = kept; eng.state.settings.accountingMethod = 'AVG';
 
   // 4. Quarter-end snapshot filter excludes later trades
   const q1Snap = eng.computePortfolio(`${Y}-03-31`);
@@ -660,6 +670,47 @@ test('Accounts, dividends from real holdings, and upgrade from the old demo data
   kept.StorageEngine.load();
   assert.equal(kept.state.transactions.length, 11);
   assert.equal(kept.state.profile.displayName, 'Shirojo');
+});
+
+test('Taxes: losses cancel gains, then $3,000 of income, and the rest waits; the year stays put on January 1', () => {
+  const read = (f) => readFileSync(path.join(ROOT_DIR, f), 'utf8');
+  const engine = (today, sales, dividendEvents = []) => new Function('TODAY_STR', 'state', 'computePortfolio', 'viewTransactions', 'getUSMarketHolidays', 'plusDays', 'US_STATES',
+    `${read('src/tools/tax.js')}\n${read('src/tools/taxes-page.js')}
+    return { TAX_YEAR, TAX_DATES, computeReturn, lossSaving, folioTaxFacts, taxReturnState, readAmount, isMinus, amountText, lastMarketDay, boughtAround };`)(
+    today, { taxReturn: null }, () => ({ sales, dividendEvents, taxLots: [], openLots: [] }), () => [], () => new Map(),
+    (iso, n) => new Date(new Date(iso + 'T12:00:00Z').getTime() + n * 86400000).toISOString().slice(0, 10), {});
+  const sale = (sold, gain, long) => ({ ticker: 'AAA', account: 'a', sold, gain, long });
+  const T = engine('2026-12-24', [sale('2026-11-03', 340, true), sale('2025-06-02', 999, false)], [{ taxable: 448.6, payDate: '2026-05-15' }, { taxable: 70, payDate: '2025-05-15' }]);
+  const facts = T.folioTaxFacts(), me = { status: 'single', wages: 35000, state: 'TX', ordDiv: null, stGain: null, ltGain: null };
+  assert.deepEqual([facts.ordDiv, facts.stGain, facts.ltGain], [448.6, 0, 340], 'only this tax year counts');
+  // A member's own example: $35,000 of pay, then a $35,000 short-term loss.
+  assert.equal(Math.round(T.computeReturn(me, facts).result), -2020);
+  const lost = T.computeReturn({ ...me, stGain: -35000 }, facts);
+  assert.equal(Math.round(lost.result), -1660);
+  assert.deepEqual(lost.loss, { total: 35000, cancels: 340, income: 3000, next: 31660, limit: 3000 });
+  assert.equal(Math.round(T.lossSaving({ ...me, stGain: -35000 }, facts)), 360);
+  // Nothing taxed for it to come off yet: none of the loss is used up (IRS Capital Loss Carryover Worksheet).
+  assert.deepEqual(T.computeReturn({ ...me, wages: '', stGain: -35000 }, facts).loss, { total: 35000, cancels: 340, income: 0, next: 34660, limit: 3000 });
+  assert.equal(T.computeReturn({ ...me, status: 'mfs', stGain: -5000 }, facts).loss.income, 1500);
+  // Last year's leftover loss works the same way, and gains bigger than the losses leave nothing over.
+  assert.deepEqual(T.computeReturn({ ...me, lossCarry: 100 }, facts).loss, { total: 100, cancels: 100, income: 0, next: 0, limit: 3000 });
+  assert.equal(T.computeReturn({ ...me, lossCarry: 100 }, facts).capital, 240);
+  // People file in the months after the year ends: in January it's still that year's return.
+  const later = engine('2027-01-09', [sale('2026-11-03', 340, true), sale('2027-01-05', -80, false)]);
+  assert.deepEqual([later.TAX_YEAR, later.folioTaxFacts().ltGain, later.folioTaxFacts().stGain], [2026, 340, 0]);
+  // The page's own words name the same year as the figures.
+  const html = read('index.html');
+  assert.ok(html.includes(`>Your ${T.TAX_YEAR} taxes</h2>`) && html.includes(`class="tab-btn">${T.TAX_YEAR} taxes</button>`) && read('src/app/12-research.js').includes(`'${T.TAX_YEAR} taxes'`), 'the year on the page matches TAX_YEAR');
+  assert.ok(T.TAX_DATES.file.startsWith(`${T.TAX_YEAR + 1}-04-`));
+  // Amounts can be typed the way people write them.
+  assert.deepEqual(['35,000', '$35,000.50', '-35000', '(35,000)', ''].map(T.readAmount), [35000, 35000.5, 35000, 35000, null]);
+  assert.deepEqual(['35,000', '-35000', '−35000', '(35,000)', '$-20'].map(T.isMinus), [false, true, true, true, true]);
+  assert.deepEqual([448.6, -35000, 0, ''].map(T.amountText), ['448.60', '35,000', '0', '']);
+  // December 31, 2028 is a Sunday.
+  assert.deepEqual([T.lastMarketDay(2026), T.lastMarketDay(2028)], ['2026-12-31', '2028-12-29']);
+  // More of the same stock within 30 days of a loss is pointed out.
+  assert.equal(T.boughtAround({ ticker: 'AAA', sold: '2026-11-03' }, [{ ticker: 'AAA', date: '2026-11-20' }], []), '2026-11-20');
+  assert.equal(T.boughtAround({ ticker: 'AAA', sold: '2026-11-03' }, [{ ticker: 'AAA', date: '2026-12-20' }], [{ ticker: 'AAA', date: '2026-08-01' }]), null);
 });
 
 test('Broker file reader handles trades, positions and messy rows', async () => {

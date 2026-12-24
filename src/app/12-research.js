@@ -322,7 +322,7 @@ function buildCmdkItems(query) {
     ['performance', 'Performance', 'You against the market'],
     ['dividends', 'Dividends', 'What you’ve been paid'],
     ['passive-income', 'Income plan', 'What you could be paid next'],
-    ['tax-estimator', 'Tax return', 'Refund or amount owed, federal and state'],
+    ['tax-estimator', '2026 taxes', 'What you’d owe or get back, federal and state'],
     ['tax-harvester', 'Tax losses', 'Losses you could use, wash-sale check'],
     ['net-worth', 'Net worth', 'Cash, investments, property and debts over time'],
     ['retirement', 'Retirement', 'Will your savings last? Includes Social Security'],
