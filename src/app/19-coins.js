@@ -248,9 +248,9 @@ async function handlePayoutsReturn(result) {
 }
 
 // Easiest first: one sitting, then a week, then a month or longer. Progress moves a badge up to three places forward.
-const BADGE_EASE = ['founding_xxvi', 'skin', 'full_house', 'whale', 'insider', 'capitol', 'clean_books', 'diamond', 'diversifier', 'dividends', 'copycat', 'filing_nerd', 'bug_hunter', 'trendsetter', 'founding'];
+const BADGE_EASE = ['founding_xxvi', 'skin', 'full_house', 'whale', 'insider', 'plus_one', 'capitol', 'clean_books', 'diamond', 'diversifier', 'dividends', 'copycat', 'filing_nerd', 'bug_hunter', 'trendsetter', 'founding'];
 // Where to go to earn one. The others come with time.
-const BADGE_GO = { skin: ['Add a holding', 'top-holdings'], full_house: ['Finish your profile', 'profile-identity-card'], whale: ['Open hedge funds', 'hedge-funds'], insider: ['See insider trades', 'ci-insiders'], capitol: ['See Congress trades', 'ci-congress'], bug_hunter: ['Send feedback', 'feedback'] };
+const BADGE_GO = { skin: ['Add a holding', 'top-holdings'], full_house: ['Finish your profile', 'profile-identity-card'], whale: ['Open hedge funds', 'hedge-funds'], insider: ['See insider trades', 'ci-insiders'], capitol: ['See Congress trades', 'ci-congress'], plus_one: ['Bring a friend', 'friend'], bug_hunter: ['Send feedback', 'feedback'] };
 function renderProfileBadges() {
   const el = document.getElementById('profile-badges-card'); if (!el) return;
   const signedIn = Boolean(accountPlan.user);
@@ -258,14 +258,14 @@ function renderProfileBadges() {
   if (!signedIn || myBadges.missing) return;
   if (myBadges.status !== 'ready') { el.innerHTML = '<h2 class="sec-title">Badges</h2>' + skeletonHtml('lines', 3); return; }
   const earned = (id) => badgeInfo(myBadges.earned[id]);
-  // A badge nobody can earn anymore only shows for members who have it.
-  const all = BADGES.filter(b => !b.limited || earned(b.id) || window.folioFounding.open());
+  // A badge nobody can earn right now only shows for members who have it.
+  const all = BADGES.filter(b => earned(b.id) || (b.limited ? window.folioFounding.open() : b.id !== 'plus_one' || window.folioFriends.ready()));
   const got = all.filter(b => earned(b.id));
   const place = (b) => BADGE_EASE.indexOf(b.id) - (badgeNext(b, null, myBadges.progress[b.id])?.pct || 0) / 100 * 3;
   const left = all.filter(b => !earned(b.id)).sort((x, y) => place(x) - place(y));
   const levels = BADGES.reduce((n, b) => n + (earned(b.id)?.level || 0), 0);
   const tile = (b, next) => {
-    const e = earned(b.id), go = (next === true || !e && b.id === 'bug_hunter') && BADGE_GO[b.id]; const p = myBadges.progress[b.id];
+    const e = earned(b.id), go = (next === true || b.id === 'plus_one' || !e && b.id === 'bug_hunter') && BADGE_GO[b.id]; const p = myBadges.progress[b.id];
     const nx = badgeNext(b, e, p);
     const top = e && p && p.next == null && b.unit;
     const prog = nx ? `<div class="mt-2"><div class="h-1 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden"><div class="h-full rounded-full bg-slate-700 dark:bg-slate-300" style="width:${nx.pct.toFixed(0)}%"></div></div><div class="mt-1 flex justify-between gap-2 text-[11px] fx-muted"><span>${escapeHtml(nx.label)}</span>${nx.nums ? `<span class="font-mono shrink-0">${escapeHtml(nx.nums)}</span>` : ''}</div></div>` : '';
@@ -288,7 +288,7 @@ function renderProfileBadges() {
 
 document.getElementById('profile-badges-card')?.addEventListener('click', (e) => {
   const to = e.target.closest('[data-badge-go]')?.dataset.badgeGo; if (!to) return;
-  if (to === 'feedback') window.openFeedback(); else if (to.endsWith('-card')) window.openProfileCard(to); else window.switchTab(LINK_ONLY_TABS.has(to) && !isPro() ? 'ci-watch' : to);   // the full lists are Pro; free members look stocks up here
+  if (to === 'feedback') window.openFeedback(); else if (to === 'friend') window.folioFriends.open(); else if (to.endsWith('-card')) window.openProfileCard(to); else window.switchTab(LINK_ONLY_TABS.has(to) && !isPro() ? 'ci-watch' : to);   // the full lists are Pro; free members look stocks up here
 });
 
 function coinsBar(members) {

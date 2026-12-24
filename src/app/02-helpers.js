@@ -177,9 +177,9 @@ const initials = (name) => { const w = String(name).replace(/,|\b(Jr|Sr|II|III|I
 
 // Foo in the pictures on the first page and on pages with nothing to show yet (avatar/src/poses.js), each on its own soft color.
 const FOO_PICS = { hello: 'mint', garden: 'mint', quiet: 'sky', friends: 'rose', look: 'sand', read: 'sand', trophy: 'gold', crystal: 'lilac' };
-const fooPic = (name) => `<span class="foo-pic is-${FOO_PICS[name]}" aria-hidden="true"><img src="avatar/poses/${name}.webp?v=14" alt="" decoding="async"></span>`;
+const fooPic = (name) => `<span class="foo-pic is-${FOO_PICS[name]}" aria-hidden="true"><img src="avatar/poses/${name}.webp?v=15" alt="" decoding="async"></span>`;
 // Gift boxes and the Coin, drawn in 3D once (avatar/src/gifts.js). "-s" is the small size.
-const giftPic = (name) => `avatar/gifts/${name}.webp?v=14`;
+const giftPic = (name) => `avatar/gifts/${name}.webp?v=15`;
 // Seasons and celebrations that bring a gift: the name, and for a holiday the greeting on the banner. Dates, Coins and items come
 // from the database, the colors from styles.css ([data-theme]) and the boxes from avatar/src/gifts.js.
 const SEASON_NAMES = {
@@ -190,7 +190,7 @@ const SEASON_NAMES = {
 };
 const seasonName = (id) => SEASON_NAMES[id]?.[0] || id[0].toUpperCase() + id.slice(1);
 const seasonCalled = (id) => SEASON_NAMES[id]?.[1] ? seasonName(id) : seasonName(id).toLowerCase();   // inside a sentence: "your winter gift", "your Halloween gift"
-const giftBox = (theme) => SEASON_NAMES[theme] || /^(launch|board)$/.test(theme) ? theme : 'team';   // which box a gift comes in
+const giftBox = (theme) => SEASON_NAMES[theme] || /^(launch|board)$/.test(theme) ? theme : /^friend/.test(theme) ? 'friend' : 'team';   // which box a gift comes in
 // Months are 'YYYY-MM'. topPart: how much of the leaderboard gets Coins, in words.
 const nearDay = (day) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(day.slice(0, 4) === TODAY_STR.slice(0, 4) ? {} : { year: 'numeric' }), timeZone: 'UTC' }).replace(' ', '\u00a0');   // "Dec 9", with the year when it isn't this one
 // "Dec 14–18", or "Dec 28–Jan 1".

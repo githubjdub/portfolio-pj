@@ -60,7 +60,7 @@ window.folioFounding = (() => {
   }
   // Draws only when what's on has changed, so the page stays still. kind: which of its versions is showing.
   function draw(el, show, html, kind = '') {
-    const now = show ? `${kind}|${wrapped().join()}|${JSON.stringify(offer.board)}` : '';
+    const now = show ? `${kind}|${wrapped().join()}|${JSON.stringify(offer?.board)}` : '';
     el.classList.toggle('hidden', !show); el.dataset.theme = theme();
     if (el.dataset.now !== now) { el.innerHTML = show ? html() : ''; el.dataset.now = now; }
   }
@@ -88,15 +88,17 @@ window.folioFounding = (() => {
     if (authModalMode === 'login') {   // a season's gift is there for everyone, so whoever comes back hears about it too
       const s = seasons()[0]; if (s) return draw(el, true, () => `<div class="f26-offer"><ul class="!my-0"><li><img src="${giftPic(`${giftBox(s.id)}-s`)}" alt="" width="44" height="44" /><span><b>${seasonName(s.id)} gift</b>Not claimed yet? Log in${seasonEnds(s) ? ` by ${seasonEnds(s)}` : ''} and it’s yours to keep.</span></li></ul></div>`, 'login');
     }
-    draw(el, (waiting() > 0 || Boolean(offer?.board)) && authModalMode === 'signup', () => {
+    const friend = window.folioFriends.invited();
+    draw(el, (waiting() > 0 || Boolean(offer?.board) || friend) && authModalMode === 'signup', () => {
       const list = seasons(), it = waiting() > 1 ? 'them' : 'it', row = (theme, title, parts) => `<li><img src="${giftPic(`${theme}-s`)}" alt="" width="44" height="44" /><span><b>${title}</b>${and(parts.filter(Boolean))}</span></li>`;
       const ends = open() ? ` The Grand Opening gift ends ${lastDay()}, 11:59 PM PT.` : list.length === 1 && seasonEnds(list[0]) ? ` It’s here until ${seasonEnds(list[0])}.` : '';
-      const b = offer.board, monthly = b ? `${capital(boardPart(b.share))} gets ${fmtCount(b.coins)} Coins every month.` : '';
-      if (!waiting()) return `<div class="f26-offer"><ul class="!my-0">${row('board', 'Play for Coins', [monthly])}</ul></div>`;
+      const b = offer?.board, monthly = b ? `${capital(boardPart(b.share))} gets ${fmtCount(b.coins)} Coins every month.` : '';
+      const bring = friend ? row('friend', 'Your friend’s invite', ['A tin-can phone for both your Foos, once you add your first stock.']) : '';
+      if (!waiting()) return `<div class="f26-offer"><ul class="!my-0">${bring}${b ? row('board', 'Play for Coins', [monthly]) : ''}</ul></div>`;
       return `<div class="f26-offer"><p class="text-[13px] font-semibold text-white">${gifts()} waiting for you</p>
-      <ul>${open() ? row('launch', 'Grand Opening gift', [offer.coins ? `${fmtCount(offer.coins)} Coins` : '', 'the Founding 2026 badge']) : ''}${list.map(s => row(giftBox(s.id), `${seasonName(s.id)} gift`, [inside(s)])).join('')}</ul>
-      <p class="text-[11px] leading-snug text-slate-300">Open ${it} as soon as you confirm your email.${ends}${monthly ? ` On top of that, ${monthly[0].toLowerCase()}${monthly.slice(1)}` : ''}</p></div>`;
-    });
+      <ul>${open() ? row('launch', 'Grand Opening gift', [offer.coins ? `${fmtCount(offer.coins)} Coins` : '', 'the Founding 2026 badge']) : ''}${list.map(s => row(giftBox(s.id), `${seasonName(s.id)} gift`, [inside(s)])).join('')}${bring}</ul>
+      <p class="text-[11px] leading-snug text-slate-300">Open ${it} as soon as you confirm your email.${ends}${monthly && !friend ? ` On top of that, ${monthly[0].toLowerCase()}${monthly.slice(1)}` : ''}</p></div>`;
+    }, friend ? 'friend' : '');
   }
   document.addEventListener('click', (e) => {
     if (e.target.closest?.('[data-f26-join]')) window.openAuthModal(!open() && window.folioGifts.known() ? 'login' : 'signup');

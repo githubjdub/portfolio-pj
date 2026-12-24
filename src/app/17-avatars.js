@@ -3,7 +3,7 @@
 // fetched in one batch; only when someone has a custom one is the 3D engine loaded, once, to draw it. The drawing is
 // kept in memory and in IndexedDB, so each look is drawn once per device. Source: avatar/src.
 window.folioAvatars = (() => {
-  const V = '14', BASE = 'avatar/', STANDARD = `${BASE}foo.webp?v=${V}`, FRESH = 10 * 60e3;
+  const V = '15', BASE = 'avatar/', STANDARD = `${BASE}foo.webp?v=${V}`, FRESH = 10 * 60e3;
   const looks = new Map(), pics = new Map(), jobs = new Map(); // username → { look, at }, look key → { url, tint }, look key → promise
   const want = new Set(); let timer = 0, chain = Promise.resolve(), engine = null, off = false, studio = null, itemPage = null, uid = null;
   const keyOf = (look) => `${V}|${Object.keys(look).sort().map(k => `${k}:${look[k]}`).join('|')}`;
@@ -94,7 +94,7 @@ window.folioAvatars = (() => {
   // ---- The banner on a member's page, live: snow falls, fire flickers, Foo looks around ----
   // Its picture always comes first. It stays a picture where less motion or less data is wanted, on a modest device, or if live turns out
   // too slow, and a small button plays or pauses it. The choice is kept on this device.
-  const MOVING = new Set('halo_gold halo_ice propeller rocket_hat bulb raincloud ufo ticker_ring rocket_boots coffee_to_go coffee_emerald cocoa mug_line flag_emerald flag_finish flag_folio balloon_red balloon_heart balloon_foil typing_bubble wand_star lantern torch crystal_ball dumplings ramen jetpack jetpack_gold wings_white wings_gold wings_ink wings_candle wings_bat wings_butterfly tail_fox windup_key balloon_bunch rocket_pack heart_band party_popper pot_gold candle_cake sparkler candy_bucket diya pet_lovebirds pet_earth pet_moonrabbit pet_bat'.split(' ')); // as in avatar/src/catalog.js, so the engine isn't fetched to find out
+  const MOVING = new Set('halo_gold halo_ice propeller rocket_hat bulb raincloud ufo ticker_ring rocket_boots coffee_to_go coffee_emerald cocoa mug_line flag_emerald flag_finish flag_folio balloon_red balloon_heart balloon_foil typing_bubble wand_star lantern torch crystal_ball dumplings ramen jetpack jetpack_gold wings_white wings_gold wings_ink wings_candle wings_bat wings_butterfly tail_fox windup_key balloon_bunch rocket_pack heart_band party_popper pot_gold candle_cake sparkler candy_bucket diya pet_lovebirds pet_earth pet_moonrabbit pet_bat can_phone'.split(' ')); // as in avatar/src/catalog.js, so the engine isn't fetched to find out
   const moves = (look) => Boolean(look) && (Boolean(look.scene) && !look.scene.startsWith('plain') || ['hat', 'hand', 'hand2', 'back', 'shoes'].some(k => MOVING.has(look[k])));
   const canMove = () => !matchMedia('(prefers-reduced-motion: reduce)').matches && !navigator.connection?.saveData && !(navigator.deviceMemory <= 2) && !(navigator.hardwareConcurrency <= 2);
   const PLAY = 'folio_foo_play', soon = window.requestIdleCallback ? (fn) => requestIdleCallback(fn, { timeout: 1500 }) : (fn) => setTimeout(fn, 400);
@@ -182,7 +182,7 @@ window.folioAvatars = (() => {
     icons: { coin: coinIcon('w-4 h-4'), cred: `<span class="fx-up">${credIcon('w-4 h-4')}</span>` },
     signedIn: () => Boolean(accountPlan.user), signUp: () => window.openAuthModal('signup'), toast: (m, t) => window.showToast(m, t),
     message: (e, fallback) => e?.code === 'PGRST202' ? 'Your Foo can’t be saved just yet. Please try again later.' : e?.hint || fallback,
-    go: (p) => p === 'badges' || p === 'coins' ? window.openProfileCard(`profile-${p}-card`) : window.switchTab(p), changed: () => studio?.reload(),
+    go: (p) => p === 'badges' || p === 'coins' ? window.openProfileCard(`profile-${p}-card`) : p === 'friend' ? window.folioFriends.open() : window.switchTab(p), changed: () => studio?.reload(),
     badgeNear,
     badge: (id, level, have) => ({ art: badgeArt(id, { size: 64, level, locked: !have }), how: BADGE_BY_ID[id]?.how || '' }),
     tryOn: async (slot, id) => { window.switchTab('avatar'); await openStudio(); studio?.tryOn(slot, id); }, onCoins: () => refreshCoins(true), loaded: (list) => setReady(list), gotIt: (list) => { itemPage?.stale(); setReady(list); }, collected: (slot, id) => { setReady(ready.filter(r => r.slot !== slot || r.id !== id)); studio?.collected(slot, id); },
@@ -269,6 +269,8 @@ const BADGES = [
     icon: '<path d="M5.5 4.5h10.5a2.5 2.5 0 012.5 2.5v13.5H8a2.5 2.5 0 01-2.5-2.5z"/><path d="M5.5 18a2.5 2.5 0 012.5-2.5h10.5"/><path d="M9.3 9.2l1.9 1.9 3.6-3.6"/>' },
   { id: 'trendsetter', group: 'community', name: 'Trendsetter', earned: 'Spotted a favorite before everyone else.', how: 'Be one of the first 10 people on Folio to follow a fund or member of Congress that 15 or more people follow now.', unit: n => `${n} early follow${n === 1 ? '' : 's'}`, c: ['#fdba74', '#ea580c', '#9a3412'],
     icon: '<path d="M12 21c-3.6 0-6-2.5-6-5.8 0-3.7 2.6-5.6 3.8-9.2 1.1 1.8 1.9 2.7 3 3.1.2-2.3 1.2-4.3 2.6-5.6.8 3.2 4.6 6 4.6 11.4 0 3.6-2.8 6.1-8 6.1z"/><path d="M12 21c-1.6 0-2.6-1.1-2.6-2.5 0-1.8 1.4-2.7 2.1-4.3 1.4 1.1 3.1 2.3 3.1 4.3 0 1.4-1 2.5-2.6 2.5z"/>' },
+  { id: 'plus_one', group: 'community', name: 'Plus One', earned: 'Brought friends to Folio.', how: 'Bring a friend to Folio with your own link. It counts once they’ve added their first stock.', unit: n => `${fmtCount(n)} friend${n === 1 ? '' : 's'} brought in`, c: ['#fbcfe8', '#db2777', '#9d174d'],
+    icon: '<circle cx="9.5" cy="8.5" r="3.6"/><path d="M3 19.5c0-3.5 2.8-5.8 6.5-5.8s6.5 2.3 6.5 5.8"/><path d="M18.6 6.4v5.6M15.8 9.2h5.6"/>' },
   { id: 'bug_hunter', group: 'community', name: 'Bug Hunter', earned: 'Reported a bug that got fixed.', how: 'Report a bug or rough edge that we fix. The Folio team hands this one out, one level per bug.', c: ['#cbd5e1', '#475569', '#1e293b'],
     icon: '<path d="M8.5 8.5a3.5 3.5 0 017 0"/><path d="M7 10.5h10v3.5a5 5 0 01-10 0z"/><path d="M12 10.5V19"/><path d="M3.5 12.5H7M17 12.5h3.5M4.5 7.5l2.8 2M19.5 7.5l-2.8 2M4.5 19l2.8-2M19.5 19l-2.8-2"/>' }
 ];

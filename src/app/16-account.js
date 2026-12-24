@@ -467,8 +467,10 @@ const nameLocked = () => { const t = nameUnlocksAt(); return Boolean(t && t > ne
 // On the live site a profile has its own address, which shows a picture when pasted in a chat (scripts/link-previews).
 // New names work at once too: 404.html sends them to the same page.
 const profileLink = (u) => location.hostname === 'folioanalyzer.com' ? `${location.origin}/u/${encodeURIComponent(u)}` : `${location.origin}${location.pathname}#/u/${encodeURIComponent(u)}`;
+// This member's own profile, with their invite code on it (17g-friends.js).
+const ownLink = () => window.folioFriends.on(profileLink(accountPlan.username));
 // What you send a friend: your public profile when there is one, else Folio's front page.
-const inviteLink = () => accountPlan.username && accountPlan.isPublic && showcase.row?.enabled ? profileLink(accountPlan.username) : `https://${SHARE_SITE}`;
+const inviteLink = () => accountPlan.username && accountPlan.isPublic && showcase.row?.enabled ? ownLink() : window.folioFriends.on(`https://${SHARE_SITE}`);
 // Grey shapes in the size of what's coming, read out as "Loading" to screen readers.
 function skeletonHtml(kind = 'lines', n = 3) {
   const bar = (w, h = 'h-3') => `<div class="fx-skel ${h}" style="width:${w}"></div>`, row = `<div class="flex items-center gap-3 py-2.5"><div class="fx-skel w-9 h-9 !rounded-full shrink-0"></div><div class="flex-1 space-y-2">${bar('38%')}${bar('62%', 'h-2.5')}</div></div>`;

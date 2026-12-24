@@ -35,7 +35,7 @@
     try { if (Object.keys(localStorage).some(k => /^sb-.+-auth-token$/.test(k))) document.documentElement.classList.add('member-here'); } catch (_) {}
     // Someone new sees the first page right away, before the rest has loaded (07-overview.js takes over from here).
     try { const w = localStorage.getItem('folio_workspace_v3') || ''; if (!/^#\/?./.test(location.hash) && !/"transactions":\[\{|"setupDone":true|"setupSteps":false/.test(w) && !Object.keys(localStorage).some(k => /^sb-.+-auth-token$/.test(k))) document.documentElement.classList.add('first-visit'); } catch (_) {}
-    if (document.documentElement.classList.contains('first-visit')) { const l = document.createElement('link'); Object.assign(l, { rel: 'preload', as: 'image', href: 'avatar/poses/hello.webp?v=14', fetchPriority: 'high' }); document.head.appendChild(l); }
+    if (document.documentElement.classList.contains('first-visit')) { const l = document.createElement('link'); Object.assign(l, { rel: 'preload', as: 'image', href: 'avatar/poses/hello.webp?v=15', fetchPriority: 'high' }); document.head.appendChild(l); }
     // A file that didn't arrive leaves the page dead, so reload twice by itself, then say so. Slow: offer it after 15 seconds.
     window.folioRetry = function () {
       if (window.folioRetry.on) return; window.folioRetry.on = true;
@@ -58,9 +58,9 @@
   <link rel="preconnect" href="https://ngfirkcsgpitfgfimitj.supabase.co" crossorigin />
   <link rel="preload" href="app/fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
   <!-- Built from src/ by "npm run build", which also fills in the versions. Edit the source, not app/. -->
-  <link rel="stylesheet" href="app/app.css?v=62d4144281" onerror="folioRetry()" />
+  <link rel="stylesheet" href="app/app.css?v=d7db02197c" onerror="folioRetry()" />
   <script defer src="app/vendor.js?v=f762fd9256" onerror="folioRetry()"></script>
-  <script defer src="app/core.js?v=6d12e4f80c" onerror="folioRetry()"></script>
+  <script defer src="app/core.js?v=781afe7a40" onerror="folioRetry()"></script>
 </head>
 <body class="bg-white dark:bg-folio-darkBg text-slate-900 dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col overflow-x-hidden">
 
@@ -437,7 +437,7 @@
         <!-- Signed in -->
         <div id="auth-user-pill" class="hidden relative">
           <button id="btn-user-menu" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="user-menu" aria-label="Your account" class="relative block w-9 h-9 rounded-full ring-1 ring-slate-900/10 dark:ring-white/15 hover:ring-slate-400 dark:hover:ring-white/50 transition-shadow">
-            <img id="auth-user-avatar" src="avatar/foo.webp?v=14" alt="" width="36" height="36" class="w-full h-full rounded-full object-cover" />
+            <img id="auth-user-avatar" src="avatar/foo.webp?v=15" alt="" width="36" height="36" class="w-full h-full rounded-full object-cover" />
             <span data-foo-ready="dot" class="hidden absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-folio-nav" title="New items for your Foo"></span>
           </button>
           <div id="user-menu" role="menu" class="hidden absolute right-0 mt-2 w-60 p-1.5 rounded-2xl bg-white dark:bg-folio-nav border border-slate-200 dark:border-slate-700/80 shadow-2xl text-xs z-50">
@@ -447,6 +447,7 @@
             <button type="button" role="menuitem" data-user-menu="mypage" class="flex w-full items-center gap-2.5 px-3 py-2 rounded-lg text-left text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 hover:text-slate-900 dark:hover:text-white"><svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>My page</button>
             <button type="button" role="menuitem" data-page="avatar" class="flex w-full items-center gap-2.5 px-3 py-2 rounded-lg text-left text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 hover:text-slate-900 dark:hover:text-white"><svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="12" rx="5"/><path d="M9.5 9.5v1.5M14.5 9.5v1.5M9 16v4M15 16v4"/></svg>Customize avatar<span data-foo-ready class="hidden ml-auto px-1.5 rounded-full text-[11px] font-bold bg-emerald-600 text-white">0</span></button>
             <button type="button" role="menuitem" data-page="profile" class="flex w-full items-center gap-2.5 px-3 py-2 rounded-lg text-left text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 hover:text-slate-900 dark:hover:text-white"><svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Profile and settings</button>
+            <button type="button" role="menuitem" data-friend-open data-friend-show class="!hidden flex w-full items-center gap-2.5 px-3 py-2 rounded-lg text-left text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 hover:text-slate-900 dark:hover:text-white"><svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9.5" cy="8" r="3.8"/><path d="M2.8 20c0-3.7 2.9-6.2 6.7-6.2s6.7 2.5 6.7 6.2M18.8 6.6v6M15.8 9.6h6"/></svg>Bring a friend</button>
             <button id="auth-studio-link" type="button" role="menuitem" data-page="studio" class="hidden flex w-full items-center gap-2.5 px-3 py-2 rounded-lg text-left text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 hover:text-slate-900 dark:hover:text-white"><svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V9m6 10V5m6 14v-7m4 7H3"/></svg>Studio<span data-fb-open class="hidden ml-auto px-1.5 rounded-full text-[11px] font-bold bg-emerald-600 text-white">0</span></button>
             <div class="my-1 border-t border-slate-100 dark:border-slate-800"></div>
             <button id="btn-logout" type="button" role="menuitem" class="flex w-full items-center gap-2.5 px-3 py-2 rounded-lg text-left text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 hover:text-slate-900 dark:hover:text-white"><svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M9 16l-4-4 4-4M5 12h11"/></svg>Log out</button>
@@ -615,6 +616,7 @@
       <!-- First page: someone new, signed out, with nothing added yet -->
       <div id="welcome" class="wl hidden">
         <div>
+          <button type="button" data-friend-card class="fr-card hidden"></button>
           <h1>See how your portfolio is really doing.</h1>
           <p class="wl-lead">Add what you own. Folio works out your return, risk and dividends, and shows what funds, Congress and other members are buying.</p>
           <div class="wl-acts"><button id="wl-start" type="button" class="btn btn-main btn-lg">Start my portfolio</button><button type="button" data-example="sample" class="btn btn-lg">Look around first</button></div>
@@ -622,7 +624,7 @@
           <p class="wl-fine sm:hidden">Already a member? <button type="button" onclick="window.openAuthModal('login')" class="fx-link !text-[13px]">Log in</button></p>
         </div>
         <div class="wl-stage">
-          <img src="avatar/poses/hello.webp?v=14" alt="" width="687" height="955" loading="lazy" />
+          <img src="avatar/poses/hello.webp?v=15" alt="" width="687" height="955" loading="lazy" />
           <span class="wl-card wl-left" aria-hidden="true">Your return<svg viewBox="0 0 96 34" fill="none"><path pathLength="1" d="M2 28C16 26 20 14 34 17s18 10 30 2S82 6 94 4"/></svg></span>
           <span class="wl-card wl-right" aria-hidden="true">Dividends<svg viewBox="0 0 80 34"><rect x="0" y="18" width="12" height="16" rx="4" opacity=".45"/><rect x="22" y="10" width="12" height="24" rx="4" opacity=".7"/><rect x="44" y="14" width="12" height="20" rx="4" opacity=".55"/><rect x="66" y="2" width="12" height="32" rx="4"/></svg></span>
           <button id="wl-gift" type="button" data-f26-join class="wl-gift hidden"></button>
@@ -640,6 +642,7 @@
             <div class="min-w-0"><h2>What do you own?</h2><p>Start with one stock or fund, even a single share.</p></div>
             <p id="setup-coins" class="setup-coins hidden"></p>
           </div>
+          <p id="setup-friend" class="setup-friend hidden"></p>
           <div id="setup-form"></div>
           <div class="setup-more">
             <h3>Or add everything at once</h3>
@@ -652,7 +655,7 @@
         </div>
       </div>
       <div id="empty-account" class="hidden blank-note">
-        <span class="foo-pic is-sand" aria-hidden="true"><img src="avatar/poses/look.webp?v=14" alt="" loading="lazy" /></span>
+        <span class="foo-pic is-sand" aria-hidden="true"><img src="avatar/poses/look.webp?v=15" alt="" loading="lazy" /></span>
         <h2 id="empty-account-title"></h2>
         <p>Add a holding to this account, or go back to see all of them together.</p>
         <div class="flex justify-center gap-2"><button id="ea-add" type="button" class="btn btn-main">Add a holding</button><button id="ea-all" type="button" class="btn">Show all accounts</button></div>
@@ -2323,6 +2326,7 @@
     </section>
 
     <section id="panel-member" class="tab-panel account-page hidden">
+      <button type="button" data-friend-card class="fr-card hidden"></button>
       <div id="member-body" class="max-w-3xl mx-auto space-y-4"></div>
     </section>
 
@@ -2787,7 +2791,7 @@
   </nav>
 
   <div id="menu-modal" role="dialog" aria-modal="true" aria-label="Menu" class="hidden fixed inset-0 z-50 flex items-end justify-center bg-slate-950/75">
-    <div class="w-full bg-white dark:bg-folio-darkCard rounded-t-2xl p-4 grid grid-cols-2 gap-2 text-sm">
+    <div class="menu-in w-full bg-white dark:bg-folio-darkCard rounded-t-2xl p-4 text-sm">
       <button type="button" data-menu="profile" class="fx-chip !py-3">Profile</button>
       <button type="button" data-menu="avatar" class="fx-chip !py-3">Your avatar<span data-foo-ready class="hidden px-1.5 rounded-full text-[11px] font-bold bg-emerald-600 text-white">0</span></button>
       <button type="button" data-menu="activity" class="fx-chip !py-3">Activity</button>
@@ -2797,8 +2801,9 @@
       <button type="button" data-menu="import" class="fx-chip !py-3">Import screenshot or file</button>
       <button type="button" data-menu="accounts" class="fx-chip !py-3">Accounts</button>
       <button type="button" data-menu="advanced" class="fx-chip !py-3">Show all or fewer tools</button>
-      <button type="button" data-menu="feedback" class="fx-chip !py-3 col-span-2">Send feedback</button>
-      <button type="button" data-menu="close" class="fx-chip !py-3 col-span-2 justify-center">Close</button>
+      <button type="button" data-menu="friend" data-friend-show class="!hidden fx-chip !py-3">Bring a friend</button>
+      <button type="button" data-menu="feedback" class="fx-chip !py-3">Send feedback</button>
+      <button type="button" data-menu="close" class="fx-chip !py-3 basis-full justify-center">Close</button>
     </div>
   </div>
 

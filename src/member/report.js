@@ -158,7 +158,7 @@ function memberTopHoldingsHtml(sc, rep, filings) {
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
       <div class="fx-card p-3 sm:p-4 lg:col-span-8 min-w-0 flex flex-col">
         <div class="flex flex-wrap items-baseline justify-between gap-2 px-1 pb-3"><h2 class="sec-title">Top holdings</h2><p class="text-[11px] fx-muted">Tile size = share of portfolio · color = gain or loss since bought</p></div>
-        <div id="member-map" role="img" aria-label="Holdings map" class="relative w-full flex-1 min-h-[240px] sm:min-h-[320px] rounded-xl overflow-hidden"></div>
+        <div id="member-map" role="group" aria-label="Holdings map" class="relative w-full flex-1 min-h-[240px] sm:min-h-[320px] rounded-xl overflow-hidden"></div>
       </div>
       <aside class="fx-card p-4 sm:p-5 lg:col-span-4 min-w-0 text-xs">${aside}</aside>
     </div>

@@ -82,8 +82,9 @@ async function signUpUser(email, password) {
     document.getElementById('auth-username')?.focus();
     return { error: new Error(check.message) };
   }
-  // The database copies these onto the new profile (marketing_opt_in, username).
-  const { data, error } = await supabaseClient.auth.signUp({ email, password, options: { data: { marketing_opt_in: marketing, username } } });
+  // The database copies these onto the new profile (marketing_opt_in, username), and notes whose invite link it was (friend).
+  const friend = window.folioFriends.code();
+  const { data, error } = await supabaseClient.auth.signUp({ email, password, options: { data: { marketing_opt_in: marketing, username, ...(friend && { friend }) } } });
   // Where new emails must be confirmed, Supabase answers an address that already has an account with an empty one, and sends nothing.
   const taken = !error && !data?.session && data?.user?.identities?.length === 0;
   if (error || taken) {

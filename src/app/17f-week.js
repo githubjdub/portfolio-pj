@@ -97,7 +97,7 @@ window.folioWeek = (() => {
     if (gap >= .05) return { pic: 'trophy_gold', ahead: true, title: `${fmtPoints(gap)} ahead` };
     return p >= .05 ? { pic: 'desk_plant', title: `Up ${p.toFixed(1)}%` } : { pic: 'teddy', down: true, title: `Down ${Math.abs(p).toFixed(1)}%` };
   }
-  const itemPic = (id) => `<img src="avatar/items/one/hand-${id}.webp?v=14" alt="" width="40" height="40" decoding="async" />`;
+  const itemPic = (id) => `<img src="avatar/items/one/hand-${id}.webp?v=15" alt="" width="40" height="40" decoding="async" />`;
   const both = (x) => `<span class="whitespace-nowrap">You ${signPct(x.p, 2)},</span> <span class="whitespace-nowrap">S&amp;P 500 ${signPct(x.b, 2)}</span>`;
   const names = (l) => l.length > 3 ? `${l.slice(0, 2).join(', ')} and ${l.length - 2} more` : l.length === 3 ? `${l[0]}, ${l[1]} and ${l[2]}` : l.join(' and ');
   function days(w) {

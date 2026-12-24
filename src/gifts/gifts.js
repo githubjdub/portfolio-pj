@@ -8,6 +8,7 @@ const GIFT_LOOKS = {
   launch: { sub: 'Thanks for being here from the start.', air: 'spark', colors: ['#34d399', '#fbbf24', '#fff3c4', '#ffffff', '#5eead4', '#f59e0b'], line: 'Spend them on your Foo, or award them to members who help you. They never expire.' },
   board: { sub: 'Nicely done.', air: 'spark', colors: ['#fbbf24', '#fde68a', '#ffffff', '#34d399', '#f59e0b'] },
   team: { sub: 'Just for you.', air: 'spark', colors: ['#fbbf24', '#ffffff', '#cbd5e1', '#34d399', '#fde68a'] },
+  friend: { air: 'heart', mark: 'heart', drift: ['#ff8f8a', '#ffc9b8', '#fff0de'], colors: ['#ef5a5a', '#fff3df', '#fca5a5', '#ffffff', '#fbbf24'] },
   newyear: { sub: 'Here’s to the year ahead.', air: 'boom', drift: ['#ffd76a', '#fff3c4', '#a5b4fc', '#ffffff'], colors: ['#fbbf24', '#fde68a', '#ffffff', '#a5b4fc', '#e2e8f0'], coins: 'Something to start the year with.' },
   winter: { sub: 'Something warm for the season.', air: 'flake', mark: 'flake', colors: ['#ffffff', '#bfdbfe', '#93c5fd', '#e2e8f0', '#fcd34d'], coins: 'A little extra for the season.' },
   lunar: { sub: 'Wishing you a lucky year.', air: 'lantern', drift: ['#ffd98a', '#ff7a4d', '#d92f36', '#b01f2b'], colors: ['#fbbf24', '#ef4444', '#fde68a', '#fca5a5', '#ffffff'], coins: 'Good luck comes in gold.' },
@@ -29,8 +30,11 @@ const GIFT_PLAIN = 'folio_gift_anim';
 // A first-steps gift is named after the steps in it: step_holding, step_trade or step_holding_trade.
 const GIFT_STEPS = { step_holding: ['You added your first holding', 'Nice start. Here’s something for it.'], step_trade: ['You shared your first trade', 'Thanks for sharing. Here’s something for it.'], step_holding_trade: ['A gift for your first steps', 'You added a holding and shared a trade.'] };
 const giftStep = (g) => GIFT_STEPS[g.theme] || GIFT_STEPS.step_holding_trade;
-const giftTitle = (g) => g.kind === 'board' ? `${fullMonth(g.month)} leaderboard` : g.kind === 'step' ? giftCoinsName(g.theme) : g.kind === 'launch' ? 'Grand Opening gift' : g.kind === 'team' ? 'Gift from the Folio team' : `${seasonName(g.theme)} gift`;
-const giftHello = (g) => g.kind === 'board' ? `You finished #${fmtCount(g.place)} in ${fullMonth(g.month)}` : g.kind === 'step' ? giftStep(g)[0] : g.kind === 'launch' ? 'Your Grand Opening gift' : g.kind === 'team' ? 'A gift from the Folio team' : `Your ${seasonCalled(g.theme)} gift`;
+// Bring a friend: friend is for the one who sent the link, friend_new for the one who came with it.
+const GIFT_FRIENDS = { friend: ['Your friend is on Folio', 'They added their first stock, so you each get one of these.'], friend_new: ['A gift for you and your friend', 'You came with a friend’s link, so you each get one of these.'] };
+const giftFriend = (g) => GIFT_FRIENDS[g.theme] || GIFT_FRIENDS.friend;
+const giftTitle = (g) => g.kind === 'board' ? `${fullMonth(g.month)} leaderboard` : g.kind === 'step' ? giftCoinsName(g.theme) : g.kind === 'launch' ? 'Grand Opening gift' : g.kind === 'team' ? 'Gift from the Folio team' : g.kind === 'friend' ? 'Bring a friend' : `${seasonName(g.theme)} gift`;
+const giftHello = (g) => g.kind === 'board' ? `You finished #${fmtCount(g.place)} in ${fullMonth(g.month)}` : g.kind === 'step' ? giftStep(g)[0] : g.kind === 'launch' ? 'Your Grand Opening gift' : g.kind === 'team' ? 'A gift from the Folio team' : g.kind === 'friend' ? giftFriend(g)[0] : `Your ${seasonCalled(g.theme)} gift`;
 const giftNoteHtml = (note) => note ? `<blockquote class="gft-note"><p>${escapeHtml(note)}</p><cite>The Folio team</cite></blockquote>` : '';
 const giftCross = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>';
 const giftTick = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg>';
@@ -161,7 +165,7 @@ function openGiftScreen({ gifts, preview = false, accept, closed }) {
     body.innerHTML = `<div class="gft-show"><div class="gft-stage" data-gft-stage>
         <img class="gft-back" src="${giftPic(`${theme}-open`)}" alt=""><div class="gft-prize" data-gft-prize></div><img class="gft-front" src="${giftPic(`${theme}-front`)}" alt=""><img class="gft-lid" src="${giftPic(`${theme}-lid`)}" alt="">
         <button type="button" data-gft="open" class="gft-tap" tabindex="-1" aria-hidden="true"></button></div>
-      <div class="gft-words" data-gft-words><h2 id="gft-title">${giftHello(g)}</h2><p>${some ? `${n} ${n === 1 ? 'thing is' : 'things are'} still inside.` : g.kind === 'step' ? giftStep(g)[1] : g.kind === 'board' ? `Out of ${fmtCount(g.total)} members on the leaderboard. Nicely done.` : GIFT_LOOKS[theme].sub}${until(g)}</p><button type="button" data-gft="open" class="gft-go">Open gift</button></div>
+      <div class="gft-words" data-gft-words><h2 id="gft-title">${giftHello(g)}</h2><p>${some ? `${n} ${n === 1 ? 'thing is' : 'things are'} still inside.` : g.kind === 'step' ? giftStep(g)[1] : g.kind === 'friend' ? giftFriend(g)[1] : g.kind === 'board' ? `Out of ${fmtCount(g.total)} members on the leaderboard. Nicely done.` : GIFT_LOOKS[theme].sub}${until(g)}</p><button type="button" data-gft="open" class="gft-go">Open gift</button></div>
       <ol class="gft-tray" aria-hidden="true" data-gft-tray>${trayHtml(g)}</ol></div>`;
     say(giftHello(g)); point($('.gft-go'));
   }
@@ -317,5 +321,5 @@ function openGiftScreen({ gifts, preview = false, accept, closed }) {
   // Have the rest ready before it's needed.
   const later = window.requestIdleCallback || ((f) => setTimeout(f, 300));
   later(() => { if (gifts.some(g => g.parts.some(p => p.type === 'coins'))) F.catalog().catch(() => {}); gifts.forEach(g => { ['-open', '-front', '-lid'].forEach(x => { new Image().src = giftPic(giftBox(g.theme) + x); }); g.parts.forEach(p => { if (p.type !== 'badge') new Image().src = picOf(p); }); }); if (gifts.some(g => g.parts.some(p => p.type === 'item'))) F.load().catch(() => {}); });
-  if (gifts.some(g => g.parts.some(p => p.type === 'item'))) import(new URL('avatar/src/stories.js?v=14', document.baseURI).href).then(m => { stories = m.STORIES; if (plain && !took.length) showList(); }).catch(() => {});
+  if (gifts.some(g => g.parts.some(p => p.type === 'item'))) import(new URL('avatar/src/stories.js?v=15', document.baseURI).href).then(m => { stories = m.STORIES; if (plain && !took.length) showList(); }).catch(() => {});
 }

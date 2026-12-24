@@ -185,7 +185,7 @@ function renderFeed() {
   const posts = items.length ? `<div>${foldBursts(items)}</div>` : '';
   const empty = !feedView.posts.length ? `<div class="blank-note">${blankHtml(following.count ? { pic: 'quiet', title: 'Quiet so far', text: 'Posts appear when the people you follow trade, or when a monthly report comes out.' }
     : { pic: 'friends', title: 'Find your people', text: 'Follow someone and their public trades show up here.', ...(sugg ? {} : { label: 'See the leaderboard', act: 'onclick="window.switchTab(\'leaderboard\')"' }) })}</div>` : '';
-  el.innerHTML = `${tabs}${mine}${items.length ? '' : empty}${posts}${feedView.more ? `<div class="text-center"><button type="button" data-feed-act="more" class="fx-chip" ${feedView.status === 'more' ? 'disabled' : ''}>${feedView.status === 'more' ? 'Loading…' : 'Show older posts'}</button></div>` : ''}${sugg}`;
+  el.innerHTML = `${tabs}${mine}${items.length ? '' : empty}${posts}${feedView.more ? `<div class="text-center"><button type="button" data-feed-act="more" class="fx-chip" ${feedView.status === 'more' ? 'disabled' : ''}>${feedView.status === 'more' ? 'Loading…' : 'Show older posts'}</button></div>` : ''}${sugg}${window.folioFriends.ready() ? `<div class="fx-card p-4 flex items-center gap-3 text-xs"><img src="${giftPic('friend-s')}" alt="" width="44" height="44" loading="lazy" /><p class="min-w-0 flex-1 fx-muted"><b class="block sec-title">Bring a friend</b>You both get a tin-can phone for your Foos.</p><button type="button" data-friend-open class="fx-chip">Get my link</button></div>` : ''}`;
   hydrateCredVotes();
 }
 function bindFeed() {

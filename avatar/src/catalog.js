@@ -242,6 +242,7 @@ const RAW = {
     rainyjar: [['rainy_day', 'Rainy-day jar', '$300', {}]], cookie: [['cookie_blue', 'Blue-chip cookie', '$200', {}]], dumplings: [['dumplings', 'Dumpling basket', '$400', {}]], ramen: [['ramen', 'Big bowl of ramen', '$400', {}]],
     watering: [['watering_mint', 'Watering can', '$250', { a: '#8fe3c4', b: '#4fb894' }]], redenvelope: [['red_envelope', 'Red envelope', 's:lunar', {}]],
     popper: [['party_popper', 'Party popper', 's:newyear', {}]], chocbox: [['choc_box', 'Box of chocolates', 's:valentine', {}]], eggbasket: [['egg_basket', 'Basket of painted eggs', 's:spring', {}]], potgold: [['pot_gold', 'Pot of gold', 's:patrick', {}]], sapling: [['sapling', 'Little sapling', 's:earth', {}]],
+    canphone: [['can_phone', 'Tin-can phone', 'b:plus_one', { a: '#e5484d', b: '#fff3df', c: '#d8b88a' }]],
     candlecake: [['candle_cake', 'Candlestick cupcake', 's:market', {}]], watermelon: [['watermelon', 'Watermelon slice', 's:summer', {}]], sparkler: [['sparkler', 'Sparkler', 's:july', {}]], caramelapple: [['caramel_apple', 'Caramel apple', 's:fall', {}]], mooncake: [['mooncake', 'Mooncake', 's:moon', {}]],
     candybucket: [['candy_bucket', 'Candy bucket', 's:halloween', {}]], diya: [['diya', 'Diya lamp', 's:diwali', {}]], pumpkinpie: [['pumpkin_pie', 'Slice of pumpkin pie', 's:thanks', {}]]
   },
@@ -329,7 +330,7 @@ const RAW = {
     leaves: [['falling_leaves', 'Falling leaves', 's:fall', {}]], fullmoon: [['full_moon', 'Full moon', 's:moon', {}]], spookyhill: [['spooky_hill', 'Spooky hill', 's:halloween', {}]], lamps: [['night_of_lamps', 'Night of lamps', 's:diwali', {}]]
   }
 };
-export const BADGE_NAMES = { founding: 'Early Member', skin: 'Skin in the Game', full_house: 'Full House', capitol: 'Capitol Watcher', whale: 'Whale Tracker', insider: 'Insider Sleuth', filing_nerd: 'Filing Nerd', diamond: 'Diamond Hands', diversifier: 'Diversifier', copycat: 'Mr Parrot', dividends: 'Dividend Collector', clean_books: 'Clean Books', trendsetter: 'Trendsetter', bug_hunter: 'Bug Hunter' };
+export const BADGE_NAMES = { founding: 'Early Member', skin: 'Skin in the Game', full_house: 'Full House', capitol: 'Capitol Watcher', whale: 'Whale Tracker', insider: 'Insider Sleuth', filing_nerd: 'Filing Nerd', diamond: 'Diamond Hands', diversifier: 'Diversifier', copycat: 'Mr Parrot', dividends: 'Dividend Collector', clean_books: 'Clean Books', trendsetter: 'Trendsetter', plus_one: 'Plus One', bug_hunter: 'Bug Hunter' };
 // Seasons and celebrations repeat every year, in New York time. Both days are included, and one may run past New Year.
 // `when` reads after "free", `each` after "every". `secret` keeps its things out of sight until it opens.
 // `day` is the holiday itself; the one whose day is closest goes first when two overlap. A holiday that moves has `years` instead:
@@ -376,7 +377,7 @@ const unlock = (u) => {
 export const unlockText = (u) => ({ free: 'Free', season: `Free ${SEASONS[u.season]?.when}`, pro: 'Pro', cred: `${u.need.toLocaleString('en-US')} Cred`, coins: `${u.need.toLocaleString('en-US')} Coins`, badge: `${BADGE_NAMES[u.badge]}${u.need > 1 ? ` · level ${u.need}` : ''} badge` }[u.type]);
 
 // Shapes that visibly move in a live view, besides Foo breathing. Every backdrop does, except the plain colors.
-const MOVES = { hat: 'propeller ticker ufo rocket cloud bulb halo heartband', hand: 'torch lantern coffee cocoa mug ramen dumplings balloon flag typing crystalball wand popper sparkler candlecake diya candybucket potgold', pet: 'bat earth lovebirds moonrabbit', back: 'wings butterfly batwings candlewings tail balloons jetpack rocketpack windup', shoes: 'rocketboot' };
+const MOVES = { hat: 'propeller ticker ufo rocket cloud bulb halo heartband', hand: 'canphone torch lantern coffee cocoa mug ramen dumplings balloon flag typing crystalball wand popper sparkler candlecake diya candybucket potgold', pet: 'bat earth lovebirds moonrabbit', back: 'wings butterfly batwings candlewings tail balloons jetpack rocketpack windup', shoes: 'rocketboot' };
 const lively = (slot, s) => slot === 'scene' ? s !== 'plain' : Boolean(MOVES[slot]?.split(' ').includes(s));
 export const LIST = [];
 export const ITEMS = Object.fromEntries(Object.entries(RAW).map(([slot, shapes]) => [slot, Object.fromEntries(Object.entries(shapes).flatMap(([s, rows]) => rows.map(([id, name, u, p]) => { const it = { slot, id, name, s, p, unlock: unlock(u), live: lively(slot, s) }; LIST.push(it); return [id, it]; })))]));

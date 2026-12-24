@@ -323,7 +323,7 @@ test('The page: every element the code looks up exists, and the built files matc
 
 test('Pages loaded on demand: the first page never calls into a file that may not be there yet', () => {
   // These draw or bind a page that has already loaded, behind waitForPage() or needPage().
-  const allowed = new Set(['src/app/14-actions.js', 'src/app/17c-gifts.js', 'src/app/17e-month.js', 'src/app/22-feed.js', 'src/app/29-share.js']);
+  const allowed = new Set(['src/app/14-actions.js', 'src/app/17c-gifts.js', 'src/app/17e-month.js', 'src/app/17g-friends.js', 'src/app/22-feed.js', 'src/app/29-share.js']);
   const core = scriptFiles('app/').filter(f => !allowed.has(f)).map(f => [f, readFileSync(path.join(ROOT_DIR, f), 'utf8')]);
   assert.equal(scriptFiles('arena/').at(-1), 'src/arena/arena.js', 'arena.js draws as soon as it is read, so the files it draws with come before it');
   for (const dir of ['tools/', 'arena/', 'member/', 'studio/', 'gifts/', 'month/']) for (const f of scriptFiles(dir)) {
@@ -1043,6 +1043,45 @@ test('Database files can be pasted again: an older list of allowed values knows 
   }
 });
 
+test('Bring a friend: the code is noted, leaves the address, and goes only on a member’s own links', async () => {
+  const js = readFileSync(path.join(ROOT_DIR, 'src/app/17g-friends.js'), 'utf8'), code = 'abcd2345', wait = () => new Promise(done => setTimeout(done, 5));
+  const start = (href, { kept = {}, rpc = {}, step = false } = {}) => {
+    const at = new URL(href), store = { ...kept }, asked = [], shown = { card: false, setup: false, menu: false }, accountPlan = { user: null };
+    const el = (k, off = 'hidden') => ({ classList: { toggle: (c, on) => { assert.equal(c, off); shown[k] = !on; } }, innerHTML: '' }), els = { card: el('card'), setup: el('setup'), menu: el('menu', '!hidden') };
+    const env = { window: { folioGifts: { steps: () => [{ id: 'holding', done: step }] }, folioFounding: { mode() {} } }, accountPlan, renderProfileBadges() {},
+      location: { get search() { return at.search; }, get pathname() { return at.pathname; }, get hash() { return at.hash; } }, history: { replaceState: (a, b, to) => { at.href = new URL(to, at).href; } },
+      localStorage: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; }, removeItem: (k) => { delete store[k]; } },
+      document: { addEventListener() {}, getElementById: () => els.setup, querySelectorAll: (q) => [q.includes('card') ? els.card : els.menu] },
+      supabaseClient: { rpc: (name, args) => { asked.push(args ? `${name} ${args.p_code}` : name); return Promise.resolve(rpc[name] !== undefined ? { data: rpc[name], error: null } : { data: null, error: { code: 'PGRST202' } }); } } };
+    new Function(...Object.keys(env), js)(...Object.values(env));
+    return { F: env.window.folioFriends, at, store, asked, shown, sign: (user) => { accountPlan.user = user; env.window.folioFriends.auth(user); return wait(); } };
+  };
+  // Someone opens a friend's link: upper case or lower, with anything else in the address left alone.
+  const a = start('https://folioanalyzer.com/?x=1&friend=ABCD2345#/u/ana', { rpc: { invite_ok: true } });
+  assert.equal(a.at.href, 'https://folioanalyzer.com/?x=1#/u/ana'); assert.equal(JSON.parse(a.store.folio_friend).code, code); assert.equal(a.F.code(), code);
+  assert.deepEqual([a.shown.card, a.F.invited()], [false, false], 'nothing is said before the database knows the code');
+  await a.sign(null); assert.deepEqual([a.asked, a.shown, a.F.invited()], [[`invite_ok ${code}`], { card: true, setup: true, menu: false }, true]);
+  // Once they have an account the code has done its work, and the database says whether the gift is still ahead.
+  Object.assign(a, start('https://folioanalyzer.com/', { kept: a.store, rpc: { bring_a_friend: { code: 'zyxw9876', joined: 2, done: 1, invited: true } } }));
+  await a.sign({ id: 'm1' }); assert.deepEqual([a.F.code(), a.store.folio_friend, a.shown], ['', undefined, { card: false, setup: true, menu: true }]);
+  assert.deepEqual(['https://folioanalyzer.com', 'https://folioanalyzer.com/u/ana', 'http://localhost:8765/#/u/ana'].map(a.F.on), ['https://folioanalyzer.com/?friend=zyxw9876', 'https://folioanalyzer.com/u/ana?friend=zyxw9876', 'http://localhost:8765/?friend=zyxw9876#/u/ana']);
+  await a.F.load(); assert.equal(a.asked.length, 1, 'the link never changes, so it’s asked for once');
+  await a.sign(null); assert.deepEqual([a.F.on('https://folioanalyzer.com/u/ana'), a.shown.menu], ['https://folioanalyzer.com/u/ana', false]);
+  await a.sign({ id: 'm2' }); assert.equal(a.asked.length, 2, 'another member on the same device gets their own');
+  // The next visit has it at once, and a done first holding ends the reminder.
+  const b = start('https://folioanalyzer.com/', { kept: a.store, step: true }); await b.sign({ id: 'm2' }); assert.deepEqual([b.asked, b.shown], [[], { card: false, setup: false, menu: true }]);
+  // A made-up code, an old one, and a database that hasn't been updated.
+  assert.equal(start('https://folioanalyzer.com/?friend=%3Cscript%3E').store.folio_friend, undefined); assert.equal(start('https://folioanalyzer.com/?friend=%3Cscript%3E').at.search, '');
+  assert.equal(start('https://folioanalyzer.com/', { kept: { folio_friend: JSON.stringify({ code, at: Date.now() - 31 * 864e5 }) } }).F.code(), '');
+  assert.equal(start('https://folioanalyzer.com/', { kept: { folio_friend: '{"code":"<b>","at":9999999999999}' } }).F.code(), '');
+  const c = start(`https://folioanalyzer.com/?friend=${code}`, { rpc: { invite_ok: false } }); await c.sign(null); assert.deepEqual([c.F.code(), c.shown.card], ['', false]);
+  const d = start(`https://folioanalyzer.com/?friend=${code}`); await d.sign(null); assert.deepEqual([d.F.code(), d.shown.card], [code, false], 'kept for the sign-up, and nothing is promised');
+  await d.sign({ id: 'm3' }); assert.deepEqual([d.F.ready(), d.shown.menu, d.F.on('https://folioanalyzer.com')], [false, false, 'https://folioanalyzer.com']);
+  // The page accepts exactly the codes the database makes.
+  const sql = readFileSync(path.join(ROOT_DIR, 'supabase/migrations/20270310000000_bring_a_friend.sql'), 'utf8'), letters = sql.match(/substr\('([a-z0-9]+)'/)[1], rule = js.match(/CODE = \/\^(\[[^\]]+\])\{8\}\$\//)[1];
+  assert.ok(sql.includes(`'^${rule}{8}$'`)); assert.equal('abcdefghijklmnopqrstuvwxyz0123456789'.replace(new RegExp(`[^${rule.slice(1, -1)}]`, 'g'), ''), letters);
+});
+
 test('Foo’s weekly recap: the week by day, a new high, a first dividend and a year with a stock', () => {
   const read = (f) => readFileSync(path.join(ROOT_DIR, 'src/app', f), 'utf8'), fn = (f, name) => { const s = read(f), i = s.indexOf(`function ${name}(`); assert.ok(i >= 0, name); return s.slice(i, s.indexOf('\n}', i) + 2); }, window = {};
   new Function('window', `const TODAY_STR = '2026-12-19', r2 = (n) => Math.round(n * 100) / 100;\n${['shiftDate', 'closeOnOrBefore'].map(n => fn('05-market.js', n)).join('\n')}\n${fn('04-state.js', 'heldBefore')}\n${fn('25-cloud.js', 'getUSMarketHolidays')}\n${read('17f-week.js')}`)(window);
@@ -1256,7 +1295,16 @@ test('link previews: safe text, no page for odd names, nothing about dollars', a
   const html = pageHtml(m, 'x.jpg');
   assert.equal(html.match(/<script>/g).length, 1);
   assert.match(html, /og:image" content="https:\/\/folioanalyzer\.com\/u\/ana_1\/x\.jpg"/);
-  assert.match(html, /location\.replace\('\/#\/u\/ana_1'\)/);
+  // The page sends people on to the profile, and a friend's invite code goes with them. The same goes for new names, through 404.html.
+  const goes = (page, pathname, search, userAgent = 'Safari') => { let to = ''; new Function('location', 'navigator', page.match(/<script>([\s\S]*?)<\/script>/)[1])({ pathname, search, replace: (u) => { to = u; } }, { userAgent }); return to; };
+  const lost = readFileSync(path.join(ROOT_DIR, '404.html'), 'utf8');
+  for (const [page, at] of [[html, '/u/ana_1/'], [lost, '/u/ana_1']]) {
+    assert.equal(goes(page, at, ''), '/#/u/ana_1');
+    for (const q of ['?friend=abcd2345', '?x=1&friend=abcd2345', '?friend=abcd2345&x=1']) assert.equal(goes(page, at, q), '/?friend=abcd2345#/u/ana_1');
+    for (const q of ['?friend=', '?friend=<b>', '?friend=abcd23456', '?afriend=abcd2345']) assert.equal(goes(page, at, q), '/#/u/ana_1');
+  }
+  assert.equal(goes(html, '/u/ana_1/', '', 'Discordbot/2.0'), '', 'a link checker stays for the picture');
+  assert.deepEqual([goes(lost, '/v/ABCD-2345', ''), goes(lost, '/nope', ''), goes(lost, '/nope', '?friend=abcd2345')], ['/#/v/ABCD-2345', '/', '/?friend=abcd2345']);
   assert.match(html, /og:url" content="https:\/\/folioanalyzer\.com\/u\/ana_1\/"/); // the address Pages answers at, or Messenger loops
   const stays = new RegExp(html.match(/if \(!\/(.+?)\/i\.test/)[1], 'i');
   for (const ua of ['facebookexternalhit/1.1 Facebot Twitterbot/1.0', 'Mozilla/5.0 (compatible; Discordbot/2.0)']) assert.ok(stays.test(ua));

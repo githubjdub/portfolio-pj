@@ -34,7 +34,7 @@ export const SHELVES = {
   },
   hand: {
     'Food and drinks': 'coffee cocoa mug boba cookie gingerbread candycane chocbox candlecake caramelapple candybucket watermelon mooncake pumpkinpie icecream lollipop dumplings ramen pizza popcorn',
-    'To hold close': 'kitten teddy piggy present eggbasket plant sapling moneytree bouquet watering rainyjar redenvelope',
+    'To hold close': 'kitten teddy piggy present canphone eggbasket plant sapling moneytree bouquet watering rainyjar redenvelope',
     'Balloons, flags and signs': 'balloon flag sign caution typing plane umbrella',
     'At work': 'phone tablet newspaper book pen calculator briefcase globe magnifier hourglass key bell megaphone gavel',
     'Play and explore': 'guitar mic camera gamepad skateboard dumbbell toyrocket crystalball wand sparkler popper lantern diya torch binoculars sword shield',

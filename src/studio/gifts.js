@@ -11,8 +11,8 @@ async function loadStudioGifts() {
   const { data, error } = await supabaseClient.rpc('admin_gifts').then(r => r, (e) => ({ error: e }));
   studioGifts.error = !error ? '' : error.code === 'PGRST202' ? STUDIO_LATER : 'Couldn’t load gifts. Refresh to try again.';
   if (!error) {
-    const [steps, monthly] = await Promise.all(['admin_first_steps', 'admin_monthly'].map(f => supabaseClient.rpc(f).then(r => r.data, () => null)));
-    studioGifts.data = { ...data, steps: steps || [], monthly: monthly || {} };
+    const [steps, monthly, friends] = await Promise.all(['admin_first_steps', 'admin_monthly', 'admin_friends'].map(f => supabaseClient.rpc(f).then(r => r.data, () => null)));
+    studioGifts.data = { ...data, steps: steps || [], monthly: monthly || {}, friends };
   }
   studioGifts.loading = false; renderStudioGifts(); renderStudioCelebrations(); renderStudioNext(); paintMailStarts();   // the ready-made emails quote these amounts
 }
@@ -120,9 +120,15 @@ function paintGiftAuto() {
     ${preview ? `<button type="button" data-g-preview="${id}" class="fx-link">Preview</button>` : '<span class="fx-link invisible" aria-hidden="true">Preview</span>'}</div>`;
   const ends = new Date(launch.ends), open = ends > Date.now();
   el.innerHTML = (launch.ends ? row('launch', 'launch', 'Grand Opening gift', `${open ? 'Ends' : 'Ended'} ${new Date(ends - 1000).toLocaleString('en-US', { month: 'short', day: 'numeric', timeZone: 'America/Los_Angeles' })}`, open, launch) : '')
-    + steps.map(s => row('team', `step_${s.id}`, STEP_NAMES[`step_${s.id}`] || 'First step', s.coins ? 'Once per member' : 'Off while it’s 0', false, s)).join('') + monthly()
+    + steps.map(s => row('team', `step_${s.id}`, STEP_NAMES[`step_${s.id}`] || 'First step', s.coins ? 'Once per member' : 'Off while it’s 0', false, s)).join('') + friends() + monthly()
     + '<p class="fx-muted pt-3">Season and holiday gifts are in <button type="button" data-studio-area="celebrations" class="fx-link">Celebrations</button>.</p>';
   if (at?.dataset.gOn) el.querySelector(`[data-g-on="${at.dataset.gOn}"]`)?.focus();   // the switch just pressed was drawn again
+  // Bring a friend (admin_friends) gives an item instead of Coins, so there's nothing to set.
+  function friends() {
+    const f = D.friends; if (!f) return '';
+    const some = f.joined ? `${fmtCount(f.joined)} joined with ${f.inviters === 1 ? 'a member’s link' : `the links of ${fmtCount(f.inviters)} members`} · ${fmtCount(f.done)} added a first stock` : 'Nobody has joined with a member’s link yet';
+    return `<div class="sg-row"><img src="${giftPic('friend-s')}" alt="" width="40" height="40" loading="lazy" /><span class="min-w-0"><b>Bring a friend</b><span class="block fx-muted">${some}</span></span><span class="sg-row-n fx-muted">A phone for both Foos</span><i></i><button type="button" data-g-preview="friend" class="fx-link">Preview</button></div>`;
+  }
   // Coins that come around every month (admin_monthly): the leaderboard's top part, and the check-in.
   function monthly() {
     const { board: b, checkin: c } = D.monthly, last = b?.months?.[0];
@@ -154,6 +160,7 @@ async function previewGift(id) {
   if (id === 'launch') return window.folioGifts.preview({ kind: 'launch', theme: 'launch', parts: [...coins(Number(S.data.launch.coins)), { type: 'badge', badge: 'founding_xxvi' }] });
   if (/^step_/.test(id)) return window.folioGifts.preview({ kind: 'step', theme: id, parts: coins(Number(S.data.steps.find(x => `step_${x.id}` === id)?.coins) || 100) });
   if (id === 'board') return window.folioGifts.preview({ kind: 'board', theme: 'board', month: TODAY_STR.slice(0, 7), place: 3, total: 12, parts: coins(Number(S.data.monthly.board.coins) || 100) });
+  if (id === 'friend') return window.folioGifts.preview({ kind: 'friend', theme: 'friend', parts: [{ type: 'item', slot: 'hand', item: 'can_phone', name: 'Tin-can phone' }] });
   const s = S.data.seasons.find(x => x.id === id);
   window.folioGifts.preview({ kind: 'season', theme: id, season: s.name, parts: [...coins(Number(s.coins)), ...(s.items || []).map(i => ({ type: 'item', ...i }))] });
 }

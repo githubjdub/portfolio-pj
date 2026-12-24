@@ -106,6 +106,7 @@ function paintSetupCoins() {
   const step = window.folioGifts.steps().find(s => s.id === 'holding' && !s.done);
   el.classList.toggle('hidden', !step);
   if (step) el.innerHTML = `${coinIcon('w-4 h-4 shrink-0')}<span><b>+${fmtCount(step.coins)} Coins</b> for your first one${accountPlan.user || maybeSignedIn() ? '' : ', with a free account'}</span>`;
+  window.folioFriends.paint();
 }
 // Someone's first holdings are about to be added: Overview then asks where they're held and what matters most.
 function firstHoldings() {
@@ -508,7 +509,7 @@ function bindResearchAndNav() {
     const to = e.target.closest('[data-menu]')?.dataset.menu;
     if (!to && e.target.id !== 'menu-modal') return;
     document.getElementById('menu-modal').classList.add('hidden');
-    ({ profile: window.openProfileModal, avatar: () => window.switchTab('avatar'), alerts: window.openNotificationsModal, membership: () => window.switchTab('membership'), trade: () => { window.switchTab('transactions'); toTabs(); }, activity: openActivity, studio: () => window.switchTab('studio'), import: window.openImportModal, accounts: openAccountsModal, feedback: window.openFeedback, advanced: () => document.getElementById('btn-advanced').click() })[to]?.();
+    ({ profile: window.openProfileModal, avatar: () => window.switchTab('avatar'), alerts: window.openNotificationsModal, membership: () => window.switchTab('membership'), trade: () => { window.switchTab('transactions'); toTabs(); }, activity: openActivity, studio: () => window.switchTab('studio'), import: window.openImportModal, accounts: openAccountsModal, friend: window.folioFriends.open, feedback: window.openFeedback, advanced: () => document.getElementById('btn-advanced').click() })[to]?.();
   });
 
   // Shortcuts

@@ -109,7 +109,7 @@ function renderShareLink() {
   if (!accountPlan.user) { box.innerHTML = `<p class="fx-muted leading-relaxed">Get a link that opens your public profile, where friends can follow your returns and join Folio.</p>${btn('data-share-act="signup"', 'Create a free account', true)}`; return; }
   if (showcase.unavailable) { box.innerHTML = '<p class="fx-muted leading-relaxed">Profile sharing isn’t available yet. You can still download the image.</p>'; return; }
   if (!accountPlan.username) { box.innerHTML = `<p class="fx-muted leading-relaxed">Pick a username to get a link to your profile.</p>${btn('data-share-act="profile"', 'Choose a username', false)}`; return; }
-  const link = profileLink(accountPlan.username);
+  const link = ownLink();
   const on = showcase.row?.enabled;
   box.innerHTML = `<div class="flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700"><span class="truncate font-mono text-[11px] text-slate-700 dark:text-slate-200 flex-1" title="${escapeHtml(link)}">${escapeHtml(link.replace(/^https?:\/\//, ''))}</span></div>
     ${btn('data-share-act="link"', accountPlan.isPublic ? 'Copy invite link' : 'Make profile public and copy link', true)}
@@ -172,7 +172,7 @@ async function shareAction(act) {
         accountPlan.isPublic = true;
       }
       await saveShowcase({ enabled: true, ...shareUI });
-      const ok = await copyText(profileLink(accountPlan.username));
+      const ok = await copyText(ownLink());
       window.showToast(ok ? 'Invite link copied. Your profile shows what you picked here.' : 'Your profile is updated. Copy the link above to share it.');
       if (memberView.name === accountPlan.username) memberView.status = 'stale';
     } else if (act === 'hide') {
