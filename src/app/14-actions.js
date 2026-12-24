@@ -104,6 +104,7 @@ window.switchTab = function switchTab(tabId, { push = true } = {}) {
   }
   if (!document.getElementById(`panel-${tabId}`)) return;
   state.activeTab = tabId;
+  if (tabId !== 'studio') studioArea = 'overview'; // the menu opens Studio at its front
   if (['ci-watch', 'congress-insiders', 'ci-congress'].includes(tabId)) window.folioBadges?.note('congress');
   if (tabId === 'profile') window.folioBadges?.queue();
   document.querySelectorAll('.tab-panel').forEach(panel => {

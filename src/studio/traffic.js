@@ -1,4 +1,4 @@
-// ---- Studio: visits over time (Google Trends-style ranges) and when people visit (day × hour) ----
+// ---- Studio: visits over time and when people visit (day × hour) ----
 // [key, label, length in ms or null for all time, step]; step 'auto' lets the database pick from the range's length.
 const TRAFFIC_RANGES = [
   ['1h', 'Past hour', 3_600_000, 'minute'], ['4h', 'Past 4 hours', 4 * 3_600_000, '5min'], ['1d', 'Past day', 86_400_000, '15min'],
@@ -7,7 +7,9 @@ const TRAFFIC_RANGES = [
 ];
 const STEP_WORDS = { minute: 'per minute', '5min': 'per 5 minutes', '15min': 'per 15 minutes', hour: 'per hour', day: 'per day', week: 'per week', month: 'per month' };
 const viewerTz = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch { return 'UTC'; } })();
-let studioTraffic = { range: '7d', from: '', to: '', place: '', metric: 'visitors', data: null, key: '', loading: false, error: '', drawn: '' };
+// 'America/Chicago' -> 'Central Time'
+const zoneName = (tz) => { try { return new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'longGeneric' }).formatToParts().find(x => x.type === 'timeZoneName').value; } catch { return tz.replace(/_/g, ' '); } };
+let studioTraffic = { range: '30d', from: '', to: '', place: '', metric: 'visitors', data: null, key: '', loading: false, error: '', drawn: '' };
 
 // Place filter: '' everywhere, 'US' a country, 'US-CA' a state. Left out of the request when not used,
 // so the chart works before the database setup that added it.
@@ -39,10 +41,10 @@ async function loadStudioTraffic() {
   studioTraffic.loading = false;
   if (error) {
     studioTraffic.data = null;
-    studioTraffic.error = error.code === 'PGRST202' ? `Run the latest database setup (all_migrations.sql) to see visits over time${studioTraffic.place ? ' for one place' : ''}.`
-      : /too_many_points/.test(error.message || '') ? 'That range is too long for this step. Pick a shorter range.' : `Visits didn't load: ${error.message || error}`;
+    studioTraffic.error = error.code === 'PGRST202' ? STUDIO_LATER
+      : /too_many_points/.test(error.message || '') ? 'That range is too long for this step. Pick a shorter range.' : `Visits didn’t load: ${error.message || error}`;
   } else if (!data || !Array.isArray(data.series) || !Array.isArray(data.heat)) {
-    studioTraffic.data = null; studioTraffic.error = "Visits didn't load: the server sent an unexpected reply.";
+    studioTraffic.data = null; studioTraffic.error = 'Visits didn’t load. Press Refresh to try again.';
   } else { studioTraffic.data = { ...data, tz: String(data.tz || viewerTz), label: req.label }; }
   studioTraffic.key = key; studioTraffic.drawn = '';
   renderStudioTraffic();
@@ -80,7 +82,7 @@ function renderStudioTraffic() {
     : `<div class="flex flex-wrap items-baseline gap-x-6 gap-y-1">
         <div><span class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">${fmtCount(d.visitors)}</span> <span class="fx-muted">visitors</span></div>
         <div><span class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">${fmtCount(d.views)}</span> <span class="fx-muted">page views</span></div>
-        <div class="fx-muted">${studioTraffic.place ? `${escapeHtml(placeName(studioTraffic.place))} · ` : ''}${escapeHtml(d.label)} · ${STEP_WORDS[d.bucket] || ''} · times in ${escapeHtml(d.tz.replace(/_/g, ' '))}</div>
+        <div class="fx-muted">${studioTraffic.place ? `${escapeHtml(placeName(studioTraffic.place))} · ` : ''}${escapeHtml(d.label)} · ${STEP_WORDS[d.bucket] || ''} · ${escapeHtml(zoneName(d.tz))}</div>
       </div>
       <div id="studio-traffic-chart" class="relative h-[220px] ${studioTraffic.loading ? 'opacity-50' : ''}"></div>
       <div class="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
@@ -91,7 +93,7 @@ function renderStudioTraffic() {
   el.innerHTML = `<div class="fx-card p-5 space-y-4 text-xs">
     <div class="flex flex-wrap items-end justify-between gap-3">
       <div><h2 class="sec-title">Visits over time</h2>
-        <p class="fx-muted mt-0.5">Like Google Trends, but for your site. Pick a state or country to see just its visits. Visits from browsers you've used as an admin aren't counted, including earlier ones.</p></div>
+        <p class="fx-muted mt-0.5">Pick a state or country to see only its visits. Visits from browsers you’ve used as an admin aren’t counted, including earlier ones.</p></div>
       <div class="flex flex-wrap items-center gap-2">
         <label class="inline-flex items-center gap-2"><span class="sr-only">Place</span>
           <select id="studio-traffic-place" class="${field} max-w-[11rem]">${placeOptions()}</select></label>
@@ -179,7 +181,8 @@ function drawTrafficHeat(container, d, m, dark) {
   const byHour = d3.range(24).map(hr => d3.sum(d.heat.filter(c => c.hour === hr), c => c[m]));
   const byDay = d3.range(1, 8).map(dw => d3.sum(d.heat.filter(c => c.dow === dw), c => c[m]));
   const topHour = byHour.indexOf(d3.max(byHour)), topDay = byDay.indexOf(d3.max(byDay));
-  peakEl.textContent = `Busiest: ${DAYS[peak.dow - 1]}s around ${hourName(peak.hour)} · busiest hour overall ${hourName(topHour)} · busiest day ${DAYS[topDay]}`;
+  const dayName = (i) => new Date(2024, 0, i + 1).toLocaleDateString('en-US', { weekday: 'long' }); // 1 January 2024 was a Monday
+  peakEl.textContent = `Busiest: ${dayName(peak.dow - 1)}s around ${hourName(peak.hour)} · busiest hour ${hourName(topHour)} · busiest day ${dayName(topDay)}`;
   const width = container.clientWidth || 600;
   const left = 34, gap = 2, cw = Math.max(6, (width - left) / 24 - gap), ch = Math.min(22, Math.max(12, cw * 0.8));
   const height = 7 * (ch + gap) + 18;

@@ -6,7 +6,7 @@ async function loadStudioPromos() {
   if (studioPromos.loading) return;
   studioPromos.loading = true;
   try { studioPromos.list = (await adminCall('promo_codes')).codes || []; studioPromos.error = ''; }
-  catch (err) { studioPromos.list = []; studioPromos.error = /promo_codes|relation|PGRST205|does not exist/i.test(err.message) ? 'Run the latest database setup (all_migrations.sql) and redeploy the admin function to use promo codes.' : err.message; }
+  catch (err) { studioPromos.list = []; studioPromos.error = /promo_codes|relation|PGRST205|does not exist/i.test(err.message) ? STUDIO_LATER : err.message; }
   finally { studioPromos.loading = false; }
   renderStudioPromos();
 }
@@ -40,12 +40,12 @@ async function loadStudioRecent() {
   if (error?.code === 'PGRST202') {
     const old = await supabaseClient.rpc('admin_recent_views', { p_limit: 200, p_tz: viewerTz }).then(r => r, err => ({ error: err }));
     error = old.error; data = Array.isArray(old.data) ? groupRecentViews(old.data) : null;
-    studioRecent.note = 'Run the latest database setup (all_migrations.sql) to see cities.';
+    studioRecent.note = 'Cities start with the next database update.';
   }
   studioRecent.loading = false;
   if (error || !data || !Array.isArray(data.visitors)) {
     studioRecent.data = { visitors: [], cities: [] };
-    studioRecent.error = error?.code === 'PGRST202' ? 'Run the latest database setup (all_migrations.sql) to see recent visits.' : `Recent visits didn't load: ${error?.message || 'unexpected reply'}`;
+    studioRecent.error = error?.code === 'PGRST202' ? STUDIO_LATER : `Recent visits didn’t load: ${error?.message || 'unexpected reply'}`;
   } else studioRecent.data = data;
   renderStudioRecent();
 }
@@ -110,11 +110,7 @@ function renderStudioRecent() {
   const deviceLine = devTotal ? `<div><div class="fx-muted mb-1.5">Devices, last ${fmtCount(days)} days (visitors)</div><div class="flex flex-wrap gap-1.5">${['desktop', 'mobile', 'tablet'].filter(k => Number(devices[k])).map(k => `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200">${DEVICE_ICONS[k]}${DEVICE_WORDS[k]}<span class="font-mono fx-muted">${fmtCount(devices[k])} · ${Math.round(devices[k] / devTotal * 100)}%</span></span>`).join('')}${Number(devices.unknown) ? `<span class="self-center fx-muted">+ ${fmtCount(devices.unknown)} from before device tracking</span>` : ''}</div></div>` : '';
   const cityChips = cities.map(c => `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200">${escapeHtml(recentPlace(c))}<span class="font-mono fx-muted">${fmtCount(c.visitors)}</span></span>`).join('');
   el.innerHTML = `<div class="fx-card p-5 text-xs space-y-4">
-    <div class="flex flex-wrap items-start justify-between gap-2">
-      <div><h2 class="sec-title">Recent visitors</h2>
-        <p class="fx-muted mt-0.5 max-w-2xl">Newest first, in your time zone. Cities are approximate. Your own visits aren't shown.</p></div>
-      <button type="button" id="btn-recent-refresh" class="fx-chip">${studioRecent.loading ? 'Loading…' : 'Refresh'}</button>
-    </div>
+    <div><h2 class="sec-title">Recent visitors</h2><p class="fx-muted mt-0.5 max-w-2xl">Newest first, in your time zone. Cities are approximate.</p></div>
     ${studioRecent.error ? `<p class="text-rose-600 dark:text-rose-400">${escapeHtml(studioRecent.error)}</p>` : !visitors.length ? '<p class="fx-muted">No visits yet from anyone but you.</p>' : `
     ${cities.length ? `<div><div class="fx-muted mb-1.5">Top cities, last ${fmtCount(days)} days (visitors)</div><div class="flex flex-wrap gap-1.5">${cityChips}${unknown ? `<span class="self-center fx-muted">+ ${fmtCount(unknown)} without a city</span>` : ''}</div></div>` : studioRecent.note ? '' : '<p class="fx-muted">Cities show up for new visits from now on.</p>'}
     ${deviceLine}
@@ -123,7 +119,6 @@ function renderStudioRecent() {
     <ul class="divide-y divide-slate-100 dark:divide-slate-800">${visitors.map(row).join('')}</ul></div>
     ${visitors.length >= studioRecent.limit && studioRecent.limit < 200 ? '<button type="button" id="btn-recent-more" class="fx-chip">Show more</button>' : ''}`}
   </div>`;
-  el.querySelector('#btn-recent-refresh').addEventListener('click', loadStudioRecent);
   el.querySelector('#btn-recent-more')?.addEventListener('click', () => { studioRecent.limit = Math.min(200, studioRecent.limit + 50); loadStudioRecent(); });
 }
 
@@ -186,7 +181,7 @@ async function loadStudioCred(force = false) {
     if (error) throw error;
     Object.assign(studioCred, { data, history: Array.isArray(hist?.data) ? hist.data : null, error: '', at: Date.now() });
   } catch (err) {
-    studioCred.error = err?.code === 'PGRST202' || /admin_cred_stats|schema cache/i.test(err?.message || '') ? 'Run the latest database setup (all_migrations.sql) to see Cred stats.' : (err?.message || 'Couldn’t load Cred stats.');
+    studioCred.error = err?.code === 'PGRST202' || /admin_cred_stats|schema cache/i.test(err?.message || '') ? STUDIO_LATER : (err?.message || 'Couldn’t load Cred stats.');
   } finally { studioCred.loading = false; }
   renderStudioCred();
 }
@@ -290,7 +285,7 @@ async function loadStudioCoins(force = false) {
     if (error) throw error;
     Object.assign(studioCoins, { data, error: '', at: Date.now() });
   } catch (err) {
-    studioCoins.error = err?.code === 'PGRST202' || /admin_coin_stats|schema cache/i.test(err?.message || '') ? 'Run the latest database setup (all_migrations.sql) to see Coins.' : (err?.message || 'Couldn’t load Coins.');
+    studioCoins.error = err?.code === 'PGRST202' || /admin_coin_stats|schema cache/i.test(err?.message || '') ? STUDIO_LATER : (err?.message || 'Couldn’t load Coins.');
   } finally { studioCoins.loading = false; }
   renderStudioCoins();
 }
@@ -314,16 +309,16 @@ function renderStudioCoins() {
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div><h2 class="sec-title inline-flex items-center gap-1.5">${coinIcon('w-4 h-4')}Coins</h2>
         <p class="fx-muted mt-0.5">Awards members give each other, and what Folio owes.</p></div>
-      <div class="flex items-center gap-2"><span class="px-2 py-1 rounded-full text-[11px] font-semibold ${s.cashout_enabled ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}">Cash-out ${s.cashout_enabled ? 'on' : 'off'}</span><button type="button" data-scoins-refresh class="fx-chip">${studioCoins.loading ? 'Loading…' : 'Refresh'}</button></div>
+      <div class="flex items-center gap-2"><span class="px-2 py-1 rounded-full text-[11px] font-semibold ${s.cashout_enabled ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}">Cash-out ${s.cashout_enabled ? 'on' : 'off'}</span></div>
     </div>
     <div class="grid gap-2" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
       ${tile(fmtCount(d.earned), 'Ready to cash out', `${cents(d.earned)} before fees`)}
       ${tile(fmtCount(d.pending), 'On hold', `${cents(d.pending)} · ${fmtCount(s.hold_days)} day hold`)}
       ${tile(fmtCount(d.gift), 'Pro Coins unspent', `${fmtCount(d.stipends_month)} handed out this month`)}
-      ${d.promo == null ? '' : tile(fmtCount(d.promo), 'Gift Coins unspent', 'Never cashable')}
+      ${d.promo == null ? '' : tile(fmtCount(d.promo), 'Gift Coins unspent', 'Not part of cash-out')}
       ${tile(fmtCount(d.awards_30d), 'Awards, 30 days', `${fmtCount(d.coins_30d)} Coins from ${fmtCount(d.givers_30d)} members`)}
       ${tile(coinDollars(Number(d.paid_cents) || 0), 'Paid out', `${coinDollars(Number(d.fees_cents) || 0)} kept in fees`)}
-      ${tile(`${fmtCount(d.connect?.payouts || 0)}<span class="text-sm fx-muted"> / ${fmtCount(d.connect?.accounts || 0)}</span>`, 'Stripe accounts ready', `${fmtCount(d.ready)} members could cash out now`)}
+      ${tile(`${fmtCount(d.connect?.payouts || 0)}<span class="text-sm fx-muted"> / ${fmtCount(d.connect?.accounts || 0)}</span>`, 'Cash-out accounts ready', `${fmtCount(d.ready)} members could cash out now`)}
     </div>
     <div class="grid gap-x-6 gap-y-4" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))">
       <div class="min-w-0"><h3 class="text-[11px] font-semibold fx-muted">Most awarded, 30 days</h3>
@@ -371,7 +366,6 @@ function renderStudioCoins() {
   </div>`;
   paint(html);
 }
-document.addEventListener('click', (e) => { if (e.target.closest('[data-scoins-refresh]')) loadStudioCoins(true); });
 document.addEventListener('submit', async (e) => {
   const f = e.target;
   if (f.id !== 'studio-coins-form' && f.id !== 'studio-coins-adjust') return;
@@ -433,7 +427,6 @@ function renderStudioCred() {
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div><h2 class="sec-title inline-flex items-center gap-1.5">${credIcon('w-4 h-4 text-amber-500')}Cred</h2>
         <p class="fx-muted mt-0.5 max-w-2xl">How reputation is spread across members over the past 30 days. Use it to set tier and cash-out bars from real numbers.</p></div>
-      <button type="button" data-scred-refresh class="fx-chip">${studioCred.loading ? 'Loading…' : 'Refresh'}</button>
     </div>
     <div class="grid gap-2" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
       ${tile(fmtCount(d.earning), 'Earned Cred this month', `of ${fmtCount(d.members)} members with a username`)}
@@ -444,7 +437,7 @@ function renderStudioCred() {
       ${tile(fmtCount(d.pro), 'Pro members')}
     </div>
     ${credTrendsHtml()}
-    <details class="sg-more py-4 border-y border-slate-100 dark:border-slate-800"${el.querySelector('details')?.open ? ' open' : ''}><summary><span class="min-w-0"><b>Marks and cash-out bar</b><span class="block fx-muted">${fmtCount(qualify)} ${qualify === 1 ? 'member' : 'members'} would qualify for cash-out today</span></span><span class="fx-link shrink-0 sg-shut">Look</span><span class="fx-link shrink-0 sg-open">Close</span></summary>
+    <details class="sg-more py-4 border-y border-slate-100 dark:border-slate-800"${el.querySelector('details')?.open ? ' open' : ''}><summary><span class="min-w-0"><b>Marks and cash-out bar</b><span class="block fx-muted">${fmtCount(qualify)} ${qualify === 1 ? 'member' : 'members'} would qualify for cash-out today</span></span><span class="fx-link shrink-0 sg-shut">Open</span><span class="fx-link shrink-0 sg-open">Close</span></summary>
     <div class="mt-3 grid gap-4" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))">
       <div class="p-4 rounded-xl border border-slate-200 dark:border-slate-700">
         <h3 class="font-semibold text-slate-900 dark:text-white">30-day Cred at each mark</h3>
@@ -487,7 +480,6 @@ function renderStudioCred() {
   </div>`;
   paintStudioCred(el, html);
 }
-document.addEventListener('click', (e) => { if (e.target.closest('[data-scred-refresh]')) loadStudioCred(true); });
 document.addEventListener('change', (e) => {
   const i = e.target.closest('[data-scred-stipend]'); if (!i) return;
   studioCred.stipend = Math.min(5000, Math.max(0, Math.round(Number(i.value) || 0)));
@@ -511,77 +503,3 @@ document.addEventListener('submit', async (e) => {
   say(`Saved: ${amount > 0 ? '+' : '−'}${Math.abs(amount)} Cred for @${name}.`, 'ok');
   loadStudioCred(true);
 });
-
-function renderStudio() {
-  const body = document.getElementById('studio-body');
-  const controls = document.getElementById('studio-controls');
-  const allowed = accountPlan.isAdmin;
-  renderStudioFeedback();
-  renderStudioMail();
-  renderStudioUsers();
-  renderStudioAudit();
-  renderStudioTraffic();
-  renderStudioGeo();
-  renderStudioRecent();
-  renderStudioGifts();
-  renderStudioPromos();
-  renderStudioCred();
-  renderStudioCoins();
-  renderStudioComments();
-  controls.classList.toggle('hidden', !allowed);
-  controls.classList.toggle('flex', allowed);
-  if (!allowed) {
-    body.innerHTML = `<div class="fx-card p-8 text-center text-sm fx-muted">${accountPlan.status === 'loading' ? 'Checking access…' : !accountPlan.user ? 'Log in with an admin account to see this page.' : "This page isn't available for this account."}</div>`;
-    return;
-  }
-  document.querySelectorAll('[data-studio-days]').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.studioDays) === studioDays)));
-  if (!studioData || studioData.days !== studioDays) {
-    if (!studioLoading && !studioError) { loadStudio(); return; }
-    body.innerHTML = `<div class="fx-card p-8 text-center text-sm ${studioError ? 'text-rose-600 dark:text-rose-400' : 'fx-muted'}">${escapeHtml(studioError || 'Loading stats…')}</div>`;
-    return;
-  }
-  const d = studioData, v = d.visits, u = d.users, pf = d.portfolios, sh = d.screenshots;
-  const range = `Last ${d.days} days`;
-  const maxHolders = Math.max(1, ...pf.top_tickers.map(t => t.holders));
-  body.innerHTML = `
-    ${studioError ? `<p class="text-xs text-rose-600 dark:text-rose-400">${escapeHtml(studioError)}</p>` : ''}
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-      ${studioTile('Visitors', fmtCount(v.visitors), `${fmtCount(v.visitors_today)} today · ${range.toLowerCase()}`)}
-      ${studioTile('Page views', fmtCount(v.views), `${fmtCount(v.views_today)} today${d.pageTime?.timed ? ` · ${fmtDuration(d.pageTime.per_visit)} per visit` : ''}`)}
-      ${studioTile('New sign-ups', fmtCount(u.new), `${fmtCount(u.total)} accounts in all`)}
-      ${studioTile('Pro members', fmtCount(u.pro), `${fmtCount(u.paying)} paying${u.canceling ? ` · ${fmtCount(u.canceling)} canceling` : ''}`)}
-      ${studioTile('Monthly revenue', fmtUSD(d.mrr), 'Estimate at list price')}
-      ${studioTile('Saved portfolios', fmtCount(pf.saved), `${fmtCount(pf.with_holdings)} with holdings`)}
-      ${studioTile('Avg. positions', pf.avg_positions == null ? '—' : String(pf.avg_positions), 'Per portfolio with holdings')}
-      ${studioTile('Screenshot reads', fmtCount(sh.reads), `${fmtCount(sh.people)} people · ${fmtCount(sh.rows)} rows found`)}
-    </div>
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-      <div class="fx-card p-5"><div class="flex items-baseline justify-between"><h2 class="sec-title">Visitors per day</h2><span class="text-[11px] fx-muted">${range}</span></div><div id="studio-visits-chart" class="relative h-[180px] mt-3"></div></div>
-      <div class="fx-card p-5"><div class="flex items-baseline justify-between"><h2 class="sec-title">Sign-ups per day</h2><span class="text-[11px] fx-muted">${range}</span></div><div id="studio-signups-chart" class="relative h-[180px] mt-3"></div></div>
-    </div>
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-      ${(() => {
-        const times = new Map((d.pageTime?.pages || []).map(t => [t.path, t]));
-        const label = (path) => { const n = pageName(path); return n.startsWith('/') ? n : `${n} (${path})`; };
-        return d.pageTime
-          ? studioTable('Top pages', ['Page', 'Views', 'Visitors', 'Avg. time'], v.top_pages.map(p => [label(p.path), fmtCount(p.views), fmtCount(p.visitors), times.get(p.path) ? fmtDuration(times.get(p.path).avg) : '—']), 'No visits recorded yet.')
-          : studioTable('Top pages', ['Page', 'Views', 'Visitors'], v.top_pages.map(p => [label(p.path), fmtCount(p.views), fmtCount(p.visitors)]), 'No visits recorded yet.');
-      })()}
-      ${studioTable('Where visitors come from', ['Site', 'Views'], v.top_referrers.map(r => [r.referrer, fmtCount(r.views)]), 'No outside referrers yet. Direct visits and bookmarks are not listed.')}
-    </div>
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-      <div class="fx-card p-5 text-xs"><div class="flex items-baseline justify-between mb-3"><h2 class="sec-title">Most-held stocks</h2><span class="text-[11px] fx-muted">Across saved portfolios</span></div>
-        ${pf.top_tickers.length ? `<ul class="space-y-2">${pf.top_tickers.map(t => `<li class="grid grid-cols-[56px_1fr_auto] items-center gap-3">
-          <button type="button" data-studio-sym="${escapeHtml(t.ticker)}" class="font-ticker font-semibold text-left text-slate-800 dark:text-slate-100 hover:text-slate-900 dark:hover:text-white">${escapeHtml(t.ticker)}</button>
-          <span class="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><span class="block h-full rounded-full bg-slate-700 dark:bg-slate-300" style="width:${(t.holders / maxHolders * 100).toFixed(1)}%"></span></span>
-          <span class="font-mono text-right text-slate-700 dark:text-slate-300">${fmtCount(t.holders)} <span class="fx-muted">· ${pf.with_holdings ? Math.round(t.holders / pf.with_holdings * 100) : 0}%</span></span></li>`).join('')}</ul>`
-          : '<p class="fx-muted py-6 text-center">No saved portfolios with holdings yet.</p>'}
-      </div>
-      ${studioTable('Recent sign-ups', ['Email', 'Plan', 'Joined'], u.recent.map(r => [r.email || '—', r.plan === 'pro' ? 'Pro' : 'Free', fmtShortDate(r.created_at)]), 'No accounts yet.')}
-    </div>
-    <p class="text-[11px] fx-muted">Updated ${new Date(d.generated_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}. Visits are counted anonymously; your own visits while signed in as an admin are not counted.</p>`;
-  drawDailyBars(document.getElementById('studio-visits-chart'), v.daily, 'visitors',
-    p => `<div class="font-semibold">${escapeHtml(studioDate(p.day))}</div><div class="font-mono">${fmtCount(p.visitors)} visitors · ${fmtCount(p.views)} views</div>`);
-  drawDailyBars(document.getElementById('studio-signups-chart'), u.daily, 'signups',
-    p => `<div class="font-semibold">${escapeHtml(studioDate(p.day))}</div><div class="font-mono">${fmtCount(p.signups)} sign-ups</div>`);
-}

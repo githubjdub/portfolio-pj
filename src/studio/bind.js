@@ -1,7 +1,12 @@
 // Buttons and forms on the Studio page. Runs once, when this file loads.
 (function bindStudio() {
-  document.querySelectorAll('[data-studio-days]').forEach(b => b.addEventListener('click', () => { studioDays = Number(b.dataset.studioDays); studioError = ''; renderStudio(); }));
-  document.getElementById('btn-studio-refresh').addEventListener('click', () => { loadDataHealth(true); loadStudio(true); loadStudioTraffic(); loadStudioGeo(); loadStudioRecent(); if (PROMO_CODES_ENABLED) loadStudioPromos(); loadStudioUsers(); loadStudioAudit(); loadStudioGifts(); if (!studioMail.sending) loadStudioMail(); });
+  document.querySelectorAll('[data-studio-days]').forEach(b => b.addEventListener('click', () => {
+    studioDays = Number(b.dataset.studioDays); studioError = ''; studioTraffic.range = `${studioDays}d`; // one choice for the whole page
+    renderStudio();
+  }));
+  document.getElementById('btn-studio-refresh').addEventListener('click', refreshStudio);
+  document.getElementById('panel-studio').addEventListener('click', (e) => { const area = e.target.closest('[data-studio-area]')?.dataset.studioArea; if (area) openStudioArea(area); });
+  document.getElementById('studio-audit').addEventListener('toggle', renderStudioAudit);
   // Email writer
   const mail = document.getElementById('studio-mail-form'), body = document.getElementById('mail-body'), own = (el) => { const mine = !el.querySelector('[data-mail-goes]').value; el.querySelector('[data-mail-own]').classList.toggle('hidden', !mine); return mine; };
   mail.addEventListener('submit', (e) => e.preventDefault());
@@ -96,7 +101,7 @@
     studioUser.draft[i][f] = f === 'shares' || f === 'price' ? (v === '' ? '' : Number(v)) : f === 'ticker' ? v.toUpperCase() : (f === 'account' && !v ? undefined : v);
     if (!studioUser.dirty) { studioUser.dirty = true; document.querySelector('[data-user-act="save"]').disabled = false; }
   });
-  document.getElementById('studio-body').addEventListener('click', (e) => { const sym = e.target.closest('[data-studio-sym]')?.dataset.studioSym; if (sym) window.openStock(sym); });
+  document.getElementById('studio-held').addEventListener('click', (e) => { const sym = e.target.closest('[data-studio-sym]')?.dataset.studioSym; if (sym) window.openStock(sym); });
   const trafficEl = document.getElementById('studio-traffic');
   trafficEl.addEventListener('click', (e) => {
     const metric = e.target.closest('[data-traffic-metric]')?.dataset.trafficMetric;

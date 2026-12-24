@@ -14,9 +14,9 @@ async function newsletterCall(action, payload = {}) {
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}`, apikey: SUPABASE_KEY },
       body: JSON.stringify({ action, ...payload })
     });
-  } catch { throw new Error("Couldn't reach the email tools. Deploy the newsletter function: supabase functions deploy newsletter"); }
+  } catch { throw new Error('Couldn’t reach the email tools. Check your connection and try again.'); }
   const out = await res.json().catch(() => ({}));
-  if (!res.ok) { const e = new Error(out.error || (res.status === 404 ? 'Deploy the newsletter function first: supabase functions deploy newsletter' : `Request failed (${res.status}).`)); e.data = out; throw e; }
+  if (!res.ok) { const e = new Error(out.error || (res.status === 404 ? 'The email tools aren’t set up yet.' : `That didn’t go through (${res.status}). Please try again.`)); e.data = out; throw e; }
   return out;
 }
 
@@ -69,23 +69,21 @@ async function loadStudioMail() {
 }
 
 function renderStudioMail() {
-  const wrap = document.getElementById('studio-mail');
-  wrap.classList.toggle('hidden', !accountPlan.isAdmin);
   if (!accountPlan.isAdmin) return;
-  const fold = wrap.querySelector('details');
-  if (!wrap.dataset.ready) { wrap.dataset.ready = '1'; restoreMailDraft(); }
-  paintMailStarts();
-  if (studioMail.sending) fold.open = true;
+  const form = document.getElementById('studio-mail-form');
+  if (!form.dataset.ready) { form.dataset.ready = '1'; restoreMailDraft(); }
+  paintMailStarts(); renderStudioTodo();
+  if (studioArea === 'emails' && !studioGifts.data && !studioGifts.error && !studioGifts.loading) loadStudioGifts(); // the ready-made emails quote these amounts
   if (studioMail.status === null && !studioMail.loading && !studioMail.error) { loadStudioMail(); return; }
   const st = studioMail.status;
   const n = st?.audience ?? null;
   document.getElementById('studio-mail-audience').textContent = n == null ? (studioMail.loading ? 'Loading…' : 'Write to everyone who asked for updates.') : `${fmtCount(n)} subscriber${n === 1 ? '' : 's'} with a confirmed email`;
   const d = mailDraft(), last = st?.campaigns?.[0], paused = st?.campaigns?.some(c => c.status === 'paused');
-  document.getElementById('studio-mail-last').textContent = `${paused ? ' · one is paused' : last ? ` · last one ${timeAgo(last.created_at)}` : ''}${d.subject || d.body ? ' · draft saved' : ''}`;
+  document.getElementById('studio-mail-last').textContent = `${paused ? ' · one is paused' : last ? ` · last sent ${timeAgo(last.created_at)}` : ''}${d.subject || d.body ? ' · draft saved' : ''}`;
   const problems = [...(studioMail.error ? [studioMail.error] : []), ...(st?.problems || [])];
   const pb = document.getElementById('studio-mail-problems');
   pb.classList.toggle('hidden', !problems.length);
-  pb.innerHTML = problems.length ? `<p class="font-semibold mb-1">Before you can send</p><ul class="list-disc pl-4 space-y-0.5">${problems.map(p => `<li>${escapeHtml(p)}</li>`).join('')}</ul><p class="mt-1.5 opacity-80">Set secrets with <code>npx supabase secrets set NAME=value</code>, then press Refresh.</p>` : '';
+  pb.innerHTML = problems.length ? `<p class="font-semibold mb-1">Before you can send</p><ul class="list-disc pl-4 space-y-0.5">${problems.map(p => `<li>${escapeHtml(p)}</li>`).join('')}</ul><p class="mt-1.5 opacity-80">These are settings on Folio’s server. Press Refresh once they’re in place.</p>` : '';
   const title = document.getElementById('mail-title'); title.innerHTML = escapeHtml(d.subject || 'Your subject').replace(/\{\{\s*first_name\s*\}\}/gi, MAIL_NAME); title.classList.toggle('no-text', !d.subject);
   document.getElementById('mail-to').innerHTML = n == null ? 'Subscribers' : `<b>${fmtCount(n)} subscriber${n === 1 ? '' : 's'}</b>`;
   const from = document.getElementById('mail-from'); from.textContent = st?.from ? `from ${st.from.replace(/\s*<.*>$/, '')}` : ''; from.title = st?.from || '';

@@ -878,6 +878,15 @@ nav[aria-label="Mobile"] [aria-current="page"] { color:#0f172a; font-weight:600;
 .sg-on { margin-left:.5rem; padding:.1rem .45rem; border-radius:9999px; background:rgba(16,185,129,.12); color:#047857; font-size:11px; font-weight:600; } .dark .sg-on { color:#6ee7b7; }
 @media (min-width:760px) { .sg-row { grid-template-columns:2.5rem minmax(0,1fr) auto 2.4rem auto; } .sg-row > .sg-row-n { grid-column:auto; } .sg-row > :is(.fx-switch, i) { grid-row:auto; grid-column:auto; } }
 
+/* ---- Studio: five sections behind one row of buttons, and what's waiting for an admin ---- */
+.st-head { flex-wrap:nowrap; align-items:flex-start; } .st-head > .fx-chip { flex:none; }
+.st-bar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.75rem 1.5rem; } .st-bar > .fx-seg-fill { flex:1 1 32rem; max-width:42rem; min-width:0; }
+.st-n { min-width:1.15rem; padding:0 .3rem; border-radius:9999px; background:#059669; color:#fff; font-size:11px; font-weight:700; line-height:1.15rem; text-align:center; }
+.st-note { display:flex; align-items:center; justify-content:space-between; gap:.35rem .75rem; min-height:2.9rem; padding:.6rem 1rem; border-radius:.85rem; background:#f8fafc; font-size:13px; color:#475569; } .dark .st-note { background:#101826; color:#94a3b8; } .st-note b { font-weight:650; color:#0f172a; } .dark .st-note b { color:#f1f5f9; } .st-note .fx-link { flex:none; }
+.st-ok { justify-content:flex-start; } .st-ok::before { content:'✓'; flex:none; display:grid; place-items:center; width:1.4rem; height:1.4rem; border-radius:50%; background:rgba(16,185,129,.14); color:#047857; font-size:12px; font-weight:700; } .dark .st-ok::before { color:#6ee7b7; }
+@media (max-width:460px) { .st-bar > .fx-seg-fill > button { padding-inline:.15rem; } .st-n { position:absolute; top:-.4rem; right:-.1rem; } }
+@media (max-width:360px) { .st-bar > .fx-seg-fill > button { font-size:12px; } }
+
 /* ---- Studio's email writer: the email as subscribers get it (supabase/functions/newsletter/template.ts), so always on white ---- */
 .me-top { display:flex; flex-wrap:wrap; align-items:center; gap:.45rem; padding:1rem 1.25rem; } .me-top > :first-child { margin-right:.3rem; }
 .me-row { display:flex; align-items:center; gap:.75rem; min-height:2.75rem; padding:0 1.25rem; border-top:1px solid #eef1f5; font-size:13px; } .dark .me-row { border-color:#1e293b; } .me-row > :first-child { flex:none; width:3.4rem; } .me-row b { font-weight:600; } .me-row input { flex:1; min-width:0; height:2.75rem; border:0; outline:0; background:none; color:inherit; font-size:15px; font-weight:600; } .me-row input::placeholder { color:#94a3b8; font-weight:400; } .me-row:focus-within { background:#f8fafc; } .dark .me-row:focus-within { background:rgba(255,255,255,.03); }

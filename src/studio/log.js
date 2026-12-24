@@ -22,13 +22,14 @@ const fmtWhen = (iso) => { const d = new Date(iso); return Number.isNaN(d.getTim
 let studioAudit = { admin: 'all', kind: '', q: '', page: 0, list: null, total: 0, pageSize: 50, admins: [], me: null, loading: false, error: '' };
 
 async function loadStudioAudit() {
+  if (!document.getElementById('studio-audit').open) { studioAudit.list = null; return; } // folded away: read when it's opened
   studioAudit.loading = true; studioAudit.error = '';
   renderStudioAudit();
   try {
     const out = await adminCall('audit', { admin: studioAudit.admin, kind: studioAudit.kind, q: studioAudit.q, page: studioAudit.page });
     Object.assign(studioAudit, { list: out.entries, total: out.total, pageSize: out.pageSize, admins: out.admins || [], me: out.me });
   } catch (err) {
-    studioAudit.error = /admin_email/.test(err.message) ? 'Run the audit log migration in Supabase first.' : err.message;
+    studioAudit.error = /admin_email/.test(err.message) ? STUDIO_LATER : err.message;
     studioAudit.list = studioAudit.list || [];
   }
   studioAudit.loading = false;
@@ -45,7 +46,9 @@ function renderStudioAudit() {
   const others = studioAudit.admins.filter(a => a.id !== studioAudit.me);
   sel.innerHTML = `<option value="all">All admins</option><option value="me">Only me</option>${others.map(a => `<option value="${escapeHtml(a.id)}">${escapeHtml(a.email || a.display_name || a.id)}</option>`).join('')}`;
   sel.value = [...sel.options].some(o => o.value === studioAudit.admin) ? studioAudit.admin : 'all';
-  document.getElementById('studio-audit-kind').value = studioAudit.kind;
+  const kinds = document.getElementById('studio-audit-kind');
+  if (kinds.options.length < 2) kinds.insertAdjacentHTML('beforeend', Object.entries(AUDIT_LABELS).map(([k, t]) => `<option value="${k}">${t}</option>`).join(''));
+  kinds.value = studioAudit.kind;
 
   const list = studioAudit.list || [];
   const who = (e) => e.action === 'self_delete' ? 'A member' : e.admin_id === studioAudit.me ? '<span class="font-semibold text-slate-800 dark:text-slate-100">You</span>' : escapeHtml(e.admin_email || 'Removed admin');

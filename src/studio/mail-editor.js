@@ -84,7 +84,7 @@ function mailFocus() {
 function mailCursor() {
   const on = Boolean(mailIn('#mail-body')); if (on) mailAt = window.getSelection().getRangeAt(0).cloneRange();
   const is = { b: on && !mailIn('h2') && document.queryCommandState('bold'), h: mailIn('h2'), ul: mailIn('ul, ol'), link: mailIn('a') };
-  document.querySelectorAll('#studio-mail [data-mail-fmt]').forEach(b => { if (b.dataset.mailFmt in is) b.setAttribute('aria-pressed', String(Boolean(is[b.dataset.mailFmt]))); });
+  document.querySelectorAll('#studio-mail-form [data-mail-fmt]').forEach(b => { if (b.dataset.mailFmt in is) b.setAttribute('aria-pressed', String(Boolean(is[b.dataset.mailFmt]))); });
 }
 function mailFormat(kind) {
   if (kind === 'link') return openMailLink();

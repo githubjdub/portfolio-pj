@@ -34,9 +34,9 @@
 
   <link rel="preload" href="app/fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
   <!-- Built from src/ by "npm run build", which also fills in the versions. Edit the source, not app/. -->
-  <link rel="stylesheet" href="app/app.css?v=c87e5473bd" />
+  <link rel="stylesheet" href="app/app.css?v=a07685437e" />
   <script defer src="app/vendor.js?v=9913acb02b"></script>
-  <script defer src="app/core.js?v=28d4712a20"></script>
+  <script defer src="app/core.js?v=708a2cdc63"></script>
 </head>
 <body class="bg-white dark:bg-folio-darkBg text-slate-900 dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col overflow-x-hidden">
 
@@ -2682,35 +2682,91 @@
     </section>
 
     <section id="panel-studio" class="tab-panel account-page hidden space-y-4">
-      <div class="page-head">
+      <div class="page-head st-head">
         <div>
           <h1 class="page-title">Studio</h1>
-          <p class="page-sub">How Folio is doing. Only admin accounts can see this page.</p>
+          <p class="page-sub">How Folio is doing, and the tools to run it. Only admins see this page.</p>
         </div>
-        <div id="studio-controls" class="hidden flex items-center gap-2">
-          <div role="group" aria-label="Date range" data-seg-key="date-range" class="fx-seg">
-            <button type="button" data-studio-days="7" aria-pressed="false">7 days</button>
-            <button type="button" data-studio-days="30" aria-pressed="true">30 days</button>
-            <button type="button" data-studio-days="90" aria-pressed="false">90 days</button>
-          </div>
-          <button id="btn-studio-refresh" type="button" class="fx-chip">Refresh</button>
+        <button id="btn-studio-refresh" type="button" class="fx-chip hidden">Refresh</button>
+      </div>
+      <p id="studio-gate" class="fx-card p-8 text-center text-sm fx-muted"></p>
+      <!-- One area at a time, each with its own address: #/studio/members. The code is in src/studio/areas.js -->
+      <div id="studio-bar" class="hidden st-bar">
+        <div role="group" aria-label="Studio sections" data-seg-key="studio-areas" class="fx-seg fx-seg-lg fx-seg-fill">
+          <button type="button" data-studio-area="overview" aria-pressed="true">Overview<span id="studio-waiting" class="hidden st-n"></span></button><button type="button" data-studio-area="members" aria-pressed="false">Members</button><button type="button" data-studio-area="rewards" aria-pressed="false">Rewards</button><button type="button" data-studio-area="emails" aria-pressed="false">Emails</button><button type="button" data-studio-area="visitors" aria-pressed="false">Visitors</button>
+        </div>
+        <div id="studio-range" role="group" aria-label="Date range" data-seg-key="date-range" class="fx-seg">
+          <button type="button" data-studio-days="7" aria-pressed="false">7 days</button><button type="button" data-studio-days="30" aria-pressed="true">30 days</button><button type="button" data-studio-days="90" aria-pressed="false">90 days</button>
         </div>
       </div>
-      <div id="studio-health" class="hidden"></div>
-      <div id="studio-feedback" class="hidden"></div>
-      <div id="studio-body" class="space-y-4"></div>
-      <div id="studio-traffic" class="hidden"></div>
-      <div id="studio-geo" class="hidden"></div>
-      <div id="studio-recent" class="hidden"></div>
-      <div id="studio-gifts" class="hidden"></div>
-      <div id="studio-promos" class="hidden"></div>
-      <div id="studio-cred" class="hidden"></div>
-      <div id="studio-coins" class="hidden"></div>
-      <div id="studio-comments" class="hidden"></div>
 
-      <div id="studio-mail" class="hidden"><details class="sg-more">
-        <summary class="fx-card p-5 text-xs"><span class="min-w-0"><h2 class="sec-title">Email subscribers</h2><span class="block fx-muted mt-0.5"><span id="studio-mail-audience"></span><span id="studio-mail-last"></span></span></span><span class="fx-link shrink-0 sg-shut">Write an email</span><span class="fx-link shrink-0 sg-open">Close</span></summary>
-        <div class="space-y-4 pt-4">
+      <div data-studio-pane="overview" class="hidden space-y-4">
+        <div id="studio-todo" role="status"></div>
+        <div id="studio-health" class="hidden"></div>
+        <div id="studio-feedback" class="hidden"></div>
+        <div id="studio-comments" class="hidden"></div>
+        <div id="studio-body" class="space-y-4"></div>
+        <div id="studio-health-ok" class="hidden"></div>
+      </div>
+
+      <div data-studio-pane="members" class="hidden space-y-4">
+        <div id="studio-users" class="space-y-4 pt-2">
+          <div class="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 class="sec-title">Members</h2>
+              <p class="text-xs fx-muted mt-0.5">Open an account to help with holdings, change its plan, give Coins or delete it. Every change is logged.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <button id="btn-studio-me" type="button" class="fx-chip">My account</button>
+              <button id="btn-studio-flagged" type="button" class="fx-chip">Names to review</button>
+            </div>
+          </div>
+          <div id="studio-user-detail" class="hidden"></div>
+          <div id="studio-user-list" class="fx-card p-4 space-y-3 text-xs">
+            <form id="studio-user-search" class="flex gap-2" role="search">
+              <input id="studio-user-q" type="search" placeholder="Search by @username, email or name" aria-label="Search members" class="fx-input flex-1 min-w-0" />
+              <button type="submit" class="fx-chip">Search</button>
+            </form>
+            <div id="studio-user-rows"></div>
+            <div id="studio-user-pager" class="flex items-center justify-between fx-muted"></div>
+          </div>
+          <div id="studio-autofollow" class="fx-card p-4 text-xs hidden"></div>
+        </div>
+        <div id="studio-held"></div>
+        <details id="studio-audit" class="sg-more fx-card p-5 text-xs">
+          <summary><span class="min-w-0"><h2 class="sec-title">Admin log</h2><span class="block fx-muted mt-0.5">Everything any admin has done, newest first. Entries can’t be edited or deleted.</span></span><span class="fx-link shrink-0 sg-shut">Open</span><span class="fx-link shrink-0 sg-open">Close</span></summary>
+          <div class="pt-4 space-y-3">
+          <form id="studio-audit-filters" class="flex flex-wrap gap-2" role="search">
+            <label class="sr-only" for="studio-audit-admin">Admin</label>
+            <select id="studio-audit-admin" class="fx-input w-auto">
+              <option value="all">All admins</option>
+              <option value="me">Only me</option>
+            </select>
+            <label class="sr-only" for="studio-audit-kind">Action</label>
+            <select id="studio-audit-kind" class="fx-input w-auto">
+              <option value="">All actions</option>
+            </select>
+            <input id="studio-audit-q" type="search" placeholder="Account email" aria-label="Filter by account email" class="fx-input flex-1 min-w-[160px]" />
+            <button type="submit" class="fx-chip">Filter</button>
+          </form>
+            <div id="studio-audit-rows"></div>
+            <div id="studio-audit-pager" class="flex items-center justify-between fx-muted"></div>
+          </div>
+        </details>
+      </div>
+
+      <div data-studio-pane="rewards" class="hidden space-y-4">
+        <div id="studio-gifts"></div>
+        <div id="studio-promos" class="hidden"></div>
+        <div id="studio-coins"></div>
+        <div id="studio-cred"></div>
+      </div>
+
+      <div data-studio-pane="emails" class="hidden space-y-4">
+        <div class="flex flex-wrap items-end justify-between gap-3 pt-2 text-xs">
+          <div><h2 class="sec-title">Write an email</h2><p class="fx-muted mt-0.5"><span id="studio-mail-audience"></span><span id="studio-mail-last"></span></p></div>
+          <button id="btn-studio-export" type="button" class="fx-chip">Download subscribers</button>
+        </div>
         <div id="studio-mail-problems" class="hidden rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-800 dark:text-amber-200"></div>
         <form id="studio-mail-form" class="fx-card fx-box me text-xs" novalidate autocomplete="off">
           <div id="mail-write">
@@ -2749,69 +2805,16 @@
           </div>
         </form>
         <div class="fx-card p-5 text-xs">
-          <h3 class="sec-title mb-3">Sent emails</h3>
+          <h2 class="sec-title mb-3">Sent emails</h2>
           <div id="studio-mail-history"></div>
-        </div>
-        </div>
-      </details></div>
-
-      <div id="studio-users" class="hidden space-y-4 pt-2">
-        <div class="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h2 class="text-base font-bold tracking-tight text-slate-900 dark:text-white">Users</h2>
-            <p class="text-xs fx-muted mt-0.5">Look up an account to help with holdings, change a plan, or delete it. Every change is logged.</p>
-          </div>
-          <div class="flex flex-wrap items-center gap-2 text-xs">
-            <span id="studio-subscribers" class="fx-muted"></span>
-            <button id="btn-studio-me" type="button" class="fx-chip">My account</button>
-            <button id="btn-studio-flagged" type="button" class="fx-chip">Names to review</button>
-            <button id="btn-studio-export" type="button" class="fx-chip">Download subscribers</button>
-          </div>
-        </div>
-        <div id="studio-autofollow" class="fx-card p-4 text-xs hidden"></div>
-        <div id="studio-user-detail" class="hidden"></div>
-        <div id="studio-user-list" class="fx-card p-4 space-y-3 text-xs">
-          <form id="studio-user-search" class="flex gap-2" role="search">
-            <input id="studio-user-q" type="search" placeholder="Search by @username, email or name" aria-label="Search users" class="fx-input flex-1 min-w-0" />
-            <button type="submit" class="fx-chip">Search</button>
-          </form>
-          <div id="studio-user-rows"></div>
-          <div id="studio-user-pager" class="flex items-center justify-between fx-muted"></div>
         </div>
       </div>
 
-      <div id="studio-audit" class="hidden space-y-4 pt-2">
-        <div>
-          <h2 class="text-base font-bold tracking-tight text-slate-900 dark:text-white">Admin log</h2>
-          <p class="text-xs fx-muted mt-0.5">Everything any admin has done, newest first. Entries can't be edited or deleted.</p>
-        </div>
-        <div class="fx-card p-4 space-y-3 text-xs">
-          <form id="studio-audit-filters" class="flex flex-wrap gap-2" role="search">
-            <label class="sr-only" for="studio-audit-admin">Admin</label>
-            <select id="studio-audit-admin" class="fx-input w-auto">
-              <option value="all">All admins</option>
-              <option value="me">Only me</option>
-            </select>
-            <label class="sr-only" for="studio-audit-kind">Action</label>
-            <select id="studio-audit-kind" class="fx-input w-auto">
-              <option value="">All actions</option>
-              <option value="view_account">Viewed account</option>
-              <option value="edit_portfolio">Edited portfolio</option>
-              <option value="set_plan">Changed plan</option>
-              <option value="grant_promo">Gave free Pro</option>
-              <option value="create_promo_code">Created promo code</option>
-              <option value="set_username">Changed username</option>
-              <option value="moderate_profile">Moderated profile</option>
-              <option value="delete_user">Deleted account</option>
-              <option value="export_subscribers">Downloaded subscribers</option>
-              <option value="send_newsletter">Sent newsletter</option>
-            </select>
-            <input id="studio-audit-q" type="search" placeholder="Account email" aria-label="Filter by account email" class="fx-input flex-1 min-w-[160px]" />
-            <button type="submit" class="fx-chip">Filter</button>
-          </form>
-          <div id="studio-audit-rows"></div>
-          <div id="studio-audit-pager" class="flex items-center justify-between fx-muted"></div>
-        </div>
+      <div data-studio-pane="visitors" class="hidden space-y-4">
+        <div id="studio-traffic"></div>
+        <div id="studio-pages"></div>
+        <div id="studio-geo"></div>
+        <div id="studio-recent"></div>
       </div>
     </section>
 

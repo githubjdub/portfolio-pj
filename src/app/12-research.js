@@ -1399,6 +1399,8 @@ const ACCOUNT_PAGES = { profile: 'Profile', feed: 'Feed', alerts: 'Alerts', work
 const cardCheck = { code: '', status: 'idle', card: null }; // a shared card being checked at #/v/<code>
 let memberView = { name: '', data: null, status: 'idle' }; // the public profile at #/u/<username>
 let itemView = { slot: '', id: '' }; // the wardrobe item at #/item/<part>/<id>
+const STUDIO_AREAS = ['overview', 'members', 'rewards', 'emails', 'visitors'];
+let studioArea = 'overview'; // the open section of Studio: #/studio, #/studio/members, ...
 const isAccountPage = (tab) => Object.hasOwn(ACCOUNT_PAGES, tab);
 
 // On a narrow screen the tab rows scroll: keep the open tab and its group in the middle.
@@ -1441,6 +1443,7 @@ const routeFor = (tab) => tab === 'research' && RS.sym ? `#/stock/${encodeURICom
   : tab === 'member' && memberView.name ? `#/u/${encodeURIComponent(memberView.name)}`
   : tab === 'item' && itemView.id ? `#/item/${itemView.slot}/${itemView.id}`
   : tab === 'post' && threadView.id ? `#/p/${threadView.id}`
+  : tab === 'studio' && studioArea !== 'overview' ? `#/studio/${studioArea}`
   : tab === 'verify' && cardCheck.code ? `#/v/${cardCheck.code}` : `#/${tab}`;
 // Supabase returns sign-in tokens in the hash; only touch hashes this router owns.
 const ownsHash = () => location.hash === '' || location.hash === '#' || location.hash === '#top' || location.hash.startsWith('#/');
@@ -1467,6 +1470,8 @@ function applyRoute() {
   if (post) return window.openPost(post[1], { push: false });
   const ci = location.hash.match(/^#\/congress-insiders\?t=([A-Za-z0-9.\-]{1,12})/);
   if (ci) { window.switchTab('ci-watch', { push: false }); return window.folioCI.openDetail(ci[1]); }
+  const studio = location.hash.match(/^#\/studio(?:\/([a-z]+))?$/);
+  if (studio) { studioArea = STUDIO_AREAS.includes(studio[1]) ? studio[1] : 'overview'; return window.switchTab('studio', { push: false }); }
   const tab = location.hash.startsWith('#/') ? location.hash.slice(2).split('?')[0] : '';
   if (groupOf(tab) || isAccountPage(tab)) window.switchTab(tab, { push: false });
   else if (ownsHash()) window.switchTab('top-holdings', { push: false });

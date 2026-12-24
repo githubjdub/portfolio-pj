@@ -10,7 +10,7 @@ const giftDay = (mmdd) => new Date(2024, Math.floor(mmdd / 100) - 1, mmdd % 100)
 async function loadStudioGifts() {
   if (studioGifts.loading) return; studioGifts.loading = true;
   const { data, error } = await supabaseClient.rpc('admin_gifts').then(r => r, (e) => ({ error: e }));
-  studioGifts.error = !error ? '' : error.code === 'PGRST202' ? 'Run the latest database setup to give Coins.' : 'Couldn’t load gifts. Refresh to try again.';
+  studioGifts.error = !error ? '' : error.code === 'PGRST202' ? STUDIO_LATER : 'Couldn’t load gifts. Refresh to try again.';
   if (!error) {
     const [steps, monthly] = await Promise.all(['admin_first_steps', 'admin_monthly'].map(f => supabaseClient.rpc(f).then(r => r.data, () => null)));
     studioGifts.data = { ...data, steps: steps || [], monthly: monthly || {} };
@@ -94,6 +94,7 @@ function findGiftMember() {
 function closeGiftHits() { const S = studioGifts; clearTimeout(giftFind); S.ask++; Object.assign(S, { open: false, wait: false, moved: false, at: 0 }); paintGiftHits(); }
 function pickGiftMember(u, jump = false) {
   const S = studioGifts; if (!S.picked.some(p => p.id === u.id)) { S.picked.push({ id: u.id, email: u.email, username: u.username, display_name: u.display_name }); S.key = newGiftKey(); }
+  if (jump) openStudioArea('rewards');
   if (jump) document.getElementById('studio-gifts').scrollIntoView({ behavior: 'smooth', block: 'center' });
   if (!giftPart('send')) return;
   giftPart('q').value = ''; giftPart('msg').textContent = ''; closeGiftHits(); paintGiftForm(); (jump ? document.querySelector('#studio-gifts .sg-n[aria-pressed="true"]') : giftPart('q')).focus({ preventScroll: true });
