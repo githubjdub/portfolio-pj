@@ -189,12 +189,12 @@ window.folioAvatars = (() => {
     onSaved: saved
   });
   const part = (f) => import(new URL(`${BASE}${f}.js?v=${V}`, document.baseURI).href), code = () => part('studio');
-  // One item's picture, cut out of its slot's sheet. cat: the catalogue.
-  const catalog = () => part('src/catalog'), itemStyle = ({ ITEMS, SHEET }, slot, id) => { const all = Object.keys(ITEMS[slot]), n = all.indexOf(id), c = SHEET.cols, rows = Math.ceil(all.length / c); return `background-image:url('${BASE}items/${slot}.webp?v=${V}');background-size:${c * 100}% ${rows * 100}%;background-position:${n % c / (c - 1) * 100}% ${rows > 1 ? Math.floor(n / c) / (rows - 1) * 100 : 0}%`; };
+  // One item's own small picture. The avatar page draws from its slot's sheet instead, where every item is needed at once.
+  const catalog = () => part('src/catalog'), itemStyle = (slot, id) => `background-image:url('${BASE}items/one/${slot}-${id}.webp?v=${V}');background-size:contain;background-position:center;background-repeat:no-repeat`;
   // The one thing this member is closest to earning, for Foo's line on the Overview. Null until their account has answered.
   async function nearest() {
-    if (!has) return null; const mine = { ...has, owned: new Set(has.owned || []) }, [cat, { closest }] = await Promise.all([catalog(), part('src/closest')]), x = closest(mine, badgeNear)[0];
-    return x ? { slot: x.i.slot, id: x.i.id, name: x.i.name, pct: x.pct, left: x.left, style: itemStyle(cat, x.i.slot, x.i.id) } : null;
+    if (!has) return null; const mine = { ...has, owned: new Set(has.owned || []) }, { closest } = await part('src/closest'), x = closest(mine, badgeNear)[0];
+    return x ? { slot: x.i.slot, id: x.i.id, name: x.i.name, pct: x.pct, left: x.left, style: itemStyle(x.i.slot, x.i.id) } : null;
   }
   async function openStudio() {
     const el = document.getElementById('panel-avatar'); if (studio) { studio.show(); return; }

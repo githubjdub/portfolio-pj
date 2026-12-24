@@ -251,7 +251,7 @@ function openGiftScreen({ gifts, preview = false, accept, closed }) {
         if (from.length) some.push(from[Math.floor(Math.random() * from.length)]);
       });
       if (!some.length) return host.remove();
-      picks = { coins: me.coins, sure: '', busy: '', items: some.map(i => ({ key: `${i.slot}:${i.id}`, slot: i.slot, item: i.id, name: i.name, need: i.unlock.need, pic: F.itemStyle(cat, i.slot, i.id), state: '' })) };
+      picks = { coins: me.coins, sure: '', busy: '', items: some.map(i => ({ key: `${i.slot}:${i.id}`, slot: i.slot, item: i.id, name: i.name, need: i.unlock.need, pic: F.itemStyle(i.slot, i.id), state: '' })) };
       host.innerHTML = `<h3></h3><ul>${picks.items.map((i, n) => `<li><span class="gft-pic" style="${i.pic}"></span><b>${escapeHtml(i.name)}</b><small>${coinIcon('w-3.5 h-3.5')}${fmtCount(i.need)}</small><button type="button" data-gft-pick="${n}"></button></li>`).join('')}</ul><p class="gft-err" role="alert" hidden></p>`;
       paintPicks(host);
     } catch (err) { console.warn('Picks not shown:', err?.message || err); host.remove(); }

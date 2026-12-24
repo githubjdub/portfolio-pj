@@ -3,6 +3,7 @@ window.updateAuthUI = function updateAuthUI(user) {
   const userPill = document.getElementById('auth-user-pill');
   if ((user?.id || null) !== (accountPlan.user?.id || null)) loadAccountPlan(user);
   trackAuthKnown = true;
+  document.documentElement.classList.remove('member-here');
   flushPageViews();
   settleProPage();
   window.cloudSync.setUser(user);

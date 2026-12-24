@@ -8,7 +8,14 @@ window.folioPush = (() => {
   let reg = null;
   const b64ToBytes = (b64) => { const s = atob((b64 + '='.repeat((4 - b64.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(s, c => c.charCodeAt(0)); };
 
+  // Keeps the files this visit used, so the next one doesn't wait for them (see sw.js).
+  async function keepFiles() {
+    const { active } = await navigator.serviceWorker.ready, used = performance.getEntriesByType('resource').map(e => e.name).filter(u => u.startsWith(`${location.origin}/`) && /\/(app|avatar)\/.*(\?v=|\.woff2$)/.test(u));
+    active?.postMessage({ type: 'folio-keep', files: ['/', ...new Set(used)] });
+  }
+
   async function init() {
+    if ('serviceWorker' in navigator && canRegister()) navigator.serviceWorker.register('sw.js').then(() => setTimeout(() => keepFiles().catch(() => {}), 4000), () => {});
     if (!supported() || !canRegister()) { P.status = isIOS() && !standalone() ? 'ios-install' : 'unsupported'; return draw(); }
     try { reg = await navigator.serviceWorker.register('sw.js'); } catch (err) { console.warn('Service worker:', err); P.status = 'unsupported'; return draw(); }
     navigator.serviceWorker.addEventListener('message', (e) => {

@@ -23,6 +23,10 @@ document.addEventListener('DOMContentLoaded', () => {
   applyRoute();
   MarketClient.fetchTreasuryRate().then(r => { if (r) updateAll(); });
   // Silently check for live quotes from local proxy / Edge Function on load
-  fetchLiveStockPrices(window.getTrackedTickers(), { silent: true });
+  // If they don't come, ask again after 20 seconds, then after a minute.
+  const prices = (waits) => fetchLiveStockPrices(window.getTrackedTickers(), { silent: true }).then(() => { if (state.pricesLate && waits.length) setTimeout(prices, waits[0], waits.slice(1)); });
+  prices([20e3, 60e3]);
   (window.requestIdleCallback || ((f) => setTimeout(f, 1500)))(() => setTimeout(warmPages, 1200));
 });
+// Its own listener, so the placeholders go away even if something above fails.
+document.addEventListener('DOMContentLoaded', () => window.folioStarted?.());

@@ -905,6 +905,7 @@ test('Avatar catalogue, engine and database agree', async () => {
   const sql = readFileSync(new URL('../supabase/migrations/20270206000000_avatars.sql', import.meta.url), 'utf8');
   assert.ok(sql.includes(itemsSql()), 'run npm run build:avatars after changing the catalogue');
   for (const s of cat.SLOTS) assert.ok(existsSync(new URL(`../avatar/items/${s.id}.webp`, import.meta.url)), `${s.id} pictures exist`);
+  assert.deepEqual(readdirSync(new URL('../avatar/items/one/', import.meta.url)).sort(), cat.LIST.map(i => `${i.slot}-${i.id}.webp`).sort(), 'run node avatar/build.mjs pictures one after changing the catalogue');
   // Every avatar link in the page carries the same version, so a browser never mixes old and new pictures.
   const page = pageSource(), v = page.match(/const V = '(\d+)', BASE = 'avatar\/'/)[1];
   for (const m of page.matchAll(/avatar\/[\w./-]+\?v=(\d+)/g)) assert.equal(m[1], v, m[0]);
@@ -1174,6 +1175,31 @@ test('The published site has every file the pages load, and none of the working 
   const missing = readdirSync(ROOT_DIR, { withFileTypes: true }).filter(e => !listed.includes(e.name) && e.name !== 'src' && named(e)).map(e => e.name); // the src/ in the pages is avatar/src/
   assert.deepEqual(missing, [], 'add these to SITE_FILES in .github/workflows/site.yml');
   ['supabase', 'scripts', 'src', 'tests', 'server', 'profiles', 'package.json'].forEach(f => assert.ok(!listed.includes(f), f));
+});
+
+test('Loading: files are kept only when they are the version they claim, and a lost file is retried', async () => {
+  const read = (f) => readFileSync(path.join(ROOT_DIR, f), 'utf8'), page = read('index.html');
+  for (const f of ['vendor.js', 'core.js', 'app.css']) {
+    const tag = page.split('\n').find(l => l.includes(`app/${f}?v=`)), v = tag.match(/\?v=(\w+)/)[1];
+    assert.ok(tag.includes('onerror="folioRetry()"'), `${f} is retried when it doesn’t arrive`);
+    assert.ok(read(`app/${f}`).slice(0, 400).includes(v), `${f} says its version near the top, which sw.js looks for`);
+  }
+  for (const [, f, v] of read('app/core.js').slice(0, 600).matchAll(/(\w+):"(\w{10})"/g)) assert.ok(read(`app/${f}.js`).slice(0, 400).includes(v), f);
+  // The worker itself, with a small stand-in for the browser's storage and the network.
+  const box = new Map(), on = {}, net = new Map(); let down = false, asked = [];
+  const href = (r) => new URL(r.url || r, 'https://x.test').href, reply = (text) => new Response(text, { headers: { date: new Date().toUTCString() } });
+  const cache = { put: async (r, res) => { box.set(href(r), res); }, delete: async (r) => box.delete(href(r)), keys: async () => [...box.keys()].map(url => ({ url })), match: async (r) => box.get(href(r))?.clone() };
+  const self = { location: { origin: 'https://x.test' }, addEventListener: (n, f) => { on[n] = f; }, registration: {}, clients: {}, skipWaiting() {} };
+  new Function('self', 'caches', 'fetch', read('sw.js'))(self, { open: async () => cache, match: cache.match, keys: async () => [] }, async (r) => { asked.push(href(r)); if (down || !net.has(href(r))) throw new TypeError('offline'); return reply(net.get(href(r))); });
+  const get = async (u, mode = 'no-cors', method = 'GET') => { let out, wait = []; on.fetch({ request: { url: href(u), mode, method }, respondWith: (p) => { out = p; }, waitUntil: (p) => wait.push(p) }); const text = out && await (await out).text(); await Promise.all(wait); return text; };
+  net.set(href('/'), 'page 1'); ['a1', 'a2', 'a3'].forEach(v => net.set(href(`/app/core.js?v=${v}`), `/* ${v} */`)); net.set(href('/app/core.js?v=zz'), '/* a1 */');
+  assert.equal(await get('/', 'navigate'), 'page 1'); assert.equal(await get('/app/core.js?v=a1'), '/* a1 */');
+  down = true; assert.equal(await get('/', 'navigate'), 'page 1', 'opens without a connection'); assert.equal(await get('/app/core.js?v=a1'), '/* a1 */'); down = false;
+  net.set(href('/'), 'page 2'); assert.equal(await get('/', 'navigate'), 'page 2', 'the newest page always comes first');
+  assert.equal(await get('/app/core.js?v=zz'), '/* a1 */'); assert.ok(!box.has(href('/app/core.js?v=zz')), 'old code under a new address is not kept');
+  await get('/app/core.js?v=a2'); await get('/app/core.js?v=a3'); assert.deepEqual([...box.keys()].filter(k => /core/.test(k)), ['a2', 'a3'].map(v => href(`/app/core.js?v=${v}`)), 'the newest two stay');
+  asked = []; await get('/app/core.js?v=a3'); assert.deepEqual(asked, [], 'a kept file isn’t downloaded again');
+  assert.equal(await get('https://data.test/rest/v1/profiles'), undefined, 'members’ data is left alone'); assert.equal(await get('/app/core.js?v=a3', 'cors', 'POST'), undefined);
 });
 
 test('link previews: safe text, no page for odd names, nothing about dollars', async () => {

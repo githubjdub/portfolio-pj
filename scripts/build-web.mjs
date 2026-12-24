@@ -3,7 +3,7 @@
 //   app/{tools,arena,member,studio,gifts,month}.js  fetched when someone opens them (see src/app/14a-pages.js)
 //   app/vendor.js                    supabase-js and the parts of d3 the code uses
 //   app/app.css                      src/styles.css and the Tailwind classes found in the source
-// and writes each file's version into index.html, so browsers can keep a file until it changes.
+// and writes each file's version into index.html and at the top of the file, so browsers can keep a file until it changes (sw.js).
 //   npm install && npm run build
 import { build, transform } from 'esbuild';
 import { createHash } from 'node:crypto';
@@ -48,7 +48,7 @@ const d3 = (await build({
 })).outputFiles[0].text;
 const vendor = `/* d3 ${version('d3')}, Copyright Mike Bostock, ISC License: https://github.com/d3/d3/blob/main/LICENSE\n   supabase-js ${version('@supabase/supabase-js')}, Copyright Supabase, MIT License: https://github.com/supabase/supabase-js/blob/master/LICENSE */\n${d3}\n${read('node_modules/@supabase/supabase-js/dist/umd/supabase.js')}`;
 versions.vendor = hash(vendor);
-write('vendor.js', vendor);
+write('vendor.js', `/* ${versions.vendor} */\n${vendor}`);
 
 // The site's own rules come before Tailwind's classes, so a class in the markup always wins.
 const postcss = need('postcss'), tailwind = need('tailwindcss');
@@ -56,7 +56,7 @@ const css = await postcss([tailwind({ config: join(ROOT, 'src/tailwind.config.cj
   .process(`@tailwind base;\n@tailwind components;\n${read('src/styles.css')}\n@tailwind utilities;`, { from: undefined });
 const cssMin = (await transform(css.css, { loader: 'css', minify: true, target: 'es2020' })).code;
 versions.app = hash(cssMin);
-write('app.css', cssMin);
+write('app.css', `/* ${versions.app} */\n${cssMin}`);
 for (const [pkg, file, as] of [['inter', 'inter-latin-wght-normal', 'inter'], ['inter', 'inter-latin-ext-wght-normal', 'inter-ext'], ['jetbrains-mono', 'jetbrains-mono-latin-wght-normal', 'mono']]) {
   copyFileSync(join(ROOT, `node_modules/@fontsource-variable/${pkg}/files/${file}.woff2`), join(OUT, `fonts/${as}.woff2`));
   if (!existsSync(join(OUT, `fonts/${pkg}-LICENSE.txt`))) copyFileSync(join(ROOT, `node_modules/@fontsource-variable/${pkg}/LICENSE`), join(OUT, `fonts/${pkg}-LICENSE.txt`));

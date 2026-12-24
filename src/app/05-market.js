@@ -478,8 +478,13 @@ const MarketClient = {
   },
 
   async fetchQuotes(tickers, opts = {}) {
+    // Nothing for 10 seconds, or a failure with no price to show: the page says so instead of "Waiting".
+    const none = () => (tickers || []).length > 0 && !tickers.some(t => SECURITY_META[String(t || '').toUpperCase().trim()]?.live);
+    const tell = () => { const late = none(); if (late !== Boolean(state.pricesLate)) { state.pricesLate = late; updateAll(); } };
+    const timer = setTimeout(tell, 10e3);
     const result = await this.fetchQuotesOnly(tickers, opts);
     await this.hydrateDaily(tickers);
+    clearTimeout(timer); tell();
     return result;
   },
 
@@ -527,7 +532,7 @@ const MarketClient = {
       const resp = await fetch(MARKET_DATA_FUNCTION_URL, {
         method: 'POST',
         headers: this.getAuthHeaders(),
-        body: JSON.stringify({ action: 'quotes', symbols: list })
+        body: JSON.stringify({ action: 'quotes', symbols: list }), signal: timeLimit(12e3)
       });
       const data = await resp.json().catch(() => null);
       if (resp.ok && data?.quotes && Object.keys(data.quotes).length) {
@@ -547,7 +552,7 @@ const MarketClient = {
       const resp = await fetch(STOCK_QUOTES_FUNCTION_URL, {
         method: 'POST',
         headers,
-        body: JSON.stringify({ tickers: list })
+        body: JSON.stringify({ tickers: list }), signal: timeLimit(10e3)
       });
       const payload = await resp.json().catch(() => ({}));
       if (resp.ok && payload.quotes) {
@@ -609,7 +614,7 @@ const MarketClient = {
     const isLocal = await this.detectLocalApi();
     const url = isLocal ? '/api/treasury' : `${MARKET_DATA_FUNCTION_URL}?action=treasury`;
     try {
-      const resp = await fetch(url, { headers: isLocal ? {} : this.getAuthHeaders() });
+      const resp = await fetch(url, { headers: isLocal ? {} : this.getAuthHeaders(), signal: timeLimit(10e3) });
       if (!resp.ok) return null;
       const data = await resp.json().catch(() => null);
       if (data && Number.isFinite(data.riskFreePct)) {

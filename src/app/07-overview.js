@@ -196,7 +196,7 @@ function renderKPIs(pData) {
   const quoted = pData.selectedOpen.filter(h => getMeta(h.ticker).live && getMeta(h.ticker).prevClose > 0);
   const dayPnl = quoted.reduce((sum, h) => sum + h.shares * (getMeta(h.ticker).price - getMeta(h.ticker).prevClose), 0);
   const dayBase = quoted.reduce((sum, h) => sum + h.shares * getMeta(h.ticker).prevClose, 0);
-  set('kpi-value-sub', dayBase > 0 ? `${signed(dayPnl)} (${fmtPct(dayPnl / dayBase, true)}) today` : pData.selectedOpen.length ? 'Waiting for live prices' : '');
+  set('kpi-value-sub', dayBase > 0 ? `${signed(dayPnl)} (${fmtPct(dayPnl / dayBase, true)}) today` : pData.selectedOpen.length ? state.pricesLate ? 'Live prices aren’t loading right now' : 'Waiting for live prices' : '');
   document.getElementById('kpi-value-sub').className = `text-[11px] ${dayBase > 0 ? 'font-mono ' : ''}mt-1 ${dayBase > 0 ? (dayPnl >= 0 ? 'fx-up' : 'fx-down') : 'fx-muted'}`;
 
   // The same number in the portfolio bar, for pages without the strip.

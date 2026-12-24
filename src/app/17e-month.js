@@ -125,7 +125,7 @@ window.folioMonth = (() => {
     el.classList.toggle('hidden', !on); if (!on || state.activeTab !== 'top-holdings') return;
     if (S.uid === me() && !S.asked) findNext();
     recheck();
-    if (!S.at) { if (!el.childElementCount) el.innerHTML = '<span class="ovf-wait" aria-hidden="true"></span>'; return; }
+    if (!S.at) { if (!el.childElementCount) el.innerHTML = '<span class="ovf-wait fx-skel" aria-hidden="true"></span>'; return; }
     const h = headline(), p = S.data.prize, g = ahead(), x = S.next, facts = [
       p?.place && h?.[0] !== 'board' ? `<button type="button" data-month="board" class="ovf-fact"><img src="${giftPic('board-s')}" alt="" width="40" height="40" /><span><b><span class="hidden sm:inline">Leaderboard: </span>#${fmtCount(p.place)}<span class="sm:hidden"> this month</span></b><small>${p.place > p.cut ? `${p.place - p.cut === 1 ? 'One place' : `${fmtCount(p.place - p.cut)} places`} from` : 'In line for'} ${fmtCount(p.coins)} Coins</small></span></button>` : '',
       x ? `<a href="#/item/${escapeHtml(x.slot)}/${escapeHtml(x.id)}" class="ovf-fact"><span class="av-pic" style="${x.style}"></span><span><b>${escapeHtml(x.name)}</b><span class="av-bar" role="progressbar" aria-valuenow="${Math.round(x.pct)}" aria-valuemin="0" aria-valuemax="100" aria-label="${escapeHtml(x.name)}"><i style="width:${Math.max(4, Math.min(100, x.pct))}%"></i></span><small>${escapeHtml(x.left)}</small></span></a>` : '',

@@ -30,17 +30,42 @@
     // Apply the saved theme before first paint
     try { if (localStorage.getItem('folio_theme') === 'light') document.documentElement.classList.remove('dark'); else document.querySelector('meta[name="theme-color"]').content = '#090e16'; } catch (_) {}
     try { if (localStorage.getItem('folio_private') === '1') document.documentElement.classList.add('folio-private'); } catch (_) {}
+    // Until the code has started: placeholders instead of empty boxes, and no "Sign up" for someone who is signed in (see folioStarted).
+    document.documentElement.classList.add('booting');
+    try { if (Object.keys(localStorage).some(k => /^sb-.+-auth-token$/.test(k))) document.documentElement.classList.add('member-here'); } catch (_) {}
     // Someone new sees the first page right away, before the rest has loaded (07-overview.js takes over from here).
     try { const w = localStorage.getItem('folio_workspace_v3') || ''; if (!/^#\/?./.test(location.hash) && !/"transactions":\[\{|"setupDone":true|"setupSteps":false/.test(w) && !Object.keys(localStorage).some(k => /^sb-.+-auth-token$/.test(k))) document.documentElement.classList.add('first-visit'); } catch (_) {}
+    if (document.documentElement.classList.contains('first-visit')) { const l = document.createElement('link'); Object.assign(l, { rel: 'preload', as: 'image', href: 'avatar/poses/hello.webp?v=14', fetchPriority: 'high' }); document.head.appendChild(l); }
+    // A file that didn't arrive leaves the page dead, so reload twice by itself, then say so. Slow: offer it after 15 seconds.
+    window.folioRetry = function () {
+      if (window.folioRetry.on) return; window.folioRetry.on = true;
+      let n = 2; try { n = +sessionStorage.getItem('folio_tries') || 0; sessionStorage.setItem('folio_tries', n + 1); } catch (_) { n = 2; }
+      if (n < 2 && navigator.onLine !== false) setTimeout(() => location.reload(), 700 * (n + 1)); else window.folioLate('Folio didn’t load. Check your connection and try again.');
+    };
+    window.folioLate = function (text) {
+      const show = () => { const el = document.getElementById('boot-note'); el.querySelector('p').textContent = text; el.hidden = false; };
+      if (document.getElementById('boot-note')) show(); else document.addEventListener('DOMContentLoaded', show);
+    };
+    window.folioSlow = setTimeout(() => window.folioLate('Folio is taking longer than usual.'), 15000);
+    // The code has run. With a file missing it runs only partly, and folioRetry is already dealing with that.
+    window.folioStarted = function () {
+      document.documentElement.classList.remove('booting'); clearTimeout(window.folioSlow);
+      if (window.folioRetry.on || !window.supabase || !window.d3) return;
+      document.getElementById('boot-note').hidden = true; try { sessionStorage.removeItem('folio_tries'); } catch (_) {}
+    };
   </script>
 
+  <link rel="preconnect" href="https://ngfirkcsgpitfgfimitj.supabase.co" crossorigin />
   <link rel="preload" href="app/fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
   <!-- Built from src/ by "npm run build", which also fills in the versions. Edit the source, not app/. -->
-  <link rel="stylesheet" href="app/app.css?v=9f8473bb14" />
-  <script defer src="app/vendor.js?v=f762fd9256"></script>
-  <script defer src="app/core.js?v=a67abca0e3"></script>
+  <link rel="stylesheet" href="app/app.css?v=3095312320" onerror="folioRetry()" />
+  <script defer src="app/vendor.js?v=f762fd9256" onerror="folioRetry()"></script>
+  <script defer src="app/core.js?v=0e9d2dfb8f" onerror="folioRetry()"></script>
 </head>
 <body class="bg-white dark:bg-folio-darkBg text-slate-900 dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col overflow-x-hidden">
+
+  <!-- Shown when Folio's code is late or didn't arrive -->
+  <div id="boot-note" role="alert" hidden><p></p><button type="button" class="btn" onclick="try { sessionStorage.removeItem('folio_tries'); } catch (_) {} location.reload()">Try again</button></div>
 
   <!-- Short messages at the bottom of the screen -->
   <div id="toast-container" class="fixed bottom-5 right-5 z-[60] flex flex-col gap-2 pointer-events-none"></div>
@@ -597,7 +622,7 @@
           <p class="wl-fine sm:hidden">Already a member? <button type="button" onclick="window.openAuthModal('login')" class="fx-link !text-[13px]">Log in</button></p>
         </div>
         <div class="wl-stage">
-          <img src="avatar/poses/hello.webp?v=14" alt="" width="687" height="955" fetchpriority="high" />
+          <img src="avatar/poses/hello.webp?v=14" alt="" width="687" height="955" loading="lazy" />
           <span class="wl-card wl-left" aria-hidden="true">Your return<svg viewBox="0 0 96 34" fill="none"><path pathLength="1" d="M2 28C16 26 20 14 34 17s18 10 30 2S82 6 94 4"/></svg></span>
           <span class="wl-card wl-right" aria-hidden="true">Dividends<svg viewBox="0 0 80 34"><rect x="0" y="18" width="12" height="16" rx="4" opacity=".45"/><rect x="22" y="10" width="12" height="24" rx="4" opacity=".7"/><rect x="44" y="14" width="12" height="20" rx="4" opacity=".55"/><rect x="66" y="2" width="12" height="32" rx="4"/></svg></span>
           <button id="wl-gift" type="button" data-f26-join class="wl-gift hidden"></button>
@@ -633,6 +658,9 @@
         <div class="flex justify-center gap-2"><button id="ea-add" type="button" class="btn btn-main">Add a holding</button><button id="ea-all" type="button" class="btn">Show all accounts</button></div>
       </div>
     </section>
+
+    <!-- Until the code has started -->
+    <div id="boot-wait" aria-hidden="true"><div><i class="fx-skel"></i><i class="fx-skel"></i><i class="fx-skel"></i><i class="fx-skel"></i><i class="fx-skel"></i></div><i class="fx-skel"></i><i class="fx-skel"></i></div>
 
     <section id="panel-top-holdings" class="tab-panel space-y-4">
       <div id="ov-foo" class="hidden ovf" role="group" aria-label="Your month and your Foo"></div>
