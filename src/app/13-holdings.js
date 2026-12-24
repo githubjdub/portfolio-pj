@@ -164,7 +164,7 @@ function leaveExample() {
   updateAll();
 }
 function downloadBackup() {
-  StorageEngine.save();
+  StorageEngine.save(); noteAction('export');
   const profile = state.profile;
   const portfolios = Object.values(state.portfolios).filter(p => !p.example);
   const blob = new Blob([JSON.stringify({ app: 'folio', version: 1, exportedAt: new Date().toISOString(), profile, portfolios, watchlist: state.watchlist, notes: state.notes }, null, 2)], { type: 'application/json' });

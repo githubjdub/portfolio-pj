@@ -1,5 +1,5 @@
 // =========================================================================
-// PAGE-VIEW COUNTING — anonymous: a random id kept in this browser, the page, and the referring site
+// PAGE-VIEW COUNTING — anonymous: a random id kept in this browser, the page, the referring site, and what brought them
 // =========================================================================
 let lastTrackedPath = null, trackedReferrer = false;
 // Visits wait until we know who is signed in, so an admin's first page view isn't counted.
@@ -62,14 +62,51 @@ const pageTimer = {
   }
 };
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden') { pageTimer.pause(); pageTimer.flush(); } else pageTimer.resume();
+  if (document.visibilityState === 'hidden') { pageTimer.pause(); pageTimer.flush(); if (Date.now() - visit.seen < VISIT_GAP) here(); return; }
+  pageTimer.resume(); backAgain(); flushPageViews();
 });
 addEventListener('pagehide', () => { pageTimer.pause(); pageTimer.flush(); });
+
+// ---- When a visit starts, and what brought it ----
+// A visit is over after 30 minutes in which nothing was pressed or opened. The first page of the next one says what brought it, as far as the
+// address and the browser tell: a notification or an email (their links end in ?from=alert or ?from=email), a friend's invite, a shared profile,
+// card or post, a search, another site, Folio's icon on the home screen, a tab that was still open, or nothing we know of (direct).
+const VISIT_GAP = 30 * 60e3, FROM_LINK = /([?&])from=(alert|email)(&|(?=#|$))/;
+const visit = { from: '', seen: 0 };   // from: what brought it, until a page is counted with it. seen: the last sign of life in this tab.
+const onHomeScreen = () => window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true;
+const lastHere = () => { try { return Number(localStorage.getItem('folio_here')) || 0; } catch { return 0; } };   // in any tab
+function here() { visit.seen = Date.now(); try { localStorage.setItem('folio_here', visit.seen); } catch { /* storage is off */ } }
+function broughtBy() {
+  const bare = (host) => host.replace(/^www\./, ''); let ref = null; try { ref = new URL(document.referrer); } catch { /* none */ }
+  const own = Boolean(ref) && bare(ref.hostname) === bare(location.hostname), host = ref && !own ? ref.hostname : '';
+  if (/reload|back_forward/.test(performance.getEntriesByType?.('navigation')?.[0]?.type)) return onHomeScreen() ? 'home' : 'tab';   // the referrer is from the time before
+  if (/[?&]friend=/.test(openedAt.search)) return 'friend';
+  if (/^#\/(confirm|reset)\b/.test(openedAt.hash) || /^(mail|outlook)\./.test(host)) return 'email';
+  if (own ? /^\/[uv]\//.test(ref.pathname) : /^#\/[uvp]\//.test(openedAt.hash)) return 'share';   // short links go through a page of their own
+  if (host) return /(^|\.)(google|bing|duckduckgo|yahoo|ecosia|baidu|yandex|qwant|kagi|startpage)\.|^search\./.test(host) ? 'search' : 'site';
+  return onHomeScreen() ? 'home' : 'direct';
+}
+// A link's ending leaves the address again, so copying it from here doesn't pass it on. A notification or an email always starts a visit.
+function noteFrom() {
+  const at = location.search + location.hash, from = at.match(FROM_LINK)?.[2]; if (!from) return;
+  visit.from = from; lastTrackedPath = null;
+  try { history.replaceState(null, '', location.pathname + at.replace(FROM_LINK, (all, lead, which, more) => more && lead)); } catch { /* file:// previews */ }
+}
+// Back after a while, in a tab or on the home screen where Folio was still open: a new visit, counted on the page they're on. Two seconds later,
+// so a glance on the way to something else doesn't count, and a notification that also opens a page is one visit, not two.
+function backAgain() {
+  const away = Date.now() - lastHere(); here();
+  if (away > VISIT_GAP) { visit.from ||= onHomeScreen() ? 'home' : 'tab'; lastTrackedPath = null; }
+  if (visit.from) setTimeout(() => { if (visit.from && document.visibilityState === 'visible') trackPageView(routeFor(state.activeTab).slice(1)); }, 2000);
+}
+if (Date.now() - lastHere() > VISIT_GAP) visit.from = broughtBy();
+here();
+for (const sign of ['pointerdown', 'keydown']) addEventListener(sign, () => { if (Date.now() - visit.seen > 60e3) backAgain(); }, { passive: true, capture: true });
 
 function trackPageView(path) {
   if (!supabaseClient || location.protocol === 'file:' || navigator.doNotTrack === '1' || accountPlan.isAdmin) return;
   const clean = String(path || '/').split('?')[0].slice(0, 120) || '/';
-  if (planPending()) {
+  if (planPending() || document.visibilityState === 'hidden') {   // a tab nobody has looked at yet isn't a visit
     if (pendingViews[pendingViews.length - 1] !== clean) pendingViews = [...pendingViews, clean].slice(-5);
     return;
   }
@@ -83,16 +120,18 @@ function trackPageView(path) {
     trackedReferrer = true;
     try { const host = new URL(document.referrer).hostname.replace(/^www\./, ''); if (host && host !== location.hostname.replace(/^www\./, '')) referrer = host.slice(0, 120); } catch { /* no referrer */ }
   }
+  const from = visit.from; visit.from = '';
   // Counting must never get in the way of the page, so failures are ignored.
-  const row = { visitor_id: vid, path: clean, referrer, user_id: accountPlan.user?.id || null, device: deviceKind(), ...(viewId ? { view_id: viewId } : {}) };
+  const row = { visitor_id: vid, path: clean, referrer, user_id: accountPlan.user?.id || null, device: deviceKind(), ...(viewId ? { view_id: viewId } : {}), ...(from ? { came_from: from } : {}) };
   visitorGeo().then(geo => {
     const country = geo.country || visitorCountry();
     const place = country ? { country, ...(country === 'US' && geo.region ? { region: geo.region } : {}) } : {};
     const withCity = geo.city && country === geo.country ? { ...place, city: geo.city } : place;
-    // Before the location migrations there are no country/region/city columns; retry with less.
-    // Before the device migration there's no device column either: drop it and retry once.
-    const insert = (r) => supabaseClient.from('page_views').insert(r).then(({ error }) => error && (r.device || r.view_id) && /device|view_id/i.test(error.message || '')
-      ? supabaseClient.from('page_views').insert((({ device, view_id, ...rest }) => (/view_id/i.test(error.message) ? { device, ...rest } : rest))(r)).then(({ error: e2 }) => e2) : error);
+    // A database without the latest update lacks a column or two. It names the one it doesn't know: try again without it.
+    const insert = async (r) => {
+      const { error } = await supabaseClient.from('page_views').insert(r), extra = error && ['came_from', 'view_id', 'device'].find(k => k in r && String(error.message).includes(k));
+      return extra ? insert(Object.fromEntries(Object.entries(r).filter(([k]) => k !== extra))) : error;
+    };
     return insert({ ...row, ...withCity })
       .then(err => err && withCity !== place ? insert({ ...row, ...place }) : err)
       .then(err => { if (err && country) return insert(row); });
@@ -106,6 +145,15 @@ function flushPageViews() {
   pageTimer.claim();
   const waiting = pendingViews; pendingViews = [];
   waiting.forEach(trackPageView);
+}
+
+// What members do that leaves no date of its own: shared a card, sent an invite, opened a stock, brought in a file, downloaded their data.
+// Once a day each, and only that it happened: never which stock, or what was in it.
+const didToday = new Set();
+function noteAction(kind) {
+  const what = `${kind} ${new Date().toISOString().slice(0, 10)}`;   // the database's day
+  if (!supabaseClient || !accountPlan.user || accountPlan.isAdmin || navigator.doNotTrack === '1' || isStaffBrowser() || didToday.has(what)) return;
+  didToday.add(what); supabaseClient.rpc('note_action', { p_kind: kind }).then(() => {}, () => {});
 }
 
 // Remembers this browser as an admin's, here and in the database (which also hides its earlier visits from Studio).

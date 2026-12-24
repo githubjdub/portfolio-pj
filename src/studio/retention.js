@@ -36,6 +36,70 @@ function stayWeeks(d) {
     <tbody>${row('Everyone', d.members, all, 'members', ' class="is-all"')}${d.joined.map(j => row(until(j.week), j.members, j.weeks, `who joined ${until(j.week)}`)).join('')}</tbody></table>`;
 }
 
+// ---- What brings them back, what they use and what the ones who stay do first. All totals, from the same visits ----
+const CAME_BY = { direct: 'On their own', alert: 'A notification', email: 'An email', home: 'Their home screen', tab: 'A tab they left open', share: 'A shared link', friend: 'A friend’s invite', search: 'A search', site: 'Another website' };
+const PAGE_KINDS = { avatar: 'Foo', arena: 'The Arena', stock: 'Stock pages', u: 'Members’ pages', v: 'Portfolios behind a code', p: 'Posts', item: 'Foo’s items' };
+const FIRST_DID = { stock: 'Added a stock', five: 'Added 5 or more stocks', import: 'Brought in a file or screenshot', watch: 'Followed a stock, a fund or a member of Congress', follow: 'Followed another member', push: 'Turned on notifications', post: 'Shared a trade',
+  talk: 'Voted or commented', gift: 'Opened a gift', share: 'Shared a card or their page', invite: 'Invited a friend', look: 'Looked up a stock', signals: 'Looked at what Congress, insiders or funds traded', performance: 'Looked at Performance', leaderboard: 'Looked at the leaderboard',
+  arena: 'Went to the Arena', avatar: 'Opened their Foo', feed: 'Opened Following' };
+const WHY_LEFT = { trying: 'Were only trying it out', effort: 'Too much work to keep up to date', missing: 'Something they need is missing', confusing: 'Hard to understand', wrong: 'Numbers looked wrong', privacy: 'Privacy', another: 'Use something else', other: 'Another reason' };
+const pageKind = (page) => PAGE_KINDS[page] || pageName(page);
+// Two shares are only told apart when chance would rarely do it (about 1 time in 80), with at least five members on each side.
+const farApart = ([, a, x, b, y]) => { const p = (x + y) / (a + b), s = Math.sqrt(p * (1 - p) * (1 / a + 1 / b)); return Math.min(a, b) >= 5 && s > 0 && Math.abs(x / a - y / b) / s >= 2.5; };
+const firstDid = (d) => { const known = d.first.did.filter(r => FIRST_DID[r[0]]), gap = ([, a, x, b, y]) => x / a - y / b, far = known.filter(farApart).sort((r, q) => Math.abs(gap(q)) - Math.abs(gap(r))); return { far: far.slice(0, 6), more: far.slice(6), near: known.filter(r => !far.includes(r)) }; };
+
+// The last week that's over: who was new, who carried on, who came back after a gap and who didn't show.
+const stayedOn = (w) => w.members - w.new - w.back;
+function lastWeek(d) {
+  const w = d.by_week.findLast(r => r.quiet != null); if (!w) return '';
+  return ` The week of ${studioDate(w.day)}: ${fmtCount(w.new)} new, ${fmtCount(stayedOn(w))} active again from the week before and ${fmtCount(w.back)} back after a break. ${w.quiet ? `${fmtCount(w.quiet)} who ${w.quiet === 1 ? 'was' : 'were'} active the week before didn’t open Folio.` : 'Nobody went quiet.'}`;
+}
+const stayBar = (name, all, n, words) => `<li class="beat-row" style="--w:${(n / all).toFixed(3)}"><span><b>${escapeHtml(name)}</b></span><strong><i>${words}</i> ${shareOf([all, n])}</strong></li>`;
+function stayReasons({ today, came, use, reach }) {
+  const all = d3.sum(came.by, r => r[1]), pages = use.pages.filter(([p]) => p !== 'top-holdings').slice(0, 8);
+  return `<div class="grid lg:grid-cols-2 gap-6">
+    <section class="fx-card p-5"><h2 class="sec-title">What brings them back</h2>
+      ${all ? `<p class="fx-muted text-xs mt-0.5 mb-3">Members’ visits after the day they joined, past 30 days${Date.parse(today) - Date.parse(came.since) < 29 * 86_400_000 ? `. Noted since ${studioDate(came.since)}` : ''}.</p>
+      <ol class="beat stay-bars">${came.by.map(([how, n]) => stayBar(CAME_BY[how] || how, all, n, countOf(n, 'visit'))).join('')}</ol>` : `<p class="fx-muted text-xs mt-0.5">${came.since ? `Noted since ${studioDate(came.since)}. No member has come back since then.` : 'Folio now notes this at the start of each visit. The first ones show up here.'}</p>`}
+      <p class="fx-muted text-xs mt-3">An email can reach ${countOf(reach.mail, 'member')}, a notification ${fmtCount(reach.push)}.</p></section>
+    <section class="fx-card p-5"><h2 class="sec-title">What they use</h2>
+      ${pages.length ? `<p class="fx-muted text-xs mt-0.5 mb-3">The share of ${countOf(use.members, 'active member')} who opened each page, past 30 days. Everyone starts on the Overview, so it isn’t here.</p>
+      <ol class="beat stay-bars">${pages.map(([p, n]) => stayBar(pageKind(p), use.members, n, countOf(n, 'member'))).join('')}</ol>` : '<p class="fx-muted text-xs mt-0.5">No member has opened a page besides the Overview yet.</p>'}</section></div>`;
+}
+function stayFirst({ first: f }) {
+  const { far, more, near } = firstDid({ first: f }), ready = f.members >= 10, pct = (n, of) => (n / of).toFixed(3), names = (rows) => rows.map(r => FIRST_DID[r[0]].replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase())).join(' · ');
+  return `<section class="fx-card p-5"><h2 class="sec-title">What members who stay do first</h2>
+    ${ready ? `<p class="stay-say"><b>${shareOf([f.members, f.stayed])}</b> opened Folio in their second week.</p>
+    <p class="fx-muted text-xs">${fmtCount(f.stayed)} of ${countOf(f.members, 'member')} who have been here at least two weeks. This is the number to watch.</p>
+    ${far.length ? `<div class="stay-two"><table class="stay-did"><thead><tr><th scope="col">In their first 7 days</th><th scope="col"><i class="is-member"></i>Did</th><th scope="col"><i></i>Didn’t</th></tr></thead><tbody>${far.map(([what, a, x, b, y]) =>
+      `<tr title="${fmtCount(x)} of the ${fmtCount(a)} who did were back in their second week, and ${fmtCount(y)} of the ${fmtCount(b)} who didn’t"><th scope="row">${FIRST_DID[what]}<span class="stay-gap" style="--a:${pct(x, a)};--b:${pct(y, b)}" aria-hidden="true"><i></i><i class="is-member"></i></span></th><td>${shareOf([a, x])}</td><td>${shareOf([b, y])}</td></tr>`).join('')}</tbody></table>
+      <div class="stay-who stay-note"><h3>How to read this</h3><p>The share who were back in their second week: those who did it next to those who didn’t. These things go together. That doesn’t prove one leads to the other, so try a change and compare the weeks people joined.</p>
+      ${more.length ? `<p><b>Also clear, with a smaller gap:</b> ${names(more)}.</p>` : ''}${near.length ? `<p><b>Too close to call:</b> ${names(near)}.</p>` : ''}</div></div>` : '<p class="text-sm text-slate-600 dark:text-slate-300 mt-3">No first step stands out yet. With this few members, a difference could still be chance.</p>'}`
+    : `<p class="fx-muted text-xs mt-0.5">Which first steps go with coming back. It starts once 10 members have been here for two weeks. So far: ${fmtCount(f.members)}.${f.next ? ` The next one counts on ${studioDate(f.next)}.` : ''}</p>`}</section>`;
+}
+function stayLeft({ left: l }) {
+  if (!l.all) return '';
+  const line = (name, n) => `<li><span>${name}</span><i></i><b>${fmtCount(n)}</b></li>`;
+  return `<section class="fx-card p-5"><h2 class="sec-title">Why people leave</h2><p class="fx-muted text-xs mt-0.5">${countOf(l.all, 'person has', 'people have')} deleted their account since Folio began asking why. They can skip the question, and who said what isn’t kept.</p>
+    <div class="stay-two"><div class="stay-who"><h3>What they said</h3><ul>${l.why.map(([why, n]) => line(WHY_LEFT[why] || 'Didn’t say', n)).join('')}</ul></div>
+    <div class="stay-who"><h3>How long they were here</h3><ul>${[['week', 'A week or less'], ['month', 'Up to a month'], ['longer', 'Longer']].filter(([k]) => l.stayed[k]).map(([k, name]) => line(name, l.stayed[k])).join('')}</ul></div></div></section>`;
+}
+// The whole page in words, to paste somewhere. Totals only.
+function stayWords(d) {
+  const pair = (p) => p ? `${p[1]} of ${p[0]}` : '-', list = (rows) => rows.join('; ') || 'nothing yet', { path: p, active: a, groups: g } = d;
+  return [`Folio, member retention on ${studioDate(d.today)}. Totals only. Visits counted since ${d.counted ? studioDate(d.counted) : '-'}.`,
+    `Members: ${d.members} (${d.new_today} joined today). Joined before today ${p.joined}, confirmed ${p.confirmed}, added a stock ${p.stock}, came back another day ${p.back}, back in the past 7 days ${p.recent}.`,
+    `Came back: added a stock ${pair(g.stock)}, no stock ${pair(g.none)}, friend’s link ${pair(g.friend)}, on their own ${pair(g.own)}.`,
+    `Active: today ${a.today}, 7 days ${a.week} (before ${a.week_before ?? '-'}), 30 days ${a.month} (before ${a.month_before ?? '-'}), days a week ${a.days == null || !a.week ? '-' : (a.days / a.week).toFixed(1)}.`,
+    `Back by week after joining, everyone: ${(d.everyone || []).map((x, k) => `week ${k + 1} ${pair(x)}`).join(', ') || '-'}.`,
+    ...d.joined.map(j => `Joined in the week of ${studioDate(j.week)}: ${j.members}. ${j.weeks.map(pair).join(', ')}.`),
+    `By week (members, visitors, new, back after a break, went quiet): ${list(d.by_week.map(w => `${studioDate(w.day)}: ${[w.members, w.visitors, w.new, w.back, w.quiet].map(n => n ?? '-').join(', ')}`))}.`,
+    ...(d.came ? [`What brings them back since ${d.came.since ? studioDate(d.came.since) : '-'} (visits, members): ${list(d.came.by.map(([k, n, m]) => `${CAME_BY[k] || k} ${n}, ${m}`))}. An email can reach ${d.reach.mail}, a notification ${d.reach.push}.`,
+      `What ${d.use.members} active members use (members, days): ${list(d.use.pages.map(([k, n, m]) => `${pageKind(k)} ${n}, ${m}`))}.`,
+      `Second week: ${d.first.stayed} of ${d.first.members} were back. By what they did in their first 7 days (back of did, back of didn’t): ${list(d.first.did.map(([k, n, x, m, y]) => `${FIRST_DID[k] || k} ${x} of ${n}, ${y} of ${m}`))}.`,
+      `Left: ${d.left.all}. ${list(d.left.why.map(([k, n]) => `${WHY_LEFT[k] || 'Didn’t say'} ${n}`))}. Stayed: ${list(Object.entries(d.left.stayed).map(([k, n]) => `${k} ${n}`))}.`] : [])].join('\n');
+}
+
 function renderStudioStay() {
   const el = document.getElementById('studio-stay'), d = studioStay.data;
   if (!d) {
@@ -62,24 +126,28 @@ function renderStudioStay() {
     <section class="fx-card p-5"><div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2"><h2 class="sec-title">Who opens Folio</h2><div role="group" aria-label="Show" data-seg-key="stay-by" class="fx-seg">${seg('day', 'By day')}${seg('week', 'By week')}</div></div>
       ${rows.length ? `<div class="stay-keys"><span><i class="is-member"></i>Members, logged in</span><span><i></i>Visitors, not logged in</span></div>
       <div id="studio-stay-chart" class="relative h-[200px]"></div>
-      <p class="fx-muted text-xs mt-2">An average ${by}: ${avg('members')} members and ${avg('visitors')} visitors.</p>` : '<p class="fx-muted text-xs mt-2">No visits counted yet.</p>'}
+      <p class="fx-muted text-xs mt-2">An average ${by}: ${avg('members')} members and ${avg('visitors')} visitors.${by === 'week' ? lastWeek(d) : ''}</p>` : '<p class="fx-muted text-xs mt-2">No visits counted yet.</p>'}
     </section>
     ${d.members ? `<section class="fx-card p-5"><h2 class="sec-title">Do they keep coming back?</h2>
       ${d.everyone?.some(Boolean) ? `<p class="fx-muted text-xs mt-0.5 mb-3">The share who opened Folio again, by the week they joined. Week 1 is the 7 days after the day someone joined. Blank weeks aren’t over yet${since ? `, or were before visits were counted (${since})` : ''}.</p>
       ${stayWeeks(d)}` : `<p class="fx-muted text-xs mt-0.5">How many of the people who joined still open Folio, week by week. The first numbers take a week or two${since ? `: visits are counted since ${since}` : ''}.</p>`}</section>` : ''}
+    ${!d.came ? `<section class="fx-card p-5"><h2 class="sec-title">What brings them back, and what they do first</h2><p class="fx-muted text-xs mt-0.5">${STUDIO_LATER}</p></section>` : d.members ? stayFirst(d) + stayReasons(d) : ''}${d.came ? stayLeft(d) : ''}
     <details class="sg-more fx-card p-5 text-xs"><summary><h2 class="sec-title">How this is counted</h2><span class="fx-link shrink-0 sg-shut">Open</span><span class="fx-link shrink-0 sg-open">Close</span></summary>
       <ul class="stay-how">
         <li><b>Active</b> means a member opened Folio while logged in, once or many times that day. People stay logged in, so nobody has to type a password to count.</li>
         <li><b>One person counts once</b>, also on a phone and a computer. A visitor who isn’t logged in counts once in each browser.</li>
         <li><b>Your own accounts are left out${d.left_out > 1 ? ` (${fmtCount(d.left_out)})` : ''}</b>: admins, the same mailbox with a “+” in the address, and accounts only ever used in an admin’s browser.</li>
-        <li><b>Not in here</b>: accounts that were deleted. Browsers that ask not to be tracked only count on the day of their last log-in.</li>
-        <li>Folio adds this up from visits it already counts. It shows totals, never who.</li>
-      </ul></details>`;
+        <li><b>A visit</b> starts when someone opens Folio, or comes back to it after more than 30 minutes away.</li>
+        <li><b>Not in here</b>: ${d.came ? 'the visits of deleted accounts' : 'accounts that were deleted'}. Browsers that ask not to be tracked only count on the day of their last log-in.</li>
+        <li>Folio counts this itself, without other companies. It shows totals, never who.</li>
+      </ul></details>
+    ${d.members ? '<div class="flex flex-wrap items-center gap-x-3 gap-y-2"><button type="button" data-stay-copy class="btn">Copy the numbers</button><p class="fx-muted text-xs">Everything on this page as text. Totals only, no names.</p></div>' : ''}`;
   const box = document.getElementById('studio-stay-chart'); if (!box) return;
   const when = (r) => by === 'day' ? studioDate(r.day) : `Week of ${studioDate(r.day)}`, now = rows[rows.length - 1].day;
-  drawDailyBars(box, rows, 'members', r => `<div class="font-semibold">${when(r)}${r.day === now ? ', so far' : ''}</div><div class="stay-tip"><i class="is-member"></i>${countOf(r.members, 'member')}</div><div class="stay-tip"><i></i>${countOf(r.visitors, 'visitor')}</div>`, 'visitors');
+  drawDailyBars(box, rows, 'members', r => `<div class="font-semibold">${when(r)}${r.day === now ? ', so far' : ''}</div><div class="stay-tip"><i class="is-member"></i>${countOf(r.members, 'member')}</div>${r.new == null ? '' : `<div class="stay-more">${fmtCount(r.new)} new${r.back == null ? '' : `, ${fmtCount(stayedOn(r))} active again, ${fmtCount(r.back)} back after a break`}</div>`}<div class="stay-tip"><i></i>${countOf(r.visitors, 'visitor')}</div>`, 'visitors');
 }
-document.getElementById('studio-stay').addEventListener('click', (e) => {
+document.getElementById('studio-stay').addEventListener('click', async (e) => {
+  if (e.target.closest('[data-stay-copy]')) return window.showToast(await copyText(stayWords(studioStay.data)) ? 'Copied. Paste it wherever you want to talk it over.' : 'Your browser didn’t allow copying.');
   const by = e.target.closest('[data-stay-by]')?.dataset.stayBy; if (!by || by === studioStay.by) return;
   studioStay.by = by; renderStudioStay(); document.querySelector(`[data-stay-by="${by}"]`)?.focus();
 });

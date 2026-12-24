@@ -83,7 +83,8 @@ function drawDailyBars(container, points, valueKey, tipHtml, restKey) {
     .attr('fill', 'transparent')
     .on('mousemove', (event, p) => {
       const [mx, my] = d3.pointer(event, container);
-      tip.style('opacity', 1).style('left', `${Math.min(mx + 12, width - 150)}px`).style('top', `${Math.max(0, my - 40)}px`).html(tipHtml(p));
+      tip.html(tipHtml(p)); // first, so its width is known and it never runs off the side
+      tip.style('opacity', 1).style('left', `${Math.max(0, Math.min(mx + 12, width - tip.node().offsetWidth))}px`).style('top', `${Math.max(0, my - 40)}px`);
     })
     .on('mouseleave', () => tip.style('opacity', 0));
 }

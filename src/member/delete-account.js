@@ -12,6 +12,11 @@ function deletePlanNote() {
   return `Pro ends today and you won’t be charged again.${end ? ` To use the time you’ve paid for, <button type="button" data-page="membership" class="fx-link !text-sm">cancel Pro</button> first and delete your account after ${end}.` : ''}`;
 }
 
+// Why they leave, if they feel like saying. The database keeps it without a name once the account is gone (say_goodbye), and never holds this up.
+const LEAVE_WHY = { trying: 'I was only trying it out', effort: 'Keeping it up to date is too much work', missing: 'It’s missing something I need', confusing: 'It was hard to use',
+  wrong: 'The numbers didn’t look right', privacy: 'I’m worried about my privacy', another: 'I use something else', other: 'Another reason' };
+const sayGoodbye = (why) => Promise.race([supabaseClient.rpc('say_goodbye', { p_reason: why || null }).then(() => {}, () => {}), new Promise(ok => setTimeout(ok, 2500))]);
+
 window.openDeleteAccount = function openDeleteAccount() {
   if (document.getElementById('del-title')) return; // already open
   const d = document.createElement('dialog'), staff = accountPlan.isAdmin, note = deletePlanNote();
@@ -29,6 +34,9 @@ window.openDeleteAccount = function openDeleteAccount() {
     ${note ? `<p class="mt-4 p-3 rounded-xl bg-slate-100 dark:bg-white/10 text-slate-900 dark:text-white">${note}</p>` : ''}
     <p class="mt-4">Want to keep your trades? <button type="button" data-del="copy" class="fx-link !text-sm">Download a copy</button></p>
     ${staff ? '<p class="mt-4 p-3 rounded-xl bg-slate-100 dark:bg-white/10 text-slate-900 dark:text-white">Your account runs Studio, so it can’t be deleted here. Members see a password box and a delete button in this spot.</p>' : `
+    <label for="del-why" class="mt-5 mb-1.5 block font-semibold text-slate-900 dark:text-white">What made you leave? <span class="font-normal fx-muted">Optional</span></label>
+    <select id="del-why" class="fx-input !text-base sm:!text-sm" aria-describedby="del-why-note"><option value="">Rather not say</option>${Object.entries(LEAVE_WHY).map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select>
+    <p id="del-why-note" class="fx-muted text-xs mt-1.5">It helps us make Folio better. Your name isn’t kept with it.</p>
     <input type="text" autocomplete="username" value="${escapeHtml(accountPlan.user?.email || '')}" readonly tabindex="-1" aria-hidden="true" class="sr-only">
     <div class="mt-5 mb-1.5 flex items-baseline justify-between gap-3"><label for="del-pw" class="font-semibold text-slate-900 dark:text-white">Your password</label><button type="button" data-del="help" class="fx-link">Forgot it?</button></div>
     <input id="del-pw" type="password" autocomplete="current-password" class="fx-input !text-base sm:!text-sm" aria-describedby="del-msg">
@@ -58,19 +66,21 @@ window.openDeleteAccount = function openDeleteAccount() {
     const pw = $('#del-pw'), go = $('[type="submit"]'), keep = $('[data-del="close"]');
     if (busy || staff) return;
     if (!pw.value) return say('Type your password first.', 'password');
-    const lock = (on) => { busy = on; go.disabled = keep.disabled = pw.readOnly = on; go.textContent = on ? 'Deleting…' : 'Delete my account'; };
+    const lock = (on) => { busy = on; go.disabled = keep.disabled = pw.readOnly = $('#del-why').disabled = on; go.textContent = on ? 'Deleting…' : 'Delete my account'; };
+    const stay = () => { lock(false); supabaseClient.rpc('say_goodbye', { p_stays: true }).then(() => {}, () => {}); };   // still a member: what they said is thrown away
     lock(true); $('#del-msg').textContent = '';
     try {
+      await sayGoodbye($('#del-why').value);
       const { data: { session } } = await supabaseClient.auth.getSession();
       const res = await fetch(DELETE_ACCOUNT_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token || ''}`, apikey: SUPABASE_KEY }, body: JSON.stringify({ password: pw.value }) });
       const out = await res.json().catch(() => ({}));
       // An earlier try may have worked with its answer lost on the way: then the login no longer exists.
       const already = out.code === 'sign_in' && (await supabaseClient.auth.getUser()).error?.code === 'user_not_found';
       if (out.ok || already) { await forgetAccountHere(); return done(out.proCanceled); }
-      lock(false);
+      stay();
       say(out.error || 'That didn’t go through. Please try again in a few minutes.', out.code);
     } catch {
-      lock(false);
+      stay();
       say('That didn’t go through. Check your connection and try again.');
     }
   }

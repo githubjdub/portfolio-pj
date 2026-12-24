@@ -158,6 +158,7 @@ async function openYearCard({ year, done }) {
         const file = new File([blob], name, { type: 'image/png' }), data = { title: `My ${year} in Folio`, text: yearText(f, on), url: inviteLink() };
         await navigator.share(navigator.canShare?.({ files: [file] }) ? { ...data, files: [file] } : data);
       }
+      noteAction('share');
     } catch (err) { if (err?.name !== 'AbortError') $('say').textContent = act === 'save' ? 'The picture couldn’t be made in this browser.' : 'Your card is ready. Tap Share once more, or save the picture.'; }   // some phones only share right after a tap
     hold(false);
   });
