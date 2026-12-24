@@ -1,4 +1,4 @@
-// ---- This month: Coins for the top of the leaderboard, the check-in, your rival, and Foo's line on the Overview ----
+// ---- This month: Coins for the top of the leaderboard, the check-in, your rival, the next gift, and Foo's line on the Overview ----
 // my_month() answers for a member in one request; a visitor only gets the prize (board_prize). Until the database has them,
 // nothing here shows. A member's own returns are worked out in this browser and never leave it.
 window.folioMonth = (() => {
@@ -10,7 +10,7 @@ window.folioMonth = (() => {
   const reset = (uid) => Object.assign(S, { uid, at: 0, ok: false, data: {}, ask: null, duel: null, measured: '', next: null, asked: '' });
   reset(null);
 
-  // ---- the database's side: { prize, check, rival } ----
+  // ---- the database's side: { prize, check, rival, gift } ----
   function load(force = false) {
     const id = me(); if (!supabaseClient || !trackAuthKnown) return Promise.resolve();
     if (S.uid !== id) reset(id);
@@ -99,7 +99,13 @@ window.folioMonth = (() => {
   function yearNow() { const [y, m, d] = TODAY_STR.split('-').map(Number); return m === 12 && d >= 10 ? { year: y, done: false } : m === 1 ? { year: y - 1, done: true } : null; }
   const yearOn = () => viewTransactions('all').some(t => t.date) ? yearNow() : null;
 
-  // ---- Foo's line on the Overview: the one thing worth doing now, your place, and what you're closest to unlocking ----
+  // ---- the next celebration's gift: its name and box, when it opens, and its Coins. Lunar New Year stays a surprise until its first day. ----
+  function ahead() {
+    const n = S.data.gift; if (!n) return null; const id = n.id === 'lunar' ? '' : n.id;
+    return { name: `${id ? seasonName(id) : 'Surprise'} gift`, box: `${giftBox(id)}-s`, day: monthDay(n.from), until: monthDay(n.to), when: n.days === 1 ? 'tomorrow' : `in ${fmtCount(n.days)} days`, coins: n.coins };
+  }
+
+  // ---- Foo's line on the Overview: the one thing worth doing now, your place, the next gift, and what you're closest to unlocking ----
   const seen = () => { try { return JSON.parse(localStorage.getItem(SEEN)) || []; } catch { return []; } };
   const see = (key) => { if (!seen().includes(key)) try { localStorage.setItem(SEEN, JSON.stringify([...seen(), key].slice(-12))); } catch { /* storage is off */ } };
   const standing = (p) => p.place > p.cut ? `${p.place - p.cut === 1 ? 'One more place' : `${fmtCount(p.place - p.cut)} more places`} to go` : `You’re in ${p.share >= 100 ? 'the Coins' : topPart(p.share)}`;
@@ -120,9 +126,10 @@ window.folioMonth = (() => {
     if (S.uid === me() && !S.asked) findNext();
     recheck();
     if (!S.at) { if (!el.childElementCount) el.innerHTML = '<span class="ovf-wait" aria-hidden="true"></span>'; return; }
-    const h = headline(), p = S.data.prize, x = S.next, facts = [
-      p?.place && h?.[0] !== 'board' ? `<button type="button" data-month="board" class="ovf-fact"><img src="${giftPic('board-s')}" alt="" width="40" height="40" /><span><b>Leaderboard: #${fmtCount(p.place)}</b><small>${p.place > p.cut ? `${p.place - p.cut === 1 ? 'One place' : `${fmtCount(p.place - p.cut)} places`} from` : 'In line for'} ${fmtCount(p.coins)} Coins</small></span></button>` : '',
-      x ? `<a href="#/item/${escapeHtml(x.slot)}/${escapeHtml(x.id)}" class="ovf-fact"><span class="av-pic" style="${x.style}"></span><span><b>${escapeHtml(x.name)}</b><span class="av-bar" role="progressbar" aria-valuenow="${Math.round(x.pct)}" aria-valuemin="0" aria-valuemax="100" aria-label="${escapeHtml(x.name)}"><i style="width:${Math.max(4, Math.min(100, x.pct))}%"></i></span><small>${escapeHtml(x.left)}</small></span></a>` : ''].join('');
+    const h = headline(), p = S.data.prize, g = ahead(), x = S.next, facts = [
+      p?.place && h?.[0] !== 'board' ? `<button type="button" data-month="board" class="ovf-fact"><img src="${giftPic('board-s')}" alt="" width="40" height="40" /><span><b><span class="hidden sm:inline">Leaderboard: </span>#${fmtCount(p.place)}<span class="sm:hidden"> this month</span></b><small>${p.place > p.cut ? `${p.place - p.cut === 1 ? 'One place' : `${fmtCount(p.place - p.cut)} places`} from` : 'In line for'} ${fmtCount(p.coins)} Coins</small></span></button>` : '',
+      x ? `<a href="#/item/${escapeHtml(x.slot)}/${escapeHtml(x.id)}" class="ovf-fact"><span class="av-pic" style="${x.style}"></span><span><b>${escapeHtml(x.name)}</b><span class="av-bar" role="progressbar" aria-valuenow="${Math.round(x.pct)}" aria-valuemin="0" aria-valuemax="100" aria-label="${escapeHtml(x.name)}"><i style="width:${Math.max(4, Math.min(100, x.pct))}%"></i></span><small>${escapeHtml(x.left)}</small></span></a>` : '',
+      g ? `<button type="button" data-page="coins-guide" class="ovf-fact ovf-gift"><img src="${giftPic(g.box)}" alt="" width="40" height="40" /><span><b>${g.name}</b><small>${capital(g.when)} · ${g.day}</small></span></button>` : ''].join('');
     const html = `<button type="button" data-page="avatar" class="ovf-foo" title="Dress up your Foo" aria-label="Dress up your Foo">${avatarImg('@me', 'w-full h-full')}</button>
       ${h ? `<div class="ovf-say"><b>${h[1]}</b><span>${h[2]}</span></div><button type="button" data-month="${h[0]}" class="btn btn-main ovf-go">${h[3]}</button>` : '<div class="ovf-say"><b>Next for your Foo</b><span>Badges and Cred unlock more.</span></div>'}${facts ? `<div class="ovf-facts">${facts}</div>` : ''}`;
     if (el.dataset.now !== html) { el.innerHTML = html; el.dataset.now = html; }
@@ -136,10 +143,11 @@ window.folioMonth = (() => {
 
   // ---- the same things as a short list, for the Coins pages ----
   function rows() {
-    const { prize: p, check: c } = S.data, li = (pic, title, text, coins, act, label) => `<li><img src="${giftPic(pic)}" alt="" width="36" height="36" /><span class="min-w-0 flex-1"><b>${title}</b><span class="block fx-muted">${text}</span></span><span class="cg-amt">+${fmtCount(coins)}</span>${label ? `<button type="button" data-month="${act}" class="btn btn-sm">${label}</button>` : ''}</li>`;
+    const { prize: p, check: c } = S.data, g = ahead(), li = (pic, title, text, coins, act, label) => `<li><img src="${giftPic(pic)}" alt="" width="36" height="36" /><span class="min-w-0 flex-1"><b>${title}</b><span class="block fx-muted">${text}</span></span>${coins ? `<span class="cg-amt">+${fmtCount(coins)}</span>` : ''}${label ? `<button type="button" data-month="${act}" class="btn btn-sm">${label}</button>` : ''}</li>`;
     const list = [p && me() ? li('board-s', 'Leaderboard', p.place ? `You’re #${fmtCount(p.place)} of ${fmtCount(p.total)}. ${p.place <= p.cut ? `Stay ${p.share >= 100 ? 'on the board' : `in ${topPart(p.share)}`} until ${fullMonth(p.month)} ends.` : `${standing(p)}.`}` : `${p.starts ? 'The first month is' : 'Finish'} ${fullMonth(p.month)}${p.starts ? '' : p.share >= 100 ? ' on the board' : ` in ${topPart(p.share)}`}.`, p.coins, 'board', 'See it') : '',
-      c?.coins ? li('coin-s', 'Check-in', c.done ? `Done for ${fullMonth(c.month)}.${c.run > 1 ? ` ${fmtCount(c.run)} months in a row.` : ''}` : 'Confirm what you own and see your month.', c.coins, 'check', c.done ? '' : 'Check in') : ''].join('');
-    return list ? `<h3 class="sec-title">This month</h3><ul class="fs-list">${list}</ul>` : '';
+      c?.coins ? li('coin-s', 'Check-in', c.done ? `Done for ${fullMonth(c.month)}.${c.run > 1 ? ` ${fmtCount(c.run)} months in a row.` : ''}` : 'Confirm what you own and see your month.', c.coins, 'check', c.done ? '' : 'Check in') : '',
+      g ? li(g.box, g.name, `Opens ${g.when}. Log in from ${g.day} to ${g.until} for ${g.coins ? 'Coins and ' : ''}things for your Foo.`, g.coins) : ''].join('');
+    return list ? `<h3 class="sec-title">Coming up</h3><ul class="fs-list">${list}</ul>` : '';
   }
 
   // ---- alerts: how last month went against your rival, and the last days of the prize ----
@@ -162,7 +170,7 @@ window.folioMonth = (() => {
   return {
     auth(user) { if (user || state.activeTab === 'leaderboard') load(); else if (S.uid) reset(null); draw(); },
     load, draw, changed, open, rows, notices, setRival, recheck, ownLine, over, monthOf, addMonths, dayBefore, yearNow, yearOn, standing,
-    known: () => S.ok, prize: () => S.data.prize || null, check: () => S.data.check || null, rival: () => S.data.rival || null, duel: () => S.duel,
+    known: () => S.ok, ahead, prize: () => S.data.prize || null, check: () => S.data.check || null, rival: () => S.data.rival || null, duel: () => S.duel,
     checked(data) { S.data = { ...S.data, check: data }; paint(); }
   };
 })();

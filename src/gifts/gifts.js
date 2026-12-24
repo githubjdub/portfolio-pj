@@ -224,11 +224,11 @@ function openGiftScreen({ gifts, preview = false, accept, closed }) {
   // ---- everything is accepted: what you got, and where to go next ----
   function finish() {
     run++; busy = false; now = null; d.classList.remove('is-lit'); paintTop();
-    const all = gifts.flatMap(g => g.parts.filter(p => p.done)), items = all.filter(p => p.type === 'item'), coins = all.reduce((n, p) => n + (p.type === 'coins' ? p.amount : 0), 0), badge = all.find(p => p.type === 'badge');
+    const all = gifts.flatMap(g => g.parts.filter(p => p.done)), items = all.filter(p => p.type === 'item'), coins = all.reduce((n, p) => n + (p.type === 'coins' ? p.amount : 0), 0), badge = all.find(p => p.type === 'badge'), ahead = preview ? null : window.folioMonth.ahead();
     const got = [coins ? `${fmtCount(coins)} Coins` : '', badge ? `the ${nameOf(badge)}` : '', items.length ? items.length === 1 ? nameOf(items[0]) : `${items.length} new things for your Foo` : ''].filter(Boolean);
     const next = [['avatar', 'Customize my avatar', coins ? 'Spend your Coins and dress up your Foo.' : 'Dress up your Foo.'], isPro() ? ['hedge-funds', 'Explore hedge fund trades', 'See what big funds bought and sold.'] : ['ci-congress', 'Explore Congress trades', 'See what members of Congress bought and sold.'], ['leaderboard', 'Explore top member trades', 'See who’s ahead and what they own.']];
     body.innerHTML = `<div class="gft-end">${items.length ? '<div class="gft-foo" data-gft-foo></div>' : `<div class="gft-end-art">${artOf(all.find(p => p.type === 'coins') || all[0], 190)}</div>`}
-      <h2 id="gft-title">It’s all yours</h2><p>${escapeHtml(got.length > 1 ? `${got.slice(0, -1).join(', ')} and ${got.at(-1)}.` : `${got[0].replace(/^the /, 'The ')} ${coins || items.length > 1 ? 'are' : 'is'} on your account.`)}</p>
+      <h2 id="gft-title">It’s all yours</h2><p>${escapeHtml(got.length > 1 ? `${got.slice(0, -1).join(', ')} and ${got.at(-1)}.` : `${got[0].replace(/^the /, 'The ')} ${coins || items.length > 1 ? 'are' : 'is'} on your account.`)}${ahead ? `<span class="block">The next gift opens ${ahead.day}.</span>` : ''}</p>
       ${coins ? '<section class="gft-picks" data-gft-picks aria-label="Things you can get now"><h3>&nbsp;</h3><ul><li></li><li></li><li></li></ul></section>' : ''}
       <div class="gft-next">${next.map(([page, title, text], i) => `<button type="button" data-gft-go="${page}" class="${i ? '' : 'is-main'}"><b>${title}</b><span>${text}</span></button>`).join('')}</div>
       <button type="button" data-gft="later" class="gft-quiet">Maybe later</button></div>`;

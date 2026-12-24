@@ -984,6 +984,24 @@ test('Celebrations: dates, things, names, colors, boxes and words are there for 
   assert.deepEqual([...names].filter(id => !SEASONS[id]), []);
 });
 
+test('The next gift: named and counted in days on every day of the year, and Lunar New Year stays a surprise until it opens', async () => {
+  const { SEASONS, seasonWindow } = await import('../avatar/src/catalog.js'), read = (f) => readFileSync(path.join(ROOT_DIR, f), 'utf8');
+  const cut = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); assert.ok(i >= 0 && j > i, a); return s.slice(i, j); }, help = read('src/app/02-helpers.js');
+  const ahead = (gift) => new Function('S', `const fmtCount = String;\n${cut(help, 'const SEASON_NAMES = {', 'const seasonCalled')}${cut(help, 'const giftBox =', '// Months are')}${cut(help, 'const monthDay =', 'const topPart')}${cut(read('src/app/17e-month.js'), 'function ahead() {', '// ---- Foo')}return ahead();`)({ data: { gift } });
+  const iso = ([y, m, d]) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`, gap = (a, b) => (Date.parse(b) - Date.parse(a)) / 864e5, told = new Set();
+  // The first one that isn't on yet, like next_gift() in the database.
+  const upcoming = (now) => Object.keys(SEASONS).map(id => ({ id, w: seasonWindow(id, now) })).filter(x => !x.w.open).map(({ id, w }) => ({ id, from: iso(w.from), to: iso(w.to), coins: 100 })).sort((a, b) => a.from.localeCompare(b.from) || a.id.localeCompare(b.id))[0];
+  for (let t = Date.UTC(2026, 11, 24, 17); t < Date.UTC(2029, 0, 1); t += 864e5) {
+    const today = new Date(t).toISOString().slice(0, 10), x = upcoming(new Date(t)), days = gap(today, x.from), g = ahead({ ...x, days }), text = JSON.stringify(g);
+    assert.ok(days >= 1 && days <= 65, `${today}: ${x.id} in ${days} days`); assert.doesNotMatch(text, /lunar|undefined|NaN|Invalid/i, today); assert.ok(existsSync(path.join(ROOT_DIR, `avatar/gifts/${g.box}.webp`)), g.box);
+    assert.equal(g.when, days === 1 ? 'tomorrow' : `in ${days} days`); if (x.id === 'lunar') assert.deepEqual([g.name, g.box, g.day], ['Surprise gift', 'team-s', 'January 10']); told.add(x.id);
+  }
+  assert.deepEqual([...told].sort(), Object.keys(SEASONS).sort(), 'every one gets its turn');
+  assert.deepEqual(ahead({ id: 'newyear', from: '2026-12-28', to: '2027-01-05', days: 4, coins: 100 }), { name: 'New Year gift', box: 'newyear-s', day: 'December 28', until: 'January 5', when: 'in 4 days', coins: 100 });
+  assert.equal(ahead(undefined), null, 'nothing shows until the database has the update'); assert.equal(ahead(null), null);
+  const sql = read('supabase/migrations/20270309000000_next_gift.sql'); assert.match(sql, /where g\.enabled and w\.first_day > p_day/); assert.match(sql, /revoke execute on function public\.next_gift\(date\) from public, anon, authenticated/); assert.match(sql, /'gift', public\.next_gift\(\)/);
+});
+
 test('Social links: a pasted address becomes a network and a handle, and only accounts on the list get through', () => {
   const read = (f) => readFileSync(path.join(ROOT_DIR, f), 'utf8');
   const { SOCIAL, socialFrom, socialRow } = new Function('escapeHtml', `${read('src/app/21b-social.js')}\nreturn { SOCIAL, socialFrom, socialRow };`)((s) => String(s).replace(/[&<>"]/g, '?'));
