@@ -971,10 +971,10 @@ test('Studio emails: the writer shows what the server sends, and every ready-mad
   const ts = stripTypeScriptTypes(await fs.readFile(path.join(ROOT_DIR, 'supabase/functions/newsletter/template.ts'), 'utf8'), { mode: 'strip' });
   const T = await import(`data:text/javascript;base64,${Buffer.from(ts).toString('base64')}`);
   const html = pageSource(), cut = (a, b) => { const i = html.indexOf(a), j = html.indexOf(b, i); assert.ok(i > 0 && j > i, `Expected ${a}`); return html.slice(i, j); };
-  const page = (gifts, year) => new Function('window', 'studioGifts', `${cut('const escapeHtml = (s)', '// ---- Links in member bios')}
-    ${['const fmtCount = ', 'const topPart = ', 'const boardPart = ', 'const seasonName = ', 'const SHARE_SITE = '].map(a => cut(a, '\n')).join('\n')}
+  const page = (gifts, year) => new Function('window', 'studioGifts', 'TODAY_STR', `${cut('const escapeHtml = (s)', '// ---- Links in member bios')}
+    ${['const fmtCount = ', 'const fullMonth = ', 'const topPart = ', 'const boardPart = ', 'const seasonName = ', 'const SHARE_SITE = '].map(a => cut(a, '\n')).join('\n')}
     ${cut('const MAIL_PAGES = [', "// The editor's content, or something pasted")} ${cut('// The gray line after the subject', '// ---- typing and the buttons above it')} ${cut('function mailTopics() {', 'function paintMailStarts() {')}
-    return { mailHtml, mailTeaser, mailStarts, mailUrl, mailPage, MAIL_NAME };`)({ folioMonth: { yearNow: () => year } }, { data: gifts });
+    return { mailHtml, mailTeaser, mailStarts, mailUrl, mailPage, MAIL_NAME };`)({ folioMonth: { yearNow: () => year } }, { data: gifts }, '2026-12-24');
   // The server's email tables, written as the plain tags the writer uses.
   const sent = (body) => T.newsletterEmail({ subject: 'S', preheader: '', body, ctaLabel: '', ctaUrl: '' }, { name: 'Ana Lee', email: 'a@example.com', unsubscribeUrl: 'https://x.example' }, { siteUrl: 'https://folioanalyzer.com', postalAddress: null, canReply: false }).html
     .match(/<\/h1>([^]*?)<p style="margin:26px 0 0;/)[1].replace(/>\s*\n\s*</g, '><').trim().replace(/ (style|role|width|cellpadding|cellspacing|valign)="[^"]*"/g, '').replace(/<(\/?)strong>/g, '<$1b>').replace(/<(\/?)em>/g, '<$1i>')
@@ -996,6 +996,9 @@ test('Studio emails: the writer shows what the server sends, and every ready-mad
     assert.equal(typeof c, 'object', `${s.id}: ${c}`); same(s.body); assert.doesNotMatch(`${s.subject} ${s.body}`, /undefined|null|NaN|Invalid|congress|cash|\$/i, s.id);
   }
   const text = (id) => starts.find(s => s.id === id).body; assert.match(text('board'), /top quarter.*\*\*150 Coins\*\*/); assert.match(text('news'), /40 Coins/); assert.match(text('launch'), /\*\*300 Coins\*\*/); assert.match(starts.find(s => s.id === 'winter').subject, /winter set.*February 28/);
+  // Before the first month that pays, the email says which one it is; with linked brokerages only, it says to link one.
+  const board = (b) => page({ monthly: { board: { enabled: true, coins: 100, share: 50, ...b } } }, null).mailStarts().find(s => s.id === 'board').body;
+  assert.match(board({ since: '2027-01', broker_only: true }), /The first month is January\. Finish it in the top half .*\n\n[^]*\n3\. Link a brokerage\..*\n4\. Be in the top half/); assert.match(board({ since: '2026-12' }), /\n\nFinish the month in the top half [^]*\n3\. Be in the top half/); assert.doesNotMatch(board({ since: '2026-12' }), /brokerage|undefined/);
   const off = { launch: { coins: 300, ends: '2026-01-01T08:00:00Z' }, seasons: [season('winter', 1201, 228, false)], monthly: { board: { enabled: false, coins: 100, share: 50 }, checkin: { enabled: true, coins: 0 } } };
   assert.deepEqual(page(off, null).mailStarts().map(s => s.id), ['blank']); assert.deepEqual(page({}, null).mailStarts().map(s => s.id), ['blank']); assert.deepEqual(page(null, { year: 2026, done: false }).mailStarts().map(s => s.id), ['year', 'blank'], 'nothing to sum up with only one thing on');
 });
