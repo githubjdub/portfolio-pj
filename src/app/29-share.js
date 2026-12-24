@@ -113,7 +113,7 @@ function renderShareLink() {
   const on = showcase.row?.enabled;
   box.innerHTML = `<div class="flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700"><span class="truncate font-mono text-[11px] text-slate-700 dark:text-slate-200 flex-1" title="${escapeHtml(link)}">${escapeHtml(link.replace(/^https?:\/\//, ''))}</span></div>
     ${btn('data-share-act="link"', accountPlan.isPublic ? 'Copy invite link' : 'Make profile public and copy link', true)}
-    <p class="fx-muted leading-relaxed">${accountPlan.isPublic ? '' : 'Your profile is private right now. '}Copying the link puts these choices on your profile${on ? ', replacing what it shows now' : ''}.${on ? ' <button type="button" data-share-act="hide" class="underline underline-offset-2 hover:text-rose-600">Remove from my profile</button>' : ''}</p>`;
+    <p class="fx-muted leading-relaxed">${accountPlan.isPublic ? '' : 'Your profile is private right now. '}Copying the link puts these choices on your profile${on ? ', replacing what it shows now' : ''}.${window.folioFriends.coins() ? ` When someone new joins with it and adds a first stock, you both get ${fmtCount(window.folioFriends.coins())} Coins.` : ''}${on ? ' <button type="button" data-share-act="hide" class="underline underline-offset-2 hover:text-rose-600">Remove from my profile</button>' : ''}</p>`;
 }
 
 const shareFileName = () => `folio-${(shareUI.snap?.portfolio || 'portfolio').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'portfolio'}-${(shareRange() || 'holdings').toLowerCase()}.png`;

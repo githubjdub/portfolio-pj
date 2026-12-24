@@ -15,7 +15,7 @@ const LB_BOARDS = {
   followers: { name: 'Followers', start: 'ALL', note: 'The most followed members.', rule: 'The follow every new account makes automatically at sign-up isn’t counted.' }
 };
 const LB_TIMES = [['30D', '30 days'], ['ALL', 'All time']];
-const lbView = { board: 'returns', period: Object.fromEntries(Object.entries(LB_BOARDS).map(([k, b]) => [k, b.start])), data: new Map(), status: 'idle', uid: undefined, drawn: '', picked: false, finding: null, big: new Map(), tops: new Map(), all: false, noCongress: false, counts: null, joining: false, group: null, canGroup: false };
+const lbView = { board: 'returns', period: Object.fromEntries(Object.entries(LB_BOARDS).map(([k, b]) => [k, b.start])), data: new Map(), status: 'idle', uid: undefined, drawn: '', picked: false, finding: null, big: new Map(), tops: new Map(), index: new Map(), all: false, noCongress: false, counts: null, joining: false, group: null, canGroup: false };
 // The longest period your trades cover, so the Congress board opens on one that has your place. Without dated trades, all three years.
 function lbStart() {
   const first = window.isExamplePortfolio() ? '' : viewTransactions().map(t => t.date).filter(Boolean).sort()[0];
@@ -60,11 +60,11 @@ async function lbFetch(board, period, group = lbGroup(board)) {
 async function lbCongress(period) {
   const uid = accountPlan.user?.id || null;
   const [est, club, both] = await Promise.all([
-    supabaseClient.from('arena_perf').select('key,name,meta,est,low,high').eq('kind', 'congress').eq('period', period).then(r => r, (err) => ({ error: err })),
+    supabaseClient.from('arena_perf').select('key,name,meta,est,low,high,as_of').eq('kind', 'congress').eq('period', period).then(r => r, (err) => ({ error: err })),
     period === '3M' ? null : lbFetch('returns', period, false), fundVsCongress()   // the Returns board has no three months
   ]);
   if (lbView.uid !== uid) return null;
-  const con = (est.data || []).map(r => ({ con: true, key: r.key, name: r.name, meta: r.meta || {}, value: Number(r.est), low: Number(r.low), high: Number(r.high) })).filter(r => Number.isFinite(r.value));
+  const con = (est.data || []).map(r => ({ con: true, key: r.key, name: r.name, meta: r.meta || {}, value: Number(r.est), low: Number(r.low), high: Number(r.high), as_of: r.as_of })).filter(r => Number.isFinite(r.value));
   // Not readable yet (the database is a step behind the site): no tab. Early in January "This year" can be empty by itself.
   if (est.error ? /42501|42P01|PGRST205/.test(est.error.code) : !con.length && /^[13]Y$/.test(period)) lbView.noCongress = true;
   if (!est.error) lbView.data.set(`congress|${period}`, { at: Date.now(), rows: con.length ? [...con, ...(club?.data?.rows || [])] : [], both: both.filter(r => r.period === period) });
@@ -115,24 +115,23 @@ function renderLeaderboard() {
   window.folioMonth.load();
   (lbView.picked || !supabaseClient ? loadLeaderboard() : openFirstBoard()).catch(() => {}); drawLeaderboard();
 }
-// An empty Returns board shows the big investors instead: the well-known funds everyone may see, and the average fund and
+// An empty Returns board shows who else is beating the market: the well-known funds everyone may see, and the average fund and
 // member of Congress. The full list of funds is part of Pro, in the Arena.
 async function loadBig(period) {
-  lbView.big.set(period, []);
-  const [funds, both] = await Promise.all([supabaseClient.rpc('arena_benchmarks', { p_period: period }).then(r => r.data || [], () => []), fundVsCongress()]);
-  const average = (kind, name) => both.filter(r => r.kind === kind && r.period === period).map(r => ({ name, est: r.average }));
-  lbView.big.set(period, [...funds.map(r => ({ key: r.key, name: r.name, by: r.meta?.manager, est: Number(r.est) })), ...average('fund', 'Average hedge fund we track'), ...average('congress', 'Average member of Congress')]
-    .filter(r => Number.isFinite(r.est)).sort((a, b) => b.est - a.est));
+  lbView.big.set(period, null);
+  const [funds, both] = await Promise.all([window.folioAhead.load('known', period), fundVsCongress()]);
+  const average = (kind, name) => both.filter(r => r.kind === kind && r.period === period).map(r => ({ name, est: r1(r.average) }));
+  const rows = [...(funds?.rows || []), ...average('fund', 'Average hedge fund we track'), ...average('congress', 'Average member of Congress')].filter(r => Number.isFinite(r.est)).sort((a, b) => b.est - a.est);
+  if (rows.length) lbView.big.set(period, { rows, index: funds?.index ?? null });
   if (state.activeTab === 'leaderboard') drawLeaderboard();
 }
 function lbBig() {
-  const period = lbView.period.returns === 'M' ? '3M' : lbView.period.returns, rows = lbView.big.get(period);
-  if (!rows) { if (supabaseClient) loadBig(period); return ''; }
-  if (!rows.length) return '';
-  const text = (r) => `<span class="min-w-0 flex-1"><span class="block truncate ${r.key ? 'font-semibold text-slate-900 dark:text-white' : ''}">${escapeHtml(r.name)}</span>${r.by ? `<span class="block fx-muted truncate">${escapeHtml(r.by)}</span>` : ''}</span><span class="lb-num">${signPct(r.est)}${period === '3Y' ? '<i>/yr</i>' : ''}</span>`;
-  return `<div class="pt-4"><h2 class="sec-title">Until then: the big investors, ${{ '3M': 'past 3 months', YTD: 'this year', '1Y': 'past year', '3Y': 'past 3 years' }[period]}</h2>
-    <ul class="lb-list !mt-2">${rows.map(r => `<li>${r.key ? `<button type="button" data-lb-fund="${escapeHtml(r.key)}" class="lb-row" title="See what it owns">${text(r)}</button>` : `<div class="lb-row is-plain">${text(r)}</div>`}</li>`).join('')}</ul>
-    <p class="fx-muted mt-2">Estimates from public filings, which come out up to 45 days late. <button type="button" data-lb-arena class="fx-link">See yourself next to them</button></p></div>`;
+  const period = lbView.period.returns === 'M' ? '3M' : lbView.period.returns, got = lbView.big.get(period);
+  if (!lbView.big.has(period) && supabaseClient) loadBig(period);
+  if (!got) return '';
+  return `<div class="pt-4"><h2 class="sec-title">Until then: ${got.index == null ? 'the best results' : 'who’s beating the market'}</h2><p class="fx-muted mt-0.5 mb-3">Well-known funds and the averages, ranked by the ${{ '3M': 'past 3 months', YTD: 'year so far', '1Y': 'past year', '3Y': 'past 3 years' }[period]}.</p>
+    ${window.folioAhead.listHtml(got, period)}
+    <p class="fx-muted mt-3">Estimates from public filings, which come out up to 45 days late. Everyone here is counted without dividends. <button type="button" data-lb-arena class="fx-link">See yourself next to them</button></p></div>`;
 }
 // ---- The monthly prize (board_prize): Coins for the top part of the Returns board, by the calendar month ----
 // It shows above every board except Congress, whose reports may not be used to promote anything.
@@ -180,12 +179,39 @@ function lbAmong(rows, you) {
     noprice: ['Prices aren’t available right now', 'Your place shows up here once they load. Try again in a minute.']
   }[you.why] || ['Where would you land?', 'Add what you own and when you bought it, and Folio shows your place. Only you see it.', b('data-lb-go="add"', 'Add a holding')]));
 }
-// Ten places, then yours with the two on either side of it.
-function lbCongressHtml(rows) {
-  const at = rows.findIndex(r => r.is_me), shown = (i) => lbView.all || i < 10 || (at >= 0 && Math.abs(i - at) <= 2);
-  let html = '', last = 2;
-  rows.forEach((r, i) => { if (i < 3 || !shown(i)) return; if (i - last > 1) html += '<li class="lb-gap" aria-hidden="true">···</li>'; html += lbRow(r); last = i; });
-  return `${lbPodium(rows)}<ol class="lb-list">${html}</ol>${rows.some((r, i) => !shown(i)) ? `<div class="text-center"><button type="button" data-lb-all class="fx-chip">Show all ${fmtCount(rows.length)}</button></div>` : ''}`;
+// Ten places, the S&P 500 where it lands, then yours with the two on either side of it.
+function lbCongressHtml(rows, sp) {
+  const at = rows.findIndex(r => r.is_me), shown = (i) => lbView.all || i < 10 || (at >= 0 && Math.abs(i - at) <= 2), gap = '<li class="lb-gap" aria-hidden="true">···</li>';
+  let html = '', last = 2, line = 2;   // the last row drawn, and the last thing drawn, which the index line counts as
+  rows.forEach((r, i) => {
+    if (i < 3) return;
+    const mark = lbIndexLine(rows, i, sp); if (mark) { html += `${i - 1 > line ? gap : ''}${mark}`; line = i - 1; }
+    if (!shown(i)) return;
+    if (i - 1 > line) html += gap; html += lbRow(r); last = line = i;
+  });
+  return `${lbPodium(rows)}<ol class="lb-list">${html}${rows.length > 3 ? lbIndexLine(rows, rows.length, sp) && `${line < rows.length - 1 ? gap : ''}${lbIndexLine(rows, rows.length, sp)}` : ''}</ol>${rows.some((r, i) => !shown(i)) ? `<div class="text-center"><button type="button" data-lb-all class="fx-chip">Show all ${fmtCount(rows.length)}</button></div>` : ''}`;
+}
+
+// The S&P 500 over the same days as a board's results: with dividends for members, whose returns count them, and without for the
+// estimates of Congress, which don't. Loads once for each period and day, then the board draws again with it.
+function lbIndex(board, d) {
+  const day = d?.rows?.length && LB_BOARDS[board].periods && (board === 'congress' ? d.rows.reduce((m, r) => r.con && r.as_of > m ? r.as_of : m, '') : d.as_of); if (!day) return null;
+  const period = lbPeriod(board), key = `${board}|${period}|${day}`;
+  if (!lbView.index.has(key)) {
+    lbView.index.set(key, null);
+    window.folioAhead.indexTo(day, period, board !== 'congress').catch(() => null).then(v => { if (v == null) return lbView.index.delete(key); lbView.index.set(key, v); if (state.activeTab === 'leaderboard') drawLeaderboard(); });
+  }
+  return lbView.index.get(key);
+}
+const lbAhead = (r, sp) => r1(Number(r.value)) > sp;
+// Its line goes under the last result that's ahead of it: before row i, or after the last one. With fewer than three ahead that would be
+// inside the podium, so then only the sentence above the list says it.
+const lbIndexLine = (rows, i, sp) => sp != null && i > 2 && lbAhead(rows[i - 1], sp) && !(rows[i] && lbAhead(rows[i], sp)) ? window.folioAhead.lineHtml(sp, lbPeriod()) : '';
+// "5 of 9 are ahead of the S&P 500 (+2.1%)." The Returns board names gains only, so when everyone named is ahead there may be more.
+function lbVersus(board, d, sp) {
+  if (sp == null) return '';
+  const con = board === 'congress', rows = con ? d.rows.filter(r => r.con) : d.rows, all = con ? rows.length : Number(d.total), n = rows.filter(r => lbAhead(r, sp)).length, who = con ? ' members of Congress' : '', sp500 = `the S&amp;P&nbsp;500 (${signPct(sp)}${lbPeriod(board) === '3Y' ? ' a year' : ''})`;
+  return ` ${!n ? `${capital(sp500)} is ahead of everyone.` : n === all && n > 1 ? `All ${fmtCount(n)}${who} are ahead of ${sp500}.` : n === rows.length ? `Everyone listed is ahead of ${sp500}.` : `<b>${fmtCount(n)}&nbsp;of&nbsp;${fmtCount(all)}</b>${who} ${n === 1 ? 'is' : 'are'} ahead of ${sp500}.`}`;
 }
 
 // How the best of each group did: the average of its top 25%, which says more than one unusual number.
@@ -294,24 +320,24 @@ function lbFair(d) {
 }
 // "Following": who is in it, and how to get more friends on it.
 const lbGroupOf = (n) => `You and the ${n === 1 ? 'one member' : `${fmtCount(n)} members`} you follow`;
-const lbInvite = (d) => d.rows.length < 3 ? lbLine('Bring your friends in', 'Send them your link. Once you follow each other, you’re on each other’s board.', '<button type="button" data-lb-invite class="btn btn-main">Copy my link</button>') : '';
+const lbInvite = (d) => d.rows.length < 3 ? lbLine('Bring your friends in', `Send them your link. Once you follow each other, you’re on each other’s board.${window.folioFriends.coins() ? ` If they’re new to Folio, you both get ${fmtCount(window.folioFriends.coins())} Coins when they add a first stock.` : ''}`, '<button type="button" data-lb-invite class="btn btn-main">Copy my link</button>') : '';
 function drawLeaderboard() {
   const el = document.getElementById('leaderboard-body'); if (!el) return;
   const board = lbView.board, B = LB_BOARDS[board], d = lbView.picked ? lbView.data.get(lbKey()) : null, group = lbGroup(), big = d && !d.rows?.length && board === 'returns' && !group ? lbBig() : '';
   const among = d && board === 'congress', tops = d?.rows?.length && B.periods ? lbTops(board, d) : '', you = among && d.rows.length ? lbYou(lbPeriod()) : null, field = you ? lbField(d, you) : [];
-  const prize = lbPrizeHtml(), paid = lbView.picked && lbPaid();
-  const key = JSON.stringify([lbKey(), lbView.picked, lbView.status, d, big, tops, accountPlan.user?.id, you, lbView.all, lbView.noCongress, lbView.canGroup, prize]);
+  const prize = lbPrizeHtml(), paid = lbView.picked && lbPaid(), sp = lbIndex(board, d);
+  const key = JSON.stringify([lbKey(), lbView.picked, lbView.status, d, big, tops, accountPlan.user?.id, you, lbView.all, lbView.noCongress, lbView.canGroup, prize, sp]);
   if (lbView.drawn === key && el.childElementCount) return;
   lbView.drawn = key;
   const seg = (attr, items, cur, label) => `<div class="fx-seg" role="group" aria-label="${label}" data-seg-key="lb-${attr}">${items.map(([k, t]) => `<button type="button" data-lb-${attr}="${k}" aria-pressed="${k === cur}">${t}</button>`).join('')}</div>`;
-  const main = among ? (field.length ? lbCongressHtml(field) : '<p class="fx-muted py-12 text-center">There aren’t enough reported trades for this period yet. Try a longer one.</p>') : d ? (!d.rows?.length
+  const main = among ? (field.length ? lbCongressHtml(field, sp) : '<p class="fx-muted py-12 text-center">There aren’t enough reported trades for this period yet. Try a longer one.</p>') : d ? (!d.rows?.length
       ? `<div class="blank-note">${blankHtml({ pic: 'trophy', ...lbEmpty(d) })}</div>`
-      : `${lbPodium(d.rows)}${d.rows.length > 3 ? `<ol class="lb-list">${d.rows.slice(3).map((r, i) => lbCut(d.rows, i + 3) + lbRow(r)).join('')}</ol>` : ''}${d.total > d.rows.length ? `<p class="fx-muted text-center">Top ${fmtCount(d.rows.length)} of ${fmtCount(d.total)}</p>` : ''}`)
+      : `${lbPodium(d.rows)}${d.rows.length > 3 ? `<ol class="lb-list">${d.rows.slice(3).map((r, i) => lbCut(d.rows, i + 3) + lbIndexLine(d.rows, i + 3, sp) + lbRow(r)).join('')}${lbIndexLine(d.rows, d.rows.length, sp)}</ol>` : ''}${d.total > d.rows.length ? `<p class="fx-muted text-center">Top ${fmtCount(d.rows.length)} of ${fmtCount(d.total)}</p>` : ''}`)
     : lbView.status === 'off' ? '<p class="fx-muted py-12 text-center">The leaderboard isn’t open yet. Check back soon.</p>'
     : lbView.status === 'error' ? '<p class="fx-muted py-12 text-center">The leaderboard couldn’t load. <button type="button" data-lb-retry class="underline font-semibold">Try again</button></p>'
     : skeletonHtml('people', 6);
   el.innerHTML = `${prize}<div class="flex flex-wrap items-center gap-2"><div class="overflow-x-auto no-scrollbar max-w-full">${seg('board', Object.entries(LB_BOARDS).filter(([k]) => k !== 'congress' || !lbView.noCongress).map(([k, b]) => [k, b.name]), lbView.picked ? board : '', 'Rank by')}</div>${lbView.picked && lbPeriods().length > 1 ? seg('period', lbPeriods(), lbPeriod(), 'Period') : ''}${lbView.picked && board !== 'congress' && accountPlan.user && (lbView.canGroup || group) ? seg('who', [['all', 'Everyone'], ['following', 'Following']], group ? 'following' : 'all', 'Who is listed') : ''}</div>
-    ${d?.rows?.length ? `<p class="fx-muted">${group ? `${d.follows ? lbGroupOf(d.follows) : 'Just you so far'}. ` : ''}${board === 'returns' ? lbDays(d) : B.note}${group ? '' : lbLater(board)}</p>` : ''}
+    ${d?.rows?.length ? `<p class="fx-muted">${group ? `${d.follows ? lbGroupOf(d.follows) : 'Just you so far'}. ` : ''}${board === 'returns' ? lbDays(d) : B.note}${lbVersus(board, d, sp)}${group ? '' : lbLater(board)}</p>` : ''}
     ${tops}${you ? lbAmong(field, you) : d?.me?.place || (d && paid) ? lbMine(d) : ''}${main}${d && !among && !paid && !d.me?.place ? lbMine(d) : ''}${group && d?.rows?.length ? lbInvite(d) : ''}${big}${d && board === 'returns' && lbConfirmed() && !group ? lbFair(d) : ''}
     <p class="fx-muted lb-rule">${group ? 'Only you see this list. Friends who all follow each other see the same names. ' : ''}${B.rule ? `${B.rule} ` : ''}${paid ? `The Coins go by the order at ${lbConfirmed() ? 'the last market close of the month' : 'midnight New York time when the month ends'}, and a tie counts for everyone in it. They’re waiting as a gift ${lbConfirmed() ? 'soon after' : 'the next time you open Folio'}, once your email is confirmed. ` : ''}${board === 'congress' ? `Folio members are in the list ${lbConfirmed() ? 'once Folio can confirm their return for all of that time' : 'when their returns are public'}. <button type="button" data-lb-arena class="fx-link">Go one-on-one in the Arena</button>` : 'Only public profiles are listed, and you can leave any time in Profile, under Sharing.'}</p>`;
 }
@@ -332,7 +358,6 @@ document.getElementById('leaderboard-body')?.addEventListener('click', (e) => {
   if (at('all')) { lbView.all = true; return drawLeaderboard(); }
   if (at('retry')) { lbView.status = 'idle'; loadLeaderboard(true); return drawLeaderboard(); }
   if (at('arena')) return window.switchTab('arena');
-  const fund = at('fund'); if (fund) { state.selectedHfId = fund.dataset.lbFund; window.switchTab('hedge-funds'); return document.getElementById('hf-book')?.scrollIntoView({ block: 'center' }); }
   const b = at('board'), p = at('period'), who = at('who');
   if (b || p || who) Object.assign(lbView, { picked: true, finding: null, all: false });
   if (b) lbView.board = b.dataset.lbBoard; else if (p) lbView.period[lbView.board] = p.dataset.lbPeriod; else if (who) { lbView.group = state.boardGroup = who.dataset.lbWho === 'following'; StorageEngine.save(); } else return;

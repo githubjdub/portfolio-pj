@@ -547,7 +547,7 @@ window.removeBtTicker = function removeBtTicker(ticker) {
 };
 
 // ---- Member portfolios: Folio members who share holdings, listed like funds ----
-const hfMembers = { sort: 'followers', quarterly: false, data: null, key: '', at: 0, loading: false, error: false };
+const hfMembers = { sort: 'return', quarterly: false, data: null, key: '', at: 0, loading: false, error: false };
 async function loadHfMembers(force = false) {
   const key = `${hfMembers.sort}|${hfMembers.quarterly}`;
   if (!supabaseClient || hfMembers.loading || (!force && hfMembers.key === key && Date.now() - hfMembers.at < 5 * 60000)) return;
@@ -570,16 +570,18 @@ function renderHfMembers() {
   const seg = (attr, items, cur, label) => `<div class="fx-seg" role="group" aria-label="${label}" data-seg-key="hf-${attr}">${items.map(([k, t]) => `<button type="button" data-hfm-${attr}="${k}" aria-pressed="${String(k) === String(cur)}">${t}</button>`).join('')}</div>`;
   const list = hfMembers.data?.members || [];
   const tone = (v) => v >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400';
+  // A history shorter than a year has a return since its first day, not a year's.
+  const span = (m) => m.since && m.as_of && m.since.slice(0, 10) > shiftDate(m.as_of.slice(0, 10), { days: -358 }) ? `since ${new Date(`${m.since.slice(0, 7)}-15T12:00:00`).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}` : '1 year';
   const reports = (m) => m.delay_days === 90 ? (m.quarter ? `Quarterly · ${escapeHtml(m.quarter)}` : 'Quarterly') : m.delay_days ? `Delayed ${escapeHtml(DELAY_WORDS[m.delay_days] || `${m.delay_days} days`)}` : 'Live';
   const card = (m) => {
     const name = escapeHtml(m.display_name || `@${m.username}`);
-    const ret = Number(m.ret_1y);
-    const size = Number.isFinite(Number(m.value)) ? fmtUSD(Number(m.value)) : m.size || '';
+    const num = (v) => v == null ? NaN : Number(v), ret = num(m.ret_1y);   // what a member doesn't share arrives as null, which isn't 0
+    const size = Number.isFinite(num(m.value)) ? fmtUSD(num(m.value)) : m.size || '';
     return `<button type="button" data-hfm-open="${escapeHtml(m.username)}" class="text-left p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-500 transition-colors flex flex-col gap-2 min-w-0">
       <div class="flex items-start justify-between gap-2 min-w-0">
         ${avatarImg(m.username, 'w-9 h-9')}<div class="min-w-0 flex-1"><div class="font-semibold text-slate-900 dark:text-white truncate">${name}${m.tier ? ` ${credTierChip(m.tier)}` : ''}${m.is_pro ? ' <span class="ml-1 px-1.5 py-0.5 rounded bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200 text-[11px] font-semibold align-middle" data-pill="pro">Pro</span>' : ''}</div>
           <div class="fx-muted truncate">${m.display_name ? `@${escapeHtml(m.username)} · ` : ''}${reports(m)}</div></div>
-        ${Number.isFinite(ret) ? `<div class="text-right shrink-0"><div class="font-mono font-semibold ${tone(ret)}">${escapeHtml(signPct(ret))}</div><div class="text-[11px] fx-muted">1 year</div></div>` : ''}
+        ${Number.isFinite(ret) ? `<div class="text-right shrink-0"><div class="font-mono font-semibold ${tone(ret)}">${escapeHtml(signPct(ret))}</div><div class="text-[11px] fx-muted">${span(m)}</div></div>` : ''}
       </div>
       <div class="flex flex-wrap gap-1">${(m.top || []).slice(0, 5).map(h => `<span class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-folio-darkSurface font-ticker text-[11px] text-slate-700 dark:text-slate-300">${escapeHtml(h.t)}${Number.isFinite(Number(h.w)) ? ` <span class="fx-muted">${Number(h.w)}%</span>` : ''}</span>`).join('') || '<span class="fx-muted">Returns only</span>'}</div>
       <div class="flex flex-wrap gap-x-3 gap-y-0.5 fx-muted text-[11px]">
@@ -595,7 +597,7 @@ function renderHfMembers() {
   el.innerHTML = `<div class="flex flex-wrap items-start justify-between gap-3 mb-3">
       <div><h3 class="sec-title">Member portfolios</h3>
         <p class="fx-muted mt-0.5 max-w-xl">Folio members who share their holdings. Quarterly members report like a fund: holdings as of each quarter end, shown 45 days later. Each member picks what's visible.</p></div>
-      <div class="flex flex-wrap gap-2">${seg('sort', [['followers', 'Most followed'], ['return', 'Top return'], ['recent', 'Recently updated']], hfMembers.sort, 'Sort members')}${seg('q', [['false', 'All'], ['true', 'Quarterly']], hfMembers.quarterly, 'Reporting')}</div>
+      <div class="flex flex-wrap gap-2">${seg('sort', [['return', 'Top return'], ['followers', 'Most followed'], ['recent', 'Recently updated']], hfMembers.sort, 'Sort members')}${seg('q', [['false', 'All'], ['true', 'Quarterly']], hfMembers.quarterly, 'Reporting')}</div>
     </div>
     ${hfMembers.error ? '<p class="fx-muted py-6 text-center">Member portfolios couldn’t load. <button type="button" data-hfm-retry class="underline">Try again</button></p>'
       : !hfMembers.data ? skeletonHtml('cards', 4)

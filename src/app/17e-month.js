@@ -157,11 +157,12 @@ window.folioMonth = (() => {
 
   // ---- the same things as a short list, for the Coins pages ----
   function rows() {
-    const { prize: p, check: c } = S.data, g = ahead(), li = (pic, title, text, coins, act, label) => `<li><img src="${giftPic(pic)}" alt="" width="36" height="36" /><span class="min-w-0 flex-1"><b>${title}</b><span class="block fx-muted">${text}</span></span>${coins ? `<span class="cg-amt">+${fmtCount(coins)}</span>` : ''}${label ? `<button type="button" data-month="${act}" class="btn btn-sm">${label}</button>` : ''}</li>`;
+    const { prize: p, check: c } = S.data, g = ahead(), f = window.folioFriends.coins(), li = (pic, title, text, coins, act, label) => `<li><img src="${giftPic(pic)}" alt="" width="36" height="36" /><span class="min-w-0 flex-1"><b>${title}</b><span class="block fx-muted">${text}</span></span>${coins ? `<span class="cg-amt">+${fmtCount(coins)}</span>` : ''}${label ? `<button type="button" data-month="${act}" class="btn btn-sm">${label}</button>` : ''}</li>`;
     const list = [p && me() ? li('board-s', 'Leaderboard', p.place ? `You’re #${fmtCount(p.place)} of ${fmtCount(p.total)}. ${p.place <= p.cut ? `Stay ${p.share >= 100 ? 'on the board' : `in ${topPart(p.share)}`} until ${fullMonth(p.month)} ends.` : `${standing(p)}.`}` : `${p.starts ? 'The first month is' : 'Finish'} ${fullMonth(p.month)}${p.starts ? '' : p.share >= 100 ? ' on the board' : ` in ${topPart(p.share)}`}.`, p.coins, 'board', 'See it') : '',
       c?.coins ? li('coin-s', 'Check-in', c.done ? `Done for ${fullMonth(c.month)}.${c.run > 1 ? ` ${fmtCount(c.run)} months in a row.` : ''}` : 'Confirm what you own and see your month.', c.coins, 'check', c.done ? '' : 'Check in') : '',
+      f && me() ? li('friend-s', 'Bring a friend', 'For each friend who joins with your link and adds a first stock. They get the same.', f, 'friend', 'Get my link') : '',
       g ? li(g.box, g.name, `Opens ${g.when}. Log in from ${g.day} to ${g.until} for ${g.coins ? 'Coins and ' : ''}things for your Foo.`, g.coins) : ''].join('');
-    return list ? `<h3 class="sec-title">Coming up</h3><ul class="fs-list">${list}</ul>` : '';
+    return list ? `<h3 class="sec-title">More Coins</h3><ul class="fs-list">${list}</ul>` : '';
   }
 
   // ---- alerts: how last month went against your rival, and the last days of the prize ----
@@ -175,6 +176,7 @@ window.folioMonth = (() => {
   async function open(what, from) {
     if (what === 'board') return window.openBoard('returns', 'M');
     if (what === 'stock') return window.openStockModal(from.dataset.ticker);
+    if (what === 'friend') return window.folioFriends.open();
     if (what === 'longer') return window.switchTab('performance');
     if (what === 'week-share') return window.openShareModal({ week: window.folioWeek.due() });
     if (what === 'week-done' || what === 'moment-done') { see(what === 'week-done' ? `week-${window.folioWeek.due()}` : from.dataset.id); refresh(); return $('ov-foo').querySelector('button, a')?.focus({ preventScroll: true }); }

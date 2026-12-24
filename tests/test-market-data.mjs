@@ -1045,16 +1045,16 @@ test('Database files can be pasted again: an older list of allowed values knows 
 
 test('Bring a friend: the code is noted, leaves the address, and goes only on a member’s own links', async () => {
   const js = readFileSync(path.join(ROOT_DIR, 'src/app/17g-friends.js'), 'utf8'), code = 'abcd2345', wait = () => new Promise(done => setTimeout(done, 5));
-  const start = (href, { kept = {}, rpc = {}, step = false } = {}) => {
+  const start = (href, { kept = {}, rpc = {}, step = false, offer = null } = {}) => {
     const at = new URL(href), store = { ...kept }, asked = [], shown = { card: false, setup: false, menu: false }, accountPlan = { user: null };
-    const el = (k, off = 'hidden') => ({ classList: { toggle: (c, on) => { assert.equal(c, off); shown[k] = !on; } }, innerHTML: '' }), els = { card: el('card'), setup: el('setup'), menu: el('menu', '!hidden') };
-    const env = { window: { folioGifts: { steps: () => [{ id: 'holding', done: step }] }, folioFounding: { mode() {} } }, accountPlan, renderProfileBadges() {},
+    const el = (k, off = 'hidden') => ({ dataset: {}, classList: { toggle: (c, on) => { assert.equal(c, off); shown[k] = !on; } }, innerHTML: '' }), els = { card: el('card'), setup: el('setup'), show: el('menu', '!hidden'), coins: { classList: { toggle() {} } } };
+    const env = { window: { folioGifts: { steps: () => [{ id: 'holding', done: step }] }, folioFounding: { mode() {}, load: () => Promise.resolve(), friend: () => offer } }, accountPlan, renderProfileBadges() {}, renderProfileCoins() {}, fmtCount: String, coinIcon: () => '<svg/>',
       location: { get search() { return at.search; }, get pathname() { return at.pathname; }, get hash() { return at.hash; } }, history: { replaceState: (a, b, to) => { at.href = new URL(to, at).href; } },
       localStorage: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; }, removeItem: (k) => { delete store[k]; } },
-      document: { addEventListener() {}, getElementById: () => els.setup, querySelectorAll: (q) => [q.includes('card') ? els.card : els.menu] },
+      document: { addEventListener() {}, getElementById: () => els.setup, querySelectorAll: (q) => [els[/friend-(\w+)/.exec(q)[1]]] },
       supabaseClient: { rpc: (name, args) => { asked.push(args ? `${name} ${args.p_code}` : name); return Promise.resolve(rpc[name] !== undefined ? { data: rpc[name], error: null } : { data: null, error: { code: 'PGRST202' } }); } } };
     new Function(...Object.keys(env), js)(...Object.values(env));
-    return { F: env.window.folioFriends, at, store, asked, shown, sign: (user) => { accountPlan.user = user; env.window.folioFriends.auth(user); return wait(); } };
+    return { F: env.window.folioFriends, at, store, asked, shown, els, sign: (user) => { accountPlan.user = user; env.window.folioFriends.auth(user); return wait(); } };
   };
   // Someone opens a friend's link: upper case or lower, with anything else in the address left alone.
   const a = start('https://folioanalyzer.com/?x=1&friend=ABCD2345#/u/ana', { rpc: { invite_ok: true } });
@@ -1077,9 +1077,134 @@ test('Bring a friend: the code is noted, leaves the address, and goes only on a 
   const c = start(`https://folioanalyzer.com/?friend=${code}`, { rpc: { invite_ok: false } }); await c.sign(null); assert.deepEqual([c.F.code(), c.shown.card], ['', false]);
   const d = start(`https://folioanalyzer.com/?friend=${code}`); await d.sign(null); assert.deepEqual([d.F.code(), d.shown.card], [code, false], 'kept for the sign-up, and nothing is promised');
   await d.sign({ id: 'm3' }); assert.deepEqual([d.F.ready(), d.shown.menu, d.F.on('https://folioanalyzer.com')], [false, false, 'https://folioanalyzer.com']);
+  // What both sides get: the Coins once the database says how many, and the phone alone until then or when the Coins are off.
+  const words = (el) => el.innerHTML.replace(/<img[^>]*>/, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  assert.match(words(a.els.setup), /^Your first one also gets you and your friend a tin-can phone each\.$/);
+  for (const [offer, gets] of [[{ coins: 100 }, '100 Coins and a tin-can phone'], [{ coins: 0 }, 'a tin-can phone'], [null, 'a tin-can phone']]) {
+    const x = start(`https://folioanalyzer.com/?friend=${code}`, { rpc: { invite_ok: true }, offer }); await x.sign(null);
+    assert.equal(words(x.els.card), `A friend invited you Add your first stock and you both get ${gets} for your Foos.`); assert.equal(words(x.els.setup), `Your first one also gets you and your friend ${gets} each, with a free account.`); assert.equal(words(x.els.coins), offer?.coins ? '+100 Coins' : '');
+  }
+  const e = start('https://folioanalyzer.com/', { rpc: { bring_a_friend: { code: 'zyxw9876', joined: 2, done: 1, invited: true, coins: 100, most: 10, earned: 100, month: 1 } }, offer: { coins: 5 } }); await e.sign({ id: 'm4' });
+  assert.deepEqual([words(e.els.coins), words(e.els.setup)], ['+100 Coins', 'Your first one also gets you and your friend 100 Coins and a tin-can phone each.'], 'members hear their own amount');
   // The page accepts exactly the codes the database makes.
   const sql = readFileSync(path.join(ROOT_DIR, 'supabase/migrations/20270310000000_bring_a_friend.sql'), 'utf8'), letters = sql.match(/substr\('([a-z0-9]+)'/)[1], rule = js.match(/CODE = \/\^(\[[^\]]+\])\{8\}\$\//)[1];
   assert.ok(sql.includes(`'^${rule}{8}$'`)); assert.equal('abcdefghijklmnopqrstuvwxyz0123456789'.replace(new RegExp(`[^${rule.slice(1, -1)}]`, 'g'), ''), letters);
+});
+
+// Functions cut out of the page's own files, to run without a browser.
+const srcOf = (f) => readFileSync(path.join(ROOT_DIR, 'src', f), 'utf8');
+const cut = (f, ...names) => names.map(name => { const s = srcOf(f), i = s.indexOf(`function ${name}(`); assert.ok(i >= 0, `${name} in ${f}`); return s.slice(i, s.indexOf('\n}', i) + 2); }).join('\n');
+const lines = (f, ...starts) => starts.map(x => { const l = srcOf(f).split('\n').find(l => l.startsWith(x)); assert.ok(l, `${x} in ${f}`); return l; }).join('\n');
+const plain = (html) => html.replace(/<[^>]+>/g, ' ').replace(/&nbsp;|\u00a0/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').replace(/ ([.,)])/g, '$1').trim();
+
+// Weekday bars of an index that pays dividends, so its two lines differ.
+const indexBars = (from, to) => { const all = []; for (let t = Date.parse(`${from}T12:00:00Z`), i = 0; t <= Date.parse(`${to}T12:00:00Z`); t += 864e5) { const d = new Date(t); if (d.getUTCDay() % 6 === 0) continue; const close = 400 * Math.exp(i * 3e-4 + .06 * Math.sin(i / 19)); all.push({ date: d.toISOString().slice(0, 10), close, i: i++ }); } return all.map(b => ({ ...b, adjClose: b.close * (.9 + .1 * b.i / all.length) })); };
+const aheadOf = (bars, env = {}) => {
+  const window = { location: {} }, asked = [], MarketClient = { fetchHistory: async (symbols, range) => { asked.push(range); return { SPY: { bars: bars.filter(b => b.date >= `${Number(bars.at(-1).date.slice(0, 4)) - parseInt(range, 10)}${bars.at(-1).date.slice(4)}`) } }; } };
+  const all = { window, document: { addEventListener() {}, getElementById: () => null }, MarketClient, supabaseClient: null, ...env };
+  new Function(...Object.keys(all), `${lines('app/28-showcase.js', 'const r1 =', 'const signPct =')}\n${lines('app/02-helpers.js', 'const fmtPoints =', 'const fmtCount =')}\nconst escapeHtml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');\n${srcOf('app/17h-ahead.js')}`)(...Object.values(all));
+  return { ...window.folioAhead, asked };
+};
+test('The S&P 500 next to funds, Congress and members covers the same days as their results', async () => {
+  const { periodStart, idxOnOrBefore, asReported } = await import('../scripts/ci-ingest/lib/arena.mjs'), { boardResults } = await import('../supabase/functions/_shared/record.mjs');
+  const bars = indexBars('2022-06-01', '2028-12-29'), r1 = (n) => Math.round(n * 10) / 10;
+  for (const year of [2026, 2027, 2028]) {
+    const seen = bars.filter(b => b.date <= `${year}-12-31`), cal = seen.map(b => b.date), { indexTo } = aheadOf(seen), days = seen.filter(b => b.date >= `${year}-01-01`);
+    for (const b of days) for (const period of ['3M', 'YTD', '1Y', '3Y']) {   // funds and Congress: prices only
+      const a = seen[idxOnOrBefore(cal, periodStart(b.date, period))];
+      assert.equal(await indexTo(b.date, period), r1(asReported(period, (b.close / a.close - 1) * 100, a.date, b.date)), `${period} to ${b.date}`);
+    }
+    for (const b of days.filter((x, i) => i % 9 === 0 || days[i + 1]?.date.slice(0, 7) !== x.date.slice(0, 7))) for (const row of boardResults([[bars[0].date, { SPY: 10 }]], { SPY: { bars: seen } }, b.date)) {   // members: someone who only ever held the index
+      const line = await indexTo(b.date, row.period, true); assert.ok(Math.abs(line - row.ret) <= .0551, `${row.period} to ${b.date}: a member with only the index has ${row.ret}, the line says ${line}`);
+    }
+  }
+  const { indexTo, asked } = aheadOf(bars);
+  assert.deepEqual([await indexTo('2028-12-30'), await indexTo('2029-01-02', 'M'), await indexTo('2020-05-04', '3Y')], [null, null, null], 'no number without that day’s close or a start');
+  assert.ok(asked.includes('5y') && asked.includes('2y')); assert.notEqual(await indexTo('2028-12-29', '1Y', true), await indexTo('2028-12-29'), 'with dividends and without are different numbers');
+});
+
+test('Who’s beating the market: best first, with the S&P 500 where it belongs', async () => {
+  const { listHtml, load } = aheadOf(indexBars('2024-01-01', '2026-12-23')), fund = (name, est, more) => ({ key: `k-${name}`, name, est, low: est - 1, high: est + 1, ...more });
+  const order = (html) => [...html.matchAll(/<li( class="beat-line")?>.*?<b>([^<]*)/g)].map(m => m[1] ? 'S&P 500' : m[2]), green = (html) => (html.match(/is-ahead/g) || []).length;
+  const rows = [fund('A', 38.2), fund('B', 21.4), fund('C', 14.3), fund('D', 8.9)], mid = listHtml({ rows, index: 17.2 });
+  assert.deepEqual([order(mid), green(mid)], [['A', 'B', 'S&P 500', 'C', 'D'], 2]); assert.match(plain(mid), /A 21\.0 points ahead ≈\+38\.2%.*S&P 500 \+17\.2% C 2\.9 points behind/);
+  assert.deepEqual([order(listHtml({ rows, index: 40 })), order(listHtml({ rows, index: 1 }))], [['S&P 500', 'A', 'B', 'C', 'D'], ['A', 'B', 'C', 'D', 'S&P 500']]);
+  const tie = listHtml({ rows, index: 21.4 }); assert.deepEqual([order(tie), green(tie)], [['A', 'S&P 500', 'B', 'C', 'D'], 1]); assert.match(plain(tie), /B Level with it/);
+  const down = listHtml({ rows: [fund('A', -3), fund('B', -12.5)], index: -9.4 }); assert.deepEqual([order(down), green(down), down.match(/--w:[\d.-]+/g)], [['A', 'S&P 500', 'B'], 1, ['--w:0.000', '--w:0.000']]);
+  const none = listHtml({ rows: [fund('A', 5, { meta: { manager: 'Jo <b>' } })], index: null }); assert.deepEqual([order(none), green(none)], [['A'], 0]); assert.match(none, /<small>Jo &lt;b><\/small>/);
+  assert.match(plain(listHtml({ rows: [fund('A', 12)], index: 10 }, '3Y')), /A 2\.0 points a year ahead ≈\+12\.0% \/yr S&P 500 \+10\.0% \/yr/);
+  assert.equal(await load('known'), null, 'nothing to show without the database');
+  const db = (rows) => aheadOf(indexBars('2024-01-01', '2026-12-23'), { supabaseClient: { rpc: async () => ({ data: rows }) } });
+  const got = await db([fund('B', '7.04', { as_of: '2026-12-22' }), fund('A', '9.96', { as_of: '2026-12-23' }), fund('C', 'x', {})]).load('known');
+  assert.deepEqual([got.rows.map(r => [r.name, r.est]), typeof got.index], [[['A', 10], ['B', 7]], 'number']); assert.equal((await db([fund('A', 3, { as_of: '2026-12-26' })]).load('known')).index, null, 'results up to a day without a close stand alone');
+});
+
+test('The leaderboard says how many are ahead of the S&P 500, and draws its line in the right place', () => {
+  const at = (period) => new Function('window', 'lbPeriod', `${lines('app/28-showcase.js', 'const r1 =', 'const signPct =')}\n${lines('app/02-helpers.js', 'const fmtCount =')}\nconst capital = (s) => s[0].toUpperCase() + s.slice(1);\n${lines('member/leaderboard.js', 'const lbAhead =', 'const lbIndexLine =')}\n${cut('member/leaderboard.js', 'lbVersus')}\nreturn { lbVersus, lbIndexLine };`)({ folioAhead: { lineHtml: () => 'LINE' } }, () => period);
+  const { lbVersus, lbIndexLine } = at('M'), rows = [6.8, 5.8, 4.7, 3.6, 2.6, 1.6, .5].map(value => ({ value })), say = (sp, total = 9) => plain(lbVersus('returns', { rows, total }, sp)), where = (sp) => rows.concat(null).map((r, i) => lbIndexLine(rows, i, sp) ? i : 0).filter(Boolean);
+  assert.deepEqual([2.1, 9, .3, 6.7, 6.8, null].map(sp => say(sp)), ['5 of 9 are ahead of the S&P 500 (+2.1%).', 'The S&P 500 (+9.0%) is ahead of everyone.', 'Everyone listed is ahead of the S&P 500 (+0.3%).', '1 of 9 is ahead of the S&P 500 (+6.7%).', 'The S&P 500 (+6.8%) is ahead of everyone.', '']);
+  assert.equal(say(.3, 7), 'All 7 are ahead of the S&P 500 (+0.3%).'); assert.deepEqual([2.1, 9, .3, 4.7, 4.6, null].map(where), [[5], [], [7], [], [3], []], 'never inside the podium');
+  assert.equal(plain(at('3Y').lbVersus('congress', { rows: [{ value: 9, con: true }, { value: 8 }, { value: 2, con: true }] }, 4)), '1 of 2 members of Congress is ahead of the S&P 500 (+4.0% a year).', 'you aren’t counted as a member of Congress');
+});
+
+test('Your return on the Overview: the same days as the Performance tab, and no period the trades don’t cover', () => {
+  const window = { addEventListener() {} }, state = { perfRange: '1Y' }, today = '2026-12-23', day = (n) => new Date(Date.parse(`${today}T12:00:00Z`) - n * 864e5), line = (days) => [...Array(days)].map((_, i) => ({ date: day(days - 1 - i), portIdx: 100 * (1 + i * .001), spIdx: 100 * (1 + i * .0005) }));
+  new Function('window', 'state', 'document', `const TODAY_STR = '${today}';\n${lines('app/28-showcase.js', 'const r1 =', 'const signPct =')}\n${lines('app/02-helpers.js', 'const fullDate =', 'const nearDay =')}\n${lines('app/05-market.js', 'const PERF_DAYS =', 'const ptDay =')}\n${cut('app/05-market.js', 'shiftDate', 'perfSlice')}\nwindow.slice = perfSlice;\n${srcOf('app/07a-your-return.js')}`)(window, state, { addEventListener() {} });
+  const R = window.folioReturn, full = line(400), all = R.spansOf(full), r2 = (n) => Math.round(n * 100) / 100;
+  assert.deepEqual(Object.keys(all), ['1M', '3M', '6M', 'YTD', '1Y', 'ALL'], 'three years would only repeat everything under the wrong name'); assert.deepEqual(Object.keys(R.spansOf(line(20))), ['ALL']); assert.deepEqual(R.spansOf([]), {});
+  for (const k of Object.keys(all)) { const s = window.slice(full, k), a = s[0], z = s.at(-1); assert.deepEqual([all[k].p, all[k].b, all[k].to], [r2((z.portIdx / a.portIdx - 1) * 100), r2((z.spIdx / a.spIdx - 1) * 100), today], k); assert.ok(all[k].line.length <= 92 && all[k].line.at(-1)[1] === all[k].p, `${k} is drawn up to its last day`); }
+  assert.equal(R.pick({ all }).k, '1Y'); state.perfRange = '3Y'; assert.equal(R.pick({ all }).k, 'ALL'); Object.assign(state, { perfRange: 'CUSTOM', perfFrom: '2026-07-01', perfTo: '2026-09-30' }); assert.equal(R.pick({ all }), null, 'picked dates wait for the prices');
+  const own = R.pick({ all, pts: full }); assert.deepEqual([own.k, own.from, own.to, plain(R.when(own))], ['CUSTOM', '2026-06-30', '2026-09-30', 'Jul 1 to Sep 30']);
+  assert.deepEqual([R.when({ k: '1Y' }), plain(R.when(all.ALL.from ? { ...all.ALL, k: 'ALL' } : {}, all.ALL.from)), plain(R.when({ k: 'ALL', from: '2026-03-02' }, '2025-01-05'))], ['past year', `since your first trade, ${new Date(`${all.ALL.from}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })}`, 'since Mar 2, 2026']);
+});
+
+test('Member portfolios: what a member doesn’t share stays blank, never 0.0% or $0.00', () => {
+  const box = { innerHTML: '' }, member = (more) => ({ username: 'ana', display_name: 'Ana', top: [], positions: 4, followers: 0, as_of: '2026-12-23', ret_1y: null, since: null, value: null, size: null, ...more });
+  const show = (m) => { new Function('document', 'hfMembers', `const TODAY_STR = '2026-12-23', DELAY_WORDS = {}, avatarImg = () => '', trustTag = () => '', credIcon = () => '', credTierChip = () => '', fmtUSD = (n) => '$' + n.toFixed(2), escapeHtml = String;\n${lines('app/28-showcase.js', 'const signPct =')}\n${lines('app/02-helpers.js', 'const fmtCount =')}\n${cut('app/05-market.js', 'shiftDate')}\n${cut('app/14-actions.js', 'renderHfMembers')}\nrenderHfMembers();`)({ getElementById: () => box }, { sort: 'return', data: { total: 1, members: [member(m)] } }); return plain(box.innerHTML); };
+  assert.doesNotMatch(show({}), /%|\$|1 year/); assert.match(show({ ret_1y: 0, since: '2025-11-03' }), / 0\.0% 1 year /); assert.match(show({ ret_1y: 24.13, since: '2026-08-03', value: 1200 }), /\+24\.1% since Aug 2026 .*\$1200\.00/);
+  assert.match(show({ size: '$10k to $50k' }), /\$10k to \$50k/);
+});
+
+test('Studio’s Retention page: shares, weeks and groups say what the numbers say', () => {
+  const { shareOf, stayWeeks, stayGroups, stayPath } = new Function(`${lines('app/02-helpers.js', 'const fmtCount =')}\n${lines('studio/retention.js', 'const shareOf =', 'const countOf =')}
+    const studioDate = (d) => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    ${cut('studio/retention.js', 'stayPath', 'stayGroups', 'stayWeeks')}\nreturn { shareOf, stayWeeks, stayGroups, stayPath };`)();
+  assert.deepEqual([[0, 0], [3, 0], [3, 3], [1000, 999], [1000, 1], [8, 5]].map(shareOf), ['—', '0%', '100%', '99%', '1%', '63%'], 'never all while someone is missing, never none while someone came back');
+
+  const none = [...Array(8)].map(() => null), some = (...pairs) => pairs.concat(none).slice(0, 8);
+  const table = stayWeeks({ members: 1200, everyone: some([10, 5], null), joined: [{ week: '2026-11-30', members: 4, weeks: some([4, 4]) }, { week: '2026-12-21', members: 1, weeks: none }] });
+  const rows = table.match(/<tr.*?<\/tr>/gs).map(r => plain(r));
+  assert.deepEqual(rows, ['Joined Members Week 1 Week 2 Week 3 Week 4', 'Everyone 1,200 50% Not known yet Not known yet Not known yet', 'Nov 30 – Dec 6 4 100% Not known yet Not known yet Not known yet',
+    'Dec 21 – 27 1 Not known yet Not known yet Not known yet Not known yet'], 'a week that is not known stays blank, never 0%');
+  assert.match(table, /title="5 of 10 members came back in week 1"/);
+  assert.equal((stayWeeks({ members: 9, everyone: some([9, 1], [9, 1], [9, 1], [9, 1], [9, 1], [9, 0]), joined: [] }).match(/scope="col">Week/g) || []).length, 6, 'as many weeks as there are numbers for');
+
+  const groups = (stock, none, friend, own) => plain(stayGroups({ groups: { stock, none, friend, own } }));
+  assert.equal(groups([4, 3], [6, 1], [0, 0], [10, 4]), 'Who comes back Added a stock 3 of 4 75% No stock yet 1 of 6 17%', 'nobody to compare with: that pair isn’t there');
+  assert.equal(groups([0, 0], [6, 1], [0, 0], [6, 1]), '');
+  assert.equal(plain(stayPath({ path: { joined: 8, confirmed: 7, stock: 4, back: 3, recent: 0 } })), 'Joined 8 100% Confirmed their email 7 88% Added a stock 4 50% Came back another day 3 38% Back in the past 7 days 0 0%');
+});
+
+test('Visits: logging in on a page makes it the member’s visit once, and an admin’s browser is never counted', () => {
+  const at = (stored, account) => { const sent = [];
+    const env = { sent, accountPlan: { status: 'ready', ...account }, store: { folio_vid: 'browser-1', ...stored } };
+    const src = srcOf('app/24-visits.js'), upTo = src.slice(0, src.indexOf('// Country and US state'));
+    return Object.assign(env, new Function('env', `const { accountPlan, sent, store } = env, localStorage = { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; } };
+      const document = { visibilityState: 'visible', referrer: '', addEventListener() {} }, addEventListener = () => {}, setTimeout = () => {}, settleProPage = () => {}, location = { protocol: 'https:', hostname: 'folioanalyzer.com' }, navigator = {};
+      const SUPABASE_URL = '', SUPABASE_KEY = 'public', fetch = () => ({ catch() {} }), visitorCountry = () => null, visitorGeo = () => ({ then(f) { f({}); return { then() {} }; } });
+      const supabaseClient = { rpc: (name, x) => { sent.push([name, x]); return Promise.resolve({}); }, from: () => ({ insert: (r) => { sent.push(['visit', r.path, r.user_id]); return Promise.resolve({}); } }) };
+      ${upTo}\nreturn { track: trackPageView, flush: flushPageViews, known: () => { trackAuthKnown = true; } };`)(env)); };
+  const names = (v) => v.sent.map(x => x[0]);
+
+  const v = at({}, { user: null }); v.track('/arena'); assert.deepEqual(v.sent, [], 'waits until it knows who is signed in'); v.known(); v.flush(); assert.deepEqual(v.sent, [['visit', '/arena', null]]);
+  v.accountPlan.user = { id: 'me' }; v.flush(); v.flush(); assert.deepEqual(names(v), ['visit', 'record_view_time'], 'logging in claims the page once'); assert.equal(v.sent[1][1].p_visitor, 'browser-1');
+  v.track('/history'); assert.deepEqual(v.sent[2], ['visit', '/history', 'me']); v.flush(); assert.equal(v.sent.length, 3, 'a visit that is already the member’s isn’t claimed again');
+
+  const admin = at({}, { user: { id: 'boss' }, isAdmin: true }); admin.track('/studio'); admin.known(); admin.flush(); assert.deepEqual(names(admin), ['mark_staff_visitor']);
+  const late = at({}, { user: null }); late.known(); late.track('/arena'); late.accountPlan.user = { id: 'boss' }; late.accountPlan.isAdmin = true; late.flush(); assert.deepEqual(names(late), ['visit', 'mark_staff_visitor'], 'an admin who logs in claims nothing');
+  const out = at({ folio_staff: '1', folio_staff_marked: 'browser-1' }, { user: null }); out.known(); out.track('/arena'); assert.deepEqual(out.sent, [], 'an admin’s browser, logged out');
+  const own = at({ folio_staff: '1', folio_staff_marked: 'browser-1' }, { user: { id: 'test' } }); own.known(); own.track('/arena'); assert.deepEqual(own.sent, [['visit', '/arena', 'test']], 'noted, so Studio knows whose account it is');
+  const unmarked = at({ folio_staff: '1' }, { user: { id: 'test' } }); unmarked.known(); unmarked.track('/arena'); assert.deepEqual(unmarked.sent, [], 'not until the database knows this browser');
 });
 
 test('Foo’s weekly recap: the week by day, a new high, a first dividend and a year with a stock', () => {

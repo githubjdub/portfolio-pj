@@ -3,12 +3,14 @@
 // =========================================================================
 let lastTrackedPath = null, trackedReferrer = false;
 // Visits wait until we know who is signed in, so an admin's first page view isn't counted.
-// A browser that has been used as an admin is never counted again, signed in or not.
+// A browser that has been used as an admin is never counted again, signed in or not. A member's account used there is still noted,
+// so Studio can tell which accounts are an admin's own and leave them out of its numbers.
 let trackAuthKnown = false, pendingViews = [];
 setTimeout(() => { trackAuthKnown = true; flushPageViews(); settleProPage(); }, 10_000); // in case sign-in never reports back
 // True on a fresh page load until we know who is signed in and which plan they have.
 const planPending = () => Boolean(supabaseClient) && (!trackAuthKnown || accountPlan.status === 'loading');
 const isStaffBrowser = () => { try { return localStorage.getItem('folio_staff') === '1'; } catch { return false; } };
+const isStaffAccount = () => Boolean(accountPlan.user) && localStorage.getItem('folio_staff_marked') === visitorId();   // only once the database knows this browser, so it can't count
 function visitorId() {
   let vid = localStorage.getItem('folio_vid');
   if (!vid || vid.length < 8) { vid = (crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`).slice(0, 64); localStorage.setItem('folio_vid', vid); }
@@ -27,11 +29,11 @@ function deviceKind() {
 // Time on page: counts only while the page is on screen, and reports when the visitor moves to
 // another page, hides the tab or leaves. Uses a keepalive request so it still goes out on close.
 const pageTimer = {
-  view: null, visitor: null, shown: 0, since: 0, sent: 0,
+  view: null, visitor: null, member: null, shown: 0, since: 0, sent: 0,
   start(visitor) {
     this.flush();
     if (!globalThis.crypto?.randomUUID) { this.view = null; return null; }
-    this.view = crypto.randomUUID(); this.visitor = visitor; this.shown = 0; this.sent = 0;
+    this.view = crypto.randomUUID(); this.visitor = visitor; this.member = accountPlan.user?.id || null; this.shown = 0; this.sent = 0;
     this.since = document.visibilityState === 'visible' ? Date.now() : 0;
     return this.view;
   },
@@ -51,6 +53,12 @@ const pageTimer = {
         body: JSON.stringify({ p_view: this.view, p_visitor: this.visitor, p_seconds: secs })
       }).catch(() => {});
     } catch { /* counting must never get in the way */ }
+  },
+  // Someone who logs in on the page they're on takes that view with them, so the day counts as a member's. Sent as them.
+  claim() {
+    if (!this.view || this.member || !accountPlan.user) return;
+    this.member = accountPlan.user.id;
+    supabaseClient.rpc('record_view_time', { p_view: this.view, p_visitor: this.visitor, p_seconds: Math.min(1800, this.seconds()) }).then(() => {}, () => {});
   }
 };
 document.addEventListener('visibilitychange', () => {
@@ -59,12 +67,13 @@ document.addEventListener('visibilitychange', () => {
 addEventListener('pagehide', () => { pageTimer.pause(); pageTimer.flush(); });
 
 function trackPageView(path) {
-  if (!supabaseClient || location.protocol === 'file:' || navigator.doNotTrack === '1' || accountPlan.isAdmin || isStaffBrowser()) return;
+  if (!supabaseClient || location.protocol === 'file:' || navigator.doNotTrack === '1' || accountPlan.isAdmin) return;
   const clean = String(path || '/').split('?')[0].slice(0, 120) || '/';
   if (planPending()) {
     if (pendingViews[pendingViews.length - 1] !== clean) pendingViews = [...pendingViews, clean].slice(-5);
     return;
   }
+  if (isStaffBrowser() && !isStaffAccount()) return;
   if (clean === lastTrackedPath) return;
   lastTrackedPath = clean;
   const vid = visitorId();
@@ -94,6 +103,7 @@ function trackPageView(path) {
 function flushPageViews() {
   if (planPending()) return;
   if (accountPlan.isAdmin) { pendingViews = []; markStaffBrowser(); return; }
+  pageTimer.claim();
   const waiting = pendingViews; pendingViews = [];
   waiting.forEach(trackPageView);
 }

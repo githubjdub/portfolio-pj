@@ -24,7 +24,7 @@ window.setAuthMessage = function setAuthMessage(message, tone = 'info', step = n
 
 const AUTH_STEPS = {
   login: ['Sign in to Folio', 'Your saved portfolios, on every device', 'Log in'],
-  signup: ['Create your Folio account', 'Save your portfolio to your account and open it on any device. Free, no card needed.', 'Create account'],
+  signup: ['Create your Folio account', 'Save your portfolio and see your real return on any device. Free, no card needed.', 'Create account'],
   reset: ['Forgot your password?', 'We’ll email you a link to choose a new one', 'Email me a link']
 };
 function setAuthMode(mode) {
@@ -239,9 +239,9 @@ const BILLING_URL = `${SUPABASE_URL}/functions/v1/billing`;
 // Don't sell anything about Congress here: federal law limits commercial use of their reports (5 U.S.C. 13107(c)).
 const PLAN_CARDS = {
   free: [
-    ['Every tool for your own portfolio', 'Performance, risk, dividends, tax and planning'],
+    ['Your return, straight', 'Next to the S&P 500, with every tool for risk, dividends, tax and planning'],
     ['Everything about Congress', 'Every reported trade, alerts for your stocks and where you’d rank'],
-    ['The big investors in your stocks', 'Which hedge funds and company insiders are in them'],
+    ['Who else is in your stocks', 'Which hedge funds and company insiders are in them'],
     ['Your own alerts', 'Price targets, dividends and tax-loss chances'],
     ['Your profile and Foo', 'Share your picks and follow up to 10 people']
   ],

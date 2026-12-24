@@ -373,6 +373,7 @@ window.folioCI = (() => {
     if (state.activeTab !== 'ci-congress') window.switchTab('ci-congress'); else loadCongress();
     const el = $('ci-member');
     el.classList.remove('hidden');
+    const top = el.getBoundingClientRect().top; if (top < 0 || top > innerHeight / 2) window.scrollBy(0, top - 90);   // picked from a list further down
     const t = (CI.traders || []).find(x => (bioguide && x.bioguide === bioguide) || x.member === name);
     let m = null;
     let perf = [];
@@ -612,7 +613,7 @@ window.folioCI = (() => {
     loadStatus();
     if (tab === 'congress-insiders') { drawStatus(); drawKpis(); drawSignals(); drawDetail(); loadSignals(); if (userId()) loadWatch(); }
     if (tab === 'ci-insiders') loadInsiders();
-    if (tab === 'ci-congress') { loadCongress(); loadTraders(); drawConStocks(); loadSignals(); if (userId()) loadWatch(); }
+    if (tab === 'ci-congress') { loadCongress(); window.folioAhead.congress(); loadTraders(); drawConStocks(); loadSignals(); if (userId()) loadWatch(); }
     if (tab === 'ci-watch' && ciIntro()) return;
     if (tab === 'ci-watch') { loadBackers(myTickers()); drawHoldings(); drawDetail(); loadSignals(); loadWatch(); loadAlerts(); drawWatch(); syncAutoWatch(); }
   }

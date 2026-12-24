@@ -826,7 +826,7 @@ function renderPerformance(pData) {
   });
 
   const last = data[data.length - 1];
-  const diff = last.portRel - last.spRel;
+  const diff = r2(last.portRel) - r2(last.spRel);   // what's on screen adds up
   const yrs = (last.date - data[0].date) / (365.25 * 86400000);
   const ann = yrs < 0.99 ? null : (1 + last.portRel / 100) > 0 ? (Math.pow(1 + last.portRel / 100, 1 / yrs) - 1) * 100 : -100;
 

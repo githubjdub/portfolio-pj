@@ -574,7 +574,7 @@ backers.listeners.add(() => { if (state.activeTab === 'top-holdings') renderTopH
 // One or two stocks: just the numbers and a nudge to add the next one. A map, sectors and search come with the third.
 const fewStocks = () => new Set(state.transactions.map(t => (t.ticker || '').toUpperCase())).size < 3;
 function renderTopHoldings(pData) {
-  renderFit(); window.folioMonth.draw();
+  window.folioReturn.draw(); renderFit(); window.folioMonth.draw();
   document.getElementById('panel-top-holdings').classList.toggle('is-few', fewStocks());
   loadBackers(pData.selectedOpen.map(h => h.ticker));
   renderBackersSummary(pData);
@@ -703,7 +703,7 @@ function syncEmptyState() {
   const welcome = starting && !window.isExamplePortfolio() && state.settings.setupSteps !== false && !state.settings.setupDone && !setup.started && !maybeSignedIn();
   document.documentElement.classList.remove('first-visit');
   document.documentElement.classList.toggle('is-starting', starting);
-  document.getElementById('welcome').classList.toggle('hidden', !welcome); if (welcome) loadSpotlight();
+  document.getElementById('welcome').classList.toggle('hidden', !welcome); if (welcome) { loadSpotlight(); window.folioAhead.first(); }
   if (welcome) ['command-header', 'workspace-nav'].forEach(id => document.getElementById(id).classList.add('hidden'));
   if (welcome) document.title = HOME_TITLE; else if (document.title === HOME_TITLE) document.title = 'Overview · Folio';
   document.getElementById('setup').classList.toggle('hidden', !starting || welcome);

@@ -1304,7 +1304,7 @@ const ACCOUNT_PAGES = { profile: 'Profile', feed: 'Feed', alerts: 'Alerts', memb
 const cardCheck = { code: '', status: 'idle', card: null }; // a shared card being checked at #/v/<code>
 let memberView = { name: '', data: null, status: 'idle' }; // the public profile at #/u/<username>
 let itemView = { slot: '', id: '' }; // the wardrobe item at #/item/<part>/<id>
-const STUDIO_AREAS = ['overview', 'members', 'rewards', 'celebrations', 'emails', 'visitors'];
+const STUDIO_AREAS = ['overview', 'members', 'retention', 'rewards', 'celebrations', 'emails', 'visitors'];
 let studioArea = 'overview'; // the open section of Studio: #/studio, #/studio/members, ...
 const isAccountPage = (tab) => Object.hasOwn(ACCOUNT_PAGES, tab);
 
