@@ -15,7 +15,7 @@ function keepLastPrices() {
 
 function getMeta(ticker) {
   const t = (ticker || '').toUpperCase().trim();
-  const base = SECURITY_META[t] || { name: `${t} Equity`, sector: sectorOr(t), exchange: 'US', placeholder: true, annualDiv: 0 };
+  const base = SECURITY_META[t] || { name: '', sector: sectorOr(t), exchange: '', placeholder: true, annualDiv: 0 };
   return {
     ...base,
     // No live price yet: the last real one seen on this device, else what was paid in a logged trade. Never a guess, so

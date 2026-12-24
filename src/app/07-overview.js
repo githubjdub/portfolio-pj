@@ -269,7 +269,7 @@ function cashModalHtml() {
       ${moves.length ? `<ul class="mt-2 space-y-1">${moves.map(m => `<li class="flex items-center justify-between gap-2 fx-muted"><span>${m.amt < 0 ? 'Took out' : 'Added'} ${fmtUSD(Math.abs(m.amt))} · ${escapeHtml(fmtD(m.d))}</span><button type="button" data-cash-del="${m.i}" data-cash-acct="${escapeHtml(a.id)}" class="hover:text-rose-600 dark:hover:text-rose-400" aria-label="Remove this entry">Remove</button></li>`).join('')}</ul>` : ''}
     </li>`;
   };
-  return `<div role="dialog" aria-modal="true" aria-labelledby="cash-title" class="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-white dark:bg-folio-darkCard border border-slate-200 dark:border-slate-700 shadow-2xl p-5 text-xs text-slate-700 dark:text-slate-200">
+  return `<div role="dialog" aria-modal="true" aria-labelledby="cash-title" class="w-full max-w-lg rounded-2xl bg-white dark:bg-folio-darkCard border border-slate-200 dark:border-slate-700 shadow-2xl p-5 text-xs text-slate-700 dark:text-slate-200">
     <div class="flex items-start justify-between gap-3">
       <div><h2 id="cash-title" class="sec-title">Estimated cash</h2>
         <p class="fx-muted mt-1 leading-relaxed">When you sell, Folio keeps the money as cash in that account. Your next buys there spend it first, and only what's left over counts as new money you put in.</p></div>
@@ -301,7 +301,7 @@ function cashChanged(msg) {
 window.openCashModal = function openCashModal() {
   if (cashUi.el) return;
   const wrap = document.createElement('div');
-  wrap.className = 'fixed inset-0 z-[250] flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-sm';
+  wrap.className = 'win fixed inset-0 z-[250] flex p-4 bg-slate-950/50 backdrop-blur-sm';
   cashUi.el = wrap;
   wrap.addEventListener('click', (e) => {
     const t = (sel) => e.target.closest(sel);

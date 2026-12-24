@@ -379,9 +379,9 @@ const MarketClient = {
     const q = String(query || '').trim().toLowerCase();
     const entries = Object.entries(SECURITY_META).map(([symbol, m]) => ({
       symbol,
-      name: m.name || symbol,
+      name: m.name || '',
       sector: state.customSectors[symbol] || sectorOr(symbol, m.sector),
-      exchange: m.exchange || 'US',
+      exchange: m.exchange || '',
       type: (m.sector === 'Funds / ETFs') ? 'ETF' : 'EQUITY',
       price: m.live ? m.price : null,
       dayChangePct: m.dayChangePct
@@ -390,10 +390,13 @@ const MarketClient = {
     return entries
       .map(item => {
         const symL = item.symbol.toLowerCase();
-        const nameL = item.name.toLowerCase();
+        const nameL = item.name.toLowerCase().replace(/^the /, '');
         let score = 0;
         if (symL === q) score = 100;
         else if (symL.startsWith(q)) score = 80;
+        else if (nameL.startsWith(q)) score = 70;
+        // "co" is after Coca-Cola and Costco, not every "… Corporation"
+        else if (nameL.split(/[^a-z0-9]+/).some(w => w.startsWith(q) && !/^(corp|corporation|company|co|inc|holdings?|group|trust|fund|etf|ltd|plc)$/.test(w))) score = 60;
         else if (symL.includes(q)) score = 50;
         else if (nameL.includes(q)) score = 30;
         return { item, score };
@@ -427,13 +430,13 @@ const MarketClient = {
             name: r.name || sym,
             sector: /ETF|FUND/i.test(r.type || '') ? 'Funds / ETFs' : sectorOr(sym, r.sector),
             industry: r.industry || null,
-            exchange: r.exchange || 'US',
+            exchange: r.exchange || '',
             price: 0,
             placeholder: true,
             annualDiv: 0
           };
         } else {
-          if (r.name && SECURITY_META[sym].name === `${sym} Equity`) SECURITY_META[sym].name = r.name;
+          if (r.name && !SECURITY_META[sym].name) SECURITY_META[sym].name = r.name;
           if (r.sector && [undefined, 'Other'].includes(SECURITY_META[sym].sector)) SECURITY_META[sym].sector = r.sector;
           if (r.exchange && !SECURITY_META[sym].exchange) SECURITY_META[sym].exchange = r.exchange;
         }
@@ -592,6 +595,10 @@ const MarketClient = {
 
 window.syncQuotesUnified = (tickers, opts) => MarketClient.fetchQuotes(tickers, opts);
 
+// The price feeds spell the same exchange several ways: "NasdaqGS", "NMS" and "NASDAQ" are all Nasdaq to a reader.
+const EXCHANGE_NAMES = [[/^nas|^n[mgc]m?s?$|^ncm$/i, 'Nasdaq'], [/arca|^pcx$/i, 'NYSE Arca'], [/american|^ase$|^amex/i, 'NYSE American'], [/^ny/i, 'NYSE'], [/cboe|bats|^bts$/i, 'Cboe'], [/otc|pink|^pnk$/i, 'OTC'], [/^cr?ypto|^ccc$/i, 'Crypto']];
+const exchangeName = (x) => EXCHANGE_NAMES.find(([re]) => re.test(x || ''))?.[1] || x || '';
+
 let acSeq = 0;
 function bindStockAutocomplete({ inputEl, dropdownEl, onSelect, onPerson = null }) {
   if (!inputEl || !dropdownEl) return;
@@ -646,7 +653,7 @@ function bindStockAutocomplete({ inputEl, dropdownEl, onSelect, onPerson = null 
     const watching = new Set(state.watchlist.map(w => w.ticker));
     const heading = q ? '' : `<div class="px-3.5 pt-2.5 pb-1 text-[11px] font-semibold fx-muted">${state.recents.length ? 'Recent' : 'Popular'}</div>`;
     const rows = items.map((item, idx) => {
-      const m = getMeta(item.symbol);
+      const m = getMeta(item.symbol), name = item.name || m.name;
       const tag = held.has(item.symbol) ? 'Held' : (watching.has(item.symbol) ? 'Watching' : '');
       const chg = m.dayChangePct;
       return `
@@ -654,10 +661,10 @@ function bindStockAutocomplete({ inputEl, dropdownEl, onSelect, onPerson = null 
           <div class="min-w-0">
             <div class="flex items-center gap-2">
               <span class="font-ticker font-bold text-xs text-slate-900 dark:text-white">${mark(item.symbol, q)}</span>
-              <span class="text-[11px] fx-muted">${escapeHtml(item.exchange || m.exchange || '')}</span>
+              <span class="text-[11px] fx-muted">${escapeHtml(exchangeName(item.exchange || m.exchange))}</span>
               ${tag ? `<span class="text-[11px] font-semibold fx-muted">${tag}</span>` : ''}
             </div>
-            <div class="text-[11px] fx-muted truncate">${mark(item.name || m.name, q)}</div>
+            <div class="text-[11px] fx-muted truncate empty:hidden">${name === item.symbol ? '' : mark(name, q)}</div>
           </div>
           <div class="text-right font-mono shrink-0 text-xs text-slate-900 dark:text-white">
             ${m.live ? fmtPx(m.price) : ''}
@@ -678,8 +685,10 @@ function bindStockAutocomplete({ inputEl, dropdownEl, onSelect, onPerson = null 
     const foot = searching
       ? `<div class="px-3.5 py-2 text-[11px] fx-muted">${onPerson ? 'Searching stocks and people…' : 'Searching all exchanges…'}</div>`
       : (!items.length && !people.length ? `<div class="px-3.5 py-2.5 text-[11px] fx-muted">No matches. Press Enter to look up "${escapeHtml(q.toUpperCase())}" as a ticker.</div>` : '');
+    const opening = dropdownEl.classList.contains('hidden');
     dropdownEl.innerHTML = heading + stockHead + rows + peopleBlock + foot;
     dropdownEl.classList.remove('hidden');
+    if (opening || q) dropdownEl.scrollIntoView({ block: 'nearest' }); // a box low on the screen would open its list below the edge
     inputEl.setAttribute('aria-expanded', 'true');
     dropdownEl.querySelectorAll('.ac-item').forEach((row, idx) => {
       row.addEventListener('mousedown', (e) => { e.preventDefault(); pick(idx); });
@@ -693,9 +702,12 @@ function bindStockAutocomplete({ inputEl, dropdownEl, onSelect, onPerson = null 
     clearTimeout(debounceTimer);
     people = [];
     if (!q) {
-      const syms = state.recents.length ? state.recents : ['AAPL', 'MSFT', 'NVDA', 'VOO', 'SCHD'];
-      items = syms.slice(0, 6).map(symbol => ({ symbol, name: getMeta(symbol).name }));
-      render('', false);
+      const syms = (state.recents.length ? state.recents : ['AAPL', 'MSFT', 'NVDA', 'VOO', 'SCHD']).slice(0, 6);
+      // A symbol nobody has a name or a price for was most likely a typo, so it isn't offered again.
+      const show = () => { items = syms.filter(s => getMeta(s).name || getMeta(s).live).map(symbol => ({ symbol, name: getMeta(symbol).name })); render('', false); };
+      show();
+      const blank = syms.filter(s => !getMeta(s).live);
+      if (blank.length) MarketClient.fetchQuotes(blank, { silent: true }).then(() => { if (!inputEl.value.trim() && active < 0 && !dropdownEl.classList.contains('hidden')) show(); });
       return;
     }
     // "@name" looks for people only.

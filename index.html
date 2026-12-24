@@ -36,9 +36,9 @@
 
   <link rel="preload" href="app/fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
   <!-- Built from src/ by "npm run build", which also fills in the versions. Edit the source, not app/. -->
-  <link rel="stylesheet" href="app/app.css?v=0d86b5b96c" />
+  <link rel="stylesheet" href="app/app.css?v=88588bc94a" />
   <script defer src="app/vendor.js?v=9913acb02b"></script>
-  <script defer src="app/core.js?v=4c5d37c3f4"></script>
+  <script defer src="app/core.js?v=94e44edf91"></script>
 </head>
 <body class="bg-white dark:bg-folio-darkBg text-slate-900 dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col overflow-x-hidden">
 
@@ -193,8 +193,8 @@
   </div>
 
   <!-- Log in and sign up -->
-  <div id="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
-    <div id="auth-modal-card" class="w-full max-w-md max-h-full overflow-y-auto bg-white dark:bg-folio-darkCard border border-slate-200 dark:border-slate-700/80 rounded-2xl shadow-2xl inst-glow">
+  <div id="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title" class="win hidden fixed inset-0 z-50 flex p-4 bg-slate-950/75 backdrop-blur-sm">
+    <div id="auth-modal-card" class="w-full max-w-md bg-white dark:bg-folio-darkCard border border-slate-200 dark:border-slate-700/80 rounded-2xl shadow-2xl inst-glow">
       <div class="px-6 pt-5 pb-4 border-b border-slate-100 dark:border-slate-800/90 flex items-center justify-between">
         <div class="flex items-center gap-2.5">
           <img src="favicon.svg" alt="" width="32" height="32" class="w-8 h-8 shrink-0" />
@@ -385,7 +385,7 @@
           <input id="global-stock-search" type="text" autocomplete="off" placeholder="Search stocks or people" aria-label="Search stocks, ETFs and people" class="w-full bg-transparent text-xs placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none" />
           <button id="btn-open-cmdk" type="button" title="Search (Ctrl+K or ⌘K)" class="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-mono text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white shrink-0">&#8984;K</button>
         </div>
-        <div id="global-search-dropdown" class="hidden absolute left-0 right-0 min-w-[16rem] mt-1.5 bg-white dark:bg-folio-nav border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl overflow-hidden z-50 max-h-80 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800"></div>
+        <div id="global-search-dropdown" class="ac-list hidden min-w-[16rem]"></div>
       </div>
 
       <!-- Right: market hours, account and theme -->
@@ -782,7 +782,7 @@
             <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
             <input id="wl-search-input" type="text" autocomplete="off" placeholder="Search a stock or company, e.g. NVDA" class="w-full bg-transparent text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none" />
           </div>
-          <div id="wl-search-dropdown" class="hidden absolute left-0 right-0 mt-1.5 bg-white dark:bg-folio-nav border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl overflow-hidden z-30 max-h-72 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800"></div>
+          <div id="wl-search-dropdown" class="ac-list hidden"></div>
         </div>
 
         <div class="flex flex-wrap items-center gap-2 text-[11px]">
@@ -857,7 +857,7 @@
             <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
             <input id="rs-search" type="text" autocomplete="off" placeholder="Search any company or ticker" class="w-full bg-transparent text-sm focus:outline-none" />
           </div>
-          <div id="rs-search-dropdown" class="hidden absolute left-0 right-0 mt-1.5 bg-white dark:bg-folio-nav border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl z-30 max-h-80 overflow-y-auto"></div>
+          <div id="rs-search-dropdown" class="ac-list hidden"></div>
         </div>
         <div id="rs-recents" class="flex flex-wrap items-center gap-2"></div>
       </div>
@@ -926,7 +926,7 @@
                 <label for="rs-compare-input" class="text-[11px] fx-muted">Compare</label>
                 <div class="relative">
                   <input id="rs-compare-input" type="text" autocomplete="off" placeholder="Add ticker" class="fx-input !w-28 !py-1 font-mono" />
-                  <div id="rs-compare-dropdown" class="hidden absolute left-0 w-72 max-w-[80vw] mt-1 bg-white dark:bg-folio-nav border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl z-30 max-h-64 overflow-y-auto"></div>
+                  <div id="rs-compare-dropdown" class="ac-list hidden ac-narrow"></div>
                 </div>
               </div>
               <div id="rs-legend" class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] min-h-[18px]"></div>
@@ -1076,7 +1076,7 @@
           <div class="relative col-span-2">
             <label for="txq-ticker" class="block text-[11px] fx-muted mb-1">Stock</label>
             <input id="txq-ticker" type="text" autocomplete="off" placeholder="Search a ticker or company" class="fx-input placeholder:normal-case placeholder:font-sans font-ticker uppercase" />
-            <div id="txq-dropdown" class="hidden absolute left-0 right-0 mt-1 bg-white dark:bg-folio-nav border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl overflow-hidden z-30 max-h-60 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800"></div>
+            <div id="txq-dropdown" class="ac-list hidden"></div>
           </div>
           <div>
             <label for="txq-acct" class="block text-[11px] fx-muted mb-1">Account</label>
@@ -1992,7 +1992,7 @@
               <input id="bt-add-ticker" type="text" autocomplete="off" placeholder="Add a ticker, e.g. NVDA" class="fx-input flex-1 font-ticker uppercase placeholder:normal-case placeholder:font-sans" />
               <button id="btn-bt-add-ticker" type="button" class="btn btn-main">Add</button>
             </div>
-            <div id="bt-add-dropdown" class="hidden absolute left-0 right-0 mt-1 bg-white dark:bg-folio-nav border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl overflow-hidden z-20 max-h-48 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800"></div>
+            <div id="bt-add-dropdown" class="ac-list hidden"></div>
           </div>
           <div class="flex flex-wrap gap-1.5"><button id="btn-bt-sync" type="button" class="btn btn-sm">Use my mix</button><button id="btn-bt-equal" type="button" class="btn btn-sm">Split evenly</button><button id="btn-bt-normalize" type="button" class="btn btn-sm">Make it 100%</button></div>
           <div id="bt-weights-list" class="space-y-3 pt-1"></div>
@@ -2412,10 +2412,10 @@
       <div id="ci-w-tools" class="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div class="fx-card p-4 sm:p-5 text-xs space-y-3">
           <h3 class="sec-title">Add to your watch list</h3>
-          <div class="relative"><input id="ci-w-ticker" type="text" placeholder="Search a stock" autocomplete="off" class="fx-input" aria-label="Stock to watch"><div id="ci-w-dropdown" class="hidden absolute z-30 mt-1 w-full fx-card shadow-xl max-h-64 overflow-y-auto"></div></div>
+          <div class="relative"><input id="ci-w-ticker" type="text" placeholder="Search a stock" autocomplete="off" class="fx-input" aria-label="Stock to watch"><div id="ci-w-dropdown" class="ac-list hidden"></div></div>
           <div class="flex flex-wrap gap-2"><button id="ci-w-holdings" type="button" class="fx-chip">Add all my holdings</button><button id="ci-w-watchlist" type="button" class="fx-chip">Add my Markets watchlist</button></div>
-          <div class="relative"><input id="ci-w-member" type="text" placeholder="Search a member of Congress" autocomplete="off" class="fx-input" aria-label="Member of Congress to watch"><div id="ci-w-mdrop" class="hidden absolute z-30 mt-1 w-full fx-card shadow-xl max-h-64 overflow-y-auto"></div></div>
-          <div class="relative ci-pro"><input id="ci-w-fund" type="text" placeholder="Search a hedge fund" autocomplete="off" class="fx-input" aria-label="Hedge fund to follow"><div id="ci-w-fdrop" class="hidden absolute z-30 mt-1 w-full fx-card shadow-xl max-h-64 overflow-y-auto"></div></div>
+          <div class="relative"><input id="ci-w-member" type="text" placeholder="Search a member of Congress" autocomplete="off" class="fx-input" aria-label="Member of Congress to watch"><div id="ci-w-mdrop" class="ac-list hidden"></div></div>
+          <div class="relative ci-pro"><input id="ci-w-fund" type="text" placeholder="Search a hedge fund" autocomplete="off" class="fx-input" aria-label="Hedge fund to follow"><div id="ci-w-fdrop" class="ac-list hidden"></div></div>
         </div>
         <div id="ci-push" class="fx-card p-4 sm:p-5 text-xs space-y-3"></div>
       <div id="ci-w-card" class="fx-card p-4 sm:p-5 text-xs space-y-3 lg:col-span-2">
@@ -2680,8 +2680,8 @@
   </main>
 
   <!-- Add a holding: one screen. Only the stock and the shares are needed. -->
-  <div id="holding-modal" role="dialog" aria-modal="true" aria-labelledby="holding-title" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
-    <form id="holding-form" novalidate class="w-full max-w-xl fx-card p-5 sm:p-6 space-y-4 text-xs max-h-[92vh] overflow-y-auto">
+  <div id="holding-modal" role="dialog" aria-modal="true" aria-labelledby="holding-title" class="win hidden fixed inset-0 z-50 flex p-4 bg-slate-950/75 backdrop-blur-sm">
+    <form id="holding-form" novalidate class="w-full max-w-xl fx-card p-5 sm:p-6 space-y-4 text-xs">
       <div class="hd-head flex items-center justify-between">
         <h2 id="holding-title" class="sec-title">Add a holding</h2>
         <button type="button" data-close-modal class="fx-chip" aria-label="Close">Close</button>
@@ -2689,7 +2689,7 @@
       <div class="relative">
         <label for="hd-ticker" class="hd-label">Stock or fund</label>
         <input id="hd-ticker" type="text" autocomplete="off" placeholder="Name or symbol, like Apple or VOO" class="fx-input !text-sm" />
-        <div id="hd-dropdown" class="hidden absolute left-0 right-0 mt-1 bg-white dark:bg-folio-nav border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl z-30 max-h-60 overflow-y-auto"></div>
+        <div id="hd-dropdown" class="ac-list hidden"></div>
         <p id="hd-picked" class="mt-1 fx-muted empty:hidden" aria-live="polite"></p>
       </div>
       <div class="hd-row">
@@ -2712,8 +2712,8 @@
   </div>
 
   <!-- Accounts -->
-  <div id="accounts-modal" role="dialog" aria-modal="true" aria-labelledby="accounts-title" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
-    <div class="w-full max-w-xl fx-card p-5 sm:p-6 space-y-4 text-xs max-h-[92vh] overflow-y-auto">
+  <div id="accounts-modal" role="dialog" aria-modal="true" aria-labelledby="accounts-title" class="win hidden fixed inset-0 z-50 flex p-4 bg-slate-950/75 backdrop-blur-sm">
+    <div class="w-full max-w-xl fx-card p-5 sm:p-6 space-y-4 text-xs">
       <div class="flex items-center justify-between">
         <h2 id="accounts-title" class="sec-title">Your accounts</h2>
         <button type="button" data-close-modal class="fx-chip" aria-label="Close">Done</button>
@@ -2753,7 +2753,7 @@
     </div>
   </div>
 
-  <div id="feedback-modal" role="dialog" aria-modal="true" aria-labelledby="feedback-title" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
+  <div id="feedback-modal" role="dialog" aria-modal="true" aria-labelledby="feedback-title" class="win hidden fixed inset-0 z-50 flex p-4 bg-slate-950/75 backdrop-blur-sm">
     <div class="w-full max-w-md fx-card p-5 text-xs">
       <form id="feedback-form" novalidate>
         <div class="flex items-start justify-between gap-3"><div><h2 id="feedback-title" class="sec-title">Send feedback</h2><p class="fx-muted mt-0.5">Tell us what’s confusing, broken or missing. Small things count too.</p></div><button type="button" data-feedback-close class="fx-chip">Close</button></div>
@@ -2765,7 +2765,7 @@
     </div>
   </div>
 
-  <div id="shortcuts-modal" role="dialog" aria-modal="true" aria-labelledby="shortcuts-title" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
+  <div id="shortcuts-modal" role="dialog" aria-modal="true" aria-labelledby="shortcuts-title" class="win hidden fixed inset-0 z-50 flex p-4 bg-slate-950/75 backdrop-blur-sm">
     <div class="w-full max-w-sm fx-card p-5 space-y-3 text-xs">
       <div class="flex items-center justify-between"><h2 id="shortcuts-title" class="sec-title">Keyboard shortcuts</h2><button id="btn-close-shortcuts" type="button" class="fx-chip">Close</button></div>
       <dl>

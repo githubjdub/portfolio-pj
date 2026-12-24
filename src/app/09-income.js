@@ -179,7 +179,7 @@ function renderPassiveIncome(pData) {
     return `
       <div onclick="window.openStockModal('${escapeHtml(h.ticker)}')" class="cursor-pointer inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder hover:border-slate-400 dark:hover:border-slate-500 rounded-2xl p-4 space-y-3 transition-colors">
         <div class="flex items-center justify-between">
-          <div class="font-bold text-sm text-slate-900 dark:text-white">${escapeHtml(h.ticker)} <span class="text-xs font-normal text-slate-400">&middot; ${escapeHtml(h.name)}</span></div>
+          <div class="font-bold text-sm text-slate-900 dark:text-white">${escapeHtml(h.ticker)}${h.name ? ` <span class="text-xs font-normal text-slate-400">&middot; ${escapeHtml(h.name)}</span>` : ''}</div>
           <span class="text-[11px] font-mono text-slate-900 dark:text-white">${fmtUSD(h.annualDiv)} a share</span>
         </div>
         <div class="grid grid-cols-3 gap-2 text-xs">

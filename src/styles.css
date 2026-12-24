@@ -22,7 +22,8 @@ html.folio-private input[type="number"]:not(:focus), html.folio-private input[in
 .dark .inst-card {
   box-shadow: 0 1px 0 0 rgba(255, 255, 255, 0.04) inset, 0 8px 24px -12px rgba(0, 0, 0, 0.65);
 }
-/* Custom subtle scrollbar for horizontal tabs */
+/* Scroll bars inside the page are slim and quiet. The page's own stays the way the browser draws it. */
+body { scrollbar-color:rgba(100,116,139,.45) transparent; } body * { scrollbar-width:thin; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 /* ---- Trade markers (Performance + Markets charts) ---- */
@@ -191,6 +192,9 @@ html.first-visit #command-header, html.first-visit #workspace-nav, html.first-vi
 .dark .ar-pill { border-color:#334155; background:#141d2b; color:#cbd5e1; }
 .dark .ar-pill[aria-pressed="true"] { border-color:#fff; background:rgba(148,163,184,.14); color:#fff; }
 /* Add a holding: one screen, in its window or on the setup card. */
+/* Windows. The whole window scrolls when it's taller than the screen, never the card: its corners stay round, and a
+   list that opens inside can reach past its edge instead of being cut off. */
+.win { overflow-y:auto; overscroll-behavior:contain; } .win > * { margin:auto; }
 .hd-label { display:block; margin-bottom:.3rem; font-weight:600; color:#334155; } .dark .hd-label { color:#e2e8f0; } .hd-label span { margin-left:.2rem; font-weight:400; color:#64748b; } .dark .hd-label span { color:#94a3b8; }
 .hd-row { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:.75rem; } .hd-row > :last-child { grid-column:1 / -1; } @media (min-width:540px) { .hd-row { grid-template-columns:repeat(3, minmax(0,1fr)); } .hd-row > :last-child { grid-column:auto; } }
 #holding-form .fx-input { height:2.5rem; } .hd-acts { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:.5rem; } @media (max-width:539px) { #holding-form .fx-input { font-size:16px !important; } .hd-acts .btn { flex:1 1 100%; } .hd-acts #hd-another { order:1; } }
@@ -611,6 +615,9 @@ img[data-av], #auth-user-avatar, .av-banner > img, .av-live, .av-mist, .av-shot 
   .rv-row { flex-direction:row; align-items:flex-start; gap:1rem; }
   .rv-who { flex:0 0 13rem; } .rv-pages { flex:1 1 auto; padding-top:.125rem; } .rv-when { flex:0 0 auto; text-align:right; }
 }
+/* The list of suggestions under a search box, the same everywhere. */
+.ac-list { position:absolute; left:0; right:0; z-index:40; margin-top:.3rem; max-height:min(22rem, 62vh); overflow-y:auto; overscroll-behavior:contain; scroll-margin:.75rem; border:1px solid #e2e8f0; border-radius:.75rem; background:#fff; box-shadow:0 22px 44px -14px rgba(15,23,42,.3); }
+.dark .ac-list { border-color:#334155; background:#0f1621; box-shadow:0 22px 44px -14px rgba(0,0,0,.8); } .ac-narrow { right:auto; width:min(18rem, 80vw); }
 .ac-item.is-active { background:#f1f5f9; } .dark .ac-item.is-active { background:rgba(30,41,59,.9); }
 #rs-chart:focus-visible, button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline:2px solid #64748b; outline-offset:2px; }
 .is-loading { opacity:.45; transition:opacity .15s; }

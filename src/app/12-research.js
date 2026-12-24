@@ -24,11 +24,11 @@ async function renderStockModal() {
 
   document.getElementById('stock-modal-icon').textContent = sym.slice(0, 4);
   document.getElementById('stock-modal-ticker').textContent = sym;
-  document.getElementById('stock-modal-name').textContent = meta.name || `${sym} Equity`;
+  document.getElementById('stock-modal-name').textContent = meta.name;
 
   const badges = [
     `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">${escapeHtml(meta.sector)}</span>`,
-    `<span class="px-2 py-0.5 rounded-full text-[11px] font-mono bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">${escapeHtml(meta.exchange || 'US')}</span>`
+    `<span class="px-2 py-0.5 rounded-full text-[11px] font-mono bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">${escapeHtml(exchangeName(meta.exchange) || 'US')}</span>`
   ];
   if (holding && holding.shares > 0) {
     badges.push(`<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">HELD &middot; ${fmtNum(holding.shares)} sh</span>`);
@@ -829,8 +829,8 @@ function drawRsHeader() {
   const prev = m.live ? m.prevClose : null;
   const chg = m.live && Number.isFinite(m.dayChangePct) ? m.dayChangePct / 100 : (RS.real ? RS.metrics.d1 : null);
   rsEl('sym').textContent = sym;
-  rsEl('name').textContent = m.name === `${sym} Equity` ? '' : m.name;
-  rsEl('badges').innerHTML = [m.placeholder ? null : m.sector, m.placeholder ? null : m.exchange, held > 1e-9 ? `${fmtNum(held)} shares held` : null]
+  rsEl('name').textContent = m.name;
+  rsEl('badges').innerHTML = [m.placeholder ? null : m.sector, m.placeholder ? null : exchangeName(m.exchange), held > 1e-9 ? `${fmtNum(held)} shares held` : null]
     .filter(Boolean).map(t => `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-500/10 text-slate-600 dark:text-slate-300">${escapeHtml(t)}</span>`).join('');
   rsEl('price').textContent = px ? fmtPx(px) : '—';
   const dollars = chg == null || !px ? null : (prev ? px - prev : px - px / (1 + chg));

@@ -441,7 +441,7 @@ test('Portfolio accounting (FIFO/LIFO/AVG), search catalog, price history, and r
       SECURITY_META,
       PORTFOLIO_PRESETS,
       state,
-      MarketClient,
+      MarketClient, exchangeName,
       computePortfolio,
       heldLong,
       computePortfolioRiskStats,
@@ -479,6 +479,10 @@ test('Portfolio accounting (FIFO/LIFO/AVG), search catalog, price history, and r
   // 1. Catalog search prioritizes exact symbol & matches by company name
   const exactNvda = eng.MarketClient.searchLocal('nvda');
   assert.equal(exactNvda[0].symbol, 'NVDA');
+  const co = eng.MarketClient.searchLocal('co').map(x => x.symbol);
+  assert.ok(co.indexOf('KO') < co.indexOf('AMT') || !co.includes('AMT'), 'Coca-Cola comes before every "… Corporation"');
+  assert.deepEqual([eng.getMeta('ZZZZQ').name, eng.getMeta('ZZZZQ').exchange, eng.getMeta('ZZZZQ').placeholder], ['', '', true], 'a symbol we know nothing about gets no made-up name');
+  assert.deepEqual(['NMS', 'NasdaqGS', 'NYSEArca', 'NYQ', 'NYSE American', 'OTC Markets OTCQB', 'CRYPTO', '', null, 'Toronto'].map(eng.exchangeName), ['Nasdaq', 'Nasdaq', 'NYSE Arca', 'NYSE', 'NYSE American', 'OTC', 'Crypto', '', '', 'Toronto']);
   const byName = eng.MarketClient.searchLocal('Microsoft');
   assert.ok(byName.some(x => x.symbol === 'MSFT'));
 

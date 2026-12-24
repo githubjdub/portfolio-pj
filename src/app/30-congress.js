@@ -639,6 +639,7 @@ window.folioCI = (() => {
     on('ci-w-fund', 'input', (e) => debounced(() => fundSearch(e.target.value)));
     on('ci-w-fdrop', 'click', (e) => { const b = e.target.closest('[data-pick-fund]'); if (!b) return; $('ci-w-fdrop').classList.add('hidden'); $('ci-w-fund').value = ''; addWatch([{ kind: 'fund', key: b.dataset.pickFund, label: b.dataset.ciName }]); });
     document.addEventListener('click', (e) => { if (!e.target.closest('#ci-w-fund, #ci-w-fdrop')) $('ci-w-fdrop')?.classList.add('hidden'); });
+    [['ci-w-member', 'ci-w-mdrop'], ['ci-w-fund', 'ci-w-fdrop']].forEach(([box, list]) => on(box, 'keydown', (e) => { if (e.key === 'Escape') $(list).classList.add('hidden'); }));
     on('ci-w-list', 'change', (e) => { const s = e.target.closest('select[data-f]'); if (!s) return; const v = s.dataset.f === 'min_value' ? Number(s.value) : s.value; updateWatch(s.dataset.k, s.dataset.key, { [s.dataset.f]: v }); });
     // Shared clicks across the four panels.
     ['panel-congress-insiders', 'panel-ci-insiders', 'panel-ci-congress', 'panel-ci-watch'].forEach(id => on(id, 'click', (e) => {
