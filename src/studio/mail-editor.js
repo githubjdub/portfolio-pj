@@ -151,7 +151,7 @@ function mailTopics() {
     more: `${y.done ? 'Show it off or keep it to yourself.' : 'The finished card is ready on January 1.'} Only percentages go on it, so your dollar amounts stay private.` });
   if (b?.enabled && b.coins > 0) list.push({ id: 'board', name: 'Leaderboard Coins', title: `${fmtCount(b.coins)} Coins for ${boardPart(b.share)}`, cta: ['See the leaderboard', 'leaderboard'],
     text: `Finish the month ${b.share >= 100 ? 'on the board' : `in ${topPart(b.share)}`} and you get **${fmtCount(b.coins)} Coins** to spend on Foo. It’s free to join.`,
-    more: `How to get on it:\n\n1. Make your profile public.\n2. Share your returns. People see percentages, never dollar amounts.\n3. Be ${b.share >= 100 ? 'on the board' : `in ${topPart(b.share)}`} when the month ends.` });
+    more: `How to get on it:\n\n1. Make your profile public.\n2. Share your returns. People see percentages, never dollar amounts.\n3. Be ${b.share >= 100 ? 'on the board' : `in ${topPart(b.share)}`} when the month ends. It goes by one-year return.` });
   if (c?.enabled && c.coins > 0) list.push({ id: 'check', name: 'Monthly check-in', title: 'A quick check-in, once a month', cta: ['Check in', 'top-holdings'],
     text: `Confirm what you own, see how your month went and get **${fmtCount(c.coins)} Coins**. It takes a few seconds.`, more: 'You’ll find it at the top of your Overview.' });
   for (const s of (D.seasons || []).filter(s => s.open)) list.push({ id: s.id, name: `${seasonName(s.id)} items`, title: `The ${s.id === 'lunar' ? seasonName(s.id) : seasonName(s.id).toLowerCase()} set is here until ${day(s.ends)}`, cta: ['Dress up my Foo', 'avatar'],

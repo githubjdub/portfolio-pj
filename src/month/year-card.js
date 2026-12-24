@@ -137,13 +137,14 @@ async function openYearCard({ year, done }) {
     const mine = ++turn, c = await yearCanvas(f, on); if (mine !== turn || !d.open) return;
     c.setAttribute('role', 'img'); c.setAttribute('aria-label', yearText(f, on)); canvas = c; $('pic').replaceChildren(c); acts.forEach(b => { b.disabled = false; });
   };
-  // Folio's word for the return that leads, asked for once each.
-  const check = () => { const x = f.leads[f.lead]; if (x && !x.asked && canCheck()) x.asked = yearCheck(f).then(draw, () => {}); };
+  const leads = () => { const el = $('leads'), had = el.contains(document.activeElement); el.innerHTML = yearLeads(f); if (had) el.querySelector('[aria-pressed="true"]').focus(); };
+  // Folio's word for the return that leads, asked for once each. Its figure goes on the button too.
+  const check = () => { const x = f.leads[f.lead]; if (x && !x.asked && canCheck()) x.asked = yearCheck(f).then(() => { leads(); return draw(); }, () => {}); };
   const hold = (busy) => { acts.forEach(b => { b.disabled = busy; }); $('opts').inert = busy; };
   d.addEventListener('change', (e) => { const k = e.target.dataset.ycOn; if (!k) return; e.target.checked ? on.add(k) : on.delete(k); draw(); });
   d.addEventListener('click', async (e) => {
     const lead = e.target.closest('[data-yc-lead]')?.dataset.ycLead;
-    if (lead != null) { f.lead = lead; $('sub').innerHTML = yearSays(f, done); $('leads').innerHTML = yearLeads(f); $('leads').querySelector('[aria-pressed="true"]').focus(); await draw(); return check(); }
+    if (lead != null) { f.lead = lead; $('sub').innerHTML = yearSays(f, done); leads(); await draw(); return check(); }
     const act = e.target.closest('[data-yc]')?.dataset.yc; if (!act) return;
     if (act === 'foo') { d.close(); return window.switchTab('avatar'); }
     if (act === 'again') { d.close(); return openYearCard({ year, done }); }

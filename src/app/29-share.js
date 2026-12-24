@@ -44,8 +44,8 @@ function renderShareProof() {
     `${c.src === 'broker' ? 'Shares and buy dates match your linked brokerage.' : 'Worked out from your saved trades and real closing prices. The card says those trades are typed in, unless you <button type="button" data-share-act="broker" class="font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">link a brokerage</button>.'} Each image carries a code that opens the original.${notes ? ` ${escapeHtml(notes)}` : ''}`);
 }
 
-// The periods this portfolio has: { '1Y': { p, b }, … }.
-const shareRanges = () => Object.fromEntries(showcaseRanges(shareUI.snap).map(([k]) => [k, shareUI.snap.returns[k]]));
+// The periods this portfolio has: { '1Y': { p, b }, … }. Folio's own figures step in when prices didn't load here.
+const shareRanges = () => { const { snap, checked } = shareUI, s = checked && !Object.keys(snap.returns || {}).length ? checked : snap; return Object.fromEntries(showcaseRanges(s).map(([k]) => [k, s.returns[k]])); };
 // Until someone picks a period, a card doesn't open on a loss: it takes the first period that's up, then their best month, then
 // no return at all. Returns the line that says so, with a button that shows the loss after all.
 function shareOpening() {
