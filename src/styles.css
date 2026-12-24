@@ -81,6 +81,8 @@ html.dark .bdg-tip { background: #0f172a; border-color: rgb(51 65 85); }
   white-space: nowrap;
   transition: opacity 120ms ease;
 }
+/* These notes are dark in both modes, so their quiet words are always the light gray. */
+:is(.folio-chart-tip, .tmk-card) :is(.fx-muted, .text-slate-500) { color:#94a3b8; }
 /* ---- Research, markets & screener components ---- */
 .fx-card { background:#fff; border:1px solid rgba(226,232,240,.9); border-radius:1rem; }
 .dark .fx-card { background:#0f1621; border-color:#1e293b; box-shadow:0 1px 0 0 rgba(255,255,255,.04) inset, 0 8px 24px -12px rgba(0,0,0,.65); }
@@ -720,7 +722,8 @@ nav[aria-label="Mobile"] :is([aria-current="page"], [aria-current="true"]) { col
 .pl-more { display:none; }
 @media (max-width:639px) {
   .pl, .pl > tbody { display:block; width:100%; }
-  .pl > thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  .pl > thead:not(:focus-within) { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  .pl > thead:focus-within { display:block; overflow-x:auto; }   /* a keyboard can still sort by a column, so it shows up then */
   .pl > tbody > tr:not(.hidden) { position:relative; display:flex; flex-wrap:wrap; align-items:flex-start; column-gap:.65rem; padding:.75rem .9rem; }
   .pl > tbody > tr::before { content:""; order:2; flex:0 0 100%; }
   .pl > tbody > tr > td { display:block; order:3; min-width:0; max-width:none; padding:0; border-top:0; white-space:normal; } .tx-table.pl > tbody > tr > td { padding:0; }
