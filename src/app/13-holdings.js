@@ -517,7 +517,7 @@ function bindResearchAndNav() {
       else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
       return;
     }
-    if (dlg || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) return;
+    if (dlg || e.ctrlKey || e.metaKey || e.altKey || isTyping()) return;
     if (e.key === '?') document.getElementById('shortcuts-modal').classList.remove('hidden');
     else if (e.key === 'n' || e.key === 'N') { e.preventDefault(); window.openHoldingModal(); }
     else if (e.key === 'm') window.switchTab('watchlist');

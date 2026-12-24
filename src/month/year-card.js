@@ -1,14 +1,19 @@
 // ---- "My 2026 in Folio": the year on one picture to keep or share, drawn in this browser (17e-month.js opens it) ----
 // Real closing prices only, percentages only: dollar amounts stay in the window, where nobody else sees them.
-const YEAR_PARTS = [['ret', 'Return'], ['best', 'Best holding'], ['div', 'Dividends'], ['badges', 'Badges']];
-const yearDay = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' });
+// The return it leads with is one of f.leads: the year, or their best month in it (their best week when no month was up).
+// A year that's down starts with the best month; the year itself is one tap away, for anyone who wants to show it.
+const YEAR_PARTS = [['best', 'Best holding'], ['div', 'Dividends'], ['badges', 'Badges']];
+const yearDay = (iso, month = 'long') => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { month, day: 'numeric', timeZone: 'UTC' });
+const yearWeek = (monday) => { const a = yearDay(monday, 'short'), b = yearDay(shiftDate(monday, { days: 4 }), 'short'); return `${a}–${a.slice(0, 3) === b.slice(0, 3) ? b.slice(4) : b}`; };
+const yearHigh = (key) => key.length > 7 ? `best week: ${yearWeek(key)}` : `best month: ${fullMonth(key)}`;
 
 // Everything the year has to say. Null when there are no prices to work with.
 async function yearFacts({ year, done }) {
   const M = window.folioMonth, line = await M.ownLine(); if (!line) return null;
   const start = `${year - 1}-12-31`, end = done ? `${year}-12-31` : TODAY_STR, begun = line.pts[0][0], from = begun > start ? begun : start;
   const span = M.over(line.pts, from, end), long = span && (Date.parse(span.to) - Date.parse(span.from)) / 864e5 >= 28;   // a few days aren't a year
-  const p0 = span && line.pts.find(x => x[0] === span.from), pts = long ? line.pts.filter(x => x[0] >= span.from && x[0] <= span.to).map(x => ({ date: new Date(`${x[0]}T12:00:00Z`), p: (x[1] / p0[1] - 1) * 100, b: (x[2] / p0[2] - 1) * 100 })) : [];
+  const high = long && bestStretch(line.pts, start, end), leads = !long ? {} : { year: { key: String(year), p: span.p, b: span.b, pts: showcaseRange(line.pts, String(year)) }, ...(high ? { high: { ...high, pts: showcaseRange(high.pts, high.key) } } : {}) };
+  Object.values(leads).forEach(x => Object.assign(x, { src: 'none', code: '' }));
   const by = new Map(), hide = window.folioBroker?.hidden || new Set(), on = (bars, day) => { let x = null; for (const b of bars) { if (b.date > day) break; x = b; } return x; };
   line.tx.filter(t => t.date && t.date <= end).sort((a, b) => a.date.localeCompare(b.date)).forEach(t => { const k = String(t.ticker || '').toUpperCase().trim(); by.set(k, [...(by.get(k) || []), t]); });
   let best = null; const div = { n: 0, usd: 0, from: new Set() };
@@ -22,17 +27,17 @@ async function yearFacts({ year, done }) {
   });
   const badges = Object.entries(myBadges.earned).map(([id, v]) => ({ id, ...badgeInfo(v) })).filter(b => BADGE_BY_ID[b.id] && String(b.at).slice(0, 4) === String(year)).sort((a, b) => String(b.at).localeCompare(String(a.at)));
   return {
-    year, done, who: accountPlan.username ? `@${accountPlan.username}` : '', src: 'none', code: '',
+    year, done, who: accountPlan.username ? `@${accountPlan.username}` : '', leads, lead: !long ? '' : r1(span.p) >= 0 ? 'year' : high ? 'high' : '',
     when: span ? `${yearDay(begun > start ? begun : `${year}-01-01`)} to ${yearDay(span.to)}` : '',
-    ret: long ? { p: span.p, b: span.b } : null, pts, best, div: div.n ? { n: div.n, usd: div.usd, from: div.from.size } : null, badges: badges.length ? { n: badges.length, list: badges.slice(0, 4) } : null
+    best, div: div.n ? { n: div.n, usd: div.usd, from: div.from.size } : null, badges: badges.length ? { n: badges.length, list: badges.slice(0, 4) } : null
   };
 }
 // Folio's server works the return out again from the saved trades (the proof function). When it agrees, the picture carries its
 // word for it, and a code anyone can check once it's shared ('card'). Otherwise the return is marked as typed in.
 async function yearCheck(f, action = 'preview') {
-  const got = await callProof(action, { pid: state.activePortfolioId, bench: BENCHMARK_PROFILES.SPY.name, perf: true, holdings: 'none', values: false, range: String(f.year) });
-  const snap = got.card?.snap || got.snap, r = snap?.returns?.[f.year], ok = Boolean(r && snap.checked) && Math.abs(r.p - f.ret.p) <= .5;   // more apart: changes that aren't saved yet
-  Object.assign(f, ok ? { ret: { p: r.p, b: r.b }, src: snap.checked.src, code: got.code || '' } : { src: 'none', code: '' });
+  const x = f.leads[f.lead], got = await callProof(action, { pid: state.activePortfolioId, bench: BENCHMARK_PROFILES.SPY.name, perf: true, holdings: 'none', values: false, range: x.key, year: String(f.year) });
+  const snap = got.card?.snap || got.snap, r = snap?.returns?.[x.key], ok = Boolean(r && snap.checked) && Math.abs(r.p - x.p) <= .5;   // more apart: changes that aren't saved yet
+  Object.assign(x, ok ? { p: r.p, b: r.b, src: snap.checked.src, code: got.code || '' } : { src: 'none', code: '' });
 }
 
 const yearImage = (src) => new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
@@ -56,7 +61,7 @@ async function yearBadge(x, b, px, py, s) {
 // The picture, 1080×1350. on: which parts to show, a set of keys from YEAR_PARTS.
 async function yearCanvas(f, on) {
   const W = 1080, H = 1350, P = 72, c = document.createElement('canvas'); c.width = W; c.height = H;
-  const x = c.getContext('2d'), { font, fit, text } = canvasPen(x), has = (k) => on.has(k) && f[k], ret = has('ret') ? f.ret : null;
+  const x = c.getContext('2d'), { font, fit, text } = canvasPen(x), has = (k) => on.has(k) && f[k], ret = f.leads[f.lead];
   const tiles = ['best', 'div', 'badges'].filter(has), top = 330, tall = tiles.length ? 566 : 830, foo = ret ? { x: 588, w: W - P - 588 } : { x: P, w: W - P * 2 };
   const [logo, pic] = await Promise.all([logoImg(), yearFoo(foo.w, tall), document.fonts?.ready]);
   const bg = x.createLinearGradient(0, 0, W * .6, H); bg.addColorStop(0, '#0f3a2e'); bg.addColorStop(.5, '#0b2229'); bg.addColorStop(1, '#080f1a'); x.fillStyle = bg; x.fillRect(0, 0, W, H);
@@ -79,10 +84,11 @@ async function yearCanvas(f, on) {
 
   if (ret) {
     const room = foo.x - P - 36, up = ret.p >= 0, color = up ? '#34d399' : '#e2e8f0', big = signPct(ret.p); let s = 128;
-    font(500, 30); text('My return', P, top + 44, '#a5bdb3'); font(750, s); while (x.measureText(big).width > room) font(750, s -= 4); text(big, P - 5, top + 168, color);
+    font(500, 30); text(f.lead === 'high' ? `My ${yearHigh(ret.key)}` : 'My return', P, top + 44, '#a5bdb3'); font(750, s); while (x.measureText(big).width > room) font(750, s -= 4); text(big, P - 5, top + 168, color);
     font(500, 30); text('S&P 500', P, top + 228, '#a5bdb3'); font(650, 30); text(signPct(ret.b), P + 138, top + 228, '#fff');
-    const gap = r1(r1(ret.p) - r1(ret.b)); if (gap > 0) { font(650, 26); const say = `${gap.toFixed(1)} points ahead`, w = x.measureText(say).width + 40; x.fillStyle = 'rgba(52,211,153,.18)'; x.beginPath(); x.roundRect(P, top + 256, w, 50, 25); x.fill(); text(say, P + 20, top + 290, '#a7f3d0'); }
-    const h = 170, y = top + tall - h - 8, sp = sparkPath(f.pts, room, h, 8); x.save(); x.translate(P, y);
+    const gap = r1(r1(ret.p) - r1(ret.b)), say = gap > 0 ? `${gap.toFixed(1)} points ahead` : up ? '' : `On to ${f.year + 1}`;
+    if (say) { font(650, 26); const w = x.measureText(say).width + 40; x.fillStyle = gap > 0 ? 'rgba(52,211,153,.18)' : 'rgba(251,191,36,.16)'; x.beginPath(); x.roundRect(P, top + 256, w, 50, 25); x.fill(); text(say, P + 20, top + 290, gap > 0 ? '#a7f3d0' : '#fde68a'); }
+    const h = 170, y = top + tall - h - 8, sp = sparkPath(ret.pts, room, h, 8); x.save(); x.translate(P, y);
     const fill = x.createLinearGradient(0, 0, 0, h); fill.addColorStop(0, `${color}44`); fill.addColorStop(1, `${color}00`); x.fillStyle = fill; x.fill(new Path2D(sp.area)); x.lineJoin = 'round';
     if (sp.bench) { x.setLineDash([7, 8]); x.strokeStyle = 'rgba(195,214,206,.6)'; x.lineWidth = 2.5; x.stroke(new Path2D(sp.bench)); x.setLineDash([]); } x.strokeStyle = color; x.lineWidth = 5; x.stroke(new Path2D(sp.line)); x.restore();
   }
@@ -96,16 +102,32 @@ async function yearCanvas(f, on) {
     if (k === 'badges') { put(f.badges.n === 1 ? 'Badge earned' : 'Badges earned', fmtCount(f.badges.n), ''); const s = 56, step = Math.min(s + 8, (w - pad * 2 - s) / Math.max(1, f.badges.list.length - 1)); for (const [j, b] of f.badges.list.entries()) await yearBadge(x, b, tx + pad + j * step, y + 154, s); }
   }
 
-  const src = ret && CARD_SOURCE[f.src] ? f.src : ret ? 'none' : ''; let sx = P;
+  const src = ret ? ret.src : ''; let sx = P;
   if (src && src !== 'none') { x.strokeStyle = src === 'broker' ? '#34d399' : '#a5bdb3'; x.lineWidth = 3.5; x.lineCap = 'round'; x.lineJoin = 'round'; x.beginPath(); x.moveTo(P + 2, H - 76); x.lineTo(P + 9, H - 69); x.lineTo(P + 22, H - 84); x.stroke(); sx += 34; }
-  font(500, 26); if (src) text(CARD_SOURCE[src], sx, H - 67, src === 'broker' ? '#a7f3d0' : '#a5bdb3'); text(src && f.code ? `${SHARE_SITE}/v/${cardCodeText(f.code)}` : SHARE_SITE, src ? W - P : P, H - 67, '#e2e8f0', src ? 'right' : 'left');
+  font(500, 26); if (src) text(CARD_SOURCE[src], sx, H - 67, src === 'broker' ? '#a7f3d0' : '#a5bdb3'); text(ret?.code ? `${SHARE_SITE}/v/${cardCodeText(ret.code)}` : SHARE_SITE, src ? W - P : P, H - 67, '#e2e8f0', src ? 'right' : 'left');
   return c;
 }
-const yearText = (f, on) => [`My ${f.year} in Folio${on.has('ret') && f.ret ? `: ${signPct(f.ret.p)} (S&P 500 ${signPct(f.ret.b)})` : ''}`, on.has('best') && f.best ? `best holding ${f.best.t} ${signPct(f.best.p)}` : '', on.has('div') && f.div ? `${fmtCount(f.div.n)} dividend${f.div.n === 1 ? '' : 's'}` : '', on.has('badges') && f.badges ? `${fmtCount(f.badges.n)} badge${f.badges.n === 1 ? '' : 's'} earned` : ''].filter(Boolean).join(', ') + (on.has('ret') && f.code ? ` · check it: https://${SHARE_SITE}/v/${cardCodeText(f.code)}` : '');
+const yearText = (f, on) => {
+  const r = f.leads[f.lead], has = (k) => on.has(k) && f[k];
+  return [`My ${f.year} in Folio${r ? `: ${f.lead === 'high' ? `${yearHigh(r.key).replace(':', '')} ` : ''}${signPct(r.p)} (S&P 500 ${signPct(r.b)})` : ''}`, has('best') ? `best holding ${f.best.t} ${signPct(f.best.p)}` : '', has('div') ? `${fmtCount(f.div.n)} dividend${f.div.n === 1 ? '' : 's'}` : '', has('badges') ? `${fmtCount(f.badges.n)} badge${f.badges.n === 1 ? '' : 's'} earned` : ''].filter(Boolean).join(', ') + (r?.code ? ` · check it: https://${SHARE_SITE}/v/${cardCodeText(r.code)}` : '');
+};
+// Which return leads the card: the year, the best month or neither, each with its number.
+function yearLeads(f) {
+  const { year: y, high: h } = f.leads; if (!y) return '';
+  const b = (k, name, x) => `<button type="button" data-yc-lead="${k}" aria-pressed="${f.lead === k}"><b>${name}</b>${x ? `<small>${signPct(x.p)}</small>` : ''}</button>`;
+  return `<div class="fx-seg yc-lead" role="group" aria-label="Return on the card">${b('year', f.done ? 'Full year' : 'Year so far', y)}${h ? b('high', h.key.length > 7 ? 'Best week' : 'Best month', h) : ''}${b('', 'No return')}</div>
+    ${r1(y.p) < 0 ? `<p class="yc-kind">${f.lead === 'year' ? 'Showing it as it is. Respect.' : `Only you see the ${signPct(y.p)}, unless you pick it.`}</p>` : ''}`;
+}
+
+// The line under the title. A year that's down gets a kinder one than “What a year.”
+function yearSays(f, done) {
+  const down = f?.leads.year && r1(f.leads.year.p) < 0, good = down && f.lead !== 'year';
+  return done ? good ? 'Not every year goes up. Here are the good parts.' : down ? 'The whole story, ups and downs.' : 'What a year. Keep it, or show it off.' : `${good ? 'The good parts so far' : 'So far'}. The finished card is ready on January&nbsp;1.`;
+}
 
 async function openYearCard({ year, done }) {
   const d = monthDialog(`Your ${year} in Folio`, `<div class="yc"><div data-yc-pic class="yc-pic"><span class="yc-wait"></span></div><div class="yc-side">
-      <h2 class="mo-h">Your ${year} in Folio</h2><p class="mo-p">${done ? 'What a year. Keep it, or show it off.' : 'So far. The finished card is ready on January&nbsp;1.'}</p>
+      <h2 class="mo-h">Your ${year} in Folio</h2><p data-yc-sub class="mo-p">${yearSays(null, done)}</p>
       <div data-yc-opts class="yc-opts"></div><div class="mo-acts"><button type="button" data-yc="share" class="btn btn-main btn-md" disabled>Share</button><button type="button" data-yc="save" class="btn btn-md" disabled>Save picture</button></div>
       <p class="fx-muted">Only percentages go on the picture. Your balance and dollar amounts stay with you.</p><button type="button" data-yc="foo" class="fx-link">Dress up Foo first</button><p data-yc-say role="status" class="ck-say"></p></div></div>`, 'is-wide');
   const $ = (k) => d.querySelector(`[data-yc-${k}]`), acts = [...d.querySelectorAll('[data-yc="share"], [data-yc="save"]')], on = new Set(YEAR_PARTS.map(p => p[0]));
@@ -115,16 +137,21 @@ async function openYearCard({ year, done }) {
     const mine = ++turn, c = await yearCanvas(f, on); if (mine !== turn || !d.open) return;
     c.setAttribute('role', 'img'); c.setAttribute('aria-label', yearText(f, on)); canvas = c; $('pic').replaceChildren(c); acts.forEach(b => { b.disabled = false; });
   };
+  // Folio's word for the return that leads, asked for once each.
+  const check = () => { const x = f.leads[f.lead]; if (x && !x.asked && canCheck()) x.asked = yearCheck(f).then(draw, () => {}); };
+  const hold = (busy) => { acts.forEach(b => { b.disabled = busy; }); $('opts').inert = busy; };
   d.addEventListener('change', (e) => { const k = e.target.dataset.ycOn; if (!k) return; e.target.checked ? on.add(k) : on.delete(k); draw(); });
-  let checked = null;
   d.addEventListener('click', async (e) => {
+    const lead = e.target.closest('[data-yc-lead]')?.dataset.ycLead;
+    if (lead != null) { f.lead = lead; $('sub').innerHTML = yearSays(f, done); $('leads').innerHTML = yearLeads(f); $('leads').querySelector('[aria-pressed="true"]').focus(); await draw(); return check(); }
     const act = e.target.closest('[data-yc]')?.dataset.yc; if (!act) return;
     if (act === 'foo') { d.close(); return window.switchTab('avatar'); }
     if (act === 'again') { d.close(); return openYearCard({ year, done }); }
-    acts.forEach(b => { b.disabled = true; }); $('say').textContent = '';
+    hold(true); $('say').textContent = '';
+    const x = f.leads[f.lead];
     try {
-      await checked;
-      if (on.has('ret') && f.src !== 'none' && !f.code) { await yearCheck(f, 'card').catch((err) => { f.src = 'none'; $('say').textContent = `${err.message} The return is marked “Typed in”.`; }); await draw(); acts.forEach(b => { b.disabled = true; }); }
+      await x?.asked;
+      if (x && x.src !== 'none' && !x.code) { await yearCheck(f, 'card').catch((err) => { x.src = 'none'; $('say').textContent = `${err.message} The return is marked “Typed in”.`; }); await draw(); hold(true); }
       const blob = await new Promise(ok => canvas.toBlob(ok, 'image/png')), name = `folio-${year}.png`; if (!blob) throw new Error('no picture');
       if (act === 'save') { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); $('say').textContent ||= 'Saved to your downloads.'; }
       else {
@@ -132,10 +159,11 @@ async function openYearCard({ year, done }) {
         await navigator.share(navigator.canShare?.({ files: [file] }) ? { ...data, files: [file] } : data);
       }
     } catch (err) { if (err?.name !== 'AbortError') $('say').textContent = act === 'save' ? 'The picture couldn’t be made in this browser.' : 'Your card is ready. Tap Share once more, or save the picture.'; }   // some phones only share right after a tap
-    acts.forEach(b => { b.disabled = false; });
+    hold(false);
   });
   f = await yearFacts({ year, done }).catch((err) => { console.warn('Year card:', err); return null; }); if (!d.open) return;
   if (!f) { $('pic').innerHTML = `<div class="yc-none">${fooPic('quiet')}<p>Prices aren’t available right now.</p><button type="button" data-yc="again" class="btn">Try again</button></div>`; return; }
-  $('opts').innerHTML = YEAR_PARTS.filter(([k]) => f[k]).map(([k, t]) => `<label><span>${t}${k === 'div' ? `<small>${fmtUSD(f.div.usd)}, only you see this</small>` : ''}</span><input type="checkbox" role="switch" data-yc-on="${k}" checked class="fx-switch" /></label>`).join('');
-  await draw(); if (f.ret && canCheck()) checked = yearCheck(f).then(() => draw(), () => {});
+  $('sub').innerHTML = yearSays(f, done);
+  $('opts').innerHTML = `<div data-yc-leads>${yearLeads(f)}</div>${YEAR_PARTS.filter(([k]) => f[k]).map(([k, t]) => `<label><span>${t}${k === 'div' ? `<small>${fmtUSD(f.div.usd)}, only you see this</small>` : ''}</span><input type="checkbox" role="switch" data-yc-on="${k}" checked class="fx-switch" /></label>`).join('')}`;
+  await draw(); check();
 }

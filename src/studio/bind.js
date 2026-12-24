@@ -2,24 +2,45 @@
 (function bindStudio() {
   document.querySelectorAll('[data-studio-days]').forEach(b => b.addEventListener('click', () => { studioDays = Number(b.dataset.studioDays); studioError = ''; renderStudio(); }));
   document.getElementById('btn-studio-refresh').addEventListener('click', () => { loadDataHealth(true); loadStudio(true); loadStudioTraffic(); loadStudioGeo(); loadStudioRecent(); if (PROMO_CODES_ENABLED) loadStudioPromos(); loadStudioUsers(); loadStudioAudit(); loadStudioGifts(); if (!studioMail.sending) loadStudioMail(); });
-  // Newsletter composer
-  document.getElementById('studio-mail-form').addEventListener('input', () => { saveMailDraft(); setMailMsg(''); renderStudioMail(); schedulePreview(); });
-  document.getElementById('studio-mail-form').addEventListener('submit', (e) => e.preventDefault());
-  document.querySelectorAll('[data-mail-fmt]').forEach(b => b.addEventListener('click', () => applyMailFormat(b.dataset.mailFmt)));
-  document.querySelectorAll('[data-mail-width]').forEach(b => b.addEventListener('click', () => {
-    document.querySelectorAll('[data-mail-width]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
-    document.getElementById('studio-mail-preview').style.maxWidth = b.dataset.mailWidth === 'mobile' ? '375px' : '100%';
-  }));
+  // Email writer
+  const mail = document.getElementById('studio-mail-form'), body = document.getElementById('mail-body'), own = (el) => { const mine = !el.querySelector('[data-mail-goes]').value; el.querySelector('[data-mail-own]').classList.toggle('hidden', !mine); return mine; };
+  mail.addEventListener('submit', (e) => e.preventDefault());
+  mail.addEventListener('input', (e) => {
+    const t = e.target, cta = t.closest('#mail-cta'), picked = t.matches('[data-mail-goes]');
+    if (picked && own(t.closest('.me-pop'))) t.closest('.me-pop').querySelector('[data-mail-url]').focus();
+    if (t.closest('#mail-link')) return setMailMsg('');
+    if (t === body) mailTyped();
+    if (cta) { studioMail.cta = { label: cta.querySelector('[data-mail-label]').value.trim(), url: mailGoesTo(cta) }; cta.querySelector('.me-cta').textContent = studioMail.cta.label || 'Button'; }
+    mailChanged();
+  });
+  mail.addEventListener('mousedown', (e) => { if (e.target.closest('[data-mail-fmt]')) e.preventDefault(); });   // the text stays selected
+  mail.addEventListener('click', (e) => {
+    const { mailFmt, mailStart, mailCta, mailLink } = e.target.closest('button')?.dataset || {};
+    if (mailFmt) mailFormat(mailFmt);
+    else if (mailStart) startMail(mailStart);
+    else if (mailLink) setMailLink(mailLink);
+    else if (e.target.closest('#mail-title')) document.getElementById('mail-subject').focus();
+    else if (mailCta) {
+      const c = studioMail.cta, open = mailCta === 'open' && !document.querySelector('#mail-cta .me-pop');
+      if (open && !c.label) studioMail.cta = { label: 'Open Folio', url: mailPage('top-holdings') };
+      if (mailCta === 'off' || (!open && !c.label)) studioMail.cta = { label: '', url: '' };
+      if (mailCta === 'done' && c.label && !c.url) { setMailMsg('That address doesn’t look right.', 'error'); return document.querySelector('#mail-cta [data-mail-url]').focus(); }
+      paintMailButton(open); mailChanged();
+    }
+  });
+  mail.addEventListener('keydown', (e) => {
+    const inPop = e.target.closest('.me-pop'); if (e.key === 'Escape' && inPop?.id === 'mail-link') { e.stopPropagation(); setMailLink('close'); }
+    if (e.key === 'Enter' && e.target.matches('.me-pop input')) { e.preventDefault(); inPop.querySelector('.btn-main').click(); }
+    if (e.key.toLowerCase() === 'k' && (e.metaKey || e.ctrlKey) && e.target === body) { e.preventDefault(); e.stopPropagation(); openMailLink(); }
+  });
+  body.addEventListener('focus', () => mailDo('defaultParagraphSeparator', 'p'));
+  body.addEventListener('blur', () => { mailSettle(); saveMailDraft(); });
+  body.addEventListener('paste', mailPaste); body.addEventListener('drop', (e) => e.preventDefault());
+  document.addEventListener('selectionchange', () => { if (document.activeElement === body) mailCursor(); });
   document.getElementById('btn-mail-test').addEventListener('click', sendMailTest);
   document.getElementById('btn-mail-send').addEventListener('click', askToSend);
   document.getElementById('btn-mail-cancel').addEventListener('click', () => { studioMail.confirming = false; renderStudioMail(); });
   document.getElementById('btn-mail-confirm').addEventListener('click', sendMailNow);
-  document.getElementById('btn-mail-clear').addEventListener('click', () => {
-    if (!Object.values(mailDraft()).some(v => v.trim()) || window.confirm('Clear this draft?')) {
-      try { localStorage.removeItem(MAIL_DRAFT_KEY); } catch (_) {}
-      restoreMailDraft(); setMailMsg(''); renderStudioMail(); schedulePreview(0);
-    }
-  });
   document.getElementById('studio-mail-history').addEventListener('click', (e) => {
     const id = e.target.closest('[data-mail-resume]')?.dataset.mailResume;
     const c = id && studioMail.status?.campaigns?.find(x => x.id === id);

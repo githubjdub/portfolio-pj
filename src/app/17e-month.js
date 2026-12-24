@@ -96,7 +96,8 @@ window.folioMonth = (() => {
 
   // ---- the year card: from mid-December ("so far") to the end of January ----
   // It needs at least one trade with a date.
-  function yearOn() { const [y, m, d] = TODAY_STR.split('-').map(Number); return !viewTransactions('all').some(t => t.date) ? null : m === 12 && d >= 10 ? { year: y, done: false } : m === 1 ? { year: y - 1, done: true } : null; }
+  function yearNow() { const [y, m, d] = TODAY_STR.split('-').map(Number); return m === 12 && d >= 10 ? { year: y, done: false } : m === 1 ? { year: y - 1, done: true } : null; }
+  const yearOn = () => viewTransactions('all').some(t => t.date) ? yearNow() : null;
 
   // ---- Foo's line on the Overview: the one thing worth doing now, your place, and what you're closest to unlocking ----
   const seen = () => { try { return JSON.parse(localStorage.getItem(SEEN)) || []; } catch { return []; } };
@@ -104,7 +105,7 @@ window.folioMonth = (() => {
   const standing = (p) => p.place > p.cut ? `${p.place - p.cut === 1 ? 'One more place' : `${fmtCount(p.place - p.cut)} more places`} to go` : `You’re in ${p.share >= 100 ? 'the Coins' : topPart(p.share)}`;
   function headline() {
     const { prize: p, check: c } = S.data, year = yearOn(), key = year && `year-${year.year}-${year.done}`, d = news();
-    const card = year && ['year', year.done ? `Your ${year.year} in Folio is ready` : `Your ${year.year} in Folio, so far`, 'Your return, your best holding and your Foo on one card.', 'See it'];
+    const card = year && ['year', year.done ? `Your ${year.year} in Folio is ready` : `Your ${year.year} in Folio, so far`, 'The best of your year and your Foo on one card.', 'See it'];
     if (card && !seen().includes(key)) return card;
     if (c && !c.done) return ['check', `Your ${fullMonth(c.month)} check-in`, `Confirm what you own and see your month.${c.coins ? ` +${fmtCount(c.coins)} Coins.` : ''}`, 'Check in'];
     if (d && Number(TODAY_STR.slice(8)) <= 14 && d.m === addMonths(NOW, -1) && !seen().includes(`rival-${d.m}`)) return ['rival', escapeHtml(RESULT[d.result](S.data.rival.name, fullMonth(d.m))), `${signPct(d.you)} for you, ${d.est ? '≈' : ''}${signPct(d.them)} for them. A new month is on.`, 'See it'];
@@ -160,7 +161,7 @@ window.folioMonth = (() => {
   document.addEventListener('visibilitychange', () => { if (!document.hidden && me() && Date.now() - S.at > 10 * 60e3) load(); });
   return {
     auth(user) { if (user || state.activeTab === 'leaderboard') load(); else if (S.uid) reset(null); draw(); },
-    load, draw, changed, open, rows, notices, setRival, recheck, ownLine, over, monthOf, addMonths, dayBefore, yearOn, standing,
+    load, draw, changed, open, rows, notices, setRival, recheck, ownLine, over, monthOf, addMonths, dayBefore, yearNow, yearOn, standing,
     known: () => S.ok, prize: () => S.data.prize || null, check: () => S.data.check || null, rival: () => S.data.rival || null, duel: () => S.duel,
     checked(data) { S.data = { ...S.data, check: data }; paint(); }
   };

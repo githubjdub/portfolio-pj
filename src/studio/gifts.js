@@ -15,7 +15,7 @@ async function loadStudioGifts() {
     const [steps, monthly] = await Promise.all(['admin_first_steps', 'admin_monthly'].map(f => supabaseClient.rpc(f).then(r => r.data, () => null)));
     studioGifts.data = { ...data, steps: steps || [], monthly: monthly || {} };
   }
-  studioGifts.loading = false; renderStudioGifts();
+  studioGifts.loading = false; renderStudioGifts(); paintMailStarts();   // the ready-made emails quote these amounts
 }
 function renderStudioGifts() {
   const el = document.getElementById('studio-gifts'); el.classList.toggle('hidden', !accountPlan.isAdmin);

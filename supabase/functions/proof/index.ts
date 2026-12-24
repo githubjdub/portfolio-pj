@@ -6,12 +6,13 @@
 // Requests (POST, Authorization: Bearer <the signed-in user's access token>):
 //   { action: "preview", pid, bench, perf, holdings, values }        -> { snap }  figures for the card, nothing saved
 //   { action: "card", ...the same, range }                           -> { code, card }  keeps a copy under a code
-//        range is one the site shows, or a calendar year such as "2026" (also in a preview, for the year card)
+//        range is one the site shows, a calendar year "2026", a month "2026-03" or a week by its Monday "2026-03-02"
+//        (also in a preview); year: "2026" when the card is a year card
 //   { action: "check" }                                              -> { checked }  recalculates what the member's
 //        profile shows, and updates still waiting out their delay
 
 import { json, CORS_HEADERS, signedInUser, db } from '../_shared/server.ts';
-import { check, cardOf, cleanTrades, symbolsFor } from '../_shared/record.mjs';
+import { check, cardOf, cleanTrades, periodOf, symbolsFor } from '../_shared/record.mjs';
 
 const BATCH = 25;               // symbols market-data accepts at once
 const ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'; // no 0/O or 1/I to misread
@@ -55,7 +56,7 @@ async function current(userId: string, body: any) {
   if (!series.SPY) throw new Refusal('Price history isn’t available right now. Try again in a minute.', 503);
   const ask = {
     v: 1, asOf, portfolio: facts.name, bench,
-    ...(body.perf !== false ? { returns: {}, year: String(body.range || '') } : {}),
+    ...(body.perf !== false ? { returns: {}, period: String(body.range || '') } : {}),
     ...(body.holdings === 'none' ? {} : { holdings: [], ...(body.holdings === 'all' ? { all: true } : {}) }),
     ...(body.values === true ? { value: 0 } : {}),
   };
@@ -72,8 +73,9 @@ Deno.serve(async (req: Request) => {
     if (body.action === 'preview') return json({ snap: (await current(user.id, body)).snap });
 
     if (body.action === 'card') {
-      const { facts, snap } = await current(user.id, body);
-      const card = cardOf(snap, String(body.range || '1Y'), facts);
+      const { facts, snap } = await current(user.id, body), range = String(body.range || '1Y');
+      if (periodOf(range) && !snap.returns?.[range]) throw new Refusal('Your saved trades don’t cover that period yet.', 404);
+      const card = cardOf(snap, range, facts, String(body.year || ''));
       return json({ code: await rpc('mint_share_card', { p_user: user.id, p_code: newCode(), p_card: card }), card });
     }
 

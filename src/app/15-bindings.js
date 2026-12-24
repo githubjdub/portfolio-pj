@@ -89,7 +89,7 @@ function bindEvents() {
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault();
       window.openCmdk();
-    } else if (e.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) {
+    } else if (e.key === '/' && !isTyping()) {
       e.preventDefault();
       document.getElementById('global-stock-search').focus();
     }

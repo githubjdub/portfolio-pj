@@ -34,14 +34,14 @@
 
   <link rel="preload" href="app/fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
   <!-- Built from src/ by "npm run build", which also fills in the versions. Edit the source, not app/. -->
-  <link rel="stylesheet" href="app/app.css?v=92b0fb8124" />
+  <link rel="stylesheet" href="app/app.css?v=3adb198c3d" />
   <script defer src="app/vendor.js?v=9913acb02b"></script>
-  <script defer src="app/core.js?v=a9d7515cff"></script>
+  <script defer src="app/core.js?v=7d0e8079ce"></script>
 </head>
 <body class="bg-white dark:bg-folio-darkBg text-slate-900 dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col overflow-x-hidden">
 
   <!-- Toast Container (replaces alert/confirm) -->
-  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+  <div id="toast-container" class="fixed bottom-5 right-5 z-[60] flex flex-col gap-2 pointer-events-none"></div>
 
   <!-- =========================================================================
        BROKER CSV / SPREADSHEET IMPORT MODAL
@@ -149,7 +149,8 @@
         <!-- The card, how to send it, and where its numbers come from -->
         <div class="min-w-0 bg-slate-50 dark:bg-folio-darkSurface/60 border-b md:border-b-0 md:border-r border-slate-100 dark:border-slate-800/90"><div class="md:sticky md:top-0 p-5 sm:p-6 space-y-4">
           <div id="share-card" class="rounded-2xl overflow-hidden shadow-xl ring-1 ring-black/5 aspect-[1200/630] bg-[#0b1220]"></div>
-          <div class="fx-seg !flex w-full [&>button]:flex-1" role="group" aria-label="Time range"><button type="button" data-share-range="1M">1M</button><button type="button" data-share-range="3M">3M</button><button type="button" data-share-range="YTD">YTD</button><button type="button" data-share-range="1Y">1Y</button><button type="button" data-share-range="ALL">All</button></div>
+          <div class="fx-seg !flex w-full [&>button]:flex-1" role="group" aria-label="Time range"><button type="button" data-share-range="1M">1M</button><button type="button" data-share-range="3M">3M</button><button type="button" data-share-range="YTD">YTD</button><button type="button" data-share-range="1Y">1Y</button><button type="button" data-share-range="ALL">All</button><button type="button" data-share-range="BEST" class="!flex-[1.9]">Best month</button></div>
+          <p id="share-range-note" class="fx-muted leading-relaxed empty:hidden"></p>
           <div class="flex flex-wrap gap-2">
             <button id="btn-share-download" type="button" class="btn btn-main btn-md flex-1 min-w-[10rem]">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
@@ -2709,68 +2710,43 @@
       <div id="studio-mail" class="hidden"><details class="sg-more">
         <summary class="fx-card p-5 text-xs"><span class="min-w-0"><h2 class="sec-title">Email subscribers</h2><span class="block fx-muted mt-0.5"><span id="studio-mail-audience"></span><span id="studio-mail-last"></span></span></span><span class="fx-link shrink-0 sg-shut">Write an email</span><span class="fx-link shrink-0 sg-open">Close</span></summary>
         <div class="space-y-4 pt-4">
-        <p class="text-xs fx-muted">Write once, check the preview, send a test to yourself, then send. Each email has the reader’s own unsubscribe link.</p>
         <div id="studio-mail-problems" class="hidden rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-800 dark:text-amber-200"></div>
-        <div class="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-4 items-start">
-          <form id="studio-mail-form" class="fx-card p-5 space-y-4 text-xs" novalidate>
-            <div>
-              <div class="flex items-baseline justify-between mb-1"><label for="mail-subject" class="font-medium text-slate-600 dark:text-slate-300">Subject</label><span id="mail-subject-count" class="fx-muted font-mono"></span></div>
-              <input id="mail-subject" maxlength="150" required placeholder="What's new at Folio this month" class="fx-input text-sm" />
+        <form id="studio-mail-form" class="fx-card fx-box me text-xs" novalidate autocomplete="off">
+          <div id="mail-write">
+            <div class="me-top"><span id="mail-starts-label" class="fx-muted">Start with</span><div id="mail-starts" role="group" aria-labelledby="mail-starts-label" class="contents"></div></div>
+            <div class="me-row"><span class="fx-muted">To</span><span class="min-w-0"><span id="mail-to"></span> <span id="mail-from" class="fx-muted"></span></span></div>
+            <label class="me-row"><span class="fx-muted">Subject</span><input id="mail-subject" maxlength="150" placeholder="What’s this email about?" /></label>
+            <div class="me-bar" role="toolbar" aria-label="Formatting">
+              <button type="button" data-mail-fmt="b" title="Bold (Ctrl+B)">Bold</button><button type="button" data-mail-fmt="h">Heading</button><button type="button" data-mail-fmt="ul">List</button><button type="button" data-mail-fmt="link" title="Link (Ctrl+K)">Link</button><button type="button" data-mail-fmt="name" title="Each reader’s own first name, or “there” when Folio doesn’t know it">First name</button>
+              <div id="mail-link" class="me-pop hidden"></div>
             </div>
-            <div>
-              <div class="flex items-baseline justify-between mb-1"><label for="mail-preheader" class="font-medium text-slate-600 dark:text-slate-300">Preview text <span class="fx-muted font-normal">· the gray line shown after the subject in the inbox</span></label></div>
-              <input id="mail-preheader" maxlength="200" placeholder="Net worth tracking, a guided tax estimate and more" class="fx-input" />
-            </div>
-            <div>
-              <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
-                <label for="mail-body" class="font-medium text-slate-600 dark:text-slate-300">Message</label>
-                <div class="flex flex-wrap gap-1" role="toolbar" aria-label="Formatting">
-                  <button type="button" class="fx-chip" data-mail-fmt="h" title="Section heading">Heading</button>
-                  <button type="button" class="fx-chip font-bold" data-mail-fmt="b" title="Bold">B</button>
-                  <button type="button" class="fx-chip italic" data-mail-fmt="i" title="Italic">I</button>
-                  <button type="button" class="fx-chip" data-mail-fmt="ul" title="Bulleted list">List</button>
-                  <button type="button" class="fx-chip" data-mail-fmt="link" title="Link">Link</button>
-                  <button type="button" class="fx-chip" data-mail-fmt="quote" title="Highlighted note">Note</button>
-                  <button type="button" class="fx-chip" data-mail-fmt="hr" title="Divider">Divider</button>
-                  <button type="button" class="fx-chip" data-mail-fmt="name" title="The reader's first name">First name</button>
-                </div>
+            <div class="me-paper"><div class="me-mail">
+              <div class="me-logo"><img src="icon.png" alt="" width="36" height="36" loading="lazy" />Folio</div>
+              <div class="me-card">
+                <h1 id="mail-title"></h1>
+                <div id="mail-body" class="me-body" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Message" data-hint="Type your message here, or pick a start above."></div>
+                <div id="mail-cta"></div>
+                <p class="me-sign">Happy investing,<br><b>The Folio Team</b></p>
               </div>
-              <textarea id="mail-body" rows="14" maxlength="20000" required class="fx-input text-sm leading-6 resize-y" placeholder="Hi {{first_name}},&#10;&#10;Here's what's new in Folio this month.&#10;&#10;## Net worth&#10;See cash, investments, your home and debts in one chart.&#10;&#10;- Track every account&#10;- Watch your progress month by month"></textarea>
-              <p class="fx-muted mt-1">Blank line = new paragraph · <code>## </code> heading · <code>- </code> list · <code>**bold**</code> · <code>[text](https://…)</code> link · <code>{{first_name}}</code> reader's name</p>
-            </div>
-            <div class="grid grid-cols-1 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3">
-              <div><label for="mail-cta-label" class="block font-medium text-slate-600 dark:text-slate-300 mb-1">Button <span class="fx-muted font-normal">· optional</span></label><input id="mail-cta-label" maxlength="40" placeholder="Open Folio" class="fx-input" /></div>
-              <div><label for="mail-cta-url" class="block font-medium text-slate-600 dark:text-slate-300 mb-1">Button link</label><input id="mail-cta-url" type="url" maxlength="500" placeholder="https://folioanalyzer.com" class="fx-input" /></div>
-            </div>
-            <p id="studio-mail-msg" class="min-h-[1rem]" role="status"></p>
+              <p class="me-foot">You’re receiving this because you signed up for Folio updates.<br>Unsubscribe · Email settings<br>Folio is for information only and isn’t investment, tax or legal advice.</p>
+            </div></div>
+          </div>
+          <div class="me-end">
+            <p id="studio-mail-msg" role="status" class="empty:hidden"></p>
             <div id="studio-mail-progress" class="hidden space-y-1.5">
-              <div class="flex justify-between"><span id="studio-mail-progress-label" class="font-medium text-slate-700 dark:text-slate-200"></span><span id="studio-mail-progress-num" class="font-mono fx-muted"></span></div>
+              <div class="flex justify-between gap-3"><span id="studio-mail-progress-label" class="font-medium text-slate-700 dark:text-slate-200"></span><span id="studio-mail-progress-num" class="shrink-0 font-mono fx-muted"></span></div>
               <div class="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><div id="studio-mail-progress-bar" class="h-full rounded-full bg-slate-700 dark:bg-slate-300 transition-[width] duration-500" style="width:0%"></div></div>
             </div>
-            <div id="studio-mail-actions" class="flex flex-wrap items-center gap-2 pt-1">
-              <button id="btn-mail-test" type="button" class="btn">Send test to me</button>
-              <button id="btn-mail-send" type="button" class="btn btn-main">Send to subscribers</button>
-              <button id="btn-mail-clear" type="button" class="ml-auto fx-muted hover:text-slate-900 dark:hover:text-white">Clear draft</button>
+            <div id="studio-mail-actions" class="flex flex-wrap items-center gap-2">
+              <button id="btn-mail-send" type="button" class="btn btn-main btn-md">Send to subscribers</button>
+              <button id="btn-mail-test" type="button" class="btn btn-md">Send test to me</button>
             </div>
-            <div id="studio-mail-confirm" class="hidden rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-white/5 p-4 space-y-3">
+            <div id="studio-mail-confirm" class="hidden space-y-3">
               <p id="studio-mail-confirm-text" class="text-sm text-slate-800 dark:text-slate-100"></p>
-              <div class="flex gap-2"><button id="btn-mail-confirm" type="button" class="btn btn-main">Yes, send it now</button><button id="btn-mail-cancel" type="button" class="btn">Cancel</button></div>
+              <div class="flex gap-2"><button id="btn-mail-confirm" type="button" class="btn btn-main btn-md">Yes, send it now</button><button id="btn-mail-cancel" type="button" class="btn btn-md">Not yet</button></div>
             </div>
-          </form>
-          <div class="fx-card p-4 space-y-3 text-xs xl:sticky xl:top-4">
-            <div class="flex items-center justify-between gap-2">
-              <div class="min-w-0"><div class="font-semibold text-slate-900 dark:text-white">Preview</div><div id="studio-mail-inbox" class="fx-muted truncate"></div></div>
-              <div role="group" aria-label="Preview width" data-seg-key="preview-width" class="fx-seg shrink-0">
-                <button type="button" data-mail-width="desktop" aria-pressed="true">Desktop</button>
-                <button type="button" data-mail-width="mobile" aria-pressed="false">Phone</button>
-              </div>
-            </div>
-            <div class="rounded-xl bg-[#f4f6f9] border border-slate-200 dark:border-slate-800 overflow-hidden flex justify-center">
-              <iframe id="studio-mail-preview" title="Email preview" sandbox="" class="block bg-[#f4f6f9] w-full h-[640px] transition-[max-width] duration-300" style="max-width:100%"></iframe>
-            </div>
-            <p id="studio-mail-preview-note" class="fx-muted"></p>
           </div>
-        </div>
+        </form>
         <div class="fx-card p-5 text-xs">
           <h3 class="sec-title mb-3">Sent emails</h3>
           <div id="studio-mail-history"></div>

@@ -23,6 +23,9 @@ window.folioAsk = function folioAsk({ title, body = '', confirm = 'Continue', ca
   });
 };
 
+// Whether someone is in the middle of typing (or picking from a list), so one-letter shortcuts and pop-ups wait.
+const isTyping = () => Boolean(document.activeElement?.matches('input:not([type="checkbox"]), textarea, select, [contenteditable="true"]'));
+
 // Marks which buttons of a group are on. The look comes from [aria-pressed] in styles.css.
 const setPressed = (sel, on) => document.querySelectorAll(sel).forEach(b => b.setAttribute('aria-pressed', String(Boolean(on(b)))));
 

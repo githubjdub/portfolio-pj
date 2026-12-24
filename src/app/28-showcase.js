@@ -6,7 +6,10 @@
 const SHOW_RANGES = [['1M', '1M'], ['3M', '3M'], ['YTD', 'YTD'], ['1Y', '1Y'], ['ALL', 'All']];
 const SHOW_DAYS = { '1M': 30, '3M': 91, '1Y': 365 };
 const SHOW_RANGE_WORDS = { '1M': 'past month', '3M': 'past 3 months', 'YTD': 'this year', '1Y': 'past year', 'ALL': 'since the start' };
-const rangeWords = (range) => SHOW_RANGE_WORDS[range] || `in ${range}`;   // or a calendar year, on a year card
+// A card can also show a calendar year ('2026'), a month ('2026-03') or a week by its Monday ('2026-03-02').
+const periodDays = (key) => key.length === 4 ? [`${key - 1}-12-31`, `${key}-12-31`] : key.length === 7 ? [shiftDate(`${key}-01`, { days: -1 }), shiftDate(shiftDate(`${key}-01`, { months: 1 }), { days: -1 })] : [shiftDate(key, { days: -1 }), shiftDate(key, { days: 6 })];
+const isPeriod = (key) => /^20\d\d(-\d\d){0,2}$/.test(key);
+const rangeWords = (key) => SHOW_RANGE_WORDS[key] || (key.length > 7 ? `week of ${fullDate(key)}` : `in ${key.length > 4 ? `${fullMonth(key)} ` : ''}${key.slice(0, 4)}`);
 const r1 = (n) => Math.round(n * 10) / 10, r2 = (n) => Math.round(n * 100) / 100;
 const signPct = (n, d = 1) => { const t = Math.abs(n).toFixed(d); return `${Number(t) === 0 ? '' : n > 0 ? '+' : '−'}${t}%`; };   // no sign on 0.0%
 
@@ -16,16 +19,35 @@ function showcaseRange(series, key) {
   const pts = series.map(x => ({ date: new Date(`${x?.[0]}T12:00:00Z`), p: Number(x?.[1]), b: Number(x?.[2]) }))
     .filter(x => Number.isFinite(x.p) && x.p > 0 && !Number.isNaN(x.date.getTime()));
   if (pts.length < 2) return [];
-  const last = pts[pts.length - 1].date;
-  const from = key === 'YTD' ? new Date(Date.UTC(last.getUTCFullYear() - 1, 11, 31, 23))
+  const last = pts[pts.length - 1].date, days = isPeriod(key) && periodDays(key).map(d => new Date(`${d}T23:00:00Z`));
+  const from = days ? days[0] : key === 'YTD' ? new Date(Date.UTC(last.getUTCFullYear() - 1, 11, 31, 23))
     : SHOW_DAYS[key] ? new Date(last.getTime() - SHOW_DAYS[key] * 86400000) : new Date(0);
   let i = pts.findIndex(x => x.date > from);
   if (i < 0) return [];
-  const slice = pts.slice(Math.max(0, i - 1)); // the last point before the range is its base
+  const slice = pts.slice(Math.max(0, i - 1)).filter(x => !days || x.date <= days[1]); // the last point before the range is its base
   if (slice.length < 2) return [];
   const p0 = slice[0].p, b0 = slice[0].b;
   return slice.map(x => ({ date: x.date, p: (x.p / p0 - 1) * 100, b: Number.isFinite(x.b) && b0 > 0 ? (x.b / b0 - 1) * 100 : null }));
 }
+
+// The best finished month between two days, or the best finished week when no month was up: { key, p, b, pts }, null when
+// nothing was. Only whole ones count, measured from the close before them. daily: [[date, you, benchmark], …], every trading day.
+function bestStretch(daily, from, to) {
+  const start = daily.findLast(x => x[0] <= from)?.[0] || '';
+  for (const keyOf of [(d) => d.slice(0, 7), (d) => shiftDate(d, { days: -((new Date(`${d}T12:00:00Z`).getUTCDay() + 6) % 7) })]) {
+    let best = null, from = -1;   // from: the last close before the stretch being read
+    daily.forEach((x, i) => {
+      const key = keyOf(x[0]), next = daily[i + 1], base = daily[from]; if (next && keyOf(next[0]) === key) return;
+      const p = base && (x[1] / base[1] - 1) * 100;
+      if (p && r1(p) > (best ? r1(best.p) : 0) && base[0] >= start && x[0] <= to && (next || periodDays(key)[1] < TODAY_STR)) best = { key, p: r2(p), b: base[2] > 0 && x[2] > 0 ? r2((x[2] / base[2] - 1) * 100) : null, pts: daily.slice(from, i + 1) };
+      from = i;
+    });
+    if (best) return best;
+  }
+  return null;
+}
+// The period a card opens on: the past year or, when that's down, the first one that isn't. BEST is their best month or week.
+const upRange = (returns, best) => ['1Y', 'ALL', 'YTD', '3M', '1M'].find(k => returns?.[k] && r1(returns[k].p) >= 0) || (best ? 'BEST' : '');
 
 // Yearly rate (CAGR) over the last `yrs` years of a [date, p, b] series, or null when the series is
 // shorter than that (a week of slack). b is the benchmark's rate over the same span.
@@ -406,8 +428,9 @@ function showcaseEdited() {
 window.folioShowcase = { edited: showcaseEdited, republish: () => { showcase.lastAt = 0; showcase.lastSent = ''; maybePublishShowcase().catch(() => {}); }, userChanged: () => { loadShowcase().then(() => { if (!document.getElementById('share-modal').classList.contains('hidden')) renderShareModal(); }).catch(() => {}); } };
 
 // ---- Card model shared by the preview, the image and the profile page ----
+// range '' leaves the return off the card.
 function cardModel(snap, range) {
-  const pts = showcaseRange(snap.series, range);
+  const pts = range ? showcaseRange(snap.series, range) : [];
   const ret = snap.returns?.[range];
   const name = accountPlan.displayName || state.profile.displayName || '';
   return {
@@ -417,7 +440,7 @@ function cardModel(snap, range) {
     ret: ret ? ret.p : pts.length ? pts[pts.length - 1].p : null,
     bench: ret ? ret.b : pts.length ? pts[pts.length - 1].b : null,
     benchName: snap.bench || '',
-    total: Number.isFinite(snap.total) ? snap.total : null,
+    total: range && Number.isFinite(snap.total) ? snap.total : null,
     holdings: snap.holdings || [], positions: snap.positions || 0,
     value: Number.isFinite(snap.value) ? snap.value : null,
     src: snap.checked?.src || 'none', code: snap.code || ''
@@ -476,13 +499,14 @@ async function shareCardCanvas(m) {
   // A large balance takes the room it needs, and the return shrinks to stay clear of it.
   const money = m.value != null ? fmtUSD(Math.round(m.value)).replace(/\.00$/, '') : '';
   font(700, 40); const right = W - P - (money ? Math.max(x.measureText(money).width, 170) + 28 : 0);
+  const words = m.ret != null ? rangeWords(m.range) : m.total != null ? 'total return' : `position${m.positions === 1 ? '' : 's'}`;
+  font(500, 28); const need = Math.max(x.measureText(words).width, 190) + 24;
   let size = 112; font(700, size);
-  while (size > 64 && P + x.measureText(headline).width + 24 + 190 > right) font(700, size -= 4);
+  while (size > 64 && P + x.measureText(headline).width + need > right) font(700, size -= 4);
   text(headline, P - 4, 272, shown != null ? accent : '#fff');
   const hx = P + x.measureText(headline).width + 24;
-  const words = m.ret != null ? rangeWords(m.range) : m.total != null ? 'total return' : `position${m.positions === 1 ? '' : 's'}`;
   const vs = m.ret != null && m.bench != null && m.benchName ? `${m.benchName} ${signPct(m.bench)}` : '';
-  font(500, 28); text(words, hx, vs ? 232 : 270, '#e2e8f0');
+  font(500, 28); text(fit(words, right - hx), hx, vs ? 232 : 270, '#e2e8f0');
   if (vs) { font(400, 26); text(fit(vs, right - hx), hx, 270, '#94a3b8'); }
   if (money) { font(700, 40); text(money, W - P, 270, '#fff', 'right'); font(400, 24); text('portfolio value', W - P, 226, '#94a3b8', 'right'); }
 

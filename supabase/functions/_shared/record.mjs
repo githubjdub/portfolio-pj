@@ -100,20 +100,29 @@ export function liveRecord(log, series, bench, asOf) {
   return { since: calendar[0], days: pts.length - 1, p: r2(last[1] - 100), b: r2(last[2] - 100) };
 }
 
-// key: one of RANGES, or a calendar year such as '2026', from the last close before it to the last one in it.
+// A calendar year ('2026'), a month ('2026-03') or a week by its Monday ('2026-03-02'), as [the evening before it, its last evening].
 const isYear = (key) => /^20\d\d$/.test(key);
+export function periodOf(key) {
+  const [, y, m, d] = /^(20\d\d)(?:-(0[1-9]|1[0-2])(?:-(\d\d))?)?$/.exec(key) || [];
+  if (!y) return null;
+  if (d) { const t = Date.UTC(y, m - 1, d); return new Date(t).getUTCDay() === 1 && new Date(t).toISOString().startsWith(key) ? [t - 36e5, t - 36e5 + 7 * DAY] : null; }
+  return m ? [Date.UTC(y, m - 1, 0, 23), Date.UTC(y, m, 0, 23)] : [Date.UTC(y - 1, 11, 31, 23), Date.UTC(y, 11, 31, 23)];
+}
+// key: one of RANGES or a period, from the last close before it to the last one in it. A year can start late, on the first
+// day there is; a month or a week can't.
 function rangeOf(daily, key) {
   if (daily.length < 2) return null;
-  const last = daily[daily.length - 1], end = at(last[0]), year = isYear(key) ? Number(key) : key === 'YTD' ? new Date(end).getUTCFullYear() : 0;
-  const from = year ? Date.UTC(year - 1, 11, 31, 23) : RANGE_DAYS[key] ? end - RANGE_DAYS[key] * DAY : 0;
+  const last = daily[daily.length - 1], end = at(last[0]), period = periodOf(key === 'YTD' ? last[0].slice(0, 4) : key);
+  const from = period ? period[0] : RANGE_DAYS[key] ? end - RANGE_DAYS[key] * DAY : 0;
   const i = daily.findIndex(x => at(x[0]) > from);
-  const slice = i < 0 ? [] : daily.slice(Math.max(0, i - 1)).filter(x => !year || at(x[0]) <= Date.UTC(year, 11, 31, 23));
+  if (i < 0 || (i === 0 && period && key.length > 4)) return null;
+  const slice = daily.slice(Math.max(0, i - 1)).filter(x => !period || at(x[0]) <= period[1]);
   return slice.length > 1 ? slice : null;
 }
 
-export function returnsOf(daily, year = '') {
+export function returnsOf(daily, period = '') {
   const out = {};
-  for (const k of isYear(year) ? [...RANGES, year] : RANGES) {
+  for (const k of periodOf(period) ? [...RANGES, period] : RANGES) {
     const s = rangeOf(daily, k);
     if (s) { const a = s[0], b = s[s.length - 1]; out[k] = { p: r2((b[1] / a[1] - 1) * 100), b: r2((b[2] / a[2] - 1) * 100) }; }
   }
@@ -128,12 +137,12 @@ export function returnsOf(daily, year = '') {
   return out;
 }
 
-/** Chart points small enough to store: daily for four months, weekly before that. */
-export function thin(daily) {
+/** Chart points small enough to store: daily for four months and for the month or week asked for, weekly before that. */
+export function thin(daily, period = '') {
   const n = daily.length - 1;
   if (n < 1) return [];
-  const recent = at(daily[n][0]) - 122 * DAY, week = (d) => Math.floor((at(d) / DAY + 3) / 7);
-  return daily.filter((x, i) => i === 0 || i === n || at(x[0]) >= recent || week(x[0]) !== week(daily[i + 1][0])).map(([d, p, b]) => [d, r2(p), r2(b)]);
+  const recent = at(daily[n][0]) - 122 * DAY, week = (d) => Math.floor((at(d) / DAY + 3) / 7), keep = new Set(periodOf(period) && period.length > 4 ? rangeOf(daily, period) : null);
+  return daily.filter((x, i) => i === 0 || i === n || at(x[0]) >= recent || keep.has(x) || week(x[0]) !== week(daily[i + 1][0])).map(([d, p, b]) => [d, r2(p), r2(b)]);
 }
 
 /** The four traits that come from performance, scored like the page does (traits() in src/arena/arena.js). */
@@ -215,12 +224,12 @@ export function check(snap, facts, series, asOf, now = new Date().toISOString())
   const pos = positionsOf(trades, series, asOf);
   const hidden = new Set((facts.hidden || []).map(sym));
   const out = { ...snap, positions: pos.open.length };
-  delete out.unchecked; delete out.year;
+  delete out.unchecked; delete out.period;
 
   if (snap.returns || snap.series || Number.isFinite(snap.total)) {
     ['returns', 'series', 'total', 'bench'].forEach(k => delete out[k]);
     if (daily.length > 2) {
-      out.bench = bench; out.returns = returnsOf(daily, snap.year); out.series = thin(daily);
+      out.bench = bench; out.returns = returnsOf(daily, snap.period); out.series = thin(daily, snap.period);
       out.total = out.returns.ALL?.p ?? null;
       if (out.total == null) delete out.total;
     }
@@ -258,12 +267,12 @@ export function check(snap, facts, series, asOf, now = new Date().toISOString())
   return out;
 }
 
-/** What a shared card stores: only the range and details the image shows. */
-export function cardOf(snap, range, facts) {
+/** What a shared card stores: only the range and details the image shows. year: set when it's that year's card. */
+export function cardOf(snap, range, facts, year = '') {
   const key = snap.returns?.[range] ? range : snap.returns?.ALL ? 'ALL' : null;
   const daily = (snap.series || []);
-  const pts = key ? rangeOf(daily, key) || [] : [];
-  const { portfolio, asOf, positions, bench, holdings, value, gain, checked } = snap, named = isYear(key) ? { portfolio: `${key} in Folio` } : { portfolio, positions };
+  const pts = key ? rangeOf(daily, key) || [] : [], y = isYear(key) || (periodOf(key) && key.slice(0, 4) === String(year)) ? key.slice(0, 4) : '';
+  const { portfolio, asOf, positions, bench, holdings, value, gain, checked } = snap, named = y ? { portfolio: `${y} in Folio`, year: y } : { portfolio, positions };
   return {
     who: facts.username ? `@${facts.username}` : String(facts.display_name || ''),
     range: key || range,

@@ -877,10 +877,11 @@ test('Published figures: the server works them out like the page does, and spots
   const html = pageSource();
   const cut = (a, b) => { const i = html.indexOf(a), j = html.indexOf(b, i); assert.ok(i > 0 && j > i, `Expected ${a}`); return html.slice(i, j); };
   const page = new Function('TODAY_STR', `${cut('const isRealSeries = (ser) =>', 'function sharesHeldOn(')}
-    const SHOW_DAYS = { '1M': 30, '3M': 91, '1Y': 365 };
-    ${cut('function showcaseRange(series, key)', '// Builds the snapshot of the open portfolio')}
+    const SHOW_DAYS = { '1M': 30, '3M': 91, '1Y': 365 }, SHOW_RANGE_WORDS = {};
+    ${cut('function shiftDate(dateStr', 'function computeSeriesMetrics(')}
+    ${cut('const periodDays = (key) =>', '// Builds the snapshot of the open portfolio')}
     ${cut('function computeRiskMetrics(series, rfPct)', 'function renderRiskScorecard(')}
-    return { buildRealPerformance, showcaseRange, showcaseCagr, computeRiskMetrics };`);
+    return { buildRealPerformance, showcaseRange, showcaseCagr, computeRiskMetrics, bestStretch, upRange };`);
   // Four years of made-up daily prices; AAA pays a dividend and splits 2 for 1.
   const days = [];
   for (let t = Date.UTC(2022, 11, 1); t <= Date.UTC(2026, 11, 18); t += 864e5) { const d = new Date(t); if (d.getUTCDay() % 6) days.push(d.toISOString().slice(0, 10)); }
@@ -930,17 +931,74 @@ test('Published figures: the server works them out like the page does, and spots
   assert.ok(card.snap.series.length < c.series.length);
 
   // A calendar year, for the year card: this one so far is the same as YTD, a finished one ends at its last close.
-  const y26 = R.check({ asOf, bench: '', returns: {}, year: '2026' }, facts, series, asOf); assert.deepEqual(y26.returns['2026'], ret.YTD); assert.equal(y26.year, undefined);
-  const y25 = R.check({ asOf, bench: '', returns: {}, year: '2025' }, facts, series, asOf).returns['2025'], cut25 = mine.filter(x => x[0] <= '2025-12-31'), a25 = cut25.filter(x => x[0] <= '2024-12-31').at(-1), b25 = cut25.at(-1);
+  const y26 = R.check({ asOf, bench: '', returns: {}, period: '2026' }, facts, series, asOf); assert.deepEqual(y26.returns['2026'], ret.YTD); assert.equal(y26.period, undefined);
+  const y25 = R.check({ asOf, bench: '', returns: {}, period: '2025' }, facts, series, asOf).returns['2025'], cut25 = mine.filter(x => x[0] <= '2025-12-31'), a25 = cut25.filter(x => x[0] <= '2024-12-31').at(-1), b25 = cut25.at(-1);
   assert.ok(Math.abs(y25.p - (b25[1] / a25[1] - 1) * 100) < 0.006 && Math.abs(y25.b - (b25[2] / a25[2] - 1) * 100) < 0.006);
-  assert.equal(R.check({ asOf, bench: '', returns: {}, year: '2019' }, facts, series, asOf).returns['2019'], undefined);
-  const yc = R.cardOf(y26, '2026', { username: 'ana' }); assert.equal(yc.range, '2026'); assert.equal(yc.snap.portfolio, '2026 in Folio'); assert.equal(yc.snap.positions, undefined); assert.ok(yc.snap.series.every(x => x[0] > '2025-12-20'));
+  assert.equal(R.check({ asOf, bench: '', returns: {}, period: '2019' }, facts, series, asOf).returns['2019'], undefined);
+  const yc = R.cardOf(y26, '2026', { username: 'ana' }, '2026'); assert.equal(yc.range, '2026'); assert.equal(yc.snap.portfolio, '2026 in Folio'); assert.equal(yc.snap.positions, undefined); assert.ok(yc.snap.series.every(x => x[0] > '2025-12-20'));
+
+  // The best month and week a card can lead with: whole finished ones only, and the server gets the same number as the page.
+  const span = (from, to) => mine.filter(x => x[0] >= from && x[0] <= to), month = eng.bestStretch(mine, '2025-12-31', '2026-12-31'), week = eng.bestStretch(span('2026-03-06', '2026-03-31'), '2026-03-06', '2026-03-31');
+  const ups = Array.from({ length: 11 }, (_, i) => { const k = `2026-${String(i + 1).padStart(2, '0')}`, s = eng.showcaseRange(mine, k); return [k, s.at(-1).p]; }).sort((a, b) => b[1] - a[1]);
+  assert.equal(month.key, ups[0][0]); assert.ok(Math.abs(month.p - ups[0][1]) < 0.006, 'December isn’t over, so it isn’t in the running');
+  for (const x of [month, week].filter(Boolean)) {
+    const r = R.check({ asOf, bench: 'S&P 500 (SPY)', returns: {}, period: x.key }, facts, series, asOf), [from, to] = R.periodOf(x.key);
+    assert.deepEqual(r.returns[x.key], { p: x.p, b: x.b }, `${x.key} differs`); assert.deepEqual(eng.showcaseRange(r.series, x.key).at(-1).p.toFixed(1), x.p.toFixed(1), 'the picture’s line has every day of it');
+    const c = R.cardOf(r, x.key, { username: 'ana' }, '2026'); assert.deepEqual([c.range, Object.keys(c.snap.returns), c.snap.year, c.snap.portfolio], [x.key, [x.key], '2026', '2026 in Folio']);
+    assert.ok(c.snap.series.slice(1).every(p => Date.parse(p[0]) >= from && Date.parse(p[0]) <= to), 'and nothing outside it');
+  }
+  const flat = (drift) => span('2026-01-01', '2026-06-30').map(([d], i) => [d, 100 * (1 + drift) ** i, 100]);
+  assert.equal(eng.bestStretch(flat(-0.001), '2025-12-31', '2026-06-30'), null, 'nothing was up'); assert.match(eng.bestStretch(flat(0.001), '2025-12-31', '2026-06-30').key, /^2026-0[2-6]$/);
+  const dip = flat(-0.002).map(([d, p, b]) => [d, d >= '2026-04-13' && d <= '2026-04-17' ? p * 1.015 : p, b]); assert.equal(eng.bestStretch(dip, '2025-12-31', '2026-06-30').key, '2026-04-13', 'no month up: the best week, by its Monday');
+  assert.equal(R.check({ asOf, bench: '', returns: {}, period: '2019-03' }, facts, series, asOf).returns['2019-03'], undefined); for (const odd of ['1Y', '2026-13', '2026-00', '2026-02-30', '2026-03-03', '2026-3', null, undefined]) assert.equal(R.periodOf(odd), null, `${odd} isn’t a period`);
+  assert.equal(R.cardOf(R.check({ asOf, bench: '', returns: {}, period: month.key }, facts, series, asOf), month.key, { username: 'ana' }, '2025').snap.year, undefined, 'a month of 2026 can’t go out as 2025’s card');
+  // What a card opens on: the past year, then the first range that isn't down, then the best month, then no return at all.
+  const down = { p: -5 }, up = { p: 5 };
+  assert.equal(eng.upRange({ '1Y': up, ALL: up }), '1Y'); assert.equal(eng.upRange({ '1M': up, '3M': down, '1Y': down, ALL: up }), 'ALL'); assert.equal(eng.upRange({ '1Y': down, ALL: down }, month), 'BEST'); assert.equal(eng.upRange({ '1Y': down }, null), '');
+});
+
+test('Studio emails: the writer shows what the server sends, and every ready-made one is complete', async () => {
+  const ts = stripTypeScriptTypes(await fs.readFile(path.join(ROOT_DIR, 'supabase/functions/newsletter/template.ts'), 'utf8'), { mode: 'strip' });
+  const T = await import(`data:text/javascript;base64,${Buffer.from(ts).toString('base64')}`);
+  const html = pageSource(), cut = (a, b) => { const i = html.indexOf(a), j = html.indexOf(b, i); assert.ok(i > 0 && j > i, `Expected ${a}`); return html.slice(i, j); };
+  const page = (gifts, year) => new Function('window', 'studioGifts', `${cut('const escapeHtml = (s)', '// ---- Links in member bios')}
+    ${['const fmtCount = ', 'const topPart = ', 'const boardPart = ', 'const seasonName = ', 'const SHARE_SITE = '].map(a => cut(a, '\n')).join('\n')}
+    ${cut('const MAIL_PAGES = [', "// The editor's content, or something pasted")} ${cut('// The gray line after the subject', '// ---- typing and the buttons above it')} ${cut('function mailTopics() {', 'function paintMailStarts() {')}
+    return { mailHtml, mailTeaser, mailStarts, mailUrl, mailPage, MAIL_NAME };`)({ folioMonth: { yearNow: () => year } }, { data: gifts });
+  // The server's email tables, written as the plain tags the writer uses.
+  const sent = (body) => T.newsletterEmail({ subject: 'S', preheader: '', body, ctaLabel: '', ctaUrl: '' }, { name: 'Ana Lee', email: 'a@example.com', unsubscribeUrl: 'https://x.example' }, { siteUrl: 'https://folioanalyzer.com', postalAddress: null, canReply: false }).html
+    .match(/<\/h1>([^]*?)<p style="margin:26px 0 0;/)[1].replace(/>\s*\n\s*</g, '><').trim().replace(/ (style|role|width|cellpadding|cellspacing|valign)="[^"]*"/g, '').replace(/<(\/?)strong>/g, '<$1b>').replace(/<(\/?)em>/g, '<$1i>')
+    .replace(/<table>((?:<tr><td>(?:&#8226;|\d+\.)<\/td><td>.*?<\/td><\/tr>)+)<\/table>/g, (all, rows) => { const tag = rows.includes('<td>&#8226;') ? 'ul' : 'ol'; return `<${tag}>${rows.replace(/<tr><td>(?:&#8226;|\d+\.)<\/td><td>(.*?)<\/td><\/tr>/g, '<li>$1</li>')}</${tag}>`; })
+    .replace(/<table><tr><td>(.*?)<\/td><\/tr><\/table>/g, '<blockquote>$1</blockquote>').replaceAll('<div></div>', '<hr>');
+  const P = page({}, null), same = (body) => assert.equal(P.mailHtml(body).replaceAll(P.MAIL_NAME, 'Ana'), sent(body), body);
+  for (const body of ['One line', 'Hi {{first_name}},\n\nTwo\nlines  \n\n\n\nafter a gap', '## Head\n\n### Small\ntext under it', '- a\n- **b** c\n* d', '1. a\n2) b *c*', '> note\n> goes on', '---', '***', 'a\r\n\r\nb', '- a\nnot a list', '**b** *i* _i_ **b *i* b** a*b*c x_y_z 2 * 3 * 4',
+    '[site](https://folioanalyzer.com/#/arena?a=1&b=2) and [mail](mailto:me@example.com)', '[bad](javascript:alert(1)) <b onclick="x()">&amp; "quotes" \'too\'</b>', '**[x](https://a.example)** {{ FIRST_NAME }}', '#nospace', '-nospace', '']) if (body) same(body);
+  // Addresses as people type them.
+  assert.deepEqual(['folioanalyzer.com', 'me@example.com', ' https://a.example/x_(y) ', 'javascript:alert(1)', 'data:text/html,x', 'two words.com', 'hello', ''].map(P.mailUrl), ['https://folioanalyzer.com', 'mailto:me@example.com', 'https://a.example/x_%28y%29', '', '', '', '', '']);
+  // The preview line: the first words after hello, without marks, ending at a word.
+  assert.equal(P.mailTeaser('Hi {{first_name}},\n\n## Head\n\n**Bold** [link](https://a.example) text'), 'Bold link text'); assert.equal(P.mailTeaser('Hi there,'), 'Hi there,'); assert.ok(P.mailTeaser('word '.repeat(60)).length <= 141 && P.mailTeaser('word '.repeat(60)).endsWith('word…'));
+  // Ready-made emails quote today's settings, skip what's off, and pass the server's own check.
+  const season = (id, starts, ends, open = true) => ({ id, starts, ends, open, enabled: true, coins: 200 });
+  const all = { launch: { coins: 300, ends: new Date(Date.now() + 9e8).toISOString() }, seasons: [season('winter', 1201, 228), season('lunar', 121, 220), season('spring', 301, 531, false)], monthly: { board: { enabled: true, coins: 150, share: 25 }, checkin: { enabled: true, coins: 40 } } };
+  const on = page(all, { year: 2026, done: true }), starts = on.mailStarts(); assert.deepEqual(starts.map(s => s.id), ['news', 'launch', 'year', 'board', 'check', 'winter', 'lunar', 'blank']);
+  for (const s of starts.slice(0, -1)) {
+    const c = T.cleanContent({ subject: s.subject, preheader: on.mailTeaser(s.body), body: s.body, ctaLabel: s.cta[0], ctaUrl: on.mailPage(s.cta[1]) });
+    assert.equal(typeof c, 'object', `${s.id}: ${c}`); same(s.body); assert.doesNotMatch(`${s.subject} ${s.body}`, /undefined|null|NaN|Invalid|congress|cash|\$/i, s.id);
+  }
+  const text = (id) => starts.find(s => s.id === id).body; assert.match(text('board'), /top quarter.*\*\*150 Coins\*\*/); assert.match(text('news'), /40 Coins/); assert.match(text('launch'), /\*\*300 Coins\*\*/); assert.match(starts.find(s => s.id === 'winter').subject, /winter set.*February 28/);
+  const off = { launch: { coins: 300, ends: '2026-01-01T08:00:00Z' }, seasons: [season('winter', 1201, 228, false)], monthly: { board: { enabled: false, coins: 100, share: 50 }, checkin: { enabled: true, coins: 0 } } };
+  assert.deepEqual(page(off, null).mailStarts().map(s => s.id), ['blank']); assert.deepEqual(page({}, null).mailStarts().map(s => s.id), ['blank']); assert.deepEqual(page(null, { year: 2026, done: false }).mailStarts().map(s => s.id), ['year', 'blank'], 'nothing to sum up with only one thing on');
 });
 
 test('link previews: safe text, no page for odd names, nothing about dollars', async () => {
-  const { describe, pageHtml, NAME } = await import('../scripts/link-previews/build.mjs');
-  const m = { username: 'ana_1', name: '"><script>alert(1)</script>', returns: { '1Y': { p: -3.21, b: 10 } }, bench: 'S&P 500', top: [{ t: 'AAPL', w: 20 }], trust: { step: 2 } };
-  assert.equal(describe(m), '−3.2% past year (S&P 500 +10.0%). Top holdings: AAPL. Calculated by Folio.');
+  const { describe, leadOf, pageHtml, NAME } = await import('../scripts/link-previews/build.mjs');
+  const m = { username: 'ana_1', name: '"><script>alert(1)</script>', returns: { '1Y': { p: 13.21, b: 10 } }, bench: 'S&P 500', top: [{ t: 'AAPL', w: 20 }], trust: { step: 2 } };
+  assert.equal(describe(m), '+13.2% past year (S&P 500 +10.0%). Top holdings: AAPL. Calculated by Folio.');
+  // A link never opens on a loss: the first range that's up, or the holdings alone.
+  const bad = { '1Y': { p: -3.21, b: 10 }, ALL: { p: -1, b: 2 }, '3M': { p: -2, b: 1 }, '1M': { p: 2, b: -1 } };
+  assert.equal(describe({ ...m, returns: bad }), '+2.0% past month (S&P 500 −1.0%). Top holdings: AAPL. Calculated by Folio.');
+  assert.equal(describe({ ...m, returns: { '1Y': bad['1Y'] }, total: 4 }), 'Top holdings: AAPL. Calculated by Folio.'); assert.equal(leadOf({ total: -4 }), null); assert.equal(leadOf({ total: 4 }).words, 'total return');
+  assert.equal(leadOf({ returns: { '1Y': { p: 4 }, ALL: { p: 4 } }, series: [['2026-06-01', 100], ['2026-12-01', 104]] }).key, 'ALL', 'six months isn’t a past year');
   assert.equal(describe({ username: 'ana_1' }), 'See this member’s profile on Folio.');
   const html = pageHtml(m, 'x.jpg');
   assert.equal(html.match(/<script>/g).length, 1);
