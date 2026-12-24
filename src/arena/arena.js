@@ -4,7 +4,7 @@
 // Congress and fund returns are estimates with ranges, written daily by scripts/ci-ingest (arena_perf).
 // =========================================================================
 window.folioArena = (() => {
-  const A = { period: '1Y', groups: new Set(['congress', 'members']), chamber: 'all', party: 'all', style: 'all', search: '', all: false, sel: null, vs: 'spy',
+  const A = { period: '1Y', picked: false, groups: new Set(['congress', 'members']), chamber: 'all', party: 'all', style: 'all', search: '', all: false, sel: null, vs: 'spy',
     data: {}, gen: 0, loading: new Set(), versus: null, follows: null, followsLoading: false, index: null, indexLoading: false, benchKey: '' };
   const $ = (id) => document.getElementById(id);
   const esc = escapeHtml;
@@ -102,7 +102,7 @@ window.folioArena = (() => {
   function indexReturn(sym, period) {
     if (!A.index && !A.indexLoading) {
       A.indexLoading = true;
-      MarketClient.fetchHistory(INDEXES.map(x => x[0]), '5y', '1d').then(h => { A.index = Object.fromEntries(INDEXES.map(([t]) => [t, isRealSeries(h[t]) ? h[t].bars.map(b => [b.date, b.close, b.close]) : []])); }).catch(() => { A.index = {}; })
+      MarketClient.fetchHistory(INDEXES.map(x => x[0]), '5y', '1d').then(h => { A.index = Object.fromEntries(INDEXES.map(([t]) => [t, isRealSeries(h[t]) ? h[t].bars.map(b => [b.date, b.close, null, b.adjClose || b.close]) : []])); }).catch(() => { A.index = {}; })
         .finally(() => { A.indexLoading = false; if (state.activeTab === 'arena') render(); });
     }
     const ser = A.index?.[sym];
@@ -112,6 +112,11 @@ window.folioArena = (() => {
     return s.length > 1 ? s[s.length - 1].p : null;
   }
   const spyReturn = (period) => indexReturn('SPY', period);
+  // An index since the close of one day, counting dividends when your own return does.
+  function indexSince(sym, from) {
+    const k = state.settings.includeDividends ? 3 : 1, ser = A.index?.[sym] || [], base = ser.findLast(x => x[0] <= from);
+    return base ? (ser[ser.length - 1][k] / base[k] - 1) * 100 : null;
+  }
 
   // ---- Traits: six 0-5 levels describing the portfolio itself (last 12 months) ----
   const TRAITS = [
@@ -280,29 +285,42 @@ window.folioArena = (() => {
   // You, the indexes and the benchmark funds, best first: the same kind of rows as Past trades.
   const WHY = { none: 'Add holdings to see your own return here.', nodates: 'Add buy dates to your trades to see your own return here.', loading: 'Working out your return…', short: 'Your trades don’t go back far enough for this period.', new: 'Your trades are brand new. Your return shows up here in a few days.', noprice: 'Prices aren’t available right now. Try again in a minute.' };
   function bench(d, me) {
-    const box = $('ar-bench'), yr = A.period === '3Y' ? '<i>/yr</i>' : '', picked = find(d, A.sel);
-    const rows = INDEXES.map(([t, name]) => ({ cls: 'is-index', tag: 'Index', name, sub: `${t} fund`, v: indexReturn(t, A.period), tip: `The ${t} fund, which follows the ${name}` })).filter(x => Number.isFinite(x.v));
-    const funds = d?.bench || [];
-    [...funds, ...(picked && !funds.some(f => f.key === picked.key) ? [picked] : [])].forEach(f => rows.push({ cls: exact(f.kind) ? 'is-member' : 'is-fund', tag: f.kind === 'fund' ? 'Fund' : GROUPS[f.kind].short, name: f.name, sub: f.kind === 'fund' ? f.meta?.manager || '' : exact(f.kind) ? `@${f.username}` : seat(f),
+    const box = $('ar-bench'), picked = find(d, A.sel), late = me.why === 'late', has = Number.isFinite(me.v);
+    const you = (v, tip) => ({ cls: 'is-you', name: 'You', sub: 'Your portfolio', v, tip }), best = (rows) => rows.filter(x => Number.isFinite(x.v)).sort((a, b) => b.v - a.v);
+    const index = (value) => INDEXES.map(([t, name]) => ({ cls: 'is-index', tag: 'Index', name, sub: `${t} fund`, v: value(t), tip: `The ${t} fund, which follows the ${name}` }));
+    const others = best(index(t => indexReturn(t, A.period))), funds = d?.bench || [];
+    [...funds, ...(picked && !funds.some(f => f.key === picked.key) ? [picked] : [])].forEach(f => others.push({ cls: exact(f.kind) ? 'is-member' : 'is-fund', tag: f.kind === 'fund' ? 'Fund' : GROUPS[f.kind].short, name: f.name, sub: f.kind === 'fund' ? f.meta?.manager || '' : exact(f.kind) ? `@${f.username}` : seat(f),
       v: f.est, est: !exact(f.kind), pick: `${f.kind}|${f.key}`, on: picked?.key === f.key, tip: exact(f.kind) ? 'Shared on their profile' : `Likely ${pct(f.low)} to ${pct(f.high)}${f.meta?.quarter ? `, from holdings reported for ${quarterName(f.meta.quarter)}` : ''}` }));
-    const others = rows.length, ahead = rows.filter(x => me.v > x.v).length, has = Number.isFinite(me.v);
-    if (has) rows.push({ cls: 'is-you', name: 'You', sub: 'Your portfolio', v: me.v, tip: 'The same return as on your Performance page' });
-    rows.sort((a, b) => b.v - a.v);
-    $('ar-bench-sub').textContent = !has ? WHY[me.why] || '' : others ? `You’re ahead of ${ahead} of ${others} over the ${A.period === 'YTD' ? 'year so far' : PERIOD_WORDS[A.period].replace(', per year', '')}.` : '';
+    // Too new for this period: you and the indexes since your first trade, above the list you'll join.
+    const mine = late ? best([you(me.own, `Since your first trade on ${nearDay(me.from)}`), ...index(t => indexSince(t, me.from))]) : [];
+    const rows = best(has ? [...others, you(me.v, 'The same return as on your Performance page')] : others);
+    $('ar-bench-sub').textContent = late ? sinceWords(me, mine.find(x => x.name === 'S&P 500')?.v) : !has ? WHY[me.why] || '' : others.length ? `You’re ahead of ${others.filter(x => me.v > x.v).length} of ${others.length} over the ${A.period === 'YTD' ? 'year so far' : PERIOD_WORDS[A.period].replace(', per year', '')}.` : '';
     $('ar-bench-note').classList.toggle('hidden', !rows.some(x => x.est));
     const count = $('ar-bench-admin'); count.classList.toggle('hidden', !accountPlan.isAdmin || !d || d.sharing >= MEMBERS_TO_RANK);
     count.textContent = `Only you see this: members are compared with each other once ${MEMBERS_TO_RANK} share their performance. Now: ${d?.sharing || 0}.`;
-    if (!others) { box.innerHTML = `<div class="py-10 text-center fx-muted">${A.indexLoading || !d ? 'Loading…' : 'Prices aren’t available right now. Try again in a minute.'}</div>`; A.benchKey = ''; return; }
-    const lo = Math.min(0, rows[rows.length - 1].v), hi = Math.max(0, rows[0].v), span = hi - lo || 1, zero = -lo / span * 100;
-    const key = `${A.period}:${rows.length}`, fresh = A.benchKey !== key; A.benchKey = key; // bars only grow in when the list changed
-    box.innerHTML = `<div class="rt${fresh ? ' rt-in' : ''}" style="--zero:${zero.toFixed(2)}%">${rows.map((x, i) => {
-      const len = Math.abs(x.v) / span * 100, gap = me.v - x.v;
-      return `<${x.pick ? 'button type="button"' : 'div tabindex="0"'} class="rt-row ${x.cls}${x.on ? ' is-on' : ''}" data-i="${i}"${x.pick ? ` data-ar-bench="${esc(x.pick)}" aria-pressed="${Boolean(x.on)}"` : ''}>
-        <span class="rt-name"><span class="rt-top"><b class="truncate">${esc(x.name)}</b>${x.tag ? `<span class="rt-tag">${x.tag}</span>` : ''}</span><span class="rt-sub">${esc(x.sub)}</span></span>
-        <span class="rt-track" aria-hidden="true"><span class="rt-bar ${x.v >= 0 ? 'is-up' : 'is-down'}" style="left:${(x.v >= 0 ? zero : zero - len).toFixed(2)}%;width:${len.toFixed(2)}%"></span></span>
-        <span class="rt-val"><b class="${x.v >= 0 ? 'fx-up' : 'fx-down'}">${x.est ? '≈' : ''}${pct(x.v)}${yr}</b><span class="rt-sub">${x.cls === 'is-you' || !has ? '' : Math.abs(gap) < .05 ? 'Even with you' : `${Math.abs(gap).toFixed(1)} pts ${gap > 0 ? 'behind' : 'ahead of'} you`}</span></span></${x.pick ? 'button' : 'div'}>`;
-    }).join('')}</div>`;
-    rowTip(box, '.rt-row', (el) => { const x = rows[el.dataset.i]; return `<div class="font-semibold text-white">${esc(x.name)}</div><div class="text-slate-300 mt-0.5">${esc(x.tip)}</div>${x.pick && !x.on ? '<div class="text-slate-400 mt-0.5">Click to go head-to-head</div>' : ''}`; });
+    if (!others.length) { box.innerHTML = `<div class="py-10 text-center fx-muted">${A.indexLoading || !d ? 'Loading…' : 'Prices aren’t available right now. Try again in a minute.'}</div>`; A.benchKey = ''; return; }
+    const key = `${A.period}:${rows.length}`, fresh = A.benchKey !== key, all = [...mine, ...rows]; A.benchKey = key; // bars only grow in when the list changed
+    const list = (part, v, yr) => {
+      const lo = Math.min(0, part[part.length - 1].v), hi = Math.max(0, part[0].v), span = hi - lo || 1, zero = -lo / span * 100;
+      return `<div class="rt${fresh ? ' rt-in' : ''}" style="--zero:${zero.toFixed(2)}%">${part.map(x => {
+        const len = Math.abs(x.v) / span * 100, gap = v - x.v;
+        return `<${x.pick ? 'button type="button"' : 'div tabindex="0"'} class="rt-row ${x.cls}${x.on ? ' is-on' : ''}" data-i="${all.indexOf(x)}"${x.pick ? ` data-ar-bench="${esc(x.pick)}" aria-pressed="${Boolean(x.on)}"` : ''}>
+          <span class="rt-name"><span class="rt-top"><b class="truncate">${esc(x.name)}</b>${x.tag ? `<span class="rt-tag">${x.tag}</span>` : ''}</span><span class="rt-sub">${esc(x.sub)}</span></span>
+          <span class="rt-track" aria-hidden="true"><span class="rt-bar ${x.v >= 0 ? 'is-up' : 'is-down'}" style="left:${(x.v >= 0 ? zero : zero - len).toFixed(2)}%;width:${len.toFixed(2)}%"></span></span>
+          <span class="rt-val"><b class="${x.v >= 0 ? 'fx-up' : 'fx-down'}">${x.est ? '≈' : ''}${pct(x.v)}${yr}</b><span class="rt-sub">${x.cls === 'is-you' || !Number.isFinite(v) ? '' : Math.abs(gap) < .05 ? 'Even with you' : `${Math.abs(gap).toFixed(1)} pts ${gap > 0 ? 'behind' : 'ahead of'} you`}</span></span></${x.pick ? 'button' : 'div'}>`;
+      }).join('')}</div>`;
+    };
+    box.innerHTML = `${mine.length ? `${list(mine, me.own, '')}<div class="rt-join"><h4>${{ '3M': 'Past 3 months', YTD: 'This year', '1Y': 'Past year', '3Y': 'Past 3 years' }[A.period]}</h4><p class="fx-muted">${joinLine(me)}</p></div>` : ''}${list(rows, me.v, A.period === '3Y' ? '<i>/yr</i>' : '')}`;
+    rowTip(box, '.rt-row', (el) => { const x = all[el.dataset.i]; return `<div class="font-semibold text-white">${esc(x.name)}</div><div class="text-slate-300 mt-0.5">${esc(x.tip)}</div>${x.pick && !x.on ? '<div class="text-slate-400 mt-0.5">Click to go head-to-head</div>' : ''}`; });
+  }
+  function sinceWords(me, spy) {
+    const gap = me.own - spy, lead = !Number.isFinite(gap) ? 'Your return' : Math.abs(gap) < .05 ? 'You’re level with the S&P 500' : gap > 0 ? `You’re ${fmtPoints(gap)} ahead of the S&P 500` : `The S&P 500 is ${fmtPoints(gap)} ahead`;
+    return `${lead} since your first trade on ${nearDay(me.from)}.`;
+  }
+  // When a new member joins this list, and the first one they join if that's sooner.
+  function joinLine(me) {
+    const first = ['3M', 'YTD'].filter(p => p !== A.period && joinsOn(me, p) < joinsOn(me, A.period)).sort((a, b) => joinsOn(me, a).localeCompare(joinsOn(me, b)))[0];
+    return `Everyone here is measured over the whole period, so you join ${joinWords(me, A.period)}.${first ? ` ${coversPeriod(me.from, first, me.end) ? `Your trades already cover ${first}.` : `You can join ${first} sooner, ${joinWords(me, first)}.`}` : ''}`;
   }
 
   // The average well-known hedge fund next to the average member of Congress, every period at once.
@@ -477,7 +495,7 @@ window.folioArena = (() => {
     const full = withStars(field(d)), them = full.find(x => x.kind === r.kind && x.key === r.key); // no field, no stars
     const youPct = Number.isFinite(me.v) && full.length ? full.filter(x => x.est < me.v).length / full.length * 100 : null;
     const est = !exact(r.kind) && r.high > r.low;
-    const verdict = !Number.isFinite(me.v) ? 'Add dated trades to get your return for this period.'
+    const verdict = me.why === 'late' ? `Your trades start ${nearDay(me.from)}. You can go head-to-head over this period ${joinWords(me, A.period)}.` : !Number.isFinite(me.v) ? 'Add dated trades to get your return for this period.'
       : est ? (me.v > r.high ? 'You\'re ahead, even at the top of their likely range.' : me.v < r.low ? 'They\'re ahead, even at the bottom of their likely range.' : 'Too close to call: your return sits inside their likely range.')
       : me.v > r.est ? `You're ahead by ${(me.v - r.est).toFixed(1)} points.` : me.v < r.est ? `They're ahead by ${(r.est - me.v).toFixed(1)} points.` : 'Dead even.';
     const side = (title, sub, v, extra, stars) => `<div class="flex-1 min-w-0"><div class="text-[11px] fx-muted truncate">${sub}</div><div class="font-semibold text-slate-900 dark:text-white truncate">${title}</div><div class="text-2xl font-bold font-mono mt-1 ${v == null ? 'fx-muted' : v >= 0 ? 'fx-up' : 'fx-down'}">${pct(v)}${v != null && A.period === '3Y' ? '<span class="text-sm font-normal fx-muted">/yr</span>' : ''}</div><div class="text-[11px] fx-muted mt-0.5">${extra}</div><div class="mt-1">${stars == null ? '' : starHtml(stars)}</div></div>`;
@@ -544,8 +562,13 @@ window.folioArena = (() => {
   function render() {
     if (!$('panel-arena')) return;
     load(A.period); window.folioMonth.load(); drawRival();
-    const d = A.data[A.period];
-    const me = myReturn(A.period), spy = spyReturn(A.period);
+    let me = myReturn(A.period);
+    // Until a period is picked, open on the longest one your trades cover, so you're in the list from the start.
+    if (!A.picked && me.why === 'late') {
+      const fits = longestPeriod(me, ['1Y', 'YTD', '3M']);
+      if (fits) { A.period = fits; pressGroup($('ar-period'), fits); load(fits); me = myReturn(fits); }
+    }
+    const d = A.data[A.period], spy = spyReturn(A.period);
     controls();
     const tr = traits();
     const C = palette();
@@ -565,7 +588,7 @@ window.folioArena = (() => {
 
   function bind() {
     const seg = (id, fn) => $(id).addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (!b) return; pressGroup(e.currentTarget, b.dataset.v); fn(b.dataset.v); render(); });
-    seg('ar-period', (v) => { A.period = v; A.all = false; });
+    seg('ar-period', (v) => { A.period = v; A.picked = true; A.all = false; });
     seg('ar-vs', (v) => { A.vs = v; });
     $('ar-field').addEventListener('click', (e) => {
       const b = e.target.closest('[data-g]'); if (!b) return;

@@ -25,13 +25,14 @@ window.folioMonth = (() => {
     })();
     return ask;
   }
+  // Foo's card and the alerts, wherever they're on screen.
+  function refresh() { draw(); renderNotifBadge(); if (state.activeTab === 'alerts') window.renderNotificationsModal(); }
   // Everything on screen that shows the month.
   function paint() {
     const tab = state.activeTab;
-    draw(); renderNotifBadge(); renderProfileCoins();
+    refresh(); renderProfileCoins();
     if (tab === 'leaderboard' && pagesLoaded.has('member')) drawLeaderboard();
     if (tab === 'arena' && pagesLoaded.has('arena')) drawRival();
-    if (tab === 'alerts') window.renderNotificationsModal();
   }
 
   // ---- your own returns ----
@@ -107,7 +108,7 @@ window.folioMonth = (() => {
 
   // ---- Foo's line on the Overview: the one thing worth doing now, your place, the next gift, and what you're closest to unlocking ----
   const seen = () => { try { return JSON.parse(localStorage.getItem(SEEN)) || []; } catch { return []; } };
-  const see = (key) => { if (!seen().includes(key)) try { localStorage.setItem(SEEN, JSON.stringify([...seen(), key].slice(-12))); } catch { /* storage is off */ } };
+  const see = (key) => { if (!seen().includes(key)) try { localStorage.setItem(SEEN, JSON.stringify([...seen(), key].slice(-24))); } catch { /* storage is off */ } };
   const standing = (p) => p.place > p.cut ? `${p.place - p.cut === 1 ? 'One more place' : `${fmtCount(p.place - p.cut)} more places`} to go` : `You’re in ${p.share >= 100 ? 'the Coins' : topPart(p.share)}`;
   function headline() {
     const { prize: p, check: c } = S.data, year = yearOn(), key = year && `year-${year.year}-${year.done}`, d = news();
@@ -115,7 +116,7 @@ window.folioMonth = (() => {
     if (card && !seen().includes(key)) return card;
     if (c && !c.done) return ['check', `Your ${fullMonth(c.month)} check-in`, `Confirm what you own and see your month.${c.coins ? ` +${fmtCount(c.coins)} Coins.` : ''}`, 'Check in'];
     if (d && Number(TODAY_STR.slice(8)) <= 14 && d.m === addMonths(NOW, -1) && !seen().includes(`rival-${d.m}`)) return ['rival', escapeHtml(RESULT[d.result](S.data.rival.name, fullMonth(d.m))), `${signPct(d.you)} for you, ${d.est ? '≈' : ''}${signPct(d.them)} for them. A new month is on.`, 'See it'];
-    if (card) return card;
+    if (card) return [...card, true];   // opened before
     if (p?.place) return ['board', standing(p), p.place <= p.cut ? `Finish ${fullMonth(p.month)} there for ${fmtCount(p.coins)} Coins. ${capital(timeLeft(Date.parse(p.ends)))}.` : `${capital(boardPart(p.share))} gets ${fmtCount(p.coins)} Coins. ${timeLeft(Date.parse(p.ends))}.`, 'Leaderboard'];
     if (p) return ['board', `Win ${fmtCount(p.coins)} Coins a month`, `They go to ${boardPart(p.share)}${p.starts ? `, starting ${monthDay(p.starts)}` : ''}.`, 'See how'];
     return null;
@@ -125,14 +126,27 @@ window.folioMonth = (() => {
     el.classList.toggle('hidden', !on); if (!on || state.activeTab !== 'top-holdings') return;
     if (S.uid === me() && !S.asked) findNext();
     recheck();
-    if (!S.at) { if (!el.childElementCount) el.innerHTML = '<span class="ovf-wait fx-skel" aria-hidden="true"></span>'; return; }
+    const R = window.folioWeek, wait = '<span class="ovf-wait fx-skel" aria-hidden="true"></span>';
+    if (!S.at) { el.classList.toggle('is-week', Boolean(R.open())); if (!el.childElementCount) el.innerHTML = wait; return; }
+    const w = R.now(), moment = R.moments()[0], foo = `<button type="button" data-page="avatar" class="ovf-foo" title="Dress up your Foo" aria-label="Dress up your Foo">${avatarImg('@me', 'w-full h-full')}</button>`;
+    const html = (moment ? R.strip(moment) : '') + (w === 'wait' ? wait : w ? R.card(w, weekRows(), foo) : foo + monthCard());
+    el.classList.toggle('is-week', Boolean(w)); el.setAttribute('aria-label', w ? 'Your week' : 'Your month and your Foo');
+    if (el.dataset.now !== html) { el.innerHTML = html; el.dataset.now = html; if (w && w !== 'wait') R.wire(el, w); }
+    if (moment) R.party(el, moment);
+  }
+  function monthCard() {
     const h = headline(), p = S.data.prize, g = ahead(), x = S.next, facts = [
       p?.place && h?.[0] !== 'board' ? `<button type="button" data-month="board" class="ovf-fact"><img src="${giftPic('board-s')}" alt="" width="40" height="40" /><span><b><span class="hidden sm:inline">Leaderboard: </span>#${fmtCount(p.place)}<span class="sm:hidden"> this month</span></b><small>${p.place > p.cut ? `${p.place - p.cut === 1 ? 'One place' : `${fmtCount(p.place - p.cut)} places`} from` : 'In line for'} ${fmtCount(p.coins)} Coins</small></span></button>` : '',
       x ? `<a href="#/item/${escapeHtml(x.slot)}/${escapeHtml(x.id)}" class="ovf-fact"><span class="av-pic" style="${x.style}"></span><span><b>${escapeHtml(x.name)}</b><span class="av-bar" role="progressbar" aria-valuenow="${Math.round(x.pct)}" aria-valuemin="0" aria-valuemax="100" aria-label="${escapeHtml(x.name)}"><i style="width:${Math.max(4, Math.min(100, x.pct))}%"></i></span><small>${escapeHtml(x.left)}</small></span></a>` : '',
       g ? `<button type="button" data-page="coins-guide" class="ovf-fact ovf-gift"><img src="${giftPic(g.box)}" alt="" width="40" height="40" /><span><b>${g.name}</b><small>${capital(g.when)} · ${g.day}</small></span></button>` : ''].join('');
-    const html = `<button type="button" data-page="avatar" class="ovf-foo" title="Dress up your Foo" aria-label="Dress up your Foo">${avatarImg('@me', 'w-full h-full')}</button>
-      ${h ? `<div class="ovf-say"><b>${h[1]}</b><span>${h[2]}</span></div><button type="button" data-month="${h[0]}" class="btn btn-main ovf-go">${h[3]}</button>` : '<div class="ovf-say"><b>Next for your Foo</b><span>Badges and Cred unlock more.</span></div>'}${facts ? `<div class="ovf-facts">${facts}</div>` : ''}`;
-    if (el.dataset.now !== html) { el.innerHTML = html; el.dataset.now = html; }
+    return `${h ? `<div class="ovf-say"><b>${h[1]}</b><span>${h[2]}</span></div><button type="button" data-month="${h[0]}" class="btn btn-main ovf-go">${h[3]}</button>` : '<div class="ovf-say"><b>Next for your Foo</b><span>Badges and Cred unlock more.</span></div>'}${facts ? `<div class="ovf-facts">${facts}</div>` : ''}`;
+  }
+  // The rows under the weekly recap: what's waiting to be done, their place, the next item and the next gift.
+  function weekRows() {
+    const h = headline(), p = S.data.prize, g = ahead(), x = S.next, todo = h && h[0] !== 'board' ? [h[1], `<span class="fx-link">${h[3]}</span>`, `data-month="${h[0]}"`] : null;
+    return [h?.[4] ? null : todo, p ? ['Leaderboard', p.place ? `#${fmtCount(p.place)}` : `Win ${fmtCount(p.coins)} Coins`, 'data-month="board"'] : null,
+      x ? ['Next for your Foo', escapeHtml(`${x.name}, ${x.left[0].toLowerCase()}${x.left.slice(1)}`), `href="#/item/${escapeHtml(x.slot)}/${escapeHtml(x.id)}"`, true] : null,
+      g ? [g.name, capital(g.when), 'data-page="coins-guide"'] : null, h?.[4] ? todo : null].filter(Boolean);
   }
   // What they're closest to unlocking. Only looked up for the Overview, and again when their items or badges change.
   async function findNext() {
@@ -158,18 +172,22 @@ window.folioMonth = (() => {
     return list;
   }
 
-  async function open(what) {
+  async function open(what, from) {
     if (what === 'board') return window.openBoard('returns', 'M');
+    if (what === 'stock') return window.openStockModal(from.dataset.ticker);
+    if (what === 'longer') return window.switchTab('performance');
+    if (what === 'week-share') return window.openShareModal({ week: window.folioWeek.due() });
+    if (what === 'week-done' || what === 'moment-done') { see(what === 'week-done' ? `week-${window.folioWeek.due()}` : from.dataset.id); refresh(); return $('ov-foo').querySelector('button, a')?.focus({ preventScroll: true }); }
     if (what === 'rival') { const m = S.duel?.last?.m; if (m) see(`rival-${m}`); window.switchTab('arena'); return $('ar-rival')?.scrollIntoView({ block: 'center' }); }
     try { await needPage('month'); } catch { return window.showToast('That couldn’t load. Check your connection and try again.', 'error'); }
     if (what === 'check') return openCheckIn();
     const y = yearOn(); if (y) { see(`year-${y.year}-${y.done}`); openYearCard(y); draw(); }
   }
-  document.addEventListener('click', (e) => { const b = e.target.closest?.('[data-month]'); if (b) open(b.dataset.month); });
+  document.addEventListener('click', (e) => { const b = e.target.closest?.('[data-month]'); if (b) open(b.dataset.month, b); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && me() && Date.now() - S.at > 10 * 60e3) load(); });
   return {
     auth(user) { if (user || state.activeTab === 'leaderboard') load(); else if (S.uid) reset(null); draw(); },
-    load, draw, changed, open, rows, notices, setRival, recheck, ownLine, over, monthOf, addMonths, dayBefore, yearNow, yearOn, standing,
+    load, draw, refresh, changed, open, rows, notices, setRival, recheck, seen, see, tradesKey, ownLine, over, monthOf, addMonths, dayBefore, yearNow, yearOn, standing,
     known: () => S.ok, ahead, prize: () => S.data.prize || null, check: () => S.data.check || null, rival: () => S.data.rival || null, duel: () => S.duel,
     checked(data) { S.data = { ...S.data, check: data }; paint(); }
   };

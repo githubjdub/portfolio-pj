@@ -164,12 +164,12 @@ function renderPassiveIncome(pData) {
     <div class="rounded-xl p-3 bg-slate-50 dark:bg-folio-darkSurface border border-slate-200/80 dark:border-slate-800 space-y-1.5">
       <div class="flex items-center justify-between">
         <span class="font-semibold text-slate-500 dark:text-slate-400">${b.m}</span>
-        <span class="font-mono font-bold ${b.total > 0 ? 'text-slate-900 dark:text-white' : 'text-slate-400'}">${fmtUSD(b.total)}</span>
+        <span class="font-mono font-bold ${b.total > 0 ? 'text-slate-900 dark:text-white' : 'fx-muted'}">${fmtUSD(b.total)}</span>
       </div>
       <div class="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
         <div class="h-full rounded-full bg-slate-700 dark:bg-slate-300" style="width:${Math.round((b.total / maxMo) * 100)}%"></div>
       </div>
-      <div class="text-[11px] font-mono text-slate-400 truncate">${b.payers.length ? [...new Set(b.payers)].join(', ') : '—'}</div>
+      <div class="text-[11px] font-mono fx-muted truncate">${b.payers.length ? [...new Set(b.payers)].join(', ') : '—'}</div>
     </div>
   `).join('');
 
@@ -179,7 +179,7 @@ function renderPassiveIncome(pData) {
     return `
       <div onclick="window.openStockModal('${escapeHtml(h.ticker)}')" class="cursor-pointer inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder hover:border-slate-400 dark:hover:border-slate-500 rounded-2xl p-4 space-y-3 transition-colors">
         <div class="flex items-center justify-between">
-          <div class="font-bold text-sm text-slate-900 dark:text-white">${escapeHtml(h.ticker)}${h.name ? ` <span class="text-xs font-normal text-slate-400">&middot; ${escapeHtml(h.name)}</span>` : ''}</div>
+          <div class="font-bold text-sm text-slate-900 dark:text-white">${escapeHtml(h.ticker)}${h.name ? ` <span class="text-xs font-normal fx-muted">&middot; ${escapeHtml(h.name)}</span>` : ''}</div>
           <span class="text-[11px] font-mono text-slate-900 dark:text-white">${fmtUSD(h.annualDiv)} a share</span>
         </div>
         <div class="grid grid-cols-3 gap-2 text-xs">

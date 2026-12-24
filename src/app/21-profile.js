@@ -304,7 +304,7 @@ async function profileAction(act) {
   if (act === 'view') return window.openMember(a.username);
   if (act === 'preview') return window.openMember(a.username, { asVisitor: true });
   if (act === 'copy') {
-    const link = profileLink(a.username);
+    const link = ownLink();
     // Phones open the share sheet; elsewhere the link is copied, ready to paste.
     if (typeof navigator.share === 'function') {
       try { await navigator.share({ title: `${a.displayName || a.username} on Folio`, url: link }); return; }

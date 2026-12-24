@@ -323,7 +323,7 @@ test('The page: every element the code looks up exists, and the built files matc
 
 test('Pages loaded on demand: the first page never calls into a file that may not be there yet', () => {
   // These draw or bind a page that has already loaded, behind waitForPage() or needPage().
-  const allowed = new Set(['src/app/14-actions.js', 'src/app/17c-gifts.js', 'src/app/17e-month.js', 'src/app/22-feed.js', 'src/app/29-share.js']);
+  const allowed = new Set(['src/app/14-actions.js', 'src/app/17c-gifts.js', 'src/app/17e-month.js', 'src/app/17g-friends.js', 'src/app/22-feed.js', 'src/app/29-share.js']);
   const core = scriptFiles('app/').filter(f => !allowed.has(f)).map(f => [f, readFileSync(path.join(ROOT_DIR, f), 'utf8')]);
   assert.equal(scriptFiles('arena/').at(-1), 'src/arena/arena.js', 'arena.js draws as soon as it is read, so the files it draws with come before it');
   for (const dir of ['tools/', 'arena/', 'member/', 'studio/', 'gifts/', 'month/']) for (const f of scriptFiles(dir)) {
@@ -1043,6 +1043,83 @@ test('Database files can be pasted again: an older list of allowed values knows 
   }
 });
 
+test('Bring a friend: the code is noted, leaves the address, and goes only on a member’s own links', async () => {
+  const js = readFileSync(path.join(ROOT_DIR, 'src/app/17g-friends.js'), 'utf8'), code = 'abcd2345', wait = () => new Promise(done => setTimeout(done, 5));
+  const start = (href, { kept = {}, rpc = {}, step = false } = {}) => {
+    const at = new URL(href), store = { ...kept }, asked = [], shown = { card: false, setup: false, menu: false }, accountPlan = { user: null };
+    const el = (k, off = 'hidden') => ({ classList: { toggle: (c, on) => { assert.equal(c, off); shown[k] = !on; } }, innerHTML: '' }), els = { card: el('card'), setup: el('setup'), menu: el('menu', '!hidden') };
+    const env = { window: { folioGifts: { steps: () => [{ id: 'holding', done: step }] }, folioFounding: { mode() {} } }, accountPlan, renderProfileBadges() {},
+      location: { get search() { return at.search; }, get pathname() { return at.pathname; }, get hash() { return at.hash; } }, history: { replaceState: (a, b, to) => { at.href = new URL(to, at).href; } },
+      localStorage: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; }, removeItem: (k) => { delete store[k]; } },
+      document: { addEventListener() {}, getElementById: () => els.setup, querySelectorAll: (q) => [q.includes('card') ? els.card : els.menu] },
+      supabaseClient: { rpc: (name, args) => { asked.push(args ? `${name} ${args.p_code}` : name); return Promise.resolve(rpc[name] !== undefined ? { data: rpc[name], error: null } : { data: null, error: { code: 'PGRST202' } }); } } };
+    new Function(...Object.keys(env), js)(...Object.values(env));
+    return { F: env.window.folioFriends, at, store, asked, shown, sign: (user) => { accountPlan.user = user; env.window.folioFriends.auth(user); return wait(); } };
+  };
+  // Someone opens a friend's link: upper case or lower, with anything else in the address left alone.
+  const a = start('https://folioanalyzer.com/?x=1&friend=ABCD2345#/u/ana', { rpc: { invite_ok: true } });
+  assert.equal(a.at.href, 'https://folioanalyzer.com/?x=1#/u/ana'); assert.equal(JSON.parse(a.store.folio_friend).code, code); assert.equal(a.F.code(), code);
+  assert.deepEqual([a.shown.card, a.F.invited()], [false, false], 'nothing is said before the database knows the code');
+  await a.sign(null); assert.deepEqual([a.asked, a.shown, a.F.invited()], [[`invite_ok ${code}`], { card: true, setup: true, menu: false }, true]);
+  // Once they have an account the code has done its work, and the database says whether the gift is still ahead.
+  Object.assign(a, start('https://folioanalyzer.com/', { kept: a.store, rpc: { bring_a_friend: { code: 'zyxw9876', joined: 2, done: 1, invited: true } } }));
+  await a.sign({ id: 'm1' }); assert.deepEqual([a.F.code(), a.store.folio_friend, a.shown], ['', undefined, { card: false, setup: true, menu: true }]);
+  assert.deepEqual(['https://folioanalyzer.com', 'https://folioanalyzer.com/u/ana', 'http://localhost:8765/#/u/ana'].map(a.F.on), ['https://folioanalyzer.com/?friend=zyxw9876', 'https://folioanalyzer.com/u/ana?friend=zyxw9876', 'http://localhost:8765/?friend=zyxw9876#/u/ana']);
+  await a.F.load(); assert.equal(a.asked.length, 1, 'the link never changes, so it’s asked for once');
+  await a.sign(null); assert.deepEqual([a.F.on('https://folioanalyzer.com/u/ana'), a.shown.menu], ['https://folioanalyzer.com/u/ana', false]);
+  await a.sign({ id: 'm2' }); assert.equal(a.asked.length, 2, 'another member on the same device gets their own');
+  // The next visit has it at once, and a done first holding ends the reminder.
+  const b = start('https://folioanalyzer.com/', { kept: a.store, step: true }); await b.sign({ id: 'm2' }); assert.deepEqual([b.asked, b.shown], [[], { card: false, setup: false, menu: true }]);
+  // A made-up code, an old one, and a database that hasn't been updated.
+  assert.equal(start('https://folioanalyzer.com/?friend=%3Cscript%3E').store.folio_friend, undefined); assert.equal(start('https://folioanalyzer.com/?friend=%3Cscript%3E').at.search, '');
+  assert.equal(start('https://folioanalyzer.com/', { kept: { folio_friend: JSON.stringify({ code, at: Date.now() - 31 * 864e5 }) } }).F.code(), '');
+  assert.equal(start('https://folioanalyzer.com/', { kept: { folio_friend: '{"code":"<b>","at":9999999999999}' } }).F.code(), '');
+  const c = start(`https://folioanalyzer.com/?friend=${code}`, { rpc: { invite_ok: false } }); await c.sign(null); assert.deepEqual([c.F.code(), c.shown.card], ['', false]);
+  const d = start(`https://folioanalyzer.com/?friend=${code}`); await d.sign(null); assert.deepEqual([d.F.code(), d.shown.card], [code, false], 'kept for the sign-up, and nothing is promised');
+  await d.sign({ id: 'm3' }); assert.deepEqual([d.F.ready(), d.shown.menu, d.F.on('https://folioanalyzer.com')], [false, false, 'https://folioanalyzer.com']);
+  // The page accepts exactly the codes the database makes.
+  const sql = readFileSync(path.join(ROOT_DIR, 'supabase/migrations/20270310000000_bring_a_friend.sql'), 'utf8'), letters = sql.match(/substr\('([a-z0-9]+)'/)[1], rule = js.match(/CODE = \/\^(\[[^\]]+\])\{8\}\$\//)[1];
+  assert.ok(sql.includes(`'^${rule}{8}$'`)); assert.equal('abcdefghijklmnopqrstuvwxyz0123456789'.replace(new RegExp(`[^${rule.slice(1, -1)}]`, 'g'), ''), letters);
+});
+
+test('Foo’s weekly recap: the week by day, a new high, a first dividend and a year with a stock', () => {
+  const read = (f) => readFileSync(path.join(ROOT_DIR, 'src/app', f), 'utf8'), fn = (f, name) => { const s = read(f), i = s.indexOf(`function ${name}(`); assert.ok(i >= 0, name); return s.slice(i, s.indexOf('\n}', i) + 2); }, window = {};
+  new Function('window', `const TODAY_STR = '2026-12-19', r2 = (n) => Math.round(n * 100) / 100;\n${['shiftDate', 'closeOnOrBefore'].map(n => fn('05-market.js', n)).join('\n')}\n${fn('04-state.js', 'heldBefore')}\n${fn('25-cloud.js', 'getUSMarketHolidays')}\n${read('17f-week.js')}`)(window);
+  const W = window.folioWeek, buy = (ticker, date, shares = 10) => ({ ticker, date, shares, action: 'Buy' }), sell = (ticker, date, shares = 10) => ({ ticker, date, shares, action: 'Sell' });
+  // Saturday to Wednesday look back on the week that ended; Thursday and Friday have none.
+  assert.deepEqual(['2026-12-19', '2026-12-20', '2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25', '2026-12-26'].map(d => W.due(d)), ['2026-12-14', '2026-12-14', '2026-12-14', '2026-12-14', '2026-12-14', '', '', '2026-12-21']);
+  for (let i = 0; i < 14; i++) { const d = new Date(Date.UTC(2026, 11, 19 + i)).toISOString().slice(0, 10), m = W.last(d), end = (Date.parse(d) - Date.parse(m)) / 864e5; assert.ok(new Date(m).getUTCDay() === 1 && end >= 5 && end <= 11, `${d}: the last finished week`); }
+
+  const pts = [['2026-12-10', 98, 99], ['2026-12-11', 100, 100], ['2026-12-14', 101, 100.5], ['2026-12-15', 100, 101], ['2026-12-16', 102, 101], ['2026-12-17', 103, 100], ['2026-12-18', 104, 102]], bars = (...c) => ({ bars: ['2026-12-11', '2026-12-16', '2026-12-18'].map((date, i) => ({ date, close: c[i] })) });
+  const prices = { AAA: bars(10, 9, 11), BBB: bars(20, 21, 20.4), OUT: bars(5, 9, 9), NEW: bars(1, 1, 9) };
+  const mine = W.byTicker([buy('AAA', '2026-01-05'), buy('BBB', '2026-01-05'), buy('OUT', '2026-01-05'), sell('OUT', '2026-12-16'), buy('NEW', '2026-12-16')]);
+  const w = W.weekOf({ pts, prices }, mine, '2026-12-14');
+  assert.deepEqual([w.whole, w.from, w.p, w.b, w.best], [true, '2026-12-14', 4, 2, { t: 'AAA', p: 10 }], 'only what was owned all week can be the best holding');
+  assert.deepEqual(w.days.map(x => x.p), [1, -0.99, 2, 0.98, 0.97]); assert.deepEqual(w.days.map(x => x.d), ['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18']);
+  const first = W.weekOf({ pts: pts.slice(4), prices }, mine, '2026-12-14');
+  assert.deepEqual([first.whole, first.from, first.p, first.days.map(x => x.p ?? null)], [false, '2026-12-16', 1.96, [null, null, null, 0.98, 0.97]], 'a first week counts from its first trade');
+  assert.equal(W.weekOf({ pts: pts.slice(-1), prices }, mine, '2026-12-14'), null, 'one close can’t show a week'); assert.equal(W.weekOf({ pts: pts.slice(0, 2), prices }, mine, '2026-12-14'), null, 'no prices for it yet');
+  assert.deepEqual(W.weekOf({ pts, prices, missing: ['ODD', 'GONE'] }, W.byTicker([buy('AAA', '2026-01-05'), buy('ODD', '2026-01-05'), buy('GONE', '2026-01-05'), sell('GONE', '2026-02-02')]), '2026-12-14').without, ['ODD'], 'a holding without prices is named, one sold long ago isn’t');
+  const short = W.weekOf({ pts: pts.slice(0, -1), prices }, mine, '2026-12-14'); assert.deepEqual([short.p, short.days[4]], [3, { d: '2026-12-18' }], 'a day the market was closed has no bar');
+
+  // A new high: only after a month or more without one, and never in the first three months.
+  const line = (from, high) => [[from, 90, 1], [high, 110, 1], ['2026-12-11', 100, 1], ['2026-12-15', 109, 1], ['2026-12-16', 112, 1], ['2026-12-18', 111, 1]];
+  assert.deepEqual(W.highOf(line('2026-01-05', '2026-10-30'), '2026-12-14'), { at: '2026-12-16', last: '2026-10-30' });
+  assert.equal(W.highOf(line('2026-01-05', '2026-12-04'), '2026-12-14'), null, 'the last one was days ago'); assert.equal(W.highOf(line('2026-10-01', '2026-10-30'), '2026-12-14'), null, 'too new'); assert.equal(W.highOf(line('2026-01-05', '2026-10-30').slice(0, 4), '2026-12-14'), null, 'not passed');
+
+  // A first dividend: the first ever, and only when no earlier one could be missing.
+  const year = [['2026-01-05', 1, 1], ...pts], pay = (...dates) => ({ AAA: { ...prices.AAA, dividends: dates.map(date => ({ date, amount: 0.51 })) }, BBB: prices.BBB }), own = W.byTicker([buy('AAA', '2026-01-05', 30), buy('BBB', '2026-01-05')]);
+  assert.deepEqual(W.dividendOf({ pts: year, prices: pay('2025-12-15', '2026-12-15'), missing: [] }, own, '2026-12-14'), { at: '2026-12-15', t: 'AAA', usd: 15.3 }, 'one paid before it was owned doesn’t count');
+  assert.equal(W.dividendOf({ pts: year, prices: pay('2026-09-15', '2026-12-15'), missing: [] }, own, '2026-12-14'), null, 'not the first'); assert.equal(W.dividendOf({ pts: year, prices: pay('2026-12-15'), missing: ['BBB'] }, own, '2026-12-14'), null, 'an earlier one could be missing'); assert.equal(W.dividendOf({ pts, prices: pay('2026-12-15'), missing: [] }, own, '2026-12-14'), null, 'prices don’t go back far enough');
+
+  // Years with a stock: owned without a break, reached in the last two weeks, those reached together in one.
+  const years = (...tx) => W.yearsOf(tx, '2026-12-19');
+  assert.deepEqual(years(buy('KO', '2025-12-12'), buy('ko ', '2026-05-01'), sell('KO', '2026-06-01', 5)), [{ n: 1, at: '2026-12-12', since: '2025-12-12', names: ['KO'] }], 'selling part of it is fine');
+  assert.deepEqual(years(buy('KO', '2025-12-12'), sell('KO', '2026-03-02'), buy('KO', '2026-04-01')), [], 'sold and bought again starts over'); assert.deepEqual(years(buy('KO', '2025-12-12'), sell('KO', '2026-12-15')), [], 'gone'); assert.deepEqual(years(buy('KO', '2025-12-01')), [], 'too long ago'); assert.deepEqual(years(buy('KO', '2025-12-22')), [], 'not yet');
+  assert.deepEqual(years(buy('KO', '2025-12-12'), { ticker: 'KO', shares: 4, action: 'Buy' }), [], 'a trade without a date leaves a doubt');
+  assert.deepEqual(years(buy('KO', '2025-12-12'), buy('PEP', '2025-12-15'), buy('IBM', '2021-12-14')), [{ n: 5, at: '2026-12-14', since: '2021-12-14', names: ['IBM'] }, { n: 1, at: '2026-12-15', since: '', names: ['PEP', 'KO'] }]);
+});
+
 test('Published figures: the server works them out like the page does, and spots impossible ones', async () => {
   const R = await import('../supabase/functions/_shared/record.mjs');
   const html = pageSource();
@@ -1052,7 +1129,7 @@ test('Published figures: the server works them out like the page does, and spots
     ${cut('function shiftDate(dateStr', 'function computeSeriesMetrics(')}
     ${cut('const periodDays = (key) =>', '// Builds the snapshot of the open portfolio')}
     ${cut('function computeRiskMetrics(series, rfPct)', 'function renderRiskScorecard(')}
-    return { buildRealPerformance, showcaseRange, showcaseCagr, computeRiskMetrics, bestStretch, upRange };`);
+    return { buildRealPerformance, showcaseRange, showcaseCagr, computeRiskMetrics, bestStretch, stretchOf, upRange };`);
   // Four years of made-up daily prices; AAA pays a dividend and splits 2 for 1.
   const days = [];
   for (let t = Date.UTC(2022, 11, 1); t <= Date.UTC(2026, 11, 18); t += 864e5) { const d = new Date(t); if (d.getUTCDay() % 6) days.push(d.toISOString().slice(0, 10)); }
@@ -1118,6 +1195,9 @@ test('Published figures: the server works them out like the page does, and spots
     const c = R.cardOf(r, x.key, { username: 'ana' }, '2026'); assert.deepEqual([c.range, Object.keys(c.snap.returns), c.snap.year, c.snap.portfolio], [x.key, [x.key], '2026', '2026 in Folio']);
     assert.ok(c.snap.series.slice(1).every(p => Date.parse(p[0]) >= from && Date.parse(p[0]) <= to), 'and nothing outside it');
   }
+  // The weekly recap shares one finished week, up or down, and the server gets the same number again.
+  for (const key of ['2026-12-07', '2026-11-23', '2026-10-05', '2026-06-15']) { const x = eng.stretchOf(mine, key), r = R.check({ asOf, bench: 'S&P 500 (SPY)', returns: {}, period: key }, facts, series, asOf); assert.deepEqual(r.returns[key], { p: x.p, b: x.b }, `${key} differs`); }
+  assert.equal(eng.stretchOf(mine, '2019-03-04'), null, 'before the first trade');
   const flat = (drift) => span('2026-01-01', '2026-06-30').map(([d], i) => [d, 100 * (1 + drift) ** i, 100]);
   assert.equal(eng.bestStretch(flat(-0.001), '2025-12-31', '2026-06-30'), null, 'nothing was up'); assert.match(eng.bestStretch(flat(0.001), '2025-12-31', '2026-06-30').key, /^2026-0[2-6]$/);
   const dip = flat(-0.002).map(([d, p, b]) => [d, d >= '2026-04-13' && d <= '2026-04-17' ? p * 1.015 : p, b]); assert.equal(eng.bestStretch(dip, '2025-12-31', '2026-06-30').key, '2026-04-13', 'no month up: the best week, by its Monday');
@@ -1215,7 +1295,16 @@ test('link previews: safe text, no page for odd names, nothing about dollars', a
   const html = pageHtml(m, 'x.jpg');
   assert.equal(html.match(/<script>/g).length, 1);
   assert.match(html, /og:image" content="https:\/\/folioanalyzer\.com\/u\/ana_1\/x\.jpg"/);
-  assert.match(html, /location\.replace\('\/#\/u\/ana_1'\)/);
+  // The page sends people on to the profile, and a friend's invite code goes with them. The same goes for new names, through 404.html.
+  const goes = (page, pathname, search, userAgent = 'Safari') => { let to = ''; new Function('location', 'navigator', page.match(/<script>([\s\S]*?)<\/script>/)[1])({ pathname, search, replace: (u) => { to = u; } }, { userAgent }); return to; };
+  const lost = readFileSync(path.join(ROOT_DIR, '404.html'), 'utf8');
+  for (const [page, at] of [[html, '/u/ana_1/'], [lost, '/u/ana_1']]) {
+    assert.equal(goes(page, at, ''), '/#/u/ana_1');
+    for (const q of ['?friend=abcd2345', '?x=1&friend=abcd2345', '?friend=abcd2345&x=1']) assert.equal(goes(page, at, q), '/?friend=abcd2345#/u/ana_1');
+    for (const q of ['?friend=', '?friend=<b>', '?friend=abcd23456', '?afriend=abcd2345']) assert.equal(goes(page, at, q), '/#/u/ana_1');
+  }
+  assert.equal(goes(html, '/u/ana_1/', '', 'Discordbot/2.0'), '', 'a link checker stays for the picture');
+  assert.deepEqual([goes(lost, '/v/ABCD-2345', ''), goes(lost, '/nope', ''), goes(lost, '/nope', '?friend=abcd2345')], ['/#/v/ABCD-2345', '/', '/?friend=abcd2345']);
   assert.match(html, /og:url" content="https:\/\/folioanalyzer\.com\/u\/ana_1\/"/); // the address Pages answers at, or Messenger loops
   const stays = new RegExp(html.match(/if \(!\/(.+?)\/i\.test/)[1], 'i');
   for (const ua of ['facebookexternalhit/1.1 Facebot Twitterbot/1.0', 'Mozilla/5.0 (compatible; Discordbot/2.0)']) assert.ok(stays.test(ua));

@@ -1,7 +1,7 @@
 // Gift art: wrapped boxes whose lid comes off, and the Coin. build.mjs draws it into avatar/gifts, and the site only loads those pictures.
 import { THREE, mat, group, mesh, at, rbox, ball, squ, tube, lathe, sheet, many, canvasTex, decalMat, shade, lerp } from './core.js';
-import { stillStage, aim, shrink, itemPicture, drawStill } from './engine.js';
-import { DEFAULT_AVATAR, LIST } from './catalog.js';
+import { stillStage, aim, shrink, itemPicture, drawStill, build } from './engine.js';
+import { DEFAULT_AVATAR, LIST, ITEMS as THINGS } from './catalog.js';
 
 const PI = Math.PI, both = (f) => [-1, 1].map(f), rnd = (s) => () => (s = (s * 16807) % 2147483647) / 2147483647;
 
@@ -28,6 +28,7 @@ const moonface = stamp((g, r) => { g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill()
 const ghost = stamp((g, r) => { g.beginPath(); g.moveTo(-r * .66, r * .8); g.lineTo(-r * .66, -r * .2); g.arc(0, -r * .2, r * .66, PI, 0); g.lineTo(r * .66, r * .8); for (let i = 0; i < 3; i++) g.quadraticCurveTo(r * (.66 - .44 * i - .11), r * 1.12, r * (.66 - .44 * i - .22), r * .8), g.quadraticCurveTo(r * (.66 - .44 * i - .33), r * .5, r * (.66 - .44 * (i + 1)), r * .8); g.fill(); g.globalCompositeOperation = 'destination-out'; g.globalAlpha = 1; both(s => { g.beginPath(); g.ellipse(s * r * .24, -r * .18, r * .1, r * .15, 0, 0, 7); g.fill(); }); });
 const lamplet = stamp((g, r) => { g.beginPath(); g.moveTo(-r, r * .1); g.quadraticCurveTo(0, r * .5, r, r * .1); g.quadraticCurveTo(r * .55, r * .95, 0, r * .95); g.quadraticCurveTo(-r * .55, r * .95, -r, r * .1); g.fill(); g.beginPath(); g.moveTo(0, -r); g.bezierCurveTo(r * .5, -r * .3, r * .3, r * .1, 0, r * .12); g.bezierCurveTo(-r * .3, r * .1, -r * .5, -r * .3, 0, -r); g.fill(); });
 const four = stamp((g, r) => { g.beginPath(); g.moveTo(0, -r); for (const [x, y] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) g.quadraticCurveTo(0, 0, x * r, y * r); g.fill(); }), stars = (g, x, y) => { four(g, x, y, 15); four(g, x + 21, y - 17, 7); };
+const tincan = stamp((g, r) => { g.beginPath(); g.roundRect(-r * .56, -r * .74, r * 1.12, r * 1.36, r * .1); g.fill(); g.lineWidth = r * .1; g.lineCap = 'round'; g.beginPath(); g.moveTo(0, r * .62); g.bezierCurveTo(0, r * 1.05, -r * .5, r * 1.15, -r * .85, r * .95); g.stroke(); g.globalCompositeOperation = 'destination-out'; g.globalAlpha = .75; [-.5, .32].forEach(y => g.fillRect(-r * .56, r * y, r * 1.12, r * .08)); });
 const lines = (g, step, width, turn = 0) => { g.save(); if (turn) { g.translate(256, 256); g.rotate(turn); g.translate(-256, -256); } for (let x = -step * 2; x < 512 + step * 4; x += step) g.fillRect(x - width / 2, -300, width, 1200); g.restore(); };
 export const PAPERS = {
   launch: { paper: '#0c8f63', ribbon: ['gold', 'gold'], mark: '#6fe0b4', print: spread((g, x, y) => bars(g, x, y, 1.5)), inside: '#0a6b4b' },
@@ -46,6 +47,7 @@ export const PAPERS = {
   halloween: { paper: '#5e3d92', ribbon: ['#ff8b25', 'gloss'], mark: '#f1e9ff', print: spread((g, x, y, n) => ghost(g, x, y, n % 2 ? 19 : 28, n % 3 * .2 - .2)), inside: '#41286b' },
   diwali: { paper: '#b01e62', ribbon: ['gold', 'gold'], mark: '#ffcb63', print: spread((g, x, y, n) => n % 2 ? stars(g, x, y) : lamplet(g, x, y, 28)), inside: '#7f1245' },
   thanks: { paper: '#8d3b2a', ribbon: ['#e3ab4a', 'satin'], mark: '#f0cf9c', print: (g) => { g.globalAlpha = .26; lines(g, 85.33, 30); lines(g, 85.33, 30, PI / 2); g.globalAlpha = .7; lines(g, 85.33, 3); lines(g, 85.33, 3, PI / 2); }, inside: '#642617' },
+  friend: { paper: '#fdf1dc', ribbon: ['#e5484d', 'gloss'], mark: '#f0a08f', print: spread((g, x, y, n) => n % 2 ? heart(g, x, y, 15, .2) : tincan(g, x, y, 30, .5)), inside: '#e6d3b3' },
   board: { paper: '#f3b430', ribbon: ['#0b8f63', 'gloss'], mark: '#fff0bd', print: spread((g, x, y, n) => cup(g, x, y, n % 2 ? 24 : 30)), inside: '#c98412' },
   team: { paper: '#f6f3ec', ribbon: ['#20242c', 'gloss'], mark: '#d9d3c5', print: spread((g, x, y) => bars(g, x, y, 1.35)), inside: '#dcd6c9' }
 };
@@ -90,8 +92,20 @@ const YAW = -.56, PITCH = .36;
 function draw(parts, size, { yaw = YAW, pitch = PITCH, y = .62, half = .93, cx = 0, cy = 0 } = {}) {
   const { r, scene, cam } = stillStage(size), g = group(parts); scene.background = null; scene.add(g); aim(cam, yaw, pitch, y, cx, cy, half); r.toneMappingExposure = 1; r.render(scene, cam); const out = shrink(r.domElement, size); scene.remove(g); return out;
 }
-// What a season's gift can hold (season_gifts in the database), big enough for the reveal. A scene is shown with Foo standing in it.
-const ITEMS = LIST.filter(i => i.unlock.type === 'season').map(i => [i.slot, i.id]);
+// Two friends on one tin-can phone. The one on the left is mirrored, so both hold their can on the inside, and the string between
+// them makes a heart. For the "Bring a friend" window.
+function duo(w, h) {
+  const { r, scene, cam } = stillStage(w, h), { p } = THINGS.hand.can_phone, can = { s: 'canphone', p: { ...p, bare: true } };
+  const foo = (look, side) => { const f = build({ ...DEFAULT_AVATAR, ...look, hand: can }), g = group(f); if (side < 0) f.scale.x = -1; g.position.x = side * 1.52; g.rotation.y = -side * .3; g.updateMatrixWorld(true); return g; };
+  const pair = [foo({ eyes: 'happy', top: 'hoodie_lilac', bottom: 'jeans_blue', hat: 'bucket_sand' }, -1), foo({ top: 'overalls_mustard', bottom: 'jeans_blue', shoes: 'hightop_mustard', hat: 'beanie_emerald' }, 1)];
+  const [a, b] = pair.map(f => f.getObjectByName('string').getWorldPosition(new THREE.Vector3())), S = .0165, k = .2, mid = [(a.x + b.x) / 2, Math.min(a.y, b.y) - .27, Math.max(a.z, b.z)], V = (x, y, z = mid[2]) => new THREE.Vector3(x, y, z);
+  const lobes = Array.from({ length: 41 }, (_, i) => { const t = PI + i / 40 * PI * 2; return V(mid[0] - 16 * Math.sin(t) ** 3 / 17 * k, mid[1] + (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t) + 17) / 17 * k, mid[2] + (i / 40 - .5) * .03); });
+  const path = new THREE.CatmullRomCurve3([a, V(lerp(a.x, mid[0], .3), lerp(a.y, mid[1], .72), lerp(a.z, mid[2], .5)), V(mid[0] - k * .7, mid[1] - .012), ...lobes, V(mid[0] + k * .7, mid[1] - .012), V(lerp(b.x, mid[0], .3), lerp(b.y, mid[1], .72), lerp(b.z, mid[2], .5)), b]);
+  const all = group(pair, mesh(new THREE.TubeGeometry(path, 420, S, 12), mat(p.c, 'soft')));
+  scene.background = null; scene.add(all); aim(cam, 0, .05, 1.06, 0, 0, 1.24); r.toneMappingExposure = 1; r.render(scene, cam); const out = shrink(r.domElement, w, h); scene.remove(all); return out;
+}
+// What a gift can hold (season_gifts and friend_grant in the database), big enough for the reveal. A scene is shown with Foo standing in it.
+const ITEMS = LIST.filter(i => i.unlock.type === 'season' || i.id === 'can_phone').map(i => [i.slot, i.id]);
 export const PICTURES = {
   ...Object.fromEntries(ITEMS.map(([slot, id]) => [`item-${slot}-${id}`, () => slot === 'scene' ? drawStill({ ...DEFAULT_AVATAR, scene: id }, { size: 512, view: 'full', solid: true }) : itemPicture(slot, id, 512)])),
   ...Object.fromEntries(Object.keys(PAPERS).flatMap(k => [
@@ -99,6 +113,7 @@ export const PICTURES = {
     [`${k}-front`, () => { const b = box(k); return draw([b.near], 640); }], [`${k}-lid`, () => { const b = box(k); return draw([b.lid], 640); }]])),
   'coin-s': () => draw([at(coin(), [0, 0, 0], [-.1, -.42, .06])], 128, { yaw: 0, pitch: 0, y: 0, half: .56 }),
   coin: () => draw([at(coin(), [0, 0, 0], [-.1, -.42, .06])], 480, { yaw: 0, pitch: 0, y: 0, half: .56 }),
+  duo: () => duo(1080, 560),
   coins: () => draw([pile()], 640, { yaw: 0, pitch: .3, y: .37, half: 1.0, cx: .02 }),
   spin: () => { const n = 16, s = 192, c = document.createElement('canvas'); c.width = s * n; c.height = s; const g = c.getContext('2d'); for (let i = 0; i < n; i++) g.drawImage(draw([at(coin(), [0, 0, 0], [0, i / n * PI, 0])], s, { yaw: 0, pitch: .08, y: 0, half: .55 }), i * s, 0); return c; }
 };

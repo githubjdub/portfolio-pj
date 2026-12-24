@@ -232,7 +232,6 @@ window.quickBuyTicker = function quickBuyTicker(sym, action = 'Buy') {
   if (txqAction) txqAction.value = action;
   fillTradePrice(t);
   if (txqShares) {
-    txqShares.value = txqShares.value || '10';
     txqShares.dispatchEvent(new Event('input'));
     setTimeout(() => txqShares.focus(), 40);
   }

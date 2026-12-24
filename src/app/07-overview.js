@@ -10,6 +10,8 @@ function computeNotifications(pData) {
   if (window.folioAvatars) alerts.push(...window.folioAvatars.notices());
   // Last month against their rival, and the last days of the leaderboard's Coins
   if (window.folioMonth) alerts.push(...window.folioMonth.notices());
+  // Foo's weekly recap and small celebrations
+  if (window.folioWeek) alerts.push(...window.folioWeek.notices());
   // Free Pro: when it ends and how to keep it
   // promoInfo lives with the account code; the engine tests load this part on its own.
   const promo = typeof promoInfo === 'function' ? promoInfo() : {};
@@ -411,6 +413,20 @@ function renderStory(p) {
 }
 
 let lastPriceSyncAt = null;
+// Phone lists (.pl in src/styles.css): tapping a row unfolds its other numbers, and open rows stay open when the list redraws.
+const openRows = new Set();
+const rowMore = (key, name) => `<button type="button" class="pl-more" data-more="${escapeHtml(key)}" aria-expanded="${openRows.has(key)}" aria-label="More about ${escapeHtml(name)}"></button>`;
+document.addEventListener('click', (e) => {
+  const b = e.target.closest?.('[data-more]'); if (!b) return;
+  const open = !openRows.has(b.dataset.more);
+  openRows[open ? 'add' : 'delete'](b.dataset.more);
+  b.setAttribute('aria-expanded', String(open)); b.closest('tr').classList.toggle('is-open', open);
+});
+// On a phone your holdings come right after Foo, ahead of the charts. The card itself moves, so reading and tabbing follow.
+const onPhone = window.matchMedia('(max-width:639px)');
+const placeHoldings = () => { const list = document.getElementById('ov-list'); if (onPhone.matches) document.getElementById('ov-fit').after(list); else document.getElementById('ov-totals').before(list); };
+onPhone.addEventListener?.('change', placeHoldings); placeHoldings();
+const TH_SHOW = [['day', 'Today', 'day'], ['gain', 'Total gain', 'unrealizedPnL'], ['weight', '% of total', 'weight']]; // number, label, what tapping it sorts by
 const HOLDING_COLUMNS = [['ticker', 'Holding'], ['weight', '% of total'], ['costBasis', 'Total cost'], ['unrealizedPnL', 'Gain or loss'], ['marketValue', 'Current value'], ['shares', 'Shares']];
 
 // Change in shares between two quarter ends, as the label shown next to the later one.
@@ -451,11 +467,11 @@ function loadBackers(tickers) {
 }
 const backerOf = (t) => backers.data?.[String(t || '').toUpperCase()] || null;
 // Small tags under a holding: funds that hold it, Congress trades, insider buying or selling.
-function backerChips(t) {
+function backerChips(t, line = false) {
   const b = backerOf(t);
   if (!b) return '';
-  // The third argument is the kind of hover card (funds, congress or insiders) the tag opens.
-  const chip = (cls, text, kind) => `<span data-hc="${kind}" data-hc-sym="${escapeHtml(t)}" class="hc-tag inline-flex items-center gap-1 px-1.5 py-px rounded-md text-[11px] font-semibold ${cls}">${text}</span>`;
+  // The third argument is the kind of hover card (funds, congress or insiders) the tag opens. Phone lists get one plain line instead.
+  const chip = (cls, text, kind) => line ? text : `<span data-hc="${kind}" data-hc-sym="${escapeHtml(t)}" class="hc-tag inline-flex items-center gap-1 px-1.5 py-px rounded-md text-[11px] font-semibold ${cls}">${text}</span>`;
   const out = [];
   const f = b.funds || [];
   // Everyone sees what Congress bought and sold. For funds and insiders, free sees who is in the stock and Pro which way they traded.
@@ -466,13 +482,13 @@ function backerChips(t) {
       'funds'));
   }
   const c = b.congress, i = b.insiders, ni = (i?.buyers || 0) + (i?.sellers || 0);
-  if (c && (c.buys || c.sells)) out.push(chip('bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200', `Congress ${[c.buys ? `${c.buys} buy${c.buys === 1 ? '' : 's'}` : '', c.sells ? `${c.sells} sale${c.sells === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ')}`,
+  if (c && (c.buys || c.sells)) out.push(chip('bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200', `Congress ${[c.buys ? `${c.buys} buy${c.buys === 1 ? '' : 's'}` : '', c.sells ? `${c.sells} sale${c.sells === 1 ? '' : 's'}` : ''].filter(Boolean).join(line ? ', ' : ' · ')}`,
     'congress'));
   if (ni && !pro) out.push(chip('bg-amber-500/10 text-amber-700 dark:text-amber-300', `${ni} insider${ni === 1 ? '' : 's'}`, 'insiders'));
   else if (ni) out.push(i.buyers >= i.sellers
     ? chip('bg-emerald-500/10 text-emerald-700 dark:text-emerald-300', `${tri(true)}Insiders buying${i.buyers > 1 ? ` (${i.buyers})` : ''}`, 'insiders')
     : chip('bg-amber-500/10 text-amber-700 dark:text-amber-300', `${tri(false)}Insiders selling${i.sellers > 1 ? ` (${i.sellers})` : ''}`, 'insiders'));
-  return out.length ? `<button type="button" data-backer-sym="${escapeHtml(t)}" class="mt-1 flex flex-wrap gap-1 text-left">${out.join('')}</button>` : '';
+  return out.length ? `<button type="button" data-backer-sym="${escapeHtml(t)}" class="${line ? 'py-1 -my-1 text-left text-[11px] fx-muted' : 'mt-1 flex flex-wrap gap-1 text-left'}">${out.join(line ? ' · ' : '')}</button>` : '';
 }
 // Hover card for the fund / Congress / insider tags: the dark trade-card look used on the charts.
 // Everyone sees what Congress did. For funds and insiders, Pro sees which way each one traded; Free sees who, with a note that Pro shows the direction.
@@ -576,11 +592,18 @@ function renderTopHoldings(pData) {
   document.getElementById('th-synced').textContent = lastPriceSyncAt ? `Prices updated ${lastPriceSyncAt.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` : 'Prices update when you open Folio';
   document.getElementById('th-head').innerHTML = HOLDING_COLUMNS.map(([k, l]) => `<th scope="col" aria-sort="${state.sortKey === k ? (state.sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}" class="py-2 px-4"><button type="button" data-sort="${k}" class="font-semibold whitespace-nowrap hover:text-slate-900 dark:hover:text-white">${l}${state.sortKey === k ? (state.sortDir === 'asc' ? ' ↑' : ' ↓') : ''}</button></th>`).join('') + '<th scope="col" class="py-2 px-4 font-semibold">Account</th>';
 
+  document.getElementById('th-show').innerHTML = TH_SHOW.map(([v, l, k]) => {
+    const on = state.thShow === v, down = state.sortDir === 'desc';
+    return `<button type="button" data-v="${v}" aria-pressed="${on}">${l}${on && state.sortKey === k ? `<span aria-hidden="true">${down ? ' ↓' : ' ↑'}</span><span class="sr-only">, ${down ? 'highest' : 'lowest'} first</span>` : ''}</button>`;
+  }).join('');
+
   const q = state.searchTopHoldings.toLowerCase().trim();
   let rows = state.filterStatus === 'open' ? [...viewData.selectedOpen] : [...viewData.allHoldings];
   if (q) rows = rows.filter(h => [h.ticker, h.name, h.sector].some(v => v.toLowerCase().includes(q)));
+  // Sold holdings sort by what they made when sold. Without a price today, a holding goes last.
+  const sortBy = (h) => state.sortKey === 'day' ? (h.shares > 1e-9 ? getMeta(h.ticker).dayChangePct ?? -1e9 : -1e9) : state.sortKey === 'unrealizedPnL' && h.shares <= 1e-9 ? h.realizedPnL : h[state.sortKey];
   rows.sort((a, b) => {
-    const av = a[state.sortKey], bv = b[state.sortKey];
+    const av = sortBy(a), bv = sortBy(b);
     const cmp = typeof av === 'string' ? av.localeCompare(bv) : av - bv;
     return state.sortDir === 'asc' ? cmp : -cmp;
   });
@@ -593,17 +616,22 @@ function renderTopHoldings(pData) {
     const gain = open ? h.unrealizedPnL : h.realizedPnL;
     const perShare = open ? h.costBasis / h.shares : h.avgBuy;
     const accts = [...new Set((h.lots.length ? h.lots.map(l => l.account) : h.accounts))].map(id => accountById(id).name);
+    const tone = (n) => n >= 0 ? 'fx-up' : 'fx-down', hasDay = Number.isFinite(day) && open, today = hasDay ? `${day >= 0 ? '+' : ''}${day.toFixed(2)}%` : '—';
+    const made = `${gain > 0 ? '+' : ''}${fmtUSD(gain)}`, key = `th-${h.ticker}`, tags = open ? backerChips(h.ticker, true) : '';
+    // On a phone the value and the number picked above the list; the other cells unfold under the row.
+    const [num, look] = !open ? [made, tone(gain)] : state.thShow === 'gain' ? [`${made} (${fmtPct(h.priceReturn, true)})`, tone(gain)] : state.thShow === 'weight' ? [`${h.weight.toFixed(1)}%`, 'fx-muted'] : [today, hasDay ? tone(day) : 'fx-muted'];
     return `
-      <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
-        <td class="py-3 px-4 min-w-[170px]">
-          <button type="button" data-sym="${escapeHtml(h.ticker)}" class="text-left hover:opacity-80"><span class="block font-bold text-sm text-slate-900 dark:text-white">${escapeHtml(h.ticker)}</span><span class="block fx-muted truncate max-w-[200px]">${escapeHtml(h.name)}</span></button>${open ? backerChips(h.ticker) : ''}
+      <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 ${openRows.has(key) ? 'is-open' : ''}">
+        <td class="pl-a py-3 px-4 sm:min-w-[170px]">
+          <button type="button" data-sym="${escapeHtml(h.ticker)}" class="max-w-full text-left hover:opacity-80"><span class="block font-bold text-sm text-slate-900 dark:text-white">${escapeHtml(h.ticker)}</span><span class="block fx-muted truncate sm:max-w-[200px]">${escapeHtml(h.name)}</span></button>${open ? `<div class="max-sm:hidden">${backerChips(h.ticker)}</div>` : ''}${rowMore(key, h.ticker)}
         </td>
-        <td class="py-3 px-4"><div class="font-mono font-semibold text-slate-900 dark:text-white">${h.weight.toFixed(1)}%</div><div class="w-20 h-1 rounded-full bg-slate-100 dark:bg-slate-800 mt-1.5 overflow-hidden"><div class="h-full rounded-full bg-[#64748b]" style="width:${Math.min(100, h.weight)}%"></div></div></td>
-        <td class="py-3 px-4 font-mono"><div class="font-semibold text-slate-900 dark:text-white">${fmtUSD(open ? h.costBasis : h.boughtDollars)}</div><div class="text-[11px] fx-muted">${perShare > 0 ? `${fmtPx(perShare)} / share` : ''}</div></td>
-        <td class="py-3 px-4 font-mono ${gain >= 0 ? 'fx-up' : 'fx-down'}"><div class="font-semibold">${gain > 0 ? '+' : ''}${fmtUSD(gain)}</div><div class="text-[11px]">${open ? fmtPct(h.priceReturn, true) : 'when sold'}</div></td>
-        <td class="py-3 px-4 font-mono"><div class="font-semibold text-slate-900 dark:text-white">${fmtUSD(h.marketValue)}</div><div class="text-[11px] fx-muted">${h.price > 0 ? `at ${fmtPx(h.price)}` : ''}${Number.isFinite(day) && open ? ` · <span class="${day >= 0 ? 'fx-up' : 'fx-down'}">${day >= 0 ? '+' : ''}${day.toFixed(2)}% today</span>` : ''}</div></td>
-        <td class="py-3 px-4"><div class="flex items-center gap-3"><div class="min-w-[4.5rem]"><div class="font-mono font-semibold text-slate-900 dark:text-white">${fmtNum(h.shares)}</div>${move ? `<div class="text-[11px] font-semibold ${move[1]}">${move[0]}</div>` : ''}</div>${shareHistoryBars(h)}</div></td>
-        <td class="py-3 px-4 fx-muted whitespace-nowrap">${escapeHtml(accts.join(', '))}</td>
+        ${tags ? `<td class="pl-w sm:hidden">${tags}</td>` : ''}${h.price > 0 ? `<td class="pl-x sm:hidden font-mono" data-l="Price now"><div class="font-semibold text-slate-900 dark:text-white">${fmtPx(h.price)}</div>${hasDay ? `<div class="text-[11px] ${tone(day)}">${today} today</div>` : ''}</td>` : ''}
+        <td class="pl-x py-3 px-4" data-l="Share of total"><div class="font-mono font-semibold text-slate-900 dark:text-white">${h.weight.toFixed(1)}%</div><div class="w-20 h-1 rounded-full bg-slate-100 dark:bg-slate-800 mt-1.5 overflow-hidden"><div class="h-full rounded-full bg-[#64748b]" style="width:${Math.min(100, h.weight)}%"></div></div></td>
+        <td class="pl-x py-3 px-4 font-mono" data-l="Total cost"><div class="font-semibold text-slate-900 dark:text-white">${fmtUSD(open ? h.costBasis : h.boughtDollars)}</div><div class="text-[11px] fx-muted">${perShare > 0 ? `${fmtPx(perShare)} / share` : ''}</div></td>
+        <td class="pl-x py-3 px-4 font-mono ${tone(gain)}" data-l="Gain or loss"><div class="font-semibold">${made}</div><div class="text-[11px]">${open ? fmtPct(h.priceReturn, true) : 'when sold'}</div></td>
+        <td class="pl-b py-3 px-4 font-mono"><div class="font-semibold text-slate-900 dark:text-white max-sm:text-sm">${open ? fmtUSD(h.marketValue) : `<span class="max-sm:hidden">${fmtUSD(h.marketValue)}</span><span class="sm:hidden font-sans">Sold</span>`}</div><div class="max-sm:hidden text-[11px] fx-muted">${h.price > 0 ? `at ${fmtPx(h.price)}` : ''}${hasDay ? ` · <span class="${tone(day)}">${today} today</span>` : ''}</div><div class="sm:hidden font-semibold ${look}">${num}</div></td>
+        <td class="pl-x py-3 px-4" data-l="Shares"><div class="flex items-center gap-3"><div class="sm:min-w-[4.5rem]"><div class="font-mono font-semibold text-slate-900 dark:text-white">${fmtNum(h.shares)}</div>${move ? `<div class="text-[11px] font-semibold ${move[1]}">${move[0]}</div>` : ''}</div>${shareHistoryBars(h)}</div></td>
+        <td class="pl-x py-3 px-4 fx-muted sm:whitespace-nowrap" data-l="Account"><span>${escapeHtml(accts.join(', '))}</span></td>
       </tr>`;
   }).join('') || '<tr><td colspan="7" class="py-8 text-center fx-muted">Nothing matches.</td></tr>';
 

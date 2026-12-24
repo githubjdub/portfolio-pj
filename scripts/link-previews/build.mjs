@@ -56,7 +56,7 @@ export function pageHtml(m, picture) {
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="${title}. ${text}">
 <meta name="twitter:card" content="summary_large_image">
-<script>if (!/facebookexternalhit|bot\\b/i.test(navigator.userAgent)) location.replace('/#/u/${m.username}');</script>
+<script>if (!/facebookexternalhit|bot\\b/i.test(navigator.userAgent)) location.replace('/' + (/[?&]friend=[a-z0-9]{8}(?=&|$)/i.exec(location.search) || [''])[0].replace(/^&/, '?') + '#/u/${m.username}');</script>
 </head>
 <body><p><a href="/#/u/${m.username}">Open ${esc(who)} on Folio</a></p></body>
 </html>

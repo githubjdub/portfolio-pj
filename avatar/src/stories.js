@@ -349,6 +349,7 @@ export const STORIES = {
   cookie_blue: 'A big cookie with blue chips. One bite is missing, and nobody’s saying who.',
   dumplings: 'A bamboo steamer with three warm buns. One of them is still asleep.',
   ramen: 'A red bowl of noodles with egg, seaweed and a swirly fish cake. Careful, it’s hot.',
+  can_phone: 'Two cans and a string. Your friend’s Foo has the other end.',
   watering_mint: 'A mint watering can with a heart on it. Water often, and don’t dig things up to check.',
   red_envelope: 'A red envelope with gold coins peeking out. Given and taken with both hands.',
   pack_emerald: 'A green backpack with room for a laptop and a snack.',

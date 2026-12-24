@@ -106,6 +106,7 @@ function paintSetupCoins() {
   const step = window.folioGifts.steps().find(s => s.id === 'holding' && !s.done);
   el.classList.toggle('hidden', !step);
   if (step) el.innerHTML = `${coinIcon('w-4 h-4 shrink-0')}<span><b>+${fmtCount(step.coins)} Coins</b> for your first one${accountPlan.user || maybeSignedIn() ? '' : ', with a free account'}</span>`;
+  window.folioFriends.paint();
 }
 // Someone's first holdings are about to be added: Overview then asks where they're held and what matters most.
 function firstHoldings() {
@@ -226,7 +227,7 @@ function restoreBackup(text) {
 function bindAccounts() {
   const on = (id, ev, fn) => document.getElementById(id).addEventListener(ev, fn);
   document.getElementById('ac-type').innerHTML = Object.entries(ACCOUNT_TYPES).map(([k, t]) => `<option value="${k}">${t.label}</option>`).join('');
-  document.getElementById('th-quarter-select').innerHTML = [8, 7, 6, 5, 4].map(i => `<option value="${QUARTER_LABELS[i]}">${i === 8 ? 'Today' : `End of ${QUARTER_LABELS[i]}`}</option>`).join('');
+  document.getElementById('th-quarter-select').innerHTML = [8, 7, 6, 5, 4].map(i => `<option value="${QUARTER_LABELS[i]}">${i === 8 ? 'As of today' : `End of ${QUARTER_LABELS[i]}`}</option>`).join('');
   document.getElementById('struct-quarter-select').innerHTML = [8, 7, 6, 5, 4].map(i => `<option value="${i}">${QUARTER_LABELS[i]}${i === 8 ? ' · latest' : ''}</option>`).join('');
 
   document.addEventListener('click', (e) => {
@@ -240,7 +241,7 @@ function bindAccounts() {
   ['account-chips', 'ov-accounts'].forEach(id => on(id, 'click', (e) => { const b = e.target.closest('[data-account]'); if (b) setAccountView(b.dataset.account); }));
   ['ov-holdings', 'th-table-body'].forEach(id => on(id, 'click', (e) => { const b = e.target.closest('[data-sym]'); if (b) window.openStock(b.dataset.sym); }));
   // Share-history breakdown: one floating panel, placed above the hovered or focused bars.
-  const qhTip = document.createElement('div');
+  const qhTip = document.createElement('div'); qhTip.hidden = true;   // hidden until it has something to say
   qhTip.className = 'folio-chart-tip !fixed !text-[11px] !px-3 !py-2.5 !rounded-lg space-y-1';
   qhTip.style.opacity = '0';
   qhTip.setAttribute('role', 'tooltip');
@@ -248,7 +249,7 @@ function bindAccounts() {
   const showQh = (el) => {
     const html = el && qhTips.get(el.dataset.qh);
     if (!html) return;
-    qhTip.innerHTML = html;
+    qhTip.innerHTML = html; qhTip.hidden = false;
     const r = el.getBoundingClientRect(), t = qhTip.getBoundingClientRect();
     const left = Math.min(window.innerWidth - t.width - 8, Math.max(8, r.left + r.width / 2 - t.width / 2));
     const top = r.top - t.height - 8 < 8 ? r.bottom + 8 : r.top - t.height - 8;
@@ -270,6 +271,15 @@ function bindAccounts() {
     else { state.sortKey = k; state.sortDir = k === 'ticker' ? 'asc' : 'desc'; }
     updateAll();
     document.querySelector(`#th-head [data-sort="${k}"]`).focus();
+  });
+
+  on('th-show', 'click', (e) => {
+    const v = e.target.closest('[data-v]')?.dataset.v; if (!v) return;
+    const by = TH_SHOW.find(x => x[0] === v)[2];
+    state.sortDir = state.thShow === v && state.sortKey === by && state.sortDir === 'desc' ? 'asc' : 'desc';
+    state.thShow = v; state.sortKey = by;
+    updateAll();
+    document.querySelector(`#th-show [data-v="${v}"]`).focus();
   });
 
   ['ea-add', 'ov-add', 'btn-add-holding'].forEach(id => on(id, 'click', () => window.openHoldingModal()));
@@ -381,6 +391,8 @@ function bindResearchAndNav() {
   // Screener
   document.getElementById('sc-sector').innerHTML = '<option value="">All sectors</option>' + SECTOR_LIST.filter(s => SCREENER_CATALOG.some(sym => SECURITY_META[sym].sector === s)).map(s => `<option>${escapeHtml(s)}</option>`).join('');
   on('sc-presets', 'click', (e) => { const b = e.target.closest('[data-v]'); if (b) { SC.preset = b.dataset.v; drawScreener(); } });
+  on('sc-sort', 'change', (e) => { SC.sort = e.target.value; SC.dir = SC.sort === 'symbol' ? 1 : -1; drawScreener(); });
+  on('sc-dir', 'click', () => { SC.dir = -SC.dir; drawScreener(); });
   on('sc-head', 'click', (e) => {
     const b = e.target.closest('[data-sort]'); if (!b) return;
     const k = b.dataset.sort;
@@ -486,17 +498,18 @@ function bindResearchAndNav() {
 
   // Mobile navigation
   if (matchMedia('(max-width: 639px)').matches) document.getElementById('global-stock-search').placeholder = 'Search'; // the full hint is cut off in the narrow bar
+  const toTabs = () => window.scrollTo({ top: document.getElementById('workspace-tabs').getBoundingClientRect().top + window.scrollY - 80 });
   document.querySelectorAll('[data-mnav]').forEach(b => b.addEventListener('click', () => {
     const to = b.dataset.mnav;
     if (to === 'search') window.openCmdk();
     else if (to === 'menu') document.getElementById('menu-modal').classList.remove('hidden');
-    else { window.switchTab(to); window.scrollTo({ top: to === 'top-holdings' || to === 'feed' ? 0 : document.getElementById('workspace-tabs').getBoundingClientRect().top + window.scrollY - 80 }); }
+    else { window.switchTab(to); to === 'watchlist' ? toTabs() : window.scrollTo({ top: 0 }); }
   }));
   on('menu-modal', 'click', (e) => {
     const to = e.target.closest('[data-menu]')?.dataset.menu;
     if (!to && e.target.id !== 'menu-modal') return;
     document.getElementById('menu-modal').classList.add('hidden');
-    ({ profile: window.openProfileModal, avatar: () => window.switchTab('avatar'), alerts: window.openNotificationsModal, membership: () => window.switchTab('membership'), leaderboard: () => window.switchTab('leaderboard'), activity: openActivity, studio: () => window.switchTab('studio'), import: window.openImportModal, accounts: openAccountsModal, feedback: window.openFeedback, advanced: () => document.getElementById('btn-advanced').click() })[to]?.();
+    ({ profile: window.openProfileModal, avatar: () => window.switchTab('avatar'), alerts: window.openNotificationsModal, membership: () => window.switchTab('membership'), trade: () => { window.switchTab('transactions'); toTabs(); }, activity: openActivity, studio: () => window.switchTab('studio'), import: window.openImportModal, accounts: openAccountsModal, friend: window.folioFriends.open, feedback: window.openFeedback, advanced: () => document.getElementById('btn-advanced').click() })[to]?.();
   });
 
   // Shortcuts

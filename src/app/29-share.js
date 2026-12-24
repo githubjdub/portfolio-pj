@@ -1,6 +1,7 @@
 // ---- The Share window ----
 // range: one of SHOW_RANGES, BEST for their best month or week, or '' for no return on the card. picked: they chose it themselves.
-const shareUI = { range: '1Y', picked: false, best: null, perf: true, holdings: 'top', values: false, delay: 7, activity: false, detail: 'percent', busy: false, snap: null, checked: null, checkKey: '', checking: false, checkError: '' };
+// week: the Monday of a finished week, which then takes BEST's place.
+const shareUI = { range: '1Y', picked: false, best: null, week: '', perf: true, holdings: 'top', values: false, delay: 7, activity: false, detail: 'percent', busy: false, snap: null, checked: null, checkKey: '', checking: false, checkError: '' };
 const canCheck = () => Boolean(accountPlan.user && supabaseClient && !proof.off);
 const checkChoices = () => ({ pid: state.activePortfolioId, bench: shareUI.snap?.bench || '', perf: shareUI.perf, holdings: shareUI.holdings, values: shareUI.values, ...(shareUI.best ? { range: shareUI.best.key } : {}) });
 const shareRange = () => shareUI.range === 'BEST' ? shareUI.best?.key || '' : shareUI.range;
@@ -63,7 +64,8 @@ function renderShareModal() {
   document.getElementById('share-opt-values').checked = shareUI.values;
   shareUI.snap = buildShowcase({ ...shareUI, delay: 0 }); // the card and image are always current
   const line = shareUI.perf && state.accountView === 'all' && getRealPerformance()?.pts, ranges = shareRanges();
-  shareUI.best = line ? bestStretch(line.map(d => [d.date.toISOString().slice(0, 10), d.portIdx, d.spIdx]), shiftDate(TODAY_STR, { years: -1 }), TODAY_STR) : null;
+  const daily = line && line.map(d => [d.date.toISOString().slice(0, 10), d.portIdx, d.spIdx]);
+  shareUI.best = !line ? null : shareUI.week ? stretchOf(daily, shareUI.week) : bestStretch(daily, shiftDate(TODAY_STR, { years: -1 }), TODAY_STR);
   document.getElementById('share-range-note').innerHTML = shareOpening();
   const has = (k) => k === 'BEST' ? Boolean(shareUI.best) : Boolean(ranges[k]);
   if (shareUI.range && !has(shareUI.range) && has('ALL')) shareUI.range = 'ALL';
@@ -72,7 +74,7 @@ function renderShareModal() {
   renderShareProof();
   document.querySelectorAll('[data-share-range]').forEach(b => {
     const k = b.dataset.shareRange;
-    if (k === 'BEST') b.textContent = shareUI.best?.key.length > 7 ? 'Best week' : 'Best month';
+    if (k === 'BEST') b.textContent = shareUI.week ? 'Last week' : shareUI.best?.key.length > 7 ? 'Best week' : 'Best month';
     b.setAttribute('aria-pressed', String(k === shareUI.range));
     b.disabled = !shareUI.perf || !has(k);
     b.classList.toggle('opacity-40', b.disabled);
@@ -107,7 +109,7 @@ function renderShareLink() {
   if (!accountPlan.user) { box.innerHTML = `<p class="fx-muted leading-relaxed">Get a link that opens your public profile, where friends can follow your returns and join Folio.</p>${btn('data-share-act="signup"', 'Create a free account', true)}`; return; }
   if (showcase.unavailable) { box.innerHTML = '<p class="fx-muted leading-relaxed">Profile sharing isn’t available yet. You can still download the image.</p>'; return; }
   if (!accountPlan.username) { box.innerHTML = `<p class="fx-muted leading-relaxed">Pick a username to get a link to your profile.</p>${btn('data-share-act="profile"', 'Choose a username', false)}`; return; }
-  const link = profileLink(accountPlan.username);
+  const link = ownLink();
   const on = showcase.row?.enabled;
   box.innerHTML = `<div class="flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700"><span class="truncate font-mono text-[11px] text-slate-700 dark:text-slate-200 flex-1" title="${escapeHtml(link)}">${escapeHtml(link.replace(/^https?:\/\//, ''))}</span></div>
     ${btn('data-share-act="link"', accountPlan.isPublic ? 'Copy invite link' : 'Make profile public and copy link', true)}
@@ -140,9 +142,8 @@ async function withShareBusy(run) {
   try { await run(); } finally { btns.forEach(b => { b.disabled = false; }); }
 }
 function shareText(m) {
-  const parts = [`${m.title} on Folio`];
-  if (m.ret != null) parts.push(`${signPct(m.ret)} ${rangeWords(m.range)}${m.bench != null && m.benchName ? ` (${m.benchName} ${signPct(m.bench)})` : ''}`);
-  else if (m.total != null) parts.push(`${signPct(m.total)} total return`);
+  const parts = [`${m.title} on Folio`], c = cardWords(m);
+  if (m.ret != null || m.total != null) parts.push(`${c.head} ${c.words}${c.vs ? ` (${c.vs})` : ''}`);
   if (m.value != null) parts.push(`value ${fmtUSD(m.value)}`);
   if (m.holdings.length) parts.push(`top holdings ${m.holdings.slice(0, 5).map(h => `${h.t} ${h.w}%`).join(', ')}`);
   if (m.code) parts.push(`check it: https://${SHARE_SITE}/v/${cardCodeText(m.code)}`);
@@ -171,7 +172,7 @@ async function shareAction(act) {
         accountPlan.isPublic = true;
       }
       await saveShowcase({ enabled: true, ...shareUI });
-      const ok = await copyText(profileLink(accountPlan.username));
+      const ok = await copyText(ownLink());
       window.showToast(ok ? 'Invite link copied. Your profile shows what you picked here.' : 'Your profile is updated. Copy the link above to share it.');
       if (memberView.name === accountPlan.username) memberView.status = 'stale';
     } else if (act === 'hide') {
@@ -230,14 +231,14 @@ function shareSteps(show) {
     ]
   });
 }
-window.openShareModal = async function openShareModal() {
+window.openShareModal = async function openShareModal({ week = '' } = {}) {
   if (window.isExamplePortfolio()) { window.showToast('This is an example portfolio. Open your own to share it.', 'error'); return; }
   // Start from what the profile shows now, if anything.
   if (showcase.row?.enabled) Object.assign(shareUI, showcaseSettings(showcase.row));
   document.getElementById('btn-share-native').classList.toggle('hidden', typeof navigator.share !== 'function');
   document.getElementById('btn-share-native').classList.toggle('inline-flex', typeof navigator.share === 'function');
   const modal = document.getElementById('share-modal'), again = () => { if (!modal.classList.contains('hidden')) renderShareModal(); };
-  modal.classList.remove('hidden'); shareUI.picked = false;
+  modal.classList.remove('hidden'); Object.assign(shareUI, { week, picked: Boolean(week), ...(week ? { range: 'BEST', perf: true } : {}) });
   renderShareModal();
   needPage('arena').then(again, () => {});
   shareSteps(!state.settings.shareIntroDone && !showcase.row?.enabled);

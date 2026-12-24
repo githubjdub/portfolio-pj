@@ -463,6 +463,7 @@ insert into public.avatar_items (slot, id, name, unlock, need, badge, season) va
   ('hand', 'egg_basket', 'Basket of painted eggs', 'season', 0, null, 'spring'),
   ('hand', 'pot_gold', 'Pot of gold', 'season', 0, null, 'patrick'),
   ('hand', 'sapling', 'Little sapling', 'season', 0, null, 'earth'),
+  ('hand', 'can_phone', 'Tin-can phone', 'badge', 1, 'plus_one', null),
   ('hand', 'candle_cake', 'Candlestick cupcake', 'season', 0, null, 'market'),
   ('hand', 'watermelon', 'Watermelon slice', 'season', 0, null, 'summer'),
   ('hand', 'sparkler', 'Sparkler', 'season', 0, null, 'july'),

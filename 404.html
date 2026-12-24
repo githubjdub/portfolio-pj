@@ -6,9 +6,9 @@
 <meta name="robots" content="noindex">
 <script>
   // Shown for any unknown address. Short links, like /v/ABCD-2345 on a shared card and /u/name, open the matching page
-  // of the app; anything else goes home.
-  var m = location.pathname.match(/^\/(u|v)\/([A-Za-z0-9_-]{1,40})\/?$/);
-  location.replace(m ? '/#/' + m[1] + '/' + m[2] : '/');
+  // of the app; anything else goes home. A friend's invite code (?friend=…) comes along.
+  var m = location.pathname.match(/^\/(u|v)\/([A-Za-z0-9_-]{1,40})\/?$/), f = location.search.match(/[?&]friend=([A-Za-z0-9]{8})(?:&|$)/);
+  location.replace('/' + (f ? '?friend=' + f[1] : '') + (m ? '#/' + m[1] + '/' + m[2] : ''));
 </script>
 </head>
 <body><p><a href="/">Open Folio</a></p></body>

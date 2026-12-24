@@ -4,8 +4,7 @@
 // A year that's down starts with the best month; the year itself is one tap away, for anyone who wants to show it.
 const YEAR_PARTS = [['best', 'Best holding'], ['div', 'Dividends'], ['badges', 'Badges']];
 const yearDay = (iso, month = 'long') => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { month, day: 'numeric', timeZone: 'UTC' });
-const yearWeek = (monday) => { const a = yearDay(monday, 'short'), b = yearDay(shiftDate(monday, { days: 4 }), 'short'); return `${a}–${a.slice(0, 3) === b.slice(0, 3) ? b.slice(4) : b}`; };
-const yearHigh = (key) => key.length > 7 ? `best week: ${yearWeek(key)}` : `best month: ${fullMonth(key)}`;
+const yearHigh = (key) => key.length > 7 ? `best week: ${weekSpan(key, shiftDate(key, { days: 4 }))}` : `best month: ${fullMonth(key)}`;
 
 // Everything the year has to say. Null when there are no prices to work with.
 async function yearFacts({ year, done }) {
@@ -46,7 +45,7 @@ const yearFoos = new Map();
 async function yearFoo(w, h) {
   const look = await window.folioAvatars.mine(), key = `${w}x${h}|${JSON.stringify(look)}`;
   if (!yearFoos.has(key)) { yearFoos.clear(); yearFoos.set(key, window.folioAvatars.load().then(E => E.snapshot(look, { size: h, width: w, view: 'full', solid: true, type: 'image/png' })).then(b => yearImage(URL.createObjectURL(b))).catch(() => null)); }
-  return await yearFoos.get(key) || yearImage('avatar/poses/hello.webp?v=14');
+  return await yearFoos.get(key) || yearImage('avatar/poses/hello.webp?v=15');
 }
 // A badge as an image. The founding badge is made of two drawings with foil and dark glass between them, so those are painted here.
 async function yearBadge(x, b, px, py, s) {
@@ -156,7 +155,7 @@ async function openYearCard({ year, done }) {
       const blob = await new Promise(ok => canvas.toBlob(ok, 'image/png')), name = `folio-${year}.png`; if (!blob) throw new Error('no picture');
       if (act === 'save') { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); $('say').textContent ||= 'Saved to your downloads.'; }
       else {
-        const file = new File([blob], name, { type: 'image/png' }), data = { title: `My ${year} in Folio`, text: yearText(f, on), url: accountPlan.isPublic && accountPlan.username ? profileLink(accountPlan.username) : `https://${SHARE_SITE}` };
+        const file = new File([blob], name, { type: 'image/png' }), data = { title: `My ${year} in Folio`, text: yearText(f, on), url: inviteLink() };
         await navigator.share(navigator.canShare?.({ files: [file] }) ? { ...data, files: [file] } : data);
       }
     } catch (err) { if (err?.name !== 'AbortError') $('say').textContent = act === 'save' ? 'The picture couldn’t be made in this browser.' : 'Your card is ready. Tap Share once more, or save the picture.'; }   // some phones only share right after a tap

@@ -145,7 +145,7 @@ function renderNetWorthSummary(t = netWorthTotals()) {
   if (prev) {
     const diff = t.net - prev.net;
     const pct = prev.net !== 0 ? diff / Math.abs(prev.net) : null;
-    ch.innerHTML = `<span class="${diff >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${tri(diff >= 0)} ${fmtUSD0(Math.abs(diff))}${pct != null ? ` (${(Math.abs(pct) * 100).toFixed(1)}%)` : ''}</span> since ${escapeHtml(fmtMonth(prev.key))}`;
+    ch.innerHTML = `<span class="${diff >= 0 ? 'fx-up' : 'text-rose-600 dark:text-rose-400'}">${tri(diff >= 0)} ${fmtUSD0(Math.abs(diff))}${pct != null ? ` (${(Math.abs(pct) * 100).toFixed(1)}%)` : ''}</span> since ${escapeHtml(fmtMonth(prev.key))}`;
   } else {
     ch.textContent = t.assets || t.debts ? 'First month recorded. Come back next month to see the change.' : 'Add what you own and owe below.';
   }
@@ -226,8 +226,8 @@ function renderNetWorthChart() {
   tableEl.classList.toggle('hidden', !nwView.table);
   container.classList.toggle('hidden', nwView.table);
   if (nwView.table) {
-    tableEl.innerHTML = !all.length ? '<p class="py-6 text-center text-xs fx-muted">No months recorded yet.</p>' : `<table class="w-full min-w-[640px] text-xs"><thead><tr class="text-left fx-muted text-[11px]"><th scope="col" class="pb-2 font-medium">Month</th>${NW_SERIES.map(s => `<th scope="col" class="pb-2 font-medium text-right">${escapeHtml(s.label)}</th>`).join('')}<th scope="col" class="pb-2 font-medium text-right">Net worth</th><th></th></tr></thead><tbody>
-      ${[...all].reverse().map(p => `<tr class="border-t border-slate-100 dark:border-slate-800/80"><td class="py-2 pr-3 text-slate-800 dark:text-slate-100 whitespace-nowrap">${escapeHtml(fmtMonth(p.key))}${p.manual ? ' <span class="fx-muted">· added</span>' : ''}</td>${NW_SERIES.map(s => `<td class="py-2 pr-3 font-mono text-right">${s.key === 'debts' && p.debts ? '-' : ''}${fmtUSD0(p[s.key])}</td>`).join('')}<td class="py-2 pr-3 font-mono text-right font-semibold text-slate-900 dark:text-white">${fmtUSD0(p.net)}</td><td class="py-2 text-right">${p.key !== monthKey() ? `<button type="button" data-nw-del-month="${p.key}" class="text-slate-400 hover:text-rose-600" aria-label="Remove ${escapeHtml(fmtMonth(p.key))}">✕</button>` : ''}</td></tr>`).join('')}</tbody></table>`;
+    tableEl.innerHTML = !all.length ? '<p class="py-6 text-center text-xs fx-muted">No months recorded yet.</p>' : `<table class="pl w-full sm:min-w-[640px] text-xs"><thead><tr class="text-left fx-muted text-[11px]"><th scope="col" class="pb-2 font-medium">Month</th>${NW_SERIES.map(s => `<th scope="col" class="pb-2 font-medium text-right">${escapeHtml(s.label)}</th>`).join('')}<th scope="col" class="pb-2 font-medium text-right">Net worth</th><th></th></tr></thead><tbody>
+      ${[...all].reverse().map(p => `<tr class="border-t border-slate-100 dark:border-slate-800/80"><td class="pl-a py-2 pr-3 text-slate-800 dark:text-slate-100 whitespace-nowrap max-sm:font-semibold">${escapeHtml(fmtMonth(p.key))}${p.manual ? ' <span class="fx-muted">· added</span>' : ''}</td>${NW_SERIES.map(s => `<td class="${p[s.key] ? 'pl-f' : 'pl-gone'} py-2 pr-3 font-mono text-right" data-l="${escapeHtml(s.label)}">${s.key === 'debts' && p.debts ? '-' : ''}${fmtUSD0(p[s.key])}</td>`).join('')}<td class="pl-b py-2 pr-3 font-mono text-right font-semibold text-slate-900 dark:text-white">${fmtUSD0(p.net)}</td><td class="${p.key !== monthKey() ? 'max-sm:ml-auto' : 'pl-gone'} py-2 text-right">${p.key !== monthKey() ? `<button type="button" data-nw-del-month="${p.key}" class="max-sm:p-2 max-sm:-m-2 text-slate-400 hover:text-rose-600" aria-label="Remove ${escapeHtml(fmtMonth(p.key))}">✕</button>` : ''}</td></tr>`).join('')}</tbody></table>`;
     return;
   }
 

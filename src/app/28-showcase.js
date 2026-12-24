@@ -30,6 +30,13 @@ function showcaseRange(series, key) {
   return slice.map(x => ({ date: x.date, p: (x.p / p0 - 1) * 100, b: Number.isFinite(x.b) && b0 > 0 ? (x.b / b0 - 1) * 100 : null }));
 }
 
+// From one trading day to a later one, by their places in the line: { key, p, b, pts }.
+const stretch = (daily, key, from, to) => { const a = daily[from], z = daily[to]; return { key, p: r2((z[1] / a[1] - 1) * 100), b: a[2] > 0 && z[2] > 0 ? r2((z[2] / a[2] - 1) * 100) : null, pts: daily.slice(from, to + 1) }; };
+// One finished week or month by its key, null when the line doesn't cover it.
+function stretchOf(daily, key) {
+  const [before, last] = periodDays(key), from = daily.findLastIndex(x => x[0] <= before), to = daily.findLastIndex(x => x[0] <= last);
+  return from >= 0 && to > from ? stretch(daily, key, from, to) : null;
+}
 // The best finished month between two days, or the best finished week when no month was up: { key, p, b, pts }, null when
 // nothing was. Only whole ones count, measured from the close before them. daily: [[date, you, benchmark], …], every trading day.
 function bestStretch(daily, from, to) {
@@ -39,7 +46,7 @@ function bestStretch(daily, from, to) {
     daily.forEach((x, i) => {
       const key = keyOf(x[0]), next = daily[i + 1], base = daily[from]; if (next && keyOf(next[0]) === key) return;
       const p = base && (x[1] / base[1] - 1) * 100;
-      if (p && r1(p) > (best ? r1(best.p) : 0) && base[0] >= start && x[0] <= to && (next || periodDays(key)[1] < TODAY_STR)) best = { key, p: r2(p), b: base[2] > 0 && x[2] > 0 ? r2((x[2] / base[2] - 1) * 100) : null, pts: daily.slice(from, i + 1) };
+      if (p && r1(p) > (best ? r1(best.p) : 0) && base[0] >= start && x[0] <= to && (next || periodDays(key)[1] < TODAY_STR)) best = stretch(daily, key, from, i);
       from = i;
     });
     if (best) return best;
@@ -66,7 +73,18 @@ function showcaseCagr(series, yrs = 3) {
   return { p: rate(base.p, end.p), b: base.b > 0 && end.b > 0 ? rate(base.b, end.b) : null, since: base.date };
 }
 
-// Your own return for a period (3Y is per year) and the day it starts from, or why there isn't one yet.
+// The first day everyone's return counts from in a period, and whether a record that starts on `from` covers all of it
+// (a week of slack). `end` is the newest day there are prices for.
+const periodStart = (period, end = TODAY_STR) => period === 'YTD' ? `${end.slice(0, 4)}-01-01` : shiftDate(end, period === '3M' ? { months: -3 } : { years: period === '3Y' ? -3 : -1 });
+const coversPeriod = (from, period, end) => from <= shiftDate(periodStart(period, end), { days: 7 });
+// The longest of some periods a record covers, if any.
+const longestPeriod = ({ from, end }, periods) => periods.filter(p => coversPeriod(from, p, end)).sort((a, b) => periodStart(a, end).localeCompare(periodStart(b, end)))[0];
+// When a record that's too short will cover a period: a day, or January for "This year", which everyone starts together.
+const joinsOn = ({ from, end }, period) => period === 'YTD' ? `${Number(end.slice(0, 4)) + 1}-01-01` : shiftDate(shiftDate(from, period === '3M' ? { months: 3 } : { years: period === '3Y' ? 3 : 1 }), { days: -7 });
+const joinWords = (rec, period) => period === 'YTD' ? 'in January' : `on ${nearDay(joinsOn(rec, period))}`;
+
+// Your own return for a period (3Y is per year), or why there isn't one. Only a record that covers the whole period gets one,
+// so everyone ranked is ranked over the same dates; a shorter one is 'late', with your return since your first trade in `own`.
 // The Arena and the leaderboard's Congress board use it. Prices load on the first call, and the page redraws when they're in.
 function myReturn(period) {
   if (!state.transactions.length) return { v: null, why: 'none' };
@@ -75,7 +93,8 @@ function myReturn(period) {
     const first = viewTransactions().reduce((m, t) => t.date && (!m || t.date < m) ? t.date : m, '');
     return { v: null, why: realPerformancePending() ? 'loading' : !first ? 'nodates' : first > shiftDate(TODAY_STR, { days: -7 }) ? 'new' : 'noprice' };
   }
-  const series = pts.map(d => [d.date.toISOString().slice(0, 10), d.portIdx / pts[0].portIdx * 100, null]);
+  const series = pts.map(d => [d.date.toISOString().slice(0, 10), d.portIdx / pts[0].portIdx * 100, null]), from = series[0][0], [end, last] = series[series.length - 1];
+  if (!coversPeriod(from, period, end)) return { v: null, why: 'late', from, end, own: last - 100 };
   if (period === '3Y') { const c = showcaseCagr(series, 3); return c ? { v: c.p, since: c.since } : { v: null, why: 'short' }; }
   const s = showcaseRange(series, period);
   return s.length > 1 ? { v: s[s.length - 1].p, since: s[0].date } : { v: null, why: 'short' };
@@ -476,6 +495,15 @@ const canvasPen = (x) => ({
   text(t, px, py, color, align = 'left') { x.textAlign = align; x.fillStyle = color; x.fillText(t, px, py); }
 });
 
+// What a card says about its period. One week that wasn't up but beat the market leads with how far ahead it was, the way the
+// weekly recap does. The return itself is always there too.
+function cardWords(m) {
+  if (m.ret == null) return m.total != null ? { head: signPct(m.total), words: 'total return', vs: '', up: r1(m.total) } : { head: `${m.positions}`, words: `position${m.positions === 1 ? '' : 's'}`, vs: '' };
+  const vs = m.bench != null && m.benchName ? `${m.benchName} ${signPct(m.bench)}` : '', gap = m.ret - m.bench;
+  return m.range.length > 7 && vs && r1(m.ret) <= 0 && r1(gap) > 0 ? { head: fmtPoints(gap), words: `ahead, ${rangeWords(m.range)}`, vs: `Portfolio ${signPct(m.ret)}, ${vs}`, up: 1 }
+    : { head: signPct(m.ret), words: rangeWords(m.range), vs, up: r1(m.ret) };
+}
+
 // The card at 1200×630: the preview, the downloaded image and the check page all draw this, so they always match.
 async function shareCardCanvas(m) {
   const W = 1200, H = 630, P = 64, c = document.createElement('canvas');
@@ -486,7 +514,7 @@ async function shareCardCanvas(m) {
   const bg = x.createLinearGradient(0, 0, W, H);
   bg.addColorStop(0, '#0b1220'); bg.addColorStop(.55, '#0f1a2b'); bg.addColorStop(1, '#07101c');
   x.fillStyle = bg; x.fillRect(0, 0, W, H);
-  const shown = m.ret ?? m.total, up = (shown ?? 0) >= 0, accent = up ? '#34d399' : '#fb7185';
+  const { head: headline, words, vs, up } = cardWords(m), accent = up < 0 ? '#fb7185' : '#34d399';
   const { font, fit, text } = canvasPen(x);
   x.textBaseline = 'alphabetic';
 
@@ -495,17 +523,14 @@ async function shareCardCanvas(m) {
   font(500, 27); text(fit(m.who, 640), W - P, 82, '#cbd5e1', 'right');
 
   font(500, 28); text(fit(m.title, W - P * 2), P, 164, '#94a3b8');
-  const headline = shown != null ? signPct(shown) : `${m.positions}`;
   // A large balance takes the room it needs, and the return shrinks to stay clear of it.
   const money = m.value != null ? fmtUSD(Math.round(m.value)).replace(/\.00$/, '') : '';
   font(700, 40); const right = W - P - (money ? Math.max(x.measureText(money).width, 170) + 28 : 0);
-  const words = m.ret != null ? rangeWords(m.range) : m.total != null ? 'total return' : `position${m.positions === 1 ? '' : 's'}`;
   font(500, 28); const need = Math.max(x.measureText(words).width, 190) + 24;
   let size = 112; font(700, size);
   while (size > 64 && P + x.measureText(headline).width + need > right) font(700, size -= 4);
-  text(headline, P - 4, 272, shown != null ? accent : '#fff');
+  text(headline, P - 4, 272, up ? accent : '#fff');
   const hx = P + x.measureText(headline).width + 24;
-  const vs = m.ret != null && m.bench != null && m.benchName ? `${m.benchName} ${signPct(m.bench)}` : '';
   font(500, 28); text(fit(words, right - hx), hx, vs ? 232 : 270, '#e2e8f0');
   if (vs) { font(400, 26); text(fit(vs, right - hx), hx, 270, '#94a3b8'); }
   if (money) { font(700, 40); text(money, W - P, 270, '#fff', 'right'); font(400, 24); text('portfolio value', W - P, 226, '#94a3b8', 'right'); }
@@ -543,7 +568,7 @@ async function shareCardCanvas(m) {
   text(m.code ? `${SHARE_SITE}/v/${cardCodeText(m.code)}` : SHARE_SITE, W - P, 592, m.code ? '#e2e8f0' : '#94a3b8', 'right');
   return c;
 }
-const cardAlt = (m) => [m.title, m.ret != null ? `${signPct(m.ret)} ${rangeWords(m.range)}` : m.total != null ? `${signPct(m.total)} total return` : '', m.ret != null && m.bench != null ? `${m.benchName} ${signPct(m.bench)}` : '', m.holdings.length ? `Holdings: ${m.holdings.slice(0, 4).map(h => `${h.t} ${h.w}%`).join(', ')}` : '', CARD_SOURCE[m.src] || CARD_SOURCE.none].filter(Boolean).join('. ');
+const cardAlt = (m) => { const c = cardWords(m); return [m.title, `${c.head} ${c.words}`, c.vs, m.holdings.length ? `Holdings: ${m.holdings.slice(0, 4).map(h => `${h.t} ${h.w}%`).join(', ')}` : '', CARD_SOURCE[m.src] || CARD_SOURCE.none].filter(Boolean).join('. '); };
 async function drawCard(el, m) {
   const turn = el.cardTurn = (el.cardTurn || 0) + 1;
   const c = await shareCardCanvas(m);

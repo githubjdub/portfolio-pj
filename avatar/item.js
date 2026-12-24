@@ -37,6 +37,7 @@ export function mountItemPage(el, ctx) {
     if (u.type === 'cred') return box(`${n(u.need)} Cred`, has(i) ? 'You got it, so it’s yours to keep.' : `Reach ${n(u.need)} Cred, then come back and get it here. Cred isn’t spent. ${link('cred-guide', 'How to earn Cred')}`, m && !has(i) ? meter(m.cred, u.need, 'Your Cred') : '');
     if (u.type === 'coins') return box(`${n(u.need)} Coins`, m?.owned.has(key(i)) ? 'You bought it, so it’s yours to keep.' : `Buy it once and keep it, on any plan. ${link('coins-guide', 'How to get Coins')}`, m && !m.owned.has(key(i)) ? meter(m.coins, u.need, 'Your Coins') : '');
     const b = ctx.badge(u.badge, u.need, mine(i)), lv = m?.badges?.[u.badge] || 0;
+    if (u.badge === 'plus_one') return box('Bring a friend', has(i) ? 'You and your friend each have one, and it’s yours to keep.' : 'Send a friend your own link. Once they’ve added their first stock, you both get one.', '', b.art);
     return box(`${e(BADGE_NAMES[u.badge])} badge${u.need > 1 ? `, level ${u.need}` : ''}`, `${e(b.how)}${u.need > 1 ? ' Keep going and the badge levels up.' : ''} ${link('profile', 'See your badges')}`, m ? `<p class="mt-3 text-xs fx-muted">${lv >= u.need ? 'You have this badge.' : lv ? `You’re at level ${lv} of ${u.need}.` : 'You don’t have this badge yet.'}</p>` : '', b.art);
   }
   function actionsHtml(i) {
@@ -54,6 +55,7 @@ export function mountItemPage(el, ctx) {
     if (ok) return `<button type="button" data-act="wear" ${S.busy ? 'disabled' : ''} class="${PRIMARY}">${S.busy ? 'Saving…' : 'Wear it'}</button>${too || wardrobe(PLAIN, 'Try it with other things')}`;
     if (u.type === 'coins' && m.coins >= u.need) return `<button type="button" data-act="buy" ${S.busy ? 'disabled' : ''} class="${PRIMARY}">${S.busy ? 'Buying…' : S.confirm ? `Confirm, spend ${n(u.need)} Coins` : `Buy for ${n(u.need)} Coins`}</button>${wardrobe(PLAIN, 'Try it on')}`;
     if (u.type === 'pro') return `<button type="button" data-go="membership" class="${PRIMARY}">See Pro</button>${wardrobe(PLAIN, 'Try it on')}`;
+    if (u.badge === 'plus_one') return `<button type="button" data-go="friend" data-friend-show class="${PRIMARY} ${window.folioFriends.ready() ? '' : '!hidden'}">Bring a friend</button>${wardrobe(PLAIN, 'Try it on')}`;   // shows once their own link is here (17g-friends.js)
     return wardrobe(PRIMARY, 'Try it on');
   }
   const card = (i) => `<a href="#/item/${i.slot}/${i.id}" class="av-tile ${gray(i)}"><span class="av-box"><span class="av-pic" style="${sprite(i)}"></span>${i.live ? '<span class="av-moves">Live</span>' : ''}</span><span class="av-name">${e(i.name)}</span><span class="av-price ${ready(i) && !mine(i) ? 'is-ready' : ''}">${ready(i) && !mine(i) ? 'Ready to get' : mine(i) && i.unlock.type !== 'free' ? 'Yours' : e(price(i))}</span></a>`;

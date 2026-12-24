@@ -125,7 +125,7 @@ function renderImportPreview() {
     <tr data-row="${i}">
       <td class="py-1 px-2 w-24"><input data-f="ticker" value="${escapeHtml(t.ticker)}" aria-label="Ticker, row ${i + 1}" class="${cell} font-bold uppercase" /></td>
       <td class="py-1 px-2 w-36"><input data-f="date" type="date" max="${TODAY_STR}" value="${t.dateUnknown ? '' : escapeHtml(t.date)}" aria-label="Date, row ${i + 1}" class="${cell}" /></td>
-      <td class="py-1 px-2 w-20"><select data-f="action" aria-label="Action, row ${i + 1}" class="${cell} ${t.action === 'Buy' ? 'text-emerald-500' : 'text-rose-500'}"><option${t.action === 'Buy' ? ' selected' : ''}>Buy</option><option${t.action === 'Sell' ? ' selected' : ''}>Sell</option></select></td>
+      <td class="py-1 px-2 w-20"><select data-f="action" aria-label="Action, row ${i + 1}" class="${cell} ${t.action === 'Buy' ? 'fx-up' : 'fx-down'}"><option${t.action === 'Buy' ? ' selected' : ''}>Buy</option><option${t.action === 'Sell' ? ' selected' : ''}>Sell</option></select></td>
       <td class="py-1 px-2 w-24"><input data-f="shares" type="number" min="0" step="any" value="${t.shares}" aria-label="Shares, row ${i + 1}" class="${cell}" /></td>
       <td class="py-1 px-2 w-24"><input data-f="price" type="number" min="0" step="any" value="${t.price > 0 ? t.price : ''}" placeholder="today" aria-label="Price paid, row ${i + 1}" class="${cell}" /></td>
       <td class="py-1 px-2 text-right"><button type="button" data-remove="${i}" aria-label="Remove row ${i + 1}" class="px-1.5 py-0.5 rounded text-slate-400 hover:text-rose-500 hover:bg-rose-500/10">&times;</button></td>
@@ -138,7 +138,7 @@ function editImportRow(input) {
   if (!t) return;
   const v = input.value.trim();
   if (input.dataset.f === 'ticker') t.ticker = v.toUpperCase().replace(/[^A-Z0-9.\-]/g, '');
-  if (input.dataset.f === 'action') { t.action = v === 'Sell' ? 'Sell' : 'Buy'; input.className = input.className.replace(/text-(emerald|rose)-500/, t.action === 'Buy' ? 'text-emerald-500' : 'text-rose-500'); }
+  if (input.dataset.f === 'action') { t.action = v === 'Sell' ? 'Sell' : 'Buy'; input.className = input.className.replace(/text-(emerald|rose)-500/, t.action === 'Buy' ? 'fx-up' : 'fx-down'); }
   if (input.dataset.f === 'shares') t.shares = Math.abs(Number(v)) || 0;
   if (input.dataset.f === 'price') t.price = Math.abs(Number(v)) || 0;
   if (input.dataset.f === 'date') {

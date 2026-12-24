@@ -45,9 +45,10 @@ window.showToast = function showToast(message, type = 'info', action = null) {
   const tone = type === 'error'
     ? 'bg-rose-950/95 border-rose-500/40 text-rose-100'
     : 'bg-folio-nav/95 border-slate-700 text-slate-100';
-  el.className = `pointer-events-auto flex flex-wrap items-baseline gap-x-3 gap-y-1 px-4 py-2.5 rounded-xl border text-xs font-medium shadow-2xl backdrop-blur-md transition-all duration-200 opacity-0 translate-y-2 ${tone}`;
+  el.className = `pointer-events-auto cursor-pointer flex flex-wrap items-baseline gap-x-3 gap-y-1 px-4 py-2.5 rounded-xl border text-xs font-medium shadow-2xl backdrop-blur-md transition-all duration-200 opacity-0 translate-y-2 ${tone}`;
   el.textContent = message;
   el.setAttribute('role', type === 'error' ? 'alert' : 'status');
+  el.addEventListener('click', () => el.remove()); // a tap closes it early
   if (action) {
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -176,9 +177,9 @@ const initials = (name) => { const w = String(name).replace(/,|\b(Jr|Sr|II|III|I
 
 // Foo in the pictures on the first page and on pages with nothing to show yet (avatar/src/poses.js), each on its own soft color.
 const FOO_PICS = { hello: 'mint', garden: 'mint', quiet: 'sky', friends: 'rose', look: 'sand', read: 'sand', trophy: 'gold', crystal: 'lilac' };
-const fooPic = (name) => `<span class="foo-pic is-${FOO_PICS[name]}" aria-hidden="true"><img src="avatar/poses/${name}.webp?v=14" alt="" decoding="async"></span>`;
+const fooPic = (name) => `<span class="foo-pic is-${FOO_PICS[name]}" aria-hidden="true"><img src="avatar/poses/${name}.webp?v=15" alt="" decoding="async"></span>`;
 // Gift boxes and the Coin, drawn in 3D once (avatar/src/gifts.js). "-s" is the small size.
-const giftPic = (name) => `avatar/gifts/${name}.webp?v=14`;
+const giftPic = (name) => `avatar/gifts/${name}.webp?v=15`;
 // Seasons and celebrations that bring a gift: the name, and for a holiday the greeting on the banner. Dates, Coins and items come
 // from the database, the colors from styles.css ([data-theme]) and the boxes from avatar/src/gifts.js.
 const SEASON_NAMES = {
@@ -189,8 +190,12 @@ const SEASON_NAMES = {
 };
 const seasonName = (id) => SEASON_NAMES[id]?.[0] || id[0].toUpperCase() + id.slice(1);
 const seasonCalled = (id) => SEASON_NAMES[id]?.[1] ? seasonName(id) : seasonName(id).toLowerCase();   // inside a sentence: "your winter gift", "your Halloween gift"
-const giftBox = (theme) => SEASON_NAMES[theme] || /^(launch|board)$/.test(theme) ? theme : 'team';   // which box a gift comes in
+const giftBox = (theme) => SEASON_NAMES[theme] || /^(launch|board)$/.test(theme) ? theme : /^friend/.test(theme) ? 'friend' : 'team';   // which box a gift comes in
 // Months are 'YYYY-MM'. topPart: how much of the leaderboard gets Coins, in words.
+const nearDay = (day) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(day.slice(0, 4) === TODAY_STR.slice(0, 4) ? {} : { year: 'numeric' }), timeZone: 'UTC' }).replace(' ', '\u00a0');   // "Dec 9", with the year when it isn't this one
+// "Dec 14–18", or "Dec 28–Jan 1".
+const weekSpan = (from, to) => `${nearDay(from).replace(/, \d+$/, '')}–${from.slice(5, 7) === to.slice(5, 7) ? Number(to.slice(8)) : nearDay(to).replace(/, \d+$/, '')}`;
+const fmtPoints = (n) => `${Math.abs(n).toFixed(1)} point${Math.abs(n).toFixed(1) === '1.0' ? '' : 's'}`;
 const fullMonth = (ym) => new Date(`${ym}-15T12:00:00`).toLocaleDateString('en-US', { month: 'long' });
 const monthDay = (day) => new Date(`${day}T12:00:00`).toLocaleDateString('en-US', { month: 'long', day: 'numeric' });   // '2027-01-01' to "January 1"
 const topPart = (share) => share >= 100 ? 'everyone' : `the top ${{ 50: 'half', 25: 'quarter' }[share] || `${share}%`}`;

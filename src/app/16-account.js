@@ -13,7 +13,7 @@ window.setAuthMessage = function setAuthMessage(message, tone = 'info', step = n
     return;
   }
   const cls = tone === 'error'
-    ? 'bg-rose-500/10 border-rose-500/30 text-rose-600 dark:text-rose-300'
+    ? 'bg-rose-500/10 border-rose-500/30 text-rose-700 dark:text-rose-300'
     : tone === 'success'
       ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
       : 'bg-slate-50 dark:bg-white/5 border-slate-300 dark:border-slate-600 text-slate-800 dark:text-slate-100';
@@ -443,7 +443,7 @@ function watchUsernameInput(input, statusEl, isCurrent = () => false) {
   let timer = 0, seq = 0;
   const show = (text, tone) => {
     statusEl.textContent = text;
-    statusEl.className = `${statusEl.dataset.base || 'mt-1 text-[11px]'} ${tone === 'ok' ? 'text-emerald-600 dark:text-emerald-400' : tone === 'bad' ? 'text-rose-600 dark:text-rose-400' : 'text-slate-500 dark:text-slate-400'}`;
+    statusEl.className = `${statusEl.dataset.base || 'mt-1 text-[11px]'} ${tone === 'ok' ? 'fx-up' : tone === 'bad' ? 'text-rose-600 dark:text-rose-400' : 'text-slate-500 dark:text-slate-400'}`;
   };
   input.addEventListener('input', () => {
     const v = input.value.toLowerCase().replace(/\s+/g, '');
@@ -467,8 +467,10 @@ const nameLocked = () => { const t = nameUnlocksAt(); return Boolean(t && t > ne
 // On the live site a profile has its own address, which shows a picture when pasted in a chat (scripts/link-previews).
 // New names work at once too: 404.html sends them to the same page.
 const profileLink = (u) => location.hostname === 'folioanalyzer.com' ? `${location.origin}/u/${encodeURIComponent(u)}` : `${location.origin}${location.pathname}#/u/${encodeURIComponent(u)}`;
+// This member's own profile, with their invite code on it (17g-friends.js).
+const ownLink = () => window.folioFriends.on(profileLink(accountPlan.username));
 // What you send a friend: your public profile when there is one, else Folio's front page.
-const inviteLink = () => accountPlan.username && accountPlan.isPublic && showcase.row?.enabled ? profileLink(accountPlan.username) : `https://${SHARE_SITE}`;
+const inviteLink = () => accountPlan.username && accountPlan.isPublic && showcase.row?.enabled ? ownLink() : window.folioFriends.on(`https://${SHARE_SITE}`);
 // Grey shapes in the size of what's coming, read out as "Loading" to screen readers.
 function skeletonHtml(kind = 'lines', n = 3) {
   const bar = (w, h = 'h-3') => `<div class="fx-skel ${h}" style="width:${w}"></div>`, row = `<div class="flex items-center gap-3 py-2.5"><div class="fx-skel w-9 h-9 !rounded-full shrink-0"></div><div class="flex-1 space-y-2">${bar('38%')}${bar('62%', 'h-2.5')}</div></div>`;

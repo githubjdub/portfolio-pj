@@ -8,7 +8,7 @@ const LB_YEARS = [['YTD', 'This year'], ['1Y', '1 year'], ['3Y', '3 years']];
 const LB_OLD = { name: 'Returns', periods: LB_YEARS, start: '1Y', note: 'The best returns, in percent.', rule: 'Folio works out members’ returns from saved trades and real closing prices. Typed-in numbers don’t count, and neither does a history shorter than the period.' };
 const LB_BOARDS = {
   returns: { name: 'Returns', periods: [['M', 'This month'], ...LB_YEARS], start: 'M' },
-  congress: { name: 'Congress', periods: LB_YEARS, note: 'Where you’d land among members of Congress, by the estimated return of the stocks they traded.', rule: '≈ marks an estimate. Members of Congress report trades in dollar ranges, up to 45 days late, so Folio tries many amounts within each range and ranks the middle result. It covers the last three years, for members with enough reported trades.' },
+  congress: { name: 'Congress', periods: [['3M', '3 months'], ...LB_YEARS], note: 'Where you’d land among members of Congress, by the estimated return of the stocks they traded.', rule: '≈ marks an estimate. Members of Congress report trades in dollar ranges, up to 45 days late, so Folio tries many amounts within each range and ranks the middle result. It covers the last three years, for members with enough reported trades.' },
   cred: { name: 'Cred', start: '30D', note: 'Who the community rates most.', rule: 'Cred comes from upvotes, followers, monthly reports and clean books. No one can buy it.' },
   posts: { name: 'Posts', start: '30D', note: 'Upvotes on posts.', rule: 'It counts upvotes, not how much someone posts. One member can give the same person at most 10 a month.' },
   coins: { name: 'Coins', start: '30D', note: 'Coins awarded by other members.', rule: 'Only awards from other members count. Balances stay private.' },
@@ -17,9 +17,9 @@ const LB_BOARDS = {
 const LB_TIMES = [['30D', '30 days'], ['ALL', 'All time']];
 const lbView = { board: 'returns', period: Object.fromEntries(Object.entries(LB_BOARDS).map(([k, b]) => [k, b.start])), data: new Map(), status: 'idle', uid: undefined, drawn: '', picked: false, finding: null, big: new Map(), tops: new Map(), all: false, noCongress: false, counts: null, joining: false, group: null, canGroup: false };
 // The longest period your trades cover, so the Congress board opens on one that has your place. Without dated trades, all three years.
-function lbStart(most = 3) {
+function lbStart() {
   const first = window.isExamplePortfolio() ? '' : viewTransactions().map(t => t.date).filter(Boolean).sort()[0];
-  return !first || (most === 3 && first <= shiftDate(TODAY_STR, { years: -3 })) ? '3Y' : most > 0 && first <= shiftDate(TODAY_STR, { years: -1 }) ? '1Y' : 'YTD';
+  return first ? longestPeriod({ from: first, end: TODAY_STR }, ['3Y', '1Y', 'YTD', '3M']) || 'YTD' : '3Y';
 }
 const lbPeriod = (board = lbView.board) => lbView.period[board] ||= lbStart();
 const lbGroup = (board = lbView.board) => Boolean(accountPlan.user) && board !== 'congress' && (lbView.group ?? state.boardGroup);
@@ -38,7 +38,7 @@ function lbValue(board, r) {
 }
 function lbSub(board, r) {
   if (r.con) { const lo = Math.round(r.low), hi = Math.round(r.high), n = (v) => `${v < 0 ? '−' : ''}${Math.abs(v)}`; return lo === hi ? '' : `likely ${n(lo)} to ${n(hi)}%`; }
-  if (r.mine) return r.late ? `since ${escapeHtml(fmtShortDate(r.since))}` : '';
+  if (r.mine) return '';
   if (LB_BOARDS[board].periods) return r.as_of && Date.now() - Date.parse(`${r.as_of}T12:00:00`) > 8 * 864e5 ? `as of ${escapeHtml(fmtShortDate(`${r.as_of}T12:00:00`))}` : '';
   if (board === 'posts') return `on ${lbPlural(r.extra || 0, 'post')}`;
   if (board === 'coins') return `from ${lbPlural(r.extra || 0, 'member')}`;
@@ -61,12 +61,12 @@ async function lbCongress(period) {
   const uid = accountPlan.user?.id || null;
   const [est, club, both] = await Promise.all([
     supabaseClient.from('arena_perf').select('key,name,meta,est,low,high').eq('kind', 'congress').eq('period', period).then(r => r, (err) => ({ error: err })),
-    lbFetch('returns', period, false), fundVsCongress()
+    period === '3M' ? null : lbFetch('returns', period, false), fundVsCongress()   // the Returns board has no three months
   ]);
   if (lbView.uid !== uid) return null;
   const con = (est.data || []).map(r => ({ con: true, key: r.key, name: r.name, meta: r.meta || {}, value: Number(r.est), low: Number(r.low), high: Number(r.high) })).filter(r => Number.isFinite(r.value));
   // Not readable yet (the database is a step behind the site): no tab. Early in January "This year" can be empty by itself.
-  if (est.error ? /42501|42P01|PGRST205/.test(est.error.code) : !con.length && period !== 'YTD') lbView.noCongress = true;
+  if (est.error ? /42501|42P01|PGRST205/.test(est.error.code) : !con.length && /^[13]Y$/.test(period)) lbView.noCongress = true;
   if (!est.error) lbView.data.set(`congress|${period}`, { at: Date.now(), rows: con.length ? [...con, ...(club?.data?.rows || [])] : [], both: both.filter(r => r.period === period) });
   return { status: est.error ? 'error' : 'ready' };
 }
@@ -153,17 +153,12 @@ function lbPrizeHtml() {
 const lbLine = (title, text, act = '') => `<div class="lb-me"><div class="min-w-0 flex-1"><div class="font-semibold text-slate-900 dark:text-white">${title}</div><div class="fx-muted mt-0.5">${text}</div></div>${act}</div>`;
 
 // ---- The Congress board: one list, best first. Your place is worked out in this browser from your own trades, so only you see it.
-// A year has to be complete; "This year" can start with your first trade, and says so.
-function lbYou(period) {
-  if (!state.transactions.length || window.isExamplePortfolio()) return { v: null, why: 'none' };
-  const r = myReturn(period); if (r.v == null) return r;
-  const days = (Date.now() - r.since) / 864e5, late = period === 'YTD' && r.since >= new Date(`${TODAY_STR.slice(0, 4)}-01-01T00:00:00Z`);
-  return period === '1Y' && days < 358 ? { v: null, why: 'short' } : late && days < 28 ? { v: null, why: 'new' } : { ...r, late };
-}
+// Your trades have to cover the whole period, like everyone else's.
+const lbYou = (period) => !state.transactions.length || window.isExamplePortfolio() ? { v: null, why: 'none' } : myReturn(period);
 function lbField(d, you) {
   const has = you.v != null, listed = d.rows.some(r => r.is_me);
   const rows = d.rows.filter(r => !(has && r.is_me)).map(r => ({ ...r }));
-  if (has) rows.push({ mine: true, is_me: true, listed, value: you.v, since: you.since, late: you.late, username: accountPlan.username || '' });
+  if (has) rows.push({ mine: true, is_me: true, listed, value: you.v, username: accountPlan.username || '' });
   rows.sort((a, b) => b.value - a.value);
   rows.forEach((r, i) => { r.place = i && rows[i - 1].value === r.value ? rows[i - 1].place : i + 1; });
   return rows;
@@ -172,15 +167,16 @@ function lbAmong(rows, you) {
   const me = rows.find(r => r.is_me), con = rows.filter(r => r.con), n = fmtCount(con.length);
   if (me) {
     const beat = con.filter(r => r.value < me.value).length;
-    const text = `${beat === con.length ? `Ahead of all ${n} members of Congress ranked here` : beat ? `Ahead of ${fmtCount(beat)} of ${n} members of Congress` : `All ${n} members of Congress are ahead for now`}${me.late ? `, counting from your first trade on ${escapeHtml(fmtShortDate(me.since))}` : ''}.${me.mine && !me.listed ? ' Only you see this.' : ''}`;
+    const text = `${beat === con.length ? `Ahead of all ${n} members of Congress ranked here` : beat ? `Ahead of ${fmtCount(beat)} of ${n} members of Congress` : `All ${n} members of Congress are ahead for now`}.${me.mine && !me.listed ? ' Only you see this.' : ''}`;
     return lbLine(`You’d be #${fmtCount(me.place)} of ${fmtCount(rows.length)}`, text, `<span class="lb-num">${lbValue('congress', me)}</span>`);
   }
-  const b = (attr, label) => `<button type="button" ${attr} class="btn btn-main">${label}</button>`, less = lbStart(lbPeriod() === '3Y' ? 1 : 0);
+  const b = (attr, label) => `<button type="button" ${attr} class="btn btn-main">${label}</button>`, now = lbPeriod(), late = you.why === 'late', less = late && longestPeriod(you, ['1Y', 'YTD', '3M']);
   return lbLine(...({
     loading: ['Working out your return…', 'Your place shows up here in a moment.'],
     nodates: ['Where would you land?', 'Add buy dates to your trades and Folio shows your place.', b('data-lb-go="transactions"', 'See my trades')],
-    short: ['Your trades don’t go back that far yet', 'A shorter period has your place.', b(`data-lb-period="${less}"`, `See ${less === '1Y' ? '1 year' : 'this year'}`)],
-    new: ['Your trades are brand new', 'Your place shows up once they cover four weeks.'],
+    late: less ? ['Your trades don’t go back that far yet', 'A shorter period has your place.', b(`data-lb-period="${less}"`, `See ${{ '1Y': '1 year', YTD: 'this year', '3M': '3 months' }[less]}`)]
+      : [`You join this list ${late ? joinWords(you, now) : ''}`, `You’re at ${signPct(you.own || 0)} since your first trade${late ? ` on ${nearDay(you.from)}` : ''}. Everyone here is measured over the whole period.`, b('data-page="arena"', 'Compare with the market')],
+    new: ['Your trades are brand new', 'Your return shows up here in a few days.'],
     noprice: ['Prices aren’t available right now', 'Your place shows up here once they load. Try again in a minute.']
   }[you.why] || ['Where would you land?', 'Add what you own and when you bought it, and Folio shows your place. Only you see it.', b('data-lb-go="add"', 'Add a holding')]));
 }

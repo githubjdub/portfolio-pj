@@ -18,6 +18,7 @@ window.updateAuthUI = function updateAuthUI(user) {
   }
   window.folioFounding.auth(user);
   window.folioGifts.auth(user);
+  window.folioFriends.auth(user);
   window.folioMonth.auth(user);
 };
 
@@ -443,7 +444,7 @@ window.cloudSync = (() => {
     const s = statusText(p);
     const msg = document.getElementById('portfolio-status-msg');
     if (msg) {
-      msg.className = s.tone === 'warn' ? 'text-amber-600 dark:text-amber-400' : '';
+      msg.className = s.tone === 'warn' ? 'text-amber-700 dark:text-amber-400' : '';
       msg.innerHTML = escapeHtml(s.text) + (s.upgrade ? ' <button type="button" data-cloud-upgrade class="font-semibold underline underline-offset-2 hover:text-slate-900 dark:hover:text-white">Upgrade</button>' : '');
     }
     renderChip(p);

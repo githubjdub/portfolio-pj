@@ -42,7 +42,7 @@ async function renderStockModal() {
   const dayChg = meta.live && Number.isFinite(meta.dayChangePct) ? meta.dayChangePct : null;
   const chgEl = document.getElementById('stock-modal-change');
   chgEl.textContent = dayChg == null ? '' : `${dayChg >= 0 ? '+' : ''}${dayChg.toFixed(2)}% today`;
-  chgEl.className = `text-[11px] font-mono ${dayChg >= 0 ? 'text-emerald-500' : 'text-rose-500'}`;
+  chgEl.className = `text-[11px] font-mono ${dayChg >= 0 ? 'fx-up' : 'fx-down'}`;
 
   const watchBtn = document.getElementById('btn-stock-watch');
   watchBtn.innerHTML = `${starIcon(inWatchlist)}${inWatchlist ? 'Watching' : 'Watch'}`;
@@ -63,7 +63,7 @@ async function renderStockModal() {
     { k: 'Yearly swing', v: swingText(), cls: 'text-slate-900 dark:text-white swing' },
     { k: 'Your Position', v: posMv > 0 ? fmtUSD(posMv) : 'Not held', cls: 'text-slate-900 dark:text-white' },
     { k: 'Folio Weight', v: holding && holding.shares > 0 ? `${holding.weight.toFixed(1)}%` : '0.0%', cls: '' },
-    { k: 'Open P&L', v: holding && holding.shares > 0 ? `${posPnl >= 0 ? '+' : ''}${fmtUSD(posPnl)}` : '—', cls: posPnl >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500' }
+    { k: 'Open P&L', v: holding && holding.shares > 0 ? `${posPnl >= 0 ? '+' : ''}${fmtUSD(posPnl)}` : '—', cls: posPnl >= 0 ? 'fx-up' : 'fx-down' }
   ];
   document.getElementById('stock-modal-stats').innerHTML = statCards.map(c => `
     <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200/80 dark:border-slate-800">
@@ -199,7 +199,7 @@ async function renderStockModal() {
     const avgVol = pts.reduce((s, p) => s + p.volume, 0) / pts.length;
     document.getElementById('stock-tech-strip').innerHTML = `
       <span>Prices: <strong>${escapeHtml(PRICE_SOURCES[ser.source] || 'live')}</strong></span>
-      <span>${state.stockModalTf.toUpperCase()} Return: <strong class="${pRet >= 0 ? 'text-emerald-500' : 'text-rose-500'}">${fmtPct(pRet, true)}</strong></span>
+      <span>${state.stockModalTf.toUpperCase()} Return: <strong class="${pRet >= 0 ? 'fx-up' : 'fx-down'}">${fmtPct(pRet, true)}</strong></span>
       <span>SMA 20: <strong>${latestSma20 ? fmtPx(latestSma20) : '—'}</strong></span>
       <span>SMA 50: <strong>${latestSma50 ? fmtPx(latestSma50) : '—'}</strong></span>
       <span>Avg Vol: <strong>${avgVol >= 999500 ? (avgVol / 1e6).toFixed(1) + 'M' : Math.round(avgVol / 1e3) + 'K'}</strong></span>
@@ -228,7 +228,7 @@ async function renderStockModal() {
                 <td class="py-1.5 px-2.5">${escapeHtml(l.term)}</td>
                 <td class="py-1.5 px-2.5">${fmtNum(l.shares)}</td>
                 <td class="py-1.5 px-2.5">${fmtUSD(l.basis)}</td>
-                <td class="py-1.5 px-2.5 font-bold ${l.pnl >= 0 ? 'text-emerald-500' : 'text-rose-500'}">${l.pnl >= 0 ? '+' : ''}${fmtUSD(l.pnl)}</td>
+                <td class="py-1.5 px-2.5 font-bold ${l.pnl >= 0 ? 'fx-up' : 'fx-down'}">${l.pnl >= 0 ? '+' : ''}${fmtUSD(l.pnl)}</td>
               </tr>
             `).join('')}
           </tbody>
@@ -240,7 +240,7 @@ async function renderStockModal() {
   // Who else owns or trades this stock (public filings).
   const intel = document.getElementById('stock-modal-intel');
   const swapPeer = harvestSwaps(sym).map(x => x[0]).join(' / ');
-  const intelHead = `<div class="flex items-center justify-between"><h3 class="font-bold text-slate-900 dark:text-white">Funds, Congress &amp; insiders</h3>${swapPeer ? `<span class="text-[11px] font-mono text-slate-400">Tax-loss swap idea: <strong>${escapeHtml(swapPeer)}</strong></span>` : ''}</div>`;
+  const intelHead = `<div class="flex items-center justify-between"><h3 class="font-bold text-slate-900 dark:text-white">Funds, Congress &amp; insiders</h3>${swapPeer ? `<span class="text-[11px] font-mono fx-muted">Tax-loss swap idea: <strong>${escapeHtml(swapPeer)}</strong></span>` : ''}</div>`;
   intel.innerHTML = `${intelHead}<p class="text-[11px] fx-muted">Checking filings…</p>`;
   intel.dataset.sym = sym;
   (supabaseClient ? supabaseClient.rpc('portfolio_backers', { p_tickers: [sym] }) : Promise.resolve({ error: true })).then(({ data, error }) => {
@@ -248,24 +248,24 @@ async function renderStockModal() {
     const b = !error && data ? data[sym.toUpperCase()] : null;
     if (!b) { intel.innerHTML = `${intelHead}<p class="text-[11px] fx-muted">${error ? 'Fund and Congress data isn\'t available right now.' : 'Nothing on file.'}</p>`; return; }
     const row = (l, r) => `<div class="p-2.5 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200/70 dark:border-slate-800 flex items-center justify-between gap-2">${l}${r}</div>`;
-    const funds = (b.funds || []).slice(0, 6).map(f => row(`<div><div class="font-bold text-slate-900 dark:text-white">${escapeHtml(f.name)}</div><div class="text-slate-400">${escapeHtml(f.manager || '')}</div></div>`,
+    const funds = (b.funds || []).slice(0, 6).map(f => row(`<div><div class="font-bold text-slate-900 dark:text-white">${escapeHtml(f.name)}</div><div class="fx-muted">${escapeHtml(f.manager || '')}</div></div>`,
       `<div class="text-right font-mono"><div class="font-bold text-slate-900 dark:text-white">${Number(f.w).toFixed(1)}% of fund</div><div class="text-[11px] fx-muted">${!isPro() ? '' : f.new ? 'New last quarter' : f.chg > 0 ? `+${f.chg} pts` : f.chg < 0 ? `${f.chg} pts` : ''}</div></div>`)).join('');
     const c = b.congress, i = b.insiders;
     // Congress trades show in full to everyone; which way insiders went is part of Pro.
-    const con = c ? row(`<div><div class="font-semibold text-slate-800 dark:text-slate-200">Congress, last 6 months</div><div class="text-slate-400 truncate max-w-[16rem]">${(c.members || []).slice(0, 4).map(m => escapeHtml(m.name)).join(', ')}</div></div>`, `<div class="text-right font-mono font-bold">${c.buys} buy${c.buys === 1 ? '' : 's'} · ${c.sells} sale${c.sells === 1 ? '' : 's'}</div>`) : '';
+    const con = c ? row(`<div><div class="font-semibold text-slate-800 dark:text-slate-200">Congress, last 6 months</div><div class="fx-muted truncate max-w-[16rem]">${(c.members || []).slice(0, 4).map(m => escapeHtml(m.name)).join(', ')}</div></div>`, `<div class="text-right font-mono font-bold">${c.buys} buy${c.buys === 1 ? '' : 's'} · ${c.sells} sale${c.sells === 1 ? '' : 's'}</div>`) : '';
     if (!isPro()) {
       const ni = (i?.buyers || 0) + (i?.sellers || 0);
       intel.innerHTML = `${intelHead}<div class="space-y-2 text-[11px]">
         ${funds || '<div class="p-2.5 rounded-xl bg-slate-50 dark:bg-folio-darkSurface text-slate-400">Not among the largest positions of the hedge funds Folio tracks.</div>'}
         ${con}
         ${ni ? row('<div class="font-semibold text-slate-800 dark:text-slate-200">Company insiders, last 90 days</div>', `<div class="text-right font-mono font-bold">${ni} traded</div>`) : ''}
-        ${ni ? `<p class="text-slate-400"><button type="button" onclick="window.switchTab('membership')" class="font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Pro</button> shows whether insiders bought or sold, and alerts you when they trade.</p>` : ''}
+        ${ni ? `<p class="fx-muted"><button type="button" onclick="window.switchTab('membership')" class="font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Pro</button> shows whether insiders bought or sold, and alerts you when they trade.</p>` : ''}
       </div>`;
       return;
     }
     intel.innerHTML = `${intelHead}<div class="space-y-2 text-[11px]">
       ${funds || '<div class="p-2.5 rounded-xl bg-slate-50 dark:bg-folio-darkSurface text-slate-400">Not among the largest positions of the hedge funds Folio tracks.</div>'}
-      ${(b.funds || []).length > 6 ? `<div class="text-slate-400">and ${b.funds.length - 6} more funds</div>` : ''}
+      ${(b.funds || []).length > 6 ? `<div class="fx-muted">and ${b.funds.length - 6} more funds</div>` : ''}
       ${con}
       ${i ? row('<div class="font-semibold text-slate-800 dark:text-slate-200">Company insiders, last 90 days</div>', `<div class="text-right font-mono font-bold">${i.buyers} buying · ${i.sellers} selling</div>`) : ''}
     </div>`;
@@ -360,12 +360,12 @@ function renderCmdk(remote = null, people = []) {
 function paintCmdk() {
   const box = document.getElementById('cmdk-results');
   if (!cmdkItems.length) {
-    box.innerHTML = `<div class="p-6 text-center text-slate-400">Nothing matches. Try a company, a symbol or a username.</div>`;
+    box.innerHTML = `<div class="p-6 text-center fx-muted">Nothing matches. Try a company, a symbol or a username.</div>`;
     return;
   }
   box.innerHTML = cmdkItems.map((it, idx) => {
     const active = idx === cmdkSelectedIdx;
-    const badgeCls = it.kind === 'ACTION' ? 'bg-amber-500/15 text-amber-600 dark:text-amber-300' : 'bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200';
+    const badgeCls = it.kind === 'ACTION' ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300' : 'bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200';
     return `
       <button type="button" data-cidx="${idx}" class="cmdk-row w-full px-4 py-2.5 flex items-center justify-between gap-3 text-left ${active ? 'bg-slate-100 dark:bg-slate-800/80' : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'} transition-colors">
         <div class="min-w-0">
@@ -472,15 +472,15 @@ window.renderNotificationsModal = function renderNotificationsModal() {
     const w = a.at ? alertWhen(a.at, a.ongoing) : null;
     return `<div role="listitem" data-alert-row="${escapeHtml(a.id)}" class="group relative flex items-start gap-2.5 px-3 sm:px-4 py-3 border-b border-slate-100 dark:border-slate-800/80 last:border-b-0 transition-colors ${picked ? 'bg-slate-100 dark:bg-white/10' : unread ? 'bg-white dark:bg-folio-darkCard hover:bg-slate-50 dark:hover:bg-slate-800/40' : 'bg-slate-50/70 dark:bg-folio-darkSurface/50 hover:bg-slate-100/70 dark:hover:bg-slate-800/40'}">
       <label class="shrink-0 inline-flex items-center justify-center w-7 h-7 -my-1 rounded-lg hover:bg-slate-200/70 dark:hover:bg-slate-700/60 cursor-pointer"><input type="checkbox" data-alert-check="${escapeHtml(a.id)}" ${picked ? 'checked' : ''} aria-label="Select: ${escapeHtml(a.title)}"></label>
-      <span class="w-2 h-2 rounded-full mt-1.5 shrink-0 ${unread ? dot : 'bg-transparent'}" ${unread ? 'aria-label="Unread"' : ''}></span>
+      <span class="w-2 h-2 rounded-full mt-1.5 shrink-0 ${unread ? dot : 'bg-transparent'}" ${unread ? 'role="img" aria-label="Unread"' : ''}></span>
       <button type="button" data-alert-open="${escapeHtml(a.id)}" data-tab="${escapeHtml(a.actionTab || '')}" class="flex-1 min-w-0 text-left">
         <div class="${unread ? 'font-bold text-slate-900 dark:text-white' : 'font-medium text-slate-600 dark:text-slate-300'}">${escapeHtml(a.title)}</div>
         <div class="text-[11px] mt-0.5 ${unread ? 'text-slate-600 dark:text-slate-300' : 'text-slate-500 dark:text-slate-400'} line-clamp-2">${escapeHtml(a.desc)}</div>
       </button>
       <div class="shrink-0 flex flex-col items-end gap-1">
-        ${w ? `<time datetime="${escapeHtml(a.at)}" title="${escapeHtml(w.full)}" class="text-[11px] whitespace-nowrap ${unread ? 'font-bold text-slate-700 dark:text-slate-200' : 'text-slate-400'}">${escapeHtml(w.label)}</time>` : ''}
+        ${w ? `<time datetime="${escapeHtml(a.at)}" title="${escapeHtml(w.full)}" class="text-[11px] whitespace-nowrap ${unread ? 'font-bold text-slate-700 dark:text-slate-200' : 'fx-muted'}">${escapeHtml(w.label)}</time>` : ''}
         <div class="flex items-center gap-0.5 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100 transition-opacity">
-          ${a.ticker ? `<button type="button" data-alert-act="research" data-id="${escapeHtml(a.ticker)}" class="px-2 py-1 rounded-lg text-[11px] font-semibold text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-700/60">Research</button>` : ''}
+          ${a.ticker ? `<button type="button" data-alert-act="research" data-id="${escapeHtml(a.ticker)}" class="px-2 py-1 rounded-lg text-[11px] font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-700/60">Research</button>` : ''}
           ${unread ? iconBtn('read-one', a.id, 'read', 'Mark read') : iconBtn('unread-one', a.id, 'unread', 'Mark unread')}
           ${iconBtn('remove-one', a.id, 'trash', 'Remove')}
         </div>
@@ -696,6 +696,8 @@ const SC_COLS = [
   ['symbol', 'Security'], ['price', 'Price'], ['d1', '1D'], ['m1', '1M'], ['ytd', 'YTD'], ['y1', '1Y'],
   ['yield', 'Yield'], ['vol', 'Volatility'], ['pos52', '52-week range'], [null, '30 days'], [null, '']
 ];
+// On a phone: the same choices in a "Sort by" menu, and the number it sorts by under each price.
+const SC_SORTS = { symbol: 'Name', price: 'Price', d1: 'Today', m1: '1 month', ytd: 'This year', y1: '1 year', yield: 'Yield', vol: 'Volatility', pos52: '52-week range' };
 const SC_PRESETS = {
   all: () => true,
   'near-high': r => r.pos52 >= 0.9,
@@ -728,6 +730,9 @@ function drawScreener() {
   document.getElementById('sc-head').innerHTML = `<tr>${SC_COLS.map(([k, label]) => k
     ? `<th scope="col" class="py-2.5 px-3 whitespace-nowrap" aria-sort="${SC.sort === k ? (SC.dir > 0 ? 'ascending' : 'descending') : 'none'}"><button type="button" data-sort="${k}" class="font-semibold hover:text-slate-900 dark:hover:text-white">${label}${SC.sort === k ? (SC.dir > 0 ? ' ↑' : ' ↓') : ''}</button></th>`
     : `<th scope="col" class="py-2.5 px-3 font-semibold">${label || '<span class="sr-only">Watch</span>'}</th>`).join('')}</tr>`;
+  document.getElementById('sc-sort').innerHTML = Object.entries(SC_SORTS).map(([k, label]) => `<option value="${k}" ${SC.sort === k ? 'selected' : ''}>Sort: ${label}</option>`).join('');
+  const dir = document.getElementById('sc-dir'), az = SC.sort === 'symbol';
+  dir.textContent = SC.dir > 0 ? '↑' : '↓'; dir.setAttribute('aria-label', SC.dir > 0 ? (az ? 'A to Z' : 'Lowest first') : az ? 'Z to A' : 'Highest first'); dir.title = dir.getAttribute('aria-label');
   const rows = screenerRows();
   const total = screenerUniverse().length;
   document.getElementById('sc-status').textContent = SC.loading
@@ -735,15 +740,17 @@ function drawScreener() {
     : `${rows.length} of ${SC.rows.size} securities match${SC.failed.size ? `. Price history unavailable for ${SC.failed.size}.` : '.'}`;
   document.getElementById('sc-body').innerHTML = rows.map(r => {
     const m = getMeta(r.symbol), on = state.watchlist.some(w => w.ticker === r.symbol), e = escapeHtml(r.symbol);
-    const num = (v) => `<td class="py-2.5 px-3 font-mono whitespace-nowrap ${toneCls(v)}">${pctText(v, 1)}</td>`;
-    return `<tr class="hover:bg-slate-500/5">
-      <td class="py-2.5 px-3"><button type="button" data-sym="${e}" class="text-left"><span class="font-bold font-mono text-slate-900 dark:text-white hover:text-slate-900 dark:hover:text-white">${e}</span><span class="block text-[11px] fx-muted max-w-[190px] truncate">${escapeHtml(m.name)}</span></button></td>
-      <td class="py-2.5 px-3 font-mono font-semibold">${fmtPx(r.price)}</td>${num(r.d1)}${num(r.m1)}${num(r.ytd)}${num(r.y1)}
-      <td class="py-2.5 px-3 font-mono">${r.yield > 0 ? (r.yield * 100).toFixed(2) + '%' : '—'}</td>
-      <td class="py-2.5 px-3 font-mono">${r.vol != null ? (r.vol * 100).toFixed(0) + '%' : '—'}</td>
-      <td class="py-2.5 px-3 min-w-[110px]" title="${fmtPx(r.lo)} to ${fmtPx(r.hi)}"><div class="h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 relative"><span class="absolute -top-0.5 w-2.5 h-2.5 rounded-full bg-slate-700 dark:bg-slate-200 ring-2 ring-white dark:ring-slate-900" style="left:calc(${(r.pos52 * 100).toFixed(0)}% - 5px)"></span></div></td>
-      <td class="py-2.5 px-3 w-24 min-w-[80px]">${sparkSvg(r.closes, 80, 24)}</td>
-      <td class="py-2.5 px-3"><button type="button" data-watch="${e}" aria-label="${on ? 'Stop watching' : 'Watch'} ${e}" aria-pressed="${on}" class="btn btn-icon btn-sm !border-transparent">${starIcon(on)}</button></td>
+    const num = (v, l) => `<td class="pl-x py-2.5 px-3 font-mono whitespace-nowrap ${toneCls(v)}" data-l="${l}">${pctText(v, 1)}</td>`;
+    const paid = r.yield > 0 ? (r.yield * 100).toFixed(2) + '%' : '—', swings = r.vol != null ? (r.vol * 100).toFixed(0) + '%' : '—', key = `sc-${r.symbol}`;
+    const moves = ['m1', 'ytd', 'y1'].includes(SC.sort) ? SC.sort : 'd1', [now, about, look] = SC.sort === 'yield' ? [paid, 'yield', ''] : SC.sort === 'vol' ? [swings, 'volatility', ''] : SC.sort === 'pos52' ? [`${(r.pos52 * 100).toFixed(0)}%`, 'of its range', ''] : [pctText(r[moves], 1), SC_SORTS[moves].toLowerCase(), toneCls(r[moves])];
+    return `<tr class="hover:bg-slate-500/5 ${openRows.has(key) ? 'is-open' : ''}">
+      <td class="pl-a py-2.5 px-3"><button type="button" data-sym="${e}" class="max-w-full text-left"><span class="font-bold font-mono text-slate-900 dark:text-white hover:text-slate-900 dark:hover:text-white">${e}</span><span class="block text-[11px] fx-muted sm:max-w-[190px] truncate">${escapeHtml(m.name)}</span></button>${rowMore(key, r.symbol)}</td>
+      <td class="pl-b py-2.5 px-3 font-mono font-semibold">${fmtPx(r.price)}<div class="sm:hidden text-[11px] font-normal fx-muted"><span class="font-semibold ${look}">${now}</span> ${about}</div></td>${num(r.d1, 'Today')}${num(r.m1, '1 month')}${num(r.ytd, 'This year')}${num(r.y1, '1 year')}
+      <td class="pl-x py-2.5 px-3 font-mono" data-l="Yield">${paid}</td>
+      <td class="pl-x py-2.5 px-3 font-mono" data-l="Volatility">${swings}</td>
+      <td class="pl-x py-2.5 px-3 min-w-[110px]" data-l="52-week range" title="${fmtPx(r.lo)} to ${fmtPx(r.hi)}"><span class="sm:hidden font-mono">${fmtPx(r.lo)} to ${fmtPx(r.hi)}</span><div class="max-sm:w-28 max-sm:mt-2 h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 relative"><span class="absolute -top-0.5 w-2.5 h-2.5 rounded-full bg-slate-700 dark:bg-slate-200 ring-2 ring-white dark:ring-slate-900" style="left:calc(${(r.pos52 * 100).toFixed(0)}% - 5px)"></span></div></td>
+      <td class="pl-x py-2.5 px-3 w-24 min-w-[80px]" data-l="30 days">${sparkSvg(r.closes, 80, 24)}</td>
+      <td class="pl-x py-2.5 px-3" data-l="${on ? 'Watching' : 'Watch'}"><button type="button" data-watch="${e}" aria-label="${on ? 'Stop watching' : 'Watch'} ${e}" aria-pressed="${on}" class="btn btn-icon btn-sm !border-transparent">${starIcon(on)}</button></td>
     </tr>`;
   }).join('') || `<tr><td colspan="${SC_COLS.length}" class="py-10 text-center fx-muted">${SC.loading ? 'Loading…' : 'Nothing matches. Loosen a filter or reset.'}</td></tr>`;
 }
@@ -978,7 +985,7 @@ async function drawRsChart() {
   const y = (useLog ? d3.scaleLog() : d3.scaleLinear()).domain([useLog ? lo * 0.97 : lo - pad, useLog ? hi * 1.03 : hi + pad]).range([H, 0]);
 
   host.innerHTML = '';
-  const svg = d3.select(host).append('svg').attr('width', W).attr('height', M.t + H + gap + P + M.b).style('display', 'block').attr('aria-hidden', 'true');
+  const svg = d3.select(host).append('svg').attr('width', W).attr('height', M.t + H + gap + P + M.b).style('display', 'block');
   const g = svg.append('g').attr('transform', `translate(${M.l},${M.t})`);
   const label = (sel) => sel.attr('fill', ink.text).attr('font-size', 11).attr('font-family', 'Inter, system-ui, sans-serif');
   const ticks = useLog ? d3.ticks(lo, hi, 5) : y.ticks(6);
@@ -1113,6 +1120,7 @@ async function drawRsChart() {
     .on('pointermove', (e) => { const i = idxAt(e); moveTo(i); if (dragFrom != null && i !== dragFrom) measure(dragFrom, i); })
     .on('pointerup pointercancel', () => { dragFrom = null; })
     .on('pointerleave', () => { markers?.near(null); if (dragFrom == null) { cur.attr('opacity', 0); if (sel.attr('opacity') === '0') read(n - 1); } });
+  g.selectChildren(':not(.tmk-layer)').attr('aria-hidden', 'true');   // the trades stay reachable, the drawing doesn't read out axis numbers
   RS.view = { n, moveTo, rows: view };
   read(n - 1);
   drawRsTable();
@@ -1138,9 +1146,14 @@ async function drawRsMonthly(sym, fresh) {
   const keys = [...closes.keys()].sort(), grid = {};
   keys.forEach((k, i) => { if (i) (grid[k.slice(0, 4)] = grid[k.slice(0, 4)] || {})[Number(k.slice(5)) - 1] = closes.get(k) / closes.get(keys[i - 1]) - 1; });
   const names = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const years = Object.keys(grid).sort().reverse(), total = (yr) => Object.values(grid[yr]).reduce((p, v) => p * (1 + v), 1) - 1;
   const cell = (v) => v == null ? '<td></td>' : `<td class="p-0.5"><div class="rounded py-1.5 text-center text-slate-900 dark:text-white" style="background:rgba(${v >= 0 ? '16,185,129' : '244,63,94'},${(0.1 + Math.min(1, Math.abs(v) / 0.15) * 0.5).toFixed(2)})">${v >= 0 ? '+' : ''}${(v * 100).toFixed(1)}</div></td>`;
-  box.innerHTML = `<table class="w-full min-w-[620px] text-[11px] font-mono"><thead><tr class="fx-muted"><th scope="col" class="text-left py-1">Year</th>${names.map(n => `<th scope="col" class="py-1 font-medium">${n}</th>`).join('')}<th scope="col" class="py-1 text-right">Total</th></tr></thead><tbody>${Object.keys(grid).sort().reverse().map(yr => {
-    const vals = Object.values(grid[yr]), tot = vals.reduce((p, v) => p * (1 + v), 1) - 1;
+  if (onPhone.matches) { // six years at most, newest first
+    box.innerHTML = `<table class="w-full table-fixed text-[11px] font-mono"><thead><tr class="fx-muted"><th scope="col" class="w-9 text-left py-1"><span class="sr-only">Month</span></th>${years.map(yr => `<th scope="col" class="py-1 font-medium">${yr}</th>`).join('')}</tr></thead><tbody>${names.map((n, i) => `<tr><th scope="row" class="text-left font-medium fx-muted">${n}</th>${years.map(yr => cell(grid[yr][i])).join('')}</tr>`).join('')}</tbody><tfoot><tr><th scope="row" class="pt-2 text-left font-semibold">Total</th>${years.map(yr => `<td class="pt-2 text-center font-bold ${toneCls(total(yr))}">${pctText(total(yr), 1)}</td>`).join('')}</tr></tfoot></table>`;
+    return;
+  }
+  box.innerHTML = `<table class="w-full min-w-[620px] text-[11px] font-mono"><thead><tr class="fx-muted"><th scope="col" class="text-left py-1">Year</th>${names.map(n => `<th scope="col" class="py-1 font-medium">${n}</th>`).join('')}<th scope="col" class="py-1 text-right">Total</th></tr></thead><tbody>${years.map(yr => {
+    const tot = total(yr);
     return `<tr><th scope="row" class="text-left font-semibold pr-2">${yr}</th>${names.map((_, i) => cell(grid[yr][i])).join('')}<td class="text-right font-bold pl-2 ${toneCls(tot)}">${pctText(tot, 1)}</td></tr>`;
   }).join('')}</tbody></table>`;
 }
@@ -1325,7 +1338,8 @@ function syncNavigation(tab) {
   const mine = tab === 'member' && memberView.name && memberView.name === accountPlan.username;
   const navTab = mine ? 'profile' : { feed: 'activity', alerts: 'activity', post: 'activity', member: 'activity', avatar: 'profile', item: 'profile', 'cred-guide': 'profile', 'coins-guide': 'profile' }[tab] || tab;
   document.querySelectorAll('.hdr-link[data-page]').forEach(b => b.setAttribute('aria-current', (isAccountPage(tab) ? b.dataset.page === navTab : b.dataset.page === 'top-holdings') ? 'page' : 'false'));
-  document.querySelectorAll('[data-mnav]').forEach(b => b.setAttribute('aria-current', b.dataset.mnav === (navTab === 'activity' ? 'feed' : tab) ? 'page' : 'false'));
+  // The phone's bar: the page itself, or the section it's in.
+  document.querySelectorAll('[data-mnav]').forEach(b => { const to = b.dataset.mnav; b.setAttribute('aria-current', to === (navTab === 'activity' ? 'feed' : tab) ? 'page' : String(Boolean(group) && groupOf(to) === group)); });
   document.querySelectorAll('[data-activity-tab]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.page === tab)));
   const name = ACCOUNT_PAGES[tab] || document.querySelector(`.tab-btn[data-tab="${tab}"]`)?.dataset.label;
   document.title = tab === 'research' && RS.sym ? `${RS.sym} · Folio` : `${name || 'Portfolio'} · Folio`;
