@@ -36,4 +36,4 @@ function renderStudioHealth() {
     : `<details class="sg-more fx-card p-5 text-xs"${open ? ' open' : ''}><summary><span class="min-w-0"><b>${d.checked_at ? 'Outside data is up to date' : 'Outside data'}</b><span class="block fx-muted">Prices, and insider, Congress and hedge fund filings. ${checked}</span></span><span class="fx-link shrink-0 sg-shut">Details</span><span class="fx-link shrink-0 sg-open">Close</span></summary>${table}</details>`;
 }
 dataHealth.studio = renderStudioHealth;
-renderStudioHealth();
+queueMicrotask(renderStudioHealth); // after the whole file: it draws with parts that come further down

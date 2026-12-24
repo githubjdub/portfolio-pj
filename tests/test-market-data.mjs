@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import vm from 'node:vm';
 import { spawn } from 'node:child_process';
 import { stripTypeScriptTypes } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -32,6 +33,24 @@ function mockResponse({ ok = true, status = 200, jsonData = null, textData = '' 
     }
   };
 }
+
+// An on-demand file runs from top to bottom, often when Folio already knows who the member is. If a line that runs right away needs
+// something further down, the file stops there and its page stays blank. Here every name from outside the file answers with something.
+test('On-demand files load to the end when Folio already knows everything', () => {
+  const plain = new Set(vm.runInNewContext('Object.getOwnPropertyNames(globalThis)'));   // JavaScript's own names, without the browser's
+  const anything = new Proxy(function () {}, {
+    get: (_, key) => key === Symbol.toPrimitive ? () => 1 : key === Symbol.iterator ? () => [].values() : anything,
+    apply: () => anything, construct: () => anything, set: () => true
+  });
+  for (const name of ['tools', 'arena', 'member', 'studio', 'gifts', 'month']) {
+    const after = [], known = new Proxy({}, {
+      has: (_, key) => !plain.has(key), set: () => true,
+      get: (_, key) => key === Symbol.unscopables ? undefined : key === 'queueMicrotask' ? (draw) => after.push(draw) : anything
+    });
+    const code = readFileSync(path.join(ROOT_DIR, `app/${name}.js`), 'utf8');
+    assert.doesNotThrow(() => { new Function('known', `with (known) { ${code}\n}`)(known); after.forEach(draw => draw()); }, `app/${name}.js stopped halfway`);
+  }
+});
 
 test('normalizeSymbol and normalizeSector normalize inputs consistently', () => {
   assert.equal(normalizeSymbol('  aapl '), 'AAPL');
