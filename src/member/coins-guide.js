@@ -46,7 +46,7 @@ function renderCoinsGuide() {
     seasons.length ? seasons.map(x => way(`${giftBox(x.id)}-s`, `${seasonName(x.id)} gift`, `One for every member${F.seasonEnds(x) ? ` until ${F.seasonEnds(x)}` : ''}${x.items ? `, with ${x.items === 1 ? 'something' : 'things'} for your Foo` : ''}. A new season brings a new gift.`, x.coins ? `+${fmtCount(x.coins)}` : 'Gift')).join('')
       : way('winter-s', 'Season gifts', 'Some seasons bring one, with Coins and things for your Foo.', 'Gift'),
     steps.length ? way('team-s', 'First steps', [worth.holding ? `${worth.holding} for adding your first holding` : '', worth.trade ? `${worth.trade} for sharing your first trade` : ''].filter(Boolean).join(', and ') + '. For every member, once.', `+${fmtCount(steps.reduce((n, x) => n + x.coins, 0))}`) : '',
-    board ? way('board-s', 'Leaderboard', `For ${boardPart(board.share)} when a month ends, by one-year return.`, `+${fmtCount(board.coins)}<small>a month</small>`) : '',
+    board ? way('board-s', 'Leaderboard', `For ${boardPart(board.share)} when a month ends, by that month’s return.`, `+${fmtCount(board.coins)}<small>a month</small>`) : '',
     F.checkin() ? way('coin-s', 'Monthly check-in', 'Confirm what you own and see how your month went.', `+${fmtCount(F.checkin())}<small>a month</small>`) : '',
     way('coins', 'Pro', 'Added the first time you open Folio each month. What you don’t use stays with you.', `+${fmtCount(s.stipend)}<small>a month</small>`),
     way('coin-s', 'Awards from members', 'When a post, report or comment of yours helps someone.', `+${sizes.length > 1 ? `${sizes[0]} to ${sizes.at(-1)}` : sizes[0]}`)

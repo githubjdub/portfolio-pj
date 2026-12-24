@@ -72,7 +72,7 @@ function renderProfileVisibility() {
   const row = showcase.row, on = Boolean(row?.enabled), set = showcaseSettings(row);
   loadCommentPrefs().catch(() => {}); loadBoardPref().catch(() => {});
   if (monthly.status === 'idle' && !monthly.missing) loadMonthly().then(() => { renderProfileVisibility(); renderProfileCred(); });
-  const key = JSON.stringify([a.user.id, a.isPublic, a.username, showcase.uid, showcase.unavailable, on, set, row?.snapshot?.asOf, row?.released_at, showcase.delayInfo, visUI.busy, visUI.msg, monthly.data, monthly.missing, commentPrefs.who, commentPrefs.audience, boardPref.on, Boolean(showcase.noDelay), Boolean(showcase.noActivity), Boolean(showcase.noTradeDelay), window.isExamplePortfolio()]);
+  const key = JSON.stringify([a.user.id, a.isPublic, a.username, showcase.uid, showcase.unavailable, on, set, row?.snapshot?.asOf, row?.released_at, showcase.delayInfo, visUI.busy, visUI.msg, monthly.data, monthly.missing, commentPrefs.who, commentPrefs.audience, boardPref.on, boardPref.returns, Boolean(showcase.noDelay), Boolean(showcase.noActivity), Boolean(showcase.noTradeDelay), window.isExamplePortfolio()]);
   if (el.dataset.key === key && el.contains(document.activeElement)) return;
   el.dataset.key = key;
   if (showcase.uid !== a.user.id) { el.innerHTML = skeletonHtml('lines', 4); return; }
@@ -133,7 +133,8 @@ function renderProfileVisibility() {
     </div>
     <div class="vis-group">${switchRow('on', 'Share my portfolio', on ? `You’re sharing ${pid}. People can follow you, compare results and learn from your picks.` : example ? 'Open one of your own portfolios to share it. Example portfolios can’t be shown.' : `Show how you invest and let people follow along. Shares ${pid}, in percentages unless you choose otherwise.`, on, example && !on ? 'opacity-60 pointer-events-none' : '')}</div>
     ${body}
-    ${boardPref.on == null ? '' : `<div class="vis-group">${switchRow('board', 'Show me on the leaderboard', !boardPref.on ? 'Off. You keep your Cred and Coins, you just aren’t listed.' : a.isPublic ? 'You can place for returns, Cred, posts, Coins and followers. Only what your profile already shows is used.' : 'On, but only public profiles are listed.', boardPref.on)}</div>`}
+    ${boardPref.on == null ? '' : `<div class="vis-group divide-y divide-slate-100 dark:divide-slate-800">${switchRow('board', 'Show me on the leaderboard', !boardPref.on ? 'Off. You keep your Cred and Coins, you just aren’t listed.' : !a.isPublic ? 'On, but only public profiles are listed.' : boardPref.returns == null ? 'You can place for returns, Cred, posts, Coins and followers. Only what your profile already shows is used.' : 'You can place for Cred, posts, Coins and followers.', boardPref.on)}
+      ${boardPref.on && boardPref.returns != null ? switchRow('returns', 'Rank my returns', boardPref.returns ? 'The Returns board shows your percentage, updated after each market day. Nothing else about your portfolio shows there.' : 'Off. Turn it on for a place on the Returns board. Only a percentage shows.', boardPref.returns) : ''}</div>`}
     <div class="grid sm:grid-cols-2 gap-x-6 gap-y-2 fx-muted leading-relaxed">
       <p class="flex gap-2">${visIcon(VIS_ICONS.eye, 'w-3.5 h-3.5 mt-0.5')}<span><b class="font-semibold text-slate-700 dark:text-slate-200">Always visible:</b> your name, Foo, bio, join date, follower counts and badges.</span></p>
       <p class="flex gap-2">${visIcon(VIS_ICONS.lock, 'w-3.5 h-3.5 mt-0.5')}<span><b class="font-semibold text-slate-700 dark:text-slate-200">Never visible:</b> share counts, what you paid, cash, notes, account names, other portfolios and stocks you hide.</span></p>
@@ -151,15 +152,17 @@ async function changeVisibility(patch) {
     visUI.msg = !next.enabled ? 'Your portfolio is no longer on your profile.' : accountPlan.isPublic ? (next.delay || tradeWait(next.delay, next.tradeDelay) ? 'Saved.' : 'Saved. Visitors see this now.') : 'Saved. It shows once your profile is public.';
     visUI.tone = 'ok';
     if (memberView.name === accountPlan.username) memberView.status = 'stale';
+    loadBoardPref(true).catch(() => {});   // members who share live are on the Returns board unless they chose otherwise
   } catch (err) { visUI.msg = `Couldn't save: ${err.message || err}`; visUI.tone = 'error'; }
   visUI.busy = false; renderProfileVisibility();
 }
 document.getElementById('profile-visibility-card')?.addEventListener('change', (e) => {
   const k = e.target.dataset?.vis; if (!k) return;
   const v = e.target.checked;
-  if (k === 'board') {
+  if (k === 'board' || k === 'returns') {
     visUI.busy = true; visUI.msg = ''; renderProfileVisibility();
-    setBoardPref(v).then(() => { visUI.msg = v ? 'You’re on the leaderboard.' : 'You’re off the leaderboard.'; visUI.tone = 'ok'; }, (err) => { visUI.msg = `Couldn't save: ${err.message}`; visUI.tone = 'error'; })
+    const board = k === 'board' ? 'the leaderboard' : 'the Returns board';
+    (k === 'board' ? setBoardPref : setBoardReturns)(v).then(() => { visUI.msg = v ? `You’re on ${board}.` : `You’re off ${board}.`; visUI.tone = 'ok'; }, (err) => { visUI.msg = `Couldn't save: ${err.message}`; visUI.tone = 'error'; })
       .finally(() => { visUI.busy = false; renderProfileVisibility(); });
     return;
   }

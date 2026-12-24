@@ -6,7 +6,7 @@ function renderStudioHealth() {
   if (dataHealth.missing) { el.innerHTML = `<div class="fx-card p-5 text-xs">${h}<p class="fx-muted mt-1">Run the latest database setup (all_migrations.sql) to see whether the data is up to date.</p></div>`; return; }
   const stopped = healthStopped(d), problems = d.problems || [], when = (iso) => iso ? timeAgo(iso) : 'never';
   const state = stopped || problems.length ? ['Needs a look', 'text-amber-700 dark:text-amber-300', 'bg-amber-500'] : d.checked_at ? ['Healthy', 'text-emerald-700 dark:text-emerald-400', 'bg-emerald-500'] : ['Not checked yet', 'fx-muted', 'bg-slate-400'];
-  const order = ['sec', 'house', 'senate', 'arena', 'members'], rows = (d.sources || []).slice().sort((a, b) => order.indexOf(a.source) - order.indexOf(b.source));
+  const order = ['sec', 'house', 'senate', 'arena', 'members', 'board'], rows = (d.sources || []).slice().sort((a, b) => order.indexOf(a.source) - order.indexOf(b.source));
   el.innerHTML = `<div class="fx-card p-5 text-xs">
     <div class="flex flex-wrap items-start justify-between gap-3"><div>${h}<p class="fx-muted mt-0.5">Insider, Congress and hedge fund filings. ${d.checked_at ? `Checked ${escapeHtml(when(d.checked_at))}.` : 'The first check runs with the next scheduled load.'}</p></div>
       <span class="inline-flex items-center gap-1.5 font-semibold ${state[1]}"><span class="w-2 h-2 rounded-full ${state[2]}" aria-hidden="true"></span>${state[0]}</span></div>

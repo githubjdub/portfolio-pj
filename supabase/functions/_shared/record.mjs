@@ -1,6 +1,7 @@
 // Works out a portfolio's published figures from its saved trades and real daily prices. Used by the `proof` edge
-// function, so what a member shares is Folio's arithmetic, not whatever their browser sent. Plain JavaScript with no
-// imports, so the tests can run it against the page's own maths (buildRealPerformance in src/app/05-market.js).
+// function, so what a member shares is Folio's arithmetic, not whatever their browser sent, and by the job that works out
+// the Returns leaderboard (scripts/ci-ingest/lib/board.mjs). Plain JavaScript with no imports, so the tests can run it
+// against the page's own maths (buildRealPerformance in src/app/05-market.js).
 //
 // Series come from the market-data function: { SYM: { bars: [{date, close, adjClose, low, high}], splits: [{date, ratio}] } }.
 // Trades: { ticker, action: 'Buy' | 'Sell', shares, price, date }. Trades take effect at the close of their date.
@@ -58,22 +59,24 @@ export function dailyIndex(trades, series, bench, asOf) {
   });
 }
 
-// Steps through the calendar: each day's return is what was held at the previous close.
-function walk(calendar, series, mix, tickers, heldAt, sharesOf = (_, n) => n) {
+// Steps through the calendar: each day's return is what was held at the previous close. `each` gets that close's holdings as
+// [[symbol, value, price]], with their total and its date.
+function walk(calendar, series, mix, tickers, heldAt, sharesOf = (_, n) => n, each = null) {
   const lookup = {}, prev = {};
   [...new Set([...tickers, ...mix.map(m => m[0])])].forEach(s => { if (usable(series[s])) lookup[s] = new Map(series[s].bars.map(b => [b.date, b])); });
   Object.keys(lookup).forEach(s => { prev[s] = lookup[s].get(calendar[0]) || null; });
   let held = heldAt(calendar[0]), port = 100, base = 100;
   const out = [[calendar[0], 100, 100]];
   for (let i = 1; i < calendar.length; i++) {
-    const day = calendar[i];
+    const day = calendar[i], parts = [];
     let w = 0, r = 0;
     for (const [s, n] of Object.entries(held)) {
       if (!(n > 1e-9) || !prev[s]) continue;
       const b = lookup[s].get(day), size = sharesOf(s, n) * prev[s].close;
-      w += size;
+      w += size; parts.push([s, size, prev[s].close]);
       if (b && prev[s].adjClose > 0) r += size * (b.adjClose / prev[s].adjClose - 1);
     }
+    each?.(parts, w, calendar[i - 1]);
     if (w > 0) port *= 1 + r / w;
     base *= 1 + mix.reduce((sum, [s, part]) => { const a = prev[s], b = lookup[s].get(day); return sum + (a && b ? part * (b.adjClose / a.adjClose - 1) : 0); }, 0);
     for (const s of Object.keys(lookup)) { const b = lookup[s].get(day); if (b) prev[s] = b; }
@@ -98,6 +101,44 @@ export function liveRecord(log, series, bench, asOf) {
   const pts = walk(calendar, series, mix, [...new Set(rows.flatMap(([, h]) => Object.keys(h)))], step, (s, n) => n * splitsAfter(series[s], rows[Math.max(0, i)][0]));
   const last = pts[pts.length - 1];
   return { since: calendar[0], days: pts.length - 1, p: r2(last[1] - 100), b: r2(last[2] - 100) };
+}
+
+// ---- The Returns leaderboard ----
+const yearsBack = (d, n) => { const x = new Date(at(d)); x.setUTCFullYear(x.getUTCFullYear() - n); return x.toISOString().slice(0, 10); };
+export const BOARD_SLACK = 5;   // market days a member's record may miss at most (board_why() in the database)
+/**
+ * A member's return for each leaderboard period up to one market close, from what Folio recorded day by day. Trade dates play
+ * no part. kinds: { SYM: { fund, geared } } as the price source describes it; a symbol it doesn't know counts toward no limit.
+ * Each row: { period, as_of, ret, since, idle, big, big_in, risky } (see board_perf in 20270303000000_fair_leaderboard.sql).
+ */
+export function boardResults(log, series, asOf, kinds = {}) {
+  const rows = (Array.isArray(log) ? log : []).filter(([d, held]) => d && held && typeof held === 'object');
+  const cal = usable(series.SPY) ? series.SPY.bars.map(b => b.date).filter(d => d <= asOf) : [], since = rows[0]?.[0] ?? null;
+  const tickers = [...new Set(rows.flatMap(([, h]) => Object.keys(h)))];
+  // Each period runs from the last close on or before this day.
+  const bases = { M: `${asOf.slice(0, 7)}-00`, YTD: `${asOf.slice(0, 4)}-00`, '1Y': yearsBack(asOf, 1), '3Y': yearsBack(asOf, 3) };
+  return Object.entries(bases).map(([period, base]) => {
+    const none = { period, as_of: asOf, ret: null, since, idle: 9999, big: null, big_in: null, risky: null };
+    const a = cal.findLastIndex(d => d <= base), days = cal.slice(a);
+    // Not enough on record, so there's nothing to work out.
+    if (a < 0 || days.length < 2 || !since || days.filter(d => d < since).length > BOARD_SLACK) return none;
+    let i = -1, idle = 0, risky = 0;
+    const share = {};
+    const heldAt = (day) => { while (i + 1 < rows.length && rows[i + 1][0] <= day) i++; return i < 0 ? {} : rows[i][1]; };
+    // Shares were counted before any later split; prices are already adjusted for it.
+    const pts = walk(days, series, [['SPY', 1]], tickers, heldAt, (s, n) => n * splitsAfter(series[s], rows[Math.max(0, i)][0]), (parts, w, day) => {
+      if (!(w > 0)) { idle++; return; }
+      for (const [s, size, price] of parts) {
+        const k = kinds[s]; if (!k) continue;
+        if (!k.fund) share[s] = (share[s] || 0) + size / w;
+        if (k.geared || (!k.fund && price * splitsAfter(series[s], day) < 5)) risky += size / w;
+      }
+    });
+    const held = days.length - 1 - idle; if (!held) return { ...none, idle };
+    const [big_in, big] = Object.entries(share).sort((x, y) => y[1] - x[1])[0] || [null, 0], grown = pts.at(-1)[1] / 100;
+    const years = (at(asOf) - at(days[0])) / (365.25 * DAY);
+    return { period, as_of: asOf, ret: r2(((period === '3Y' ? grown ** (1 / years) : grown) - 1) * 100), since, idle, big: r2(big / held * 100), big_in, risky: r2(risky / held * 100) };
+  });
 }
 
 // A calendar year ('2026'), a month ('2026-03') or a week by its Monday ('2026-03-02'), as [the evening before it, its last evening].

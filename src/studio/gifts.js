@@ -127,10 +127,14 @@ function paintGiftAuto() {
   function monthly() {
     const { board: b, checkin: c } = D.monthly, last = b?.months?.[0];
     return (b ? row('board', 'board', 'Leaderboard, every month', `Now: ${fmtCount(b.total < 3 ? 0 : Math.ceil(b.total * b.share / 100))} of ${fmtCount(b.total)} listed`, b.enabled && b.coins > 0, b, { toggle: true, state: last ? `${fullMonth(last.month)}: ${fmtCount(last.winners)} got ${fmtCount(last.coins)}` : `From ${fullMonth(b.since)} on`,
-        extra: `<label>Top<input data-g-share inputmode="numeric" maxlength="3" value="${Number(b.share)}" aria-label="Percent of the leaderboard that gets Coins" class="fx-input !w-14 font-mono text-right" />%</label>` }) : '')
+        extra: `<label>Top<input data-g-share inputmode="numeric" maxlength="3" value="${Number(b.share)}" aria-label="Percent of the leaderboard that gets Coins" class="fx-input !w-14 font-mono text-right" />%</label>` }) + (b.max_one ? boardRules(b) : '') : '')
       + (c ? row('coin', 'checkin', 'Monthly check-in', `${fmtCount(c.this_month)} this month`, c.enabled && c.coins > 0, c, { toggle: true, state: '', preview: false }) : '');
   }
 }
+// Who the Returns board ranks. The last results show who'd be left with linked brokerages only.
+const boardRules = (b) => `<div class="sg-rules"><label>Most in one stock<input data-g-max inputmode="numeric" maxlength="3" value="${Number(b.max_one)}" aria-label="Most of a portfolio that can be in one stock, in percent. 100 is no limit." class="fx-input !w-14 font-mono text-right" />%</label>
+    <label><input type="checkbox" role="switch" data-g-broker ${b.broker_only ? 'checked' : ''} class="fx-switch" />Linked brokerage only</label>
+    <span class="fx-muted">${b.as_of ? `${fmtCount(b.linked)} ${Number(b.linked) === 1 ? 'member matches' : 'members match'} a linked brokerage right now.` : 'The first results come in after the next market close.'}</span></div>`;
 const giftSay = (msg, bad = false) => { const el = giftPart('msg'); el.textContent = msg; el.className = `mt-2 ${bad ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}`; };
 
 function showGiftNote(on) { giftPart('notebox').classList.toggle('hidden', !on); document.querySelector('#studio-gifts [data-g-note]').classList.toggle('hidden', on); if (on) giftPart('note').focus(); }
@@ -153,6 +157,13 @@ async function previewGift(id) {
   const s = S.data.seasons.find(x => x.id === id);
   window.folioGifts.preview({ kind: 'season', theme: id, season: s.name, parts: [...coins(Number(s.coins)), ...(s.items || []).map(i => ({ type: 'item', ...i }))] });
 }
+async function saveBoardRule(input) {
+  const max = 'gMax' in input.dataset ? Number(input.value) : null, bad = max !== null && !(Number.isInteger(max) && max >= 10 && max <= 100);
+  const { error } = bad ? { error: { hint: 'Pick between 10 and 100 percent. 100 is no limit.' } }
+    : await supabaseClient.rpc('admin_monthly_set', { p_id: 'board', p_max_one: max, p_broker_only: max === null ? input.checked : null }).then(r => r, (e) => ({ error: e }));
+  window.showToast(error ? error.hint || 'Couldn’t save that. Try again.' : 'Saved. The board follows it right away.', error ? 'error' : 'success');
+  loadStudioGifts();
+}
 async function saveAutoGift(input) {
   const share = 'gShare' in input.dataset ? Number(input.value) : null, id = share === null ? input.dataset.gSet || input.dataset.gOn : 'board', coins = input.dataset.gSet ? Number(input.value.replace(/,/g, '')) : null;
   if (coins !== null && !(Number.isInteger(coins) && coins >= 0 && coins <= 10000)) { giftSay('Pick between 0 and 10,000 Coins.', true); window.showToast('Pick between 0 and 10,000 Coins.', 'error'); return loadStudioGifts(); }
@@ -171,7 +182,7 @@ async function saveAutoGift(input) {
     const k = e.target.dataset.g; if (k === 'q') { S.moved = false; return findGiftMember(); }
     if (k === 'coins' || k === 'note') { S.key = newGiftKey(); giftPart('msg').textContent = ''; paintGiftForm(); }
   });
-  el.addEventListener('change', (e) => { if (e.target.matches('[data-g-set], [data-g-on], [data-g-share]')) saveAutoGift(e.target); });
+  el.addEventListener('change', (e) => { if (e.target.matches('[data-g-set], [data-g-on], [data-g-share]')) saveAutoGift(e.target); else if (e.target.matches('[data-g-max], [data-g-broker]')) saveBoardRule(e.target); });
   el.addEventListener('keydown', (e) => {
     if (e.target.dataset.g !== 'q') { if (e.key === 'Enter' && e.target.matches('[data-g-set], [data-g-share]')) e.target.blur(); return; }
     const on = S.open && S.hits?.[S.at], end = e.target.selectionStart === e.target.value.length;

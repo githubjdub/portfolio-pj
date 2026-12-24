@@ -177,6 +177,7 @@ const giftPic = (name) => `avatar/gifts/${name}.webp?v=13`;
 const giftBox = (theme) => /^(launch|winter|lunar|spring|board)$/.test(theme) ? theme : 'team';   // which box a gift comes in
 // Months are 'YYYY-MM'. topPart: how much of the leaderboard gets Coins, in words.
 const fullMonth = (ym) => new Date(`${ym}-15T12:00:00`).toLocaleDateString('en-US', { month: 'long' });
+const monthDay = (day) => new Date(`${day}T12:00:00`).toLocaleDateString('en-US', { month: 'long', day: 'numeric' });   // '2027-01-01' to "January 1"
 const topPart = (share) => share >= 100 ? 'everyone' : `the top ${{ 50: 'half', 25: 'quarter' }[share] || `${share}%`}`;
 const boardPart = (share) => `${topPart(share)} ${share >= 100 ? 'on' : 'of'} the leaderboard`;
 const capital = (s) => s[0].toUpperCase() + s.slice(1);
@@ -205,7 +206,7 @@ function blankNote(area, note) {
 // Members are only ranked against each other once this many share their performance, so nobody is "top 10%" of three
 // people. The same number is in member_rank_pct (20270213000000_arena_benchmarks.sql).
 const MEMBERS_TO_RANK = 20;
-const HEALTH_NAMES = { sec: 'Insider trades', house: 'House trades', senate: 'Senate trades', members: 'Members of Congress', arena: 'Hedge fund data' };
+const HEALTH_NAMES = { sec: 'Insider trades', house: 'House trades', senate: 'Senate trades', members: 'Members of Congress', arena: 'Hedge fund data', board: 'Leaderboard results' };
 const HEALTH_TABS = new Set(['ci-watch', 'ci-insiders', 'ci-congress', 'congress-insiders', 'hedge-funds', 'studio']);
 const dataHealth = { data: null, at: 0, missing: false, studio: null }; // studio: draws the admin card, set once that page's file is loaded
 // The check itself runs with every load, about every 20 minutes to a few hours. A day of silence means the job stopped.

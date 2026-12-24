@@ -15,6 +15,7 @@ import * as tf from './lib/thirteenf.mjs';
 import { figiMapper } from './lib/openfigi.mjs';
 import { congressEstimate, fundEstimate, fundMonths, weightsFrom, hashSeed, PERIODS } from './lib/arena.mjs';
 import * as adv from './lib/adv.mjs';
+import { runLeaderboard } from './lib/board.mjs';
 import { tally, formatProblem, dropProblem } from './lib/health.mjs';
 import { execFile } from 'node:child_process';
 import { writeFile, readFile, rm, mkdtemp } from 'node:fs/promises';
@@ -475,14 +476,27 @@ async function fundSizes(list) {
   return out;
 }
 
-const RUN = { members: runMembers, sec: runSec, house: runHouse, senate: runSenate, arena: runArena };
+// ---- The Returns leaderboard (lib/board.mjs) ----
+async function runBoard() {
+  try {
+    const { day, done } = await runLeaderboard({ db, log, prices: (range) => priceLoader({ supabaseUrl: env.SUPABASE_URL, key: env.SUPABASE_SERVICE_ROLE_KEY, log, full: true, range }) });
+    const now = new Date().toISOString();
+    await setState('board', { cursor: { day }, last_run: now, last_ok: now, last_error: null, rows_added: done });
+  } catch (e) {
+    if (!/PGRST202| 404 /.test(e.message)) throw e;
+    log('leaderboard: waiting for the latest database update');
+  }
+}
+
+const RUN = { members: runMembers, sec: runSec, house: runHouse, senate: runSenate, arena: runArena, board: runBoard };
 let failed = false;
 for (const s of sources.length ? sources : ['sec', 'house']) {
   if (!RUN[s]) { console.error(`Unknown source ${s}`); failed = true; continue; }
   try { await RUN[s](); }
   catch (e) {
     // The Senate site sits behind bot protection that may refuse cloud servers; report it without failing the run.
-    if (s === 'senate') console.log(`::warning::Senate load failed: ${e.message}`); else { failed = true; console.error(`${s} failed:`, e.message); } await setState(s, { last_error: String(e.message).slice(0, 500) }).catch(() => {}); }
+    // The leaderboard waits for the next run, and the data check speaks up if that goes on for days.
+    if (s === 'senate' || s === 'board') console.log(`::warning::${s === 'board' ? 'Leaderboard' : 'Senate load'} failed: ${e.message}`); else { failed = true; console.error(`${s} failed:`, e.message); } await setState(s, { last_error: String(e.message).slice(0, 500) }).catch(() => {}); }
 }
 // Old alerts delete themselves: read ones after 2 weeks, unread ones after 4 (also scheduled in the database
 // with pg_cron where available; this keeps it working without it).
@@ -491,9 +505,6 @@ catch (e) { if (!/PGRST202| 404 /.test(e.message)) log(`::warning::alerts: clean
 // Delayed profile updates go public once they've waited out the member's delay.
 try { const n = await db.rpc('showcase_release', {}); if (n) log(`profiles: released ${n} delayed update${n === 1 ? '' : 's'}`); }
 catch (e) { if (!/PGRST202| 404 /.test(e.message)) log(`::warning::profiles: release skipped (${e.message.slice(0, 120)})`); }
-// The leaderboard's month closes on the first run after it ends, and the top of it gets Coins.
-try { const n = await db.rpc('board_close', {}); if (n) log(`leaderboard: last month is closed, ${n} member${n === 1 ? ' gets' : 's get'} Coins`); }
-catch (e) { if (!/PGRST202| 404 /.test(e.message)) log(`::warning::leaderboard: the month couldn't be closed (${e.message.slice(0, 120)})`); }
 // Pro members' alerts for people they follow (made in the database when someone posts) go to their phones.
 try { const made = await db.rpc('ci_member_alerts_to_push', {}); if (made.length) { await pushAlerts(made.map(a => ({ ...a, url: '/#/feed' }))); log(`feed: ${made.length} alert${made.length === 1 ? '' : 's'} sent`); } }
 catch (e) { if (!/PGRST202| 404 /.test(e.message)) log(`::warning::feed: alerts skipped (${e.message.slice(0, 120)})`); }

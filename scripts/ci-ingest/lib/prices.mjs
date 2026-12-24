@@ -1,4 +1,4 @@
-// Daily closing prices for the Arena estimates. Tries Yahoo's chart API directly, then Folio's own
+// Daily closing prices for the Arena estimates and the leaderboard. Tries Yahoo's chart API directly, then Folio's own
 // market-data edge function (same source, different network), and caches per run.
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
@@ -13,37 +13,55 @@ export function parseChart(json) {
   return out;
 }
 
-export function priceLoader({ supabaseUrl, key, log = () => {} } = {}) {
-  const cache = new Map();
+/** The same with dividends counted in (adjClose), splits, and what kind of thing it is: { bars, splits, type, name }. */
+export function parseSeries(json) {
+  const r = json?.chart?.result?.[0], adj = r?.indicators?.adjclose?.[0]?.adjclose || [], q = r?.indicators?.quote?.[0]?.close || [];
+  const day = (t) => new Date(t * 1000).toISOString().slice(0, 10);
+  const bars = (r?.timestamp || []).map((t, i) => ({ date: day(t), close: q[i], adjClose: adj[i] > 0 ? adj[i] : q[i] })).filter(b => Number.isFinite(b.close) && b.close > 0);
+  const splits = Object.values(r?.events?.splits || {}).filter(x => x.date && x.numerator > 0 && x.denominator > 0).map(x => ({ date: day(x.date), ratio: x.numerator / x.denominator }));
+  return { bars, splits, type: r?.meta?.instrumentType || '', name: r?.meta?.longName || r?.meta?.shortName || '' };
+}
+
+/**
+ * full: get() gives what parseSeries() does. range: how far back. get.failed holds symbols that got no answer at all, as
+ * opposed to symbols nobody knows.
+ */
+export function priceLoader({ supabaseUrl, key, log = () => {}, full = false, range = '5y' } = {}) {
+  const cache = new Map(), failed = new Set();
   let last = 0, yahooBlocked = 0;
   async function yahoo(sym) {
     const wait = last + 250 - Date.now(); if (wait > 0) await sleep(wait);
     last = Date.now();
-    const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yahooSymbol(sym))}?range=5y&interval=1d`, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; FolioAnalyzer/1.0)' } });
-    if (r.status === 404) return [];
+    const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yahooSymbol(sym))}?range=${range}&interval=1d${full ? '&events=div,splits' : ''}`, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; FolioAnalyzer/1.0)' } });
+    if (r.status === 404) return none;
     if (!r.ok) throw new Error(`Yahoo ${r.status}`);
-    return parseChart(await r.json());
+    const json = await r.json();
+    return full ? parseSeries(json) : { bars: parseChart(json) };
   }
   async function edge(sym) {
-    if (!supabaseUrl) return [];
-    const r = await fetch(`${supabaseUrl.replace(/\/$/, '')}/functions/v1/market-data?action=history&symbols=${encodeURIComponent(sym)}&range=5y&interval=1d`, { headers: { Authorization: `Bearer ${key}`, apikey: key } });
-    if (!r.ok) return [];
-    const bars = (await r.json())?.series?.[sym]?.bars || [];
-    return bars.filter(b => b.close > 0).map(b => ({ date: b.date, close: b.close }));
+    if (!supabaseUrl) return none;
+    const r = await fetch(`${supabaseUrl.replace(/\/$/, '')}/functions/v1/market-data?action=history&symbols=${encodeURIComponent(sym)}&range=${range}&interval=1d`, { headers: { Authorization: `Bearer ${key}`, apikey: key } });
+    if (!r.ok) throw new Error(`market-data ${r.status}`);
+    const s = (await r.json())?.series?.[sym], bars = (s?.bars || []).filter(b => b.close > 0);
+    return full ? { bars: bars.map(b => ({ date: b.date, close: b.close, adjClose: b.adjClose > 0 ? b.adjClose : b.close })), splits: s?.splits || [], type: '', name: '' }
+      : { bars: bars.map(b => ({ date: b.date, close: b.close })) };
   }
-  /** Map of date to close for one ticker, or null when no prices are found. */
-  return async function get(sym) {
+  const none = { bars: [] }, enough = full ? 2 : 20;   // the leaderboard also counts a stock that has just started trading
+  /** One ticker's daily closes, oldest first, or null when no prices are found. */
+  async function get(sym) {
     sym = String(sym || '').toUpperCase();
     if (cache.has(sym)) return cache.get(sym);
-    let bars = [];
+    let got = none, asked = false;
     if (yahooBlocked < 5) {
-      try { bars = await yahoo(sym); yahooBlocked = 0; } catch (e) { yahooBlocked++; if (yahooBlocked === 5) log('prices: Yahoo is refusing requests, using the edge function'); }
+      try { got = await yahoo(sym); yahooBlocked = 0; asked = true; } catch (e) { yahooBlocked++; if (yahooBlocked === 5) log('prices: Yahoo is refusing requests, using the edge function'); }
     }
-    if (!bars.length) { try { bars = await edge(sym); } catch { bars = []; } }
-    const series = bars.length > 20 ? bars : null;
+    if (!got.bars.length) { try { got = await edge(sym); asked = true; } catch { got = none; } }
+    if (!asked) failed.add(sym);
+    const series = got.bars.length > enough ? (full ? got : got.bars) : null;
     cache.set(sym, series);
     return series;
-  };
+  }
+  return Object.assign(get, { failed });
 }
 
 /** Close on or before a date (prices skip weekends and holidays). Expects bars sorted by date. */
