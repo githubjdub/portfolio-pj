@@ -2,7 +2,7 @@
 import { THREE, clock, mat, mesh, group, at, ballGeo, squ, ball, disc, canvasTex, shade, lerp, clamp } from './core.js';
 import { FX, layer, building, movers, tick } from './live.js';
 import * as B from './body.js';
-import { HATS, HAT_KEEPS_HAIR, HAT_HIDES_HAIR, WIDE } from './hats.js';
+import { HATS, HAT_KEEPS_HAIR, HAT_HIDES_HAIR, LOW_RIM, ON_EARS, WIDE, tuck } from './hats.js';
 import { EYEWEAR } from './eyewear.js';
 import { TOPS, BULK } from './tops.js';
 import { BOTTOMS, SHOES, BARE_LEGS, BARE_FEET, TALL, foot } from './legs.js';
@@ -26,9 +26,13 @@ export function build(cfg, { portrait = false } = {}) {
   const sm = mat(skin.c, 'skin'), inHand = pick('hand', cfg.hand), grip = inHand && { pose: 'out', lean: 0, ...HOLD[inHand.s] };
   const hides = hat && HAT_HIDES_HAIR.has(hat.s), pressed = Boolean(hat && !HAT_KEEPS_HAIR.has(hat.s));
   const single = gripOf(cfg) === 'one', held1 = grip?.pose === 'hug', hug = held1 && !single, carried = grip?.pose === 'carry', up = portrait && grip && !carried;
-  const hairRoom = !hides && WIDE[cfg.hair] || 0, room = grip && !carried ? Math.max(hat && WIDE[hat.s] || 0, hairRoom) : 0;
-  const petItem = pick('pet', cfg.pet), both = inHand && pick('hand', cfg.hand2), close = petItem && !portrait && !((hug || both) && CLOSE[petItem.s]?.perch) ? CLOSE[petItem.s] : null, petX = close ? close.x + (close.up ? hairRoom * .7 : 0) : 0;
-  let pose = !grip ? 'rest' : held1 && single ? (portrait ? B.cup(.84, .62) : B.cup(.68, .42)) : hug ? (portrait ? B.hug(grip.w, .84, .62) : B.hug(grip.w, .64, .43 + (grip.front || 0) * .3)) : grip.over ? B.reachFront(room + .2)
+  const hairRoom = !hides && WIDE[cfg.hair] || 0, room = grip && !carried ? Math.max(hat && WIDE[hat.s] || 0, hairRoom + (hairRoom && ON_EARS.has(hat?.s) ? .07 : 0)) : 0;
+  const petItem = pick('pet', cfg.pet), both = inHand && pick('hand', cfg.hand2), close = petItem && !portrait && !((hug || both) && CLOSE[petItem.s]?.perch) ? CLOSE[petItem.s] : null, petX = close ? close.x + (close.up ? Math.max(hairRoom, hides && WIDE[hat.s] || 0) * (close.perch ? .7 : 1) : 0) : 0;
+  const ring = hat?.s === 'space' ? .1 : 0, umb = room * 1.25 + .24;   // a space helmet's collar sticks out over the chest; an umbrella's pole clears the brim of a hat
+  let top = pick('top', cfg.top) || pick('top', DEFAULT_AVATAR.top);
+  if (top.s === 'blank' && cfg.neck) top = { ...top, p: { ...top.p, b: top.p.a } };   // no logo poking out from behind a necklace
+  Object.assign(B.wear, { bulk: BULK[top.s] || 0, top: top.s, eyes: pick('eyewear', cfg.eyewear)?.s, neck: pick('neck', cfg.neck)?.s, back: pick('back', cfg.back)?.s, pet: petItem && !close && !portrait });
+  let pose = !grip ? 'rest' : held1 && single ? (portrait ? B.cup(.84, .62 + ring) : B.cup(.68, .42 + ring)) : hug ? (portrait ? B.hug(grip.w, .84, .62 + ring) : B.hug(grip.w, .64, .43 + (grip.front || 0) * .3 + ring)) : grip.over ? B.reachFront(umb)
     : up ? B.armPts(-1, grip.pose === 'near' ? 'near' : 'show').map(([x, y, z], i) => [x - (grip.pose === 'near' ? [0, .04, .12, .17][i] : 0), y + (grip.raise || 0) * [0, 0, .5, 1][i], z])
     : grip.pose === 'near' ? B.reachFront(room) : room ? B.reachPast(grip.pose === 'lamp' ? 'lamp' : 'out', room + (grip.wide || 0)) : grip.pose;
   if (close && !hug && (close.pat || close.perch)) pose = B.withRight(pose, close.pat ? B.restOn(petX, close.pat, close.z + close.reach) : [[.235, .92, .01], [.42, .8, .06], [petX - .12, .72, .16], [petX, .8, .25]]);
@@ -41,11 +45,11 @@ export function build(cfg, { portrait = false } = {}) {
     return o;
   });
   if (pair) {
-    const [a, b] = pair; if (a.chest && b.chest) { const d = Math.max(0, a.inner + b.inner + .035); a.out = d * b.wide / (a.wide + b.wide); b.out = d - a.out; }
+    const [a, b] = pair; if (a.chest && b.chest) { const d = Math.min(.4, Math.max(0, a.inner + b.inner + .035)); a.out = d * b.wide / (a.wide + b.wide); b.out = d - a.out; }
     for (const o of pair) {
       const { g } = o, near = g.pose === 'near', free = g.pose !== 'carry';
-      if (o.chest) { const [y, z] = portrait ? [.84, .62] : [.68, .42]; o.at = [-.345 - o.out + g.w * (portrait ? .9 : 1), y + (g.y || 0) + .03, z + .02]; }
-      o.pts = g.under ? B.cradle(o.at[0] + .07, o.at[1] + o.low + .035, o.at[2] + o.front - .015) : o.chest ? (portrait ? B.cup(.84, .62, o.out) : B.cup(.68, .42, o.out)) : g.over ? B.reachFront(room + .2) : portrait && free ? B.armPts(-1, near ? 'near' : 'show').map(([x, y, z], i) => [x - (near ? [0, .04, .12, .17][i] : 0), y + (g.raise || 0) * [0, 0, .5, 1][i], z])
+      if (o.chest) { const [y, z] = portrait ? [.84, .62 + ring] : [.68, .42 + ring]; o.at = [-.345 - o.out + g.w * (portrait ? .9 : 1), y + (g.y || 0) + .03, z + .02]; }
+      o.pts = g.under ? B.cradle(o.at[0] + .07, o.at[1] + o.low + .035, o.at[2] + o.front - .015) : o.chest ? (portrait ? B.cup(.84, .62 + ring, o.out) : B.cup(.68, .42 + ring, o.out)) : g.over ? B.reachFront(umb) : portrait && free ? B.armPts(-1, near ? 'near' : 'show').map(([x, y, z], i) => [x - (near ? [0, .04, .12, .17][i] : 0), y + (g.raise || 0) * [0, 0, .5, 1][i], z])
         : near ? B.reachFront(room) : B.armPts(-1, room && free ? B.reachPast(g.pose === 'lamp' ? 'lamp' : 'out', room + (g.wide || 0)) : g.pose);
     }
     pose = B.withRight(pair[0].pts, B.mirror(pair[1].pts));
@@ -53,6 +57,7 @@ export function build(cfg, { portrait = false } = {}) {
 
   const eyes = (B.EYES[cfg.eyes] || B.EYES.classic), eyeG = group(eyes.make(c));
   const locks = hides ? null : (B.HAIR[cfg.hair] || B.HAIR.none).make(c, pressed);
+  if (hat && LOW_RIM.has(hat.s)) tuck(locks);
   const head = group(
     mesh(B.shell(() => 0, 80, 56), sm), B.both(s => mesh(squ(.075, .095, .06, 2.2), sm, [s * .625, -.06, -.02])),
     eyeG, (B.MOUTHS[cfg.mouth] || B.MOUTHS.smile).make(c), (B.EXTRAS[cfg.extra] || B.EXTRAS.none).make(c), (B.FACIAL[cfg.facial] || B.FACIAL.none).make(c),
@@ -60,16 +65,14 @@ export function build(cfg, { portrait = false } = {}) {
   head.position.y = B.HEAD_Y;
 
   const bottom = pick('bottom', cfg.bottom) || pick('bottom', DEFAULT_AVATAR.bottom);
-  let top = pick('top', cfg.top) || pick('top', DEFAULT_AVATAR.top);
-  if (top.s === 'blank' && cfg.neck) top = { ...top, p: { ...top.p, b: top.p.a } };   // no logo poking out from behind a necklace
   const bare = group(at(mesh(ballGeo((d, q) => { B.torsoAt(d, q); if (q.y < .05) q.y = .05 + (q.y - .05) * .2; }, 44, 26), sm), [0, B.BODY_Y, 0]), B.both(s => { const po = B.armOf(s, pose); return group(B.sleeve(s, po, 1, 0, sm), mesh(ball(.093), sm, B.armPts(s, po)[3])); }));
-  B.wear.bulk = BULK[top.s] || 0;
-  const torso = group(make('top', top, pose), make('neck', cfg.neck), make('back', cfg.back, pose), bare);
+  const behind = make('back', cfg.back, pose), torso = group(make('top', top, pose), make('neck', cfg.neck), behind, bare);
+  if (B.wear.pet && /tail$/.test(B.wear.back)) behind.scale.x = -1;   // a tail curls away from the pet
   const shod = pick('shoes', cfg.shoes) || pick('shoes', DEFAULT_AVATAR.shoes), pants = group(make('bottom', bottom, { tuck: TALL[shod.s] })), shoes = group(make('shoes', shod));
   const shins = group(BARE_LEGS.has(bottom.s) && B.both(s => B.leg(s, 0, sm, .1)), BARE_FEET.has(shod.s) && B.both(s => foot(s, sm))), legs = group(pants, shoes, shins);
   let over = null;
   if (pair) { const top = Math.min(new THREE.Box3().setFromObject(head).max.y, 2.85); for (const { it, g, chest, side, held, pts, at: spot } of pair) {
-    const h = pts[3], show = portrait && !g.over && g.pose !== 'carry', part = held || group(make('hand', it, g.over ? top - h[1] : undefined)); if (g.over) over = part;
+    const h = pts[3], show = portrait && !g.over && g.pose !== 'carry'; B.wear.side = side; const part = held || group(make('hand', it, g.over ? top - h[1] : undefined)); B.wear.side = -1; if (g.over) over = part;
     torso.add(chest ? at(part, [-side * spot[0], spot[1], spot[2]], [0, 0, 0], portrait ? .9 : 1) : at(part, [-side * h[0], h[1] + .015, h[2] + (show ? .075 : .035)], [0, 0, -side * g.lean], show ? g.small || .8 : 1));
     if (side > 0 && (g.pose === 'near' || g.flip)) part.scale.x *= -1;
   } }
@@ -159,7 +162,7 @@ function aim(cam, yaw, pitch, y, cx, cy, half) {   // look at height y, then sli
 // Head and shoulders. Tall hats, wings and pigtails zoom it out a little; the shoulders always stay at the bottom edge.
 function frameBust(fig, cam, yaw) {
   aim(cam, yaw, .02, B.HEAD_Y, 0, 0, 1); const b = viewBox([fig.userData.head, fig.userData.over].filter(Boolean), cam);
-  const cx = clamp((b.min.x + b.max.x) / 2, -.1, .1), half = Math.max((clamp(b.max.y, .56, 1.4) + 1) / 2, Math.min(Math.max(b.max.x - cx, cx - b.min.x) + .015, 1.12)); aim(cam, yaw, .02, B.HEAD_Y, cx, half - .88, half);
+  const cx = clamp((b.min.x + b.max.x) / 2, -.1, .1), half = Math.max((clamp(b.max.y, .56, 1.4) + 1) / 2, Math.min(Math.max(b.max.x - cx, cx - b.min.x) + .015, fig.userData.over ? 1.12 : 1.24)); aim(cam, yaw, .02, B.HEAD_Y, cx, half - .88, half);
 }
 // Frames exactly these parts, with a margin.
 function frameParts(parts, cam, yaw, pitch, margin = 1.1, least = .2) {

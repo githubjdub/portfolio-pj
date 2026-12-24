@@ -43,8 +43,8 @@ function renderCoinsGuide() {
   const sizes = s.sizes.map(fmtCount), sizeText = sizes.length > 1 ? `${sizes.slice(0, -1).join(', ')} or ${sizes.at(-1)}` : sizes[0];
   const ways = [
     launch ? way('launch-s', 'Grand Opening gift', `For joining by ${F.lastDay()}. The Founding 2026 badge comes with it.`, `+${fmtCount(F.launchCoins())}`) : '',
-    seasons.length ? seasons.map(x => way(`${giftBox(x.id)}-s`, `${seasonName(x.id)} gift`, `One for every member${F.seasonEnds(x) ? ` until ${F.seasonEnds(x)}` : ''}${x.items ? `, with ${x.items === 1 ? 'something' : 'things'} for your Foo` : ''}. A new season brings a new gift.`, x.coins ? `+${fmtCount(x.coins)}` : 'Gift')).join('')
-      : way('winter-s', 'Season gifts', 'Some seasons bring one, with Coins and things for your Foo.', 'Gift'),
+    seasons.length ? seasons.map(x => way(`${giftBox(x.id)}-s`, `${seasonName(x.id)} gift`, `One for every member${F.seasonEnds(x) ? ` until ${F.seasonEnds(x)}` : ''}${x.items ? `, with ${x.items === 1 ? 'something' : 'things'} for your Foo` : ''}. Each season and holiday brings a new one.`, x.coins ? `+${fmtCount(x.coins)}` : 'Gift')).join('')
+      : way('winter-s', 'Season and holiday gifts', 'Coins and things for your Foo, many times a year.', 'Gift'),
     steps.length ? way('team-s', 'First steps', [worth.holding ? `${worth.holding} for adding your first holding` : '', worth.trade ? `${worth.trade} for sharing your first trade` : ''].filter(Boolean).join(', and ') + '. For every member, once.', `+${fmtCount(steps.reduce((n, x) => n + x.coins, 0))}`) : '',
     board ? way('board-s', 'Leaderboard', `For ${boardPart(board.share)} when a month ends, by that month’s return.`, `+${fmtCount(board.coins)}<small>a month</small>`) : '',
     F.checkin() ? way('coin-s', 'Monthly check-in', 'Confirm what you own and see how your month went.', `+${fmtCount(F.checkin())}<small>a month</small>`) : '',

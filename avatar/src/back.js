@@ -1,6 +1,6 @@
 // Things worn on the back. They sit behind z -.25, clear of the arms, and are seen past the body from the front.
 import { THREE, mat, printed, mesh, group, at, ballGeo, squR, squ, ball, disc, cone, lathe, surf, sheet, open, pad, leaf, flush, orient, rbox, torus, tube, taper, rope, extrude, starShape, canvasTex, fireball, clamp, lerp, smooth, shade } from './core.js';
-import { both, armPts, armOf, wear } from './body.js';
+import { both, armPts, armOf, wear, BODY_Y } from './body.js';
 import { rocketModel } from './hats.js';
 import { girth } from './tailor.js';
 import { now, FX, moves, swing } from './live.js';
@@ -13,9 +13,10 @@ const V3 = THREE.Vector3, PI = Math.PI;
 const curve = (pts, s = 1) => new THREE.CatmullRomCurve3(pts.map(([x, y, z]) => new V3(s * x, y, z)));
 // Padded shoulder straps with a buckle on the chest
 const straps = (m, metal = mat('#fff', 'silver')) => both(s => {
-  const c = curve([[.17, .6, -.25], [.285, .56, -.02], [.232, .64, .245], [.178, .82, .298], [.155, .95, .215], [.15, 1, 0], [.15, .95, -.2]], s), at0 = (w) => { const p = c.getPointAt(clamp(w)), t = c.getTangentAt(clamp(w)), n = new V3(p.x * .8, (p.y - .74) * .5, p.z).normalize(); return { p, t, n, b: new V3().crossVectors(t, n).normalize() }; };
-  const F = (off, w0, w1, W) => (u, w) => { const { p, n, b } = at0(lerp(w0, w1, w)); return p.addScaledVector(n, off + wear.bulk).addScaledVector(b, (u - .5) * W); }, k = at0(.47);
-  return group(mesh(sheet(F(0, 0, 1, .07), .013, 170, 12, [.07, 1.3]), m), mesh(sheet(F(.012, .24, .5, .036), .006, 120, 8), mat(shade(`#${m.color.getHexString()}`, .7), 'weave')), flush(group(mesh(torus(.032, .0068, undefined, 8, 4), metal, null, [0, 0, PI / 4], [1.15, .8, 1])), k.p.clone().addScaledVector(k.n, .019 + wear.bulk), k.n, k.t));
+  const on = (a, y, out = .059) => { const [x, , z] = girth(y - BODY_Y, a, out); return [x, y, z]; };   // on the clothes: `a` around the body, 0 = front
+  const c = curve([on(2.75, .56), on(2.1, .53), on(1.5, .54), on(.98, .6), on(.68, .71), [.178, .83, .298], [.155, .95, .215], [.15, 1, 0], [.15, .95, -.2]], s), at0 = (w) => { const p = c.getPointAt(clamp(w)), t = c.getTangentAt(clamp(w)), n = new V3(p.x * .8, (p.y - .74) * .5, p.z).normalize(); return { p, t, n, b: new V3().crossVectors(t, n).normalize() }; };
+  const F = (off, w0, w1, W) => (u, w) => { const { p, n, b } = at0(lerp(w0, w1, w)); return p.addScaledVector(n, off + wear.bulk).addScaledVector(b, (u - .5) * W); }, k = at0(.56);
+  return group(mesh(sheet(F(0, 0, 1, .07), .013, 170, 12, [.07, 1.3]), m), mesh(sheet(F(.012, .14, .58, .036), .006, 120, 8), mat(shade(`#${m.color.getHexString()}`, .7), 'weave')), flush(group(mesh(torus(.032, .0068, undefined, 8, 4), metal, null, [0, 0, PI / 4], [1.15, .8, 1])), k.p.clone().addScaledVector(k.n, .019 + wear.bulk), k.n, k.t));
 });
 // Fire pointing down from the origin
 export const flame = (r, l, colors) => at(fireball(r, l, colors, .06), null, [0, 0, PI]);
@@ -47,7 +48,8 @@ const drape = (long) => (x, t) => {
 };
 const clothOf = (f, outer, inner, th = .012, U = 110, V = 56) => { const N = (x, t) => { const e = .01, a = f(Math.min(1, x + e), t).sub(f(Math.max(-1, x - e), t)), b = f(x, Math.min(1, t + e)).sub(f(x, Math.max(0, t - e))); return a.cross(b).normalize(); }; return group(mesh(open((u, v) => f(1 - 2 * u, 1 - v), U, V), outer), mesh(open((u, v) => { const x = 2 * u - 1, t = 1 - v; return f(x, t).addScaledVector(N(x, t), -th); }, U, V), inner)); };
 const hemOf = (f, r, m) => mesh(tube([...Array.from({ length: 26 }, (_, i) => f(-1, i / 26)), ...Array.from({ length: 70 }, (_, i) => f(-1 + 2 * i / 70, 1)), ...Array.from({ length: 27 }, (_, i) => f(1, 1 - i / 26))].map(q => q.toArray()), r, 280, 8), m);
-const clasp = (m, stone) => { const P = (s) => { const [x, , z] = girth(.19, s * .46, .075 + wear.bulk); return [x, .895, z]; }, a = new V3(...P(-1)), b = new V3(...P(1)); return group(both(s => flush(group(mesh(disc(.036, .016, .006), m, null, [PI / 2, 0, 0]), mesh(squ(.02, .02, .012, 2, 16, 12), stone, [0, 0, .01])), P(s), [s * .4, .12, 1])), Array.from({ length: 9 }, (_, i) => { const t = (i + 1) / 10, q = a.clone().lerp(b, t); q.y -= .04 * Math.sin(t * PI); q.z += .034 * Math.sin(t * PI); return at(mesh(torus(.0125, .0042, undefined, 7, 14), m), q.toArray(), [i % 2 ? PI / 2 : 0, 0, lerp(-.5, .5, t)], [1.25, 1, 1]); })); };
+const THICK = new Set(['scarf', 'bandana', 'silk', 'lei', 'ruff', 'cans']);   // neckwear with no room for a chain under it
+const clasp = (m, stone) => { if (THICK.has(wear.neck)) return null; const P = (s) => { const [x, , z] = girth(.19, s * .46, .075 + wear.bulk); return [x, .895, z]; }, a = new V3(...P(-1)), b = new V3(...P(1)); return group(both(s => flush(group(mesh(disc(.036, .016, .006), m, null, [PI / 2, 0, 0]), mesh(squ(.02, .02, .012, 2, 16, 12), stone, [0, 0, .01])), P(s), [s * .4, .12, 1])), Array.from({ length: 9 }, (_, i) => { const t = (i + 1) / 10, q = a.clone().lerp(b, t); q.y -= .04 * Math.sin(t * PI); q.z += .034 * Math.sin(t * PI); return at(mesh(torus(.0125, .0042, undefined, 7, 14), m), q.toArray(), [i % 2 ? PI / 2 : 0, 0, lerp(-.5, .5, t)], [1.25, 1, 1]); })); };
 // The collar goes around the back of the neck and ends at the clasps
 const capeCollar = (h, r, m, U = 90) => mesh(surf((v0, u) => { const a = lerp(.44, 2 * PI - .44, u), q = v0, e = Math.min(1, Math.sin(u * PI) * 6), [x, , z] = girth(.2, a, .07 + wear.bulk); return [x + Math.sin(a) * r * e * Math.sin(q), .925 + .03 * Math.sin(u * PI) + h * e * Math.cos(q), z + Math.cos(a) * r * e * Math.sin(q)]; }, 20, U), m);
 
@@ -74,7 +76,7 @@ export const BACKS = {
   blanket: (p, pose) => {
     const raised = (s) => Math.abs(armPts(s, armOf(s, pose))[2][0]) > .5, L = raised(-1), R = raised(1), snug = (s) => (Math.abs(armPts(s, armOf(s, pose))[3][2]) < .2 && !raised(s) ? .3 : .62), gapR = snug(1), gapL = snug(-1), U = 120, V = 34;
     const hem = (a) => { const c = Math.cos(a), k = Math.sin(a) < 0 ? L : R, side = k ? .8 : .47; return c > 0 ? lerp(side, k ? .62 : .46, c * c) : lerp(side, .27, Math.pow(-c, .7)); };
-    const pt = (a, t, off = 0) => { const top = 1.0, y0 = hem(a), y = lerp(top, y0, t), d = Math.min(1, (top - y) / .2), q = Math.sin(d * PI / 2), low = Math.max(0, .8 - y), f = .016 * Math.sin(a * 11 + 1) * smooth(.15, 1, t); const back = Math.max(0, -Math.cos(a)); return [Math.sin(a) * (.27 + (.305 + .05 * low) * q + f + off), y - .02 * (1 - q), Math.cos(a) * (.27 + (.1 + .1 * back + .16 * low * back) * q + f + off)]; };
+    const pt = (a, t, off = 0) => { const top = 1.0, y0 = hem(a), y = lerp(top, y0, t), d = Math.min(1, (top - y) / .2), q = Math.sin(d * PI / 2), low = Math.max(0, .8 - y), f = .016 * Math.sin(a * 11 + 1) * smooth(.15, 1, t); const back = Math.max(0, -Math.cos(a)), over = wear.bulk * 1.2 * smooth(0, .5, q); return [Math.sin(a) * (.27 + (.305 + .05 * low) * q + f + off + over), y - .02 * (1 - q), Math.cos(a) * (.27 + (.1 + .1 * back + .16 * low * back) * q + f + off + over)]; };
     const ang = (u) => lerp(gapR, PI * 2 - gapL, u), geo = open((u, v) => pt(ang(u), 1 - v), U, V); const T = geo.attributes.uv; for (let i = 0; i < T.count; i++) T.setXY(i, T.getX(i) * 6, (1 - T.getY(i)) * 1.5); geo.userData.cloth = null;
     const tex = canvasTex(`blanket${p.a}${p.b}${p.k ? 'k' : ''}`, 256, 256, (g) => { g.fillStyle = p.a; g.fillRect(0, 0, 256, 256); if (p.k) { for (const [o, w, c, al] of [[0, 74, p.b, .62], [128, 26, p.b, .5], [166, 7, p.c, .9], [96, 7, p.c, .9]]) { g.globalAlpha = al; g.fillStyle = c; g.fillRect(o, 0, w, 256); g.fillRect(0, o, 256, w); } g.globalAlpha = 1; } else { g.fillStyle = p.b; g.fillRect(0, 196, 256, 22); g.fillRect(0, 230, 256, 9); } });
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping; const m = printed(tex, 'weave', { side: THREE.DoubleSide }), trim = mat(p.k ? p.b : p.a, 'knit'), edge = (n, f) => Array.from({ length: n + 1 }, (_, i) => f(i / n)), tassel = mat(p.k ? p.b : shade(p.a, .96), 'soft');

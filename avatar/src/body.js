@@ -7,8 +7,9 @@ export const HEAD_Y = 1.5, BODY_Y = .71;
 export const HEAD = { a: .64, b: .565, c: .565, n: 2.75 };
 export const TORSO = { a: .325, b: .37, c: .25, n: 2.5 };
 const INK = '#14171c';
-// How much thicker than a T-shirt the current top is, so scarves and straps lie on it instead of in it. Set while a figure is being built.
-export const wear = { bulk: 0 };
+// What the figure being built has on, so that its things lie on each other instead of in each other. Set by build().
+// bulk = how much thicker than a T-shirt the top is; the rest name the models worn; side = 1 while making what the other hand holds.
+export const wear = { bulk: 0, top: null, eyes: null, neck: null, back: null, pet: false, side: -1 };
 
 // ---------------------------------------------------------------------------------------------
 // Surfaces

@@ -70,7 +70,7 @@ window.folioGifts = (() => {
   document.addEventListener('visibilitychange', () => { if (!document.hidden && uid && Date.now() - at > AGAIN) check(); });
   return {
     auth(user) { const id = user?.id || null; if (id === uid) return; uid = id; list = []; steps = []; stepsFor = undefined; again = false; paint(); if (id) check(); },
-    waiting: () => waiting().length, step,
+    waiting: () => waiting().length, step, known: () => seen().some(Boolean),   // known: a gift was opened on this device, so whoever is signed out here likely has an account
     steps: () => { if (stepsFor === undefined && !uid) loadSteps(); return steps; },
     first: () => showing || asking || Boolean(uid && fresh().length),   // true while a gift should go before any other news
     preview: (gift) => open([{ id: 'preview', ...gift }], true)

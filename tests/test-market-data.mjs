@@ -928,12 +928,17 @@ test('Avatar catalogue, engine and database agree', async () => {
 });
 
 test('Seasonal and collected items', async () => {
-  const { LIST, SEASONS, GRIPS, ITEMS, DEFAULT_AVATAR, seasonOpen, canWear, owns, isReady, gripOf, normalize, wornItems, avatarKey } = await import('../avatar/src/catalog.js');
+  const { LIST, SEASONS, GRIPS, ITEMS, DEFAULT_AVATAR, seasonOpen, isAway, canWear, owns, isReady, gripOf, normalize, wornItems, avatarKey } = await import('../avatar/src/catalog.js');
   const at = (d) => seasonOpen('winter', new Date(d));
   assert.deepEqual(['2026-12-01T04:59:00Z', '2026-12-01T05:00:00Z', '2026-12-31T23:00:00Z', '2027-03-01T04:59:00Z', '2027-03-01T05:00:00Z', '2027-07-01T12:00:00Z'].map(at), [false, true, true, true, false, false], 'New York days, across New Year');
   const on = (id, d) => seasonOpen(id, new Date(`${d}T17:00:00Z`));
-  assert.deepEqual(['2027-02-06', '2028-01-26', '2029-02-13', '2030-02-03', '2031-01-23', '2033-01-31', '2034-02-19'].map(d => on('lunar', d)), Array(7).fill(true), 'Lunar New Year falls inside its season every year'); assert.ok(!on('lunar', '2027-01-20') && !on('lunar', '2027-02-21') && on('spring', '2027-03-01') && on('spring', '2027-05-31') && !on('spring', '2027-06-01'));
+  assert.deepEqual(['2027-02-06', '2028-01-26', '2029-02-13', '2030-02-03', '2031-01-23', '2033-01-31', '2034-02-19'].map(d => on('lunar', d)), Array(7).fill(true), 'Lunar New Year falls inside its season every year'); assert.ok(!on('lunar', '2027-01-09') && on('lunar', '2027-01-10') && on('lunar', '2027-02-20') && !on('lunar', '2027-02-21') && on('spring', '2027-03-01') && on('spring', '2027-05-31') && !on('spring', '2027-06-01'));
   for (const i of LIST.filter(x => x.unlock.type === 'season')) assert.ok(SEASONS[i.unlock.season], i.id);
+  // A celebration's things stay out of sight until its first day in New York, for admins too. Whoever has one always sees it. The four long seasons never hide.
+  const away = (d, me = null) => LIST.filter(i => isAway(i, me, new Date(d))).map(i => i.id), lunar = ['red_envelope', 'pet_sheep', 'lantern_night'], secret = LIST.filter(i => SEASONS[i.unlock.season]?.secret);
+  const lunarSeen = (d) => lunar.filter(id => !away(d).includes(id)).length; assert.deepEqual(['2026-12-24T12:00:00Z', '2027-01-10T04:59:00Z', '2027-01-10T05:00:00Z', '2027-02-06T12:00:00Z', '2027-02-21T04:59:00Z', '2027-02-21T05:00:00Z', '2027-07-01T12:00:00Z'].map(lunarSeen), [0, 0, 3, 3, 3, 0, 0]);
+  assert.deepEqual(away('2026-12-24T12:00:00Z'), secret.map(i => i.id)); assert.deepEqual(Object.keys(SEASONS).filter(s => !SEASONS[s].secret), ['winter', 'spring', 'summer', 'fall']);
+  assert.deepEqual(away('2026-12-24T12:00:00Z', { admin: true, owned: new Set(['pet:pet_sheep']) }).filter(id => lunar.includes(id)), ['red_envelope', 'lantern_night']);
   // The Coins guide says "Prices start at 100 Coins, and half of everything is 400 or less."
   const prices = LIST.filter(i => i.unlock.type === 'coins').map(i => i.unlock.need).sort((a, b) => a - b), said = readFileSync(path.join(ROOT_DIR, 'src/member/coins-guide.js'), 'utf8').match(/start at (\d+) Coins, and half of everything is (\d+) or less/);
   assert.equal(prices[0], Number(said[1])); assert.ok(prices.filter(p => p <= Number(said[2])).length * 2 >= prices.length);
@@ -947,6 +952,36 @@ test('Seasonal and collected items', async () => {
   const shapes = new Set(Object.values(ITEMS.hand).map(i => i.s)); for (const s in GRIPS) assert.ok(shapes.has(s), s);
   assert.equal(gripOf({ hand: 'coffee_to_go' }), 'one'); assert.equal(gripOf({ hand: 'coffee_to_go', grip: 'both' }), 'both'); assert.equal(gripOf({ hand: 'phone', grip: 'both' }), null);
   assert.equal(normalize({ ...DEFAULT_AVATAR, hand: 'coffee_to_go', grip: 'both' }).grip, 'both'); assert.equal(normalize({ hand: 'coffee_to_go', grip: 'one' }).grip, null, 'the usual way isn’t stored'); assert.equal(normalize({ hand: 'phone', grip: 'both' }).grip, null);
+});
+
+test('Celebrations: dates, things, names, colors, boxes and words are there for every one, on the site and in the database', async () => {
+  const { LIST, SEASONS, seasonWindow, seasonOpen } = await import('../avatar/src/catalog.js'), read = (f) => readFileSync(path.join(ROOT_DIR, f), 'utf8'), ids = Object.keys(SEASONS), long = ['winter', 'spring', 'summer', 'fall'];
+  const sql = read('supabase/migrations/20270308000000_celebrations.sql'), older = readdirSync(path.join(ROOT_DIR, 'supabase/migrations')).filter(f => f < '20270308' && f !== '20270206000000_avatars.sql').map(f => read(`supabase/migrations/${f}`)).join('\n'), q = (t) => t.replace(/'/g, "''"), md = ([m, d]) => m * 100 + d;
+  // Dates. The database keeps them as numbers, 214 for February 14.
+  for (const [id, x] of Object.entries(SEASONS)) {
+    const years = x.years ? `'${JSON.stringify(Object.fromEntries(Object.entries(x.years).map(([y, w]) => [y, w.map(md)])))}'` : 'null', row = `('${id}', '${q(x.name)}', ${md(x.from)}, ${md(x.to)}, ${x.day ? md(x.day) : 'null'}, ${years})`;
+    if (['winter', 'spring'].includes(id)) assert.ok(older.includes(`'${id}'`), id); else assert.ok(sql.includes(row), `${id}: the database needs ${row}`);
+    if (!long.includes(id)) assert.ok(x.day || x.years?.[2027]?.[2], `${id} has its day in 2027`);
+  }
+  // The day itself is always inside. Thanksgiving is the fourth Thursday of November.
+  const on = (id, y, m, d) => seasonOpen(id, new Date(Date.UTC(y, m - 1, d, 17))), thursday = (y) => 22 + (11 - new Date(Date.UTC(y, 10, 22)).getUTCDay()) % 7;
+  for (let y = 2027; y < 2041; y++) { for (const [id, x] of Object.entries(SEASONS)) if (x.day) assert.ok(on(id, y, ...x.day), `${id} ${y}`); assert.ok(on('thanks', y, 11, thursday(y)), `Thanksgiving ${y}`); }
+  assert.equal(thursday(2027), 25); for (const [id, d] of [['lunar', [2027, 2, 6]], ['moon', [2027, 9, 15]], ['moon', [2028, 10, 3]], ['diwali', [2027, 10, 29]]]) assert.ok(on(id, ...d), `${id} ${d}`);
+  assert.deepEqual(seasonWindow('newyear', new Date('2026-12-24T12:00:00Z')).from, [2026, 12, 28]);
+  // What each one gives: three things of its own, or more, all in the database, with a picture for the gift window.
+  const gifts = Object.fromEntries([...`${older}\n${sql}`.matchAll(/\('(\w+)',\s+(?:\d+, )?'\{([\w:,]+)\}'\)/g)].map(([, id, items]) => [id, items.split(',')])); gifts.spring = sql.match(/set items = '\{([\w:,]+)\}' where season = 'spring'/)[1].split(',');
+  for (const id of ids) {
+    const own = LIST.filter(i => i.unlock.season === id); assert.ok(own.length >= 3, `${id} has three things`); assert.ok(gifts[id]?.length >= 3, `${id} has a gift`);
+    for (const g of gifts[id]) assert.ok(own.some(i => `${i.slot}:${i.id}` === g), `${id}: ${g}`);
+    for (const i of own) { assert.ok(['winter', 'lunar'].includes(id) || i.id === 'blossoms' || sql.includes(`('${i.slot}', '${i.id}', '${q(i.name)}', 'season', 0, null, '${id}')`), `${i.id} is in the database`); // the others came with the wardrobe itself
+      assert.ok(existsSync(path.join(ROOT_DIR, `avatar/gifts/item-${i.slot}-${i.id}.webp`)), `${i.id}: run npm run build:avatars -- pictures gifts`); }
+    for (const part of ['', '-s', '-open', '-front', '-lid']) assert.ok(existsSync(path.join(ROOT_DIR, `avatar/gifts/${id}${part}.webp`)), `the ${id} box`);
+  }
+  // Every place that has something to say or show about a season has it for all of them.
+  const keys = (file, start) => { const s = read(file), i = s.indexOf(start); assert.ok(i >= 0, start); return new Set([...s.slice(i + start.length, s.indexOf('\n}', i)).matchAll(/(?:^|[,\n]) *(\w+): (?=[['{])/g)].map(m => m[1])); };
+  const css = read('src/styles.css'), about = keys('src/studio/celebrations.js', 'const CEL_ABOUT = {'), names = keys('src/app/02-helpers.js', 'const SEASON_NAMES = {'), looks = keys('src/gifts/gifts.js', 'const GIFT_LOOKS = {'), papers = keys('avatar/src/gifts.js', 'export const PAPERS = {');
+  for (const id of ids) { for (const [where, set] of Object.entries({ about, names, looks, papers })) assert.ok(set.has(id), `${where}: ${id}`); assert.ok(css.includes(`[data-theme="${id}"]`), `colors: ${id}`); }
+  assert.deepEqual([...names].filter(id => !SEASONS[id]), []);
 });
 
 test('Social links: a pasted address becomes a network and a handle, and only accounts on the list get through', () => {
@@ -1079,7 +1114,7 @@ test('Studio emails: the writer shows what the server sends, and every ready-mad
   const T = await import(`data:text/javascript;base64,${Buffer.from(ts).toString('base64')}`);
   const html = pageSource(), cut = (a, b) => { const i = html.indexOf(a), j = html.indexOf(b, i); assert.ok(i > 0 && j > i, `Expected ${a}`); return html.slice(i, j); };
   const page = (gifts, year) => new Function('window', 'studioGifts', 'TODAY_STR', `${cut('const escapeHtml = (s)', '// ---- Links in member bios')}
-    ${['const fmtCount = ', 'const fullMonth = ', 'const topPart = ', 'const boardPart = ', 'const seasonName = ', 'const SHARE_SITE = '].map(a => cut(a, '\n')).join('\n')}
+    ${['const fmtCount = ', 'const fullMonth = ', 'const topPart = ', 'const boardPart = ', 'const seasonName = ', 'const seasonCalled = ', 'const monthDay = ', 'const SHARE_SITE = '].map(a => cut(a, '\n')).join('\n')} ${cut('const SEASON_NAMES = {', 'const seasonName = ')} ${cut('function seasonDates(s) {', 'const studioYear = ')}
     ${cut('const MAIL_PAGES = [', "// The editor's content, or something pasted")} ${cut('// The gray line after the subject', '// ---- typing and the buttons above it')} ${cut('function mailTopics() {', 'function paintMailStarts() {')}
     return { mailHtml, mailTeaser, mailStarts, mailUrl, mailPage, MAIL_NAME };`)({ folioMonth: { yearNow: () => year } }, { data: gifts }, '2026-12-24');
   // The server's email tables, written as the plain tags the writer uses.
@@ -1096,13 +1131,14 @@ test('Studio emails: the writer shows what the server sends, and every ready-mad
   assert.equal(P.mailTeaser('Hi {{first_name}},\n\n## Head\n\n**Bold** [link](https://a.example) text'), 'Bold link text'); assert.equal(P.mailTeaser('Hi there,'), 'Hi there,'); assert.ok(P.mailTeaser('word '.repeat(60)).length <= 141 && P.mailTeaser('word '.repeat(60)).endsWith('word…'));
   // Ready-made emails quote today's settings, skip what's off, and pass the server's own check.
   const season = (id, starts, ends, open = true) => ({ id, starts, ends, open, enabled: true, coins: 200 });
-  const all = { launch: { coins: 300, ends: new Date(Date.now() + 9e8).toISOString() }, seasons: [season('winter', 1201, 228), season('lunar', 121, 220), season('spring', 301, 531, false)], monthly: { board: { enabled: true, coins: 150, share: 25 }, checkin: { enabled: true, coins: 40 } } };
+  const all = { launch: { coins: 300, ends: new Date(Date.now() + 9e8).toISOString() }, seasons: [season('winter', 1201, 228), { ...season('lunar', 110, 220), items: ['Red envelope', 'Little sheep', 'Lantern night'].map(name => ({ name })) }, season('spring', 301, 531, false)], monthly: { board: { enabled: true, coins: 150, share: 25 }, checkin: { enabled: true, coins: 40 } } };
   const on = page(all, { year: 2026, done: true }), starts = on.mailStarts(); assert.deepEqual(starts.map(s => s.id), ['news', 'launch', 'year', 'board', 'check', 'winter', 'lunar', 'blank']);
   for (const s of starts.slice(0, -1)) {
     const c = T.cleanContent({ subject: s.subject, preheader: on.mailTeaser(s.body), body: s.body, ctaLabel: s.cta[0], ctaUrl: on.mailPage(s.cta[1]) });
     assert.equal(typeof c, 'object', `${s.id}: ${c}`); same(s.body); assert.doesNotMatch(`${s.subject} ${s.body}`, /undefined|null|NaN|Invalid|congress|cash|\$/i, s.id);
   }
-  const text = (id) => starts.find(s => s.id === id).body; assert.match(text('board'), /top quarter.*\*\*150 Coins\*\*/); assert.match(text('news'), /40 Coins/); assert.match(text('launch'), /\*\*300 Coins\*\*/); assert.match(starts.find(s => s.id === 'winter').subject, /winter set.*February 28/);
+  const text = (id) => starts.find(s => s.id === id).body; assert.match(text('board'), /top quarter.*\*\*150 Coins\*\*/); assert.match(text('news'), /40 Coins/); assert.match(text('launch'), /\*\*300 Coins\*\*/); assert.match(text('winter'), /Log in by February 28 to claim it\. There are \*\*200 Coins\*\* inside\./); assert.match(text('lunar'), /Log in by February 20.*like Red envelope, Little sheep and Lantern night\./); assert.equal(starts.find(s => s.id === 'lunar').subject, 'Your Lunar New Year gift is waiting');
+  assert.match(page({ ...all, seasons: [{ ...season('winter', 1201, 228), enabled: false }] }, null).mailStarts().find(s => s.id === 'winter').subject, /winter set.*February 28/, 'with its gift switched off');
   // Before the first month that pays, the email says which one it is; with linked brokerages only, it says to link one.
   const board = (b) => page({ monthly: { board: { enabled: true, coins: 100, share: 50, ...b } } }, null).mailStarts().find(s => s.id === 'board').body;
   assert.match(board({ since: '2027-01', broker_only: true }), /The first month is January\. Finish it in the top half .*\n\n[^]*\n3\. Link a brokerage\..*\n4\. Be in the top half/); assert.match(board({ since: '2026-12' }), /\n\nFinish the month in the top half [^]*\n3\. Be in the top half/); assert.doesNotMatch(board({ since: '2026-12' }), /brokerage|undefined/);

@@ -1,6 +1,6 @@
 // The avatar page (#/avatar): Foo beside the wardrobe. Loaded by index.html the first time the page opens.
 // Foo is shown as a still picture first. The 3D engine is fetched when something new has to be drawn, 3D is switched on, or the look has something that moves.
-const { ITEMS, LIST, SLOTS, SKINS, HAIR_COLORS, FACE_OPTIONS, BADGE_NAMES, SEASONS, SHEET, DEFAULT_AVATAR, canWear, owns, isReady, seasonOpen, seasonDay, gripOf, seenFromBehind, normalize, wornItems, avatarKey, isStandard, isLively } = await import(`./src/catalog.js${new URL(import.meta.url).search}`);
+const { ITEMS, LIST, SLOTS, SKINS, HAIR_COLORS, FACE_OPTIONS, BADGE_NAMES, SEASONS, SHEET, DEFAULT_AVATAR, canWear, owns, isReady, isAway, seasonOpen, seasonDay, gripOf, seenFromBehind, normalize, wornItems, avatarKey, isStandard, isLively } = await import(`./src/catalog.js${new URL(import.meta.url).search}`);
 const { LOOKS, LOOK_SHEET } = await import(`./src/looks.js${new URL(import.meta.url).search}`);
 const { TAB_PICTURES, shelve } = await import(`./src/shelves.js${new URL(import.meta.url).search}`);
 const { closest } = await import(`./src/closest.js${new URL(import.meta.url).search}`);
@@ -117,6 +117,7 @@ export function mountAvatarStudio(el, ctx) {
   // Two things can be held at once. A database without that yet says nothing about hands, so the site doesn't offer it.
   const two = () => !S.me || S.me.hands === 2, isOn = (slot, id) => S.look[slot] === id || (slot === 'hand' && Boolean(id) && S.look.hand2 === id);
   const dirty = () => avatarKey(S.look) !== avatarKey(S.saved);
+  const hidden = (i) => isAway(i, S.me) && !isOn(i.slot, i.id);   // its season hasn't opened yet
 
   // ---- markup ----------------------------------------------------------------------------------
   const sprite = (sheet, idx, total) => { const c = SHEET.cols, rows = Math.ceil(total / c), x = idx % c, y = Math.floor(idx / c); return `background-image:url('${base}items/${sheet}.webp?v=${v}');background-size:${c * 100}% ${rows * 100}%;background-position:${x / (c - 1) * 100}% ${rows > 1 ? y / (rows - 1) * 100 : 0}%`; };
@@ -178,7 +179,7 @@ export function mountAvatarStudio(el, ctx) {
     if (!two()) return '';
     return `<div data-hands class="av-hands" role="group" aria-label="Which hand">${[['hand', 'One hand'], ['hand2', 'Other hand']].map(([k, t]) => { const i = ITEMS.hand[S.look[k]]; return `<button type="button" data-hand="${k}" aria-pressed="${S.hand === k}"><span class="av-pic" style="${i ? picOf(i) : ''}">${i ? '' : svg(ICON.plus, 'w-4 h-4 text-slate-400')}</span><span class="min-w-0"><span class="block fx-muted">${t}</span><span class="block truncate font-semibold text-slate-900 dark:text-white">${i ? e(i.name) : 'Empty'}</span></span></button>`; }).join('')}</div>`;
   }
-  const found = () => { const q = S.q.trim().toLowerCase(); return LIST.filter(i => q ? `${i.name} ${SLOTS.find(s => s.id === i.slot).name}`.toLowerCase().includes(q) : i.slot === S.tab); };
+  const found = () => { const q = S.q.trim().toLowerCase(); return LIST.filter(i => (q ? `${i.name} ${SLOTS.find(s => s.id === i.slot).name}`.toLowerCase().includes(q) : i.slot === S.tab) && !hidden(i)); };
   function gridHtml() {
     const q = S.q.trim();
     if (!q && S.tab === 'new') return newHtml();
@@ -331,7 +332,7 @@ export function mountAvatarStudio(el, ctx) {
     const o = { ...DEFAULT_AVATAR, skin: Math.floor(Math.random() * SKINS.length), hairColor: Math.floor(Math.random() * HAIR_COLORS.length) };
     o.hair = pick(FACE_OPTIONS.hair); o.eyes = pick(FACE_OPTIONS.eyes); o.mouth = pick(FACE_OPTIONS.mouth); if (Math.random() < .2) o.facial = pick(FACE_OPTIONS.facial); if (Math.random() < .4) o.extra = pick(FACE_OPTIONS.extra);
     const odds = { hat: .5, eyewear: .45, neck: .3, hand: .5, back: .25, pet: .4 };
-    for (const s of SLOTS) if (s.required || Math.random() < odds[s.id]) { const ok = LIST.filter(i => i.slot === s.id && open(i)); if (ok.length) o[s.id] = pick(ok).id; }
+    for (const s of SLOTS) if (s.required || Math.random() < odds[s.id]) { const ok = LIST.filter(i => i.slot === s.id && open(i) && !isAway(i, S.me)); if (ok.length) o[s.id] = pick(ok).id; }
     wear(o);
   }
 
@@ -410,6 +411,7 @@ export function mountAvatarStudio(el, ctx) {
     if (me) ctx.loaded(me.ready);
     S.me = me && { ...me, owned: new Set(me.owned || []) }; S.saved = normalize(me?.look); S.status = 'ready'; S.first = new Set(LIST.filter(i => mine(i) || isReady(i, S.me)).map(keyOf));
     let draft = null; try { draft = JSON.parse(localStorage.getItem(DRAFT) || 'null'); } catch { /* unreadable draft */ }
+    if (draft) { draft = normalize(draft); for (const x of wornItems(draft)) if (isAway(x.i, S.me) && S.saved[x.at] !== x.i.id) draft[x.at] = DEFAULT_AVATAR[x.at]; }   // tried on while its season was open
     S.past = []; S.outfits = []; S.ask = S.naming = null; S.look = normalize(draft || S.saved); stage.set(S.look); paint(); if (S.want) { const w = S.want; S.want = null; tryOn(...w); } await loadOutfits();
   }
   // Opens the wardrobe on one part, with an item from its own page put on.

@@ -179,7 +179,17 @@ const FOO_PICS = { hello: 'mint', garden: 'mint', quiet: 'sky', friends: 'rose',
 const fooPic = (name) => `<span class="foo-pic is-${FOO_PICS[name]}" aria-hidden="true"><img src="avatar/poses/${name}.webp?v=14" alt="" decoding="async"></span>`;
 // Gift boxes and the Coin, drawn in 3D once (avatar/src/gifts.js). "-s" is the small size.
 const giftPic = (name) => `avatar/gifts/${name}.webp?v=14`;
-const giftBox = (theme) => /^(launch|winter|lunar|spring|board)$/.test(theme) ? theme : 'team';   // which box a gift comes in
+// Seasons and celebrations that bring a gift: the name, and for a holiday the greeting on the banner. Dates, Coins and items come
+// from the database, the colors from styles.css ([data-theme]) and the boxes from avatar/src/gifts.js.
+const SEASON_NAMES = {
+  newyear: ['New Year', 'Happy New Year'], winter: ['Winter'], lunar: ['Lunar New Year', 'Celebrate Lunar New Year'], valentine: ['Valentine’s Day', 'Happy Valentine’s Day'],
+  spring: ['Spring'], patrick: ['St. Patrick’s Day', 'Happy St. Patrick’s Day'], earth: ['Earth Day', 'Happy Earth Day'], market: ['Wall Street birthday', 'Happy birthday, Wall Street'],
+  summer: ['Summer'], july: ['Independence Day', 'Happy Fourth of July'], fall: ['Fall'], moon: ['Moon Festival', 'Happy Moon Festival'],
+  halloween: ['Halloween', 'Happy Halloween'], diwali: ['Diwali', 'Happy Diwali'], thanks: ['Thanksgiving', 'Happy Thanksgiving']
+};
+const seasonName = (id) => SEASON_NAMES[id]?.[0] || id[0].toUpperCase() + id.slice(1);
+const seasonCalled = (id) => SEASON_NAMES[id]?.[1] ? seasonName(id) : seasonName(id).toLowerCase();   // inside a sentence: "your winter gift", "your Halloween gift"
+const giftBox = (theme) => SEASON_NAMES[theme] || /^(launch|board)$/.test(theme) ? theme : 'team';   // which box a gift comes in
 // Months are 'YYYY-MM'. topPart: how much of the leaderboard gets Coins, in words.
 const fullMonth = (ym) => new Date(`${ym}-15T12:00:00`).toLocaleDateString('en-US', { month: 'long' });
 const monthDay = (day) => new Date(`${day}T12:00:00`).toLocaleDateString('en-US', { month: 'long', day: 'numeric' });   // '2027-01-01' to "January 1"
@@ -191,7 +201,6 @@ function timeLeft(ends) {
   const ms = ends - Date.now(), h = Math.ceil(ms / 36e5);
   return h > 48 ? `${Math.floor(ms / 864e5)} days left` : h > 1 ? `${h} hours left` : `${Math.max(1, Math.ceil(ms / 6e4))} min left`;
 }
-const seasonName = (id) => id === 'lunar' ? 'Lunar New Year' : id[0].toUpperCase() + id.slice(1);
 // Nothing here yet: Foo, a few words on why, and the one thing to do next. act = attributes for the button.
 const blankHtml = ({ pic, title, text, label, act = '' }) => `${pic ? fooPic(pic) : ''}${title ? `<h3>${escapeHtml(title)}</h3>` : ''}<p>${escapeHtml(text)}</p>${label ? `<button type="button" class="btn btn-main" ${act}>${escapeHtml(label)}</button>` : ''}`;
 // Shows such a note in place of the given parts of a page; null puts the page back.

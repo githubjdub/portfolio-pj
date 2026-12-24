@@ -1,11 +1,10 @@
-// ---- Studio: gifts. Give Coins to members with a note, and look after the Grand Opening and season gifts. ----
+// ---- Studio: gifts. Give Coins to members with a note, and look after the gifts Folio gives by itself. Celebrations have their own page. ----
 // Each member gets a wrapped gift the next time they open Folio, and the Coins are theirs once they accept it (admin_give_coins).
 const newGiftKey = () => crypto.randomUUID?.() || [...crypto.getRandomValues(new Uint8Array(16))].map((n, i) => ([4, 6, 8, 10].includes(i) ? '-' : '') + (i === 6 ? n & 15 | 64 : i === 8 ? n & 63 | 128 : n).toString(16).padStart(2, '0')).join('');
 const studioGifts = { data: null, error: '', loading: false, picked: [], other: false, known: new Map(), hits: null, at: 0, moved: false, open: false, wait: false, said: '', ask: 0, key: newGiftKey(), busy: false, all: false };
 const giftWho = (u) => u.username ? `@${u.username}` : u.email || u.display_name || 'Member';
 const giftPart = (sel) => document.querySelector(`#studio-gifts [data-g="${sel}"]`);
 const giftCoins = () => { const n = Number((giftPart('coins')?.value || '').replace(/,/g, '')); return Number.isInteger(n) && n >= 1 && n <= 10000 ? n : 0; };
-const giftDay = (mmdd) => new Date(2024, Math.floor(mmdd / 100) - 1, mmdd % 100).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 
 async function loadStudioGifts() {
   if (studioGifts.loading) return; studioGifts.loading = true;
@@ -15,7 +14,7 @@ async function loadStudioGifts() {
     const [steps, monthly] = await Promise.all(['admin_first_steps', 'admin_monthly'].map(f => supabaseClient.rpc(f).then(r => r.data, () => null)));
     studioGifts.data = { ...data, steps: steps || [], monthly: monthly || {} };
   }
-  studioGifts.loading = false; renderStudioGifts(); paintMailStarts();   // the ready-made emails quote these amounts
+  studioGifts.loading = false; renderStudioGifts(); renderStudioCelebrations(); renderStudioNext(); paintMailStarts();   // the ready-made emails quote these amounts
 }
 function renderStudioGifts() {
   const el = document.getElementById('studio-gifts'); el.classList.toggle('hidden', !accountPlan.isAdmin);
@@ -111,7 +110,7 @@ function paintGiftAuto() {
   const D = studioGifts.data, M = D.monthly, on = [[D.launch && new Date(D.launch.ends) > Date.now(), 'Grand Opening', D.launch?.coins], ...(D.seasons || []).map(s => [s.open && s.enabled, seasonName(s.id), s.coins]), ...(D.steps || []).map(s => [Number(s.coins) > 0, { holding: 'First holding', trade: 'First shared trade' }[s.id] || 'First step', s.coins]), [M.board?.enabled && M.board.coins > 0, 'Leaderboard', M.board?.coins], [M.checkin?.enabled && M.checkin.coins > 0, 'Check-in', M.checkin?.coins]].filter(([x]) => x);
   giftPart('autosum').textContent = on.length ? `On now: ${on.map(([, t, n]) => `${t} ${fmtCount(Number(n) || 0)}`).join(' · ')}` : 'None on right now';
   const el = giftPart('auto'), at = el.contains(document.activeElement) ? document.activeElement : null; if (at?.matches('input:not([type="checkbox"])')) return;   // don't wipe a half-typed number
-  const { launch = {}, seasons = [], steps = [] } = studioGifts.data;
+  const { launch = {}, steps = [] } = studioGifts.data;
   const opened = (x) => x.made ? `${fmtCount(x.opened)} of ${fmtCount(x.made)} opened` : 'None handed out yet';
   // extra: another box next to the Coins. preview: off when there's no gift to look at.
   const row = (theme, id, title, when, on, x, { toggle = false, state = opened(x), extra = '', preview = true } = {}) => `<div class="sg-row"><img src="${giftPic(`${theme}-s`)}" alt="" width="40" height="40" loading="lazy" />
@@ -121,8 +120,8 @@ function paintGiftAuto() {
     ${preview ? `<button type="button" data-g-preview="${id}" class="fx-link">Preview</button>` : '<span class="fx-link invisible" aria-hidden="true">Preview</span>'}</div>`;
   const ends = new Date(launch.ends), open = ends > Date.now();
   el.innerHTML = (launch.ends ? row('launch', 'launch', 'Grand Opening gift', `${open ? 'Ends' : 'Ended'} ${new Date(ends - 1000).toLocaleString('en-US', { month: 'short', day: 'numeric', timeZone: 'America/Los_Angeles' })}`, open, launch) : '')
-    + seasons.map(s => row(giftBox(s.id), s.id, `${seasonName(s.id)} gift`, `${giftDay(s.starts)} to ${giftDay(s.ends)}`, s.open && s.enabled, s, { toggle: true })).join('')
-    + steps.map(s => row('team', `step_${s.id}`, STEP_NAMES[`step_${s.id}`] || 'First step', s.coins ? 'Once per member' : 'Off while it’s 0', false, s)).join('') + monthly();
+    + steps.map(s => row('team', `step_${s.id}`, STEP_NAMES[`step_${s.id}`] || 'First step', s.coins ? 'Once per member' : 'Off while it’s 0', false, s)).join('') + monthly()
+    + '<p class="fx-muted pt-3">Season and holiday gifts are in <button type="button" data-studio-area="celebrations" class="fx-link">Celebrations</button>.</p>';
   if (at?.dataset.gOn) el.querySelector(`[data-g-on="${at.dataset.gOn}"]`)?.focus();   // the switch just pressed was drawn again
   // Coins that come around every month (admin_monthly): the leaderboard's top part, and the check-in.
   function monthly() {

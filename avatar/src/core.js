@@ -295,6 +295,13 @@ export function many(geo, spots) {
 export const around = (n) => Array.from({ length: n }, (_, i) => { const y = 1 - 2 * (i + .5) / n, a = i * 2.399963, h = Math.sqrt(1 - y * y); return new V3(Math.sin(a) * h, y, Math.cos(a) * h); });
 export const egg = (r, h, U = 32, V = 24) => ballGeo((d, q) => { const k = 1 - .17 * d.y; q.set(d.x * r * k, d.y * h, d.z * r * k); }, U, V);
 
+// Puffy flat shapes: R(a) = how far the edge is at an angle from the top (up to 1), r = size, t = half thickness
+export const puffy = (R, r, t, U = 96, V = 36) => ballGeo((d, q) => { const a = Math.atan2(d.x, d.y), h = Math.min(1, Math.hypot(d.x, d.y)), k = Math.sin(h * Math.PI / 2) ** .92 * R(a) * r; q.set(Math.sin(a) * k, Math.cos(a) * k, d.z * t); }, U, V);
+export const STAR = (a) => .58 + .42 * (Math.cos(a * 5) * .5 + .5) ** 1.2;
+// a maple leaf, k tall
+export const mapleShape = (k) => { const P = [[0, 1], [.1, .7], [.25, .78], [.22, .52], [.52, .66], [.5, .48], [.86, .4], [.62, .2], [.7, .04], [.34, .0], [.36, -.2], [.06, -.12]], s = new THREE.Shape(); P.concat(P.slice().reverse().map(([x, y]) => [-x, y])).forEach(([x, y], i) => s[i ? 'lineTo' : 'moveTo'](x * k, y * k)); s.closePath(); return s; };
+export const HEART = (() => { const T = Array.from({ length: 721 }, (_, i) => { const t = i / 720 * 2 * Math.PI - Math.PI, x = 16 * Math.sin(t) ** 3 / 17, y = (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t) + 2) / 17; return [Math.atan2(x, y), Math.hypot(x, y)]; }).sort((a, b) => a[0] - b[0]); return (a) => { let lo = 0, hi = T.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (T[m][0] <= a) lo = m; else hi = m; } const k = (a - T[lo][0]) / (T[hi][0] - T[lo][0] || 1); return lerp(T[lo][1], T[hi][1], clamp(k)); }; })();
+
 // Fire: one soft drop standing on the origin, deep at the edges and tip and bright in the middle. It gives its own light, so nothing shades it.
 // In a live view it licks and sways; `lick` gives each flame its own rhythm and size, so no two move together.
 let lit = 0;

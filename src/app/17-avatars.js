@@ -94,7 +94,7 @@ window.folioAvatars = (() => {
   // ---- The banner on a member's page, live: snow falls, fire flickers, Foo looks around ----
   // Its picture always comes first. It stays a picture where less motion or less data is wanted, on a modest device, or if live turns out
   // too slow, and a small button plays or pauses it. The choice is kept on this device.
-  const MOVING = new Set('halo_gold halo_ice propeller rocket_hat bulb raincloud ufo ticker_ring rocket_boots coffee_to_go coffee_emerald cocoa mug_line flag_emerald flag_finish flag_folio balloon_red balloon_heart balloon_foil typing_bubble wand_star lantern torch crystal_ball dumplings ramen jetpack jetpack_gold wings_white wings_gold wings_ink wings_candle wings_bat wings_butterfly tail_fox windup_key balloon_bunch rocket_pack'.split(' ')); // as in avatar/src/catalog.js, so the engine isn't fetched to find out
+  const MOVING = new Set('halo_gold halo_ice propeller rocket_hat bulb raincloud ufo ticker_ring rocket_boots coffee_to_go coffee_emerald cocoa mug_line flag_emerald flag_finish flag_folio balloon_red balloon_heart balloon_foil typing_bubble wand_star lantern torch crystal_ball dumplings ramen jetpack jetpack_gold wings_white wings_gold wings_ink wings_candle wings_bat wings_butterfly tail_fox windup_key balloon_bunch rocket_pack heart_band party_popper pot_gold candle_cake sparkler candy_bucket diya pet_lovebirds pet_earth pet_moonrabbit pet_bat'.split(' ')); // as in avatar/src/catalog.js, so the engine isn't fetched to find out
   const moves = (look) => Boolean(look) && (Boolean(look.scene) && !look.scene.startsWith('plain') || ['hat', 'hand', 'hand2', 'back', 'shoes'].some(k => MOVING.has(look[k])));
   const canMove = () => !matchMedia('(prefers-reduced-motion: reduce)').matches && !navigator.connection?.saveData && !(navigator.deviceMemory <= 2) && !(navigator.hardwareConcurrency <= 2);
   const PLAY = 'folio_foo_play', soon = window.requestIdleCallback ? (fn) => requestIdleCallback(fn, { timeout: 1500 }) : (fn) => setTimeout(fn, 400);
@@ -134,7 +134,7 @@ window.folioAvatars = (() => {
       if (a.by === 'badge') desc = `They come with your ${BADGE_BY_ID[a.badge]?.name || 'new'} badge. Go get ${it}, and ${keep}.`.replace(/^They come/, one ? 'It comes' : 'They come');
       if (a.by === 'season') {
         const now = new Date(), m = Math.floor(a.ends / 100), d = a.ends % 100, past = (now.getMonth() + 1) * 100 + now.getDate() > a.ends, end = new Date(now.getFullYear() + (past ? 1 : 0), m - 1, d);
-        const label = seasonName(a.season); id = `foo-${k}-${end.getFullYear()}`;
+        const label = SEASON_NAMES[a.season]?.[1] ? `The ${seasonName(a.season)} set` : seasonName(a.season); id = `foo-${k}-${end.getFullYear()}`;
         title = one ? `${label} is here: ${a.name} is free for your Foo` : `${label} is here: ${n} free items for your Foo`;
         desc = `${one ? '' : `${names.slice(0, 2).join(', ')}${n > 2 ? ' and more' : ''}. `}Get ${it} by ${end.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}, and ${keep}.`;
       }

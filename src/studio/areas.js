@@ -1,12 +1,13 @@
-// ---- Studio's five sections ----
+// ---- Studio's sections ----
 // One is open at a time, so an admin only sees, and only loads, what they came for. Which one is part of the address
 // (studioArea, in src/app/12-research.js). draw: what's in it. load: what Refresh reads again, as promises.
 const STUDIO_PANES = {
-  overview: { draw: [renderStudioHealth, renderStudioFeedback, renderStudioComments, renderStudioTodo, renderStudioOverview],
-    load: () => [loadDataHealth(true), checkPrices(true), loadFeedback(true).then(renderStudioFeedback), loadStudioComments(true), loadStudio(true), !studioMail.sending && loadStudioMail()] },
+  overview: { draw: [renderStudioHealth, renderStudioFeedback, renderStudioComments, renderStudioTodo, renderStudioNext, renderStudioOverview],
+    load: () => [loadStudioGifts(), loadDataHealth(true), checkPrices(true), loadFeedback(true).then(renderStudioFeedback), loadStudioComments(true), loadStudio(true), !studioMail.sending && loadStudioMail()] },
   members: { draw: [renderStudioUsers, renderStudioHeld, renderStudioAudit], load: () => [loadStudioUsers(), loadStudio(true), loadStudioAudit()] },
   rewards: { draw: [renderStudioGifts, renderStudioPromos, renderStudioCoins, renderStudioCred],
     load: () => [loadStudioGifts(), loadStudioCoins(true), loadStudioCred(true), PROMO_CODES_ENABLED && loadStudioPromos()] },
+  celebrations: { draw: [renderStudioCelebrations], load: () => [loadStudioGifts()] },
   emails: { draw: [renderStudioMail], load: () => [loadStudioGifts(), !studioMail.sending && loadStudioMail()] },
   visitors: { draw: [renderStudioTraffic, renderStudioPages, renderStudioGeo, renderStudioRecent], load: () => [loadStudioTraffic(), loadStudio(true), loadStudioGeo(), loadStudioRecent()] }
 };
