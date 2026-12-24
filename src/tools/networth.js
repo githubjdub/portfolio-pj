@@ -145,7 +145,7 @@ function renderNetWorthSummary(t = netWorthTotals()) {
   if (prev) {
     const diff = t.net - prev.net;
     const pct = prev.net !== 0 ? diff / Math.abs(prev.net) : null;
-    ch.innerHTML = `<span class="${diff >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${tri(diff >= 0)} ${fmtUSD0(Math.abs(diff))}${pct != null ? ` (${(Math.abs(pct) * 100).toFixed(1)}%)` : ''}</span> since ${escapeHtml(fmtMonth(prev.key))}`;
+    ch.innerHTML = `<span class="${diff >= 0 ? 'fx-up' : 'text-rose-600 dark:text-rose-400'}">${tri(diff >= 0)} ${fmtUSD0(Math.abs(diff))}${pct != null ? ` (${(Math.abs(pct) * 100).toFixed(1)}%)` : ''}</span> since ${escapeHtml(fmtMonth(prev.key))}`;
   } else {
     ch.textContent = t.assets || t.debts ? 'First month recorded. Come back next month to see the change.' : 'Add what you own and owe below.';
   }

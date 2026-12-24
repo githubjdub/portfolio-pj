@@ -58,7 +58,7 @@ function renderHarvestExplain(lots, pData, rates, allLots, example) {
   const pct = (x) => `${(x * 100).toFixed(x * 100 % 1 ? 1 : 0)}%`;
   const step = (n, title, body) => `<li class="flex gap-3"><span class="shrink-0 w-5 h-5 rounded-full grid place-items-center text-[11px] font-bold bg-slate-900 dark:bg-white text-white dark:text-slate-900">${n}</span><div class="space-y-1"><div class="font-semibold text-slate-900 dark:text-white">${title}</div><div class="text-slate-500 dark:text-slate-400 space-y-1">${body}</div></div></li>`;
 
-  const lossLines = lots.map(l => `${escapeHtml(l.ticker)} bought ${fullDate(l.date)}: paid ${fmtUSD(l.basis)}, worth ${fmtUSD(l.mv)} now, so a <span class="text-rose-500 font-semibold">${fmtUSD(-l.pnl)}</span> loss. ${l.term === 'Long-term' ? 'Held over a year, so it is a long-term loss.' : 'Held a year or less, so it is a short-term loss.'}`).join('<br>');
+  const lossLines = lots.map(l => `${escapeHtml(l.ticker)} bought ${fullDate(l.date)}: paid ${fmtUSD(l.basis)}, worth ${fmtUSD(l.mv)} now, so a <span class="fx-down font-semibold">${fmtUSD(-l.pnl)}</span> loss. ${l.term === 'Long-term' ? 'Held over a year, so it is a long-term loss.' : 'Held a year or less, so it is a short-term loss.'}`).join('<br>');
 
   const g = (x) => fmtUSD(x);
   const netBody = [];
@@ -70,15 +70,15 @@ function renderHarvestExplain(lots, pData, rates, allLots, example) {
   if (e.d.carry > 0.005) parts.push(`carries ${g(e.d.carry)} to next year`);
   netBody.push(`Selling ${parts.length ? parts.join('; ') : 'changes nothing this year'}.`);
   netBody.push(rates
-    ? `Estimated tax saved this year: <span class="font-semibold text-emerald-600 dark:text-emerald-400">${g(e.saved)}</span> (at the rate from ${rates.own ? `your ${TAX_YEAR} taxes page` : 'the bracket you picked'}; federal only).`
-    : `<span class="text-amber-600 dark:text-amber-400">Pick your federal bracket above, or fill in <button type="button" class="underline" onclick="window.switchTab('tax-estimator')">${TAX_YEAR} taxes</button>, to see the dollars saved.</span>`);
+    ? `Estimated tax saved this year: <span class="font-semibold fx-up">${g(e.saved)}</span> (at the rate from ${rates.own ? `your ${TAX_YEAR} taxes page` : 'the bracket you picked'}; federal only).`
+    : `<span class="text-amber-700 dark:text-amber-400">Pick your federal bracket above, or fill in <button type="button" class="underline" onclick="window.switchTab('tax-estimator')">${TAX_YEAR} taxes</button>, to see the dollars saved.</span>`);
 
   const washBody = tickers.map(t => {
     const buys = washBuys(t, sellIds, allLots);
     const own = lots.filter(l => l.ticker === t && l.date >= plusDays(TODAY_STR, -30));
     const lines = [];
     const inIra = buys.some(b => !b.taxable);
-    if (buys.length) lines.push(`<span class="text-amber-600 dark:text-amber-400">You bought ${escapeHtml(t)} on ${buys.map(b => `${fullDate(b.date)}${b.taxable ? '' : ' (retirement account)'}`).join(', ')} and would still hold it. That makes it a wash sale: ${inIra ? 'when the repurchase is in a retirement account, the loss is lost for good' : 'the loss is pushed into those shares instead of counting now'}. ${inIra ? 'Wait' : 'Sell those too, or wait'} until ${fullDate(plusDays(buys.reduce((m, b) => b.date > m ? b.date : m, ''), 31))} to sell.</span>`);
+    if (buys.length) lines.push(`<span class="text-amber-700 dark:text-amber-400">You bought ${escapeHtml(t)} on ${buys.map(b => `${fullDate(b.date)}${b.taxable ? '' : ' (retirement account)'}`).join(', ')} and would still hold it. That makes it a wash sale: ${inIra ? 'when the repurchase is in a retirement account, the loss is lost for good' : 'the loss is pushed into those shares instead of counting now'}. ${inIra ? 'Wait' : 'Sell those too, or wait'} until ${fullDate(plusDays(buys.reduce((m, b) => b.date > m ? b.date : m, ''), 31))} to sell.</span>`);
     else lines.push(`${escapeHtml(t)}: no other ${escapeHtml(t)} shares bought in the last 30 days.${own.length ? ` (You bought these shares within 30 days, but selling all of them is fine.)` : ''}`);
     lines.push(`Don't buy ${escapeHtml(t)} again in any account, IRAs included, until ${fullDate(plusDays(TODAY_STR, 31))}. Turn off dividend reinvestment for it too.`);
     return lines.join('<br>');
@@ -93,7 +93,7 @@ function renderHarvestExplain(lots, pData, rates, allLots, example) {
 
   box.innerHTML = `
     <div class="flex flex-wrap items-baseline justify-between gap-2">
-      <h4 class="text-xs font-bold text-slate-900 dark:text-white">How this is worked out${example ? ` <span class="font-normal text-slate-400">· an example with your biggest loss. Tick a purchase above to see yours</span>` : ''}</h4>
+      <h4 class="text-xs font-bold text-slate-900 dark:text-white">How this is worked out${example ? ` <span class="font-normal fx-muted">· an example with your biggest loss. Tick a purchase above to see yours</span>` : ''}</h4>
       <span class="text-[11px] fx-muted">Estimates, not tax advice</span>
     </div>
     <ol class="space-y-3 text-[11px] leading-relaxed">
@@ -181,7 +181,7 @@ function renderTaxHarvester(pData) {
         <td class="pl-f py-3 px-4 font-mono" data-l="Shares">${fmtNum(l.shares)}</td>
         <td class="pl-f py-3 px-4 font-mono" data-l="Paid">${fmtUSD(l.basis)}</td>
         <td class="pl-f py-3 px-4 font-mono" data-l="Worth">${fmtUSD(l.mv)}</td>
-        <td class="pl-b py-3 px-4 font-mono font-bold ${isLoss ? 'text-rose-500' : 'text-emerald-600 dark:text-emerald-400'}">
+        <td class="pl-b py-3 px-4 font-mono font-bold ${isLoss ? 'fx-down' : 'fx-up'}">
           ${l.pnl >= 0 ? '+' : ''}${fmtUSD(l.pnl)}
         </td>
         <td class="${isLoss || isIra ? 'pl-w' : 'pl-gone'} py-3 px-4 min-w-[11rem] max-sm:!mt-1.5">
@@ -191,7 +191,7 @@ function renderTaxHarvester(pData) {
               ? `<div class="flex flex-wrap items-center gap-1.5">
                   ${saved != null ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400">Saves about ${fmtUSD(saved)}</span>` : ''}
                   <span class="text-[11px] fx-muted" title="${escapeHtml(swaps.map(([sym, why]) => `${sym}: ${why}`).join('\n'))}">Similar: ${swaps.length ? escapeHtml(swaps.map(x => x[0]).join(' / ')) : 'none we know of'}</span>
-                  ${wash ? `<span class="text-[11px] font-semibold text-amber-600 dark:text-amber-400">Wash sale: more bought in the last 30 days</span>` : ''}
+                  ${wash ? `<span class="text-[11px] font-semibold text-amber-700 dark:text-amber-400">Wash sale: more bought in the last 30 days</span>` : ''}
                 </div>`
               : `<span class="text-[11px] fx-muted">Up since you bought</span>`)}
         </td>

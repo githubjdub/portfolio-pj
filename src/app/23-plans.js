@@ -1,4 +1,4 @@
-const planCheck = (cls = '', label = '') => `<svg class="w-4 h-4 shrink-0 text-emerald-600 dark:text-emerald-400 ${cls}" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24" ${label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"'}><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>`;
+const planCheck = (cls = '', label = '') => `<svg class="w-4 h-4 shrink-0 fx-up ${cls}" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24" ${label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"'}><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>`;
 const planMark = (v) => v === true ? planCheck('', 'Included')
   : v === false ? '<span class="text-slate-300 dark:text-slate-600" aria-label="Not included">—</span>'
   : `<span class="text-xs font-medium text-slate-700 dark:text-slate-200">${escapeHtml(v)}</span>`;

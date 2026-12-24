@@ -144,10 +144,10 @@ function renderDripSimulator(pData) {
       <td class="py-3 px-4 font-mono font-semibold text-slate-900 dark:text-white">+${r.sharesAdded.toFixed(2)}</td>
       <td class="py-3 px-4 font-mono font-semibold text-slate-900 dark:text-white">${r.endShares.toFixed(2)}</td>
       <td class="py-3 px-4 font-mono font-semibold text-slate-900 dark:text-white">${fmtUSD(r.endVal)}</td>
-      <td class="py-3 px-4 font-mono font-bold text-emerald-600 dark:text-emerald-400">${fmtUSD(r.endIncome)}/yr</td>
+      <td class="py-3 px-4 font-mono font-bold fx-up">${fmtUSD(r.endIncome)}/yr</td>
       <td class="py-3 px-4 font-mono font-semibold text-slate-900 dark:text-white">${fmtPct(r.endYoc, false)}</td>
     </tr>
-  `).join('') || `<tr><td colspan="7" class="py-8 text-center text-slate-400">No holdings selected.</td></tr>`;
+  `).join('') || `<tr><td colspan="7" class="py-8 text-center fx-muted">No holdings selected.</td></tr>`;
 }
 
 // One row per trade: what it was, a bar from the zero line, and what it did. Long lists show the best and worst few first.
@@ -243,10 +243,10 @@ function renderRetrospective() {
         </td>
         <td class="pl-f py-3 px-4 font-mono max-sm:!order-5" data-l="Trade price">${fmtPx(e.tradePx)}</td>
         <td class="pl-f py-3 px-4 font-mono max-sm:!order-5" data-l="Price now">${fmtPx(e.curPx)}</td>
-        <td class="pl-b py-3 px-4 font-mono font-bold ${isPos ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}">
+        <td class="pl-b py-3 px-4 font-mono font-bold ${isPos ? 'fx-up' : 'fx-down'}">
           ${isPos ? '+' : ''}${fmtUSD(e.impactUSD)}<div class="sm:hidden text-[11px] font-semibold">${fmtPct(e.impactPct, true)}</div>
         </td>
-        <td class="pl-gone py-3 px-4 font-mono font-semibold ${isPos ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}">
+        <td class="pl-gone py-3 px-4 font-mono font-semibold ${isPos ? 'fx-up' : 'fx-down'}">
           ${fmtPct(e.impactPct, true)}
         </td>
         <td class="pl-w py-3 px-4 min-w-[12rem] max-sm:!mt-1.5">
@@ -255,7 +255,7 @@ function renderRetrospective() {
         </td>
       </tr>
     `;
-  }).join('') || `<tr><td colspan="6" class="py-8 text-center text-slate-400">No logged trades to score.</td></tr>`;
+  }).join('') || `<tr><td colspan="6" class="py-8 text-center fx-muted">No logged trades to score.</td></tr>`;
 }
 
 // --- TAB 10 (EXP): REAL-TIME PORTFOLIO BACKTESTER ---

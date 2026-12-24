@@ -21,9 +21,10 @@ function bindEvents() {
   };
   syncPrivacyButton();
   document.getElementById('btn-privacy-toggle').addEventListener('click', () => window.togglePrivacy());
+  const nameTheme = () => { const to = document.documentElement.classList.contains('dark') ? 'Light mode' : 'Dark mode', b = document.getElementById('btn-theme-toggle'); document.getElementById('theme-label').textContent = b.title = to; b.setAttribute('aria-label', to); };
+  nameTheme();
   document.getElementById('btn-theme-toggle').addEventListener('click', () => {
-    const isDark = document.documentElement.classList.toggle('dark');
-    document.getElementById('theme-label').textContent = isDark ? 'Light mode' : 'Dark mode';
+    const isDark = document.documentElement.classList.toggle('dark'); nameTheme();
     document.querySelector('meta[name="theme-color"]').content = isDark ? '#090e16' : '#ffffff';
     try { localStorage.setItem('folio_theme', isDark ? 'dark' : 'light'); } catch { /* private browsing */ }
     updateAll();

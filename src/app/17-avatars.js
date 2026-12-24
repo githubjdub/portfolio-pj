@@ -179,7 +179,7 @@ window.folioAvatars = (() => {
   const ctx = (own) => ({
     base: BASE, version: V, escapeHtml, own, engine: load, picture, canMove,
     recall: (k) => run('readonly', o => o.get(k)), keep: (k, v) => run('readwrite', o => o.put(v, k)), rpc: (n, a) => supabaseClient ? supabaseClient.rpc(n, a) : Promise.resolve({ data: null, error: new Error('Offline') }),
-    icons: { coin: coinIcon('w-4 h-4'), cred: `<span class="text-emerald-600 dark:text-emerald-400">${credIcon('w-4 h-4')}</span>` },
+    icons: { coin: coinIcon('w-4 h-4'), cred: `<span class="fx-up">${credIcon('w-4 h-4')}</span>` },
     signedIn: () => Boolean(accountPlan.user), signUp: () => window.openAuthModal('signup'), toast: (m, t) => window.showToast(m, t),
     message: (e, fallback) => e?.code === 'PGRST202' ? 'Your Foo can’t be saved just yet. Please try again later.' : e?.hint || fallback,
     go: (p) => p === 'badges' || p === 'coins' ? window.openProfileCard(`profile-${p}-card`) : window.switchTab(p), changed: () => studio?.reload(),

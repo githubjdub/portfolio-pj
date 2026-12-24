@@ -58,9 +58,9 @@
   <link rel="preconnect" href="https://ngfirkcsgpitfgfimitj.supabase.co" crossorigin />
   <link rel="preload" href="app/fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
   <!-- Built from src/ by "npm run build", which also fills in the versions. Edit the source, not app/. -->
-  <link rel="stylesheet" href="app/app.css?v=57d1e3198d" onerror="folioRetry()" />
+  <link rel="stylesheet" href="app/app.css?v=62d4144281" onerror="folioRetry()" />
   <script defer src="app/vendor.js?v=f762fd9256" onerror="folioRetry()"></script>
-  <script defer src="app/core.js?v=78b67689de" onerror="folioRetry()"></script>
+  <script defer src="app/core.js?v=6d12e4f80c" onerror="folioRetry()"></script>
 </head>
 <body class="bg-white dark:bg-folio-darkBg text-slate-900 dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col overflow-x-hidden">
 
@@ -275,7 +275,7 @@
 
         <div class="flex items-center justify-between pt-1 text-[11px]">
           <button id="btn-forgot-pw" type="button" class="text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors">Forgot password?</button>
-          <span class="text-slate-400 flex items-center gap-1">
+          <span class="fx-muted flex items-center gap-1">
             <svg class="w-3 h-3 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
             Encrypted connection
           </span>
@@ -361,7 +361,7 @@
             </div>
           </div>
           <div id="chart-stock-detail" class="w-full h-[260px] relative"></div>
-          <div id="stock-tech-strip" class="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] font-mono text-slate-400"></div>
+          <div id="stock-tech-strip" class="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] font-mono fx-muted"></div>
         </div>
 
         <!-- Your purchases, and who else owns it -->
@@ -692,7 +692,7 @@
             <h2 class="sec-title">Top holdings</h2>
             <p class="text-[11px] fx-muted">Tile size = share of portfolio &middot; color = gain or loss since you bought</p>
           </div>
-          <div id="ov-treemap" role="img" aria-label="Holdings map" class="relative w-full flex-1 min-h-[260px] sm:min-h-[340px] lg:min-h-[360px] rounded-xl overflow-hidden"></div>
+          <div id="ov-treemap" role="group" aria-label="Holdings map" class="relative w-full flex-1 min-h-[260px] sm:min-h-[340px] lg:min-h-[360px] rounded-xl overflow-hidden"></div>
         </div>
         <aside class="fx-card p-4 sm:p-5 lg:col-span-4 xl:col-span-3 min-w-0">
           <div class="flex items-baseline justify-between">
@@ -704,10 +704,11 @@
       </div>
 
       <!-- Sector allocation: current mix + quarterly history, folded until opened -->
-      <details id="ov-sector-details" class="not-few fold fx-card py-4">
-        <summary class="flex-wrap">
-          <span class="flex flex-1 items-baseline gap-2 min-w-0"><span class="sec-title">Sectors</span><span id="ov-sector-teaser" class="text-xs fx-muted truncate"></span></span>
-          <button type="button" onclick="event.preventDefault(); window.switchTab('structure')" class="text-xs font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Full breakdown</button>
+      <div class="not-few relative">
+      <button type="button" onclick="window.switchTab('structure')" class="absolute right-0 top-3.5 z-10 py-1 text-xs font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Full breakdown</button>
+      <details id="ov-sector-details" class="fold fx-card py-4">
+        <summary>
+          <span class="flex flex-1 items-baseline gap-2 min-w-0 pr-28"><span class="sec-title">Sectors</span><span id="ov-sector-teaser" class="text-xs fx-muted truncate"></span></span>
         </summary>
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 pt-4">
           <div class="lg:col-span-4 min-w-0">
@@ -723,6 +724,7 @@
           </div>
         </div>
       </details>
+      </div>
 
 
       <div id="ov-list" class="fx-card p-4 sm:p-5 space-y-4">
@@ -975,7 +977,7 @@
                 <h3 class="sec-title">Monthly returns</h3>
                 <p class="text-[11px] fx-muted">Price change per calendar month, before dividends.</p>
               </div>
-              <div id="rs-monthly" class="overflow-x-auto"></div>
+              <div id="rs-monthly" tabindex="0" role="region" aria-label="Returns by month" class="overflow-x-auto"></div>
             </div>
 
             <div class="fx-card p-4 space-y-3">
@@ -1160,12 +1162,12 @@
         <!-- Grouping and filters -->
         <div class="flex flex-wrap items-center justify-between gap-3 text-xs">
           <div class="flex flex-wrap items-center gap-2">
-            <label for="tx-group-select" class="text-[11px] font-medium text-slate-400">View</label>
+            <label for="tx-group-select" class="text-[11px] font-medium fx-muted">View</label>
             <select id="tx-group-select" class="fx-input w-auto">
               <option value="date">Group by date</option>
               <option value="ticker">Group by ticker</option>
             </select>
-            <select id="tx-filter-action" class="fx-input w-auto">
+            <select id="tx-filter-action" aria-label="Show" class="fx-input w-auto">
               <option value="all">All actions</option>
               <option value="Buy">Buys only</option>
               <option value="Sell">Sells only</option>
@@ -1204,14 +1206,14 @@
         <div class="lg:col-span-4 inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4 sm:p-5 flex flex-col justify-between">
           <div>
             <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-              <select id="struct-quarter-select" class="text-xs font-semibold bg-transparent text-slate-900 dark:text-white focus:outline-none">
+              <select id="struct-quarter-select" aria-label="Quarter" class="text-xs font-semibold bg-transparent text-slate-900 dark:text-white focus:outline-none">
                 <option value="8">Q4 2026 &middot; latest</option>
                 <option value="7">Q3 2026</option>
                 <option value="6">Q2 2026</option>
                 <option value="5">Q1 2026</option>
                 <option value="4">Q4 2025</option>
               </select>
-              <div class="flex items-center gap-6 text-[11px] font-medium text-slate-400">
+              <div class="flex items-center gap-6 text-[11px] font-medium fx-muted">
                 <span>Weight</span>
                 <span class="w-10 text-right">Change</span>
               </div>
@@ -1245,7 +1247,7 @@
       <div id="holdings-snapshot-card" class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4 sm:p-5 space-y-3 scroll-mt-24">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 class="sec-title">Holdings included <span id="snap-count" class="ml-1 text-[11px] font-mono font-semibold text-slate-400"></span></h3>
+            <h3 class="sec-title">Holdings included <span id="snap-count" class="ml-1 text-[11px] font-mono font-semibold fx-muted"></span></h3>
             <p class="text-[11px] text-slate-500 dark:text-slate-400">Uncheck a holding to see your portfolio without it, here and on Performance. You can change its sector too.</p>
           </div>
           <button id="btn-struct-select-all" type="button" class="text-xs font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Select all</button>
@@ -1626,7 +1628,7 @@
             <h3 class="sec-title">Your purchases, one by one</h3>
             <p class="text-[11px] fx-muted">Tick the ones at a loss to see the tax saved, the 30-day rule and something similar to hold instead.</p>
           </div>
-          <span id="harv-opp-pill" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-rose-500/15 text-rose-600 dark:text-rose-400"></span>
+          <span id="harv-opp-pill" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-rose-500/15 text-rose-700 dark:text-rose-400"></span>
         </div>
         <div id="harv-bracket-wrap" class="flex flex-wrap items-center gap-2 text-xs">
           <label for="harv-bracket" class="font-medium text-slate-600 dark:text-slate-300">Your federal tax bracket</label>
@@ -2481,9 +2483,9 @@
           <p class="page-sub">News about your holdings, and about the people and funds you follow.</p>
         </div>
       </div>
-      <div id="notif-pro" class="hidden"></div>
       <div id="notif-list" class="fx-card overflow-hidden text-xs"></div>
       <p class="text-[11px] fx-muted">Alerts clear themselves 2 weeks after you read them, or after 4 weeks unread. Notices about your account stay until you remove them.</p>
+      <div id="notif-pro" class="hidden"></div>
       </div>
     </section>
 
@@ -2780,7 +2782,7 @@
     <button type="button" data-mnav="top-holdings" class="py-2.5 flex flex-col items-center gap-1"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h7v7H4zM13 5h7v4h-7zM13 12h7v7h-7zM4 15h7v4H4z"/></svg>Portfolio</button>
     <button type="button" data-mnav="watchlist" class="py-2.5 flex flex-col items-center gap-1"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg>Markets</button>
     <button type="button" data-mnav="feed" class="relative py-2.5 flex flex-col items-center gap-1"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path stroke-linecap="round" d="M2.5 19.5a6.5 6.5 0 0 1 13 0M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.2a6.5 6.5 0 0 1 3.5 5.3"/></svg>Following</button>
-    <button type="button" data-mnav="transactions" class="py-2.5 flex flex-col items-center gap-1"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>Trade</button>
+    <button type="button" data-mnav="leaderboard" class="py-2.5 flex flex-col items-center gap-1"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M8 4h8v5a4 4 0 0 1-8 0zM8 5.5H4.5V7A3 3 0 0 0 8 10M16 5.5h3.5V7a3 3 0 0 1-3.5 3M12 13v3.5M8.5 20h7M9.7 20c0-2 .8-3.5 2.3-3.5s2.3 1.5 2.3 3.5"/></svg>Leaderboard</button>
     <button type="button" data-mnav="menu" class="py-2.5 flex flex-col items-center gap-1"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" d="M4 7h16M4 12h16M4 17h16"/></svg>Menu</button>
   </nav>
 
@@ -2789,7 +2791,7 @@
       <button type="button" data-menu="profile" class="fx-chip !py-3">Profile</button>
       <button type="button" data-menu="avatar" class="fx-chip !py-3">Your avatar<span data-foo-ready class="hidden px-1.5 rounded-full text-[11px] font-bold bg-emerald-600 text-white">0</span></button>
       <button type="button" data-menu="activity" class="fx-chip !py-3">Activity</button>
-      <button type="button" data-menu="leaderboard" class="fx-chip !py-3">Leaderboard</button>
+      <button type="button" data-menu="trade" class="fx-chip !py-3">Log a trade</button>
       <button type="button" data-menu="membership" class="fx-chip !py-3">Membership</button>
       <button type="button" data-menu="studio" id="menu-studio" class="!hidden fx-chip !py-3">Studio<span data-fb-open class="hidden px-1.5 rounded-full text-[11px] font-bold bg-emerald-600 text-white">0</span></button>
       <button type="button" data-menu="import" class="fx-chip !py-3">Import screenshot or file</button>

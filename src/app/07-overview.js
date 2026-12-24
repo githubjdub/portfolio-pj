@@ -488,7 +488,7 @@ function backerChips(t, line = false) {
   else if (ni) out.push(i.buyers >= i.sellers
     ? chip('bg-emerald-500/10 text-emerald-700 dark:text-emerald-300', `${tri(true)}Insiders buying${i.buyers > 1 ? ` (${i.buyers})` : ''}`, 'insiders')
     : chip('bg-amber-500/10 text-amber-700 dark:text-amber-300', `${tri(false)}Insiders selling${i.sellers > 1 ? ` (${i.sellers})` : ''}`, 'insiders'));
-  return out.length ? `<button type="button" data-backer-sym="${escapeHtml(t)}" class="${line ? 'text-left text-[11px] fx-muted' : 'mt-1 flex flex-wrap gap-1 text-left'}">${out.join(line ? ' · ' : '')}</button>` : '';
+  return out.length ? `<button type="button" data-backer-sym="${escapeHtml(t)}" class="${line ? 'py-1 -my-1 text-left text-[11px] fx-muted' : 'mt-1 flex flex-wrap gap-1 text-left'}">${out.join(line ? ' · ' : '')}</button>` : '';
 }
 // Hover card for the fund / Congress / insider tags: the dark trade-card look used on the charts.
 // Everyone sees what Congress did. For funds and insiders, Pro sees which way each one traded; Free sees who, with a note that Pro shows the direction.

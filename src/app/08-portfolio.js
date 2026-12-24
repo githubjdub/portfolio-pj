@@ -12,14 +12,14 @@ async function renderWatchlist() {
       const divYield = m.price > 0 && m.annualDiv > 0 ? (m.annualDiv / m.price) : 0;
       const tgt = Number(w.targetPrice) || 0;
       const diffPct = tgt > 0 ? ((m.price - tgt) / tgt) * 100 : null;
-      let alertBadge = '<span class="text-slate-400">No target</span>';
+      let alertBadge = '<span class="fx-muted">No target</span>';
       if (tgt > 0) {
         if (!(m.price > 0)) {
-          alertBadge = '<span class="text-slate-400">No price yet</span>';
+          alertBadge = '<span class="fx-muted">No price yet</span>';
         } else if (m.price <= tgt) {
-          alertBadge = `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25">At your price</span>`;
+          alertBadge = `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 fx-up border border-emerald-500/25">At your price</span>`;
         } else if (diffPct <= 5) {
-          alertBadge = `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/25">${diffPct.toFixed(1)}% away</span>`;
+          alertBadge = `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/25">${diffPct.toFixed(1)}% away</span>`;
         } else {
           alertBadge = `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-500/10 text-slate-500 dark:text-slate-400">+${diffPct.toFixed(1)}% above</span>`;
         }
@@ -33,10 +33,10 @@ async function renderWatchlist() {
           </td>
           <td class="pl-b py-3 px-4 font-mono">
             <div class="font-bold text-slate-900 dark:text-white">${m.price > 0 ? fmtPx(m.price) : '—'}</div>
-            <div class="text-[11px] ${chg == null ? 'fx-muted' : chg >= 0 ? 'text-emerald-500' : 'text-rose-500'}">${chg == null ? '—' : `${chg >= 0 ? '+' : ''}${chg.toFixed(2)}%`}</div>
+            <div class="text-[11px] ${chg == null ? 'fx-muted' : chg >= 0 ? 'fx-up' : 'fx-down'}">${chg == null ? '—' : `${chg >= 0 ? '+' : ''}${chg.toFixed(2)}%`}</div>
           </td>
           <td class="${lo > 0 && hi > lo ? 'pl-w' : 'pl-gone'} py-3 px-4 min-w-[140px] max-sm:!mt-2.5">${lo > 0 && hi > lo ? `
-            <div class="flex justify-between text-[11px] font-mono text-slate-400 mb-1">
+            <div class="flex justify-between text-[11px] font-mono fx-muted mb-1">
               <span>${fmtPx(lo)}</span><span class="sm:hidden font-sans fx-muted">52-week range</span><span>${fmtPx(hi)}</span>
             </div>
             <div class="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 relative">
@@ -193,7 +193,7 @@ function renderTransactions() {
       const meta = getMeta(tx.ticker);
       const px = Number(tx.price) || meta.price;
       const val = (Number(tx.shares) || 0) * px;
-      const actionCls = tx.action === 'Buy' ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500';
+      const actionCls = tx.action === 'Buy' ? 'fx-up' : 'fx-down';
       return `
         <div data-tx-card="${tx.id}" class="rounded-xl p-3.5 bg-white dark:bg-folio-darkCard border border-slate-200/80 dark:border-slate-800 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
@@ -333,21 +333,21 @@ function renderRebalancer(pData) {
   tbody.innerHTML = plan.rows.map(({ h, pct, tgtVal, gap, delta }) => {
     const shares = h.price > 0 ? Math.abs(delta) / h.price : 0;
     const order = (action) => `<button type="button" onclick="window.applyRebalanceOrder('${escapeHtml(h.ticker)}', '${action}', ${shares.toFixed(4)}, ${h.price})" title="Log this ${action.toLowerCase()} at today's price (${fmtPx(h.price)})" class="btn btn-sm ${action === 'Buy' ? 'fx-up' : 'fx-down'}">${action} ${fmtNum(shares)} sh</button>`;
-    const actionHtml = over ? '<span class="text-slate-400">—</span>'
+    const actionHtml = over ? '<span class="fx-muted">—</span>'
       : delta >= 25 ? order('Buy')
       : delta <= -25 ? order('Sell')
-      : noSell && gap <= -25 ? '<span class="text-slate-400" title="Above target, but Don\'t sell is on">Hold</span>'
-      : noSell && gap >= 25 ? '<span class="text-slate-400">Add cash to buy</span>'
-      : '<span class="text-slate-400">On target</span>';
+      : noSell && gap <= -25 ? '<span class="fx-muted" title="Above target, but Don\'t sell is on">Hold</span>'
+      : noSell && gap >= 25 ? '<span class="fx-muted">Add cash to buy</span>'
+      : '<span class="fx-muted">On target</span>';
     return `
       <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/35">
         <td class="pl-a py-2.5 px-4 font-bold text-slate-900 dark:text-white"><span class="max-sm:text-sm">${escapeHtml(h.ticker)}</span><div class="sm:hidden text-[11px] font-normal fx-muted">Now ${h.weight.toFixed(1)}% · ${fmtUSD(h.marketValue)}</div></td>
-        <td class="pl-gone py-2.5 px-4 font-mono">${h.weight.toFixed(1)}% <span class="text-slate-400">· ${fmtUSD(h.marketValue)}</span></td>
+        <td class="pl-gone py-2.5 px-4 font-mono">${h.weight.toFixed(1)}% <span class="fx-muted">· ${fmtUSD(h.marketValue)}</span></td>
         <td class="pl-b py-2.5 px-4"><span class="sm:hidden mr-2 text-[11px] fx-muted">Target %</span>
           <input type="number" min="0" max="100" step="0.5" value="${pct.toFixed(1)}" aria-label="Target percent for ${escapeHtml(h.ticker)}" onchange="window.updateRebalanceTarget('${escapeHtml(h.ticker)}', this.value)" class="fx-input !min-h-[1.75rem] !py-0.5 w-20 font-mono" />
         </td>
         <td class="${over ? 'pl-gone' : 'pl-f'} py-2.5 px-4 font-mono max-sm:!mt-2.5" data-l="Target">${over ? '—' : fmtUSD(tgtVal)}</td>
-        <td class="${over ? 'pl-gone' : 'pl-f'} py-2.5 px-4 max-sm:!mt-2.5 font-mono font-semibold ${over || Math.abs(delta) < 0.005 ? 'text-slate-400' : delta > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}">${over ? '—' : `${delta > 0 ? '+' : ''}${fmtUSD(delta)}`}</td>
+        <td class="${over ? 'pl-gone' : 'pl-f'} py-2.5 px-4 max-sm:!mt-2.5 font-mono font-semibold ${over || Math.abs(delta) < 0.005 ? 'text-slate-400' : delta > 0 ? 'fx-up' : 'fx-down'}">${over ? '—' : `${delta > 0 ? '+' : ''}${fmtUSD(delta)}`}</td>
         <td class="${over ? 'pl-gone' : 'max-sm:ml-auto max-sm:!mt-1.5'} py-2.5 px-4 font-mono">${actionHtml}</td>
       </tr>
     `;
@@ -456,10 +456,10 @@ function renderSnapshotTable(pData) {
           <div class="font-semibold text-slate-900 dark:text-white">${fmtUSD(h.marketValue)}</div>
           <div class="text-[11px] fx-muted">${h.weight.toFixed(1)}% of total</div>
         </td>
-        <td class="pl-f py-3 px-4 font-mono font-semibold ${h.totalPnL >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}">
+        <td class="pl-f py-3 px-4 font-mono font-semibold ${h.totalPnL >= 0 ? 'fx-up' : 'fx-down'}">
           ${h.totalPnL >= 0 ? '+' : ''}${fmtUSD(h.totalPnL)}<span class="sm:hidden"> (${fmtPct(h.returnOnBuys, true)})</span>
         </td>
-        <td class="pl-gone py-3 px-4 font-mono font-semibold ${h.returnOnBuys >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}">
+        <td class="pl-gone py-3 px-4 font-mono font-semibold ${h.returnOnBuys >= 0 ? 'fx-up' : 'fx-down'}">
           ${fmtPct(h.returnOnBuys, true)}
         </td>
         <td class="pl-f py-3 px-4 font-mono" data-l="Average buy">${fmtPx(h.avgBuy)}</td>

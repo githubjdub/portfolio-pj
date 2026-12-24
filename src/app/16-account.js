@@ -13,7 +13,7 @@ window.setAuthMessage = function setAuthMessage(message, tone = 'info', step = n
     return;
   }
   const cls = tone === 'error'
-    ? 'bg-rose-500/10 border-rose-500/30 text-rose-600 dark:text-rose-300'
+    ? 'bg-rose-500/10 border-rose-500/30 text-rose-700 dark:text-rose-300'
     : tone === 'success'
       ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
       : 'bg-slate-50 dark:bg-white/5 border-slate-300 dark:border-slate-600 text-slate-800 dark:text-slate-100';
@@ -443,7 +443,7 @@ function watchUsernameInput(input, statusEl, isCurrent = () => false) {
   let timer = 0, seq = 0;
   const show = (text, tone) => {
     statusEl.textContent = text;
-    statusEl.className = `${statusEl.dataset.base || 'mt-1 text-[11px]'} ${tone === 'ok' ? 'text-emerald-600 dark:text-emerald-400' : tone === 'bad' ? 'text-rose-600 dark:text-rose-400' : 'text-slate-500 dark:text-slate-400'}`;
+    statusEl.className = `${statusEl.dataset.base || 'mt-1 text-[11px]'} ${tone === 'ok' ? 'fx-up' : tone === 'bad' ? 'text-rose-600 dark:text-rose-400' : 'text-slate-500 dark:text-slate-400'}`;
   };
   input.addEventListener('input', () => {
     const v = input.value.toLowerCase().replace(/\s+/g, '');

@@ -13,6 +13,7 @@ module.exports = {
         mono: [sans, { fontFeatureSettings: '"tnum"', fontVariationSettings: 'normal' }],
         ticker: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace']
       },
+      textColor: { slate: { 500: '#5f6f86' } },   // one shade darker than Tailwind's, so it reads on tinted backgrounds
       colors: {
         folio: {
           nav: '#090e16', green: '#1e7e4f', greenHover: '#17663f', greenSoft: '#eef7f2', bg: '#f4f6f9',
