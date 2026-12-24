@@ -8,7 +8,7 @@ function auditDetail(e) {
   if (e.action === 'grant_promo' && d.until) parts.push(`until ${fmtShortDate(d.until)}`);
   if (/^(give_coins|take_back_gift)$/.test(e.action) && d.coins) parts.push(`${fmtCount(d.coins)} Coins`);
   if (e.action === 'create_promo_code' && d.code) parts.push(`${d.code} · ${d.days} days`);
-  if (e.action === 'moderate_profile') parts.push([...(d.cleared || []).map(f => f === 'bio' ? 'removed bio' : 'removed display name'), d.made_private ? 'made private' : ''].filter(Boolean).join(', '));
+  if (e.action === 'moderate_profile') parts.push([...(d.cleared || []).map(f => ({ bio: 'removed bio', links: 'removed social links' })[f] || 'removed display name'), d.made_private ? 'made private' : ''].filter(Boolean).join(', '));
   if (e.action === 'remove_comment' && d.text) parts.push(`“${d.text}”`);
   if (e.action === 'set_username') parts.push(`${d.from ? `@${d.from}` : 'none'} → @${d.to}`);
   if (e.action === 'edit_portfolio' && d.trades_after != null) parts.push(`${fmtCount(d.trades_before)} → ${fmtCount(d.trades_after)} trades`);

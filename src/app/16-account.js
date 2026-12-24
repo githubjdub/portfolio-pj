@@ -296,7 +296,7 @@ async function loadAccountPlan(user) {
     const base = 'plan, plan_interval, pro_since, display_name';
     const billing = `${base}, stripe_customer_id, subscription_status, current_period_end, cancel_at_period_end`;
     const profileCols = 'username, username_credits, bio, is_public, display_name_changed_at';
-    for (const cols of [`${billing}, is_admin, marketing_opt_in, ${profileCols}, promo_until, promo_source`, `${billing}, is_admin, marketing_opt_in, ${profileCols}`, `${billing}, is_admin, marketing_opt_in`, `${billing}, is_admin`, billing, base]) {
+    for (const cols of [`${billing}, is_admin, marketing_opt_in, ${profileCols}, promo_until, promo_source, links`, `${billing}, is_admin, marketing_opt_in, ${profileCols}, promo_until, promo_source`, `${billing}, is_admin, marketing_opt_in, ${profileCols}`, `${billing}, is_admin, marketing_opt_in`, `${billing}, is_admin`, billing, base]) {
       ({ data, error } = await supabaseClient.from('profiles').select(cols).eq('id', uid).maybeSingle());
       if (!error) break;
     }
@@ -313,7 +313,7 @@ async function loadAccountPlan(user) {
     isAdmin: data?.is_admin === true,
     marketingOptIn: data?.marketing_opt_in === true, hasEmailPrefs: typeof data?.marketing_opt_in === 'boolean',
     hasProfile: typeof data?.is_public === 'boolean', username: data?.username || '', usernameCredits: Number(data?.username_credits) || 0,
-    bio: data?.bio || '', isPublic: data?.is_public !== false, nameChangedAt: data?.display_name_changed_at || null,
+    bio: data?.bio || '', links: data && 'links' in data ? data.links || {} : null, isPublic: data?.is_public !== false, nameChangedAt: data?.display_name_changed_at || null,
     promoUntil: data?.promo_until || null, promoSource: data?.promo_source || null
   };
   // The cloud profile is the source of truth for the name and @username shown around the app.

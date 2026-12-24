@@ -14,11 +14,12 @@ async function loadStudio(force = false) {
   if (studioLoading || (!force && studioData?.days === studioDays && Date.now() - studioData._at < 60_000)) return;
   studioLoading = true; studioError = '';
   renderStudio();
+  const days = studioDays;
   try {
-    const [{ data, error }, pt] = await Promise.all([studioRpc('admin_stats', { days: studioDays }),
-      supabaseClient.rpc('admin_page_time', { days: studioDays }).then(r => r, () => ({ data: null }))]); // optional until its migration runs
-    if (error) throw error;
-    studioData = { ...data, pageTime: pt?.data && Array.isArray(pt.data.pages) ? pt.data : null, _at: Date.now() };
+    const [{ data, error }, pt] = await Promise.all([studioRpc('admin_stats', { days }),
+      supabaseClient.rpc('admin_page_time', { days }).then(r => r, () => ({ data: null }))]); // optional until its migration runs
+    if (error || !data) throw error || {};
+    studioData = { ...data, days, pageTime: pt?.data && Array.isArray(pt.data.pages) ? pt.data : null, _at: Date.now() };
   } catch (err) {
     studioError = err?.code === '42501' ? 'This account is not an admin.' : err?.code === 'PGRST202' ? STUDIO_LATER : (err?.message || 'Couldn’t load the numbers. Press Refresh to try again.');
   }

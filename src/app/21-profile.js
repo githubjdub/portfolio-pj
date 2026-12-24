@@ -136,7 +136,7 @@ function renderProfileVisibility() {
     ${boardPref.on == null ? '' : `<div class="vis-group divide-y divide-slate-100 dark:divide-slate-800">${switchRow('board', 'Show me on the leaderboard', !boardPref.on ? 'Off. You keep your Cred and Coins, you just aren’t listed.' : !a.isPublic ? 'On, but only public profiles are listed.' : boardPref.returns == null ? 'You can place for returns, Cred, posts, Coins and followers. Only what your profile already shows is used.' : 'You can place for Cred, posts, Coins and followers.', boardPref.on)}
       ${boardPref.on && boardPref.returns != null ? switchRow('returns', 'Rank my returns', boardPref.returns ? 'The Returns board shows your percentage, updated after each market day. Nothing else about your portfolio shows there.' : 'Off. Turn it on for a place on the Returns board. Only a percentage shows.', boardPref.returns) : ''}</div>`}
     <div class="grid sm:grid-cols-2 gap-x-6 gap-y-2 fx-muted leading-relaxed">
-      <p class="flex gap-2">${visIcon(VIS_ICONS.eye, 'w-3.5 h-3.5 mt-0.5')}<span><b class="font-semibold text-slate-700 dark:text-slate-200">Always visible:</b> your name, Foo, bio, join date, follower counts and badges.</span></p>
+      <p class="flex gap-2">${visIcon(VIS_ICONS.eye, 'w-3.5 h-3.5 mt-0.5')}<span><b class="font-semibold text-slate-700 dark:text-slate-200">Always visible:</b> your name, Foo, bio, social links, join date, follower counts and badges.</span></p>
       <p class="flex gap-2">${visIcon(VIS_ICONS.lock, 'w-3.5 h-3.5 mt-0.5')}<span><b class="font-semibold text-slate-700 dark:text-slate-200">Never visible:</b> share counts, what you paid, cash, notes, account names, other portfolios and stocks you hide.</span></p>
     </div>
   </div>`;
@@ -199,6 +199,7 @@ function renderProfileIdentity() {
   renderProfileBadges();
   renderProfileVisibility();
   renderProfileBroker();
+  renderProfileSocial();
   const el = document.getElementById('profile-identity-card');
   const a = accountPlan, out = document.getElementById('profile-sharing-out');
   out.classList.toggle('hidden', !document.getElementById('profile-visibility-card').classList.contains('hidden'));

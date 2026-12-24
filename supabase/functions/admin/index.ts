@@ -15,8 +15,8 @@
 //   subscribers     {}
 //   audit           { page?: number, admin?: 'all' | 'me' | <admin id>, kind?: string, q?: string }
 //   set_username    { userId, username }   (free for admins; for support or a name that breaks the rules)
-//   moderate        { userId, clear: ('display_name' | 'bio')[], makePrivate?: boolean, note?: string }
-//   flagged         {}   profiles whose username, display name or bio fail the current word checks
+//   moderate        { userId, clear: ('display_name' | 'bio' | 'links')[], makePrivate?: boolean, note?: string }
+//   flagged         {}   profiles whose username, display name, bio or social links fail today's checks
 //   grant_promo     { userId, days?: number, until?: 'YYYY-MM-DD', note? }   Pro free until then; emails them
 //   promo_codes     {}   list codes
 //   create_promo_code { code?, days, maxUses?, expiresAt?: 'YYYY-MM-DD', note? }
@@ -280,7 +280,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === 'moderate') {
-      const clear = (Array.isArray(body.clear) ? body.clear : []).filter((f): f is 'display_name' | 'bio' => f === 'display_name' || f === 'bio');
+      const clear = (Array.isArray(body.clear) ? body.clear : []).map(String).filter(f => ['display_name', 'bio', 'links'].includes(f));
       const makePrivate = body.makePrivate === true;
       if (!clear.length && !makePrivate) return json({ error: 'Pick something to change.' }, 400);
       const [profile] = await rows(`profiles?id=eq.${userId}&select=id,email`);

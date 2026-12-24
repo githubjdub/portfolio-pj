@@ -1,7 +1,7 @@
 // =========================================================================
 // 1. GLOBAL TOAST & FORMATTING HELPERS
 // =========================================================================
-// A small yes/no dialog that matches the app. Resolves true on confirm. body is trusted HTML.
+// A small yes/no dialog that matches the app. Resolves true on confirm. body is trusted HTML; a button in it with data-fa="word" resolves to that word.
 window.folioAsk = function folioAsk({ title, body = '', confirm = 'Continue', cancel = 'Cancel', tone = 'ok' } = {}) {
   return new Promise(resolve => {
     const prev = document.activeElement;
@@ -16,7 +16,7 @@ window.folioAsk = function folioAsk({ title, body = '', confirm = 'Continue', ca
       </div></div>`;
     const done = (v) => { wrap.remove(); document.removeEventListener('keydown', onKey, true); try { prev?.focus?.({ preventScroll: true }); } catch (_) {} resolve(v); };
     const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(false); } };
-    wrap.addEventListener('click', (e) => { const b = e.target.closest('[data-fa]'); if (b) done(b.dataset.fa === 'yes'); else if (e.target === wrap) done(false); });
+    wrap.addEventListener('click', (e) => { const b = e.target.closest('[data-fa]')?.dataset.fa; if (b) done(b === 'yes' ? true : b === 'no' ? false : b); else if (e.target === wrap) done(false); });
     document.addEventListener('keydown', onKey, true);
     document.body.appendChild(wrap);
     wrap.querySelector('[data-fa="no"]').focus();
@@ -136,25 +136,30 @@ function richBio(text) {
   }
   return out + escapeHtml(s.slice(last));
 }
-// "You're leaving Folio": every link members wrote asks first, like Reddit does for links off the site.
-document.addEventListener?.('click', async (e) => { // ?. : the unit tests load this script with a stub document
+// "You're leaving Folio": every link members wrote asks first, like Reddit does for links off the site. auxclick is the middle button.
+// Links are only on profiles so far (bios and social links), so a report names whose profile it was on.
+async function leaveFolio(e) {
   const a = e.target.closest?.('a[data-outbound]');
-  if (!a || e.defaultPrevented) return;
+  if (!a || e.defaultPrevented || e.button > 1) return;
   e.preventDefault();
   let url;
   try { url = new URL(a.href); } catch { return; }
   if (!/^https?:$/.test(url.protocol)) return;
   if (url.origin === location.origin) { location.href = url.href; return; }
-  const host = url.hostname.replace(/^www\./, '');
+  const host = url.hostname.replace(/^www\./, ''), whose = state.activeTab === 'member' ? memberView.name : '';
   const ok = await window.folioAsk({
     title: 'You’re leaving Folio',
-    body: `<p>This link goes to <strong class="text-slate-900 dark:text-white">${escapeHtml(host)}</strong>, a site Folio doesn’t run or check.</p>
+    body: `<p>This link goes to <strong class="text-slate-900 dark:text-white">${escapeHtml(host)}</strong>, a site Folio doesn’t run or check.${a.dataset.outbound === 'social' ? ' Members add these themselves, so the account may not be theirs.' : ''}</p>
       <p class="mt-2 p-2 rounded-lg bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700 font-mono text-[11px] break-all">${escapeHtml(url.href)}</p>
-      <p class="mt-2 fx-muted">Never enter your Folio password, bank or card details on a site you reached from a link. Folio will never ask you to.</p>`,
+      <p class="mt-2 fx-muted">Never enter your Folio password, bank or card details on a site you reached from a link. Folio will never ask you to.</p>${whose && whose !== accountPlan.username ? '<p class="mt-3"><button type="button" data-fa="report" class="fx-link">Report this link</button></p>' : ''}`,
     confirm: `Continue to ${escapeHtml(host.length > 28 ? `${host.slice(0, 26)}…` : host)}`, cancel: 'Go back', tone: 'warn'
   });
-  if (ok) window.open(url.href, '_blank', 'noopener,noreferrer');
-});
+  if (ok === true) return window.open(url.href, '_blank', 'noopener,noreferrer');
+  if (ok !== 'report') return;
+  const { error } = await supabaseClient.rpc('send_feedback', { p_body: `Reported link on @${whose}’s profile: ${url.href}`.slice(0, 900), p_page: 'member', p_device: deviceKind() }).then(r => r, (err) => ({ error: err }));
+  window.showToast(error ? error.hint || 'Couldn’t send the report. Try again.' : 'Thanks. The Folio team will take a look.', error ? 'error' : 'success');
+}
+['click', 'auxclick'].forEach(type => document.addEventListener?.(type, leaveFolio)); // ?. : the unit tests load this script with a stub document
 
 // Monthly report state (used by Profile, the Cred guide and the publisher further down).
 const monthly = { uid: null, status: 'idle', data: null, missing: false, filing: false, triedAt: 0 };

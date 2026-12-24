@@ -31,7 +31,7 @@ function computeNotifications(pData) {
     if (a.action === 'set_plan') {
       alerts.push({ id: `team-${a.id}`, tone: 'sky', at: a.created_at, title: `The Folio team changed your plan to ${d.to === 'pro' ? 'Pro' : 'Free'}`, desc: `${when}.${note}`, actionTab: 'membership' });
     } else if (a.action === 'moderate_profile') {
-      const what = [...(d.cleared || []).map(f => f === 'bio' ? 'bio' : 'display name')];
+      const what = (d.cleared || []).map(f => ({ bio: 'bio', links: 'social links' })[f] || 'display name');
       const title = what.length ? `The Folio team removed your ${what.join(' and ')}` : 'The Folio team made your profile private';
       alerts.push({ id: `team-${a.id}`, tone: 'amber', at: a.created_at, title, desc: `${when}. It didn't meet Folio's community rules${what.length && d.made_private ? ', and your profile is now private' : ''}. You can update your profile any time.${note}`, actionTab: 'profile' });
     } else if (a.action === 'remove_comment') {

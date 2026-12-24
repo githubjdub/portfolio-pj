@@ -757,6 +757,8 @@ nav[aria-label="Mobile"] [aria-current="page"] { color:#0f172a; font-weight:600;
 .dark #pill-card { background:#0f172a; border-color:#334155; } .dark .pc-title, .dark .pc-steps > .is-lit { color:#fff; } .dark .pc-text { color:#cbd5e1; } .dark .pc-steps > span, .dark #pill-card .pc-foot { color:#94a3b8; } .dark .pc-steps i { background:#334155; } .dark .pc-steps .is-lit i { background:var(--tint); }
 .dark .pc-icon { color:color-mix(in srgb, var(--tint) 55%, #fff); background:color-mix(in srgb, var(--tint) 34%, transparent); }
 
+/* Social links on a profile */
+.soc { display:flex; flex-wrap:wrap; gap:.35rem 1.1rem; margin-top:.75rem; } .soc a { display:inline-flex; align-items:center; gap:.4rem; max-width:14rem; padding:.15rem 0; font-size:13px; font-weight:500; color:#475569; } .soc a:hover { color:#0f172a; text-decoration:underline; text-underline-offset:3px; } .dark .soc a { color:#b6c2d1; } .dark .soc a:hover { color:#fff; }
 /* Leaderboard */
 .lb-podium { display:flex; justify-content:center; align-items:flex-end; gap:.5rem; padding-top:1.25rem; }
 .lb-spot { flex:0 0 calc((100% - 1rem) / 3); display:flex; flex-direction:column; align-items:center; min-width:0; text-align:center; } .lb-spot.is-1 { order:2; } .lb-spot.is-2 { order:1; } .lb-spot.is-3 { order:3; }

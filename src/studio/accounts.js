@@ -101,7 +101,7 @@ function renderStudioUsers() {
         <td class="py-2 text-right"><button type="button" data-open-user="${escapeHtml(u.id)}" class="fx-chip">Open</button></td></tr>`).join('')}</tbody></table></div>`;
   const pages = Math.max(1, Math.ceil(studioUsers.total / studioUsers.pageSize));
   document.getElementById('studio-user-pager').innerHTML = studioUsers.flagged
-    ? `<span>${fmtCount(list.length)} account${list.length === 1 ? '' : 's'} with a username, display name or bio that fails the word checks</span><button type="button" data-user-flagged="off" class="fx-chip">Show all accounts</button>`
+    ? `<span>${fmtCount(list.length)} account${list.length === 1 ? '' : 's'} with a name, bio or link that fails today’s checks</span><button type="button" data-user-flagged="off" class="fx-chip">Show all accounts</button>`
     : list.length ? `<span>${fmtCount(studioUsers.total)} account${studioUsers.total === 1 ? '' : 's'}${studioUsers.q ? ` matching “${escapeHtml(studioUsers.q)}”` : ''}</span>
     <span class="flex items-center gap-2"><button type="button" data-user-page="-1" class="fx-chip" ${studioUsers.page ? '' : 'disabled'}>Previous</button><span>Page ${studioUsers.page + 1} of ${pages}</span><button type="button" data-user-page="1" class="fx-chip" ${studioUsers.page + 1 < pages ? '' : 'disabled'}>Next</button></span>` : '';
   // Background refreshes must not redraw the form someone is typing in.
@@ -185,9 +185,11 @@ function renderStudioUserDetail() {
         ${'username_credits' in pr ? fact('Paid username changes', pr.username_credits ? `${pr.username_credits} unused` : 'None unused') : ''}
       </dl>
       ${pr.bio ? `<div><div class="fx-muted">Bio</div><p class="mt-0.5 text-slate-800 dark:text-slate-100 whitespace-pre-line">${escapeHtml(pr.bio)}</p></div>` : ''}
-      ${'is_public' in pr && (pr.display_name || pr.bio || pr.is_public) ? `<div class="flex flex-wrap items-center gap-2"><span class="fx-muted mr-1">Moderate:</span>
+      ${pr.links ? `<div><div class="fx-muted">Social links</div>${socialRow(pr.links)}</div>` : ''}
+      ${'is_public' in pr && (pr.display_name || pr.bio || pr.links || pr.is_public) ? `<div class="flex flex-wrap items-center gap-2"><span class="fx-muted mr-1">Moderate:</span>
         ${pr.display_name ? `<button type="button" data-user-act="mod-name" class="fx-chip" ${studioUser.busy ? 'disabled' : ''}>Remove display name</button>` : ''}
         ${pr.bio ? `<button type="button" data-user-act="mod-bio" class="fx-chip" ${studioUser.busy ? 'disabled' : ''}>Remove bio</button>` : ''}
+        ${pr.links ? `<button type="button" data-user-act="mod-links" class="fx-chip" ${studioUser.busy ? 'disabled' : ''}>Remove social links</button>` : ''}
         ${pr.is_public ? `<button type="button" data-user-act="mod-private" class="fx-chip" ${studioUser.busy ? 'disabled' : ''}>Make profile private</button>` : ''}
         <span class="fx-muted">They're told in their Alerts, with your message if you write one.</span></div>` : ''}
       ${studioUser.badges ? `<div class="flex flex-wrap items-center gap-2"><span class="fx-muted mr-1">Badges:</span>
@@ -300,12 +302,12 @@ async function studioUserAction(act, actEl = null) {
     } catch (err) { done(err.message, 'error'); }
     return;
   }
-  if (act === 'mod-name' || act === 'mod-bio' || act === 'mod-private') {
-    const what = { 'mod-name': 'their display name', 'mod-bio': 'their bio', 'mod-private': 'their profile private' }[act];
+  if (/^mod-(name|bio|links|private)$/.test(act)) {
+    const [what, field] = { 'mod-name': ['their display name', 'display_name'], 'mod-bio': ['their bio', 'bio'], 'mod-links': ['their social links', 'links'], 'mod-private': ['their profile private'] }[act];
     if (!window.confirm(act === 'mod-private' ? `Make ${u.data.profile.email}'s profile private?` : `Remove ${what} from ${u.data.profile.email}?`)) return;
     u.busy = true; renderStudioUserDetail();
     try {
-      await adminCall('moderate', { userId: u.id, clear: act === 'mod-name' ? ['display_name'] : act === 'mod-bio' ? ['bio'] : [], makePrivate: act === 'mod-private', note: u.note || '' });
+      await adminCall('moderate', { userId: u.id, clear: field ? [field] : [], makePrivate: act === 'mod-private', note: u.note || '' });
       u.note = ''; loadStudioAudit();
       u.data = await adminCall('get', { userId: u.id });
       if (studioUsers.flagged) loadStudioUsers();

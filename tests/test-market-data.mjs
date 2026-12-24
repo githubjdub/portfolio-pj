@@ -940,6 +940,34 @@ test('Seasonal and collected items', async () => {
   assert.equal(normalize({ ...DEFAULT_AVATAR, hand: 'coffee_to_go', grip: 'both' }).grip, 'both'); assert.equal(normalize({ hand: 'coffee_to_go', grip: 'one' }).grip, null, 'the usual way isn’t stored'); assert.equal(normalize({ hand: 'phone', grip: 'both' }).grip, null);
 });
 
+test('Social links: a pasted address becomes a network and a handle, and only accounts on the list get through', () => {
+  const read = (f) => readFileSync(path.join(ROOT_DIR, f), 'utf8');
+  const { SOCIAL, socialFrom, socialRow } = new Function('escapeHtml', `${read('src/app/21b-social.js')}\nreturn { SOCIAL, socialFrom, socialRow };`)((s) => String(s).replace(/[&<>"]/g, '?'));
+  const got = (text, picked = 'instagram') => { const r = socialFrom(text, picked); return r.problem ? 'no' : `${r.net.id}:${r.handle}`; };
+  for (const [text, want] of Object.entries({
+    '@Jane.Doe': 'instagram:jane.doe', ' jane_doe ': 'instagram:jane_doe', 'https://www.instagram.com/Jane.Doe/?igsh=abc123': 'instagram:jane.doe', 'instagram.com/jane': 'instagram:jane',
+    'https://twitter.com/JaneTrades/status/1234567890': 'x:janetrades', 'x.com/janetrades?s=21': 'x:janetrades', 'https://www.tiktok.com/@jane.t/video/99?lang=en': 'tiktok:jane.t', 'm.youtube.com/@JaneInvests/videos': 'youtube:janeinvests',
+    'https://www.linkedin.com/in/jane-doe-1a2b3c/': 'linkedin:jane-doe-1a2b3c', 'https://www.threads.net/@jane.doe': 'threads:jane.doe', 'https://m.facebook.com/profile.php?id=100012345678901&sk=about': 'facebook:100012345678901', 'facebook.com/jane.doe.5': 'facebook:jane.doe.5',
+    'https://stocktwits.com/JaneTrades': 'stocktwits:JaneTrades'
+  })) assert.equal(got(text), want, text);
+  // Anything else is turned away: other sites and lookalikes, pages that aren't profiles, short links, and scripts.
+  for (const text of ['', '   ', 'https://onlyfans.com/jane', 'https://linktr.ee/jane', 'bit.ly/jane', 'https://instagram.com.evil.example/jane', 'https://instagram.com@evil.example/jane', 'https://evil.example/?u=instagram.com/jane', 'javascript:alert(1)//instagram.com',
+    'https://www.instagram.com/', 'https://www.instagram.com/p/Cxyz/', 'https://www.instagram.com/reel/Cxyz/', 'https://vm.tiktok.com/ZM123/', 'https://www.youtube.com/watch?v=abc', 'https://www.youtube.com/channel/UCabc', 'https://www.linkedin.com/company/acme', 'https://www.facebook.com/groups/acme', 'https://x.com/i/lists/1',
+    'https://stocktwits.com/symbol/AAPL', 'jane doe', 'jane@example.com', '..', '<b>jane</b>', 'https://']) assert.equal(got(text), 'no', text);
+  assert.equal(got('@jane', 'nothing'), 'no');
+  assert.match(socialFrom('https://onlyfans.com/jane').problem, /^Only accounts on Instagram, .+ and Stocktwits can be linked\.$/);
+  // Folio writes each address itself, to the network's own site, and every one goes through the leaving notice.
+  const row = socialRow({ instagram: 'jane', tiktok: 'jane.t', onlyfans: 'jane', x: 'not a handle', youtube: 5 });
+  assert.deepEqual([...row.matchAll(/href="([^"]+)"/g)].map(m => m[1]), ['https://instagram.com/jane', 'https://tiktok.com/@jane.t']);
+  assert.equal(row.match(/data-outbound="social" target="_blank" rel="nofollow noopener noreferrer ugc"/g).length, 2);
+  assert.deepEqual([socialRow(null), socialRow({}), socialRow({ onlyfans: 'jane' })], ['', '', '']);
+  // The database checks the same networks and the same patterns.
+  const files = readdirSync(path.join(ROOT_DIR, 'supabase/migrations')).sort().filter(f => read(`supabase/migrations/${f}`).includes('function public.social_links_problem('));
+  const sql = Object.fromEntries([...read(`supabase/migrations/${files.at(-1)}`).matchAll(/when '(\w+)'\s+then '(\^[^']+\$)'/g)].map(m => [m[1], m[2]]));
+  assert.deepEqual(sql, Object.fromEntries(SOCIAL.map(n => [n.id, n.handle.source])));
+  for (const n of SOCIAL) { assert.ok(n.hosts.includes(n.at.split('/')[0]), n.id); assert.match(n.icon, /^[Mm][\d\sA-Za-z.,-]+$/); }
+});
+
 test('Database files can be pasted again: an older list of allowed values knows the ones added later', () => {
   const dir = path.join(ROOT_DIR, 'supabase/migrations'), rules = {};
   for (const file of readdirSync(dir).sort()) {

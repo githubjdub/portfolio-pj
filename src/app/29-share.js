@@ -468,4 +468,5 @@ function bindImportAndShareEvents() {
 
   bindShare();
   bindFeed();
+  bindProfileSocial();
 }
