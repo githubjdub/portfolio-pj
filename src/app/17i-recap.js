@@ -45,7 +45,7 @@ window.folioRecap = (() => {
     if (!can.length || (on.length ? !R.chose : saidNo())) return '';
     const by = (list, word) => capital(list.map(how => WAY[how].by).join(` ${word} `)), title = on.length ? 'Your week comes every Saturday' : 'Get your week every Saturday';
     const text = R.note || (on.length ? `${by(on, 'and')}. The next one is ${next()}.` : `${by(off, 'or')}. One a week, nothing else.`);
-    return `<div class="wk-news"><img src="avatar/items/one/hand-newspaper.webp?v=15" alt="" width="40" height="40" decoding="async" /><div><b>${title}</b><span role="status">${escapeHtml(text)}</span></div>
+    return `<div class="wk-news"><img src="avatar/items/one/hand-newspaper.webp?v=16" alt="" width="40" height="40" decoding="async" /><div><b>${title}</b><span role="status">${escapeHtml(text)}</span></div>
       <div class="wk-news-acts">${off.map(how => `<button type="button" data-recap="${how}" class="btn btn-sm"${R.busy ? ' aria-disabled="true"' : ''}>${WAY[how].ask}${on.length ? ' too' : ''}</button>`).join('')}${on.length ? '<button type="button" data-recap="settings" class="btn btn-sm">Change</button>' : ''}</div>
       <button type="button" data-recap="no" class="wk-x" aria-label="${on.length ? 'Close' : 'No thanks'}" title="${on.length ? 'Close' : 'No thanks'}">×</button></div>`;
   }

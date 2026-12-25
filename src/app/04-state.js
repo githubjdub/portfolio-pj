@@ -32,6 +32,7 @@ const state = {
   perfWeightMode: 'manager',
   perfRange: '3Y',
   boardGroup: false, // the leaderboard shows only you and the members you follow
+  boardArea: null, // the region or state you last opened on the local boards, until you pick a home state
   perfFrom: '', perfTo: '', // the dates behind "Custom"; no last day means up to today
   perfBenchmark: 'SPY',
   perfExpanded: false,
@@ -96,7 +97,7 @@ const pickSyncFields = (p) => Object.fromEntries(SYNC_FIELDS.filter(k => p?.[k] 
 // TOOL SETTINGS: remembered in this browser and, when signed in, saved to the account (user_settings)
 // =========================================================================
 // Choices kept in page state (charts, simulators) and inputs read straight from the page (retirement, Monte Carlo).
-const PREF_FIELDS = ['perfBenchmark', 'perfRange', 'perfFrom', 'perfTo', 'perfWeightMode', 'boardGroup', 'divRange', 'divMode',
+const PREF_FIELDS = ['perfBenchmark', 'perfRange', 'perfFrom', 'perfTo', 'perfWeightMode', 'boardGroup', 'boardArea', 'divRange', 'divMode',
   'btHorizon', 'btRebalance', 'btBenchmark', 'btDca', 'mclRealMode'];
 const PREF_INPUTS = ['ret-age', 'ret-savings', 'ret-monthly', 'ret-target-age', 'ret-spend', 'ret-return', 'ret-ss', 'ret-vol',
   'mcl-start', 'mcl-monthly', 'mcl-horizon', 'mcl-goal', 'mcl-inflation', 'mcl-use-port', 'mcl-mu', 'mcl-vol',

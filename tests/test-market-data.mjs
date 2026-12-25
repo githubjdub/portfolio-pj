@@ -1766,6 +1766,84 @@ test('Telling people about insider alerts: real trades by insiders only, in stoc
   assert.equal(await told({}), 'news-insiders'); assert.equal(await told({ pro: true }), ''); assert.equal(await told({ user: null }), ''); assert.equal(await told({ user: { id: 'new', created_at: '2027-01-02T00:00:00Z' } }), ''); assert.equal(await told({}, [eventOf(1, 'AAPL', 'buy', 'z', { title: undefined })]), '', 'the older database');
 });
 
+const places = () => { const src = srcOf('app/03-reference.js'); return src.slice(src.indexOf('const US_STATES ='), src.indexOf('\n', src.indexOf('const homeOptions ='))); };
+// The Local board without its page: the areas, the place shown and the words around it. `you` is your own result, as lbYou() has it.
+function localPage({ you = { v: null, why: 'none' }, user = { id: 'me' }, period = '1Y', area = null, today = '2027-01-14' } = {}) {
+  const env = { lbView: { area, uid: user?.id || null, data: new Map() }, state: { boardArea: null }, accountPlan: { user, username: 'you' }, lbPeriod: () => period, lbYou: () => you, avatarImg: () => '[foo]', escapeHtml: String, Date: class extends Date { static now() { return Date.parse(`${today}T12:00:00Z`); } },
+    lbListHtml: (rows) => `<ol>${rows.map(r => `<li>#${r.place} ${r.is_me ? 'You' : r.name || r.username}</li>`).join('')}</ol>`, lbValue: () => '', window: { folioAhead: { lineHtml: () => '' } } };
+  return new Function(...Object.keys(env), `${places()}\n${lines('app/28-showcase.js', 'const r1 =', 'const signPct =')}
+    ${lines('app/02-helpers.js', 'const fmtCount =', 'const fmtPoints =', 'const fullMonth =', 'const monthDay =', 'const capital =', 'const giftPic =', 'const nearDay =').replace('TODAY_STR', `'${today}'`)}\n${cut('app/02-helpers.js', 'timeLeft')}
+    ${lines('member/leaderboard.js', 'const lbPlural =', 'const lbLine =', 'const lbAhead =', 'const lbIndexLine =')}\n${cut('member/leaderboard.js', 'lbField', 'lbNoPlace')}
+    ${lines('member/local.js', 'const LOCAL_MAP =', 'const localRace =', 'const localScore =', 'const localMore =')}\n${cut('member/local.js', 'localAreas', 'localAt', 'localRaceHtml', 'localMapHtml', 'localRibbonHtml', 'localYouHtml', 'localHtml')}
+    return { US_STATES, HOME_AREAS, homeArea, homeName, LOCAL_MAP, localAreas, localAt, localRace, localHtml };`)(...Object.values(env));
+}
+
+test('Local boards: the site and the database put every state in the same region, and each has one square on the map', () => {
+  const page = localPage(), sql = readFileSync(path.join(ROOT_DIR, 'supabase/migrations/20270321000000_local_boards.sql'), 'utf8').match(/function public\.home_area\(p_state text\)[^]*?\$\$;/)[0], there = {};
+  for (const [, states, area] of sql.matchAll(/any \('\{([A-Z,]+)\}'\) then '(\w+)'/g)) states.split(',').forEach(st => { assert.ok(!there[st], `${st} twice`); there[st] = area; });
+  const [, other, rest] = sql.match(/p_state = '(ZZ)' then '(\w+)'/); there[other] = rest;
+  assert.deepEqual(Object.keys(there).sort(), [...Object.keys(page.US_STATES), 'ZZ'].sort()); for (const [st, area] of Object.entries(there)) { assert.equal(page.homeArea(st), area, st); assert.ok(page.homeName(st) && page.HOME_AREAS[area], st); }
+  assert.deepEqual(page.LOCAL_MAP.filter(Boolean).sort(), Object.keys(page.US_STATES).sort()); assert.equal(page.LOCAL_MAP.length % 11, 0, 'full rows of eleven');
+});
+
+test('Local boards: a state opens with three people, members of Congress included, and shows its region until then', () => {
+  const con = (state, value, name = `${state}${value}`) => ({ con: true, state, value, name }), mem = (state, value, username) => ({ state, value, username }), d = (rows, more = {}) => ({ open_at: 3, rows, counts: rows.filter(r => !r.con).reduce((c, r) => ({ ...c, [r.state]: (c[r.state] || 0) + 1 }), {}), home: null, ...more });
+  const two = [con('IA', 12), con('IA', 8), con('OH', 30), con('TX', 5), con('TX', 4), con('TX', -3)], page = localPage(), at = (data, p = page) => { const a = p.localAreas(data); return p.localAt(data, a, p.localRace(a)); };
+  const a = page.localAreas(d(two)); assert.deepEqual([a.IA.open, a.TX.open, a.midwest.score, a.south.score, a.TX.est], [false, true, 16.7, 2, true], 'an area’s score is the average of its three best');
+  assert.deepEqual(at(d(two, { home: 'IA' })), { want: 'IA', at: 'midwest' }); assert.deepEqual(at(d(two)), { want: 'midwest', at: 'midwest' }, 'without a home state, the region in the lead'); assert.deepEqual(at(d([])), { want: 'northeast', at: 'northeast' });
+  const three = d([...two, mem('IA', 40, 'ana')], { home: 'IA' }); assert.deepEqual(at(three), { want: 'IA', at: 'IA' }, 'a third person opens it'); assert.equal(page.localAreas({ ...three, counts: { IA: 90 } }).IA.n, 92, 'everyone counts, not only the ones listed');
+  assert.deepEqual(at(d([con('ZZ', 4)], { home: 'ZZ' })), { want: 'else', at: 'else' }); assert.deepEqual(at(d(two, { home: 'IA' }), localPage({ area: 'TX' })), { want: 'TX', at: 'TX' }, 'a place picked by hand comes first');
+  const say = (data, o) => plain(localPage(o).localHtml(data, 10));
+  assert.match(say(d(two, { home: 'IA' }), { you: { v: 9 } }), /Iowa opens with 1 more person, so this is the whole Midwest for now\. 3 members of Congress\./);
+  assert.match(say(d([con('IA', 1)], { home: 'IA' })), /Iowa opens with 2 more people/); assert.match(say(three, { you: { v: 9 } }), /1 Folio member and 2 members of Congress\..* You’d be #3 of 4 in Iowa Ahead of 1 of 2 members of Congress here\. Only you see this until your profile is public/);
+  assert.match(say(d(two), { you: { v: 50 } }), /You’d be #1 of 4 in the Midwest Pick your home state to compete there and in its region\. It shows next to your name on these boards/);
+  assert.match(say(d(two), { user: null, you: { v: 50 } }), /You’d be #1 of 4 in the Midwest Only you see this\. Create a free account, pick your home state and compete in it\./);
+  // Free for everyone: no selling of Pro next to members of Congress, and nothing about where someone is that they didn't pick.
+  for (const o of [{}, { user: null }, { you: { v: 9 } }]) for (const data of [d(two), three, d([])]) { const html = localPage(o).localHtml(data, 10); assert.ok(!/\bPro\b|membership|Coins|location/i.test(html)); }
+});
+
+test('The blue ribbon: what the race says from before it starts to who won last month', () => {
+  const rows = [{ con: true, state: 'IA', value: 1, name: 'a' }, { con: true, state: 'IA', value: 2, name: 'b' }, { con: true, state: 'IA', value: 3, name: 'c' }], say = (ribbon, home = 'IA', o = {}) => plain(localPage(o).localHtml({ open_at: 3, rows, counts: {}, home, ribbon: { month: '2027-01', ends: '2027-02-01T05:00:00Z', open_at: 3, ...ribbon } }, null)).match(/January’s blue ribbon.*/)[0];
+  assert.match(say({ starts: '2027-01-01', ends: null }, null), /It starts January 1\. Pick your state by then and you’re in from day one\./); assert.doesNotMatch(say({ starts: '2027-01-01' }), /Pick your state|left/);
+  assert.match(say({ areas: { IA: { n: 1 } } }), /wins it, for Foo to wear\. 17 days left\. It starts once 3 members in Iowa have a confirmed result, and 1 does so far\./); assert.match(say({ areas: {} }), /have a confirmed result\./);
+  assert.match(say({ mine: 'IA', areas: { IA: { n: 4, lead: { username: 'ana', value: '8.42' }, place: 2 } } }), /@ana is in the lead with \+8\.4%\. You’re #2\./);
+  assert.match(say({ month: '2027-01', mine: 'OH', areas: {}, last: { month: '2026-12', areas: { IA: { display_name: 'Ana', username: 'ana', value: '6.1' } } } }), /You compete for Ohio until this month ends\. December: won by Ana, \+6\.1%\./); assert.match(say({ areas: {}, last: { month: '2026-12', areas: { IA: {} } } }), /December: won by a member who isn’t listed\./);
+  const { giftRibbon, giftTitle, giftHello } = new Function(`${places()}\n${lines('app/02-helpers.js', 'const fullMonth =')}\n${lines('gifts/gifts.js', 'const giftRibbon =', 'const giftTitle =', 'const giftHello =')}\nreturn { giftRibbon, giftTitle, giftHello };`)(), won = { theme: 'ribbon', kind: 'board', month: '2027-01', areas: ['midwest', 'OH'] };
+  assert.deepEqual([giftHello(won), giftTitle(won), giftRibbon(won), giftRibbon({ ...won, areas: ['ZZ'] })], ['You won the blue ribbon', 'January’s blue ribbon', 'The best return of January in the Midwest and in Ohio.', 'The best return of January among everyone else.']);
+});
+
+test('What the winners own: names are for Pro, and everyone else gets true counts and the names of their own stocks', async () => {
+  const el = { dataset: {}, innerHTML: '', classList: { hidden: false, toggle(c, on) { this[c] = on; }, remove(c) { this[c] = false; } }, addEventListener() {}, querySelector: () => null }, asked = [], hold = (...t) => ({ selectedOpen: t.map(ticker => ({ ticker, sector: /^(VOO|SCHD)$/.test(ticker) ? 'Funds / ETFs' : ticker === 'CASH' ? 'Cash' : 'Technology' })) });
+  const who = (...n) => n.map(name => ({ k: name, name })), most = [['GOOG', 8, true], ['TSM', 7], ['META', 6]].map(([t, n, mine]) => ({ t, n, name: `${t} HLDG CORP`, ...(mine ? { mine } : {}) })), open = { period: '1Y', winners: 10, low: 22.4, high: 59.5, as_of: '2026-12-23', quarter: '2026-09-30', yours: [{ t: 'GOOG', n: 8 }, { t: 'KO', n: 1 }], more: 54, lost: 1 };
+  const free = { ...open, pro: false, most: most.map(({ t, name, ...x }) => x.mine ? { t, name, ...x } : x) }, pro = { ...open, pro: true, most, list: [{ t: 'TSM', name: 'TAIWAN SEMICONDUCTOR MFG LTD', n: 7, w: 4.2, fresh: 2, who: who('A', 'B', 'C', 'D', 'E', 'F', 'G') }, { t: 'META', name: 'META PLATFORMS INC', n: 6, w: 3, fresh: 0, who: who('A', 'B') }], gone: [{ t: 'GOOG', name: 'ALPHABET INC', mine: true, who: who('H') }], funds: who('A', 'B') };
+  const show = async (answer, held, { isPro = Boolean(answer?.pro), following = false } = {}) => { const window = { folioAhead: { funds: (p) => asked.push(p), indexTo: async () => 17.9 }, folioCI: { isFollowing: () => following } }, env = { window, document: { getElementById: () => el }, state: { activeTab: 'hedge-funds' }, isPro: () => isPro, planPending: () => false, computePortfolio: () => held, getMeta: () => ({ name: '' }), escapeHtml: String, skeletonHtml: () => 'WAIT', keepFocus: (run) => run(), whenNear: (_, run) => run(), rowTip() {},
+      supabaseClient: { rpc: async (fn, a) => { asked.push([fn, a.p_tickers.join(), a.p_period]); return answer ? { data: answer } : { error: { code: 'PGRST202' } }; } } };
+    new Function(...Object.keys(env), `const TODAY_STR = '2026-12-24';\n${lines('app/28-showcase.js', 'const signPct =')}\n${lines('app/02-helpers.js', 'const fmtCount =', 'const nearDay =')}\n${filingNames()}\n${cut('app/02-helpers.js', 'andMore')}\n${srcOf('app/17j-winners.js')}`)(...Object.values(env));
+    el.innerHTML = ''; asked.length = 0; await window.folioWinners.draw(held); const got = { html: el.innerHTML, text: plain(el.innerHTML), hidden: el.classList.hidden, asked: [...asked] };
+    window.folioWinners.near({ dataset: {} }, held.selectedOpen, () => {}); await new Promise(r => setTimeout(r, 0)); return { ...got, line: plain(window.folioWinners.line(held.selectedOpen)) }; };
+  const mine = hold('GOOG', 'KO', 'VOO', 'CASH'), seen = await show(free, mine);
+  assert.deepEqual(seen.asked, ['1Y', ['winners_own', 'GOOG,KO,VOO', '1Y']], 'cash isn’t a stock, and the ranking under it follows the same period');
+  assert.match(seen.text, /^What the winners own that you don’t The 10 hedge funds with the best past year made ≈\+22\.4% to ≈\+59\.5%, next to \+17\.9% for the S&P 500\. 1 year 3 years 1 of their 3 most-held stocks is in your portfolio\. They also own your KO\. GOOG 8 of 10 7 of 10 6 of 10 54 stocks that two or more of them own aren’t in your portfolio\. 1 of your stocks was dropped by one of them last quarter\. See which ones with Pro/);
+  assert.ok(!/TSM|META|Taiwan/.test(seen.html)); assert.match(seen.text, /What they held on Sep 30, .* The next ones are due by mid-February\..* Stocks inside your own funds aren’t counted\. Past returns don’t predict future ones, and this isn’t advice\.$/);
+  const paid = await show(pro, mine); assert.match(paid.text, /Not in your portfolio TSM Taiwan Semiconductor Manufacturing Ltd New for 2 · A, B and 5 more 7 of 10 META Meta Platforms Inc A and B 6 of 10 Dropped last quarter Sold, or no longer among a fund’s 60 largest positions\. GOOG Alphabet Inc H You own it Get an alert when one of the 10 files a new report/);
+  assert.ok(!/membership/.test(paid.html) && !/TSM/.test(paid.text.split('Dropped last quarter')[1])); assert.match((await show(pro, mine, { following: true })).text, /You follow all of them/);
+  const none = await show({ ...free, most: free.most.map(x => ({ n: x.n })), yours: [], lost: 0 }, hold()); assert.match(none.text, /^What the winners own The 10 .* Their 3 most-held stocks\. Add yours to see which ones you share\. .* Two or more of them own the same 54 stocks\. See which/); assert.equal(none.line, '');
+  const etfs = await show({ ...free, most: free.most.map(x => ({ n: x.n })), yours: [{ t: 'KO', n: 1 }], lost: 0 }, hold('VOO', 'SCHD')); assert.match(etfs.text, /None of their 3 most-held stocks are in your portfolio directly\. Your funds may hold some of them\. They do own your KO\./); assert.equal(etfs.line, '', 'a portfolio of funds may hold them all');
+  assert.equal(seen.line, 'You own 1 of the 3 stocks the past year’s best hedge funds hold most. See the other 2'); assert.match((await show({ ...free, most: most.map(x => ({ ...x, mine: true })) }, mine)).line, /^You own all 3 stocks/);
+  const old = await show(null, mine); assert.deepEqual([old.hidden, old.line], [true, ''], 'without the function the block leaves the page');
+  // The same rule for a winner in the database and in the ranking under it, and the number of positions the job keeps.
+  const sql = readFileSync(path.join(ROOT_DIR, 'supabase/migrations/20270322000000_winners_own.sql'), 'utf8'); assert.equal(sql.match(/'coverage'\)::numeric, 0\) >= (\d+)/)[1], srcOf('app/17h-ahead.js').match(/gte\('meta->coverage', (\d+)\)/)[1]);
+  assert.match(readFileSync(path.join(ROOT_DIR, 'scripts/ci-ingest/lib/arena.mjs'), 'utf8'), /weightsFrom\(holdings, tickerOf, hasPrice, max = 60\)/);
+});
+
+const filingNames = () => { const src = srcOf('app/02-helpers.js'), i = src.indexOf('const FILING_WORDS ='); return src.slice(i, src.indexOf('// "KO", "KO and PG"', i)); };
+test('Company names in filings read like names', () => {
+  const { filingName, andMore } = new Function(`${filingNames()}\n${cut('app/02-helpers.js', 'andMore')}\nreturn { filingName, andMore };`)();
+  for (const [a, b] of [['ALPHABET INC', 'Alphabet Inc'], ['AMAZON COM INC', 'Amazon.com Inc'], ['NU HLDGS LTD DEL', 'Nu Holdings Ltd'], ['CENTENE CORP DEL', 'Centene Corp'], ['COMCAST CORP NEW', 'Comcast Corp'], ['ASML HLDG NV', 'ASML Holding NV'], ['PETROLEO BRASILEIRO S A', 'Petroleo Brasileiro SA'], ['INTERACTIVE BROKERS GROUP IN', 'Interactive Brokers Group'], ['BOOZ ALLEN HAMILTON HLDG COR', 'Booz Allen Hamilton Holding'],
+    ['MID-AMER APT CMNTYS INC', 'Mid-America Apartment Communities Inc'], ['KKR & CO INC', 'KKR & Co Inc'], ['JOHNSON & JOHNSON', 'Johnson & Johnson'], ['BANK OF AMER CORP', 'Bank of America Corp'], ['Moonlake Immunotherapeutics', 'Moonlake Immunotherapeutics'], ['', ''], [null, '']]) assert.equal(filingName(a), b);
+  assert.deepEqual([[], ['A'], ['A', 'B'], ['A', 'B', 'C'], ['A', 'B', 'C', 'D']].map(l => andMore(l)), ['', 'A', 'A and B', 'A, B and C', 'A, B and 2 more']); assert.equal(andMore(['A', 'B', 'C', 'D', 'E'], 5), 'A, B, C, D and E');
+});
+
 test('Every button that opens a page opens one that exists, and old addresses still lead somewhere', () => {
   const html = readFileSync(path.join(ROOT_DIR, 'index.html'), 'utf8'), pages = new Set([...html.matchAll(/id="panel-([\w-]+)"/g)].map(m => m[1])), moved = Function(`${srcOf('app/12-research.js').match(/const MOVED_TABS = \{[^}]*\};/)[0]} return MOVED_TABS;`)();
   const code = [['index.html', html], ...['app', 'tools', 'arena', 'member', 'studio', 'gifts', 'month'].flatMap(d => readdirSync(path.join(ROOT_DIR, 'src', d)).filter(f => f.endsWith('.js')).map(f => [`${d}/${f}`, srcOf(`${d}/${f}`)]))]; let n = 0;

@@ -2,6 +2,7 @@
 import { THREE, mat, group, mesh, at, rbox, ball, squ, tube, lathe, sheet, many, canvasTex, decalMat, shade, lerp } from './core.js';
 import { stillStage, aim, shrink, itemPicture, drawStill, build } from './engine.js';
 import { DEFAULT_AVATAR, LIST, ITEMS as THINGS } from './catalog.js';
+import { NECK } from './neck.js';
 
 const PI = Math.PI, both = (f) => [-1, 1].map(f), rnd = (s) => () => (s = (s * 16807) % 2147483647) / 2147483647;
 
@@ -29,6 +30,7 @@ const ghost = stamp((g, r) => { g.beginPath(); g.moveTo(-r * .66, r * .8); g.lin
 const lamplet = stamp((g, r) => { g.beginPath(); g.moveTo(-r, r * .1); g.quadraticCurveTo(0, r * .5, r, r * .1); g.quadraticCurveTo(r * .55, r * .95, 0, r * .95); g.quadraticCurveTo(-r * .55, r * .95, -r, r * .1); g.fill(); g.beginPath(); g.moveTo(0, -r); g.bezierCurveTo(r * .5, -r * .3, r * .3, r * .1, 0, r * .12); g.bezierCurveTo(-r * .3, r * .1, -r * .5, -r * .3, 0, -r); g.fill(); });
 const four = stamp((g, r) => { g.beginPath(); g.moveTo(0, -r); for (const [x, y] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) g.quadraticCurveTo(0, 0, x * r, y * r); g.fill(); }), stars = (g, x, y) => { four(g, x, y, 15); four(g, x + 21, y - 17, 7); };
 const tincan = stamp((g, r) => { g.beginPath(); g.roundRect(-r * .56, -r * .74, r * 1.12, r * 1.36, r * .1); g.fill(); g.lineWidth = r * .1; g.lineCap = 'round'; g.beginPath(); g.moveTo(0, r * .62); g.bezierCurveTo(0, r * 1.05, -r * .5, r * 1.15, -r * .85, r * .95); g.stroke(); g.globalCompositeOperation = 'destination-out'; g.globalAlpha = .75; [-.5, .32].forEach(y => g.fillRect(-r * .56, r * y, r * 1.12, r * .08)); });
+const prize = stamp((g, r) => { for (const s of [-1, 1]) { g.beginPath(); g.moveTo(s * r * .06, r * .2); g.lineTo(s * r * .62, r * 1.18); g.lineTo(s * r * .3, r * 1.02); g.lineTo(s * r * .06, r * 1.22); g.fill(); } g.beginPath(); for (let i = 0; i <= 120; i++) { const a = i / 120 * PI * 2, k = r * (.72 + .06 * Math.cos(a * 12)); g.lineTo(Math.sin(a) * k, -r * .25 + Math.cos(a) * k); } g.fill(); g.globalCompositeOperation = 'destination-out'; g.globalAlpha = .8; g.lineWidth = r * .1; g.beginPath(); g.arc(0, -r * .25, r * .4, 0, 7); g.stroke(); });
 const lines = (g, step, width, turn = 0) => { g.save(); if (turn) { g.translate(256, 256); g.rotate(turn); g.translate(-256, -256); } for (let x = -step * 2; x < 512 + step * 4; x += step) g.fillRect(x - width / 2, -300, width, 1200); g.restore(); };
 export const PAPERS = {
   launch: { paper: '#0c8f63', ribbon: ['gold', 'gold'], mark: '#6fe0b4', print: spread((g, x, y) => bars(g, x, y, 1.5)), inside: '#0a6b4b' },
@@ -48,6 +50,7 @@ export const PAPERS = {
   diwali: { paper: '#b01e62', ribbon: ['gold', 'gold'], mark: '#ffcb63', print: spread((g, x, y, n) => n % 2 ? stars(g, x, y) : lamplet(g, x, y, 28)), inside: '#7f1245' },
   thanks: { paper: '#8d3b2a', ribbon: ['#e3ab4a', 'satin'], mark: '#f0cf9c', print: (g) => { g.globalAlpha = .26; lines(g, 85.33, 30); lines(g, 85.33, 30, PI / 2); g.globalAlpha = .7; lines(g, 85.33, 3); lines(g, 85.33, 3, PI / 2); }, inside: '#642617' },
   friend: { paper: '#fdf1dc', ribbon: ['#e5484d', 'gloss'], mark: '#f0a08f', print: spread((g, x, y, n) => n % 2 ? heart(g, x, y, 15, .2) : tincan(g, x, y, 30, .5)), inside: '#e6d3b3' },
+  ribbon: { paper: '#d5e4ff', ribbon: ['#2b62d9', 'satin'], mark: '#8fb2f5', print: spread((g, x, y, n) => n % 2 ? stars(g, x, y) : prize(g, x, y, 25, (n % 3 - 1) * .16)), inside: '#b4cbf5' },
   board: { paper: '#f3b430', ribbon: ['#0b8f63', 'gloss'], mark: '#fff0bd', print: spread((g, x, y, n) => cup(g, x, y, n % 2 ? 24 : 30)), inside: '#c98412' },
   team: { paper: '#f6f3ec', ribbon: ['#20242c', 'gloss'], mark: '#d9d3c5', print: spread((g, x, y) => bars(g, x, y, 1.35)), inside: '#dcd6c9' }
 };
@@ -104,10 +107,12 @@ function duo(w, h) {
   const all = group(pair, mesh(new THREE.TubeGeometry(path, 420, S, 12), mat(p.c, 'soft')));
   scene.background = null; scene.add(all); aim(cam, 0, .05, 1.06, 0, 0, 1.24); r.toneMappingExposure = 1; r.render(scene, cam); const out = shrink(r.domElement, w, h); scene.remove(all); return out;
 }
-// What a gift can hold (season_gifts and friend_grant in the database), big enough for the reveal. A scene is shown with Foo standing in it.
-const ITEMS = LIST.filter(i => i.unlock.type === 'season' || i.id === 'can_phone').map(i => [i.slot, i.id]);
+// What a gift can hold (season_gifts, friend_grant and ribbon_grant in the database), big enough for the reveal. A scene is shown with Foo standing in it.
+const ITEMS = LIST.filter(i => i.unlock.type === 'season' || ['can_phone', 'blue_ribbon'].includes(i.id)).map(i => [i.slot, i.id]);
+// The blue ribbon is drawn alone, close up, because the leaderboard shows it too.
 export const PICTURES = {
   ...Object.fromEntries(ITEMS.map(([slot, id]) => [`item-${slot}-${id}`, () => slot === 'scene' ? drawStill({ ...DEFAULT_AVATAR, scene: id }, { size: 512, view: 'full', solid: true }) : itemPicture(slot, id, 512)])),
+  'item-neck-blue_ribbon': () => draw([NECK.rosette(THINGS.neck.blue_ribbon.p)], 400, { yaw: .12, pitch: .02, y: .72, half: .235, cx: .13 }),
   ...Object.fromEntries(Object.keys(PAPERS).flatMap(k => [
     [`${k}-s`, () => { const b = box(k); return draw([b.far, b.near, b.lid], 160); }], [k, () => { const b = box(k); return draw([b.far, b.near, b.lid], 640); }], [`${k}-open`, () => { const b = box(k); return draw([b.far, b.near], 640); }],
     [`${k}-front`, () => { const b = box(k); return draw([b.near], 640); }], [`${k}-lid`, () => { const b = box(k); return draw([b.lid], 640); }]])),

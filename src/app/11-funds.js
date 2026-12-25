@@ -21,7 +21,7 @@ function hfLoadBook(key) {
 }
 backers.listeners.add(() => { if (state.activeTab === 'hedge-funds') renderHedgeFunds(computePortfolio()); });
 function renderHedgeFunds(pData) {
-  hfLoadList(); window.folioAhead.funds();
+  hfLoadList(); window.folioWinners.draw(pData);
   renderHfMembers();
   loadHfMembers();
   const mine = pData.selectedOpen.map(h => h.ticker.toUpperCase());
@@ -76,7 +76,7 @@ function renderHedgeFunds(pData) {
       const chg = !isPro() ? '<span class="fx-muted">Pro</span>' : h.chg == null ? (book.has_prev ? '<span class="font-semibold text-emerald-700 dark:text-emerald-400">New</span>' : '<span class="fx-muted">—</span>')
         : Math.abs(h.chg) < 0.05 ? '<span class="fx-muted">About the same</span>' : `<span class="font-mono ${h.chg > 0 ? 'fx-up' : 'fx-down'}">${h.chg > 0 ? '+' : '−'}${Math.abs(h.chg).toFixed(1)} pts</span>`;
       const own = h.ticker && mineSet.has(h.ticker) ? ' <span class="ml-1 px-1.5 py-px rounded-md text-[11px] font-semibold bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200">You own</span>' : '';
-      return `<tr><td class="pl-a py-2 pr-3">${h.ticker ? `<button type="button" data-sym="${escapeHtml(h.ticker)}" class="font-ticker font-bold text-slate-900 dark:text-white hover:opacity-80">${escapeHtml(h.ticker)}</button>` : ''}${own}<div class="fx-muted truncate max-w-[18rem]">${escapeHtml(h.name || '')}</div></td>
+      return `<tr><td class="pl-a py-2 pr-3">${h.ticker ? `<button type="button" data-sym="${escapeHtml(h.ticker)}" class="font-ticker font-bold text-slate-900 dark:text-white hover:opacity-80">${escapeHtml(h.ticker)}</button>` : ''}${own}<div class="fx-muted truncate max-w-[18rem]">${escapeHtml(filingName(h.name))}</div></td>
         <td class="pl-b py-2 px-3 text-right"><div class="font-mono font-semibold text-slate-900 dark:text-white">${Number(h.w).toFixed(1)}%</div><div class="max-sm:hidden ml-auto w-20 h-1 rounded-full bg-slate-100 dark:bg-slate-800 mt-1 overflow-hidden"><div class="h-full bg-slate-700 dark:bg-slate-300" style="width:${Math.min(100, h.w * 3)}%"></div></div>${isPro() && (h.chg != null || book.has_prev) ? `<div class="sm:hidden text-[11px]">${chg}</div>` : ''}</td>
         <td class="pl-gone py-2 pl-3">${chg}</td></tr>`;
     }).join('')}</tbody></table></div>

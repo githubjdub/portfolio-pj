@@ -245,9 +245,11 @@ const PLAN_CARDS = {
     ['Who else owns them', 'The well-known hedge funds with your stocks among their largest positions'],
     ['Everything about Congress', 'Every reported trade, and where you’d rank'],
     ['Your own alerts', 'Price targets, dividends and tax-loss chances'],
+    ['Local leaderboards', 'Who’s ahead in your state and your region'],
     ['Your profile and Foo', 'Share your picks and follow up to 10 people']
   ],
   pro: [
+    ['What the winners own that you don’t', 'The stocks of the 10 best hedge funds, set against yours'],
     ['Know when top investors move', 'An alert when a member you follow trades, or a hedge fund you follow reports'],
     ['See what each fund did', 'What it bought, added to, cut and sold, in your stocks and beyond'],
     ['Compare with every fund', 'Your returns next to every hedge fund Folio tracks'],
@@ -260,6 +262,7 @@ const PLAN_CARDS = {
 const PLAN_DIFFERENCES = [
   ['Alerts when people you follow post a trade', false, true],
   ['Follow hedge funds, with an alert when they report', false, true],
+  ['What the 10 best funds own that you don’t', false, true],
   ['What each fund added, cut and sold', false, true],
   ['Compare with every tracked hedge fund', false, true],
   ['Insider trades across the whole market, with a score', false, true],

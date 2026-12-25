@@ -30,7 +30,7 @@ const LATELY = {
   trade: (w, who) => ({ art: w.s === 'sell' ? pickArt('is-sell', 'M7 7l10 10M17 9v8H9') : pickArt('is-buy', 'M7 17 17 7M9 7h8v8'), text: `${who()} ${w.s === 'sell' ? 'sold' : 'bought'} <button type="button" data-now-stock="${escapeHtml(w.t)}">${escapeHtml(w.t)}</button>` }),
   report: (w, who, n) => ({ art: pickArt('', 'M7 3.5h7l4 4V20.5H7zM14 3.5v4h4M10 12h5M10 16h5'), text: `${who()}${n > 1 ? '’' : '’s'} ${w.q ? quarterLabel(w.p) : new Date(`${w.p}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', timeZone: 'UTC' })} report${n > 1 ? 's are' : ' is'} out` }),
   badge: (w, who) => BADGE_BY_ID[w.id] ? { art: badgeArt(w.id, { size: 42 }), text: `${w.id === FOUNDING ? `${who('new ')} got` : `${who()} earned`} the <b>${escapeHtml(BADGE_BY_ID[w.id].name)}</b> badge` } : null,
-  item: (w, who, n) => /^[a-z]+$/.test(w.slot) && /^[a-z0-9_]+$/.test(w.id) ? { art: `<img src="avatar/items/one/${w.slot}-${w.id}.webp?v=15" alt="" width="44" height="44" loading="lazy" decoding="async" />`, text: `${who()} got their Foo something new: <button type="button" data-wl-foo>${escapeHtml(w.name)}</button>` } : null
+  item: (w, who, n) => /^[a-z]+$/.test(w.slot) && /^[a-z0-9_]+$/.test(w.id) ? { art: `<img src="avatar/items/one/${w.slot}-${w.id}.webp?v=16" alt="" width="44" height="44" loading="lazy" decoding="async" />`, text: `${who()} got their Foo something new: <button type="button" data-wl-foo>${escapeHtml(w.name)}</button>` } : null
 };
 function latelyHtml(got) {
   const rows = (got.lately || []).map(x => {

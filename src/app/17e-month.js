@@ -136,16 +136,17 @@ window.folioMonth = (() => {
     if (moment) R.party(el, moment);
   }
   function monthCard() {
-    const h = headline(), p = S.data.prize, g = ahead(), x = S.next, facts = [
+    const h = headline(), p = S.data.prize, l = S.data.local, g = ahead(), x = S.next, facts = [
       p?.place && h?.[0] !== 'board' ? `<button type="button" data-month="board" class="ovf-fact"><img src="${giftPic('board-s')}" alt="" width="40" height="40" /><span><b><span class="hidden sm:inline">Leaderboard: </span>#${fmtCount(p.place)}<span class="sm:hidden"> this month</span></b><small>${p.place > p.cut ? `${p.place - p.cut === 1 ? 'One place' : `${fmtCount(p.place - p.cut)} places`} from` : 'In line for'} ${fmtCount(p.coins)} Coins</small></span></button>` : '',
+      l?.place ? `<button type="button" data-month="local" class="ovf-fact"><img src="${giftPic('item-neck-blue_ribbon')}" alt="" width="40" height="40" /><span><b>#${fmtCount(l.place)} ${homeIn(l.area)}</b><small>${l.place === 1 ? 'In line for the ribbon' : 'Blue ribbon race'}</small></span></button>` : '',
       x ? `<a href="#/item/${escapeHtml(x.slot)}/${escapeHtml(x.id)}" class="ovf-fact"><span class="av-pic" style="${x.style}"></span><span><b>${escapeHtml(x.name)}</b><span class="av-bar" role="progressbar" aria-valuenow="${Math.round(x.pct)}" aria-valuemin="0" aria-valuemax="100" aria-label="${escapeHtml(x.name)}"><i style="width:${Math.max(4, Math.min(100, x.pct))}%"></i></span><small>${escapeHtml(x.left)}</small></span></a>` : '',
       g ? `<button type="button" data-page="coins-guide" class="ovf-fact ovf-gift"><img src="${giftPic(g.box)}" alt="" width="40" height="40" /><span><b>${g.name}</b><small>${capital(g.when)} · ${g.day}</small></span></button>` : ''].join('');
     return `${h ? `<div class="ovf-say"><b>${h[1]}</b><span>${h[2]}</span></div><button type="button" data-month="${h[0]}" class="btn btn-main ovf-go">${h[3]}</button>` : '<div class="ovf-say"><b>Next for your Foo</b><span>Badges and Cred unlock more.</span></div>'}${facts ? `<div class="ovf-facts">${facts}</div>` : ''}`;
   }
   // The rows under the weekly recap: what's waiting to be done, their place, the next item and the next gift.
   function weekRows() {
-    const h = headline(), p = S.data.prize, g = ahead(), x = S.next, todo = h && h[0] !== 'board' ? [h[1], `<span class="fx-link">${h[3]}</span>`, `data-month="${h[0]}"`] : null;
-    return [h?.[4] ? null : todo, p ? ['Leaderboard', p.place ? `#${fmtCount(p.place)}` : `Win ${fmtCount(p.coins)} Coins`, 'data-month="board"'] : null,
+    const h = headline(), p = S.data.prize, l = S.data.local, g = ahead(), x = S.next, todo = h && h[0] !== 'board' ? [h[1], `<span class="fx-link">${h[3]}</span>`, `data-month="${h[0]}"`] : null;
+    return [h?.[4] ? null : todo, p ? ['Leaderboard', p.place ? `#${fmtCount(p.place)}` : `Win ${fmtCount(p.coins)} Coins`, 'data-month="board"'] : null, l?.place ? ['Blue ribbon race', `#${fmtCount(l.place)} ${homeIn(l.area)}`, 'data-month="local"'] : null,
       x ? ['Next for your Foo', escapeHtml(`${x.name}, ${x.left[0].toLowerCase()}${x.left.slice(1)}`), `href="#/item/${escapeHtml(x.slot)}/${escapeHtml(x.id)}"`, true] : null,
       g ? [g.name, capital(g.when), 'data-page="coins-guide"'] : null, h?.[4] ? todo : null].filter(Boolean);
   }
@@ -176,6 +177,7 @@ window.folioMonth = (() => {
 
   async function open(what, from) {
     if (what === 'board') return window.openBoard('returns', 'M');
+    if (what === 'local') return window.openBoard('local');
     if (what === 'stock') return window.openStockModal(from.dataset.ticker);
     if (what === 'friend') return window.folioFriends.open();
     if (what === 'longer') return window.switchTab('performance');

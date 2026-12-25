@@ -191,9 +191,9 @@ const initials = (name) => { const w = String(name).replace(/,|\b(Jr|Sr|II|III|I
 
 // Foo in the pictures on the first page and on pages with nothing to show yet (avatar/src/poses.js), each on its own soft color.
 const FOO_PICS = { hello: 'mint', garden: 'mint', quiet: 'sky', friends: 'rose', look: 'sand', read: 'sand', trophy: 'gold', crystal: 'lilac' };
-const fooPic = (name) => `<span class="foo-pic is-${FOO_PICS[name]}" aria-hidden="true"><img src="avatar/poses/${name}.webp?v=15" alt="" decoding="async"></span>`;
+const fooPic = (name) => `<span class="foo-pic is-${FOO_PICS[name]}" aria-hidden="true"><img src="avatar/poses/${name}.webp?v=16" alt="" decoding="async"></span>`;
 // Gift boxes and the Coin, drawn in 3D once (avatar/src/gifts.js). "-s" is the small size.
-const giftPic = (name) => `avatar/gifts/${name}.webp?v=15`;
+const giftPic = (name) => `avatar/gifts/${name}.webp?v=16`;
 // Seasons and celebrations that bring a gift: the name, and for a holiday the greeting on the banner. Dates, Coins and items come
 // from the database, the colors from styles.css ([data-theme]) and the boxes from avatar/src/gifts.js.
 const SEASON_NAMES = {
@@ -204,12 +204,24 @@ const SEASON_NAMES = {
 };
 const seasonName = (id) => SEASON_NAMES[id]?.[0] || id[0].toUpperCase() + id.slice(1);
 const seasonCalled = (id) => SEASON_NAMES[id]?.[1] ? seasonName(id) : seasonName(id).toLowerCase();   // inside a sentence: "your winter gift", "your Halloween gift"
-const giftBox = (theme) => SEASON_NAMES[theme] || /^(launch|board)$/.test(theme) ? theme : /^friend/.test(theme) ? 'friend' : 'team';   // which box a gift comes in
+const giftBox = (theme) => SEASON_NAMES[theme] || /^(launch|board|ribbon)$/.test(theme) ? theme : /^friend/.test(theme) ? 'friend' : 'team';   // which box a gift comes in
 // Months are 'YYYY-MM'. topPart: how much of the leaderboard gets Coins, in words.
 const nearDay = (day) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(day.slice(0, 4) === TODAY_STR.slice(0, 4) ? {} : { year: 'numeric' }), timeZone: 'UTC' }).replace(' ', '\u00a0');   // "Dec 9", with the year when it isn't this one
 // "Dec 14–18", or "Dec 28–Jan 1".
 const weekSpan = (from, to) => `${nearDay(from).replace(/, \d+$/, '')}–${from.slice(5, 7) === to.slice(5, 7) ? Number(to.slice(8)) : nearDay(to).replace(/, \d+$/, '')}`;
 const fmtPoints = (n) => `${Math.abs(n).toFixed(1)} point${Math.abs(n).toFixed(1) === '1.0' ? '' : 's'}`;
+// A company's name as filings write it ("ALPHABET INC", "NU HLDGS LTD DEL") in normal letters. They stop after 28 letters, so a last word
+// can be cut off. Short words without a vowel stay in capitals (KKR, LPL).
+const FILING_WORDS = { hldgs: 'Holdings', hldg: 'Holding', grp: 'Group', intl: 'International', corp: 'Corp', inc: 'Inc', co: 'Co', cos: 'Cos', ltd: 'Ltd', fin: 'Financial', finl: 'Financial', svcs: 'Services', sys: 'Systems', res: 'Resources', mfg: 'Manufacturing',
+  manufac: 'Manufacturing', mng: 'Mining', pwr: 'Power', pete: 'Petroleum', indl: 'Industrial', matls: 'Materials', rlty: 'Realty', ppty: 'Property', pptys: 'Properties', apt: 'Apartment', cmntys: 'Communities', distr: 'Distribution', tr: 'Trust', pac: 'Pacific', amer: 'America', natl: 'National', nu: 'Nu', of: 'of', and: 'and', for: 'for', the: 'The',
+  ...Object.fromEntries('Air Aon Arm Bio Box Eli Fix Gap Gas Gen Hut Lam Mid New One Rad Sea Sun Two ASML CBRE AECOM IQVIA'.split(' ').map(w => [w.toLowerCase(), w])) };
+const filingName = (s) => String(s || '').trim().replace(/\b(N V|S A|P L C)\b/g, (x) => x.replace(/ /g, '')).replace(/\s+(NEW|DEL|DE|MD|NY|COM|SHS|IN|COR|CORPORATI?O?|[A-Z]|CL [A-C]|(SPON(SORED)? )?ADR)$/i, '')
+  .replace(/[^\s-]+/g, (w) => w !== w.toUpperCase() ? w : FILING_WORDS[w.toLowerCase()] || (w.length < 4 || /[&\d]/.test(w) || !/[AEIOUY]/.test(w) ? w : w[0] + w.slice(1).toLowerCase())).replace(/ com (?=(inc|corp|co)$)/i, '.com ');
+// "KO", "KO and PG", "KO, PG and V", and past the limit "KO, PG and 4 more".
+function andMore(list, most = 3) {
+  const n = list.length > most ? most - 1 : list.length, rest = list.length - n, shown = list.slice(0, n);
+  return rest ? `${shown.join(', ')} and ${rest} more` : shown.length < 2 ? shown.join('') : `${shown.slice(0, -1).join(', ')} and ${shown.at(-1)}`;
+}
 const fullMonth = (ym) => new Date(`${ym}-15T12:00:00`).toLocaleDateString('en-US', { month: 'long' });
 const monthDay = (day) => new Date(`${day}T12:00:00`).toLocaleDateString('en-US', { month: 'long', day: 'numeric' });   // '2027-01-01' to "January 1"
 const topPart = (share) => share >= 100 ? 'everyone' : `the top ${{ 50: 'half', 25: 'quarter' }[share] || `${share}%`}`;

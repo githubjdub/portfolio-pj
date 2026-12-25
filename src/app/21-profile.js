@@ -139,7 +139,8 @@ function renderProfileVisibility() {
     <div class="vis-group">${switchRow('on', `Share my portfolio${on || monthly.missing ? '' : credTag('Earns Cred')}`, on ? `You’re sharing ${pid}. People can follow you, compare results and learn from your picks.` : example ? 'Open one of your own portfolios to share it. Example portfolios can’t be shown.' : `Show how you invest and let people follow along. Shares ${pid}, in percentages unless you choose otherwise.${monthly.missing ? '' : ' Every report of your holdings earns you 10 Cred.'}`, on, example && !on ? 'opacity-60 pointer-events-none' : '')}</div>
     ${body}
     ${boardPref.on == null ? '' : `<div class="vis-group divide-y divide-slate-100 dark:divide-slate-800">${switchRow('board', 'Show me on the leaderboard', !boardPref.on ? 'Off. You keep your Cred and Coins, you just aren’t listed.' : !a.isPublic ? 'On, but only public profiles are listed.' : boardPref.returns == null ? 'You can place for returns, Cred, posts, Coins and followers. Only what your profile already shows is used.' : 'You can place for Cred, posts, Coins and followers.', boardPref.on)}
-      ${boardPref.on && boardPref.returns != null ? switchRow('returns', 'Rank my returns', boardPref.returns ? 'The Returns board shows your percentage, updated after each market day. Nothing else about your portfolio shows there.' : 'Off. Turn it on for a place on the Returns board. Only a percentage shows.', boardPref.returns) : ''}</div>`}
+      ${boardPref.on && boardPref.returns != null ? switchRow('returns', 'Rank my returns', boardPref.returns ? 'The Returns board shows your percentage, updated after each market day. Nothing else about your portfolio shows there.' : 'Off. Turn it on for a place on the Returns board. Only a percentage shows.', boardPref.returns) : ''}
+      ${boardPref.on && boardPref.home !== undefined ? `<div class="vis-row py-3">${text('My home state', boardPref.home ? 'You compete there and in its region. It shows next to your name on the Local board, and nowhere else.' : 'Not set. Pick one to compete there on the Local board. It shows next to your name on that board only.')}<select data-vis-home aria-label="My home state" class="fx-input !w-auto max-w-full" ${dis}>${homeOptions(boardPref.home, 'Not set')}</select></div>` : ''}</div>`}
     <div class="grid sm:grid-cols-2 gap-x-6 gap-y-2 fx-muted leading-relaxed">
       <p class="flex gap-2">${visIcon(VIS_ICONS.eye, 'w-3.5 h-3.5 mt-0.5')}<span><b class="font-semibold text-slate-700 dark:text-slate-200">Always visible:</b> your name, Foo, bio, social links, join date, follower counts and badges.</span></p>
       <p class="flex gap-2">${visIcon(VIS_ICONS.lock, 'w-3.5 h-3.5 mt-0.5')}<span><b class="font-semibold text-slate-700 dark:text-slate-200">Never visible:</b> share counts, what you paid, cash, notes, account names, other portfolios and stocks you hide.</span></p>
@@ -162,6 +163,11 @@ async function changeVisibility(patch) {
   visUI.busy = false; renderProfileVisibility();
 }
 document.getElementById('profile-visibility-card')?.addEventListener('change', (e) => {
+  if (e.target.matches('[data-vis-home]')) {
+    const code = e.target.value; visUI.busy = true; visUI.msg = ''; renderProfileVisibility();
+    return void setHomeState(code).then(() => { visUI.msg = code ? `You compete ${homeIn(code)} now.` : 'Your home state is off.'; visUI.tone = 'ok'; }, (err) => { visUI.msg = `Couldn't save: ${err.message}`; visUI.tone = 'error'; })
+      .finally(() => { visUI.busy = false; renderProfileVisibility(); });
+  }
   const k = e.target.dataset?.vis; if (!k) return;
   const v = e.target.checked;
   if (k === 'board' || k === 'returns') {

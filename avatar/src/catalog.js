@@ -116,6 +116,7 @@ const RAW = {
     gem: [['gem_emerald', 'Emerald pendant', 'p', { a: '#17d18f' }], ['gem_sapphire', 'Sapphire pendant', '$600', { a: '#4c86ff', f: 'silver' }], ['gem_diamond', 'Diamond pendant', 'b:diamond:3', { a: '#e4f6ff', f: 'silver' }]],
     pearls: [['pearls', 'Pearls', 'c100', { a: '#fbf4ea' }]],
     medal: [['medal_gold', 'Gold medal', 'b:trendsetter:3', { a: RED, f: 'gold' }], ['medal_silver', 'Silver medal', 'b:trendsetter:2', { a: SKY, f: 'silver' }], ['medal_bronze', 'Bronze medal', 'c75', { a: EM, f: 'bronze' }]],
+    rosette: [['blue_ribbon', 'Blue ribbon', 'b:hometown', { a: '#2b62d9', b: '#eef4ff' }]],
     bandana: [['bandana_red', 'Red bandana', 'f', { a: '#c4304a', b: '#ffffff' }], ['bandana_navy', 'Navy bandana', 'f', { a: NAVY, b: '#ffffff' }]],
     silk: [['silk_deco', 'Patterned silk scarf', 'c75', { a: '#f3e9d6', b: '#b3262e', c: '#1f5c46' }]],
     lanyard: [['lanyard_press', 'Press pass', 'b:capitol', { a: RED, t: 'PRESS' }], ['lanyard_vip', 'VIP pass', 'p', { a: GOLD, t: 'VIP' }]],
@@ -330,7 +331,7 @@ const RAW = {
     leaves: [['falling_leaves', 'Falling leaves', 's:fall', {}]], fullmoon: [['full_moon', 'Full moon', 's:moon', {}]], spookyhill: [['spooky_hill', 'Spooky hill', 's:halloween', {}]], lamps: [['night_of_lamps', 'Night of lamps', 's:diwali', {}]]
   }
 };
-export const BADGE_NAMES = { founding: 'Early Member', skin: 'Skin in the Game', full_house: 'Full House', capitol: 'Capitol Watcher', whale: 'Whale Tracker', insider: 'Insider Sleuth', filing_nerd: 'Filing Nerd', diamond: 'Diamond Hands', diversifier: 'Diversifier', copycat: 'Mr Parrot', dividends: 'Dividend Collector', clean_books: 'Clean Books', trendsetter: 'Trendsetter', plus_one: 'Plus One', bug_hunter: 'Bug Hunter' };
+export const BADGE_NAMES = { founding: 'Early Member', skin: 'Skin in the Game', full_house: 'Full House', capitol: 'Capitol Watcher', whale: 'Whale Tracker', insider: 'Insider Sleuth', filing_nerd: 'Filing Nerd', diamond: 'Diamond Hands', diversifier: 'Diversifier', copycat: 'Mr Parrot', dividends: 'Dividend Collector', clean_books: 'Clean Books', trendsetter: 'Trendsetter', plus_one: 'Plus One', hometown: 'Hometown Hero', bug_hunter: 'Bug Hunter' };
 // Seasons and celebrations repeat every year, in New York time. Both days are included, and one may run past New Year.
 // `when` reads after "free", `each` after "every". `secret` keeps its things out of sight until it opens.
 // `day` is the holiday itself; the one whose day is closest goes first when two overlap. A holiday that moves has `years` instead:

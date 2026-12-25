@@ -204,3 +204,12 @@ const QUARTER_END_DATES = QUARTER_KEYS.map(({ y, q }) => `${y}-${['03-31', '06-3
 
 const US_STATES = 'AL:Alabama,AK:Alaska,AZ:Arizona,AR:Arkansas,CA:California,CO:Colorado,CT:Connecticut,DE:Delaware,DC:District of Columbia,FL:Florida,GA:Georgia,HI:Hawaii,ID:Idaho,IL:Illinois,IN:Indiana,IA:Iowa,KS:Kansas,KY:Kentucky,LA:Louisiana,ME:Maine,MD:Maryland,MA:Massachusetts,MI:Michigan,MN:Minnesota,MS:Mississippi,MO:Missouri,MT:Montana,NE:Nebraska,NV:Nevada,NH:New Hampshire,NJ:New Jersey,NM:New Mexico,NY:New York,NC:North Carolina,ND:North Dakota,OH:Ohio,OK:Oklahoma,OR:Oregon,PA:Pennsylvania,RI:Rhode Island,SC:South Carolina,SD:South Dakota,TN:Tennessee,TX:Texas,UT:Utah,VT:Vermont,VA:Virginia,WA:Washington,WV:West Virginia,WI:Wisconsin,WY:Wyoming'
   .split(',').reduce((m, p) => { const [c, n] = p.split(':'); m[c] = n; return m; }, {});
+// The places of the local leaderboards: the four regions of the Census Bureau, and ZZ for a US territory or anywhere abroad.
+// The same list is in home_area() (20270321000000_local_boards.sql).
+const HOME_AREAS = { northeast: 'Northeast', midwest: 'Midwest', south: 'South', west: 'West', else: 'Everywhere else' };
+const AREA_STATES = { northeast: 'CT,MA,ME,NH,NJ,NY,PA,RI,VT', midwest: 'IA,IL,IN,KS,MI,MN,MO,ND,NE,OH,SD,WI', south: 'AL,AR,DC,DE,FL,GA,KY,LA,MD,MS,NC,OK,SC,TN,TX,VA,WV', west: 'AK,AZ,CA,CO,HI,ID,MT,NM,NV,OR,UT,WA,WY', else: 'ZZ' };
+const homeArea = (code) => Object.keys(AREA_STATES).find(k => AREA_STATES[k].split(',').includes(code)) || null;
+const homeName = (id) => HOME_AREAS[id] || { DC: 'Washington, D.C.', ZZ: 'Everywhere else' }[id] || US_STATES[id] || '';
+// "in the Midwest", "in Ohio"
+const homeIn = (id) => /^(ZZ|else)$/.test(id) ? 'among everyone else' : `in ${HOME_AREAS[id] ? 'the ' : ''}${homeName(id)}`;
+const homeOptions = (cur, none) => `<option value="">${none}</option>${[...Object.keys(US_STATES).sort((a, b) => homeName(a).localeCompare(homeName(b))), 'ZZ'].map(c => `<option value="${c}"${c === cur ? ' selected' : ''}>${c === 'ZZ' ? 'Somewhere else' : homeName(c)}</option>`).join('')}`;
