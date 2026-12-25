@@ -113,7 +113,7 @@ const FEED_ICON = {
 // An alert among the posts: a reply to you, a hedge fund's report, or a trade by a member of Congress you follow.
 function feedAlertHtml(a) {
   return `<article class="fx-card post al-row is-you text-xs"><span class="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center shrink-0"><svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24">${FEED_ICON[a.source] || FEED_ICON.member}</svg></span>
-    <button type="button" data-alert-open="${escapeHtml(a.id)}" data-tab="${escapeHtml(a.actionTab || '')}" class="min-w-0 flex-1 text-left"><span class="flex flex-wrap items-center gap-x-1.5"><span class="text-[13px] font-semibold text-slate-900 dark:text-white">${escapeHtml(a.title)}</span><span class="fx-muted whitespace-nowrap">· ${escapeHtml(timeAgo(a.at))}</span>${feedView.fresh.has(a.id) ? NEW_DOT : ''}</span>
+    <button type="button" data-alert-open="${escapeHtml(a.id)}" data-tab="${escapeHtml(a.actionTab || '')}" class="min-w-0 flex-1 text-left"><span class="flex flex-wrap items-center gap-x-1.5"><span class="text-[13px] font-semibold text-slate-900 dark:text-white">${escapeHtml(a.title)}</span><span class="fx-muted whitespace-nowrap">${escapeHtml(timeAgo(a.at))}</span>${feedView.fresh.has(a.id) ? NEW_DOT : ''}</span>
       <span class="block mt-0.5 text-slate-600 dark:text-slate-300">${escapeHtml(keepDates(a.desc))}</span></button>
     <span class="al-acts">${alertIconBtn('remove-one', a.id, 'trash', 'Remove')}</span></article>`;
 }
