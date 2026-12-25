@@ -4,12 +4,12 @@ const MAIL_DRAFT_KEY = 'folio-newsletter-draft';
 // cta: the button in the email. made: the ready-made email last started from, until it's changed.
 let studioMail = { status: null, loading: false, error: '', busy: '', confirming: false, sending: null, cta: { label: '', url: '' }, made: '' };
 
-async function newsletterCall(action, payload = {}) {
+async function newsletterCall(action, payload = {}, url = NEWSLETTER_URL) {
   const session = (await supabaseClient.auth.getSession()).data.session;
   if (!session) throw new Error('Sign in again.');
   let res;
   try {
-    res = await fetch(NEWSLETTER_URL, {
+    res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}`, apikey: SUPABASE_KEY },
       body: JSON.stringify({ action, ...payload })

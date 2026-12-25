@@ -127,11 +127,11 @@ test('a price that didn’t arrive holds up that member, and for a few days the 
   await assert.rejects(runLeaderboard({ db, prices: loader({}), now: new Date('2027-02-04T13:00:00Z') }), /S&P 500/);
 });
 
-test('prices with dividends, splits and what a symbol is', async () => {
+test('prices with dividends, the day’s low and high, splits and what a symbol is', async () => {
   const t = (d) => Date.parse(`${d}T14:30:00Z`) / 1000;
   const json = { chart: { result: [{ meta: { instrumentType: 'ETF', longName: 'ProShares UltraPro QQQ' }, timestamp: [t('2027-01-04'), t('2027-01-05'), t('2027-01-06'), t('2027-01-07')],
-    indicators: { quote: [{ close: [10, null, 12, 13] }], adjclose: [{ adjclose: [9.9, null, 11.9, 13] }] }, events: { splits: { a: { date: t('2027-01-06'), numerator: 2, denominator: 1 } } } }] } };
-  assert.deepEqual(parseSeries(json), { bars: [{ date: '2027-01-04', close: 10, adjClose: 9.9 }, { date: '2027-01-06', close: 12, adjClose: 11.9 }, { date: '2027-01-07', close: 13, adjClose: 13 }], splits: [{ date: '2027-01-06', ratio: 2 }], type: 'ETF', name: 'ProShares UltraPro QQQ' });
+    indicators: { quote: [{ close: [10, null, 12, 13], low: [9.5, null, 11, null], high: [10.5, null, 12.5, 14] }], adjclose: [{ adjclose: [9.9, null, 11.9, 13] }] }, events: { splits: { a: { date: t('2027-01-06'), numerator: 2, denominator: 1 } } } }] } };
+  assert.deepEqual(parseSeries(json), { bars: [{ date: '2027-01-04', close: 10, adjClose: 9.9, low: 9.5, high: 10.5 }, { date: '2027-01-06', close: 12, adjClose: 11.9, low: 11, high: 12.5 }, { date: '2027-01-07', close: 13, adjClose: 13, low: 13, high: 14 }], splits: [{ date: '2027-01-06', ratio: 2 }], type: 'ETF', name: 'ProShares UltraPro QQQ' });
   // Nobody knows the symbol: no prices, but an answer. No answer from either source: failed.
   const real = globalThis.fetch, answers = { NOPE: 404, DOWN: 500 }; globalThis.fetch = async (url) => { const s = /(NOPE|DOWN|TQQQ)/.exec(url)[1]; return { ok: s === 'TQQQ', status: answers[s] || 200, json: async () => json }; };
   try {

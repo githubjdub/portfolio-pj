@@ -72,7 +72,7 @@ self.addEventListener('push', (event) => {
 // Opening a notification focuses an open Folio tab (or opens one) on the right page.
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const page = event.notification.data?.url || '/#/alerts', target = new URL(`${page}${page.includes('?') ? '&' : '?'}from=alert`, self.location.origin).href; // tells the page what brought them (24-visits.js)
+  const page = event.notification.data?.url || '/#/alerts', target = new URL(/[?&]from=/.test(page) ? page : `${page}${page.includes('?') ? '&' : '?'}from=alert`, self.location.origin).href; // tells the page what brought them (24-visits.js)
   event.waitUntil((async () => {
     const tabs = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     const open = tabs.find(c => new URL(c.url).origin === self.location.origin);

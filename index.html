@@ -58,9 +58,9 @@
   <link rel="preconnect" href="https://ngfirkcsgpitfgfimitj.supabase.co" crossorigin />
   <link rel="preload" href="app/fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
   <!-- Built from src/ by "npm run build", which also fills in the versions. Edit the source, not app/. -->
-  <link rel="stylesheet" href="app/app.css?v=49a9ac5179" onerror="folioRetry()" />
-  <script defer src="app/vendor.js?v=f762fd9256" onerror="folioRetry()"></script>
-  <script defer src="app/core.js?v=d81e5539b0" onerror="folioRetry()"></script>
+  <link rel="stylesheet" href="app/app.css?v=01c4dc450f" onerror="folioRetry()" />
+  <script defer src="app/vendor.js?v=e0b8eb7320" onerror="folioRetry()"></script>
+  <script defer src="app/core.js?v=f8d76f9d8c" onerror="folioRetry()"></script>
 </head>
 <body class="bg-white dark:bg-folio-darkBg text-slate-900 dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col overflow-x-hidden">
 
@@ -415,7 +415,7 @@
 
       <!-- Right: market hours, account and theme -->
       <div class="flex items-center gap-2 shrink-0">
-        <div id="market-status-pill" title="US Equity Market Hours (NYSE / Nasdaq · Eastern Time)" class="hidden 2xl:flex items-center gap-2 px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-900/90 text-[11px] cursor-default">
+        <div id="market-status-pill" title="US Equity Market Hours (NYSE / Nasdaq · Eastern Time)" class="hidden 2xl:flex items-center gap-2 px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-900/90 text-[11px] cursor-pointer">
           <span id="market-status-dot" class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
           <span id="market-status-label" class="font-semibold text-slate-700 dark:text-slate-200">Checking US markets…</span>
           <span id="market-status-sub" class="hidden">ET</span>
@@ -630,13 +630,14 @@
           <span class="wl-card wl-right" aria-hidden="true">Who’s ahead<svg viewBox="0 0 96 34"><rect width="96" height="8" rx="4"/><rect y="13" width="71" height="8" rx="4" opacity=".7"/><rect y="26" width="46" height="8" rx="4" opacity=".45"/></svg></span>
           <button id="wl-gift" type="button" data-f26-join class="wl-gift hidden"></button>
         </div>
+        <section id="wl-now" class="wl-now hidden"></section>
         <section id="wl-ahead" class="wl-ahead">
           <div><h2>Who’s actually beating the market</h2><p id="wl-score">Well-known funds, ranked by what they made in the past year.</p><button type="button" data-wl-tab="hedge-funds" class="fx-link">See what they own</button></div>
           <div id="wl-beat"><i class="fx-skel"></i><i class="fx-skel"></i><i class="fx-skel"></i><i class="fx-skel"></i><i class="fx-skel"></i><i class="fx-skel"></i></div>
         </section>
         <ul class="wl-points">
           <li><b>Your return, straight</b><p>Deposits don’t inflate it, stocks you sold still count, and dividends are in.</p><button type="button" data-example="sample" data-example-tab="performance" class="fx-link">See an example</button></li>
-          <li><b>Follow who’s ahead</b><p>Members and Congress are ranked by return too, with the trades behind it.</p><div id="wl-spot" class="wl-spot hidden"></div><button id="wl-prize" type="button" data-wl-tab="leaderboard" class="wl-prize hidden"></button><div class="flex flex-wrap gap-x-5 gap-y-2"><button type="button" data-wl-tab="leaderboard" class="fx-link">See the leaderboard</button><button type="button" data-wl-tab="ci-congress" class="fx-link">See Congress trades</button></div></li>
+          <li><b>Follow who’s ahead</b><p>Members and Congress are ranked by return too, with the trades behind it.</p><button id="wl-prize" type="button" data-wl-tab="leaderboard" class="wl-prize hidden"></button><div class="flex flex-wrap gap-x-5 gap-y-2"><button type="button" data-wl-tab="leaderboard" class="fx-link">See the leaderboard</button><button type="button" data-wl-tab="ci-congress" class="fx-link">See Congress trades</button></div></li>
           <li><b>Your own Foo</b><p>Dress it up as you go. Badges and Cred unlock more.</p><button type="button" data-wl-tab="avatar" class="fx-link">Meet Foo</button></li>
         </ul>
       </div>
@@ -1329,6 +1330,7 @@
         </div>
         <div id="ar-period" class="fx-seg text-xs"><button type="button" data-v="3M">3M</button><button type="button" data-v="YTD">YTD</button><button type="button" data-v="1Y" aria-pressed="true">1Y</button><button type="button" data-v="3Y" title="3 years, as a yearly rate (CAGR)">3Y</button></div>
       </div>
+      <div id="ar-versus" class="fx-card p-4 sm:p-5 text-xs"></div>
       <div class="grid lg:grid-cols-5 gap-4 items-start">
         <div class="fx-card p-4 sm:p-5 text-xs order-2 lg:order-1 lg:col-span-2">
           <div class="flex flex-wrap items-start justify-between gap-2">
@@ -1344,13 +1346,12 @@
             <h3 class="sec-title">You and the benchmarks</h3>
             <p id="ar-bench-sub" class="fx-muted mt-0.5"></p>
             <div id="ar-bench" class="relative mt-3"></div>
-            <p id="ar-bench-note" class="hidden mt-3 text-[11px] fx-muted">≈ means an estimate from public filings: the US stocks a fund reports owning, or the trades a member of Congress reports. Short bets, cash and fees aren’t included, so real returns can differ.</p>
+            <p id="ar-bench-note" class="hidden mt-3 text-[11px] fx-muted">≈ means an estimate from public filings: the US stocks a fund reports owning, or the trades a member of Congress reports. Short bets, cash and fees aren’t included, so real returns can differ. Everyone here, you included, is counted without dividends.</p>
             <p id="ar-bench-admin" class="hidden mt-2 text-[11px] fx-muted"></p>
           </div>
           <div id="ar-cards" class="grid sm:grid-cols-2 gap-3 text-xs"></div>
         </div>
       </div>
-      <div id="ar-versus" class="hidden fx-card p-4 sm:p-5 text-xs"></div>
       <div id="ar-rival" class="hidden fx-card p-4 sm:p-5 text-xs"></div>
       <div id="ar-h2h" class="hidden fx-card p-4 sm:p-5 text-xs ring-1 ring-slate-300 dark:ring-slate-600"></div>
       <div id="ar-field" class="hidden flex-wrap items-center gap-2 text-xs">
@@ -1510,17 +1511,16 @@
 <div id="div-results" class="space-y-4">
         <div class="fx-seg" role="group" aria-label="Time range" data-seg-key="div-range"><button data-divrange="3M" type="button" class="div-range-btn" aria-pressed="false">3M</button><button data-divrange="6M" type="button" class="div-range-btn" aria-pressed="false">6M</button><button data-divrange="YTD" type="button" class="div-range-btn" aria-pressed="true">YTD</button><button data-divrange="ALL" type="button" class="div-range-btn" aria-pressed="false">All</button></div>
 
-        <dl class="stats sm:!grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-            <div><dt>Dividends received</dt><dd id="div-kpi-cash">$0.00</dd><dd class="sub">Before tax, by ex-dividend date. Cash usually arrives a few weeks later.</dd></div>
+        <dl class="stats sm:!grid-cols-4">
+            <div><dt>Dividends received</dt><dd id="div-kpi-cash">$0.00</dd><dd id="div-kpi-when" class="sub"></dd></div>
             <div><dt>Payments</dt><dd id="div-kpi-count">0</dd><dd id="div-kpi-secs" class="sub"></dd></div>
+            <div><dt>An average month</dt><dd id="div-kpi-avg">$0.00</dd><dd id="div-kpi-span" class="sub"></dd></div>
+            <div><dt>Paid you the most</dt><dd id="div-kpi-top"></dd><dd id="div-kpi-share" class="sub"></dd></div>
           </dl>
 
-        <div>
-          <div class="flex items-center justify-between mb-2">
-            <h3 class="text-xs font-semibold text-slate-700 dark:text-slate-300">Dividends by month</h3>
-            <span class="text-[11px] fx-muted">USD &middot; partial periods included</span>
-          </div>
-          <div id="chart-div-monthly" class="w-full h-[240px]"></div>
+        <div class="!mt-7">
+          <h3 class="sec-title mb-2">Dividends by month</h3>
+          <div id="chart-div-monthly" class="w-full h-[250px] relative"></div>
         </div>
         </div>
       </div>
@@ -1545,7 +1545,7 @@
       <div id="pi-results" class="space-y-4">
       <!-- Income in numbers -->
       <dl class="stats sm:!grid-cols-4">
-          <div><dt>A year</dt><dd id="pi-annual">$0.00</dd><dd class="sub">Your shares &times; what each paid in the last 12 months</dd></div>
+          <div><dt>A year</dt><dd id="pi-annual">$0.00</dd><dd class="sub">At the last 12 months’ rate</dd></div>
           <div><dt>An average quarter</dt><dd id="pi-quarter">$0.00</dd><dd class="sub">Real payments vary</dd></div>
           <div><dt>An average month</dt><dd id="pi-month">$0.00</dd><dd class="sub">A twelfth of the year</dd></div>
           <div><dt>Yield on what you paid</dt><dd id="pi-yoc">0.00%</dd><dd class="sub">A year &divide; what your shares cost</dd></div>
@@ -1557,7 +1557,7 @@
           <h3 class="sec-title">Dividends by quarter</h3>
           <p class="text-xs text-slate-500 dark:text-slate-400">The last eight quarters. The dashed line is what an average quarter could pay now.</p>
         </div>
-        <div id="chart-pi-quarterly" class="w-full h-[250px] relative"></div>
+        <div id="chart-pi-quarterly" class="w-full h-[260px] relative"></div>
       </div>
 
       <!-- The next 12 months -->
@@ -2328,7 +2328,7 @@
     <section id="panel-feed" class="tab-panel account-page hidden">
       <div class="max-w-3xl mx-auto space-y-4">
         <div class="fx-seg" role="group" aria-label="Activity" data-seg-key="activity"><button type="button" data-page="feed" data-activity-tab>Following</button><button type="button" data-page="alerts" data-activity-tab class="inline-flex items-center gap-1.5">Alerts <span class="notif-count hidden px-1.5 rounded-full text-[11px] font-bold bg-slate-900 dark:bg-white text-white dark:text-slate-900">0</span></button></div>
-        <div><h1 class="page-title">Following</h1><p class="page-sub">Trades and monthly reports from the people you follow.</p></div>
+        <div><h1 class="page-title">Following</h1><p class="page-sub">Trades and reports from the people you follow.</p></div>
         <div id="feed-body" class="space-y-3"></div>
       </div>
     </section>
@@ -2619,6 +2619,7 @@
       <div data-studio-pane="overview" class="hidden space-y-4">
         <div id="studio-todo" role="status"></div>
         <div id="studio-next" class="hidden"></div>
+        <div id="studio-first" class="hidden"></div>
         <div id="studio-health" class="hidden"></div>
         <div id="studio-feedback" class="hidden"></div>
         <div id="studio-comments" class="hidden"></div>
@@ -2733,6 +2734,7 @@
           <h2 class="sec-title mb-3">Sent emails</h2>
           <div id="studio-mail-history"></div>
         </div>
+        <div id="studio-recap" class="fx-card p-5 text-xs"></div>
       </div>
 
       <div data-studio-pane="visitors" class="hidden space-y-4">

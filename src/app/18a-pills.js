@@ -32,7 +32,7 @@ function pillInfo(el) {
   const icon = (k) => `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PILL_ICONS[k]}</svg>`;
   if (kind === 'tier' && CRED_TIERS[id]) {
     const at = TIER_ORDER.indexOf(id), next = TIER_ORDER[at + 1];
-    return { title: CRED_TIERS[id].name, text: `Earned ${fmtCount(tierNeeds(id))} or more Cred in the past 30 days, from upvotes, new followers and monthly reports.`,
+    return { title: CRED_TIERS[id].name, text: `Earned ${fmtCount(tierNeeds(id))} or more Cred in the past 30 days, from upvotes, new followers and reports of their holdings.`,
       icon: credIcon(''), tint: CRED_TIERS[id].color, steps: TIER_ORDER.map((k, i) => [`${fmtCount(tierNeeds(k))}+`, i <= at]), foot: next ? `Next up: ${CRED_TIERS[next].name}` : 'The highest tier on Folio' };
   }
   if (kind === 'trust') {

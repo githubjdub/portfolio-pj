@@ -129,9 +129,10 @@ window.folioMonth = (() => {
     const R = window.folioWeek, wait = '<span class="ovf-wait fx-skel" aria-hidden="true"></span>';
     if (!S.at) { el.classList.toggle('is-week', Boolean(R.open())); if (!el.childElementCount) el.innerHTML = wait; return; }
     const w = R.now(), moment = R.moments()[0], foo = `<button type="button" data-page="avatar" class="ovf-foo" title="Dress up your Foo" aria-label="Dress up your Foo">${avatarImg('@me', 'w-full h-full')}</button>`;
-    const html = (moment ? R.strip(moment) : '') + (w === 'wait' ? wait : w ? R.card(w, weekRows(), foo) : foo + monthCard());
+    const html = (moment ? R.strip(moment) : '') + (w === 'wait' ? wait + window.folioRecap.strip() : w ? R.card(w, weekRows(), foo) : foo + monthCard());
     el.classList.toggle('is-week', Boolean(w)); el.setAttribute('aria-label', w ? 'Your week' : 'Your month and your Foo');
     if (el.dataset.now !== html) { el.innerHTML = html; el.dataset.now = html; if (w && w !== 'wait') R.wire(el, w); }
+    if (w && w !== 'wait') R.goTo(el);
     if (moment) R.party(el, moment);
   }
   function monthCard() {
@@ -161,7 +162,7 @@ window.folioMonth = (() => {
     const list = [p && me() ? li('board-s', 'Leaderboard', p.place ? `You’re #${fmtCount(p.place)} of ${fmtCount(p.total)}. ${p.place <= p.cut ? `Stay ${p.share >= 100 ? 'on the board' : `in ${topPart(p.share)}`} until ${fullMonth(p.month)} ends.` : `${standing(p)}.`}` : `${p.starts ? 'The first month is' : 'Finish'} ${fullMonth(p.month)}${p.starts ? '' : p.share >= 100 ? ' on the board' : ` in ${topPart(p.share)}`}.`, p.coins, 'board', 'See it') : '',
       c?.coins ? li('coin-s', 'Check-in', c.done ? `Done for ${fullMonth(c.month)}.${c.run > 1 ? ` ${fmtCount(c.run)} months in a row.` : ''}` : 'Confirm what you own and see your month.', c.coins, 'check', c.done ? '' : 'Check in') : '',
       f && me() ? li('friend-s', 'Bring a friend', 'For each friend who joins with your link and adds a first stock. They get the same.', f, 'friend', 'Get my link') : '',
-      g ? li(g.box, g.name, `Opens ${g.when}. Log in from ${g.day} to ${g.until} for ${g.coins ? 'Coins and ' : ''}things for your Foo.`, g.coins) : ''].join('');
+      g ? li(g.box, g.name, `Opens ${g.when}. Log in at least once from ${g.day} to ${g.until} to get ${g.coins ? 'Coins and ' : ''}things for your Foo.`, g.coins) : ''].join('');
     return list ? `<h3 class="sec-title">More Coins</h3><ul class="fs-list">${list}</ul>` : '';
   }
 
@@ -179,7 +180,7 @@ window.folioMonth = (() => {
     if (what === 'friend') return window.folioFriends.open();
     if (what === 'longer') return window.switchTab('performance');
     if (what === 'week-share') return window.openShareModal({ week: window.folioWeek.due() });
-    if (what === 'week-done' || what === 'moment-done') { see(what === 'week-done' ? `week-${window.folioWeek.due()}` : from.dataset.id); refresh(); return $('ov-foo').querySelector('button, a')?.focus({ preventScroll: true }); }
+    if (what === 'week-done' || what === 'moment-done') { if (what === 'week-done') window.folioWeek.close(); else see(from.dataset.id); refresh(); return $('ov-foo').querySelector('button, a')?.focus({ preventScroll: true }); }
     if (what === 'rival') { const m = S.duel?.last?.m; if (m) see(`rival-${m}`); window.switchTab('arena'); return $('ar-rival')?.scrollIntoView({ block: 'center' }); }
     try { await needPage('month'); } catch { return window.showToast('That couldn’t load. Check your connection and try again.', 'error'); }
     if (what === 'check') return openCheckIn();

@@ -341,7 +341,7 @@ function drawMemberMap(rep) {
   const root = d3.hierarchy({ children: rows }).sum(d => d.w || 0).sort((a, b) => b.value - a.value);
   d3.treemap().tile(d3.treemapSquarify.ratio(1.4)).size([width, height]).paddingInner(3).round(true)(root);
   const svg = d3.select(box).append('svg').attr('width', width).attr('height', height).attr('class', 'absolute inset-0 block');
-  const tip = d3.select(box).append('div').attr('class', 'folio-chart-tip').style('opacity', 0);
+  const tip = chartTip(box);
   const chgText = (r) => r.chg === 'new' ? 'New' : typeof r.chg === 'number' && Math.abs(r.chg) >= 0.1 ? `${r.chg > 0 ? '+' : '−'}${Math.abs(r.chg).toFixed(1)} pts` : r.r != null ? signPct(r.r) : '';
   const leaf = svg.selectAll('g').data(root.leaves()).enter().append('g')
     .attr('transform', d => `translate(${d.x0},${d.y0})`).attr('class', d => `${returnTile(d.data.r == null ? NaN : d.data.r / 100)} cursor-pointer`).attr('tabindex', 0).attr('role', 'button')

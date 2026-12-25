@@ -109,11 +109,11 @@ function renderShareLink() {
   if (!accountPlan.user) { box.innerHTML = `<p class="fx-muted leading-relaxed">Get a link that opens your public profile, where friends can follow your returns and join Folio.</p>${btn('data-share-act="signup"', 'Create a free account', true)}`; return; }
   if (showcase.unavailable) { box.innerHTML = '<p class="fx-muted leading-relaxed">Profile sharing isn’t available yet. You can still download the image.</p>'; return; }
   if (!accountPlan.username) { box.innerHTML = `<p class="fx-muted leading-relaxed">Pick a username to get a link to your profile.</p>${btn('data-share-act="profile"', 'Choose a username', false)}`; return; }
-  const link = ownLink();
+  const link = ownLink(), reports = 'pace' in (monthly.data || {}) ? reportPace(shareUI) : '';
   const on = showcase.row?.enabled;
   box.innerHTML = `<div class="flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700"><span class="truncate font-mono text-[11px] text-slate-700 dark:text-slate-200 flex-1" title="${escapeHtml(link)}">${escapeHtml(link.replace(/^https?:\/\//, ''))}</span></div>
     ${btn('data-share-act="link"', accountPlan.isPublic ? 'Copy invite link' : 'Make profile public and copy link', true)}
-    <p class="fx-muted leading-relaxed">${accountPlan.isPublic ? '' : 'Your profile is private right now. '}Copying the link puts these choices on your profile${on ? ', replacing what it shows now' : ''}.${window.folioFriends.coins() ? ` When someone new joins with it and adds a first stock, you both get ${fmtCount(window.folioFriends.coins())} Coins.` : ''}${on ? ' <button type="button" data-share-act="hide" class="underline underline-offset-2 hover:text-rose-600">Remove from my profile</button>' : ''}</p>`;
+    <p class="fx-muted leading-relaxed">${accountPlan.isPublic ? '' : 'Your profile is private right now. '}Copying the link puts these choices on your profile${on ? ', replacing what it shows now' : ''}.${reports ? ` Your holdings are also kept as a dated report every ${reports}, and each one earns you 10 Cred.` : ''}${window.folioFriends.coins() ? ` When someone new joins with it and adds a first stock, you both get ${fmtCount(window.folioFriends.coins())} Coins.` : ''}${on ? ' <button type="button" data-share-act="hide" class="underline underline-offset-2 hover:text-rose-600">Remove from my profile</button>' : ''}</p>`;
 }
 
 const shareFileName = () => `folio-${(shareUI.snap?.portfolio || 'portfolio').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'portfolio'}-${(shareRange() || 'holdings').toLowerCase()}.png`;
@@ -240,7 +240,7 @@ window.openShareModal = async function openShareModal({ week = '' } = {}) {
   const modal = document.getElementById('share-modal'), again = () => { if (!modal.classList.contains('hidden')) renderShareModal(); };
   modal.classList.remove('hidden'); Object.assign(shareUI, { week, picked: Boolean(week), ...(week ? { range: 'BEST', perf: true } : {}) });
   renderShareModal();
-  needPage('arena').then(again, () => {});
+  needPage('arena').then(again, () => {}); if (monthly.status === 'idle') loadMonthly().then(renderShareLink, () => {});
   shareSteps(!state.settings.shareIntroDone && !showcase.row?.enabled);
   const wait = (left) => setTimeout(() => { if (left && !getRealPerformance() && realPerformancePending() && !modal.classList.contains('hidden')) wait(left - 1); else again(); }, 500);   // prices still on their way
   if (!getRealPerformance()) wait(60);

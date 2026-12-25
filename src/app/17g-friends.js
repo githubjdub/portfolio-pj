@@ -7,8 +7,8 @@ window.folioFriends = (() => {
   const read = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
   const write = (k, v) => { try { if (v) localStorage.setItem(k, JSON.stringify(v)); else localStorage.removeItem(k); } catch { /* storage is off */ } };
   // invite: the code this visitor came with, { code, at }. real: the database knows it. out: nobody is signed in.
-  // mine: this member's own link, what a friend is worth now (coins, for most friends a month), and how it's going: friends who joined,
-  // friends who are done, the Coins they earned, and how many count for this month.
+  // mine: this member's own link, what a friend is worth now (coins, for most friends a week), and how it's going: friends who joined,
+  // friends who are done, the Coins they earned, and how many count for this week. per: a month, until the database says a week.
   let invite = read(HERE), real = false, out = false, checking = false, mine = null, asking = null;
   const drop = () => { invite = null; real = false; write(HERE); }, ready = () => Boolean(mine && mine.uid === accountPlan.user?.id);
 
@@ -39,8 +39,8 @@ window.folioFriends = (() => {
     if (mine && !fresh && Date.now() - mine.at < DAY) return Promise.resolve(mine);
     return asking ||= supabaseClient.rpc('bring_a_friend').then(({ data }) => {
       if (CODE.test(data?.code || '') && accountPlan.user?.id === me) {
-        const n = (k) => Number(data[k]) || 0, keep = { uid: me, code: data.code, invited: data.invited === true, coins: n('coins'), most: n('most'), at: Date.now() };
-        write(MINE, keep); mine = { ...keep, joined: n('joined'), done: n('done'), earned: n('earned'), month: n('month') };
+        const n = (k) => Number(data[k]) || 0, per = data.per === 'week' ? 'week' : 'month', keep = { uid: me, code: data.code, invited: data.invited === true, coins: n('coins'), most: n('most'), per, at: Date.now() };
+        write(MINE, keep); mine = { ...keep, joined: n('joined'), done: n('done'), earned: n('earned'), used: n(per) };
       }
       return ready() ? mine : null;
     }, () => ready() ? mine : null).finally(() => { asking = null; });
@@ -76,6 +76,6 @@ window.folioFriends = (() => {
       out = !user; if (user) drop();   // an invite is for new accounts, and the sign-up has already sent it along
       check(); if (user) load().then(() => { paint(); renderProfileCoins(); renderProfileBadges(); }); paint();
     },
-    code: () => invite?.code || '', invited: () => real, ready, coins, gets, most: () => mine?.most || 0, paint, load, on, open
+    code: () => invite?.code || '', invited: () => real, ready, coins, gets, most: () => mine?.most || 0, per: () => mine?.per || 'month', paint, load, on, open
   };
 })();

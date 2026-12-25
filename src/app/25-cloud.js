@@ -20,6 +20,7 @@ window.updateAuthUI = function updateAuthUI(user) {
   window.folioGifts.auth(user);
   window.folioFriends.auth(user);
   window.folioMonth.auth(user);
+  window.folioRecap.auth(user);
 };
 
 // =========================================================================

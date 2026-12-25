@@ -64,14 +64,11 @@ Deno.serve(async (req: Request) => {
       if (!freshWindow && row.sends >= SENDS_PER_HOUR) return json({ error: 'Too many codes this hour. Try again later.', code: 'limit' }, 429);
 
       const code = newCode();
-      const up = await db('mfa_email_codes?on_conflict=user_id', {
-        method: 'POST',
-        headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
-        body: JSON.stringify({
-          user_id: user.id, code_hash: await hash(user.id, code), session_id: session,
-          expires_at: new Date(now + CODE_MINUTES * 60_000).toISOString(), attempts: 0, sent_at: new Date(now).toISOString(),
-          window_start: freshWindow ? new Date(now).toISOString() : row.window_start, sends: freshWindow ? 1 : row.sends + 1,
-        }),
+      const keep = (r: unknown) => db('mfa_email_codes?on_conflict=user_id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(r) });
+      const up = await keep({
+        user_id: user.id, code_hash: await hash(user.id, code), session_id: session,
+        expires_at: new Date(now + CODE_MINUTES * 60_000).toISOString(), attempts: 0, sent_at: new Date(now).toISOString(),
+        window_start: freshWindow ? new Date(now).toISOString() : row.window_start, sends: freshWindow ? 1 : row.sends + 1,
       });
       if (!up.ok) throw new Error(`db ${up.status} ${await up.text()}`);
 
@@ -87,8 +84,13 @@ Deno.serve(async (req: Request) => {
           from: Deno.env.get('EMAIL_FROM') || 'Folio Team <hello@folioanalyzer.com>', to: [user.email],
           subject: `${code} is your Folio code`, html, text, tags: [{ name: 'type', value: 'two_step' }],
         }),
-      });
-      if (!res.ok) throw new Error(`Resend ${res.status}: ${await res.text()}`);
+      }).catch((e) => new Response(String(e), { status: 599 }));
+      if (!res.ok) {
+        console.error(`Resend ${res.status}: ${await res.text()}`);
+        // Nothing went out, so it doesn't count: not toward the wait, not toward the hour, and an earlier code still works.
+        await (row ? keep(row) : db(`mfa_email_codes?user_id=eq.${user.id}`, { method: 'DELETE' }));
+        return json({ error: 'The email couldn’t be sent just now. Try again in a few minutes.', code: 'mail' }, 502);
+      }
       return json({ sent: true, email: maskEmail(user.email) });
     }
 

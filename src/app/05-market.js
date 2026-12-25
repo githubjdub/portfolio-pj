@@ -157,8 +157,14 @@ function rowTip(box, rowSel, html, { tap = false } = {}) {
   box.onpointerup = tap ? (e) => { const el = e.pointerType !== 'mouse' && e.target.closest(rowSel); if (el) show(el, e.clientX); } : null;
 }
 
+// The dark note of a chart. It's placed against the chart's own box, so that box has to be the one that holds it.
+function chartTip(box) {
+  if (getComputedStyle(box).position === 'static') box.style.position = 'relative';
+  return d3.select(box).append('div').attr('class', 'folio-chart-tip').style('opacity', 0);
+}
+
 function attachD3Crosshair({ container, g, width, height, xScale, data, getX, renderTipHtml, lineStroke = '#64748b', onLeave }) {
-  const tip = d3.select(container).append('div').attr('class', 'folio-chart-tip opacity-0');
+  const tip = chartTip(container);
   const vLine = g.append('line').attr('y1', 0).attr('y2', height)
     .attr('stroke', lineStroke).attr('stroke-dasharray', '3,3').style('opacity', 0);
   const bisect = d3.bisector(getX).left;

@@ -154,7 +154,7 @@ function drawTrafficLine(container, d, m, dark) {
   // Crosshair: a dot and tooltip on the nearest point.
   const dot = g.append('circle').attr('r', 4).attr('fill', accent).attr('stroke', dark ? '#0f1621' : '#fff').attr('stroke-width', 2).style('opacity', 0);
   const rule = g.append('line').attr('y1', 0).attr('y2', h).attr('stroke', ink).attr('stroke-dasharray', '3,3').style('opacity', 0);
-  const tip = d3.select(container).append('div').attr('class', 'folio-chart-tip').style('opacity', 0);
+  const tip = chartTip(container);
   const bisect = d3.bisector(p => p.date).center;
   g.append('rect').attr('width', Math.max(1, w)).attr('height', Math.max(1, h)).attr('fill', 'transparent')
     .on('mousemove', (event) => {
@@ -194,7 +194,7 @@ function drawTrafficHeat(container, d, m, dark) {
   svg.append('g').selectAll('text').data(d3.range(0, 24, 3)).enter().append('text').attr('x', hr => left + hr * (cw + gap)).attr('y', height - 4).attr('font-size', 11).attr('fill', ink)
     .text(hr => hr === 0 ? '12a' : hr === 12 ? '12p' : `${hr % 12}${hr < 12 ? 'a' : 'p'}`);
   const data = d3.range(1, 8).flatMap(dw => d3.range(24).map(hr => ({ dow: dw, hour: hr, c: cells.get(`${dw}-${hr}`) })));
-  const tip = d3.select(container).append('div').attr('class', 'folio-chart-tip').style('opacity', 0);
+  const tip = chartTip(container);
   svg.append('g').selectAll('rect').data(data).enter().append('rect')
     .attr('x', c => left + c.hour * (cw + gap)).attr('y', c => (c.dow - 1) * (ch + gap)).attr('width', cw).attr('height', ch).attr('rx', 3)
     .attr('fill', c => c.c?.[m] ? steps(c.c[m]) : GEO_NONE[dark ? 'dark' : 'light'])

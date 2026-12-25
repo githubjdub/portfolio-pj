@@ -143,9 +143,10 @@ function paintMailButton(open = false) {
 // ---- ready-made emails: only what's on right now, with today's amounts and dates ----
 function mailTopics() {
   const D = studioGifts.data || {}, y = window.folioMonth.yearNow(), b = D.monthly?.board, c = D.monthly?.checkin, f = D.friends, list = [], ends = new Date(D.launch?.ends || 0);
+  const by = new Date(ends - 1000).toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'America/Los_Angeles' });
   if (ends > Date.now() && D.launch.coins > 0) list.push({ id: 'launch', name: 'Grand Opening gift', title: 'Your Grand Opening gift is waiting', cta: ['Open my gift', 'top-holdings'],
-    text: `Folio’s Grand Opening is on, and every member gets a gift: **${fmtCount(D.launch.coins)} Coins** and the Founding 2026 badge. It’s there the next time you open Folio.`,
-    more: `Already opened yours? Tell a friend. They get the same gift if they join by ${new Date(ends - 1000).toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'America/Los_Angeles' })}.` });
+    text: `Folio’s Grand Opening is on, and every member gets a gift: **${fmtCount(D.launch.coins)} Coins** and the Founding 2026 badge. Log in at least once by ${by} to get it.`,
+    more: `Already opened yours? Tell a friend. They get the same gift if they join by ${by}.` });
   if (y) list.push({ id: 'year', name: `Your ${y.year} card`, title: y.done ? `Your ${y.year} in Folio is ready` : `Your ${y.year} in Folio, so far`, cta: ['See my card', 'top-holdings'],
     text: 'Your return, your best holding, your dividends, your badges and your Foo, all on one card. Had a rough year? It starts with your best month instead.',
     more: `${y.done ? 'Show it off or keep it to yourself.' : 'The finished card is ready on January 1.'} Only percentages go on it, so your dollar amounts stay private.` });
@@ -156,11 +157,11 @@ function mailTopics() {
     text: `Confirm what you own, see how your month went and get **${fmtCount(c.coins)} Coins**. It takes a few seconds.`, more: 'You’ll find it at the top of your Overview.' });
   if (f?.coins > 0) list.push({ id: 'friend', name: 'Bring a friend', title: `Bring a friend, get ${fmtCount(f.coins)} Coins`, cta: ['Get my link', 'coins-guide'],
     text: `Send a friend your own Folio link. When they join and add their first stock, you get **${fmtCount(f.coins)} Coins** and so do they. The first time, a tin-can phone for your Foos comes with it.`,
-    more: `Your link is in the account menu, under **Bring a friend**. It counts for people who are new to Folio, up to ${fmtCount(f.most)} friends a month.` });
+    more: `Your link is in the account menu, under **Bring a friend**. It counts for people who are new to Folio, up to ${fmtCount(f.most)} friends a ${f.per || 'month'}.` });
   for (const s of (D.seasons || []).filter(s => s.open)) {
     const called = seasonCalled(s.id), until = monthDay(seasonDates(s).to), names = (s.items || []).slice(0, 3).map(i => i.name.replace(/'/g, '’')), like = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
     list.push(s.enabled && s.coins > 0 ? { id: s.id, name: `${seasonName(s.id)} gift`, title: `Your ${called} gift is waiting`, cta: ['Claim my gift', 'top-holdings'],
-      text: `Log in by ${until} to claim it. There are **${fmtCount(s.coins)} Coins** inside${like ? `, and things for your Foo like ${like}` : ''}.`, more: `What you claim is yours to wear all year. After ${until}, it’s gone until next year.` }
+      text: `Log in at least once by ${until} and it’s yours. There are **${fmtCount(s.coins)} Coins** inside${like ? `, and things for your Foo like ${like}` : ''}.`, more: `What you claim is yours to wear all year. After ${until}, it’s gone until next year.` }
       : { id: s.id, name: `${seasonName(s.id)} items`, title: `The ${called} set is here until ${until}`, cta: ['Dress up my Foo', 'avatar'], text: 'Get this season’s things for your Foo before they go. What you pick up is yours to wear all year.', more: 'After that, they’re gone until next year.' });
   }
   return list;

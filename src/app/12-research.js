@@ -1277,7 +1277,8 @@ function getRealPerformance() {
     const tx = [...viewTransactions()], selected = new Set(state.selectedTickers);
     const hist = await MarketClient.fetchHistory([...tickers, ...mix.map(m => m[0])], range, '1d');
     if (realPerfKey() !== key) { if (realPerfJob === key) realPerfJob = null; updateAll(); return; }
-    realPerf = { key, at: Date.now(), data: buildRealPerformance(tx, selected, hist, mix, opts) };
+    const made = (o) => buildRealPerformance(tx, selected, hist, mix, o), plain = !opts.equal && !opts.withDividends; let fair;
+    realPerf = { key, at: Date.now(), data: made(opts), fair: () => fair ??= plain ? realPerf.data : made({ withDividends: false }) };
     realPerfJob = null;
     // Don't redraw a trade someone is in the middle of editing.
     if (state.activeTab === 'transactions') renderKPIs(computePortfolio()); else updateAll();
@@ -1285,6 +1286,8 @@ function getRealPerformance() {
   return null;
 }
 const realPerformancePending = () => realPerfJob !== null;
+// The same record counted the way funds, members of Congress and the indexes are next to you: by value, without dividends.
+const getFairPerformance = () => getRealPerformance() && realPerf.fair();
 
 // --- Navigation groups, routing and bindings ---
 const NAV_GROUPS = {

@@ -37,9 +37,9 @@ function stayWeeks(d) {
 }
 
 // ---- What brings them back, what they use and what the ones who stay do first. All totals, from the same visits ----
-const CAME_BY = { direct: 'On their own', alert: 'A notification', email: 'An email', home: 'Their home screen', tab: 'A tab they left open', share: 'A shared link', friend: 'A friend’s invite', search: 'A search', site: 'Another website' };
+const CAME_BY = { direct: 'On their own', alert: 'A notification', email: 'An email', recap: 'The weekly recap', home: 'Their home screen', tab: 'A tab they left open', share: 'A shared link', friend: 'A friend’s invite', search: 'A search', site: 'Another website' };
 const PAGE_KINDS = { avatar: 'Foo', arena: 'The Arena', stock: 'Stock pages', u: 'Members’ pages', v: 'Portfolios behind a code', p: 'Posts', item: 'Foo’s items' };
-const FIRST_DID = { stock: 'Added a stock', five: 'Added 5 or more stocks', import: 'Brought in a file or screenshot', watch: 'Followed a stock, a fund or a member of Congress', follow: 'Followed another member', push: 'Turned on notifications', post: 'Shared a trade',
+const FIRST_DID = { stock: 'Added a stock', five: 'Added 5 or more stocks', import: 'Brought in a file or screenshot', watch: 'Followed a stock, a fund or a member of Congress', follow: 'Followed another member', push: 'Turned on notifications', recap: 'Turned on the weekly recap', post: 'Shared a trade',
   talk: 'Voted or commented', gift: 'Opened a gift', share: 'Shared a card or their page', invite: 'Invited a friend', look: 'Looked up a stock', signals: 'Looked at what Congress, insiders or funds traded', performance: 'Looked at Performance', leaderboard: 'Looked at the leaderboard',
   arena: 'Went to the Arena', avatar: 'Opened their Foo', feed: 'Opened Following' };
 const WHY_LEFT = { trying: 'Were only trying it out', effort: 'Too much work to keep up to date', missing: 'Something they need is missing', confusing: 'Hard to understand', wrong: 'Numbers looked wrong', privacy: 'Privacy', another: 'Use something else', other: 'Another reason' };
@@ -61,7 +61,7 @@ function stayReasons({ today, came, use, reach }) {
     <section class="fx-card p-5"><h2 class="sec-title">What brings them back</h2>
       ${all ? `<p class="fx-muted text-xs mt-0.5 mb-3">Members’ visits after the day they joined, past 30 days${Date.parse(today) - Date.parse(came.since) < 29 * 86_400_000 ? `. Noted since ${studioDate(came.since)}` : ''}.</p>
       <ol class="beat stay-bars">${came.by.map(([how, n]) => stayBar(CAME_BY[how] || how, all, n, countOf(n, 'visit'))).join('')}</ol>` : `<p class="fx-muted text-xs mt-0.5">${came.since ? `Noted since ${studioDate(came.since)}. No member has come back since then.` : 'Folio now notes this at the start of each visit. The first ones show up here.'}</p>`}
-      <p class="fx-muted text-xs mt-3">An email can reach ${countOf(reach.mail, 'member')}, a notification ${fmtCount(reach.push)}.</p></section>
+      <p class="fx-muted text-xs mt-3">An email can reach ${countOf(reach.mail, 'member')}, a notification ${fmtCount(reach.push)}.${reach.recap == null ? '' : ` ${fmtCount(reach.recap)} get${reach.recap === 1 ? 's' : ''} the weekly recap.`}</p></section>
     <section class="fx-card p-5"><h2 class="sec-title">What they use</h2>
       ${pages.length ? `<p class="fx-muted text-xs mt-0.5 mb-3">The share of ${countOf(use.members, 'active member')} who opened each page, past 30 days. Everyone starts on the Overview, so it isn’t here.</p>
       <ol class="beat stay-bars">${pages.map(([p, n]) => stayBar(pageKind(p), use.members, n, countOf(n, 'member'))).join('')}</ol>` : '<p class="fx-muted text-xs mt-0.5">No member has opened a page besides the Overview yet.</p>'}</section></div>`;
@@ -94,7 +94,7 @@ function stayWords(d) {
     `Back by week after joining, everyone: ${(d.everyone || []).map((x, k) => `week ${k + 1} ${pair(x)}`).join(', ') || '-'}.`,
     ...d.joined.map(j => `Joined in the week of ${studioDate(j.week)}: ${j.members}. ${j.weeks.map(pair).join(', ')}.`),
     `By week (members, visitors, new, back after a break, went quiet): ${list(d.by_week.map(w => `${studioDate(w.day)}: ${[w.members, w.visitors, w.new, w.back, w.quiet].map(n => n ?? '-').join(', ')}`))}.`,
-    ...(d.came ? [`What brings them back since ${d.came.since ? studioDate(d.came.since) : '-'} (visits, members): ${list(d.came.by.map(([k, n, m]) => `${CAME_BY[k] || k} ${n}, ${m}`))}. An email can reach ${d.reach.mail}, a notification ${d.reach.push}.`,
+    ...(d.came ? [`What brings them back since ${d.came.since ? studioDate(d.came.since) : '-'} (visits, members): ${list(d.came.by.map(([k, n, m]) => `${CAME_BY[k] || k} ${n}, ${m}`))}. An email can reach ${d.reach.mail}, a notification ${d.reach.push}${d.reach.recap == null ? '' : `, and ${d.reach.recap} get the weekly recap`}.`,
       `What ${d.use.members} active members use (members, days): ${list(d.use.pages.map(([k, n, m]) => `${pageKind(k)} ${n}, ${m}`))}.`,
       `Second week: ${d.first.stayed} of ${d.first.members} were back. By what they did in their first 7 days (back of did, back of didn’t): ${list(d.first.did.map(([k, n, x, m, y]) => `${FIRST_DID[k] || k} ${x} of ${n}, ${y} of ${m}`))}.`,
       `Left: ${d.left.all}. ${list(d.left.why.map(([k, n]) => `${WHY_LEFT[k] || 'Didn’t say'} ${n}`))}. Stayed: ${list(Object.entries(d.left.stayed).map(([k, n]) => `${k} ${n}`))}.`] : [])].join('\n');

@@ -47,7 +47,7 @@ function renderStudioCelebrations() {
     <span class="sg-row-n"><label><input data-g-set="${s.id}" inputmode="numeric" maxlength="6" value="${Number(s.coins) || 0}" aria-label="Coins: ${celName(s)}" class="fx-input !w-20 font-mono text-right" />Coins</label></span>
     <input type="checkbox" role="switch" data-g-on="${s.id}" ${s.enabled ? 'checked' : ''} aria-label="Hand out: ${celName(s)}" class="fx-switch" />
     <button type="button" data-g-preview="${s.id}" class="fx-link">Preview</button></div>`;
-  el.innerHTML = `<div><h2 class="sec-title">Celebrations</h2><p class="fx-muted text-xs mt-0.5">Each one opens and closes by itself. While it’s on, everyone who logs in finds its gift, and what they claim is theirs to wear all year.${window.folioMonth.ahead() ? ' Before that, members see a countdown on their Overview.' : ''}</p></div>
+  el.innerHTML = `<div><h2 class="sec-title">Celebrations</h2><p class="fx-muted text-xs mt-0.5">Each one opens and closes by itself. Members get its gift by logging in at least once while it’s on. It then waits until they open it, and what’s inside is theirs to wear all year.${window.folioMonth.ahead() ? ' Before that, members see a countdown on their Overview.' : ''}</p></div>
     <div class="cel-top">${on.map(s => celCard(s, `On now · ${celLeft(s)}`)).join('')}${next ? celCard(next, `Up next · ${celIn(next)}`) : ''}</div>
     <div class="fx-card p-5 text-xs"><h2 class="sec-title">The next 12 months</h2><p class="fx-muted mt-0.5">Change the Coins, or switch one off. It applies to gifts that haven’t been handed out yet.</p>
       ${[...months].map(([m, some]) => `<section class="cel-month"><h3>${celDate(`${m}-01`, { month: 'long', year: 'numeric' })}</h3><div>${some.map(row).join('')}</div></section>`).join('')}

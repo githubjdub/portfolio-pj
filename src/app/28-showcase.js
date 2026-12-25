@@ -85,10 +85,11 @@ const joinWords = (rec, period) => period === 'YTD' ? 'in January' : `on ${nearD
 
 // Your own return for a period (3Y is per year), or why there isn't one. Only a record that covers the whole period gets one,
 // so everyone ranked is ranked over the same dates; a shorter one is 'late', with your return since your first trade in `own`.
-// The Arena and the leaderboard's Congress board use it. Prices load on the first call, and the page redraws when they're in.
+// The Arena and the leaderboard's Congress board use it, where nobody's dividends are counted, so yours aren't either (your
+// Performance page has them). Prices load on the first call, and the page redraws when they're in.
 function myReturn(period) {
   if (!state.transactions.length) return { v: null, why: 'none' };
-  const pts = getRealPerformance()?.pts || [];
+  const pts = getFairPerformance()?.pts || [];
   if (pts.length < 3 || !(pts[0].portIdx > 0)) {
     const first = viewTransactions().reduce((m, t) => t.date && (!m || t.date < m) ? t.date : m, '');
     return { v: null, why: realPerformancePending() ? 'loading' : !first ? 'nodates' : first > shiftDate(TODAY_STR, { days: -7 }) ? 'new' : 'noprice' };
@@ -233,8 +234,18 @@ function buildShowcase({ perf = true, holdings = 'top', values = false, activity
   return snap;
 }
 
-// ---- Monthly reports: an opt-in report of your holdings at each month end, public 21 days later, +10 Cred if
-// filed within 45 days. Separate from the live/delayed/quarterly profile. Server: 20270204000000_cred_easier.sql.
+// ---- Reports: whoever shares their holdings gets a dated copy of them, 10 Cred each. One for every month end (public three weeks
+// later, or after their own wait when that's longer), or one a quarter for a quarterly profile. Server: 20270317000000_share_and_earn.sql.
+// How often: 'month', 'quarter', or '' when there are none. Given settings, what those would bring, by the rule of report_pace() in
+// the database. A database from before that rule only knows monthly ones.
+function reportPace(set) {
+  const d = monthly.data; if (!d) return '';
+  if (!('pace' in d)) return d.enabled && set?.holdings !== 'none' ? 'month' : '';
+  if (!set) return d.pace || '';
+  return set.holdings === 'none' ? '' : set.delay === 90 ? (d.chosen ? 'month' : 'quarter') : d.chosen === false ? '' : 'month';
+}
+// "+10 Cred a month", next to what earns it.
+const credTag = (words) => ` <span class="vis-cred">${words}</span>`;
 async function loadMonthly(force = false) {
   const uid = accountPlan.user?.id || null;
   if (!uid || !supabaseClient || monthly.missing) return null;
@@ -251,6 +262,13 @@ async function setMonthly(on) {
   if (error) throw error;
   monthly.data = data;
   if (on) { monthly.triedAt = 0; maybeFileMonthly().catch(() => {}); }
+}
+// After a change to what's shared. A first quarterly report files itself with the change, so its Cred is worth a word.
+async function refreshReports() {
+  const had = new Set((monthly.data?.filed || []).map(f => f.period)), d = await loadMonthly(true); if (!d) return;
+  const f = reportPace() === 'quarter' && (d.filed || []).find(x => !had.has(x.period) && x.on_time && Date.now() - Date.parse(x.filed_at) < 120e3);
+  if (f) { window.showToast(`Your ${quarterLabel(f.period)} report is filed: +10 Cred.`, 'success'); refreshCred(true); }
+  monthly.triedAt = 0; maybeFileMonthly().catch(() => {});
 }
 // Files the newest month end that's still open and not filed yet, from the portfolio shown on the profile.
 async function maybeFileMonthly() {
@@ -273,16 +291,16 @@ async function maybeFileMonthly() {
     if (error) { console.warn('Monthly report not filed:', error.message); return; }
     monthly.data = data;
     const f = (data.filed || []).find(x => x.period === period);
-    window.showToast(`Your ${reportMonth(period)} report is filed${f?.on_time ? ': +10 Cred' : ''}. Visitors see it from ${fmtShortDate(`${f?.public_at || period}T12:00:00`)}.`, 'success');
+    window.showToast(`Your ${reportMonth(period)} report is filed${f?.on_time ? ': +10 Cred' : ''}. ${(f?.public_at || period) > TODAY_STR ? `Visitors see it from ${fmtShortDate(`${f.public_at}T12:00:00`)}.` : 'It’s on your profile now.'}`, 'success');
     refreshCred(true);
     renderProfileVisibility();
     if (memberView.name === accountPlan.username) memberView.status = 'stale';
   } finally { monthly.filing = false; }
 }
-// Member page: the latest monthly reports.
+// Member page: the latest month-end reports.
 function memberMonthlyHtml(list, ownerView) {
   if (!Array.isArray(list) || !list.length) return '';
-  const today = TODAY_STR;
+  const today = TODAY_STR, wait = Math.round((Date.parse(list[0].public_at) - Date.parse(list[0].period)) / 864e5);
   const row = (m) => {
     const hs = Array.isArray(m.snapshot?.holdings) ? m.snapshot.holdings : [];
     const pending = m.public_at > today;
@@ -292,7 +310,7 @@ function memberMonthlyHtml(list, ownerView) {
       <div class="flex flex-wrap gap-1.5 justify-end">${hs.slice(0, 6).map(h => `<span class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 font-ticker text-[11px] text-slate-700 dark:text-slate-200">${escapeHtml(h.t)} <span class="fx-muted">${Number(h.w).toFixed(1)}%</span></span>`).join('')}${hs.length > 6 ? `<span class="fx-muted text-[11px] self-center">+${hs.length - 6} more</span>` : ''}</div></li>`;
   };
   return `<div class="fx-card p-5 text-xs mt-4"><h2 class="sec-title">Monthly reports</h2>
-    <p class="fx-muted mt-0.5">Holdings at each month end, made public three weeks later.${ownerView ? ' Only you can see reports that aren’t public yet.' : ''}</p>
+    <p class="fx-muted mt-0.5">Holdings at each month end, made public ${wait > 21 ? `${wait} days` : 'three weeks'} later.${ownerView ? ' Only you can see reports that aren’t public yet.' : ''}</p>
     <ul class="mt-2 divide-y divide-slate-100 dark:divide-slate-800">${list.slice(0, 6).map(row).join('')}</ul></div>`;
 }
 
@@ -360,6 +378,7 @@ async function saveShowcase({ enabled = true, perf, holdings, values, delay = 7,
   // With a delay, the server keeps showing the older snapshot; remember what was sent so it isn't resent.
   Object.assign(showcase, { row: data, lastSent: JSON.stringify(snapshot), lastAt: Date.now() });
   loadShowcaseDelay().catch(() => {});
+  await refreshReports().catch(() => {});
   if (enabled) checkPublished();
   if (enabled && activity) window.folioGifts.step('trade');
   return data;

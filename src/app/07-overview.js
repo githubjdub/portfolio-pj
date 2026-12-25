@@ -448,7 +448,7 @@ function shareHistoryBars(h) {
   }).join('');
   qhTips.set(h.ticker, `<div class="mb-1 text-[11px] font-bold text-white">Shares owned</div>${rows}`);
   const text = hist.map((v, i) => `${QUARTER_LABELS[4 + i]}: ${v > 1e-9 ? fmtNum(v) : 'not held'}`).join(', ');
-  return `<span tabindex="0" data-qh="${escapeHtml(h.ticker)}" role="img" aria-label="Shares owned by quarter. ${escapeHtml(text)}" class="h-7 px-1 flex items-end gap-1 rounded cursor-default focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400/60">${bars}</span>`;
+  return `<span tabindex="0" data-qh="${escapeHtml(h.ticker)}" role="img" aria-label="Shares owned by quarter. ${escapeHtml(text)}" class="h-7 px-1 flex items-end gap-1 rounded cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400/60">${bars}</span>`;
 }
 // ---- Who backs your stocks: tracked hedge funds, Congress and insiders, per ticker (public filings) ----
 const backers = { key: '', data: null, missing: false, listeners: new Set() };
@@ -703,7 +703,7 @@ function syncEmptyState() {
   const welcome = starting && !window.isExamplePortfolio() && state.settings.setupSteps !== false && !state.settings.setupDone && !setup.started && !maybeSignedIn();
   document.documentElement.classList.remove('first-visit');
   document.documentElement.classList.toggle('is-starting', starting);
-  document.getElementById('welcome').classList.toggle('hidden', !welcome); if (welcome) { loadSpotlight(); window.folioAhead.first(); }
+  document.getElementById('welcome').classList.toggle('hidden', !welcome); if (welcome) { loadMembersNow(); window.folioAhead.first(); }
   if (welcome) ['command-header', 'workspace-nav'].forEach(id => document.getElementById(id).classList.add('hidden'));
   if (welcome) document.title = HOME_TITLE; else if (document.title === HOME_TITLE) document.title = 'Overview · Folio';
   document.getElementById('setup').classList.toggle('hidden', !starting || welcome);
@@ -758,7 +758,7 @@ function renderOverviewTreemap(pData) {
   const svg = d3.select(container).append('svg')
     .attr('width', width).attr('height', height)
     .attr('class', 'absolute inset-0 block');
-  const tip = d3.select(container).append('div').attr('class', 'folio-chart-tip').style('opacity', 0);
+  const tip = chartTip(container);
 
   const leaf = svg.selectAll('g').data(root.leaves()).enter().append('g')
     .attr('transform', d => `translate(${d.x0},${d.y0})`)
@@ -863,7 +863,7 @@ function drawStackedAllocation(container, { labels, snapshots, keys, colorFor, s
       .attr('stroke', dark ? '#34d399' : '#1e7e4f').attr('stroke-width', 1.5);
   }
 
-  const tip = d3.select(container).append('div').attr('class', 'folio-chart-tip').style('opacity', 0);
+  const tip = chartTip(container);
   g.selectAll('g.layer').data(stacked).enter().append('g')
     .attr('fill', d => colorFor(d.key))
     .selectAll('rect')

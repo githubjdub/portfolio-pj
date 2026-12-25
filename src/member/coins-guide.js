@@ -10,7 +10,7 @@ async function loadCoinRules() {
 function credAndCoins() {
   const rows = [
     ['What it is', 'Your reputation.', 'Something to spend or give.'],
-    ['How you get it', 'Upvotes, followers, monthly reports and clean books.', `Gifts, ${window.folioFounding.friend() ? 'friends you bring, ' : ''}the leaderboard, Pro, and awards from members.`],
+    ['How you get it', 'Upvotes, followers, sharing your holdings and clean books.', `Gifts, ${window.folioFounding.friend() ? 'friends you bring, ' : ''}the leaderboard, Pro, and awards from members.`],
     ['What it does', 'Sets your tier, and opens some things for your Foo that Coins can’t buy.', 'Buys things for your Foo, and thanks members who help you.'],
     ['Does it run out?', 'It’s never spent. Tiers count your past 30 days.', 'They never expire. You choose when to use them.']
   ];
@@ -42,11 +42,11 @@ function renderCoinsGuide() {
   const way = (pic, title, text, amount) => `<li><img src="${giftPic(pic)}" alt="" width="40" height="40" loading="lazy" /><span class="min-w-0 flex-1"><b>${title}</b><span class="block fx-muted">${text}</span></span><span class="cg-amt">${amount}</span></li>`;
   const sizes = s.sizes.map(fmtCount), sizeText = sizes.length > 1 ? `${sizes.slice(0, -1).join(', ')} or ${sizes.at(-1)}` : sizes[0];
   const ways = [
-    launch ? way('launch-s', 'Grand Opening gift', `For joining by ${F.lastDay()}. The Founding 2026 badge comes with it.`, `+${fmtCount(F.launchCoins())}`) : '',
-    seasons.length ? seasons.map(x => way(`${giftBox(x.id)}-s`, `${seasonName(x.id)} gift`, `One for every member${F.seasonEnds(x) ? ` until ${F.seasonEnds(x)}` : ''}${x.items ? `, with ${x.items === 1 ? 'something' : 'things'} for your Foo` : ''}. Each season and holiday brings a new one.`, x.coins ? `+${fmtCount(x.coins)}` : 'Gift')).join('')
-      : way('winter-s', 'Season and holiday gifts', 'Coins and things for your Foo, many times a year.', 'Gift'),
+    launch ? way('launch-s', 'Grand Opening gift', `For every member who logs in at least once by ${F.lastDay()}. The Founding 2026 badge comes with it.`, `+${fmtCount(F.launchCoins())}`) : '',
+    seasons.length ? seasons.map(x => way(`${giftBox(x.id)}-s`, `${seasonName(x.id)} gift`, `For every member who logs in at least once${F.seasonEnds(x) ? ` by ${F.seasonEnds(x)}` : ' while it’s on'}${x.items ? `, with ${x.items === 1 ? 'something' : 'things'} for your Foo` : ''}. Each season and holiday brings a new one.`, x.coins ? `+${fmtCount(x.coins)}` : 'Gift')).join('')
+      : way('winter-s', 'Season and holiday gifts', 'Coins and things for your Foo, many times a year. Log in at least once while one is on to get it.', 'Gift'),
     steps.length ? way('team-s', 'First steps', [worth.holding ? `${worth.holding} for adding your first holding` : '', worth.trade ? `${worth.trade} for sharing your first trade` : ''].filter(Boolean).join(', and ') + '. For every member, once.', `+${fmtCount(steps.reduce((n, x) => n + x.coins, 0))}`) : '',
-    friend ? way('friend-s', 'Bring a friend', `When someone new joins with your link and adds a first stock. Your friend gets the same. Up to ${fmtCount(friend.most)} friends a month.`, `+${fmtCount(friend.coins)}<small>a friend</small>`) : '',
+    friend ? way('friend-s', 'Bring a friend', `When someone new joins with your link and adds a first stock. Your friend gets the same. Up to ${fmtCount(friend.most)} friends a ${friend.per || 'month'}.`, `+${fmtCount(friend.coins)}<small>a friend</small>`) : '',
     board ? way('board-s', 'Leaderboard', `For ${boardPart(board.share)} when a month ends, by that month’s return.`, `+${fmtCount(board.coins)}<small>a month</small>`) : '',
     F.checkin() ? way('coin-s', 'Monthly check-in', 'Confirm what you own and see how your month went.', `+${fmtCount(F.checkin())}<small>a month</small>`) : '',
     way('coins', 'Pro', 'Added the first time you open Folio each month. What you don’t use stays with you.', `+${fmtCount(s.stipend)}<small>a month</small>`),

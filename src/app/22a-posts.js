@@ -9,8 +9,9 @@ const commentWords = (n) => n ? `${fmtCount(n)} comment${n === 1 ? '' : 's'}` : 
 const hideIcon = '<svg class="w-3.5 h-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.3 4.2A6 6 0 0 1 8 4c3.8 0 6 4 6 4a10 10 0 0 1-1.7 2.1M4.3 5.3A10 10 0 0 0 2 8s2.2 4 6 4a6 6 0 0 0 2.6-.6M2.8 2.8l10.4 10.4"/></svg>';
 const showIcon = '<svg class="w-3.5 h-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M2 8s2.2-4 6-4 6 4 6 4-2.2 4-6 4-6-4-6-4z"/><circle cx="8" cy="8" r="1.8"/></svg>';
 
-// Upvote, comments, award, share, and hide: your own post from everyone, someone else's from your feed.
-function postActionsHtml(username, id, hidden = false) {
+// Upvote, comments, award, share, and hide: your own post from everyone, someone else's from your feed. target: what an upvote goes to.
+// A quarterly report also has its own page on the profile, so both show one count.
+function postActionsHtml(username, id, hidden = false, target = `p:${Number(id)}`) {
   if (!username || id == null) return '';
   const pid = Number(id), n = commentCounts.get(pid), cls = 'cred-vote inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-semibold transition-colors';
   const own = username === accountPlan.username && !(memberView.asVisitor && state.activeTab === 'member');
@@ -19,7 +20,7 @@ function postActionsHtml(username, id, hidden = false) {
   const hide = !postState.v2 || !accountPlan.user || !(own || state.activeTab === 'feed') ? '' : hidden
     ? `<button type="button" data-post-hide="${pid}" data-on="0" class="${cls}" ${tipAttrs('show', 'Show again', 'Puts it back on your profile.')}>${showIcon}Show again</button>`
     : `<button type="button" data-post-hide="${pid}" data-on="1" aria-label="${own ? 'Hide this post' : 'Hide from my feed'}" class="${cls}" ${own ? tipAttrs('hide', 'Hide this post', 'Nobody else sees it or this trade. You can bring it back any time.') : tipAttrs('hide', 'Hide from my feed', `Only for you. @${username} won’t know.`)}>${hideIcon}</button>`;
-  return `<div class="post-acts flex flex-wrap items-center gap-0.5">${credVoteBtn(username, `p:${pid}`, '', talk)}${share}${hide}</div>`;
+  return `<div class="post-acts flex flex-wrap items-center gap-0.5">${credVoteBtn(username, target, '', talk)}${share}${hide}</div>`;
 }
 async function hidePost(id, on) {
   const { data, error } = await supabaseClient.rpc('post_hide', { p_post: id, p_on: on });

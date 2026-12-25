@@ -1,92 +1,65 @@
+// Dividends as bars, by month or by quarter. The whole column answers to the mouse or a tap, and its note sits right above the bar.
+// rows: { key, tick, year, name, v, n } (n: how many payments). avg: a dashed line across.
+function incomeBars(id, rows, { height, avg = 0 }) {
+  const box = document.getElementById(id); box.innerHTML = '';
+  const dollars = (n) => `$${n.toLocaleString('en-US')}`, dark = document.documentElement.classList.contains('dark'), ink = dark ? '#94a3b8' : '#64748b', words = (s) => s.selectAll('text').attr('fill', ink).attr('font-size', '11px');
+  const m = { top: 26, bottom: 38 }, H = height - m.top - m.bottom, y = d3.scaleLinear().domain([0, Math.max(5, avg * 1.15, d3.max(rows, d => d.v) * 1.08)]).range([H, 0]);
+  m.left = 12 + 6.8 * d3.max(y.ticks(4), t => maskAxis(dollars)(t).length);   // room for the longest amount, which starts at the page's edge
+  const width = box.clientWidth || 860, W = width - m.left, x = d3.scaleBand().domain(rows.map(d => d.key)).range([0, W]).padding(.3), bw = x.bandwidth(), step = x.step();
+  const svg = d3.select(box).append('svg').attr('width', width).attr('height', height).attr('class', 'block').attr('role', 'img').attr('aria-label', `Dividends: ${rows.filter(d => d.n).map(d => `${d.name} ${fmtUSD(d.v)}`).join(', ') || 'none'}`);
+  const g = svg.append('g').attr('transform', `translate(${m.left},${m.top})`);
+  g.append('g').call(d3.axisLeft(y).ticks(4).tickSize(-W).tickFormat(maskAxis(dollars))).call(words)
+    .call(s => { s.select('.domain').remove(); s.selectAll('line').attr('stroke', dark ? '#1e293b' : '#e2e8f0'); s.selectAll('text').attr('x', -m.left).attr('text-anchor', 'start'); });
+  // As many names as fit, counted from the newest, with the year under the first one of each year.
+  const every = Math.ceil(26 / step), named = rows.filter((_, i) => (rows.length - 1 - i) % every === 0);
+  const axis = g.append('g').attr('transform', `translate(0,${H + 16})`).attr('text-anchor', 'middle');
+  named.forEach((d, i) => {
+    const first = d.year !== named[i - 1]?.year, at = Math.min(x(d.key) + bw / 2, W - (first ? 14 : 10));   // the last one stays inside the chart
+    axis.append('text').attr('x', at).text(d.tick);
+    if (first) axis.append('text').attr('x', at).attr('y', 15).text(d.year);
+  });
+  axis.call(words);
+  const col = g.selectAll('.inc-col').data(rows).enter().append('g').attr('class', 'inc-col');
+  col.append('rect').attr('class', 'hit').attr('x', d => x(d.key) - (step - bw) / 2).attr('y', -m.top).attr('width', step).attr('height', H + m.top);
+  col.filter(d => d.v > 0).append('path').attr('fill', dark ? '#10b981' : '#2e6f46')
+    .attr('d', d => { const l = x(d.key), h = Math.max(2, H - y(d.v)), r = Math.min(4, bw / 2, h); return `M${l},${H}v${-(h - r)}q0,${-r} ${r},${-r}h${bw - 2 * r}q${r},0 ${r},${r}v${h - r}z`; });
+  if (avg) g.append('line').attr('x2', W).attr('y1', y(avg)).attr('y2', y(avg)).attr('stroke', '#94a3b8').attr('stroke-width', 1.8).attr('stroke-dasharray', '4,4').attr('pointer-events', 'none');
+  if (step >= 34 && !privacyOn()) col.filter(d => d.v > 0).append('text').attr('class', 'inc-val').attr('x', d => x(d.key) + bw / 2).attr('y', d => y(d.v) - 6).attr('text-anchor', 'middle').text(d => d.v < 1 ? fmtPx(d.v) : dollars(Math.round(d.v)));
+  const tip = chartTip(box);
+  col.on('mouseenter', (_, d) => {
+    tip.html(`<b class="text-white">${d.n ? fmtUSD(d.v) : 'No dividends'}</b><br><span class="text-slate-300">${d.name}${d.n ? ` · ${d.n} payment${d.n === 1 ? '' : 's'}` : ''}</span>`);
+    const { offsetWidth: w, offsetHeight: h } = tip.node(), mid = m.left + x(d.key) + bw / 2;
+    tip.style('left', `${Math.max(0, Math.min(mid - w / 2, width - w))}px`).style('top', `${Math.max(0, m.top + y(d.v) - h - 6)}px`).style('opacity', 1);
+  }).on('mouseleave', () => tip.style('opacity', 0));
+}
+
 // --- TAB 5: DIVIDENDS ---
 function renderDividends(pData) {
-  const dataObj = pData || computePortfolio();
-  const mode = document.getElementById('div-mode-select').value;
-  const events = dataObj.dividendEvents.filter(p => state.selectedTickers.has(p.ticker));
-  const thisMonth = Number(TODAY_STR.slice(0, 4)) * 12 + Number(TODAY_STR.slice(5, 7)) - 1;
-  const oldest = events.length ? events[events.length - 1].payDate : TODAY_STR;
-  const monthsBack = { '3M': 3, '6M': 6, 'YTD': Number(TODAY_STR.slice(5, 7)), 'ALL': Math.max(1, thisMonth - (Number(oldest.slice(0, 4)) * 12 + Number(oldest.slice(5, 7)) - 1) + 1) }[state.divRange] || 12;
-  const monthName = (n) => `${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][n % 12]} '${String(Math.floor(n / 12)).slice(2)}`;
-  const keepMonths = Array.from({ length: monthsBack }, (_, i) => monthName(thisMonth - monthsBack + 1 + i));
-  const filtered = events
-    .map(p => ({ ...p, activeMonth: monthName(Number(p.payDate.slice(0, 4)) * 12 + Number(p.payDate.slice(5, 7)) - 1) }))
-    .filter(p => keepMonths.includes(p.activeMonth));
-  document.getElementById('div-source').textContent = events.some(p => p.estimated) ? 'Some payments are estimated from yearly rates, because their real history has not loaded.' : 'Real dividends per share, times the shares you held before each ex-dividend date.';
+  const events = (pData || computePortfolio()).dividendEvents.filter(p => state.selectedTickers.has(p.ticker));
+  const month = (day) => Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7)) - 1, now = month(TODAY_STR), many = (n, one) => `${fmtCount(n)} ${one}${n === 1 ? '' : 's'}`;
+  const back = { '3M': 3, '6M': 6, YTD: now % 12 + 1, ALL: events.length ? now - Math.min(...events.map(p => month(p.payDate))) + 1 : 1 }[state.divRange] || 12;
+  document.getElementById('div-source').textContent = events.some(p => p.estimated) ? 'Before tax. Some payments are estimated from yearly rates, because their real history hasn’t loaded.' : 'Before tax, counted on each ex-dividend date. The cash usually arrives a few weeks later.';
 
   blankNote(['div-results', 'div-ledger'], events.length ? null : { pic: 'garden', title: 'Nothing growing here yet', text: 'When a stock or fund you own pays a dividend, it shows up here.', label: 'Find stocks that pay', go: () => window.switchTab('screener') });
   if (!events.length) return;
 
-  const total = filtered.reduce((s, p) => s + p.amount, 0);
-  const secCnt = new Set(filtered.map(p => p.ticker)).size;
-  document.getElementById('div-kpi-cash').textContent = fmtUSD(total);
-  document.getElementById('div-kpi-count').textContent = filtered.length;
-  document.getElementById('div-kpi-secs').textContent = `from ${secCnt} holding${secCnt === 1 ? '' : 's'}`;
-
-  const byMonth = keepMonths.map(m => ({
-    month: m,
-    val: filtered.filter(p => p.activeMonth === m).reduce((s, p) => s + p.amount, 0)
-  }));
-
-  const container = document.getElementById('chart-div-monthly');
-  container.innerHTML = '';
-  const width = container.clientWidth || 860, height = 240, m = { top: 14, right: 16, bottom: 28, left: 46 };
-  const innerW = width - m.left - m.right, innerH = height - m.top - m.bottom;
-  const isDark = document.documentElement.classList.contains('dark');
-
-  const x = d3.scaleBand().domain(keepMonths).range([0, innerW]).padding(0.32);
-  const y = d3.scaleLinear().domain([0, Math.max(5, d3.max(byMonth, d => d.val) * 1.15)]).range([innerH, 0]);
-  const svg = d3.select(container).append('svg').attr('width', width).attr('height', height);
-  const g = svg.append('g').attr('transform', `translate(${m.left},${m.top})`);
-
-  g.append('g').call(d3.axisLeft(y).ticks(4).tickSize(-innerW).tickFormat(''))
-    .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').attr('stroke', isDark ? '#1e293b' : '#e2e8f0'));
-  g.append('g').call(d3.axisLeft(y).ticks(4).tickFormat(maskAxis(d => '$' + d)))
-    .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').remove())
-    .call(s => s.selectAll('text').attr('fill', isDark ? '#94a3b8' : '#64748b').attr('font-size', '11px'));
-  g.append('g').attr('transform', `translate(0,${innerH})`).call(d3.axisBottom(x).tickValues(keepMonths.filter((_, i) => i % Math.ceil(keepMonths.length / (width < 500 ? 5 : 12)) === 0)))
-    .call(s => s.select('.domain').attr('stroke', isDark ? '#334155' : '#cbd5e1')).call(s => s.selectAll('line').remove())
-    .call(s => s.selectAll('text').attr('fill', isDark ? '#94a3b8' : '#64748b').attr('font-size', '11px'));
-
-  const tip = d3.select(container).append('div').attr('class', 'folio-chart-tip opacity-0');
-  g.selectAll('rect').data(byMonth).enter().append('rect')
-    .attr('x', d => x(d.month)).attr('y', d => y(d.val))
-    .attr('width', x.bandwidth()).attr('height', d => Math.max(0, innerH - y(d.val)))
-    .attr('rx', 4).attr('fill', isDark ? '#10b981' : '#2e6f46')
-    .on('mouseenter', (event, d) => {
-      const [mx, my] = d3.pointer(event, container);
-      tip.style('opacity', 1).style('left', `${Math.min(mx + 12, width - 130)}px`).style('top', `${Math.max(8, my - 24)}px`)
-        .html(`<span class="font-mono font-bold text-white">${d.month}</span>: ${fmtUSD(d.val)}`);
-    })
-    .on('mouseleave', () => tip.style('opacity', 0));
-
-  // Compact ledger: one collapsible group per month, newest first; the latest month starts open.
-  const groups = new Map();
-  filtered.forEach((p, idx) => {
-    const k = String(p.exDate || '').slice(0, 7);
-    if (!groups.has(k)) groups.set(k, []);
-    groups.get(k).push({ ...p, idx });
+  const months = Array.from({ length: back }, (_, i) => {
+    const n = now - back + 1 + i, on = new Date(Date.UTC(Math.floor(n / 12), n % 12, 15)), say = (o) => on.toLocaleDateString('en-US', { ...o, timeZone: 'UTC' }), list = events.filter(p => month(p.payDate) === n);
+    return { key: n, tick: say({ month: 'short' }), year: on.getUTCFullYear(), name: `${say({ month: 'short', year: 'numeric' })}${n === now ? ' so far' : ''}`, title: say({ month: 'long', year: 'numeric' }), v: list.reduce((s, p) => s + p.amount, 0), n: list.length, list };
   });
-  const monthLabel = (k) => { const d = new Date(`${k}-01T00:00:00`); return isNaN(d) ? k : d.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }); };
-  const keys = [...groups.keys()].sort().reverse();
-  document.getElementById('div-payments-list').innerHTML = keys.map((k, gi) => {
-    const rows = groups.get(k);
-    const sum = rows.reduce((s, r) => s + r.amount, 0);
-    return `<details class="group py-1"${gi === 0 ? ' open' : ''}>
-      <summary class="list-none cursor-pointer flex items-center justify-between gap-3 py-2 text-xs">
-        <span class="flex items-center gap-2 font-semibold text-slate-800 dark:text-slate-100"><svg class="w-3 h-3 fx-muted transition-transform group-open:rotate-90" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>${escapeHtml(monthLabel(k))} <span class="font-normal fx-muted">${rows.length} payment${rows.length === 1 ? '' : 's'}</span></span>
-        <span class="font-mono font-bold text-slate-900 dark:text-white">${fmtUSD(sum)}</span>
-      </summary>
-      <table class="w-full text-xs mb-2"><tbody>
-        ${rows.map(p => `<tr class="border-t border-slate-100 dark:border-slate-800/80 align-top">
-          <td class="py-2 pl-5 pr-2"><button type="button" onclick="window.openStockModal('${escapeHtml(p.ticker)}')" class="font-bold text-slate-900 dark:text-white hover:text-slate-900 dark:hover:text-white">${escapeHtml(p.ticker)}</button></td>
-          <td class="py-2 pr-2 fx-muted text-[11px]">Ex-div ${fullDate(p.exDate)}${p.estimated ? ' · estimated' : ''}
-            <button type="button" onclick="window.toggleDivDetail(${p.idx})" class="ml-1 font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">How?</button>
-            <div id="div-detail-${p.idx}" class="hidden mt-1 font-mono">${fmtNum(p.shares)} shares &times; $${p.rate.toFixed(4)} = ${fmtUSD(p.amount)}</div></td>
-          <td class="py-2 text-right font-mono font-semibold text-slate-800 dark:text-slate-100 whitespace-nowrap">${fmtUSD(p.amount)}</td>
-        </tr>`).join('')}
-      </tbody></table>
-    </details>`;
-  }).join('') || `<div class="py-6 text-center text-xs fx-muted">No dividends in this period.</div>`;
+  const paid = months.flatMap(d => d.list), total = paid.reduce((s, p) => s + p.amount, 0), by = d3.rollups(paid, l => d3.sum(l, p => p.amount), p => p.ticker).sort((a, b) => b[1] - a[1]), put = (id, text) => { document.getElementById(id).textContent = text; };
+  put('div-kpi-cash', fmtUSD(total)); put('div-kpi-when', { '3M': 'In the last 3 months', '6M': 'In the last 6 months', YTD: 'This year so far', ALL: `Since ${months[0].title}` }[state.divRange] || 'In the last 12 months');
+  put('div-kpi-count', fmtCount(paid.length)); put('div-kpi-secs', `From ${many(by.length, 'holding')}`);
+  put('div-kpi-avg', fmtUSD(total / back)); put('div-kpi-span', `Over ${many(back, 'month')}`);
+  put('div-kpi-top', by[0]?.[0] || '—'); put('div-kpi-share', by.length ? `${fmtUSD(by[0][1])}, ${Math.round(by[0][1] / total * 100)}% of it` : 'Nothing in this period');
+  incomeBars('chart-div-monthly', months, { height: 250 });
+
+  // The payments themselves, one group a month, newest first. The latest month starts open.
+  const rate = (n) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 })}`;
+  document.getElementById('div-payments-list').innerHTML = months.filter(d => d.n).reverse().map((d, i) => `<details class="pay-month group"${i ? '' : ' open'}>
+      <summary><svg class="w-3 h-3 fx-muted transition-transform group-open:rotate-90" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg><b>${d.title}</b><span class="fx-muted">${many(d.n, 'payment')}</span><strong>${fmtUSD(d.v)}</strong></summary>
+      ${d.list.map(p => `<div class="pay-row"><button type="button" onclick="window.openStockModal('${escapeHtml(p.ticker)}')">${escapeHtml(p.ticker)}</button><span class="pay-how"><span>${fullDate(p.exDate)}${p.estimated ? ' · estimated' : ''}</span><span>${fmtNum(p.shares)} share${p.shares === 1 ? '' : 's'} &times; ${rate(p.rate)}</span></span><strong>${fmtUSD(p.amount)}</strong></div>`).join('')}
+    </details>`).join('') || '<div class="py-6 text-center text-xs fx-muted">No dividends in this period.</div>';
 }
 
 // --- TAB 6: PASSIVE INCOME + 12M CALENDAR ---
@@ -103,46 +76,10 @@ function renderPassiveIncome(pData) {
   document.getElementById('pi-month').textContent = fmtUSD(mAvg);
   document.getElementById('pi-yoc').textContent = fmtPct(yoc, false);
 
-  const qSeries = QUARTER_KEYS.slice(1).map(({ y, q }) => ({
-    q: `${y} Q${q}`,
-    v: pData.dividendEvents.filter(d => state.selectedTickers.has(d.ticker) && Number(d.exDate.slice(0, 4)) === y && Math.ceil(Number(d.exDate.slice(5, 7)) / 3) === q).reduce((s, d) => s + d.amount, 0)
-  }));
-
-  const container = document.getElementById('chart-pi-quarterly');
-  container.innerHTML = '';
-  const width = container.clientWidth || 860, height = 250, m = { top: 18, right: 18, bottom: 28, left: 50 };
-  const innerW = width - m.left - m.right, innerH = height - m.top - m.bottom;
-  const isDark = document.documentElement.classList.contains('dark');
-
-  const x = d3.scaleBand().domain(qSeries.map(d => d.q)).range([0, innerW]).padding(0.28);
-  const yMax = Math.max(qAvg * 1.15, d3.max(qSeries, d => d.v) * 1.2, 5);
-  const y = d3.scaleLinear().domain([0, yMax]).range([innerH, 0]);
-  const svg = d3.select(container).append('svg').attr('width', width).attr('height', height);
-  const g = svg.append('g').attr('transform', `translate(${m.left},${m.top})`);
-
-  g.append('g').call(d3.axisLeft(y).ticks(5).tickSize(-innerW).tickFormat(''))
-    .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').attr('stroke', isDark ? '#1e293b' : '#e2e8f0'));
-  g.append('g').call(d3.axisLeft(y).ticks(5).tickFormat(maskAxis(d => '$' + d)))
-    .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').remove())
-    .call(s => s.selectAll('text').attr('fill', isDark ? '#94a3b8' : '#64748b').attr('font-size', '11px'));
-  g.append('g').attr('transform', `translate(0,${innerH})`).call(d3.axisBottom(x).tickValues(x.domain().filter((_, i, a) => width >= 500 || (a.length - 1 - i) % 2 === 0)))
-    .call(s => s.select('.domain').attr('stroke', isDark ? '#334155' : '#cbd5e1')).call(s => s.selectAll('line').remove())
-    .call(s => s.selectAll('text').attr('fill', isDark ? '#94a3b8' : '#64748b').attr('font-size', '11px'));
-
-  const tip = d3.select(container).append('div').attr('class', 'folio-chart-tip opacity-0');
-  g.selectAll('rect').data(qSeries).enter().append('rect')
-    .attr('x', d => x(d.q)).attr('y', d => y(d.v))
-    .attr('width', x.bandwidth()).attr('height', d => Math.max(0, innerH - y(d.v)))
-    .attr('rx', 4).attr('fill', isDark ? '#10b981' : '#2e6f46')
-    .on('mouseenter', (event, d) => {
-      const [mx, my] = d3.pointer(event, container);
-      tip.style('opacity', 1).style('left', `${Math.min(mx + 12, width - 130)}px`).style('top', `${Math.max(8, my - 24)}px`)
-        .html(`<span class="font-mono font-bold text-white">${d.q}</span>: ${fmtUSD(d.v)}`);
-    })
-    .on('mouseleave', () => tip.style('opacity', 0));
-
-  g.append('line').attr('x1', 0).attr('x2', innerW).attr('y1', y(qAvg)).attr('y2', y(qAvg))
-    .attr('stroke', '#94a3b8').attr('stroke-width', 1.8).attr('stroke-dasharray', '4,4');
+  incomeBars('chart-pi-quarterly', QUARTER_KEYS.slice(1).map(({ y, q }, i, all) => {
+    const list = pData.dividendEvents.filter(d => state.selectedTickers.has(d.ticker) && Number(d.exDate.slice(0, 4)) === y && Math.ceil(Number(d.exDate.slice(5, 7)) / 3) === q);
+    return { key: `${y} Q${q}`, tick: `Q${q}`, year: y, name: `Q${q} ${y}${i === all.length - 1 ? ' so far' : ''}`, v: list.reduce((s, d) => s + d.amount, 0), n: list.length };
+  }), { height: 260, avg: qAvg });
 
 
   // Forward 12-Month Calendar Grid

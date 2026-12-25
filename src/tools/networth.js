@@ -295,7 +295,7 @@ function renderNetWorthChart() {
     .attr('font-size', 11).attr('font-weight', 700).attr('fill', ink).text(short(last.net));
   lbl.attr('paint-order', 'stroke').attr('stroke', surface).attr('stroke-width', 3);
 
-  const tip = d3.select(container).append('div').attr('class', 'folio-chart-tip').style('opacity', 0);
+  const tip = chartTip(container);
   const hover = svg.append('line').attr('y1', m.t).attr('y2', height - m.b).attr('stroke', axisInk).attr('stroke-dasharray', '3 3').style('opacity', 0);
   svg.append('g').selectAll('rect').data(pts).enter().append('rect')
     .attr('x', p => x(p.key) - x.step() * x.paddingInner() / 2).attr('width', x.step()).attr('y', m.t).attr('height', height - m.t - m.b).attr('fill', 'transparent')
