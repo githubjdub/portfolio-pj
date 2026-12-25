@@ -404,6 +404,7 @@ function renderProfileAccount() {
       <span><span class="block font-semibold text-slate-900 dark:text-white">Email updates</span><span class="block fx-muted mt-0.5">New features, investing tools and member offers.</span></span>
       <input id="prof-marketing" type="checkbox" ${accountPlan.marketingOptIn ? 'checked' : ''} class="mt-1" />
     </label>` : ''}
+    <div id="prof-recap" class="hidden p-3 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200/80 dark:border-slate-800"></div>
     <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200/80 dark:border-slate-800">
       <div><div class="fx-muted">Password</div><div class="font-semibold text-slate-900 dark:text-white mt-0.5 tracking-widest" aria-hidden="true">••••••••</div></div>
       <button type="button" data-acct-action="password" aria-label="Change your password" class="fx-chip">Change</button>
@@ -416,6 +417,7 @@ function renderProfileAccount() {
     <div class="text-sm font-semibold text-slate-900 dark:text-white">Account</div>
     <p class="fx-muted">You're using Folio without an account. Everything is saved in this browser only. A free account syncs your portfolio across devices.</p>
     <div class="flex gap-2"><button type="button" data-acct-action="signup" class="btn btn-main">Create free account</button><button type="button" data-acct-action="login" class="fx-chip">Log in</button></div>`;
+  window.folioRecap.row();
 }
 
 // ---- Usernames, display names, bios and public profiles ----

@@ -46,6 +46,7 @@
   document.getElementById('btn-mail-send').addEventListener('click', askToSend);
   document.getElementById('btn-mail-cancel').addEventListener('click', () => { studioMail.confirming = false; renderStudioMail(); });
   document.getElementById('btn-mail-confirm').addEventListener('click', sendMailNow);
+  document.getElementById('studio-recap').addEventListener('click', (e) => { if (e.target.closest('[data-recap-example]')) sendRecapExample(); });
   document.getElementById('studio-mail-history').addEventListener('click', (e) => {
     const id = e.target.closest('[data-mail-resume]')?.dataset.mailResume;
     const c = id && studioMail.status?.campaigns?.find(x => x.id === id);

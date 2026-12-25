@@ -17,9 +17,9 @@
 
 import { json, CORS_HEADERS, signedInUser, db } from '../_shared/server.ts';
 import { preferenceLink } from '../_shared/email-links.ts';
+import { MAIL_BATCH, mailSettings, mailProblems, resend, sleep } from '../_shared/mail.ts';
 import { newsletterEmail, cleanContent, type NewsletterContent } from './template.ts';
 
-const BATCH = 100;               // Resend's limit per batch call
 const TIME_BUDGET_MS = 45_000;   // stop and let the page call "continue", well inside the function time limit
 const LOCK_MS = 120_000;         // one sender per campaign at a time
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -51,28 +51,8 @@ async function pending(campaignId: string, limit: number): Promise<Subscriber[]>
   return await rows('rpc/newsletter_pending', { method: 'POST', body: JSON.stringify({ p_campaign: campaignId, p_limit: limit }) }) as unknown as Subscriber[];
 }
 
-function site() {
-  const replyTo = Deno.env.get('EMAIL_REPLY_TO') || '';
-  return {
-    siteUrl: (Deno.env.get('SITE_URL') || 'https://folioanalyzer.com').replace(/\/$/, ''),
-    postalAddress: Deno.env.get('COMPANY_POSTAL_ADDRESS') || null,
-    canReply: Boolean(replyTo),
-    replyTo,
-    from: Deno.env.get('EMAIL_FROM') || 'Folio Team <hello@folioanalyzer.com>',
-  };
-}
-
-// What still has to be set up before emails can go out, in words an admin can act on.
-function setupProblems(forSubscribers: boolean): string[] {
-  const out: string[] = [];
-  if (!Deno.env.get('RESEND_API_KEY')) out.push('RESEND_API_KEY is not set, so no email can be sent.');
-  if ((Deno.env.get('EMAIL_LINK_SECRET') || '').length < 16) out.push('EMAIL_LINK_SECRET is missing, so unsubscribe links cannot be made.');
-  if (forSubscribers && !Deno.env.get('COMPANY_POSTAL_ADDRESS')) out.push('COMPANY_POSTAL_ADDRESS is not set. US law (CAN-SPAM) requires a postal address in every newsletter.');
-  return out;
-}
-
 async function buildEmail(c: NewsletterContent, person: Subscriber, campaignId: string | null, test = false) {
-  const s = site();
+  const s = mailSettings();
   const unsubscribeUrl = await preferenceLink(person.id, 'out');
   const mail = newsletterEmail(c, { name: person.display_name, email: person.email, unsubscribeUrl }, s);
   return {
@@ -85,26 +65,6 @@ async function buildEmail(c: NewsletterContent, person: Subscriber, campaignId: 
     headers: { 'List-Unsubscribe': `<${unsubscribeUrl}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
     tags: [{ name: 'type', value: test ? 'newsletter_test' : 'newsletter' }, ...(campaignId ? [{ name: 'campaign', value: campaignId }] : [])],
   };
-}
-
-const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
-
-// POST to Resend, waiting and retrying when it asks us to slow down.
-async function resend(path: string, payload: unknown, idempotencyKey?: string): Promise<Response> {
-  for (let attempt = 0; ; attempt++) {
-    const res = await fetch(`https://api.resend.com/${path}`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${Deno.env.get('RESEND_API_KEY')}`,
-        'Content-Type': 'application/json',
-        ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
-      },
-      body: JSON.stringify(payload),
-    });
-    if ((res.status !== 429 && res.status < 500) || attempt >= 3) return res;
-    await res.body?.cancel();
-    await sleep(Math.min(8000, (Number(res.headers.get('retry-after')) || 1) * 1000 * (attempt + 1)));
-  }
 }
 
 async function recordDeliveries(campaignId: string, list: { person: Subscriber; resendId?: string; error?: string }[]) {
@@ -130,7 +90,7 @@ async function sendSome(campaign: Json): Promise<Json> {
   let sent = 0, failed = 0, lastError: string | null = null;
 
   while (Date.now() - started < TIME_BUDGET_MS) {
-    const people = await pending(id, BATCH);
+    const people = await pending(id, MAIL_BATCH);
     if (!people.length) break;
 
     const emails = await Promise.all(people.map(p => buildEmail(content, p, id)));
@@ -217,15 +177,15 @@ Deno.serve(async (req: Request) => {
           throw err;
         }),
       ]);
-      const problems = setupProblems(true);
+      const problems = mailProblems(true);
       if (campaigns === null) problems.unshift('The newsletter tables are missing. Run supabase/setup/all_migrations.sql in the SQL editor.');
-      return json({ audience, campaigns: campaigns ?? [], problems, from: site().from, testTo: me.email });
+      return json({ audience, campaigns: campaigns ?? [], problems, from: mailSettings().from, testTo: me.email });
     }
 
     if (action === 'continue') {
       const campaignId = String(body.campaignId || '');
       if (!UUID.test(campaignId)) return json({ error: 'Pick a campaign.' }, 400);
-      const problems = setupProblems(true);
+      const problems = mailProblems(true);
       if (problems.length) return json({ error: problems[0] }, 503);
       const campaign = await claim(campaignId);
       if (!campaign) {
@@ -241,12 +201,12 @@ Deno.serve(async (req: Request) => {
 
     if (action === 'preview') {
       const [profile] = await rows(`profiles?id=eq.${me.id}&select=display_name`);
-      const mail = newsletterEmail(content, { name: (profile?.display_name as string) ?? null, email: me.email || 'you@example.com', unsubscribeUrl: '#unsubscribe' }, site());
+      const mail = newsletterEmail(content, { name: (profile?.display_name as string) ?? null, email: me.email || 'you@example.com', unsubscribeUrl: '#unsubscribe' }, mailSettings());
       return json({ subject: mail.subject, html: mail.html, text: mail.text });
     }
 
     if (action === 'test') {
-      const problems = setupProblems(false);
+      const problems = mailProblems(false);
       if (problems.length) return json({ error: problems[0] }, 503);
       if (!me.email) return json({ error: 'Your account has no email address.' }, 400);
       const [profile] = await rows(`profiles?id=eq.${me.id}&select=display_name`);
@@ -257,7 +217,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === 'send') {
-      const problems = setupProblems(true);
+      const problems = mailProblems(true);
       if (problems.length) return json({ error: problems[0] }, 503);
       const audience = await audienceSize();
       if (!audience) return json({ error: 'Nobody is subscribed yet.' }, 400);

@@ -11,7 +11,7 @@ window.openProfileCard = function openProfileCard(id) {
   if (state.activeTab !== 'profile') window.openProfileModal();
   const card = document.getElementById(id); if (!card) return;
   showProfileTab(card.closest('[data-ppane]')?.dataset.ppane);
-  setTimeout(() => card.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }), 60);
+  setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }), 60);
 };
 // Any link can name the tab it wants with data-ptab.
 document.addEventListener('click', (e) => { const t = e.target.closest('[data-ptab]')?.dataset.ptab; if (t) showProfileTab(t); }, true);

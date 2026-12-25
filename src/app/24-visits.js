@@ -69,9 +69,9 @@ addEventListener('pagehide', () => { pageTimer.pause(); pageTimer.flush(); });
 
 // ---- When a visit starts, and what brought it ----
 // A visit is over after 30 minutes in which nothing was pressed or opened. The first page of the next one says what brought it, as far as the
-// address and the browser tell: a notification or an email (their links end in ?from=alert or ?from=email), a friend's invite, a shared profile,
+// address and the browser tell: a notification or an email (their links end in ?from=alert, ?from=email or ?from=recap), a friend's invite, a shared profile,
 // card or post, a search, another site, Folio's icon on the home screen, a tab that was still open, or nothing we know of (direct).
-const VISIT_GAP = 30 * 60e3, FROM_LINK = /([?&])from=(alert|email)(&|(?=#|$))/;
+const VISIT_GAP = 30 * 60e3, FROM_LINK = /([?&])from=(alert|email|recap)(&|(?=#|$))/;
 const visit = { from: '', seen: 0 };   // from: what brought it, until a page is counted with it. seen: the last sign of life in this tab.
 const onHomeScreen = () => window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true;
 const lastHere = () => { try { return Number(localStorage.getItem('folio_here')) || 0; } catch { return 0; } };   // in any tab
@@ -89,7 +89,7 @@ function broughtBy() {
 // A link's ending leaves the address again, so copying it from here doesn't pass it on. A notification or an email always starts a visit.
 function noteFrom() {
   const at = location.search + location.hash, from = at.match(FROM_LINK)?.[2]; if (!from) return;
-  visit.from = from; lastTrackedPath = null;
+  visit.from = from; lastTrackedPath = null; if (from === 'recap') window.folioRecap.came();
   try { history.replaceState(null, '', location.pathname + at.replace(FROM_LINK, (all, lead, which, more) => more && lead)); } catch { /* file:// previews */ }
 }
 // Back after a while, in a tab or on the home screen where Folio was still open: a new visit, counted on the page they're on. Two seconds later,

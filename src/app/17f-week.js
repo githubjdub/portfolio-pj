@@ -5,16 +5,20 @@
 // this device.
 window.folioWeek = (() => {
   const KEEP = 'folio_week', DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'], SHOWN = 14; // days a celebration stays up
-  const W = { facts: null, job: '', at: 0, party: '' };
+  const W = { facts: null, job: '', at: 0, party: '', up: false, go: false };   // up: asked for by the weekly email or notification. go: scroll to it once
   const $ = (id) => document.getElementById(id), M = () => window.folioMonth, plus = (d, days) => shiftDate(d, { days });
   const weekday = (d) => new Date(`${d}T12:00:00Z`).getUTCDay(), apart = (a, b) => (Date.parse(b) - Date.parse(a)) / 864e5;
   const closedFor = (d) => getUSMarketHolidays(Number(d.slice(0, 4))).get(d) || '';
 
-  // The Monday of the last finished week, and of the one to look back on: none on Thursdays and Fridays.
-  const last = (today = TODAY_STR) => plus(today, -5 - (weekday(today) + 1) % 7), due = (today = TODAY_STR) => [4, 5].includes(weekday(today)) ? '' : last(today);
+  // The Monday of the last finished week, and of the one to look back on: none on Thursdays and Fridays, unless they came for it.
+  const last = (today = TODAY_STR) => plus(today, -5 - (weekday(today) + 1) % 7), due = (today = TODAY_STR) => !W.up && [4, 5].includes(weekday(today)) ? '' : last(today);
   const covered = (monday) => viewTransactions('all').some(t => t.date && t.date < plus(monday, 4));
   // The week whose recap is up: not closed, with a dated trade to go by.
-  function open() { const monday = due(); return monday && !M().seen().includes(`week-${monday}`) && covered(monday) ? monday : ''; }
+  function open() { const monday = due(); return monday && (W.up || !M().seen().includes(`week-${monday}`)) && covered(monday) ? monday : ''; }
+  // They came from the weekly email or notification: the recap is up again, closed before or not, and the page goes to it when that's where the link went.
+  function show(go) { W.up = true; W.go = go; setTimeout(() => M().draw()); }
+  function goTo(el) { if (!W.go) return; W.go = false; requestAnimationFrame(() => el.scrollIntoView({ block: 'center' })); }
+  function close() { M().see(`week-${due()}`); W.up = false; }
 
   // Dated trades by ticker, oldest first, and buys before sells on the same day.
   function byTicker(tx) {
@@ -110,7 +114,7 @@ window.folioWeek = (() => {
     const acts = w.whole ? `${s.down ? '<button type="button" data-month="longer" class="btn btn-main">See the longer view</button>' : ''}<button type="button" data-month="week-share" class="btn${s.down ? '' : ' btn-main'}">Share my week</button>` : '';   // a first week has neither yet
     return `<div class="wk-top"><span class="wk-foo${s.ahead ? ' is-ahead' : ''}">${foo}${itemPic(s.pic)}</span><div class="wk-say"><small>${w.whole ? 'Your week' : 'Your first week'}, ${weekSpan(w.from, w.days[4].d)}</small><b>${s.title}</b><span>${both(w)}</span></div></div>
       ${days(w)}<div class="wk-rows">${list.map(([label, value, attrs, link]) => `<${link ? 'a' : 'button type="button"'} ${attrs}><span>${label}</span><b>${value}</b></${link ? 'a' : 'button'}>`).join('')}</div>
-      <div class="wk-acts">${acts}</div>
+      <div class="wk-acts">${acts}</div>${window.folioRecap.strip()}
       <button type="button" data-month="week-done" class="wk-x" aria-label="Close this recap" title="Close this recap">×</button>`;
   }
   // After the card is on the page: a small card with each day's numbers under the pointer or a tap.
@@ -151,5 +155,5 @@ window.folioWeek = (() => {
     if (w && w !== 'wait') { const s = says(w); list.push({ id: `week-${w.monday}`, tone: s.ahead ? 'emerald' : 'sky', at: w.days[4].d, title: s.ahead ? `Your week: ${s.title} of the S&P 500` : `Your week: ${s.title[0].toLowerCase()}${s.title.slice(1)}`, desc: `You ${signPct(w.p, 2)}, S&P 500 ${signPct(w.b, 2)}, ${weekSpan(w.from, w.days[4].d)}.`, actionTab: 'top-holdings' }); }
     return list;
   }
-  return { last, due, open, now, card, wire, moments, strip, party, notices, byTicker, weekOf, highOf, dividendOf, yearsOf };
+  return { last, due, open, show, wanted: () => W.up, goTo, close, now, card, wire, moments, strip, party, notices, byTicker, weekOf, highOf, dividendOf, yearsOf };
 })();

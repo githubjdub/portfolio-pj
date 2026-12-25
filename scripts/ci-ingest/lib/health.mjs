@@ -7,7 +7,8 @@ export const SOURCES = {
   senate: { name: 'Senate trades', late: 2 * DAY, quiet: 60 * DAY },
   members: { name: 'Members of Congress', late: 4 * DAY },
   arena: { name: 'Hedge funds and return estimates', late: 4 * DAY },
-  board: { name: 'Leaderboard results', late: 4 * DAY }
+  board: { name: 'Leaderboard results', late: 4 * DAY },
+  recap: { name: 'Weekly recap', late: 4 * DAY }
 };
 const KEEP = 30;
 

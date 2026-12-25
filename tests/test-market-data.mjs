@@ -6,7 +6,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { spawn } from 'node:child_process';
 import { stripTypeScriptTypes } from 'node:module';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   createMarketDataService,
   normalizeSector,
@@ -1209,10 +1209,10 @@ test('Retention: what stands out is more than chance, and every line has a name'
   const at = (d, extra = '') => new Function('d', `const pageName = (p) => 'Page ' + p, escapeHtml = (x) => x, studioDate = (x) => x, d3 = { sum: (a, f) => a.reduce((t, x) => t + f(x), 0) };
     ${readFileSync(path.join(ROOT_DIR, 'src/app/02-helpers.js'), 'utf8').split('\n').filter(l => l.startsWith('const fmtCount =')).join('')}
     ${src.slice(src.indexOf('const shareOf ='), src.indexOf('async function loadStudioStay'))}\n${src.slice(src.indexOf('// ---- What brings them back'), src.indexOf('function renderStudioStay()'))}\n${extra}`)(d);
-  const names = at(null, 'return { CAME_BY, FIRST_DID, WHY_LEFT };'), sql = readFileSync(path.join(ROOT_DIR, 'supabase/migrations/20270314000000_what_keeps_members.sql'), 'utf8');
-  const listed = (after) => sql.slice(sql.indexOf(after)).match(/ in \(([^)]*)\)/)[1].match(/'([a-z]+)'/g).map(x => x.slice(1, -1)).sort();
-  assert.deepEqual(Object.keys(names.CAME_BY).sort(), listed('page_views_came_from')); assert.deepEqual(Object.keys(names.WHY_LEFT).sort(), listed('create table if not exists public.leaving'));
-  const kinds = [...sql.slice(sql.indexOf('compared as ('), sql.indexOf('select jsonb_build_object(\n')).matchAll(/unnest\(array\[([^\]]*)\]\)/g)].flatMap(m => m[1].match(/[a-z]+/g)).sort(); assert.deepEqual(Object.keys(names.FIRST_DID).sort(), kinds);
+  const read = (name) => readFileSync(path.join(ROOT_DIR, `supabase/migrations/${name}.sql`), 'utf8'), names = at(null, 'return { CAME_BY, FIRST_DID, WHY_LEFT };'), sql = read('20270315000000_weekly_recap');
+  const listed = (after, sql = read('20270314000000_what_keeps_members')) => sql.slice(sql.indexOf(after)).match(/ in \(([^)]*)\)/)[1].match(/'([a-z]+)'/g).map(x => x.slice(1, -1)).sort();
+  assert.deepEqual(Object.keys(names.CAME_BY).sort(), listed('add constraint page_views_came_from', sql)); assert.deepEqual(Object.keys(names.WHY_LEFT).sort(), listed('create table if not exists public.leaving'));
+  const kinds = [...sql.slice(sql.indexOf('compared as ('), sql.indexOf('select jsonb_build_object(\n')).matchAll(/unnest\(array\[([^\]]*)\]\)|union all select '([a-z]+)', \(/g)].flatMap(m => (m[1] || m[2]).match(/[a-z]+/g)).sort(); assert.deepEqual(Object.keys(names.FIRST_DID).sort(), kinds);
 
   // [what, did, of them back, didn't, of them back]
   const far = (...n) => at([['x', ...n]], 'return farApart(d[0]);');
@@ -1354,6 +1354,83 @@ test('Foo’s weekly recap: the week by day, a new high, a first dividend and a 
   assert.deepEqual(years(buy('KO', '2025-12-12'), sell('KO', '2026-03-02'), buy('KO', '2026-04-01')), [], 'sold and bought again starts over'); assert.deepEqual(years(buy('KO', '2025-12-12'), sell('KO', '2026-12-15')), [], 'gone'); assert.deepEqual(years(buy('KO', '2025-12-01')), [], 'too long ago'); assert.deepEqual(years(buy('KO', '2025-12-22')), [], 'not yet');
   assert.deepEqual(years(buy('KO', '2025-12-12'), { ticker: 'KO', shares: 4, action: 'Buy' }), [], 'a trade without a date leaves a doubt');
   assert.deepEqual(years(buy('KO', '2025-12-12'), buy('PEP', '2025-12-15'), buy('IBM', '2021-12-14')), [{ n: 5, at: '2026-12-14', since: '2021-12-14', names: ['IBM'] }, { n: 1, at: '2026-12-15', since: '', names: ['PEP', 'KO'] }]);
+});
+
+test('The weekly recap by email and phone says what the Overview says', async () => {
+  const R = await import('../supabase/functions/_shared/recap.mjs'), html = pageSource(), window = { folioRecap: { strip: () => '' } };
+  const cut = (a, b) => { const i = html.indexOf(a), j = html.indexOf(b, i); assert.ok(i >= 0 && j > i, `Expected ${a}`); return html.slice(i, j); }, fn = (name) => `${cut(`function ${name}(`, '\n}')}\n}`;
+  const page = new Function('window', `const TODAY_STR = '2026-12-19', r2 = (n) => Math.round(n * 100) / 100;
+    ${['const isRealSeries = ', 'const nearDay = ', 'const weekSpan = ', 'const fmtPoints = ', 'const signPct = '].map(a => cut(a, '\n')).join('\n')}\n${cut('const escapeHtml = (s)', '// ---- Links in member bios')}
+    ${['shiftDate', 'closeOnOrBefore', 'buildRealPerformance', 'heldBefore', 'observedFixedHoliday', 'ymdKey', 'nthWeekdayOfMonth', 'lastWeekdayOfMonth', 'getEasterSundayUTC', 'getUSMarketHolidays'].map(fn).join('\n')}
+    ${readFileSync(path.join(ROOT_DIR, 'src/app/17f-week.js'), 'utf8')}\nreturn { buildRealPerformance, getUSMarketHolidays };`)(window), W = window.folioWeek;
+
+  // Fridays the market takes off, for years to come.
+  for (let t = Date.UTC(2024, 0, 5); t < Date.UTC(2040, 0, 1); t += 7 * 864e5) { const d = new Date(t).toISOString().slice(0, 10); assert.equal(R.fridayOff(d), page.getUSMarketHolidays(Number(d.slice(0, 4))).has(d), d); }
+
+  // Made-up prices with gaps: a stock that doesn't trade every day, a new one, one that's gone and one nobody has prices for.
+  let seed = 7; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648, any = (l) => l[Math.floor(rnd() * l.length)];
+  const days = []; for (let t = Date.UTC(2024, 11, 2); t <= Date.UTC(2026, 11, 18); t += 864e5) { const d = new Date(t).toISOString().slice(0, 10); if (new Date(t).getUTCDay() % 6 && !page.getUSMarketHolidays(Number(d.slice(0, 4))).has(d)) days.push(d); }
+  const make = (keep = () => true) => { let c = 20 + rnd() * 200; return { bars: days.filter(keep).map((date, i) => { c *= 1 + (rnd() - .49) * .04; return { date, close: c, adjClose: c * (.95 + .05 * i / days.length) }; }) }; };
+  const prices = { SPY: make(), AAA: make(), BBB: make(), CCC: make(), THIN: make((_, i) => i % 3), NEW: make(d => d >= '2026-11-11'), GONE: make(d => d < '2026-12-02') }, year = Object.fromEntries(Object.entries(prices).map(([t, s]) => [t, { bars: s.bars.filter(b => b.date >= '2025-12-19') }]));
+  const mondays = ['2026-09-07', '2026-10-05', '2026-11-09', '2026-11-23', '2026-11-30', '2026-12-07', '2026-12-14'], seen = { none: 0, first: 0, whole: 0, best: 0, without: 0 };
+  for (let n = 0; n < 400; n++) {
+    const tx = Array.from({ length: 1 + Math.floor(rnd() * 7) }, () => ({ ticker: any(['AAA', 'BBB', 'ccc ', 'THIN', 'NEW', 'GONE', 'ODD', '']), action: rnd() < .25 ? 'Sell' : 'Buy', shares: any([1, 2.5, 10, '4', 0]), price: 10, date: rnd() < .05 ? '' : new Date(Date.UTC(2026, 11, 19) - Math.floor(rnd() ** 2 * 520) * 864e5).toISOString().slice(0, 10) }));
+    const made = page.buildRealPerformance(tx, new Set(tx.map(t => t.ticker.toUpperCase().trim()).filter(Boolean)), prices, [['SPY', 1]]);
+    for (const monday of mondays) {
+      const own = made && W.weekOf({ pts: made.pts.map(d => [d.date.toISOString().slice(0, 10), d.portIdx, d.spIdx]), missing: made.missing, prices }, W.byTicker(tx), monday), sent = R.weekOf(tx, year, monday), say = JSON.stringify({ tx, monday });
+      if (!own) { assert.equal(sent, null, say); seen.none++; continue; }
+      assert.ok(sent, say); assert.deepEqual({ ...sent, days: sent.days.map(({ off, ...x }) => x), without: [...sent.without].sort() }, { ...own, without: [...own.without].sort() }, say);
+      for (const x of sent.days) assert.equal(Boolean(x.off), page.getUSMarketHolidays(2026).has(x.d), x.d);
+      // The same words: "Dec 14–18", "0.5 points ahead", "You −0.02%, S&P 500 −0.48%".
+      const [, small, title, both] = W.card(own, [], '').replaceAll('&amp;', '&').match(/<small>(.*?)<\/small><b>(.*?)<\/b><span>(.*?)<\/span><\/div>/);
+      assert.deepEqual([small, title, both.replace(/<[^>]+>/g, '')], [`${sent.whole ? 'Your week' : 'Your first week'}, ${R.spanOf(sent.from, R.plus(monday, 4))}`, R.says(sent).title, `You ${R.signPct(sent.p, 2)}, S&P 500 ${R.signPct(sent.b, 2)}`]);
+      seen[own.whole ? 'whole' : 'first']++; if (own.best) seen.best++; if (own.without.length) seen.without++;
+    }
+  }
+  assert.ok(Object.values(seen).every(n => n > 30), JSON.stringify(seen));
+});
+
+test('The weekly recap email: only what there is to say, no money, and safe with odd names', async () => {
+  const ts = stripTypeScriptTypes(await fs.readFile(path.join(ROOT_DIR, 'supabase/functions/weekly-recap/template.ts'), 'utf8'), { mode: 'strip' }).replace("'../_shared/recap.mjs'", JSON.stringify(pathToFileURL(path.join(ROOT_DIR, 'supabase/functions/_shared/recap.mjs')).href));
+  const { recapEmail, EXAMPLE } = await import(`data:text/javascript;base64,${Buffer.from(ts).toString('base64')}`), reader = { email: 'a&b@example.com', offUrl: 'https://folioanalyzer.com/?recap-off=x.y#/profile' }, site = { siteUrl: 'https://folioanalyzer.com', postalAddress: '1 Main St', canReply: false };
+  const week = (more) => ({ whole: true, from: '2026-12-14', p: 1.2, b: .7, days: [[.5, .1], [-.3, .2], [.6, .1], [0, 0], null].map((x, i) => ({ d: `2026-12-${14 + i}`, ...(x ? { p: x[0], b: x[1] } : { off: true }) })), best: null, without: [], ...more }), lines = (w, o) => recapEmail(w, reader, site, o).text.split('\n');
+  assert.deepEqual(lines(week()).slice(0, 11), ['Your week, Dec 14–18', '0.5 points ahead', 'You +1.20%, S&P 500 +0.70%', '', 'Monday: +0.50%', 'Tuesday: −0.30%', 'Wednesday: +0.60%', 'Thursday: 0.00%', 'Friday: Closed', '', 'See your week: https://folioanalyzer.com/#/top-holdings?from=recap']);
+  const full = week({ p: -2.6, b: -1, best: { t: 'KO', p: -.3 }, without: ['AA', 'BB', 'CC', 'DD'], month: '2026-12', place: 1200, total: 2400, stocks: 3, follows: 1, followers: 2, check_in: 25, name: 'Play "money" <script>' }), all = recapEmail(full, reader, site), text = all.text.split('\n');
+  assert.deepEqual(text.slice(0, 3), ['Your week in Play "money" <script>, Dec 14–18', 'Down 2.6%', 'You −2.60%, S&P 500 −1.00%']); assert.equal(all.subject, 'Your week: down 2.6%');
+  assert.deepEqual(text.slice(10, 23), ['One week says very little. The longer view says more.', '', 'Held up best: KO −0.3%', 'Left out, no prices: AA, BB and 2 more', 'December leaderboard: #1,200 of 2,400', 'New trades in your stocks: 3', 'New from those you follow: 1', 'New followers: 2', 'December check-in: 25 Coins waiting', '', 'See the longer view: https://folioanalyzer.com/#/performance?from=recap', 'See your week: https://folioanalyzer.com/#/top-holdings?from=recap', '']);
+  assert.ok(all.html.includes('Play &quot;money&quot; &lt;script&gt;') && !all.html.includes('<script') && all.html.includes('a&amp;b@example.com')); assert.match(all.html, /recap-down\.png/); assert.ok(!all.html.includes('undefined') && !/\$|NaN/.test(all.html + all.text));
+  assert.match(recapEmail(week({ whole: false, from: '2026-12-16' }), reader, site).text, /^Your first week, Dec 16–18\n/); assert.match(recapEmail(week({ p: .1, b: .1 }), reader, site).text, /A quiet week\n[^]*that’s a fine week too/);
+  // Every link goes to a real page and says where it came from; every picture is there.
+  const html = pageSource(), pages = [...all.html.matchAll(/folioanalyzer\.com\/#\/([a-z-]+)([^"]*)"/g)]; assert.ok(pages.length >= 7);
+  for (const [, page, rest] of pages) { assert.equal(rest, '?from=recap'); assert.ok(html.includes(`panel-${page}"`) , page); } for (const mood of ['ahead', 'up', 'quiet', 'down']) await fs.access(path.join(ROOT_DIR, `avatar/poses/recap-${mood}.png`));
+  const example = recapEmail(EXAMPLE('2026-12-14'), reader, site, { example: true }); assert.ok(example.subject.startsWith('[Example] ') && example.html.includes('made-up numbers'));
+});
+
+test('The weekly recap’s switches: offered until it’s on or they say no, and the right next Saturday', async () => {
+  const src = readFileSync(path.join(ROOT_DIR, 'src/app/17i-recap.js'), 'utf8'), wait = () => new Promise(ok => setTimeout(ok, 5));
+  // A page around it: what's on screen isn't needed, only what it says and what it asks the database for.
+  const at = (mine, { blocked = '', store = {} } = {}) => {
+    const asked = [], on = {}, window = { folioMonth: { draw() {} }, folioWeek: { due: () => '2026-12-14', wanted: () => false }, folioPush: { forRecap: async () => { if (!blocked) mine.phones = 1; return blocked; } }, showToast: (t) => asked.push(['toast', t]) };
+    const rpc = async (name, args) => { asked.push([name, args]); if (!mine) return { error: { code: 'PGRST202' } }; if (args?.p_email != null) mine.email = args.p_email; if (args?.p_push != null) mine.push = args.p_push; return { data: { ...mine } }; };
+    new Function('window', 'document', 'localStorage', 'accountPlan', 'supabaseClient', `const SUPABASE_URL = '', state = {}, escapeHtml = (s) => s, capital = (s) => s[0].toUpperCase() + s.slice(1), viewTransactions = () => [{ date: '2026-01-02' }];\n${src}`)(
+      window, { activeElement: null, getElementById: () => null, querySelector: () => null, addEventListener: (what, run) => { on[what] = run; } }, { getItem: (k) => store[k] || null, setItem: (k, v) => { store[k] = v; } }, { user: { id: 'me' } }, { rpc });
+    const said = () => { const html = window.folioRecap.strip(); return html && [...html.matchAll(/<b>(.*?)<\/b>|role="status">(.*?)<|data-recap="\w+" class="btn[^>]*>(.*?)</g)].map(m => m[1] || m[2] || m[3]); };
+    return { R: window.folioRecap, asked, store, said, press: async (how) => { on.click({ target: { closest: () => ({ dataset: { recap: how } }) } }); await wait(); return said(); } };
+  };
+  const off = () => ({ email: false, push: false, phones: 0, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, can_email: true, can_push: true }), ready = async (...x) => { const p = at(...x); p.said(); await wait(); return p; };
+  let p = await ready(off()); assert.deepEqual(p.said(), ['Get your week every Saturday', 'By email or as a notification. One a week, nothing else.', 'Email me', 'Notify me']);
+  let now = await p.press('email'); assert.deepEqual([now[0], now[2], now[3]], ['Your week comes every Saturday', 'Notify me too', 'Change']); assert.match(now[1], /^By email\. The next one is (today|Saturday, \w+ \d+)\.$/); assert.deepEqual(p.asked.at(-1), ['set_my_recap', { p_email: true, p_tz: off().tz }]);
+  now = await p.press('push'); assert.match(now[1], /^By email and as a notification\./); assert.deepEqual(now.slice(2), ['Change']); assert.equal(await p.press('no'), '', 'closed'); assert.deepEqual(p.store, {}, 'closing it once it’s on isn’t a no');
+  p = await ready(off()); assert.equal(await p.press('no'), ''); assert.deepEqual(p.store, { folio_recap_no: '1' }); assert.equal(await (async () => { const q = await ready(off(), { store: p.store }); return q.said(); })(), '', 'not asked again');
+  p = await ready(off(), { blocked: 'Blocked here.' }); assert.deepEqual((await p.press('push')).slice(0, 2), ['Get your week every Saturday', 'Blocked here.']); assert.ok(!p.asked.some(([n]) => n === 'set_my_recap'), 'nothing is turned on that can’t arrive');
+  assert.equal((await ready({ ...off(), push: true, phones: 1 })).said(), '', 'on already'); assert.equal((await ready(null)).said(), '', 'an older database'); assert.deepEqual((await ready({ ...off(), can_email: false })).said().slice(1), ['As a notification. One a week, nothing else.', 'Notify me']);
+  assert.equal((await ready({ ...off(), can_email: false, can_push: false })).said(), ''); p = await ready({ ...off(), email: true, tz: 'Asia/Tokyo' }); assert.deepEqual(p.asked.at(-1), ['set_my_recap', { p_tz: off().tz }], 'they moved');
+
+  // The next one, in the member's own time: Saturday from 9, and never before Friday's closing prices.
+  const was = process.env.TZ, next = (zone, when) => { process.env.TZ = zone; return p.R.next(new Date(when)); };
+  try {
+    for (const [zone, when, want] of [['America/Chicago', '2026-12-25T18:00:00Z', 'Saturday, December 26'], ['America/Chicago', '2026-12-26T14:59:00Z', 'today'], ['America/Chicago', '2026-12-26T15:00:00Z', 'Saturday, January 2'], ['America/Chicago', '2026-12-28T05:00:00Z', 'Saturday, January 2'], ['Pacific/Auckland', '2026-12-25T22:00:00Z', 'today'], ['Pacific/Auckland', '2026-12-26T01:30:00Z', 'Saturday, January 2'], ['Pacific/Honolulu', '2026-12-27T09:30:00Z', 'Saturday, January 2']]) assert.equal(next(zone, when), want, `${zone} ${when}`);
+  } finally { if (was === undefined) delete process.env.TZ; else process.env.TZ = was; }
 });
 
 test('Published figures: the server works them out like the page does, and spots impossible ones', async () => {

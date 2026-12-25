@@ -9,7 +9,7 @@ const STUDIO_PANES = {
   rewards: { draw: [renderStudioGifts, renderStudioPromos, renderStudioCoins, renderStudioCred],
     load: () => [loadStudioGifts(), loadStudioCoins(true), loadStudioCred(true), PROMO_CODES_ENABLED && loadStudioPromos()] },
   celebrations: { draw: [renderStudioCelebrations], load: () => [loadStudioGifts()] },
-  emails: { draw: [renderStudioMail], load: () => [loadStudioGifts(), !studioMail.sending && loadStudioMail()] },
+  emails: { draw: [renderStudioMail, renderStudioRecap], load: () => [loadStudioGifts(), !studioMail.sending && loadStudioMail(), loadStudioRecap(true)] },
   visitors: { draw: [renderStudioTraffic, renderStudioPages, renderStudioGeo, renderStudioRecent], load: () => [loadStudioTraffic(), loadStudio(true), loadStudioGeo(), loadStudioRecent()] }
 };
 const STUDIO_LATER = 'This starts with the next database update.'; // shown where the database doesn't have a feature yet

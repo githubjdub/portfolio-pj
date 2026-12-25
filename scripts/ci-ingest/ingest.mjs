@@ -9,13 +9,14 @@ import { db as makeDb } from './lib/db.mjs';
 import * as sec from './lib/sec.mjs';
 import * as house from './lib/house.mjs';
 import { loadMembers, matchHouse, matchSenate } from './lib/members.mjs';
-import { pushSender, buildPushes } from './lib/push.mjs';
+import { pushSender, pushToMembers, buildPushes } from './lib/push.mjs';
 import { priceLoader } from './lib/prices.mjs';
 import * as tf from './lib/thirteenf.mjs';
 import { figiMapper } from './lib/openfigi.mjs';
 import { congressEstimate, fundEstimate, fundMonths, weightsFrom, hashSeed, PERIODS } from './lib/arena.mjs';
 import * as adv from './lib/adv.mjs';
 import { runLeaderboard } from './lib/board.mjs';
+import { runRecap, mailer } from './lib/recap.mjs';
 import { tally, formatProblem, dropProblem } from './lib/health.mjs';
 import { execFile } from 'node:child_process';
 import { writeFile, readFile, rm, mkdtemp } from 'node:fs/promises';
@@ -86,17 +87,7 @@ async function fanout(source, ids) {
 /** Sends new alerts to the phones of the members they're for. */
 async function pushAlerts(alerts) {
   if (alerts.length && send) {
-    const subs = [];
-    for (const users of groups([...new Set(alerts.map(a => a.user_id))], 100)) subs.push(...await db.select('push_subscriptions', `user_id=in.(${users.join(',')})&select=endpoint,user_id,p256dh,auth,fail_count`));
-    for (const { user, payload } of buildPushes(alerts)) {
-      for (const s of subs.filter(x => x.user_id === user)) {
-        const res = await send(s, payload);
-        const q = `endpoint=eq.${encodeURIComponent(s.endpoint)}`;
-        if (res === 'ok') await db.update('push_subscriptions', q, { last_ok_at: new Date().toISOString(), fail_count: 0 });
-        else if (res === 'gone' || s.fail_count >= 20) await db.remove('push_subscriptions', q);
-        else await db.update('push_subscriptions', q, { fail_count: s.fail_count + 1 });
-      }
-    }
+    await pushToMembers({ db, send, messages: buildPushes(alerts) });
     for (const some of groups(alerts, 500)) await db.update('ci_alerts', `id=in.(${some.map(a => a.alert_id).join(',')})`, { pushed_at: new Date().toISOString() });
   }
 }
@@ -476,27 +467,31 @@ async function fundSizes(list) {
   return out;
 }
 
-// ---- The Returns leaderboard (lib/board.mjs) ----
-async function runBoard() {
-  try {
-    const { day, done } = await runLeaderboard({ db, log, prices: (range) => priceLoader({ supabaseUrl: env.SUPABASE_URL, key: env.SUPABASE_SERVICE_ROLE_KEY, log, full: true, range }) });
-    const now = new Date().toISOString();
-    await setState('board', { cursor: { day }, last_run: now, last_ok: now, last_error: null, rows_added: done });
-  } catch (e) {
-    if (!/PGRST202| 404 /.test(e.message)) throw e;
-    log('leaderboard: waiting for the latest database update');
-  }
+// ---- The Returns leaderboard (lib/board.mjs) and Foo's weekly recap (lib/recap.mjs) ----
+const prices = (range) => priceLoader({ supabaseUrl: env.SUPABASE_URL, key: env.SUPABASE_SERVICE_ROLE_KEY, log, full: true, range });
+async function withLatest(what, run) {
+  try { await run(new Date().toISOString()); }
+  catch (e) { if (!/PGRST202| 404 /.test(e.message)) throw e; log(`${what}: waiting for the latest database update`); }
 }
+const runBoard = () => withLatest('leaderboard', async (now) => {
+  const { day, done } = await runLeaderboard({ db, log, prices });
+  await setState('board', { cursor: { day }, last_run: now, last_ok: now, last_error: null, rows_added: done });
+});
+const runWeek = () => withLatest('recap', async (now) => {
+  const { made, error = null } = await runRecap({ db, log, prices: prices('1y'), send, mail: mailer({ url: env.SUPABASE_URL, key: env.SUPABASE_SERVICE_ROLE_KEY }) });
+  await setState('recap', { last_run: now, ...(error ? {} : { last_ok: now }), last_error: error, rows_added: made });
+});
 
-const RUN = { members: runMembers, sec: runSec, house: runHouse, senate: runSenate, arena: runArena, board: runBoard };
+const RUN = { members: runMembers, sec: runSec, house: runHouse, senate: runSenate, arena: runArena, board: runBoard, recap: runWeek };
+const SOFT = { senate: 'Senate load', board: 'Leaderboard', recap: 'Weekly recap' };
 let failed = false;
 for (const s of sources.length ? sources : ['sec', 'house']) {
   if (!RUN[s]) { console.error(`Unknown source ${s}`); failed = true; continue; }
   try { await RUN[s](); }
   catch (e) {
     // The Senate site sits behind bot protection that may refuse cloud servers; report it without failing the run.
-    // The leaderboard waits for the next run, and the data check speaks up if that goes on for days.
-    if (s === 'senate' || s === 'board') console.log(`::warning::${s === 'board' ? 'Leaderboard' : 'Senate load'} failed: ${e.message}`); else { failed = true; console.error(`${s} failed:`, e.message); } await setState(s, { last_error: String(e.message).slice(0, 500) }).catch(() => {}); }
+    // The leaderboard and the recap wait for the next run, and the data check speaks up if that goes on for days.
+    if (SOFT[s]) console.log(`::warning::${SOFT[s]} failed: ${e.message}`); else { failed = true; console.error(`${s} failed:`, e.message); } await setState(s, { last_error: String(e.message).slice(0, 500) }).catch(() => {}); }
 }
 // Old alerts delete themselves: read ones after 2 weeks, unread ones after 4 (also scheduled in the database
 // with pg_cron where available; this keeps it working without it).

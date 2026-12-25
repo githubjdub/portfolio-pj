@@ -129,9 +129,10 @@ window.folioMonth = (() => {
     const R = window.folioWeek, wait = '<span class="ovf-wait fx-skel" aria-hidden="true"></span>';
     if (!S.at) { el.classList.toggle('is-week', Boolean(R.open())); if (!el.childElementCount) el.innerHTML = wait; return; }
     const w = R.now(), moment = R.moments()[0], foo = `<button type="button" data-page="avatar" class="ovf-foo" title="Dress up your Foo" aria-label="Dress up your Foo">${avatarImg('@me', 'w-full h-full')}</button>`;
-    const html = (moment ? R.strip(moment) : '') + (w === 'wait' ? wait : w ? R.card(w, weekRows(), foo) : foo + monthCard());
+    const html = (moment ? R.strip(moment) : '') + (w === 'wait' ? wait + window.folioRecap.strip() : w ? R.card(w, weekRows(), foo) : foo + monthCard());
     el.classList.toggle('is-week', Boolean(w)); el.setAttribute('aria-label', w ? 'Your week' : 'Your month and your Foo');
     if (el.dataset.now !== html) { el.innerHTML = html; el.dataset.now = html; if (w && w !== 'wait') R.wire(el, w); }
+    if (w && w !== 'wait') R.goTo(el);
     if (moment) R.party(el, moment);
   }
   function monthCard() {
@@ -179,7 +180,7 @@ window.folioMonth = (() => {
     if (what === 'friend') return window.folioFriends.open();
     if (what === 'longer') return window.switchTab('performance');
     if (what === 'week-share') return window.openShareModal({ week: window.folioWeek.due() });
-    if (what === 'week-done' || what === 'moment-done') { see(what === 'week-done' ? `week-${window.folioWeek.due()}` : from.dataset.id); refresh(); return $('ov-foo').querySelector('button, a')?.focus({ preventScroll: true }); }
+    if (what === 'week-done' || what === 'moment-done') { if (what === 'week-done') window.folioWeek.close(); else see(from.dataset.id); refresh(); return $('ov-foo').querySelector('button, a')?.focus({ preventScroll: true }); }
     if (what === 'rival') { const m = S.duel?.last?.m; if (m) see(`rival-${m}`); window.switchTab('arena'); return $('ar-rival')?.scrollIntoView({ block: 'center' }); }
     try { await needPage('month'); } catch { return window.showToast('That couldn’t load. Check your connection and try again.', 'error'); }
     if (what === 'check') return openCheckIn();
