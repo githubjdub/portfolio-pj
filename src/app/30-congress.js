@@ -541,6 +541,8 @@ window.folioCI = (() => {
     if (!CI.watch) await loadWatch(true);
     if (isFollowing(key)) await removeWatch('fund', key); else await addWatch([{ kind: 'fund', key, label: name }]);
   }
+  // Several at once, as on "What the winners own": [{ k, name }].
+  async function followFunds(list) { if (!CI.watch) await loadWatch(true); await addWatch(list.map(f => ({ kind: 'fund', key: f.k, label: f.name }))); }
 
   // Member search for the watch list (from the members table, loaded once).
   async function memberSearch(q) {
@@ -682,5 +684,5 @@ window.folioCI = (() => {
   }
 
   return { render, bind, openDetail, openMember, notifications, loadNews, history, eventsOf, itemOf, newsTickers, drawHoldings, suggestHtml, holdingsChanged, moreNews: () => CI.news.more, newsLoading: () => CI.news.loading || newsWaits(), markRead, markUnread, loadAlerts, userChanged, isPro: pro, refreshAlerts: () => loadAlerts(true),
-    toggleFund, isFollowing, loadWatch, watchList: () => CI.watch, removeAlerts };
+    toggleFund, followFunds, isFollowing, loadWatch, watchList: () => CI.watch, removeAlerts };
 })();

@@ -1,5 +1,5 @@
 // Things worn around the neck. World heights: y .935 is where the head meets the body.
-import { THREE, mat, printed, mesh, group, at, squ, ball, disc, lathe, surf, sheet, leaf, flush, orient, many, puffy, rbox, torus, tube, taper, rope, extrude, starShape, canvasTex, lerp, smooth, shade } from './core.js';
+import { THREE, mat, printed, decalMat, mesh, group, at, squ, ball, disc, lathe, surf, sheet, leaf, flush, orient, many, puffy, rbox, torus, tube, taper, rope, extrude, starShape, canvasTex, textTex, lerp, smooth, shade } from './core.js';
 import { both, BODY_Y, wear } from './body.js';
 import { girth, around, bend, pattern, icon } from './tailor.js';
 import { pulse } from './live.js';
@@ -68,6 +68,15 @@ export const NECK = {
     const m = mat('#fff', p.f), band = printed(pattern(`med${p.a}`, (g, W, H) => { g.fillStyle = p.a; g.fillRect(0, 0, W, H); g.fillStyle = '#ffffff'; g.fillRect(W * .13, 0, W * .1, H); g.fillRect(W * .77, 0, W * .1, H); }, .07, .3, 700), 'soft'), [x, y, z] = skin(0, .625, .066);
     return group(both(s => strip([s * .2, .955], [s * .016, .735], .066, .056, .055 + (s > 0 ? .008 : 0), band, { T: .006 })), mesh(rbox(.07, .024, .022, .006), m, skin(0, .738, .07)), mesh(torus(.017, .0052, undefined, 8, 20), m, [x, .717, z + .002]),
       at(group(mesh(lathe([[0, -.014], [.092, -.014, .007], [.096, .012, .007], [.081, .013, .004], [.078, .005], [0, .005]], 56), m, null, [PI / 2, 0, 0]), mesh(extrude(starShape(.05), .012, .006), m, [0, 0, .006]), Array.from({ length: 16 }, (_, i) => { const a = (i + .5) / 16 * 2 * PI; return orient(mesh(leaf(.0075, .024, { fold: .3, thick: .004, U: 10, V: 8 }), m), [Math.sin(a) * .064, Math.cos(a) * .064, .005], [Math.cos(a) * Math.sign(Math.sin(a)) * .9 + Math.sin(a) * .3, -Math.sin(a) * Math.sign(Math.sin(a)) * .9 + Math.cos(a) * .3, .1], [0, 0, 1]); })), [x, y, z], [-.05, 0, 0]));
+  },
+  // First prize from a county fair, pinned over the heart: two tails, two pleated rings and a button with a 1 on it
+  rosette: (p) => {
+    const X = .105, Y = .772, lift = .064 + (wear.back === 'blanket' ? .1 : /pack$|shell/.test(wear.back) ? .045 : 0), satin = (c) => { const m = mat(c, 'satin').clone(); m.side = THREE.DoubleSide; return m; }, gold = mat('gold', 'gold');
+    const ring = (r0, r1, n, z, amp, m) => mesh(surf((a, v) => { const k = v ** .7, r = lerp(r0, r1, v) * (1 + .018 * k * Math.cos(a * n)); return [Math.sin(a) * r, Math.cos(a) * r, z + amp * k * bend(Math.cos(a * n), .7) - .02 * v * v]; }, n * 14, 10), m);
+    const tail = (turn, L) => mesh(sheet((u, w) => { const x = (u - .5) * lerp(.056, .07, w), y = -w * (L - .032 * (1 - Math.abs(2 * u - 1))), c = Math.cos(turn), s = Math.sin(turn); return new V3(...chest(X + x * c - y * s, Y + x * s + y * c, lift - .012 + .007 * Math.sin(w * 5 + turn * 6))); }, .004, 60, 30), mat(p.a, 'satin'));
+    const pin = group(ring(.05, .128, 22, .012, .0115, satin(p.a)), ring(.04, .096, 17, .025, .009, satin(p.b)), mesh(lathe([[0, 0], [.052, 0, .004], [.055, .03, .008], [.046, .034, .004], [.043, .029], [0, .031]], 48), gold, null, [PI / 2, 0, 0]), mesh(disc(.0435, .006, .002, 40), mat('#fffaf0', 'gloss'), [0, 0, .031], [PI / 2, 0, 0]),
+      Object.assign(mesh(new THREE.PlaneGeometry(.08, .08), decalMat(textTex('1', { color: shade(p.a, .8), size: 210, w: 256, h: 256 })), [-.001, -.002, .0352]), { castShadow: false }));
+    const q = new V3(...chest(X, Y, lift)); return group(tail(.3, .255), tail(-.26, .235), flush(pin, q, outOf(q)));
   },
   silk: (p) => {
     const print = (key, w, h) => printed(pattern(`${key}${p.a}${p.b}${p.c}`, (g, W, H, px) => { const s = .052 * px, nx = Math.round(W / s), ny = Math.max(1, Math.round(H / s)), X = W / nx, Y = H / ny; g.fillStyle = p.a; g.fillRect(0, 0, W, H); for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const x = i * X, y = j * Y; g.fillStyle = (i + j) % 2 ? p.b : p.c; g.beginPath(); g.moveTo(x + X * .1, y + Y / 2); g.lineTo(x + X / 2, y + Y * .1); g.lineTo(x + X * .9, y + Y / 2); g.lineTo(x + X / 2, y + Y * .9); g.fill(); g.fillStyle = p.a; g.beginPath(); g.arc(x + X / 2, y + Y / 2, X * .11, 0, 7); g.fill(); } }, w, h, 500), 'soft', { clearcoat: .5, clearcoatRoughness: .4, roughness: .55 });

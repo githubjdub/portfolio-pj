@@ -22,7 +22,7 @@ export const SHELVES = {
     Scarves: 'scarf bandana silk',
     'Bow ties and collars': 'bowtie bell ruff',
     Jewelry: 'chain gem pearls',
-    'Medals and more': 'medal lanyard lei marigolds cans'
+    'Medals and more': 'medal rosette lanyard lei marigolds cans'
   },
   top: {
     Everyday: 'blank tee stripe tank polo',

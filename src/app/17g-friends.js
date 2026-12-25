@@ -51,7 +51,7 @@ window.folioFriends = (() => {
     const url = new URL(address); url.searchParams.set('friend', mine.code); return url.href;
   }
 
-  const phone = (size) => `<img src="avatar/items/one/hand-can_phone.webp?v=15" alt="" width="${size}" height="${size}" decoding="async" />`;
+  const phone = (size) => `<img src="avatar/items/one/hand-can_phone.webp?v=16" alt="" width="${size}" height="${size}" decoding="async" />`;
   function paint() {
     const came = out && real, ahead = came || ready() && mine.invited && !window.folioGifts.steps().some(s => s.id === 'holding' && s.done);
     document.querySelectorAll('[data-friend-card]').forEach(el => {

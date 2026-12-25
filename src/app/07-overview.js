@@ -562,19 +562,20 @@ function renderBackersSummary(p) {
   const lines = [], one = open.length === 1 ? escapeHtml(open[0].ticker) : '', names = topFunds.map(([n, c]) => `${escapeHtml(n)}${one ? '' : ` (${c})`}`).join(', ');
   if (funded.length) lines.push(one
     ? `<strong>${one}</strong> is among the largest positions of ${fundCount.size === 1 ? 'a hedge fund' : `${fundCount.size} hedge funds`} Folio tracks${names ? `${fundCount.size > topFunds.length ? ', including' : ':'} ${names}` : ''}.`
-    : `<strong>${funded.length} of your ${open.length} holdings</strong> (${share.toFixed(0)}% of your money) are among the largest positions of hedge funds Folio tracks${names ? `, most often ${names}` : ''}.`);
+    : `<strong>${funded.length} of your ${open.length} holdings</strong> (${share.toFixed(0)}% of your money) ${funded.length === 1 ? 'is' : 'are'} among the largest positions of hedge funds Folio tracks${names ? `, most often ${names}` : ''}.`);
   else if (!fewStocks()) lines.push('None of your holdings are among the largest positions of the hedge funds Folio tracks. Funds like those usually hold individual stocks rather than ETFs.');
   const which = one || `${con.length} of your stocks`;
   if (con.length) lines.push(`Members of Congress reported <strong>${buys} buy${buys === 1 ? '' : 's'} and ${sells} sale${sells === 1 ? '' : 's'}</strong> of ${which} in the last 6 months.`);
   // "In the last 90 days, company insiders bought KO and sold NVDA, JPM and 2 more."
-  const did = (word, k) => { const t = open.filter(h => backerOf(h.ticker)?.insiders?.[k]).map(h => `<strong>${escapeHtml(h.ticker)}</strong>`), n = t.length > 3 ? 2 : t.length;
-    return t.length ? `${word} ${t.length === 1 ? t[0] : n < t.length ? `${t.slice(0, n).join(', ')} and ${t.length - n} more` : `${t.slice(0, -1).join(', ')} and ${t.at(-1)}`}` : ''; };
+  const did = (word, k) => { const t = open.filter(h => backerOf(h.ticker)?.insiders?.[k]).map(h => `<strong>${escapeHtml(h.ticker)}</strong>`); return t.length ? `${word} ${andMore(t)}` : ''; };
   const insiders = [did('bought', 'buyers'), did('sold', 'sellers')].filter(Boolean).join(' and '); if (insiders) lines.push(`In the last 90 days, company insiders ${insiders}.`);
+  const win = window.folioWinners?.line(open); if (win) lines.push(win);
   if (!lines.length) { el.classList.add('hidden'); return; }
   el.innerHTML = `<div class="flex items-center justify-between gap-2 mb-1.5"><h3 class="text-xs font-semibold fx-muted">Who else is in your stocks</h3>
     <button type="button" onclick="showAlertView('stock')" class="text-xs font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">See who</button></div>
     <p class="text-sm leading-relaxed text-slate-700 dark:text-slate-200">${lines.join(' ')}</p>`;
   el.classList.remove('hidden');
+  window.folioWinners?.near(el, open, () => { if (state.activeTab === 'top-holdings') renderBackersSummary(computePortfolio()); });
 }
 backers.listeners.add(() => { if (state.activeTab === 'membership') renderMembership(); });
 backers.listeners.add(() => { if (state.activeTab === 'top-holdings') renderTopHoldings(computePortfolio()); });

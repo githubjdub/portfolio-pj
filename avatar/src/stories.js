@@ -163,6 +163,7 @@ export const STORIES = {
   medal_gold: 'Gold, for the ideas that people followed most.',
   medal_silver: 'Silver, for ideas that caught on.',
   medal_bronze: 'Bronze still means you made the podium.',
+  blue_ribbon: 'First prize, county-fair style, for the best return of the month back home.',
   bandana_red: 'A red paisley classic, knotted at the neck.',
   bandana_navy: 'The same bandana in navy, for quieter towns.',
   lanyard_press: 'Press access, for people who keep an eye on Congress.',

@@ -18,7 +18,7 @@ window.folioAhead = (() => {
   const asked = new Map();   // 'known|1Y' -> { at, job }
   const FROM = {
     known: (period) => supabaseClient.rpc('arena_benchmarks', { p_period: period }),
-    funds: (period) => supabaseClient.from('arena_perf').select('key,name,est,low,high,as_of').eq('kind', 'fund').eq('period', period).order('est', { ascending: false }).limit(10),
+    funds: (period) => supabaseClient.from('arena_perf').select('key,name,est,low,high,as_of').eq('kind', 'fund').eq('period', period).gte('meta->coverage', 50).order('est', { ascending: false }).limit(10),
     congress: (period) => supabaseClient.from('arena_perf').select('key,name,meta,est,low,high,as_of', { count: 'exact' }).eq('kind', 'congress').eq('period', period).order('est', { ascending: false }).limit(5)
   };
   // { rows: best first, index, total } or null. Kept for ten minutes; a load that failed is tried again on the next ask.
@@ -46,13 +46,14 @@ window.folioAhead = (() => {
   function listHtml({ rows, index }, period = '1Y') {
     const most = Math.max(...rows.map(r => r.est), index ?? 0, 1), html = rows.map(r => rowHtml(r, index, most, period)), under = rows.findIndex(r => r.est <= index);
     if (index != null) html.splice(under < 0 ? rows.length : under, 0, lineHtml(index, period));
-    return `<ol class="beat">${html.join('')}</ol>`;
+    return `<ol class="beat${period === '3Y' ? ' is-yr' : ''}">${html.join('')}</ol>`;
   }
   const noteOf = (got) => `Estimates from public filings, which come out up to 45 days late, ${got.index == null ? 'without' : 'with funds and index both counted without'} dividends. Past returns don’t predict future ones.`;
+  const pastOf = (period) => `the past ${period === '3Y' ? 'three years' : 'year'}`;
   // "Two of these five well-known funds are ahead of the S&P 500 over the past year."
-  function score({ rows, index }) {
-    const n = rows.length, k = rows.filter(r => r.est > index).length, word = (x) => ['None', 'One', 'Two', 'Three', 'Four', 'Five'][x] || String(x); if (index == null || n < 2) return 'Well-known funds, ranked by the past year.';
-    return `${k === n ? `All ${word(n).toLowerCase()} of these` : `${word(k)} of these ${word(n).toLowerCase()}`} well-known funds ${k === 1 ? 'is' : 'are'} ahead of the S&amp;P&nbsp;500 over the past year.`;
+  function score({ rows, index }, period) {
+    const n = rows.length, k = rows.filter(r => r.est > index).length, word = (x) => ['None', 'One', 'Two', 'Three', 'Four', 'Five'][x] || String(x); if (index == null || n < 2) return `Well-known funds, ranked by ${pastOf(period)}.`;
+    return `${k === n ? `All ${word(n).toLowerCase()} of these` : `${word(k)} of these ${word(n).toLowerCase()}`} well-known funds ${k === 1 ? 'is' : 'are'} ahead of the S&amp;P&nbsp;500 over ${pastOf(period)}.`;
   }
 
   // The first page. Loads when a visitor gets near it, so it never slows the first look, and leaves if there's nothing to show.
@@ -61,20 +62,20 @@ window.folioAhead = (() => {
     const fill = async () => { const got = await load('known'), ok = got && got.index != null; box.classList.toggle('hidden', !ok); if (ok) { list.innerHTML = `${listHtml(got)}<p>${noteOf(got)}</p>`; document.getElementById('wl-score').innerHTML = score(got); } };
     whenNear(box, fill);
   }
-  // Puts a ranked list into a card: gray lines until it's there, and no card without results.
-  async function card(id, what, tab, html) {
+  // Puts a ranked list into a card: gray lines until it's there, and no card without results. Another period replaces the list once it's there.
+  async function card(id, what, tab, html, period = '1Y') {
     const el = document.getElementById(id); if (!el) return;
     if (el.dataset.what !== what) { el.dataset.what = what; el.dataset.html = ''; el.classList.remove('hidden'); el.innerHTML = `<h3 class="sec-title">Who’s beating the market</h3><div class="mt-3">${skeletonHtml('lines', 5)}</div>`; }
-    const got = await load(what); if (el.dataset.what !== what || state.activeTab !== tab) return;
+    el.dataset.period = period; const got = await load(what, period); if (el.dataset.what !== what || el.dataset.period !== period || state.activeTab !== tab) return;
     el.classList.toggle('hidden', !got); const now = got ? `<h3 class="sec-title">${got.index == null ? 'Best returns' : 'Who’s beating the market'}</h3>${html(got)}` : '';
     if (el.dataset.html !== now) { el.innerHTML = now; el.dataset.html = now; }
   }
-  // The top of Hedge funds. Pro ranks every fund; everyone else sees the well-known ones.
-  const funds = () => card('hf-top', isPro() ? 'funds' : 'known', 'hedge-funds', (got) => {
+  // Hedge funds, under "What the winners own", which picks the period. Pro ranks every fund; everyone else sees the well-known ones.
+  const funds = (period) => card('hf-top', isPro() ? 'funds' : 'known', 'hedge-funds', (got) => {
     const all = hf.list?.length || 0;
-    return `<p class="fx-muted mt-0.5 mb-3">${isPro() ? 'The best of every fund we track, by the past year.' : score(got)}</p>${listHtml(got)}<p class="fx-muted mt-3">${noteOf(got)}</p>
+    return `<p class="fx-muted mt-0.5 mb-3">${isPro() ? `The best of the funds we track, by ${pastOf(period)}${period === '3Y' ? ', per year' : ''}.` : score(got, period)}</p>${listHtml(got, period)}<p class="fx-muted mt-3">${noteOf(got)}${isPro() ? ' A fund counts when at least half of what it reports can be estimated.' : ''}</p>
       <p class="mt-2">${isPro() ? '<button type="button" data-page="arena" class="fx-link">See every fund in the Arena</button>' : `<button type="button" data-page="membership" class="fx-link">Rank ${all > 5 ? `all ${fmtCount(all)} funds` : 'every fund'} with Pro</button>`}</p>`;
-  });
+  }, period);
   // Next to the trades of Congress, free for everyone.
   const congress = () => card('ci-best', 'congress', 'ci-congress', (got) => `<p class="fx-muted mt-0.5 mb-3">The best estimated returns in Congress over the past year.</p>${listHtml(got)}
       <p class="fx-muted mt-3">Estimated from the trades they reported, in dollar ranges and up to 45 days late, ${got.index == null ? 'without' : 'with both them and the index counted without'} dividends. Past returns don’t predict future ones.</p>

@@ -244,6 +244,7 @@ insert into public.avatar_items (slot, id, name, unlock, need, badge, season) va
   ('neck', 'medal_gold', 'Gold medal', 'badge', 3, 'trendsetter', null),
   ('neck', 'medal_silver', 'Silver medal', 'badge', 2, 'trendsetter', null),
   ('neck', 'medal_bronze', 'Bronze medal', 'cred', 75, null, null),
+  ('neck', 'blue_ribbon', 'Blue ribbon', 'badge', 1, 'hometown', null),
   ('neck', 'bandana_red', 'Red bandana', 'free', 0, null, null),
   ('neck', 'bandana_navy', 'Navy bandana', 'free', 0, null, null),
   ('neck', 'silk_deco', 'Patterned silk scarf', 'cred', 75, null, null),

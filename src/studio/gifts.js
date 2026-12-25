@@ -131,12 +131,14 @@ function paintGiftAuto() {
       extra: `<label>Up to<input data-g-most inputmode="numeric" maxlength="4" value="${Number(f.most)}" aria-label="Friends a ${per} that earn a member Coins" class="fx-input !w-14 font-mono text-right" />a ${per}</label>` });
     return `<div class="sg-row"><img src="${giftPic('friend-s')}" alt="" width="40" height="40" loading="lazy" /><span class="min-w-0"><b>Bring a friend</b><span class="block fx-muted">${some}</span></span><span class="sg-row-n fx-muted">A phone for both Foos</span><i></i><button type="button" data-g-preview="friend" class="fx-link">Preview</button></div>`;
   }
-  // Coins that come around every month (admin_monthly): the leaderboard's top part, and the check-in.
+  // What comes around every month (admin_monthly): the leaderboard's top part, the check-in, and the ribbon of the Local board, which has no Coins.
   function monthly() {
-    const { board: b, checkin: c } = D.monthly, last = b?.months?.[0];
+    const { board: b, checkin: c, ribbon: r } = D.monthly, last = b?.months?.[0];
     return (b ? row('board', 'board', 'Leaderboard, every month', `Now: ${fmtCount(b.total < 3 ? 0 : Math.ceil(b.total * b.share / 100))} of ${fmtCount(b.total)} listed`, b.enabled && b.coins > 0, b, { toggle: true, state: last ? `${fullMonth(last.month)}: ${fmtCount(last.winners)} got ${fmtCount(last.coins)}` : `From ${fullMonth(b.since)} on`,
         extra: `<label>Top<input data-g-share inputmode="numeric" maxlength="3" value="${Number(b.share)}" aria-label="Percent of the leaderboard that gets Coins" class="fx-input !w-14 font-mono text-right" />%</label>` }) + (b.max_one ? boardRules(b) : '') : '')
-      + (c ? row('coin', 'checkin', 'Monthly check-in', `${fmtCount(c.this_month)} this month`, c.enabled && c.coins > 0, c, { toggle: true, state: '', preview: false }) : '');
+      + (c ? row('coin', 'checkin', 'Monthly check-in', `${fmtCount(c.this_month)} this month`, c.enabled && c.coins > 0, c, { toggle: true, state: '', preview: false }) : '')
+      + (r ? `<div class="sg-row"><img src="${giftPic('ribbon-s')}" alt="" width="40" height="40" loading="lazy" /><span class="min-w-0"><b>Blue ribbon, every month</b>${r.enabled ? '<span class="sg-on">On now</span>' : ''}<span class="block fx-muted">${fmtCount(r.picked)} picked a home state · ${fmtCount(r.racing)} ${r.racing === 1 ? 'place' : 'places'} racing · ${r.last ? `${fullMonth(r.last.month)}: ${fmtCount(r.last.winners)} won` : `From ${fullMonth(r.since)} on`}</span></span>
+        <span class="sg-row-n fx-muted">A ribbon for Foo</span><input type="checkbox" role="switch" data-g-on="ribbon" ${r.enabled ? 'checked' : ''} aria-label="Hand out: Blue ribbon, every month" class="fx-switch" /><button type="button" data-g-preview="ribbon" class="fx-link">Preview</button></div>` : '');
   }
 }
 // Who the Returns board ranks. The last results show who'd be left with linked brokerages only.
@@ -162,6 +164,7 @@ async function previewGift(id) {
   if (id === 'launch') return window.folioGifts.preview({ kind: 'launch', theme: 'launch', parts: [...coins(Number(S.data.launch.coins)), { type: 'badge', badge: 'founding_xxvi' }] });
   if (/^step_/.test(id)) return window.folioGifts.preview({ kind: 'step', theme: id, parts: coins(Number(S.data.steps.find(x => `step_${x.id}` === id)?.coins) || 100) });
   if (id === 'board') return window.folioGifts.preview({ kind: 'board', theme: 'board', month: TODAY_STR.slice(0, 7), place: 3, total: 12, parts: coins(Number(S.data.monthly.board.coins) || 100) });
+  if (id === 'ribbon') return window.folioGifts.preview({ kind: 'board', theme: 'ribbon', month: TODAY_STR.slice(0, 7), areas: ['midwest', 'OH'], parts: [{ type: 'item', slot: 'neck', item: 'blue_ribbon', name: 'Blue ribbon' }] });
   if (id === 'friend') return window.folioGifts.preview({ kind: 'friend', theme: 'friend', parts: [...coins(Number(S.data.friends?.coins)), { type: 'item', slot: 'hand', item: 'can_phone', name: 'Tin-can phone' }] });
   const s = S.data.seasons.find(x => x.id === id);
   window.folioGifts.preview({ kind: 'season', theme: id, season: s.name, parts: [...coins(Number(s.coins)), ...(s.items || []).map(i => ({ type: 'item', ...i }))] });
@@ -183,7 +186,7 @@ async function saveAutoGift(input) {
   if (coins !== null && !(Number.isInteger(coins) && coins >= 0 && coins <= 10000)) return no('Pick between 0 and 10,000 Coins.');
   if (share !== null && !(Number.isInteger(share) && share >= 1 && share <= 100)) return no('Pick between 1 and 100 percent.');
   if (most !== null && !(Number.isInteger(most) && most >= 1 && most <= 1000)) return no('Pick between 1 and 1,000 friends.');
-  const { error } = await (id === 'board' || id === 'checkin' ? supabaseClient.rpc('admin_monthly_set', { p_id: id, p_coins: coins, p_share: share, p_enabled: input.dataset.gOn ? input.checked : null })
+  const { error } = await (id === 'board' || id === 'checkin' || id === 'ribbon' ? supabaseClient.rpc('admin_monthly_set', { p_id: id, p_coins: coins, p_share: share, p_enabled: input.dataset.gOn ? input.checked : null })
     : id === 'friend' ? supabaseClient.rpc('admin_friend_set', { p_coins: coins, p_most: most })
     : id === 'launch' ? supabaseClient.rpc('admin_coin_settings', { patch: { promo_coins: coins } })
     : /^step_/.test(id) ? supabaseClient.rpc('admin_first_step', { p_step: id.slice(5), p_coins: coins })

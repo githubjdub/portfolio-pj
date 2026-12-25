@@ -42,7 +42,7 @@ function raceHtml({ period, me, fund, congress, spy }) {
       <b>${who[c.k][0]}</b><strong>${c.wait ? '?' : `${c.est ? '≈' : ''}${signPct(c.v)}`}</strong><small>${who[c.k][1]}</small></li>`;
   const say = has ? raceWords(me.v, fund.average, congress.average, period) : null, [title, text, act = ''] = say ? [say.title, say.text] : raceWait(me, period);
   return `<div class="race"><div class="race-say">${RACE_TITLE}<h4>${title}</h4><p>${text}</p>${act}</div>
-      <p class="race-go"><button type="button" onclick="window.openBoard('congress', '${period}')" class="fx-link">${has ? 'See where you’d rank in Congress' : 'See Congress ranked'}</button><button type="button" data-page="hedge-funds" class="fx-link">See what hedge funds own</button></p>
+      <p class="race-go"><button type="button" onclick="window.openBoard('congress', '${period}')" class="fx-link">${has ? 'See where you’d rank in Congress' : 'See Congress ranked'}</button><button type="button" data-page="hedge-funds" class="fx-link">See what the winners own that you don’t</button></p>
       <ol class="race-cols" style="--n:${cols.length + (has ? 0 : 1)};--zero:${(-lo / span).toFixed(4)}">${[...(has ? [] : [{ k: 'you', wait: true }]), ...cols].map(col).join('')}</ol></div>
     <p class="race-note">≈ Estimated from public filings, which come out up to 45 days late: the US stocks ${fmtCount(fund.n)} well-known funds report owning, and the trades ${fmtCount(congress.n)} members of Congress report. A few big winners can lift an average: the middle fund made ${signPct(r1(fund.middle))} and the middle member ${signPct(r1(congress.middle))}${yr ? ' a year' : ''}. Everyone here is counted without dividends. Past returns don’t predict future ones.</p>`;
 }
