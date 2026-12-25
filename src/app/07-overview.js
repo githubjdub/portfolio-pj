@@ -6,23 +6,27 @@ function computeNotifications(pData) {
   const alerts = [];
   // Trade alerts from the filing job. folioCI loads later in the page.
   if (window.folioCI) alerts.push(...window.folioCI.notifications());
+  // Notices about the member rather than their stocks go under "For you" on the Activity page.
+  const you = (list) => alerts.push(...list.map(a => ({ kind: 'you', ...a })));
   // New things for this member's Foo, waiting to be collected
-  if (window.folioAvatars) alerts.push(...window.folioAvatars.notices());
+  if (window.folioAvatars) you(window.folioAvatars.notices());
   // Last month against their rival, and the last days of the leaderboard's Coins
-  if (window.folioMonth) alerts.push(...window.folioMonth.notices());
+  if (window.folioMonth) you(window.folioMonth.notices());
   // Foo's weekly recap and small celebrations
-  if (window.folioWeek) alerts.push(...window.folioWeek.notices());
+  if (window.folioWeek) you(window.folioWeek.notices());
+  // Insider alerts became free
+  if (window.folioTell) you(window.folioTell.notices());
   // Free Pro: when it ends and how to keep it
   // promoInfo lives with the account code; the engine tests load this part on its own.
   const promo = typeof promoInfo === 'function' ? promoInfo() : {};
   if (promo.active) {
     const soon = promo.daysLeft <= 7;
-    alerts.push({ id: `promo-${promo.until.slice(0, 10)}${soon ? '-soon' : ''}`, tone: soon ? 'amber' : 'emerald',
+    alerts.push({ kind: 'you', id: `promo-${promo.until.slice(0, 10)}${soon ? '-soon' : ''}`, tone: soon ? 'amber' : 'emerald',
       title: soon ? `Your free Pro ends ${promo.daysLeft <= 1 ? 'tomorrow' : `in ${promo.daysLeft} days`}` : `You have Pro free until ${promo.date}`,
       desc: `To keep Pro after ${promo.date}, subscribe for ${PRO_PRICE.month.price}/month or ${PRO_PRICE.year.price}/year before then. Your first payment is on ${promo.date}. Otherwise you go back to Free and nothing is charged.`,
       actionTab: 'membership' });
   } else if (promo.ended) {
-    alerts.push({ id: `promo-ended-${promo.until.slice(0, 10)}`, tone: 'amber', at: promo.until, title: `Your free Pro ended on ${promo.date}`,
+    alerts.push({ kind: 'you', id: `promo-ended-${promo.until.slice(0, 10)}`, tone: 'amber', at: promo.until, title: `Your free Pro ended on ${promo.date}`,
       desc: `You're on the Free plan now. Keep Pro for ${PRO_PRICE.month.price}/month or ${PRO_PRICE.year.price}/year from Membership.`, actionTab: 'membership' });
   }
   // 0. Changes the Folio team made to this account, newest first
@@ -31,18 +35,18 @@ function computeNotifications(pData) {
     const when = fmtShortDate(a.created_at);
     const note = d.note ? ` Note from the team: “${d.note}”` : '';
     if (a.action === 'set_plan') {
-      alerts.push({ id: `team-${a.id}`, tone: 'sky', at: a.created_at, title: `The Folio team changed your plan to ${d.to === 'pro' ? 'Pro' : 'Free'}`, desc: `${when}.${note}`, actionTab: 'membership' });
+      alerts.push({ kind: 'you', id: `team-${a.id}`, tone: 'sky', at: a.created_at, title: `The Folio team changed your plan to ${d.to === 'pro' ? 'Pro' : 'Free'}`, desc: `${when}.${note}`, actionTab: 'membership' });
     } else if (a.action === 'moderate_profile') {
       const what = (d.cleared || []).map(f => ({ bio: 'bio', links: 'social links' })[f] || 'display name');
       const title = what.length ? `The Folio team removed your ${what.join(' and ')}` : 'The Folio team made your profile private';
-      alerts.push({ id: `team-${a.id}`, tone: 'amber', at: a.created_at, title, desc: `${when}. It didn't meet Folio's community rules${what.length && d.made_private ? ', and your profile is now private' : ''}. You can update your profile any time.${note}`, actionTab: 'profile' });
+      alerts.push({ kind: 'you', id: `team-${a.id}`, tone: 'amber', at: a.created_at, title, desc: `${when}. It didn't meet Folio's community rules${what.length && d.made_private ? ', and your profile is now private' : ''}. You can update your profile any time.${note}`, actionTab: 'profile' });
     } else if (a.action === 'remove_comment') {
-      alerts.push({ id: `team-${a.id}`, tone: 'amber', at: a.created_at, title: 'The Folio team removed your comment', desc: `${when}. It didn't meet Folio's community rules${d.text ? `: “${d.text}”` : ''}.${note}`, actionTab: 'feed' });
+      alerts.push({ kind: 'you', id: `team-${a.id}`, tone: 'amber', at: a.created_at, title: 'The Folio team removed your comment', desc: `${when}. It didn't meet Folio's community rules${d.text ? `: “${d.text}”` : ''}.${note}`, actionTab: 'feed' });
     } else if (a.action === 'set_username') {
-      alerts.push({ id: `team-${a.id}`, tone: 'sky', at: a.created_at, title: `The Folio team changed your username to @${d.to}`, desc: `${when}.${note}`, actionTab: 'profile' });
+      alerts.push({ kind: 'you', id: `team-${a.id}`, tone: 'sky', at: a.created_at, title: `The Folio team changed your username to @${d.to}`, desc: `${when}.${note}`, actionTab: 'profile' });
     } else if (a.action === 'edit_portfolio') {
       const n = Number(d.trades_after);
-      alerts.push({ id: `team-${a.id}`, tone: 'sky', at: a.created_at, title: 'The Folio team updated your saved trades', desc: `${when}${Number.isFinite(n) ? ` · ${fmtCount(n)} trade${n === 1 ? '' : 's'} saved` : ''}. Reload your portfolio to see them.${note}`, actionTab: 'transactions' });
+      alerts.push({ kind: 'you', id: `team-${a.id}`, tone: 'sky', at: a.created_at, title: 'The Folio team updated your saved trades', desc: `${when}${Number.isFinite(n) ? ` · ${fmtCount(n)} trade${n === 1 ? '' : 's'} saved` : ''}. Reload your portfolio to see them.${note}`, actionTab: 'transactions' });
     }
   });
   // 1. Watchlist target hits
@@ -107,7 +111,7 @@ function computeNotifications(pData) {
       actionTab: 'dividends'
     });
   }
-  return datedAlerts(alerts);
+  return datedAlerts(alerts.map(a => a.kind ? a : { ...a, kind: 'stocks' }));
 }
 
 // Every alert gets a date. Events carry their own (a filing, a dividend, a team change); alerts about an
@@ -130,9 +134,10 @@ function datedAlerts(alerts) {
   }));
   [...state.readAlerts].forEach(id => { if (!live.has(id) && !state.alertReadAt[id]) { state.readAlerts.delete(id); added = true; } });
   if (added) setTimeout(() => StorageEngine.save(), 0);
-  const t = (a) => new Date(/^\d{4}-\d{2}-\d{2}$/.test(a.at) ? a.at + 'T12:00:00' : a.at).getTime() || 0;
-  return alerts.filter(a => !alertExpired(a)).sort((x, y) => t(y) - t(x));   // newest first
+  return alerts.filter(a => !alertExpired(a)).sort((x, y) => alertTime(y) - alertTime(x));   // newest first
 }
+// A date without a time is read as that local day.
+const alertTime = (a) => new Date(/^\d{4}-\d{2}-\d{2}$/.test(a.at) ? `${a.at}T12:00:00` : a.at).getTime() || 0;
 
 // Alerts clear themselves: read ones 2 weeks after they were read, unread ones 4 weeks after they arrived.
 // Account notices (the Folio team, free Pro) stay until the member removes them.
@@ -145,8 +150,8 @@ function alertExpired(a, now = Date.now()) {
   if (isAccountNotice(a)) return false;
   const day = 86400000, readAt = state.alertReadAt[a.id];
   if (readAt && state.readAlerts.has(a.id)) return now - new Date(readAt).getTime() > ALERT_READ_DAYS * day;
-  const at = new Date(/^\d{4}-\d{2}-\d{2}$/.test(a.at) ? a.at + 'T12:00:00' : a.at).getTime();
-  return Number.isFinite(at) && now - at > ALERT_UNREAD_DAYS * day;
+  const at = alertTime(a);
+  return at > 0 && now - at > ALERT_UNREAD_DAYS * day;
 }
 function markAlertRead(id, when) {
   state.readAlerts.add(id);
@@ -158,31 +163,31 @@ function markAlertRead(id, when) {
 function alertWhen(iso, ongoing = false) {
   const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(iso);
   const d = new Date(dateOnly ? iso + 'T12:00:00' : iso);
-  if (Number.isNaN(d.getTime())) return { label: '', full: '' };
+  if (Number.isNaN(d.getTime())) return { label: '', short: '', full: '' };
   const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
   const diff = Math.round((day(new Date()) - day(d)) / 86400000);
   const sameYear = d.getFullYear() === new Date().getFullYear();
   const date = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(sameYear ? {} : { year: 'numeric' }) });
   const full = dateOnly ? d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
     : d.toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
-  if (ongoing) return { label: diff === 0 ? 'Since today' : `Since ${date}`, full };
+  if (ongoing) { const label = diff === 0 ? 'Since today' : `Since ${date}`; return { label, short: label, full }; }
   const rel = diff === 0 ? 'Today' : diff === 1 ? 'Yesterday' : diff > 1 && diff < 7 ? `${diff} days ago` : diff === -1 ? 'Tomorrow' : diff < -1 && diff > -7 ? `In ${-diff} days` : '';
-  return { label: rel ? `${rel} · ${date}` : date, full };
+  return { label: rel ? `${rel} · ${date}` : date, short: diff === 0 || diff === 1 || diff === -1 ? rel : date, full };
 }
 
-let unreadAlerts = 0;
+// Unread alerts, in all and for each part of the Activity page (see 30a-activity.js).
+let unreadAlerts = { all: 0, stocks: 0, people: 0, you: 0 };
 function renderNotifBadge(pData = computePortfolio()) {
-  unreadAlerts = computeNotifications(pData).filter(a => !state.readAlerts.has(a.id)).length;
-  document.querySelectorAll('#notif-badge, .notif-count').forEach(badge => {
-    badge.textContent = String(unreadAlerts);
-    badge.classList.toggle('hidden', unreadAlerts === 0);
+  unreadAlerts = { all: 0, stocks: 0, people: 0, you: 0 };
+  computeNotifications(pData).forEach(a => { if (!state.readAlerts.has(a.id)) { unreadAlerts.all++; unreadAlerts[a.kind]++; } });
+  document.querySelectorAll('[data-unread]').forEach(badge => {
+    const n = unreadAlerts[badge.dataset.unread];
+    badge.textContent = n > 99 ? '99+' : String(n);
+    badge.classList.toggle('hidden', !n);
   });
 }
-// Feed and Alerts share one header item: unread alerts first, otherwise the feed.
-function openActivity() {
-  if (unreadAlerts > 0) window.openNotificationsModal();
-  else window.switchTab('feed');
-}
+// Activity opens on your stocks, unless only the people you follow have something new.
+function openActivity() { window.switchTab(unreadAlerts.people && !unreadAlerts.stocks && !unreadAlerts.you ? 'feed' : 'alerts'); }
 
 function renderKPIs(pData) {
   const set = (id, v) => { document.getElementById(id).textContent = v; };
@@ -474,7 +479,7 @@ function backerChips(t, line = false) {
   const chip = (cls, text, kind) => line ? text : `<span data-hc="${kind}" data-hc-sym="${escapeHtml(t)}" class="hc-tag inline-flex items-center gap-1 px-1.5 py-px rounded-md text-[11px] font-semibold ${cls}">${text}</span>`;
   const out = [];
   const f = b.funds || [];
-  // Everyone sees what Congress bought and sold. For funds and insiders, free sees who is in the stock and Pro which way they traded.
+  // Everyone sees what insiders and members of Congress did. For hedge funds, free sees who is in the stock and Pro which way they traded.
   const pro = isPro();
   if (f.length) {
     const added = pro ? f.filter(x => x.new || x.chg > 0).length : 0, cut = pro ? f.filter(x => x.chg < 0).length : 0;
@@ -484,18 +489,17 @@ function backerChips(t, line = false) {
   const c = b.congress, i = b.insiders, ni = (i?.buyers || 0) + (i?.sellers || 0);
   if (c && (c.buys || c.sells)) out.push(chip('bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200', `Congress ${[c.buys ? `${c.buys} buy${c.buys === 1 ? '' : 's'}` : '', c.sells ? `${c.sells} sale${c.sells === 1 ? '' : 's'}` : ''].filter(Boolean).join(line ? ', ' : ' · ')}`,
     'congress'));
-  if (ni && !pro) out.push(chip('bg-amber-500/10 text-amber-700 dark:text-amber-300', `${ni} insider${ni === 1 ? '' : 's'}`, 'insiders'));
-  else if (ni) out.push(i.buyers >= i.sellers
+  if (ni) out.push(i.buyers >= i.sellers
     ? chip('bg-emerald-500/10 text-emerald-700 dark:text-emerald-300', `${tri(true)}Insiders buying${i.buyers > 1 ? ` (${i.buyers})` : ''}`, 'insiders')
     : chip('bg-amber-500/10 text-amber-700 dark:text-amber-300', `${tri(false)}Insiders selling${i.sellers > 1 ? ` (${i.sellers})` : ''}`, 'insiders'));
   return out.length ? `<button type="button" data-backer-sym="${escapeHtml(t)}" class="${line ? 'py-1 -my-1 text-left text-[11px] fx-muted' : 'mt-1 flex flex-wrap gap-1 text-left'}">${out.join(line ? ' · ' : '')}</button>` : '';
 }
 // Hover card for the fund / Congress / insider tags: the dark trade-card look used on the charts.
-// Everyone sees what Congress did. For funds and insiders, Pro sees which way each one traded; Free sees who, with a note that Pro shows the direction.
+// Everyone sees what insiders and members of Congress did. For hedge funds, Free sees who, with a note that Pro shows which way they traded.
 const hc = { el: null, anchor: null, timer: 0 };
 function backerCardHtml(kind, sym) {
   const b = backerOf(sym); if (!b) return '';
-  const pro = isPro() || kind === 'congress', up = '#34d399', down = '#fb7185';
+  const pro = isPro() || kind !== 'funds', up = '#34d399', down = '#fb7185';
   const arrow = (v) => v > 0 ? tri(true, up) : v < 0 ? tri(false, down) : '';
   const head = (title, sub) => `<div class="flex items-baseline justify-between gap-3 pb-1.5 mb-1 border-b border-slate-700/70"><span class="font-semibold">${title}</span><span class="text-[11px] fx-muted">${sub}</span></div>`;
   const lock = pro ? '' : '<div class="pt-1.5 mt-1 border-t border-slate-700/70 text-slate-300"><span class="px-1 py-px mr-1 rounded text-[11px] font-semibold bg-white/15 text-slate-100">Pro</span>See whether they bought or sold, and get alerts.</div>';
@@ -562,9 +566,13 @@ function renderBackersSummary(p) {
   else if (!fewStocks()) lines.push('None of your holdings are among the largest positions of the hedge funds Folio tracks. Funds like those usually hold individual stocks rather than ETFs.');
   const which = one || `${con.length} of your stocks`;
   if (con.length) lines.push(`Members of Congress reported <strong>${buys} buy${buys === 1 ? '' : 's'} and ${sells} sale${sells === 1 ? '' : 's'}</strong> of ${which} in the last 6 months.`);
+  // "In the last 90 days, company insiders bought KO and sold NVDA, JPM and 2 more."
+  const did = (word, k) => { const t = open.filter(h => backerOf(h.ticker)?.insiders?.[k]).map(h => `<strong>${escapeHtml(h.ticker)}</strong>`), n = t.length > 3 ? 2 : t.length;
+    return t.length ? `${word} ${t.length === 1 ? t[0] : n < t.length ? `${t.slice(0, n).join(', ')} and ${t.length - n} more` : `${t.slice(0, -1).join(', ')} and ${t.at(-1)}`}` : ''; };
+  const insiders = [did('bought', 'buyers'), did('sold', 'sellers')].filter(Boolean).join(' and '); if (insiders) lines.push(`In the last 90 days, company insiders ${insiders}.`);
   if (!lines.length) { el.classList.add('hidden'); return; }
-  el.innerHTML = `<div class="flex items-center justify-between gap-2 mb-1.5"><h3 class="text-xs font-semibold fx-muted">Who else owns your stocks</h3>
-    <button type="button" onclick="window.switchTab('ci-watch')" class="text-xs font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">See who</button></div>
+  el.innerHTML = `<div class="flex items-center justify-between gap-2 mb-1.5"><h3 class="text-xs font-semibold fx-muted">Who else is in your stocks</h3>
+    <button type="button" onclick="showAlertView('stock')" class="text-xs font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">See who</button></div>
     <p class="text-sm leading-relaxed text-slate-700 dark:text-slate-200">${lines.join(' ')}</p>`;
   el.classList.remove('hidden');
 }
@@ -649,7 +657,7 @@ function renderNavGroups() {
 }
 // The same sections as a menu, for phones and tablets, with the pages each one holds.
 const NAV_ICONS = { Portfolio: '<path d="M4 5h7v7H4zM13 5h7v4h-7zM13 12h7v7h-7zM4 15h7v4H4z"/>', 'Income & tax': '<circle cx="12" cy="12" r="8.5"/><path d="M14.7 9.2c-.5-.8-1.5-1.2-2.7-1.2-1.5 0-2.7.7-2.7 1.9 0 2.7 5.5 1.3 5.5 4.1 0 1.2-1.2 2-2.8 2-1.3 0-2.4-.5-2.9-1.4M12 6.5V8m0 8v1.5"/>',
-  'Planning & risk': '<path d="M12 3l7.5 3v5.5c0 4.6-3.1 7.9-7.5 9.5-4.4-1.6-7.5-4.9-7.5-9.5V6z"/><path d="M9 12l2.2 2.2L15.2 10"/>', 'Alerts & watch': '<path d="M15 17H5.5c1-1 1.5-2 1.5-4v-2a5 5 0 0110 0v2c0 2 .5 3 1.5 4zM10 20a2.2 2.2 0 004 0"/>', Markets: '<path d="M3.5 17l6-6 4 4 7-8M15.5 7h5v5"/>',
+  'Planning & risk': '<path d="M12 3l7.5 3v5.5c0 4.6-3.1 7.9-7.5 9.5-4.4-1.6-7.5-4.9-7.5-9.5V6z"/><path d="M9 12l2.2 2.2L15.2 10"/>', Markets: '<path d="M3.5 17l6-6 4 4 7-8M15.5 7h5v5"/>',
   more: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>', numbers: '<path d="M5 4h14v16H5zM8.5 8h7M9 12.5h.01M12 12.5h.01M15 12.5h.01M9 16h.01M12 16h.01M15 16h.01"/>' };
 function drawNavPick(order) {
   const icon = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true">${NAV_ICONS[k]}</svg>`, on = state.settings.advanced;
@@ -669,7 +677,7 @@ function renderFit() {
   const row = (q, k, opts, now) => `<div class="fit-row"><h3 id="fit-${k}">${q}</h3><div role="group" aria-labelledby="fit-${k}">${opts.map(([v, t]) => `<button type="button" data-fit="${k}" data-v="${v}" aria-pressed="${v === now}" class="fx-chip">${escapeHtml(t)}</button>`).join('')}</div></div>`;
   const at = document.activeElement?.dataset?.fit ? [document.activeElement.dataset.fit, document.activeElement.dataset.v] : null;
   const answered = Boolean(state.settings.focus);
-  el.innerHTML = `${accountPlan.user || maybeSignedIn() ? '' : `<div class="fit-join">${coins ? `<img src="${giftPic('coin')}" alt="" width="44" height="44" />` : ''}<p><b>${coins ? `Keep it, and get ${fmtCount(coins)} Coins` : 'Keep it on every device'}</b><span>With a free account, your portfolio saves by itself.</span></p><button type="button" data-fit-join class="btn btn-main">Create a free account</button></div>`}
+  el.innerHTML = `${accountPlan.user || maybeSignedIn() ? window.folioTell.forMember() : `<div class="fit-join">${coins ? `<img src="${giftPic('coin')}" alt="" width="44" height="44" />` : ''}<p><b>${coins ? `Keep it, and get ${fmtCount(coins)} Coins` : 'Keep it on every device'}</b><span>${window.folioTell.forVisitor()}</span></p><button type="button" data-fit-join class="btn btn-main">Create a free account</button></div>`}
     <div class="fit-top"><h2 class="sec-title">${one ? 'Two quick questions' : 'One quick question'}</h2><button type="button" data-fit-done class="${answered ? 'btn btn-main' : 'btn'}">${answered ? 'Done' : 'Skip'}</button></div>
     ${one ? row(state.transactions.length > 1 ? 'Where are they held?' : 'Where is it held?', 'account', Object.entries(ACCOUNT_TYPES).filter(([k]) => k !== 'other').map(([k, t]) => [k, t.label]), state.accounts[0].type) : ''}
     ${row('What matters most to you? <span class="font-normal fx-muted">Its tools go right next to your portfolio.</span>', 'focus', FOCUS_OPTS, state.settings.focus)}`;
@@ -703,7 +711,7 @@ function syncEmptyState() {
   const welcome = starting && !window.isExamplePortfolio() && state.settings.setupSteps !== false && !state.settings.setupDone && !setup.started && !maybeSignedIn();
   document.documentElement.classList.remove('first-visit');
   document.documentElement.classList.toggle('is-starting', starting);
-  document.getElementById('welcome').classList.toggle('hidden', !welcome); if (welcome) { loadMembersNow(); window.folioAhead.first(); }
+  document.getElementById('welcome').classList.toggle('hidden', !welcome); if (welcome) { loadMembersNow(); window.folioAhead.first(); window.folioTell.first(); }
   if (welcome) ['command-header', 'workspace-nav'].forEach(id => document.getElementById(id).classList.add('hidden'));
   if (welcome) document.title = HOME_TITLE; else if (document.title === HOME_TITLE) document.title = 'Overview · Folio';
   document.getElementById('setup').classList.toggle('hidden', !starting || welcome);

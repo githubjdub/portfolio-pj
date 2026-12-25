@@ -144,7 +144,7 @@ window.folioAvatars = (() => {
   function setReady(list) {
     ready = Array.isArray(list) ? list : []; window.folioMonth?.changed();
     document.querySelectorAll('[data-foo-ready]').forEach(b => { b.textContent = b.dataset.fooReady === 'dot' ? '' : String(ready.length); b.classList.toggle('hidden', !ready.length); });
-    renderNotifBadge(); if (state.activeTab === 'alerts') window.renderNotificationsModal();
+    noticesChanged();
     announce();
   }
   function announce() {   // waits while a gift is about to open, so the two don't talk over each other

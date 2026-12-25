@@ -127,18 +127,20 @@ test('Push: one per alert, summary when several', () => {
     { alert_id: 3, user_id: 'b', title: 'MSFT', body: 'z', ticker: 'MSFT' }
   ]);
   assert.equal(p.length, 2);
-  assert.equal(p[0].payload.url, '/#/congress-insiders?t=NVDA');
+  assert.equal(p[0].payload.url, '/#/alerts?t=NVDA');
+  assert.equal(p[1].payload.url, '/#/alerts');
   assert.equal(p[1].payload.title, '2 new Congress & insider trades');
 });
 
-test('Push: says which kind of trades, and opens Alerts when a trade has no ticker', () => {
+test('Push: says which kind of trades, and opens the stock, or the people you follow when there is none', () => {
   const p = buildPushes([
     { alert_id: 1, user_id: 'a', title: 'NVDA: Pat bought', body: 'x', ticker: 'NVDA', source: 'congress' },
-    { alert_id: 2, user_id: 'a', title: 'Trade: Pat sold', body: 'y', ticker: null, source: 'congress' },
-    { alert_id: 3, user_id: 'b', title: 'Trade: Pat sold', body: 'y', ticker: null, source: 'congress' }
-  ]);
-  assert.equal(p[0].payload.title, '2 new Congress trades');
-  assert.equal(p[1].payload.url, '/#/alerts');
+    { alert_id: 2, user_id: 'a', title: 'Rep. Pat reported 12 trades', body: 'y', ticker: null, source: 'congress' },
+    { alert_id: 3, user_id: 'b', title: 'Rep. Pat reported 12 trades', body: 'y', ticker: null, source: 'congress' },
+    { alert_id: 4, user_id: 'c', title: 'NVDA: Pat sold', body: 'x', ticker: 'NVDA', source: 'insider' },
+    { alert_id: 5, user_id: 'c', title: 'NVDA: Sam sold', body: 'x', ticker: 'NVDA', source: 'insider' }
+  ]).map(x => x.payload);
+  assert.deepEqual(p.map(x => [x.title, x.url]), [['2 new Congress trades', '/#/alerts'], ['Rep. Pat reported 12 trades', '/#/feed'], ['2 new insider trades', '/#/alerts?t=NVDA']]);
 });
 
 test('Push: several feed alerts are summarized as feed updates', () => {

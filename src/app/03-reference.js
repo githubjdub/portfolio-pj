@@ -116,6 +116,8 @@ const SECTOR_LIST = [
 // A stock whose sector nobody has told us is "Other", never a guess.
 const sectorOr = (symbol, sector) => sector || (/-USD$/.test(symbol) ? 'Crypto' : 'Other');
 const NOT_A_BUSINESS = new Set(['Funds / ETFs', 'Crypto', 'Other']);
+// Funds and crypto have no company insiders who report their trades.
+const hasInsiders = (ticker) => !['Funds / ETFs', 'Crypto'].includes(getMeta(ticker).sector);
 // How a price source is named on the page.
 const PRICE_SOURCES = { yahoo: 'Yahoo Finance', stooq: 'Stooq', finnhub: 'Finnhub', 'finnhub+yahoo': 'Finnhub and Yahoo Finance' };
 

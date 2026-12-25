@@ -26,7 +26,7 @@ window.folioMonth = (() => {
     return ask;
   }
   // Foo's card and the alerts, wherever they're on screen.
-  function refresh() { draw(); renderNotifBadge(); if (state.activeTab === 'alerts') window.renderNotificationsModal(); }
+  function refresh() { draw(); noticesChanged(); }
   // Everything on screen that shows the month.
   function paint() {
     const tab = state.activeTab;

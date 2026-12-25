@@ -503,13 +503,13 @@ function bindResearchAndNav() {
     const to = b.dataset.mnav;
     if (to === 'search') window.openCmdk();
     else if (to === 'menu') document.getElementById('menu-modal').classList.remove('hidden');
-    else { window.switchTab(to); to === 'watchlist' ? toTabs() : window.scrollTo({ top: 0 }); }
+    else { to === 'activity' ? openActivity() : window.switchTab(to); to === 'watchlist' ? toTabs() : window.scrollTo({ top: 0 }); }
   }));
   on('menu-modal', 'click', (e) => {
     const to = e.target.closest('[data-menu]')?.dataset.menu;
     if (!to && e.target.id !== 'menu-modal') return;
     document.getElementById('menu-modal').classList.add('hidden');
-    ({ profile: window.openProfileModal, avatar: () => window.switchTab('avatar'), alerts: window.openNotificationsModal, membership: () => window.switchTab('membership'), trade: () => { window.switchTab('transactions'); toTabs(); }, activity: openActivity, studio: () => window.switchTab('studio'), import: window.openImportModal, accounts: openAccountsModal, friend: window.folioFriends.open, feedback: window.openFeedback, advanced: () => document.getElementById('btn-advanced').click() })[to]?.();
+    ({ profile: window.openProfileModal, avatar: () => window.switchTab('avatar'), alerts: window.openNotificationsModal, membership: () => window.switchTab('membership'), trade: () => { window.switchTab('transactions'); toTabs(); }, studio: () => window.switchTab('studio'), import: window.openImportModal, accounts: openAccountsModal, friend: window.folioFriends.open, feedback: window.openFeedback, advanced: () => document.getElementById('btn-advanced').click() })[to]?.();
   });
 
   // Shortcuts

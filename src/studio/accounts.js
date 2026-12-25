@@ -191,7 +191,7 @@ function renderStudioUserDetail() {
         ${pr.bio ? `<button type="button" data-user-act="mod-bio" class="fx-chip" ${studioUser.busy ? 'disabled' : ''}>Remove bio</button>` : ''}
         ${pr.links ? `<button type="button" data-user-act="mod-links" class="fx-chip" ${studioUser.busy ? 'disabled' : ''}>Remove social links</button>` : ''}
         ${pr.is_public ? `<button type="button" data-user-act="mod-private" class="fx-chip" ${studioUser.busy ? 'disabled' : ''}>Make profile private</button>` : ''}
-        <span class="fx-muted">They're told in their Alerts, with your message if you write one.</span></div>` : ''}
+        <span class="fx-muted">They’re told in their Activity, with your message if you write one.</span></div>` : ''}
       ${studioUser.badges ? `<div class="flex flex-wrap items-center gap-2"><span class="fx-muted mr-1">Badges:</span>
         ${Object.keys(studioUser.badges).length ? Object.keys(studioUser.badges).map(id => { const e = badgeInfo(studioUser.badges[id]); return `<span title="${escapeHtml(BADGE_BY_ID[id] ? badgeTitle(BADGE_BY_ID[id], e.level) : id)}">${badgeArt(id, { size: 28, level: e.level })}</span>`; }).join('') : '<span class="fx-muted">None yet</span>'}
         ${(() => { const lv = badgeInfo(studioUser.badges.bug_hunter)?.level || 0; return `<button type="button" data-user-act="badge-bug" data-lv="${lv + 1}" class="fx-chip ml-1" ${studioUser.busy ? 'disabled' : ''}>${lv ? `Bug Hunter level ${lv + 1}` : 'Give Bug Hunter badge'}</button>${lv ? `<button type="button" data-user-act="badge-bug" data-lv="${lv - 1}" class="fx-chip" ${studioUser.busy ? 'disabled' : ''}>${lv === 1 ? 'Remove Bug Hunter' : `Back to level ${lv - 1}`}</button>` : ''}`; })()}
@@ -219,7 +219,7 @@ function renderStudioUserDetail() {
         <button type="button" data-user-act="promo" class="fx-chip !py-2" ${studioUser.busy ? 'disabled' : ''}>Give free Pro</button>
         <span class="fx-muted max-w-sm">${promoRunning(pr) ? `Free until <strong class="text-slate-800 dark:text-slate-100">${escapeHtml(fmtShortDate(pr.promo_until))}</strong>. Giving more replaces that date. ` : ''}They get an email saying when it ends and that they can keep Pro for ${PRO_PRICE.month.price}/month from that day. It goes back to Free by itself. “Save plan” above gives Pro at no cost with no end date.</span>
       </div>`) : ''}
-      <label class="block space-y-1"><span class="block fx-muted">Message to ${escapeHtml(pr.display_name || 'them')} (optional). Sent with your next change to their account and shown in their Alerts.</span>
+      <label class="block space-y-1"><span class="block fx-muted">Message to ${escapeHtml(pr.display_name || 'them')} (optional). Sent with your next change to their account and shown in their Activity.</span>
         <input id="studio-user-note" type="text" maxlength="200" value="${escapeHtml(studioUser.note || '')}" placeholder="e.g. Fixed BRK.B as you asked. It shows as BRK-B now." class="fx-input" /></label>
     </div>
 
@@ -298,7 +298,7 @@ async function studioUserAction(act, actEl = null) {
       u.data = await adminCall('get', { userId: u.id, ...(u.data.portfolioId ? { portfolioId: u.data.portfolioId } : {}) });
       studioUsers.list = null;
       if (u.id === accountPlan.user?.id) loadAccountPlan(accountPlan.user);
-      done(`Pro is free for them until ${fmtShortDate(out.promo_until)}. ${out.emailed ? 'They were emailed.' : "The email didn’t go out, but they’ll see it in Alerts."}`, out.emailed ? 'ok' : 'error');
+      done(`Pro is free for them until ${fmtShortDate(out.promo_until)}. ${out.emailed ? 'They were emailed.' : "The email didn’t go out, but they’ll see it in Activity."}`, out.emailed ? 'ok' : 'error');
     } catch (err) { done(err.message, 'error'); }
     return;
   }
@@ -311,7 +311,7 @@ async function studioUserAction(act, actEl = null) {
       u.note = ''; loadStudioAudit();
       u.data = await adminCall('get', { userId: u.id });
       if (studioUsers.flagged) loadStudioUsers();
-      done('Done. They have been told in their Alerts.');
+      done('Done. They’ve been told in their Activity.');
     } catch (err) { done(err.message, 'error'); }
     return;
   }

@@ -24,8 +24,8 @@ export function promoEmail(i: PromoEmailInput): { subject: string; html: string;
   const preheader = `Pro is on us until ${when}. Keep it after that for ${i.monthly}, only if you want to.`;
   const membership = `${i.siteUrl}/#/membership?from=email`;   // tells the page what brought them (src/app/24-visits.js)
   const perks = [
-    ['Which way they traded', 'See whether hedge funds and company insiders bought or sold the stocks you own.'],
-    ['Alerts', 'Hear about it in Folio, and on your phone if you like, when one of their trades is filed.'],
+    ['What hedge funds did', 'See which funds bought more of your stocks last quarter, and which ones cut back.'],
+    ['Alerts', 'Hear about it in Folio, and on your phone if you like, when a member you follow trades or a hedge fund you follow reports.'],
     ['Screenshot import', 'Upload a screenshot of your positions and Folio fills in the trades.'],
     ['Room to grow', 'Save up to 50 portfolios with up to 500 securities each.'],
   ];

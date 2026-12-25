@@ -251,23 +251,14 @@ async function renderStockModal() {
     const funds = (b.funds || []).slice(0, 6).map(f => row(`<div><div class="font-bold text-slate-900 dark:text-white">${escapeHtml(f.name)}</div><div class="fx-muted">${escapeHtml(f.manager || '')}</div></div>`,
       `<div class="text-right font-mono"><div class="font-bold text-slate-900 dark:text-white">${Number(f.w).toFixed(1)}% of fund</div><div class="text-[11px] fx-muted">${!isPro() ? '' : f.new ? 'New last quarter' : f.chg > 0 ? `+${f.chg} pts` : f.chg < 0 ? `${f.chg} pts` : ''}</div></div>`)).join('');
     const c = b.congress, i = b.insiders;
-    // Congress trades show in full to everyone; which way insiders went is part of Pro.
     const con = c ? row(`<div><div class="font-semibold text-slate-800 dark:text-slate-200">Congress, last 6 months</div><div class="fx-muted truncate max-w-[16rem]">${(c.members || []).slice(0, 4).map(m => escapeHtml(m.name)).join(', ')}</div></div>`, `<div class="text-right font-mono font-bold">${c.buys} buy${c.buys === 1 ? '' : 's'} · ${c.sells} sale${c.sells === 1 ? '' : 's'}</div>`) : '';
-    if (!isPro()) {
-      const ni = (i?.buyers || 0) + (i?.sellers || 0);
-      intel.innerHTML = `${intelHead}<div class="space-y-2 text-[11px]">
-        ${funds || '<div class="p-2.5 rounded-xl bg-slate-50 dark:bg-folio-darkSurface text-slate-400">Not among the largest positions of the hedge funds Folio tracks.</div>'}
-        ${con}
-        ${ni ? row('<div class="font-semibold text-slate-800 dark:text-slate-200">Company insiders, last 90 days</div>', `<div class="text-right font-mono font-bold">${ni} traded</div>`) : ''}
-        ${ni ? `<p class="fx-muted"><button type="button" onclick="window.switchTab('membership')" class="font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Pro</button> shows whether insiders bought or sold, and alerts you when they trade.</p>` : ''}
-      </div>`;
-      return;
-    }
+    // Everyone sees what insiders and members of Congress did. Which way the hedge funds went is part of Pro.
     intel.innerHTML = `${intelHead}<div class="space-y-2 text-[11px]">
       ${funds || '<div class="p-2.5 rounded-xl bg-slate-50 dark:bg-folio-darkSurface text-slate-400">Not among the largest positions of the hedge funds Folio tracks.</div>'}
       ${(b.funds || []).length > 6 ? `<div class="fx-muted">and ${b.funds.length - 6} more funds</div>` : ''}
       ${con}
-      ${i ? row('<div class="font-semibold text-slate-800 dark:text-slate-200">Company insiders, last 90 days</div>', `<div class="text-right font-mono font-bold">${i.buyers} buying · ${i.sellers} selling</div>`) : ''}
+      ${i && i.buyers + i.sellers ? row('<div class="font-semibold text-slate-800 dark:text-slate-200">Company insiders, last 90 days</div>', `<div class="text-right font-mono font-bold">${i.buyers} buying · ${i.sellers} selling</div>`) : ''}
+      ${funds && !isPro() ? '<p class="fx-muted"><button type="button" onclick="window.switchTab(\'membership\')" class="fx-link">Pro</button> shows whether these funds bought more or sold, and tells you when one you follow reports.</p>' : ''}
     </div>`;
   });
 }
@@ -313,7 +304,7 @@ function buildCmdkItems(query, remote = null, people = []) {
     ['performance', 'Performance', 'You against the market'],
     ['arena', 'In the Arena', 'Your return next to a few famous investors'],
     ['leaderboard', 'Leaderboard', 'Who’s doing well, and where you stand'],
-    ['feed', 'Following', 'Posts and trades from the people you follow'],
+    ['feed', 'People you follow', 'Posts and trades from the people you follow'],
     ['dividends', 'Dividends', 'What you’ve been paid'],
     ['passive-income', 'Income plan', 'What you could be paid next'],
     ['tax-estimator', '2026 taxes', 'What you’d owe or get back, federal and state'],
@@ -327,7 +318,8 @@ function buildCmdkItems(query, remote = null, people = []) {
     ['backtester', 'Test a mix', 'How a different mix would have done (backtest)'],
     ['risk-corr', 'Risk', 'How your stocks move together (correlation)'],
     ['mc-lab', 'Possible futures', 'Where your money could end up (Monte Carlo)'],
-    ['alerts', 'Alerts', 'News about your stocks and the people you follow'],
+    ['alerts', 'Activity', 'When insiders and members of Congress trade your stocks'],
+    ['alert-settings', 'Alert settings', 'What Folio tells you about, on your phone too'],
     ['profile', 'Profile', 'Your page, badges, social links, password and settings'],
     ['avatar', 'Edit avatar', 'Dress your Foo'],
     ['cred-guide', 'How Cred works', 'What earns it and what it opens up'],
@@ -401,191 +393,6 @@ window.openProfileModal = function openProfileModal() {
   document.getElementById('prof-name').value = state.profile.displayName || '';
   document.getElementById('prof-default-bm').value = state.profile.defaultBenchmark || 'SPY';
   if (state.activeTab !== 'profile') window.switchTab('profile');
-};
-
-// Free accounts: the trade alerts Pro adds. Alerts about members of Congress are free, so they aren't sold here.
-function renderProAlertsCard() {
-  const box = document.getElementById('notif-pro');
-  const signedIn = Boolean(accountPlan.user);
-  const pro = isPro();
-  if (signedIn && pro) { box.classList.add('hidden'); box.innerHTML = ''; return; }
-  const W = (signedIn && window.folioCI?.watchList?.()) || [];
-  const stocks = W.filter(w => w.kind === 'ticker').map(w => escapeHtml(w.key));
-  box.classList.remove('hidden');
-  box.innerHTML = `<div class="fx-card p-4 sm:p-5 text-xs border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-white/5 flex flex-wrap items-start justify-between gap-4">
-    <div class="space-y-1.5 max-w-2xl">
-      <div class="flex items-center gap-2"><svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
-        <span class="font-semibold text-sm text-slate-900 dark:text-white">Trade alerts for insiders and hedge funds</span><span class="px-1.5 py-0.5 rounded text-[11px] font-semibold bg-slate-900 dark:bg-white text-white dark:text-slate-900">Pro</span></div>
-      <p class="text-slate-600 dark:text-slate-300">Get an alert here and on your phone when a company insider trades a stock you watch, or a hedge fund you follow reports what it bought and sold.</p>
-      <p class="fx-muted">${!signedIn ? 'Create a free account to build your watch list.'
-        : stocks.length ? `You're watching ${fmtCount(stocks.length)} stock${stocks.length === 1 ? '' : 's'}: ${stocks.slice(0, 6).join(', ')}${stocks.length > 6 ? ', …' : ''}.`
-        : 'You aren’t watching any stocks yet. Add some in Alerts & watch.'} Alerts about members of Congress are free for every account.</p>
-    </div>
-    <div class="flex flex-wrap gap-2">
-      ${signedIn ? `<button type="button" onclick="window.switchTab('ci-watch')" class="fx-chip">Edit watch list</button><button type="button" onclick="window.switchTab('membership')" class="btn btn-main">See Pro</button>`
-        : `<button type="button" onclick="window.openAuthModal('signup')" class="btn btn-main">Create free account</button>`}
-    </div></div>`;
-}
-
-// ---- Alerts inbox: select, mark read or unread, remove with Undo (like an email inbox) ----
-const alertInbox = { sel: new Set(), filter: 'all', timers: new Map() };
-const ICON = {
-  read: '<path stroke-linecap="round" stroke-linejoin="round" d="M3 8l7.9 5.3a2 2 0 002.2 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>',
-  unread: '<path stroke-linecap="round" stroke-linejoin="round" d="M3 19V9.5a2 2 0 01.9-1.7l7-4.6a2 2 0 012.2 0l7 4.6a2 2 0 01.9 1.7V19M3 19a2 2 0 002 2h14a2 2 0 002-2M3 19l6.8-4.5M21 19l-6.8-4.5M3 10l6.8 4.5M21 10l-6.8 4.5m0 0l-1.1.7a2 2 0 01-2.2 0l-1.1-.7"/>',
-  trash: '<path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.9 12.1A2 2 0 0116.1 21H7.9a2 2 0 01-2-1.9L5 7m5 4v6m4-6v6M4 7h16M9 7V4a1 1 0 011-1h4a1 1 0 011 1v3"/>'
-};
-const svgIcon = (k) => `<svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">${ICON[k]}</svg>`;
-const iconBtn = (act, id, k, label) => `<button type="button" data-alert-act="${act}" data-id="${escapeHtml(id)}" title="${label}" aria-label="${label}" class="w-7 h-7 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-700/60">${svgIcon(k)}</button>`;
-const toolBtn = (act, label, k) => `<button type="button" data-alert-act="${act}" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">${k ? svgIcon(k) : ''}${label}</button>`;
-
-window.renderNotificationsModal = function renderNotificationsModal() {
-  renderProAlertsCard();
-  if (accountPlan.user && !window.folioCI?.watchList?.()) window.folioCI?.loadWatch?.().then(() => renderProAlertsCard());
-  const all = computeNotifications(computePortfolio());
-  const list = document.getElementById('notif-list');
-  const isRead = (a) => state.readAlerts.has(a.id);
-  const unreadN = all.filter(a => !isRead(a)).length, readN = all.length - unreadN;
-  const shown = all.filter(a => alertInbox.filter === 'unread' ? !isRead(a) : alertInbox.filter === 'read' ? isRead(a) : true);
-  // Selection only covers alerts still on screen.
-  const ids = new Set(shown.map(a => a.id));
-  [...alertInbox.sel].forEach(id => { if (!ids.has(id)) alertInbox.sel.delete(id); });
-  const sel = alertInbox.sel, nSel = sel.size;
-  const selAlerts = shown.filter(a => sel.has(a.id));
-  const tab = (v, label) => `<button type="button" data-alert-filter="${v}" aria-pressed="${alertInbox.filter === v}" class="px-2.5 py-1 rounded-md">${label}</button>`;
-  const toolbar = `<div class="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-2 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-folio-darkSurface/60">
-    <div class="flex items-center gap-1.5 min-h-[32px]">
-      <label class="inline-flex items-center justify-center w-7 h-7 rounded-lg hover:bg-slate-200/70 dark:hover:bg-slate-700/60 cursor-pointer" title="${nSel && nSel === shown.length ? 'Select none' : 'Select all'}">
-        <input type="checkbox" data-alert-all ${shown.length ? '' : 'disabled'} ${nSel && nSel === shown.length ? 'checked' : ''} aria-label="Select all alerts shown"></label>
-      ${nSel ? `<span class="px-1 font-semibold text-slate-700 dark:text-slate-200">${nSel} selected</span>
-        ${selAlerts.some(a => !isRead(a)) ? toolBtn('read-sel', 'Mark read', 'read') : ''}
-        ${selAlerts.some(isRead) ? toolBtn('unread-sel', 'Mark unread', 'unread') : ''}
-        ${toolBtn('remove-sel', 'Remove', 'trash')}`
-      : `${unreadN ? toolBtn('read-all', 'Mark all read', 'read') : ''}${readN ? toolBtn('remove-read', 'Remove read', 'trash') : ''}`}
-    </div>
-    <div class="fx-seg text-[11px]" role="group" aria-label="Show">${tab('all', `All ${all.length}`)}${tab('unread', `Unread ${unreadN}`)}${tab('read', 'Read')}</div>
-  </div>`;
-  const empty = !all.length ? { pic: 'quiet', title: 'All quiet', text: 'We’ll tell you when something you own needs a look.', label: 'Set a price alert', act: 'onclick="window.switchTab(\'watchlist\')"' }
-    : alertInbox.filter === 'unread' ? { pic: 'quiet', title: 'All caught up', text: 'You’ve seen every alert.' } : { text: 'No alerts marked as read.' };
-  const rows = shown.map(a => {
-    const unread = !isRead(a), picked = sel.has(a.id);
-    const dot = a.tone === 'emerald' ? 'bg-emerald-500' : a.tone === 'amber' ? 'bg-amber-500' : 'bg-slate-500';
-    const w = a.at ? alertWhen(a.at, a.ongoing) : null;
-    return `<div role="listitem" data-alert-row="${escapeHtml(a.id)}" class="group relative flex items-start gap-2.5 px-3 sm:px-4 py-3 border-b border-slate-100 dark:border-slate-800/80 last:border-b-0 transition-colors ${picked ? 'bg-slate-100 dark:bg-white/10' : unread ? 'bg-white dark:bg-folio-darkCard hover:bg-slate-50 dark:hover:bg-slate-800/40' : 'bg-slate-50/70 dark:bg-folio-darkSurface/50 hover:bg-slate-100/70 dark:hover:bg-slate-800/40'}">
-      <label class="shrink-0 inline-flex items-center justify-center w-7 h-7 -my-1 rounded-lg hover:bg-slate-200/70 dark:hover:bg-slate-700/60 cursor-pointer"><input type="checkbox" data-alert-check="${escapeHtml(a.id)}" ${picked ? 'checked' : ''} aria-label="Select: ${escapeHtml(a.title)}"></label>
-      <span class="w-2 h-2 rounded-full mt-1.5 shrink-0 ${unread ? dot : 'bg-transparent'}" ${unread ? 'role="img" aria-label="Unread"' : ''}></span>
-      <button type="button" data-alert-open="${escapeHtml(a.id)}" data-tab="${escapeHtml(a.actionTab || '')}" class="flex-1 min-w-0 text-left">
-        <div class="${unread ? 'font-bold text-slate-900 dark:text-white' : 'font-medium text-slate-600 dark:text-slate-300'}">${escapeHtml(a.title)}</div>
-        <div class="text-[11px] mt-0.5 ${unread ? 'text-slate-600 dark:text-slate-300' : 'text-slate-500 dark:text-slate-400'} line-clamp-2">${escapeHtml(a.desc)}</div>
-      </button>
-      <div class="shrink-0 flex flex-col items-end gap-1">
-        ${w ? `<time datetime="${escapeHtml(a.at)}" title="${escapeHtml(w.full)}" class="text-[11px] whitespace-nowrap ${unread ? 'font-bold text-slate-700 dark:text-slate-200' : 'fx-muted'}">${escapeHtml(w.label)}</time>` : ''}
-        <div class="flex items-center gap-0.5 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100 transition-opacity">
-          ${a.ticker ? `<button type="button" data-alert-act="research" data-id="${escapeHtml(a.ticker)}" class="px-2 py-1 rounded-lg text-[11px] font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-700/60">Research</button>` : ''}
-          ${unread ? iconBtn('read-one', a.id, 'read', 'Mark read') : iconBtn('unread-one', a.id, 'unread', 'Mark unread')}
-          ${iconBtn('remove-one', a.id, 'trash', 'Remove')}
-        </div>
-      </div>
-    </div>`;
-  }).join('');
-  list.innerHTML = (all.length ? toolbar : '') + (shown.length ? `<div role="list">${rows}</div>` : `<div class="blank-note">${blankHtml(empty)}</div>`);
-  const master = list.querySelector('[data-alert-all]');
-  if (master) master.indeterminate = nSel > 0 && nSel < shown.length;
-};
-
-// Read or unread, here and (for trade alerts) on every device. Returns a function that puts things back.
-function setAlertsRead(ids, read) {
-  const before = ids.map(id => [id, state.readAlerts.has(id), state.alertReadAt[id]]);
-  ids.forEach(id => { if (read) markAlertRead(id); else { state.readAlerts.delete(id); delete state.alertReadAt[id]; } });
-  if (read) window.folioCI?.markRead(ids); else window.folioCI?.markUnread?.(ids);
-  StorageEngine.save();
-  window.renderNotificationsModal();
-  renderNotifBadge();
-  return () => {
-    before.forEach(([id, was, at]) => { if (was) { state.readAlerts.add(id); if (at) state.alertReadAt[id] = at; } else { state.readAlerts.delete(id); delete state.alertReadAt[id]; } });
-    const wasRead = before.filter(b => b[1]).map(b => b[0]), wasUnread = before.filter(b => !b[1]).map(b => b[0]);
-    if (wasRead.length) window.folioCI?.markRead(wasRead);
-    if (wasUnread.length) window.folioCI?.markUnread?.(wasUnread);
-    StorageEngine.save();
-    window.renderNotificationsModal();
-    renderNotifBadge();
-  };
-}
-
-// Remove alerts: hidden at once, with a few seconds to undo, then gone for good. Trade alerts are deleted
-// from the database; the rest are remembered on this device (a condition that changes comes back as new).
-const UNDO_MS = 8000;
-async function commitRemoval(ids) {
-  const live = ids.filter(id => pendingRemoval.has(id));
-  if (!live.length) return;
-  live.forEach(id => { clearTimeout(alertInbox.timers.get(id)); alertInbox.timers.delete(id); });
-  const ok = await (window.folioCI?.removeAlerts?.(live) ?? true);
-  live.forEach(id => pendingRemoval.delete(id));
-  if (!ok) {
-    window.showToast("Couldn't remove those alerts. Try again.", 'error');
-  } else {
-    const now = new Date().toISOString();
-    live.filter(id => !String(id).startsWith('ci-')).forEach(id => { state.dismissedAlerts[id] = now; });
-    StorageEngine.save();
-  }
-  if (state.activeTab === 'alerts') window.renderNotificationsModal();
-  renderNotifBadge();
-}
-window.removeAlerts = function removeAlerts(ids) {
-  ids = ids.filter(id => !pendingRemoval.has(id));
-  if (!ids.length) return;
-  ids.forEach(id => { pendingRemoval.add(id); alertInbox.sel.delete(id); });
-  const timer = setTimeout(() => commitRemoval(ids), UNDO_MS);
-  ids.forEach(id => alertInbox.timers.set(id, timer));
-  window.renderNotificationsModal();
-  renderNotifBadge();
-  window.showToast(ids.length === 1 ? 'Alert removed.' : `${ids.length} alerts removed.`, 'info', { label: 'Undo', run: () => {
-    clearTimeout(timer);
-    ids.forEach(id => { pendingRemoval.delete(id); alertInbox.timers.delete(id); });
-    window.renderNotificationsModal();
-    renderNotifBadge();
-  } });
-};
-// Leaving the page: finish any removal still waiting on its Undo.
-window.addEventListener('pagehide', () => { if (pendingRemoval.size) commitRemoval([...pendingRemoval]); });
-
-function bindAlertsInbox() {
-  const list = document.getElementById('notif-list');
-  const current = () => computeNotifications(computePortfolio());
-  const shownIds = () => [...list.querySelectorAll('[data-alert-row]')].map(r => r.dataset.alertRow);
-  list.addEventListener('change', (e) => {
-    const c = e.target.closest('[data-alert-check]');
-    if (c) { if (c.checked) alertInbox.sel.add(c.dataset.alertCheck); else alertInbox.sel.delete(c.dataset.alertCheck); return window.renderNotificationsModal(); }
-    if (e.target.closest('[data-alert-all]')) {
-      const ids = shownIds();
-      if (alertInbox.sel.size === ids.length) alertInbox.sel.clear(); else ids.forEach(id => alertInbox.sel.add(id));
-      window.renderNotificationsModal();
-    }
-  });
-  list.addEventListener('click', (e) => {
-    const f = e.target.closest('[data-alert-filter]');
-    if (f) { alertInbox.filter = f.dataset.alertFilter; alertInbox.sel.clear(); return window.renderNotificationsModal(); }
-    const o = e.target.closest('[data-alert-open]');
-    if (o) return window.handleNotifAction(o.dataset.alertOpen, o.dataset.tab);
-    const b = e.target.closest('[data-alert-act]');
-    if (!b) return;
-    const sel = [...alertInbox.sel];
-    const many = (n, verb) => `${n === 1 ? '1 alert' : `${n} alerts`} ${verb}.`;
-    switch (b.dataset.alertAct) {
-      case 'research': return window.openStockModal(b.dataset.id);
-      case 'read-one': return setAlertsRead([b.dataset.id], true);
-      case 'unread-one': return setAlertsRead([b.dataset.id], false);
-      case 'remove-one': return window.removeAlerts([b.dataset.id]);
-      case 'read-sel': { const undo = setAlertsRead(sel, true); alertInbox.sel.clear(); window.renderNotificationsModal(); return window.showToast(many(sel.length, 'marked read'), 'info', { label: 'Undo', run: undo }); }
-      case 'unread-sel': { const undo = setAlertsRead(sel, false); alertInbox.sel.clear(); window.renderNotificationsModal(); return window.showToast(many(sel.length, 'marked unread'), 'info', { label: 'Undo', run: undo }); }
-      case 'remove-sel': return window.removeAlerts(sel);
-      case 'read-all': { const ids = current().filter(a => !state.readAlerts.has(a.id)).map(a => a.id); const undo = setAlertsRead(ids, true); updateAll(); return window.showToast(many(ids.length, 'marked read'), 'info', { label: 'Undo', run: undo }); }
-      case 'remove-read': return window.removeAlerts(current().filter(a => state.readAlerts.has(a.id)).map(a => a.id));
-    }
-  });
-}
-
-window.openNotificationsModal = function openNotificationsModal() {
-  if (state.activeTab !== 'alerts') window.switchTab('alerts');
 };
 
 // =========================================================================
@@ -1294,16 +1101,16 @@ const NAV_GROUPS = {
   Portfolio: ['top-holdings', 'transactions', 'structure', 'performance', 'arena', 'retrospective'],
   'Income & tax': ['dividends', 'passive-income', 'drip-sim', 'tax-estimator', 'tax-harvester'],
   'Planning & risk': ['net-worth', 'retirement', 'backtester', 'risk-corr', 'mc-lab'],
-  'Alerts & watch': ['ci-watch', 'ci-congress', 'ci-insiders', 'congress-insiders'],
-  Markets: ['watchlist', 'research', 'screener', 'hedge-funds']
+  Markets: ['watchlist', 'research', 'screener', 'hedge-funds', 'ci-congress', 'ci-insiders', 'congress-insiders']
 };
+const MOVED_TABS = { 'ci-watch': 'alerts', activity: 'alerts' };   // old addresses
 const groupOf = (tab) => Object.keys(NAV_GROUPS).find(g => NAV_GROUPS[g].includes(tab));
 // Market-wide insider pages are part of Pro. Insider trades is on the menu for Pro members;
 // Insider activity opens from a link there and shows in the menu only while open.
 const LINK_ONLY_TABS = new Set(['congress-insiders', 'ci-insiders']);
 const offMenu = (tab) => LINK_ONLY_TABS.has(tab) && !(tab === 'ci-insiders' && isPro());
 // Header pages that sit outside the portfolio workspace (no KPI strip or tool tabs).
-const ACCOUNT_PAGES = { profile: 'Profile', feed: 'Feed', alerts: 'Alerts', membership: 'Membership', studio: 'Studio', member: 'Profile', 'cred-guide': 'How Cred works', 'coins-guide': 'How Coins work', leaderboard: 'Leaderboard', avatar: 'Your avatar', item: 'Foo item', verify: 'Check a card', post: 'Post' };
+const ACCOUNT_PAGES = { profile: 'Profile', feed: 'People you follow', alerts: 'Activity', 'alert-settings': 'Alert settings', membership: 'Membership', studio: 'Studio', member: 'Profile', 'cred-guide': 'How Cred works', 'coins-guide': 'How Coins work', leaderboard: 'Leaderboard', avatar: 'Your avatar', item: 'Foo item', verify: 'Check a card', post: 'Post' };
 const cardCheck = { code: '', status: 'idle', card: null }; // a shared card being checked at #/v/<code>
 let memberView = { name: '', data: null, status: 'idle' }; // the public profile at #/u/<username>
 let itemView = { slot: '', id: '' }; // the wardrobe item at #/item/<part>/<id>
@@ -1339,10 +1146,10 @@ function syncNavigation(tab) {
   requestAnimationFrame(showActiveTabs); // again once the row has its final width
   // Pages without a menu entry of their own light up the one they belong to.
   const mine = tab === 'member' && memberView.name && memberView.name === accountPlan.username;
-  const navTab = mine ? 'profile' : { feed: 'activity', alerts: 'activity', post: 'activity', member: 'activity', avatar: 'profile', item: 'profile', 'cred-guide': 'profile', 'coins-guide': 'profile' }[tab] || tab;
+  const navTab = mine ? 'profile' : { feed: 'activity', alerts: 'activity', 'alert-settings': 'activity', post: 'activity', member: 'activity', avatar: 'profile', item: 'profile', 'cred-guide': 'profile', 'coins-guide': 'profile' }[tab] || tab;
   document.querySelectorAll('.hdr-link[data-page]').forEach(b => b.setAttribute('aria-current', (isAccountPage(tab) ? b.dataset.page === navTab : b.dataset.page === 'top-holdings') ? 'page' : 'false'));
   // The phone's bar: the page itself, or the section it's in.
-  document.querySelectorAll('[data-mnav]').forEach(b => { const to = b.dataset.mnav; b.setAttribute('aria-current', to === (navTab === 'activity' ? 'feed' : tab) ? 'page' : String(Boolean(group) && groupOf(to) === group)); });
+  document.querySelectorAll('[data-mnav]').forEach(b => { const to = b.dataset.mnav; b.setAttribute('aria-current', to === (navTab === 'activity' ? navTab : tab) ? 'page' : String(Boolean(group) && groupOf(to) === group)); });
   document.querySelectorAll('[data-activity-tab]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.page === tab)));
   const name = ACCOUNT_PAGES[tab] || document.querySelector(`.tab-btn[data-tab="${tab}"]`)?.dataset.label;
   document.title = tab === 'research' && RS.sym ? `${RS.sym} · Folio` : `${name || 'Portfolio'} · Folio`;
@@ -1378,11 +1185,11 @@ function applyRoute() {
   if (card) return window.openCard(card[1], { push: false });
   const post = location.hash.match(/^#\/p\/(\d{1,15})/);
   if (post) return window.openPost(post[1], { push: false });
-  const ci = location.hash.match(/^#\/congress-insiders\?t=([A-Za-z0-9.\-]{1,12})/);
-  if (ci) { window.switchTab('ci-watch', { push: false }); return window.folioCI.openDetail(ci[1]); }
+  const ci = location.hash.match(/^#\/(?:alerts|congress-insiders)\?t=([A-Za-z0-9.\-]{1,12})/);   // one stock's trades, from a notification
+  if (ci) { window.switchTab('alerts', { push: false }); return window.folioCI.openDetail(ci[1]); }
   const studio = location.hash.match(/^#\/studio(?:\/([a-z]+))?$/);
   if (studio) { studioArea = STUDIO_AREAS.includes(studio[1]) ? studio[1] : 'overview'; return window.switchTab('studio', { push: false }); }
-  const tab = location.hash.startsWith('#/') ? location.hash.slice(2).split('?')[0] : '';
+  const at = location.hash.startsWith('#/') ? location.hash.slice(2).split('?')[0] : '', tab = MOVED_TABS[at] || at;
   if (groupOf(tab) || isAccountPage(tab)) window.switchTab(tab, { push: false });
   else if (ownsHash()) window.switchTab('top-holdings', { push: false });
 }

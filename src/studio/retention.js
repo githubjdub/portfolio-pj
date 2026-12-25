@@ -41,7 +41,7 @@ const CAME_BY = { direct: 'On their own', alert: 'A notification', email: 'An em
 const PAGE_KINDS = { avatar: 'Foo', arena: 'The Arena', stock: 'Stock pages', u: 'Members’ pages', v: 'Portfolios behind a code', p: 'Posts', item: 'Foo’s items' };
 const FIRST_DID = { stock: 'Added a stock', five: 'Added 5 or more stocks', import: 'Brought in a file or screenshot', watch: 'Followed a stock, a fund or a member of Congress', follow: 'Followed another member', push: 'Turned on notifications', recap: 'Turned on the weekly recap', post: 'Shared a trade',
   talk: 'Voted or commented', gift: 'Opened a gift', share: 'Shared a card or their page', invite: 'Invited a friend', look: 'Looked up a stock', signals: 'Looked at what Congress, insiders or funds traded', performance: 'Looked at Performance', leaderboard: 'Looked at the leaderboard',
-  arena: 'Went to the Arena', avatar: 'Opened their Foo', feed: 'Opened Following' };
+  arena: 'Went to the Arena', avatar: 'Opened their Foo', feed: 'Looked at people they follow' };
 const WHY_LEFT = { trying: 'Were only trying it out', effort: 'Too much work to keep up to date', missing: 'Something they need is missing', confusing: 'Hard to understand', wrong: 'Numbers looked wrong', privacy: 'Privacy', another: 'Use something else', other: 'Another reason' };
 const pageKind = (page) => PAGE_KINDS[page] || pageName(page);
 // Two shares are only told apart when chance would rarely do it (about 1 time in 80), with at least five members on each side.

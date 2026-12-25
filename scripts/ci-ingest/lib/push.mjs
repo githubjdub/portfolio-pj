@@ -34,10 +34,15 @@ export async function pushToMembers({ db, send, messages, ttl, recap = false }) 
 
 /** Groups new alerts per member and sends one notification each (a summary when several arrive at once). */
 export function buildPushes(alerts) {
-  const byUser = new Map();
+  const byUser = new Map(), people = '/#/feed';
   for (const a of alerts) (byUser.get(a.user_id) || byUser.set(a.user_id, []).get(a.user_id)).push(a);
+  // Where it opens: that stock's trades. Without a stock it's about someone they follow.
+  const page = (a) => a.url || (a.ticker ? `/#/alerts?t=${encodeURIComponent(a.ticker)}` : people);
   const kind = (list) => ['Congress', 'insider'].find(k => list.every(a => a.source === k.toLowerCase())) || 'Congress & insider';
-  return [...byUser.entries()].map(([user, list]) => list.length === 1
-    ? { user, payload: { title: list[0].title, body: list[0].body, url: list[0].url || (list[0].ticker ? `/#/congress-insiders?t=${encodeURIComponent(list[0].ticker)}` : '/#/alerts'), tag: `ci-${list[0].alert_id}` } }
-    : { user, payload: { title: list.every(a => a.url === '/#/feed') ? `${list.length} updates from people you follow` : `${list.length} new ${kind(list)} trades`, body: list.slice(0, 3).map(a => a.title).join(' · ') + (list.length > 3 ? ' …' : ''), url: list.every(a => a.url === '/#/feed') ? '/#/feed' : '/#/alerts', tag: `ci-batch-${list[0].alert_id}` } });
+  return [...byUser.entries()].map(([user, list]) => {
+    const [first] = list, follows = list.every(a => page(a) === people);
+    return { user, payload: list.length === 1 ? { title: first.title, body: first.body, url: page(first), tag: `ci-${first.alert_id}` }
+      : { title: follows ? `${list.length} updates from people you follow` : `${list.length} new ${kind(list)} trades`, body: list.slice(0, 3).map(a => a.title).join(' · ') + (list.length > 3 ? ' …' : ''),
+        url: follows ? people : list.every(a => a.ticker && a.ticker === first.ticker) ? page(first) : '/#/alerts', tag: `ci-batch-${first.alert_id}` } };
+  });
 }

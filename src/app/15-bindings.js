@@ -102,7 +102,8 @@ function bindEvents() {
     if (e.target.closest('[data-badges-jump]')) return window.openProfileCard('profile-badges-card');
     const page = e.target.closest('[data-page]')?.dataset.page;
     if (!page) return;
-    ({ profile: window.openProfileModal, alerts: window.openNotificationsModal, activity: openActivity })[page]?.() ?? window.switchTab(page);
+    const open = { profile: window.openProfileModal, activity: openActivity }[page];
+    if (open) open(); else window.switchTab(page);
   });
   document.querySelectorAll('[data-billing]').forEach(b => b.addEventListener('click', () => { billingPeriod = b.dataset.billing; renderMembership(); }));
   document.getElementById('promo-form').addEventListener('submit', (e) => { e.preventDefault(); redeemPromo(document.getElementById('promo-code').value); });
@@ -569,7 +570,7 @@ function bindEvents() {
   document.getElementById('ov-sector-details').addEventListener('toggle', (e) => { if (e.target.open) renderOverviewSectors(computePortfolio()); });
   document.getElementById('panel-top-holdings').addEventListener('click', (e) => {
     const sym = e.target.closest('[data-backer-sym]')?.dataset.backerSym;
-    if (sym) { e.stopPropagation(); window.switchTab('ci-watch'); window.folioCI?.openDetail(sym); }
+    if (sym) { e.stopPropagation(); window.folioCI?.openDetail(sym); }
   });
 
   // Hedge Funds & DRIP Simulator Controls

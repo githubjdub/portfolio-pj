@@ -3,16 +3,11 @@ const planMark = (v) => v === true ? planCheck('', 'Included')
   : v === false ? '<span class="text-slate-300 dark:text-slate-600" aria-label="Not included">—</span>'
   : `<span class="text-xs font-medium text-slate-700 dark:text-slate-200">${escapeHtml(v)}</span>`;
 
-// "In your portfolio now": how many big investors are in the member's own stocks. Real counts only, so it hides when there are none.
+// How many hedge funds have the member's own stocks among their largest positions. A real count only, so it hides when there are none.
 function proNowText() {
   if (isPro() || !backers.data || window.isExamplePortfolio()) return '';
-  const funds = new Set(); let insiders = 0;
-  for (const b of Object.values(backers.data)) {   // only ever loaded for stocks the member owns
-    (b.funds || []).forEach(f => funds.add(f.name)); insiders += (b.insiders?.buyers || 0) + (b.insiders?.sellers || 0);
-  }
-  const say = (n, one, many) => n ? `<strong class="text-slate-900 dark:text-white">${fmtCount(n)} ${n === 1 ? one : many}</strong>` : '';
-  const parts = [say(funds.size, 'hedge fund', 'hedge funds'), say(insiders, 'company insider', 'company insiders')].filter(Boolean);
-  return parts.length ? `In your stocks right now: ${parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0]}. Pro shows who’s buying and who’s selling.` : '';
+  const n = new Set(Object.values(backers.data).flatMap(b => (b.funds || []).map(f => f.name))).size;   // only ever loaded for stocks the member owns
+  return n ? `<strong class="text-slate-900 dark:text-white">${n === 1 ? '1 hedge fund has' : `${fmtCount(n)} hedge funds have`}</strong> your stocks among ${n === 1 ? 'its' : 'their'} largest positions. Pro shows who bought more last quarter, and who cut back.` : '';
 }
 
 function renderMembership() {

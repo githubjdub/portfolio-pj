@@ -24,7 +24,7 @@ window.setAuthMessage = function setAuthMessage(message, tone = 'info', step = n
 
 const AUTH_STEPS = {
   login: ['Sign in to Folio', 'Your saved portfolios, on every device', 'Log in'],
-  signup: ['Create your Folio account', 'Save your portfolio and see your real return on any device. Free, no card needed.', 'Create account'],
+  signup: ['Create your Folio account', 'Save your portfolio, see your real return on any device and hear when insiders trade your stocks. Free, no card needed.', 'Create account'],
   reset: ['Forgot your password?', 'We’ll email you a link to choose a new one', 'Email me a link']
 };
 function setAuthMode(mode) {
@@ -236,33 +236,33 @@ const PRO_PRICE = {
 };
 const BILLING_URL = `${SUPABASE_URL}/functions/v1/billing`;
 // The Membership cards. [line, detail]: Free lists what everyone gets, Pro only what it adds.
+// Free is about what happens in your own stocks, Pro about what top members and hedge funds do.
 // Don't sell anything about Congress here: federal law limits commercial use of their reports (5 U.S.C. 13107(c)).
 const PLAN_CARDS = {
   free: [
     ['Your return, straight', 'Next to the S&P 500, with every tool for risk, dividends, tax and planning'],
-    ['Everything about Congress', 'Every reported trade, alerts for your stocks and where you’d rank'],
-    ['Who else is in your stocks', 'Which hedge funds and company insiders are in them'],
+    ['Who trades your stocks', 'An alert when a company insider or a member of Congress buys or sells one, on your phone too'],
+    ['Who else owns them', 'The well-known hedge funds with your stocks among their largest positions'],
+    ['Everything about Congress', 'Every reported trade, and where you’d rank'],
     ['Your own alerts', 'Price targets, dividends and tax-loss chances'],
     ['Your profile and Foo', 'Share your picks and follow up to 10 people']
   ],
   pro: [
-    ['See which way they traded', 'What hedge funds and company insiders bought and sold'],
-    ['Get told when they trade', 'Alerts for your stocks, in Folio and on your phone'],
-    ['Pro-only posts', 'Keep your trades between Pro members, and see theirs'],
+    ['Know when top investors move', 'An alert when a member you follow trades, or a hedge fund you follow reports'],
+    ['See what each fund did', 'What it bought, added to, cut and sold, in your stocks and beyond'],
     ['Compare with every fund', 'Your returns next to every hedge fund Folio tracks'],
-    ['Skip the typing', 'Add positions from a screenshot, up to 50 a day'],
-    ['More room, more Foo', '50 portfolios, 250 people to follow, Pro outfits']
+    ['Pro-only posts', 'See trades members share only with Pro, and share yours there too'],
+    ['Insider trades across the market', 'Not only your stocks, with the strongest buying first'],
+    ['Room for everything', '50 screenshot imports a day, 50 portfolios, 250 people to follow and Pro outfits']
   ]
 };
 // "See every difference": only what isn't the same on both plans. [feature, free, pro].
 const PLAN_DIFFERENCES = [
-  ['Which insiders bought or sold your stocks', false, true],
-  ['Full insider trade history', false, true],
+  ['Alerts when people you follow post a trade', false, true],
+  ['Follow hedge funds, with an alert when they report', false, true],
   ['What each fund added, cut and sold', false, true],
   ['Compare with every tracked hedge fund', false, true],
-  ['Follow hedge funds', false, true],
-  ['Alerts when insiders and hedge funds trade', false, true],
-  ['Alerts when people you follow post', false, true],
+  ['Insider trades across the whole market, with a score', false, true],
   ['See trades shared with Pro members only', false, true],
   ['Share your own trades with Pro members only', false, true],
   ['Screenshot import', () => shotReads.free ? `${shotReads.free} to start` : false, '50 a day'],
@@ -328,7 +328,7 @@ async function loadAccountPlan(user) {
   window.folioBadges?.note('deadline');
 }
 
-// Changes the Folio team made to this account (plan, saved trades). Shown in Alerts; which admin did it stays private.
+// Changes the Folio team made to this account (plan, saved trades). Shown in Activity; which admin did it stays private.
 async function loadAccountActivity(uid) {
   try {
     const { data, error } = await supabaseClient.rpc('my_account_activity');

@@ -3,6 +3,7 @@
 // =========================================================================
 function updateAll() {
   try {
+    window.folioCI.holdingsChanged();
     const onPage = isAccountPage(state.activeTab);
     ['command-header', 'workspace-nav'].forEach(id => document.getElementById(id).classList.toggle('hidden', onPage));
     if (onPage) {
@@ -15,6 +16,7 @@ function updateAll() {
       if (state.activeTab === 'studio') renderStudio();
       if (state.activeTab === 'member') renderMember();
       if (state.activeTab === 'feed') renderFeed();
+      if (['alerts', 'alert-settings', 'feed'].includes(state.activeTab)) window.folioCI.render(state.activeTab);
       if (state.activeTab === 'cred-guide') renderCredGuide();
       if (state.activeTab === 'coins-guide') renderCoinsGuide();
       if (state.activeTab === 'leaderboard') renderLeaderboard();
@@ -43,7 +45,7 @@ function updateAll() {
     if (state.activeTab === 'net-worth') renderNetWorth();
     if (state.activeTab === 'retirement') renderRetirement();
     if (state.activeTab === 'hedge-funds') renderHedgeFunds(pData);
-    if (groupOf(state.activeTab) === 'Alerts & watch') window.folioCI.render(state.activeTab);
+    if (['ci-congress', 'ci-insiders', 'congress-insiders'].includes(state.activeTab)) window.folioCI.render(state.activeTab);
     if (state.activeTab === 'drip-sim') renderDripSimulator(pData);
     if (state.activeTab === 'retrospective') renderRetrospective();
     if (state.activeTab === 'backtester') renderBacktester(pData);
@@ -94,15 +96,17 @@ function switchPortfolio(id) {
 }
 
 window.switchTab = function switchTab(tabId, { push = true } = {}) {
+  tabId = MOVED_TABS[tabId] || tabId;
   // Market-wide insider pages show who bought and sold: Pro only. Congress trades are free for everyone.
   if (LINK_ONLY_TABS.has(tabId) && !isPro() && !planPending()) {
-    window.showToast('Full insider trade history is part of Pro.', 'info', { label: 'See Pro', run: () => window.switchTab('membership') });
-    tabId = 'ci-watch';
+    window.showToast('These are the trades in your stocks. Insider trades across the whole market are part of Pro.', 'info', { label: 'See Pro', run: () => window.switchTab('membership') });
+    tabId = 'alerts';
   }
   if (!document.getElementById(`panel-${tabId}`)) return;
   state.activeTab = tabId;
   if (tabId !== 'studio') studioArea = 'overview'; // the menu opens Studio at its front
-  if (['ci-watch', 'congress-insiders', 'ci-congress'].includes(tabId)) window.folioBadges?.note('congress');
+  if (['alerts', 'congress-insiders', 'ci-congress'].includes(tabId)) window.folioBadges?.note('congress');
+  if (tabId !== 'feed') feedView.fresh.clear();
   if (tabId === 'profile') window.folioBadges?.queue();
   document.querySelectorAll('.tab-panel').forEach(panel => {
     panel.classList.toggle('hidden', panel.id !== `panel-${tabId}`);
@@ -119,13 +123,17 @@ window.switchTab = function switchTab(tabId, { push = true } = {}) {
 };
 
 window.handleNotifAction = function handleNotifAction(alertId, tabId) {
-  markAlertRead(alertId);
-  StorageEngine.save();
-  window.folioCI?.markRead([alertId]);
-  const trade = String(alertId).startsWith('ci-') && window.folioCI?.notifications().find(a => a.id === alertId);
-  if (trade?.ciTicker) return window.folioCI.openDetail(trade.ciTicker);
-  if (trade?.post) return window.openPost(trade.post);
-  if (String(alertId).startsWith('foo-')) return window.folioAvatars.openNew(alertId);
+  const id = String(alertId), a = window.folioCI?.itemOf(id);
+  if (!id.startsWith('ev-')) {
+    markAlertRead(alertId);
+    StorageEngine.save();
+    window.folioCI?.markRead([alertId]);
+    redrawAlerts();
+  }
+  if (a?.post) return window.openPost(a.post);
+  if (a?.member) return window.folioCI.openMember(a.member, a.who);
+  if (a?.ticker) return window.folioCI.openDetail(a.ticker);
+  if (id.startsWith('foo-')) return window.folioAvatars.openNew(alertId);
   if (tabId) window.switchTab(tabId);
   updateAll();
 };

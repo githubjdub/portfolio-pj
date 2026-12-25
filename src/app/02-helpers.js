@@ -23,6 +23,20 @@ window.folioAsk = function folioAsk({ title, body = '', confirm = 'Continue', ca
   });
 };
 
+// Dates in a sentence stay in one piece: "Dec 22" and "Dec 14–18" never break over two lines.
+const keepDates = (text) => String(text ?? '').replace(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{1,2})\b(–(?=\d))?/g, (all, month, day, dash) => `${month}\u00a0${day}${dash ? '–\u2060' : ''}`);
+// Runs something once, when a part of the page is about to scroll into view.
+function whenNear(el, run) {
+  if (!('IntersectionObserver' in window)) return run();
+  const eye = new IntersectionObserver((seen) => { if (!seen.some(s => s.isIntersecting)) return; eye.disconnect(); run(); }, { rootMargin: '300px' });
+  eye.observe(el);
+}
+// Draws part of a page again and puts the keyboard back on the same control. Controls are told apart by their data- attributes.
+function keepFocus(draw) {
+  const el = document.activeElement, mark = (x) => JSON.stringify({ ...x.dataset }), was = mark(el || document.body);
+  draw();
+  if (was !== '{}' && el !== document.body && !el.isConnected) [...document.querySelectorAll(el.tagName)].find(x => x.offsetParent && mark(x) === was)?.focus({ preventScroll: true });
+}
 // Whether someone is in the middle of typing (or picking from a list), so one-letter shortcuts and pop-ups wait.
 const isTyping = () => Boolean(document.activeElement?.matches('input:not([type="checkbox"]), textarea, select, [contenteditable="true"]'));
 
@@ -226,7 +240,7 @@ function blankNote(area, note) {
 // people. The same number is in member_rank_pct (20270213000000_arena_benchmarks.sql).
 const MEMBERS_TO_RANK = 20;
 const HEALTH_NAMES = { sec: 'Insider trades', house: 'House trades', senate: 'Senate trades', members: 'Members of Congress', arena: 'Hedge fund data', returns: 'Members’ returns', board: 'Leaderboard results', recap: 'Weekly recap' };
-const HEALTH_TABS = new Set(['ci-watch', 'ci-insiders', 'ci-congress', 'congress-insiders', 'hedge-funds', 'studio']);
+const HEALTH_TABS = new Set(['alerts', 'ci-insiders', 'ci-congress', 'congress-insiders', 'hedge-funds', 'studio']);
 const dataHealth = { data: null, at: 0, missing: false, studio: null }; // studio: draws the admin card, set once that page's file is loaded
 // The check itself runs with every load, about every 20 minutes to a few hours. A day of silence means the job stopped.
 const healthStopped = (d) => Boolean(d?.checked_at) && Date.now() - new Date(d.checked_at) > 26 * 3600e3;
