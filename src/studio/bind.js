@@ -5,7 +5,7 @@
     renderStudio();
   }));
   document.getElementById('btn-studio-refresh').addEventListener('click', refreshStudio);
-  document.getElementById('panel-studio').addEventListener('click', (e) => { const area = e.target.closest('[data-studio-area]')?.dataset.studioArea; if (area) openStudioArea(area); });
+  document.getElementById('panel-studio').addEventListener('click', (e) => { const area = e.target.closest('[data-studio-area]')?.dataset.studioArea; if (area) openStudioArea(area); if (e.target.closest('[data-studio-profile]')) { window.switchTab('profile'); window.scrollTo(0, 0); } });
   document.getElementById('studio-audit').addEventListener('toggle', renderStudioAudit);
   // Email writer
   const mail = document.getElementById('studio-mail-form'), body = document.getElementById('mail-body'), own = (el) => { const mine = !el.querySelector('[data-mail-goes]').value; el.querySelector('[data-mail-own]').classList.toggle('hidden', !mine); return mine; };

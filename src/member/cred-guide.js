@@ -1,11 +1,11 @@
 // ---- How Cred works (#/cred-guide): every rule from cred_ledger_rows in plain words, live tier numbers, and the
-// signed-in member's own month with next steps. Keep the rules here in step with 20270214000000_follow_names_monthly_cred.sql.
+// signed-in member's own month with next steps. Keep the rules here in step with 20270317000000_share_and_earn.sql.
 const CRED_DEFAULT_TIERS = [{ tier: 'contributor', min: 10, top: null }, { tier: 'trusted', min: 40, top: null }, { tier: 'top_voice', min: 100, top: null }];
 const CRED_GUIDE_EARN = [
   ['upvote', '+1', 'Each upvote on your posts, reports and comments', 'From members with a username, an account at least a week old and one trade or more.'],
   ['follower', '+2', 'Each new follower', 'Real follows only: the automatic follow a new member makes at sign-up doesn’t count.'],
   ['welcome', '+10', 'Finishing your profile', 'Once, when you have a username, a bio and a public profile.'],
-  ['monthly_report', '+10', 'Each monthly report', 'Switch on monthly reports in Profile and your holdings at each month end are filed for you when you open Folio. Public three weeks later. Counts if filed within 45 days.'],
+  ['monthly_report', '+10', 'Each report of your holdings', 'Share your holdings on your profile and Folio files the reports for you: one every month end, or one every quarter if you share quarterly. Open Folio at least once a month so none is missed.'],
   ['clean_month', '+10', 'Each Clean Books month', 'A full calendar month with no edits, backdated adds or deletions of past trades. Added when the month ends.'],
   ['badge', '+5', 'Each badge you earn', 'Every badge on your profile counts once.'],
   ['broker', '+25', 'Linking a brokerage', 'Once, the first time a linked brokerage account connects. Part of Pro.']
@@ -21,7 +21,7 @@ function renderCredGuide() {
   const by = d?.by_kind || {};
   const h2 = (t, sub = '') => `<h2 class="sec-title">${t}</h2>${sub ? `<p class="fx-muted mt-0.5 max-w-2xl">${sub}</p>` : ''}`;
   const amt = (v, neg) => `<span class="inline-flex justify-center min-w-[2.75rem] px-1.5 py-0.5 rounded-md font-mono font-bold text-[11px] ${neg ? 'bg-rose-500/10 text-rose-700 dark:text-rose-300' : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'}">${v}</span>`;
-  const mine = (k) => { const v = by[k]; const mo = Number(v?.month) || 0; return d && mo ? `<span class="block font-mono text-[11px] ${mo < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}">${mo > 0 ? '+' : '−'}${fmtCount(Math.abs(mo))} for you in 30 days</span>` : ''; };
+  const mine = (k) => { const mo = (Number(by[k]?.month) || 0) + (k === 'monthly_report' ? Number(by.report?.month) || 0 : 0); return d && mo ? `<span class="block font-mono text-[11px] ${mo < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}">${mo > 0 ? '+' : '−'}${fmtCount(Math.abs(mo))} for you in 30 days</span>` : ''; };
   const ruleRow = ([k, v, what, detail], neg = false) => `<li class="flex items-start gap-3 py-2.5">${amt(v, neg)}<span class="min-w-0 flex-1"><span class="flex flex-wrap items-baseline justify-between gap-x-3"><span class="font-medium text-slate-800 dark:text-slate-100">${what}</span>${mine(k)}</span><span class="block fx-muted mt-0.5">${detail}</span></span></li>`;
 
   // You, this month
@@ -39,8 +39,8 @@ function renderCredGuide() {
     const got = (k) => (Number(by[k]?.total) || 0) > 0;
     const steps = [
       [got('welcome'), 'Finish your profile', '+10 once: a username, a short bio and a public profile, so members can find, follow and upvote you.', 'profile'],
-      [(Number(by.monthly_report?.month) || 0) > 0 || Boolean(monthly.data?.enabled), 'Switch on monthly reports', '+10 every month, filed for you. It’s in Profile, under Sharing.', 'sharing'],
-      [(Number(by.upvote?.month) || 0) > 0, 'Post something worth upvoting', 'Your trades, monthly reports and comments all collect upvotes (+1 each).', 'feed'],
+      [Boolean(reportPace()), 'Share your holdings', '+10 for every report, filed for you: one a month, or one a quarter if you share quarterly. It’s in Profile, under Sharing.', 'sharing'],
+      [(Number(by.upvote?.month) || 0) > 0, 'Post something worth upvoting', 'Your trades, reports and comments all collect upvotes (+1 each).', 'feed'],
       ...(linking ? [[got('broker'), 'Link a brokerage', '+25 once, and it can earn you the verified mark. Part of Pro.', 'sharing']] : []),
       [(Number(by.edit?.month) || 0) === 0, 'Keep your books clean', '+10 for each month with no edits to past trades. Edits after the 7-day grace period also cost 5 each.', '']
     ];

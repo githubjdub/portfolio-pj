@@ -16,6 +16,7 @@ import { figiMapper } from './lib/openfigi.mjs';
 import { congressEstimate, fundEstimate, fundMonths, weightsFrom, hashSeed, PERIODS } from './lib/arena.mjs';
 import * as adv from './lib/adv.mjs';
 import { runLeaderboard } from './lib/board.mjs';
+import { checkReturns } from './lib/returns.mjs';
 import { runRecap, mailer } from './lib/recap.mjs';
 import { tally, formatProblem, dropProblem } from './lib/health.mjs';
 import { execFile } from 'node:child_process';
@@ -467,12 +468,16 @@ async function fundSizes(list) {
   return out;
 }
 
-// ---- The Returns leaderboard (lib/board.mjs) and Foo's weekly recap (lib/recap.mjs) ----
+// ---- Members' returns (lib/returns.mjs), the Returns leaderboard (lib/board.mjs) and Foo's weekly recap (lib/recap.mjs) ----
 const prices = (range) => priceLoader({ supabaseUrl: env.SUPABASE_URL, key: env.SUPABASE_SERVICE_ROLE_KEY, log, full: true, range });
 async function withLatest(what, run) {
   try { await run(new Date().toISOString()); }
   catch (e) { if (!/PGRST202| 404 /.test(e.message)) throw e; log(`${what}: waiting for the latest database update`); }
 }
+const runReturns = () => withLatest('returns', async (now) => {
+  const { done } = await checkReturns({ db, log, load: prices('5y') });
+  await setState('returns', { last_run: now, last_ok: now, last_error: null, rows_added: done });
+});
 const runBoard = () => withLatest('leaderboard', async (now) => {
   const { day, done } = await runLeaderboard({ db, log, prices });
   await setState('board', { cursor: { day }, last_run: now, last_ok: now, last_error: null, rows_added: done });
@@ -482,15 +487,15 @@ const runWeek = () => withLatest('recap', async (now) => {
   await setState('recap', { last_run: now, ...(error ? {} : { last_ok: now }), last_error: error, rows_added: made });
 });
 
-const RUN = { members: runMembers, sec: runSec, house: runHouse, senate: runSenate, arena: runArena, board: runBoard, recap: runWeek };
-const SOFT = { senate: 'Senate load', board: 'Leaderboard', recap: 'Weekly recap' };
+const RUN = { members: runMembers, sec: runSec, house: runHouse, senate: runSenate, arena: runArena, returns: runReturns, board: runBoard, recap: runWeek };
+const SOFT = { senate: 'Senate load', returns: 'Checking returns', board: 'Leaderboard', recap: 'Weekly recap' };
 let failed = false;
 for (const s of sources.length ? sources : ['sec', 'house']) {
   if (!RUN[s]) { console.error(`Unknown source ${s}`); failed = true; continue; }
   try { await RUN[s](); }
   catch (e) {
     // The Senate site sits behind bot protection that may refuse cloud servers; report it without failing the run.
-    // The leaderboard and the recap wait for the next run, and the data check speaks up if that goes on for days.
+    // Returns, the leaderboard and the recap wait for the next run, and the data check speaks up if that goes on for days.
     if (SOFT[s]) console.log(`::warning::${SOFT[s]} failed: ${e.message}`); else { failed = true; console.error(`${s} failed:`, e.message); } await setState(s, { last_error: String(e.message).slice(0, 500) }).catch(() => {}); }
 }
 // Old alerts delete themselves: read ones after 2 weeks, unread ones after 4 (also scheduled in the database

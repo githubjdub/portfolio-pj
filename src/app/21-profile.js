@@ -20,7 +20,7 @@ document.addEventListener('click', (e) => { const t = e.target.closest('[data-pt
 const visUI = { busy: false, msg: '', tone: '', loading: false };
 const VIS_DELAYS = [[0, 'Live'], [1, '1 day'], [7, '1 week'], [30, '30 days'], [45, '45 days'], [90, 'Quarterly']];
 const visIcon = (d, cls = 'w-4 h-4') => `<svg class="${cls} shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="${d}"/></svg>`;
-const VIS_ICONS = { chat: 'M4 5h16v11h-8l-4 4v-4H4z', pie: 'M11 3.06A9 9 0 1 0 20.94 13H11zM15 3.5A9 9 0 0 1 20.5 9H15z', swap: 'M7 4v14m0 0-3-3m3 3 3-3M17 20V6m0 0-3 3m3-3 3 3', report: 'M8 3h8l4 4v14H4V3h4zm0 9h8m-8 4h5', eye: 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', lock: 'M7 11V8a5 5 0 0 1 10 0v3M5.5 11h13v9.5h-13z' };
+const VIS_ICONS = { chat: 'M4 5h16v11h-8l-4 4v-4H4z', pie: 'M11 3.06A9 9 0 1 0 20.94 13H11zM15 3.5A9 9 0 0 1 20.5 9H15z', swap: 'M7 4v14m0 0-3-3m3 3 3-3M17 20V6m0 0-3 3m3-3 3 3', eye: 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', lock: 'M7 11V8a5 5 0 0 1 10 0v3M5.5 11h13v9.5h-13z' };
 const visDay = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 const visAddDays = (iso, n) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 // The day a trade made today shows, for a wait. Quarterly: 45 days after this quarter ends.
@@ -90,13 +90,23 @@ function renderProfileVisibility() {
     // Portfolio: what shows, then how soon.
     const money = set.values ? 'exact' : set.size && !showcase.noSize ? 'range' : 'none';
     const range = sizeRange(computePortfolio(null, 'all').totalSelectedMV) || '$100K–$250K';
+    // Reports of the holdings: how often, and the one choice about them.
+    const known = Boolean(monthly.data) && !monthly.missing, pace = known ? reportPace(set) : '', every = pace === 'quarter' || (!pace && set.delay === 90 && 'pace' in (monthly.data || {})) ? 'quarter' : 'month';
+    const newest = monthly.data?.filed?.[0], lastOne = newest ? ` Last one: ${pace === 'quarter' ? quarterLabel(newest.period) : escapeHtml(reportMonth(newest.period))}${newest.public_at > TODAY_STR ? `, public on ${visDay(newest.public_at)}` : ''}.` : '';
+    const report1 = (title, note, act = '', label = '') => `<div class="vis-row py-3" data-vis-reports>${text(title, note)}${act ? `<button type="button" data-vis-report="${act}" class="fx-chip justify-self-start sm:justify-self-end" ${dis}>${label}</button>` : ''}</div>`;
+    const reportRow = !known || set.holdings === 'none' ? ''
+      : pace === 'quarter' ? report1('Quarterly reports', `Each quarter’s report stays on your profile and earns you 10 Cred.${lastOne} Share sooner than quarterly and it’s 10 Cred every month.`)
+      : pace && set.delay === 90 ? report1('Monthly reports', `On. Your month-end holdings go public three weeks later, sooner than your quarterly report. Each one earns you 10 Cred.${lastOne}`, 'off', 'Quarterly only')
+      : pace ? report1('Monthly reports', `Folio keeps a dated copy of these holdings at every month end, so your track record builds by itself. People see it ${set.delay > 21 ? DELAY_WORDS[set.delay] : 'three weeks'} later, and you get 10 Cred.${lastOne}`, 'off', 'Turn off')
+      : report1(`Monthly reports${credTag('+10 Cred a month')}`, 'Off. Folio can keep a dated copy of these holdings at every month end, public three weeks later, and you get 10 Cred for each one.', 'on', 'Turn on');
     const next = showcase.delayInfo?.next_at ? ` Your ${row?.released_at ? 'next' : 'first'} update shows around ${escapeHtml(whenText(showcase.delayInfo.next_at))}.` : '';
     const report = showcaseNextReport();
     const soon = set.delay === 90 ? `Once a quarter, like a hedge fund. ${quarterLabel(showcaseReportDate())} shows now, and ${quarterLabel(report.end)} on ${visDay(report.at)}.` : set.delay ? `People see your portfolio as it was ${DELAY_WORDS[set.delay]} ago.${next}` : 'Updates as your portfolio changes.';
     const portfolio = switchRow('perf', 'Returns', 'Your gains over time, next to the S&P 500. Also puts you in the Arena.', set.perf)
-      + segRow('holdings', 'Holdings', set.holdings === 'none' ? 'Hidden. Nobody sees which stocks you own.' : 'The stocks you own, how big a slice each one is, and how it’s doing.', [['none', 'Hidden'], ['top', 'Top 5'], ['all', 'All']], set.holdings)
+      + segRow('holdings', `Holdings${pace || (known && set.holdings === 'none') ? credTag(`+10 Cred a ${every}`) : ''}`, set.holdings === 'none' ? `Hidden. Nobody sees which stocks you own.${known ? ' Show them and every report earns you 10 Cred.' : ''}` : 'The stocks you own, how big a slice each one is, and how it’s doing.', [['none', 'Hidden'], ['top', 'Top 5'], ['all', 'All']], set.holdings, 'Holdings')
       + segRow('money', 'Dollar amounts', money === 'exact' ? 'Your balance, gains and the value of each holding are visible.' : money === 'range' ? `People see roughly how big it is: ${escapeHtml(range)}.` : 'Hidden. People see percentages only.', [['none', 'Hidden'], ...(showcase.noSize ? [] : [['range', 'Rough size']]), ['exact', 'Exact']], money)
-      + (showcase.noDelay ? '' : segRow('delay', 'When it updates', soon, VIS_DELAYS, set.delay, 'How soon your portfolio shows'));
+      + (showcase.noDelay ? '' : segRow('delay', 'When it updates', soon, VIS_DELAYS, set.delay, 'How soon your portfolio shows'))
+      + reportRow;
 
     // Trades: on or off, then their own timer.
     const options = [[0, set.delay ? 'With my portfolio' : 'Right away'], ...[[1, 'Next day'], [7, '1 week'], [30, '30 days'], [45, '45 days']].filter(([d]) => d > set.delay)];
@@ -110,10 +120,6 @@ function renderProfileVisibility() {
       + (!trades ? '' : (showcase.noTradeDelay || options.length < 2 ? (showcase.noDelay ? '' : `<div class="py-3">${text('When trades show', tradeSoon)}</div>`) : segRow('wait', 'When trades show', tradeSoon, options, wait > set.delay ? wait : 0, 'How soon each trade shows'))
         + (showcase.noWindow ? '' : segRow('window', 'How far back', `${since} Each one is a post on your profile. Followers only hear about new ones.`, [['start', 'Since I started'], ['30', '30 days'], ['90', '90 days'], ['365', '1 year'], ['all', 'All']], set.window)));
 
-    const last = monthly.data?.filed?.[0];
-    const monthlyRow = monthly.missing || set.holdings === 'none' ? '' : switchRow('monthly', 'Publish a monthly report <span class="vis-cred">+10 Cred a month</span>',
-      monthly.data?.enabled ? `On. Folio files your month-end holdings when you open the site, and three weeks later they go public as a post.${last ? ` Last one: ${escapeHtml(reportMonth(last.period))}.` : ''} Switch it off any time to hide past reports.` : 'Build a track record without writing a thing. Folio files your month-end holdings, and three weeks later they go public as a post.', Boolean(monthly.data?.enabled));
-
     body = `<div class="vis-now">
         <div class="flex items-center gap-1.5 font-semibold text-slate-900 dark:text-white">${visIcon(VIS_ICONS.eye)}${a.isPublic ? 'What people see' : 'What people will see'}</div>
         <p class="mt-1 text-[13px] leading-relaxed text-slate-600 dark:text-slate-300">${visSummary(set, trades)}</p>
@@ -121,17 +127,16 @@ function renderProfileVisibility() {
       </div>
       ${group('pie', 'Your portfolio', portfolio)}
       ${tradeRows ? group('swap', 'Your trades', tradeRows) : ''}
-      ${monthlyRow ? group('report', 'Monthly report', monthlyRow) : ''}
-      ${commentPrefs.who && (trades || monthlyRow) ? group('chat', 'Comments', segRow('comments', 'Who can comment on my posts', commentPrefs.who === 'off' ? 'Nobody can add comments. Ones already there stay until you remove them.' : `${commentPrefs.who === 'followers' ? 'People who follow you can comment.' : 'Any member can comment.'} You can remove any comment on your posts.`, [['everyone', 'Everyone'], ['followers', 'Followers'], ['off', 'Nobody']], commentPrefs.who)) : ''}`;
+      ${commentPrefs.who && (trades || pace) ? group('chat', 'Comments', segRow('comments', 'Who can comment on my posts', commentPrefs.who === 'off' ? 'Nobody can add comments. Ones already there stay until you remove them.' : `${commentPrefs.who === 'followers' ? 'People who follow you can comment.' : 'Any member can comment.'} You can remove any comment on your posts.`, [['everyone', 'Everyone'], ['followers', 'Followers'], ['off', 'Nobody']], commentPrefs.who)) : ''}`;
   }
   const example = window.isExamplePortfolio();
   el.innerHTML = `<div class="space-y-4">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div class="min-w-0"><h2 class="sec-title">What visitors see <span class="ml-1 px-2 py-0.5 rounded-full text-[11px] font-semibold align-middle ${a.isPublic ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300'}">${a.isPublic ? 'Public' : 'Private'}</span></h2>
         <p class="fx-muted mt-0.5 max-w-xl">${a.isPublic ? 'Share your picks and keep your privacy. You choose what shows, and how soon.' : 'Your profile is private, so nobody sees this yet. Set it up now, and it shows once you go public.'}</p></div>
-      <div class="flex flex-wrap items-center gap-3"><span role="status" class="${visUI.tone === 'error' ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}">${escapeHtml(visUI.msg)}</span><button type="button" data-prof-act="preview" class="fx-chip">Preview as a visitor</button></div>
+      <div class="flex flex-wrap items-center gap-3"><span role="status" class="empty:-mr-3 ${visUI.tone === 'error' ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}">${escapeHtml(visUI.msg)}</span><button type="button" data-prof-act="preview" class="fx-chip">Preview as a visitor</button></div>
     </div>
-    <div class="vis-group">${switchRow('on', 'Share my portfolio', on ? `You’re sharing ${pid}. People can follow you, compare results and learn from your picks.` : example ? 'Open one of your own portfolios to share it. Example portfolios can’t be shown.' : `Show how you invest and let people follow along. Shares ${pid}, in percentages unless you choose otherwise.`, on, example && !on ? 'opacity-60 pointer-events-none' : '')}</div>
+    <div class="vis-group">${switchRow('on', `Share my portfolio${on || monthly.missing ? '' : credTag('Earns Cred')}`, on ? `You’re sharing ${pid}. People can follow you, compare results and learn from your picks.` : example ? 'Open one of your own portfolios to share it. Example portfolios can’t be shown.' : `Show how you invest and let people follow along. Shares ${pid}, in percentages unless you choose otherwise.${monthly.missing ? '' : ' Every report of your holdings earns you 10 Cred.'}`, on, example && !on ? 'opacity-60 pointer-events-none' : '')}</div>
     ${body}
     ${boardPref.on == null ? '' : `<div class="vis-group divide-y divide-slate-100 dark:divide-slate-800">${switchRow('board', 'Show me on the leaderboard', !boardPref.on ? 'Off. You keep your Cred and Coins, you just aren’t listed.' : !a.isPublic ? 'On, but only public profiles are listed.' : boardPref.returns == null ? 'You can place for returns, Cred, posts, Coins and followers. Only what your profile already shows is used.' : 'You can place for Cred, posts, Coins and followers.', boardPref.on)}
       ${boardPref.on && boardPref.returns != null ? switchRow('returns', 'Rank my returns', boardPref.returns ? 'The Returns board shows your percentage, updated after each market day. Nothing else about your portfolio shows there.' : 'Off. Turn it on for a place on the Returns board. Only a percentage shows.', boardPref.returns) : ''}</div>`}
@@ -166,17 +171,18 @@ document.getElementById('profile-visibility-card')?.addEventListener('change', (
       .finally(() => { visUI.busy = false; renderProfileVisibility(); });
     return;
   }
-  if (k === 'monthly') {
-    visUI.busy = true; visUI.msg = ''; renderProfileVisibility();
-    setMonthly(v).then(() => { visUI.msg = v ? 'Monthly reports are on. This month’s report files itself once prices load.' : 'Monthly reports are off. Past reports are hidden from visitors.'; visUI.tone = 'ok'; },
-      (err) => { visUI.msg = `Couldn't save: ${err.message || err}`; visUI.tone = 'error'; })
-      .finally(() => { visUI.busy = false; renderProfileVisibility(); renderProfileCred(); if (state.activeTab === 'cred-guide') updateAll(); });
-    return;
-  }
   changeVisibility(k === 'on' ? { enabled: v } : k === 'perf' ? { perf: v } : k === 'activity' ? { activity: v } : {});
 });
 document.getElementById('profile-visibility-card')?.addEventListener('click', (e) => {
   if (e.target.closest('[data-prof-act="preview"]')) return profileAction('preview');
+  const rep = e.target.closest('[data-vis-report]')?.dataset.visReport;
+  if (rep && !visUI.busy) {
+    visUI.busy = true; visUI.msg = ''; renderProfileVisibility();
+    setMonthly(rep === 'on').then(() => { visUI.msg = rep === 'on' ? 'Monthly reports are on. This month’s report files itself once prices load.' : reportPace() ? 'Done. Your quarterly report still earns you 10 Cred.' : 'Monthly reports are off. Past ones are hidden from visitors.'; visUI.tone = 'ok'; },
+      (err) => { visUI.msg = `Couldn't save: ${err.message || err}`; visUI.tone = 'error'; })
+      .finally(() => { visUI.busy = false; renderProfileVisibility(); renderProfileCred(); });
+    return;
+  }
   const b = e.target.closest('[data-vis-seg]'); if (!b || b.disabled || b.getAttribute('aria-pressed') === 'true') return;
   // Slide the thumb now; the save follows.
   b.parentElement.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
@@ -466,7 +472,7 @@ function renderFollowing() {
 function memberActivityHtml(prof, ownerView) {
   const a = memberView.activity;
   if (!a) return '';
-  if (!a.posting) return ownerView && !showcase.noActivity ? `<div class="fx-card p-5 text-xs flex flex-wrap items-center justify-between gap-3"><div><div class="text-sm font-semibold text-slate-900 dark:text-white">Activity</div><p class="fx-muted mt-0.5">Your changes aren't posted. Turn on “Share my trades” or monthly reports to show them here and in your followers' feeds.</p></div><button type="button" data-member-share class="fx-chip">Turn on posting</button></div>` : '';
+  if (!a.posting) return ownerView && !showcase.noActivity ? `<div class="fx-card p-5 text-xs flex flex-wrap items-center justify-between gap-3"><div><div class="text-sm font-semibold text-slate-900 dark:text-white">Activity</div><p class="fx-muted mt-0.5">Your changes aren't posted. Turn on “Share my trades” or show your holdings to post here and in your followers' feeds.</p></div><button type="button" data-member-share class="fx-chip">Turn on posting</button></div>` : '';
   if (a.v >= 2) return memberPostsHtml(prof, ownerView);
   const isStart = (p) => Array.isArray(p.items) && p.items.length && p.items.every(i => i.k === 'started');
   const all = a.posts || [];
@@ -477,7 +483,7 @@ function memberActivityHtml(prof, ownerView) {
   if (!posts && (memberView.trades?.trades || []).length) return marker ? `<div class="px-1 text-xs">${marker}</div>` : '';
   const who = escapeHtml(prof.display_name || `@${prof.username}`), hasTrades = a.trades !== false;
   return `<div class="fx-card p-5 sm:p-6 text-xs"><h2 class="sec-title">Posts</h2>
-    <p class="fx-muted mt-0.5">${!hasTrades ? `${who}'s monthly reports. Upvote one or add a comment` : `${who}'s trades${a.trades ? ' and monthly reports' : ''} as they come out${((w) => w ? w === 90 ? ', with each quarterly report' : `, ${DELAY_WORDS[w] || `${w} days`} after each trade` : '')(tradeWait(memberView.trades?.delay_days ?? memberView.showcase?.delay_days, memberView.trades?.trade_delay_days))}`}.</p>
+    <p class="fx-muted mt-0.5">${!hasTrades ? `${who}'s reports. Upvote one or add a comment` : `${who}'s trades${a.trades ? ' and reports' : ''} as they come out${((w) => w ? w === 90 ? ', with each quarterly report' : `, ${DELAY_WORDS[w] || `${w} days`} after each trade` : '')(tradeWait(memberView.trades?.delay_days ?? memberView.showcase?.delay_days, memberView.trades?.trade_delay_days))}`}.</p>
     ${posts ? `<div class="mt-2 divide-y divide-slate-100 dark:divide-slate-800">${posts}</div>` : `<p class="mt-3 fx-muted">${ownerView ? 'Nothing posted yet. Add a trade in Transactions and it posts here within a few seconds.' : 'Nothing posted yet.'}</p>`}${marker}</div>`;
 }
 // Previewing your own profile: Pro-only trades look the way they do to someone without Pro.
@@ -493,7 +499,7 @@ function lockedTradesHtml(n, name) {
     <button type="button" data-page="membership" class="btn btn-main">See Pro</button></div>`;
 }
 const postDay = (d) => d === TODAY_STR ? 'Today' : d === shiftDate(TODAY_STR, { days: -1 }) ? 'Yesterday' : fmtShortDate(`${d}T12:00:00`);
-// Every trade and monthly report on a profile, each its own post, under the day it happened.
+// Every trade and report on a profile, each its own post, under the day it happened.
 function memberPostsHtml(prof, ownerView) {
   const a = postsAsSeen(memberView.activity, memberView.asVisitor), t = a.total || {};
   const pv = a.locked || (!ownerView && memberView.postView?.side === 'hidden') ? { side: 'all', year: '' } : memberView.postView || { side: 'all', year: '' };
@@ -514,7 +520,7 @@ function memberPostsHtml(prof, ownerView) {
   const tools = sides.length < 2 && years.length < 2 ? '' : `<div class="mt-4 flex flex-wrap items-center justify-between gap-2">
       ${sides.length < 2 ? '<span></span>' : `<div class="fx-seg" role="group" aria-label="Show posts" data-seg-key="member-posts">${sides.map(([k, l]) => `<button type="button" data-post-side="${k}" aria-pressed="${k === pv.side}">${l}</button>`).join('')}</div>`}
       ${years.length < 2 || pv.side === 'hidden' ? '' : `<select id="post-year" aria-label="Start from" class="fx-chip">${['', ...years.slice(1)].map(y => `<option value="${y}" ${String(y) === String(pv.year) ? 'selected' : ''}>${y ? `${y}${y === years[years.length - 1] ? '' : ' and earlier'}` : 'Newest first'}</option>`).join('')}</select>`}</div>`;
-  const about = [trades ? `${fmtCount(trades)} trade${trades === 1 ? '' : 's'}${a.first ? ` since ${escapeHtml(fmtShortDate(`${a.first}T12:00:00`))}` : ''}` : '', t.report ? `${fmtCount(t.report)} monthly report${t.report === 1 ? '' : 's'}` : ''].filter(Boolean).join(' and ');
+  const about = [trades ? `${fmtCount(trades)} trade${trades === 1 ? '' : 's'}${a.first ? ` since ${escapeHtml(fmtShortDate(`${a.first}T12:00:00`))}` : ''}` : '', t.report ? `${fmtCount(t.report)} report${t.report === 1 ? '' : 's'}` : ''].filter(Boolean).join(' and ');
   const later = trades && wait ? ` Trades show ${wait === 90 ? 'with each quarterly report' : `${escapeHtml(DELAY_WORDS[wait] || `${wait} days`)} after they’re made`}.` : '';
   const lead = pv.side === 'hidden' ? 'Only you see these.' : about ? `${about}.${trades ? ` ${set?.detail === 'range' ? 'Sizes are dollar ranges' : 'Sizes are percentages'}, never share counts.` : ''}${later}` : a.locked ? '' : ownerView ? 'Nothing here yet. Add a trade in Transactions and it posts within a few seconds.' : 'Nothing posted yet.';
   const empty = !list && !a.locked && all ? '<p class="fx-muted py-6 text-center">Nothing here for that choice.</p>' : '';

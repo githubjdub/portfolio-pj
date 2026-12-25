@@ -11,6 +11,7 @@ alerts for members' watch lists, and sends phone/desktop notifications (Web Push
 | Members, parties, committees | unitedstates/congress-legislators | every 4 hours |
 | Arena estimates (Congress + hedge fund returns) | trades above + SEC 13F filings + Yahoo prices | daily |
 | Leaderboard results (members' returns) | members' daily holdings record + Yahoo prices | checked every run; works once after each market close |
+| Returns on profiles (the check behind the first page, the leaderboard's rules and the label on a profile) | members' saved trades + Yahoo prices | checked every run; only those nobody has checked yet |
 | Weekly recap (email and phone, for members who turned it on) | members' trades + Yahoo prices | checked every run; from Saturday 9 am in each member's own time zone |
 | Arena fund size (hedge fund gross assets) | Form ADV Schedule D 7.B.(1): SEC data files to 2024 + each adviser's current ADV PDF | weekly per adviser |
 
@@ -48,6 +49,16 @@ The public key is copied into `public_config` on every run, so the site picks it
   If a price source is down, the close waits up to 5 days.
 - The rules (one big bet, stocks under $5, linked brokerage only) are settings in Studio and live in the database
   (`20270303000000_fair_leaderboard.sql`).
+
+## Returns on profiles
+
+`returns` (`lib/returns.mjs`) checks what members share against their saved trades and real closing prices, with the same
+arithmetic as the `proof` function (`supabase/functions/_shared/record.mjs`):
+
+- `proof` does this when a member opens the site. This does it for everyone else, so nothing waits for a visit.
+- The database says who is due (`returns_due` in `20270318000000_first_page.sql`): shared figures that nobody has checked
+  since they last changed. A member whose price doesn't arrive waits for the next run.
+- The run's log is public, so it only has counts, never who.
 
 ## Weekly recap
 

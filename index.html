@@ -58,9 +58,9 @@
   <link rel="preconnect" href="https://ngfirkcsgpitfgfimitj.supabase.co" crossorigin />
   <link rel="preload" href="app/fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
   <!-- Built from src/ by "npm run build", which also fills in the versions. Edit the source, not app/. -->
-  <link rel="stylesheet" href="app/app.css?v=c03bf47d6d" onerror="folioRetry()" />
+  <link rel="stylesheet" href="app/app.css?v=42a7067dd9" onerror="folioRetry()" />
   <script defer src="app/vendor.js?v=f762fd9256" onerror="folioRetry()"></script>
-  <script defer src="app/core.js?v=ee0267e0cb" onerror="folioRetry()"></script>
+  <script defer src="app/core.js?v=b683d25e98" onerror="folioRetry()"></script>
 </head>
 <body class="bg-white dark:bg-folio-darkBg text-slate-900 dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col overflow-x-hidden">
 
@@ -415,7 +415,7 @@
 
       <!-- Right: market hours, account and theme -->
       <div class="flex items-center gap-2 shrink-0">
-        <div id="market-status-pill" title="US Equity Market Hours (NYSE / Nasdaq · Eastern Time)" class="hidden 2xl:flex items-center gap-2 px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-900/90 text-[11px] cursor-default">
+        <div id="market-status-pill" title="US Equity Market Hours (NYSE / Nasdaq · Eastern Time)" class="hidden 2xl:flex items-center gap-2 px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-900/90 text-[11px] cursor-pointer">
           <span id="market-status-dot" class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
           <span id="market-status-label" class="font-semibold text-slate-700 dark:text-slate-200">Checking US markets…</span>
           <span id="market-status-sub" class="hidden">ET</span>
@@ -630,13 +630,14 @@
           <span class="wl-card wl-right" aria-hidden="true">Who’s ahead<svg viewBox="0 0 96 34"><rect width="96" height="8" rx="4"/><rect y="13" width="71" height="8" rx="4" opacity=".7"/><rect y="26" width="46" height="8" rx="4" opacity=".45"/></svg></span>
           <button id="wl-gift" type="button" data-f26-join class="wl-gift hidden"></button>
         </div>
+        <section id="wl-now" class="wl-now hidden"></section>
         <section id="wl-ahead" class="wl-ahead">
           <div><h2>Who’s actually beating the market</h2><p id="wl-score">Well-known funds, ranked by what they made in the past year.</p><button type="button" data-wl-tab="hedge-funds" class="fx-link">See what they own</button></div>
           <div id="wl-beat"><i class="fx-skel"></i><i class="fx-skel"></i><i class="fx-skel"></i><i class="fx-skel"></i><i class="fx-skel"></i><i class="fx-skel"></i></div>
         </section>
         <ul class="wl-points">
           <li><b>Your return, straight</b><p>Deposits don’t inflate it, stocks you sold still count, and dividends are in.</p><button type="button" data-example="sample" data-example-tab="performance" class="fx-link">See an example</button></li>
-          <li><b>Follow who’s ahead</b><p>Members and Congress are ranked by return too, with the trades behind it.</p><div id="wl-spot" class="wl-spot hidden"></div><button id="wl-prize" type="button" data-wl-tab="leaderboard" class="wl-prize hidden"></button><div class="flex flex-wrap gap-x-5 gap-y-2"><button type="button" data-wl-tab="leaderboard" class="fx-link">See the leaderboard</button><button type="button" data-wl-tab="ci-congress" class="fx-link">See Congress trades</button></div></li>
+          <li><b>Follow who’s ahead</b><p>Members and Congress are ranked by return too, with the trades behind it.</p><button id="wl-prize" type="button" data-wl-tab="leaderboard" class="wl-prize hidden"></button><div class="flex flex-wrap gap-x-5 gap-y-2"><button type="button" data-wl-tab="leaderboard" class="fx-link">See the leaderboard</button><button type="button" data-wl-tab="ci-congress" class="fx-link">See Congress trades</button></div></li>
           <li><b>Your own Foo</b><p>Dress it up as you go. Badges and Cred unlock more.</p><button type="button" data-wl-tab="avatar" class="fx-link">Meet Foo</button></li>
         </ul>
       </div>
@@ -2328,7 +2329,7 @@
     <section id="panel-feed" class="tab-panel account-page hidden">
       <div class="max-w-3xl mx-auto space-y-4">
         <div class="fx-seg" role="group" aria-label="Activity" data-seg-key="activity"><button type="button" data-page="feed" data-activity-tab>Following</button><button type="button" data-page="alerts" data-activity-tab class="inline-flex items-center gap-1.5">Alerts <span class="notif-count hidden px-1.5 rounded-full text-[11px] font-bold bg-slate-900 dark:bg-white text-white dark:text-slate-900">0</span></button></div>
-        <div><h1 class="page-title">Following</h1><p class="page-sub">Trades and monthly reports from the people you follow.</p></div>
+        <div><h1 class="page-title">Following</h1><p class="page-sub">Trades and reports from the people you follow.</p></div>
         <div id="feed-body" class="space-y-3"></div>
       </div>
     </section>
@@ -2619,6 +2620,7 @@
       <div data-studio-pane="overview" class="hidden space-y-4">
         <div id="studio-todo" role="status"></div>
         <div id="studio-next" class="hidden"></div>
+        <div id="studio-first" class="hidden"></div>
         <div id="studio-health" class="hidden"></div>
         <div id="studio-feedback" class="hidden"></div>
         <div id="studio-comments" class="hidden"></div>

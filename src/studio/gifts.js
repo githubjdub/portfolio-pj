@@ -125,10 +125,10 @@ function paintGiftAuto() {
   if (at?.dataset.gOn) el.querySelector(`[data-g-on="${at.dataset.gOn}"]`)?.focus();   // the switch just pressed was drawn again
   // Bring a friend (admin_friends). Until the database has the Coins for it, both get a phone for their Foo and there's nothing to set.
   function friends() {
-    const f = D.friends; if (!f) return '';
+    const f = D.friends; if (!f) return ''; const per = f.per || 'month';
     const some = f.joined ? `${fmtCount(f.joined)} joined with ${f.inviters === 1 ? 'a member’s link' : `the links of ${fmtCount(f.inviters)} members`} · ${fmtCount(f.done)} added a first stock` : 'Nobody has joined with a member’s link yet';
     if (f.most) return row('friend', 'friend', 'Bring a friend', f.coins ? 'Each, for the member and the friend' : 'Only a phone for their Foos while it’s 0', false, f, { state: some,
-      extra: `<label>Up to<input data-g-most inputmode="numeric" maxlength="4" value="${Number(f.most)}" aria-label="Friends a month that earn a member Coins" class="fx-input !w-14 font-mono text-right" />a month</label>` });
+      extra: `<label>Up to<input data-g-most inputmode="numeric" maxlength="4" value="${Number(f.most)}" aria-label="Friends a ${per} that earn a member Coins" class="fx-input !w-14 font-mono text-right" />a ${per}</label>` });
     return `<div class="sg-row"><img src="${giftPic('friend-s')}" alt="" width="40" height="40" loading="lazy" /><span class="min-w-0"><b>Bring a friend</b><span class="block fx-muted">${some}</span></span><span class="sg-row-n fx-muted">A phone for both Foos</span><i></i><button type="button" data-g-preview="friend" class="fx-link">Preview</button></div>`;
   }
   // Coins that come around every month (admin_monthly): the leaderboard's top part, and the check-in.

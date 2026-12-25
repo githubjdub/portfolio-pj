@@ -7,9 +7,8 @@ const CRED_TIERS = {
 };
 const CRED_KINDS = {
   upvote: ['Upvotes', '+1 each'], follower: ['Followers', '+2 each'],
-  monthly_report: ['Monthly reports on time', '+10 each'], welcome: ['Welcome bonus', '+10 once'],
+  monthly_report: ['Monthly reports', '+10 each'], report: ['Quarterly reports', '+10 each'], welcome: ['Welcome bonus', '+10 once'],
   clean_month: ['Clean Books months', '+10 each'], badge: ['Badges', '+5 each'], broker: ['Brokerage linked', '+25 once'],
-  report: ['Quarterly reports', '+10 each, up to Q3 2026'],
   edit: ['Edits to past trades', '−5 each, at most −25 a day'], adjustment: ['Adjustments by the Folio team', '']
 };
 const credIcon = (cls = 'w-3.5 h-3.5') => `<svg class="${cls}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.8l1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z"/></svg>`;
@@ -74,12 +73,12 @@ async function toggleCredVote(b) {
   }
   credVotes.set(key, { ...was, count: Number(data?.count) || 0, mine: on }); paintCredVotes();
 }
-// "Turn on" next to monthly reports: show the switch (or, before a portfolio is shared, the switch that comes first).
+// "Turn on" next to monthly reports: show the choice (or, before that, the one that comes first).
 document.addEventListener('click', (e) => {
   if (!e.target.closest('[data-cred-monthly]')) return;
-  const card = document.getElementById('profile-visibility-card'), sw = card?.querySelector('[data-vis="monthly"]') || card?.querySelector('[data-vis="on"]'); if (!sw) return;
+  const card = document.getElementById('profile-visibility-card'), sw = card?.querySelector('[data-vis-report="on"]') || card?.querySelector('[data-vis-seg="holdings"][aria-pressed="true"]') || card?.querySelector('[data-vis="on"]'); if (!sw) return;
   showProfileTab('sharing');
-  const row = sw.closest('label'); row.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  const row = sw.closest('label, .vis-row'); row.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   sw.focus({ preventScroll: true }); row.classList.add('fx-point'); setTimeout(() => row.classList.remove('fx-point'), 2400);
 });
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-cred-vote]'); if (b) { e.preventDefault(); e.stopPropagation(); toggleCredVote(b); } }, true);
@@ -113,13 +112,14 @@ function renderProfileCred() {
   const need = nextT ? Math.max(Number(nextT.needs) || Number(nextT.min) || 0, 1) : 0;
   const pct = nextT ? Math.min(100, Math.max(0, month / need * 100)) : 100;
   const by = d.by_kind || {};
+  const pace = reportPace();
   const row = (k) => {
     const v = by[k]; const [label, rate] = CRED_KINDS[k];
     const tot = Number(v?.total) || 0, mo = Number(v?.month) || 0;
-    return `<li class="flex items-center justify-between gap-3 py-2"><span class="min-w-0"><span class="block text-slate-800 dark:text-slate-100 font-medium">${escapeHtml(label)}</span>${rate ? `<span class="block fx-muted text-[11px]">${escapeHtml(rate)}${k === 'monthly_report' && monthly.status === 'ready' && !monthly.data?.enabled ? ' · <button type="button" data-cred-monthly class="font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Turn on</button>' : ''}</span>` : ''}</span>
+    return `<li class="flex items-center justify-between gap-3 py-2"><span class="min-w-0"><span class="block text-slate-800 dark:text-slate-100 font-medium">${escapeHtml(label)}</span>${rate ? `<span class="block fx-muted text-[11px]">${escapeHtml(rate)}${k === 'monthly_report' && monthly.status === 'ready' && !pace ? ` · <button type="button" data-cred-monthly class="font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">${showcase.row?.enabled && showcase.row.holdings !== 'none' ? 'Turn on' : 'Share my holdings'}</button>` : ''}</span>` : ''}</span>
       <span class="text-right shrink-0"><span class="block font-mono font-semibold ${tot < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-white'}">${tot > 0 ? '+' : tot < 0 ? '−' : ''}${fmtCount(Math.abs(tot))}</span><span class="block fx-muted text-[11px] font-mono">${mo ? `${mo > 0 ? '+' : '−'}${fmtCount(Math.abs(mo))} in 30 days` : '&nbsp;'}</span></span></li>`;
   };
-  const kinds = Object.keys(CRED_KINDS).filter(k => !['adjustment', 'report'].includes(k) || by[k]);
+  const kinds = Object.keys(CRED_KINDS).filter(k => by[k] || k !== 'adjustment' && k !== (pace === 'quarter' ? 'monthly_report' : 'report'));
   const recent = (Array.isArray(d.recent) ? d.recent : []).slice(0, 8);
   const recentLine = (r) => `<li class="flex items-center justify-between gap-3 py-1.5"><span class="min-w-0 truncate">${escapeHtml((CRED_KINDS[r.kind] || [r.kind])[0])}${r.kind === 'adjustment' && r.ref ? ` · ${escapeHtml(r.ref)}` : ''}</span><span class="shrink-0 flex items-center gap-3"><span class="fx-muted">${escapeHtml(timeAgo(r.at))}</span><span class="w-10 text-right font-mono font-semibold ${r.amount < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}">${r.amount > 0 ? '+' : '−'}${Math.abs(r.amount)}</span></span></li>`;
   const tierRow = (t) => {
@@ -132,7 +132,7 @@ function renderProfileCred() {
   };
   el.innerHTML = `<div class="flex flex-wrap items-start justify-between gap-3">
       <div class="max-w-xl"><div class="flex flex-wrap items-center gap-2"><h2 class="sec-title inline-flex items-center gap-1.5">${credIcon('w-4 h-4 text-amber-500')}Cred</h2><button type="button" data-page="cred-guide" class="text-[11px] font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">How Cred works</button></div>
-        <p class="fx-muted mt-0.5">Your reputation on Folio, shown on your profile next to your badges. You earn it when members upvote your posts and reports, follow you, and when you keep clean books. It can't be bought, sold or cashed out.</p></div>
+        <p class="fx-muted mt-0.5">Your reputation on Folio, shown on your profile next to your badges. You earn it when you share your holdings and keep clean books, and when members follow you and upvote your posts. It can't be bought, sold or cashed out.</p></div>
       <div class="flex gap-6 text-right">
         <div><div class="text-2xl font-bold font-mono text-slate-900 dark:text-white">${fmtCount(Number(d.cred) || 0)}</div><div class="text-[11px] fx-muted">lifetime</div></div>
         <div><div class="text-2xl font-bold font-mono ${month < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-white'}">${month < 0 ? '−' : ''}${fmtCount(Math.abs(month))}</div><div class="text-[11px] fx-muted">past 30 days</div></div>
@@ -142,7 +142,7 @@ function renderProfileCred() {
       <div class="flex flex-wrap items-center justify-between gap-2"><span class="flex items-center gap-2">${d.tier ? credTierChip(d.tier) : '<span class="font-semibold text-slate-800 dark:text-slate-100">No tier yet</span>'}${d.rank && d.active ? `<span class="fx-muted">#${fmtCount(d.rank)} of ${fmtCount(d.active)} members this month</span>` : ''}</span>
         <span class="fx-muted">${nextT ? `${fmtCount(month)} of ${fmtCount(need)} Cred for ${escapeHtml(CRED_TIERS[nextT.tier].name)}` : 'Top tier reached'}</span></div>
       <div class="mt-2 h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden"><div class="h-full rounded-full" style="width:${pct.toFixed(0)}%;background:${nextT ? CRED_TIERS[nextT.tier].color : '#f59e0b'}"></div></div>
-      <p class="mt-2 text-[11px] fx-muted">Tiers count Cred from the past 30 days, so they renew as you go: a monthly report or a Clean Books month on its own keeps you a Contributor.</p>
+      <p class="mt-2 text-[11px] fx-muted">Tiers count Cred from the past 30 days, so they renew as you go: one report or one Clean Books month on its own keeps you a Contributor.</p>
     </div>
     ${d.can_vote === false ? '<p class="mt-3 text-amber-700 dark:text-amber-300">You can upvote others once you have a username, your account is a week old and you’ve added a trade.</p>' : ''}
     <div class="mt-4 grid grid-cols-1 lg:grid-cols-2 gap-x-6 gap-y-4">

@@ -8,16 +8,17 @@ name: Congress & insider trades
 
 on:
   schedule:
-    # Every run also checks the leaderboard, which has work once after each market close, and sends the weekly recaps that are due.
+    # Every run also checks the returns members share, works out the leaderboard once after each market close, and sends the weekly
+    # recaps that are due.
     - cron: '7,27,47 * * * 1-5'   # SEC + House every 20 minutes on weekdays
     - cron: '17 */4 * * *'        # SEC + House on weekends too, and Senate + member list every 4 hours
-    - cron: '3,33 * * * 0,6'      # Weekly recaps, from Saturday morning in each member's own time zone
+    - cron: '3,33 * * * 0,6'      # Weekly recaps, from Saturday morning in each member's own time zone, and returns to check
     - cron: '41 10 * * *'         # In the Arena: Congress and hedge fund return estimates, daily before the US open
   workflow_dispatch:
     inputs:
       sources:
-        description: 'Sources to load, space separated (sec house senate members arena board recap)'
-        default: 'recap board members sec house senate'
+        description: 'Sources to load, space separated (sec house senate members arena returns board recap)'
+        default: 'recap returns board members sec house senate'
       backfill_days:
         description: 'SEC only: also load Form 4 filings from this many past days (0 = just the latest)'
         default: '0'
@@ -77,13 +78,13 @@ jobs:
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             echo "sources=${{ inputs.sources }}" >> "$GITHUB_OUTPUT"
           elif [ "${{ github.event.schedule }}" = "41 10 * * *" ]; then
-            echo "sources=recap board arena" >> "$GITHUB_OUTPUT"
+            echo "sources=recap returns board arena" >> "$GITHUB_OUTPUT"
           elif [ "${{ github.event.schedule }}" = "3,33 * * * 0,6" ]; then
-            echo "sources=recap" >> "$GITHUB_OUTPUT"
+            echo "sources=recap returns" >> "$GITHUB_OUTPUT"
           elif [ "${{ github.event.schedule }}" = "17 */4 * * *" ]; then
-            echo "sources=recap board sec house senate members" >> "$GITHUB_OUTPUT"
+            echo "sources=recap returns board sec house senate members" >> "$GITHUB_OUTPUT"
           else
-            echo "sources=recap board sec house" >> "$GITHUB_OUTPUT"
+            echo "sources=recap returns board sec house" >> "$GITHUB_OUTPUT"
           fi
       - name: Install Chromium for the Senate site
         if: steps.setup.outputs.ready == 'true' && contains(steps.pick.outputs.sources, 'senate')

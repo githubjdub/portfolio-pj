@@ -11,11 +11,11 @@ function openBringFriend() {
     const n = window.folioFriends.coins(), most = window.folioFriends.most(), c = fmtCount(n);
     put('title', n ? `Bring a friend, get ${c}\u00a0Coins` : 'Bring a friend');
     put('text', n ? `Your friend gets ${c} too, once they add their first stock. The first time, a tin-can phone for your Foos comes with it.` : 'When they add their first stock, you both get a tin-can phone for your Foos.');
-    put('rules', n && most ? `For friends who are new to Folio, up to ${fmtCount(most)} a month.` : '');
+    put('rules', n && most ? `For friends who are new to Folio, up to ${fmtCount(most)} a ${window.folioFriends.per()}.` : '');
   }
   function paint(m) {   // the badge counts friends who have added a first stock
-    const level = badgeInfo(myBadges.earned?.plus_one)?.level || (m.done ? 1 : 0), full = m.coins && m.month >= m.most;
-    score.innerHTML = `${badgeArt('plus_one', { size: 46, locked: !level, level: level || 1 })}<p>${m.joined ? `${count(m.joined, 'friend has', 'friends have')} joined with your link${!m.done ? '' : m.done === m.joined ? ` and ${stock}` : `, and ${count(m.done, 'has', 'have')} ${stock}`}. ` : ''}${m.earned ? `That’s <b>${fmtCount(m.earned)}</b> Coins for you. ` : ''}${full ? `This month’s ${fmtCount(m.most)} are in. More friends still get their Coins and count toward your Plus One badge.` : level ? 'Each friend counts toward your Plus One badge.' : 'Your first friend also earns you the Plus One badge.'}</p>`;
+    const level = badgeInfo(myBadges.earned?.plus_one)?.level || (m.done ? 1 : 0), full = m.coins && m.used >= m.most;
+    score.innerHTML = `${badgeArt('plus_one', { size: 46, locked: !level, level: level || 1 })}<p>${m.joined ? `${count(m.joined, 'friend has', 'friends have')} joined with your link${!m.done ? '' : m.done === m.joined ? ` and ${stock}` : `, and ${count(m.done, 'has', 'have')} ${stock}`}. ` : ''}${m.earned ? `That’s <b>${fmtCount(m.earned)}</b> Coins for you. ` : ''}${full ? `This ${m.per}’s ${fmtCount(m.most)} are in${m.per === 'week' ? ', and it starts over on Monday' : ''}. More friends still get their Coins and count toward your Plus One badge.` : level ? 'Each friend counts toward your Plus One badge.' : 'Your first friend also earns you the Plus One badge.'}</p>`;
   }
   async function start() {
     const m = await window.folioFriends.load(true); if (!d.isConnected) return;

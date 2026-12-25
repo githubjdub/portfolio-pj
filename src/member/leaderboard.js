@@ -9,7 +9,7 @@ const LB_OLD = { name: 'Returns', periods: LB_YEARS, start: '1Y', note: 'The bes
 const LB_BOARDS = {
   returns: { name: 'Returns', periods: [['M', 'This month'], ...LB_YEARS], start: 'M' },
   congress: { name: 'Congress', periods: [['3M', '3 months'], ...LB_YEARS], note: 'Where you’d land among members of Congress, by the estimated return of the stocks they traded.', rule: '≈ marks an estimate. Members of Congress report trades in dollar ranges, up to 45 days late, so Folio tries many amounts within each range and ranks the middle result. It covers the last three years, for members with enough reported trades.' },
-  cred: { name: 'Cred', start: '30D', note: 'Who the community rates most.', rule: 'Cred comes from upvotes, followers, monthly reports and clean books. No one can buy it.' },
+  cred: { name: 'Cred', start: '30D', note: 'Who the community rates most.', rule: 'Cred comes from upvotes, followers, sharing your holdings and clean books. No one can buy it.' },
   posts: { name: 'Posts', start: '30D', note: 'Upvotes on posts.', rule: 'It counts upvotes, not how much someone posts. One member can give the same person at most 10 a month.' },
   coins: { name: 'Coins', start: '30D', note: 'Coins awarded by other members.', rule: 'Only awards from other members count. Balances stay private.' },
   followers: { name: 'Followers', start: 'ALL', note: 'The most followed members.', rule: 'The follow every new account makes automatically at sign-up isn’t counted.' }
@@ -257,7 +257,7 @@ function lbMine(d) {
     returns_off: ['Your returns aren’t shared', 'Share them as percentages to get a place. Dollar amounts stay hidden.', sharing('Share my returns')],
     unchecked: ['Folio hasn’t checked your returns yet', 'Save your portfolio to your account and Folio works them out, usually within a day.', ''],
     history: ['Your history is too short for this one', 'Try a shorter period, or check back later.', ''],
-    zero: b === 'returns' ? ['Not on the board this time', 'Only gains are listed. Everyone has down periods.', ''] : [{ cred: 'No Cred here yet', posts: 'No upvotes here yet', coins: 'No awards here yet', followers: 'No followers here yet' }[b], { cred: 'Upvotes, followers and monthly reports all earn it.', posts: 'Share your trades so people can upvote them.', coins: 'Other members can award Coins to your posts.', followers: 'Posting your trades is the quickest way to get noticed.' }[b], b === 'cred' ? `<button type="button" data-page="cred-guide" class="fx-chip">How Cred works</button>` : sharing('Open Sharing')]
+    zero: b === 'returns' ? ['Not on the board this time', 'Only gains are listed. Everyone has down periods.', ''] : [{ cred: 'No Cred here yet', posts: 'No upvotes here yet', coins: 'No awards here yet', followers: 'No followers here yet' }[b], { cred: 'Upvotes, followers and sharing your holdings all earn it.', posts: 'Share your trades so people can upvote them.', coins: 'Other members can award Coins to your posts.', followers: 'Posting your trades is the quickest way to get noticed.' }[b], b === 'cred' ? `<button type="button" data-page="cred-guide" class="fx-chip">How Cred works</button>` : sharing('Open Sharing')]
   }[me.why];
   return why ? line(...why) : '';
 }

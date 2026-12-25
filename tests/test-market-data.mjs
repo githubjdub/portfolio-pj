@@ -1103,8 +1103,12 @@ test('Bring a friend: the code is noted, leaves the address, and goes only on a 
     const x = start(`https://folioanalyzer.com/?friend=${code}`, { rpc: { invite_ok: true }, offer }); await x.sign(null);
     assert.equal(words(x.els.card), `A friend invited you Add your first stock and you both get ${gets} for your Foos.`); assert.equal(words(x.els.setup), `Your first one also gets you and your friend ${gets} each, with a free account.`); assert.equal(words(x.els.coins), offer?.coins ? '+100 Coins' : '');
   }
-  const e = start('https://folioanalyzer.com/', { rpc: { bring_a_friend: { code: 'zyxw9876', joined: 2, done: 1, invited: true, coins: 100, most: 10, earned: 100, month: 1 } }, offer: { coins: 5 } }); await e.sign({ id: 'm4' });
+  const e = start('https://folioanalyzer.com/', { rpc: { bring_a_friend: { code: 'zyxw9876', joined: 2, done: 1, invited: true, coins: 100, most: 10, earned: 100, week: 1, month: 1, per: 'week' } }, offer: { coins: 5 } }); await e.sign({ id: 'm4' });
   assert.deepEqual([words(e.els.coins), words(e.els.setup)], ['+100 Coins', 'Your first one also gets you and your friend 100 Coins and a tin-can phone each.'], 'members hear their own amount');
+  // The limit starts over every week, and a database that hasn't been updated still says a month.
+  assert.deepEqual([e.F.per(), e.F.most(), (await e.F.load(true)).used], ['week', 10, 1]);
+  const f = start('https://folioanalyzer.com/', { rpc: { bring_a_friend: { code: 'zyxw9876', joined: 9, done: 9, coins: 100, most: 10, earned: 900, month: 9 } } }); await f.sign({ id: 'm5' });
+  assert.deepEqual([f.F.per(), (await f.F.load(true)).used], ['month', 9]);
   // The page accepts exactly the codes the database makes.
   const sql = readFileSync(path.join(ROOT_DIR, 'supabase/migrations/20270310000000_bring_a_friend.sql'), 'utf8'), letters = sql.match(/substr\('([a-z0-9]+)'/)[1], rule = js.match(/CODE = \/\^(\[[^\]]+\])\{8\}\$\//)[1];
   assert.ok(sql.includes(`'^${rule}{8}$'`)); assert.equal('abcdefghijklmnopqrstuvwxyz0123456789'.replace(new RegExp(`[^${rule.slice(1, -1)}]`, 'g'), ''), letters);
@@ -1115,6 +1119,42 @@ const srcOf = (f) => readFileSync(path.join(ROOT_DIR, 'src', f), 'utf8');
 const cut = (f, ...names) => names.map(name => { const s = srcOf(f), i = s.indexOf(`function ${name}(`); assert.ok(i >= 0, `${name} in ${f}`); return s.slice(i, s.indexOf('\n}', i) + 2); }).join('\n');
 const lines = (f, ...starts) => starts.map(x => { const l = srcOf(f).split('\n').find(l => l.startsWith(x)); assert.ok(l, `${x} in ${f}`); return l; }).join('\n');
 const plain = (html) => html.replace(/<[^>]+>/g, ' ').replace(/&nbsp;|\u00a0/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').replace(/ ([.,)])/g, '$1').trim();
+
+test('First page: what members are building shows real results and things members did, and nobody by name', async () => {
+  const dom = {}, rpc = [], el = () => ({ html: '', classList: { add() {}, remove() { dom.shown = true; }, toggle: (c, on) => { dom[c] = on; } }, set innerHTML(v) { dom.html = v; }, querySelector: (q) => (dom.html || '').includes(`class="${q.slice(1)}`) ? { addEventListener() {}, append() {} } : null });
+  const answers = {}, env = { document: { addEventListener() {}, getElementById: el, createElement: () => ({}) }, window: {}, supabaseClient: { rpc: async (fn) => { rpc.push(fn); return fn in answers ? { data: answers[fn] } : { error: { code: 'PGRST202' } }; } }, FOUNDING: 'founding_xxvi',
+    BADGE_BY_ID: { founding_xxvi: { name: 'Founding 2026' }, diamond: { name: 'Diamond Hands' } }, badgeArt: (id) => `[${id}]`, coinIcon: () => '[coin]', VIS_ICONS: { lock: 'M0 0' }, timeAgo: () => '2h ago', escapeHtml: (x) => String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;') };
+  const page = () => new Function(...Object.keys(env), `${lines('app/28-showcase.js', 'const r1 =', 'const signPct =', 'const quarterLabel =')}\n${cut('app/28-showcase.js', 'sparkPath')}\n${lines('app/02-helpers.js', 'const fmtPoints =', 'const fmtCount =')}\n${srcOf('app/17d-spotlight.js')}\nreturn { membersNowHtml, loadMembersNow, LATELY };`)(...Object.values(env));
+  const at = new Date().toISOString(), now = at.slice(0, 10), T = (kind, ret, who, as_of = now) => ({ kind, ret, who, as_of }), did = (kind, what, n = 1, pro = false) => ({ kind, what, n, pro, at });
+  const year = (p, b) => ({ line: [[365, 0, b == null ? null : 0], [180, p / 2, b == null ? null : b / 2], [0, p, b]], sp: b, from: now, to: now }), html = (got) => page().membersNowHtml({ tops: [], ...got }), words = (got) => plain(html(got));
+  const list = [did('trade', { t: 'NVDA', s: 'buy' }, 1, true), did('trade', { t: 'KO', s: 'sell' }, 2), did('badge', { id: 'founding_xxvi' }), did('badge', { id: 'diamond' }, 3, true), did('item', { slot: 'hand', id: 'boba', name: 'Bubble tea' }), did('report', { p: '2026-11-30', q: false }, 1, true), did('report', { p: '2026-09-30', q: true }, 2)];
+  // Each kind the database sends has its words, and the other way around.
+  const sql = readFileSync(path.join(ROOT_DIR, 'supabase/migrations/20270318000000_first_page.sql'), 'utf8'), kinds = [...sql.slice(sql.indexOf('with things as'), sql.indexOf('shown as')).matchAll(/'(trade|report|badge|item|\w+)'(?: as kind)?, jsonb_build_object\(/g)].map(m => m[1]);
+  assert.deepEqual(kinds.sort(), Object.keys(page().LATELY).sort());
+  const said = words({ lately: list });
+  for (const x of ['A Pro member bought NVDA', '2 members sold KO', 'A new member got the Founding 2026 badge', '3 Pro members earned the Diamond Hands badge', 'A member got their Foo something new: Bubble tea', 'A Pro member’s November report is out', '2 members’ Q3 2026 reports are out']) assert.ok(said.includes(x), `${x} in ${said}`);
+  // Too little to show, or things this version doesn't know: nothing, not a half-empty list.
+  assert.equal(html({ lately: list.slice(0, 2) }), ''); assert.equal(html({ lately: [...list.slice(0, 2), did('later', {}), did('badge', { id: 'unknown' }), did('item', { slot: '../x', id: 'y', name: 'Z' })] }), ''); assert.equal(html({}), ''); assert.equal(page().membersNowHtml(null), '');
+  assert.ok(!html({ lately: [did('trade', { t: '<img src=x>', s: 'buy' }), ...list.slice(0, 2)] }).includes('<img src=x'));
+  assert.match(words({ lately: list, coins: { month: '2026-12-01', winners: 5, coins: 100 }, pro_only: 1, joined: 40 }), /5 members got 100 Coins each for December’s leaderboard 1 more trade that only Pro members can see 40 investors joined in the past 30 days/);
+  // The result: one member, everyone, or the top 25%, next to the S&P 500 only when it's theirs to compare with.
+  assert.match(words({ tops: [T('pro', 41.26, 'one')], year: year(41.3, 17.2) }), /A Pro member’s past year \+41\.3% 24\.1 points ahead of the S&P 500 S&P 500 \+17\.2%/);
+  assert.match(words({ tops: [T('pro', 28, 'all'), T('free', 12, 'all'), T('fund', 31.4, 'top')], year: year(28, 17.2) }), /Pro members’ past year On average \+28\.0%.*Free members, on average \+12\.0% Top hedge funds we track ≈\+31\.4%/);
+  assert.match(words({ tops: [T('pro', 58, 'top'), T('free', 22, 'top')], year: year(58, 17.2) }), /Top Pro players’ past year Average of the top 25%.*Top free members \+22\.0%/);
+  const behind = words({ tops: [T('pro', 9.8, 'one'), T('free', 12, 'one')], year: year(9.8, 17.2) }); assert.ok(behind.includes('+9.8% over the same days S&P 500 +17.2%') && !/ahead|behind|free/i.test(behind), behind);
+  const alone = html({ tops: [T('pro', 41.3, 'one')], year: year(41.3, null) }); assert.ok(!alone.includes('S&amp;P') && alone.includes('yr-line') && !alone.includes('yr-index'));
+  assert.ok(html({ tops: [T('pro', 41.3, 'one')], year: null }).includes('+41.3%'), 'the number stands on its own'); assert.equal(html({ tops: [T('pro', -4, 'one')], year: year(-4, 17) }), ''); assert.equal(html({ tops: [T('fund', 31.4, 'top')] }), '');
+  assert.match(words({ tops: [T('pro', 41.3, 'one', '2026-09-30')], year: { ...year(41.3, 17.2), to: '2026-09-30' } }), /Sep 2025 Sep 2026.*up to their last report/);
+  assert.ok(words({ tops: [T('pro', 5, 'one')], year: year(5, 1) }).includes('Past returns don’t predict future ones.'));
+  // Fund estimates leave out dividends and members' results count them, so the small print says so whenever both are shown.
+  assert.match(words({ tops: [T('pro', 5, 'one'), T('fund', 31.4, 'top')], year: year(5, 1) }), /dividends included\. Funds are the average of the top 25%, estimated from public filings, without dividends\./); assert.ok(!/Funds are/.test(words({ tops: [T('pro', 5, 'one')], year: year(5, 1) })));
+  // A database without first_page() still shows the number, asked for once; no answer at all leaves the page as it was.
+  answers.group_tops = [T('pro', 41.3, 'one')]; const old = page(); await old.loadMembersNow(); await old.loadMembersNow(); assert.deepEqual(rpc, ['first_page', 'group_tops']); assert.ok(dom.shown && dom['is-one'] && dom.html.includes('+41.3%'));
+  delete answers.group_tops; delete dom.shown; await page().loadMembersNow(); assert.equal(dom.shown, undefined);
+  answers.first_page = { tops: [T('pro', 41.3, 'one')], year: year(41.3, 17.2), lately: list }; await page().loadMembersNow(); assert.ok(dom.shown && dom['is-one'] === false);
+  // Studio has a sentence for each reason the database gives for a hidden result.
+  const reasons = sql.slice(sql.indexOf('function public.admin_first_page')), why = new Function(`${srcOf('studio/first-page.js')}\nreturn FIRST_WHY;`)(); assert.deepEqual([...reasons.matchAll(/then '(\w+)'/g)].map(m => m[1]).sort(), Object.keys(why).sort());
+});
 
 // Weekday bars of an index that pays dividends, so its two lines differ.
 const indexBars = (from, to) => { const all = []; for (let t = Date.parse(`${from}T12:00:00Z`), i = 0; t <= Date.parse(`${to}T12:00:00Z`); t += 864e5) { const d = new Date(t); if (d.getUTCDay() % 6 === 0) continue; const close = 400 * Math.exp(i * 3e-4 + .06 * Math.sin(i / 19)); all.push({ date: d.toISOString().slice(0, 10), close, i: i++ }); } return all.map(b => ({ ...b, adjClose: b.close * (.9 + .1 * b.i / all.length) })); };
@@ -1182,6 +1222,18 @@ test('Member portfolios: what a member doesn’t share stays blank, never 0.0% o
   const show = (m) => { new Function('document', 'hfMembers', `const TODAY_STR = '2026-12-23', DELAY_WORDS = {}, avatarImg = () => '', trustTag = () => '', credIcon = () => '', credTierChip = () => '', fmtUSD = (n) => '$' + n.toFixed(2), escapeHtml = String;\n${lines('app/28-showcase.js', 'const signPct =')}\n${lines('app/02-helpers.js', 'const fmtCount =')}\n${cut('app/05-market.js', 'shiftDate')}\n${cut('app/14-actions.js', 'renderHfMembers')}\nrenderHfMembers();`)({ getElementById: () => box }, { sort: 'return', data: { total: 1, members: [member(m)] } }); return plain(box.innerHTML); };
   assert.doesNotMatch(show({}), /%|\$|1 year/); assert.match(show({ ret_1y: 0, since: '2025-11-03' }), / 0\.0% 1 year /); assert.match(show({ ret_1y: 24.13, since: '2026-08-03', value: 1200 }), /\+24\.1% since Aug 2026 .*\$1200\.00/);
   assert.match(show({ size: '$10k to $50k' }), /\$10k to \$50k/);
+});
+
+test('Reports of holdings: how often they come follows what’s shared, by the same rule as the database', () => {
+  const pace = new Function('data', 'set', `const monthly = { data };\n${cut('app/28-showcase.js', 'reportPace')}\nreturn reportPace(set);`), at = (delay, holdings = 'top') => ({ delay, holdings }), chose = (chosen) => ({ pace: null, chosen });
+  // report_pace() in 20270317000000_share_and_earn.sql: quarterly profiles report each quarter unless they asked for monthly, the others each month unless they turned it off
+  assert.deepEqual([null, true, false].map(c => [0, 1, 7, 30, 45, 90].map(d => pace(chose(c), at(d)))), [
+    ['month', 'month', 'month', 'month', 'month', 'quarter'], ['month', 'month', 'month', 'month', 'month', 'month'], ['', '', '', '', '', 'quarter']]);
+  assert.deepEqual([0, 90].map(d => pace(chose(true), at(d, 'none'))), ['', ''], 'hidden holdings are never reported');
+  assert.deepEqual([pace(null), pace({ pace: 'quarter', chosen: null }), pace({ pace: null, chosen: null })], ['', 'quarter', ''], 'without settings, what the database says');
+  assert.deepEqual([pace({ enabled: true }, at(90)), pace({ enabled: false }, at(90)), pace({ enabled: true }, at(0, 'none'))], ['month', '', ''], 'an older database promises nothing for quarters');
+  const post = new Function(`const escapeHtml = String, pctTxt = String, fmtShortDate = String;\n${lines('app/02-helpers.js', 'const reportMonth =')}\n${lines('app/02-helpers.js', 'const fmtCount =')}\n${lines('app/28-showcase.js', 'const quarterLabel =')}\n${cut('app/22-feed.js', 'reportItemHtml')}\nreturn reportItemHtml;`)();
+  assert.match(plain(post({ p: '2026-09-30', q: true, n: 9, top: [{ t: 'AAPL', w: 20 }] })), /^Q3 2026 report ?Top 1 of 9 holdings/); assert.match(plain(post({ p: '2026-11-30', n: 1, top: [{ t: 'AAPL', w: 20 }] })), /^November 2026 report/);
 });
 
 test('Studio’s Retention page: shares, weeks and groups say what the numbers say', () => {

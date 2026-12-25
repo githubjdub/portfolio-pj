@@ -156,7 +156,7 @@ function mailTopics() {
     text: `Confirm what you own, see how your month went and get **${fmtCount(c.coins)} Coins**. It takes a few seconds.`, more: 'You’ll find it at the top of your Overview.' });
   if (f?.coins > 0) list.push({ id: 'friend', name: 'Bring a friend', title: `Bring a friend, get ${fmtCount(f.coins)} Coins`, cta: ['Get my link', 'coins-guide'],
     text: `Send a friend your own Folio link. When they join and add their first stock, you get **${fmtCount(f.coins)} Coins** and so do they. The first time, a tin-can phone for your Foos comes with it.`,
-    more: `Your link is in the account menu, under **Bring a friend**. It counts for people who are new to Folio, up to ${fmtCount(f.most)} friends a month.` });
+    more: `Your link is in the account menu, under **Bring a friend**. It counts for people who are new to Folio, up to ${fmtCount(f.most)} friends a ${f.per || 'month'}.` });
   for (const s of (D.seasons || []).filter(s => s.open)) {
     const called = seasonCalled(s.id), until = monthDay(seasonDates(s).to), names = (s.items || []).slice(0, 3).map(i => i.name.replace(/'/g, '’')), like = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
     list.push(s.enabled && s.coins > 0 ? { id: s.id, name: `${seasonName(s.id)} gift`, title: `Your ${called} gift is waiting`, cta: ['Claim my gift', 'top-holdings'],

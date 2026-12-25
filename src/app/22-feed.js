@@ -68,13 +68,13 @@ function postItemHtml(i, dated = true) {
     default: return '';
   }
 }
-// A monthly report: the biggest holdings, and what came and went since the report before.
+// A report: the biggest holdings at a month or quarter end, and what came and went since the one before.
 function reportItemHtml(i) {
   const tk = (t) => `<button type="button" data-feed-stock="${escapeHtml(t)}" class="font-ticker font-semibold text-slate-900 dark:text-white hover:underline">${escapeHtml(t)}</button>`;
   const top = Array.isArray(i.top) ? i.top : [], max = Math.max(1, ...top.map(h => Number(h.w) || 0));
   const all = i.scope === 'all', names = (list) => list.map(tk).join(', ');
   const moves = [i.new?.length ? `<span><span class="fx-muted">${all ? 'New' : 'Joined the top 5'}:</span> ${names(i.new)}</span>` : '', i.gone?.length ? `<span><span class="fx-muted">${all ? 'Gone' : 'Left the top 5'}:</span> ${names(i.gone)}</span>` : ''].filter(Boolean);
-  return `<li class="list-none"><div class="text-sm font-semibold text-slate-900 dark:text-white">${escapeHtml(reportMonth(i.p))} report</div>
+  return `<li class="list-none"><div class="text-sm font-semibold text-slate-900 dark:text-white">${escapeHtml(i.q ? quarterLabel(i.p) : reportMonth(i.p))} report</div>
     <div class="fx-muted text-xs mt-0.5">${top.length < Number(i.n) ? `Top ${top.length} of ${fmtCount(i.n)} holdings` : `${fmtCount(top.length)} biggest holding${top.length === 1 ? '' : 's'}`} on ${escapeHtml(fmtShortDate(`${i.p}T12:00:00`))}</div>
     <ul class="mt-3 space-y-2">${top.map(h => `<li class="post-bar">${tk(h.t)}<span><span style="width:${Math.max(2, (Number(h.w) || 0) / max * 100).toFixed(1)}%"></span></span><span class="font-mono text-right">${pctTxt(h.w)}</span></li>`).join('')}</ul>
     ${moves.length ? `<div class="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs">${moves.join('')}</div>` : i.since ? '<div class="mt-3 text-xs fx-muted">Same stocks as the report before.</div>' : ''}</li>`;
@@ -93,7 +93,7 @@ function postHtml(p, author, { under = false } = {}) {
   const body = `${title ? `<div class="text-sm font-semibold text-slate-900 dark:text-white">${title}</div>` : ''}
     <ul class="space-y-1.5 text-sm text-slate-700 dark:text-slate-200">${first}</ul>
     ${rest ? `<details class="group"><summary class="cursor-pointer text-slate-900 dark:text-white font-semibold list-none">Show ${items.length - 4} more</summary><ul class="mt-1.5 space-y-1.5 text-sm text-slate-700 dark:text-slate-200">${rest}</ul></details>` : ''}
-    ${postActionsHtml(author?.username || memberView.data?.username, p.id, p.hidden)}`;
+    ${postActionsHtml(author?.username || memberView.data?.username, p.id, p.hidden, items[0]?.q ? `f:${items[0].p}` : undefined)}`;
   if (!author) return `<article class="${under ? 'pf-post' : 'py-3'} text-xs space-y-1.5">${under ? '' : `<div>${when}</div>`}${body}</article>`;
   const u = escapeHtml(author.username), name = escapeHtml(author.display_name || `@${author.username}`);
   return `<article class="fx-card post text-xs"><button type="button" data-follow-open="${u}" aria-label="${name}" class="shrink-0">${avatarImg(author.username, 'w-9 h-9')}</button>
@@ -183,7 +183,7 @@ function renderFeed() {
   const tabs = `<div class="fx-seg text-xs" role="group" aria-label="Show">${[['all', 'Everything'], ['people', 'People you follow'], ['stocks', `Your stocks${feedView.events.length ? ` (${feedView.events.length})` : ''}`]]
     .map(([k, l]) => `<button type="button" data-feed-mode="${k}" aria-pressed="${mode === k}">${l}</button>`).join('')}</div>`;
   const posts = items.length ? `<div>${foldBursts(items)}</div>` : '';
-  const empty = !feedView.posts.length ? `<div class="blank-note">${blankHtml(following.count ? { pic: 'quiet', title: 'Quiet so far', text: 'Posts appear when the people you follow trade, or when a monthly report comes out.' }
+  const empty = !feedView.posts.length ? `<div class="blank-note">${blankHtml(following.count ? { pic: 'quiet', title: 'Quiet so far', text: 'Posts appear when the people you follow trade, or when a report of their holdings comes out.' }
     : { pic: 'friends', title: 'Find your people', text: 'Follow someone and their public trades show up here.', ...(sugg ? {} : { label: 'See the leaderboard', act: 'onclick="window.switchTab(\'leaderboard\')"' }) })}</div>` : '';
   el.innerHTML = `${tabs}${mine}${items.length ? '' : empty}${posts}${feedView.more ? `<div class="text-center"><button type="button" data-feed-act="more" class="fx-chip" ${feedView.status === 'more' ? 'disabled' : ''}>${feedView.status === 'more' ? 'Loading…' : 'Show older posts'}</button></div>` : ''}${sugg}${window.folioFriends.ready() ? `<div class="fx-card p-4 flex items-center gap-3 text-xs"><img src="${giftPic('friend-s')}" alt="" width="44" height="44" loading="lazy" /><p class="min-w-0 flex-1 fx-muted"><b class="block sec-title">Bring a friend${window.folioFriends.coins() ? `, get ${fmtCount(window.folioFriends.coins())} Coins` : ''}</b>${window.folioFriends.coins() ? 'They get the same once they add a first stock.' : 'You both get a tin-can phone for your Foos.'}</p><button type="button" data-friend-open class="fx-chip">Get my link</button></div>` : ''}`;
   hydrateCredVotes();
@@ -279,7 +279,7 @@ function renderMember() {
   const fol = memberView.follow, cr = memberView.cred;
   document.title = `${data.display_name || `@${data.username}`} · Folio`;
   // One quiet line under the name: followers, Cred and when they joined.
-  const credStat = cr ? `<button type="button" data-page="cred-guide" class="fp-stat inline-flex items-center gap-1" ${pillNote('Cred', `Reputation from upvotes, followers, monthly reports and clean books. ${fmtCount(Math.max(0, Number(cr.month) || 0))} earned in the past 30 days.`)}>${credIcon('w-3.5 h-3.5 text-amber-500')}<strong>${fmtCount(Number(cr.cred) || 0)}</strong> Cred</button>` : '';
+  const credStat = cr ? `<button type="button" data-page="cred-guide" class="fp-stat inline-flex items-center gap-1" ${pillNote('Cred', `Reputation from upvotes, followers, shared holdings and clean books. ${fmtCount(Math.max(0, Number(cr.month) || 0))} earned in the past 30 days.`)}>${credIcon('w-3.5 h-3.5 text-amber-500')}<strong>${fmtCount(Number(cr.cred) || 0)}</strong> Cred</button>` : '';
   const since = Number.isNaN(joined.getTime()) ? '' : `<span class="fx-muted text-xs">Joined ${escapeHtml(joined.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }))}</span>`;
   // A delay: what visitors see is older than the owner's portfolio.
   const delayDays = Number(sc?.delay_days) || 0;

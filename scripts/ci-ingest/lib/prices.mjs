@@ -13,11 +13,11 @@ export function parseChart(json) {
   return out;
 }
 
-/** The same with dividends counted in (adjClose), splits, and what kind of thing it is: { bars, splits, type, name }. */
+/** The same with dividends counted in (adjClose), each day's low and high, splits, and what kind of thing it is: { bars, splits, type, name }. */
 export function parseSeries(json) {
-  const r = json?.chart?.result?.[0], adj = r?.indicators?.adjclose?.[0]?.adjclose || [], q = r?.indicators?.quote?.[0]?.close || [];
-  const day = (t) => new Date(t * 1000).toISOString().slice(0, 10);
-  const bars = (r?.timestamp || []).map((t, i) => ({ date: day(t), close: q[i], adjClose: adj[i] > 0 ? adj[i] : q[i] })).filter(b => Number.isFinite(b.close) && b.close > 0);
+  const r = json?.chart?.result?.[0], adj = r?.indicators?.adjclose?.[0]?.adjclose || [], q = r?.indicators?.quote?.[0] || {};
+  const day = (t) => new Date(t * 1000).toISOString().slice(0, 10), or = (v, close) => v > 0 ? v : close;
+  const bars = (r?.timestamp || []).map((t, i) => { const c = q.close?.[i]; return { date: day(t), close: c, adjClose: or(adj[i], c), low: or(q.low?.[i], c), high: or(q.high?.[i], c) }; }).filter(b => Number.isFinite(b.close) && b.close > 0);
   const splits = Object.values(r?.events?.splits || {}).filter(x => x.date && x.numerator > 0 && x.denominator > 0).map(x => ({ date: day(x.date), ratio: x.numerator / x.denominator }));
   return { bars, splits, type: r?.meta?.instrumentType || '', name: r?.meta?.longName || r?.meta?.shortName || '' };
 }
@@ -43,7 +43,7 @@ export function priceLoader({ supabaseUrl, key, log = () => {}, full = false, ra
     const r = await fetch(`${supabaseUrl.replace(/\/$/, '')}/functions/v1/market-data?action=history&symbols=${encodeURIComponent(sym)}&range=${range}&interval=1d`, { headers: { Authorization: `Bearer ${key}`, apikey: key } });
     if (!r.ok) throw new Error(`market-data ${r.status}`);
     const s = (await r.json())?.series?.[sym], bars = (s?.bars || []).filter(b => b.close > 0);
-    return full ? { bars: bars.map(b => ({ date: b.date, close: b.close, adjClose: b.adjClose > 0 ? b.adjClose : b.close })), splits: s?.splits || [], type: '', name: '' }
+    return full ? { bars: bars.map(b => ({ date: b.date, close: b.close, adjClose: b.adjClose > 0 ? b.adjClose : b.close, low: b.low > 0 ? b.low : b.close, high: b.high > 0 ? b.high : b.close })), splits: s?.splits || [], type: '', name: '' }
       : { bars: bars.map(b => ({ date: b.date, close: b.close })) };
   }
   const none = { bars: [] }, enough = full ? 2 : 20;   // the leaderboard also counts a stock that has just started trading
