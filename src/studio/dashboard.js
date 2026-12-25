@@ -76,7 +76,7 @@ function drawDailyBars(container, points, valueKey, tipHtml, restKey) {
     return `M${x0},${low}V${top + rr}Q${x0},${top} ${x0 + rr},${top}H${x0 + w - rr}Q${x0 + w},${top} ${x0 + w},${top + rr}V${low}Z`; };
   svg.append('g').selectAll('path').data(points).enter().append('path').attr('d', p => bar(p, 0, p[valueKey])).attr('fill', dark ? '#34d399' : '#059669');
   if (restKey) svg.append('g').selectAll('path').data(points).enter().append('path').attr('d', p => bar(p, p[valueKey], p[valueKey] + rest(p))).attr('fill', dark ? '#64748b' : '#8594ac');
-  const tip = d3.select(container).append('div').attr('class', 'folio-chart-tip').style('opacity', 0);
+  const tip = chartTip(container);
   // Full-height hit areas, wider than the bars.
   svg.append('g').selectAll('rect').data(points).enter().append('rect')
     .attr('x', p => x(p.day) - x.step() * x.paddingInner() / 2).attr('width', x.step()).attr('y', m.t).attr('height', height - m.t - m.b)

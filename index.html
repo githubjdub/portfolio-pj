@@ -58,9 +58,9 @@
   <link rel="preconnect" href="https://ngfirkcsgpitfgfimitj.supabase.co" crossorigin />
   <link rel="preload" href="app/fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
   <!-- Built from src/ by "npm run build", which also fills in the versions. Edit the source, not app/. -->
-  <link rel="stylesheet" href="app/app.css?v=42a7067dd9" onerror="folioRetry()" />
-  <script defer src="app/vendor.js?v=f762fd9256" onerror="folioRetry()"></script>
-  <script defer src="app/core.js?v=b683d25e98" onerror="folioRetry()"></script>
+  <link rel="stylesheet" href="app/app.css?v=01c4dc450f" onerror="folioRetry()" />
+  <script defer src="app/vendor.js?v=e0b8eb7320" onerror="folioRetry()"></script>
+  <script defer src="app/core.js?v=f8d76f9d8c" onerror="folioRetry()"></script>
 </head>
 <body class="bg-white dark:bg-folio-darkBg text-slate-900 dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col overflow-x-hidden">
 
@@ -1330,6 +1330,7 @@
         </div>
         <div id="ar-period" class="fx-seg text-xs"><button type="button" data-v="3M">3M</button><button type="button" data-v="YTD">YTD</button><button type="button" data-v="1Y" aria-pressed="true">1Y</button><button type="button" data-v="3Y" title="3 years, as a yearly rate (CAGR)">3Y</button></div>
       </div>
+      <div id="ar-versus" class="fx-card p-4 sm:p-5 text-xs"></div>
       <div class="grid lg:grid-cols-5 gap-4 items-start">
         <div class="fx-card p-4 sm:p-5 text-xs order-2 lg:order-1 lg:col-span-2">
           <div class="flex flex-wrap items-start justify-between gap-2">
@@ -1345,13 +1346,12 @@
             <h3 class="sec-title">You and the benchmarks</h3>
             <p id="ar-bench-sub" class="fx-muted mt-0.5"></p>
             <div id="ar-bench" class="relative mt-3"></div>
-            <p id="ar-bench-note" class="hidden mt-3 text-[11px] fx-muted">≈ means an estimate from public filings: the US stocks a fund reports owning, or the trades a member of Congress reports. Short bets, cash and fees aren’t included, so real returns can differ.</p>
+            <p id="ar-bench-note" class="hidden mt-3 text-[11px] fx-muted">≈ means an estimate from public filings: the US stocks a fund reports owning, or the trades a member of Congress reports. Short bets, cash and fees aren’t included, so real returns can differ. Everyone here, you included, is counted without dividends.</p>
             <p id="ar-bench-admin" class="hidden mt-2 text-[11px] fx-muted"></p>
           </div>
           <div id="ar-cards" class="grid sm:grid-cols-2 gap-3 text-xs"></div>
         </div>
       </div>
-      <div id="ar-versus" class="hidden fx-card p-4 sm:p-5 text-xs"></div>
       <div id="ar-rival" class="hidden fx-card p-4 sm:p-5 text-xs"></div>
       <div id="ar-h2h" class="hidden fx-card p-4 sm:p-5 text-xs ring-1 ring-slate-300 dark:ring-slate-600"></div>
       <div id="ar-field" class="hidden flex-wrap items-center gap-2 text-xs">
@@ -1511,17 +1511,16 @@
 <div id="div-results" class="space-y-4">
         <div class="fx-seg" role="group" aria-label="Time range" data-seg-key="div-range"><button data-divrange="3M" type="button" class="div-range-btn" aria-pressed="false">3M</button><button data-divrange="6M" type="button" class="div-range-btn" aria-pressed="false">6M</button><button data-divrange="YTD" type="button" class="div-range-btn" aria-pressed="true">YTD</button><button data-divrange="ALL" type="button" class="div-range-btn" aria-pressed="false">All</button></div>
 
-        <dl class="stats sm:!grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-            <div><dt>Dividends received</dt><dd id="div-kpi-cash">$0.00</dd><dd class="sub">Before tax, by ex-dividend date. Cash usually arrives a few weeks later.</dd></div>
+        <dl class="stats sm:!grid-cols-4">
+            <div><dt>Dividends received</dt><dd id="div-kpi-cash">$0.00</dd><dd id="div-kpi-when" class="sub"></dd></div>
             <div><dt>Payments</dt><dd id="div-kpi-count">0</dd><dd id="div-kpi-secs" class="sub"></dd></div>
+            <div><dt>An average month</dt><dd id="div-kpi-avg">$0.00</dd><dd id="div-kpi-span" class="sub"></dd></div>
+            <div><dt>Paid you the most</dt><dd id="div-kpi-top"></dd><dd id="div-kpi-share" class="sub"></dd></div>
           </dl>
 
-        <div>
-          <div class="flex items-center justify-between mb-2">
-            <h3 class="text-xs font-semibold text-slate-700 dark:text-slate-300">Dividends by month</h3>
-            <span class="text-[11px] fx-muted">USD &middot; partial periods included</span>
-          </div>
-          <div id="chart-div-monthly" class="w-full h-[240px]"></div>
+        <div class="!mt-7">
+          <h3 class="sec-title mb-2">Dividends by month</h3>
+          <div id="chart-div-monthly" class="w-full h-[250px] relative"></div>
         </div>
         </div>
       </div>
@@ -1546,7 +1545,7 @@
       <div id="pi-results" class="space-y-4">
       <!-- Income in numbers -->
       <dl class="stats sm:!grid-cols-4">
-          <div><dt>A year</dt><dd id="pi-annual">$0.00</dd><dd class="sub">Your shares &times; what each paid in the last 12 months</dd></div>
+          <div><dt>A year</dt><dd id="pi-annual">$0.00</dd><dd class="sub">At the last 12 months’ rate</dd></div>
           <div><dt>An average quarter</dt><dd id="pi-quarter">$0.00</dd><dd class="sub">Real payments vary</dd></div>
           <div><dt>An average month</dt><dd id="pi-month">$0.00</dd><dd class="sub">A twelfth of the year</dd></div>
           <div><dt>Yield on what you paid</dt><dd id="pi-yoc">0.00%</dd><dd class="sub">A year &divide; what your shares cost</dd></div>
@@ -1558,7 +1557,7 @@
           <h3 class="sec-title">Dividends by quarter</h3>
           <p class="text-xs text-slate-500 dark:text-slate-400">The last eight quarters. The dashed line is what an average quarter could pay now.</p>
         </div>
-        <div id="chart-pi-quarterly" class="w-full h-[250px] relative"></div>
+        <div id="chart-pi-quarterly" class="w-full h-[260px] relative"></div>
       </div>
 
       <!-- The next 12 months -->

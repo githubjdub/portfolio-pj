@@ -25,7 +25,7 @@ async function callTwoStep(action, extra = {}) {
     res = await fetch(TWO_STEP_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}`, apikey: SUPABASE_KEY }, body: JSON.stringify({ action, ...extra }) });
   } catch { throw new Error("Couldn't reach Folio. Check your connection and try again."); }
   const out = await res.json().catch(() => ({}));
-  if (!res.ok) { const err = new Error(out.error || (res.status === 404 ? 'Two-step verification isn’t switched on yet.' : 'Something went wrong. Try again.')); err.code = out.code || ''; throw err; }
+  if (!res.ok) { const err = new Error(out.error || (res.status === 404 ? 'Two-step verification isn’t switched on yet.' : 'Something went wrong. Try again.')); err.code = out.code || ''; err.status = res.status; throw err; }
   return out;
 }
 
@@ -43,14 +43,34 @@ async function sessionIsAal2() {
 
 const codeInput = (id) => `<input id="${id}" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*" placeholder="123456" aria-label="6-digit code" class="fx-input py-2.5 text-center text-lg font-mono tracking-[0.4em]" />`;
 
+// What this log-in already did about its code. Phones often reload the page while the member is in their mail app, so it's
+// kept in the browser: the window comes back with the box for the code, and no second email goes out.
+const CODE_LIFE = 10 * 60_000;   // as long as the server accepts a code
+const codeNote = {
+  id: '', all: {},
+  open(session) {   // a code only works in the log-in that asked for it, and so does its note
+    try { this.id = JSON.parse(atob(session.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).session_id; } catch (_) { this.id = session?.user?.id || ''; }
+    let kept = null;
+    try { kept = JSON.parse(localStorage.getItem('folio_code')); } catch (_) { /* storage is off */ }
+    return this.all = kept?.id === this.id ? kept : { id: this.id };
+  },
+  set(more) { Object.assign(this.all, more); try { localStorage.setItem('folio_code', JSON.stringify(this.all)); } catch (_) { /* storage is off: a reload starts over */ } }
+};
+// When the window opens: stay away, show the box for a code that's on its way, email one, or offer a button that does.
+const codeStep = (note, auto, now = Date.now()) => auto && note.off ? 'skip' : now - (note.at || 0) < CODE_LIFE ? 'box' : auto && note.at ? 'button' : 'send';
+const maskedEmail = () => accountPlan.user?.email ? accountPlan.user.email.replace(/^(.).*@/, '$1•••@') : 'your email';
+
 // "Confirm it's you": an app code when the member set one up, else an emailed code. Resolves true once verified.
+// `auto`: it opened by itself after logging in. "Not now" then holds until the next log-in.
 let twoStepOpen = null;
-function askTwoStep({ reason = '' } = {}) {
+function askTwoStep({ reason = '', auto = false } = {}) {
   if (twoStepOpen) return twoStepOpen;
   twoStepOpen = (async () => {
+    const note = codeNote.open((await supabaseClient.auth.getSession()).data.session), step = codeStep(note, auto);
+    if (step === 'skip') { twoStepOpen = null; return false; }
     const apps = await appFactors();
     return new Promise(resolve => {
-      let mode = apps.length ? 'app' : 'email', sentTo = '', busy = false;
+      let mode = apps.length ? 'app' : 'email', sentTo = step === 'box' ? note.to : '', busy = false, failed = false;
       const prev = document.activeElement;
       const wrap = document.createElement('div');
       wrap.className = 'fixed inset-0 z-[300] flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-sm';
@@ -58,11 +78,12 @@ function askTwoStep({ reason = '' } = {}) {
         wrap.innerHTML = `<div role="dialog" aria-modal="true" aria-labelledby="ts-title" class="w-full max-w-sm rounded-2xl bg-white dark:bg-folio-darkCard border border-slate-200 dark:border-slate-700 shadow-2xl p-5 text-xs text-slate-700 dark:text-slate-200">
           <div class="flex items-center gap-3"><span class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center shrink-0">${shieldIcon('w-5 h-5')}</span>
             <h2 id="ts-title" class="sec-title">Confirm it’s you</h2></div>
-          <p class="mt-3 leading-relaxed">${reason ? `${escapeHtml(reason)} ` : ''}${mode === 'app' ? 'Enter the 6-digit code from your authenticator app.' : sentTo ? `We emailed a 6-digit code to <strong class="text-slate-900 dark:text-white">${escapeHtml(sentTo)}</strong>. It expires in 10 minutes.` : 'We’ll email a 6-digit code to the address you sign in with.'}</p>
+          <p class="mt-3 leading-relaxed">${reason ? `${escapeHtml(reason)} ` : ''}${mode === 'app' ? 'Enter the 6-digit code from your authenticator app.' : sentTo ? `We emailed a 6-digit code to <strong class="text-slate-900 dark:text-white">${escapeHtml(sentTo)}</strong> at ${new Date(note.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}. It works for 10 minutes.` : 'We’ll email a 6-digit code to the address you sign in with.'}</p>
           <form data-ts-form class="mt-4 space-y-3">
             ${mode === 'app' || sentTo ? codeInput('ts-code') : ''}
             ${msg ? `<p role="${tone === 'error' ? 'alert' : 'status'}" class="${tone === 'error' ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}">${escapeHtml(msg)}</p>` : ''}
             <button type="submit" ${busy ? 'disabled' : ''} class="btn btn-main btn-md w-full">${busy ? 'One moment…' : mode === 'email' && !sentTo ? 'Email me a code' : 'Confirm'}</button>
+            ${mode === 'email' && sentTo ? '<p class="fx-muted">Nothing after a minute? Look for “Folio code” in your spam folder, then send a new one.</p>' : ''}
           </form>
           <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
             ${mode === 'app' ? '<button type="button" data-ts="email" class="font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Email me a code instead</button>'
@@ -74,11 +95,17 @@ function askTwoStep({ reason = '' } = {}) {
         inp?.addEventListener('input', () => { inp.value = inp.value.replace(/\D/g, '').slice(0, 6); if (inp.value.length === 6) submit(); });
       };
       const done = (v) => { wrap.remove(); document.removeEventListener('keydown', onKey, true); twoStepOpen = null; try { prev?.focus?.({ preventScroll: true }); } catch (_) {} resolve(v); };
-      const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(false); } };
+      const later = () => { codeNote.set({ off: true }); done(false); };
+      const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); later(); } };
       const send = async () => {
         busy = true; draw();
-        try { const out = await callTwoStep('send'); sentTo = out.email || 'your email'; busy = false; draw(); }
-        catch (err) { busy = false; draw(err.message, 'error'); }
+        let msg = '';
+        try { const out = await callTwoStep('send'); sentTo = out.email || maskedEmail(); failed = false; codeNote.set({ at: Date.now(), to: sentTo }); }
+        catch (err) {
+          if (err.code === 'wait' && !failed) { sentTo = sentTo || maskedEmail(); codeNote.set({ at: note.at || Date.now(), to: sentTo }); msg = 'That code is still on its way. Give it a minute.'; }   // one every 30 seconds
+          else { failed = err.status >= 500 || failed; msg = failed ? 'We couldn’t send the email just now. The rest of Folio works without it, so you can try again later.' : err.message; }
+        }
+        busy = false; draw(msg, 'error');
       };
       const submit = async () => {
         if (busy) return;
@@ -91,6 +118,7 @@ function askTwoStep({ reason = '' } = {}) {
             const { error } = await supabaseClient.auth.mfa.challengeAndVerify({ factorId: apps[0].id, code });
             if (error) throw new Error(/invalid|expired/i.test(error.message || '') ? 'That code isn’t right. Check your app and try again.' : error.message);
           } else await callTwoStep('verify', { code });
+          codeNote.set({ at: 0, off: false });
           done(true);
         } catch (err) { busy = false; draw(err.message, 'error'); }
       };
@@ -99,14 +127,14 @@ function askTwoStep({ reason = '' } = {}) {
         const b = e.target.closest('[data-ts]');
         if (!b || busy) return;
         const a = b.dataset.ts;
-        if (a === 'cancel') return done(false);
+        if (a === 'cancel') return later();
         if (a === 'app') { mode = 'app'; return draw(); }
         if (a === 'email' || a === 'resend') { mode = 'email'; return send(); }
       });
       document.addEventListener('keydown', onKey, true);
       document.body.appendChild(wrap);
       draw();
-      if (mode === 'email') send(); // save a click: the code is on its way as the dialog opens
+      if (mode === 'email' && step === 'send') send(); // save a click: the code is on its way as the dialog opens
     });
   })();
   return twoStepOpen;
@@ -167,7 +195,7 @@ function twoStepSection() {
       <p class="fx-muted mt-0.5">Needed to link or manage a brokerage, and each time you sign in once one is linked.${verified ? ' <span class="text-emerald-700 dark:text-emerald-400 font-medium">This sign-in is confirmed.</span>' : ''}</p></div>
       ${verified || !broker.items.length ? '' : '<button type="button" data-ts-act="confirm" class="fx-chip">Confirm it’s me</button>'}</div>
     <ul class="mt-3 space-y-2">
-      <li class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700"><span><span class="font-semibold text-slate-800 dark:text-slate-100">Email code</span><span class="fx-muted"> · always on, sent to ${escapeHtml(accountPlan.user?.email ? accountPlan.user.email.replace(/^(.).*@/, '$1•••@') : 'your email')}</span></span><span class="text-emerald-700 dark:text-emerald-400 font-semibold">On</span></li>
+      <li class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700"><span><span class="font-semibold text-slate-800 dark:text-slate-100">Email code</span><span class="fx-muted"> · always on, sent to ${escapeHtml(maskedEmail())}</span></span><span class="text-emerald-700 dark:text-emerald-400 font-semibold">On</span></li>
       <li class="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700"><div class="flex flex-wrap items-center justify-between gap-2"><span><span class="font-semibold text-slate-800 dark:text-slate-100">Authenticator app</span><span class="fx-muted"> · ${apps.length ? 'Folio asks for its code first' : 'stronger than email; works with Google Authenticator, 1Password, Authy'}</span></span>
         ${apps.length ? '<button type="button" data-ts-act="remove" class="fx-chip">Remove</button>' : s ? '' : `<button type="button" data-ts-act="setup" ${twoStep.busy ? 'disabled' : ''} class="fx-chip">${twoStep.busy ? 'Starting…' : 'Set up'}</button>`}</div>
         ${s ? `<div class="mt-3 flex flex-wrap gap-4 items-start">${s.qr ? `<img src="${escapeHtml(s.qr)}" alt="QR code to scan with your authenticator app" class="w-36 h-36 rounded-lg bg-white p-1.5 border border-slate-200" />` : ''}
@@ -238,7 +266,7 @@ async function loadBroker({ sync = false } = {}) {
   if (broker.mfa.required && !broker.mfa.verified) {
     if (sync && !broker.prompted) {
       broker.prompted = true;
-      if (await askTwoStep({ reason: 'Your brokerage is linked to Folio, so each sign-in needs a second step.' })) loadBroker({ sync: true });
+      if (await askTwoStep({ auto: true, reason: 'You’re already logged in. This extra step only opens your linked brokerage.' })) loadBroker({ sync: true });
     }
     return;
   }

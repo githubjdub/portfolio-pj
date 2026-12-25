@@ -162,7 +162,7 @@ window.folioMonth = (() => {
     const list = [p && me() ? li('board-s', 'Leaderboard', p.place ? `You’re #${fmtCount(p.place)} of ${fmtCount(p.total)}. ${p.place <= p.cut ? `Stay ${p.share >= 100 ? 'on the board' : `in ${topPart(p.share)}`} until ${fullMonth(p.month)} ends.` : `${standing(p)}.`}` : `${p.starts ? 'The first month is' : 'Finish'} ${fullMonth(p.month)}${p.starts ? '' : p.share >= 100 ? ' on the board' : ` in ${topPart(p.share)}`}.`, p.coins, 'board', 'See it') : '',
       c?.coins ? li('coin-s', 'Check-in', c.done ? `Done for ${fullMonth(c.month)}.${c.run > 1 ? ` ${fmtCount(c.run)} months in a row.` : ''}` : 'Confirm what you own and see your month.', c.coins, 'check', c.done ? '' : 'Check in') : '',
       f && me() ? li('friend-s', 'Bring a friend', 'For each friend who joins with your link and adds a first stock. They get the same.', f, 'friend', 'Get my link') : '',
-      g ? li(g.box, g.name, `Opens ${g.when}. Log in from ${g.day} to ${g.until} for ${g.coins ? 'Coins and ' : ''}things for your Foo.`, g.coins) : ''].join('');
+      g ? li(g.box, g.name, `Opens ${g.when}. Log in at least once from ${g.day} to ${g.until} to get ${g.coins ? 'Coins and ' : ''}things for your Foo.`, g.coins) : ''].join('');
     return list ? `<h3 class="sec-title">More Coins</h3><ul class="fs-list">${list}</ul>` : '';
   }
 

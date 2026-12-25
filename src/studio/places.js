@@ -171,7 +171,7 @@ function drawGeoMap(container, shapes, v, rows, m, total, dark) {
     .style('cursor', f => values.has(f.cc) ? 'pointer' : 'default');
   svg.append('path').datum(shapes.borders).attr('d', path).attr('fill', 'none').attr('stroke', surface).attr('stroke-width', v.us ? 0.8 : 0.5).attr('pointer-events', 'none');
   areas.filter(f => f.cc && f.cc === selCode).raise(); // keep the selected outline above the borders
-  const tip = d3.select(container).append('div').attr('class', 'folio-chart-tip').style('opacity', 0);
+  const tip = chartTip(container);
   areas.on('mousemove', (event, f) => {
     const r = values.get(f.cc), [mx, my] = d3.pointer(event, container);
     const name = f.cc ? v.name(f.cc) : (f.properties?.name || 'Unknown');

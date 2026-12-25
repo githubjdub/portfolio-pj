@@ -521,11 +521,6 @@ window.selectStructureQuarter = function selectStructureQuarter(idx) {
   updateAll();
 };
 
-window.toggleDivDetail = function toggleDivDetail(idx) {
-  const el = document.getElementById(`div-detail-${idx}`);
-  if (el) el.classList.toggle('hidden');
-};
-
 window.updateBtWeight = function updateBtWeight(ticker, val) {
   (state.btCustomWeights ||= {})[ticker] = Math.max(0, Number(val) || 0);
   renderBacktester(computePortfolio(), ticker);

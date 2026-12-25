@@ -85,10 +85,11 @@ const joinWords = (rec, period) => period === 'YTD' ? 'in January' : `on ${nearD
 
 // Your own return for a period (3Y is per year), or why there isn't one. Only a record that covers the whole period gets one,
 // so everyone ranked is ranked over the same dates; a shorter one is 'late', with your return since your first trade in `own`.
-// The Arena and the leaderboard's Congress board use it. Prices load on the first call, and the page redraws when they're in.
+// The Arena and the leaderboard's Congress board use it, where nobody's dividends are counted, so yours aren't either (your
+// Performance page has them). Prices load on the first call, and the page redraws when they're in.
 function myReturn(period) {
   if (!state.transactions.length) return { v: null, why: 'none' };
-  const pts = getRealPerformance()?.pts || [];
+  const pts = getFairPerformance()?.pts || [];
   if (pts.length < 3 || !(pts[0].portIdx > 0)) {
     const first = viewTransactions().reduce((m, t) => t.date && (!m || t.date < m) ? t.date : m, '');
     return { v: null, why: realPerformancePending() ? 'loading' : !first ? 'nodates' : first > shiftDate(TODAY_STR, { days: -7 }) ? 'new' : 'noprice' };

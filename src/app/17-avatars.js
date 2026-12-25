@@ -242,7 +242,7 @@ const BADGE_GROUPS = [
   { id: 'community', name: 'Community', shape: 'seal' }
 ];
 const BADGES = [
-  { id: 'founding_xxvi', group: 'start', name: 'Founding 2026', earned: 'Here before 2027. Only 2026 members have this one.', how: 'Join Folio before January 1, 2027 and confirm your email.', limited: true, c: ['#fcd34d', '#d97706', '#92400e'], icon: '' },
+  { id: 'founding_xxvi', group: 'start', name: 'Founding 2026', earned: 'Here before 2027. Only 2026 members have this one.', how: 'Log in to Folio at least once before January 1, 2027.', limited: true, c: ['#fcd34d', '#d97706', '#92400e'], icon: '' },
   { id: 'founding', group: 'start', name: 'Early Member', earned: 'Joined Folio in its first year.', how: 'Join in Folio’s first year or be one of the first 1,000 members.', c: ['#fcd34d', '#d97706', '#92400e'],
     icon: '<path d="M4 9l4 3.5L12 6l4 6.5L20 9l-1.6 9H5.6z"/><path d="M6 21h12"/>' },
   { id: 'skin', group: 'start', name: 'Skin in the Game', earned: 'Has real holdings on Folio.', how: 'Add your first holding or trade to a saved portfolio.', unit: n => `${fmtCount(n)} day${n === 1 ? '' : 's'} invested on Folio`, c: ['#6ee7b7', '#059669', '#065f46'],

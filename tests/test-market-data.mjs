@@ -1004,6 +1004,16 @@ test('Celebrations: dates, things, names, colors, boxes and words are there for 
   assert.deepEqual([...names].filter(id => !SEASONS[id]), []);
 });
 
+test('Celebration gifts: made for whoever logs in while it’s on, and then they wait', () => {
+  const dir = path.join(ROOT_DIR, 'supabase/migrations'), newest = (name) => { const all = readdirSync(dir).sort().map(f => readFileSync(path.join(dir, f), 'utf8')).filter(s => s.includes(`replace function public.${name}(`)).at(-1), i = all.lastIndexOf(`replace function public.${name}(`); return all.slice(i, all.indexOf('end $$;', i)); };
+  const launch = newest('founding_grant'), season = newest('season_grant');
+  assert.match(launch, /now\(\) < s\.promo_ends or \(u\.created_at >= s\.promo_ends - interval '3 days'/, 'no Grand Opening gift for a first log-in after it');
+  assert.match(season, /w\.first_day <= today/); assert.match(season, /gift_make\(uid, 'season', g\.season, g\.campaign, parts\);/, 'no last day to open it');
+  // Members, visitors and admins read the same rule.
+  const says = (f, text) => assert.ok(srcOf(f).includes(text), `${f}: ${text}`);
+  says('member/coins-guide.js', 'For every member who logs in at least once'); says('app/17e-month.js', 'Log in at least once from'); says('app/17-avatars.js', 'Log in to Folio at least once before January 1, 2027.'); says('studio/celebrations.js', 'by logging in at least once while it’s on'); says('studio/mail-editor.js', 'Log in at least once by ${by}');
+});
+
 test('The next gift: named and counted in days on every day of the year, and Lunar New Year stays a surprise until it opens', async () => {
   const { SEASONS, seasonWindow } = await import('../avatar/src/catalog.js'), read = (f) => readFileSync(path.join(ROOT_DIR, f), 'utf8');
   const cut = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); assert.ok(i >= 0 && j > i, a); return s.slice(i, j); }, help = read('src/app/02-helpers.js');
@@ -1573,6 +1583,65 @@ test('Published figures: the server works them out like the page does, and spots
   assert.equal(eng.upRange({ '1Y': up, ALL: up }), '1Y'); assert.equal(eng.upRange({ '1M': up, '3M': down, '1Y': down, ALL: up }), 'ALL'); assert.equal(eng.upRange({ '1Y': down, ALL: down }, month), 'BEST'); assert.equal(eng.upRange({ '1Y': down }, null), '');
 });
 
+test('The Arena opens with you next to hedge funds, Congress and the S&P 500, and the words match the columns', () => {
+  const at = { nearDay: (d) => d, joinWords: (me, p) => p === 'YTD' ? 'in January' : 'on Mar 4', avatarImg: () => '[foo]' };
+  const R = new Function(...Object.keys(at), `${lines('app/28-showcase.js', 'const r1 =', 'const signPct =')}\n${lines('app/02-helpers.js', 'const fmtCount =', 'const fmtPoints =')}\n${srcOf('arena/01-race.js')}\nreturn { raceWords, raceHtml };`)(...Object.values(at));
+  const say = (...a) => { const w = R.raceWords(...a); return `${w.title}. ${w.text}`; };
+  assert.equal(say(19.2, 16.1, 15.2, '1Y'), 'You’re ahead of both. Over the past year you made 3.1 points more than the average hedge fund and 4.0 points more than the average member of Congress.');
+  assert.equal(say(-2, 4.1, 3.2, '3M'), 'They’re both ahead for now. Over the past 3 months you made 6.1 points less than the average hedge fund and 5.2 points less than the average member of Congress.');
+  assert.equal(say(15.6, 16.1, 15.2, 'YTD'), 'You’re ahead of Washington, behind Wall Street. So far this year you made 0.4 points more than the average member of Congress and 0.5 points less than the average hedge fund.');
+  assert.equal(say(16.14, 16.06, 15.1, '3Y'), 'You’re ahead of Washington, level with Wall Street. Over the past 3 years you made 1.0 point a year more than the average member of Congress and the same as the average hedge fund.', 'gaps come from the numbers people see');
+  assert.equal(say(5, 5, 5, '1Y').split('. ')[0], 'You’re level with both');
+  const avg = (average, middle, n) => ({ average, middle, n }), race = (o) => R.raceHtml({ period: '1Y', me: { v: 19.2 }, fund: avg(16.1, 13.7, 94), congress: avg(15.2, 13.3, 97), spy: 13.5, ...o }), order = (html) => [...html.matchAll(/data-race="(\w+)"/g)].map(m => m[1]), zero = (html) => Number(html.match(/--zero:([\d.]+)/)[1]);
+  assert.deepEqual(order(race()), ['you', 'fund', 'congress', 'spy']); assert.deepEqual(order(race({ me: { v: 15.9 } })), ['fund', 'you', 'congress', 'spy']); assert.deepEqual(order(race({ me: { v: 16.12 } }))[0], 'you', 'level with the best is still first');
+  assert.match(plain(race()), /\[foo\] You \+19\.2% your portfolio Hedge funds ≈\+16\.1% average of 94 Congress ≈\+15\.2% average of 97 S&P 500 \+13\.5% the market/); assert.deepEqual([zero(race()), zero(race({ me: { v: -19.2 } })), zero(race({ me: { v: -1 }, fund: avg(-2, -3, 94), congress: avg(-4, -3, 97), spy: -5 }))], [0, 0.5439, 1]);
+  // No number for you yet: an empty spot that says what to do or when you join, and nothing that looks like a result.
+  const spot = (me, o) => race({ me: { v: null, ...me }, ...o }), late = plain(spot({ why: 'late', from: '2026-12-11', own: 2.5 }, { period: 'YTD' })), none = spot({ why: 'none' });
+  assert.match(late, /Your spot is waiting You’re at \+2\.5% since your first trade on 2026-12-11\. Everyone here is measured over the whole period, so you join in January\./); assert.match(late, /\[foo\] You \? your portfolio Hedge funds/);
+  assert.ok(none.includes('openHoldingModal') && spot({ why: 'nodates' }).includes('data-page="transactions"')); for (const why of ['loading', 'nodates', 'late', 'new', 'short', 'noprice', 'none']) assert.equal(order(spot({ why, from: '2026-12-11', own: 0 }))[0], 'you', why);
+  assert.deepEqual(order(race({ spy: null })), ['you', 'fund', 'congress'], 'an index without prices is left out');
+  // Congress may never be used to sell Pro, and everyone is counted the same way.
+  for (const html of [race(), none]) { assert.ok(!/\bPro\b|membership/i.test(html)); assert.match(plain(html), /Everyone here is counted without dividends\. Past returns don’t predict future ones\./); }
+});
+
+test('Next to funds and Congress your return leaves dividends out like theirs, and still counts by value', async () => {
+  const bar = (date, close, adjClose) => ({ date, close, adjClose }), series = (...b) => ({ bars: b, source: 'yahoo' }), days = ['2026-12-14', '2026-12-15', '2026-12-16'];
+  const map = { AAA: series(bar(days[0], 100, 98), bar(days[1], 100, 99), bar(days[2], 110, 110)), BBB: series(bar(days[0], 10, 10), bar(days[1], 10, 10), bar(days[2], 5, 5)), SPY: series(bar(days[0], 200, 196), bar(days[1], 201, 199), bar(days[2], 204, 204)) };
+  const run = async (over) => {
+    const state = { perfWeightMode: 'mv', perfBenchmark: 'SPY', settings: { includeDividends: true }, selectedTickers: new Set(['AAA', 'BBB']), activeTab: 'arena', ...over }; let made = 0;
+    const env = { state, TODAY_STR: '2026-12-17', viewTransactions: () => [{ ticker: 'AAA', date: days[0], action: 'Buy', shares: 9 }, { ticker: 'BBB', date: days[0], action: 'Buy', shares: 10 }], MarketClient: { fetchHistory: async () => map }, updateAll() {}, renderKPIs() {}, computePortfolio() {}, isRealSeries: (s) => Boolean(s?.bars?.length), shiftDate: (d) => d };
+    const { page, build } = new Function(...Object.keys(env), `${cut('app/05-market.js', 'buildRealPerformance')}\nconst real = buildRealPerformance; let n = 0; buildRealPerformance = (...a) => { n++; return real(...a); };\n${lines('app/12-research.js', 'let realPerf =', 'let realPerfJob =', 'const BENCH_MIX =')}\n${cut('app/12-research.js', 'realPerfKey', 'getRealPerformance')}\n${lines('app/12-research.js', 'const getFairPerformance =')}\nreturn { page: { getRealPerformance, getFairPerformance }, build: () => n };`)(...Object.values(env));
+    assert.equal(page.getFairPerformance(), null, 'prices are still loading'); await new Promise(r => setTimeout(r, 0)); const end = (p) => Math.round(p.pts.at(-1).portIdx * 100) / 100;
+    made = [end(page.getRealPerformance()), end(page.getFairPerformance()), end(page.getFairPerformance()), build()]; return made;
+  };
+  assert.deepEqual(await run(), [105.96, 104, 104, 2], 'by value: 90% up a tenth, 10% down by half; worked out once');
+  assert.deepEqual(await run({ perfWeightMode: 'equal' }), [80.97, 104, 104, 2], 'equal weights are only a view on the Performance page');
+  assert.deepEqual(await run({ settings: { includeDividends: false } }), [104, 104, 104, 1], 'the same record isn’t worked out twice');
+  assert.ok(cut('app/28-showcase.js', 'myReturn').includes('getFairPerformance()'));
+});
+
+test('A chart’s note is placed against its own chart', () => {
+  const d3 = { select: () => ({ append: () => { const t = { attr: () => t, style: () => t }; return t; } }) };
+  const put = (position) => { const box = { style: {} }; new Function('getComputedStyle', 'd3', `${cut('app/05-market.js', 'chartTip')}\nreturn chartTip;`)(() => ({ position }), d3)(box); return box.style.position; };
+  assert.deepEqual([put('static'), put('relative'), put('absolute')], ['relative', undefined, undefined]);
+  // Added by hand, a note can land far above its chart: every page asks chartTip() for one.
+  for (const dir of ['app', 'tools', 'arena', 'member', 'studio', 'month']) for (const f of readdirSync(path.join(ROOT_DIR, 'src', dir)).filter(f => f.endsWith('.js'))) assert.equal(srcOf(`${dir}/${f}`).split(".attr('class', 'folio-chart-tip')").length - 1, f === '05-market.js' ? 1 : 0, f);
+});
+
+test('The emailed code: one email per log-in, and its box comes back after the phone reloads the page', () => {
+  const kept = new Map(), localStorage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) }, token = (id) => ({ access_token: `x.${btoa(JSON.stringify({ session_id: id }))}.y`, user: { id: 'u' } });
+  const load = (store = localStorage) => { const s = srcOf('app/20-broker.js'), a = s.indexOf('const CODE_LIFE ='), b = s.indexOf('const maskedEmail ='); return new Function('localStorage', `${s.slice(a, b)}\nreturn { codeNote, codeStep };`)(store); };
+  const now = 1_800_000_000_000, min = 60_000; let { codeNote, codeStep } = load(), note = codeNote.open(token('one'));
+  assert.equal(codeStep(note, true, now), 'send'); codeNote.set({ at: now, to: 'a•••@x.com' });
+  ({ codeNote, codeStep } = load()); note = codeNote.open(token('one')); assert.equal(note.to, 'a•••@x.com');
+  assert.deepEqual([codeStep(note, true, now + 2 * min), codeStep(note, true, now + 11 * min), codeStep(note, false, now + 11 * min)], ['box', 'button', 'send'], 'the box, then a button, and an email only when they ask');
+  // "Not now" holds for this log-in, unless they open the window themselves. The next log-in starts over.
+  codeNote.set({ off: true }); note = load().codeNote.open(token('one')); assert.deepEqual([codeStep(note, true, now + min), codeStep(note, false, now + min)], ['skip', 'box']);
+  note = load().codeNote.open(token('two')); assert.deepEqual([note, codeStep(note, true, now + min)], [{ id: 'two' }, 'send']);
+  // Without storage, or with an odd token, it still works for the page that's open.
+  const off = load({ getItem() { throw new Error('off'); }, setItem() { throw new Error('off'); } }); off.codeNote.open({ access_token: 'odd', user: { id: 'u' } }); off.codeNote.set({ at: now }); assert.deepEqual([off.codeNote.all, off.codeStep(off.codeNote.all, true, now + min)], [{ id: 'u', at: now }, 'box']);
+});
+
 test('Studio emails: the writer shows what the server sends, and every ready-made one is complete', async () => {
   const ts = stripTypeScriptTypes(await fs.readFile(path.join(ROOT_DIR, 'supabase/functions/newsletter/template.ts'), 'utf8'), { mode: 'strip' });
   const T = await import(`data:text/javascript;base64,${Buffer.from(ts).toString('base64')}`);
@@ -1601,7 +1670,7 @@ test('Studio emails: the writer shows what the server sends, and every ready-mad
     const c = T.cleanContent({ subject: s.subject, preheader: on.mailTeaser(s.body), body: s.body, ctaLabel: s.cta[0], ctaUrl: on.mailPage(s.cta[1]) });
     assert.equal(typeof c, 'object', `${s.id}: ${c}`); same(s.body); assert.doesNotMatch(`${s.subject} ${s.body}`, /undefined|null|NaN|Invalid|congress|cash|\$/i, s.id);
   }
-  const text = (id) => starts.find(s => s.id === id).body; assert.match(text('board'), /top quarter.*\*\*150 Coins\*\*/); assert.match(text('news'), /40 Coins/); assert.match(text('launch'), /\*\*300 Coins\*\*/); assert.match(text('winter'), /Log in by February 28 to claim it\. There are \*\*200 Coins\*\* inside\./); assert.match(text('lunar'), /Log in by February 20.*like Red envelope, Little sheep and Lantern night\./); assert.equal(starts.find(s => s.id === 'lunar').subject, 'Your Lunar New Year gift is waiting');
+  const text = (id) => starts.find(s => s.id === id).body; assert.match(text('board'), /top quarter.*\*\*150 Coins\*\*/); assert.match(text('news'), /40 Coins/); assert.match(text('launch'), /\*\*300 Coins\*\*/); assert.match(text('winter'), /Log in at least once by February 28 and it’s yours\. There are \*\*200 Coins\*\* inside\./); assert.match(text('lunar'), /Log in at least once by February 20.*like Red envelope, Little sheep and Lantern night\./); assert.equal(starts.find(s => s.id === 'lunar').subject, 'Your Lunar New Year gift is waiting');
   assert.match(page({ ...all, seasons: [{ ...season('winter', 1201, 228), enabled: false }] }, null).mailStarts().find(s => s.id === 'winter').subject, /winter set.*February 28/, 'with its gift switched off');
   // Before the first month that pays, the email says which one it is; with linked brokerages only, it says to link one.
   const board = (b) => page({ monthly: { board: { enabled: true, coins: 100, share: 50, ...b } } }, null).mailStarts().find(s => s.id === 'board').body;

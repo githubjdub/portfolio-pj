@@ -758,7 +758,7 @@ function renderOverviewTreemap(pData) {
   const svg = d3.select(container).append('svg')
     .attr('width', width).attr('height', height)
     .attr('class', 'absolute inset-0 block');
-  const tip = d3.select(container).append('div').attr('class', 'folio-chart-tip').style('opacity', 0);
+  const tip = chartTip(container);
 
   const leaf = svg.selectAll('g').data(root.leaves()).enter().append('g')
     .attr('transform', d => `translate(${d.x0},${d.y0})`)
@@ -863,7 +863,7 @@ function drawStackedAllocation(container, { labels, snapshots, keys, colorFor, s
       .attr('stroke', dark ? '#34d399' : '#1e7e4f').attr('stroke-width', 1.5);
   }
 
-  const tip = d3.select(container).append('div').attr('class', 'folio-chart-tip').style('opacity', 0);
+  const tip = chartTip(container);
   g.selectAll('g.layer').data(stacked).enter().append('g')
     .attr('fill', d => colorFor(d.key))
     .selectAll('rect')

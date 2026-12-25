@@ -102,7 +102,7 @@ window.folioArena = (() => {
   function indexReturn(sym, period) {
     if (!A.index && !A.indexLoading) {
       A.indexLoading = true;
-      MarketClient.fetchHistory(INDEXES.map(x => x[0]), '5y', '1d').then(h => { A.index = Object.fromEntries(INDEXES.map(([t]) => [t, isRealSeries(h[t]) ? h[t].bars.map(b => [b.date, b.close, null, b.adjClose || b.close]) : []])); }).catch(() => { A.index = {}; })
+      MarketClient.fetchHistory(INDEXES.map(x => x[0]), '5y', '1d').then(h => { A.index = Object.fromEntries(INDEXES.map(([t]) => [t, isRealSeries(h[t]) ? h[t].bars.map(b => [b.date, b.close]) : []])); }).catch(() => { A.index = {}; })
         .finally(() => { A.indexLoading = false; if (state.activeTab === 'arena') render(); });
     }
     const ser = A.index?.[sym];
@@ -112,10 +112,10 @@ window.folioArena = (() => {
     return s.length > 1 ? s[s.length - 1].p : null;
   }
   const spyReturn = (period) => indexReturn('SPY', period);
-  // An index since the close of one day, counting dividends when your own return does.
+  // An index since the close of one day.
   function indexSince(sym, from) {
-    const k = state.settings.includeDividends ? 3 : 1, ser = A.index?.[sym] || [], base = ser.findLast(x => x[0] <= from);
-    return base ? (ser[ser.length - 1][k] / base[k] - 1) * 100 : null;
+    const ser = A.index?.[sym] || [], base = ser.findLast(x => x[0] <= from);
+    return base ? (ser[ser.length - 1][1] / base[1] - 1) * 100 : null;
   }
 
   // ---- Traits: six 0-5 levels describing the portfolio itself (last 12 months) ----
@@ -270,7 +270,8 @@ window.folioArena = (() => {
     return { mid: list.filter(r => r.est < you).length / list.length * 100, low: list.filter(r => r.high < you).length / list.length * 100, n: list.length };
   }
   const quartileOf = (p) => p >= 75 ? 1 : p >= 50 ? 2 : p >= 25 ? 3 : 4;
-  const QWORD = { 1: 'Top quartile', 2: 'Second quartile', 3: 'Third quartile', 4: 'Bottom quartile' };
+  const FAIR = () => `Without dividends, like everyone else here.${state.settings.includeDividends ? ' Your Performance page counts them.' : ''}`;
+  const QWORD = { 1: 'Top quarter', 2: 'Upper half', 3: 'Lower half', 4: 'Bottom quarter' };
   const starsFor = (p) => p >= 90 ? 5 : p >= 70 ? 4 : p >= 40 ? 3 : p >= 15 ? 2 : 1;
   const starHtml = (n, size = 'text-[13px]') => `<span class="${size} stars whitespace-nowrap" role="img" aria-label="${n} of 5 stars">${Array.from({ length: 5 }, (_, i) => `${starIcon(i < n)}`).join('')}</span>`;
   const qMeter = (qn) => `<div class="flex gap-1 mt-2" aria-hidden="true">${[4, 3, 2, 1].map(x => `<span class="h-2 flex-1 rounded-full ${x === qn ? (qn <= 2 ? 'bg-emerald-600 dark:bg-emerald-400' : 'bg-rose-500 dark:bg-rose-400') : 'bg-slate-200 dark:bg-slate-700'}"></span>`).join('')}</div><div class="flex justify-between text-[11px] fx-muted mt-0.5"><span>Bottom</span><span>Top</span></div>`;
@@ -293,7 +294,7 @@ window.folioArena = (() => {
       v: f.est, est: !exact(f.kind), pick: `${f.kind}|${f.key}`, on: picked?.key === f.key, tip: exact(f.kind) ? 'Shared on their profile' : `Likely ${pct(f.low)} to ${pct(f.high)}${f.meta?.quarter ? `, from holdings reported for ${quarterName(f.meta.quarter)}` : ''}` }));
     // Too new for this period: you and the indexes since your first trade, above the list you'll join.
     const mine = late ? best([you(me.own, `Since your first trade on ${nearDay(me.from)}`), ...index(t => indexSince(t, me.from))]) : [];
-    const rows = best(has ? [...others, you(me.v, 'The same return as on your Performance page')] : others);
+    const rows = best(has ? [...others, you(me.v, FAIR())] : others);
     $('ar-bench-sub').textContent = late ? sinceWords(me, mine.find(x => x.name === 'S&P 500')?.v) : !has ? WHY[me.why] || '' : others.length ? `You’re ahead of ${others.filter(x => me.v > x.v).length} of ${others.length} over the ${A.period === 'YTD' ? 'year so far' : PERIOD_WORDS[A.period].replace(', per year', '')}.` : '';
     $('ar-bench-note').classList.toggle('hidden', !rows.some(x => x.est));
     const count = $('ar-bench-admin'); count.classList.toggle('hidden', !accountPlan.isAdmin || !d || d.sharing >= MEMBERS_TO_RANK);
@@ -323,25 +324,19 @@ window.folioArena = (() => {
     return `Everyone here is measured over the whole period, so you join ${joinWords(me, A.period)}.${first ? ` ${coversPeriod(me.from, first, me.end) ? `Your trades already cover ${first}.` : `You can join ${first} sooner, ${joinWords(me, first)}.`}` : ''}`;
   }
 
-  // The average well-known hedge fund next to the average member of Congress, every period at once.
-  const VS = [['3M', '3 months'], ['YTD', 'This year'], ['1Y', '1 year'], ['3Y', '3 years']];
-  function versus() {
-    if (!A.versus) { A.versus = []; fundVsCongress().then(rows => { A.versus = rows; if (state.activeTab === 'arena') versus(); }); }
-    const box = $('ar-versus'), of = (period, kind) => A.versus.find(r => r.period === period && r.kind === kind);
-    const rows = VS.map(([k, label]) => ({ k, label, fund: of(k, 'fund'), congress: of(k, 'congress'), spy: spyReturn(k) })).filter(x => x.fund && x.congress);
-    box.classList.toggle('hidden', !rows.length); if (!rows.length) return;
-    const all = rows.flatMap(x => [x.fund.average, x.congress.average, x.spy]).filter(Number.isFinite), lo = Math.min(0, ...all), span = Math.max(0, ...all) - lo || 1, at = (v) => (v - lo) / span * 100;
-    const lead = (x) => { const gap = Number((Number(x.fund.average.toFixed(1)) - Number(x.congress.average.toFixed(1))).toFixed(1)); return { gap: Math.abs(gap), who: gap > 0 ? 'fund' : gap < 0 ? 'congress' : '' }; };
-    const pts = (n) => `${n.toFixed(1)} point${n === 1 ? '' : 's'}`, name = { fund: 'Hedge funds', congress: 'Congress' }, x = rows.find(r => r.k === A.period) || rows.at(-1), l = lead(x), span1 = { '3M': 'Over the past 3 months', YTD: 'So far this year', '1Y': 'Over the past year', '3Y': 'Over the past 3 years' }[x.k];
-    const bar = (v, kind, yr) => `<span class="vs-line"><span class="vs-track"><i class="vs-bar is-${kind}${v < 0 ? ' is-down' : ''}" style="left:${at(Math.min(0, v)).toFixed(2)}%;width:${(Math.abs(v) / span * 100).toFixed(2)}%"></i></span><b>≈${pct(v)}${yr}</b></span>`;
-    box.innerHTML = `<div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-2"><div><h3 class="sec-title">Hedge funds vs Congress</h3>
-        <p class="fx-muted mt-0.5">${span1}, ${l.who ? `the average ${l.who === 'fund' ? 'well-known hedge fund' : 'member of Congress'} is ahead by ${pts(l.gap)}${x.k === '3Y' ? ' a year' : ''}.` : 'both averages came out the same.'}</p></div>
-        <div class="vs-key"><span><i class="is-fund"></i>Average hedge fund</span><span><i class="is-congress"></i>Average member of Congress</span>${rows.some(r => Number.isFinite(r.spy)) ? '<span><i class="is-spy"></i>S&amp;P 500</span>' : ''}</div></div>
-      <ul class="vs-rows">${rows.map((r, i) => { const w = lead(r), yr = r.k === '3Y' ? '<small>/yr</small>' : ''; return `<li class="vs-row" tabindex="0" data-i="${i}"><span class="vs-name">${r.label}</span>
-        <span class="vs-bars" style="--zero:${at(0).toFixed(2)}%">${bar(r.fund.average, 'fund', yr)}${bar(r.congress.average, 'congress', yr)}${Number.isFinite(r.spy) ? `<span class="vs-over" aria-hidden="true"><i class="vs-spy" style="left:${at(r.spy).toFixed(2)}%"></i></span>` : ''}</span>
-        <span class="vs-lead">${w.who ? `${name[w.who]} <span class="fx-muted">+${w.gap.toFixed(1)}</span>` : 'Even'}</span></li>`; }).join('')}</ul>
-      <p class="mt-3 text-[11px] fx-muted">≈ Estimates from public filings, which come out up to 45 days late: the US stocks ${fmtCount(x.fund.n)} well-known funds report owning, and the trades ${fmtCount(x.congress.n)} members of Congress report. A few big winners can lift an average. ${span1}, the middle fund made ${pct(x.fund.middle)} and the middle member ${pct(x.congress.middle)}${x.k === '3Y' ? ', per year' : ''}.</p>`;
-    rowTip(box, '.vs-row', (el) => { const r = rows[el.dataset.i], line = (t, v, more) => `<div class="mt-0.5"><span class="text-slate-300">${t}</span> <b class="text-white">${v}</b>${more ? ` <span class="text-slate-400">${more}</span>` : ''}</div>`; return `<div class="font-semibold text-white">${r.label}${r.k === '3Y' ? ', per year' : ''}</div>${line('Hedge funds', `≈${pct(r.fund.average)}`, `the middle one ${pct(r.fund.middle)}`)}${line('Congress', `≈${pct(r.congress.average)}`, `the middle one ${pct(r.congress.middle)}`)}${Number.isFinite(r.spy) ? line('S&amp;P 500', pct(r.spy)) : ''}`; }, { tap: true });
+  // You vs Wall Street vs Washington, at the top of the page (01-race.js).
+  function versus(me) {
+    if (!A.versus) { A.versus = 'loading'; fundVsCongress().then(rows => { A.versus = rows; if (state.activeTab === 'arena') render(); }); }
+    const box = $('ar-versus'), wait = A.versus === 'loading', of = (kind) => wait ? null : A.versus.find(r => r.period === A.period && r.kind === kind), fund = of('fund'), congress = of('congress');
+    box.classList.toggle('hidden', !wait && !(fund && congress));
+    if (wait) { box.innerHTML = `${RACE_TITLE}<div class="mt-3">${skeletonHtml('page')}</div>`; return; }
+    if (!fund || !congress) return;
+    const key = `${A.period}:${Number.isFinite(me.v)}`; box.classList.toggle('race-in', A.raceKey !== key); A.raceKey = key;   // columns only grow in when the race changed
+    box.innerHTML = raceHtml({ period: A.period, me, fund, congress, spy: spyReturn(A.period) });
+    rowTip(box, '.race-col', (el) => { const [name, text] = {
+      you: ['Your portfolio', Number.isFinite(me.v) ? FAIR() : ''],
+      fund: ['Average hedge fund', `The middle one of ${fmtCount(fund.n)} made ${pct(fund.middle)}.`], congress: ['Average member of Congress', `The middle one of ${fmtCount(congress.n)} made ${pct(congress.middle)}.`], spy: ['S&P 500', 'The SPY fund, which follows the index.'] }[el.dataset.race];
+      return text && `<div class="font-semibold text-white">${esc(name)}</div><div class="text-slate-300 mt-0.5">${esc(text)}</div>`; }, { tap: true });
   }
 
   function cards(d, me) {
@@ -349,7 +344,7 @@ window.folioArena = (() => {
     const gCards = per.map(({ k, st, r }) => {
       const qn = quartileOf(r.mid);
       const range = Math.round(r.low) === Math.round(r.mid) ? `${Math.round(r.mid)}%` : `${Math.round(r.low)}–${Math.round(r.mid)}%`;
-      return `<div class="fx-card p-4"><div class="flex items-center justify-between gap-2"><span class="text-[11px] fx-muted">vs ${k === 'fund' ? A.style !== 'all' ? esc(STYLE_FIELD[A.style]) : 'all tracked funds' : { congress: 'Congress', members: 'Folio members' }[k]}</span><span class="text-[11px] fx-muted">median ${pct(st.p50)}</span></div><div class="text-xl font-bold font-mono mt-1 ${qn <= 2 ? 'fx-up' : 'fx-down'}">${QWORD[qn]}</div><div class="text-[11px] fx-muted mt-0.5">You beat ${range} of ${st.n}</div>${qMeter(qn)}</div>`;
+      return `<div class="fx-card p-4"><div class="flex items-center justify-between gap-2"><span class="text-[11px] fx-muted">vs ${k === 'fund' ? A.style !== 'all' ? esc(STYLE_FIELD[A.style]) : 'all tracked funds' : { congress: 'Congress', members: 'Folio members' }[k]}</span><span class="text-[11px] fx-muted">the middle one: ${pct(st.p50)}</span></div><div class="text-xl font-bold font-mono mt-1 ${qn <= 2 ? 'fx-up' : 'fx-down'}">${QWORD[qn]}</div><div class="text-[11px] fx-muted mt-0.5">You’re ahead of ${range} of the ${st.n} ranked</div>${qMeter(qn)}</div>`;
     });
     const extra = pro() ? '' : `<div class="fx-card p-4 sm:col-span-2 flex flex-wrap items-center justify-between gap-3"><div class="min-w-0 flex-1 basis-60"><div class="flex items-center gap-2"><span class="font-semibold text-slate-900 dark:text-white">Compare with every hedge fund</span><span class="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200">Pro</span></div><p class="mt-0.5 fx-muted">Every hedge fund Folio tracks, by style, with rankings and star ratings.</p></div><button type="button" data-ar-cta="pro" class="fx-chip">See Pro</button></div>`;
     $('ar-cards').innerHTML = [...gCards, extra].join('');
@@ -563,10 +558,11 @@ window.folioArena = (() => {
     if (!$('panel-arena')) return;
     load(A.period); window.folioMonth.load(); drawRival();
     let me = myReturn(A.period);
-    // Until a period is picked, open on the longest one your trades cover, so you're in the list from the start.
+    // Until a period is picked, open on the longest one your trades cover, so you're in the list from the start. When they cover none
+    // yet, open on the one you join soonest.
     if (!A.picked && me.why === 'late') {
-      const fits = longestPeriod(me, ['1Y', 'YTD', '3M']);
-      if (fits) { A.period = fits; pressGroup($('ar-period'), fits); load(fits); me = myReturn(fits); }
+      const fits = longestPeriod(me, ['1Y', 'YTD', '3M']) || ['3M', 'YTD'].sort((a, b) => joinsOn(me, a).localeCompare(joinsOn(me, b)))[0];
+      if (fits !== A.period) { A.period = fits; pressGroup($('ar-period'), fits); load(fits); me = myReturn(fits); }
     }
     const d = A.data[A.period], spy = spyReturn(A.period);
     controls();
@@ -575,8 +571,8 @@ window.folioArena = (() => {
     const r = find(d, A.sel);
     const vs = A.vs === 'them' && r?.radar ? { levels: r.radar, color: C.them, name: r.name } : A.vs === 'spy' && tr ? { levels: Object.fromEntries(TRAITS.map(t => [t.k, tr.T[t.k]?.bench])), color: C.spy, name: 'S&P' } : null;
     radar(tr, vs);
+    versus(me);
     bench(d, me);
-    versus();
     cards(d, me);
     h2h(d, me);
     loadFollows();

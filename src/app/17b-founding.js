@@ -86,8 +86,9 @@ window.folioFounding = (() => {
   }
   function paintSignup() {
     const el = $('auth-founding'); if (!el) return;
-    if (authModalMode === 'login') {   // a season's gift is there for everyone, so whoever comes back hears about it too
-      const s = seasons()[0]; if (s) return draw(el, true, () => `<div class="f26-offer"><ul class="!my-0"><li><img src="${giftPic(`${giftBox(s.id)}-s`)}" alt="" width="44" height="44" /><span><b>${seasonName(s.id)} gift</b>Not claimed yet? Log in${seasonEnds(s) ? ` by ${seasonEnds(s)}` : ''} and it’s yours to keep.</span></li></ul></div>`, 'login');
+    if (authModalMode === 'login') {   // a gift is there for everyone who logs in while it's on, so whoever comes back hears about it too
+      const list = [...(open() ? [['launch', 'Grand Opening gift', lastDay()]] : []), ...seasons().slice(0, 1).map(s => [giftBox(s.id), `${seasonName(s.id)} gift`, seasonEnds(s)])];
+      if (list.length) return draw(el, true, () => `<div class="f26-offer"><ul class="!my-0">${list.map(([pic, name, by]) => `<li><img src="${giftPic(`${pic}-s`)}" alt="" width="44" height="44" /><span><b>${name}</b>Not claimed yet? Log in${by ? ` by ${by}` : ''} and it’s yours to keep.</span></li>`).join('')}</ul></div>`, 'login');
     }
     const friend = window.folioFriends.invited();
     draw(el, (waiting() > 0 || Boolean(offer?.board) || friend) && authModalMode === 'signup', () => {
