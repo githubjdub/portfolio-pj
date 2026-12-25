@@ -47,7 +47,7 @@ function renderCredGuide() {
     const step = ([done, title, why, page]) => `<li class="flex items-start gap-3 py-2.5">
       <span class="mt-0.5 w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${done ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'border border-slate-300 dark:border-slate-600'}">${done ? '<svg class="w-3 h-3" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg>' : ''}</span>
       <span class="min-w-0 flex-1"><span class="block font-medium ${done ? 'text-slate-500 dark:text-slate-400' : 'text-slate-800 dark:text-slate-100'}">${title}</span><span class="block fx-muted mt-0.5">${why}</span></span>
-      ${!done && page ? `<button type="button" ${page === 'sharing' ? 'data-page="profile" data-ptab="sharing"' : `data-page="${page}"`} class="fx-chip shrink-0">${page === 'feed' ? 'Open Feed' : 'Go to Profile'}</button>` : ''}</li>`;
+      ${!done && page ? `<button type="button" ${page === 'sharing' ? 'data-page="profile" data-ptab="sharing"' : `data-page="${page}"`} class="fx-chip shrink-0">${page === 'feed' ? 'See recent posts' : 'Go to Profile'}</button>` : ''}</li>`;
     you = `<div class="fx-card p-5">
       <div class="flex flex-wrap items-start justify-between gap-4">
         <div>${h2('Your Cred')}<div class="mt-2 flex items-center gap-2">${d.tier ? credTierChip(d.tier) : '<span class="font-semibold text-slate-800 dark:text-slate-100">No tier yet</span>'}${d.rank && d.active ? `<span class="fx-muted">#${fmtCount(d.rank)} of ${fmtCount(d.active)} this month</span>` : ''}</div></div>

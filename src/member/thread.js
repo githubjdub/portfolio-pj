@@ -89,7 +89,7 @@ function renderThread() {
   if (v.status === 'loading') { el.innerHTML = `<div class="fx-card p-4">${skeletonHtml('people', 4)}</div>`; return; }
   if (v.status !== 'ready') {
     el.innerHTML = `<div class="fx-card p-8 text-center space-y-3 text-sm"><p class="fx-muted">${v.status === 'error' ? 'Couldn’t load this post. Check your connection and try again.' : 'This post isn’t shared anymore, or it never existed.'}</p>
-      <button type="button" ${v.status === 'error' ? 'data-thread-act="retry"' : 'data-page="feed"'} class="fx-chip">${v.status === 'error' ? 'Try again' : 'Go to Following'}</button></div>`;
+      <button type="button" ${v.status === 'error' ? 'data-thread-act="retry"' : 'data-page="feed"'} class="fx-chip">${v.status === 'error' ? 'Try again' : 'Go to Activity'}</button></div>`;
     return;
   }
   const { post, comments = [], gate, total } = v.data;

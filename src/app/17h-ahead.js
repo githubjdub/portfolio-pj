@@ -59,9 +59,7 @@ window.folioAhead = (() => {
   function first() {
     const box = document.getElementById('wl-ahead'), list = document.getElementById('wl-beat'); if (!box || box.dataset.on) return; box.dataset.on = '1';
     const fill = async () => { const got = await load('known'), ok = got && got.index != null; box.classList.toggle('hidden', !ok); if (ok) { list.innerHTML = `${listHtml(got)}<p>${noteOf(got)}</p>`; document.getElementById('wl-score').innerHTML = score(got); } };
-    if (!('IntersectionObserver' in window)) return fill();
-    const eye = new IntersectionObserver((seen) => { if (!seen.some(s => s.isIntersecting)) return; eye.disconnect(); fill(); }, { rootMargin: '300px' });
-    eye.observe(box);
+    whenNear(box, fill);
   }
   // Puts a ranked list into a card: gray lines until it's there, and no card without results.
   async function card(id, what, tab, html) {

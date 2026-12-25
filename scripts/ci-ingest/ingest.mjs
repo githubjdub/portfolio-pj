@@ -74,7 +74,7 @@ if (env.VAPID_PUBLIC_KEY) await db.upsert('public_config', [{ key: 'vapid_public
 
 const groups = (list, n) => Array.from({ length: Math.ceil(list.length / n) }, (_, i) => list.slice(i * n, i * n + n));
 
-/** Creates alerts for the members watching the new trades (Congress: everyone, insiders: Pro), then sends them to their phones. */
+/** Creates alerts for the members watching the new trades (free for everyone; ci_fanout decides what's worth telling), then sends them to their phones. */
 async function fanout(source, ids) {
   if (!ids.length) return 0;
   const alerts = [];
@@ -362,7 +362,7 @@ async function runArena() {
           const texts = prev.length ? tf.fundAlertTexts(f.name, newest.period, tf.diff13F(prev, full.get(newest.accession)), c => known.get(c)) : null;
           if (texts?.both) {
             const made = await db.rpc('ci_fanout_fund', { p_fund: key, p_accession: newest.accession, p_texts: texts });
-            await pushAlerts(made.map(a => ({ ...a, url: '/#/alerts' })));
+            await pushAlerts(made.map(a => ({ ...a, url: '/#/feed' })));
             fundAlerts += made.length;
           }
         } catch (e) { fundAlertsOk = false; log(`::warning::arena: fund alerts skipped (${e.message.slice(0, 120)}). Run the latest database update.`); }

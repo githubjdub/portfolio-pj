@@ -288,7 +288,7 @@ function renderProfileBadges() {
 
 document.getElementById('profile-badges-card')?.addEventListener('click', (e) => {
   const to = e.target.closest('[data-badge-go]')?.dataset.badgeGo; if (!to) return;
-  if (to === 'feedback') window.openFeedback(); else if (to === 'friend') window.folioFriends.open(); else if (to.endsWith('-card')) window.openProfileCard(to); else window.switchTab(LINK_ONLY_TABS.has(to) && !isPro() ? 'ci-watch' : to);   // the full lists are Pro; free members look stocks up here
+  if (to === 'feedback') window.openFeedback(); else if (to === 'friend') window.folioFriends.open(); else if (to.endsWith('-card')) window.openProfileCard(to); else window.switchTab(LINK_ONLY_TABS.has(to) && !isPro() ? 'alerts' : to);   // the full lists are Pro; free members look stocks up here
 });
 
 function coinsBar(members) {

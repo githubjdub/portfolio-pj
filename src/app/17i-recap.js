@@ -29,7 +29,7 @@ window.folioRecap = (() => {
   // Under the recap on the Overview and in Profile, wherever they're on screen. When the button that was pressed goes, the focus moves next to it.
   function paint() {
     const held = document.activeElement?.closest?.('button[data-recap]'); window.folioMonth.draw(); row();
-    if (held && !held.isConnected) document.querySelector(held.closest('.wk-news') ? '.wk-news button' : '#prof-recap input[data-recap="push"]')?.focus({ preventScroll: true });
+    if (held && !held.isConnected) (held.closest('.wk-news') ? document.querySelector('.wk-news button') : [...document.querySelectorAll('#prof-recap input[data-recap="push"], [data-recap-row] input[data-recap="push"]')].find(i => i.offsetParent))?.focus({ preventScroll: true });
   }
 
   // The next one: Saturday at 9 where they are, and never before Friday's closing prices are in.
@@ -50,15 +50,17 @@ window.folioRecap = (() => {
       <button type="button" data-recap="no" class="wk-x" aria-label="${on.length ? 'Close' : 'No thanks'}" title="${on.length ? 'Close' : 'No thanks'}">×</button></div>`;
   }
 
-  // ---- in Profile: one switch each ----
+  // ---- in Profile and Alert settings: one switch each ----
   function row() {
-    const el = document.getElementById('prof-recap'); if (!el) return;
-    load(); const d = mine(), can = d ? ways(d) : []; el.classList.toggle('hidden', !can.length); if (!can.length) return;
-    if (!el.childElementCount) el.innerHTML = `<div class="font-semibold text-slate-900 dark:text-white">Weekly recap</div><div class="fx-muted mt-0.5">How your week went next to the S&amp;P 500, every Saturday morning.</div>
-      ${can.map(how => `<label class="flex items-center justify-between gap-3 mt-2.5 cursor-pointer"><span>${capital(WAY[how].by)}</span><input type="checkbox" data-recap="${how}" /></label>`).join('')}<p role="status" class="fx-muted mt-2 empty:hidden"></p>`;
-    el.querySelectorAll('input').forEach(i => { i.checked = R.busy === i.dataset.recap ? i.checked : Boolean(d[i.dataset.recap]); });
-    const said = el.querySelector('p'), none = d.push && !d.phones; said.textContent = R.note || (none ? 'No device gets notifications yet. ' : '');
-    if (none && !R.note) said.insertAdjacentHTML('beforeend', '<button type="button" data-recap="here" class="fx-link">Turn them on here</button>');
+    load(); const d = mine(), can = d ? ways(d) : [];
+    document.querySelectorAll('#prof-recap, [data-recap-row]').forEach(el => {
+      el.classList.toggle('hidden', !can.length); if (!can.length) return;
+      if (!el.childElementCount) el.innerHTML = `<div class="font-semibold text-slate-900 dark:text-white">Weekly recap</div><div class="fx-muted mt-0.5">How your week went next to the S&amp;P 500, every Saturday morning.</div>
+        ${can.map(how => `<label class="flex items-center justify-between gap-3 mt-2.5 cursor-pointer"><span>${capital(WAY[how].by)}</span><input type="checkbox" data-recap="${how}" /></label>`).join('')}<p role="status" class="fx-muted mt-2 empty:hidden"></p>`;
+      el.querySelectorAll('input').forEach(i => { i.checked = R.busy === i.dataset.recap ? i.checked : Boolean(d[i.dataset.recap]); });
+      const said = el.querySelector('p'), none = d.push && !d.phones; said.textContent = R.note || (none ? 'No device gets notifications yet. ' : '');
+      if (none && !R.note) said.insertAdjacentHTML('beforeend', '<button type="button" data-recap="here" class="fx-link">Turn them on here</button>');
+    });
   }
 
   // ---- choosing ----

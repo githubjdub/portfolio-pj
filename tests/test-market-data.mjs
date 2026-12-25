@@ -1475,7 +1475,7 @@ test('The weekly recap’s switches: offered until it’s on or they say no, and
     const asked = [], on = {}, window = { folioMonth: { draw() {} }, folioWeek: { due: () => '2026-12-14', wanted: () => false }, folioPush: { forRecap: async () => { if (!blocked) mine.phones = 1; return blocked; } }, showToast: (t) => asked.push(['toast', t]) };
     const rpc = async (name, args) => { asked.push([name, args]); if (!mine) return { error: { code: 'PGRST202' } }; if (args?.p_email != null) mine.email = args.p_email; if (args?.p_push != null) mine.push = args.p_push; return { data: { ...mine } }; };
     new Function('window', 'document', 'localStorage', 'accountPlan', 'supabaseClient', `const SUPABASE_URL = '', state = {}, escapeHtml = (s) => s, capital = (s) => s[0].toUpperCase() + s.slice(1), viewTransactions = () => [{ date: '2026-01-02' }];\n${src}`)(
-      window, { activeElement: null, getElementById: () => null, querySelector: () => null, addEventListener: (what, run) => { on[what] = run; } }, { getItem: (k) => store[k] || null, setItem: (k, v) => { store[k] = v; } }, { user: { id: 'me' } }, { rpc });
+      window, { activeElement: null, getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], addEventListener: (what, run) => { on[what] = run; } }, { getItem: (k) => store[k] || null, setItem: (k, v) => { store[k] = v; } }, { user: { id: 'me' } }, { rpc });
     const said = () => { const html = window.folioRecap.strip(); return html && [...html.matchAll(/<b>(.*?)<\/b>|role="status">(.*?)<|data-recap="\w+" class="btn[^>]*>(.*?)</g)].map(m => m[1] || m[2] || m[3]); };
     return { R: window.folioRecap, asked, store, said, press: async (how) => { on.click({ target: { closest: () => ({ dataset: { recap: how } }) } }); await wait(); return said(); } };
   };
@@ -1677,6 +1677,112 @@ test('Studio emails: the writer shows what the server sends, and every ready-mad
   assert.match(board({ since: '2027-01', broker_only: true }), /The first month is January\. Finish it in the top half .*\n\n[^]*\n3\. Link a brokerage\..*\n4\. Be in the top half/); assert.match(board({ since: '2026-12' }), /\n\nFinish the month in the top half [^]*\n3\. Be in the top half/); assert.doesNotMatch(board({ since: '2026-12' }), /brokerage|undefined/);
   const off = { launch: { coins: 300, ends: '2026-01-01T08:00:00Z' }, seasons: [season('winter', 1201, 228, false)], monthly: { board: { enabled: false, coins: 100, share: 50 }, checkin: { enabled: true, coins: 0 } } };
   assert.deepEqual(page(off, null).mailStarts().map(s => s.id), ['blank']); assert.deepEqual(page({}, null).mailStarts().map(s => s.id), ['blank']); assert.deepEqual(page(null, { year: 2026, done: false }).mailStarts().map(s => s.id), ['year', 'blank'], 'nothing to sum up with only one thing on');
+});
+
+// The Activity page's own code (30-congress.js, 30a-activity.js, 30b-tell.js and the alerts part of 07-overview.js) with a small page and database around it.
+function activityPage({ user = { id: 'me', created_at: '2027-01-02T00:00:00Z' }, pro = false, holdings = ['KO', 'NVDA'], alerts = [], watch = [], events = [], posts = false } = {}) {
+  const els = new Map(), asked = [], toasts = [], timers = [], store = {}, NOW = Date.parse('2026-12-24T12:00:00Z');
+  const box = (id) => els.get(id) || els.set(id, { id, innerHTML: '', textContent: '', dataset: {}, classList: { toggle() {}, add() {}, remove() {}, contains: () => false }, querySelector: () => null, addEventListener() {} }).get(id);
+  const table = (name) => { const q = { name, op: 'select', eq: {} }, run = () => {
+    const hit = (r) => Object.entries(q.eq).every(([k, v]) => k === 'user_id' || r[k] === v) && (!q.ids || q.ids.includes(r.id)), rows = name === 'ci_alerts' ? alerts : name === 'ci_watch' ? watch : [];
+    if (q.op !== 'select') asked.push(`${q.op} ${name}`); if (q.op === 'insert') rows.unshift(...q.values.map(r => ({ sides: 'both', sources: 'both', min_value: 0, ...r }))); if (q.op === 'update') rows.filter(hit).forEach(r => Object.assign(r, q.values)); if (q.op === 'delete') rows.splice(0, rows.length, ...rows.filter(r => !hit(r)));
+    return { data: rows.map(r => ({ ...r })), error: null }; };
+    const chain = new Proxy({}, { get: (_, k) => k === 'then' ? (ok, no) => Promise.resolve().then(run).then(ok, no) : (...a) => { if (['insert', 'update', 'delete'].includes(k)) { q.op = k; q.values = a[0]; } if (k === 'eq') q.eq[a[0]] = a[1]; if (k === 'in') q.ids = a[1]; return chain; } }); return chain; };
+  const rpc = async (name, x) => { asked.push(`${name} ${x?.p_tickers?.length ?? ''}${x?.p_before ? ` before ${x.p_before}` : ''}`.trim()); if (name !== 'stock_events') return { data: [], error: null };
+    return { data: events.filter(e => x.p_tickers.includes(e.ticker) && (!x.p_before || e.at_ < x.p_before)).slice(0, x.p_lim), error: null }; };
+  const window = { addEventListener() {}, isExamplePortfolio: () => false, showToast: (msg, tone, act) => toasts.push({ msg, run: act?.run }), folioPush: { offer: () => null, draw() {} }, folioRecap: { row() {} }, switchTab() {}, openAuthModal() {} };
+  const page = { window, store, state: { activeTab: 'alerts', settings: {}, watchlist: [], readAlerts: new Set(), alertReadAt: {}, alertSeen: {}, dismissedAlerts: {}, sync: {} }, accountPlan: { user, isAdmin: false }, supabaseClient: { rpc, from: table },
+    document: { activeElement: null, body: { dataset: {} }, getElementById: box, querySelector: () => null, querySelectorAll: () => [], addEventListener() {} }, localStorage: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; } }, isPro: () => pro, planPending: () => false, postState: { missing: !posts },
+    computePortfolio: () => ({ selectedOpen: holdings.map(ticker => ({ ticker, weight: 5, sector: 'Technology' })), openHoldings: holdings.map(ticker => ({ ticker })), taxLots: [], dividendEvents: [] }), getMeta: (t) => ({ name: { KO: 'The Coca-Cola Company' }[t] || '', sector: t === 'VOO' ? 'Funds / ETFs' : 'Technology' }),
+    StorageEngine: { save() {} }, backers: { listeners: new Set(), data: null }, renderFeed() {}, updateAll() {}, blankHtml: (o) => `[${o.title}]`, skeletonHtml: () => '[loading]', LINK_ONLY_TABS: new Set(), loadHealth() {},
+    setTimeout: (f, ms) => { timers.push({ f, ms }); return timers.length; }, clearTimeout: (n) => { if (timers[n - 1]) timers[n - 1].f = null; }, Date: class extends Date { constructor(...a) { super(...(a.length ? a : [NOW])); } static now() { return NOW; } } };
+  const over = srcOf('app/07-overview.js'), listing = over.slice(over.indexOf('let accountActivity ='), over.indexOf('function renderKPIs('));
+  const CI = new Function(...Object.keys(page), `${lines('app/02-helpers.js', 'const fmtCount =', 'const keepDates =')}\n${srcOf('app/02-helpers.js').match(/const escapeHtml = [^]*?\n\}\[c\]\)\);/)[0]}\n${cut('app/02-helpers.js', 'keepFocus')}\n${lines('app/03-reference.js', 'const hasInsiders =')}\n${listing}
+    ${srcOf('app/30-congress.js')}\nconst drawHoldings = window.folioCI.drawHoldings;\n${srcOf('app/30a-activity.js')}\n${srcOf('app/30b-tell.js')}
+    return { computeNotifications, stockRows, alertRead, alertInbox, setAlertsRead, renderNotifBadge, unread: () => ({ ...unreadAlerts }), noticesChanged };`)(...Object.values(page));
+  const wait = async () => { for (let i = 0; i < 300; i++) await Promise.resolve(); };
+  return Object.assign(CI, page, { ci: window.folioCI, tell: window.folioTell, asked, toasts, alerts, watch, wait, html: (id) => box(id).innerHTML,
+    open: async () => { window.folioCI.userChanged(); window.folioCI.render('alerts'); await wait(); window.renderNotificationsModal(); await wait(); }, list: () => CI.stockRows().map(a => `${a.past ? 'past' : CI.alertRead(a) ? 'read' : 'new'} ${a.title}`), later: async () => { const due = timers.splice(0); due.forEach(t => t.f?.()); await wait(); } });
+}
+const eventOf = (n, ticker, side, ref, more = {}) => ({ src: 'insider', id: `${ref}-${ticker}-${side}`, ref, ticker, at_: `2026-12-${String(24 - n).padStart(2, '0')}T14:00:00+00:00`, side, title: `${ticker}: A. Person ${side === 'buy' ? 'bought $200K' : 'sold $5M'}`, body: `A director ${side === 'buy' ? 'bought' : 'sold'} 100 shares on Dec ${23 - n}.`, value: 2e5, trade_date: `2026-12-${String(23 - n).padStart(2, '0')}`, ...more });
+const alertOf = (id, trade_id, ticker, more = {}) => ({ id, source: 'insider', trade_id, ticker, title: `${ticker}: an alert`, body: 'What happened.', created_at: `2026-12-23T1${id % 10}:00:00+00:00`, read_at: null, ...more });
+
+test('Activity, your stocks: a trade shows once, and one that is removed doesn’t come back as an older one', async () => {
+  const events = [eventOf(1, 'NVDA', 'sell', 'acc-1'), eventOf(2, 'KO', 'buy', 'acc-2'), eventOf(3, 'NVDA', 'sell', 'acc-3'), eventOf(4, 'KO', 'sell', 'acc-4')];
+  const p = activityPage({ events, alerts: [alertOf(1, 'acc-1-NVDA-sell', 'NVDA'), alertOf(2, 'acc-2-n1', 'KO'), alertOf(3, 'acc-2-n2', 'KO')] }); await p.open();
+  // Alerts from before the new wording were one per row of a report ("acc-2-n1"): the same trade in the list of older ones stays out.
+  assert.deepEqual(p.list(), ['new KO: an alert', 'new KO: an alert', 'new NVDA: an alert', 'past NVDA: A. Person sold $5M', 'past KO: A. Person sold $5M']); assert.deepEqual(p.unread(), { all: 3, stocks: 3, people: 0, you: 0 });
+  assert.match(plain(p.html('notif-list')), /NVDA: an alert What happened\./); assert.match(p.html('notif-list'), /on Dec\u00a020\./, 'a date never breaks over two lines');
+
+  p.window.removeAlerts(['ci-1']); assert.deepEqual(p.list().filter(x => /NVDA/.test(x)), ['past NVDA: A. Person sold $5M'], 'gone at once, and its trade doesn’t show up instead'); assert.equal(p.unread().stocks, 2);
+  p.toasts.at(-1).run(); assert.equal(p.list().filter(x => /NVDA/.test(x)).length, 2, 'undo'); assert.ok(!p.asked.includes('delete ci_alerts'));
+  p.window.removeAlerts(['ci-1', 'ev-acc-4-KO-sell']); await p.later(); assert.ok(p.asked.includes('delete ci_alerts')); assert.deepEqual(p.alerts.map(a => a.id), [2, 3]);
+  assert.deepEqual(p.list(), ['new KO: an alert', 'new KO: an alert', 'past NVDA: A. Person sold $5M']); assert.ok(p.state.dismissedAlerts['ev-acc-1-NVDA-sell'] && p.state.dismissedAlerts['ev-acc-4-KO-sell']);
+  await p.ci.loadNews(); assert.equal(p.list().length, 3, 'still gone after loading again');
+
+  // Read here is read on every device, and can be taken back.
+  const undo = p.setAlertsRead(['ci-2'], true); await p.wait(); assert.ok(p.alerts[0].read_at); assert.deepEqual([p.unread().stocks, p.list()[1]], [1, 'read KO: an alert']); undo(); await p.wait(); assert.equal(p.alerts[0].read_at, null); assert.equal(p.unread().stocks, 2);
+});
+
+test('Activity: news about your stocks and about people you follow each have their own tab and count', async () => {
+  const alerts = [alertOf(1, 'a-KO-buy', 'KO'), alertOf(2, 'd-NVDA-buy', 'NVDA', { source: 'congress' }), alertOf(3, 'm-K000001-doc9', null, { source: 'congress', title: 'Rep. Lane Keene reported 31 trades' }), alertOf(4, 'd-DIS-sell', 'DIS', { source: 'congress' }), alertOf(5, 'act-77', null, { source: 'member', title: 'Sorrel bought COST' }), alertOf(6, 'cmt-5-88', null, { source: 'comment' }), alertOf(7, 'f-9', null, { source: 'fund' })];
+  const own = (key) => ({ kind: 'ticker', key, label: 'From my portfolio', sides: 'both', sources: 'both', min_value: 0 }), p = activityPage({ alerts, posts: true, watch: [own('KO'), own('NVDA'), { kind: 'member', key: 'K000001', label: 'Lane Keene' }] }); p.window.folioWeek = { notices: () => [{ id: 'week-1', title: 'Your week', at: '2026-12-19' }] };
+  await p.open(); const kinds = Object.fromEntries(p.computeNotifications(p.computePortfolio()).map(a => [a.id, a.kind]));
+  assert.deepEqual(kinds, { 'ci-1': 'stocks', 'ci-2': 'stocks', 'ci-3': 'people', 'ci-4': 'people', 'ci-5': 'people', 'ci-6': 'people', 'ci-7': 'people', 'week-1': 'you' }, 'DIS isn’t theirs: that came from the person they follow'); p.renderNotifBadge(); assert.deepEqual(p.unread(), { all: 8, stocks: 2, people: 5, you: 1 });
+  assert.deepEqual([p.ci.itemOf('ci-5').post, p.ci.itemOf('ci-6').post, p.ci.itemOf('ci-1').ticker, p.ci.itemOf('ci-3')], [77, 88, 'KO', { post: 0, ticker: null, member: 'K000001', who: 'Lane Keene' }], 'each one opens what it is about');
+  assert.ok(!plain(p.html('notif-list')).includes('Sorrel'));
+});
+
+test('Activity: a muted stock is left out, and older trades load page by page without gaps or doubles', async () => {
+  const own = (key, min_value = 0) => ({ kind: 'ticker', key, label: 'From my portfolio', sides: 'both', sources: 'both', min_value });
+  const p = activityPage({ holdings: ['KO', 'NVDA', 'VOO'], watch: [own('KO', 1e12), own('NVDA'), own('VOO'), { ...own('TSLA'), label: 'TSLA' }], events: [eventOf(1, 'KO', 'buy', 'a'), eventOf(2, 'TSLA', 'buy', 'b'), eventOf(3, 'NVDA', 'sell', 'c')] }); await p.open();
+  assert.deepEqual(p.ci.newsTickers(), ['NVDA', 'VOO', 'TSLA']); assert.deepEqual(p.list(), ['past TSLA: A. Person bought $200K', 'past NVDA: A. Person sold $5M'], 'watched stocks count too');
+  p.state.activeTab = 'alert-settings'; p.ci.render('alert-settings'); await p.wait(); assert.match(plain(p.html('ci-auto')), /1 muted/);
+
+  // 150 trades, a dozen at each moment: a page never ends in the middle of one.
+  const many = Array.from({ length: 150 }, (_, i) => eventOf(0, i % 2 ? 'KO' : 'NVDA', 'buy', `r${i}`, { at_: new Date(Date.UTC(2026, 11, 20) - Math.floor(i / 12) * 36e5).toISOString() })), q = activityPage({ events: many }); await q.open();
+  assert.equal(q.list().length, 48); assert.ok(q.ci.moreNews()); let n = 0; while (q.ci.moreNews() && n++ < 9) await q.ci.loadNews(true);
+  const ids = q.stockRows().map(a => a.id); assert.deepEqual([ids.length, new Set(ids).size, q.asked.filter(x => x.startsWith('stock_events')).length], [150, 150, 3]);
+
+  // A stock added while the list is loading: it loads once more, with that stock in it.
+  const held = ['KO'], v = activityPage({ user: null, holdings: held, events: [eventOf(1, 'NVDA', 'sell', 'a'), eventOf(2, 'KO', 'buy', 'b')] }); v.ci.render('alerts'); held.push('NVDA'); await v.wait(); assert.equal(v.list().length, 2);
+});
+
+test('Telling people about insider alerts: real trades by insiders only, in stocks people know, and one notice for earlier members', async () => {
+  const p = activityPage({ holdings: ['NVDA'] }), row = (n, ticker, side, value, more) => eventOf(n, ticker, side, `r${n}`, { value, title: `${ticker}: A. Person ${side === 'buy' ? 'bought' : 'sold'} $${value / 1e3}K`, ...more }), short = (rows) => p.tell.pick(rows).map(e => `${e.ticker} ${e.side}`);
+  const rows = [row(1, 'NVDA', 'sell', 5e6), row(2, 'NVDA', 'buy', 9e6), row(3, 'AAPL', 'sell', 2e6), row(4, 'COST', 'sell', 3e6), row(5, 'KO', 'buy', 2e5), row(6, 'JNJ', 'buy', 9e3), row(7, 'ABCD', 'buy', 9e6), row(8, 'DIS', 'buy', 5e5), row(1, 'MSFT', 'buy', 5e5, { src: 'congress' }), row(1, 'TSLA', 'buy', 5e5, { title: undefined })];
+  assert.deepEqual(short(rows), ['AAPL sell', 'NVDA buy', 'KO buy', 'COST sell'].sort((a, b) => rows.findIndex(r => `${r.ticker} ${r.side}` === a) - rows.findIndex(r => `${r.ticker} ${r.side}` === b)), 'two purchases and two sales, one per company, newest first');
+  assert.deepEqual(short(rows.filter(r => r.side === 'sell' && r.ticker !== 'COST')), ['NVDA sell', 'AAPL sell']); assert.deepEqual(short(null), []);
+  // Reports by members of Congress may not be used to advertise: the list never has one, however few there are.
+  assert.deepEqual(short([row(1, 'MSFT', 'buy', 5e5, { src: 'congress' }), row(2, 'AAPL', 'buy', 5e5, { src: 'congress' })]), []);
+  const html = p.tell.listHtml([row(1, 'NVDA', 'sell', 5e6, { body: '<img src=x onerror=alert(1)> on Dec 22.' })]); assert.ok(!html.includes('<img')); assert.match(plain(html), /NVIDIA .*on Dec 22\. Sold \$5000K Real trades, from reports filed with the SEC\. .*isn’t advice\./);
+
+  // The card after a first stock: only for stocks that have insiders.
+  assert.match(p.tell.forVisitor(), /tells you when insiders trade NVDA\./); assert.match(plain(p.tell.forMember()), /Folio now watches NVDA for you/); assert.match(plain(activityPage({ holdings: ['KO', 'NVDA', 'VOO'] }).tell.forMember()), /watches your 2 stocks/);
+  const fund = activityPage({ holdings: ['VOO'] }); assert.equal(fund.tell.forMember(), ''); assert.ok(!/insiders/.test(fund.tell.forVisitor()));
+
+  // The notice: free members from before 2027, once the database has the new wording.
+  const told = async (o, events = [eventOf(1, 'AAPL', 'buy', 'z')]) => { const x = activityPage({ events, user: { id: 'me', created_at: '2026-06-01T00:00:00Z' }, ...o }); x.tell.notices(); await x.wait(); return x.tell.notices().map(a => a.id).join(); };
+  assert.equal(await told({}), 'news-insiders'); assert.equal(await told({ pro: true }), ''); assert.equal(await told({ user: null }), ''); assert.equal(await told({ user: { id: 'new', created_at: '2027-01-02T00:00:00Z' } }), ''); assert.equal(await told({}, [eventOf(1, 'AAPL', 'buy', 'z', { title: undefined })]), '', 'the older database');
+});
+
+test('Every button that opens a page opens one that exists, and old addresses still lead somewhere', () => {
+  const html = readFileSync(path.join(ROOT_DIR, 'index.html'), 'utf8'), pages = new Set([...html.matchAll(/id="panel-([\w-]+)"/g)].map(m => m[1])), moved = Function(`${srcOf('app/12-research.js').match(/const MOVED_TABS = \{[^}]*\};/)[0]} return MOVED_TABS;`)();
+  const code = [['index.html', html], ...['app', 'tools', 'arena', 'member', 'studio', 'gifts', 'month'].flatMap(d => readdirSync(path.join(ROOT_DIR, 'src', d)).filter(f => f.endsWith('.js')).map(f => [`${d}/${f}`, srcOf(`${d}/${f}`)]))]; let n = 0;
+  for (const [f, text] of code) for (const m of text.matchAll(/data-page="([\w-]+)"|switchTab\(\\?'([\w-]+)\\?'|actionTab: '([\w-]+)'/g)) { n++; const to = m[1] || m[2] || m[3]; assert.ok(to === 'activity' || pages.has(to), `${f} opens “${to}”, which isn’t a page`); }   // activity: the tab with something new
+  assert.ok(n > 150, `${n} links looked at`); for (const [from, to] of Object.entries(moved)) assert.ok(!pages.has(from) && pages.has(to), from);
+  // Links in notifications and emails that are already out there.
+  for (const at of ['alerts', 'feed', 'ci-watch', 'activity']) assert.ok(pages.has(moved[at] || at), at); assert.match(srcOf('app/12-research.js'), /\(\?:alerts\|congress-insiders\)\\\?t=/);
+});
+
+test('Insider alerts: the site says the rule the database follows, and nothing about Congress sells Pro', () => {
+  const sql = readFileSync(path.join(ROOT_DIR, 'supabase/migrations/20270320000000_free_insider_alerts.sql'), 'utf8'), [, buy, sell] = sql.match(/case t\.code when 'P' then (\d+) else (\d+) end/), usd = (n) => `$${Number(n).toLocaleString('en-US')}`;
+  assert.deepEqual([usd(buy), usd(sell)], ['$1,000', '$100,000']); const settings = plain(srcOf('app/30-congress.js').match(/Trades in the stocks I own<\/span>[^]*?<\/span><\/span>/)[0]);
+  assert.ok(settings.includes(`their sales over ${usd(sell)} that weren’t planned ahead`), settings);
+  const about = srcOf('app/16-account.js'), { cards, rows } = Function(`${about.slice(about.indexOf('const PLAN_CARDS ='), about.indexOf('// The plan alone decides Pro'))} return { cards: PLAN_CARDS, rows: PLAN_DIFFERENCES };`)();
+  assert.ok(cards.free.some(c => /insider/.test(c.join()) && /Congress/.test(c.join())), 'free says both'); for (const x of [...cards.pro, ...rows]) assert.ok(!/Congress|politician/i.test(x.join()), x.join());
+  assert.ok(!/Congress|politician/i.test(srcOf('app/30a-activity.js').match(/const proNoteHtml = [^\n]*/)[0]));
+  const mail = readFileSync(path.join(ROOT_DIR, 'supabase/functions/admin/promo-email.ts'), 'utf8'); assert.ok(!/Congress|politician/i.test(mail));
 });
 
 test('The published site has every file the pages load, and none of the working files', () => {

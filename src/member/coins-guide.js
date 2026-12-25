@@ -66,7 +66,7 @@ function renderCoinsGuide() {
     ${[first, month].filter(Boolean).map(x => `<div class="fx-card p-5">${x}</div>`).join('')}
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
       ${use('item-hat-earmuffs', 'Dress up your Foo', 'Hats, pets, places and more. Prices start at 100 Coins, and half of everything is 400 or less.', 'avatar', 'See what they buy')}
-      ${use('coins', 'Thank a member', `Award ${sizeText} Coins to a post, report or comment that helped you. They go to whoever wrote it.`, 'feed', 'Open Feed')}
+      ${use('coins', 'Thank a member', `Award ${sizeText} Coins to a post, report or comment that helped you. They go to whoever wrote it.`, 'feed', 'See recent posts')}
     </div>
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
       <div class="fx-card p-5"><h2 class="sec-title">How to get them</h2><ul class="cg-ways">${ways}</ul></div>

@@ -1,4 +1,4 @@
-// ---- Activity feed: posts from the people you follow ----
+// ---- People you follow, the second tab of Activity: posts, replies, reports by hedge funds and trades by members of Congress ----
 const timeAgo = (iso) => {
   const s = (Date.now() - new Date(iso).getTime()) / 1000;
   if (!Number.isFinite(s)) return '';
@@ -79,8 +79,8 @@ function reportItemHtml(i) {
     <ul class="mt-3 space-y-2">${top.map(h => `<li class="post-bar">${tk(h.t)}<span><span style="width:${Math.max(2, (Number(h.w) || 0) / max * 100).toFixed(1)}%"></span></span><span class="font-mono text-right">${pctTxt(h.w)}</span></li>`).join('')}</ul>
     ${moves.length ? `<div class="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs">${moves.join('')}</div>` : i.since ? '<div class="mt-3 text-xs fx-muted">Same stocks as the report before.</div>' : ''}</li>`;
 }
-// under: the post sits under a date heading on a profile, so it doesn't repeat the date.
-function postHtml(p, author, { under = false } = {}) {
+// under: the post sits under a date heading on a profile, so it doesn't repeat the date. fresh: new since they last looked.
+function postHtml(p, author, { under = false, fresh = false } = {}) {
   const items = Array.isArray(p.items) ? p.items : [];
   const first = items.slice(0, 4).map(i => postItemHtml(i, !under)).join('');
   const rest = items.slice(4).map(i => postItemHtml(i, !under)).join('');
@@ -97,25 +97,35 @@ function postHtml(p, author, { under = false } = {}) {
   if (!author) return `<article class="${under ? 'pf-post' : 'py-3'} text-xs space-y-1.5">${under ? '' : `<div>${when}</div>`}${body}</article>`;
   const u = escapeHtml(author.username), name = escapeHtml(author.display_name || `@${author.username}`);
   return `<article class="fx-card post text-xs"><button type="button" data-follow-open="${u}" aria-label="${name}" class="shrink-0">${avatarImg(author.username, 'w-9 h-9')}</button>
-    <div class="min-w-0 flex-1 space-y-1"><div class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5"><button type="button" data-follow-open="${u}" class="text-[13px] font-semibold text-slate-900 dark:text-white hover:underline">${name}</button>${author.is_pro ? '<span class="px-1.5 py-px rounded-full text-[11px] font-semibold bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200" data-pill="pro">Pro</span>' : ''}${trustTag(author.username)}${author.display_name ? `<span class="fx-muted">@${u}</span>` : ''}${when ? `<span class="fx-muted" aria-hidden="true">·</span>${when}` : ''}</div>
+    <div class="min-w-0 flex-1 space-y-1"><div class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5"><button type="button" data-follow-open="${u}" class="text-[13px] font-semibold text-slate-900 dark:text-white hover:underline">${name}</button>${author.is_pro ? '<span class="px-1.5 py-px rounded-full text-[11px] font-semibold bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200" data-pill="pro">Pro</span>' : ''}${trustTag(author.username)}${author.display_name ? `<span class="fx-muted">@${u}</span>` : ''}${when ? `<span class="fx-muted" aria-hidden="true">·</span>${when}` : ''}${fresh ? NEW_DOT : ''}</div>
     ${body}</div></article>`;
 }
 
-const feedView = { uid: null, status: 'idle', posts: [], more: false, suggestions: null, unavailable: false, events: [], mode: 'all', open: new Set() }; // open: bursts of posts someone unfolded
-// One trade by an insider or a member of Congress in a stock you own.
-function stockEventHtml(e) {
-  const tk = `<button type="button" data-feed-stock="${escapeHtml(e.ticker)}" class="font-ticker font-semibold text-slate-900 dark:text-white hover:text-slate-900 dark:hover:text-white">${escapeHtml(e.ticker)}</button>`;
-  const buy = e.side === 'buy', shown = e.src === 'congress' || isPro();   // which way insiders went is part of Pro
-  const who = e.src === 'congress' ? `${e.role === 'Senator' ? 'Sen.' : 'Rep.'} ${escapeHtml(e.who)}${e.party ? ` (${escapeHtml(e.party)})` : ''}` : `${escapeHtml(e.who)}${e.role ? `, ${escapeHtml(e.role)}` : ''}`;
-  const size = e.src === 'congress' ? (e.amount ? ` · ${escapeHtml(e.amount)}` : '') : (Number(e.value) > 0 ? ` · about $${Number(e.value) >= 1e6 ? `${(e.value / 1e6).toFixed(1)}M` : `${Math.max(1, Math.round(e.value / 1e3))}K`}` : '');
-  const when = e.trade_date ? ` · traded ${new Date(`${e.trade_date}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : '';
-  return `<article class="fx-card post text-xs">
-    <span class="w-9 h-9 rounded-full ${e.src === 'congress' ? 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200'} font-semibold flex items-center justify-center shrink-0 text-[11px]">${e.src === 'congress' ? 'Gov' : 'Ins'}</span>
-    <div class="min-w-0 flex-1 space-y-1">
-      <div class="fx-muted">${e.src === 'congress' ? 'Congress' : 'Company insider'} · in a stock you own · ${escapeHtml(timeAgo(e.at_))}</div>
-      <div class="text-slate-700 dark:text-slate-200"><span class="font-semibold">${who}</span> ${!shown ? 'reported a trade in' : buy ? '<span class="font-semibold text-emerald-700 dark:text-emerald-400">bought</span>' : e.side === 'exchange' ? 'exchanged' : '<span class="font-semibold text-rose-600 dark:text-rose-400">sold</span>'} ${tk}<span class="fx-muted">${size}${when}</span></div>
-      ${shown ? '' : `<div class="text-[11px] fx-muted"><button type="button" onclick="window.switchTab('membership')" class="font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Pro</button> shows whether they bought or sold.</div>`}
-    </div></article>`;
+// open: bursts of posts someone unfolded. fresh: alerts that were new when the page opened, so they keep their dot until they leave it.
+const feedView = { uid: null, status: 'idle', posts: [], more: false, suggestions: null, unavailable: false, open: new Set(), fresh: new Set(), timer: 0 };
+const NEW_DOT = '<span class="shrink-0 w-2 h-2 rounded-full bg-emerald-500" role="img" aria-label="New"></span>';
+const FEED_ICON = {
+  comment: '<path stroke-linecap="round" stroke-linejoin="round" d="M20 12a7.5 7.5 0 01-11 6.6L4.5 20l1.4-4.2A7.5 7.5 0 1120 12z"/>',
+  fund: '<path stroke-linecap="round" stroke-linejoin="round" d="M4 20h16M6 20V10m4 10V5m4 15v-8m4 8V8"/>',
+  congress: '<path stroke-linecap="round" stroke-linejoin="round" d="M4 20h16M5.5 9.5h13L12 4.5zM7 9.5V17m3.3-7.5V17m3.4-7.5V17M17 9.5V17M5.5 17h13"/>',
+  member: '<path stroke-linecap="round" stroke-linejoin="round" d="M15.5 8a3.5 3.5 0 11-7 0 3.5 3.5 0 017 0zM5 19.5a7 7 0 0114 0"/>'
+};
+// An alert among the posts: a reply to you, a hedge fund's report, or a trade by a member of Congress you follow.
+function feedAlertHtml(a) {
+  return `<article class="fx-card post al-row is-you text-xs"><span class="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center shrink-0"><svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24">${FEED_ICON[a.source] || FEED_ICON.member}</svg></span>
+    <button type="button" data-alert-open="${escapeHtml(a.id)}" data-tab="${escapeHtml(a.actionTab || '')}" class="min-w-0 flex-1 text-left"><span class="flex flex-wrap items-center gap-x-1.5"><span class="text-[13px] font-semibold text-slate-900 dark:text-white">${escapeHtml(a.title)}</span><span class="fx-muted whitespace-nowrap">${escapeHtml(timeAgo(a.at))}</span>${feedView.fresh.has(a.id) ? NEW_DOT : ''}</span>
+      <span class="block mt-0.5 text-slate-600 dark:text-slate-300">${escapeHtml(keepDates(a.desc))}</span></button>
+    <span class="al-acts">${alertIconBtn('remove-one', a.id, 'trash', 'Remove')}</span></article>`;
+}
+// What's new here counts as read once it has been on the screen for a moment.
+function feedSeen(ids) {
+  ids.forEach(id => feedView.fresh.add(id));
+  clearTimeout(feedView.timer);
+  if (ids.length) feedView.timer = setTimeout(() => {
+    if (state.activeTab !== 'feed' || document.visibilityState !== 'visible') return;
+    ids.forEach(id => markAlertRead(id));
+    window.folioCI.markRead(ids); StorageEngine.save(); renderNotifBadge();
+  }, 1200);
 }
 // More than three posts from one person at one moment: the first two show, the rest fold behind a button.
 function foldBursts(items) {
@@ -138,16 +148,10 @@ async function loadFeed(more = false) {
   else feedView.status = 'more';
   renderFeed();
   const before = more ? feedView.posts[feedView.posts.length - 1]?.id : null;
-  // Trades by insiders and members of Congress in the stocks you own, mixed in with posts.
-  const mine = [...new Set(computePortfolio(null, 'all').openHoldings.map(h => h.ticker.toUpperCase()))];
-  const ev = more || !mine.length ? Promise.resolve({ data: more ? feedView.events : [] })
-    : supabaseClient.rpc('stock_events', { p_tickers: mine, p_lim: 40 }).then(r => r, () => ({ data: [] }));
-  const [f, sug, evs] = await Promise.all([
+  const [f, sug] = await Promise.all([
     supabaseClient.rpc('my_feed', { before_id: before, lim: 30 }),
-    more ? Promise.resolve({ data: feedView.suggestions }) : supabaseClient.rpc('feed_suggestions', { lim: 6 }).then(r => r, () => ({ data: null })),
-    ev
+    more ? Promise.resolve({ data: feedView.suggestions }) : supabaseClient.rpc('feed_suggestions', { lim: 6 }).then(r => r, () => ({ data: null }))
   ]);
-  feedView.events = Array.isArray(evs.data) ? evs.data : [];
   if (feedView.uid !== uid) return;
   if (f.error) { Object.assign(feedView, { status: 'error', unavailable: f.error.code === 'PGRST202' }); return renderFeed(); }
   Object.assign(feedView, { status: 'ready', posts: [...(more ? feedView.posts : []), ...(f.data || [])], more: (f.data || []).length === 30, suggestions: sug.data || [] });
@@ -157,6 +161,7 @@ async function loadFeed(more = false) {
 function renderFeed() {
   const el = document.getElementById('feed-body');
   if (!el) return;
+  const alerts = computeNotifications(computePortfolio()); drawForYou(alerts);
   const uid = accountPlan.user?.id || null;
   if (!uid) {
     el.innerHTML = `<div class="blank-note">${blankHtml({ pic: 'friends', title: 'Find your people', text: 'Follow investors on Folio and see what they buy and sell, in percentages, right here.', label: 'Create a free account', act: 'data-acct-action="signup"' })}</div>`;
@@ -174,18 +179,17 @@ function renderFeed() {
         ${trustTag(u.username, 'icon')}
         ${u.ret != null ? `<span class="text-right shrink-0"><span class="block font-mono font-semibold ${u.ret >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${signPct(Number(u.ret))}</span><span class="block text-[11px] fx-muted">1 year</span></span>` : ''}
         <button type="button" data-feed-follow="${escapeHtml(u.username)}" class="btn btn-main btn-sm">Follow</button></li>`).join('')}</ul></div>` : '';
-  const mode = feedView.mode;
   feedMine();
-  const items = [
-    ...(mode === 'stocks' ? [] : feedView.posts.map(p => ({ at: p.created_at, post: p, html: postHtml(p, p) }))),
-    ...(mode === 'people' ? [] : feedView.events.map(e => ({ at: e.at_, html: stockEventHtml(e) })))
-  ].sort((a, b) => String(b.at).localeCompare(String(a.at)));
-  const tabs = `<div class="fx-seg text-xs" role="group" aria-label="Show">${[['all', 'Everything'], ['people', 'People you follow'], ['stocks', `Your stocks${feedView.events.length ? ` (${feedView.events.length})` : ''}`]]
-    .map(([k, l]) => `<button type="button" data-feed-mode="${k}" aria-pressed="${mode === k}">${l}</button>`).join('')}</div>`;
-  const posts = items.length ? `<div>${foldBursts(items)}</div>` : '';
-  const empty = !feedView.posts.length ? `<div class="blank-note">${blankHtml(following.count ? { pic: 'quiet', title: 'Quiet so far', text: 'Posts appear when the people you follow trade, or when a report of their holdings comes out.' }
-    : { pic: 'friends', title: 'Find your people', text: 'Follow someone and their public trades show up here.', ...(sugg ? {} : { label: 'See the leaderboard', act: 'onclick="window.switchTab(\'leaderboard\')"' }) })}</div>` : '';
-  el.innerHTML = `${tabs}${mine}${items.length ? '' : empty}${posts}${feedView.more ? `<div class="text-center"><button type="button" data-feed-act="more" class="fx-chip" ${feedView.status === 'more' ? 'disabled' : ''}>${feedView.status === 'more' ? 'Loading…' : 'Show older posts'}</button></div>` : ''}${sugg}${window.folioFriends.ready() ? `<div class="fx-card p-4 flex items-center gap-3 text-xs"><img src="${giftPic('friend-s')}" alt="" width="44" height="44" loading="lazy" /><p class="min-w-0 flex-1 fx-muted"><b class="block sec-title">Bring a friend${window.folioFriends.coins() ? `, get ${fmtCount(window.folioFriends.coins())} Coins` : ''}</b>${window.folioFriends.coins() ? 'They get the same once they add a first stock.' : 'You both get a tin-can phone for your Foos.'}</p><button type="button" data-friend-open class="fx-chip">Get my link</button></div>` : ''}`;
+  // An alert about a post that's listed anyway only puts a dot on it.
+  const news = alerts.filter(a => a.kind === 'people'), listed = new Set(feedView.posts.map(p => Number(p.id)));
+  const dup = (a) => a.source === 'member' && listed.has(a.post), rows = news.filter(a => !dup(a));
+  feedSeen(news.filter(a => !alertRead(a)).map(a => a.id));
+  const freshPosts = new Set(news.filter(a => dup(a) && feedView.fresh.has(a.id)).map(a => a.post));
+  const items = [...feedView.posts.map(p => ({ at: p.created_at, post: p, html: postHtml(p, p, { fresh: freshPosts.has(Number(p.id)) }) })), ...rows.map(a => ({ at: a.at, html: feedAlertHtml(a) }))].sort((a, b) => new Date(b.at) - new Date(a.at));
+  const empty = items.length ? '' : `<div class="blank-note">${blankHtml(following.count ? { pic: 'quiet', title: 'Quiet so far', text: 'Posts appear when the people you follow trade, or when a report of their holdings comes out.' }
+    : { pic: 'friends', title: 'Find your people', text: 'Follow someone and their public trades show up here.', ...(sugg ? {} : { label: 'See the leaderboard', act: 'onclick="window.switchTab(\'leaderboard\')"' }) })}</div>`;
+  loadBackers(computePortfolio().selectedOpen.map(h => h.ticker));
+  el.innerHTML = `${mine}${empty}${items.length ? `<div>${foldBursts(items)}</div>` : ''}${feedView.more ? `<div class="text-center"><button type="button" data-feed-act="more" class="fx-chip" ${feedView.status === 'more' ? 'disabled' : ''}>${feedView.status === 'more' ? 'Loading…' : 'Show older posts'}</button></div>` : ''}${sugg}${proNoteHtml()}${window.folioCI.suggestHtml()}${window.folioFriends.ready() ? `<div class="fx-card p-4 flex items-center gap-3 text-xs"><img src="${giftPic('friend-s')}" alt="" width="44" height="44" loading="lazy" /><p class="min-w-0 flex-1 fx-muted"><b class="block sec-title">Bring a friend${window.folioFriends.coins() ? `, get ${fmtCount(window.folioFriends.coins())} Coins` : ''}</b>${window.folioFriends.coins() ? 'They get the same once they add a first stock.' : 'You both get a tin-can phone for your Foos.'}</p><button type="button" data-friend-open class="fx-chip">Get my link</button></div>` : ''}`;
   hydrateCredVotes();
 }
 function bindFeed() {
@@ -200,8 +204,6 @@ function bindFeed() {
     if (fol) return followMember(fol, true).then(() => { feedView.suggestions = (feedView.suggestions || []).filter(u => u.username !== fol); loadFeed().catch(() => {}); });
     const fold = e.target.closest('[data-feed-unfold]')?.dataset.feedUnfold;
     if (fold) { feedView.open.add(Number(fold)); return renderFeed(); }
-    const mode = e.target.closest('[data-feed-mode]')?.dataset.feedMode;
-    if (mode) { feedView.mode = mode; return renderFeed(); }
     const act = e.target.closest('[data-feed-act]')?.dataset.feedAct;
     if (act === 'more') return loadFeed(true);
     if (act === 'share') return window.switchTab('top-holdings'), window.openShareModal();

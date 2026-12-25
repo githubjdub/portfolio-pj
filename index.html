@@ -2,7 +2,7 @@
 <html lang="en" class="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="description" content="For investors who care about their returns. See your real return next to the S&amp;P 500, and follow the investors who are actually beating it." />
+  <meta name="description" content="For investors who care about their returns. See your real return next to the S&amp;P 500, follow who’s actually beating it, and hear when insiders trade your stocks." />
   <link rel="canonical" href="https://folioanalyzer.com/" />
   <!-- Link previews and icons -->
   <meta property="og:title" content="Folio — For investors who care about their returns" />
@@ -58,9 +58,9 @@
   <link rel="preconnect" href="https://ngfirkcsgpitfgfimitj.supabase.co" crossorigin />
   <link rel="preload" href="app/fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
   <!-- Built from src/ by "npm run build", which also fills in the versions. Edit the source, not app/. -->
-  <link rel="stylesheet" href="app/app.css?v=01c4dc450f" onerror="folioRetry()" />
+  <link rel="stylesheet" href="app/app.css?v=faea119766" onerror="folioRetry()" />
   <script defer src="app/vendor.js?v=e0b8eb7320" onerror="folioRetry()"></script>
-  <script defer src="app/core.js?v=f8d76f9d8c" onerror="folioRetry()"></script>
+  <script defer src="app/core.js?v=d473dfc411" onerror="folioRetry()"></script>
 </head>
 <body class="bg-white dark:bg-folio-darkBg text-slate-900 dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col overflow-x-hidden">
 
@@ -393,10 +393,10 @@
             <svg class="hidden w-3.5 h-3.5 opacity-75" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
             Profile
           </button>
-          <button id="btn-open-notifications" type="button" data-page="activity" class="hdr-link relative" title="Feed and alerts">
+          <button id="btn-open-notifications" type="button" data-page="activity" class="hdr-link relative" title="News about your stocks and the people you follow">
             <svg class="hidden w-3.5 h-3.5 opacity-75" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
             Activity
-            <span id="notif-badge" class="hidden px-1.5 py-0.2 rounded-full text-[11px] font-bold bg-slate-900 dark:bg-white text-white dark:text-slate-900">0</span>
+            <span id="notif-badge" data-unread="all" class="hidden px-1.5 py-0.2 rounded-full text-[11px] font-bold bg-slate-900 dark:bg-white text-white dark:text-slate-900">0</span>
           </button>
           <button type="button" data-page="leaderboard" class="hdr-link">Leaderboard</button>
           <button type="button" data-page="membership" class="hdr-link">Membership</button>
@@ -535,14 +535,13 @@
           <button data-tab="backtester" type="button" class="tab-btn">Test a mix</button>
           <button data-tab="risk-corr" type="button" class="tab-btn">Risk</button>
           <button data-tab="mc-lab" type="button" class="tab-btn">Possible futures</button>
-          <button data-tab="ci-watch" type="button" class="tab-btn">My holdings</button>
-          <button data-tab="ci-congress" type="button" class="tab-btn">Congress trades</button>
-          <button data-tab="ci-insiders" type="button" class="tab-btn">Insider trades</button>
-          <button data-tab="congress-insiders" type="button" class="tab-btn">Insider activity</button>
           <button data-tab="watchlist" type="button" class="tab-btn">Markets &amp; watchlist<span id="wl-tab-count" class="tab-tag">4</span></button>
           <button data-tab="research" type="button" class="tab-btn">Research</button>
           <button data-tab="screener" type="button" class="tab-btn">Screener</button>
           <button data-tab="hedge-funds" type="button" class="tab-btn">Hedge funds</button>
+          <button data-tab="ci-congress" type="button" class="tab-btn">Congress trades</button>
+          <button data-tab="ci-insiders" type="button" class="tab-btn">Insider trades</button>
+          <button data-tab="congress-insiders" type="button" class="tab-btn">Insider activity</button>
         </div></div>
         <div class="tools-end"><button id="btn-advanced" type="button" class="tools-more hidden sm:inline-flex" aria-pressed="false"></button><button id="btn-toggle-settings" type="button" aria-expanded="false" aria-controls="analysis-settings-drawer" title="Analysis settings" aria-label="Analysis settings" class="tools-gear hidden sm:inline-flex"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M10.3 4.3c.4-1.8 3-1.8 3.4 0a1.7 1.7 0 002.6 1.1c1.6-1 3.4.8 2.4 2.4a1.7 1.7 0 001.1 2.6c1.8.4 1.8 3 0 3.4a1.7 1.7 0 00-1.1 2.6c1 1.6-.8 3.4-2.4 2.4a1.7 1.7 0 00-2.6 1.1c-.4 1.8-3 1.8-3.4 0a1.7 1.7 0 00-2.6-1.1c-1.6 1-3.4-.8-2.4-2.4a1.7 1.7 0 00-1.1-2.6c-1.8-.4-1.8-3 0-3.4a1.7 1.7 0 001.1-2.6c-1-1.6.8-3.4 2.4-2.4a1.7 1.7 0 002.6-1.1z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
       </div>
@@ -634,6 +633,11 @@
         <section id="wl-ahead" class="wl-ahead">
           <div><h2>Who’s actually beating the market</h2><p id="wl-score">Well-known funds, ranked by what they made in the past year.</p><button type="button" data-wl-tab="hedge-funds" class="fx-link">See what they own</button></div>
           <div id="wl-beat"><i class="fx-skel"></i><i class="fx-skel"></i><i class="fx-skel"></i><i class="fx-skel"></i><i class="fx-skel"></i><i class="fx-skel"></i></div>
+        </section>
+        <!-- The free alerts, with real trades by insiders of well-known companies. Shows once there are some (30b-tell.js) -->
+        <section id="wl-tell" class="wl-ahead hidden">
+          <div><h2>Know when insiders trade your stocks</h2><p>The people who run a company have to report it when they buy or sell its stock. So do members of Congress. Folio watches the stocks you own and tells you. It’s free, on your phone too.</p><button type="button" data-example="sample" data-example-tab="alerts" class="fx-link">See an example</button></div>
+          <div id="wl-told"></div>
         </section>
         <ul class="wl-points">
           <li><b>Your return, straight</b><p>Deposits don’t inflate it, stocks you sold still count, and dividends are in.</p><button type="button" data-example="sample" data-example-tab="performance" class="fx-link">See an example</button></li>
@@ -2327,9 +2331,11 @@
 
     <section id="panel-feed" class="tab-panel account-page hidden">
       <div class="max-w-3xl mx-auto space-y-4">
-        <div class="fx-seg" role="group" aria-label="Activity" data-seg-key="activity"><button type="button" data-page="feed" data-activity-tab>Following</button><button type="button" data-page="alerts" data-activity-tab class="inline-flex items-center gap-1.5">Alerts <span class="notif-count hidden px-1.5 rounded-full text-[11px] font-bold bg-slate-900 dark:bg-white text-white dark:text-slate-900">0</span></button></div>
-        <div><h1 class="page-title">Following</h1><p class="page-sub">Trades and reports from the people you follow.</p></div>
+        <div class="flex items-center justify-between gap-3"><h1 class="page-title">Activity</h1><button type="button" data-page="alert-settings" class="fx-chip">Alert settings</button></div>
+        <div class="fx-seg" role="group" aria-label="Activity" data-seg-key="activity"><button type="button" data-page="alerts" data-activity-tab class="inline-flex items-center gap-1.5">Your stocks <span data-unread="stocks" class="hidden px-1.5 rounded-full text-[11px] font-bold bg-slate-900 dark:bg-white text-white dark:text-slate-900">0</span></button><button type="button" data-page="feed" data-activity-tab class="inline-flex items-center gap-1.5">People you follow <span data-unread="people" class="hidden px-1.5 rounded-full text-[11px] font-bold bg-slate-900 dark:bg-white text-white dark:text-slate-900">0</span></button></div>
+        <div data-for-you class="hidden"></div>
         <div id="feed-body" class="space-y-3"></div>
+        <p data-for-you-old class="text-[11px] fx-muted empty:hidden"></p>
       </div>
     </section>
 
@@ -2411,7 +2417,7 @@
         <select id="ci-ins-sort" class="fx-input !w-auto" aria-label="Sort"><option value="filed">Newest filed</option><option value="value">Largest value</option></select>
         <label class="fx-chip cursor-pointer"><input id="ci-ins-csuite" type="checkbox" > C-suite only</label>
         <label class="fx-chip cursor-pointer"><input id="ci-ins-mine" type="checkbox" > My holdings</label>
-        <label class="fx-chip cursor-pointer"><input id="ci-ins-noplan" type="checkbox" > Hide 10b5-1 plans</label>
+        <label class="fx-chip cursor-pointer"><input id="ci-ins-noplan" type="checkbox" > Hide trades planned ahead</label>
       </div>
       <div class="fx-card p-0 overflow-x-auto text-xs pl-box"><table class="pl pl-duo w-full text-left"><thead class="text-[11px] fx-muted bg-slate-50/70 dark:bg-folio-darkSurface/60"><tr><th class="py-2.5 px-4">Filed</th><th class="py-2.5 px-4">Stock</th><th class="py-2.5 px-4">Insider</th><th class="py-2.5 px-4">Trade</th><th class="py-2.5 px-4 text-right">Shares</th><th class="py-2.5 px-4 text-right">Price</th><th class="py-2.5 px-4 text-right">Value</th><th class="py-2.5 px-4 text-right">Stake change</th><th class="py-2.5 px-4"></th></tr></thead><tbody id="ci-ins-body" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody></table></div>
       <div class="flex justify-center"><button id="ci-ins-more" type="button" class="fx-chip hidden">Load more</button></div>
@@ -2456,49 +2462,42 @@
       </div>
     </section>
 
-    <section id="panel-ci-watch" class="tab-panel hidden space-y-4">
-      <p data-health-note="sec house senate" class="hidden text-xs text-amber-700 dark:text-amber-300" role="status"></p>
-      <div>
-        <h2 class="page-title">Trades in your stocks</h2>
-        <p class="page-sub">When an insider or a member of Congress trades a stock you own, it shows up here.</p>
-      </div>
-      <div id="ci-intro" class="hidden"></div>
-      <div id="ci-watch-main" class="space-y-4">
-      <div id="ci-holdings" class="fx-card p-4 sm:p-5 text-xs"></div>
-      <div id="ci-watch-gate" class="text-xs"></div>
-      <div id="ci-w-tools" class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div class="fx-card p-4 sm:p-5 text-xs space-y-3">
-          <h3 class="sec-title">Add to your watch list</h3>
-          <div class="relative"><input id="ci-w-ticker" type="text" placeholder="Search a stock" autocomplete="off" class="fx-input" aria-label="Stock to watch"><div id="ci-w-dropdown" class="ac-list hidden"></div></div>
-          <div class="flex flex-wrap gap-2"><button id="ci-w-holdings" type="button" class="fx-chip">Add all my holdings</button><button id="ci-w-watchlist" type="button" class="fx-chip">Add my Markets watchlist</button></div>
-          <div class="relative"><input id="ci-w-member" type="text" placeholder="Search a member of Congress" autocomplete="off" class="fx-input" aria-label="Member of Congress to watch"><div id="ci-w-mdrop" class="ac-list hidden"></div></div>
-          <div class="relative ci-pro"><input id="ci-w-fund" type="text" placeholder="Search a hedge fund" autocomplete="off" class="fx-input" aria-label="Hedge fund to follow"><div id="ci-w-fdrop" class="ac-list hidden"></div></div>
+    <!-- Activity: news about your stocks here, and about the people you follow in panel-feed above -->
+    <section id="panel-alerts" class="tab-panel account-page hidden">
+      <div class="max-w-3xl mx-auto space-y-4">
+        <div class="flex items-center justify-between gap-3"><h1 class="page-title">Activity</h1><button type="button" data-page="alert-settings" class="fx-chip">Alert settings</button></div>
+        <div class="fx-seg" role="group" aria-label="Activity" data-seg-key="activity"><button type="button" data-page="alerts" data-activity-tab class="inline-flex items-center gap-1.5">Your stocks <span data-unread="stocks" class="hidden px-1.5 rounded-full text-[11px] font-bold bg-slate-900 dark:bg-white text-white dark:text-slate-900">0</span></button><button type="button" data-page="feed" data-activity-tab class="inline-flex items-center gap-1.5">People you follow <span data-unread="people" class="hidden px-1.5 rounded-full text-[11px] font-bold bg-slate-900 dark:bg-white text-white dark:text-slate-900">0</span></button></div>
+        <div id="ci-spot" data-for-you class="hidden"></div>
+        <div id="notif-phone" class="hidden"></div>
+        <p data-health-note="sec house senate" class="hidden text-xs text-amber-700 dark:text-amber-300" role="status"></p>
+        <div class="fx-card text-xs !p-0">
+          <div id="notif-bar"></div>
+          <div id="notif-list"></div>
+          <div id="ci-holdings" class="hidden pt-1 pb-3"></div>
         </div>
-        <div id="ci-push" class="fx-card p-4 sm:p-5 text-xs space-y-3"></div>
-      <div id="ci-w-card" class="fx-card p-4 sm:p-5 text-xs space-y-3 lg:col-span-2">
-        <div class="flex items-center justify-between gap-2"><h3 class="sec-title">Watching</h3><span id="ci-w-count" class="fx-muted"></span></div>
-        <div id="ci-w-list" class="space-y-2"></div>
-      </div>
-      <div class="fx-card p-4 sm:p-5 text-xs space-y-3 lg:col-span-2">
-        <div class="flex items-center justify-between gap-2"><h3 class="sec-title">Recent trade alerts</h3><button type="button" class="fx-chip" onclick="window.switchTab('alerts')">Open Alerts</button></div>
-        <div id="ci-w-alerts" class="space-y-2"></div>
-      </div>
-      </div>
+        <p class="text-[11px] fx-muted">Trades come from official reports and stay here for 60 days. Insiders have 2 business days to report one, members of Congress up to 45 days.<span data-for-you-old></span></p>
+        <div id="notif-pro" class="hidden"></div>
       </div>
     </section>
 
-    <section id="panel-alerts" class="tab-panel account-page hidden">
-      <div class="max-w-3xl mx-auto space-y-4">
-      <div class="fx-seg" role="group" aria-label="Activity" data-seg-key="activity"><button type="button" data-page="feed" data-activity-tab>Following</button><button type="button" data-page="alerts" data-activity-tab class="inline-flex items-center gap-1.5">Alerts <span class="notif-count hidden px-1.5 rounded-full text-[11px] font-bold bg-slate-900 dark:bg-white text-white dark:text-slate-900">0</span></button></div>
-      <div class="page-head">
-        <div>
-          <h1 class="page-title">Alerts</h1>
-          <p class="page-sub">News about your holdings, and about the people and funds you follow.</p>
+    <section id="panel-alert-settings" class="tab-panel account-page hidden">
+      <div class="max-w-3xl mx-auto space-y-4 text-xs">
+        <div><button type="button" data-page="alerts" class="fx-link text-xs">Back to Activity</button><h1 class="page-title mt-1">Alert settings</h1><p class="page-sub">What Folio tells you about, and where.</p></div>
+        <div id="ci-auto" class="fx-card fx-first p-4 sm:p-5"></div>
+        <div id="ci-w-tools" class="space-y-4">
+          <div id="ci-push" class="fx-card p-4 sm:p-5 space-y-3"></div>
+          <div data-recap-row class="hidden fx-card p-4 sm:p-5"></div>
+          <div id="ci-w-card" class="fx-card p-4 sm:p-5 space-y-3">
+            <div><div class="flex items-center justify-between gap-2"><h2 class="sec-title">Also tell me about</h2><span id="ci-w-count" class="fx-muted"></span></div><p class="fx-muted mt-0.5">Stocks you don’t own yet<span class="ci-pro">, members of Congress, and hedge funds.</span><span class="ci-free"> and members of Congress.</span></p></div>
+            <div class="grid gap-2 sm:grid-cols-2">
+              <div class="relative"><input id="ci-w-ticker" type="text" placeholder="Add a stock" autocomplete="off" class="fx-input" aria-label="Stock to watch"><div id="ci-w-dropdown" class="ac-list hidden"></div></div>
+              <div class="relative"><input id="ci-w-member" type="text" placeholder="Add a member of Congress" autocomplete="off" class="fx-input" aria-label="Member of Congress to watch"><div id="ci-w-mdrop" class="ac-list hidden"></div></div>
+              <div class="relative ci-pro"><input id="ci-w-fund" type="text" placeholder="Add a hedge fund" autocomplete="off" class="fx-input" aria-label="Hedge fund to follow"><div id="ci-w-fdrop" class="ac-list hidden"></div></div>
+              <div><button id="ci-w-watchlist" type="button" class="fx-chip">Add my Markets watchlist</button></div>
+            </div>
+            <div id="ci-w-list" class="space-y-2"></div>
+          </div>
         </div>
-      </div>
-      <div id="notif-list" class="fx-card overflow-hidden text-xs"></div>
-      <p class="text-[11px] fx-muted">Alerts clear themselves 2 weeks after you read them, or after 4 weeks unread. Notices about your account stay until you remove them.</p>
-      <div id="notif-pro" class="hidden"></div>
       </div>
     </section>
 
@@ -2541,7 +2540,7 @@
       <div class="page-head">
         <div>
           <h1 class="page-title">Membership</h1>
-          <p class="page-sub">Your own returns are free, always. Pro shows what hedge funds and company insiders do with the same stocks.</p>
+          <p class="page-sub">Your own returns are free, always, and so is the news about your stocks. Pro shows what top members and hedge funds do.</p>
         </div>
         <div role="group" aria-label="Billing period" data-seg-key="billing-period" class="fx-seg fx-seg-lg">
           <button type="button" data-billing="month" aria-pressed="true">Monthly</button>
@@ -2590,6 +2589,7 @@
       <div>
         <h2 class="sec-title mb-1">Questions</h2>
         <details class="plan-more"><summary>Do I need Pro to use Folio?</summary><p class="pb-4 text-sm fx-muted leading-relaxed max-w-2xl">No. Every tool for your own portfolio is free, and you can always type trades in or import a CSV or spreadsheet.</p></details>
+        <details class="plan-more"><summary>Which alerts are free?</summary><p class="pb-4 text-sm fx-muted leading-relaxed max-w-2xl">Everything about your own stocks: trades by company insiders and members of Congress, your price targets and your dividends. Pro adds alerts about the members and hedge funds you follow.</p></details>
         <details class="plan-more"><summary>How do I cancel?</summary><p class="pb-4 text-sm fx-muted leading-relaxed max-w-2xl">Use Manage billing on this page. Pro stays on until the end of the period you've paid for. Outfits you saved in Pro slots aren't deleted: they stay locked and open again if you come back.</p></details>
         <details class="plan-more"><summary>How fresh are the trades?</summary><p class="pb-4 text-sm fx-muted leading-relaxed max-w-2xl">As fresh as the filings. Company insiders usually file within 2 business days, members of Congress have up to 45 days, and hedge funds report once a quarter. Folio checks for new filings through the day. None of it is advice.</p></details>
         <details class="plan-more"><summary>What happens to a screenshot?</summary><p class="pb-4 text-sm fx-muted leading-relaxed max-w-2xl">It goes over an encrypted connection to an outside service that reads the symbols, shares and cost automatically. Folio doesn't keep the image. You check every row before anything is added.</p></details>
@@ -2800,7 +2800,7 @@
   <nav aria-label="Mobile" class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-folio-nav/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 grid grid-cols-5 text-[11px] font-medium fx-muted" style="padding-bottom:env(safe-area-inset-bottom)">
     <button type="button" data-mnav="top-holdings" class="py-2.5 flex flex-col items-center gap-1"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h7v7H4zM13 5h7v4h-7zM13 12h7v7h-7zM4 15h7v4H4z"/></svg>Portfolio</button>
     <button type="button" data-mnav="watchlist" class="py-2.5 flex flex-col items-center gap-1"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg>Markets</button>
-    <button type="button" data-mnav="feed" class="relative py-2.5 flex flex-col items-center gap-1"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path stroke-linecap="round" d="M2.5 19.5a6.5 6.5 0 0 1 13 0M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.2a6.5 6.5 0 0 1 3.5 5.3"/></svg>Following</button>
+    <button type="button" data-mnav="activity" class="relative py-2.5 flex flex-col items-center gap-1"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17H5.5c1-1 1.5-2 1.5-4v-2a5 5 0 0110 0v2c0 2 .5 3 1.5 4zM10 20a2.2 2.2 0 004 0"/></svg>Activity<span data-unread="all" class="hidden absolute top-1.5 left-1/2 ml-1 px-1 min-w-[1.05rem] text-center rounded-full text-[11px] leading-4 font-bold bg-slate-900 dark:bg-white text-white dark:text-slate-900">0</span></button>
     <button type="button" data-mnav="leaderboard" class="py-2.5 flex flex-col items-center gap-1"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M8 4h8v5a4 4 0 0 1-8 0zM8 5.5H4.5V7A3 3 0 0 0 8 10M16 5.5h3.5V7a3 3 0 0 1-3.5 3M12 13v3.5M8.5 20h7M9.7 20c0-2 .8-3.5 2.3-3.5s2.3 1.5 2.3 3.5"/></svg>Leaderboard</button>
     <button type="button" data-mnav="menu" class="py-2.5 flex flex-col items-center gap-1"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" d="M4 7h16M4 12h16M4 17h16"/></svg>Menu</button>
   </nav>
@@ -2809,7 +2809,6 @@
     <div class="menu-in w-full bg-white dark:bg-folio-darkCard rounded-t-2xl p-4 text-sm">
       <button type="button" data-menu="profile" class="fx-chip !py-3">Profile</button>
       <button type="button" data-menu="avatar" class="fx-chip !py-3">Your avatar<span data-foo-ready class="hidden px-1.5 rounded-full text-[11px] font-bold bg-emerald-600 text-white">0</span></button>
-      <button type="button" data-menu="activity" class="fx-chip !py-3">Activity</button>
       <button type="button" data-menu="trade" class="fx-chip !py-3">Log a trade</button>
       <button type="button" data-menu="membership" class="fx-chip !py-3">Membership</button>
       <button type="button" data-menu="studio" id="menu-studio" class="!hidden fx-chip !py-3">Studio<span data-fb-open class="hidden px-1.5 rounded-full text-[11px] font-bold bg-emerald-600 text-white">0</span></button>
