@@ -56,15 +56,15 @@ function lastWeek(d) {
 }
 const stayBar = (name, all, n, words) => `<li class="beat-row" style="--w:${(n / all).toFixed(3)}"><span><b>${escapeHtml(name)}</b></span><strong><i>${words}</i> ${shareOf([all, n])}</strong></li>`;
 function stayReasons({ today, came, use, reach }) {
-  const all = d3.sum(came.by, r => r[1]), pages = use.pages.filter(([p]) => p !== 'top-holdings').slice(0, 8);
+  const all = d3.sum(came.by, r => r[1]), pages = use.pages.filter(([p]) => !['home', 'top-holdings'].includes(p)).slice(0, 8);
   return `<div class="grid lg:grid-cols-2 gap-6">
     <section class="fx-card p-5"><h2 class="sec-title">What brings them back</h2>
       ${all ? `<p class="fx-muted text-xs mt-0.5 mb-3">Members’ visits after the day they joined, past 30 days${Date.parse(today) - Date.parse(came.since) < 29 * 86_400_000 ? `. Noted since ${studioDate(came.since)}` : ''}.</p>
       <ol class="beat stay-bars">${came.by.map(([how, n]) => stayBar(CAME_BY[how] || how, all, n, countOf(n, 'visit'))).join('')}</ol>` : `<p class="fx-muted text-xs mt-0.5">${came.since ? `Noted since ${studioDate(came.since)}. No member has come back since then.` : 'Folio now notes this at the start of each visit. The first ones show up here.'}</p>`}
       <p class="fx-muted text-xs mt-3">An email can reach ${countOf(reach.mail, 'member')}, a notification ${fmtCount(reach.push)}.${reach.recap == null ? '' : ` ${fmtCount(reach.recap)} get${reach.recap === 1 ? 's' : ''} the weekly recap.`}</p></section>
     <section class="fx-card p-5"><h2 class="sec-title">What they use</h2>
-      ${pages.length ? `<p class="fx-muted text-xs mt-0.5 mb-3">The share of ${countOf(use.members, 'active member')} who opened each page, past 30 days. Everyone starts on the Overview, so it isn’t here.</p>
-      <ol class="beat stay-bars">${pages.map(([p, n]) => stayBar(pageKind(p), use.members, n, countOf(n, 'member'))).join('')}</ol>` : '<p class="fx-muted text-xs mt-0.5">No member has opened a page besides the Overview yet.</p>'}</section></div>`;
+      ${pages.length ? `<p class="fx-muted text-xs mt-0.5 mb-3">The share of ${countOf(use.members, 'active member')} who opened each page, past 30 days. Everyone starts on Home, so it isn’t here.</p>
+      <ol class="beat stay-bars">${pages.map(([p, n]) => stayBar(pageKind(p), use.members, n, countOf(n, 'member'))).join('')}</ol>` : '<p class="fx-muted text-xs mt-0.5">No member has opened a page besides Home yet.</p>'}</section></div>`;
 }
 function stayFirst({ first: f }) {
   const { far, more, near } = firstDid({ first: f }), ready = f.members >= 10, pct = (n, of) => (n / of).toFixed(3), names = (rows) => rows.map(r => FIRST_DID[r[0]].replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase())).join(' · ');

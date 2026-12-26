@@ -60,7 +60,7 @@
   <!-- Built from src/ by "npm run build", which also fills in the versions. Edit the source, not app/. -->
   <link rel="stylesheet" href="app/app.css?v=af93280881" onerror="folioRetry()" />
   <script defer src="app/vendor.js?v=e0b8eb7320" onerror="folioRetry()"></script>
-  <script defer src="app/core.js?v=b841b15c72" onerror="folioRetry()"></script>
+  <script defer src="app/core.js?v=6cec63a792" onerror="folioRetry()"></script>
 </head>
 <body class="bg-white dark:bg-folio-darkBg text-slate-900 dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col overflow-x-hidden">
 
@@ -591,7 +591,7 @@
         </div>
 
         <div class="rows you-rows">
-          <button id="you-month" type="button" data-month="board" class="hidden"></button>
+          <button id="you-month" type="button" data-page="coins-guide" class="hidden"></button>
           <button type="button" data-you="mypage" class="only-in"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a3.8 3.8 0 1 0 0-7.6 3.8 3.8 0 0 0 0 7.6zM4.8 20a7.2 7.2 0 0 1 14.4 0"/></svg><span><b>My page</b><small>What other people see</small></span></button>
           <button type="button" data-page="membership"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5l2.3 4.8 5.2.7-3.8 3.7.9 5.2-4.6-2.5-4.6 2.5.9-5.2L4.5 10l5.2-.7z"/></svg><span><b>Membership</b><small>What’s free and what Pro adds</small></span></button>
           <button type="button" data-friend-open data-friend-show class="!hidden"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9.5" cy="8" r="3.8"/><path d="M2.8 20c0-3.7 2.9-6.2 6.7-6.2s6.7 2.5 6.7 6.2M18.8 6.6v6M15.8 9.6h6"/></svg><span><b>Bring a friend</b></span><span data-friend-coins class="hidden inline-flex items-center gap-1 font-semibold text-amber-700 dark:text-amber-300"></span></button>
@@ -2417,7 +2417,7 @@
           <div class="flex justify-center"><button id="ci-con-more" type="button" class="fx-chip hidden">Load more</button></div>
         </div>
         <div class="xl:col-span-2 space-y-4 self-start">
-        <div id="ci-best" class="fx-card p-4 text-xs"></div>
+        <div id="ci-best" class="hidden fx-card p-4 text-xs"></div>
         <div class="fx-card p-4 text-xs hidden">
           <div class="flex items-center justify-between gap-2"><h3 class="sec-title">Stocks they traded most</h3><span id="ci-con-days" class="fx-muted"></span></div>
           <ul id="ci-con-stocks" class="mt-1 divide-y divide-slate-100 dark:divide-slate-800"></ul>

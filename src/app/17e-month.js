@@ -30,7 +30,7 @@ window.folioMonth = (() => {
   // Everything on screen that shows the month.
   function paint() {
     const tab = state.activeTab;
-    refresh(); renderProfileCoins();
+    refresh(); renderProfileCoins();   // and the Coins line on You
     if (tab === 'leaderboard' && pagesLoaded.has('member')) drawLeaderboard();
     if (tab === 'arena' && pagesLoaded.has('arena')) drawRival();
   }
@@ -171,7 +171,7 @@ window.folioMonth = (() => {
   function notices() {
     const d = news(), p = S.data.prize, list = [], who = S.data.rival?.name;
     if (d) list.push({ id: `rival-${d.m}-${S.data.rival.key || S.data.rival.username}`, tone: d.result === 'win' ? 'emerald' : 'sky', at: `${addMonths(d.m, 1)}-01`, title: RESULT[d.result](who, fullMonth(d.m)), desc: `${signPct(d.you)} for you, ${d.est ? 'about ' : ''}${signPct(d.them)} for them.`, actionTab: 'arena' });
-    if (p && me() && p.total >= p.open_at && Date.parse(p.ends) - Date.now() < 3 * 864e5 && Date.parse(p.ends) > Date.now()) list.push({ id: `prize-${p.month}`, tone: 'amber', title: `${timeLeft(Date.parse(p.ends))} for ${fullMonth(p.month)}’s ${fmtCount(p.coins)} Coins`, desc: p.place ? `${SHOW_RANKS ? `You’re #${fmtCount(p.place)} of ${fmtCount(p.total)} on the leaderboard. ` : ''}${standing(p)}.` : `They go to ${boardPart(p.share)}.`, actionTab: 'leaderboard' });
+    if (p && me() && p.total >= p.open_at && Date.parse(p.ends) - Date.now() < 3 * 864e5 && Date.parse(p.ends) > Date.now()) list.push({ id: `prize-${p.month}`, tone: 'amber', title: `${timeLeft(Date.parse(p.ends))} for ${fullMonth(p.month)}’s ${fmtCount(p.coins)} Coins`, desc: p.place ? `${SHOW_RANKS ? `You’re #${fmtCount(p.place)} of ${fmtCount(p.total)} on the leaderboard. ` : ''}${standing(p)}.` : `They go to ${boardPart(p.share)}.`, actionTab: SHOW_RANKS ? 'leaderboard' : 'coins-guide' });
     return list;
   }
 

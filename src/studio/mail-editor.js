@@ -1,7 +1,7 @@
 // ---- Studio: the email, typed straight into a page that looks like what subscribers get ----
 // It's kept in the marks the server reads (supabase/functions/newsletter/template.ts): ## heading, - list, **bold**,
 // [text](link), {{first_name}}. mailHtml() draws them the way the server does, and mailMarks() reads them back.
-const MAIL_PAGES = [['top-holdings', 'Overview'], ['leaderboard', 'Leaderboard'], ['avatar', 'Your Foo'], ['arena', 'In the Arena'], ['profile', 'Profile'], ['coins-guide', 'How Coins work'], ['membership', 'Membership']];
+const MAIL_PAGES = [['home', 'Home'], ['you', 'You'], ['leaderboard', 'Leaderboard'], ['avatar', 'Your Foo'], ['arena', 'In the Arena'], ['profile', 'Profile'], ['coins-guide', 'How Coins work'], ['membership', 'Membership']];
 const mailPage = (page) => `https://${SHARE_SITE}/#/${page}`;
 const MAIL_NAME = '<span data-name contenteditable="false">First name</span>\u200b';   // the empty character gives the cursor a place after it
 
@@ -120,7 +120,7 @@ const mailGoes = (url) => { const own = url && !MAIL_PAGES.some(([p]) => mailPag
 const mailGoesTo = (el) => el.querySelector('[data-mail-goes]').value || mailUrl(el.querySelector('[data-mail-url]').value);
 function openMailLink() {
   mailCursor(); const el = document.getElementById('mail-link'), a = mailIn('a'); if (a) { window.getSelection().selectAllChildren(a); mailCursor(); }
-  el.innerHTML = `${mailGoes(a?.getAttribute('href') || mailPage('top-holdings'))}<div class="me-pop-acts"><button type="button" data-mail-link="add" class="btn btn-main btn-sm">${a ? 'Save link' : 'Add link'}</button>${a ? '<button type="button" data-mail-link="off" class="btn btn-sm">Remove link</button>' : ''}<button type="button" data-mail-link="close" class="fx-link">Cancel</button></div>`;
+  el.innerHTML = `${mailGoes(a?.getAttribute('href') || mailPage('home'))}<div class="me-pop-acts"><button type="button" data-mail-link="add" class="btn btn-main btn-sm">${a ? 'Save link' : 'Add link'}</button>${a ? '<button type="button" data-mail-link="off" class="btn btn-sm">Remove link</button>' : ''}<button type="button" data-mail-link="close" class="fx-link">Cancel</button></div>`;
   el.classList.remove('hidden'); el.querySelector('select').focus();
 }
 function closeMailLink() { const el = document.getElementById('mail-link'); el.classList.add('hidden'); el.innerHTML = ''; }
@@ -144,23 +144,23 @@ function paintMailButton(open = false) {
 function mailTopics() {
   const D = studioGifts.data || {}, y = window.folioMonth.yearNow(), b = D.monthly?.board, c = D.monthly?.checkin, f = D.friends, list = [], ends = new Date(D.launch?.ends || 0);
   const by = new Date(ends - 1000).toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'America/Los_Angeles' });
-  if (ends > Date.now() && D.launch.coins > 0) list.push({ id: 'launch', name: 'Grand Opening gift', title: 'Your Grand Opening gift is waiting', cta: ['Open my gift', 'top-holdings'],
+  if (ends > Date.now() && D.launch.coins > 0) list.push({ id: 'launch', name: 'Grand Opening gift', title: 'Your Grand Opening gift is waiting', cta: ['Open my gift', 'inbox'],
     text: `Folio’s Grand Opening is on, and every member gets a gift: **${fmtCount(D.launch.coins)} Coins** and the Founding 2026 badge. Log in at least once by ${by} to get it.`,
     more: `Already opened yours? Tell a friend. They get the same gift if they join by ${by}.` });
-  if (y) list.push({ id: 'year', name: `Your ${y.year} card`, title: y.done ? `Your ${y.year} in Folio is ready` : `Your ${y.year} in Folio, so far`, cta: ['See my card', 'top-holdings'],
+  if (y) list.push({ id: 'year', name: `Your ${y.year} card`, title: y.done ? `Your ${y.year} in Folio is ready` : `Your ${y.year} in Folio, so far`, cta: ['See my card', 'you'],
     text: 'Your return, your best holding, your dividends, your badges and your Foo, all on one card. Had a rough year? It starts with your best month instead.',
     more: `${y.done ? 'Show it off or keep it to yourself.' : 'The finished card is ready on January 1.'} Only percentages go on it, so your dollar amounts stay private.` });
   if (b?.enabled && b.coins > 0) list.push({ id: 'board', name: 'Leaderboard Coins', title: `${fmtCount(b.coins)} Coins for ${boardPart(b.share)}`, cta: ['See the leaderboard', 'leaderboard'],
     text: `${b.since > TODAY_STR.slice(0, 7) ? `The first month is ${fullMonth(b.since)}. Finish it` : 'Finish the month'} ${b.share >= 100 ? 'on the board' : `in ${topPart(b.share)}`} and you get **${fmtCount(b.coins)} Coins** to spend on Foo. It’s free to join.`,
     more: `How to get on it:\n\n${['Make your profile public.', 'Join the Returns board. People see a percentage, never dollar amounts.', b.broker_only && 'Link a brokerage. Your holdings and buy dates have to match it.', `Be ${b.share >= 100 ? 'on the board' : `in ${topPart(b.share)}`} when the month ends.`].filter(Boolean).map((t, i) => `${i + 1}. ${t}`).join('\n')}\n\nFolio confirms every return itself, from what each portfolio held at every market close.` });
-  if (c?.enabled && c.coins > 0) list.push({ id: 'check', name: 'Monthly check-in', title: 'A quick check-in, once a month', cta: ['Check in', 'top-holdings'],
-    text: `Confirm what you own, see how your month went and get **${fmtCount(c.coins)} Coins**. It takes a few seconds.`, more: 'You’ll find it at the top of your Overview.' });
+  if (c?.enabled && c.coins > 0) list.push({ id: 'check', name: 'Monthly check-in', title: 'A quick check-in, once a month', cta: ['Check in', 'you'],
+    text: `Confirm what you own, see how your month went and get **${fmtCount(c.coins)} Coins**. It takes a few seconds.`, more: 'You’ll find it on You, on your Foo’s card.' });
   if (f?.coins > 0) list.push({ id: 'friend', name: 'Bring a friend', title: `Bring a friend, get ${fmtCount(f.coins)} Coins`, cta: ['Get my link', 'coins-guide'],
     text: `Send a friend your own Folio link. When they join and add their first stock, you get **${fmtCount(f.coins)} Coins** and so do they. The first time, a tin-can phone for your Foos comes with it.`,
-    more: `Your link is in the account menu, under **Bring a friend**. It counts for people who are new to Folio, up to ${fmtCount(f.most)} friends a ${f.per || 'month'}.` });
+    more: `Your link is on You, under **Bring a friend**. It counts for people who are new to Folio, up to ${fmtCount(f.most)} friends a ${f.per || 'month'}.` });
   for (const s of (D.seasons || []).filter(s => s.open)) {
     const called = seasonCalled(s.id), until = monthDay(seasonDates(s).to), names = (s.items || []).slice(0, 3).map(i => i.name.replace(/'/g, '’')), like = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
-    list.push(s.enabled && s.coins > 0 ? { id: s.id, name: `${seasonName(s.id)} gift`, title: `Your ${called} gift is waiting`, cta: ['Claim my gift', 'top-holdings'],
+    list.push(s.enabled && s.coins > 0 ? { id: s.id, name: `${seasonName(s.id)} gift`, title: `Your ${called} gift is waiting`, cta: ['Claim my gift', 'inbox'],
       text: `Log in at least once by ${until} and it’s yours. There are **${fmtCount(s.coins)} Coins** inside${like ? `, and things for your Foo like ${like}` : ''}.`, more: `What you claim is yours to wear all year. After ${until}, it’s gone until next year.` }
       : { id: s.id, name: `${seasonName(s.id)} items`, title: `The ${called} set is here until ${until}`, cta: ['Dress up my Foo', 'avatar'], text: 'Get this season’s things for your Foo before they go. What you pick up is yours to wear all year.', more: 'After that, they’re gone until next year.' });
   }
@@ -168,7 +168,7 @@ function mailTopics() {
 }
 function mailStarts() {
   const list = mailTopics(), hi = 'Hi {{first_name}},', one = (t) => ({ subject: t.title, body: [hi, t.text, t.more].join('\n\n'), cta: t.cta });
-  return [...(list.length > 1 ? [{ id: 'news', name: 'What’s new', subject: 'What’s new in Folio', body: [hi, 'Here’s what’s going on in Folio right now.', ...list.flatMap(t => [`## ${t.title}`, t.text])].join('\n\n'), cta: ['Open Folio', 'top-holdings'] }] : []),
+  return [...(list.length > 1 ? [{ id: 'news', name: 'What’s new', subject: 'What’s new in Folio', body: [hi, 'Here’s what’s going on in Folio right now.', ...list.flatMap(t => [`## ${t.title}`, t.text])].join('\n\n'), cta: ['Open Folio', 'home'] }] : []),
     ...list.map(t => ({ id: t.id, name: t.name, ...one(t) })), { id: 'blank', name: 'Blank', subject: '', body: '' }];
 }
 function paintMailStarts() {

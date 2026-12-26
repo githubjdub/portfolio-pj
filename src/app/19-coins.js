@@ -157,6 +157,7 @@ document.addEventListener('click', (e) => {
 
 function renderProfileCoins() {
   if (state.activeTab === 'coins-guide') updateAll();
+  if (state.activeTab === 'you') paintYouChips();
   const el = document.getElementById('profile-coins-card'); if (!el) return;
   const signedIn = Boolean(accountPlan.user);
   el.classList.toggle('hidden', !signedIn || myCoins.missing);
@@ -251,6 +252,7 @@ const BADGE_EASE = ['founding_xxvi', 'skin', 'full_house', 'whale', 'insider', '
 // Where to go to earn one. The others come with time.
 const BADGE_GO = { skin: ['Add a holding', 'home'], full_house: ['Finish your profile', 'profile-identity-card'], whale: ['Open hedge funds', 'hedge-funds'], insider: ['See insider trades', 'ci-insiders'], capitol: ['See Congress trades', 'ci-congress'], plus_one: ['Bring a friend', 'friend'], bug_hunter: ['Send feedback', 'feedback'], hometown: ['Open the Local board', 'local'] };
 function renderProfileBadges() {
+  if (state.activeTab === 'you') paintYouChips();
   const el = document.getElementById('profile-badges-card'); if (!el) return;
   const signedIn = Boolean(accountPlan.user);
   el.classList.toggle('hidden', !signedIn || myBadges.missing);

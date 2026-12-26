@@ -55,7 +55,7 @@ async function rvNear() {
   if (uid !== rv.uid) return;
   const rows = data?.rows || [], at = rows.findIndex(x => x.is_me), from = Math.max(0, at >= 0 ? Math.min(at - 2, rows.length - 4) : data?.me?.place ? rows.length - 3 : 0);
   rv.ranked = Boolean(data?.me?.place);
-  rv.near = rows.slice(from, from + (at < 0 ? 3 : 4)).filter(x => !x.is_me).map(x => ({ kind: 'member', key: x.username, username: x.username, name: x.display_name || `@${x.username}`, under: `#${fmtCount(x.place)} on the leaderboard` }));
+  rv.near = rows.slice(from, from + (at < 0 ? 3 : 4)).filter(x => !x.is_me).map(x => ({ kind: 'member', key: x.username, username: x.username, name: x.display_name || `@${x.username}`, under: SHOW_RANKS ? `#${fmtCount(x.place)} on the leaderboard` : `${signPct(Number(x.value))} this month` }));
   if (rvEl('list')) rvList();
 }
 function rvList() {
@@ -63,7 +63,7 @@ function rvList() {
   const fund = (x) => ({ kind: 'fund', key: x.key, name: x.name, under: x.meta?.manager || 'Hedge fund' }), con = (x) => ({ kind: 'congress', key: x.key, name: x.name, under: [x.meta?.chamber === 'senate' ? 'Senate' : 'House', US_STATES[x.meta?.state] || x.meta?.state].filter(Boolean).join(' · ') });
   const funds = [...new Map([...(f.bench || []), ...(f.fund || [])].map(x => [x.key, x])).values()], has = (x) => `${x.name} ${x.meta?.manager || ''}`.toLowerCase().includes(q);
   const groups = q ? [['', [...rv.people.map(u => ({ kind: 'member', key: u.username, username: u.username, name: u.display_name || `@${u.username}`, under: `@${u.username}` })).slice(0, 4), ...funds.filter(has).map(fund).slice(0, 4), ...(f.congress || []).filter(has).map(con).slice(0, 6)].slice(0, 9)]]
-    : [[rv.ranked ? 'Near you on the leaderboard' : 'Top of the leaderboard', rv.near || []], ['Well-known funds', (f.bench || []).map(fund)]];
+    : [[!SHOW_RANKS ? 'Doing well this month' : rv.ranked ? 'Near you on the leaderboard' : 'Top of the leaderboard', rv.near || []], ['Well-known funds', (f.bench || []).map(fund)]];
   const opt = (x) => `<button type="button" data-rv-pick="${escapeHtml(`${x.kind}|${x.key}`)}" class="riv-opt"${rv.busy ? ' disabled' : ''}>${rvFace(x, 'w-9 h-9')}<span class="min-w-0"><b>${escapeHtml(x.name)}</b><small>${escapeHtml(x.under)}</small></span></button>`;
   const html = groups.filter(([, l]) => l.length).map(([t, l]) => `${t ? `<h4 class="riv-h">${t}</h4>` : ''}<div class="riv-opts">${l.map(opt).join('')}</div>`).join('');
   el.innerHTML = html || (q.length > 1 ? `<p class="fx-muted">${rv.looking ? 'Searching…' : 'No one by that name yet.'}</p>` : '');

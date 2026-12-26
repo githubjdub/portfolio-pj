@@ -200,7 +200,7 @@ const dayMove = (pData) => pData.selectedOpen.reduce((m, h) => {
   const q = getMeta(h.ticker); if (q.live && q.prevClose > 0) { m.pnl += h.shares * (q.price - q.prevClose); m.base += h.shares * q.prevClose; } return m;
 }, { pnl: 0, base: 0 });
 // "+$67.79 (+0.13%) today", or why it isn't there yet.
-const dayText = (pData, { pnl, base } = dayMove(pData)) => base > 0 ? `${pnl > 0 ? '+' : ''}${fmtUSD(pnl)} (${fmtPct(pnl / base, true)}) today` : pData.selectedOpen.length ? state.pricesLate ? 'Live prices aren’t loading right now' : 'Waiting for live prices' : '';
+const todayText = (pData, { pnl, base } = dayMove(pData)) => base > 0 ? `${pnl > 0 ? '+' : ''}${fmtUSD(pnl)} (${fmtPct(pnl / base, true)}) today` : pData.selectedOpen.length ? state.pricesLate ? 'Live prices aren’t loading right now' : 'Waiting for live prices' : '';
 
 function renderKPIs(pData) {
   const set = (id, v) => { document.getElementById(id).textContent = v; };
@@ -214,7 +214,7 @@ function renderKPIs(pData) {
   cashBtn.classList.toggle('hidden', !showCash);
   if (showCash) cashBtn.innerHTML = `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg>${cashInTotal() ? 'Includes' : 'Plus'} ~${escapeHtml(fmtUSD(c.total))} cash${cashInTotal() ? '' : ' (not counted)'}`;
   const { pnl: dayPnl, base: dayBase } = dayMove(pData);
-  set('kpi-value-sub', dayText(pData));
+  set('kpi-value-sub', todayText(pData));
   document.getElementById('kpi-value-sub').className = `text-[11px] ${dayBase > 0 ? 'font-mono ' : ''}mt-1 ${dayBase > 0 ? (dayPnl >= 0 ? 'fx-up' : 'fx-down') : 'fx-muted'}`;
 
   // The same number in the portfolio bar, for pages without the strip.

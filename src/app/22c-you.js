@@ -24,7 +24,7 @@ const putHtml = (id, html) => { const el = document.getElementById(id); if (el.d
 
 function renderYou(pData) {
   const move = dayMove(pData), some = viewTransactions().length > 0, tone = move.base > 0 ? move.pnl >= 0 ? 'fx-up' : 'fx-down' : 'fx-muted';
-  putHtml('you-value', some ? `<b class="hs-num">${fmtUSD(pData.totalWithCash)}</b><span class="hs-day ${tone}">${dayText(pData, move)}</span>`
+  putHtml('you-value', some ? `<b class="hs-num">${fmtUSD(pData.totalWithCash)}</b><span class="hs-day ${tone}">${todayText(pData, move)}</span>`
     : state.transactions.length ? `<p class="fx-muted">Nothing in ${escapeHtml(accountById(state.accountView).name)} yet.</p>`
     : '<div class="you-start"><p>Add what you own and see how you’re really doing against the S&amp;P 500.</p><button type="button" data-page="home" class="btn btn-main btn-md">Add your first stock</button></div>');
   window.folioReturn.draw(); window.folioMonth.draw();
