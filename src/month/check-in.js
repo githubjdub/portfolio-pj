@@ -3,7 +3,7 @@
 function openCheckIn() {
   const M = window.folioMonth, c = M.check(); if (!c) return;
   const name = fullMonth(c.month), month = checkedMonth(), d = monthDialog(`${name} check-in`, ''), box = d.querySelector('.mo-in');
-  box.addEventListener('click', (e) => { const b = e.target.closest('[data-ck]')?.dataset.ck; if (b === 'yes') return confirm(e.target.closest('button')); if (b === 'fix') { d.close(); window.switchTab('transactions'); window.scrollTo(0, 0); window.showToast('Update your trades, then check in from the Overview.'); } else if (b) { d.close(); M.open(b); } });
+  box.addEventListener('click', (e) => { const b = e.target.closest('[data-ck]')?.dataset.ck; if (b === 'yes') return confirm(e.target.closest('button')); if (b === 'fix') { d.close(); window.switchTab('transactions'); window.scrollTo(0, 0); window.showToast('Update your trades, then check in from the You tab.'); } else if (b) { d.close(); M.open(b); } });
   const show = async (done) => { box.innerHTML = checkedHtml(done, null); const x = await month; if (d.open) box.innerHTML = checkedHtml(done, x); };
   if (c.done) return show(c);
   const held = computePortfolio(null, 'all').openHoldings.sort((a, b) => b.marketValue - a.marketValue), some = held.slice(0, held.length > 7 ? 6 : 7), more = held.length - some.length;

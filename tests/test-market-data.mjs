@@ -1909,6 +1909,12 @@ test('Search: every tool is found by its name and by what people call it, and on
   assert.ok(!names('log out').includes('Log out')); user.user = { id: 'me' }; assert.ok(names('log out').includes('Log out')); assert.ok(!names('studio').length, 'only once the row is shown');
 });
 
+test('Hide amounts: a member’s own money is covered on the cards on You too', () => {
+  let hidden = false; const p = { dividendEvents: [{ ticker: 'KO', payDate: '2026-04-01', amount: 700.4, estimated: false }, { ticker: 'KO', payDate: '2026-11-01', amount: 3 }, { ticker: 'KO', payDate: '2025-11-01', amount: 900 }, { ticker: 'PG', payDate: '2026-05-01', amount: 50 }] };
+  const you = srcOf('app/22c-you.js'), says = new Function('state', 'TODAY_STR', 'document', `${lines('app/02-helpers.js', 'const fmtUSD =', 'const MASK =', 'const privacyOn =')}\n${srcOf('app/02-helpers.js').match(/const fmtPx = [^]*?\n\};/)[0]}\n${you.slice(you.indexOf('const YOU_SAYS ='), you.indexOf('const putHtml ='))} return YOU_SAYS;`)({ selectedTickers: new Set(['KO']) }, '2026-12-24', { documentElement: { classList: { contains: () => hidden } } });
+  assert.equal(says.dividends(p), '$703 so far this year'); hidden = true; assert.equal(says.dividends(p), '$••••• so far this year');
+});
+
 test('Insider alerts: the site says the rule the database follows, and nothing about Congress sells Pro', () => {
   const sql = readFileSync(path.join(ROOT_DIR, 'supabase/migrations/20270320000000_free_insider_alerts.sql'), 'utf8'), [, buy, sell] = sql.match(/case t\.code when 'P' then (\d+) else (\d+) end/), usd = (n) => `$${Number(n).toLocaleString('en-US')}`;
   assert.deepEqual([usd(buy), usd(sell)], ['$1,000', '$100,000']); const settings = plain(srcOf('app/30-congress.js').match(/Trades in the stocks I own<\/span>[^]*?<\/span><\/span>/)[0]);

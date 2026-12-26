@@ -11,7 +11,7 @@ const YOU_SAYS = {
   performance() { const y = window.folioReturn.now('1Y'); return y?.s ? `${signPct(y.s.p, 2)} in a year` : y?.wait ? 'Working it out…' : 'Against the S&P 500'; },
   dividends(p) {
     const year = TODAY_STR.slice(0, 4), got = p.dividendEvents.filter(d => state.selectedTickers.has(d.ticker) && d.payDate.slice(0, 4) === year && d.payDate <= TODAY_STR), usd = got.reduce((s, d) => s + d.amount, 0);
-    return usd >= 1 ? `${got.some(d => d.estimated) ? '≈' : ''}$${fmtCount(Math.round(usd))} so far this year` : 'What your stocks pay you';
+    return usd >= 1 ? `${got.some(d => d.estimated) ? '≈' : ''}${fmtUSD(Math.round(usd)).replace('.00', '')} so far this year` : 'What your stocks pay you';
   },
   retirement: () => 'Will your savings last?',
   'tax-estimator'() {
