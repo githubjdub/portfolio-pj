@@ -373,10 +373,11 @@ function bindResearchAndNav() {
   // The three tabs, the way back, and anything else that opens one of them. Pressing the open tab goes to its top.
   document.addEventListener('click', (e) => {
     const to = e.target.closest('[data-nav]')?.dataset.nav;
-    if (to) { window.switchTab(to); window.scrollTo({ top: 0 }); }
+    if (to === 'back') history.back(); else if (to) { window.switchTab(to); window.scrollTo({ top: 0 }); }
   });
   on('workspace-tabs', 'click', (e) => { const b = e.target.closest('[data-tab]'); if (b) window.switchTab(b.dataset.tab); });
-  window.addEventListener('popstate', applyRoute);
+  // Back on a page they left, they're where they were on it. The browser tries too, right after this, with a place it noted when the next page was already drawn.
+  window.addEventListener('popstate', () => { const y = history.state?.y; applyRoute(); if (y) requestAnimationFrame(() => window.scrollTo(0, y)); });
 
   // Any element carrying data-sym inside these areas opens the research page.
   ['mk-indices', 'mk-sectors', 'rs-recents', 'rs-peers', 'sc-body'].forEach(id => on(id, 'click', (e) => {

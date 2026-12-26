@@ -101,11 +101,13 @@ function switchPortfolio(id) {
 }
 
 window.switchTab = function switchTab(tabId, { push = true } = {}) {
+  const y = window.scrollY;
   if (MOVED_TABS[tabId] === 'home') homeView = tabId === 'feed' ? 'following' : 'you';
   tabId = MOVED_TABS[tabId] || tabId;
   // Market-wide insider pages show who bought and sold: Pro only. Congress trades are free for everyone.
   if (LINK_ONLY_TABS.has(tabId) && !isPro() && !planPending()) {
     window.showToast('Home has the trades in your stocks. Insider trades across the whole market are part of Pro.', 'info', { label: 'See Pro', run: () => window.switchTab('membership') });
+    if (push && !LINK_ONLY_TABS.has(state.activeTab)) return;   // pressed on a page: they stay there
     tabId = 'home';
   }
   if (!document.getElementById(`panel-${tabId}`)) return;
@@ -117,6 +119,7 @@ window.switchTab = function switchTab(tabId, { push = true } = {}) {
   document.querySelectorAll('.tab-panel').forEach(panel => {
     panel.classList.toggle('hidden', panel.id !== `panel-${tabId}`);
   });
+  document.title = titleOf(tabId);
   syncNavigation(tabId);
   updateAll();
   if (tabId === 'research') renderResearch();
@@ -124,7 +127,7 @@ window.switchTab = function switchTab(tabId, { push = true } = {}) {
   if (tabId === 'avatar') window.folioAvatars.openStudio(); else window.folioAvatars.leaveStudio();
   if (tabId === 'item') window.folioAvatars.openItem(); else window.folioAvatars.leaveItem();
   window.folioAvatars.enliven(); // a member's live banner runs only while their page is open
-  writeRoute(tabId, push);
+  writeRoute(tabId, push, y); paintBack(tabId);
   trackPageView(routeFor(tabId).slice(1));
 };
 

@@ -30,7 +30,9 @@ function bindEvents() {
     if (state.activeTab === 'research') drawRsChart();
   });
 
-  // The search box on top. On a phone it opens the Search page, which lists the same pages.
+  // The search box on top. On a phone it opens the Search page, which lists the same pages. Its hint is shorter next to the Sign up button.
+  const findBox = document.getElementById('global-stock-search'), hint = () => { findBox.placeholder = findBox.clientWidth < 172 ? 'Search' : 'Search stocks or people'; };
+  if (window.ResizeObserver) new ResizeObserver(hint).observe(findBox);
   bindStockAutocomplete({
     pages: () => [...document.querySelectorAll('#panel-search .rows > button')],
     onEmpty: () => { if (innerWidth >= 1024) return false; if (state.activeTab !== 'search') window.switchTab('search'); return true; },

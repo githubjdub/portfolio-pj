@@ -58,9 +58,9 @@
   <link rel="preconnect" href="https://ngfirkcsgpitfgfimitj.supabase.co" crossorigin />
   <link rel="preload" href="app/fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
   <!-- Built from src/ by "npm run build", which also fills in the versions. Edit the source, not app/. -->
-  <link rel="stylesheet" href="app/app.css?v=af93280881" onerror="folioRetry()" />
+  <link rel="stylesheet" href="app/app.css?v=27b35700db" onerror="folioRetry()" />
   <script defer src="app/vendor.js?v=e0b8eb7320" onerror="folioRetry()"></script>
-  <script defer src="app/core.js?v=6cec63a792" onerror="folioRetry()"></script>
+  <script defer src="app/core.js?v=944c147a56" onerror="folioRetry()"></script>
 </head>
 <body class="bg-white dark:bg-folio-darkBg text-slate-900 dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col overflow-x-hidden">
 
@@ -776,7 +776,7 @@
     <section id="panel-watchlist" class="tab-panel hidden space-y-4">
       <div class="page-head">
         <div>
-          <div class="flex flex-wrap items-center gap-x-3 gap-y-1"><h2 class="page-title">Watchlist</h2><span id="market-status-pill" class="mkt-hours"><i id="market-status-dot"></i><span id="market-status-label">Checking market hours…</span><span id="market-status-sub" class="hidden"></span></span></div>
+          <div class="flex flex-wrap items-center gap-x-3 gap-y-1"><h1 class="page-title">Watchlist</h1><span id="market-status-pill" class="mkt-hours"><i id="market-status-dot"></i><span id="market-status-label">Checking market hours…</span><span id="market-status-sub" class="hidden"></span></span></div>
           <p class="page-sub">Look up any stock or fund, follow the ones you like, and compare how they’ve done.</p>
         </div>
         <button id="btn-wl-refresh" type="button" class="btn"><svg class="w-3.5 h-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.6-3.7L13 5.8M13 2.8v3h-3"/></svg>Refresh prices</button>
@@ -898,7 +898,7 @@
         <div class="fx-card p-4 sm:p-5 flex flex-wrap items-start justify-between gap-4">
           <div class="min-w-0">
             <div class="flex items-baseline gap-2.5 flex-wrap">
-              <h2 id="rs-sym" class="text-2xl font-bold font-mono text-slate-900 dark:text-white"></h2>
+              <h1 id="rs-sym" class="text-2xl font-bold font-mono text-slate-900 dark:text-white"></h1>
               <span id="rs-name" class="text-sm fx-muted"></span>
             </div>
             <div id="rs-badges" class="flex flex-wrap gap-1.5 mt-1.5"></div>
@@ -1044,7 +1044,7 @@
     <section id="panel-screener" class="tab-panel hidden space-y-4">
       <div class="page-head">
         <div>
-          <h2 class="page-title">Screener</h2>
+          <h1 class="page-title">Screener</h1>
           <p class="page-sub">Find stocks by size, price and yield. Covers Folio’s list of well-known stocks and funds, plus what you own and watch.</p>
         </div>
         <div class="flex items-center gap-2">
@@ -1796,7 +1796,7 @@
       <p data-health-note="arena" class="hidden text-xs text-amber-700 dark:text-amber-300" role="status"></p>
       <div class="page-head">
         <div>
-          <h2 class="page-title">Hedge funds</h2>
+          <h1 class="page-title">Hedge funds</h1>
           <p class="page-sub">Which funds are beating the market, and what they own. From their latest quarterly reports, which come out up to 45 days after the quarter ends and cover US stocks and options.</p>
         </div>
         <div class="flex items-center gap-2 text-xs">
@@ -2315,8 +2315,7 @@
 
     <!-- One post and its comments -->
     <section id="panel-post" class="tab-panel account-page hidden">
-      <div class="max-w-3xl mx-auto space-y-3">
-        <button type="button" id="btn-post-back" class="inline-flex items-center gap-1 text-xs font-semibold fx-muted hover:text-slate-900 dark:hover:text-white"><svg class="w-3.5 h-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3L5 8l5 5"/></svg>Back</button>
+      <div class="max-w-3xl mx-auto space-y-3"><h1 class="sr-only">Post</h1>
         <div id="post-body"></div>
       </div>
     </section>
@@ -2340,7 +2339,7 @@
       <p data-health-note="sec" class="hidden text-xs text-amber-700 dark:text-amber-300" role="status"></p>
       <div class="page-head">
         <div>
-          <h2 class="page-title">Insider activity</h2>
+          <h1 class="page-title">Insider activity</h1>
           <p class="page-sub">Which executives, directors and large owners are buying or selling their own company’s stock, from SEC Form 4 reports filed within 2 business days.</p>
         </div>
         <div class="flex items-center gap-2 text-xs">
@@ -2373,7 +2372,7 @@
       <p data-health-note="sec" class="hidden text-xs text-amber-700 dark:text-amber-300" role="status"></p>
       <div class="page-head">
         <div>
-          <h2 class="page-title">Insider trades</h2>
+          <h1 class="page-title">Insider trades</h1>
           <p class="page-sub">Directors, officers and 10% owners trading their own company’s stock, from SEC Form 4 filings. <button type="button" onclick="window.switchTab('congress-insiders')" class="fx-link">See the strongest activity</button></p>
         </div>
         <div class="flex flex-wrap items-center gap-2 text-xs">
@@ -2396,7 +2395,7 @@
       <p data-health-note="house senate" class="hidden text-xs text-amber-700 dark:text-amber-300" role="status"></p>
       <div class="page-head">
         <div>
-          <h2 class="page-title">Congress trades</h2>
+          <h1 class="page-title">Congress trades</h1>
           <p class="page-sub">Stock trades that members of the House and Senate, their spouses and children reported under the STOCK Act. Free for everyone.</p>
         </div>
         <div class="flex flex-wrap items-center gap-2 text-xs">
@@ -2433,7 +2432,7 @@
 
     <section id="panel-alert-settings" class="tab-panel account-page hidden">
       <div class="max-w-3xl mx-auto space-y-4 text-xs">
-        <div><button type="button" data-page="inbox" class="fx-link text-xs">Back to Inbox</button><h1 class="page-title mt-1">Alert settings</h1><p class="page-sub">What Folio tells you about, and where.</p></div>
+        <div><h1 class="page-title">Alert settings</h1><p class="page-sub">What Folio tells you about, and where.</p></div>
         <div id="ci-auto" class="fx-card fx-first p-4 sm:p-5"></div>
         <div id="ci-w-tools" class="space-y-4">
           <div id="ci-push" class="fx-card p-4 sm:p-5 space-y-3"></div>
@@ -2444,7 +2443,7 @@
               <div class="relative"><input id="ci-w-ticker" type="text" placeholder="Add a stock" autocomplete="off" class="fx-input" aria-label="Stock to watch"><div id="ci-w-dropdown" class="ac-list hidden"></div></div>
               <div class="relative"><input id="ci-w-member" type="text" placeholder="Add a member of Congress" autocomplete="off" class="fx-input" aria-label="Member of Congress to watch"><div id="ci-w-mdrop" class="ac-list hidden"></div></div>
               <div class="relative ci-pro"><input id="ci-w-fund" type="text" placeholder="Add a hedge fund" autocomplete="off" class="fx-input" aria-label="Hedge fund to follow"><div id="ci-w-fdrop" class="ac-list hidden"></div></div>
-              <div><button id="ci-w-watchlist" type="button" class="fx-chip">Add my Markets watchlist</button></div>
+              <div><button id="ci-w-watchlist" type="button" class="fx-chip">Add my watchlist</button></div>
             </div>
             <div id="ci-w-list" class="space-y-2"></div>
           </div>

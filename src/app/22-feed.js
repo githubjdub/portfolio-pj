@@ -217,6 +217,8 @@ function renderFeed() {
   if (feedView.uid !== uid || feedView.status === 'idle') { feedView.status = 'loading'; loadFeed().catch(() => {}); }
   feedMine();
   const { rows, trades } = feedRows(only), stocks = CI.newsTickers().length, people = feedView.status === 'loading';
+  // Nothing added and nobody followed yet: only the card that asks what they own, and people to follow under it.
+  document.getElementById('panel-home').classList.toggle('is-bare', !state.transactions.length && !stocks && !rows.length && !following.count);
   // Older posts and older trades come in pages of their own. What's older than the end of either page waits, so nothing turns up later above something already read.
   const ends = { posts: feedView.more && feedView.posts.length ? feedAt({ at: feedView.posts.at(-1).created_at }) : 0, news: !only && CI.moreNews() ? feedAt({ at: CI.newsEnd() }) : 0 };
   const ready = rows.filter(r => feedAt(r) >= Math.max(ends.posts, ends.news)), shown = ready.slice(0, feedView.limit), more = ready.length > shown.length ? 'rows' : ends.posts || ends.news ? ends.posts > ends.news ? 'posts' : 'news' : '';
@@ -273,7 +275,6 @@ document.addEventListener('click', (e) => {
   if (ownsHash()) history.replaceState(null, '', routeFor('home'));
 });
 function bindFeed() {
-  document.getElementById('btn-post-back').addEventListener('click', () => threadView.push && history.length > 1 ? history.back() : threadView.data?.post ? window.openMember(threadView.data.post.username, { tab: 'changes' }) : window.switchTab('home'));
   // The rows are on Home, in the Inbox and on a post's own page.
   ['panel-home', 'panel-inbox', 'panel-post'].forEach(id => document.getElementById(id).addEventListener('click', (e) => {
     const st = e.target.closest('[data-feed-stock]')?.dataset.feedStock;
@@ -302,7 +303,7 @@ window.openMember = async function openMember(raw, opts = {}) {
   const asVisitor = Boolean(opts.asVisitor);
   const tab = opts.tab || (memberView.name === name ? memberView.tab : null) || 'holdings', jump = opts.tab === 'changes' ? 'member-trades' : ''; // a link to someone's trades lands on them
   memberView = { name, data: null, status: 'loading', range, asVisitor, tab };
-  window.switchTab('member', { push });
+  window.switchTab('member', { push }); if (push) window.scrollTo({ top: 0 });
   let next = { name, data: null, status: 'missing', range, asVisitor };
   try {
     if (!supabaseClient) throw new Error('offline');

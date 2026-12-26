@@ -641,7 +641,7 @@ window.folioCI = (() => {
     on('ci-con-clear', 'click', () => { CI.con.member = null; $('ci-member').classList.add('hidden'); loadCongress(); });
     on('ci-ins-more', 'click', () => loadInsiders(true));
     on('ci-con-more', 'click', () => loadCongress(true));
-    on('ci-w-watchlist', 'click', () => { const t = state.watchlist.map(w => cleanTicker(w.ticker)).filter(Boolean); if (!t.length) return window.showToast('Your Markets watchlist is empty.'); addWatch(t.map(k => ({ kind: 'ticker', key: k, label: k }))); });
+    on('ci-w-watchlist', 'click', () => { const t = state.watchlist.map(w => cleanTicker(w.ticker)).filter(Boolean); if (!t.length) return window.showToast('Your watchlist is empty.'); addWatch(t.map(k => ({ kind: 'ticker', key: k, label: k }))); });
     bindStockAutocomplete({ inputEl: $('ci-w-ticker'), dropdownEl: $('ci-w-dropdown'), onSelect: (s) => { $('ci-w-ticker').value = ''; addWatch([{ kind: 'ticker', key: cleanTicker(s), label: cleanTicker(s) }]); } });
     on('ci-w-member', 'input', (e) => debounced(() => memberSearch(e.target.value)));
     on('ci-w-mdrop', 'click', (e) => { const b = e.target.closest('[data-pick-member]'); if (!b) return; $('ci-w-mdrop').classList.add('hidden'); $('ci-w-member').value = ''; addWatch([{ kind: 'member', key: b.dataset.pickMember, label: b.dataset.ciName }]); });

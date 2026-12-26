@@ -620,7 +620,7 @@ window.openStock = function openStock(ticker, { push = true } = {}) {
   rememberTicker(sym);
   document.getElementById('stock-modal').classList.add('hidden');
   window.switchTab('research', { push });
-  window.scrollTo({ top: document.getElementById('workspace-tabs').getBoundingClientRect().top + window.scrollY - 80 });
+  if (push) window.scrollTo({ top: 0 });
 };
 
 function drawRsHeader() {
@@ -1130,9 +1130,15 @@ let itemView = { slot: '', id: '' }; // the wardrobe item at #/item/<part>/<id>
 const STUDIO_AREAS = ['overview', 'members', 'retention', 'rewards', 'celebrations', 'emails', 'visitors'];
 let studioArea = 'overview'; // the open section of Studio: #/studio, #/studio/members, ...
 const isAccountPage = (tab) => Object.hasOwn(ACCOUNT_PAGES, tab);
-// The page a page is opened from, for the way back on top. Posts, members and Foo's items have a link of their own.
+// The page a page belongs under, for the way back on top. Foo's items have a line of links of their own.
 const FROM_YOU = new Set(['profile', 'membership', 'leaderboard', 'studio', 'avatar', 'cred-guide', 'coins-guide']);
-const backOf = (tab) => groupOf(tab) === 'Markets' ? 'search' : groupOf(tab) || FROM_YOU.has(tab) ? 'you' : '';
+const backOf = (tab) => ['member', 'post', 'alert-settings'].includes(tab) ? navOf(tab) : groupOf(tab) === 'Markets' ? 'search' : groupOf(tab) || FROM_YOU.has(tab) ? 'you' : '';
+// Stocks, members and posts open from anywhere, so back leads to the page they were on. Opened from a message there is none.
+const FROM_ANYWHERE = new Set(['research', 'member', 'post']);
+function paintBack(tab) {
+  const b = document.getElementById('btn-back'), back = FROM_ANYWHERE.has(tab) && history.state?.n > 0;
+  b.dataset.nav = back ? 'back' : backOf(tab); b.lastElementChild.textContent = back ? 'Back' : ACCOUNT_PAGES[b.dataset.nav] || '';
+}
 // The tab at the bottom of the phone, or on top of the computer, that a page belongs to.
 const navOf = (tab) => ['inbox', 'alert-settings'].includes(tab) ? 'inbox'
   : ['home', 'post'].includes(tab) || (tab === 'member' && memberView.name !== accountPlan.username) ? 'home'
@@ -1148,21 +1154,20 @@ function showActiveTabs() {
 document.fonts?.ready.then(() => showActiveTabs()).catch(() => {});
 
 function syncNavigation(tab) {
-  const group = groupOf(tab), back = backOf(tab), at = navOf(tab), row = document.getElementById('workspace-tabs');
+  const group = groupOf(tab), at = navOf(tab), row = document.getElementById('workspace-tabs');
   const tabs = group ? NAV_GROUPS[group].filter(t => t === tab || !offMenu(t)) : [];
   // The same row stays put, so the tab that was pressed keeps the keyboard's focus.
   if (row.dataset.tabs !== tabs.join()) { row.dataset.tabs = tabs.join(); row.innerHTML = tabs.map(t => `<button type="button" data-tab="${t}" class="tab-btn">${TAB_NAMES[t]}</button>`).join(''); }
   row.querySelectorAll('.tab-btn').forEach(b => b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false'));
   showActiveTabs();
   requestAnimationFrame(showActiveTabs); // again once the row has its final width
-  const button = document.getElementById('btn-back');
-  button.dataset.nav = back; button.lastElementChild.textContent = back === 'search' ? 'Search' : 'You';
+  paintBack(tab);
   // Pages about the market, and pages that aren't tools, have only the way back there.
   document.getElementById('command-header').classList.toggle('is-bare', !group || group === 'Markets');
   document.getElementById('workspace-nav').classList.toggle('is-bare', group === 'Markets');
   document.querySelectorAll('nav [data-nav]').forEach(b => b.setAttribute('aria-current', b.dataset.nav === at ? 'page' : 'false'));
-  document.title = tab === 'research' && RS.sym ? `${RS.sym} · Folio` : `${ACCOUNT_PAGES[tab] || TAB_NAMES[tab] || 'Home'} · Folio`;
 }
+const titleOf = (tab) => `${tab === 'research' && RS.sym ? RS.sym : ACCOUNT_PAGES[tab] || TAB_NAMES[tab] || 'Home'} · Folio`;
 
 const routeFor = (tab) => tab === 'research' && RS.sym ? `#/stock/${encodeURIComponent(RS.sym)}`
   : tab === 'home' && homeView === 'following' ? '#/feed'
@@ -1173,9 +1178,14 @@ const routeFor = (tab) => tab === 'research' && RS.sym ? `#/stock/${encodeURICom
   : tab === 'verify' && cardCheck.code ? `#/v/${cardCheck.code}` : `#/${tab}`;
 // Supabase returns sign-in tokens in the hash; only touch hashes this router owns.
 const ownsHash = () => location.hash === '' || location.hash === '#' || location.hash === '#top' || location.hash.startsWith('#/');
-function writeRoute(tab, push) {
+// n counts the Folio pages there are to go back to; y is how far down they were on the page they left.
+function writeRoute(tab, push, y = 0) {
   if (!ownsHash() || location.hash === routeFor(tab)) return;
-  try { history[push ? 'pushState' : 'replaceState'](null, '', routeFor(tab)); } catch { /* file:// previews */ }
+  const n = history.state?.n || 0;
+  try {
+    if (push) history.replaceState({ n, y }, '');
+    history[push ? 'pushState' : 'replaceState']({ n: push ? n + 1 : n }, '', routeFor(tab));
+  } catch { /* file:// previews */ }
 }
 function applyRoute() {
   noteFrom();

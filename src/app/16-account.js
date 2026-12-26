@@ -354,7 +354,6 @@ async function saveCloudDisplayName(name) {
   } catch (err) { console.warn('Display name not synced:', err.message || err); }
 }
 
-let menuForPro = false;   // the market pages have one more tab for Pro
 function renderPlanEverywhere() {
   const badge = document.getElementById('auth-plan-badge');
   badge.className = `you-chip${accountPlan.user && accountPlan.status === 'ready' ? '' : ' hidden'}`;
@@ -372,11 +371,12 @@ function renderPlanEverywhere() {
   window.folioShowcase?.userChanged();
   window.folioCI?.userChanged();
   flushPageViews();
-  if (menuForPro !== isPro()) { menuForPro = isPro(); syncNavigation(state.activeTab); }
+  syncNavigation(state.activeTab);   // Pro has one more page about the market, and a member's own page is part of You
   settleProPage();
 }
 // A Pro-only page opened from a link waits for the plan. Then Pro sees it, and everyone else goes to their own holdings.
 function settleProPage() {
+  if (state.activeTab === 'search') renderSearch();   // the Pro tag on Insider trades
   if (!LINK_ONLY_TABS.has(state.activeTab) || planPending()) return;
   if (isPro()) updateAll(); else window.switchTab(state.activeTab, { push: false });
 }
