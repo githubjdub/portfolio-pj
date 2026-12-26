@@ -68,14 +68,14 @@ window.folioReturn = (() => {
   }
   // Without a number yet, the same card holds its place in gray.
   function card(f, s, tx, first, bm, late) {
-    const wait = (w, h) => `<i class="fx-skel ret-wait" style="width:${w}rem;height:${h}rem"></i>`, who = state.accountView === 'all' ? 'You' : escapeHtml(accountById(state.accountView).name);
+    const who = state.accountView === 'all' ? 'You' : escapeHtml(accountById(state.accountView).name);
     const gap = s && s.p - s.b, even = s && Math.abs(gap) < .005, words = s && `${when(s, first)}${state.perfWeightMode === 'equal' ? ', if split evenly' : ''}`, note = s && notes(f, s, tx, late);
     const chips = s ? [...SPANS.filter(k => f.all[k] && (k !== '6M' || s.k === k)), ...(s.k === 'CUSTOM' ? ['CUSTOM'] : [])] : [];
-    return `<div class="ret-chart" ${s ? `role="img" aria-label="${who === 'You' ? 'Your' : who} return and the ${bm}, ${escapeHtml(words)}"` : 'aria-hidden="true"'}></div>
-      <div class="ret-say"><p><i class="key-you"></i><span>${who} ${s ? `<b class="${s.p >= .005 ? 'fx-up' : s.p <= -.005 ? 'fx-down' : ''}">${pct(s.p)}</b>` : wait(3.5, .8)}</span></p>
-        <p><i class="key-index"></i><span>${bm} ${s ? `<b>${pct(s.b)}</b>` : wait(3.5, .8)}</span></p>
+    return `<div class="ret-chart${s ? '' : ' fx-skel'}" ${s ? `role="img" aria-label="${who === 'You' ? 'Your' : who} return and the ${bm}, ${escapeHtml(words)}"` : 'aria-hidden="true"'}></div>
+      <div class="ret-say"><p><i class="key-you"></i><span>${who} ${s ? `<b class="${s.p >= .005 ? 'fx-up' : s.p <= -.005 ? 'fx-down' : ''}">${pct(s.p)}</b>` : grayBar(3.5)}</span></p>
+        <p><i class="key-index"></i><span>${bm} ${s ? `<b>${pct(s.b)}</b>` : grayBar(3.5)}</span></p>
         ${s ? `<p class="ret-gap${gap > 0 && !even ? ' is-ahead' : ''}">${even ? 'Exactly level' : `${commas(Math.abs(gap).toFixed(2))} points ${gap > 0 ? 'ahead' : 'behind'}`}</p>` : `<p class="ret-gap" role="status">Working it out…</p>`}</div>
-      <p class="ret-when"><span>${s ? capital(words) : wait(9, .8)}</span><button type="button" class="ret-how" aria-label="How your return is worked out" ${pillNote('How it’s worked out', HOW)}><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M8 7.4v3.4M8 5.1v.1"/></svg></button></p>
+      <p class="ret-when"><span>${s ? capital(words) : grayBar(9)}</span><button type="button" class="ret-how" aria-label="How your return is worked out" ${pillNote('How it’s worked out', HOW)}><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M8 7.4v3.4M8 5.1v.1"/></svg></button></p>
       ${chips.length === 1 ? '' : `<div class="ret-spans">${s ? `<div class="fx-seg fx-seg-fill" role="group" aria-label="Period" data-seg-key="ret">${chips.map(k => `<button type="button" data-ret="${k}" aria-pressed="${k === s.k}">${k === 'ALL' ? 'All' : k === 'CUSTOM' ? 'Custom' : k}</button>`).join('')}</div>` : ''}</div>`}
       ${note ? `<p class="ret-note">${note}</p>` : ''}`;
   }

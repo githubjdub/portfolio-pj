@@ -361,8 +361,9 @@ function renderPlanEverywhere() {
   badge.dataset.pill = isPro() ? 'pro' : 'free';
   document.getElementById('auth-studio-link').classList.toggle('hidden', !accountPlan.isAdmin);
   loadFeedback();
-  document.getElementById('user-menu-name').textContent = accountPlan.displayName || (accountPlan.username ? `@${accountPlan.username}` : 'Your account');
-  document.getElementById('user-menu-handle').textContent = accountPlan.username ? (accountPlan.displayName ? `@${accountPlan.username}` : '') : 'No username yet';
+  const { displayName, username, status } = accountPlan, wait = status === 'loading' && !username;
+  document.getElementById('user-menu-name').innerHTML = wait ? grayBar(8, 1.3) : escapeHtml(displayName || (username ? `@${username}` : 'Your account'));
+  document.getElementById('user-menu-handle').innerHTML = wait ? grayBar(5) : username ? (displayName ? `@${escapeHtml(username)}` : '') : status === 'ready' ? 'No username yet' : '';
   window.folioAvatars?.userChanged();
   if (document.querySelector('.tab-panel:not(.hidden) [data-shot-tag], #setup:not(.hidden) [data-shot-tag]')) loadShotReads();
   if (isAccountPage(state.activeTab)) updateAll();
@@ -473,10 +474,13 @@ const profileLink = (u) => location.hostname === 'folioanalyzer.com' ? `${locati
 const ownLink = () => window.folioFriends.on(profileLink(accountPlan.username));
 // What you send a friend: your public profile when there is one, else Folio's front page.
 const inviteLink = () => accountPlan.username && accountPlan.isPublic && showcase.row?.enabled ? ownLink() : window.folioFriends.on(`https://${SHARE_SITE}`);
+// One gray bar in a line of text, w by h rem, where a name or a number is on its way.
+const grayBar = (w, h = .8) => `<i class="fx-skel fx-skel-in" style="width:${w}rem;height:${h}rem"></i>`;
 // Grey shapes in the size of what's coming, read out as "Loading" to screen readers.
 function skeletonHtml(kind = 'lines', n = 3) {
   const bar = (w, h = 'h-3') => `<div class="fx-skel ${h}" style="width:${w}"></div>`, row = `<div class="flex items-center gap-3 py-2.5"><div class="fx-skel w-9 h-9 !rounded-full shrink-0"></div><div class="flex-1 space-y-2">${bar('38%')}${bar('62%', 'h-2.5')}</div></div>`;
   const body = kind === 'people' ? row.repeat(n)
+    : kind === 'feed' ? `<div class="flex gap-3 py-4 border-b border-slate-100 dark:border-slate-800/80"><div class="fx-skel w-11 h-11 !rounded-[.9rem] shrink-0"></div><div class="flex-1 space-y-2.5 pt-1">${bar('58%')}${bar('88%', 'h-2.5')}${bar('44%', 'h-6 !rounded-full')}</div></div>`.repeat(n)
     : kind === 'page' ? `<div class="grid lg:grid-cols-2 gap-4"><div class="fx-skel h-80 !rounded-2xl"></div><div class="space-y-3">${bar('45%', 'h-5')}${bar('90%')}${bar('75%')}${bar('100%', 'h-40')}</div></div>`
     : kind === 'cards' ? `<div class="grid sm:grid-cols-2 gap-3">${`<div class="p-4 rounded-xl border border-slate-200 dark:border-slate-800">${row}${bar('80%')}</div>`.repeat(n)}</div>`
     : `<div class="space-y-3 py-2">${[92, 74, 84, 60, 78].slice(0, n).map(w => bar(`${w}%`)).join('')}</div>`;

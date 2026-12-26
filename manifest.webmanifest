@@ -3,7 +3,7 @@
   "short_name": "Folio",
   "description": "See your real return next to the S&P 500, and follow the investors who are actually beating it.",
   "id": "/",
-  "start_url": "/#/top-holdings",
+  "start_url": "/#/home",
   "scope": "/",
   "display": "standalone",
   "background_color": "#090e16",

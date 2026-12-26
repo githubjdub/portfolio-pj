@@ -19,6 +19,8 @@ document.addEventListener('DOMContentLoaded', () => {
   window.addEventListener('pagehide', () => window.prefSync.flush());
   // Cleared in another tab (Clear everything, or a deleted account): start over here too, so this tab doesn't save it all back.
   window.addEventListener('storage', (e) => { if (e.key === STORAGE_KEY && e.newValue === null) { StorageEngine.save = () => {}; location.reload(); } });
+  // An icon put on a phone's home screen before the three tabs opens the old overview: Home now. (In emails and notes that link ends in ?from=, and leads to You.)
+  if (openedAt.hash === '#/top-holdings' && onHomeScreen()) history.replaceState(null, '', '#/home');
   applyRoute();
   MarketClient.fetchTreasuryRate().then(r => { if (r) updateAll(); });
   // Silently check for live quotes from local proxy / Edge Function on load
