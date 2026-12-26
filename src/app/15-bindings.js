@@ -31,68 +31,22 @@ function bindEvents() {
   });
 
   // The search box on top. On a phone it opens the Search page, which lists the same pages. Its hint is shorter next to the Sign up button.
-  const findBox = document.getElementById('global-stock-search'), hint = () => { findBox.placeholder = findBox.clientWidth < 172 ? 'Search' : 'Search stocks or people'; };
+  const findBox = document.getElementById('global-stock-search'), hint = () => { const w = findBox.clientWidth; findBox.placeholder = w < 172 ? 'Search' : w < 280 ? 'Search stocks or people' : 'Search stocks, people or tools'; };
   if (window.ResizeObserver) new ResizeObserver(hint).observe(findBox);
   bindStockAutocomplete({
-    pages: () => [...document.querySelectorAll('#panel-search .rows > button')],
+    findPlaces,
     onEmpty: () => { if (innerWidth >= 1024) return false; if (state.activeTab !== 'search') window.switchTab('search'); return true; },
-    inputEl: document.getElementById('global-stock-search'),
+    inputEl: findBox,
     dropdownEl: document.getElementById('global-search-dropdown'),
-    onSelect: (sym) => {
-      document.getElementById('global-stock-search').value = '';
-      document.getElementById('global-stock-search').blur();
-      window.openStock(sym);
-    },
-    onPerson: (username) => {
-      document.getElementById('global-stock-search').value = '';
-      document.getElementById('global-stock-search').blur();
-      window.openMember(username);
-    }
+    onSelect: (sym) => { findBox.value = ''; findBox.blur(); window.openStock(sym); },
+    onPerson: (username) => { findBox.value = ''; findBox.blur(); window.openMember(username); }
   });
-  // Search window (⌘K / Ctrl+K)
-  document.getElementById('btn-open-cmdk').addEventListener('click', window.openCmdk);
-  document.getElementById('cmdk-modal').addEventListener('click', (e) => {
-    if (e.target.id === 'cmdk-modal') document.getElementById('cmdk-modal').classList.add('hidden');
-  });
-
-  let cmdkDebounce = null;
-  document.getElementById('cmdk-input').addEventListener('input', (e) => {
-    cmdkSelectedIdx = 0;
-    renderCmdk();
-    const q = e.target.value.trim();
-    clearTimeout(cmdkDebounce);
-    if (q.length >= 2) {
-      cmdkDebounce = setTimeout(async () => {
-        const [remote, people] = await Promise.all([MarketClient.searchRemote(q), searchPeople(q)]);
-        if (document.getElementById('cmdk-input').value.trim() === q) renderCmdk(remote, people);
-      }, 260);
-    }
-  });
-  document.getElementById('cmdk-input').addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowDown') {
-      e.preventDefault();
-      cmdkSelectedIdx = Math.min(Math.max(0, cmdkItems.length - 1), cmdkSelectedIdx + 1);
-      paintCmdk();
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      cmdkSelectedIdx = Math.max(0, cmdkSelectedIdx - 1);
-      paintCmdk();
-    } else if (e.key === 'Enter' && cmdkItems.length) {
-      e.preventDefault();
-      const chosen = cmdkItems[cmdkSelectedIdx] || cmdkItems[0];
-      document.getElementById('cmdk-modal').classList.add('hidden');
-      if (chosen && chosen.run) chosen.run();
-    }
-  });
-
+  if (!/Mac|iP/.test(navigator.platform)) document.getElementById('find-key').textContent = 'Ctrl K';
   document.addEventListener('keydown', (e) => {
-    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-      e.preventDefault();
-      window.openCmdk();
-    } else if (e.key === '/' && !isTyping()) {
-      e.preventDefault();
-      document.getElementById('global-stock-search').focus();
-    }
+    const k = (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k';
+    if (!k && (e.key !== '/' || isTyping())) return;
+    e.preventDefault();
+    if (!document.querySelector('[role="dialog"]:not(.hidden)')) { findBox.focus(); findBox.select(); }
   });
 
   // Buttons that open a page

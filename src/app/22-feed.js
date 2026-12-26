@@ -272,7 +272,7 @@ function renderHome(pData) {
 document.addEventListener('click', (e) => {
   const v = e.target.closest?.('[data-home]')?.dataset.home; if (!v || v === homeView) return;
   homeView = v; feedView.limit = FEED_STEP; updateAll();
-  if (ownsHash()) history.replaceState(null, '', routeFor('home'));
+  writeRoute('home', false); trackPageView(routeFor('home').slice(1));   // the people they follow count as a page of their own
 });
 function bindFeed() {
   // The rows are on Home, in the Inbox and on a post's own page.

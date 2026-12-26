@@ -536,7 +536,7 @@ function bindAuthEvents() {
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       window.closeAuthModal();
-      ['import-modal', 'share-modal', 'cmdk-modal', 'stock-modal']
+      ['import-modal', 'share-modal', 'stock-modal']
         .forEach(id => { const el = document.getElementById(id); if (el) el.classList.add('hidden'); });
     }
   });

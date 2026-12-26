@@ -642,15 +642,15 @@ const EXCHANGE_NAMES = [[/^nas|^n[mgc]m?s?$|^ncm$/i, 'Nasdaq'], [/arca|^pcx$/i, 
 const exchangeName = (x) => EXCHANGE_NAMES.find(([re]) => re.test(x || ''))?.[1] || x || '';
 
 let acSeq = 0;
-// pages: buttons to list as well (all of them under an empty box, else the ones whose name matches). onEmpty: called when the box gets
-// the focus with nothing in it; true when it took care of that.
-function bindStockAutocomplete({ inputEl, dropdownEl, onSelect, onPerson = null, pages = null, onEmpty = null }) {
+// onPerson: look for people too. findPlaces(typed): what else in Folio fits, as { icon, name, says, run }, the first two in HTML; sure when it
+// should come before the stocks. onEmpty: called when the box gets the focus with nothing in it; true when it took care of that.
+function bindStockAutocomplete({ inputEl, dropdownEl, onSelect, onPerson = null, findPlaces = null, onEmpty = null }) {
   if (!inputEl || !dropdownEl) return;
   const uid = `ac-${++acSeq}`;
   let debounceTimer = null;
-  let items = [];
-  let people = []; // public profiles, when onPerson is given
-  let places = []; // buttons from pages()
+  let items = [], people = [], places = [];
+  let rows = []; // all of them in the order they're listed: { key, run, cls, html }
+  let first = false; // the places come first. Settled before the online search answers, so nothing jumps under a finger
   let active = -1;
   let moved = false; // a row was picked with the arrows or the mouse, so it stays picked when more results arrive
 
@@ -674,22 +674,17 @@ function bindStockAutocomplete({ inputEl, dropdownEl, onSelect, onPerson = null,
     onSelect(sym);
   };
   const choosePerson = (username) => { clearTimeout(debounceTimer); close(); onPerson(username); };
-  const pick = (i) => {
-    if (i < items.length) return choose(items[i].symbol);
-    const who = people[i - items.length]; if (who) return choosePerson(who.username);
-    clearTimeout(debounceTimer); close(); inputEl.value = ''; inputEl.blur(); places[i - items.length - people.length].click();
-  };
-  const nameOf = (b) => b.querySelector('b').textContent.trim();
+  const choosePlace = (place) => { clearTimeout(debounceTimer); close(); inputEl.value = ''; inputEl.blur(); place.run(); };
   const setActive = (i) => {
-    const rows = [...dropdownEl.querySelectorAll('.ac-item')];
-    active = rows.length ? (i + rows.length) % rows.length : -1;
-    rows.forEach((r, idx) => {
+    const lines = [...dropdownEl.querySelectorAll('.ac-item')];
+    active = lines.length ? (i + lines.length) % lines.length : -1;
+    lines.forEach((r, idx) => {
       r.classList.toggle('is-active', idx === active);
       r.setAttribute('aria-selected', String(idx === active));
     });
     if (active >= 0) {
-      inputEl.setAttribute('aria-activedescendant', rows[active].id);
-      rows[active].scrollIntoView({ block: 'nearest' });
+      inputEl.setAttribute('aria-activedescendant', lines[active].id);
+      lines[active].scrollIntoView({ block: 'nearest' });
     }
   };
   const mark = (text, q) => {
@@ -702,13 +697,11 @@ function bindStockAutocomplete({ inputEl, dropdownEl, onSelect, onPerson = null,
   const render = (q, searching) => {
     const held = new Set(state.transactions.map(t => (t.ticker || '').toUpperCase()).filter(t => sharesHeldOn(t) > 1e-9));
     const watching = new Set(state.watchlist.map(w => w.ticker));
-    const heading = q ? '' : `<div class="px-3.5 pt-2.5 pb-1 text-[11px] font-semibold fx-muted">${state.recents.length ? 'Recent' : 'Popular'}</div>`;
-    const rows = items.map((item, idx) => {
+    const stock = (item) => {
       const m = getMeta(item.symbol), name = item.name || m.name;
       const tag = held.has(item.symbol) ? 'Held' : (watching.has(item.symbol) ? 'Watching' : '');
       const chg = m.dayChangePct;
       return `
-        <div id="${uid}-${idx}" role="option" aria-selected="false" data-sym="${escapeHtml(item.symbol)}" class="ac-item cursor-pointer w-full px-3.5 py-2 flex items-center justify-between gap-3 text-left">
           <div class="min-w-0">
             <div class="flex items-center gap-2">
               <span class="font-ticker font-bold text-xs text-slate-900 dark:text-white">${mark(item.symbol, q)}</span>
@@ -720,44 +713,47 @@ function bindStockAutocomplete({ inputEl, dropdownEl, onSelect, onPerson = null,
           <div class="text-right font-mono shrink-0 text-xs text-slate-900 dark:text-white">
             ${m.live ? fmtPx(m.price) : ''}
             ${m.live && Number.isFinite(chg) ? `<div class="text-[11px] ${chg >= 0 ? 'fx-up' : 'fx-down'}">${chg >= 0 ? '+' : ''}${chg.toFixed(2)}%</div>` : ''}
-          </div>
-        </div>`;
-    }).join('');
-    const peopleRows = people.map((u, k) => `
-        <div id="${uid}-${items.length + k}" role="option" aria-selected="false" data-user="${escapeHtml(u.username)}" class="ac-item cursor-pointer w-full px-3.5 py-2 flex items-center gap-2.5 text-left">
+          </div>`;
+    };
+    const person = (u) => `
           ${avatarImg(u.username, 'w-7 h-7')}
           <div class="min-w-0">
             <div class="text-xs font-semibold text-slate-900 dark:text-white truncate">${mark(u.display_name || u.username, q.replace(/^@/, ''))}${u.is_pro ? ' <span class="text-[11px] font-semibold fx-muted" data-pill="pro">Pro</span>' : ''}</div>
             <div class="text-[11px] fx-muted truncate">@${mark(u.username, q.replace(/^@/, ''))}</div>
-          </div>
-        </div>`).join('');
-    const peopleBlock = peopleRows ? `<div class="px-3.5 pt-2.5 pb-1 text-[11px] font-semibold fx-muted">People</div>${peopleRows}` : '';
-    const placeRows = places.map((b, k) => `<div id="${uid}-${items.length + people.length + k}" role="option" aria-selected="false" class="ac-item ac-page">${b.querySelector('svg').outerHTML}<span>${b.querySelector('b').innerHTML}</span></div>`).join('');
-    const placeBlock = placeRows ? `<div class="px-3.5 pt-2.5 pb-1 text-[11px] font-semibold fx-muted">${q ? 'Pages' : 'Browse'}</div>${placeRows}` : '';
-    const stockHead = q && (peopleRows || placeRows) && items.length ? '<div class="px-3.5 pt-2.5 pb-1 text-[11px] font-semibold fx-muted">Stocks</div>' : '';
+          </div>`;
+    const groups = [
+      [q ? 'Stocks' : state.recents.length ? 'Recent' : 'Popular', items.map(x => ({ key: x.symbol, cls: 'px-3.5 py-2 justify-between gap-3', html: stock(x), run: () => choose(x.symbol) }))],
+      ['People', people.map(u => ({ key: `@${u.username}`, cls: 'px-3.5 py-2 gap-2.5', html: person(u), run: () => choosePerson(u.username) }))],
+      [q ? 'In Folio' : 'Browse', places.map(x => ({ key: x.name, cls: 'ac-page', html: `${x.icon}<span><b>${x.name}</b>${q && x.says ? `<small>${escapeHtml(x.says)}</small>` : ''}</span>`, run: () => choosePlace(x) }))]
+    ];
+    if (first) groups.unshift(groups.pop());
+    const shown = groups.filter(g => g[1].length);
+    rows = shown.flatMap(g => g[1]);
     const foot = searching
       ? `<div class="px-3.5 py-2 text-[11px] fx-muted">${onPerson ? 'Searching stocks and people…' : 'Searching all exchanges…'}</div>`
-      : (!items.length && !people.length && !places.length ? `<div class="px-3.5 py-2.5 text-[11px] fx-muted">No matches. Press Enter to look up "${escapeHtml(q.toUpperCase())}" as a ticker.</div>` : '');
+      : (!rows.length ? `<div class="px-3.5 py-2.5 text-[11px] fx-muted">No matches. Press Enter to look up "${escapeHtml(q.toUpperCase())}" as a ticker.</div>` : '');
     const opening = dropdownEl.classList.contains('hidden');
-    dropdownEl.innerHTML = heading + stockHead + rows + peopleBlock + placeBlock + foot;
+    let n = 0;
+    dropdownEl.innerHTML = shown.map(([name, list]) => `${name === 'Stocks' && shown.length === 1 ? '' : `<div class="px-3.5 pt-2.5 pb-1 text-[11px] font-semibold fx-muted">${name}</div>`}${
+      list.map(r => `<div id="${uid}-${n++}" role="option" aria-selected="false" class="ac-item ${r.cls}">${r.html}</div>`).join('')}`).join('') + foot;
     dropdownEl.classList.remove('hidden');
     if (opening || q) dropdownEl.scrollIntoView({ block: 'nearest' }); // a box low on the screen would open its list below the edge
     inputEl.setAttribute('aria-expanded', 'true');
     dropdownEl.querySelectorAll('.ac-item').forEach((row, idx) => {
-      row.addEventListener('mousedown', (e) => { e.preventDefault(); pick(idx); });
+      row.addEventListener('mousedown', (e) => { e.preventDefault(); rows[idx].run(); });
       row.addEventListener('mousemove', () => { moved = true; if (active !== idx) setActive(idx); });
     });
-    if (q && (items.length || people.length || places.length)) setActive(0);
+    if (q && rows.length) setActive(0);
   };
 
   const runSearch = () => {
     const q = inputEl.value.trim();
     clearTimeout(debounceTimer);
-    people = [];
-    places = !pages ? [] : pages().filter(b => !q || (q.length > 2 && nameOf(b).toLowerCase().includes(q.toLowerCase())));
+    people = []; first = false;
+    places = !findPlaces || q.startsWith('@') ? [] : findPlaces(q);
     if (!q) {
       if (onEmpty?.()) return close();
-      const syms = (state.recents.length ? state.recents : ['AAPL', 'MSFT', 'NVDA', 'VOO', 'SCHD']).slice(0, pages ? 4 : 6);
+      const syms = (state.recents.length ? state.recents : ['AAPL', 'MSFT', 'NVDA', 'VOO', 'SCHD']).slice(0, findPlaces ? 4 : 6);
       // A symbol nobody has a name or a price for was most likely a typo, so it isn't offered again.
       const show = () => { items = syms.filter(s => getMeta(s).name || getMeta(s).live).map(symbol => ({ symbol, name: getMeta(symbol).name })); render('', false); };
       show();
@@ -768,7 +764,9 @@ function bindStockAutocomplete({ inputEl, dropdownEl, onSelect, onPerson = null,
     // "@name" looks for people only.
     const personOnly = Boolean(onPerson) && q.startsWith('@');
     const local = personOnly ? [] : MarketClient.searchLocal(q);
-    items = MarketClient.orderMatches(q, local, null, 10);
+    const most = places.length ? 4 : 10; // so what's in Folio is in view too
+    items = MarketClient.orderMatches(q, local, null, most);
+    first = Boolean(places[0]?.sure) && items[0]?.symbol !== q.toUpperCase();
     moved = false;
     render(q, true);
     debounceTimer = setTimeout(async () => {
@@ -777,11 +775,11 @@ function bindStockAutocomplete({ inputEl, dropdownEl, onSelect, onPerson = null,
         onPerson ? searchPeople(q) : []
       ]);
       if (inputEl.value.trim() !== q || dropdownEl.classList.contains('hidden')) return;
-      const keep = moved && active >= 0 ? items[active]?.symbol : null;
-      items = MarketClient.orderMatches(q, local, remote, found.length ? 6 : 10);
+      const keep = moved && active >= 0 ? rows[active]?.key : null;
+      items = MarketClient.orderMatches(q, local, remote, found.length ? Math.min(most, 6) : most);
       people = found;
       render(q, false);
-      const at = keep ? items.findIndex(x => x.symbol === keep) : -1;
+      const at = keep ? rows.findIndex(r => r.key === keep) : -1;
       if (at > 0) setActive(at);
     }, 220);
   };
@@ -797,7 +795,7 @@ function bindStockAutocomplete({ inputEl, dropdownEl, onSelect, onPerson = null,
       else { moved = true; setActive(active + (e.key === 'ArrowDown' ? 1 : -1)); }
     } else if (e.key === 'Enter') {
       const typed = inputEl.value.trim().toUpperCase().replace(/[^A-Z0-9.\-]/g, '');
-      if (open && active >= 0 && active < items.length + people.length + places.length) { e.preventDefault(); pick(active); }
+      if (open && rows[active]) { e.preventDefault(); rows[active].run(); }
       else if (onPerson && inputEl.value.trim().startsWith('@')) { e.preventDefault(); choosePerson(inputEl.value.trim().slice(1).toLowerCase()); }
       else if (typed) { e.preventDefault(); choose(typed); }
     } else if (e.key === 'Escape' && open) {

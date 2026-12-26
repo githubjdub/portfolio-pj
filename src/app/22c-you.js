@@ -51,6 +51,40 @@ function paintYouChips() {
   putHtml('you-month', line ? `${lineIcon('coin')}<span><b>${line}</b><small>${capital(boardPart(p.share))} gets them when ${fullMonth(p.month)} ends</small></span>` : '').classList.toggle('hidden', !line);
 }
 
+// ---- What the search box finds in Folio, besides stocks and people ----
+// Every tool, in the words people look for it with. (Its card says something about their own numbers instead.)
+const TOOL_SAYS = {
+  holdings: 'What you own, what it’s worth and how it’s doing', transactions: 'Buys and sells, and files to import', structure: 'Sectors, and the rebalance planner',
+  performance: 'You against the S&P 500', arena: 'Your return next to a few famous investors', retrospective: 'Which buys and sells helped',
+  dividends: 'What you’ve been paid', 'passive-income': 'What you could be paid next', 'drip-sim': 'What reinvested dividends could do (DRIP)',
+  retirement: 'Will your savings last? Includes Social Security', 'net-worth': 'Cash, investments, property and debts over time',
+  'tax-estimator': 'What you’d owe or get back, federal and state', 'tax-harvester': 'Losses that could lower your taxes, and the wash-sale check',
+  backtester: 'How a different mix would have done (backtest)', 'risk-corr': 'How your stocks move together (correlation)', 'mc-lab': 'Where your money could end up (Monte Carlo)'
+};
+const press = (id) => () => document.getElementById(id).click();
+const THINGS_TO_DO = [
+  ['Log a trade', 'Something you bought or sold', () => window.logTradeWindow()], ['Import from your broker', 'A screenshot or a CSV file', () => window.openImportModal()],
+  ['Edit accounts', 'Brokerage, Roth IRA, 401(k) and more', () => openAccountsModal()], ['Update prices', 'For everything you own and watch', press('btn-refresh')],
+  ['Hide or show amounts', 'Covers every dollar amount', press('btn-privacy-toggle')], ['Download your holdings', 'A CSV file to export, with what you own and what you paid', press('btn-export-holdings-csv')],
+  ['Share your return', 'A card, a link or a code others can check', () => window.openShareModal()], ['Alert settings', 'What Folio tells you about, and notifications on your phone', () => window.switchTab('alert-settings')],
+  ['Dress up Foo', 'Outfits, hats, pets and places for your avatar', () => window.switchTab('avatar')], ['How Cred works', 'What earns it and what it opens up', () => window.switchTab('cred-guide')],
+  ['How Coins work', 'How to get them and what they’re for', () => window.switchTab('coins-guide')]
+];
+// Before anything is typed: the rows on Search. From three letters on: those, every tool, the rows on You, and the things to do.
+// sure: a whole word of its name was typed ("tax", "dividend"), so it comes before the stocks.
+function findPlaces(typed) {
+  const rowsOn = (page) => [...document.querySelectorAll(`#panel-${page} .rows > button`)].filter(b => !b.matches('.hidden, [class~="!hidden"]') && (accountPlan.user || !b.matches('.only-in'))).map(b => {
+    const name = b.querySelector('b');
+    return { icon: [...b.children].filter(x => x.matches('svg')).map(x => x.outerHTML).join(''), title: name.firstChild.textContent.trim(), name: name.innerHTML, says: b.querySelector('small')?.textContent || b.dataset.says || '', run: () => b.click() };
+  });
+  if (!typed) return rowsOn('search');
+  const q = typed.toLowerCase().replace(/[^a-z0-9() -]/g, '').replace(/[()]/g, '\\$&').trim(); if (q.length < 3) return [];
+  const place = (icon, title, says, run) => ({ icon: lineIcon(icon), title, name: escapeHtml(title), says, run });
+  const all = [...Object.keys(TOOL_SAYS).map(t => place(YOU_CARDS.find(c => c[1] === groupOf(t))[2], TAB_NAMES[t], TOOL_SAYS[t], () => window.switchTab(t))), ...rowsOn('search'), ...rowsOn('you'), ...THINGS_TO_DO.map(x => place('go', ...x))];
+  const word = new RegExp(`\\b${q}(e?s)?\\b`, 'i'), start = new RegExp(`\\b${q}`, 'i');
+  return all.map(x => ({ ...x, fit: word.test(x.title) ? 3 : start.test(x.title) ? 2 : start.test(x.says) ? 1 : 0 })).filter(x => x.fit).sort((a, b) => b.fit - a.fit).slice(0, 5).map(x => ({ ...x, sure: x.fit === 3 }));
+}
+
 function renderSearch() {
   putHtml('find-recent', state.recents.length ? `<h2 class="sec-title find-head">You looked at</h2><div class="find-chips">${state.recents.slice(0, 8).map(t => `<button type="button" data-feed-stock="${escapeHtml(t)}" class="fx-chip font-mono">${escapeHtml(t)}</button>`).join('')}</div>` : '');
   document.querySelector('#find-insiders .pro-tag').classList.toggle('hidden', isPro() || planPending());

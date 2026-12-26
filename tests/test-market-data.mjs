@@ -772,7 +772,7 @@ test('Broker file reader handles trades, positions and messy rows', async () => 
 
 test('applyLiveQuotes normalizes decimal vs percent-point changes and 52W ranges', async () => {
   const html = pageSource();
-  assert.ok(html.includes('id="cmdk-modal"'));
+  assert.ok(html.includes('id="global-search-dropdown"'));
   assert.ok(html.includes('id="stock-modal"'));
   assert.ok(html.includes('id="panel-watchlist"'));
   assert.ok(html.includes('id="tx-quick-form"'));
@@ -1887,6 +1887,23 @@ test('Three tabs: every page has a way in and a way back, and rankings are off t
   const search = html.slice(html.indexOf('id="panel-search"'), html.indexOf('id="panel-holdings"')), linkOnly = ['congress-insiders']; for (const p of N.NAV_GROUPS.Markets) assert.ok(linkOnly.includes(p) || search.includes(`data-page="${p}"`), `${p} is on Search`);
   // Rankings: their address works, but no menu, card or row leads there.
   assert.match(srcOf('app/14a-pages.js'), /^const SHOW_RANKS = false;/m); assert.ok(pages.includes('leaderboard')); assert.ok(!html.includes('data-page="leaderboard"') && !/openBoard\('/.test(html.slice(0, html.indexOf('id="panel-leaderboard"'))));
+});
+
+test('Search: every tool is found by its name and by what people call it, and only a whole word of a name comes before the stocks', () => {
+  const nav = srcOf('app/12-research.js'), you = srcOf('app/22c-you.js'), html = readFileSync(path.join(ROOT_DIR, 'index.html'), 'utf8'), went = [];
+  // The rows on You and Search, read from the page as the browser would.
+  const rowsOf = (sel) => { const page = sel.match(/#panel-(\w+) /)[1], from = html.indexOf(`id="panel-${page}"`), part = html.slice(from, html.indexOf('</section>', html.indexOf('class="rows', from)));
+    return [...part.slice(part.indexOf('class="rows')).matchAll(/<button ([^>]*)>([^]*?)<\/button>/g)].filter(m => m[2].includes('<b')).map(([, attrs, inner]) => { const b = inner.match(/<b[^>]*>([^]*?)<\/b>/)[1], cls = (attrs.match(/class="([^"]*)"/) || ['', ''])[1].split(' ');
+      return { matches: (s) => s.split(', ').some(x => cls.includes(x.startsWith('.') ? x.slice(1) : '!hidden')), children: [], dataset: { says: (attrs.match(/data-says="([^"]*)"/) || [])[1] }, click: () => went.push((attrs.match(/data-page="([^"]*)"/) || [, b])[1]),
+        querySelector: (x) => x === 'b' ? { innerHTML: b, firstChild: { textContent: b.split('<')[0] } } : inner.includes('<small>') ? { textContent: inner.match(/<small>([^<]*)/)[1] } : null }; }); };
+  const user = { user: null }, S = new Function('document', 'window', 'accountPlan', 'lineIcon', 'escapeHtml', `${nav.slice(nav.indexOf('const NAV_GROUPS ='), nav.indexOf('// Pages from before the three tabs'))}\n${lines('app/12-research.js', 'const groupOf =')}\n${lines('app/22c-you.js', 'const YOU_CARDS =')}\n${you.slice(you.indexOf('const TOOL_SAYS ='), you.indexOf('function renderSearch()'))}
+    return { findPlaces, TOOL_SAYS, NAV_GROUPS, TAB_NAMES };`)({ querySelectorAll: rowsOf }, { switchTab: (t) => went.push(t) }, user, () => '', (x) => x);
+  const names = (q) => S.findPlaces(q).map(x => x.title), top = (q) => { const [x] = S.findPlaces(q); assert.ok(x, q); went.length = 0; x.run(); return went[0]; };
+  assert.deepEqual(names(''), ['Watchlist', 'Hedge funds', 'Trades by Congress', 'Insider trades', 'Stock screener', 'Research']); assert.deepEqual(names('ta'), []);
+  const tools = Object.values(S.NAV_GROUPS).flat().filter(t => !S.NAV_GROUPS.Markets.includes(t)); assert.deepEqual(Object.keys(S.TOOL_SAYS).sort(), [...tools].sort()); for (const t of tools) assert.equal(top(S.TAB_NAMES[t]), t);
+  for (const [q, page] of [['tax', 'tax-estimator'], ['dividend', 'dividends'], ['wash-sale', 'tax-harvester'], ['social security', 'retirement'], ['rebalance', 'structure'], ['monte carlo', 'mc-lab'], ['drip', 'drip-sim'], ['debt', 'net-worth'], ['hedge', 'hedge-funds'], ['congress', 'ci-congress'], ['password', 'profile'], ['badges', 'profile'], ['membership', 'membership'], ['notif', 'alert-settings'], ['avatar', 'avatar'], ['coins', 'coins-guide']]) assert.equal(top(q), page, q);
+  assert.ok(S.findPlaces('tax').every(x => x.sure)); assert.ok(S.findPlaces('perf')[0].title === 'Performance' && !S.findPlaces('perf')[0].sure); assert.deepEqual(names('401(k)'), ['Edit accounts']); assert.deepEqual(names('***'), []); assert.deepEqual(names('home'), [], 'Home Depot, not a tab that is always in view');
+  assert.ok(!names('log out').includes('Log out')); user.user = { id: 'me' }; assert.ok(names('log out').includes('Log out')); assert.ok(!names('studio').length, 'only once the row is shown');
 });
 
 test('Insider alerts: the site says the rule the database follows, and nothing about Congress sells Pro', () => {

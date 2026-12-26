@@ -400,18 +400,18 @@ html:not(.member-here) .only-in, html.member-here .only-out { display:none !impo
 .hdr-find { flex:1 1 0; min-width:0; } .hdr-box { display:flex; align-items:center; gap:.55rem; height:2.75rem; padding:0 .85rem; border-radius:.875rem; background:#f1f5f9; color:#5f6f86; cursor:text; transition:background-color .15s, box-shadow .15s; }
 .hdr-box:hover { background:#eaeff5; } .hdr-box:focus-within { background:#fff; box-shadow:0 0 0 2px #0f172a; } .dark .hdr-box { background:#141d2b; color:#94a3b8; } .dark .hdr-box:hover { background:#1a2536; } .dark .hdr-box:focus-within { background:#0f1621; box-shadow:0 0 0 2px #cbd5e1; }
 .hdr-box input { flex:1 1 0; min-width:0; border:0; background:none; color:#0f172a; font-size:16px; text-overflow:ellipsis; } .hdr-box input:focus-visible { outline:none; } .hdr-box input::placeholder { color:#5f6f86; opacity:1; } .dark .hdr-box input { color:#fff; } .dark .hdr-box input::placeholder { color:#94a3b8; }
-#global-search-dropdown { left:.5rem; right:.5rem; margin-top:0; max-height:min(36rem, 72vh); border-radius:1rem; } .ac-page { display:flex; align-items:center; gap:.75rem; min-height:2.6rem; padding:.35rem .9rem; font-size:13px; font-weight:600; color:#0f172a; cursor:pointer; } .ac-page .ic { color:#5f6f86; } .dark .ac-page { color:#fff; } .dark .ac-page .ic { color:#94a3b8; }
+#global-search-dropdown { left:.5rem; right:.5rem; margin-top:.35rem; padding-bottom:.35rem; max-height:min(36rem, 72vh); border-radius:1rem; } .ac-page { gap:.75rem; min-height:2.6rem; padding:.35rem .9rem; font-size:13px; font-weight:600; color:#0f172a; } .ac-page .ic { flex:none; color:#5f6f86; } .ac-page > span { min-width:0; } .ac-page b { font-weight:600; } .ac-page small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11px; font-weight:400; color:#5f6f86; } .dark .ac-page small { color:#94a3b8; } .dark .ac-page { color:#fff; } .dark .ac-page .ic { color:#94a3b8; }
 .hdr-end { flex:none; display:flex; align-items:center; gap:.4rem; } .hdr-end .gift-btn { width:2.75rem; height:2.75rem; } .hdr-end .save-chip { min-height:2.75rem; border-radius:.875rem; } .hdr-join { min-height:2.75rem; padding-inline:1.1rem; border-radius:.875rem; font-size:14px; }
 .hdr-add { display:flex; align-items:center; justify-content:center; width:2.75rem; height:2.75rem; border-radius:.875rem; background:#0f172a; color:#fff; font-size:14px; font-weight:600; transition:background-color .15s; } .hdr-add:hover { background:#334155; } .dark .hdr-add { background:#fff; color:#0f172a; } .dark .hdr-add:hover { background:#e2e8f0; }
-.hdr-nav, .hdr-login, #btn-open-cmdk, .hdr-add > span, .hdr-logo b { display:none; }
+.hdr-nav, .hdr-login, #find-key, .hdr-add > span, .hdr-logo b { display:none; }
 /* Someone new is asked to sign up; everyone else can log a trade from anywhere. */
 html:is(.is-new, .first-visit):not(.member-here) .hdr-add { display:none; }
 @media (max-width:1023px) { html:not(.is-new, .first-visit) .hdr-join { display:none; } }
 @media (min-width:1024px) {
-  .hdr-in { gap:1.5rem; height:4.25rem; } .hdr-logo b { display:block; } .hdr-find { position:relative; } #global-search-dropdown { left:0; right:0; margin-top:.35rem; } .hdr-box input { font-size:15px; }
+  .hdr-in { gap:1.5rem; height:4.25rem; } .hdr-logo b { display:block; } .hdr-find { position:relative; } #global-search-dropdown { left:0; right:0; } .hdr-box input { font-size:15px; }
   .hdr-nav { flex:none; display:flex; gap:.25rem; } .hdr-nav button { display:flex; align-items:center; gap:.6rem; height:2.75rem; padding:0 1rem; border-radius:.875rem; font-size:15px; font-weight:500; color:#475569; transition:background-color .15s, color .15s; } .hdr-nav button:hover { color:#0f172a; background:#f5f7fa; }
   .hdr-nav [aria-current="page"], .hdr-nav [aria-current="page"]:hover { background:#eef1f5; color:#0f172a; font-weight:650; } .dark .hdr-nav button { color:#a3b1c4; } .dark .hdr-nav button:hover { background:#141d2b; color:#fff; } .dark .hdr-nav [aria-current="page"], .dark .hdr-nav [aria-current="page"]:hover { background:#1a2536; color:#fff; }
-  #btn-open-cmdk { display:block; flex:none; padding:.1rem .4rem; border-radius:.4rem; font-size:12px; font-weight:600; color:#64748b; background:#e4eaf1; } #btn-open-cmdk:hover { color:#0f172a; } .dark #btn-open-cmdk { background:#1f2b3d; color:#94a3b8; } .dark #btn-open-cmdk:hover { color:#fff; }
+  #find-key { display:block; flex:none; padding:.1rem .4rem; border-radius:.4rem; font-family:inherit; font-size:12px; font-weight:600; color:#5f6f86; background:#e4eaf1; } .dark #find-key { background:#1f2b3d; color:#94a3b8; } .hdr-box:focus-within #find-key { display:none; }
   .hdr-login { display:flex; align-items:center; height:2.75rem; padding:0 1rem; border-radius:.875rem; font-size:14px; font-weight:600; color:#334155; transition:background-color .15s; } .hdr-login:hover { background:#f1f5f9; } .dark .hdr-login { color:#e2e8f0; } .dark .hdr-login:hover { background:#1a2536; }
   .hdr-add { width:auto; padding:0 1.15rem; } .hdr-add > .ic { display:none; } .hdr-add > span { display:block; }
   html:not(.is-new, .first-visit) .hdr-join { border-color:#d5dce6; background:none; color:#0f172a; } html:not(.is-new, .first-visit) .hdr-login { display:none; } .dark:not(.is-new, .first-visit) .hdr-join { border-color:#2b394e; color:#fff; }
@@ -806,7 +806,7 @@ img[data-av], .av-banner > img, .av-live, .av-mist, .av-shot { background:var(--
 /* The list of suggestions under a search box, the same everywhere. */
 .ac-list { position:absolute; left:0; right:0; z-index:40; margin-top:.3rem; max-height:min(22rem, 62vh); overflow-y:auto; overscroll-behavior:contain; scroll-margin:.75rem; border:1px solid #e2e8f0; border-radius:.75rem; background:#fff; box-shadow:0 22px 44px -14px rgba(15,23,42,.3); }
 .dark .ac-list { border-color:#334155; background:#0f1621; box-shadow:0 22px 44px -14px rgba(0,0,0,.8); } .ac-narrow { right:auto; width:min(18rem, 80vw); }
-.ac-item.is-active { background:#f1f5f9; } .dark .ac-item.is-active { background:rgba(30,41,59,.9); }
+.ac-item { display:flex; align-items:center; width:100%; text-align:left; cursor:pointer; } .ac-item.is-active { background:#f1f5f9; } .dark .ac-item.is-active { background:rgba(30,41,59,.9); }
 #rs-chart:focus-visible, button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline:2px solid #64748b; outline-offset:2px; }
 .is-loading { opacity:.45; transition:opacity .15s; }
 @media (max-width: 1023px) { body { padding-bottom:calc(64px + env(safe-area-inset-bottom)); } #toast-container { bottom:calc(76px + env(safe-area-inset-bottom)); } }
@@ -817,8 +817,7 @@ img[data-av], .av-banner > img, .av-live, .av-mist, .av-shot { background:var(--
 @media (max-width:374px) { body:has([aria-modal="true"]:not(.hidden, .hidden *)) #toast-container { right:5.75rem; } }
 /* iPhone home-screen app: the page runs under the status bar and home indicator (viewport-fit=cover),
    so keep the header, pop-ups and the bottom sheet clear of them. env() is 0 everywhere else. */
-.fixed.inset-0[role="dialog"]:not(#cmdk-modal) { padding-top: max(1rem, env(safe-area-inset-top)); padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
-#cmdk-modal { padding-top: calc(10vh + env(safe-area-inset-top)); }
+.fixed.inset-0[role="dialog"] { padding-top: max(1rem, env(safe-area-inset-top)); padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
 /* Safari on iPhone zooms in when a text box under 16px gets focus; use 16px text in boxes there. */
 @supports (-webkit-touch-callout: none) {
   @media (max-width: 1023px) {

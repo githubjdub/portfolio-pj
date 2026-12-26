@@ -58,9 +58,9 @@
   <link rel="preconnect" href="https://ngfirkcsgpitfgfimitj.supabase.co" crossorigin />
   <link rel="preload" href="app/fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
   <!-- Built from src/ by "npm run build", which also fills in the versions. Edit the source, not app/. -->
-  <link rel="stylesheet" href="app/app.css?v=27b35700db" onerror="folioRetry()" />
+  <link rel="stylesheet" href="app/app.css?v=0d504b0d31" onerror="folioRetry()" />
   <script defer src="app/vendor.js?v=e0b8eb7320" onerror="folioRetry()"></script>
-  <script defer src="app/core.js?v=944c147a56" onerror="folioRetry()"></script>
+  <script defer src="app/core.js?v=a893baaa08" onerror="folioRetry()"></script>
 </head>
 <body class="bg-white dark:bg-folio-darkBg text-slate-900 dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col overflow-x-hidden">
 
@@ -285,21 +285,6 @@
     </div>
   </div>
 
-  <!-- Search window (Ctrl+K or ⌘K) -->
-  <div id="cmdk-modal" role="dialog" aria-modal="true" aria-label="Search" class="hidden fixed inset-0 z-50 flex items-start justify-center pt-[10vh] p-4 bg-slate-950/75 backdrop-blur-sm">
-    <div class="w-full max-w-xl bg-white dark:bg-folio-darkCard border border-slate-200 dark:border-slate-700/80 rounded-2xl shadow-2xl overflow-hidden inst-glow">
-      <div class="px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center gap-3">
-        <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-        <input id="cmdk-input" type="text" autocomplete="off" placeholder="Search stocks, funds, people or pages" class="flex-1 bg-transparent text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none" />
-        <kbd class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[11px] font-mono text-slate-400 border border-slate-200 dark:border-slate-700">ESC</kbd>
-      </div>
-      <div id="cmdk-results" class="max-h-[380px] overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/70 text-xs"></div>
-      <div class="px-4 py-2 bg-slate-50 dark:bg-folio-darkSurface border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] fx-muted">
-        <span>&#8593; &#8595; to move &middot; Enter to open</span>
-      </div>
-    </div>
-  </div>
-
   <!-- Stock window -->
   <div id="stock-modal" role="dialog" aria-modal="true" aria-labelledby="stock-modal-ticker" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-950/75 backdrop-blur-sm">
     <div class="w-full max-w-4xl max-h-[90vh] flex flex-col bg-white dark:bg-folio-darkCard border border-slate-200 dark:border-slate-700/80 rounded-2xl shadow-2xl overflow-hidden inst-glow">
@@ -389,8 +374,8 @@
 
       <div class="hdr-find">
         <label class="hdr-box"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.8 17.1a6.3 6.3 0 1 0 0-12.6 6.3 6.3 0 0 0 0 12.6zM15.4 15.4l4.4 4.4"/></svg>
-          <input id="global-stock-search" type="text" autocomplete="off" placeholder="Search stocks or people" aria-label="Search stocks, funds and people" />
-          <button id="btn-open-cmdk" type="button" title="Search everything (Ctrl+K or ⌘K)">&#8984;K</button></label>
+          <input id="global-stock-search" type="text" autocomplete="off" placeholder="Search stocks or people" aria-label="Search stocks, funds, people and tools" />
+          <kbd id="find-key" aria-hidden="true">&#8984;K</kbd></label>
         <div id="global-search-dropdown" class="ac-list hidden"></div>
       </div>
 
@@ -595,9 +580,9 @@
           <button type="button" data-you="mypage" class="only-in"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a3.8 3.8 0 1 0 0-7.6 3.8 3.8 0 0 0 0 7.6zM4.8 20a7.2 7.2 0 0 1 14.4 0"/></svg><span><b>My page</b><small>What other people see</small></span></button>
           <button type="button" data-page="membership"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5l2.3 4.8 5.2.7-3.8 3.7.9 5.2-4.6-2.5-4.6 2.5.9-5.2L4.5 10l5.2-.7z"/></svg><span><b>Membership</b><small>What’s free and what Pro adds</small></span></button>
           <button type="button" data-friend-open data-friend-show class="!hidden"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9.5" cy="8" r="3.8"/><path d="M2.8 20c0-3.7 2.9-6.2 6.7-6.2s6.7 2.5 6.7 6.2M18.8 6.6v6M15.8 9.6h6"/></svg><span><b>Bring a friend</b></span><span data-friend-coins class="hidden inline-flex items-center gap-1 font-semibold text-amber-700 dark:text-amber-300"></span></button>
-          <button type="button" data-page="profile"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h8M18 7h2M4 17h2M12 17h8M15 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM9 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/></svg><span><b>Profile and settings</b></span></button>
+          <button type="button" data-page="profile"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h8M18 7h2M4 17h2M12 17h8M15 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM9 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/></svg><span><b>Profile and settings</b><small>Your name, links, badges and password</small></span></button>
           <button id="auth-studio-link" type="button" data-page="studio" class="hidden"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V9m6 10V5m6 14v-7m4 7H3"/></svg><span><b>Studio</b></span><span data-fb-open class="nav-count hidden">0</span></button>
-          <button id="btn-theme-toggle" type="button" class="is-plain"><svg class="ic block dark:hidden" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg><svg class="ic hidden dark:block" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg><span><b id="theme-label">Dark mode</b></span></button>
+          <button id="btn-theme-toggle" type="button" data-says="Light or dark colors" class="is-plain"><svg class="ic block dark:hidden" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg><svg class="ic hidden dark:block" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg><span><b id="theme-label">Dark mode</b></span></button>
           <button type="button" data-feedback class="is-plain"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5h14V15h-7l-4 3.5V15H5z"/></svg><span><b>Send feedback</b></span></button>
           <button id="btn-logout" type="button" class="only-in is-plain"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M9 16l-4-4 4-4M5 12h11"/></svg><span><b>Log out</b></span></button>
         </div>
@@ -2786,8 +2771,7 @@
     <div class="w-full max-w-sm fx-card p-5 space-y-3 text-xs">
       <div class="flex items-center justify-between"><h2 id="shortcuts-title" class="sec-title">Keyboard shortcuts</h2><button id="btn-close-shortcuts" type="button" class="fx-chip">Close</button></div>
       <dl>
-        <div class="fx-stat"><dt>Search stocks</dt><dd>/</dd></div>
-        <div class="fx-stat"><dt>Search everything</dt><dd>Ctrl K or &#8984; K</dd></div>
+        <div class="fx-stat"><dt>Search</dt><dd>/ or Ctrl K (&#8984; K on a Mac)</dd></div>
         <div class="fx-stat"><dt>Log a trade</dt><dd>N</dd></div>
         <div class="fx-stat"><dt>Home</dt><dd>G</dd></div>
         <div class="fx-stat"><dt>Inbox</dt><dd>I</dd></div>
