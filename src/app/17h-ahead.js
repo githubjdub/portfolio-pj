@@ -77,7 +77,7 @@ window.folioAhead = (() => {
       <p class="mt-2">${isPro() ? '<button type="button" data-page="arena" class="fx-link">See every fund in the Arena</button>' : `<button type="button" data-page="membership" class="fx-link">Rank ${all > 5 ? `all ${fmtCount(all)} funds` : 'every fund'} with Pro</button>`}</p>`;
   }, period);
   // Next to the trades of Congress, free for everyone.
-  const congress = () => card('ci-best', 'congress', 'ci-congress', (got) => `<p class="fx-muted mt-0.5 mb-3">The best estimated returns in Congress over the past year.</p>${listHtml(got)}
+  const congress = () => !SHOW_RANKS ? null : card('ci-best', 'congress', 'ci-congress', (got) => `<p class="fx-muted mt-0.5 mb-3">The best estimated returns in Congress over the past year.</p>${listHtml(got)}
       <p class="fx-muted mt-3">Estimated from the trades they reported, in dollar ranges and up to 45 days late, ${got.index == null ? 'without' : 'with both them and the index counted without'} dividends. Past returns don’t predict future ones.</p>
       <p class="mt-2"><button type="button" onclick="window.openBoard('congress')" class="fx-link">See ${got.total > got.rows.length ? `all ${fmtCount(got.total)}` : 'everyone'} on the leaderboard</button></p>`);
 

@@ -59,6 +59,9 @@ function fundVsCongress() {
   versusAsked = { at: Date.now(), got };
   return got.then(rows => rows.map(r => ({ ...r, average: Number(r.average), middle: Number(r.middle) })));
 }
+// The rankings are off the menus for now: links to them, and "#3 of 12", only show when this is true. Their addresses keep working,
+// and so do the Coins for the top half of a month.
+const SHOW_RANKS = false;
 // Opens the leaderboard on one board, and one period if given. Its file may still be on the way, so the choice waits here.
 let boardWanted = null;
 window.openBoard = function openBoard(board, period) { boardWanted = { board, period }; window.switchTab('leaderboard'); window.scrollTo(0, 0); };

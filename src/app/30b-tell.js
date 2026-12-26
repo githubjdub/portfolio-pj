@@ -31,7 +31,7 @@ window.folioTell = (() => {
 
   // The companies they own, while Folio watches those.
   const companies = () => state.settings.autoWatchHoldings === false ? [] : [...new Set(computePortfolio(null, 'all').openHoldings.map(h => h.ticker))].filter(hasInsiders);
-  // The card on the Overview after a first stock (renderFit). A visitor reads it as a reason to make an account.
+  // The card on Home after a first stock (renderFit). A visitor reads it as a reason to make an account.
   const forVisitor = () => { const mine = companies(); return mine.length ? `With a free account, your portfolio saves by itself, and Folio tells you when insiders trade ${mine.length === 1 ? escapeHtml(mine[0]) : 'your stocks'}.` : 'With a free account, your portfolio saves by itself.'; };
   function forMember() {
     const mine = companies(); if (!mine.length) return '';
@@ -40,7 +40,7 @@ window.folioTell = (() => {
       : `<button type="button" data-push="on" class="btn btn-main" ${offer.busy ? 'disabled' : ''}>${offer.busy ? 'Turning on…' : offer.on === 'phone' ? 'Turn on phone alerts' : 'Turn on notifications'}</button>`;
     return `<div class="fit-join"><i class="fit-bell" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9.5a6 6 0 0112 0c0 5 2 6 2 7H4c0-1 2-2 2-7zM10 20a2.2 2.2 0 004 0"/></svg></i>
       <p><b>Folio now watches ${one ? escapeHtml(mine[0]) : `your ${mine.length} stocks`} for you</b><span${offer?.msg ? ' role="alert"' : ''}>${offer?.msg ? escapeHtml(offer.msg) : `When a company insider or a member of Congress trades ${one ? 'it' : 'one'}, you’ll hear about it.`}</span></p>
-      <div class="fit-do">${on}<button type="button" data-page="alerts" class="btn">See recent trades</button></div></div>`;
+      ${on ? `<div class="fit-do">${on}</div>` : ''}</div>`;
   }
 
   // Free members from before insider alerts were free hear about it once, until mid-February 2027. The date they became free here is the

@@ -22,8 +22,6 @@ function hfLoadBook(key) {
 backers.listeners.add(() => { if (state.activeTab === 'hedge-funds') renderHedgeFunds(computePortfolio()); });
 function renderHedgeFunds(pData) {
   hfLoadList(); window.folioWinners.draw(pData);
-  renderHfMembers();
-  loadHfMembers();
   const mine = pData.selectedOpen.map(h => h.ticker.toUpperCase());
   loadBackers(mine);
   // Funds ranked by how many of your stocks are among their largest positions.

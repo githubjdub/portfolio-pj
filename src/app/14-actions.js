@@ -5,18 +5,21 @@ function updateAll() {
   try {
     window.folioCI.holdingsChanged();
     const onPage = isAccountPage(state.activeTab);
-    ['command-header', 'workspace-nav'].forEach(id => document.getElementById(id).classList.toggle('hidden', onPage));
-    if (onPage) {
-      ['kpi-strip', 'empty-state'].forEach(id => document.getElementById(id).classList.add('hidden'));
+    document.getElementById('command-header').classList.toggle('hidden', !backOf(state.activeTab));
+    document.getElementById('workspace-nav').classList.toggle('hidden', onPage);
+    document.documentElement.classList.toggle('is-new', !maybeSignedIn() && (!state.transactions.length || window.isExamplePortfolio()));
+    // Home and You are drawn from the portfolio, like the tools.
+    if (onPage && !['home', 'you'].includes(state.activeTab)) {
+      document.getElementById('empty-state').classList.add('hidden');
       renderNotifBadge();
       if (waitForPage(state.activeTab)) return;
       if (state.activeTab === 'profile') renderProfileAccount();
-      if (state.activeTab === 'alerts') window.renderNotificationsModal();
+      if (state.activeTab === 'inbox') { renderInbox(); window.folioCI.render('inbox'); window.folioFollowers.load(); }
+      if (state.activeTab === 'search') renderSearch();
       if (state.activeTab === 'membership') renderMembership();
       if (state.activeTab === 'studio') renderStudio();
       if (state.activeTab === 'member') renderMember();
-      if (state.activeTab === 'feed') renderFeed();
-      if (['alerts', 'alert-settings', 'feed'].includes(state.activeTab)) window.folioCI.render(state.activeTab);
+      if (state.activeTab === 'alert-settings') window.folioCI.render(state.activeTab);
       if (state.activeTab === 'cred-guide') renderCredGuide();
       if (state.activeTab === 'coins-guide') renderCoinsGuide();
       if (state.activeTab === 'leaderboard') renderLeaderboard();
@@ -30,7 +33,9 @@ function updateAll() {
     if (state.transactions.length) getRealPerformance();
     if (syncEmptyState()) return;
     if (waitForPage(state.activeTab)) return;
-    if (state.activeTab === 'top-holdings') renderTopHoldings(pData);
+    if (state.activeTab === 'home') renderHome(pData);
+    if (state.activeTab === 'you') renderYou(pData);
+    if (state.activeTab === 'holdings') renderTopHoldings(pData);
     if (state.activeTab === 'watchlist') renderWatchlist();
     if (state.activeTab === 'research' && RS.view) { drawRsHeader(); drawRsStats(); }
     if (state.activeTab === 'screener') renderScreener();
@@ -70,7 +75,7 @@ function syncHeaderWithState() {
   const activeP = state.portfolios[state.activePortfolioId];
   const title = activeP ? activeP.name : DEFAULT_NAME;
   document.getElementById('input-portfolio-name').value = title;
-  document.getElementById('header-portfolio-title').textContent = title;
+  document.querySelectorAll('[data-pf-name]').forEach(el => { el.textContent = title; });
   document.getElementById('setting-include-divs').checked = Boolean(state.settings.includeDividends);
   document.getElementById('setting-provisional').checked = Boolean(state.settings.useProvisional);
   document.getElementById('setting-accounting').value = state.settings.accountingMethod || 'FIFO';
@@ -96,17 +101,18 @@ function switchPortfolio(id) {
 }
 
 window.switchTab = function switchTab(tabId, { push = true } = {}) {
+  if (MOVED_TABS[tabId] === 'home') homeView = tabId === 'feed' ? 'following' : 'you';
   tabId = MOVED_TABS[tabId] || tabId;
   // Market-wide insider pages show who bought and sold: Pro only. Congress trades are free for everyone.
   if (LINK_ONLY_TABS.has(tabId) && !isPro() && !planPending()) {
-    window.showToast('These are the trades in your stocks. Insider trades across the whole market are part of Pro.', 'info', { label: 'See Pro', run: () => window.switchTab('membership') });
-    tabId = 'alerts';
+    window.showToast('Home has the trades in your stocks. Insider trades across the whole market are part of Pro.', 'info', { label: 'See Pro', run: () => window.switchTab('membership') });
+    tabId = 'home';
   }
   if (!document.getElementById(`panel-${tabId}`)) return;
   state.activeTab = tabId;
   if (tabId !== 'studio') studioArea = 'overview'; // the menu opens Studio at its front
-  if (['alerts', 'congress-insiders', 'ci-congress'].includes(tabId)) window.folioBadges?.note('congress');
-  if (tabId !== 'feed') feedView.fresh.clear();
+  if (['congress-insiders', 'ci-congress'].includes(tabId)) window.folioBadges?.note('congress');
+  if (tabId !== 'home') feedView.fresh.clear();
   if (tabId === 'profile') window.folioBadges?.queue();
   document.querySelectorAll('.tab-panel').forEach(panel => {
     panel.classList.toggle('hidden', panel.id !== `panel-${tabId}`);
@@ -134,6 +140,8 @@ window.handleNotifAction = function handleNotifAction(alertId, tabId) {
   if (a?.member) return window.folioCI.openMember(a.member, a.who);
   if (a?.ticker) return window.folioCI.openDetail(a.ticker);
   if (id.startsWith('foo-')) return window.folioAvatars.openNew(alertId);
+  if (id.startsWith('fol-')) return window.openMember(id.slice(4));
+  if (id.startsWith('gift-')) return window.folioGifts.open();
   if (tabId) window.switchTab(tabId);
   updateAll();
 };
@@ -598,14 +606,14 @@ function renderHfMembers() {
     </button>`;
   };
   el.innerHTML = `<div class="flex flex-wrap items-start justify-between gap-3 mb-3">
-      <div><h3 class="sec-title">Member portfolios</h3>
-        <p class="fx-muted mt-0.5 max-w-xl">Folio members who share their holdings. Quarterly members report like a fund: holdings as of each quarter end, shown 45 days later. Each member picks what's visible.</p></div>
+      <div><h2 class="sec-title find-head">Member portfolios</h2>
+        <p class="fx-muted">Folio members who share what they own. Quarterly ones report like a fund: what they held at the end of a quarter, shown 45 days later.</p></div>
       <div class="flex flex-wrap gap-2">${seg('sort', [['return', 'Top return'], ['followers', 'Most followed'], ['recent', 'Recently updated']], hfMembers.sort, 'Sort members')}${seg('q', [['false', 'All'], ['true', 'Quarterly']], hfMembers.quarterly, 'Reporting')}</div>
     </div>
     ${hfMembers.error ? '<p class="fx-muted py-6 text-center">Member portfolios couldn’t load. <button type="button" data-hfm-retry class="underline">Try again</button></p>'
       : !hfMembers.data ? skeletonHtml('cards', 4)
       : !list.length ? `<p class="fx-muted py-6 text-center">${hfMembers.quarterly ? 'No members report quarterly yet.' : 'No members share their holdings yet.'} Share yours from your Profile.</p>`
-      : `<div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">${list.map(card).join('')}</div>${hfMembers.data.total > list.length ? `<p class="fx-muted mt-3">Showing ${list.length} of ${fmtCount(hfMembers.data.total)} members.</p>` : ''}`}`;
+      : `<div class="grid sm:grid-cols-2 gap-2">${list.map(card).join('')}</div>${hfMembers.data.total > list.length ? `<p class="fx-muted mt-3">Showing ${list.length} of ${fmtCount(hfMembers.data.total)} members.</p>` : ''}`}`;
 }
 
 document.addEventListener('click', (e) => {

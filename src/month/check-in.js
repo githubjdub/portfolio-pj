@@ -37,7 +37,7 @@ function checkedHtml(c, x) {
       ${c.got ? `<p class="ck-got">${coinIcon('w-5 h-5')}+${fmtCount(c.got)} Coins</p>` : ''}${c.run > 1 ? `<p class="mo-p">${fmtCount(c.run)} months in a row.</p>` : `<p class="mo-p">See you in ${fullMonth(M.addMonths(c.month, 1))}.</p>`}</div></div>
     <h3 class="sec-title">${x ? `Your ${fullMonth(x.ym)}${x.full ? '' : ' so far'}` : 'Your month'}</h3>
     <ul class="ck-rows">${!x ? '<li><span class="fx-muted">Working it out…</span></li>' : has ? row('You', signPct(x.p), up(x.p)) + row('S&amp;P 500', signPct(x.b)) : '<li><span class="fx-muted">Shows up once your trades cover a full month.</span></li>'}
-      ${duel ? row(`${escapeHtml(r.name)}, your rival`, `${duel.est ? '≈' : ''}${signPct(duel.them)}`, '', 'rival') : ''}${p?.place ? row('Your place on the leaderboard', `#${fmtCount(p.place)} of ${fmtCount(p.total)}`, '', 'board') : ''}</ul>
+      ${duel ? row(`${escapeHtml(r.name)}, your rival`, `${duel.est ? '≈' : ''}${signPct(duel.them)}`, '', 'rival') : ''}${SHOW_RANKS && p?.place ? row('Your place on the leaderboard', `#${fmtCount(p.place)} of ${fmtCount(p.total)}`, '', 'board') : ''}</ul>
     ${beat ? '<p class="mo-p">Ahead of the S&amp;P 500. Nicely done.</p>' : ''}
     <div class="mo-acts"><button type="button" data-mo-close class="btn btn-main btn-md">Done</button></div>`;
 }

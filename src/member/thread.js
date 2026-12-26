@@ -89,7 +89,7 @@ function renderThread() {
   if (v.status === 'loading') { el.innerHTML = `<div class="fx-card p-4">${skeletonHtml('people', 4)}</div>`; return; }
   if (v.status !== 'ready') {
     el.innerHTML = `<div class="fx-card p-8 text-center space-y-3 text-sm"><p class="fx-muted">${v.status === 'error' ? 'Couldn’t load this post. Check your connection and try again.' : 'This post isn’t shared anymore, or it never existed.'}</p>
-      <button type="button" ${v.status === 'error' ? 'data-thread-act="retry"' : 'data-page="feed"'} class="fx-chip">${v.status === 'error' ? 'Try again' : 'Go to Activity'}</button></div>`;
+      <button type="button" ${v.status === 'error' ? 'data-thread-act="retry"' : 'data-page="home"'} class="fx-chip">${v.status === 'error' ? 'Try again' : 'Go to Home'}</button></div>`;
     return;
   }
   const { post, comments = [], gate, total } = v.data;
@@ -100,7 +100,7 @@ function renderThread() {
   const ctx = { owner: post.username, mine: post.username === accountPlan.username, admin: v.data.admin, gate, maxLevel: innerWidth < 640 ? 3 : 7, byId: new Map(comments.map(c => [c.id, c])) };
   const list = (kids.get(0) || []).map(c => threadCommentHtml(c, kids, 0, ctx)).join('');
   const seg = comments.length > 1 ? `<div class="fx-seg text-xs" role="group" aria-label="Sort comments" data-seg-key="thread-sort">${THREAD_SORTS.map(([k, l]) => `<button type="button" data-thread-sort="${k}" aria-pressed="${v.sort === k}">${l}</button>`).join('')}</div>` : '';
-  el.innerHTML = `${post.hidden ? '<div class="post-offer !mt-0 mb-3 text-xs"><p>You hid this post. Nobody else can open it.</p></div>' : ''}${postHtml(post, post)}
+  el.innerHTML = `${post.hidden ? '<div class="post-offer !mt-0 mb-3 text-xs"><p>You hid this post. Nobody else can open it.</p></div>' : ''}${feedPostHtml(post, { page: true })}
     <section aria-label="Comments" class="text-xs pt-4">
       <div class="flex items-center justify-between gap-3 min-h-[2rem]"><h2 class="sec-title">${total ? `${fmtCount(total)} comment${total === 1 ? '' : 's'}` : 'Comments'}</h2>${seg}</div>
       <div class="mt-3">${gate === 'ok' ? `${threadComposer('new', { label: ctx.mine ? 'Add a comment' : `What do you think? Say it kindly.`, button: 'Comment' })}` : threadGateHtml(gate, post)}</div>

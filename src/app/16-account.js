@@ -157,8 +157,8 @@ function openMailedLink(kind, key) {
   emailLink.key = kind === 'confirm' && whole ? key : '';
   if (!whole && (key || kind === 'confirm')) emailLink.off = kind; // cut short on the way
   else if (kind === 'reset') { if (key) keepReset(key); else emailLink.ask = true; }
-  try { history.replaceState(null, '', '#/top-holdings'); } catch { /* file:// previews */ }
-  window.switchTab('top-holdings', { push: false });
+  try { history.replaceState(null, '', '#/home'); } catch { /* file:// previews */ }
+  window.switchTab('home', { push: false });
   // This one stays in the address until it's used, for people who move from their mail program's browser to their own.
   if (emailLink.key) { try { history.replaceState(null, '', `#/confirm/${key}`); } catch { /* file:// previews */ } }
   if (emailLink.ready) openEmailLink();
@@ -243,9 +243,8 @@ const PLAN_CARDS = {
     ['Your return, straight', 'Next to the S&P 500, with every tool for risk, dividends, tax and planning'],
     ['Who trades your stocks', 'An alert when a company insider or a member of Congress buys or sells one, on your phone too'],
     ['Who else owns them', 'The well-known hedge funds with your stocks among their largest positions'],
-    ['Everything about Congress', 'Every reported trade, and where you’d rank'],
+    ['Everything about Congress', 'Every reported trade, as soon as it’s out'],
     ['Your own alerts', 'Price targets, dividends and tax-loss chances'],
-    ['Local leaderboards', 'Who’s ahead in your state and your region'],
     ['Your profile and Foo', 'Share your picks and follow up to 10 people']
   ],
   pro: [
@@ -327,6 +326,7 @@ async function loadAccountPlan(user) {
   loadAccountActivity(uid);
   redeemPendingPromo();
   window.folioBadges?.refresh();
+  window.folioFollowers.load();
   window.folioBroker?.load({ sync: true });
   window.folioBadges?.note('deadline');
 }
@@ -354,17 +354,14 @@ async function saveCloudDisplayName(name) {
   } catch (err) { console.warn('Display name not synced:', err.message || err); }
 }
 
-let menuForPro = false;   // the menu has one more page for Pro
+let menuForPro = false;   // the market pages have one more tab for Pro
 function renderPlanEverywhere() {
   const badge = document.getElementById('auth-plan-badge');
-  const showBadge = accountPlan.user && accountPlan.status === 'ready';
-  badge.classList.toggle('hidden', !showBadge);
+  badge.className = `you-chip${accountPlan.user && accountPlan.status === 'ready' ? '' : ' hidden'}`;
   badge.textContent = isPro() ? 'Pro' : 'Free';
   badge.dataset.pill = isPro() ? 'pro' : 'free';
   document.getElementById('auth-studio-link').classList.toggle('hidden', !accountPlan.isAdmin);
-  document.getElementById('menu-studio').classList.toggle('!hidden', !accountPlan.isAdmin);
   loadFeedback();
-  badge.className = `${showBadge ? '' : 'hidden '}px-2 py-0.5 rounded-full text-[11px] font-semibold ${isPro() ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}`;
   document.getElementById('user-menu-name').textContent = accountPlan.displayName || (accountPlan.username ? `@${accountPlan.username}` : 'Your account');
   document.getElementById('user-menu-handle').textContent = accountPlan.username ? (accountPlan.displayName ? `@${accountPlan.username}` : '') : 'No username yet';
   window.folioAvatars?.userChanged();
@@ -375,7 +372,7 @@ function renderPlanEverywhere() {
   window.folioShowcase?.userChanged();
   window.folioCI?.userChanged();
   flushPageViews();
-  if (menuForPro !== isPro()) { menuForPro = isPro(); renderNavGroups(); }
+  if (menuForPro !== isPro()) { menuForPro = isPro(); syncNavigation(state.activeTab); }
   settleProPage();
 }
 // A Pro-only page opened from a link waits for the plan. Then Pro sees it, and everyone else goes to their own holdings.

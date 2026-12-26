@@ -1,6 +1,7 @@
-// ---- Your return, first thing on the Overview: what you made, what the S&P 500 made, and the gap, up or down ----
+// ---- Your return, in the portfolio card on You: what you made, what the S&P 500 made, and the gap, up or down ----
 // Period and numbers are the Performance tab's own (computeDynamicPerformanceSeries()), so the two pages always agree. The
 // last result stays on this device, so the number is there right away on the next visit, before the prices have loaded.
+// Home shows the same number in its strip (now()).
 window.folioReturn = (() => {
   const KEEP = 'folio_return', SPANS = ['1M', '3M', '6M', 'YTD', '1Y', '3Y', 'ALL'];
   const WORDS = { '1M': 'past month', '3M': 'past 3 months', '6M': 'past 6 months', YTD: 'this year', '1Y': 'past year', '3Y': 'past 3 years' };
@@ -41,6 +42,13 @@ window.folioReturn = (() => {
   const whole = (day) => fullDate(day).replaceAll(' ', '\u00a0'), near = (day) => nearDay(day).replaceAll(' ', '\u00a0');   // dates don't break in the middle
   const when = (s, first) => WORDS[s.k] || (s.k === 'CUSTOM' ? `${near(state.perfFrom > s.from ? state.perfFrom : s.from)} to ${near(state.perfTo || s.to)}` : first && first >= shiftDate(s.from, { days: -5 }) ? `since your first trade, ${whole(first)}` : `since ${whole(s.from)}`);
 
+  // For Home: the same period, in words that finish "33 points ahead of the S&P 500 …". k: one period by name instead, when the trades go back that far. Null without any trades.
+  function now(k) {
+    if (!viewTransactions().length) return null;
+    const live = computeDynamicPerformanceSeries(), f = facts(live), s = f && (!k ? pick(f) : f.all[k] && { ...f.all[k], k });
+    return { s, wait: !s && !live.real && realPerformancePending(), bm: live.bmName.replace(/ \([^)]*\)$/, ''), since: !s ? '' : s.k === 'CUSTOM' ? 'on the dates you picked' : s.k === 'ALL' ? `since ${new Date(`${s.from}T12:00:00`).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }).replace(' ', '\u00a0')}` : s.k === 'YTD' ? WORDS.YTD : `in the ${WORDS[s.k]}` };
+  }
+
   // What the number leaves out, and what would make it better. Most of the time there's nothing to say.
   function notes(f, s, tx, late) {
     const vague = symbols(tx.filter(t => t.dateUnknown)), out = symbols(tx).filter(t => !state.selectedTickers.has(t)), link = (page, text) => ` <button type="button" data-page="${page}" class="fx-link">${text}</button>`;
@@ -50,7 +58,7 @@ window.folioReturn = (() => {
       out.length && `Without ${escapeHtml(names(out))}, which you left out.${link('performance', 'Change')}`].filter(Boolean).join(' ');
   }
   function draw() {
-    const el = document.getElementById('ret'); if (!el || state.activeTab !== 'top-holdings') return;
+    const el = document.getElementById('ret'); if (!el || state.activeTab !== 'you') return;
     const tx = viewTransactions(), first = tx.reduce((m, t) => t.date && !t.dateUnknown && (!m || t.date < m) ? t.date : m, '');
     el.classList.toggle('hidden', !tx.length); if (!tx.length) { drawn = ''; return; }
     const live = computeDynamicPerformanceSeries(), wait = !live.real && realPerformancePending(), f = facts(live), s = f && pick(f), bm = escapeHtml(live.bmName.replace(/ \([^)]*\)$/, ''));
@@ -60,16 +68,15 @@ window.folioReturn = (() => {
   }
   // Without a number yet, the same card holds its place in gray.
   function card(f, s, tx, first, bm, late) {
-    const wait = (w, h) => `<i class="fx-skel ret-wait" style="width:${w}rem;height:${h}rem"></i>`, name = `${state.accountView === 'all' ? 'Your' : escapeHtml(accountById(state.accountView).name)} return`;
+    const wait = (w, h) => `<i class="fx-skel ret-wait" style="width:${w}rem;height:${h}rem"></i>`, who = state.accountView === 'all' ? 'You' : escapeHtml(accountById(state.accountView).name);
     const gap = s && s.p - s.b, even = s && Math.abs(gap) < .005, words = s && `${when(s, first)}${state.perfWeightMode === 'equal' ? ', if split evenly' : ''}`, note = s && notes(f, s, tx, late);
     const chips = s ? [...SPANS.filter(k => f.all[k] && (k !== '6M' || s.k === k)), ...(s.k === 'CUSTOM' ? ['CUSTOM'] : [])] : [];
-    return `<h2><i class="key-you"></i><span>${name}${s ? `, ${words}` : ''}</span><button type="button" class="ret-how" aria-label="How your return is worked out" ${pillNote('How it’s worked out', HOW)}><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M8 7.4v3.4M8 5.1v.1"/></svg></button></h2>
-      <div class="ret-say"><b class="ret-num ${!s ? '' : s.p >= .005 ? 'fx-up' : s.p <= -.005 ? 'fx-down' : ''}">${s ? pct(s.p) : wait(8, 1.9)}</b>
+    return `<div class="ret-chart" ${s ? `role="img" aria-label="${who === 'You' ? 'Your' : who} return and the ${bm}, ${escapeHtml(words)}"` : 'aria-hidden="true"'}></div>
+      <div class="ret-say"><p><i class="key-you"></i><span>${who} ${s ? `<b class="${s.p >= .005 ? 'fx-up' : s.p <= -.005 ? 'fx-down' : ''}">${pct(s.p)}</b>` : wait(3.5, .8)}</span></p>
         <p><i class="key-index"></i><span>${bm} ${s ? `<b>${pct(s.b)}</b>` : wait(3.5, .8)}</span></p>
         ${s ? `<p class="ret-gap${gap > 0 && !even ? ' is-ahead' : ''}">${even ? 'Exactly level' : `${commas(Math.abs(gap).toFixed(2))} points ${gap > 0 ? 'ahead' : 'behind'}`}</p>` : `<p class="ret-gap" role="status">Working it out…</p>`}</div>
-      <div class="ret-chart" ${s ? `role="img" aria-label="${name} and ${bm}, ${escapeHtml(words)}"` : 'aria-hidden="true"'}></div>
+      <p class="ret-when"><span>${s ? capital(words) : wait(9, .8)}</span><button type="button" class="ret-how" aria-label="How your return is worked out" ${pillNote('How it’s worked out', HOW)}><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M8 7.4v3.4M8 5.1v.1"/></svg></button></p>
       ${chips.length === 1 ? '' : `<div class="ret-spans">${s ? `<div class="fx-seg fx-seg-fill" role="group" aria-label="Period" data-seg-key="ret">${chips.map(k => `<button type="button" data-ret="${k}" aria-pressed="${k === s.k}">${k === 'ALL' ? 'All' : k === 'CUSTOM' ? 'Custom' : k}</button>`).join('')}</div>` : ''}</div>`}
-      <div class="ret-links"><button type="button" data-page="performance" class="fx-link">See the full chart</button><button type="button" data-page="arena" class="fx-link">See who’s ahead of you</button></div>
       ${note ? `<p class="ret-note">${note}</p>` : ''}`;
   }
   // No number to show, and the one thing that would bring it.
@@ -96,5 +103,11 @@ window.folioReturn = (() => {
   }
   document.addEventListener('click', (e) => { const k = e.target.closest?.('[data-ret]')?.dataset.ret; if (k) setPerfRange(k); });
   let sized; window.addEventListener('resize', () => { clearTimeout(sized); sized = setTimeout(draw, 200); });
-  return { draw, spanOf, spansOf, pick, when };
+  return { draw, now, spanOf, spansOf, pick, when };
 })();
+// The line on its own, as wide as its box: you in green over the index in gray.
+function sparkHtml(s) {
+  const vals = s.line.flatMap(d => [d[1], d[2]]), lo = Math.min(0, ...vals), hi = Math.max(lo + .5, ...vals), n = Math.max(1, s.line.length - 1);
+  const xy = (k) => s.line.map((d, i) => `${(i / n * 100).toFixed(1)} ${((hi - d[k]) / (hi - lo) * 36 + 2).toFixed(1)}`).join('L');
+  return `<svg class="hs-line" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path class="hs-area" d="M0 40L${xy(1)}L100 40Z"/><path class="hs-index" d="M${xy(2)}"/><path class="hs-you" d="M${xy(1)}"/></svg>`;
+}

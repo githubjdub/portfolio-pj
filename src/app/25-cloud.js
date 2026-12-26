@@ -1,21 +1,11 @@
 window.updateAuthUI = function updateAuthUI(user) {
-  const loggedOut = document.getElementById('auth-logged-out-group');
-  const userPill = document.getElementById('auth-user-pill');
   if ((user?.id || null) !== (accountPlan.user?.id || null)) loadAccountPlan(user);
   trackAuthKnown = true;
-  document.documentElement.classList.remove('member-here');
+  document.documentElement.classList.toggle('member-here', Boolean(user?.email));
   flushPageViews();
   settleProPage();
   window.cloudSync.setUser(user);
   window.prefSync.setUser(user);
-  if (user && user.email) {
-    loggedOut.classList.add('hidden');
-    userPill.classList.remove('hidden');
-    
-  } else {
-    loggedOut.classList.remove('hidden');
-    userPill.classList.add('hidden');
-  }
   window.folioFounding.auth(user);
   window.folioGifts.auth(user);
   window.folioFriends.auth(user);
@@ -594,22 +584,6 @@ function bindAuthEvents() {
 
   // Account actions
   document.getElementById('btn-logout').addEventListener('click', () => signOutUser());
-  // Account menu behind the header avatar
-  const userMenu = document.getElementById('user-menu'), userBtn = document.getElementById('btn-user-menu');
-  const showUserMenu = (on) => { userMenu.classList.toggle('hidden', !on); userBtn.setAttribute('aria-expanded', String(on)); if (on) userMenu.querySelector('[data-user-menu]').focus({ preventScroll: true }); };
-  userBtn.addEventListener('click', (e) => { e.stopPropagation(); showUserMenu(userMenu.classList.contains('hidden')); });
-  document.addEventListener('click', (e) => {
-    if (userMenu.classList.contains('hidden')) return;
-    if (e.target.closest('[data-user-menu="mypage"]')) { if (accountPlan.username) window.openMember(accountPlan.username); else window.switchTab('profile'); }
-    if (!userMenu.contains(e.target) || e.target.closest('button')) showUserMenu(false);
-  });
-  userMenu.parentElement.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') { showUserMenu(false); userBtn.focus(); return; }
-    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-    e.preventDefault();
-    const items = [...userMenu.querySelectorAll('[role="menuitem"]')].filter(b => b.offsetParent), i = items.indexOf(document.activeElement);
-    items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus();
-  });
   document.getElementById('btn-save-portfolio').addEventListener('click', () => saveUserPortfolio());
   // Ctrl/Cmd+S saves right away instead of opening the browser's "Save page" dialog.
   document.addEventListener('keydown', (e) => {
@@ -852,24 +826,14 @@ function computeUSMarketStatus(now = new Date()) {
 
 function renderMarketStatusPill() {
   const pill = document.getElementById('market-status-pill');
-  const dot = document.getElementById('market-status-dot');
   const label = document.getElementById('market-status-label');
   const sub = document.getElementById('market-status-sub');
-  if (!pill || !dot || !label || !sub) return;
+  if (!pill || !label || !sub) return;
 
   const info = computeUSMarketStatus(new Date());
   pill.title = info.tooltip;
   label.textContent = info.label;
   sub.textContent = info.sub;
 
-  if (info.state === 'live') {
-    dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)] animate-pulse';
-    label.className = 'font-semibold text-emerald-700 dark:text-emerald-300';
-  } else if (info.state === 'extended') {
-    dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400 shadow-[0_0_6px_rgba(251,191,36,0.7)]';
-    label.className = 'font-semibold text-amber-200';
-  } else {
-    dot.className = 'w-1.5 h-1.5 rounded-full bg-slate-500';
-    label.className = 'font-semibold text-slate-300';
-  }
+  pill.dataset.state = info.state;
 }

@@ -17,7 +17,7 @@ function postActionsHtml(username, id, hidden = false, target = `p:${Number(id)}
   const own = username === accountPlan.username && !(memberView.asVisitor && state.activeTab === 'member');
   const talk = `<button type="button" data-post-open="${pid}" class="${cls} ${n == null ? 'hidden' : ''}" ${tipAttrs('comment', n ? 'Read the comments' : 'Comment', n ? 'Join in, or upvote a good one.' : 'Say what you think, or ask about it.')}>${commentIcon}<span data-post-n>${commentWords(n)}</span></button>`;
   const share = `<button type="button" data-post-share="${pid}" class="${cls} ${n == null ? 'hidden' : ''}" ${tipAttrs('share', 'Share', 'Copies a link that opens this post.')}>${linkIcon}Share</button>`;
-  const hide = !postState.v2 || !accountPlan.user || !(own || state.activeTab === 'feed') ? '' : hidden
+  const hide = !postState.v2 || !accountPlan.user || !(own || state.activeTab === 'home') ? '' : hidden
     ? `<button type="button" data-post-hide="${pid}" data-on="0" class="${cls}" ${tipAttrs('show', 'Show again', 'Puts it back on your profile.')}>${showIcon}Show again</button>`
     : `<button type="button" data-post-hide="${pid}" data-on="1" aria-label="${own ? 'Hide this post' : 'Hide from my feed'}" class="${cls}" ${own ? tipAttrs('hide', 'Hide this post', 'Nobody else sees it or this trade. You can bring it back any time.') : tipAttrs('hide', 'Hide from my feed', `Only for you. @${username} won’t know.`)}>${hideIcon}</button>`;
   return `<div class="post-acts flex flex-wrap items-center gap-0.5">${credVoteBtn(username, target, '', talk)}${share}${hide}</div>`;
@@ -30,7 +30,7 @@ async function hidePost(id, on) {
   feedView.uid = null;
   if (data === 'mine' && memberView.name === accountPlan.username && memberView.activity) await loadMemberPosts();
   if (state.activeTab === 'post' && threadView.id === id) window.openPost(id, { push: false });
-  if (state.activeTab === 'feed') updateAll();
+  drawFeed();
 }
 // Fills in the counts for posts on screen. Until the database update has run the comment buttons stay out of sight.
 async function hydrateComments() {
@@ -126,7 +126,7 @@ async function showFullHistory() {
 function postsChanged() {
   feedView.uid = null;
   if (memberView.name && memberView.name === accountPlan.username && memberView.status === 'ready') memberView.status = 'stale';
-  if (state.activeTab === 'member' || state.activeTab === 'feed') updateAll();
+  if (['member', 'home'].includes(state.activeTab)) updateAll();
 }
 
 // ---- Who can comment on my posts (Profile, Sharing) ----
@@ -136,7 +136,7 @@ async function loadCommentPrefs() {
   if (!uid || !supabaseClient || commentPrefs.uid === uid) return;
   Object.assign(commentPrefs, { uid, who: null, audience: null });
   const { data, error } = await supabaseClient.rpc('my_comment_settings').then(r => r, (err) => ({ error: err }));
-  if (commentPrefs.uid === uid && !error && data?.who) { commentPrefs.who = data.who; commentPrefs.audience = data.trades_for || null; if (data.trades_for) postState.v2 = true; renderProfileVisibility(); if (state.activeTab === 'feed') renderFeed(); }
+  if (commentPrefs.uid === uid && !error && data?.who) { commentPrefs.who = data.who; commentPrefs.audience = data.trades_for || null; if (data.trades_for) postState.v2 = true; renderProfileVisibility(); drawFeed(); }
 }
 // ---- On the leaderboard or not (Profile, Sharing) ----
 // returns: on the Returns board too. Null until the database keeps confirmed results. home: your home state for the local boards,

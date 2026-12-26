@@ -5,7 +5,7 @@ const STORAGE_KEY = 'folio_workspace_v3';
 const LEGACY_STORAGE_KEY = 'folio_workspace_v2';
 
 const state = {
-  activeTab: 'top-holdings',
+  activeTab: 'home',
   thQuarter: QUARTER_LABELS[8],
   activePortfolioId: 'main',
   portfolios: { main: blankPortfolio('main', DEFAULT_NAME) },

@@ -642,12 +642,15 @@ const EXCHANGE_NAMES = [[/^nas|^n[mgc]m?s?$|^ncm$/i, 'Nasdaq'], [/arca|^pcx$/i, 
 const exchangeName = (x) => EXCHANGE_NAMES.find(([re]) => re.test(x || ''))?.[1] || x || '';
 
 let acSeq = 0;
-function bindStockAutocomplete({ inputEl, dropdownEl, onSelect, onPerson = null }) {
+// pages: buttons to list as well (all of them under an empty box, else the ones whose name matches). onEmpty: called when the box gets
+// the focus with nothing in it; true when it took care of that.
+function bindStockAutocomplete({ inputEl, dropdownEl, onSelect, onPerson = null, pages = null, onEmpty = null }) {
   if (!inputEl || !dropdownEl) return;
   const uid = `ac-${++acSeq}`;
   let debounceTimer = null;
   let items = [];
   let people = []; // public profiles, when onPerson is given
+  let places = []; // buttons from pages()
   let active = -1;
   let moved = false; // a row was picked with the arrows or the mouse, so it stays picked when more results arrive
 
@@ -671,7 +674,12 @@ function bindStockAutocomplete({ inputEl, dropdownEl, onSelect, onPerson = null 
     onSelect(sym);
   };
   const choosePerson = (username) => { clearTimeout(debounceTimer); close(); onPerson(username); };
-  const pick = (i) => i < items.length ? choose(items[i].symbol) : choosePerson(people[i - items.length].username);
+  const pick = (i) => {
+    if (i < items.length) return choose(items[i].symbol);
+    const who = people[i - items.length]; if (who) return choosePerson(who.username);
+    clearTimeout(debounceTimer); close(); inputEl.value = ''; inputEl.blur(); places[i - items.length - people.length].click();
+  };
+  const nameOf = (b) => b.querySelector('b').textContent.trim();
   const setActive = (i) => {
     const rows = [...dropdownEl.querySelectorAll('.ac-item')];
     active = rows.length ? (i + rows.length) % rows.length : -1;
@@ -724,12 +732,14 @@ function bindStockAutocomplete({ inputEl, dropdownEl, onSelect, onPerson = null 
           </div>
         </div>`).join('');
     const peopleBlock = peopleRows ? `<div class="px-3.5 pt-2.5 pb-1 text-[11px] font-semibold fx-muted">People</div>${peopleRows}` : '';
-    const stockHead = q && peopleRows && items.length ? '<div class="px-3.5 pt-2.5 pb-1 text-[11px] font-semibold fx-muted">Stocks</div>' : '';
+    const placeRows = places.map((b, k) => `<div id="${uid}-${items.length + people.length + k}" role="option" aria-selected="false" class="ac-item ac-page">${b.querySelector('svg').outerHTML}<span>${b.querySelector('b').innerHTML}</span></div>`).join('');
+    const placeBlock = placeRows ? `<div class="px-3.5 pt-2.5 pb-1 text-[11px] font-semibold fx-muted">${q ? 'Pages' : 'Browse'}</div>${placeRows}` : '';
+    const stockHead = q && (peopleRows || placeRows) && items.length ? '<div class="px-3.5 pt-2.5 pb-1 text-[11px] font-semibold fx-muted">Stocks</div>' : '';
     const foot = searching
       ? `<div class="px-3.5 py-2 text-[11px] fx-muted">${onPerson ? 'Searching stocks and people…' : 'Searching all exchanges…'}</div>`
-      : (!items.length && !people.length ? `<div class="px-3.5 py-2.5 text-[11px] fx-muted">No matches. Press Enter to look up "${escapeHtml(q.toUpperCase())}" as a ticker.</div>` : '');
+      : (!items.length && !people.length && !places.length ? `<div class="px-3.5 py-2.5 text-[11px] fx-muted">No matches. Press Enter to look up "${escapeHtml(q.toUpperCase())}" as a ticker.</div>` : '');
     const opening = dropdownEl.classList.contains('hidden');
-    dropdownEl.innerHTML = heading + stockHead + rows + peopleBlock + foot;
+    dropdownEl.innerHTML = heading + stockHead + rows + peopleBlock + placeBlock + foot;
     dropdownEl.classList.remove('hidden');
     if (opening || q) dropdownEl.scrollIntoView({ block: 'nearest' }); // a box low on the screen would open its list below the edge
     inputEl.setAttribute('aria-expanded', 'true');
@@ -737,15 +747,17 @@ function bindStockAutocomplete({ inputEl, dropdownEl, onSelect, onPerson = null 
       row.addEventListener('mousedown', (e) => { e.preventDefault(); pick(idx); });
       row.addEventListener('mousemove', () => { moved = true; if (active !== idx) setActive(idx); });
     });
-    if (q && (items.length || people.length)) setActive(0);
+    if (q && (items.length || people.length || places.length)) setActive(0);
   };
 
   const runSearch = () => {
     const q = inputEl.value.trim();
     clearTimeout(debounceTimer);
     people = [];
+    places = !pages ? [] : pages().filter(b => !q || (q.length > 2 && nameOf(b).toLowerCase().includes(q.toLowerCase())));
     if (!q) {
-      const syms = (state.recents.length ? state.recents : ['AAPL', 'MSFT', 'NVDA', 'VOO', 'SCHD']).slice(0, 6);
+      if (onEmpty?.()) return close();
+      const syms = (state.recents.length ? state.recents : ['AAPL', 'MSFT', 'NVDA', 'VOO', 'SCHD']).slice(0, pages ? 4 : 6);
       // A symbol nobody has a name or a price for was most likely a typo, so it isn't offered again.
       const show = () => { items = syms.filter(s => getMeta(s).name || getMeta(s).live).map(symbol => ({ symbol, name: getMeta(symbol).name })); render('', false); };
       show();
@@ -785,7 +797,7 @@ function bindStockAutocomplete({ inputEl, dropdownEl, onSelect, onPerson = null 
       else { moved = true; setActive(active + (e.key === 'ArrowDown' ? 1 : -1)); }
     } else if (e.key === 'Enter') {
       const typed = inputEl.value.trim().toUpperCase().replace(/[^A-Z0-9.\-]/g, '');
-      if (open && active >= 0 && active < items.length + people.length) { e.preventDefault(); pick(active); }
+      if (open && active >= 0 && active < items.length + people.length + places.length) { e.preventDefault(); pick(active); }
       else if (onPerson && inputEl.value.trim().startsWith('@')) { e.preventDefault(); choosePerson(inputEl.value.trim().slice(1).toLowerCase()); }
       else if (typed) { e.preventDefault(); choose(typed); }
     } else if (e.key === 'Escape' && open) {

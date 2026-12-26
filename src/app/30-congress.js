@@ -109,7 +109,7 @@ window.folioCI = (() => {
   // The database gives the words since 20270320000000; before that, a trade comes in parts.
   const worded = (e) => e.title ? e : { ...e, title: `${e.ticker}: ${e.who} ${{ buy: 'bought', sell: 'sold' }[e.side] || 'exchanged'}${e.amount ? ` ${e.amount}` : ''}`, body: `Traded ${shortDate(e.trade_date)}.` };
   async function loadNews(more = false) {
-    const N = CI.news, tickers = newsTickers(), key = tickers.join(','), again = () => { if (state.activeTab === 'alerts') window.renderNotificationsModal(); };
+    const N = CI.news, tickers = newsTickers(), key = tickers.join(','), again = drawFeed;
     if (!supabaseClient || N.loading || newsWaits() || (!more && N.key === key && Date.now() - N.at < 300_000)) return;
     if (N.key !== key) Object.assign(N, { key, rows: [], more: false, at: 0 });
     if (!tickers.length) return;
@@ -131,7 +131,7 @@ window.folioCI = (() => {
   // shown: ids of the alerts in the list. One just removed still counts, until its Undo is gone.
   function history(shown) {
     const have = CI.alerts.filter(a => shown.has(`ci-${a.id}`) || pendingRemoval.has(`ci-${a.id}`));
-    return CI.news.rows.filter(e => !have.some(a => covers(a, e))).map(e => ({ id: `ev-${e.id}`, past: true, kind: 'stocks', title: e.title, desc: e.body, at: e.at_, ticker: e.ticker }));
+    return CI.news.rows.filter(e => !have.some(a => covers(a, e))).map(e => ({ id: `ev-${e.id}`, past: true, kind: 'stocks', source: e.src, title: e.title, desc: e.body, at: e.at_, ticker: e.ticker }));
   }
   // What an alert or an older trade is about, for opening it.
   function itemOf(id) {
@@ -232,9 +232,9 @@ window.folioCI = (() => {
   let autoTimer = 0;
   function holdingsChanged() { if (CI.watch) { clearTimeout(autoTimer); autoTimer = setTimeout(syncAutoWatch, 1500); } }
 
-  backers.listeners.add(() => { if (state.activeTab === 'feed') renderFeed(); });
+  backers.listeners.add(drawFeed);
   function drawHoldings() {
-    const el = $('ci-holdings'); if (!el || el.classList.contains('hidden')) return;
+    const el = $('ci-holdings'); if (!$('ov-trading').open) return;
     const mine = myTickers();
     if (!mine.length) { el.innerHTML = '<p class="fx-muted">Add a stock you own to see which ones insiders or members of Congress are trading.</p>'; return; }
     if (CI.setupMissing) { el.innerHTML = `<p class="fx-muted">${setupMsg}</p>`; return; }
@@ -258,28 +258,24 @@ window.folioCI = (() => {
       (b.congress?.members || []).forEach(m => { if (!m.bioguide) return; const x = members.get(m.bioguide) || { ...m, stocks: [] }; x.stocks.push(t); members.set(m.bioguide, x); });
     });
     const watched = (kind, key) => (CI.watch || []).some(w => w.kind === kind && w.key === key);
-    const pick = (map) => [...map.values()].sort((a, b) => b.stocks.length - a.stocks.length).slice(0, 4);
-    const f = pick(funds), m = pick(members);
+    const pick = (map, kind, key) => [...map.values()].filter(x => !watched(kind, x[key])).sort((a, b) => b.stocks.length - a.stocks.length).slice(0, 3);
+    const f = pick(funds, 'fund', 'key'), m = pick(members, 'member', 'bioguide');
     if (!f.length && !m.length) return '';
-    const card = (label, sub, stocks, btn) => `<div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200/70 dark:border-slate-800">
-        <div class="min-w-0"><div class="font-semibold text-slate-900 dark:text-white truncate">${label}</div><div class="fx-muted truncate">${sub}</div><div class="mt-0.5 text-[11px] text-slate-600 dark:text-slate-300 truncate">Your stocks: <span class="font-mono">${stocks.slice(0, 5).map(esc).join(', ')}${stocks.length > 5 ? '…' : ''}</span></div></div>${btn}</div>`;
-    const followBtn = (attr, on, free) => !free && !pro() && !on ? '' : `<button type="button" ${attr} class="fx-chip shrink-0 ${on ? '' : '!border-slate-400 dark:!border-slate-500 !text-slate-900 dark:!text-white'}">${on ? 'Following' : 'Follow'}</button>`;
-    return `<div class="fx-card p-4 text-xs">
-      <h2 class="sec-title">Who else is in your stocks</h2>
-      <p class="fx-muted mt-0.5 mb-3">Hedge funds with your stocks among their largest positions, and members of Congress who traded them in the last 6 months.${pro() ? ' Follow them to see their next moves.' : m.length ? ' Follow a member of Congress to hear about their next trade.' : ''}</p>
-      <div class="grid sm:grid-cols-2 gap-2">
-        ${f.map(x => card(esc(x.name), esc(x.manager || 'Hedge fund'), x.stocks, followBtn(`data-ci-follow-fund="${esc(x.key)}" data-ci-name="${esc(x.name)}"`, watched('fund', x.key)))).join('')}
-        ${m.map(x => card(esc(x.name), `${x.chamber === 'senate' ? 'Senator' : 'Representative'}${x.party ? ` · ${esc(x.party)}` : ''}`, x.stocks, followBtn(`data-ci-watch-member="${esc(x.bioguide)}" data-ci-name="${esc(x.name)}"`, watched('member', x.bioguide), true))).join('')}
-      </div></div>`;
+    const row = (icon, name, words, stocks, btn) => `<li><span class="fd-pic fd-tile">${lineIcon(icon)}</span><span class="hs-who"><b>${esc(name)}</b><small>${words} ${stocks.slice(0, 4).map(esc).join(', ')}${stocks.length > 4 ? '…' : ''}</small></span>${btn}</li>`;
+    const follow = (attr, name) => `<button type="button" ${attr} data-ci-name="${esc(name)}" aria-label="Follow ${esc(name)}" class="btn">Follow</button>`;
+    return `<h2 class="sec-title">Who else is in your stocks</h2>
+      <ul class="hs-list">${f.map(x => row('fund', x.name, 'Owns', x.stocks, pro() ? follow(`data-ci-follow-fund="${esc(x.key)}"`, x.name) : '')).join('')}
+        ${m.map(x => row('dome', `${x.chamber === 'senate' ? 'Sen.' : 'Rep.'} ${x.name}`, 'Traded', x.stocks, follow(`data-ci-watch-member="${esc(x.bioguide)}"`, x.name))).join('')}</ul>
+      <p>From official reports. Trades by Congress are from the last 6 months.</p>`;
   }
 
   // ---- One stock: every trade from both sources, with the price move since ----
   async function openDetail(sym) {
     sym = cleanTicker(sym); if (!sym || !supabaseClient) return;
-    if (!['congress-insiders', 'alerts'].includes(state.activeTab)) window.switchTab('alerts');
-    // The stock's trades open at the top of the page they were asked from: Activity, or the market-wide signals.
-    (state.activeTab === 'alerts' ? $('ci-spot') : $('ci-kpis')).after($('ci-detail'));
-    CI.detail = { ticker: sym, ins: null, con: null, hist: null, from: CI.detail?.from ?? (state.activeTab === 'alerts' ? window.scrollY : null) };
+    if (!['congress-insiders', 'home'].includes(state.activeTab)) window.switchTab('home');
+    // The stock's trades open at the top of the page they were asked from: Home, or the market-wide signals.
+    (state.activeTab === 'home' ? $('ci-spot') : $('ci-kpis')).after($('ci-detail'));
+    CI.detail = { ticker: sym, ins: null, con: null, hist: null, from: CI.detail?.from ?? (state.activeTab === 'home' ? window.scrollY : null) };
     drawDetail();
     $('ci-detail').scrollIntoView({ behavior: 'smooth', block: 'start' });
     const since = new Date(Date.now() - 365 * 864e5).toISOString().slice(0, 10);
@@ -324,7 +320,7 @@ window.folioCI = (() => {
     const insRows = d.ins.slice(0, 25).map(t => `<tr class="align-top"><td class="pl-gone py-2 pr-3 whitespace-nowrap">${shortDate(t.trade_date)}</td><td class="pl-a py-2 px-3"><div class="font-semibold text-slate-900 dark:text-white">${esc(insName(t))}</div><div class="fx-muted text-[11px] max-sm:hidden">${esc(insRole(t))}</div></td><td class="pl-c fx-muted sm:hidden">${insRole(t) ? `${esc(insRole(t))} · ` : ''}${shortDate(t.trade_date)}</td><td class="pl-t py-2 px-3">${t.code === 'P' || t.code === 'S' ? sideTag(t.code === 'P', CODE[t.code]) : `<span class="fx-muted">${esc(CODE[t.code] || t.code)}</span>`}${t.planned ? ' <span class="text-[11px] fx-muted" title="Set up in advance, under Rule 10b5-1">planned</span>' : ''}</td><td class="pl-b py-2 px-3 text-right font-mono">${t.value ? money(t.value) : '—'}</td><td class="pl-d py-2 pl-3 text-right">${t.code === 'P' || t.code === 'S' ? move(t, t.code === 'P') : ''}</td></tr>`).join('');
     const conRows = d.con.slice(0, 25).map(t => `<tr class="align-top"><td class="pl-gone py-2 pr-3 whitespace-nowrap">${shortDate(t.trade_date)}</td><td class="pl-a py-2 px-3"><div class="font-semibold text-slate-900 dark:text-white">${esc(t.member)} ${partyTag(t.party)}</div><div class="fx-muted text-[11px] max-sm:hidden">${house(t)}${t.state ? ` · ${esc(t.state)}` : ''}${OWNER[t.owner] ? ` · ${OWNER[t.owner]}` : ''} · reported ${shortDate(t.disclosed)}</div></td><td class="pl-c fx-muted text-[11px] sm:hidden">${house(t)} · ${shortDate(t.trade_date)}, reported ${shortDate(t.disclosed)}</td><td class="pl-t py-2 px-3">${conTag(t)}</td><td class="pl-b py-2 px-3 text-right font-mono whitespace-nowrap">${esc(t.amount_text || '')}</td><td class="pl-d py-2 pl-3 text-right">${t.type === 'exchange' ? '' : move(t, t.type === 'purchase')}</td></tr>`).join('');
     const table = (title, rows) => `<div><h4 class="font-semibold text-slate-900 dark:text-white mb-1">${title}</h4><div class="overflow-x-auto pl-box"><table class="pl pl-duo w-full text-left"><thead class="text-[11px] fx-muted"><tr><th class="py-1.5 pr-3">Traded</th><th class="py-1.5 px-3">Who</th><th class="py-1.5 px-3">Trade</th><th class="py-1.5 px-3 text-right">Value</th><th class="py-1.5 pl-3 text-right">Since</th></tr></thead><tbody class="divide-y divide-slate-100 dark:divide-slate-800">${rows || emptyRow(5, 'None in the last 12 months.')}</tbody></table></div></div>`;
-    el.innerHTML = head + summary + `<div class="grid grid-cols-1 ${state.activeTab === 'alerts' ? '' : 'xl:grid-cols-2'} gap-4">${table('Insiders', insRows)}${table('Congress', conRows)}</div>`;
+    el.innerHTML = head + summary + `<div class="grid grid-cols-1 ${state.activeTab === 'home' ? '' : 'xl:grid-cols-2'} gap-4">${table('Insiders', insRows)}${table('Congress', conRows)}</div>`;
   }
 
   // ---- Insider feed ----
@@ -432,7 +428,7 @@ window.folioCI = (() => {
     const est = (k, label) => { const x = perf.find(r => r.period === k); return x ? stat(label, `<span title="Likely ${signPct(+x.low)} to ${signPct(+x.high)}">≈${signPct(+x.est)}${k === '3Y' ? '<span class="font-normal fx-muted">/yr</span>' : ''}</span>`) : ''; };
     const returns = est('3Y', 'Return, 3 years') + est('1Y', 'Return, 1 year');
     el.innerHTML = `<div class="flex flex-wrap items-start justify-between gap-2"><div><h3 class="sec-title">${esc(m?.name || name)} ${partyTag(m?.party || t?.party)}</h3><p class="fx-muted mt-0.5">${m ? `${m.chamber === 'senate' ? 'Senator' : 'Representative'}, ${esc(m.state)}${m.district && m.district !== '0' ? `-${esc(m.district)}` : ''} · ${esc(m.party || '')}` : 'Member of Congress'}</p></div><div class="flex gap-2">${bioguide ? `<button type="button" class="fx-chip" data-ci-watch-member="${esc(bioguide)}" data-ci-name="${esc(m?.name || name)}" aria-pressed="${watching}">${watching ? 'Watching' : 'Watch this member'}</button>` : ''}<button type="button" class="fx-chip" data-ci-member-close>Close</button></div></div>
-      ${returns ? `<div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3">${returns}</div><p class="text-[11px] fx-muted mt-1">≈ Estimated from the trades they reported. <button type="button" class="fx-link" onclick="window.openBoard('congress')">See how they rank</button></p>` : ''}
+      ${returns ? `<div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3">${returns}</div><p class="text-[11px] fx-muted mt-1">≈ Estimated from the trades they reported.${SHOW_RANKS ? ' <button type="button" class="fx-link" onclick="window.openBoard(\'congress\')">See how they rank</button>' : ''}</p>` : ''}
       ${t ? `<div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3">${stat('Trades, 12 months', t.trades)}${stat('Different stocks', t.tickers)}${stat('Est. volume', money(t.est_volume))}${stat('Avg. days to report', t.avg_lag_days == null ? '—' : Math.round(t.avg_lag_days) + (t.late_filings ? ` (${t.late_filings} late)` : ''))}</div>` : ''}
       ${m?.committees?.length ? `<div class="mt-3"><div class="text-[11px] fx-muted mb-1">Committees</div><div>${m.committees.map(c => `<span class="inline-block mr-1 mb-1 px-2 py-0.5 rounded-md text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">${esc(c)}</span>`).join('')}</div><p class="text-[11px] fx-muted mt-1">Trades in industries these committees oversee deserve a closer look.</p></div>` : ''}`;
   }
@@ -446,7 +442,7 @@ window.folioCI = (() => {
     const { data, error } = await supabaseClient.from('ci_watch').select('kind,key,label,sides,sources,min_value,created_at').order('created_at', { ascending: false });
     if (error) { fail(error, 'watch list'); CI.watch = []; } else CI.watch = data || [];
     drawWatch(); drawDetail(); syncAutoWatch();
-    if (state.activeTab === 'alerts') loadNews();   // the list covers the stocks they watch too
+    if (state.activeTab === 'home') loadNews();   // the feed covers the stocks they watch too
   }
   async function addWatch(items) {
     if (!userId()) { window.openAuthModal('signup'); return; }
@@ -482,7 +478,7 @@ window.folioCI = (() => {
     const w = (CI.watch || []).find(x => x.kind === 'ticker' && x.key === key); if (!w) return;
     const on = !isMuted(w); if (!await updateWatch('ticker', key, { min_value: on ? 1e12 : 0 })) return;
     keepFocus(() => { drawWatch(); drawDetail(); });
-    if (state.activeTab === 'alerts') loadNews();
+    if (state.activeTab === 'home') loadNews();
     window.showToast(on ? `${key} is muted. You won’t hear about its new trades.` : `You’ll hear about trades in ${key} again.`);
   }
   const SIZES = [[15000, '$15K+'], [50000, '$50K+'], [100000, '$100K+'], [1000000, '$1M+']];
@@ -570,8 +566,8 @@ window.folioCI = (() => {
     // Alerts read on another device count as read here too.
     CI.alerts.forEach(a => { if (a.read_at) markAlertRead(`ci-${a.id}`, a.read_at); });
     renderNotifBadge();
-    if (state.activeTab === 'alerts') window.renderNotificationsModal();
-    if (state.activeTab === 'feed') renderFeed();
+    if (state.activeTab === 'inbox') renderInbox();
+    drawFeed();
   }
   // Alerts about a post or a comment open that post ('act-<post>', 'cmt-<comment>-<post>').
   const alertPost = (a) => a.source === 'member' || a.source === 'comment' ? Number(String(a.trade_id || '').match(/^(?:act|cmt-\d+)-(\d+)$/)?.[1]) || 0 : 0;
@@ -582,7 +578,7 @@ window.folioCI = (() => {
       const post = a.source === 'member' || a.source === 'comment', fund = a.source === 'fund', member = String(a.trade_id || '').match(/^m-([A-Z]\d+)-/)?.[1];
       const people = post || fund || !a.ticker || (a.source === 'congress' && followsMember && !watched.has(a.ticker));
       return { id: `ci-${a.id}`, kind: people ? 'people' : 'stocks', source: a.source, tone: people ? 'sky' : /\bsold\b|\bsell/i.test(a.title) ? 'amber' : 'emerald', title: a.title, desc: a.body, at: a.created_at,
-        actionTab: fund ? 'arena' : post ? 'feed' : a.ticker ? 'alerts' : 'ci-congress', ticker: post ? null : a.ticker || null, member, post: postState.missing ? 0 : alertPost(a) };
+        actionTab: fund ? 'arena' : post || a.ticker ? 'home' : 'ci-congress', ticker: post ? null : a.ticker || null, member, post: postState.missing ? 0 : alertPost(a) };
     });
   }
   async function markRead(ids) {
@@ -619,9 +615,10 @@ window.folioCI = (() => {
     if (tab === 'congress-insiders') { drawStatus(); drawKpis(); drawSignals(); drawDetail(); loadSignals(); loadHold(); if (userId()) loadWatch(); }
     if (tab === 'ci-insiders') loadInsiders();
     if (tab === 'ci-congress') { loadCongress(); window.folioAhead.congress(); loadTraders(); drawConStocks(); loadSignals(); if (userId()) loadWatch(); }
-    if (tab === 'alerts') { drawDetail(); loadNews(); loadAlerts(); if (userId()) loadWatch(); if (alertInbox.view === 'stock') loadHold(); }
+    if (tab === 'home') { drawDetail(); loadNews(); loadAlerts(); if (userId()) loadWatch(); }
+    if (tab === 'inbox') loadAlerts();
+    if (tab === 'holdings' && $('ov-trading').open) loadHold();
     if (tab === 'alert-settings') { loadWatch(); drawWatch(); window.folioRecap.row(); }
-    if (tab === 'feed' && userId()) { loadWatch(); loadAlerts(); }
   }
 
   function bind() {
@@ -655,7 +652,7 @@ window.folioCI = (() => {
     [['ci-w-member', 'ci-w-mdrop'], ['ci-w-fund', 'ci-w-fdrop']].forEach(([box, list]) => on(box, 'keydown', (e) => { if (e.key === 'Escape') $(list).classList.add('hidden'); }));
     on('panel-alert-settings', 'change', (e) => { const s = e.target.closest('select[data-f]'); if (!s) return; const v = s.dataset.f === 'min_value' ? Number(s.value) : s.value; updateWatch(s.dataset.k, s.dataset.key, { [s.dataset.f]: v }).then(() => keepFocus(drawWatch)); });
     // Shared clicks across the pages these trades are on.
-    ['panel-congress-insiders', 'panel-ci-insiders', 'panel-ci-congress', 'panel-alerts', 'panel-alert-settings', 'panel-feed'].forEach(id => on(id, 'click', (e) => {
+    ['panel-congress-insiders', 'panel-ci-insiders', 'panel-ci-congress', 'panel-home', 'panel-holdings', 'panel-alert-settings'].forEach(id => on(id, 'click', (e) => {
       const t = e.target;
       const b = (sel) => t.closest(sel);
       if (b('[data-ci-unwatch]')) { const x = b('[data-ci-unwatch]'); return removeWatch(x.dataset.k, x.dataset.key); }
@@ -663,8 +660,8 @@ window.folioCI = (() => {
       if (b('[data-ci-mute]')) return toggleMute(b('[data-ci-mute]').dataset.ciMute);
       if (b('[data-ci-tune]')) { const id = b('[data-ci-tune]').dataset.ciTune; CI.tune = CI.tune === id ? null : id; return keepFocus(drawWatch); }
       if (b('[data-ci-own]')) { CI.ownOpen = !CI.ownOpen; return keepFocus(drawWatch); }
-      if (b('[data-ci-watch-member]')) { const x = b('[data-ci-watch-member]'); const on2 = (CI.watch || []).some(w => w.kind === 'member' && w.key === x.dataset.ciWatchMember); return (on2 ? removeWatch('member', x.dataset.ciWatchMember) : addWatch([{ kind: 'member', key: x.dataset.ciWatchMember, label: x.dataset.ciName }])).then(() => state.activeTab === 'ci-congress' ? openMember(x.dataset.ciWatchMember, x.dataset.ciName) : state.activeTab === 'feed' && renderFeed()); }
-      if (b('[data-ci-follow-fund]')) { const x = b('[data-ci-follow-fund]'); return toggleFund(x.dataset.ciFollowFund, x.dataset.ciName).then(() => { if (state.activeTab === 'feed') renderFeed(); }); }
+      if (b('[data-ci-watch-member]')) { const x = b('[data-ci-watch-member]'); const on2 = (CI.watch || []).some(w => w.kind === 'member' && w.key === x.dataset.ciWatchMember); return (on2 ? removeWatch('member', x.dataset.ciWatchMember) : addWatch([{ kind: 'member', key: x.dataset.ciWatchMember, label: x.dataset.ciName }])).then(() => state.activeTab === 'ci-congress' ? openMember(x.dataset.ciWatchMember, x.dataset.ciName) : drawFeed()); }
+      if (b('[data-ci-follow-fund]')) { const x = b('[data-ci-follow-fund]'); return toggleFund(x.dataset.ciFollowFund, x.dataset.ciName).then(drawFeed); }
       if (b('[data-ci-autowatch]')) return setAutoWatch(b('[data-ci-autowatch]').checked);
       if (b('[data-ci-close]')) { const y = CI.detail?.from; CI.detail = null; drawDetail(); return y == null || window.scrollTo({ top: y }); }   // back to where they were in the list
       if (b('[data-ci-member-close]')) return $('ci-con-clear').click();
@@ -683,6 +680,6 @@ window.folioCI = (() => {
     else { renderNotifBadge(); drawWatch(); }
   }
 
-  return { render, bind, openDetail, openMember, notifications, loadNews, history, eventsOf, itemOf, newsTickers, drawHoldings, suggestHtml, holdingsChanged, moreNews: () => CI.news.more, newsLoading: () => CI.news.loading || newsWaits(), markRead, markUnread, loadAlerts, userChanged, isPro: pro, refreshAlerts: () => loadAlerts(true),
+  return { render, bind, openDetail, openMember, notifications, loadNews, history, eventsOf, itemOf, newsTickers, drawHoldings, suggestHtml, holdingsChanged, moreNews: () => CI.news.more, newsEnd: () => CI.news.rows.at(-1)?.at_ || '', newsLoading: () => CI.news.loading || newsWaits(), markRead, markUnread, loadAlerts, userChanged, isPro: pro, refreshAlerts: () => loadAlerts(true),
     toggleFund, followFunds, isFollowing, loadWatch, watchList: () => CI.watch, removeAlerts };
 })();

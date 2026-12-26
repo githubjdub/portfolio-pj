@@ -4,11 +4,13 @@ let hdTicker = '';
 async function pickHolding(sym) {
   hdTicker = sym;
   hd('ticker').value = sym;
-  const label = () => { const m = getMeta(sym); return `${m.name && m.name !== sym ? `${m.name.replace(/\.$/, '')}. ` : ''}${m.live ? `Price now ${fmtPx(m.price)}` : ''}`; };
+  hd('own').classList.add('hidden');
+  const have = () => { const n = hdSold ? heldIn(sym, hd('account').value || defaultAccountId(), hd('date').value || TODAY_STR) : 0; return n > 0 ? `You have ${fmtNum(n)}. ` : ''; };
+  const label = () => { const m = getMeta(sym); return `${m.name && m.name !== sym ? `${m.name.replace(/\.$/, '')}. ` : ''}${have()}${m.live ? `Price now ${fmtPx(m.price)}` : ''}`; };
   hd('picked').textContent = label() || 'Looking up the price…';
   if (!getMeta(sym).live) await MarketClient.fetchQuotes([sym], { silent: true });
   if (hdTicker !== sym) return;
-  hd('picked').textContent = getMeta(sym).live ? label() : `No price found for ${sym}. Check the symbol, or enter the price you paid to add it anyway.`;
+  hd('picked').textContent = getMeta(sym).live ? label() : `No price found for ${sym}. Check the symbol, or enter the price ${hdSold ? 'you got' : 'you paid to add it anyway'}.`;
 }
 // Buy-date estimate: find the stretches when the stock traded near the price paid.
 // Yahoo prices are split-adjusted, so with split events we also check the price as it
@@ -69,12 +71,25 @@ async function guessBuyDate() {
     <div class="mt-2 grid gap-1.5">${g.spans.map(x => `<button type="button" data-hd-pick="${x.pick}" class="w-full text-left px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-slate-400 dark:hover:border-slate-500 flex items-center justify-between gap-3"><span><span class="font-semibold text-slate-900 dark:text-white">${x.from.slice(0, 7) === x.to.slice(0, 7) ? monthLabel(x.from) : `${monthLabel(x.from)} – ${monthLabel(x.to)}`}</span>${x.raw ? ' <span class="text-[11px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 font-semibold">before split</span>' : ''}<span class="block fx-muted">${x.weeks} week${x.weeks === 1 ? '' : 's'} · traded ${fmtPx(x.low)}–${fmtPx(x.high)}</span></span><span class="font-mono fx-muted whitespace-nowrap">${dayLabel(x.pick)}</span></button>`).join('')}</div>
     <p class="mt-2 fx-muted">If you bought in several rounds, pick when you bought the most.</p>${splitNote}`);
 }
-// The form lives in the "Add a holding" window. While a portfolio is empty it sits on the setup card instead.
+// The top bar opens this window as "Log a trade", with a switch for what they did. Everywhere else it adds something they own.
+let hdTrade = false, hdSold = false;
+function showSide(sold) {
+  hdSold = sold && hdTrade;
+  hd('side').classList.toggle('hidden', !hdTrade); hd('many').classList.toggle('hidden', !hdTrade); hd('hint').classList.toggle('hidden', hdSold);
+  hd('side').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.side === 'SELL') === hdSold)));
+  document.getElementById('holding-title').textContent = hdTrade ? 'Log a trade' : 'Add a holding';
+  hd('date-word').textContent = hdSold ? 'Date sold' : 'Date bought'; hd('price-word').textContent = hdSold ? 'Price you got' : 'Price paid';
+  hd('save').textContent = holdingOnCard() ? 'Add it' : hdTrade ? 'Save trade' : 'Save holding';
+  const own = hdSold ? computePortfolio(null, 'all').openLots.reduce((m, l) => m.set(l.ticker, true), new Map()) : new Map();
+  hd('own').innerHTML = [...own.keys()].slice(0, 12).map(t => `<button type="button" data-hd-own="${escapeHtml(t)}" class="fx-chip">${escapeHtml(t)}</button>`).join('');
+  hd('own').classList.toggle('hidden', !own.size || Boolean(hdTicker));
+}
+// The form lives in that window. While a portfolio is empty it sits on the setup card instead.
 function placeHoldingForm(onCard) {
   const form = document.getElementById('holding-form'), home = document.getElementById(onCard ? 'setup-form' : 'holding-modal');
   if (form.parentElement === home) return;
   document.getElementById('holding-modal').classList.add('hidden');
-  home.append(form); clearHoldingForm();
+  home.append(form); hdTrade = false; clearHoldingForm();
 }
 const holdingOnCard = () => Boolean(document.getElementById('holding-form').closest('#setup'));
 function clearHoldingForm() {
@@ -87,16 +102,17 @@ function clearHoldingForm() {
   hd('date').max = TODAY_STR;
   hd('account').innerHTML = accountOptions(defaultAccountId());
   document.getElementById('hd-account-wrap').classList.toggle('hidden', state.accounts.length < 2);
-  hd('save').textContent = holdingOnCard() ? 'Add it' : 'Save holding';
+  showSide(false);
   syncGuessLink();
 }
 // Finding the date from the price only helps once there's a price and no date.
 const syncGuessLink = () => hd('guess-btn').classList.toggle('hidden', !(parseFloat(hd('price').value) > 0) || Boolean(hd('date').value));
-window.openHoldingModal = function openHoldingModal(sym = '') {
+window.logTradeWindow = () => window.openHoldingModal('', { trade: true });
+window.openHoldingModal = function openHoldingModal(sym = '', { trade = false } = {}) {
   // Already on the page: go to it rather than open a second one.
   const card = document.getElementById('setup');
   if (holdingOnCard() && card.getClientRects().length) card.scrollIntoView({ block: 'nearest' });
-  else { placeHoldingForm(false); clearHoldingForm(); document.getElementById('holding-modal').classList.remove('hidden'); }
+  else { placeHoldingForm(false); hdTrade = trade; clearHoldingForm(); document.getElementById('holding-modal').classList.remove('hidden'); }
   if (sym) pickHolding(sym);
   setTimeout(() => hd(sym ? 'shares' : 'ticker').focus(), 30);
 };
@@ -119,9 +135,13 @@ async function submitHolding(again) {
   const shares = parseFloat(hd('shares').value), typed = parseFloat(hd('price').value), date = hd('date').value;
   const fail = (msg, at) => { hd('err').textContent = msg; hd('err').classList.remove('hidden'); hd(at).focus(); };
   if (!ticker || /\s/.test(hd('ticker').value.trim())) return fail('Choose a stock or fund from the list, or type its symbol.', 'ticker');
-  if (!(shares > 0)) return fail('Enter how many shares you own.', 'shares');
+  if (!(shares > 0)) return fail(hdTrade ? 'Enter how many shares.' : 'Enter how many shares you own.', 'shares');
   if (hd('price').value && !(typed > 0)) return fail('Enter a price above zero, or leave it blank.', 'price');
-  if (date && date > TODAY_STR) return fail('The date bought can\'t be in the future.', 'date');
+  if (date && date > TODAY_STR) return fail('The date can\'t be in the future.', 'date');
+  if (hdSold) {
+    const held = heldIn(ticker, hd('account').value, date || TODAY_STR);
+    if (shares > held + 1e-6) return fail(held > 0 ? `You had ${fmtNum(held)} ${ticker} in ${accountById(hd('account').value).name} on ${fullDate(date || TODAY_STR)}, so this sale is too large.` : `You had no ${ticker} in ${accountById(hd('account').value).name} on ${fullDate(date || TODAY_STR)}. Add when you bought it first.`, 'shares');
+  }
   hd('err').classList.add('hidden');
   hdBusy = true;
   const saveBtn = hd('save'), saveLabel = saveBtn.textContent;
@@ -132,17 +152,19 @@ async function submitHolding(again) {
     if (!(price > 0)) {
       if (date) {
         const bar = await closingBar(ticker, date);
-        if (bar) { price = bar.close; note = ` Used the closing price on ${fullDate(bar.date)}, ${fmtPx(price)}, as what you paid.${bar.split ? ' It has split since, so use the number of shares as it counts today.' : ''}`; }
-      } else if (getMeta(ticker).live) { price = getMeta(ticker).price; note = ` Used today's price, ${fmtPx(price)}, as what you paid.`; }
+        if (bar) { price = bar.close; note = ` Used the closing price on ${fullDate(bar.date)}, ${fmtPx(price)}, as ${hdSold ? 'your price' : 'what you paid'}.${bar.split ? ' It has split since, so use the number of shares as it counts today.' : ''}`; }
+      } else if (getMeta(ticker).live) { price = getMeta(ticker).price; note = ` Used today's price, ${fmtPx(price)}, as ${hdSold ? 'your price' : 'what you paid'}.`; }
     }
   } finally { hdBusy = false; saveBtn.disabled = false; saveBtn.textContent = saveLabel; }
-  if (!(price > 0)) return fail('We couldn\'t find a price. Enter what you paid per share.', 'price');
+  if (!(price > 0)) return fail(`We couldn't find a price. Enter what you ${hdSold ? 'got' : 'paid'} per share.`, 'price');
+  const first = !state.transactions.length, sold = hdSold;
   state.lastAccount = hd('account').value;
   firstHoldings();
-  logTrade({ ticker, action: 'Buy', shares, price: Number(price.toFixed(4)), date: date || TODAY_STR, dateUnknown: !date, account: hd('account').value, message: `Added ${fmtNum(shares)} ${ticker}.${note}` });
+  logTrade({ ticker, action: sold ? 'Sell' : 'Buy', shares, price: Number(price.toFixed(4)), date: date || TODAY_STR, dateUnknown: !date && !sold, account: hd('account').value, message: `${sold ? 'Logged the sale of' : 'Added'} ${fmtNum(shares)} ${ticker}.${note}` });
   fetchLiveStockPrices([ticker], { silent: true });
-  if (again) { const acct = hd('account').value; window.openHoldingModal(); hd('account').value = acct; }
-  else { document.getElementById('holding-modal').classList.add('hidden'); window.switchTab('top-holdings'); }
+  if (again) { const acct = hd('account').value; window.openHoldingModal('', { trade: hdTrade }); hd('account').value = acct; showSide(sold); return; }
+  document.getElementById('holding-modal').classList.add('hidden');
+  if (first) { window.switchTab('home'); window.scrollTo(0, 0); }   // later ones leave them where they were
 }
 
 // --- Portfolios, examples and backups ---
@@ -151,7 +173,7 @@ function openExample(key) {
   StorageEngine.save();
   state.portfolios[`example_${key}`] = { ...JSON.parse(JSON.stringify(PORTFOLIO_PRESETS[key])), id: `example_${key}` };
   switchPortfolio(`example_${key}`);
-  window.switchTab('top-holdings');
+  window.switchTab('home');
 }
 function leaveExample() {
   const id = state.activePortfolioId;
@@ -220,10 +242,11 @@ function restoreBackup(text) {
   switchPortfolio(b.portfolios[0].id);
   if (!from.example && !from.transactions.length) { delete state.portfolios[from.id]; StorageEngine.save(); populatePortfolioSelect(); updateAll(); }
   window.cloudSync.queue(b.portfolios.map(p => p.id));
-  window.switchTab('top-holdings');
+  window.switchTab('you');
   window.showToast(`Restored ${b.portfolios.length === 1 ? `"${b.portfolios[0].name}"` : `${b.portfolios.length} portfolios`}.`);
 }
 
+const WINDOWS = ['holding-modal', 'accounts-modal', 'portfolios-modal'];
 function bindAccounts() {
   const on = (id, ev, fn) => document.getElementById(id).addEventListener(ev, fn);
   document.getElementById('ac-type').innerHTML = Object.entries(ACCOUNT_TYPES).map(([k, t]) => `<option value="${k}">${t.label}</option>`).join('');
@@ -231,14 +254,20 @@ function bindAccounts() {
   document.getElementById('struct-quarter-select').innerHTML = [8, 7, 6, 5, 4].map(i => `<option value="${i}">${QUARTER_LABELS[i]}${i === 8 ? ' · latest' : ''}</option>`).join('');
 
   document.addEventListener('click', (e) => {
-    if (e.target.closest('[data-open-accounts]')) return openAccountsModal();
-    if (e.target.closest('[data-open-shot]')) return window.openImportModal({ screenshot: true });
+    // One window at a time: a button in one that opens another closes the first.
+    const next = e.target.closest('[data-open-accounts], [data-open-shot], [data-open-import], [data-pf-switch]');
+    if (next) {
+      next.closest('[role="dialog"]')?.classList.add('hidden');
+      if ('openAccounts' in next.dataset) return openAccountsModal();
+      if ('pfSwitch' in next.dataset) return document.getElementById('portfolios-modal').classList.remove('hidden');
+      return window.openImportModal('openShot' in next.dataset ? { screenshot: true } : undefined);
+    }
     const close = e.target.closest('[data-close-modal]');
     if (close) close.closest('[role="dialog"]').classList.add('hidden');
-    if (['holding-modal', 'accounts-modal'].includes(e.target.id)) e.target.classList.add('hidden');
+    if (WINDOWS.includes(e.target.id)) e.target.classList.add('hidden');
   });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') ['holding-modal', 'accounts-modal'].forEach(id => document.getElementById(id).classList.add('hidden')); });
-  ['account-chips', 'ov-accounts'].forEach(id => on(id, 'click', (e) => { const b = e.target.closest('[data-account]'); if (b) setAccountView(b.dataset.account); }));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') WINDOWS.forEach(id => document.getElementById(id).classList.add('hidden')); });
+  ['account-chips', 'you-accounts', 'ov-accounts'].forEach(id => on(id, 'click', (e) => { const b = e.target.closest('[data-account]'); if (b) setAccountView(b.dataset.account); }));
   ['ov-holdings', 'th-table-body'].forEach(id => on(id, 'click', (e) => { const b = e.target.closest('[data-sym]'); if (b) window.openStock(b.dataset.sym); }));
   // Share-history breakdown: one floating panel, placed above the hovered or focused bars.
   const qhTip = document.createElement('div'); qhTip.hidden = true;   // hidden until it has something to say
@@ -282,7 +311,8 @@ function bindAccounts() {
     document.querySelector(`#th-show [data-v="${v}"]`).focus();
   });
 
-  ['ea-add', 'ov-add', 'btn-add-holding'].forEach(id => on(id, 'click', () => window.openHoldingModal()));
+  ['ea-add', 'ov-add'].forEach(id => on(id, 'click', () => window.openHoldingModal()));
+  on('btn-log-trade', 'click', () => window.logTradeWindow());
   on('gs-import', 'click', () => window.openImportModal());
   on('ea-all', 'click', () => setAccountView('all'));
   document.querySelectorAll('[data-example]').forEach(b => b.addEventListener('click', () => { openExample(b.dataset.example); if (b.dataset.exampleTab) window.switchTab(b.dataset.exampleTab); window.scrollTo(0, 0); }));
@@ -317,8 +347,10 @@ function bindAccounts() {
 
   bindStockAutocomplete({ inputEl: hd('ticker'), dropdownEl: hd('dropdown'), onSelect: (s) => { pickHolding(s); hd('shares').focus(); } });
   hd('account').closest('form').addEventListener('input', () => { hd('err').classList.add('hidden'); syncGuessLink(); });
-  hd('ticker').addEventListener('input', () => { hdTicker = ''; hd('picked').textContent = ''; });
+  hd('ticker').addEventListener('input', () => { hdTicker = ''; hd('picked').textContent = ''; hd('own').classList.toggle('hidden', !hdSold || Boolean(hd('ticker').value) || !hd('own').children.length); });
   on('hd-guess-btn', 'click', guessBuyDate);
+  on('hd-side', 'click', (e) => { const b = e.target.closest('[data-side]'); if (b) { showSide(b.dataset.side === 'SELL'); if (hdTicker) pickHolding(hdTicker); hd('err').classList.add('hidden'); } });
+  on('hd-own', 'click', (e) => { const b = e.target.closest('[data-hd-own]'); if (b) { pickHolding(b.dataset.hdOwn); hd('shares').focus(); } });
   ['ticker', 'price'].forEach(k => hd(k).addEventListener('input', () => { if (!hd('guess').classList.contains('hidden') && hd('guess').querySelector('[data-hd-pick]')) { hdGuessSeq++; hd('guess').classList.add('hidden'); } }));
   hd('guess').addEventListener('click', (e) => {
     const b = e.target.closest('[data-hd-pick]'); if (!b) return;
@@ -333,46 +365,17 @@ function bindAccounts() {
     submitHolding();
   });
   on('hd-another', 'click', () => submitHolding(true));
-
-  on('btn-advanced', 'click', () => {
-    state.settings.advanced = !state.settings.advanced;
-    StorageEngine.save();
-    renderNavGroups();
-    if (!state.settings.advanced && ADVANCED_TABS.has(state.activeTab)) window.switchTab('top-holdings'); else syncNavigation(state.activeTab);
-  });
 }
 
 function bindResearchAndNav() {
   const on = (id, ev, fn) => document.getElementById(id).addEventListener(ev, fn);
 
-  document.querySelectorAll('.tab-btn').forEach(b => {
-    b.dataset.label = [...b.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent.trim()).join(' ').trim();
-  });
-  renderNavGroups();
-  on('nav-groups', 'click', (e) => {
-    const b = e.target.closest('[data-group]');
-    if (b && b.getAttribute('aria-pressed') !== 'true') window.switchTab(NAV_GROUPS[b.dataset.group][0]);
-  });
-  // The section menu on phones and tablets
-  const pick = document.getElementById('nav-pick'), pickMenu = document.getElementById('nav-pick-menu');
-  const showPick = (open) => { pickMenu.classList.toggle('hidden', !open); pick.setAttribute('aria-expanded', String(open)); if (open) (pickMenu.querySelector('[aria-checked="true"]') || pickMenu.firstElementChild).focus({ preventScroll: true }); };
-  pick.addEventListener('click', (e) => { e.stopPropagation(); showPick(pickMenu.classList.contains('hidden')); });
+  // The three tabs, the way back, and anything else that opens one of them. Pressing the open tab goes to its top.
   document.addEventListener('click', (e) => {
-    if (pickMenu.classList.contains('hidden')) return;
-    const b = e.target.closest('#nav-pick-menu button');
-    if (!b && pickMenu.contains(e.target)) return;
-    showPick(false);
-    if (b?.dataset.group) { if (b.getAttribute('aria-checked') !== 'true') window.switchTab(NAV_GROUPS[b.dataset.group][0]); }
-    else if (b) document.getElementById(b.dataset.navAct === 'more' ? 'btn-advanced' : 'btn-toggle-settings').click();
+    const to = e.target.closest('[data-nav]')?.dataset.nav;
+    if (to) { window.switchTab(to); window.scrollTo({ top: 0 }); }
   });
-  pick.parentElement.addEventListener('keydown', (e) => {
-    if (pickMenu.classList.contains('hidden')) return;
-    if (e.key === 'Escape') { e.stopPropagation(); showPick(false); pick.focus(); return; }
-    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-    e.preventDefault();
-    const items = [...pickMenu.querySelectorAll('button')].filter(b => b.offsetParent), i = items.indexOf(document.activeElement);
-    items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus();
-  });
+  on('workspace-tabs', 'click', (e) => { const b = e.target.closest('[data-tab]'); if (b) window.switchTab(b.dataset.tab); });
   window.addEventListener('popstate', applyRoute);
 
   // Any element carrying data-sym inside these areas opens the research page.
@@ -496,22 +499,6 @@ function bindResearchAndNav() {
     drawRsChart();
   });
 
-  // Mobile navigation
-  if (matchMedia('(max-width: 639px)').matches) document.getElementById('global-stock-search').placeholder = 'Search'; // the full hint is cut off in the narrow bar
-  const toTabs = () => window.scrollTo({ top: document.getElementById('workspace-tabs').getBoundingClientRect().top + window.scrollY - 80 });
-  document.querySelectorAll('[data-mnav]').forEach(b => b.addEventListener('click', () => {
-    const to = b.dataset.mnav;
-    if (to === 'search') window.openCmdk();
-    else if (to === 'menu') document.getElementById('menu-modal').classList.remove('hidden');
-    else { to === 'activity' ? openActivity() : window.switchTab(to); to === 'watchlist' ? toTabs() : window.scrollTo({ top: 0 }); }
-  }));
-  on('menu-modal', 'click', (e) => {
-    const to = e.target.closest('[data-menu]')?.dataset.menu;
-    if (!to && e.target.id !== 'menu-modal') return;
-    document.getElementById('menu-modal').classList.add('hidden');
-    ({ profile: window.openProfileModal, avatar: () => window.switchTab('avatar'), alerts: window.openNotificationsModal, membership: () => window.switchTab('membership'), trade: () => { window.switchTab('transactions'); toTabs(); }, studio: () => window.switchTab('studio'), import: window.openImportModal, accounts: openAccountsModal, friend: window.folioFriends.open, feedback: window.openFeedback, advanced: () => document.getElementById('btn-advanced').click() })[to]?.();
-  });
-
   // Shortcuts
   on('btn-close-shortcuts', 'click', () => document.getElementById('shortcuts-modal').classList.add('hidden'));
   on('btn-open-shortcuts', 'click', () => document.getElementById('shortcuts-modal').classList.remove('hidden'));
@@ -520,7 +507,7 @@ function bindResearchAndNav() {
   const openDialog = () => dialogs.find(d => !d.classList.contains('hidden'));
   document.addEventListener('keydown', (e) => {
     const dlg = openDialog();
-    if (e.key === 'Escape') { ['menu-modal', 'shortcuts-modal', 'feedback-modal'].forEach(id => document.getElementById(id).classList.add('hidden')); return; }
+    if (e.key === 'Escape') { ['shortcuts-modal', 'feedback-modal'].forEach(id => document.getElementById(id).classList.add('hidden')); return; }
     if (e.key === 'Tab' && dlg) {
       const f = [...dlg.querySelectorAll('button, input, select, textarea, a[href]')].filter(x => !x.disabled && x.offsetParent !== null);
       if (!f.length) return;
@@ -532,9 +519,8 @@ function bindResearchAndNav() {
     }
     if (dlg || e.ctrlKey || e.metaKey || e.altKey || isTyping()) return;
     if (e.key === '?') document.getElementById('shortcuts-modal').classList.remove('hidden');
-    else if (e.key === 'n' || e.key === 'N') { e.preventDefault(); window.openHoldingModal(); }
-    else if (e.key === 'm') window.switchTab('watchlist');
-    else if (e.key === 'p') window.switchTab('top-holdings');
+    else if (e.key === 'n' || e.key === 'N') { e.preventDefault(); window.logTradeWindow(); }
+    else if ({ g: 'home', i: 'inbox', p: 'you', m: 'watchlist' }[e.key]) { window.switchTab({ g: 'home', i: 'inbox', p: 'you', m: 'watchlist' }[e.key]); window.scrollTo({ top: 0 }); }
     else if (e.key === 'h' || e.key === 'H') window.togglePrivacy();
   });
   // Move focus into a window when it opens and back to its opener when it closes.

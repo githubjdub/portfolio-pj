@@ -193,6 +193,15 @@ const initials = (name) => { const w = String(name).replace(/,|\b(Jr|Sr|II|III|I
 const FOO_PICS = { hello: 'mint', garden: 'mint', quiet: 'sky', friends: 'rose', look: 'sand', read: 'sand', trophy: 'gold', crystal: 'lilac' };
 const fooPic = (name) => `<span class="foo-pic is-${FOO_PICS[name]}" aria-hidden="true"><img src="avatar/poses/${name}.webp?v=16" alt="" decoding="async"></span>`;
 // Gift boxes and the Coin, drawn in 3D once (avatar/src/gifts.js). "-s" is the small size.
+// Icons drawn with one line, for the rows of the feed and the Inbox and the cards on You.
+const LINE_ICON = {
+  dome: 'M12 3v2.2M6.8 11.5a5.2 5.2 0 0 1 10.4 0M4.8 11.5h14.4M6.8 11.5V17M10.3 11.5V17M13.7 11.5V17M17.2 11.5V17M4 19.5h16', fund: 'M5 20V6l7-3v17M12 9h7v11M8 9h1.2M8 13h1.2M15 13h1.2M15 16.5h1.2M3 20h18',
+  person: 'M12 12a3.8 3.8 0 1 0 0-7.6 3.8 3.8 0 0 0 0 7.6zM4.8 20a7.2 7.2 0 0 1 14.4 0', talk: 'M5 5.5h14V15h-7l-4 3.5V15H5z', case: 'M4 8.5h16V19H4zM9 8.5V6h6v2.5M4 13h16', x: 'M7 7l10 10M17 7L7 17', go: 'M9.5 6l6 6-6 6',
+  grid: 'M4 5h7v7H4zM13 5h7v4h-7zM13 12h7v7h-7zM4 15h7v4H4z', trend: 'M3.5 17l6-6 4 4 7-8M15.5 7h5v5', sun: 'M3.5 17.5h17M7 17.5a5 5 0 0 1 10 0M12 6v3M5.2 10.2l1.9 1.7M18.8 10.2l-1.9 1.7', paper: 'M6.5 4h11v16l-2.7-1.7L12 20l-2.8-1.7L6.5 20zM9.8 8.5h4.4M9.8 12.2h4.4',
+  coin: 'M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17zM14.7 9.4c-.5-.8-1.5-1.2-2.7-1.2-1.5 0-2.7.7-2.7 1.9 0 2.7 5.5 1.3 5.5 4.1 0 1.2-1.2 2-2.8 2-1.3 0-2.4-.5-2.9-1.4M12 6.6v1.6m0 8v1.4', mix: 'M4 7h8M18 7h2M4 17h2M12 17h8M15 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM9 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
+  week: 'M5 19V11M10 19V6M15 19v-5M20 19V9', star: 'M12 4.5l2.3 4.8 5.2.7-3.8 3.7.9 5.2-4.6-2.5-4.6 2.5.9-5.2L4.5 10l5.2-.7z', bell: 'M6 9.5a6 6 0 0 1 12 0c0 5 2 6 2 7H4c0-1 2-2 2-7zM10 20a2.2 2.2 0 0 0 4 0', flag: 'M6 20V4.5h11.5l-2.3 3.8 2.3 3.7H6'
+};
+const lineIcon = (k, cls = '') => `<svg class="ic${cls ? ` ${cls}` : ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="${LINE_ICON[k]}"/></svg>`;
 const giftPic = (name) => `avatar/gifts/${name}.webp?v=16`;
 // Seasons and celebrations that bring a gift: the name, and for a holiday the greeting on the banner. Dates, Coins and items come
 // from the database, the colors from styles.css ([data-theme]) and the boxes from avatar/src/gifts.js.
@@ -252,7 +261,7 @@ function blankNote(area, note) {
 // people. The same number is in member_rank_pct (20270213000000_arena_benchmarks.sql).
 const MEMBERS_TO_RANK = 20;
 const HEALTH_NAMES = { sec: 'Insider trades', house: 'House trades', senate: 'Senate trades', members: 'Members of Congress', arena: 'Hedge fund data', returns: 'Members’ returns', board: 'Leaderboard results', recap: 'Weekly recap' };
-const HEALTH_TABS = new Set(['alerts', 'ci-insiders', 'ci-congress', 'congress-insiders', 'hedge-funds', 'studio']);
+const HEALTH_TABS = new Set(['home', 'ci-insiders', 'ci-congress', 'congress-insiders', 'hedge-funds', 'studio']);
 const dataHealth = { data: null, at: 0, missing: false, studio: null }; // studio: draws the admin card, set once that page's file is loaded
 // The check itself runs with every load, about every 20 minutes to a few hours. A day of silence means the job stopped.
 const healthStopped = (d) => Boolean(d?.checked_at) && Date.now() - new Date(d.checked_at) > 26 * 3600e3;

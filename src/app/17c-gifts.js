@@ -43,10 +43,13 @@ window.folioGifts = (() => {
   const soon = (me) => setTimeout(() => { if (uid !== me || showing || !fresh().length) return; if (busy()) soon(me); else open(); }, 900);
 
   function paint() {
-    const n = waiting().length, b = $('gift-btn'); b.classList.toggle('hidden', !n);
+    const n = waiting().length, b = $('gift-btn'); b.classList.toggle('hidden', !n); noticesChanged();
     if (n) { const say = n === 1 ? 'Open your gift' : `Open your ${n} gifts`; b.title = say; b.setAttribute('aria-label', say); b.innerHTML = `<img src="${giftPic(`${giftBox(waiting()[0].theme)}-s`)}" alt="" width="30" height="30" />${n > 1 ? `<span>${n}</span>` : ''}`; }
     renderProfileCoins();
   }
+  // The same gifts in the Inbox, for as long as they wait.
+  const FROM = { launch: () => 'From the Grand Opening', season: (g) => `The ${seasonName(g.theme)} gift`, board: (g) => `For ${fullMonth(g.month)}`, step: () => 'For your first steps', friend: () => 'From Bring a friend' };
+  const notices = () => waiting().map(g => ({ id: `gift-${g.id}`, tone: 'amber', undated: true, title: 'A gift is waiting for you', desc: `${FROM[g.kind]?.(g) || 'From the Folio team'}. It stays here until you open it.`, gift: g.theme }));
   async function open(some = waiting(), preview = false) {
     if (showing || !some.length) return; showing = true;
     try {
@@ -70,7 +73,7 @@ window.folioGifts = (() => {
   document.addEventListener('visibilitychange', () => { if (!document.hidden && uid && Date.now() - at > AGAIN) check(); });
   return {
     auth(user) { const id = user?.id || null; if (id === uid) return; uid = id; list = []; steps = []; stepsFor = undefined; again = false; paint(); if (id) check(); },
-    waiting: () => waiting().length, step, known: () => seen().some(Boolean),   // known: a gift was opened on this device, so whoever is signed out here likely has an account
+    notices, open: () => open(), waiting: () => waiting().length, step, known: () => seen().some(Boolean),   // known: a gift was opened on this device, so whoever is signed out here likely has an account
     steps: () => { if (stepsFor === undefined && !uid) loadSteps(); return steps; },
     first: () => showing || asking || Boolean(uid && fresh().length),   // true while a gift should go before any other news
     preview: (gift) => open([{ id: 'preview', ...gift }], true)

@@ -295,16 +295,17 @@ function buildCmdkItems(query, remote = null, people = []) {
     ? [{ kind: 'LOOKUP', title: `Look up ${typed}`, sub: 'Chart, price and your position', run: () => window.openStock(typed) }] : [];
 
   const pages = [
-    ['top-holdings', 'Overview', 'What you own, what it’s worth and how it’s doing'],
-    ['watchlist', 'Markets & watchlist', 'Price alerts and side-by-side charts'],
+    ['home', 'Home', 'News about your stocks, and from the people you follow'],
+    ['you', 'You', 'Your portfolio, your Foo and every tool'],
+    ['holdings', 'Holdings', 'What you own, what it’s worth and how it’s doing'],
+    ['watchlist', 'Watchlist', 'Markets, price alerts and side-by-side charts'],
     ['research', 'Research', 'Charts and numbers for one stock'],
     ['screener', 'Screener', 'Filter stocks by return, dividend and risk'],
     ['transactions', 'Transactions', 'Log buys and sells, import a file'],
     ['structure', 'Diversification', 'Sectors and the rebalance planner'],
     ['performance', 'Performance', 'You against the market'],
     ['arena', 'In the Arena', 'Your return next to a few famous investors'],
-    ['leaderboard', 'Leaderboard', 'Who’s doing well, and where you stand'],
-    ['feed', 'People you follow', 'Posts and trades from the people you follow'],
+    ['feed', 'Following', 'Posts and trades from the people you follow'],
     ['dividends', 'Dividends', 'What you’ve been paid'],
     ['passive-income', 'Income plan', 'What you could be paid next'],
     ['tax-estimator', '2026 taxes', 'What you’d owe or get back, federal and state'],
@@ -318,7 +319,7 @@ function buildCmdkItems(query, remote = null, people = []) {
     ['backtester', 'Test a mix', 'How a different mix would have done (backtest)'],
     ['risk-corr', 'Risk', 'How your stocks move together (correlation)'],
     ['mc-lab', 'Possible futures', 'Where your money could end up (Monte Carlo)'],
-    ['alerts', 'Activity', 'When insiders and members of Congress trade your stocks'],
+    ['inbox', 'Inbox', 'Replies, new followers, gifts and your week'],
     ['alert-settings', 'Alert settings', 'What Folio tells you about, on your phone too'],
     ['profile', 'Profile', 'Your page, badges, social links, password and settings'],
     ['avatar', 'Edit avatar', 'Dress your Foo'],
@@ -328,13 +329,13 @@ function buildCmdkItems(query, remote = null, people = []) {
 
   const actions = [
     { kind: 'ACTION', title: 'Update prices', sub: 'For everything you own and watch', run: () => document.getElementById('btn-refresh').click() },
-    { kind: 'ACTION', title: 'Log a trade', sub: 'Add a buy or a sell', run: () => { window.switchTab('transactions'); setTimeout(() => document.getElementById('txq-ticker').focus(), 60); } },
+    { kind: 'ACTION', title: 'Log a trade', sub: 'Something you bought or sold', run: () => window.logTradeWindow() },
     { kind: 'ACTION', title: 'Import from your broker', sub: 'A screenshot, or a CSV from Fidelity, Schwab, Robinhood and others', run: () => window.openImportModal() },
     { kind: 'ACTION', title: 'Download your holdings', sub: 'A CSV with what you own and what you paid', run: () => document.getElementById('btn-export-holdings-csv').click() },
     { kind: 'ACTION', title: 'Light or dark mode', sub: 'Switch how Folio looks', run: () => document.getElementById('btn-theme-toggle').click() },
     { kind: 'ACTION', title: 'Membership & plans', sub: 'Compare Free and Pro', run: () => window.switchTab('membership') }
   ];
-  actions.unshift({ kind: 'ACTION', title: 'Add a holding', sub: 'Stock or fund, shares and what you paid', run: () => window.openHoldingModal() }, { kind: 'ACTION', title: 'Edit accounts', sub: 'Brokerage, Roth IRA, 401(k) and more', run: openAccountsModal });
+  actions.unshift({ kind: 'ACTION', title: 'Edit accounts', sub: 'Brokerage, Roth IRA, 401(k) and more', run: openAccountsModal });
 
   // That exact symbol, then a page or action called that ("tax", "perf"), then stocks and people, then looser matches.
   const places = [...pages, ...actions], named = q.length > 2 ? places.filter(x => ` ${x.title.toLowerCase()}`.includes(` ${q}`)) : [];
@@ -1096,66 +1097,75 @@ const realPerformancePending = () => realPerfJob !== null;
 // The same record counted the way funds, members of Congress and the indexes are next to you: by value, without dividends.
 const getFairPerformance = () => getRealPerformance() && realPerf.fair();
 
-// --- Navigation groups, routing and bindings ---
+// --- The three tabs, the tools behind them, and addresses ---
+// Tools that belong together share a row of tabs. "You" has a card for each set (22c-you.js); the market ones open from Search.
 const NAV_GROUPS = {
-  Portfolio: ['top-holdings', 'transactions', 'structure', 'performance', 'arena', 'retrospective'],
-  'Income & tax': ['dividends', 'passive-income', 'drip-sim', 'tax-estimator', 'tax-harvester'],
-  'Planning & risk': ['net-worth', 'retirement', 'backtester', 'risk-corr', 'mc-lab'],
-  Markets: ['watchlist', 'research', 'screener', 'hedge-funds', 'ci-congress', 'ci-insiders', 'congress-insiders']
+  Holdings: ['holdings', 'transactions', 'structure'],
+  Performance: ['performance', 'arena', 'retrospective'],
+  Income: ['dividends', 'passive-income', 'drip-sim'],
+  Retirement: ['retirement', 'net-worth'],
+  Taxes: ['tax-estimator', 'tax-harvester'],
+  'What-ifs': ['backtester', 'risk-corr', 'mc-lab'],
+  Markets: ['watchlist', 'hedge-funds', 'ci-congress', 'ci-insiders', 'congress-insiders', 'screener', 'research']
 };
-const MOVED_TABS = { 'ci-watch': 'alerts', activity: 'alerts' };   // old addresses
+const TAB_NAMES = {
+  holdings: 'Holdings', transactions: 'Transactions', structure: 'Diversification', performance: 'Performance', arena: 'In the Arena', retrospective: 'Past trades',
+  dividends: 'Dividends', 'passive-income': 'Income plan', 'drip-sim': 'Reinvesting', retirement: 'Retirement', 'net-worth': 'Net worth', 'tax-estimator': '2026 taxes', 'tax-harvester': 'Tax losses',
+  backtester: 'Test a mix', 'risk-corr': 'Risk', 'mc-lab': 'Possible futures', watchlist: 'Watchlist', research: 'Research', screener: 'Screener', 'hedge-funds': 'Hedge funds',
+  'ci-congress': 'Congress trades', 'ci-insiders': 'Insider trades', 'congress-insiders': 'Insider activity'
+};
+// Pages from before the three tabs. Their addresses are in emails, notifications and bookmarks, so they keep working.
+const MOVED_TABS = { 'top-holdings': 'you', alerts: 'home', 'ci-watch': 'home', activity: 'home', feed: 'home' };
+let homeView = 'you';   // Home shows everything ('you') or only the people they follow ('following', at #/feed)
 const groupOf = (tab) => Object.keys(NAV_GROUPS).find(g => NAV_GROUPS[g].includes(tab));
 // Market-wide insider pages are part of Pro. Insider trades is on the menu for Pro members;
 // Insider activity opens from a link there and shows in the menu only while open.
 const LINK_ONLY_TABS = new Set(['congress-insiders', 'ci-insiders']);
 const offMenu = (tab) => LINK_ONLY_TABS.has(tab) && !(tab === 'ci-insiders' && isPro());
-// Header pages that sit outside the portfolio workspace (no KPI strip or tool tabs).
-const ACCOUNT_PAGES = { profile: 'Profile', feed: 'People you follow', alerts: 'Activity', 'alert-settings': 'Alert settings', membership: 'Membership', studio: 'Studio', member: 'Profile', 'cred-guide': 'How Cred works', 'coins-guide': 'How Coins work', leaderboard: 'Leaderboard', avatar: 'Your avatar', item: 'Foo item', verify: 'Check a card', post: 'Post' };
+// Every page that isn't a tool: no portfolio name or row of tabs on top.
+const ACCOUNT_PAGES = { home: 'Home', inbox: 'Inbox', you: 'You', search: 'Search', profile: 'Profile', 'alert-settings': 'Alert settings', membership: 'Membership', studio: 'Studio', member: 'Profile', 'cred-guide': 'How Cred works', 'coins-guide': 'How Coins work', leaderboard: 'Leaderboard', avatar: 'Your avatar', item: 'Foo item', verify: 'Check a card', post: 'Post' };
 const cardCheck = { code: '', status: 'idle', card: null }; // a shared card being checked at #/v/<code>
 let memberView = { name: '', data: null, status: 'idle' }; // the public profile at #/u/<username>
 let itemView = { slot: '', id: '' }; // the wardrobe item at #/item/<part>/<id>
 const STUDIO_AREAS = ['overview', 'members', 'retention', 'rewards', 'celebrations', 'emails', 'visitors'];
 let studioArea = 'overview'; // the open section of Studio: #/studio, #/studio/members, ...
 const isAccountPage = (tab) => Object.hasOwn(ACCOUNT_PAGES, tab);
+// The page a page is opened from, for the way back on top. Posts, members and Foo's items have a link of their own.
+const FROM_YOU = new Set(['profile', 'membership', 'leaderboard', 'studio', 'avatar', 'cred-guide', 'coins-guide']);
+const backOf = (tab) => groupOf(tab) === 'Markets' ? 'search' : groupOf(tab) || FROM_YOU.has(tab) ? 'you' : '';
+// The tab at the bottom of the phone, or on top of the computer, that a page belongs to.
+const navOf = (tab) => ['inbox', 'alert-settings'].includes(tab) ? 'inbox'
+  : ['home', 'post'].includes(tab) || (tab === 'member' && memberView.name !== accountPlan.username) ? 'home'
+  : ['search', 'verify'].includes(tab) || groupOf(tab) === 'Markets' ? '' : 'you';
 
-// On a narrow screen the tab rows scroll: keep the open tab and its group in the middle.
+// On a narrow screen the row of tabs scrolls: keep the open one in the middle.
 function showActiveTabs() {
-  document.querySelectorAll('.tab-btn[aria-current="page"], .nav-group-btn[aria-pressed="true"]').forEach(b => {
-    const strip = b.closest('.tools-tabs, .pf-groups');
-    if (!strip || strip.scrollWidth <= strip.clientWidth) return;
-    const s = strip.getBoundingClientRect(), r = b.getBoundingClientRect();
-    strip.scrollLeft += r.left + r.width / 2 - s.left - s.width / 2;
-  });
+  const b = document.querySelector('.tab-btn[aria-current="page"]'), strip = b?.closest('.tools-tabs');
+  if (!strip || strip.scrollWidth <= strip.clientWidth) return;
+  const s = strip.getBoundingClientRect(), r = b.getBoundingClientRect();
+  strip.scrollLeft += r.left + r.width / 2 - s.left - s.width / 2;
 }
 document.fonts?.ready.then(() => showActiveTabs()).catch(() => {});
 
 function syncNavigation(tab) {
-  const adv = document.getElementById('btn-advanced');
-  adv.setAttribute('aria-pressed', String(Boolean(state.settings.advanced)));
-  adv.textContent = state.settings.advanced ? 'Fewer tools' : `More tools (${ADVANCED_TABS.size})`;
-  adv.title = `${state.settings.advanced ? 'Hide' : 'Show'} the extra tools: ${[...ADVANCED_TABS].map(t => document.querySelector(`.tab-btn[data-tab="${t}"]`)?.dataset.label || t).join(', ')}`;
-  const group = groupOf(tab);
-  document.querySelectorAll('.nav-group-btn').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.group === group)));
-  document.querySelectorAll('#nav-pick-menu [data-group]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.group === group)));
-  if (group) document.getElementById('nav-pick-name').textContent = group;
-  document.querySelectorAll('.tab-btn').forEach(b => {
-    b.classList.toggle('!hidden', groupOf(b.dataset.tab) !== group || ((offMenu(b.dataset.tab) || (!state.settings.advanced && ADVANCED_TABS.has(b.dataset.tab))) && b.dataset.tab !== tab));
-    b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false');
-  });
+  const group = groupOf(tab), back = backOf(tab), at = navOf(tab), row = document.getElementById('workspace-tabs');
+  const tabs = group ? NAV_GROUPS[group].filter(t => t === tab || !offMenu(t)) : [];
+  // The same row stays put, so the tab that was pressed keeps the keyboard's focus.
+  if (row.dataset.tabs !== tabs.join()) { row.dataset.tabs = tabs.join(); row.innerHTML = tabs.map(t => `<button type="button" data-tab="${t}" class="tab-btn">${TAB_NAMES[t]}</button>`).join(''); }
+  row.querySelectorAll('.tab-btn').forEach(b => b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false'));
   showActiveTabs();
   requestAnimationFrame(showActiveTabs); // again once the row has its final width
-  // Pages without a menu entry of their own light up the one they belong to.
-  const mine = tab === 'member' && memberView.name && memberView.name === accountPlan.username;
-  const navTab = mine ? 'profile' : { feed: 'activity', alerts: 'activity', 'alert-settings': 'activity', post: 'activity', member: 'activity', avatar: 'profile', item: 'profile', 'cred-guide': 'profile', 'coins-guide': 'profile' }[tab] || tab;
-  document.querySelectorAll('.hdr-link[data-page]').forEach(b => b.setAttribute('aria-current', (isAccountPage(tab) ? b.dataset.page === navTab : b.dataset.page === 'top-holdings') ? 'page' : 'false'));
-  // The phone's bar: the page itself, or the section it's in.
-  document.querySelectorAll('[data-mnav]').forEach(b => { const to = b.dataset.mnav; b.setAttribute('aria-current', to === (navTab === 'activity' ? navTab : tab) ? 'page' : String(Boolean(group) && groupOf(to) === group)); });
-  document.querySelectorAll('[data-activity-tab]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.page === tab)));
-  const name = ACCOUNT_PAGES[tab] || document.querySelector(`.tab-btn[data-tab="${tab}"]`)?.dataset.label;
-  document.title = tab === 'research' && RS.sym ? `${RS.sym} · Folio` : `${name || 'Portfolio'} · Folio`;
+  const button = document.getElementById('btn-back');
+  button.dataset.nav = back; button.lastElementChild.textContent = back === 'search' ? 'Search' : 'You';
+  // Pages about the market, and pages that aren't tools, have only the way back there.
+  document.getElementById('command-header').classList.toggle('is-bare', !group || group === 'Markets');
+  document.getElementById('workspace-nav').classList.toggle('is-bare', group === 'Markets');
+  document.querySelectorAll('nav [data-nav]').forEach(b => b.setAttribute('aria-current', b.dataset.nav === at ? 'page' : 'false'));
+  document.title = tab === 'research' && RS.sym ? `${RS.sym} · Folio` : `${ACCOUNT_PAGES[tab] || TAB_NAMES[tab] || 'Home'} · Folio`;
 }
 
 const routeFor = (tab) => tab === 'research' && RS.sym ? `#/stock/${encodeURIComponent(RS.sym)}`
+  : tab === 'home' && homeView === 'following' ? '#/feed'
   : tab === 'member' && memberView.name ? `#/u/${encodeURIComponent(memberView.name)}`
   : tab === 'item' && itemView.id ? `#/item/${itemView.slot}/${itemView.id}`
   : tab === 'post' && threadView.id ? `#/p/${threadView.id}`
@@ -1186,18 +1196,18 @@ function applyRoute() {
   const post = location.hash.match(/^#\/p\/(\d{1,15})/);
   if (post) return window.openPost(post[1], { push: false });
   const ci = location.hash.match(/^#\/(?:alerts|congress-insiders)\?t=([A-Za-z0-9.\-]{1,12})/);   // one stock's trades, from a notification
-  if (ci) { window.switchTab('alerts', { push: false }); return window.folioCI.openDetail(ci[1]); }
+  if (ci) { window.switchTab('home', { push: false }); return window.folioCI.openDetail(ci[1]); }
   const studio = location.hash.match(/^#\/studio(?:\/([a-z]+))?$/);
   if (studio) { studioArea = STUDIO_AREAS.includes(studio[1]) ? studio[1] : 'overview'; return window.switchTab('studio', { push: false }); }
   const at = location.hash.startsWith('#/') ? location.hash.slice(2).split('?')[0] : '', tab = MOVED_TABS[at] || at;
-  if (groupOf(tab) || isAccountPage(tab)) window.switchTab(tab, { push: false });
-  else if (ownsHash()) window.switchTab('top-holdings', { push: false });
+  if (at === 'home') homeView = 'you';
+  if (groupOf(tab) || isAccountPage(tab)) window.switchTab(at, { push: false });
+  else if (ownsHash()) window.switchTab('home', { push: false });
 }
 
 // =========================================================================
 // 11. ACCOUNTS, ADD-A-HOLDING, BACKUPS
 // =========================================================================
-const ADVANCED_TABS = new Set(['retrospective', 'screener', 'passive-income', 'drip-sim', 'tax-harvester', 'backtester', 'risk-corr', 'mc-lab']);
 const accountOptions = (selected) => state.accounts.map(a => `<option value="${escapeHtml(a.id)}" ${a.id === selected ? 'selected' : ''}>${escapeHtml(a.name)}</option>`).join('');
 function syncAccountSelects() {
   ['rs-acct', 'txq-acct'].forEach(id => {
