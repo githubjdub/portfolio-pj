@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseFeed, parseCompany, documents, sentences, cut, calm, readPress, announcement, textLines } from '../lib/announce.mjs';
 import { companyList, companyName } from '../lib/names.mjs';
-import { newYork, due, complete, upcoming, runningOut, readRates, ratesItem, figures, pricesItem, jobsItem, SERIES } from '../lib/economy.mjs';
+import { newYork, due, complete, earlier, upcoming, runningOut, readRates, ratesItem, readReport, report, figures, pricesItem, jobsItem, SERIES } from '../lib/economy.mjs';
 import { RATES, PRICES, JOBS } from '../lib/dates.mjs';
 import { runNews, forAll, PARSER } from '../lib/news.mjs';
 
@@ -77,14 +77,41 @@ test('the Fed’s decision, from its own words', () => {
 const answer = (kind, a, b) => ({ status: 'REQUEST_SUCCEEDED', message: [], Results: { series: [a, b].map((values, i) => ({ seriesID: SERIES[kind][i], data: Object.entries(values).map(([m, value]) => ({ year: m.slice(0, 4), period: `M${m.slice(5)}`, periodName: 'x', value, footnotes: [{}] })) })) } });
 const PRICED = answer('prices', { '2026-11': '336.120', '2026-10': '336.400', '2025-11': '324.122', '2025-10': '-' }, { '2026-11': '336.500', '2026-10': '336.840' });
 const HIRED = answer('jobs', { '2026-11': '159552', '2026-10': '159488' }, { '2026-11': '4.6', '2026-10': '4.5' });
-test('inflation and jobs, from the published figures', async () => {
-  const get = (j) => figures(async (url, init) => { assert.deepEqual([url, init.method], ['https://api.bls.gov/publicAPI/v1/timeseries/data/', 'POST']); return JSON.stringify(j); }, j === HIRED ? 'jobs' : 'prices');
-  const p = await get(PRICED), j = await get(HIRED);
-  assert.deepEqual(pricesItem(p, '2026-11'), { title: 'Prices rose 3.7% in a year', body: 'The November inflation report. Prices slipped 0.1% in the month.', data: { month: '2026-11', year: 3.7, step: -.1 } });
-  assert.deepEqual([pricesItem(p, '2026-12'), pricesItem(p, '2026-10')], [null, null], 'not out yet, and a month without a figure a year earlier');
-  assert.deepEqual(jobsItem(j, '2026-11'), { title: 'Employers added 64,000 jobs in November', body: 'Unemployment is 4.6%, up from 4.5% in October.', data: { month: '2026-11', added: 64000, rate: 4.6 } });
-  assert.equal(jobsItem(j, '2026-12'), null);
-  await assert.rejects(get({ status: 'REQUEST_NOT_PROCESSED', message: ['daily threshold reached'] }), /daily threshold/);
+test('inflation and jobs, from the bureau’s data service', async () => {
+  const get = (j, month) => figures(async (url, init) => { assert.deepEqual([url, init.method], ['https://api.bls.gov/publicAPI/v1/timeseries/data/', 'POST']); return JSON.stringify(j); }, j === HIRED ? 'jobs' : 'prices', month);
+  assert.deepEqual([await get(PRICED, '2026-11'), await get(PRICED, '2026-12'), await get(PRICED, '2026-10')], [{ year: 3.7, step: -.1 }, null, null], 'not out yet, and nothing to compare with');
+  assert.deepEqual([await get(HIRED, '2026-11'), await get(HIRED, '2026-12')], [{ added: 64000, rate: 4.6, was: 4.5 }, null]);
+  await assert.rejects(get({ status: 'REQUEST_NOT_PROCESSED', message: ['daily threshold reached'] }, '2026-11'), /daily threshold/);
+});
+// The summary tables of the two reports, built the way the bureau builds them
+const cells = (tag, list) => list.map((c, i) => `<${tag} headers="h.${i}" class="x">${c}</${tag}>`).join('\n'), line = (name, list) => `<tr class="greenbar">\n<th id="r"><p class="sub0">${name}</p></th>\n${cells('td', list.map(v => `<span class="datavalue">${v}</span>`))}\n</tr>`;
+const inflation = (months, all, ended = months.at(-1)) => `<html><table class="regular" id="cpi_pressa">\n<caption>Table A</caption><thead><tr><th rowspan="2"></th><th colspan="7">Seasonally adjusted changes from preceding month</th><th rowspan="2">Un-<br />adjusted<br />12-mos.<br />ended<br />${ended}</th></tr><tr>${cells('th', months.map(m => m.replace(' ', '<br />')))}</tr></thead>
+  <tbody>${line('All items', all)}${line('Food', all.map(() => '9.9'))}</tbody></table><table id="cpipress1"><tr><th>All items</th><td>100.000</td></tr></table></html>`;
+const hiring = (months, total, rate) => `<html><table class="regular" id="cps_empsit_sum"><tr>${cells('th', ['Category', ...months, `Change from:<br />${months.at(-2)}-<br />${months.at(-1)}`])}</tr>${line('Unemployed', months.map(() => '7,068').concat('-200'))}${line('Unemployment rate', [...rate, '-0.1'])}${line('Total, 16 years and over', months.map(() => '9.9').concat('0.0'))}</table>
+  <table class="regular" id="ces_table10"><tr>${cells('th', ['Category', ...months.map((m, i) => i < 2 ? m : `${m}<sup>(<span class="x">p</span>)</sup>`)])}</tr><tr><th>EMPLOYMENT BY SELECTED INDUSTRY</th></tr>${line('Total nonfarm', total)}${line('Total private', total.map(() => '1'))}</table></html>`;
+const NOV = inflation(['May 2026', 'Jun. 2026', 'Jul. 2026', 'Aug. 2026', 'Sep. 2026', 'Oct. 2026', 'Nov. 2026'], ['0.5', '-0.4', '0.1', '0.4', '0.6', '0.4', '-0.1', '3.7']);
+const WORK = hiring(['Nov. 2025', 'Sept. 2026', 'Oct. 2026', 'Nov. 2026'], ['41', '3', '144', '-6'], ['4.5', '4.2', '4.1', '4.0']);
+test('inflation and jobs, from the reports’ own pages', async () => {
+  assert.deepEqual([readReport(NOV, 'prices', '2026-11'), readReport(NOV, 'prices', '2026-12'), readReport(NOV, 'prices', '2026-10'), readReport('<html>moved</html>', 'prices', '2026-11')], [{ year: 3.7, step: -.1 }, null, null, null], 'only the month the page is about');
+  const months = ['Apr. 2026', 'May 2026', 'Jun. 2026', 'Jul. 2026', 'Aug. 2026', 'Sep. 2026', 'Oct. 2026'];
+  assert.deepEqual(readReport(inflation(months, ['0.6', '0.5', '-0.4', '0.1', '0.4', '0.6', '0.4', '-']), 'prices', '2026-10'), { year: null, step: .4 }, 'nothing was collected a year earlier'); assert.equal(readReport(inflation(months, months.map(() => '-').concat('-')), 'prices', '2026-10'), null);
+  assert.deepEqual([readReport(WORK, 'jobs', '2026-11'), readReport(WORK, 'jobs', '2026-12'), readReport('<html></html>', 'jobs', '2026-11')], [{ added: -6000, rate: 4, was: 4.1 }, null, null]);
+  assert.deepEqual(readReport(hiring(['Aug. 2026', 'June 2026', 'July 2026', 'Sept. 2026'], ['1', '2', '3', '1,204'], ['4.5', '4.2', '-', '4.0']), 'jobs', '2026-09'), { added: 1204000, rate: 4, was: 4.5 });
+  // The page in the archive, then the current one, then the data service.
+  const go = async (r, pages) => { const asked = [], web = async (url) => { asked.push(url.replace('https://', '')); if (!(url in pages)) throw new Error(`404 for ${url}`); return pages[url]; }; return [await report(web, r).catch(e => e.message), asked]; };
+  const r = { kind: 'prices', month: '2026-11', day: '2026-12-10' }, own = 'https://www.bls.gov/news.release/archives/cpi_12102026.htm', current = 'https://www.bls.gov/news.release/cpi.nr0.htm', api = 'https://api.bls.gov/publicAPI/v1/timeseries/data/';
+  assert.deepEqual(await go(r, { [own]: NOV }), [{ year: 3.7, step: -.1, url: own }, [own.slice(8)]]);
+  assert.deepEqual((await go(r, { [current]: NOV }))[0], { year: 3.7, step: -.1, url: current });
+  assert.deepEqual(await go(r, { [current]: inflation(months, months.map(() => '0.1').concat('3.0')), [api]: JSON.stringify(PRICED) }), [{ year: 3.7, step: -.1, url: current }, [own.slice(8), current.slice(8), api.slice(8)]], 'last month’s report is still up');
+  assert.match((await go(r, {}))[0], /^404 for .*api/);
+  assert.deepEqual([earlier({ kind: 'prices', at: new Date('2027-01-13T13:30:00Z') }).id, earlier({ kind: 'jobs', at: new Date('2026-12-04T13:30:00Z') })], ['prices-2026-11', undefined]);
+});
+test('what is said about them', () => {
+  const p = (year, step) => { const { title, body } = pricesItem('2026-11', { year, step }); return [title, body]; }, j = (added, rate, was) => { const { title, body } = jobsItem('2026-11', { added, rate, was }); return [title, body]; };
+  assert.deepEqual(pricesItem('2026-11', { year: 3.7, step: -.1 }), { title: 'Prices rose 3.7% in a year', body: 'The November inflation report. Prices slipped 0.1% in the month.', data: { month: '2026-11', year: 3.7, step: -.1 } });
+  assert.deepEqual([p(3, .3), p(-.2, 0), p(0, null), p(null, .4)], [['Prices rose 3.0% in a year', 'The November inflation report. Prices rose 0.3% in the month.'], ['Prices fell 0.2% in a year', 'The November inflation report. Prices didn’t change in the month.'], ['Prices are the same as a year ago', 'The November inflation report.'], ['Prices rose 0.4% in November', 'The November inflation report. There’s no figure for the whole year this time.']]);
+  assert.deepEqual(jobsItem('2026-11', { added: 64000, rate: 4.6, was: 4.5 }), { title: 'Employers added 64,000 jobs in November', body: 'Unemployment is 4.6%, up from 4.5% in October.', data: { month: '2026-11', added: 64000, rate: 4.6 } });
+  assert.deepEqual([j(-23000, 4, 4.1), j(-6000, 4, 4.1), j(0, 4.1, 4.1), j(10000, 4.6, null)], [['Employers cut 23,000 jobs in November', 'Unemployment is 4.0%, down from 4.1% in October.'], ['The number of jobs barely changed in November', '6,000 fewer than in October. Unemployment is 4.0%, down from 4.1%.'], ['The number of jobs barely changed in November', 'The same as in October. Unemployment stayed at 4.1%.'], ['Employers added 10,000 jobs in November', 'Unemployment is 4.6%.']]);
 });
 test('the calendar', () => {
   assert.deepEqual([newYork('2027-01-27', '14:00'), newYork('2027-07-28', '14:00')].map(d => d.toISOString()), ['2027-01-27T19:00:00.000Z', '2027-07-28T18:00:00.000Z']);

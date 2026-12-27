@@ -36,7 +36,7 @@ window.folioNews = (() => {
     const d = n.data || {}, latest = !Object.values(N).some(L => L?.rows?.some(x => x.kind === n.kind && x.at_ > n.at_));
     if (n.kind === 'jobs') return ['The Fed watches jobs when it sets interest rates', false];
     if (n.kind === 'prices') {
-      const year = latest ? window.folioReturn.now('1Y')?.s : null;
+      const year = latest && d.year != null ? window.folioReturn.now('1Y')?.s : null;
       return year ? [`Your past year after inflation: ${signPct(((1 + year.p / 100) / (1 + d.year / 100) - 1) * 100)}`, true] : ['What your money has to beat', false];
     }
     const cash = latest ? computePortfolio(null, 'all').cash.total : 0, now = { raise: 'more', cut: 'less' }[d.move];   // cash is worked out from their sales

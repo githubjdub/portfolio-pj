@@ -14,7 +14,7 @@ alerts for members' watch lists, and sends phone/desktop notifications (Web Push
 | Returns on profiles (the check behind the first page, the leaderboard's rules and the label on a profile) | members' saved trades + Yahoo prices | checked every run; only those nobody has checked yet |
 | Weekly recap (email and phone, for members who turned it on) | members' trades + Yahoo prices | checked every run; from Saturday 9 am in each member's own time zone |
 | Market news: companies’ own announcements (largest 500 and every stock a member owns or watches) | SEC EDGAR Form 8-K (latest-filings feed, and each company’s own list) | every 20 min on weekdays |
-| Market news: interest rates, inflation, jobs | the Fed’s statement; the Bureau of Labor Statistics’ public data service (no key) | on the day each comes out |
+| Market news: interest rates, inflation, jobs | the Fed’s statement; the two reports’ own pages at the Bureau of Labor Statistics (its public data service, no key, when a page can’t be read) | on the day each comes out |
 | Phone notifications for private messages: who wrote, never what | the database (`dm_to_push`) | every run, before and after the rest |
 | Arena fund size (hedge fund gross assets) | Form ADV Schedule D 7.B.(1): SEC data files to 2024 + each adviser's current ADV PDF | weekly per adviser |
 

@@ -1887,6 +1887,8 @@ test('Market news: their own companies on Home with the reason, everything under
 
   // Little cash, a year with nothing to compare, and rates that went the other way.
   const q = activityPage({ news: [newsOf('rates-x', 'rates', '2026-12-09', { data: { move: 'cut' } }), newsOf('prices-x', 'prices', '2026-12-08', { data: { year: 3 } })], cash: 12 }); await q.open(); assert.match(plain(q.html('feed-body')), /Savings may earn less, loans may cost less .*What your money has to beat/);
+  // A report without a figure for the whole year (nothing was collected a year earlier): no result is made up.
+  const w = activityPage({ news: [newsOf('prices-y', 'prices', '2026-12-10', { data: { year: null, step: 0.4 } })], year: 10 }); await w.open(); assert.match(plain(w.html('feed-body')), /What your money has to beat/); assert.doesNotMatch(w.html('feed-body'), /after inflation/);
 });
 
 test('Market news: nothing shows before its database part is there, a failure can be tried again, and pages don’t skip or repeat', async () => {

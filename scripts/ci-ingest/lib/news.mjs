@@ -2,7 +2,7 @@
 // stock a member owns or watches; plus the Fed's rate decisions, inflation and jobs. No news sites: headlines there belong to them.
 import { parseFeed, parseCompany, documents, headersUrl, folder, topicOf, readPress, announcement } from './announce.mjs';
 import { companyList } from './names.mjs';
-import { due, complete, upcoming, runningOut, statementUrl, reportUrl, readRates, ratesItem, figures, pricesItem, jobsItem } from './economy.mjs';
+import { due, complete, earlier, upcoming, runningOut, statementUrl, reportUrl, readRates, ratesItem, report, pricesItem, jobsItem } from './economy.mjs';
 import { tally, formatProblem } from './health.mjs';
 
 const DAY = 864e5, HOUR = 36e5;
@@ -26,7 +26,7 @@ export async function runNews({ db, sec, web, state = {}, now = new Date(), log 
 
   // ---- The Fed, inflation and jobs ----
   // Asked for as soon as they're out; one that's late is asked for once an hour.
-  const asked = {}, sets = {};
+  const asked = {};
   for (const r of due(now, have)) {
     const last = state.asked?.[r.id]; if (last) asked[r.id] = last;
     const missing = now - r.at > 2 * DAY && `The ${{ rates: 'interest rate decision', prices: 'inflation report', jobs: 'jobs report' }[r.kind]} of ${r.day} hasn’t arrived.`;
@@ -40,8 +40,9 @@ export async function runNews({ db, sec, web, state = {}, now = new Date(), log 
           item = { ...ratesItem(said, same ? same.length + 1 : 0), data: said, url: statementUrl(r.day) };
         }
       } else {
-        const got = (r.kind === 'prices' ? pricesItem : jobsItem)(sets[r.kind] ||= await figures(web, r.kind), r.month);
-        if (got) item = { ...got, url: reportUrl(r.kind, r.day) };
+        const got = await report(web, r), last = got && earlier(r);
+        if (got) item = { ...(r.kind === 'prices' ? pricesItem : jobsItem)(r.month, got), url: got.url };
+        if (last) await db.update('market_news', `id=eq.${last.id}`, { url: reportUrl(last.kind, last.day) });   // the one before has its own address by now
       }
       if (item) { await save([{ id: r.id, kind: r.kind, at_: r.at.toISOString(), big: true, ...item }]); have.add(r.id); delete asked[r.id]; continue; }
     } catch (e) { log(`news: ${r.id}: ${e.message}`); }
