@@ -45,6 +45,9 @@ function computeNotifications(pData) {
       alerts.push({ kind: 'you', id: `team-${a.id}`, tone: 'amber', at: a.created_at, title, desc: `${when}. It didn't meet Folio's community rules${what.length && d.made_private ? ', and your profile is now private' : ''}. You can update your profile any time.${note}`, actionTab: 'profile' });
     } else if (a.action === 'remove_comment') {
       alerts.push({ kind: 'you', id: `team-${a.id}`, tone: 'amber', at: a.created_at, title: 'The Folio team removed your comment', desc: `${when}. It didn't meet Folio's community rules${d.text ? `: “${d.text}”` : ''}.${note}`, actionTab: 'home' });
+    } else if (a.action === 'stop_messages' || a.action === 'allow_messages') {
+      const off = a.action === 'stop_messages';
+      alerts.push({ kind: 'you', id: `team-${a.id}`, tone: off ? 'amber' : 'sky', at: a.created_at, title: `The Folio team turned your messages ${off ? 'off' : 'back on'}`, desc: `${when}.${off ? ' Someone reported a message that didn’t meet Folio’s community rules. If you think that’s a mistake, tell us.' : ' You can write to people again.'}${note}`, actionTab: 'inbox' });
     } else if (a.action === 'set_username') {
       alerts.push({ kind: 'you', id: `team-${a.id}`, tone: 'sky', at: a.created_at, title: `The Folio team changed your username to @${d.to}`, desc: `${when}.${note}`, actionTab: 'profile' });
     } else if (a.action === 'edit_portfolio') {
@@ -186,7 +189,7 @@ const inInbox = (a) => !a.id.startsWith('ci-') || a.source === 'comment';
 // What's new: a number on Inbox, a dot on Home.
 let unreadNow = { inbox: 0, home: 0 };
 function renderNotifBadge(pData = computePortfolio()) {
-  unreadNow = { inbox: 0, home: 0 };
+  unreadNow = { inbox: window.folioDM.fresh(), home: 0 };   // each conversation with something new counts once
   computeNotifications(pData).forEach(a => { if (!state.readAlerts.has(a.id)) unreadNow[inInbox(a) ? 'inbox' : 'home']++; });
   document.querySelectorAll('[data-unread="inbox"]').forEach(badge => {
     badge.textContent = unreadNow.inbox > 99 ? '99+' : String(unreadNow.inbox);
@@ -691,7 +694,7 @@ function syncEmptyState() {
   const noTrades = !state.transactions.length, tab = state.activeTab, home = tab === 'home';
   // The mix page also works with only the stocks added to it, before anything is owned.
   const trying = tab === 'backtester' && !!state.btCustomWeights;
-  const empty = home ? noTrades : NEEDS_HOLDINGS.has(tab) && !viewTransactions().length && !trying;
+  const empty = home ? noTrades && homeView !== 'news' : NEEDS_HOLDINGS.has(tab) && !viewTransactions().length && !trying;
   const whole = empty && !(home && maybeSignedIn());   // a member's feed can have news before their first stock: it stays, under the setup card
   document.getElementById(`panel-${tab}`).classList.toggle('is-empty', whole);
   document.getElementById('empty-state').classList.toggle('hidden', !empty);

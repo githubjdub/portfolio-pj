@@ -442,7 +442,7 @@ window.folioCI = (() => {
     const { data, error } = await supabaseClient.from('ci_watch').select('kind,key,label,sides,sources,min_value,created_at').order('created_at', { ascending: false });
     if (error) { fail(error, 'watch list'); CI.watch = []; } else CI.watch = data || [];
     drawWatch(); drawDetail(); syncAutoWatch();
-    if (state.activeTab === 'home') loadNews();   // the feed covers the stocks they watch too
+    if (state.activeTab === 'home') { loadNews(); drawFeed(); }   // the feed covers the stocks they watch too
   }
   async function addWatch(items) {
     if (!userId()) { window.openAuthModal('signup'); return; }
@@ -680,6 +680,6 @@ window.folioCI = (() => {
     else { renderNotifBadge(); drawWatch(); }
   }
 
-  return { render, bind, openDetail, openMember, notifications, loadNews, history, eventsOf, itemOf, newsTickers, drawHoldings, suggestHtml, holdingsChanged, moreNews: () => CI.news.more, newsEnd: () => CI.news.rows.at(-1)?.at_ || '', newsLoading: () => CI.news.loading || newsWaits(), markRead, markUnread, loadAlerts, userChanged, isPro: pro, refreshAlerts: () => loadAlerts(true),
+  return { render, bind, openDetail, openMember, notifications, loadNews, history, eventsOf, itemOf, newsTickers, newsWaits, drawHoldings, suggestHtml, holdingsChanged, moreNews: () => CI.news.more, newsEnd: () => CI.news.rows.at(-1)?.at_ || '', newsLoading: () => CI.news.loading || newsWaits(), markRead, markUnread, loadAlerts, userChanged, isPro: pro, refreshAlerts: () => loadAlerts(true),
     toggleFund, followFunds, isFollowing, loadWatch, watchList: () => CI.watch, removeAlerts };
 })();

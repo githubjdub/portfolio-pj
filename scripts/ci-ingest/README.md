@@ -13,6 +13,9 @@ alerts for members' watch lists, and sends phone/desktop notifications (Web Push
 | Leaderboard results (members' returns) | members' daily holdings record + Yahoo prices | checked every run; works once after each market close |
 | Returns on profiles (the check behind the first page, the leaderboard's rules and the label on a profile) | members' saved trades + Yahoo prices | checked every run; only those nobody has checked yet |
 | Weekly recap (email and phone, for members who turned it on) | members' trades + Yahoo prices | checked every run; from Saturday 9 am in each member's own time zone |
+| Market news: companies’ own announcements (largest 500 and every stock a member owns or watches) | SEC EDGAR Form 8-K (latest-filings feed, and each company’s own list) | every 20 min on weekdays |
+| Market news: interest rates, inflation, jobs | the Fed’s statement; the two reports’ own pages at the Bureau of Labor Statistics (its public data service, no key, when a page can’t be read) | on the day each comes out |
+| Phone notifications for private messages: who wrote, never what | the database (`dm_to_push`) | every run, before and after the rest |
 | Arena fund size (hedge fund gross assets) | Form ADV Schedule D 7.B.(1): SEC data files to 2024 + each adviser's current ADV PDF | weekly per adviser |
 
 It runs in GitHub Actions: `.github/workflows/congress-insiders.yml`.
@@ -71,6 +74,21 @@ arithmetic as the `proof` function (`supabase/functions/_shared/record.mjs`):
   `npx supabase functions deploy weekly-recap --no-verify-jwt`. Until it's there, the site only offers the notification.
 - Studio > Emails shows how many members chose it and how the last one went, and sends an example.
 
+## Market news
+
+`news` (`lib/news.mjs`) fills the Market news tab and the company news in For you. The table and what the site reads are in
+`20270323000000_market_news.sql`. News sites aren't used: their headlines need a license.
+
+- **Announcements** (`lib/announce.mjs`): an 8-K becomes the headline and first sentence of the company's press release, or the start of
+  the filing itself. Results get one title for every company, then the company's own sentences on sales and profit per share.
+  Borrowing, votes, pay and other routine paperwork is left out. Everyday names for the largest companies are in `lib/names.mjs`.
+- **For everyone or for owners:** the 150 largest companies' news shows in Market news for everyone, except board seats and dividends,
+  which only show to people who own the stock.
+- **A new stock** gets its last 45 days on the next run. Company news stays for 90 days.
+- **The Fed, inflation and jobs** (`lib/economy.mjs`) are asked for on the days in `lib/dates.mjs`. Add the next year there when it's
+  published; the data check asks for it 40 days ahead. The same dates feed the "Coming up" card.
+- The run's log is public, so it only has counts, never which stocks members own.
+
 ## Local runs
 
 ```bash
@@ -94,8 +112,8 @@ suddenly can't be read, a list that came back empty or much shorter, or no new f
 
 - The Senate site uses bot protection. If it refuses GitHub's servers, the run logs a warning and continues; insider and House trades still load.
 - Congress trades are reported in dollar ranges up to 45 days after the trade. Insider trades are filed within 2 business days.
-- Congress alerts go to everyone who watches a stock or member. Insider and hedge fund alerts are part of Pro, per
-  `ci_fanout` and `ci_fanout_fund` in the migrations.
+- Alerts about insiders and members of Congress go to everyone who owns or watches the stock (`ci_fanout`). Hedge funds
+  (`ci_fanout_fund`) and trades by members someone follows are part of Pro.
 - **Nothing about Congress is part of Pro.** Federal law (5 U.S.C. 13107(c)) limits commercial use of members' reports, so
   their trades, alerts and estimated returns are free for everyone, and Folio doesn't use them to sell Pro.
 - **Hedge funds** are listed in `lib/funds.mjs` (about 100 well-known funds, checked against SEC records). A manager whose

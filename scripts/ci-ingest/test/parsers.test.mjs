@@ -5,7 +5,7 @@ import { parseForm4, parseCurrentFeed, parseDailyIndex, ownershipXml } from '../
 import { parsePtrLines, parseIndex, amountRange, usDate } from '../lib/house.mjs';
 import { parseReportList, parsePtrTable } from '../lib/senate.mjs';
 import { buildMembers, matchHouse, matchSenate } from '../lib/members.mjs';
-import { buildPushes } from '../lib/push.mjs';
+import { buildPushes, messagePushes } from '../lib/push.mjs';
 
 const fx = (f) => readFileSync(new URL(`./fixtures/${f}`, import.meta.url), 'utf8');
 
@@ -150,4 +150,13 @@ test('Push: several feed alerts are summarized as feed updates', () => {
   ]);
   assert.equal(p[0].payload.title, '2 updates from people you follow');
   assert.equal(p[0].payload.url, '/#/feed');
+});
+
+test('a message notification says who wrote, never what, and keeps the name out of the open part', () => {
+  const p = messagePushes([{ user_id: 'u1', username: 'sorrel', name: 'Sorrel Finch', n: 1, body: 'secret' }, { user_id: 'u2', username: 'theo_grant', name: null, n: 3 },
+    ...['ardo', 'wren', 'juniper', 'hollis'].map(username => ({ user_id: 'u3', username, name: `@${username}`, n: 2 }))]);
+  assert.deepEqual(p.map(x => x.user), ['u1', 'u2', 'u3']);
+  assert.deepEqual(p.map(x => [x.payload.title, x.payload.url]), [['Sorrel Finch sent you a message', '/#/messages/sorrel'], ['@theo_grant sent you 3 messages', '/#/messages/theo_grant'], ['4 people sent you messages', '/#/messages']]);
+  assert.equal(p[2].payload.body, '@ardo, @wren, @juniper and 1 more');
+  assert.ok(!JSON.stringify(p).includes('secret')); assert.match(p[0].payload.tag, /^dm-[0-9a-f]{16}$/); assert.notEqual(p[0].payload.tag, p[1].payload.tag);
 });

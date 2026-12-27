@@ -20,7 +20,7 @@ document.addEventListener('click', (e) => { const t = e.target.closest('[data-pt
 const visUI = { busy: false, msg: '', tone: '', loading: false };
 const VIS_DELAYS = [[0, 'Live'], [1, '1 day'], [7, '1 week'], [30, '30 days'], [45, '45 days'], [90, 'Quarterly']];
 const visIcon = (d, cls = 'w-4 h-4') => `<svg class="${cls} shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="${d}"/></svg>`;
-const VIS_ICONS = { chat: 'M4 5h16v11h-8l-4 4v-4H4z', pie: 'M11 3.06A9 9 0 1 0 20.94 13H11zM15 3.5A9 9 0 0 1 20.5 9H15z', swap: 'M7 4v14m0 0-3-3m3 3 3-3M17 20V6m0 0-3 3m3-3 3 3', eye: 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', lock: 'M7 11V8a5 5 0 0 1 10 0v3M5.5 11h13v9.5h-13z' };
+const VIS_ICONS = { talk: LINE_ICON.talk, chat: 'M4 5h16v11h-8l-4 4v-4H4z', pie: 'M11 3.06A9 9 0 1 0 20.94 13H11zM15 3.5A9 9 0 0 1 20.5 9H15z', swap: 'M7 4v14m0 0-3-3m3 3 3-3M17 20V6m0 0-3 3m3-3 3 3', eye: 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', lock: 'M7 11V8a5 5 0 0 1 10 0v3M5.5 11h13v9.5h-13z' };
 const visDay = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 const visAddDays = (iso, n) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 // The day a trade made today shows, for a wait. Quarterly: 45 days after this quarter ends.
@@ -72,7 +72,7 @@ function renderProfileVisibility() {
   const row = showcase.row, on = Boolean(row?.enabled), set = showcaseSettings(row);
   loadCommentPrefs().catch(() => {}); loadBoardPref().catch(() => {});
   if (monthly.status === 'idle' && !monthly.missing) loadMonthly().then(() => { renderProfileVisibility(); renderProfileCred(); });
-  const key = JSON.stringify([a.user.id, a.isPublic, a.username, showcase.uid, showcase.unavailable, on, set, row?.snapshot?.asOf, row?.released_at, showcase.delayInfo, visUI.busy, visUI.msg, monthly.data, monthly.missing, commentPrefs.who, commentPrefs.audience, boardPref.on, boardPref.returns, Boolean(showcase.noDelay), Boolean(showcase.noActivity), Boolean(showcase.noTradeDelay), window.isExamplePortfolio()]);
+  const key = JSON.stringify([a.user.id, a.isPublic, a.username, showcase.uid, showcase.unavailable, on, set, row?.snapshot?.asOf, row?.released_at, showcase.delayInfo, visUI.busy, visUI.msg, monthly.data, monthly.missing, commentPrefs.who, commentPrefs.audience, window.folioDM.who(), window.folioDM.blocked(), boardPref.on, boardPref.returns, Boolean(showcase.noDelay), Boolean(showcase.noActivity), Boolean(showcase.noTradeDelay), window.isExamplePortfolio()]);
   if (el.dataset.key === key && el.contains(document.activeElement)) return;
   el.dataset.key = key;
   if (showcase.uid !== a.user.id) { el.innerHTML = skeletonHtml('lines', 4); return; }
@@ -129,6 +129,11 @@ function renderProfileVisibility() {
       ${tradeRows ? group('swap', 'Your trades', tradeRows) : ''}
       ${commentPrefs.who && (trades || pace) ? group('chat', 'Comments', segRow('comments', 'Who can comment on my posts', commentPrefs.who === 'off' ? 'Nobody can add comments. Ones already there stay until you remove them.' : `${commentPrefs.who === 'followers' ? 'People who follow you can comment.' : 'Any member can comment.'} You can remove any comment on your posts.`, [['everyone', 'Everyone'], ['followers', 'Followers'], ['off', 'Nobody']], commentPrefs.who)) : ''}`;
   }
+  const messagesRows = () => {
+    const who = window.folioDM.who(), blocked = window.folioDM.blocked(); if (!who) return '';
+    return group('talk', 'Messages', segRow('dm', 'Who can message me', who === 'nobody' ? 'Nobody can write to you, and you can’t write to anyone. Your conversations stay in your Inbox.' : 'People you follow who follow you back. The Folio team only sees messages that someone reports.', [['follows', 'Mutual follows'], ['nobody', 'Nobody']], who)
+      + `<div class="py-3">${text('Blocked people', blocked.length ? 'They can’t message you, follow you or comment on your posts. They aren’t told.' : 'Nobody. You can block someone from their page or from a conversation.')}${blocked.length ? `<ul class="vis-blocked">${blocked.map(b => `<li>${avatarImg(b.u, 'w-8 h-8')}<span><b>${escapeHtml(b.name || `@${b.u}`)}</b>${b.name ? ` <small>@${escapeHtml(b.u)}</small>` : ''}</span><button type="button" data-block="${escapeHtml(b.u)}" data-on="no" data-name="${escapeHtml(b.name || `@${b.u}`)}" class="fx-chip">Unblock</button></li>`).join('')}</ul>` : ''}</div>`);
+  };
   const example = window.isExamplePortfolio();
   el.innerHTML = `<div class="space-y-4">
     <div class="flex flex-wrap items-start justify-between gap-3">
@@ -141,6 +146,7 @@ function renderProfileVisibility() {
     ${boardPref.on == null ? '' : `<div class="vis-group divide-y divide-slate-100 dark:divide-slate-800">${switchRow('board', 'Show me on the leaderboard', !boardPref.on ? 'Off. You keep your Cred and Coins, you just aren’t listed.' : !a.isPublic ? 'On, but only public profiles are listed.' : boardPref.returns == null ? 'You can place for returns, Cred, posts, Coins and followers. Only what your profile already shows is used.' : 'You can place for Cred, posts, Coins and followers.', boardPref.on)}
       ${boardPref.on && boardPref.returns != null ? switchRow('returns', 'Rank my returns', boardPref.returns ? 'The Returns board shows your percentage, updated after each market day. Nothing else about your portfolio shows there.' : 'Off. Turn it on for a place on the Returns board. Only a percentage shows.', boardPref.returns) : ''}
       ${boardPref.on && boardPref.home !== undefined ? `<div class="vis-row py-3">${text('My home state', boardPref.home ? 'You compete there and in its region. It shows next to your name on the Local board, and nowhere else.' : 'Not set. Pick one to compete there on the Local board. It shows next to your name on that board only.')}<select data-vis-home aria-label="My home state" class="fx-input !w-auto max-w-full" ${dis}>${homeOptions(boardPref.home, 'Not set')}</select></div>` : ''}</div>`}
+    ${messagesRows()}
     <div class="grid sm:grid-cols-2 gap-x-6 gap-y-2 fx-muted leading-relaxed">
       <p class="flex gap-2">${visIcon(VIS_ICONS.eye, 'w-3.5 h-3.5 mt-0.5')}<span><b class="font-semibold text-slate-700 dark:text-slate-200">Always visible:</b> your name, Foo, bio, social links, join date, follower counts and badges.</span></p>
       <p class="flex gap-2">${visIcon(VIS_ICONS.lock, 'w-3.5 h-3.5 mt-0.5')}<span><b class="font-semibold text-slate-700 dark:text-slate-200">Never visible:</b> share counts, what you paid, cash, notes, account names, other portfolios and stocks you hide.</span></p>
@@ -197,6 +203,10 @@ document.getElementById('profile-visibility-card')?.addEventListener('click', (e
     const done = () => { document.getElementById('profile-visibility-card').dataset.key = ''; renderProfileVisibility(); };
     if (v === 'pro' && !isPro()) { window.showToast('Sharing with Pro members only is part of Pro.', 'info', { label: 'See Pro', run: () => window.switchTab('membership') }); return void setTimeout(done, 260); }
     return void setTradeAudience(v).then(() => { visUI.msg = 'Saved.'; visUI.tone = 'ok'; }, (err) => { visUI.msg = `Couldn't save: ${err.message}`; visUI.tone = 'error'; }).finally(done);
+  }
+  if (k === 'dm') {
+    window.folioDM.allow(v).then(() => { visUI.msg = 'Saved.'; visUI.tone = 'ok'; }, (err) => { visUI.msg = `Couldn't save: ${err.message}`; visUI.tone = 'error'; }).finally(renderProfileVisibility);
+    return;
   }
   if (k === 'comments') {
     setCommentPrefs(v).then(() => { visUI.msg = 'Saved.'; visUI.tone = 'ok'; }, (err) => { visUI.msg = `Couldn't save: ${err.message}`; visUI.tone = 'error'; }).finally(renderProfileVisibility);

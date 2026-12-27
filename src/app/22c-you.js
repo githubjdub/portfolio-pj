@@ -80,9 +80,11 @@ function findPlaces(typed) {
   if (!typed) return rowsOn('search');
   const q = typed.toLowerCase().replace(/[^a-z0-9() -]/g, '').replace(/[()]/g, '\\$&').trim(); if (q.length < 3) return [];
   const place = (icon, title, says, run) => ({ icon: lineIcon(icon), title, name: escapeHtml(title), says, run });
-  const all = [...Object.keys(TOOL_SAYS).map(t => place(YOU_CARDS.find(c => c[1] === groupOf(t))[2], TAB_NAMES[t], TOOL_SAYS[t], () => window.switchTab(t))), ...rowsOn('search'), ...rowsOn('you'), ...THINGS_TO_DO.map(x => place('go', ...x))];
+  const all = [...Object.keys(TOOL_SAYS).map(t => place(YOU_CARDS.find(c => c[1] === groupOf(t))[2], TAB_NAMES[t], TOOL_SAYS[t], () => window.switchTab(t))), ...rowsOn('search'), ...rowsOn('you'),
+    ...(window.folioDM.on() ? [place('talk', 'Messages', 'Private chats with people who follow you back', () => window.switchTab('inbox', { view: 'messages' }))] : []),
+    ...(window.folioNews.on() ? [place('paper', 'Market news', 'Company announcements, the Fed, inflation and jobs', () => window.switchTab('news'))] : []), ...THINGS_TO_DO.map(x => place('go', ...x))];
   const word = new RegExp(`\\b${q}(e?s)?\\b`, 'i'), start = new RegExp(`\\b${q}`, 'i');
-  return all.map(x => ({ ...x, fit: word.test(x.title) ? 3 : start.test(x.title) ? 2 : start.test(x.says) ? 1 : 0 })).filter(x => x.fit).sort((a, b) => b.fit - a.fit).slice(0, 5).map(x => ({ ...x, sure: x.fit === 3 }));
+  return all.map(x => ({ ...x, fit: word.test(x.title) ? 4 : start.test(x.title) ? 3 : word.test(x.says) ? 2 : start.test(x.says) ? 1 : 0 })).filter(x => x.fit).sort((a, b) => b.fit - a.fit).slice(0, 5).map(x => ({ ...x, sure: x.fit === 4 }));
 }
 
 function renderSearch() {

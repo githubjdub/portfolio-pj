@@ -42,7 +42,7 @@ test('On-demand files load to the end when Folio already knows everything', () =
     get: (_, key) => key === Symbol.toPrimitive ? () => 1 : key === Symbol.iterator ? () => [].values() : anything,
     apply: () => anything, construct: () => anything, set: () => true
   });
-  for (const name of ['tools', 'arena', 'member', 'studio', 'gifts', 'month']) {
+  for (const name of ['tools', 'arena', 'member', 'studio', 'gifts', 'month', 'talk']) {
     const after = [], known = new Proxy({}, {
       has: (_, key) => !plain.has(key), set: () => true,
       get: (_, key) => key === Symbol.unscopables ? undefined : key === 'queueMicrotask' ? (draw) => after.push(draw) : anything
@@ -345,7 +345,7 @@ test('Pages loaded on demand: the first page never calls into a file that may no
   const allowed = new Set(['src/app/14-actions.js', 'src/app/17c-gifts.js', 'src/app/17e-month.js', 'src/app/17g-friends.js', 'src/app/22-feed.js', 'src/app/29-share.js']);
   const core = scriptFiles('app/').filter(f => !allowed.has(f)).map(f => [f, readFileSync(path.join(ROOT_DIR, f), 'utf8')]);
   assert.equal(scriptFiles('arena/').at(-1), 'src/arena/arena.js', 'arena.js draws as soon as it is read, so the files it draws with come before it');
-  for (const dir of ['tools/', 'arena/', 'member/', 'studio/', 'gifts/', 'month/']) for (const f of scriptFiles(dir)) {
+  for (const dir of ['tools/', 'arena/', 'member/', 'studio/', 'gifts/', 'month/', 'talk/']) for (const f of scriptFiles(dir)) {
     for (const [, name] of readFileSync(path.join(ROOT_DIR, f), 'utf8').matchAll(/^(?:async )?(?:function|const|let) (\w+)/gm)) {
       // (a local name that happens to match is fine)
       for (const [where, text] of core) if (!new RegExp(`(?:function |[(,{] ?|const |let )${name}\\b(?! ?\\()|${name} = `).test(text)) assert.ok(!new RegExp(`(?<![\\w.$'"-])${name}\\(`).test(text), `${where} calls ${name}(), which lives in ${f}`);
@@ -1625,7 +1625,7 @@ test('A chart’s note is placed against its own chart', () => {
   const put = (position) => { const box = { style: {} }; new Function('getComputedStyle', 'd3', `${cut('app/05-market.js', 'chartTip')}\nreturn chartTip;`)(() => ({ position }), d3)(box); return box.style.position; };
   assert.deepEqual([put('static'), put('relative'), put('absolute')], ['relative', undefined, undefined]);
   // Added by hand, a note can land far above its chart: every page asks chartTip() for one.
-  for (const dir of ['app', 'tools', 'arena', 'member', 'studio', 'month']) for (const f of readdirSync(path.join(ROOT_DIR, 'src', dir)).filter(f => f.endsWith('.js'))) assert.equal(srcOf(`${dir}/${f}`).split(".attr('class', 'folio-chart-tip')").length - 1, f === '05-market.js' ? 1 : 0, f);
+  for (const dir of ['app', 'tools', 'arena', 'member', 'studio', 'month', 'talk']) for (const f of readdirSync(path.join(ROOT_DIR, 'src', dir)).filter(f => f.endsWith('.js'))) assert.equal(srcOf(`${dir}/${f}`).split(".attr('class', 'folio-chart-tip')").length - 1, f === '05-market.js' ? 1 : 0, f);
 });
 
 test('The emailed code: one email per log-in, and its box comes back after the phone reloads the page', () => {
@@ -1680,30 +1680,41 @@ test('Studio emails: the writer shows what the server sends, and every ready-mad
 });
 
 // Home's feed and the Inbox (22-feed.js, 30-congress.js, 30a-activity.js, 30b-tell.js and the notices in 07-overview.js) with a small page and database around them.
-function activityPage({ user = { id: 'me', created_at: '2027-01-02T00:00:00Z' }, pro = false, holdings = ['KO', 'NVDA'], alerts = [], watch = [], events = [], posts = false } = {}) {
-  const els = new Map(), asked = [], toasts = [], timers = [], store = {}, NOW = Date.parse('2026-12-24T12:00:00Z');
-  const box = (id) => els.get(id) || els.set(id, { id, innerHTML: '', textContent: '', dataset: {}, classList: { toggle() {}, add() {}, remove() {}, contains: () => false }, querySelector: () => null, addEventListener() {} }).get(id);
+// news: what market_feed() has, or null when that part of the database isn't there yet. year: their return over a year, in percent. pays: the dividends of a stock.
+// dm: what dm_list() has, or null when that part isn't there yet.
+function activityPage({ user = { id: 'me', created_at: '2027-01-02T00:00:00Z' }, pro = false, holdings = ['KO', 'NVDA'], alerts = [], watch = [], events = [], posts = false, news = null, next = {}, year = null, cash = 0, pays = {}, dm = null, stored = {} } = {}) {
+  const els = new Map(), asked = [], toasts = [], timers = [], store = { ...stored }, moves = [], NOW = Date.parse('2026-12-24T12:00:00Z');
+  const box = (id) => els.get(id) || els.set(id, { id, innerHTML: '', textContent: '', dataset: {}, classList: { toggle() {}, add() {}, remove() {}, contains: () => false }, querySelector: () => null, addEventListener() {}, removeAttribute() {} }).get(id);
   const table = (name) => { const q = { name, op: 'select', eq: {} }, run = () => {
     const hit = (r) => Object.entries(q.eq).every(([k, v]) => k === 'user_id' || r[k] === v) && (!q.ids || q.ids.includes(r.id)), rows = name === 'ci_alerts' ? alerts : name === 'ci_watch' ? watch : [];
     if (q.op !== 'select') asked.push(`${q.op} ${name}`); if (q.op === 'insert') rows.unshift(...q.values.map(r => ({ sides: 'both', sources: 'both', min_value: 0, ...r }))); if (q.op === 'update') rows.filter(hit).forEach(r => Object.assign(r, q.values)); if (q.op === 'delete') rows.splice(0, rows.length, ...rows.filter(r => !hit(r)));
     return { data: rows.map(r => ({ ...r })), error: null }; };
     const chain = new Proxy({}, { get: (_, k) => k === 'then' ? (ok, no) => Promise.resolve().then(run).then(ok, no) : (...a) => { if (['insert', 'update', 'delete'].includes(k)) { q.op = k; q.values = a[0]; } if (k === 'eq') q.eq[a[0]] = a[1]; if (k === 'in') q.ids = a[1]; return chain; } }); return chain; };
-  const rpc = async (name, x) => { asked.push(`${name} ${x?.p_tickers?.length ?? ''}${x?.p_before ? ` before ${x.p_before}` : ''}`.trim()); if (name !== 'stock_events') return { data: [], error: null };
+  const rpc = async (name, x) => { asked.push(`${name} ${x?.p_tickers?.length ?? ''}${x?.p_before ? ` before ${x.p_before}` : ''}`.trim()); 
+    if (name === 'market_feed') { if (!news) return { data: null, error: { code: 'PGRST202', message: 'no such function' } }; if (news.down) return { data: null, error: news.down === 'empty' ? null : { message: 'down' } }; const T = x.p_tickers.map(t => t.replace('.', '-'));
+      return { data: { rows: news.filter(n => (n.kind !== 'company' || n.tickers.some(t => T.includes(t)) || (x.p_view === 'all' && n.big)) && (!x.p_before || n.at_ < x.p_before || (n.at_ === x.p_before && n.id < x.p_before_id))).slice(0, x.p_lim), now: Object.fromEntries(news.filter(n => n.kind !== 'company').sort((a, b) => a.at_.localeCompare(b.at_)).map(({ kind, at_, url, data }) => [kind, { at_, url, data }])), next, open: news.length > 0 }, error: null }; }
+    if (name === 'dm_list') return !dm ? { data: null, error: { code: 'PGRST202', message: 'no such function' } } : dm.down ? { data: null, error: { message: 'down' } } : { data: structuredClone({ chats: [], blocked: [], who: 'follows', ready: 'ok', ...dm }), error: null };
+    if (name.startsWith('dm_')) { moves.push([name, x]); return { data: null, error: null }; }
+    if (name !== 'stock_events') return { data: [], error: null };
     return { data: events.filter(e => x.p_tickers.includes(e.ticker) && (!x.p_before || e.at_ < x.p_before)).slice(0, x.p_lim), error: null }; };
-  const window = { addEventListener() {}, isExamplePortfolio: () => false, showToast: (msg, tone, act) => toasts.push({ msg, run: act?.run }), folioPush: { offer: () => null, draw() {} }, folioRecap: { row() {} }, folioFriends: { ready: () => false }, switchTab() {}, openAuthModal() {} };
-  const page = { window, store, state: { activeTab: 'home', settings: {}, transactions: holdings.map(ticker => ({ ticker })), watchlist: [], readAlerts: new Set(), alertReadAt: {}, alertSeen: {}, dismissedAlerts: {}, sync: {} }, accountPlan: { user, isAdmin: false }, supabaseClient: { rpc, from: table },
-    document: { activeElement: null, body: { dataset: {} }, getElementById: box, querySelector: () => null, querySelectorAll: () => [], addEventListener() {} }, localStorage: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; } }, isPro: () => pro, planPending: () => false, postState: { missing: !posts },
-    computePortfolio: () => ({ selectedOpen: holdings.map(ticker => ({ ticker, weight: 5, sector: 'Technology' })), openHoldings: holdings.map(ticker => ({ ticker, weight: 5 })), taxLots: [], dividendEvents: [] }), getMeta: (t) => ({ name: { KO: 'The Coca-Cola Company' }[t] || '', sector: t === 'VOO' ? 'Funds / ETFs' : 'Technology' }),
+  const window = { addEventListener() {}, isExamplePortfolio: () => false, showToast: (msg, tone, act) => toasts.push({ msg, run: act?.run }), folioPush: { offer: () => null, draw() {} }, folioRecap: { row() {} }, folioFriends: { ready: () => false }, folioReturn: { now: () => year === null ? null : { s: { p: year } } }, switchTab: (tab, o) => moves.push([tab, o]), openAuthModal() {},
+    folioFollowers: { names: () => [], notices: () => [], load() {}, changed() {}, gone() {} } };
+  const page = { window, store, writeRoute() {}, cachedDaily: (t) => pays[t] ? { dividends: pays[t] } : null, state: { activeTab: 'home', settings: {}, transactions: holdings.map(ticker => ({ ticker })), watchlist: [], readAlerts: new Set(), alertReadAt: {}, alertSeen: {}, dismissedAlerts: {}, sync: {} }, accountPlan: { user, isAdmin: false }, supabaseClient: { rpc, from: table },
+    visit: { seen: NOW }, needPage: () => new Promise(() => {}), memberView: {}, followPop: { changed() {} }, setInterval: () => 0, loadFollowing: async () => {}, renderMember() {}, renderProfileVisibility() {},
+    document: { activeElement: null, documentElement: { classList: { toggle() {}, contains: () => false } }, body: { dataset: {} }, getElementById: box, querySelector: () => null, querySelectorAll: () => [], addEventListener() {} }, localStorage: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; }, removeItem: (k) => { delete store[k]; } }, isPro: () => pro, planPending: () => false, postState: { missing: !posts },
+    computePortfolio: () => ({ cash: { total: cash }, selectedOpen: holdings.map(ticker => ({ ticker, shares: 10, weight: 5, sector: 'Technology' })), openHoldings: holdings.map(ticker => ({ ticker, weight: 5 })), taxLots: [], dividendEvents: [] }), getMeta: (t) => ({ name: { KO: 'The Coca-Cola Company' }[t] || '', sector: t === 'VOO' ? 'Funds / ETFs' : 'Technology' }),
     StorageEngine: { save() {} }, backers: { listeners: new Set(), data: null }, updateAll() {}, blankHtml: (o) => `[${o.title}]`, skeletonHtml: () => '[loading]', LINK_ONLY_TABS: new Set(), loadHealth() {}, SHOW_RANKS: false,
     loadBackers() {}, loadCommentPrefs: async () => {}, hydrateCredVotes() {}, following: { count: 0 }, showcase: {}, lineIcon: () => '', avatarImg: () => '[foo]', trustTag: () => '', postActionsHtml: () => '', giftPic: () => '', giftBox: () => '', shiftDate: (d) => d, TODAY_STR: '2026-12-24',
     setTimeout: (f, ms) => { timers.push({ f, ms }); return timers.length; }, clearTimeout: (n) => { if (timers[n - 1]) timers[n - 1].f = null; }, Date: class extends Date { constructor(...a) { super(...(a.length ? a : [NOW])); } static now() { return NOW; } } };
   const over = srcOf('app/07-overview.js'), listing = over.slice(over.indexOf('let accountActivity ='), over.indexOf('function renderKPIs('));
   const CI = new Function(...Object.keys(page), `${lines('app/02-helpers.js', 'const fmtCount =', 'const keepDates =')}\n${srcOf('app/02-helpers.js').match(/const escapeHtml = [^]*?\n\}\[c\]\)\);/)[0]}\n${cut('app/02-helpers.js', 'keepFocus')}\n${lines('app/03-reference.js', 'const hasInsiders =')}\n${listing}
-    let homeView = 'you';
-    ${srcOf('app/22-feed.js')}\n${srcOf('app/30-congress.js')}\n${srcOf('app/30a-activity.js')}\n${srcOf('app/30b-tell.js')}
-    return { computeNotifications, inInbox, inboxRows, renderInbox, feedRows, feedView, renderFeed, alertRead, alertInbox, setAlertsRead, renderNotifBadge, unread: () => ({ ...unreadNow }), noticesChanged, show: (v) => { homeView = v; } };`)(...Object.values(page));
+    let homeView = 'you'; const RS = {}, itemView = {}, threadView = {}, cardCheck = {}, studioArea = 'overview', ACCOUNT_PAGES = { inbox: 'Inbox' }, TAB_NAMES = {};
+    ${srcOf('app/02-helpers.js').match(/const fmtPx = [^]*?\n};/)[0]}\n${lines('app/02-helpers.js', 'const MASK =', 'const fmtUSD =', 'const privacyOn =', 'const nearDay =', 'const fullMonth =')}\n${cut('app/05-market.js', 'shiftDate')}\n${lines('app/28-showcase.js', 'const signPct =')}
+    ${lines('app/12-research.js', 'const titleOf =', 'const HOME_VIEWS =')}\n${srcOf('app/12-research.js').match(/const routeFor = [^;]*;/)[0]}\n${lines('app/24-visits.js', 'const visitPath =')}\n${srcOf('app/22c-you.js').match(/const putHtml = [^\n]*/)[0]}
+    ${srcOf('app/22-feed.js')}\n${srcOf('app/22b-news.js')}\n${srcOf('app/22d-messages.js')}\n${srcOf('app/30-congress.js')}\n${srcOf('app/30a-activity.js')}\n${srcOf('app/30b-tell.js')}
+    return { view: () => homeView, computeNotifications, inInbox, inboxRows, renderInbox, feedRows, feedView, renderFeed, alertRead, alertInbox, setAlertsRead, renderNotifBadge, unread: () => ({ ...unreadNow }), noticesChanged, show: (v) => { homeView = v; }, talk: (u) => { talkWith = u; }, routeFor, visitPath, titleOf };`)(...Object.values(page));
   const wait = async () => { for (let i = 0; i < 300; i++) await Promise.resolve(); };
-  return Object.assign(CI, page, { ci: window.folioCI, tell: window.folioTell, asked, toasts, alerts, watch, wait, html: (id) => box(id).innerHTML,
+  return Object.assign(CI, page, { ci: window.folioCI, tell: window.folioTell, DM: window.folioDM, moves, asked, toasts, alerts, watch, wait, html: (id) => box(id).innerHTML,
     open: async () => { window.folioCI.userChanged(); window.folioCI.render('home'); CI.renderFeed(); await wait(); CI.renderFeed(); await wait(); }, rows: (only) => CI.feedRows(Boolean(only)).rows.map(r => r.key),
     list: () => { const known = new Map([...CI.computeNotifications(page.computePortfolio()), ...window.folioCI.history(new Set())].map(a => [a.id, a])); return CI.feedRows(false).rows.map(r => known.get(r.key)).map(a => `${a.past ? 'past' : CI.alertRead(a) ? 'read' : 'new'} ${a.title}`); }, later: async () => { const due = timers.splice(0); due.forEach(t => t.f?.()); await wait(); } });
 }
@@ -1759,6 +1770,153 @@ test('Home: a muted stock is left out, and older trades load page by page withou
 
   // A stock added while the list is loading: it loads once more, with that stock in it.
   const held = ['KO'], v = activityPage({ user: null, holdings: held, events: [eventOf(1, 'NVDA', 'sell', 'a'), eventOf(2, 'KO', 'buy', 'b')] }); v.ci.render('home'); held.push('NVDA'); await v.wait(); assert.equal(v.list().length, 2);
+});
+
+// ---- Messages ----
+const DM_SQL = () => readFileSync(path.join(ROOT_DIR, 'supabase/migrations/20270324000000_messages.sql'), 'utf8');
+const chatOf = (u, name, id, at, text, more = {}) => ({ u, name, new: 0, last: { id, me: false, at: `2026-12-${at}:00+00:00`, text, ...more.last }, ...more, ...(more.last ? { last: { id, me: false, at: `2026-12-${at}:00+00:00`, text, ...more.last } } : {}) });
+
+test('Messages: before their database part is there, Folio looks as it did and asks only once', async () => {
+  const p = activityPage({ stored: { folio_messages: '2' }, alerts: [alertOf(6, 'cmt-5-88', null, { source: 'comment', title: 'Juniper replied to you' })], posts: true }); await p.open();
+  p.state.activeTab = 'inbox'; p.DM.load(); assert.ok(p.DM.on(), 'what this device remembers, until the database answers'); await p.wait();
+  assert.deepEqual([p.DM.on(), p.store.folio_messages, p.DM.chats(), p.DM.fresh()], [false, undefined, [], 0]); p.renderInbox(); assert.match(plain(p.html('notif-bar')), /^All Unread 1 /); assert.ok(!plain(p.html('notif-bar')).includes('Messages')); assert.equal(p.html('talk'), '');
+  for (let i = 0; i < 3; i++) { p.DM.load(true); await p.wait(); } assert.equal(p.asked.filter(x => x === 'dm_list').length, 1);
+  // A link to a conversation opens the Inbox.
+  p.moves.length = 0; p.DM.route('sorrel'); assert.deepEqual(p.moves, [['inbox', { push: false, talk: '', view: '' }]]);
+  // Signed out: nothing is asked, and nothing shows.
+  const out = activityPage({ user: null, dm: {} }); await out.open(); out.DM.load(true); await out.wait(); out.state.activeTab = 'inbox'; out.renderInbox(); assert.ok(!out.asked.includes('dm_list') && !out.DM.on()); assert.match(out.html('notif-list'), /\[Your inbox comes with an account\]/);
+});
+
+test('Messages: in the Inbox by time, each conversation counts once, and “Mark all read” can be undone', async () => {
+  const dm = { chats: [chatOf('sorrel', 'Sorrel <i>F</i>', 90, '24T11:00', '<img src=x onerror=alert(1)> hi', { new: 3 }), chatOf('hollis', null, 80, '22T09:00', '', { new: 1, last: { share: { k: 'trade', t: 'KO', s: 'sell', d: '2026-12-01' } } }), chatOf('juniper', 'Juniper Lake', 70, '20T09:00', 'See you', { last: { me: true } })] };
+  const p = activityPage({ dm, posts: true, alerts: [alertOf(6, 'cmt-5-88', null, { source: 'comment', title: 'Theo replied to you' })] }); await p.open(); p.state.activeTab = 'inbox'; await p.DM.load(); p.renderInbox();
+  const list = () => [...p.html('notif-list').matchAll(/data-(?:talk|alert-open)="([^"]+)"/g)].map(m => m[1]);
+  assert.deepEqual(list(), ['sorrel', 'ci-6', 'hollis', 'juniper']); assert.equal(p.unread().inbox, 3, 'two conversations and a reply, not five'); assert.match(plain(p.html('notif-bar')), /^All Unread 3 Messages /); assert.equal(p.store.folio_messages, '2');
+  const html = p.html('notif-list'); assert.ok(!html.includes('<img src=x') && !html.includes('<i>F')); assert.match(plain(html), /@hollis .*Shared a trade: sold KO .*Juniper Lake .*You: See you/);
+  p.alertInbox.view = 'unread'; p.renderInbox(); assert.deepEqual(list(), ['sorrel', 'ci-6', 'hollis']); p.talk('juniper'); p.renderInbox(); assert.ok(list().includes('juniper'), 'the open one stays in the list'); p.talk('');
+  p.alertInbox.view = 'messages'; p.renderInbox(); assert.deepEqual(list(), ['sorrel', 'hollis', 'juniper']); assert.match(plain(p.html('notif-list')), /New message Only people who follow each other can message\. You can block or report anyone\./);
+  // Marked as read here at once. The database hears about it when there's no way back any more.
+  let undo = p.DM.seeAll(); assert.equal(p.DM.fresh(), 0); await p.DM.load(true); assert.equal(p.DM.fresh(), 0, 'asking again meanwhile brings nothing back'); undo(); assert.equal(p.DM.fresh(), 2); await p.later(); assert.deepEqual(p.moves.filter(m => m[0] === 'dm_seen'), []);
+  p.DM.seeAll(); dm.chats.unshift(chatOf('theo', 'Theo', 99, '24T11:30', 'New', { new: 1 })); await p.DM.load(true); assert.equal(p.DM.fresh(), 1, 'what came in after it stays new'); await p.later(); assert.deepEqual(p.moves.filter(m => m[0] === 'dm_seen'), [['dm_seen', { p_upto: 90 }]]);
+  // Someone else logs in on the same device, then logs out.
+  p.accountPlan.user = { id: 'other', created_at: '2026-01-01T00:00:00Z' }; dm.chats = []; const loading = p.DM.load(); assert.deepEqual(p.DM.chats(), [], 'at once, not when their own have arrived'); await loading; assert.deepEqual([p.store.folio_messages, p.alertInbox.view], ['1', 'all']); p.alertInbox.view = 'messages'; p.renderInbox(); assert.match(p.html('notif-list'), /\[No messages yet\]/);
+  dm.chats = [chatOf('theo', 'Theo', 99, '24T11:30', 'For your eyes only')]; await p.DM.load(true); p.renderInbox(); assert.match(p.html('notif-list'), /For your eyes only/); p.state.activeTab = 'home';
+  p.accountPlan.user = null; p.DM.load(); assert.deepEqual([p.DM.on(), p.store.folio_messages], [false, undefined]); assert.deepEqual([p.html('notif-list'), p.html('talk')], ['', ''], 'nothing of theirs stays in the page, not even hidden');
+  // A list that doesn't load says so, and only under Messages.
+  const q = activityPage({ dm: { down: true }, stored: { folio_messages: '1' } }); await q.open(); q.state.activeTab = 'inbox'; q.alertInbox.view = 'messages'; await q.DM.load(true); q.renderInbox(); assert.match(plain(q.html('notif-list')), /Your messages didn’t load\. Check your connection\. Try again/);
+});
+
+test('Messages: every reason the database gives has words and a way on, and no address or visit record names the other person', async () => {
+  const sql = DM_SQL(), kinds = new Set([...sql.slice(sql.indexOf('function public.dm_ready'), sql.indexOf('revoke execute on function public.is_blocked')).matchAll(/then '(\w+)'/g)].map(m => m[1]).filter(k => k !== 'ok')), p = activityPage({ dm: {} }); await p.open();
+  assert.deepEqual([...kinds].sort(), [...Function(`${lines('talk/talk.js', 'const TALK_GATES =')} return TALK_GATES;`)()].sort());
+  for (const k of kinds) { const says = plain(p.DM.gateHtml(k, 'sorrel', 'Sorrel')); assert.match(says, /^[A-Z].*\.( [A-Z][\w ]+)?$/, k); assert.ok(!p.DM.gateHtml(k, 'sorrel', '<i>x').includes('<i>'), k); }
+  assert.equal(p.DM.gateHtml('ok'), '');
+  p.talk('sorrel'); assert.deepEqual([p.routeFor('inbox'), p.visitPath('inbox'), p.titleOf('inbox')], ['#/messages/sorrel', '/messages', 'Messages · Folio']); p.talk(''); p.alertInbox.view = 'messages'; assert.deepEqual([p.routeFor('inbox'), p.visitPath('inbox')], ['#/messages', '/messages']); p.alertInbox.view = 'all'; assert.equal(p.routeFor('inbox'), '#/inbox');
+  for (const [at, talk] of [['Sorrel', 'sorrel'], ['%3Cb%3E', ''], ['%', ''], ['a', ''], [undefined, '']]) { p.moves.length = 0; p.DM.route(at); assert.deepEqual(p.moves, [['inbox', { push: false, talk, view: talk ? '' : 'messages' }]], String(at)); }
+  // Every question the site asks is one the database answers, with the names it expects.
+  const has = new Map([...sql.matchAll(/create or replace function public\.(\w+)\(([^)]*)\)/g)].map(m => [m[1], new Set([...m[2].matchAll(/(?:^|, )(\w+) /g)].map(x => x[1]))])); let n = 0;
+  for (const f of [...scriptFiles('app/'), ...scriptFiles('talk/'), ...scriptFiles('studio/')]) for (const [, name, args = ''] of readFileSync(path.join(ROOT_DIR, f), 'utf8').matchAll(/rpc\('((?:dm|admin_dm|member_block|stocks_shown)\w*)'(?:, \{([^;]*?)\})?\)/g)) {
+    n++; assert.ok(has.has(name), `${f} asks ${name}`); for (const [, a] of args.matchAll(/\b(p_\w+):/g)) assert.ok(has.get(name).has(a), `${name}(${a}) in ${f}`); }
+  assert.ok(n >= 14, `${n} questions looked at`);
+  const asks = [...srcOf('talk/windows.js').matchAll(/opt\('(\w+)'/g)].map(m => m[1]); assert.deepEqual(asks, ['spam', 'abuse', 'scam', 'other']); for (const k of asks) assert.ok(sql.includes(`'${k}'`), k);
+});
+
+// An open conversation (src/talk/talk.js) without its drawing: what it keeps, sends and says.
+function talkPage(send, own = ['KO']) {
+  const src = srcOf('talk/talk.js'), sent = [], said = [], page = { talkWith: 'sorrel', state: { activeTab: 'inbox' }, escapeHtml: (x) => String(x ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]), richText: (x) => String(x).replace(/</g, '&lt;'), lineIcon: () => '', avatarImg: () => '[foo]', nearDay: (d) => `on ${d}`, andMore: (l) => l.join(' and '),
+    computePortfolio: () => ({ openHoldings: own.map(ticker => ({ ticker })) }), getMeta: (t) => ({ name: t === 'KO' ? 'The Coca-Cola Company' : t }), bioLinkProblem: (t) => /bit\.ly/.test(t) ? 'Bios can’t have short links.' : '', setTimeout: () => 0, clearTimeout() {}, document: { hidden: false, addEventListener() {} },
+    window: { matchMedia: () => ({ matches: true }), folioDM: { chats: () => [], bothOwn: () => ['KO'], said: (...a) => said.push(a), seen() {}, why: () => 'That didn’t work.', rpc: async (name, x) => { sent.push([name, x]); return send(name, x, sent.length); } } } };
+  const T = new Function(...Object.keys(page), `${src.slice(0, src.indexOf('// ---- Drawing it ----'))}\nlet drawn = 0; const drawTalk = () => { drawn++; }, talkAtEnd = () => true, talkSay = () => {}; return { talkOf, takeTalk, askTalk, sendTalk, flyTalk, talkTime, talkRowsHtml, talkIntro, talkExtra, TALK_CAREFUL };`)(...Object.values(page));
+  return { ...T, sent, said, t: T.talkOf('sorrel') };
+}
+const msg = (id, me, text, at = '2026-12-24T10:00:00Z', more = {}) => ({ id, me, text, at, ...more });
+test('A conversation: what’s sent arrives once and in order, and words that are refused come back', async () => {
+  let down = true, answers = 100; const p = talkPage((name, x) => down ? { error: { message: 'Failed to fetch' } } : x.p_body === 'spam' ? { error: { code: 'P0001', message: 'slow', hint: 'That’s a lot at once. Give it a minute.' } } : x.p_body === 'more' ? { error: { code: 'P0001', message: 'wait', hint: '…' } } : { data: { name: 'Sorrel Finch', gate: 'ok', rows: [msg(++answers, true, x.p_body)], more: false } }), { t } = p;
+  const write = async (text, share = null) => { t.draft = text; t.share = share; p.sendTalk(t); for (let i = 0; i < 20; i++) await Promise.resolve(); };
+  await write('  '); await write('see bit.ly/x'); assert.deepEqual([p.sent.length, t.say, t.draft], [0, 'Messages can’t have short links.', 'see bit.ly/x']);
+  await write('one'); assert.deepEqual([t.draft, t.sending.map(m => m.state)], ['', ['failed']]); down = false; await write('two', { k: 'stock', t: 'KO' });
+  assert.deepEqual(t.rows.map(r => r.text), ['two']); assert.deepEqual(t.sending.map(m => m.text), ['one']); t.sending[0].state = 'going'; await p.flyTalk(t);
+  const [first, second, again] = p.sent.map(x => x[1]); assert.equal(first.p_key, again.p_key, 'the same message keeps its key, so the database takes it once'); assert.notEqual(first.p_key, second.p_key); assert.match(first.p_key, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/); assert.deepEqual([second.p_share, again.p_after], [{ k: 'stock', t: 'KO' }, 101]);
+  assert.deepEqual([t.sending, t.rows.map(r => r.text)], [[], ['two', 'one']]); assert.deepEqual(p.said.at(-1), ['sorrel', 'Sorrel Finch', { id: 102, me: true, at: '2026-12-24T10:00:00Z', text: 'one', share: undefined, gone: undefined }]);
+  await write('spam'); assert.deepEqual([t.draft, t.say, t.gate, t.sending], ['spam', 'That’s a lot at once. Give it a minute.', 'ok', []]); await write('more'); assert.deepEqual([t.draft, t.say, t.gate], ['more', '', 'wait'], 'what they can do about it takes the field’s place');
+});
+
+test('A conversation: what it shows, when it was, and a reminder where scams start', async () => {
+  const p = talkPage(async (name, x) => x.p_before ? { data: { name: 'Sorrel Finch', gate: 'ok', more: false, rows: [msg(1, false, 'first', '2026-12-01T10:00:00Z')] } } : { data: { name: 'Sorrel <Finch>', gate: 'ok', more: true, rows: [msg(5, false, '<b>hi</b>'), msg(6, true, '', '2026-12-24T10:01:00Z', { share: { k: 'trade', t: 'KO', s: 'sell', d: '2026-12-01' } }), msg(7, false, '', '2026-12-24T10:02:00Z', { share: { k: 'stock', t: 'KO' } })] } }), { t } = p;
+  await p.askTalk(t); assert.deepEqual([t.status, t.more, t.rows.length], ['ready', true, 3]); await p.askTalk(t, true); assert.deepEqual([t.more, t.rows.map(r => r.id), p.sent[1][1].p_before], [false, [1, 5, 6, 7], 5]);
+  p.takeTalk(t, { name: 'Sorrel <Finch>', gate: 'ok', rows: [], gone: [6] }); const html = p.talkRowsHtml(t), says = plain(html); assert.ok(!html.includes('<b>hi') && !html.includes('<Finch>'));
+  assert.match(says, /You: Message deleted/); assert.match(says, /KO The Coca-Cola Company · You own it too\./); assert.equal((html.match(/tk-time/g) || []).length, 2, 'a time where a new stretch starts'); assert.match(plain(p.talkIntro(t)), /You follow each other\. You both own KO\. .*Never send money to someone you only know online\./);
+  for (const x of ['Hey! Add me on WhatsApp, I have a group', 'join my telegram', 'text me on Signal', 't.me/coolpicks', 'send me $50 and I’ll', 'can you wire us the money', 'Guaranteed returns every week', 'double your money', 'what is your login code', 'give me your seed phrase', 'you can invest with us']) assert.ok(p.TALK_CAREFUL.test(x), x);
+  for (const x of ['I sold PayPal in October', 'The buy signal was wrong', 'Meta owns WhatsApp, so I kept it', 'They return money to shareholders', 'Did you invest more after the report?', 'I doubled my position', 'Cash App is why I own Block', 'send me your list of stocks', 'no returns are guaranteed']) assert.ok(!p.TALK_CAREFUL.test(x), x);
+  const ago = (d, h = 14) => { const x = new Date(); x.setDate(x.getDate() - d); x.setHours(h, 5, 0, 0); return x.toISOString(); }; assert.equal(p.talkTime(ago(0, 0)), '12:05 AM'); assert.equal(p.talkTime(ago(1)), 'Yesterday, 2:05 PM'); assert.match(p.talkTime(ago(3)), /^[A-Z][a-z]+day, 2:05 PM$/); assert.match(p.talkTime(ago(20)), /^[A-Z][a-z]{2} \d+(, \d{4})?, 2:05 PM$/);
+});
+
+test('Reported messages in Studio: only for admins, only what was reported, and the right things to do', async () => {
+  const els = {}, asked = [], el = (id) => els[id] ||= { dataset: {}, hidden: null, innerHTML: '', classList: { toggle(c, on) { this.off = on; } }, addEventListener(on, f) { this.press = f; } }, plan = { isAdmin: false };
+  const said = (text, share) => ({ id: 1, at: '2026-12-20T10:00:00Z', text, share }), report = (id, more) => ({ id, u: `m${id}`, here: true, by: 'jordan', reason: 'scam', note: null, messages: [said('<img src=x>')], at: '2026-12-20T12:00:00Z', stopped: false, others: 0, ...more });
+  let answer = { week: 9, people: 2, stopped: [{ u: 'm2', at: '2026-12-21T00:00:00Z' }], list: [report(1, { note: '<i>help', others: 1 }), report(2, { stopped: true, messages: [said(undefined, { k: 'trade', t: 'KO', s: 'sell', d: '2026-12-01' })] }), report(3, { here: false, by: null })] };
+  const page = { document: { getElementById: el }, accountPlan: plan, renderStudioTodo() {}, studioAudit: { list: [1] }, timeAgo: () => '1d ago', fmtWhen: () => 'Dec 20', nearDay: () => 'Dec 21', fmtCount: String, escapeHtml: (x) => String(x ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]),
+    window: { showToast: (m) => asked.push(m), folioAsk: async () => page.sure, folioDM: { why: () => 'That didn’t work.', rpc: async (n, x) => { asked.push([n, x]); return answer ? { data: answer } : { error: { code: 'PGRST202' } }; } } } };
+  const S = new Function(...Object.keys(page), `${srcOf('studio/messages.js')} return { renderStudioDms, loadStudioDms, studioDms };`)(...Object.values(page)), card = el('studio-dms'), wait = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
+  S.renderStudioDms(); assert.deepEqual([asked, card.classList.off], [[], true]); plan.isAdmin = true; S.renderStudioDms(); await wait(); assert.deepEqual([asked, card.classList.off], [[['admin_dm_reports', undefined]], false]);
+  const rows = card.innerHTML.split('<li class="py-3'), says = rows.map(plain); assert.ok(!card.innerHTML.includes('<img') && !card.innerHTML.includes('<i>help')); assert.match(says[1], /@m1 .* a scam · reported by @jordan · 1 other person reported them too .*No problem Turn off their messages/); assert.match(says[2], /Shared a trade: sold KO .*Messages already off Done/); assert.match(says[3], /reported by @deleted .*Account deleted Done/);
+  assert.deepEqual(rows.slice(1).map(r => r.includes('data-dms="stop"')), [true, false, false]); assert.match(plain(card.innerHTML), /Messages are off for 1 member @m2 · since Dec 21 Turn back on/);
+  // Turning someone's messages off asks first. Closing a report doesn't touch them.
+  const press = async (dms, more) => { asked.length = 0; await card.press({ target: { closest: () => ({ dataset: { dms, ...more } }) } }); await wait(); return asked.filter(Array.isArray); };
+  page.sure = false; assert.deepEqual(await press('stop', { r: '1', u: 'm1' }), []); page.window.folioAsk = async () => true; assert.deepEqual(await press('stop', { r: '1', u: 'm1' }), [['admin_dm_decide', { p_id: 1, p_stop: true }]]); assert.equal(page.studioAudit.list, null, 'the log has something new');
+  assert.deepEqual(await press('ok', { r: '3' }), [['admin_dm_decide', { p_id: 3, p_stop: false }]]); assert.deepEqual(await press('allow', { u: 'm2' }), [['admin_dm_allow', { p_name: 'm2' }]]);
+  answer = null; await S.loadStudioDms(true); assert.equal(S.studioDms.missing, true); asked.length = 0; S.renderStudioDms(); assert.deepEqual(asked, [], 'asks again only with Refresh');
+});
+
+// Market news, as market_feed() hands it out.
+const newsOf = (id, kind, day, more = {}) => ({ id, kind, tickers: [], company: null, title: id, body: null, url: `https://www.sec.gov/${id}`, at_: `${day}T13:30:00+00:00`, data: null, ...more });
+const FED = newsOf('rates-2026-12-09', 'rates', '2026-12-09', { title: 'The Fed raised interest rates', body: 'To a range of 4.00% to 4.25%.', data: { move: 'raise', low: 4, high: 4.25 } }), CPI = newsOf('prices-2026-11', 'prices', '2026-12-10', { title: 'Prices rose 3.7% in a year', data: { month: '2026-11', year: 3.7, step: -.1 } });
+
+test('Market news: their own companies on Home with the reason, everything under Market news, and what a report means for them', async () => {
+  const news = [newsOf('n1', 'company', '2026-12-22', { tickers: ['GOOGL', 'GOOG'], title: 'Alphabet <b>news</b>', body: 'It opened on Dec 22.' }), newsOf('n2', 'company', '2026-12-21', { tickers: ['BRK-B', 'BRK-A'], title: 'Berkshire news' }), newsOf('n3', 'company', '2026-12-20', { tickers: ['TSLA'], title: 'Tesla news', big: true }), newsOf('n4', 'company', '2026-12-19', { tickers: ['ENPH'], title: 'Enphase news' }), CPI, FED,
+    newsOf('prices-2026-10', 'prices', '2026-11-13', { title: 'Prices rose 3.9% in a year', data: { year: 3.9 } }), newsOf('jobs-2026-11', 'jobs', '2026-12-04', { title: 'Employers added 119,000 jobs', data: { month: '2026-11', added: 119000, rate: 4 } })].sort((a, b) => b.at_.localeCompare(a.at_));
+  const p = activityPage({ holdings: ['GOOG', 'BRK.B'], news, next: { rates: '2027-01-27', prices: '2027-01-13', jobs: '2026-12-25' }, year: 19.8, cash: 3170.4 }); await p.open();
+  assert.deepEqual(p.rows(), ['n1', 'n2', 'prices-2026-11', 'rates-2026-12-09', 'jobs-2026-11', 'prices-2026-10'], 'not Tesla or Enphase, which they don’t own'); assert.deepEqual(p.rows(true), [], 'Following is only about people and funds');
+  const html = p.html('feed-body'), says = plain(html); assert.ok(html.includes('Alphabet &lt;b&gt;news') && !html.includes('<b>news')); assert.match(html, /on Dec\u00a022/); assert.match(html, /href="https:\/\/www\.sec\.gov\/n1" target="_blank" rel="noopener"/);
+  assert.match(html, /fd-tick"[^>]*>GOOG</, 'the symbol they own, not the company’s first one'); for (const x of ['You own it: 5% of your portfolio', 'Your past year after inflation: +15.5%', 'You hold ≈ $3,170 in cash, which may now earn more', 'What your money has to beat', 'The Fed watches jobs']) assert.ok(says.includes(x), `${x} in ${says}`);
+  p.document.documentElement = { classList: { contains: () => true } }; p.renderFeed(); assert.match(plain(p.html('feed-body')), /The cash you hold may now earn more/); assert.ok(!p.html('feed-body').includes('3,170'), 'no amounts while they’re hidden'); p.document.documentElement = null;
+
+  const coming = plain(p.html('home-side')); assert.match(coming, /Coming up .*Next jobs report Tomorrow .*Next inflation report Jan.13 .*Next Fed decision Jan.27/); assert.ok(!html.includes('nw-now'), 'For you starts with their own stocks');
+  p.show('news'); p.renderFeed(); await p.wait(); const all = plain(p.html('feed-body')); assert.ok(all.includes('Tesla news') && !all.includes('Enphase') && all.includes('Berkshire news')); assert.match(all, /companies’ own words, from their filings with the SEC/);
+  assert.equal((all.match(/You own it/g) || []).length, 2, 'Tesla is there because it’s large, so it needs no reason');
+  // The latest of each and the next dates come first, however old those reports are. The card beside the list doesn't repeat them.
+  assert.match(all, /^Interest rates ?4\.00–4\.25% ?Raised Dec.9 ?Next: Jan.27 .*?Inflation ?3\.7% ?November ?Next: Jan.13 .*?Unemployment ?4\.0% ?November ?Next: tomorrow .*?Your past year after inflation ?\+15\.5%/); assert.ok(!p.html('home-side').includes('Coming up'));
+  assert.match(p.html('feed-body'), /<li><a href="https:\/\/www\.sec\.gov\/rates-2026-12-09" target="_blank" rel="noopener">/);
+  const odd = activityPage({ news: [newsOf('rates-y', 'rates', '2026-12-24', { data: { move: 'keep', low: 4, high: 4.25 } }), newsOf('prices-y', 'prices', '2026-12-10', { data: { month: '2026-10', year: null, step: .4 } })], next: { rates: '2026-01-02' } }); odd.show('news'); await odd.open();
+  assert.match(plain(odd.html('feed-body')), /^Interest rates ?4\.00–4\.25% ?Unchanged today \(opens/, 'today, without a date that has passed'); assert.ok(!plain(odd.html('feed-body')).includes('Inflation '), 'and nothing without a figure');
+
+  // Little cash, a year with nothing to compare, and rates that went the other way.
+  const q = activityPage({ news: [newsOf('rates-x', 'rates', '2026-12-09', { data: { move: 'cut' } }), newsOf('prices-x', 'prices', '2026-12-08', { data: { year: 3 } })], cash: 12 }); await q.open(); assert.match(plain(q.html('feed-body')), /Savings may earn less, loans may cost less .*What your money has to beat/);
+  // A report without a figure for the whole year (nothing was collected a year earlier): no result is made up.
+  const w = activityPage({ news: [newsOf('prices-y', 'prices', '2026-12-10', { data: { year: null, step: 0.4 } })], year: 10 }); await w.open(); assert.match(plain(w.html('feed-body')), /What your money has to beat/); assert.doesNotMatch(w.html('feed-body'), /after inflation/);
+});
+
+test('Market news: nothing shows before its database part is there, a failure can be tried again, and pages don’t skip or repeat', async () => {
+  const off = activityPage({ events: [eventOf(1, 'KO', 'buy', 'a')] }); off.show('news'); await off.open(); assert.deepEqual([off.window.folioNews.on(), off.view(), off.rows()], [false, 'you', ['ev-a-KO-buy']], 'their own feed, as before'); assert.ok(!off.html('home-side').includes('Coming up'));
+  await off.open(); assert.equal(off.asked.filter(x => x.startsWith('market_feed')).length, 1, 'and it doesn’t keep asking');
+  const none = activityPage({ news: [] }); await none.open(); assert.equal(none.window.folioNews.on(), false, 'set up, but nothing has been read yet');
+  const news = [], bad = activityPage({ news }); news.push(FED); news.down = true; bad.show('news'); await bad.open(); assert.match(bad.html('feed-body'), /didn’t load[^]*data-feed-act="retry-news"/); news.down = 'empty'; bad.window.folioNews.retry('all'); await bad.wait(); assert.match(bad.html('feed-body'), /didn’t load/, 'an answer with nothing in it'); news.down = false; bad.window.folioNews.retry('all'); await bad.wait(); assert.match(bad.html('feed-body'), /The Fed raised/);
+  assert.equal(bad.store.folio_market_news, '1', 'remembered, so the button is there at once next time');
+
+  const many = Array.from({ length: 47 }, (_, i) => newsOf(`k${String(99 - i)}`, 'company', '2026-12-10', { tickers: ['KO'], big: true, at_: new Date(Date.UTC(2026, 11, 20) - Math.floor(i / 3) * 36e5).toISOString() })), p = activityPage({ news: many, events: [eventOf(3, 'KO', 'buy', 'new'), eventOf(23, 'KO', 'sell', 'old')] }); await p.open();
+  assert.ok(!plain(p.html('feed-body')).includes('sold $5M'), 'an older trade waits until the announcements in between are there'); p.feedView.limit = 99; p.renderFeed(); assert.match(p.html('feed-body'), /data-of="mine"/); assert.ok(!plain(p.html('feed-body')).includes('sold $5M'));
+  let n = 0; while (p.window.folioNews.more('mine') && n++ < 9) { p.window.folioNews.load('mine', true); await p.wait(); } assert.deepEqual([n, new Set(p.rows()).size, p.rows().length], [2, 49, 49]);
+  assert.match(plain(p.html('feed-body')), /sold \$5M/);
+  // A brand-new member: a few headlines under the card that asks what they own.
+  const fresh = activityPage({ holdings: [], news: many }); await fresh.open(); assert.equal((fresh.html('feed-body').match(/<article/g) || []).length, 5); assert.match(fresh.html('feed-body'), /data-home="news"/); assert.ok(!fresh.html('feed-body').includes('nw-now'), 'no reports yet, so no empty card');
+});
+
+test('Coming up: dividends from what was really paid, this month or in the next one that brings any', async () => {
+  const day = (...ds) => ds.map(([date, amount]) => ({ date, amount })), monthly = Array.from({ length: 12 }, (_, i) => ({ date: `${i < 1 ? 2025 : 2026}-${String(i < 1 ? 12 : i).padStart(2, '0')}-30`, amount: .27 }));
+  const says = async (pays, holdings) => { const p = activityPage({ holdings, pays, news: [FED], next: { rates: '2027-01-27' } }); await p.open(); return plain(p.html('home-side')); };
+  assert.match(await says({ O: monthly }, ['O', 'KO']), /Dividends ≈ \$3 This month .*Next Fed decision/, '10 shares times 27 cents, and December’s is still to come');
+  const quarterly = day(['2025-12-01', .51], ['2026-03-13', .53], ['2026-06-12', .53], ['2026-09-15', .53], ['2026-12-01', .53]); assert.match(await says({ KO: quarterly }, ['KO']), /Next Fed decision Jan.27 .*Dividends ≈ \$5 In March/, 'December’s was already paid, so the next one is in March, after the Fed');
+  assert.match(await says({ X: day(['2026-01-05', 1], ['2026-04-05', 1], ['2026-07-05', 1], ['2026-10-05', 9]) }, ['X']), /Dividends ≈ \$10 In January/, 'an extra payment last time doesn’t count'); assert.ok(!/Dividends/.test(await says({ X: day(['2026-01-05', .001]) }, ['X'])), 'less than a dollar'); assert.ok(!/Dividends/.test(await says({}, ['KO'])));
 });
 
 test('Telling people about insider alerts: real trades by insiders only, in stocks people know, and one notice for earlier members', async () => {
@@ -1861,15 +2019,15 @@ test('Company names in filings read like names', () => {
 const movedTabs = () => Function(`${srcOf('app/12-research.js').match(/const MOVED_TABS = \{[^}]*\};/)[0]} return MOVED_TABS;`)();
 test('Every button that opens a page opens one that exists, and old addresses still lead somewhere', () => {
   const html = readFileSync(path.join(ROOT_DIR, 'index.html'), 'utf8'), pages = new Set([...html.matchAll(/id="panel-([\w-]+)"/g)].map(m => m[1])), moved = movedTabs();
-  const code = [['index.html', html], ...['app', 'tools', 'arena', 'member', 'studio', 'gifts', 'month'].flatMap(d => readdirSync(path.join(ROOT_DIR, 'src', d)).filter(f => f.endsWith('.js')).map(f => [`${d}/${f}`, srcOf(`${d}/${f}`)]))]; let n = 0;
-  for (const [f, text] of code) for (const m of text.matchAll(/data-(?:page|nav)="([\w-]+)"|switchTab\(\\?'([\w-]+)\\?'|actionTab: '([\w-]+)'/g)) { n++; const to = m[1] || m[2] || m[3]; assert.ok(to === 'feed' || pages.has(to), `${f} opens “${to}”, which isn’t a page`); }   // feed: Home, with only the people they follow
+  const code = [['index.html', html], ...['app', 'tools', 'arena', 'member', 'studio', 'gifts', 'month', 'talk'].flatMap(d => readdirSync(path.join(ROOT_DIR, 'src', d)).filter(f => f.endsWith('.js')).map(f => [`${d}/${f}`, srcOf(`${d}/${f}`)]))]; let n = 0;
+  for (const [f, text] of code) for (const m of text.matchAll(/data-(?:page|nav)="([\w-]+)"|switchTab\(\\?'([\w-]+)\\?'|actionTab: '([\w-]+)'/g)) { n++; const to = m[1] || m[2] || m[3]; assert.ok(to === 'feed' || to === 'news' || pages.has(to), `${f} opens “${to}”, which isn’t a page`); }   // feed and news: Home's other two views
   assert.ok(n > 150, `${n} links looked at`); for (const [from, to] of Object.entries(moved)) assert.ok(!pages.has(from) && pages.has(to), from);
   // Folio's icon on a phone's home screen opens Home, also one from before the three tabs. In a note or an email the old overview's address leads to You.
   assert.equal(JSON.parse(readFileSync(path.join(ROOT_DIR, 'manifest.webmanifest'), 'utf8')).start_url, '/#/home'); const start = srcOf('app/99-start.js').match(/if \(openedAt[^\n]*/)[0];
   for (const [hash, icon, to] of [['#/top-holdings', true, '#/home'], ['#/top-holdings', false, null], ['#/top-holdings?from=recap', true, null], ['#/feed', true, null]]) { let went = null; new Function('openedAt', 'onHomeScreen', 'history', start)({ hash }, () => icon, { replaceState: (a, b, c) => { went = c; } }); assert.equal(went, to, `${hash} ${icon}`); }
   // Links in notifications and emails that are already out there, and every page Folio had before the three tabs.
   for (const at of ['alerts', 'feed', 'ci-watch', 'activity', 'top-holdings', 'transactions', 'structure', 'performance', 'arena', 'dividends', 'passive-income', 'tax-estimator', 'tax-harvester', 'net-worth', 'retirement', 'drip-sim', 'retrospective', 'backtester', 'risk-corr', 'mc-lab',
-    'alert-settings', 'congress-insiders', 'ci-insiders', 'ci-congress', 'watchlist', 'research', 'screener', 'hedge-funds', 'profile', 'membership', 'studio', 'leaderboard', 'avatar', 'item', 'member', 'post', 'verify', 'cred-guide', 'coins-guide']) assert.ok(pages.has(moved[at] || at), at);
+    'news', 'alert-settings', 'congress-insiders', 'ci-insiders', 'ci-congress', 'watchlist', 'research', 'screener', 'hedge-funds', 'profile', 'membership', 'studio', 'leaderboard', 'avatar', 'item', 'member', 'post', 'verify', 'cred-guide', 'coins-guide']) assert.ok(pages.has(moved[at] || at), at);
   assert.match(srcOf('app/12-research.js'), /\(\?:alerts\|congress-insiders\)\\\?t=/);
 });
 
@@ -1899,14 +2057,16 @@ test('Search: every tool is found by its name and by what people call it, and on
     return [...part.slice(part.indexOf('class="rows')).matchAll(/<button ([^>]*)>([^]*?)<\/button>/g)].filter(m => m[2].includes('<b')).map(([, attrs, inner]) => { const b = inner.match(/<b[^>]*>([^]*?)<\/b>/)[1], cls = (attrs.match(/class="([^"]*)"/) || ['', ''])[1].split(' ');
       return { matches: (s) => s.split(', ').some(x => cls.includes(x.startsWith('.') ? x.slice(1) : '!hidden')), children: [], dataset: { says: (attrs.match(/data-says="([^"]*)"/) || [])[1] }, click: () => went.push((attrs.match(/data-page="([^"]*)"/) || [, b])[1]),
         querySelector: (x) => x === 'b' ? { innerHTML: b, firstChild: { textContent: b.split('<')[0] } } : inner.includes('<small>') ? { textContent: inner.match(/<small>([^<]*)/)[1] } : null }; }); };
-  const user = { user: null }, S = new Function('document', 'window', 'accountPlan', 'lineIcon', 'escapeHtml', `${nav.slice(nav.indexOf('const NAV_GROUPS ='), nav.indexOf('// Pages from before the three tabs'))}\n${lines('app/12-research.js', 'const groupOf =')}\n${lines('app/22c-you.js', 'const YOU_CARDS =')}\n${you.slice(you.indexOf('const TOOL_SAYS ='), you.indexOf('function renderSearch()'))}
-    return { findPlaces, TOOL_SAYS, NAV_GROUPS, TAB_NAMES };`)({ querySelectorAll: rowsOf }, { switchTab: (t) => went.push(t) }, user, () => '', (x) => x);
+  let news = false, messages = false; const user = { user: null }, S = new Function('document', 'window', 'accountPlan', 'lineIcon', 'escapeHtml', `${nav.slice(nav.indexOf('const NAV_GROUPS ='), nav.indexOf('// Pages from before the three tabs'))}\n${lines('app/12-research.js', 'const groupOf =')}\n${lines('app/22c-you.js', 'const YOU_CARDS =')}\n${you.slice(you.indexOf('const TOOL_SAYS ='), you.indexOf('function renderSearch()'))}
+    return { findPlaces, TOOL_SAYS, NAV_GROUPS, TAB_NAMES };`)({ querySelectorAll: rowsOf }, { switchTab: (t, o) => went.push(o?.view || t), folioNews: { on: () => news }, folioDM: { on: () => messages } }, user, () => '', (x) => x);
   const names = (q) => S.findPlaces(q).map(x => x.title), top = (q) => { const [x] = S.findPlaces(q); assert.ok(x, q); went.length = 0; x.run(); return went[0]; };
   assert.deepEqual(names(''), ['Watchlist', 'Hedge funds', 'Trades by Congress', 'Insider trades', 'Stock screener', 'Research']); assert.deepEqual(names('ta'), []);
   const tools = Object.values(S.NAV_GROUPS).flat().filter(t => !S.NAV_GROUPS.Markets.includes(t)); assert.deepEqual(Object.keys(S.TOOL_SAYS).sort(), [...tools].sort()); for (const t of tools) assert.equal(top(S.TAB_NAMES[t]), t);
   for (const [q, page] of [['tax', 'tax-estimator'], ['dividend', 'dividends'], ['wash-sale', 'tax-harvester'], ['social security', 'retirement'], ['rebalance', 'structure'], ['monte carlo', 'mc-lab'], ['drip', 'drip-sim'], ['debt', 'net-worth'], ['hedge', 'hedge-funds'], ['congress', 'ci-congress'], ['password', 'profile'], ['badges', 'profile'], ['membership', 'membership'], ['notif', 'alert-settings'], ['avatar', 'avatar'], ['coins', 'coins-guide']]) assert.equal(top(q), page, q);
   assert.ok(S.findPlaces('tax').every(x => x.sure)); assert.ok(S.findPlaces('perf')[0].title === 'Performance' && !S.findPlaces('perf')[0].sure); assert.deepEqual(names('401(k)'), ['Edit accounts']); assert.deepEqual(names('***'), []); assert.deepEqual(names('home'), [], 'Home Depot, not a tab that is always in view');
   assert.ok(!names('log out').includes('Log out')); user.user = { id: 'me' }; assert.ok(names('log out').includes('Log out')); assert.ok(!names('studio').length, 'only once the row is shown');
+  assert.ok(!names('fed').includes('Market news'), 'no news yet'); news = true; for (const q of ['fed', 'inflation', 'news', 'company announcements']) assert.equal(top(q), 'news', q);
+  assert.ok(!names('messages').includes('Messages'), 'not before their database part is there'); messages = true; for (const q of ['messages', 'message', 'chat', 'private']) assert.equal(top(q), 'messages', q);
 });
 
 test('Hide amounts: a member’s own money is covered on the cards on You too', () => {

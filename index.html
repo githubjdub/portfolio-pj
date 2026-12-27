@@ -58,9 +58,9 @@
   <link rel="preconnect" href="https://ngfirkcsgpitfgfimitj.supabase.co" crossorigin />
   <link rel="preload" href="app/fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
   <!-- Built from src/ by "npm run build", which also fills in the versions. Edit the source, not app/. -->
-  <link rel="stylesheet" href="app/app.css?v=f12a0c4e56" onerror="folioRetry()" />
+  <link rel="stylesheet" href="app/app.css?v=26d2356924" onerror="folioRetry()" />
   <script defer src="app/vendor.js?v=e0b8eb7320" onerror="folioRetry()"></script>
-  <script defer src="app/core.js?v=d7c8d3c664" onerror="folioRetry()"></script>
+  <script defer src="app/core.js?v=50cbd71a4b" onerror="folioRetry()"></script>
 </head>
 <body class="bg-white dark:bg-folio-darkBg text-slate-900 dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col overflow-x-hidden">
 
@@ -520,7 +520,7 @@
         <div class="home-main">
           <div class="home-top">
             <h1 class="page-title max-lg:sr-only">Home</h1>
-            <div class="pills" role="group" aria-label="Show"><button type="button" data-home="you" aria-pressed="true">For you</button><button type="button" data-home="following" aria-pressed="false">Following</button></div>
+            <div class="pills" role="group" aria-label="Show"><button type="button" data-home="you" aria-pressed="true">For you</button><button type="button" data-home="following" aria-pressed="false">Following</button><button type="button" data-home="news" aria-pressed="false" class="hidden">Market news</button></div>
           </div>
           <div id="ov-fit" class="hidden fx-card p-4 sm:p-5 text-xs"></div>
           <div id="notif-phone" class="hidden"></div>
@@ -532,12 +532,15 @@
       </div>
     </section>
 
-    <!-- Inbox: only what's addressed to the member (30a-activity.js) -->
+    <!-- Inbox: only what's addressed to the member (30a-activity.js), and the open conversation (22d-messages.js, src/talk) -->
     <section id="panel-inbox" class="tab-panel account-page hidden">
-      <div class="max-w-3xl mx-auto">
+      <div id="inbox">
+        <div class="ib-list">
         <div class="flex items-center justify-between gap-3"><h1 class="page-title">Inbox</h1><button type="button" data-page="alert-settings" class="round-btn" aria-label="Alert settings" title="Alert settings"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h8M18 7h2M4 17h2M12 17h8M15 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM9 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/></svg></button></div>
         <div id="notif-bar"></div>
         <div id="notif-list"></div>
+        </div>
+        <section id="talk" class="hidden"></section>
       </div>
     </section>
 
@@ -2557,6 +2560,7 @@
         <div id="studio-first" class="hidden"></div>
         <div id="studio-health" class="hidden"></div>
         <div id="studio-feedback" class="hidden"></div>
+        <div id="studio-dms" class="hidden"></div>
         <div id="studio-comments" class="hidden"></div>
         <div id="studio-body" class="space-y-4"></div>
         <div id="studio-health-ok" class="hidden"></div>

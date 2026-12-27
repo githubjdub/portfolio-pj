@@ -147,6 +147,7 @@ const followPop = (() => {
 // ---- New followers, for the Inbox. The database lists followers newest first, without a date. So this device remembers who it has
 // seen, and whoever comes before them is new. The first look is silent: people who followed long ago aren't news. ----
 window.folioFollowers = (() => {
+  const bothWords = (u) => { const list = window.folioDM.bothOwn(u); return list.length ? ` You both own ${andMore(list)}.` : ''; };
   const FRESH = 5 * 60e3, KEEP = 28 * 864e5;   // an unread notice stays 4 weeks (alertExpired)
   let uid = null, at = 0, list = [];   // list: { username, name, back: they follow them too, at: when this device first saw them }
   const key = () => `folio_followers_${uid}`;
@@ -168,6 +169,8 @@ window.folioFollowers = (() => {
   return {
     load,
     changed(name, on) { const p = list.find(x => x.username === name); if (p) { p.back = on; noticesChanged(); } },
-    notices: () => list.map(p => ({ id: `fol-${p.username}`, tone: 'sky', at: new Date(p.at).toISOString(), undated: true, title: `${p.name} follows you now`, desc: p.back ? 'You follow each other.' : `@${p.username}`, actionTab: 'member', follower: p.username, name: p.name, back: p.back }))
+    gone(name) { list = list.filter(x => x.username !== name); noticesChanged(); },
+    names: () => list.map(p => p.username),
+    notices: () => list.map(p => ({ id: `fol-${p.username}`, tone: 'sky', at: new Date(p.at).toISOString(), undated: true, title: `${p.name} follows you now`, desc: `${p.back ? 'You follow each other.' : ''}${bothWords(p.username) || (p.back ? '' : ` @${p.username}`)}`.trim(), actionTab: 'member', follower: p.username, name: p.name, back: p.back }))
   };
 })();

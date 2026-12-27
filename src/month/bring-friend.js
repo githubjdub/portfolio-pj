@@ -1,6 +1,6 @@
 // ---- "Bring a friend": the member's own link, and how many friends came with it. Numbers only, never who. ----
 function openBringFriend() {
-  const share = typeof navigator.share === 'function', d = monthDialog('Bring a friend', `<div class="bf-pic"><img src="${giftPic('duo')}" alt="Two Foos talking on a tin-can phone" width="1080" height="560" /></div>
+  const share = typeof navigator.share === 'function', d = folioDialog('Bring a friend', `<div class="bf-pic"><img src="${giftPic('duo')}" alt="Two Foos talking on a tin-can phone" width="1080" height="560" /></div>
     <h2 class="mo-h" data-bf-title></h2><p class="mo-p" data-bf-text></p>
     <div class="bf-link"><input type="text" readonly aria-label="Your link" value="Getting your link…" class="fx-input" /><button type="button" data-bf="copy" class="btn${share ? '' : ' btn-main'}" disabled>Copy</button></div>
     ${share ? '<button type="button" data-bf="share" class="btn btn-main btn-md w-full mt-2" disabled>Send it to a friend</button>' : ''}

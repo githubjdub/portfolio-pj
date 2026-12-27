@@ -9,7 +9,8 @@ export const SOURCES = {
   arena: { name: 'Hedge funds and return estimates', late: 4 * DAY },
   returns: { name: 'Checked returns on profiles', late: 4 * DAY },
   board: { name: 'Leaderboard results', late: 4 * DAY },
-  recap: { name: 'Weekly recap', late: 4 * DAY }
+  recap: { name: 'Weekly recap', late: 4 * DAY },
+  news: { name: 'Market news', late: 2 * DAY, quiet: 8 * DAY }
 };
 const KEEP = 30;
 

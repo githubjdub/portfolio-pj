@@ -286,6 +286,7 @@ async function loadAccountPlan(user) {
   if (!uid || !supabaseClient) {
     accountPlan = { user: null, status: 'anon', plan: 'free', interval: null, proSince: null, displayName: '' };
     accountActivity = [];
+    window.folioDM.load();   // nothing of theirs stays on the screen
     return renderPlanEverywhere();
   }
   if (accountPlan.user?.id !== uid) accountPlan = { ...accountPlan, user, status: 'loading', plan: 'free', interval: null, proSince: null };
@@ -327,6 +328,7 @@ async function loadAccountPlan(user) {
   redeemPendingPromo();
   window.folioBadges?.refresh();
   window.folioFollowers.load();
+  window.folioDM.load();
   window.folioBroker?.load({ sync: true });
   window.folioBadges?.note('deadline');
 }

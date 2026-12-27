@@ -9,7 +9,7 @@ import { db as makeDb } from './lib/db.mjs';
 import * as sec from './lib/sec.mjs';
 import * as house from './lib/house.mjs';
 import { loadMembers, matchHouse, matchSenate } from './lib/members.mjs';
-import { pushSender, pushToMembers, buildPushes } from './lib/push.mjs';
+import { pushSender, pushToMembers, buildPushes, messagePushes } from './lib/push.mjs';
 import { priceLoader } from './lib/prices.mjs';
 import * as tf from './lib/thirteenf.mjs';
 import { figiMapper } from './lib/openfigi.mjs';
@@ -18,6 +18,7 @@ import * as adv from './lib/adv.mjs';
 import { runLeaderboard } from './lib/board.mjs';
 import { checkReturns } from './lib/returns.mjs';
 import { runRecap, mailer } from './lib/recap.mjs';
+import { runNews } from './lib/news.mjs';
 import { tally, formatProblem, dropProblem } from './lib/health.mjs';
 import { execFile } from 'node:child_process';
 import { writeFile, readFile, rm, mkdtemp } from 'node:fs/promises';
@@ -63,7 +64,7 @@ async function secFetch(url, { missingOk = false } = {}) {
   if (status === 403) throw new Error(`SEC 403 for ${url} (still refused after ${backoff.length} retries)`);
   throw new Error(`SEC kept failing for ${url}`);
 }
-async function getText(url) { const r = await fetch(url, { headers: { 'User-Agent': 'FolioAnalyzer/1.0 (+https://folioanalyzer.com)' } }); if (!r.ok) throw new Error(`${r.status} for ${url}`); return r.text(); }
+async function getText(url, init = {}) { const r = await fetch(url, { ...init, headers: { 'User-Agent': 'FolioAnalyzer/1.0 (+https://folioanalyzer.com)', ...init.headers } }); if (!r.ok) throw new Error(`${r.status} for ${url}`); return r.text(); }
 async function getBytes(url) { const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; FolioAnalyzer/1.0; +https://folioanalyzer.com)' } }); if (r.status === 404) return null; if (!r.ok) throw new Error(`${r.status} for ${url}`); return new Uint8Array(await r.arrayBuffer()); }
 
 async function getState(source) { return (await db.select('ci_ingest_state', `source=eq.${source}&select=cursor`))[0]?.cursor || {}; }
@@ -487,9 +488,24 @@ const runWeek = () => withLatest('recap', async (now) => {
   await setState('recap', { last_run: now, ...(error ? {} : { last_ok: now }), last_error: error, rows_added: made });
 });
 
-const RUN = { members: runMembers, sec: runSec, house: runHouse, senate: runSenate, arena: runArena, returns: runReturns, board: runBoard, recap: runWeek };
-const SOFT = { senate: 'Senate load', returns: 'Checking returns', board: 'Leaderboard', recap: 'Weekly recap' };
+// Market news on Home: the largest companies' and members' stocks' own announcements, the Fed, inflation and jobs (lib/news.mjs)
+const runMarket = () => withLatest('news', async (now) => {
+  const { added, state } = await runNews({ db, log, sec: secFetch, web: getText, state: await getState('news') });
+  await setState('news', { cursor: state, last_run: now, last_ok: now, last_error: null, rows_added: added });
+});
+
+const RUN = { members: runMembers, sec: runSec, house: runHouse, senate: runSenate, arena: runArena, returns: runReturns, board: runBoard, recap: runWeek, news: runMarket };
+const SOFT = { senate: 'Senate load', returns: 'Checking returns', board: 'Leaderboard', recap: 'Weekly recap', news: 'Market news' };
+// Private messages nobody has seen yet go to the phones of the members they're for. Each one is told once. Before the work below and after it,
+// so nobody waits for a long run.
+async function tellMessages() {
+  if (!send) return;
+  try { const told = await db.rpc('dm_to_push', {}); if (told.length) { await pushToMembers({ db, send, messages: messagePushes(told) }); log(`messages: ${told.length} conversation${told.length === 1 ? '' : 's'} with something new`); } }
+  catch (e) { if (!/PGRST202| 404 /.test(e.message)) log(`::warning::messages: notifications skipped (${e.message.slice(0, 120)})`); }
+}
+
 let failed = false;
+await tellMessages();
 for (const s of sources.length ? sources : ['sec', 'house']) {
   if (!RUN[s]) { console.error(`Unknown source ${s}`); failed = true; continue; }
   try { await RUN[s](); }
@@ -508,4 +524,5 @@ catch (e) { if (!/PGRST202| 404 /.test(e.message)) log(`::warning::profiles: rel
 // Pro members' alerts for people they follow (made in the database when someone posts) go to their phones.
 try { const made = await db.rpc('ci_member_alerts_to_push', {}); if (made.length) { await pushAlerts(made.map(a => ({ ...a, url: '/#/feed' }))); log(`feed: ${made.length} alert${made.length === 1 ? '' : 's'} sent`); } }
 catch (e) { if (!/PGRST202| 404 /.test(e.message)) log(`::warning::feed: alerts skipped (${e.message.slice(0, 120)})`); }
+await tellMessages();
 process.exit(failed ? 1 : 0);

@@ -125,7 +125,7 @@ function yearSays(f, done) {
 }
 
 async function openYearCard({ year, done }) {
-  const d = monthDialog(`Your ${year} in Folio`, `<div class="yc"><div data-yc-pic class="yc-pic"><span class="yc-wait"></span></div><div class="yc-side">
+  const d = folioDialog(`Your ${year} in Folio`, `<div class="yc"><div data-yc-pic class="yc-pic"><span class="yc-wait"></span></div><div class="yc-side">
       <h2 class="mo-h">Your ${year} in Folio</h2><p data-yc-sub class="mo-p">${yearSays(null, done)}</p>
       <div data-yc-opts class="yc-opts"></div><div class="mo-acts"><button type="button" data-yc="share" class="btn btn-main btn-md" disabled>Share</button><button type="button" data-yc="save" class="btn btn-md" disabled>Save picture</button></div>
       <p class="fx-muted">Only percentages go on the picture. Your balance and dollar amounts stay with you.</p><button type="button" data-yc="foo" class="fx-link">Dress up Foo first</button><p data-yc-say role="status" class="ck-say"></p></div></div>`, 'is-wide');

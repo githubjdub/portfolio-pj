@@ -1,4 +1,5 @@
 // Sends alerts to members' phones and browsers with the Web Push standard (VAPID).
+import { createHash } from 'node:crypto';
 import webpush from 'web-push';
 
 export function pushSender({ publicKey, privateKey, subject }) {
@@ -44,5 +45,17 @@ export function buildPushes(alerts) {
     return { user, payload: list.length === 1 ? { title: first.title, body: first.body, url: page(first), tag: `ci-${first.alert_id}` }
       : { title: follows ? `${list.length} updates from people you follow` : `${list.length} new ${kind(list)} trades`, body: list.slice(0, 3).map(a => a.title).join(' · ') + (list.length > 3 ? ' …' : ''),
         url: follows ? people : list.every(a => a.ticker && a.ticker === first.ticker) ? page(first) : '/#/alerts', tag: `ci-batch-${first.alert_id}` } };
+  });
+}
+
+/** Private messages: one notification per member that says who wrote to them, never what. rows: what dm_to_push() returns, one per conversation.
+ *  A tag also travels outside the encrypted part, so it holds a code instead of the name. */
+export function messagePushes(rows) {
+  const byUser = new Map(), code = (name) => createHash('sha256').update(name).digest('hex').slice(0, 16);
+  for (const r of rows) (byUser.get(r.user_id) || byUser.set(r.user_id, []).get(r.user_id)).push(r);
+  return [...byUser.entries()].map(([user, list]) => {
+    const [first] = list, names = list.map(r => r.name || `@${r.username}`);
+    return { user, payload: list.length === 1 ? { title: `${names[0]} sent you ${first.n === 1 ? 'a message' : `${first.n} messages`}`, body: 'It’s in your Folio Inbox.', url: `/#/messages/${encodeURIComponent(first.username)}`, tag: `dm-${code(first.username)}` }
+      : { title: `${list.length} people sent you messages`, body: names.slice(0, 3).join(', ') + (names.length > 3 ? ` and ${names.length - 3} more` : ''), url: '/#/messages', tag: 'dm' } };
   });
 }

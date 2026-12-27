@@ -1,12 +1,13 @@
 // =========================================================================
-// INBOX: what's addressed to the member. Replies, new followers, gifts, their week, their own price alerts and their plan.
+// INBOX: what's addressed to the member. Messages, replies, new followers, gifts, their week, their own price alerts and their plan.
 // It works like an email inbox: what's new is bold with a dot, and you can select, mark read or unread, and remove with Undo.
 // Trades in their stocks and by the people they follow are news, so those are in the feed on Home (22-feed.js).
 // =========================================================================
-const alertInbox = { sel: new Set(), view: 'all', picking: false, timers: new Map() };   // view: all or unread
+const alertInbox = { sel: new Set(), view: 'all', picking: false, timers: new Map() };   // view: all, unread or messages
 const ALERT_ICON = {
   read: '<path stroke-linecap="round" stroke-linejoin="round" d="M3 8l7.9 5.3a2 2 0 002.2 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>',
   unread: '<path stroke-linecap="round" stroke-linejoin="round" d="M3 19V9.5a2 2 0 01.9-1.7l7-4.6a2 2 0 012.2 0l7 4.6a2 2 0 01.9 1.7V19M3 19a2 2 0 002 2h14a2 2 0 002-2M3 19l6.8-4.5M21 19l-6.8-4.5M3 10l6.8 4.5M21 10l-6.8 4.5m0 0l-1.1.7a2 2 0 01-2.2 0l-1.1-.7"/>',
+  pick: '<path stroke-linecap="round" stroke-linejoin="round" d="M5 6.5A1.5 1.5 0 016.5 5h11A1.5 1.5 0 0119 6.5v11a1.5 1.5 0 01-1.5 1.5h-11A1.5 1.5 0 015 17.5zM8.7 12.2l2.3 2.3 4.4-4.8"/>',
   trash: '<path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.9 12.1A2 2 0 0116.1 21H7.9a2 2 0 01-2-1.9L5 7m5 4v6m4-6v6M4 7h16M9 7V4a1 1 0 011-1h4a1 1 0 011 1v3"/>'
 };
 const alertIcon = (k) => `<svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">${ALERT_ICON[k]}</svg>`;
@@ -26,7 +27,7 @@ function noticePic(a) {
 }
 function noticeHtml(a) {
   const unread = !alertRead(a), id = escapeHtml(a.id), picked = alertInbox.sel.has(a.id);
-  const act = a.follower && !a.back ? `<button type="button" data-feed-follow="${escapeHtml(a.follower)}" class="btn">Follow back</button>` : a.gift ? '<button type="button" data-gift-open class="btn">Open</button>' : '';
+  const act = a.follower && !a.back ? `<button type="button" data-feed-follow="${escapeHtml(a.follower)}" class="btn">Follow back</button>` : a.follower && window.folioDM.on() ? `<button type="button" data-talk="${escapeHtml(a.follower)}" class="btn">Message</button>` : a.gift ? '<button type="button" data-gift-open class="btn">Open</button>' : '';
   return rowHtml({ tag: 'li', cls: `${unread ? ' is-new' : ''}${picked ? ' is-picked' : ''}`, attrs: `data-alert-row="${id}"`, at: a.at, when: a.undated ? '' : a.ongoing ? alertWhen(a.at, true).short : null, fresh: unread, text: keepDates(a.desc),
     pic: alertInbox.picking ? `<label class="fd-pic fd-check"><input type="checkbox" data-alert-check="${id}" ${picked ? 'checked' : ''} aria-label="Select: ${escapeHtml(a.title)}"></label>` : noticePic(a),
     title: `<button type="button" data-alert-open="${id}" data-tab="${escapeHtml(a.actionTab || '')}">${escapeHtml(a.title)}</button>`,
@@ -34,30 +35,39 @@ function noticeHtml(a) {
     side: alertInbox.picking ? '' : `<span class="fd-tools">${unread ? alertIconBtn('read-one', a.id, 'read', 'Mark read') : alertIconBtn('unread-one', a.id, 'unread', 'Mark unread')}${alertIconBtn('remove-one', a.id, 'trash', 'Remove')}</span>` });
 }
 function renderInbox() {
-  const all = inboxRows(), unreadN = all.filter(a => !alertRead(a)).length, { sel, view } = alertInbox, shown = view === 'unread' ? all.filter(a => !alertRead(a)) : all;
+  const DM = window.folioDM, on = DM.on(), { sel } = alertInbox, view = on || alertInbox.view !== 'messages' ? alertInbox.view : 'all', only = view === 'messages';
+  const all = inboxRows(), unreadN = all.filter(a => !alertRead(a)).length + DM.fresh(), shown = only ? [] : view === 'unread' ? all.filter(a => !alertRead(a)) : all;
   if (!shown.length) alertInbox.picking = false;
+  // Picking several is for notices. A conversation opened from the unread ones stays in that list.
+  const talks = alertInbox.picking ? [] : DM.chats().filter(c => view !== 'unread' || c.new || c.u === talkWith), n0 = shown.length + talks.length;
   // Selection only covers notices still on screen.
   const ids = new Set(alertInbox.picking ? shown.map(a => a.id) : []); [...sel].forEach(id => { if (!ids.has(id)) sel.delete(id); });
   const n = sel.size, picked = shown.filter(a => sel.has(a.id)), pill = (v, label) => `<button type="button" data-alert-view="${v}" aria-pressed="${view === v}">${label}</button>`;
   const bar = alertInbox.picking ? `<label class="ib-all"><input type="checkbox" data-alert-all ${n && n === shown.length ? 'checked' : ''} aria-label="Select all"><b>${n ? `${n} selected` : 'Select all'}</b></label>
       <div class="ib-tools">${!n ? '' : `${picked.some(a => !alertRead(a)) ? alertToolBtn('read-sel', 'Mark read', 'read') : alertToolBtn('unread-sel', 'Mark unread', 'unread')}${alertToolBtn('remove-sel', 'Remove', 'trash')}`}${alertToolBtn('pick-end', 'Done')}</div>`
-    : `<div class="pills" role="group" aria-label="Show">${pill('all', 'All')}${pill('unread', unreadN ? `Unread ${unreadN > 99 ? '99+' : unreadN}` : 'Unread')}</div>
-      <div class="ib-tools">${unreadN ? alertToolBtn('read-all', 'Mark all read', 'read') : ''}${shown.length ? alertToolBtn('pick', 'Select') : ''}</div>`;
-  const empty = view === 'unread' ? { pic: 'quiet', title: 'All caught up', text: 'You’ve seen everything new.' }
-    : accountPlan.user ? { pic: 'quiet', title: 'Nothing here yet', text: 'Replies, new followers, gifts and your own price alerts come here.', label: 'Set a price alert', act: 'data-page="watchlist"' }
+    : `<div class="pills" role="group" aria-label="Show">${pill('all', 'All')}${pill('unread', unreadN ? `Unread ${unreadN > 99 ? '99+' : unreadN}` : 'Unread')}${on ? pill('messages', 'Messages') : ''}</div>
+      <div class="ib-tools">${(only ? DM.fresh() : unreadN) ? alertToolBtn('read-all', 'Mark all read', 'read') : ''}${shown.length ? alertToolBtn('pick', 'Select', 'pick') : ''}${only && n0 > 6 ? `<button type="button" data-talk-new title="New message">${lineIcon('pen')}<span>New message</span></button>` : ''}</div>`;
+  const empty = only ? { pic: 'friends', title: 'No messages yet', text: 'Talk about your stocks with someone who follows you back.', label: 'New message', act: 'data-talk-new' }
+    : view === 'unread' ? { pic: 'quiet', title: 'All caught up', text: 'You’ve seen everything new.' }
+    : accountPlan.user ? { pic: 'quiet', title: 'Nothing here yet', text: `${on ? 'Messages, replies' : 'Replies'}, new followers, gifts and your own price alerts come here.`, label: 'Set a price alert', act: 'data-page="watchlist"' }
     : { pic: 'quiet', title: 'Your inbox comes with an account', text: 'Replies, new followers, gifts and your week in the market. It’s free.', label: 'Create a free account', act: 'data-feed-act="join"' };
+  // Under the messages: how to start one, or what they need to do first.
+  const gate = only ? DM.gateHtml(DM.ready()) : '', foot = !only || (!n0 && !gate) ? '' : `<div class="ib-foot">${gate || '<button type="button" data-talk-new class="btn">New message</button>'}</div>`, rule = only ? `<p class="tk-rule">${TALK_RULE}</p>` : '';
+  const rows = [...shown.map(a => [alertTime(a), noticeHtml(a)]), ...talks.map(c => [new Date(c.last.at).getTime(), DM.rowOf(c)])].sort((x, y) => y[0] - x[0]).map(r => r[1]).join('');
   const put = (id, html) => { const el = document.getElementById(id); if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; } };
-  put('notif-bar', `<div class="ib-bar">${all.length ? bar : ''}</div>`);
-  put('notif-list', shown.length ? `<ul class="${alertInbox.picking ? 'is-picking' : ''}">${shown.map(noticeHtml).join('')}</ul>` : `<div class="blank-note">${blankHtml(empty)}</div>`);
+  put('notif-bar', `<div class="ib-bar">${all.length || on ? bar : ''}</div>`);
+  put('notif-list', (n0 ? `<ul class="${alertInbox.picking ? 'is-picking' : ''}">${rows}</ul>` : only && DM.status() === 'loading' ? skeletonHtml('people', 4)
+    : only && DM.status() === 'failed' ? '<div class="blank-note"><p>Your messages didn’t load. Check your connection.</p><button type="button" data-dm-again class="btn">Try again</button></div>' : gate ? '' : `<div class="blank-note">${blankHtml(empty)}</div>`) + foot + rule);
   const master = document.querySelector('#notif-bar [data-alert-all]'); if (master) master.indeterminate = n > 0 && n < shown.length;
+  DM.askBoth(window.folioFollowers.names()); DM.draw();
 }
 
-// On Home, above the feed: an offer to get trades in their stocks on this device, or a free account for visitors.
+// On Home, above the feed: an offer to get trades in their stocks on this device, or a free account for visitors. Market news isn't about those.
 function drawAlertNotes(stocks = window.folioCI.newsTickers().length) {
   const user = Boolean(accountPlan.user), offer = user && stocks ? window.folioPush.offer() : null, el = document.getElementById('notif-phone');
   const bar = (title, text, btns) => `<div class="al-note"><div><b>${title}</b><p${offer?.msg ? ' role="alert"' : ''}>${text}</p></div><span>${btns}</span></div>`, later = '<button type="button" data-alert-act="no-push" class="btn">Not now</button>';
   // The card for a first stock (renderFit) says the same, so one of them is enough.
-  const html = document.getElementById('ov-fit').childElementCount ? '' : !user && stocks ? bar('Hear about the next one', 'With a free account, Folio tells you when a company insider or a member of Congress trades a stock you own.', '<button type="button" data-feed-act="join" class="btn btn-main">Create free account</button>')
+  const html = homeView === 'news' || document.getElementById('ov-fit').childElementCount ? '' : !user && stocks ? bar('Hear about the next one', 'With a free account, Folio tells you when a company insider or a member of Congress trades a stock you own.', '<button type="button" data-feed-act="join" class="btn btn-main">Create free account</button>')
     : !offer ? '' : offer.on === 'install' ? bar('Get these on your phone', 'Add Folio to your Home Screen first. It takes a few seconds.', `<button type="button" data-page="alert-settings" class="btn btn-main">Show me how</button>${later}`)
     : bar(`Get these on this ${offer.on}`, escapeHtml(offer.msg) || 'A notification when someone trades one of your stocks. It’s free.', `<button type="button" data-push="on" class="btn btn-main" ${offer.busy ? 'disabled' : ''}>${offer.busy ? 'Turning on…' : 'Turn on'}</button>${later}`);
   el.classList.toggle('hidden', !html); if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
@@ -130,7 +140,10 @@ function bindAlertsInbox() {
   });
   document.addEventListener('click', (e) => {
     const f = e.target.closest('[data-alert-view]');
-    if (f) { alertInbox.view = f.dataset.alertView; return again(); }
+    if (f) {   // the messages have an address of their own
+      alertInbox.view = f.dataset.alertView; again(); if (location.hash === routeFor('inbox')) return;
+      writeRoute('inbox', false); return trackPageView(visitPath('inbox'));
+    }
     const o = e.target.closest('[data-alert-open]'), row = alertInbox.picking && e.target.closest('#notif-list [data-alert-row]');
     // While picking, a row is one big checkbox.
     if (row) { if (e.target.closest('label')) return; const id = row.dataset.alertRow; if (!sel.delete(id)) sel.add(id); return again(); }
@@ -148,7 +161,10 @@ function bindAlertsInbox() {
       case 'read-sel': done(); return undoable(ids.length, 'marked read', setAlertsRead(ids, true));
       case 'unread-sel': done(); return undoable(ids.length, 'marked unread', setAlertsRead(ids, false));
       case 'remove-sel': done(); return window.removeAlerts(ids);
-      case 'read-all': { const all = inboxRows().filter(a => !alertRead(a)).map(a => a.id); return undoable(all.length, 'marked read', setAlertsRead(all, true)); }
+      case 'read-all': {
+        const all = alertInbox.view === 'messages' ? [] : inboxRows().filter(a => !alertRead(a)).map(a => a.id), back = window.folioDM.seeAll(), undo = all.length ? setAlertsRead(all, true) : () => {};
+        return window.showToast('All marked read.', 'info', { label: 'Undo', run: () => { undo(); back(); } });
+      }
     }
   });
   // On Holdings: who has traded the stocks in this portfolio, loaded when it's opened.

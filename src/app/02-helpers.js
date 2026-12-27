@@ -23,6 +23,17 @@ window.folioAsk = function folioAsk({ title, body = '', confirm = 'Continue', ca
   });
 };
 
+// A bigger window with its own content: the year card, the check-in, a new message. The page stays where it was behind it.
+function folioDialog(label, html, cls = '') {
+  const d = document.createElement('dialog'); d.className = `mo ${cls}`; d.setAttribute('aria-label', label); d.tabIndex = -1;
+  d.innerHTML = `<button type="button" data-mo-close aria-label="Close" class="mo-x"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button><div class="mo-in">${html}</div>`;
+  const shut = () => d.close(); window.addEventListener('hashchange', shut);
+  d.addEventListener('close', () => { window.removeEventListener('hashchange', shut); d.remove(); });
+  d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('[data-mo-close]')) d.close(); });
+  document.body.appendChild(d); d.showModal(); d.focus();   // the window itself, so its close button isn't ringed
+  return d;
+}
+
 // Dates in a sentence stay in one piece: "Dec 22" and "Dec 14–18" never break over two lines.
 const keepDates = (text) => String(text ?? '').replace(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{1,2})\b(–(?=\d))?/g, (all, month, day, dash) => `${month}\u00a0${day}${dash ? '–\u2060' : ''}`);
 // Runs something once, when a part of the page is about to scroll into view.
@@ -151,6 +162,14 @@ function richBio(text) {
   }
   return out + escapeHtml(s.slice(last));
 }
+// Escaped text with links, $TICKERS and @names. Only text outside a link is touched.
+function richText(text) {
+  return richBio(text).replace(/(<a [\s\S]*?<\/a>)|(^|[\s(])\$([A-Z]{1,5}(?:\.[A-Z])?)(?![A-Za-z0-9])|(^|[\s(])@([a-z0-9_]{3,20})(?![A-Za-z0-9_])/g, (m, a, p1, tk, p2, name) =>
+    a || (tk ? `${p1}<button type="button" data-feed-stock="${tk}" class="font-ticker font-semibold text-slate-900 dark:text-white hover:underline">$${tk}</button>`
+      : `${p2}<button type="button" data-follow-open="${name}" class="font-semibold text-slate-900 dark:text-white hover:underline">@${name}</button>`));
+}
+// A text field that grows with what's typed.
+const growBox = (t, most = 320) => { t.style.height = 'auto'; t.style.height = `${Math.min(most, t.scrollHeight + 2)}px`; };
 // "You're leaving Folio": every link members wrote asks first, like Reddit does for links off the site. auxclick is the middle button.
 // Links are only on profiles so far (bios and social links), so a report names whose profile it was on.
 async function leaveFolio(e) {
@@ -195,9 +214,11 @@ const fooPic = (name) => `<span class="foo-pic is-${FOO_PICS[name]}" aria-hidden
 // Gift boxes and the Coin, drawn in 3D once (avatar/src/gifts.js). "-s" is the small size.
 // Icons drawn with one line, for the rows of the feed and the Inbox and the cards on You.
 const LINE_ICON = {
+  plus: 'M12 5v14M5 12h14', up: 'M12 19V5.5M6 11.2l6-6 6 6', back: 'M14.5 6l-6 6 6 6', dots: 'M5.5 12h.01M12 12h.01M18.5 12h.01', pen: 'M5 19l1-4.2L15.8 5a1.9 1.9 0 0 1 2.7 0l.5.5a1.9 1.9 0 0 1 0 2.7L9.2 18zM14 6.8l3.2 3.2',
   dome: 'M12 3v2.2M6.8 11.5a5.2 5.2 0 0 1 10.4 0M4.8 11.5h14.4M6.8 11.5V17M10.3 11.5V17M13.7 11.5V17M17.2 11.5V17M4 19.5h16', fund: 'M5 20V6l7-3v17M12 9h7v11M8 9h1.2M8 13h1.2M15 13h1.2M15 16.5h1.2M3 20h18',
   person: 'M12 12a3.8 3.8 0 1 0 0-7.6 3.8 3.8 0 0 0 0 7.6zM4.8 20a7.2 7.2 0 0 1 14.4 0', talk: 'M5 5.5h14V15h-7l-4 3.5V15H5z', case: 'M4 8.5h16V19H4zM9 8.5V6h6v2.5M4 13h16', x: 'M7 7l10 10M17 7L7 17', go: 'M9.5 6l6 6-6 6',
   grid: 'M4 5h7v7H4zM13 5h7v4h-7zM13 12h7v7h-7zM4 15h7v4H4z', trend: 'M3.5 17l6-6 4 4 7-8M15.5 7h5v5', sun: 'M3.5 17.5h17M7 17.5a5 5 0 0 1 10 0M12 6v3M5.2 10.2l1.9 1.7M18.8 10.2l-1.9 1.7', paper: 'M6.5 4h11v16l-2.7-1.7L12 20l-2.8-1.7L6.5 20zM9.8 8.5h4.4M9.8 12.2h4.4',
+  percent: 'M18.5 5.5l-13 13M7.7 10.2a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM16.3 18.8a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z', tag: 'M4.5 12V4.5H12l7.8 7.8-7.5 7.5zM8.2 8.2h.01', out: 'M8 16L16.5 7.5M9.5 7h7.5v7.5',
   coin: 'M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17zM14.7 9.4c-.5-.8-1.5-1.2-2.7-1.2-1.5 0-2.7.7-2.7 1.9 0 2.7 5.5 1.3 5.5 4.1 0 1.2-1.2 2-2.8 2-1.3 0-2.4-.5-2.9-1.4M12 6.6v1.6m0 8v1.4', mix: 'M4 7h8M18 7h2M4 17h2M12 17h8M15 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM9 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
   week: 'M5 19V11M10 19V6M15 19v-5M20 19V9', star: 'M12 4.5l2.3 4.8 5.2.7-3.8 3.7.9 5.2-4.6-2.5-4.6 2.5.9-5.2L4.5 10l5.2-.7z', bell: 'M6 9.5a6 6 0 0 1 12 0c0 5 2 6 2 7H4c0-1 2-2 2-7zM10 20a2.2 2.2 0 0 0 4 0', flag: 'M6 20V4.5h11.5l-2.3 3.8 2.3 3.7H6'
 };
@@ -260,7 +281,7 @@ function blankNote(area, note) {
 // Members are only ranked against each other once this many share their performance, so nobody is "top 10%" of three
 // people. The same number is in member_rank_pct (20270213000000_arena_benchmarks.sql).
 const MEMBERS_TO_RANK = 20;
-const HEALTH_NAMES = { sec: 'Insider trades', house: 'House trades', senate: 'Senate trades', members: 'Members of Congress', arena: 'Hedge fund data', returns: 'Members’ returns', board: 'Leaderboard results', recap: 'Weekly recap' };
+const HEALTH_NAMES = { sec: 'Insider trades', house: 'House trades', senate: 'Senate trades', members: 'Members of Congress', arena: 'Hedge fund data', returns: 'Members’ returns', board: 'Leaderboard results', recap: 'Weekly recap', news: 'Market news' };
 const HEALTH_TABS = new Set(['home', 'ci-insiders', 'ci-congress', 'congress-insiders', 'hedge-funds', 'studio']);
 const dataHealth = { data: null, at: 0, missing: false, studio: null }; // studio: draws the admin card, set once that page's file is loaded
 // The check itself runs with every load, about every 20 minutes to a few hours. A day of silence means the job stopped.
