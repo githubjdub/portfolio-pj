@@ -7,9 +7,9 @@ const at = new Date().toISOString();
 const newestOf = async (table, col, where = '') => (await db.select(table, `select=${col}&${col}=not.is.null${where}&order=${col}.desc&limit=1`))[0]?.[col] || null;
 
 const rows = await db.select('ci_ingest_state', 'select=source,last_run,last_ok,last_error,health:cursor->health,problems:cursor->problems');
-const [sec, house, senate] = await Promise.all([newestOf('insider_trades', 'filed_at'), newestOf('congress_trades', 'disclosed', '&chamber=eq.house'), newestOf('congress_trades', 'disclosed', '&chamber=eq.senate')]);
-const problems = withSince(findProblems(rows, { sec, house, senate }), rows.find(r => r.source === 'health')?.problems, at);
-await db.upsert('ci_ingest_state', [{ source: 'health', last_run: at, last_ok: at, last_error: null, rows_added: 0, cursor: { problems, newest: { sec, house, senate } } }], 'source');
+const [sec, house, senate, news] = await Promise.all([newestOf('insider_trades', 'filed_at'), newestOf('congress_trades', 'disclosed', '&chamber=eq.house'), newestOf('congress_trades', 'disclosed', '&chamber=eq.senate'), newestOf('market_news', 'at_', '&kind=eq.company').catch(() => null)]);   // no news table before the database update
+const problems = withSince(findProblems(rows, { sec, house, senate, news }), rows.find(r => r.source === 'health')?.problems, at);
+await db.upsert('ci_ingest_state', [{ source: 'health', last_run: at, last_ok: at, last_error: null, rows_added: 0, cursor: { problems, newest: { sec, house, senate, news } } }], 'source');
 for (const p of problems) console.log(`::warning::${SOURCES[p.source].name}: ${p.text}`);
 if (!problems.length) console.log('Data is healthy.');
 

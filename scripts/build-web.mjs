@@ -32,7 +32,7 @@ mkdirSync(join(OUT, 'fonts'), { recursive: true });
 
 // Pages first: core carries their versions.
 const versions = {};
-const LATER = ['tools', 'arena', 'member', 'studio', 'gifts', 'month'];
+const LATER = ['tools', 'arena', 'member', 'studio', 'gifts', 'month', 'talk'];
 for (const name of LATER) {
   const code = await minify(folder(name));
   versions[name] = hash(code);

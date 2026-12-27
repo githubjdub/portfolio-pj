@@ -996,8 +996,9 @@ const TAB_NAMES = {
   'ci-congress': 'Congress trades', 'ci-insiders': 'Insider trades', 'congress-insiders': 'Insider activity'
 };
 // Pages from before the three tabs. Their addresses are in emails, notifications and bookmarks, so they keep working.
-const MOVED_TABS = { 'top-holdings': 'you', alerts: 'home', 'ci-watch': 'home', activity: 'home', feed: 'home' };
-let homeView = 'you';   // Home shows everything ('you') or only the people they follow ('following', at #/feed)
+const MOVED_TABS = { 'top-holdings': 'you', alerts: 'home', 'ci-watch': 'home', activity: 'home', feed: 'home', news: 'home' };
+const HOME_VIEWS = { feed: 'following', news: 'news' };   // Home's other views, by their address
+let homeView = 'you';   // everything ('you'), the people they follow ('following'), or Market news ('news')
 const groupOf = (tab) => Object.keys(NAV_GROUPS).find(g => NAV_GROUPS[g].includes(tab));
 // Market-wide insider pages are part of Pro. Insider trades is on the menu for Pro members;
 // Insider activity opens from a link there and shows in the menu only while open.
@@ -1048,10 +1049,11 @@ function syncNavigation(tab) {
   document.getElementById('workspace-nav').classList.toggle('is-bare', group === 'Markets');
   document.querySelectorAll('nav [data-nav]').forEach(b => b.setAttribute('aria-current', b.dataset.nav === at ? 'page' : 'false'));
 }
-const titleOf = (tab) => `${tab === 'research' && RS.sym ? RS.sym : ACCOUNT_PAGES[tab] || TAB_NAMES[tab] || 'Home'} · Folio`;
+const titleOf = (tab) => `${tab === 'research' && RS.sym ? RS.sym : tab === 'inbox' && talkWith ? 'Messages' : ACCOUNT_PAGES[tab] || TAB_NAMES[tab] || 'Home'} · Folio`;
 
 const routeFor = (tab) => tab === 'research' && RS.sym ? `#/stock/${encodeURIComponent(RS.sym)}`
-  : tab === 'home' && homeView === 'following' ? '#/feed'
+  : tab === 'home' && homeView !== 'you' ? `#/${Object.keys(HOME_VIEWS).find(k => HOME_VIEWS[k] === homeView)}`
+  : tab === 'inbox' && (talkWith || alertInbox.view === 'messages') ? `#/messages${talkWith && `/${talkWith}`}`
   : tab === 'member' && memberView.name ? `#/u/${encodeURIComponent(memberView.name)}`
   : tab === 'item' && itemView.id ? `#/item/${itemView.slot}/${itemView.id}`
   : tab === 'post' && threadView.id ? `#/p/${threadView.id}`
@@ -1086,6 +1088,8 @@ function applyRoute() {
   if (card) return window.openCard(card[1], { push: false });
   const post = location.hash.match(/^#\/p\/(\d{1,15})/);
   if (post) return window.openPost(post[1], { push: false });
+  const talk = location.hash.match(/^#\/messages(?:\/([^/?]*))?/);
+  if (talk) return window.folioDM.route(talk[1]);
   const ci = location.hash.match(/^#\/(?:alerts|congress-insiders)\?t=([A-Za-z0-9.\-]{1,12})/);   // one stock's trades, from a notification
   if (ci) { window.switchTab('home', { push: false }); return window.folioCI.openDetail(ci[1]); }
   const studio = location.hash.match(/^#\/studio(?:\/([a-z]+))?$/);

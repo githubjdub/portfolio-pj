@@ -67,6 +67,9 @@ document.addEventListener('visibilitychange', () => {
 });
 addEventListener('pagehide', () => { pageTimer.pause(); pageTimer.flush(); });
 
+// The page as it's counted: who a conversation is with stays out of it.
+const visitPath = (tab) => tab === 'inbox' && talkWith ? '/messages' : routeFor(tab).slice(1);
+
 // ---- When a visit starts, and what brought it ----
 // A visit is over after 30 minutes in which nothing was pressed or opened. The first page of the next one says what brought it, as far as the
 // address and the browser tell: a notification or an email (their links end in ?from=alert, ?from=email or ?from=recap), a friend's invite, a shared profile,
@@ -97,7 +100,7 @@ function noteFrom() {
 function backAgain() {
   const away = Date.now() - lastHere(); here();
   if (away > VISIT_GAP) { visit.from ||= onHomeScreen() ? 'home' : 'tab'; lastTrackedPath = null; }
-  if (visit.from) setTimeout(() => { if (visit.from && document.visibilityState === 'visible') trackPageView(routeFor(state.activeTab).slice(1)); }, 2000);
+  if (visit.from) setTimeout(() => { if (visit.from && document.visibilityState === 'visible') trackPageView(visitPath(state.activeTab)); }, 2000);
 }
 if (Date.now() - lastHere() > VISIT_GAP) visit.from = broughtBy();
 here();

@@ -17,12 +17,6 @@ async function loadThread({ quiet = false } = {}) {
   renderThread();
 }
 
-// Escaped text with links, $TICKERS and @names. Only text outside a link is touched.
-function richComment(text) {
-  return richBio(text).replace(/(<a [\s\S]*?<\/a>)|(^|[\s(])\$([A-Z]{1,5}(?:\.[A-Z])?)(?![A-Za-z0-9])|(^|[\s(])@([a-z0-9_]{3,20})(?![A-Za-z0-9_])/g, (m, a, p1, tk, p2, name) =>
-    a || (tk ? `${p1}<button type="button" data-feed-stock="${tk}" class="font-ticker font-semibold text-slate-900 dark:text-white hover:underline">$${tk}</button>`
-      : `${p2}<button type="button" data-follow-open="${name}" class="font-semibold text-slate-900 dark:text-white hover:underline">@${name}</button>`));
-}
 function threadComposer(key, { value = '', label, button, autofocus = false }) {
   const v = threadView, text = v.drafts.get(key) ?? value;
   return `<form data-thread-form="${key}" class="cm-box" novalidate>
@@ -68,7 +62,7 @@ function threadCommentHtml(c, kids, level, ctx) {
   const actions = c.gone ? '' : `<div class="cm-acts">${credVoteBtn(c.u, `c:${c.id}`, '', ctx.gate === 'ok' || ctx.gate === 'sign_in' ? `<button type="button" data-thread-do="reply" data-c="${c.id}" class="${threadBtn}">${commentIcon}Reply</button>` : '')}
       ${accountPlan.user ? `<span class="relative"><button type="button" data-thread-do="menu" data-c="${c.id}" aria-haspopup="menu" aria-expanded="${v.menu === c.id}" aria-label="More for this comment" class="${threadBtn}"><svg class="w-3.5 h-3.5" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3" cy="8" r="1.3"/><circle cx="8" cy="8" r="1.3"/><circle cx="13" cy="8" r="1.3"/></svg></button>${menu}</span>` : ''}</div>`;
   const body = folded ? '' : `${c.gone ? '' : v.editing === c.id ? threadComposer(`e${c.id}`, { value: c.body, label: 'Edit your comment', button: 'Save', autofocus: true })
-    : `<div class="cm-body">${to ? `<span class="fx-muted">↳ @${escapeHtml(to)} </span>` : ''}${richComment(c.body)}</div>`}${v.editing === c.id ? '' : actions}
+    : `<div class="cm-body">${to ? `<span class="fx-muted">↳ @${escapeHtml(to)} </span>` : ''}${richText(c.body)}</div>`}${v.editing === c.id ? '' : actions}
       ${v.replyTo === c.id ? threadComposer(`r${c.id}`, { label: `Reply to @${c.u}`, button: 'Reply', autofocus: true }) : ''}`;
   const fold = replies.length ? `<button type="button" data-thread-do="fold" data-c="${c.id}" aria-expanded="${!folded}" aria-label="${folded ? `Show ${n} repl${n === 1 ? 'y' : 'ies'}` : 'Hide replies'}" class="cm-line"></button>` : '';
   return `<article id="c-${c.id}" class="cm ${v.fresh === c.id ? 'cm-new' : ''}">
@@ -122,7 +116,6 @@ function loadThreadMoves(post) {
   const v = threadView, before = feedMoves.moves.size;
   loadFeedMoves([post]).then(() => { if (threadView === v && feedMoves.moves.size > before) { v.version += 1; renderThread(); } }).catch(() => {});
 }
-const growBox = (t) => { t.style.height = 'auto'; t.style.height = `${Math.min(320, t.scrollHeight + 2)}px`; };
 
 async function submitComment(form) {
   const v = threadView, key = form.dataset.threadForm, text = form.elements.body.value.trim();

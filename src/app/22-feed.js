@@ -1,4 +1,4 @@
-// ---- Home: the portfolio on top, then one feed of trades in the member's own stocks and posts from the people they follow ----
+// ---- Home: the portfolio on top, then one feed of news and trades in the member's own stocks and posts from the people they follow ----
 const timeAgo = (iso) => {
   const s = (Date.now() - new Date(iso).getTime()) / 1000;
   if (!Number.isFinite(s)) return '';
@@ -110,11 +110,11 @@ const pics = {
   face: (username, name) => `<button type="button" data-follow-open="${escapeHtml(username)}" class="fd-pic fd-face" aria-label="${escapeHtml(name || `@${username}`)}">${avatarImg(username, 'w-full h-full')}</button>`
 };
 // title, more and acts are HTML; text and why are plain. why: [words, true when it's about something of yours].
-// when: words in place of how long ago, or '' for none.
-function rowHtml({ pic, title, at, when = null, text = '', html = '', why = null, more = '', id = '', side = '', fresh = false, cls = '', tag = 'article', attrs = '' }) {
+// when: words in place of how long ago, or '' for none. clip: a long text shows its first lines, and the rest with a tap.
+function rowHtml({ pic, title, at, when = null, text = '', html = '', why = null, more = '', id = '', side = '', fresh = false, clip = false, cls = '', tag = 'article', attrs = '' }) {
   const w = alertWhen(at), ago = when ?? timeAgo(at).replace(' ago', '');
   return `<${tag} class="fd${cls}" ${attrs}>${pic}<div class="fd-body"><div class="fd-top"><h2>${title}</h2><span class="fd-when">${fresh ? NEW_DOT : ''}${ago ? `<time datetime="${escapeHtml(at)}" title="${escapeHtml(w.full)}">${escapeHtml(ago)}</time>` : ''}</span></div>
-    ${text || html ? `<p>${escapeHtml(text)}${html}</p>` : ''}${why || id ? `<div class="fd-foot">${why ? `<span class="fd-why${why[1] ? ' is-mine' : ''}">${escapeHtml(why[0])}</span>` : ''}${id ? `<button type="button" data-alert-act="remove-one" data-id="${escapeHtml(id)}" class="fd-x" title="Remove" aria-label="Remove">${lineIcon('x')}</button>` : ''}</div>` : ''}${more}</div>${side}</${tag}>`;
+    ${text || html ? `<p${clip ? ' class="fd-clip"' : ''}>${escapeHtml(text)}${html}</p>` : ''}${why || id ? `<div class="fd-foot">${why ? `<span class="fd-why${why[1] ? ' is-mine' : ''}">${escapeHtml(why[0])}</span>` : ''}${id ? `<button type="button" data-alert-act="remove-one" data-id="${escapeHtml(id)}" class="fd-x" title="Remove" aria-label="Remove">${lineIcon('x')}</button>` : ''}</div>` : ''}${more}</div>${side}</${tag}>`;
 }
 // Why a row is on Home. too: someone else traded it, so "You own it too".
 function whyHtml(ticker, who, too = false) {
@@ -210,19 +210,25 @@ function feedRows(only) {
   const past = only ? [] : CI.history(new Set(alerts.map(a => a.id))).filter(a => !state.dismissedAlerts[a.id] && !pendingRemoval.has(a.id));
   const news = [...alerts.filter(a => !dup(a)), ...past].map(a => ({ key: a.id, at: a.at, run: a.ticker && `t:${a.ticker}`, within: 864e5, words: `in ${escapeHtml(a.ticker || '')}`, html: () => newsRowHtml(a) }));
   const posts = feedView.posts.map(p => ({ key: `p-${p.id}`, at: p.created_at, run: `u:${p.username}`, within: 6e4, words: `from ${escapeHtml(p.display_name || `@${p.username}`)}`, html: () => feedPostHtml(p, { fresh: fresh.has(Number(p.id)) }) }));
-  return { rows: [...posts, ...news].sort((a, b) => feedAt(b) - feedAt(a)), trades: news.some(r => r.run) };
+  return { rows: [...posts, ...news, ...(only ? [] : window.folioNews.rows('mine'))].sort((a, b) => feedAt(b) - feedAt(a)), trades: news.some(r => r.run) };
 }
+const putFeed = (html) => { const el = document.getElementById('feed-body'); if (el.dataset.html !== html) keepFocus(() => { el.innerHTML = html; el.dataset.html = html; }); };
 function renderFeed() {
-  const el = document.getElementById('feed-body'), uid = accountPlan.user?.id || null, CI = window.folioCI, only = homeView === 'following';
+  const News = window.folioNews; if (homeView === 'news' && News.on() === false) homeView = 'you';
+  document.querySelectorAll('[data-home]').forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.home === homeView)); if (b.dataset.home === 'news') b.classList.toggle('hidden', !News.on() && homeView !== 'news'); });
+  if (homeView === 'news') return renderMarketNews();
+  const uid = accountPlan.user?.id || null, CI = window.folioCI, only = homeView === 'following';
   if (feedView.uid !== uid || feedView.status === 'idle') { feedView.status = 'loading'; loadFeed().catch(() => {}); }
   feedMine();
-  const { rows, trades } = feedRows(only), stocks = CI.newsTickers().length, people = feedView.status === 'loading';
-  // Nothing added and nobody followed yet: only the card that asks what they own, and people to follow under it.
-  document.getElementById('panel-home').classList.toggle('is-bare', !state.transactions.length && !stocks && !rows.length && !following.count);
-  // Older posts and older trades come in pages of their own. What's older than the end of either page waits, so nothing turns up later above something already read.
-  const ends = { posts: feedView.more && feedView.posts.length ? feedAt({ at: feedView.posts.at(-1).created_at }) : 0, news: !only && CI.moreNews() ? feedAt({ at: CI.newsEnd() }) : 0 };
-  const ready = rows.filter(r => feedAt(r) >= Math.max(ends.posts, ends.news)), shown = ready.slice(0, feedView.limit), more = ready.length > shown.length ? 'rows' : ends.posts || ends.news ? ends.posts > ends.news ? 'posts' : 'news' : '';
-  const busy = feedView.status === 'more' || (CI.newsLoading() && Boolean(rows.length));
+  if (!only) News.load('mine');
+  const { rows, trades } = feedRows(only), stocks = CI.newsTickers().length, people = feedView.status === 'loading' || (!only && News.first('mine'));
+  // Nothing added and nobody followed yet: the card that asks what they own, a few headlines, and people to follow.
+  const bare = !state.transactions.length && !stocks && !following.count && rows.every(r => r.general);
+  document.getElementById('panel-home').classList.toggle('is-bare', bare); if (bare) return renderHeadlines();
+  // Older posts, trades and announcements come in pages of their own. What's older than the end of one of those pages waits, so nothing turns up later above something already read.
+  const ends = { posts: feedView.more && feedView.posts.length ? feedAt({ at: feedView.posts.at(-1).created_at }) : 0, news: !only && CI.moreNews() ? feedAt({ at: CI.newsEnd() }) : 0, mine: only ? 0 : News.end('mine') }, end = Math.max(...Object.values(ends));
+  const ready = rows.filter(r => feedAt(r) >= end), shown = ready.slice(0, feedView.limit), more = ready.length > shown.length ? 'rows' : end ? Object.keys(ends).find(k => ends[k] === end) : '';
+  const busy = feedView.status === 'more' || News.busy('mine') || (CI.newsLoading() && Boolean(rows.length));
   const share = only && uid && !showcase.noActivity && (!showcase.row?.enabled || !showcase.row?.post_activity) ? '<div class="fd-note"><span>Your own trades aren’t shared here yet.</span><button type="button" data-feed-act="share" class="fx-chip">Share my trades</button></div>' : '';
   const sorry = feedView.status !== 'error' ? '' : `<div class="fd-note" role="status"><span>${feedView.unavailable ? 'Posts from people you follow aren’t available yet. Check back soon.' : 'Posts from people you follow didn’t load.'}</span>${feedView.unavailable ? '' : '<button type="button" data-feed-act="retry" class="fx-chip">Try again</button>'}</div>`;
   const blank = only ? !uid ? { pic: 'friends', title: 'Find your people', text: 'Follow investors on Folio and see what they buy and sell, in percentages, right here.', label: 'Create a free account', act: 'data-feed-act="join"' }
@@ -233,9 +239,9 @@ function renderFeed() {
   // Someone who follows nobody yet meets a few people in the feed on a phone. On a computer they're next to it.
   const meet = !only && uid && !following.count && shown.length > 4 ? peopleHtml() : '', list = shown.length ? foldRuns(meet ? shown.slice(0, 4) : shown) : '';
   const html = `${share}${sorry}${people || (!only && CI.newsLoading() && !rows.length) ? `${skeletonHtml('feed', 6)}` : shown.length ? list + (meet ? `<div class="fd-meet lg:hidden">${meet}</div>${foldRuns(shown.slice(4))}` : '') : sorry && only ? '' : `<div class="blank-note">${blankHtml(blank)}</div>`}
-    ${more && !people ? `<div class="fd-more"><button type="button" data-feed-act="more" data-of="${more}" class="btn btn-md" ${busy ? 'disabled' : ''}>${busy ? 'Loading…' : 'Show more'}</button></div>` : ''}
+    ${more && !people ? moreButton(more, busy) : ''}
     ${trades && !more ? '<p class="fd-end">Trades come from official reports and stay here for 60 days. Insiders have 2 business days to report one, members of Congress up to 45 days.</p>' : ''}${people ? '' : proNoteHtml()}`;
-  if (el.dataset.html !== html) keepFocus(() => { el.innerHTML = html; el.dataset.html = html; });
+  putFeed(html);
   drawHomeSide(Boolean(meet)); hydrateCredVotes();
 }
 // Beside the feed on a computer, under it on a phone. Following one brings up the next.
@@ -249,7 +255,7 @@ function peopleHtml() {
 function drawHomeSide(met) {
   const el = document.getElementById('home-side'), F = window.folioFriends, coins = F.ready() ? F.coins() : 0, card = (html, cls = '') => html ? `<section class="hs-card${cls}">${html}</section>` : '';
   loadBackers(computePortfolio().selectedOpen.map(h => h.ticker));
-  const html = card(peopleHtml(), met ? ' max-lg:hidden' : '') + card(window.folioCI.suggestHtml())
+  const html = card(window.folioNews.comingHtml()) + card(peopleHtml(), met ? ' max-lg:hidden' : '') + card(window.folioCI.suggestHtml())
     + card(F.ready() ? `<div class="hs-friend"><img src="${giftPic('friend-s')}" alt="" width="44" height="44" loading="lazy" /><div><h2 class="sec-title">Bring a friend${coins ? `, get ${fmtCount(coins)} Coins` : ''}</h2><p>${coins ? 'They get the same once they add a first stock.' : 'You both get a tin-can phone for your Foos.'}</p></div></div><button type="button" data-friend-open class="btn">Get my link</button>` : '');
   if (el.dataset.html !== html) keepFocus(() => { el.innerHTML = html; el.dataset.html = html; });
 }
@@ -266,13 +272,12 @@ function drawStrip(pData) {
 }
 function renderHome(pData) {
   drawStrip(pData); renderFit();
-  document.querySelectorAll('[data-home]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.home === homeView)));
-  window.folioCI.render('home'); drawAlertNotes(); renderFeed();
+  window.folioCI.render('home'); renderFeed(); drawAlertNotes();
 }
 document.addEventListener('click', (e) => {
   const v = e.target.closest?.('[data-home]')?.dataset.home; if (!v || v === homeView) return;
   homeView = v; feedView.limit = FEED_STEP; updateAll();
-  writeRoute('home', false); trackPageView(routeFor('home').slice(1));   // the people they follow count as a page of their own
+  writeRoute('home', false); trackPageView(visitPath('home'));   // the people they follow count as a page of their own
 });
 function bindFeed() {
   // The rows are on Home, in the Inbox and on a post's own page.
@@ -283,15 +288,17 @@ function bindFeed() {
     if (open) return window.openMember(open);
     const fol = e.target.closest('[data-feed-follow]')?.dataset.feedFollow;
     if (fol) return followMember(fol, true).then(() => { feedView.suggestions = (feedView.suggestions || []).filter(u => u.username !== fol); loadFeed().catch(() => {}); });
+    e.target.closest('.fd-clip')?.classList.add('is-open');
     const fold = e.target.closest('[data-feed-unfold]')?.dataset.feedUnfold;
     if (fold) { feedView.open.add(fold); return renderFeed(); }
     const b = e.target.closest('[data-feed-act]'), act = b?.dataset.feedAct;
     if (act === 'join') return window.openAuthModal('signup');
     if (act === 'retry') { feedView.status = 'idle'; return renderFeed(); }
+    if (act === 'retry-news') return window.folioNews.retry('all');
     if (act === 'share') return window.openShareModal();
     if (act !== 'more') return;
     feedView.limit += FEED_STEP;
-    if (b.dataset.of === 'posts') loadFeed(true).catch(() => {}); else if (b.dataset.of === 'news') window.folioCI.loadNews(true);
+    const of = b.dataset.of; if (of === 'posts') loadFeed(true).catch(() => {}); else if (of === 'news') window.folioCI.loadNews(true); else if (of !== 'rows') window.folioNews.load(of, true);
     renderFeed();
   }));
 }
@@ -379,11 +386,16 @@ function renderMember() {
     ? `<p class="inline-flex flex-wrap items-center gap-2 text-xs fx-muted"><span class="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold" ${pillNote('Reported quarterly', 'Like a hedge fund: holdings as of each quarter end go public 45 days later.')}>Reported quarterly · ${escapeHtml(quarterLabel(sc.asOf))}</span><span class="${own && !asVisitor ? '' : 'hidden sm:inline'}">Holdings as of ${escapeHtml(fmtShortDate(`${sc.asOf}T12:00:00`))}, shared 45 days after the quarter ends.${qNext}</span></p>`
     : delayDays ? `<p class="inline-flex flex-wrap items-center gap-2 text-xs fx-muted"><span class="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold" ${pillNote('Delayed updates', 'This member shares their portfolio with a delay, so what you see is older than what they hold today.')}>Updates delayed ${DELAY_WORDS[delayDays] || `${delayDays} days`}</span><span class="${own && !asVisitor ? '' : 'hidden sm:inline'}">Showing the portfolio as of ${escapeHtml(asOf)}.${ownNext}</span></p>` : '';
   const btn = 'px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-slate-400 dark:hover:border-slate-500 hover:text-slate-900 dark:hover:text-white bg-white/80 dark:bg-slate-900/60';
+  // Writing to them, once they follow each other. blocked is known only to members, and once the database has messages.
+  const more = Boolean(fol) && fol.blocked != null && !own, canWrite = more && window.folioDM.on() && fol.i_follow && fol.follows_me && !['closed', 'stopped'].includes(fol.message);
   const actions = own && !asVisitor
     ? `<button type="button" data-page="profile" data-ptab="profile" class="${btn}">Edit profile</button><button type="button" data-page="avatar" class="${btn}">Edit avatar</button><button type="button" data-member-share class="${btn}">${sc ? 'Change what’s shown' : 'Show my performance'}</button>`
     : `${fol ? (fol.i_follow
         ? `<button type="button" data-member-follow="off" class="${btn}" aria-pressed="true">Following</button>${fol.posting ? `<button type="button" data-member-notify="${fol.notify ? 'off' : 'on'}" class="${btn} ${fol.notify ? '!border-slate-900 dark:!border-white !text-slate-900 dark:!text-white' : ''}" aria-pressed="${Boolean(fol.notify)}" title="${isPro() ? (fol.notify ? 'Alerts are on: you hear about each post' : 'Get an alert on Home and on your phone when they post') : 'Alerts for people you follow are part of Pro'}">${fol.notify ? 'Alerts on' : 'Get alerts'}${isPro() ? '' : ' · Pro'}</button>` : ''}`
-        : '<button type="button" data-member-follow="on" class="btn btn-main" aria-pressed="false">Follow</button>') : ''}<button type="button" data-member-copy class="${btn}">Share profile</button>`;
+        : fol.blocked ? `<button type="button" data-block="${escapeHtml(data.username)}" data-on="no" class="${btn}">Unblock</button>`
+        : '<button type="button" data-member-follow="on" class="btn btn-main" aria-pressed="false">Follow</button>') : ''}${canWrite ? `<button type="button" data-talk="${escapeHtml(data.username)}" class="btn btn-main">Message</button>` : ''}${more
+        ? `<span class="mb-more"><button type="button" data-dots aria-haspopup="menu" aria-expanded="false" aria-label="More" class="${btn} h-full">${lineIcon('dots')}</button><span role="menu" class="cm-menu cm-menu-left hidden"><button type="button" role="menuitem" data-member-copy>Share profile</button>${fol.blocked ? '' : `<button type="button" role="menuitem" data-block="${escapeHtml(data.username)}" data-name="${escapeHtml(data.display_name || `@${data.username}`)}">Block</button>`}</span></span>`
+        : `<button type="button" data-member-copy class="${btn}">Share profile</button>`}`;
   const rep = sc ? memberReport(sc, memberView.filings || []) : null;
   if (sc) memberTabsHtml(sc, rep); // settles which tab is open before the body is built
   const ownerView = own && !asVisitor;
@@ -397,13 +409,14 @@ function renderMember() {
   const ownerNote = own ? memberOwnerNote(sc, rep) : '';
   el.innerHTML = `${previewBar}<div class="fx-card fx-first !pt-0">
     <div class="av-stand"><button type="button" class="av-banner" data-av-tint="${escapeHtml(data.username)}" data-avatar-3d="${escapeHtml(data.username)}" data-title="${escapeHtml(who)}" aria-label="See ${escapeHtml(who)}’s Foo in 3D">${window.folioAvatars.banner(data.username)}<span class="av-3d" aria-hidden="true">View in 3D</span></button><button type="button" class="av-play hidden" data-av-play></button></div>
-    <div class="px-5 sm:px-7 pt-4 pb-5">
+    <div class="mb-head px-5 sm:px-7 pt-4 pb-5">
       <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
-        <div class="min-w-0"><div class="flex flex-wrap items-center gap-2"><h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">${escapeHtml(who)}</h1>${cr?.tier ? `<button type="button" data-page="cred-guide" class="hover:opacity-80" aria-label="${escapeHtml(CRED_TIERS[cr.tier]?.name || 'Cred')} tier: how Cred works">${credTierChip(cr.tier)}</button>` : ''}${data.is_pro ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200" data-pill="pro">Pro</span>' : ''}</div>
-          <div class="font-mono text-sm fx-muted mt-0.5">@${escapeHtml(data.username)}</div></div>
+        <div class="min-w-0${more ? ' mb-name' : ''}"><div class="flex flex-wrap items-center gap-2"><h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">${escapeHtml(who)}</h1>${cr?.tier ? `<button type="button" data-page="cred-guide" class="hover:opacity-80" aria-label="${escapeHtml(CRED_TIERS[cr.tier]?.name || 'Cred')} tier: how Cred works">${credTierChip(cr.tier)}</button>` : ''}${data.is_pro ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200" data-pill="pro">Pro</span>' : ''}</div>
+          <div class="font-mono text-sm fx-muted mt-0.5">@${escapeHtml(data.username)}${more && fol.follows_me ? '<span class="mb-back">Follows you</span>' : ''}</div></div>
         <div class="flex flex-wrap gap-2">${actions}</div>
       </div>
       ${data.bio ? `<p class="mt-2.5 text-sm text-slate-700 dark:text-slate-300 max-w-xl whitespace-pre-line leading-relaxed break-words">${richBio(data.bio)}</p>` : ownerView ? '<p class="mt-3 text-sm fx-muted">No bio yet. <button type="button" data-page="profile" data-ptab="profile" class="text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current font-semibold">Add one</button> so people know how you invest.</p>' : ''}
+      ${more && fol.blocked ? '<p class="mt-3 text-sm fx-muted">You blocked this member. They can’t message you, follow you or comment on your posts.</p>' : ''}
       ${socialRow(memberView.links) || (ownerView && accountPlan.links ? '<button type="button" data-page="profile" data-ptab="profile" class="fx-link mt-2.5">Add your social links</button>' : '')}
       <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1">${fol ? followPop.stats(data.username, fol.followers, fol.following) : ''}${credStat}${since}</div>
       ${memberView.badges ? badgeRowHtml(memberView.badges, { own: ownerView, size: 34 }) : ''}

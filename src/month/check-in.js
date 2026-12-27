@@ -2,7 +2,7 @@
 // check_in() pays once a month. It asks whether the list is current and never rewards buying or selling.
 function openCheckIn() {
   const M = window.folioMonth, c = M.check(); if (!c) return;
-  const name = fullMonth(c.month), month = checkedMonth(), d = monthDialog(`${name} check-in`, ''), box = d.querySelector('.mo-in');
+  const name = fullMonth(c.month), month = checkedMonth(), d = folioDialog(`${name} check-in`, ''), box = d.querySelector('.mo-in');
   box.addEventListener('click', (e) => { const b = e.target.closest('[data-ck]')?.dataset.ck; if (b === 'yes') return confirm(e.target.closest('button')); if (b === 'fix') { d.close(); window.switchTab('transactions'); window.scrollTo(0, 0); window.showToast('Update your trades, then check in from the You tab.'); } else if (b) { d.close(); M.open(b); } });
   const show = async (done) => { box.innerHTML = checkedHtml(done, null); const x = await month; if (d.open) box.innerHTML = checkedHtml(done, x); };
   if (c.done) return show(c);

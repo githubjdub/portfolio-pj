@@ -14,7 +14,7 @@ function updateAll() {
       renderNotifBadge();
       if (waitForPage(state.activeTab)) return;
       if (state.activeTab === 'profile') renderProfileAccount();
-      if (state.activeTab === 'inbox') { renderInbox(); window.folioCI.render('inbox'); window.folioFollowers.load(); }
+      if (state.activeTab === 'inbox') { renderInbox(); window.folioCI.render('inbox'); window.folioFollowers.load(); window.folioDM.load(); }
       if (state.activeTab === 'search') renderSearch();
       if (state.activeTab === 'membership') renderMembership();
       if (state.activeTab === 'studio') renderStudio();
@@ -100,9 +100,10 @@ function switchPortfolio(id) {
   fetchLiveStockPrices(window.getTrackedTickers(), { silent: true });
 }
 
-window.switchTab = function switchTab(tabId, { push = true } = {}) {
+// talk, view: the open conversation in the Inbox, and which of its lists. Without them the Inbox opens as a plain list.
+window.switchTab = function switchTab(tabId, { push = true, talk = '', view = '' } = {}) {
   const y = window.scrollY;
-  if (MOVED_TABS[tabId] === 'home') homeView = tabId === 'feed' ? 'following' : 'you';
+  if (MOVED_TABS[tabId] === 'home') homeView = HOME_VIEWS[tabId] || 'you';
   tabId = MOVED_TABS[tabId] || tabId;
   // Market-wide insider pages show who bought and sold: Pro only. Congress trades are free for everyone.
   if (LINK_ONLY_TABS.has(tabId) && !isPro() && !planPending()) {
@@ -112,6 +113,8 @@ window.switchTab = function switchTab(tabId, { push = true } = {}) {
   }
   if (!document.getElementById(`panel-${tabId}`)) return;
   state.activeTab = tabId;
+  if (tabId === 'inbox') { talkWith = talk; if (view || (!talk && alertInbox.view === 'messages')) alertInbox.view = view || 'all'; }
+  else document.documentElement.classList.remove('is-talking');
   if (tabId !== 'studio') studioArea = 'overview'; // the menu opens Studio at its front
   if (['congress-insiders', 'ci-congress'].includes(tabId)) window.folioBadges?.note('congress');
   if (tabId !== 'home') feedView.fresh.clear();
@@ -128,7 +131,7 @@ window.switchTab = function switchTab(tabId, { push = true } = {}) {
   if (tabId === 'item') window.folioAvatars.openItem(); else window.folioAvatars.leaveItem();
   window.folioAvatars.enliven(); // a member's live banner runs only while their page is open
   writeRoute(tabId, push, y); paintBack(tabId);
-  trackPageView(routeFor(tabId).slice(1));
+  trackPageView(visitPath(tabId));
 };
 
 window.handleNotifAction = function handleNotifAction(alertId, tabId) {

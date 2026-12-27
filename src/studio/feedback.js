@@ -8,7 +8,7 @@ function renderStudioFeedback() {
   const key = JSON.stringify([d, feedbackAll, feedbackBusy, feedback.missing]);
   if (el.dataset.key === key) return; // Studio redraws often; keep the buttons still
   el.dataset.key = key; el.classList.toggle('hidden', !rows.length); // “All caught up” says it when there are none
-  el.innerHTML = `<div class="fx-card p-5 text-xs"><div class="flex items-baseline justify-between gap-3"><h2 class="sec-title">Messages</h2>${Number(d?.open) ? `<span class="fx-muted">${fmtCount(d.open)} waiting</span>` : ''}</div>
+  el.innerHTML = `<div class="fx-card p-5 text-xs"><div class="flex items-baseline justify-between gap-3"><h2 class="sec-title">Feedback</h2>${Number(d?.open) ? `<span class="fx-muted">${fmtCount(d.open)} waiting</span>` : ''}</div>
     <ul class="mt-1 divide-y divide-slate-100 dark:divide-slate-800">${rows.map(f => `<li class="py-3 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
         <div class="min-w-0 flex-1 basis-72"><div class="fx-muted">${f.user ? `<button type="button" data-open-user="${escapeHtml(f.user)}" class="font-semibold text-slate-900 dark:text-white hover:underline">${f.u ? `@${escapeHtml(f.u)}` : 'Member'}</button>` : 'Visitor'} · ${escapeHtml(pageName(f.page))}${DEVICE_WORDS[f.device] ? ` · ${DEVICE_WORDS[f.device]}` : ''} · ${escapeHtml(timeAgo(f.at))}</div>
           <p class="mt-1 text-sm text-slate-700 dark:text-slate-200 whitespace-pre-line break-words">${escapeHtml(f.body)}</p></div>
