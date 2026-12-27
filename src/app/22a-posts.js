@@ -4,7 +4,7 @@ const commentCounts = new Map(); // post id -> comments shown
 const postState = { missing: false, loading: false, v2: false }; // v2: one post per trade, hiding, Pro-only (20270220)
 const commentIcon = '<svg class="w-3 h-3" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3.5h11v7.6H7.4L4.6 13.6v-2.5H2.5z"/></svg>';
 const linkIcon = '<svg class="w-3 h-3" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 9.8V2.2M5 5l3-3 3 3M3 8.6v5.2h10V8.6"/></svg>';
-const commentWords = (n) => n ? `${fmtCount(n)} comment${n === 1 ? '' : 's'}` : 'Discuss';
+const commentWords = (n) => n ? `${fmtCount(n)}<span class="post-n-w"> comment${n === 1 ? '' : 's'}</span>` : 'Discuss';
 
 const hideIcon = '<svg class="w-3.5 h-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.3 4.2A6 6 0 0 1 8 4c3.8 0 6 4 6 4a10 10 0 0 1-1.7 2.1M4.3 5.3A10 10 0 0 0 2 8s2.2 4 6 4a6 6 0 0 0 2.6-.6M2.8 2.8l10.4 10.4"/></svg>';
 const showIcon = '<svg class="w-3.5 h-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M2 8s2.2-4 6-4 6 4 6 4-2.2 4-6 4-6-4-6-4z"/><circle cx="8" cy="8" r="1.8"/></svg>';
@@ -46,7 +46,7 @@ async function hydrateComments() {
   document.querySelectorAll('[data-post-open]').forEach(b => {
     const n = commentCounts.get(Number(b.dataset.postOpen));
     if (n == null) return;
-    b.classList.remove('hidden'); b.querySelector('[data-post-n]').textContent = commentWords(n);
+    b.classList.remove('hidden'); b.querySelector('[data-post-n]').innerHTML = commentWords(n);
     document.querySelectorAll(`[data-post-share="${Number(b.dataset.postOpen)}"]`).forEach(x => x.classList.remove('hidden'));
   });
 }

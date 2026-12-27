@@ -1349,3 +1349,6 @@ img[data-av], .av-banner > img, .av-live, .av-mist, .av-shot { background:var(--
 
 /* Easier reading on a phone: the smallest sizes go up a step, and sentences to 15px. */
 @media (max-width:639px) { .text-\[10px\] { font-size:11.5px; } .text-\[11px\] { font-size:12.5px; } .text-xs { font-size:13px; line-height:1.15rem; } p.text-sm, p.text-xs.leading-relaxed, .mo-p, .cp, .rv .ck-rows { font-size:15px; line-height:1.4rem; } .fd-why { font-size:13px; } .post-acts .cred-vote { font-size:13px; } }
+/* Under a post, a small phone shows the number of comments without the word (still read aloud), so the row stays one line. */
+@media (max-width:420px) { .post-n-w { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); } }
+@media (max-width:389px) { .post-acts { margin-left:-.2rem; } .post-acts .cred-vote { font-size:12px; padding-inline:.2rem; } }
