@@ -127,15 +127,24 @@ function whyHtml(ticker, who, too = false) {
   return own != null ? [`You own it${too ? ' too' : ''}${own >= .1 ? `: ${pctTxt(own)} ${ofMine()}` : ''}`, true]
     : t && feedMoves.watched.has(t) ? ['On your watchlist', true] : who ? [`You follow ${who}`, false] : t && window.isExamplePortfolio() ? ['One of the largest US companies', false] : ['You get alerts for it', false];
 }
-// A trade by a company insider or a member of Congress, a hedge fund's report, or someone they follow.
 // "NVDA: Colette Kress sold $3.7M" reads as a sentence here, because the picture already has the ticker.
+function tradeSay(a) {
+  const m = String(a.title).match(/^([A-Z][A-Z0-9.-]*): (.+?) (bought|sold|exchanged)(?: (\S.*))?$/);
+  return m ? `${m[2]} ${m[3]} ${m[4] ? `${m[4]} of ` : ''}${m[1]}` : a.title;
+}
+// A trade by a company insider or a member of Congress, a hedge fund's report, or someone they follow.
 function newsRowHtml(a) {
-  const m = String(a.title).match(/^([A-Z][A-Z0-9.-]*): (.+?) (bought|sold|exchanged)(?: (\S.*))?$/), congress = a.source === 'congress' || /\b(?:Rep|Sen)\. /.test(a.title);
-  const say = m ? `${m[2]} ${m[3]} ${m[4] ? `${m[4]} of ` : ''}${m[1]}` : a.title, who = a.title.match(/(?:Rep\.|Sen\.) (.+?) (?:reported|bought|sold|exchanged)\b/)?.[1];
+  const congress = a.source === 'congress' || /\b(?:Rep|Sen)\. /.test(a.title);
+  const say = tradeSay(a), who = a.title.match(/(?:Rep\.|Sen\.) (.+?) (?:reported|bought|sold|exchanged)\b/)?.[1];
   const people = a.kind === 'people', icon = a.source === 'fund' ? 'fund' : congress ? 'dome' : a.source === 'member' ? 'person' : 'case';
   return rowHtml({ pic: a.ticker && !congress && !people ? pics.stock(a.ticker) : pics.icon(icon), at: a.at, text: keepDates(a.desc), id: a.id, fresh: feedView.fresh.has(a.id),
     title: `<button type="button" data-alert-open="${escapeHtml(a.id)}" data-tab="${escapeHtml(a.actionTab || '')}">${escapeHtml(say)}</button>`,
     why: a.ticker && (!people || feedMoves.owned.has(a.ticker)) ? whyHtml(a.ticker, '', congress) : a.source === 'fund' ? ['You follow this fund', false] : whyHtml('', who || 'them') });
+}
+// One trade of a member in words, posted at `at`.
+function tradeText(i, at) {
+  const sell = itemSold(i), chg = Number(i.chg);
+  return `${sell ? i.all ? 'Sold all of it' : 'Sold part of it' : i.new ? 'Opened a new position' : 'Bought more'}${i.rng ? `, ${i.rng}` : !i.new && !i.all && chg ? `, so the position is ${pctTxt(Math.abs(chg))} ${chg > 0 ? 'bigger' : 'smaller'}` : ''}.${i.d && i.d < shiftDate(String(at).slice(0, 10), { days: -1 }) ? ` Traded ${fmtShortDate(`${i.d}T12:00:00`)}.` : ''}`;
 }
 // A member's post. One trade reads as a sentence; several, and reports, keep their list. page: on the post's own page.
 function feedPostHtml(p, { fresh = false, page = false } = {}) {
@@ -143,9 +152,9 @@ function feedPostHtml(p, { fresh = false, page = false } = {}) {
   const who = `<button type="button" data-follow-open="${escapeHtml(p.username)}">${escapeHtml(shown)}</button>`, tk = (t) => `<button type="button" data-feed-stock="${escapeHtml(t)}">${escapeHtml(t)}</button>`;
   let title = who, text = '', body = '', why = p.username === accountPlan.username ? null : [`You follow ${shown}`, false];
   if (items.length === 1 && trades) {
-    const sell = itemSold(i), chg = Number(i.chg), move = feedMoves.moves.get(moveKey(i)), day = (iso) => String(iso).slice(0, 10);
+    const sell = itemSold(i), move = feedMoves.moves.get(moveKey(i));
     title = `${who} ${sell ? i.all ? 'sold' : 'sold some' : 'bought'} ${tk(i.t)}`;
-    text = `${sell ? i.all ? 'Sold all of it' : 'Sold part of it' : i.new ? 'Opened a new position' : 'Bought more'}${i.rng ? `, ${i.rng}` : !i.new && !i.all && chg ? `, so the position is ${pctTxt(Math.abs(chg))} ${chg > 0 ? 'bigger' : 'smaller'}` : ''}.${i.d && i.d < shiftDate(day(p.created_at), { days: -1 }) ? ` Traded ${fmtShortDate(`${i.d}T12:00:00`)}.` : ''}`;
+    text = tradeText(i, p.created_at);
     body = move == null ? '' : Math.abs(move) < .05 ? ' No change in price since.' : ` <b class="${move > 0 ? 'fx-up' : 'fx-down'}">${move > 0 ? 'Up' : 'Down'} ${pctTxt(Math.abs(move))}</b> since they ${sell ? 'sold' : 'bought'}.`;
     if (why && (feedMoves.owned.has(String(i.t).toUpperCase()) || feedMoves.watched.has(String(i.t).toUpperCase()))) why = whyHtml(i.t, shown, true);
   } else if (i.k === 'report') ({ title, text } = reportWords(i, who, tk, p.created_at));
@@ -226,14 +235,14 @@ function feedRows(only) {
   feedSeen(alerts.filter(a => !alertRead(a)).map(a => a.id));
   const fresh = new Set(alerts.filter(a => dup(a) && feedView.fresh.has(a.id)).map(a => a.post));
   const past = only ? [] : CI.history(new Set(alerts.map(a => a.id))).filter(a => !state.dismissedAlerts[a.id] && !pendingRemoval.has(a.id));
-  const news = [...alerts.filter(a => !dup(a)), ...past].map(a => ({ key: a.id, at: a.at, run: a.ticker && `t:${a.ticker}`, within: 864e5, words: `in ${escapeHtml(a.ticker || '')}`, html: () => newsRowHtml(a) }));
-  const posts = feedView.posts.map(p => ({ key: `p-${p.id}`, at: p.created_at, run: `u:${p.username}`, within: 6e4, words: `from ${escapeHtml(p.display_name || `@${p.username}`)}`, html: () => feedPostHtml(p, { fresh: fresh.has(Number(p.id)) }) }));
+  const news = [...alerts.filter(a => !dup(a)), ...past].map(a => ({ key: a.id, at: a.at, alert: a, run: a.ticker && `t:${a.ticker}`, within: 864e5, words: `in ${escapeHtml(a.ticker || '')}`, html: () => newsRowHtml(a) }));
+  const posts = feedView.posts.map(p => ({ key: `p-${p.id}`, at: p.created_at, post: p, run: `u:${p.username}`, within: 6e4, words: `from ${escapeHtml(p.display_name || `@${p.username}`)}`, html: () => feedPostHtml(p, { fresh: fresh.has(Number(p.id)) }) }));
   return { rows: [...posts, ...news, ...(only ? [] : window.folioNews.rows('mine'))].sort((a, b) => feedAt(b) - feedAt(a)), trades: news.some(r => r.run) };
 }
 const putFeed = (html) => { const el = document.getElementById('feed-body'); if (el.dataset.html !== html) keepFocus(() => { el.innerHTML = html; el.dataset.html = html; }); };
 function renderFeed() {
   const News = window.folioNews; if (homeView === 'news' && News.on() === false) homeView = 'you';
-  document.querySelectorAll('[data-home]').forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.home === homeView)); if (b.dataset.home === 'news') b.classList.toggle('hidden', !News.on() && homeView !== 'news'); });
+  document.querySelectorAll('[data-home]').forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.home === homeView)); if (b.dataset.home === 'news') { b.classList.toggle('hidden', !News.on() && homeView !== 'news'); b.textContent = window.folioCI.newsTickers().length ? 'My news' : 'Market news'; } });
   if (homeView === 'news') return renderMarketNews();
   const uid = accountPlan.user?.id || null, CI = window.folioCI, only = homeView === 'following';
   if (feedView.uid !== uid || feedView.status === 'idle') { feedView.status = 'loading'; loadFeed().catch(() => {}); }
@@ -322,7 +331,7 @@ function bindFeed() {
     if (act === 'retry') { feedView.status = 'idle'; return renderFeed(); }
     if (act === 'retry-trades') return window.folioCI.loadNews(false, true);
     if (act === 'mine') return leaveExample();
-    if (act === 'retry-news') return window.folioNews.retry('all');
+    if (act === 'retry-news') { if (window.folioCI.newsTickers().length) window.folioNews.retry('mine'); return window.folioNews.retry('all'); }
     if (act === 'share') return window.openShareModal();
     if (act !== 'more') return;
     feedView.limit += FEED_STEP;

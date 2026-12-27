@@ -1698,7 +1698,7 @@ test('Studio emails: the writer shows what the server sends, and every ready-mad
 // Home's feed and the Inbox (22-feed.js, 30-congress.js, 30a-activity.js, 30b-tell.js and the notices in 07-overview.js) with a small page and database around them.
 // news: what market_feed() has, or null when that part of the database isn't there yet. year: their return over a year, in percent. pays: the dividends of a stock.
 // dm: what dm_list() has, or null when that part isn't there yet.
-function activityPage({ user = { id: 'me', created_at: '2027-01-02T00:00:00Z' }, pro = false, holdings = ['KO', 'NVDA'], alerts = [], watch = [], events = [], posts = false, news = null, next = {}, year = null, cash = 0, pays = {}, dm = null, compare = null, feed = null, alike = [], saved = [], stored = {} } = {}) {
+function activityPage({ user = { id: 'me', created_at: '2027-01-02T00:00:00Z' }, pro = false, holdings = ['KO', 'NVDA'], alerts = [], watch = [], events = [], posts = false, news = null, next = {}, year = null, cash = 0, pays = {}, dm = null, compare = null, others = null, feed = null, alike = [], saved = [], stored = {} } = {}) {
   const els = new Map(), asked = [], toasts = [], timers = [], store = { ...stored }, moves = [], NOW = Date.parse('2026-12-24T12:00:00Z');
   const box = (id) => els.get(id) || els.set(id, { id, innerHTML: '', textContent: '', dataset: {}, classList: { toggle() {}, add() {}, remove() {}, contains: () => false }, querySelector: () => null, addEventListener() {}, removeAttribute() {} }).get(id);
   const table = (name) => { const q = { name, op: 'select', eq: {} }, run = () => {
@@ -1711,6 +1711,7 @@ function activityPage({ user = { id: 'me', created_at: '2027-01-02T00:00:00Z' },
       return { data: { rows: news.filter(n => (n.kind !== 'company' || n.tickers.some(t => T.includes(t)) || (x.p_view === 'all' && n.big)) && (!x.p_before || n.at_ < x.p_before || (n.at_ === x.p_before && n.id < x.p_before_id))).slice(0, x.p_lim), now: Object.fromEntries(news.filter(n => n.kind !== 'company').sort((a, b) => a.at_.localeCompare(b.at_)).map(({ kind, at_, url, data }) => [kind, { at_, url, data }])), next, open: news.length > 0 }, error: null }; }
     if (name === 'dm_list') return !dm ? { data: null, error: { code: 'PGRST202', message: 'no such function' } } : dm.down ? { data: null, error: { message: 'down' } } : { data: structuredClone({ chats: [], blocked: [], who: 'follows', ready: 'ok', ...dm }), error: null };
     if (name === 'compare_with') return compare ? { data: compare, error: null } : { data: null, error: { code: 'PGRST202', message: 'no such function' } };
+    if (name === 'stock_posts') return others ? { data: others, error: null } : { data: null, error: { code: 'PGRST202', message: 'no such function' } };
     if (name === 'my_feed' && feed) return { data: x.before_id ? [] : feed, error: null };
     if (name === 'saved_posts') return compare ? { data: saved, error: null } : { data: null, error: { code: 'PGRST202', message: 'no such function' } };
     if (name === 'people_like_you') return compare ? { data: alike, error: null } : { data: null, error: { code: 'PGRST202', message: 'no such function' } };
@@ -1731,7 +1732,7 @@ function activityPage({ user = { id: 'me', created_at: '2027-01-02T00:00:00Z' },
     let homeView = 'you'; const RS = {}, itemView = {}, threadView = {}, cardCheck = {}, studioArea = 'overview', ACCOUNT_PAGES = { inbox: 'Inbox' }, TAB_NAMES = {};
     ${srcOf('app/02-helpers.js').match(/const fmtPx = [^]*?\n};/)[0]}\n${lines('app/02-helpers.js', 'const MASK =', 'const fmtUSD =', 'const privacyOn =', 'const nearDay =', 'const fullMonth =')}\n${cut('app/05-market.js', 'shiftDate')}\n${lines('app/28-showcase.js', 'const signPct =')}
     ${lines('app/12-research.js', 'const titleOf =', 'const HOME_VIEWS =')}\n${srcOf('app/12-research.js').match(/const routeFor = [^;]*;/)[0]}\n${lines('app/24-visits.js', 'const visitPath =')}\n${srcOf('app/22c-you.js').match(/const putHtml = [^\n]*/)[0]}
-    ${srcOf('app/22e-compare.js')}\n${srcOf('app/22-feed.js')}\n${srcOf('app/22b-news.js')}\n${srcOf('app/22d-messages.js')}\n${srcOf('app/30-congress.js')}\n${srcOf('app/30a-activity.js')}\n${srcOf('app/30b-tell.js')}
+    ${srcOf('app/22e-compare.js')}\n${srcOf('app/22-feed.js')}\n${srcOf('app/22b-news.js')}\n${srcOf('app/22g-my-news.js')}\n${srcOf('app/22d-messages.js')}\n${srcOf('app/30-congress.js')}\n${srcOf('app/30a-activity.js')}\n${srcOf('app/30b-tell.js')}
     return { view: () => homeView, computeNotifications, inInbox, inboxRows, renderInbox, feedRows, feedView, renderFeed, alertRead, alertInbox, setAlertsRead, renderNotifBadge, unread: () => ({ ...unreadNow }), noticesChanged, show: (v) => { homeView = v; }, talk: (u) => { talkWith = u; }, routeFor, visitPath, titleOf };`)(...Object.values(page));
   const wait = async () => { for (let i = 0; i < 300; i++) await Promise.resolve(); };
   return Object.assign(CI, page, { ci: window.folioCI, tell: window.folioTell, DM: window.folioDM, moves, asked, toasts, alerts, watch, wait, html: (id) => box(id).innerHTML,
@@ -1927,13 +1928,13 @@ test('Market news: their own companies on Home with the reason, everything under
   p.document.documentElement = { classList: { contains: () => true } }; p.renderFeed(); assert.match(plain(p.html('feed-body')), /The cash you hold may now earn more/); assert.ok(!p.html('feed-body').includes('3,170'), 'no amounts while they’re hidden'); p.document.documentElement = null;
 
   const coming = plain(p.html('home-side')); assert.match(coming, /Coming up .*Next jobs report Tomorrow .*Next inflation report Jan.13 .*Next Fed decision Jan.27/); assert.ok(!html.includes('nw-now'), 'For you starts with their own stocks');
-  p.show('news'); p.renderFeed(); await p.wait(); const all = plain(p.html('feed-body')); assert.ok(all.includes('Tesla news') && !all.includes('Enphase') && all.includes('Berkshire news')); assert.match(all, /companies’ own words, from their filings with the SEC/);
-  assert.equal((all.match(/You own it/g) || []).length, 2, 'Tesla is there because it’s large, so it needs no reason');
+  // Without a stock of their own: everything about the largest companies.
+  const v = activityPage({ holdings: [], news, next: { rates: '2027-01-27', prices: '2027-01-13', jobs: '2026-12-25' }, year: 19.8 }); v.show('news'); await v.open(); const all = plain(v.html('feed-body')); assert.ok(all.includes('Tesla news') && !all.includes('Enphase') && !all.includes('Berkshire news')); assert.match(all, /companies’ own words, from their filings with the SEC/);
   // The latest of each and the next dates come first, however old those reports are. The card beside the list doesn't repeat them.
-  assert.match(all, /^Interest rates ?4\.00–4\.25% ?Raised Dec.9 ?Next: Jan.27 .*?Inflation ?3\.7% ?November ?Next: Jan.13 .*?Unemployment ?4\.0% ?November ?Next: tomorrow .*?Your past year after inflation ?\+15\.5%/); assert.ok(!p.html('home-side').includes('Coming up'));
-  assert.match(p.html('feed-body'), /<li><a href="https:\/\/www\.sec\.gov\/rates-2026-12-09" target="_blank" rel="noopener">/);
+  assert.match(all, /^Interest rates ?4\.00–4\.25% ?Raised Dec.9 ?Next: Jan.27 .*?Inflation ?3\.7% ?November ?Next: Jan.13 .*?Unemployment ?4\.0% ?November ?Next: tomorrow .*?Your past year after inflation ?\+15\.5%/); assert.ok(!v.html('home-side').includes('Coming up'));
+  assert.match(v.html('feed-body'), /<li><a href="https:\/\/www\.sec\.gov\/rates-2026-12-09" target="_blank" rel="noopener">/);
   const odd = activityPage({ news: [newsOf('rates-y', 'rates', '2026-12-24', { data: { move: 'keep', low: 4, high: 4.25 } }), newsOf('prices-y', 'prices', '2026-12-10', { data: { month: '2026-10', year: null, step: .4 } })], next: { rates: '2026-01-02' } }); odd.show('news'); await odd.open();
-  assert.match(plain(odd.html('feed-body')), /^Interest rates ?4\.00–4\.25% ?Unchanged today \(opens/, 'today, without a date that has passed'); assert.ok(!plain(odd.html('feed-body')).includes('Inflation '), 'and nothing without a figure');
+  assert.match(plain(odd.html('feed-body')), /Interest rates ?4\.00–4\.25% ?Unchanged today \(opens/, 'today, without a date that has passed'); assert.ok(!plain(odd.html('feed-body')).includes('Inflation '), 'and nothing without a figure');
 
   // Little cash, a year with nothing to compare, and rates that went the other way.
   const q = activityPage({ news: [newsOf('rates-x', 'rates', '2026-12-09', { data: { move: 'cut' } }), newsOf('prices-x', 'prices', '2026-12-08', { data: { year: 3 } })], cash: 12 }); await q.open(); assert.match(plain(q.html('feed-body')), /Savings may earn less, loans may cost less .*What your money has to beat/);
@@ -1945,7 +1946,7 @@ test('Market news: nothing shows before its database part is there, a failure ca
   const off = activityPage({ events: [eventOf(1, 'KO', 'buy', 'a')] }); off.show('news'); await off.open(); assert.deepEqual([off.window.folioNews.on(), off.view(), off.rows()], [false, 'you', ['ev-a-KO-buy']], 'their own feed, as before'); assert.ok(!off.html('home-side').includes('Coming up'));
   await off.open(); assert.equal(off.asked.filter(x => x.startsWith('market_feed')).length, 1, 'and it doesn’t keep asking');
   const none = activityPage({ news: [] }); await none.open(); assert.equal(none.window.folioNews.on(), false, 'set up, but nothing has been read yet');
-  const news = [], bad = activityPage({ news }); news.push(FED); news.down = true; bad.show('news'); await bad.open(); assert.match(bad.html('feed-body'), /didn’t load[^]*data-feed-act="retry-news"/); news.down = 'empty'; bad.window.folioNews.retry('all'); await bad.wait(); assert.match(bad.html('feed-body'), /didn’t load/, 'an answer with nothing in it'); news.down = false; bad.window.folioNews.retry('all'); await bad.wait(); assert.match(bad.html('feed-body'), /The Fed raised/);
+  const news = [], bad = activityPage({ news }); news.push(FED); news.down = true; bad.show('news'); await bad.open(); assert.match(bad.html('feed-body'), /didn’t load[^]*data-feed-act="retry-news"/); news.down = 'empty'; bad.window.folioNews.retry('all'); await bad.wait(); assert.match(bad.html('feed-body'), /didn’t load/, 'an answer with nothing in it'); news.down = false; bad.window.folioNews.retry('all'); await bad.wait(); assert.match(bad.html('feed-body'), /nw-now/);
   assert.equal(bad.store.folio_market_news, '1', 'remembered, so the button is there at once next time');
 
   const many = Array.from({ length: 47 }, (_, i) => newsOf(`k${String(99 - i)}`, 'company', '2026-12-10', { tickers: ['KO'], big: true, at_: new Date(Date.UTC(2026, 11, 20) - Math.floor(i / 3) * 36e5).toISOString() })), p = activityPage({ news: many, events: [eventOf(3, 'KO', 'buy', 'new'), eventOf(23, 'KO', 'sell', 'old')] }); await p.open();
@@ -1954,6 +1955,22 @@ test('Market news: nothing shows before its database part is there, a failure ca
   assert.match(plain(p.html('feed-body')), /sold \$5M/);
   // A brand-new member: a few headlines under the card that asks what they own.
   const fresh = activityPage({ holdings: [], news: many }); await fresh.open(); assert.equal((fresh.html('feed-body').match(/<article/g) || []).length, 5); assert.match(fresh.html('feed-body'), /data-home="news"/); assert.ok(!fresh.html('feed-body').includes('nw-now'), 'no reports yet, so no empty card');
+});
+
+test('My news: the last 24 hours by stock, with what companies, insiders and members did, and nothing older', async () => {
+  const at = (h) => new Date(Date.parse('2026-12-24T12:00:00Z') - h * 36e5).toISOString(), co = (id, h, tickers, title, more) => newsOf(id, 'company', '2026-12-24', { tickers, title, at_: at(h), ...more });
+  const news = [co('a', 2, ['KO'], 'Coca-Cola declares its dividend'), co('b', 5, ['KO'], 'The Coca-Cola Company reported its quarter and raised its guidance', { body: 'Sales grew 5%.' }), co('c', 30, ['NVDA'], 'NVIDIA old news'), co('d', 3, ['AMD'], 'AMD reported its quarter', { big: true }), co('e', 4, ['INTC'], 'Intel names a new board member', { big: true }),
+    newsOf('rates-n', 'rates', '2026-12-24', { at_: at(6), title: 'The Fed cut interest rates', data: { move: 'cut', low: 3.75, high: 4 } })];
+  const post = (id, u, h, items) => ({ id, username: u, display_name: u, created_at: at(h), items }), buy = (t) => ({ k: 'buy', t, d: '2026-12-23', new: true });
+  const p = activityPage({ holdings: ['NVDA', 'KO', 'VOO'], news, feed: [post(1, 'lee', 1, [buy('KO'), buy('TSLA')]), post(2, 'kim', 2, [buy('TSLA')])], others: [post(1, 'lee', 1, [buy('KO')]), post(3, 'zoe', 3, [buy('NVDA')]), post(4, 'old', 40, [buy('KO')])], events: [eventOf(0, 'KO', 'sell', 'x', { at_: at(8) })] });
+  p.following.count = 2; p.show('news'); await p.open(); p.renderFeed(); const html = p.html('feed-body'), says = plain(html), i = (x) => { const n = says.indexOf(x); assert.ok(n >= 0, `${x} in ${says}`); return n; };
+  assert.match(says, /^Your last 24 hours ?News on 2 of your 3 stocks/); assert.ok(i('raised its guidance') < i('declares its dividend'), 'results and guidance first'); assert.match(says, /Guidance raised ?Tailwind/);
+  assert.match(says, /1 more.*A\. Person sold \$5M of KO|A\. Person sold \$5M of KO/); assert.match(says, /You follow[^]*?lee bought KO/); assert.match(says, /Folio member[^]*?zoe bought NVDA/); assert.equal((says.match(/lee bought KO/g) || []).length, 1, 'once, also when both lists have it');
+  assert.match(says, /Nothing new: VOO/); assert.match(says, /Related companies.*AMD reported its quarter.*Same sector as your NVDA and KO/); assert.ok(!says.includes('Intel'), 'only results, guidance and deals of others'); assert.match(says, /Interest rates ?Tailwind.*The Fed cut/); assert.match(says, /People and funds you follow.*kim/);
+  for (const x of ['NVIDIA old news', 'old bought']) assert.ok(!says.includes(x), `${x} is older`);
+  const quiet = activityPage({ holdings: ['NVDA'], news: [news[2]] }); quiet.show('news'); await quiet.open(); assert.match(plain(quiet.html('feed-body')), /Nothing new on your 1 stock .*In the past week.*NVIDIA old news/);
+  await quiet.open(); assert.equal(quiet.asked.filter(x => x.startsWith('stock_posts')).length, 1, 'before its database part is there it asks once');
+  const tag = (title) => p.window.folioMyNews.kindOf({ title }).join(' '); for (const [title, want] of [['X lowers its outlook for the year', 'Guidance lowered down'], ['X Raises Full Year Outlook', 'Guidance raised up'], ['X reported its quarter and kept its guidance', 'Earnings '], ['X raises quarterly dividend by 4%', 'Dividend raised up'], ['X suspends its dividend', 'Dividend cut down'], ['X to acquire Y', 'Deal '], ['X opens a factory', 'Company news'], ['X announces a new share repurchase program', 'Buyback up']]) assert.equal(tag(title), want.trim() === want ? want : want, title);
 });
 
 test('Coming up: dividends from what was really paid, this month or in the next one that brings any', async () => {

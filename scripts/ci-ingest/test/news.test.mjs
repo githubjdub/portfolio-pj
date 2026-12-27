@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseFeed, parseCompany, documents, sentences, cut, calm, readPress, announcement, textLines } from '../lib/announce.mjs';
+import { parseFeed, parseCompany, documents, guidance, sentences, cut, calm, readPress, announcement, textLines } from '../lib/announce.mjs';
 import { companyList, companyName } from '../lib/names.mjs';
 import { newYork, due, complete, earlier, upcoming, runningOut, readRates, ratesItem, readReport, report, figures, pricesItem, jobsItem, SERIES } from '../lib/economy.mjs';
 import { RATES, PRICES, JOBS } from '../lib/dates.mjs';
@@ -42,6 +42,14 @@ test('results: one title for every company, then its own sentences with the numb
   const year = page('Accenture Reports Fourth-Quarter and Full-Year Fiscal 2026 Results', 'NEW YORK; September 25, 2026 — Accenture (NYSE: ACN) reported financial results for the fourth quarter and full fiscal year ended August 31, 2026 today.', '• Total revenue was $18.2 billion, an increase of 6% in U.S. dollars');
   assert.deepEqual(announcement({ items: ['2.02'], name: 'Accenture', press: year }), { title: 'Accenture reported its quarter and year', body: 'Total revenue was $18.2 billion, an increase of 6% in U.S. dollars.' });
 });
+test('guidance: raised, lowered, withdrawn or kept, only in the company’s own clear words', () => {
+  const of = (title, ...lines) => guidance({ title, lines });
+  for (const [title, want] of [['Pfizer Reports Strong Results And Raises 2026 Guidance', 'raised'], ['Acme lowers its full-year outlook', 'lowered'], ['Acme withdraws fiscal 2026 guidance', 'withdrew'], ['Acme reaffirms full-year guidance', 'kept'], ['Acme updates fiscal 2026 guidance', null], ['Acme raises its dividend and provides its outlook', null], ['Acme raises EPS guidance', 'raised']]) assert.equal(of(title), want, title);
+  assert.equal(of('Acme reports', 'We are raising our revenue guidance.', 'We are lowering our margin outlook.'), null, 'both ways'); assert.equal(of('Acme reports', 'Raised full-year guidance.', 'Reaffirmed long-term outlook.'), 'raised'); assert.equal(of('Acme reports', 'The Company undertakes no obligation to revise or lower this outlook.'), null, 'legal notes');
+  const press = page('Acme Reports Third Quarter 2026 Results', 'NEW YORK, Nov. 5, 2026 – Acme Inc. today reported results for the third quarter ended September 30, 2026, and raised its full year guidance after strong demand.', 'Total revenue was $4.2 billion, up 12% from a year ago.');
+  assert.equal(announcement({ items: ['2.02', '9.01'], name: 'Acme', main: null, press }).title, 'Acme reported its quarter and raised its guidance');
+});
+
 test('other news: the company’s headline and first sentence', () => {
   const board = page('FOR IMMEDIATE RELEASE', 'Contact: Investors 404-676-0001', 'Howard G. Buffett to Rejoin Board of Directors', 'of The Coca-Cola Company', 'ATLANTA, Dec. 14, 2026 – The Coca-Cola Company (NYSE: KO) today announced that Howard G. Buffett has been elected as a director. He served from 2010 to 2017.', 'About The Coca-Cola Company');
   assert.deepEqual(announcement({ items: ['5.02', '9.01'], name: 'Coca-Cola', press: board }), { title: 'Howard G. Buffett to Rejoin Board of Directors of The Coca-Cola Company', body: 'The Coca-Cola Company today announced that Howard G. Buffett has been elected as a director.' });

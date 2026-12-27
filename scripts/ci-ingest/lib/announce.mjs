@@ -150,6 +150,18 @@ export function resultText(press, name = '') {
   return both.length === 2 && both.join(' ').length > 320 ? cut(both[0], 320) : cut(both.join(' '), 320);
 }
 
+// What the company now expects of the year or quarter ahead, against what it said before: 'raised', 'lowered', 'withdrew' or 'kept'.
+// Only when it says so itself, about its guidance. Both directions at once, or anything unclear, is null.
+const PLAN = '(?:guidance|outlook|forecasts?|financial targets?)', NEAR = '(?:(?!\\b(?:dividends?|repurchase|buyback|capital expenditures?|and (?:rais|increas|lower|cut|reduc))\\b)[^.;]){0,90}?';
+const GUIDES = [['raised', 'rais(?:e[sd]?|ing)|increas(?:e[sd]|ing)|lift(?:s|ed|ing)|boost(?:s|ed|ing)|hik(?:es|ed|ing)'], ['lowered', 'lower(?:s|ed|ing)|cut(?:s|ting)?|reduc(?:e[sd]|ing)|trim(?:s|med|ming)'], ['withdrew', 'withdr[ae]w(?:s|n|ing)?|suspend(?:s|ed|ing)'], ['kept', 'reaffirm(?:s|ed|ing)|reiterat(?:e[sd]|ing)|maintain(?:s|ed|ing)|affirm(?:s|ed|ing)|confirm(?:s|ed|ing)']]
+  .map(([word, verbs]) => [word, new RegExp(`\\b(?:${verbs})\\b${NEAR}\\b${PLAN}\\b|\\b${PLAN}\\s+(?:(?:is|was|has been|for)\\b[^.;]{0,40}?)?\\b(?:${word === 'kept' ? 'reaffirmed|reiterated|maintained' : word === 'withdrew' ? 'withdrawn|suspended' : word === 'raised' ? 'raised|increased' : 'lowered|cut|reduced'})\\b`, 'i')]);
+export function guidance(press) {
+  // Its past quarters, what others forecast and the legal notes don't count.
+  const said = [press.title, ...press.lines.slice(0, 60).flatMap(l => l.length > 1400 ? [] : sentences(l))].filter(s => s && s.length < 420 && !/\b(forward-looking|no obligation|undertakes?|previously (?:raised|lowered|increased|withdr)|last quarter|analysts?|assum(?:es|ing|ption))\b/i.test(s));
+  const found = new Set(said.flatMap(s => GUIDES.filter(([, re]) => re.test(s)).map(([word]) => word))), moved = [...found].filter(w => w !== 'kept');
+  return moved.length > 1 ? null : moved[0] || (found.has('kept') ? 'kept' : null);
+}
+
 const HEADINGS = { '1.01': 'Entry into a Material Definitive Agreement', '1.02': 'Termination of a Material Definitive Agreement', '1.03': 'Bankruptcy or Receivership', '1.05': 'Material Cybersecurity Incidents', '2.01': 'Completion of Acquisition or Disposition of Assets', '2.05': 'Costs Associated with Exit or Disposal Activities', '2.06': 'Material Impairments', '3.01': 'Notice of Delisting or Failure to Satisfy a Continued Listing Rule or Standard; Transfer of Listing', '4.01': 'Changes in Registrant’s Certifying Accountant', '4.02': 'Non-Reliance on Previously Issued Financial Statements or a Related Audit Report or Completed Interim Review', '5.01': 'Changes in Control of Registrant', '5.02': 'Departure of Directors or Certain Officers; Election of Directors; Appointment of Certain Officers; Compensatory Arrangements of Certain Officers' };
 /** What the filing itself says under one of its items, sentence by sentence, without the official heading. */
 export function readItem(html, code) {
@@ -181,7 +193,8 @@ export function announcement({ items, name, main, press }) {
   if (kind === 'results' && (!title || /result|quarter|earning|financial|revenue|sales|profit|income|\bEPS\b|fiscal|guidance|\bQ[1-4]\b/i.test(title))) {
     const start = `${title} ${release?.lines.slice(0, 40).join(' ') || ''}`;
     const which = /(fourth|4th)[- ]quarter|\bQ4\b/i.test(title) && /full[- ]year|fiscal|year[- ]end|\bannual/i.test(title) ? 'its quarter and year' : /quarter|\bQ[1-4]\b/i.test(start) ? 'its quarter' : 'its results';
-    return { title: `${name} reported ${which}`, body: release && (resultText(release, name) || (/\d\s*%|[$€£]\d/.test(title) ? `${title}.` : '')) || null };
+    const guide = { raised: ' and raised its guidance', lowered: ' and lowered its guidance', withdrew: ' and withdrew its guidance', kept: ' and kept its guidance' }[release && guidance(release)] || '';
+    return { title: `${name} reported ${which}${guide}`, body: release && (resultText(release, name) || (/\d\s*%|[$€£]\d/.test(title) ? `${title}.` : '')) || null };
   }
   if (title) return ROUTINE.test(title) ? null : { title: cut(title, 170), body: release.first.length > 30 ? ended(cut(release.first, 280)) : null };
   // No headline: a plain title, and what the filing (or the release's first sentence) says.

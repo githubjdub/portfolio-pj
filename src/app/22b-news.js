@@ -1,8 +1,8 @@
 // ---- Market news: companies' own announcements to the SEC, the Fed's rate decisions, and the inflation and jobs reports ----
-// A scheduled job reads the official sources (scripts/ci-ingest/lib/news.mjs) and market_feed() hands them out. Home has all of it under
-// "Market news". "For you" gets what's about the member's own stocks, and the few reports that matter to everyone.
+// A scheduled job reads the official sources (scripts/ci-ingest/lib/news.mjs) and market_feed() hands them out. Home sorts it by
+// stock under "My news" (22g-my-news.js). "For you" gets what's about the member's own stocks, and the few reports that matter to everyone.
 window.folioNews = (() => {
-  const SEEN = 'folio_market_news', PAGE = 20, ICONS = { rates: 'percent', prices: 'tag', jobs: 'case' };
+  const SEEN = 'folio_market_news', sizeOf = (view) => view === 'all' ? 50 : 20, ICONS = { rates: 'percent', prices: 'tag', jobs: 'case' };
   const blank = () => ({ key: null, rows: [], more: false, loading: false, failed: false, at: 0 });
   // on: true once there's news, false when there's none yet, null until the answer is in. Remembered, so the button doesn't pop in later.
   const N = { mine: blank(), all: blank(), now: {}, next: {}, on: null, missing: false };
@@ -19,12 +19,12 @@ window.folioNews = (() => {
     if (!supabaseClient || N.missing || L.loading || CI.newsWaits() || (!next && L.key === key && Date.now() - L.at < 300_000)) return;
     L.loading = true;
     if (L.key === null) setTimeout(() => { if (L.key !== null) return; L.late = true; drawFeed(); }, 4000);
-    const { data, error } = await supabaseClient.rpc('market_feed', { p_tickers: tickers, p_view: view, p_lim: PAGE, ...(next ? { p_before: next.at_, p_before_id: next.id } : {}) }).then(r => r, (err) => ({ error: err }));
+    const { data, error } = await supabaseClient.rpc('market_feed', { p_tickers: tickers, p_view: view, p_lim: sizeOf(view), ...(next ? { p_before: next.at_, p_before_id: next.id } : {}) }).then(r => r, (err) => ({ error: err }));
     Object.assign(L, { loading: false, at: Date.now(), failed: !data });
     if (error?.code === 'PGRST202') { N.missing = true; setOn(false); }   // its database part hasn't been set up yet
     else if (!data) { L.key = key; console.warn('Market news:', error?.message || 'no answer'); }
     else {
-      Object.assign(L, { key, rows: next ? [...L.rows, ...data.rows] : data.rows, more: data.rows.length === PAGE });
+      Object.assign(L, { key, rows: next ? [...L.rows, ...data.rows] : data.rows, more: data.rows.length === sizeOf(view) });
       N.now = data.now || {}; N.next = data.next || {}; setOn(Boolean(data.open));
     }
     if (CI.newsTickers().join(',') !== key) return load(view);   // a stock was added, sold or muted meanwhile
@@ -53,7 +53,7 @@ window.folioNews = (() => {
       why: n.kind !== 'company' ? meaning(n) : mine || view === 'mine' ? whyHtml(t) : null });
   }
   // general: not about anything of theirs in particular.
-  const rows = (view) => N[view].rows.map(n => ({ key: n.id, at: n.at_, general: n.kind !== 'company', html: () => rowOfNews(n, view) }));
+  const rows = (view) => N[view].rows.map(n => ({ key: n.id, at: n.at_, news: n, general: n.kind !== 'company', html: () => rowOfNews(n, view) }));
 
   // The next dividends to expect: those still to come this month, or in the next month that brings any. The stocks that paid in that month a year
   // ago, or pay every month, times today's shares. From what really was paid, so only once those histories have loaded.
@@ -87,7 +87,7 @@ window.folioNews = (() => {
     return list.length ? `<section class="nw-now" aria-label="Interest rates, inflation and unemployment"><ul>${list.join('')}</ul>${typeof real === 'number' ? `<p>Your past year after inflation <b class="${real >= 0 ? 'fx-up' : 'fx-down'}">${signPct(real)}</b></p>` : ''}</section>` : '';
   }
 
-  return { load, rows, comingHtml, figuresHtml, on: () => N.on, failed: (view) => N[view].failed && !N[view].rows.length, more: (view) => N[view].more, busy: (view) => N[view].loading && N[view].rows.length > 0,
+  return { load, rows, raw: (view) => N[view].rows, meaning, comingHtml, figuresHtml, on: () => N.on, failed: (view) => N[view].failed && !N[view].rows.length, more: (view) => N[view].more, busy: (view) => N[view].loading && N[view].rows.length > 0,
     end: (view) => N[view].more ? feedAt({ at: N[view].rows.at(-1).at_ }) : 0,
     first: (view) => N[view].key === null && !N.missing && Boolean(supabaseClient) && !(view === 'mine' && N.mine.late),   // no answer yet. "For you" only waits a moment for it
     retry: (view) => { N[view].at = 0; load(view); drawFeed(); } };
@@ -95,15 +95,15 @@ window.folioNews = (() => {
 const NEWS_FROM = 'Company news is in the companies’ own words, from their filings with the SEC. Rates come from the Federal Reserve, inflation and jobs from the Bureau of Labor Statistics.';
 const moreButton = (of, busy) => `<div class="fd-more"><button type="button" data-feed-act="more" data-of="${of}" class="btn btn-md" ${busy ? 'disabled' : ''}>${busy ? 'Loading…' : 'Show more'}</button></div>`;
 
-// Home, "Market news": the largest companies and the member's own, newest first.
+// Home, "Market news", for someone who hasn't added a stock yet: the largest companies, newest first. With stocks of their own it's "My news".
 function renderMarketNews() {
-  const News = window.folioNews; feedMine(); News.load('all');
+  const News = window.folioNews; if (window.folioCI.newsTickers().length) return window.folioMyNews.render(); feedMine(); News.load('all');
   document.getElementById('panel-home').classList.remove('is-bare');
   const list = News.rows('all'), shown = list.slice(0, feedView.limit), more = list.length > shown.length ? 'rows' : News.more('all') ? 'all' : '';
   putFeed(News.failed('all') ? '<div class="fd-note" role="status"><span>Market news didn’t load.</span><button type="button" data-feed-act="retry-news" class="fx-chip">Try again</button></div>'
     : News.first('all') ? News.figuresHtml() + skeletonHtml('feed', 6)
     : !shown.length ? `<div class="blank-note">${blankHtml({ pic: 'quiet', title: 'No news right now', text: 'Announcements from companies and the Fed show up here.' })}</div>`
-    : `${News.figuresHtml()}${shown.map(r => r.html()).join('')}${more ? moreButton(more, News.busy('all')) : ''}<p class="fd-end">From the 500 largest companies and your own stocks. ${NEWS_FROM}</p>`);
+    : `${News.figuresHtml()}${shown.map(r => r.html()).join('')}${more ? moreButton(more, News.busy('all')) : ''}<p class="fd-end">From the 500 largest companies. Add a stock you own to see only what’s about yours. ${NEWS_FROM}</p>`);
   drawHomeSide(false);
 }
 // Home before someone has added or followed anything: a few headlines under the card that asks what they own.
