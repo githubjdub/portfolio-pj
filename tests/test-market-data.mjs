@@ -1455,7 +1455,7 @@ test('The weekly recap by email and phone says what the Overview says', async ()
     const tx = Array.from({ length: 1 + Math.floor(rnd() * 7) }, () => ({ ticker: any(['AAA', 'BBB', 'ccc ', 'THIN', 'NEW', 'GONE', 'ODD', '']), action: rnd() < .25 ? 'Sell' : 'Buy', shares: any([1, 2.5, 10, '4', 0]), price: 10, date: rnd() < .05 ? '' : new Date(Date.UTC(2026, 11, 19) - Math.floor(rnd() ** 2 * 520) * 864e5).toISOString().slice(0, 10) }));
     const made = page.buildRealPerformance(tx, new Set(tx.map(t => t.ticker.toUpperCase().trim()).filter(Boolean)), prices, [['SPY', 1]]);
     for (const monday of mondays) {
-      const own = made && W.weekOf({ pts: made.pts.map(d => [d.date.toISOString().slice(0, 10), d.portIdx, d.spIdx]), missing: made.missing, prices }, W.byTicker(tx), monday), sent = R.weekOf(tx, year, monday), say = JSON.stringify({ tx, monday });
+      const own = made && W.weekOf({ pts: made.pts.map(d => [d.date.toISOString().slice(0, 10), d.portIdx, d.spIdx]), missing: made.missing, prices }, W.byTicker(tx), monday), _ = own && delete own.worst, sent = R.weekOf(tx, year, monday), say = JSON.stringify({ tx, monday });
       if (!own) { assert.equal(sent, null, say); seen.none++; continue; }
       assert.ok(sent, say); assert.deepEqual({ ...sent, days: sent.days.map(({ off, ...x }) => x), without: [...sent.without].sort() }, { ...own, without: [...own.without].sort() }, say);
       for (const x of sent.days) assert.equal(Boolean(x.off), page.getUSMarketHolidays(2026).has(x.d), x.d);

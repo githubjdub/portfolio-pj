@@ -186,6 +186,7 @@ window.folioMonth = (() => {
     if (what === 'rival') { const m = S.duel?.last?.m; if (m) see(`rival-${m}`); window.switchTab('arena'); return $('ar-rival')?.scrollIntoView({ block: 'center' }); }
     try { await needPage('month'); } catch { return window.showToast('That couldn’t load. Check your connection and try again.', 'error'); }
     if (what === 'check') return openCheckIn();
+    if (what === 'review') return openWeekReview();
     const y = yearOn(); if (y) { see(`year-${y.year}-${y.done}`); openYearCard(y); draw(); }
   }
   document.addEventListener('click', (e) => { const b = e.target.closest?.('[data-month]'); if (b) open(b.dataset.month, b); });

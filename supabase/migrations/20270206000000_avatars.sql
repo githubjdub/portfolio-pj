@@ -205,6 +205,7 @@ insert into public.avatar_items (slot, id, name, unlock, need, badge, season) va
   ('eyewear', 'stars_violet', 'Violet star glasses', 'coins', 200, null, null),
   ('eyewear', 'reading_gold', 'Reading glasses', 'badge', 2, 'filing_nerd', null),
   ('eyewear', 'reading_ink', 'Ink reading glasses', 'coins', 100, null, null),
+  ('eyewear', 'reading_navy', 'Navy reading glasses', 'badge', 1, 'look_back', null),
   ('eyewear', 'candles_green', 'Green candle glasses', 'cred', 100, null, null),
   ('eyewear', 'candles_mixed', 'Mixed candle glasses', 'cred', 50, null, null),
   ('eyewear', 'monocle_gold', 'Monocle', 'badge', 3, 'filing_nerd', null),

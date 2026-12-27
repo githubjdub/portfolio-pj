@@ -210,7 +210,7 @@ const initials = (name) => { const w = String(name).replace(/,|\b(Jr|Sr|II|III|I
 
 // Foo in the pictures on the first page and on pages with nothing to show yet (avatar/src/poses.js), each on its own soft color.
 const FOO_PICS = { hello: 'mint', garden: 'mint', quiet: 'sky', friends: 'rose', look: 'sand', read: 'sand', trophy: 'gold', crystal: 'lilac' };
-const fooPic = (name) => `<span class="foo-pic is-${FOO_PICS[name]}" aria-hidden="true"><img src="avatar/poses/${name}.webp?v=16" alt="" decoding="async"></span>`;
+const fooPic = (name) => `<span class="foo-pic is-${FOO_PICS[name]}" aria-hidden="true"><img src="avatar/poses/${name}.webp?v=17" alt="" decoding="async"></span>`;
 // Gift boxes and the Coin, drawn in 3D once (avatar/src/gifts.js). "-s" is the small size.
 // Icons drawn with one line, for the rows of the feed and the Inbox and the cards on You.
 const LINE_ICON = {
@@ -223,7 +223,7 @@ const LINE_ICON = {
   week: 'M5 19V11M10 19V6M15 19v-5M20 19V9', star: 'M12 4.5l2.3 4.8 5.2.7-3.8 3.7.9 5.2-4.6-2.5-4.6 2.5.9-5.2L4.5 10l5.2-.7z', bell: 'M6 9.5a6 6 0 0 1 12 0c0 5 2 6 2 7H4c0-1 2-2 2-7zM10 20a2.2 2.2 0 0 0 4 0', flag: 'M6 20V4.5h11.5l-2.3 3.8 2.3 3.7H6'
 };
 const lineIcon = (k, cls = '') => `<svg class="ic${cls ? ` ${cls}` : ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="${LINE_ICON[k]}"/></svg>`;
-const giftPic = (name) => `avatar/gifts/${name}.webp?v=16`;
+const giftPic = (name) => `avatar/gifts/${name}.webp?v=17`;
 // Seasons and celebrations that bring a gift: the name, and for a holiday the greeting on the banner. Dates, Coins and items come
 // from the database, the colors from styles.css ([data-theme]) and the boxes from avatar/src/gifts.js.
 const SEASON_NAMES = {

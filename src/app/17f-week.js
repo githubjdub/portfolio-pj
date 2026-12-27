@@ -5,7 +5,7 @@
 // this device.
 window.folioWeek = (() => {
   const KEEP = 'folio_week', DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'], SHOWN = 14; // days a celebration stays up
-  const W = { facts: null, job: '', at: 0, party: '', up: false, go: false };   // up: asked for by the weekly email or notification. go: scroll to it once
+  const W = { facts: null, job: '', at: 0, party: '', up: false, go: false, review: null, asked: '' };   // up: asked for by the weekly email or notification. go: scroll to it once
   const $ = (id) => document.getElementById(id), M = () => window.folioMonth, plus = (d, days) => shiftDate(d, { days });
   const weekday = (d) => new Date(`${d}T12:00:00Z`).getUTCDay(), apart = (a, b) => (Date.parse(b) - Date.parse(a)) / 864e5;
   const closedFor = (d) => getUSMarketHolidays(Number(d.slice(0, 4))).get(d) || '';
@@ -37,7 +37,7 @@ window.folioWeek = (() => {
     const moves = [...by].filter(([t, list]) => prices[t]?.bars && heldBefore(list, pts[base][0], true) > 1e-9 && heldBefore(list, friday, true) > 1e-9)
       .map(([t]) => ({ t, p: r2((closeOnOrBefore(prices[t].bars, pts[end][0]) / closeOnOrBefore(prices[t].bars, pts[base][0]) - 1) * 100) })).filter(x => Number.isFinite(x.p)).sort((a, b) => b.p - a.p);
     const without = missing.filter(t => heldBefore(by.get(t) || [], friday, true) > 1e-9);   // owned, but nobody has prices for it
-    return { whole, from: whole ? monday : pts[base][0], p: rate(base, end, 1), b: rate(base, end, 2), days, best: moves.length > 1 ? moves[0] : null, without };
+    return { whole, from: whole ? monday : pts[base][0], p: rate(base, end, 1), b: rate(base, end, 2), days, best: moves.length > 1 ? moves[0] : null, worst: moves.length > 1 ? moves.at(-1) : null, without };
   }
   // The day this week that passed the last high, when that one was a month old or more. The first three months don't count.
   function highOf(pts, monday) {
@@ -87,6 +87,13 @@ window.folioWeek = (() => {
     }
     M().refresh();
   }
+  // ---- looking back: { week, done, n, need } from week_review(), or null before it has answered ----
+  const review = (done) => supabaseClient.rpc('week_review', { p_done: done }).then(r => r, (error) => ({ error }));
+  async function askReview() {
+    const uid = accountPlan.user?.id || ''; if (!uid || W.asked === uid) return; Object.assign(W, { asked: uid, review: null });
+    const { data } = await review(false); if (W.asked === uid && data) { W.review = data; M().draw(); }
+  }
+  async function reviewed() { const x = await review(true); if (x.data) { W.review = x.data; M().draw(); queueBadgeRefresh(); } return x; }
   // The recap to show now: the week, 'wait' while it's being worked out the first time, or null.
   function now() {
     const monday = open(), f = monday && facts(); if (!monday) return null;
@@ -101,7 +108,7 @@ window.folioWeek = (() => {
     if (gap >= .05) return { pic: 'trophy_gold', ahead: true, title: `${fmtPoints(gap)} ahead` };
     return p >= .05 ? { pic: 'desk_plant', title: `Up ${p.toFixed(1)}%` } : { pic: 'teddy', down: true, title: `Down ${Math.abs(p).toFixed(1)}%` };
   }
-  const itemPic = (id) => `<img src="avatar/items/one/hand-${id}.webp?v=16" alt="" width="40" height="40" decoding="async" />`;
+  const itemPic = (id) => `<img src="avatar/items/one/hand-${id}.webp?v=17" alt="" width="40" height="40" decoding="async" />`;
   const both = (x) => `<span class="whitespace-nowrap">You ${signPct(x.p, 2)},</span> <span class="whitespace-nowrap">S&amp;P 500 ${signPct(x.b, 2)}</span>`;
   const names = (l) => l.length > 3 ? `${l.slice(0, 2).join(', ')} and ${l.length - 2} more` : l.length === 3 ? `${l[0]}, ${l[1]} and ${l[2]}` : l.join(' and ');
   function days(w) {
@@ -110,8 +117,9 @@ window.folioWeek = (() => {
   }
   // rows: [label, value, attributes, link] from the month: what to do next, their place, the next item, the next gift.
   function card(w, rows, foo) {
-    const s = says(w), list = [...(w.best ? [[w.best.p >= 0 ? 'Best holding' : 'Held up best', `${escapeHtml(w.best.t)} <span class="${w.best.p >= 0 ? 'fx-up' : ''}">${signPct(w.best.p)}</span>`, `data-month="stock" data-ticker="${escapeHtml(w.best.t)}"`]] : []), ...(w.without.length ? [['Left out, no prices', escapeHtml(names(w.without)), 'data-page="transactions"']] : []), ...rows];
-    const acts = w.whole ? `${s.down ? '<button type="button" data-month="longer" class="btn btn-main">See the longer view</button>' : ''}<button type="button" data-month="week-share" class="btn${s.down ? '' : ' btn-main'}">Share my week</button>` : '';   // a first week has neither yet
+    askReview(); const r = W.review, s = says(w), list = [...(w.best ? [[w.best.p >= 0 ? 'Best holding' : 'Held up best', `${escapeHtml(w.best.t)} <span class="${w.best.p >= 0 ? 'fx-up' : ''}">${signPct(w.best.p)}</span>`, `data-month="stock" data-ticker="${escapeHtml(w.best.t)}"`]] : []), ...(w.without.length ? [['Left out, no prices', escapeHtml(names(w.without)), 'data-page="transactions"']] : []), ...rows];
+    const done = r?.done && r.week === w.monday, back = r ? `<button type="button" data-month="review" class="btn${done ? '' : ' btn-main'}">${done ? 'Week reviewed ✓' : 'Review my week'}</button>` : '', lead = back && !done ? '' : ' btn-main';
+    const acts = back + (w.whole ? `${s.down ? `<button type="button" data-month="longer" class="btn${lead}">See the longer view</button>` : ''}${s.down && back ? '' : `<button type="button" data-month="week-share" class="btn${s.down ? '' : lead}">Share my week</button>`}` : '');   // a first week has neither yet
     return `<div class="wk-top"><span class="wk-foo${s.ahead ? ' is-ahead' : ''}">${foo}${itemPic(s.pic)}</span><div class="wk-say"><small>${w.whole ? 'Your week' : 'Your first week'}, ${weekSpan(w.from, w.days[4].d)}</small><b>${s.title}</b><span>${both(w)}</span></div></div>
       ${days(w)}<div class="wk-rows">${list.map(([label, value, attrs, link]) => `<${link ? 'a' : 'button type="button"'} ${attrs}><span>${label}</span><b>${value}</b></${link ? 'a' : 'button'}>`).join('')}</div>
       <div class="wk-acts">${acts}</div>${window.folioRecap.strip()}
@@ -155,5 +163,5 @@ window.folioWeek = (() => {
     if (w && w !== 'wait') { const s = says(w); list.push({ id: `week-${w.monday}`, tone: s.ahead ? 'emerald' : 'sky', at: w.days[4].d, title: s.ahead ? `Your week: ${s.title} of the S&P 500` : `Your week: ${s.title[0].toLowerCase()}${s.title.slice(1)}`, desc: `You ${signPct(w.p, 2)}, S&P 500 ${signPct(w.b, 2)}, ${weekSpan(w.from, w.days[4].d)}.`, actionTab: 'you' }); }
     return list;
   }
-  return { last, due, open, show, wanted: () => W.up, goTo, close, now, card, wire, moments, strip, party, notices, byTicker, weekOf, highOf, dividendOf, yearsOf };
+  return { reviewed, last, due, open, show, wanted: () => W.up, goTo, close, now, card, wire, moments, strip, party, notices, byTicker, weekOf, highOf, dividendOf, yearsOf };
 })();

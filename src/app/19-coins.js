@@ -248,9 +248,9 @@ async function handlePayoutsReturn(result) {
 }
 
 // Easiest first: one sitting, then a week, then a month or longer. Progress moves a badge up to three places forward.
-const BADGE_EASE = ['founding_xxvi', 'skin', 'full_house', 'whale', 'insider', 'plus_one', 'capitol', 'clean_books', 'diamond', 'diversifier', 'dividends', 'copycat', 'filing_nerd', 'bug_hunter', 'hometown', 'trendsetter', 'founding'];
+const BADGE_EASE = ['founding_xxvi', 'skin', 'full_house', 'look_back', 'whale', 'insider', 'plus_one', 'capitol', 'clean_books', 'diamond', 'diversifier', 'dividends', 'copycat', 'filing_nerd', 'bug_hunter', 'hometown', 'trendsetter', 'founding'];
 // Where to go to earn one. The others come with time.
-const BADGE_GO = { skin: ['Add a holding', 'home'], full_house: ['Finish your profile', 'profile-identity-card'], whale: ['Open hedge funds', 'hedge-funds'], insider: ['See insider trades', 'ci-insiders'], capitol: ['See Congress trades', 'ci-congress'], plus_one: ['Bring a friend', 'friend'], bug_hunter: ['Send feedback', 'feedback'], hometown: ['Open the Local board', 'local'] };
+const BADGE_GO = { skin: ['Add a holding', 'home'], full_house: ['Finish your profile', 'profile-identity-card'], whale: ['Open hedge funds', 'hedge-funds'], insider: ['See insider trades', 'ci-insiders'], capitol: ['See Congress trades', 'ci-congress'], plus_one: ['Bring a friend', 'friend'], bug_hunter: ['Send feedback', 'feedback'], look_back: ['See your week', 'you'], hometown: ['Open the Local board', 'local'] };
 function renderProfileBadges() {
   if (state.activeTab === 'you') paintYouChips();
   const el = document.getElementById('profile-badges-card'); if (!el) return;
@@ -260,7 +260,7 @@ function renderProfileBadges() {
   if (myBadges.status !== 'ready') { el.innerHTML = '<h2 class="sec-title">Badges</h2>' + skeletonHtml('lines', 3); return; }
   const earned = (id) => badgeInfo(myBadges.earned[id]);
   // A badge nobody can earn right now only shows for members who have it.
-  const can = { founding_xxvi: () => window.folioFounding.open(), plus_one: () => window.folioFriends.ready(), hometown: () => boardPref.home !== undefined };
+  const can = { founding_xxvi: () => window.folioFounding.open(), plus_one: () => window.folioFriends.ready(), hometown: () => boardPref.home !== undefined, look_back: () => 'look_back' in myBadges.progress };
   const all = BADGES.filter(b => earned(b.id) || (can[b.id]?.() ?? true));
   const got = all.filter(b => earned(b.id));
   const place = (b) => BADGE_EASE.indexOf(b.id) - (badgeNext(b, null, myBadges.progress[b.id])?.pct || 0) / 100 * 3;

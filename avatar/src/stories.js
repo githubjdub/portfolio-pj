@@ -124,6 +124,7 @@ export const STORIES = {
   stars_violet: 'Violet stars for a night out.',
   reading_gold: 'Small gold half-moons for reading the fine print.',
   reading_ink: 'Black half-moons, perched low for peering over.',
+  reading_navy: 'Navy half-moons for someone who looks back before looking ahead.',
   candles_green: 'Two green candles for lenses. You only see up days.',
   candles_mixed: 'One green, one red. A balanced view.',
   monocle_gold: 'One gold lens, for the most dedicated readers of filings.',
