@@ -3,6 +3,7 @@
 --   * People worth meeting: "Invests like you" and "Owns your stocks", each with the reason.
 --   * Saved posts, seen only by whoever saved them.
 --   * Weekly reviews: finish three and Foo gets reading glasses. One a week, never for trading or for checking more often.
+--   * Members' public trades of the last days in the stocks someone owns, for "My news" on Home.
 --   * One discussion on each stock's page. It stays shut until 20 members share their holdings, then opens by itself.
 -- Run after 20270324000000_messages.sql. Safe to run more than once.
 
@@ -530,3 +531,33 @@ begin
 end $$;
 revoke execute on function public.admin_comment_reports() from public, anon;
 grant execute on function public.admin_comment_reports() to authenticated;
+
+-- ---------------------------------------------------------------------------------------------------
+-- My news: what other members traded in these stocks
+-- ---------------------------------------------------------------------------------------------------
+-- The same rows as my_feed(), from everyone who shares their trades in public, for the last three days. A member's own delay, hidden posts
+-- and hidden stocks count here too: a post is only here once it can be read on their profile.
+create or replace function public.stock_posts(p_tickers text[])
+returns table (id bigint, username text, display_name text, is_pro boolean, items jsonb, as_of timestamptz, created_at timestamptz, delay_days smallint)
+language sql stable security definer set search_path = public as $$
+  with mine as (select array(select distinct upper(btrim(x)) from unnest(p_tickers[1:150]) x where nullif(btrim(x), '') is not null) as t),
+  near as materialized (
+    select a as post, p.username, p.display_name, p.plan = 'pro' as is_pro, s.delay_days
+    from profile_activity a
+    join profiles p on p.id = a.user_id and p.is_public and p.username is not null
+    join profile_showcase s on s.user_id = a.user_id and s.enabled and s.post_activity
+    cross join mine
+    where auth.uid() is not null and a.user_id <> auth.uid() and a.kind = 'trades' and not a.quiet and a.hidden_at is null
+      and a.created_at > now() - interval '3 days'
+      and exists (select 1 from jsonb_array_elements(case when jsonb_typeof(a.items) = 'array' then a.items else '[]'::jsonb end) i where upper(i ->> 't') = any (mine.t))
+      and can_see_trades(a.user_id)
+      and not is_blocked(a.user_id, auth.uid()) and not is_blocked(auth.uid(), a.user_id)
+      and not exists (select 1 from post_hides h where h.user_id = auth.uid() and h.post_id = a.id)
+    order by a.created_at desc, a.id desc limit 60)
+  select (x.post).id, x.username, x.display_name, x.is_pro, v.items, (x.post).as_of, (x.post).created_at, x.delay_days
+  from near x cross join mine cross join lateral (select post_items(x.post) as items) v
+  where exists (select 1 from jsonb_array_elements(v.items) i where upper(i ->> 't') = any (mine.t))
+  order by (x.post).created_at desc, (x.post).id desc limit 40;
+$$;
+revoke execute on function public.stock_posts(text[]) from public, anon;
+grant execute on function public.stock_posts(text[]) to authenticated;
