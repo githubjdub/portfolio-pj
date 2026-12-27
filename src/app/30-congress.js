@@ -574,6 +574,8 @@ window.folioCI = (() => {
   }
   // Alerts about a post or a comment open that post ('act-<post>', 'cmt-<comment>-<post>').
   const alertPost = (a) => a.source === 'member' || a.source === 'comment' ? Number(String(a.trade_id || '').match(/^(?:act|cmt-\d+)-(\d+)$/)?.[1]) || 0 : 0;
+  // A reply on a stock's page opens that page ('cmt-<comment>-<ticker>').
+  const alertTalk = (a) => a.source === 'comment' ? String(a.trade_id || '').match(/^cmt-\d+-([A-Z][A-Z0-9.-]*)$/)?.[1] || '' : '';
   // Under "Your stocks": trades in a stock they own or watch. Under "People you follow": posts, comments, hedge funds, and members of Congress they follow.
   function notifications() {
     const watched = new Set((CI.watch || []).filter(w => w.kind === 'ticker').map(w => w.key)), followsMember = (CI.watch || []).some(w => w.kind === 'member');
@@ -581,7 +583,7 @@ window.folioCI = (() => {
       const post = a.source === 'member' || a.source === 'comment', fund = a.source === 'fund', member = String(a.trade_id || '').match(/^m-([A-Z]\d+)-/)?.[1];
       const people = post || fund || !a.ticker || (a.source === 'congress' && followsMember && !watched.has(a.ticker));
       return { id: `ci-${a.id}`, kind: people ? 'people' : 'stocks', source: a.source, tone: people ? 'sky' : /\bsold\b|\bsell/i.test(a.title) ? 'amber' : 'emerald', title: a.title, desc: a.body, at: a.created_at,
-        actionTab: fund ? 'arena' : post || a.ticker ? 'home' : 'ci-congress', ticker: post ? null : a.ticker || null, member, post: postState.missing ? 0 : alertPost(a) };
+        actionTab: fund ? 'arena' : post || a.ticker ? 'home' : 'ci-congress', ticker: post ? null : a.ticker || null, member, post: postState.missing ? 0 : alertPost(a), talk: alertTalk(a) };
     });
   }
   async function markRead(ids) {

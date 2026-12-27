@@ -567,6 +567,7 @@ async function renderResearch(force = false) {
   drawRsStats();
   drawStockOwners(sym);
   loadStockOwners(sym);
+  window.folioStockTalk.show(sym);
   rsEl('notfound').classList.add('hidden');
   rsEl('body').classList.remove('hidden');
   rsEl('chart').classList.add('is-loading');

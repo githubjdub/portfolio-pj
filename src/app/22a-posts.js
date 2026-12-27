@@ -51,11 +51,12 @@ async function hydrateComments() {
   });
 }
 
-let threadView = { id: 0, status: 'idle', data: null }; // the post open at #/p/<id>
+let threadView = { id: 0, status: 'idle', data: null }; // the post open at #/p/<id>, or the discussion on the stock page that's open (ticker)
+const newThread = (what) => ({ id: 0, ticker: '', ...what, status: 'idle', data: null, sort: threadView.sort || 'best', folded: new Set(), drafts: new Map(), replyTo: 0, editing: 0, menu: 0, busy: false, fresh: 0 });
 window.openPost = function openPost(raw, { push = true } = {}) {
   const id = Number(raw);
   if (!Number.isSafeInteger(id) || id < 1) return;
-  threadView = { id, status: 'idle', data: null, sort: threadView.sort || 'best', folded: new Set(), drafts: new Map(), replyTo: 0, editing: 0, menu: 0, busy: false, fresh: 0 };
+  threadView = newThread({ id });
   window.switchTab('post', { push });
   if (push) window.scrollTo({ top: 0 });
 };

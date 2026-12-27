@@ -342,7 +342,7 @@ test('The page: every element the code looks up exists, and the built files matc
 
 test('Pages loaded on demand: the first page never calls into a file that may not be there yet', () => {
   // These draw or bind a page that has already loaded, behind waitForPage() or needPage().
-  const allowed = new Set(['src/app/14-actions.js', 'src/app/17c-gifts.js', 'src/app/17e-month.js', 'src/app/17g-friends.js', 'src/app/22-feed.js', 'src/app/22e-compare.js', 'src/app/29-share.js']);
+  const allowed = new Set(['src/app/14-actions.js', 'src/app/17c-gifts.js', 'src/app/17e-month.js', 'src/app/17g-friends.js', 'src/app/22-feed.js', 'src/app/22e-compare.js', 'src/app/22f-stock-talk.js', 'src/app/29-share.js']);
   const core = scriptFiles('app/').filter(f => !allowed.has(f)).map(f => [f, readFileSync(path.join(ROOT_DIR, f), 'utf8')]);
   assert.equal(scriptFiles('arena/').at(-1), 'src/arena/arena.js', 'arena.js draws as soon as it is read, so the files it draws with come before it');
   for (const dir of ['tools/', 'arena/', 'member/', 'studio/', 'gifts/', 'month/', 'talk/']) for (const f of scriptFiles(dir)) {
@@ -1755,6 +1755,15 @@ test('Compare with mine: a post shows both shares, a report says what changed, a
   const old = activityPage({ feed }); await old.open(); const was = old.html('feed-body');
   assert.ok(!/data-compare|data-post-save|data-feed-saved/.test(was)); assert.match(was, /Lee<\/button>’s portfolio/);
   const out = activityPage({ user: null, feed, compare }); await out.open(); assert.ok(!out.asked.some(a => /^(compare_with|people_like_you|saved_posts)/.test(a)), 'a visitor’s browser asks for none of it');
+});
+
+test('Stock talk: a reply opens the stock’s page, and no answer of the discussion is asked for twice', async () => {
+  const p = activityPage({ alerts: [alertOf(1, 'cmt-7-BRK-B', null, { source: 'comment', title: 'Lee replied to you about BRK-B' }), alertOf(2, 'cmt-8-301', null, { source: 'comment', title: 'Lee commented on your post' })] }); await p.open();
+  const list = p.ci.history ? p.computeNotifications(p.computePortfolio()) : [], of = (id) => list.find(a => a.id === id);
+  assert.deepEqual([of('ci-1').talk, of('ci-1').post, of('ci-2').talk], ['BRK-B', 0, '']);
+  assert.match(srcOf('app/14-actions.js'), /if \(a\?\.talk\) return window\.folioStockTalk\.open\(a\.talk\)/);
+  const sql = readFileSync(path.join(ROOT_DIR, 'supabase/migrations/20270325000000_compare_review_talk.sql'), 'utf8');
+  for (const fn of ['compare_with', 'people_like_you', 'post_save', 'saved_posts', 'week_review', 'stock_talk', 'stock_talk_add']) assert.match(sql, new RegExp(`create or replace function public\\.${fn}\\(`));
 });
 
 test('Home: a trade in your stocks shows once, and one that is removed doesn’t come back as an older one', async () => {

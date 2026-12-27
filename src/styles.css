@@ -696,7 +696,7 @@ input[type="range"]:active::-webkit-slider-thumb { transform:scale(1.12); }
 img[data-av], .av-banner > img, .av-live, .av-mist, .av-shot { background:var(--mist); }
 .av-banner { --av-tint:#d9dde4; background:linear-gradient(120deg, color-mix(in srgb, var(--av-tint) 85%, #fff), color-mix(in srgb, var(--av-tint) 45%, #fff)); transition:background .4s; }
 .dark .av-banner { --av-tint:#334155; background:linear-gradient(120deg, color-mix(in srgb, var(--av-tint) 60%, #0f1621), color-mix(in srgb, var(--av-tint) 22%, #0f1621)); }
-.av-stand { position:relative; display:block; width:100%; height:10rem; overflow:hidden; border-radius:1rem; } @media (min-width:640px) { .av-stand { height:13rem; } }
+.av-stand { position:relative; display:block; width:100%; height:9rem; overflow:hidden; border-radius:1rem; } @media (min-width:640px) { .av-stand { height:11.5rem; } }
 .av-banner { display:block; position:absolute; inset:0; width:100%; height:100%; }
 .av-banner > img { width:100%; height:100%; object-fit:cover; transition:transform .5s cubic-bezier(.2,.8,.2,1); } .av-stand:hover .av-banner:not(.is-live) > img { transform:scale(1.025); }
 /* The live scene fades in over its own picture, which then steps aside. */
@@ -1342,3 +1342,10 @@ img[data-av], .av-banner > img, .av-live, .av-mist, .av-shot { background:var(--
 .f26-boxes { display:flex; flex:none; } .f26-boxes img { width:34px; height:34px; } .f26-boxes img + img { margin-left:-10px; }
 .f26-offer { padding:.85rem 1rem; border-radius:1rem; background:radial-gradient(90% 150% at 50% 0%,var(--c1),transparent 80%),var(--c2); } .f26-offer ul { display:grid; gap:.35rem; margin:.55rem 0 .6rem; } .f26-offer li { display:flex; align-items:center; gap:.6rem; text-wrap:pretty; font-size:12px; line-height:1.35; color:rgba(255,255,255,.9); } .f26-offer li img { width:44px; height:44px; flex:none; } .f26-offer li b { display:block; color:#fff; font-weight:600; }
 @media (prefers-reduced-motion: reduce) { .f26 *, .f26 *::before, .f26 *::after, .f26-bar { animation:none !important; } .f26-glint { display:none; } }
+
+/* On a phone the search at the top of every page does this one's job. */
+@media (max-width:639px) { #panel-research > .fx-card:first-child .relative { display:none; } #panel-research > .fx-card:first-child:not(:has(#rs-recents > *)) { display:none; } }
+#rs-talk-card { scroll-margin-top:5rem; }
+
+/* Easier reading on a phone: the smallest sizes go up a step, and sentences to 15px. */
+@media (max-width:639px) { .text-\[10px\] { font-size:11.5px; } .text-\[11px\] { font-size:12.5px; } .text-xs { font-size:13px; line-height:1.15rem; } p.text-sm, p.text-xs.leading-relaxed, .mo-p, .cp, .rv .ck-rows { font-size:15px; line-height:1.4rem; } .fd-why { font-size:13px; } .post-acts .cred-vote { font-size:13px; } }

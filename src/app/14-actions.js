@@ -37,7 +37,7 @@ function updateAll() {
     if (state.activeTab === 'you') renderYou(pData);
     if (state.activeTab === 'holdings') renderTopHoldings(pData);
     if (state.activeTab === 'watchlist') renderWatchlist();
-    if (state.activeTab === 'research' && RS.view) { drawRsHeader(); drawRsStats(); }
+    if (state.activeTab === 'research' && RS.view) { drawRsHeader(); drawRsStats(); window.folioStockTalk.show(RS.sym); }
     if (state.activeTab === 'screener') renderScreener();
     if (state.activeTab === 'transactions') renderTransactions();
     if (state.activeTab === 'structure') renderStructure(pData);
@@ -143,6 +143,7 @@ window.handleNotifAction = function handleNotifAction(alertId, tabId) {
     redrawAlerts();
   }
   if (a?.post) return window.openPost(a.post);
+  if (a?.talk) return window.folioStockTalk.open(a.talk);
   if (a?.member) return window.folioCI.openMember(a.member, a.who);
   if (a?.ticker) return window.folioCI.openDetail(a.ticker);
   if (id.startsWith('foo-')) return window.folioAvatars.openNew(alertId);
