@@ -1692,7 +1692,7 @@ function activityPage({ user = { id: 'me', created_at: '2027-01-02T00:00:00Z' },
     const chain = new Proxy({}, { get: (_, k) => k === 'then' ? (ok, no) => Promise.resolve().then(run).then(ok, no) : (...a) => { if (['insert', 'update', 'delete'].includes(k)) { q.op = k; q.values = a[0]; } if (k === 'eq') q.eq[a[0]] = a[1]; if (k === 'in') q.ids = a[1]; return chain; } }); return chain; };
   const rpc = async (name, x) => { asked.push(`${name} ${x?.p_tickers?.length ?? ''}${x?.p_before ? ` before ${x.p_before}` : ''}`.trim()); 
     if (name === 'market_feed') { if (!news) return { data: null, error: { code: 'PGRST202', message: 'no such function' } }; if (news.down) return { data: null, error: news.down === 'empty' ? null : { message: 'down' } }; const T = x.p_tickers.map(t => t.replace('.', '-'));
-      return { data: { rows: news.filter(n => (n.kind !== 'company' || n.tickers.some(t => T.includes(t)) || (x.p_view === 'all' && n.big)) && (!x.p_before || n.at_ < x.p_before || (n.at_ === x.p_before && n.id < x.p_before_id))).slice(0, x.p_lim), next, open: news.length > 0 }, error: null }; }
+      return { data: { rows: news.filter(n => (n.kind !== 'company' || n.tickers.some(t => T.includes(t)) || (x.p_view === 'all' && n.big)) && (!x.p_before || n.at_ < x.p_before || (n.at_ === x.p_before && n.id < x.p_before_id))).slice(0, x.p_lim), now: Object.fromEntries(news.filter(n => n.kind !== 'company').sort((a, b) => a.at_.localeCompare(b.at_)).map(({ kind, at_, url, data }) => [kind, { at_, url, data }])), next, open: news.length > 0 }, error: null }; }
     if (name === 'dm_list') return !dm ? { data: null, error: { code: 'PGRST202', message: 'no such function' } } : dm.down ? { data: null, error: { message: 'down' } } : { data: structuredClone({ chats: [], blocked: [], who: 'follows', ready: 'ok', ...dm }), error: null };
     if (name.startsWith('dm_')) { moves.push([name, x]); return { data: null, error: null }; }
     if (name !== 'stock_events') return { data: [], error: null };
@@ -1874,16 +1874,21 @@ const FED = newsOf('rates-2026-12-09', 'rates', '2026-12-09', { title: 'The Fed 
 
 test('Market news: their own companies on Home with the reason, everything under Market news, and what a report means for them', async () => {
   const news = [newsOf('n1', 'company', '2026-12-22', { tickers: ['GOOGL', 'GOOG'], title: 'Alphabet <b>news</b>', body: 'It opened on Dec 22.' }), newsOf('n2', 'company', '2026-12-21', { tickers: ['BRK-B', 'BRK-A'], title: 'Berkshire news' }), newsOf('n3', 'company', '2026-12-20', { tickers: ['TSLA'], title: 'Tesla news', big: true }), newsOf('n4', 'company', '2026-12-19', { tickers: ['ENPH'], title: 'Enphase news' }), CPI, FED,
-    newsOf('prices-2026-10', 'prices', '2026-11-13', { title: 'Prices rose 3.9% in a year', data: { year: 3.9 } }), newsOf('jobs-2026-11', 'jobs', '2026-12-04', { title: 'Employers added 119,000 jobs' })].sort((a, b) => b.at_.localeCompare(a.at_));
+    newsOf('prices-2026-10', 'prices', '2026-11-13', { title: 'Prices rose 3.9% in a year', data: { year: 3.9 } }), newsOf('jobs-2026-11', 'jobs', '2026-12-04', { title: 'Employers added 119,000 jobs', data: { month: '2026-11', added: 119000, rate: 4 } })].sort((a, b) => b.at_.localeCompare(a.at_));
   const p = activityPage({ holdings: ['GOOG', 'BRK.B'], news, next: { rates: '2027-01-27', prices: '2027-01-13', jobs: '2026-12-25' }, year: 19.8, cash: 3170.4 }); await p.open();
   assert.deepEqual(p.rows(), ['n1', 'n2', 'prices-2026-11', 'rates-2026-12-09', 'jobs-2026-11', 'prices-2026-10'], 'not Tesla or Enphase, which they don’t own'); assert.deepEqual(p.rows(true), [], 'Following is only about people and funds');
   const html = p.html('feed-body'), says = plain(html); assert.ok(html.includes('Alphabet &lt;b&gt;news') && !html.includes('<b>news')); assert.match(html, /on Dec\u00a022/); assert.match(html, /href="https:\/\/www\.sec\.gov\/n1" target="_blank" rel="noopener"/);
   assert.match(html, /fd-tick"[^>]*>GOOG</, 'the symbol they own, not the company’s first one'); for (const x of ['You own it: 5% of your portfolio', 'Your past year after inflation: +15.5%', 'You hold ≈ $3,170 in cash, which may now earn more', 'What your money has to beat', 'The Fed watches jobs']) assert.ok(says.includes(x), `${x} in ${says}`);
   p.document.documentElement = { classList: { contains: () => true } }; p.renderFeed(); assert.match(plain(p.html('feed-body')), /The cash you hold may now earn more/); assert.ok(!p.html('feed-body').includes('3,170'), 'no amounts while they’re hidden'); p.document.documentElement = null;
 
+  const coming = plain(p.html('home-side')); assert.match(coming, /Coming up .*Next jobs report Tomorrow .*Next inflation report Jan.13 .*Next Fed decision Jan.27/); assert.ok(!html.includes('nw-now'), 'For you starts with their own stocks');
   p.show('news'); p.renderFeed(); await p.wait(); const all = plain(p.html('feed-body')); assert.ok(all.includes('Tesla news') && !all.includes('Enphase') && all.includes('Berkshire news')); assert.match(all, /companies’ own words, from their filings with the SEC/);
   assert.equal((all.match(/You own it/g) || []).length, 2, 'Tesla is there because it’s large, so it needs no reason');
-  const coming = plain(p.html('home-side')); assert.match(coming, /Coming up .*Next jobs report Tomorrow .*Next inflation report Jan.13 .*Next Fed decision Jan.27/);
+  // The latest of each and the next dates come first, however old those reports are. The card beside the list doesn't repeat them.
+  assert.match(all, /^Interest rates ?4\.00–4\.25% ?Raised Dec.9 ?Next: Jan.27 .*?Inflation ?3\.7% ?November ?Next: Jan.13 .*?Unemployment ?4\.0% ?November ?Next: tomorrow .*?Your past year after inflation ?\+15\.5%/); assert.ok(!p.html('home-side').includes('Coming up'));
+  assert.match(p.html('feed-body'), /<li><a href="https:\/\/www\.sec\.gov\/rates-2026-12-09" target="_blank" rel="noopener">/);
+  const odd = activityPage({ news: [newsOf('rates-y', 'rates', '2026-12-24', { data: { move: 'keep', low: 4, high: 4.25 } }), newsOf('prices-y', 'prices', '2026-12-10', { data: { month: '2026-10', year: null, step: .4 } })], next: { rates: '2026-01-02' } }); odd.show('news'); await odd.open();
+  assert.match(plain(odd.html('feed-body')), /^Interest rates ?4\.00–4\.25% ?Unchanged today \(opens/, 'today, without a date that has passed'); assert.ok(!plain(odd.html('feed-body')).includes('Inflation '), 'and nothing without a figure');
 
   // Little cash, a year with nothing to compare, and rates that went the other way.
   const q = activityPage({ news: [newsOf('rates-x', 'rates', '2026-12-09', { data: { move: 'cut' } }), newsOf('prices-x', 'prices', '2026-12-08', { data: { year: 3 } })], cash: 12 }); await q.open(); assert.match(plain(q.html('feed-body')), /Savings may earn less, loans may cost less .*What your money has to beat/);
@@ -1903,7 +1908,7 @@ test('Market news: nothing shows before its database part is there, a failure ca
   let n = 0; while (p.window.folioNews.more('mine') && n++ < 9) { p.window.folioNews.load('mine', true); await p.wait(); } assert.deepEqual([n, new Set(p.rows()).size, p.rows().length], [2, 49, 49]);
   assert.match(plain(p.html('feed-body')), /sold \$5M/);
   // A brand-new member: a few headlines under the card that asks what they own.
-  const fresh = activityPage({ holdings: [], news: many }); await fresh.open(); assert.equal((fresh.html('feed-body').match(/<article/g) || []).length, 5); assert.match(fresh.html('feed-body'), /data-home="news"/);
+  const fresh = activityPage({ holdings: [], news: many }); await fresh.open(); assert.equal((fresh.html('feed-body').match(/<article/g) || []).length, 5); assert.match(fresh.html('feed-body'), /data-home="news"/); assert.ok(!fresh.html('feed-body').includes('nw-now'), 'no reports yet, so no empty card');
 });
 
 test('Coming up: dividends from what was really paid, this month or in the next one that brings any', async () => {

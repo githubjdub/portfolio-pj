@@ -5,7 +5,7 @@ window.folioNews = (() => {
   const SEEN = 'folio_market_news', PAGE = 20, ICONS = { rates: 'percent', prices: 'tag', jobs: 'case' };
   const blank = () => ({ key: null, rows: [], more: false, loading: false, failed: false, at: 0 });
   // on: true once there's news, false when there's none yet, null until the answer is in. Remembered, so the button doesn't pop in later.
-  const N = { mine: blank(), all: blank(), next: {}, on: null, missing: false };
+  const N = { mine: blank(), all: blank(), now: {}, next: {}, on: null, missing: false };
   try { if (localStorage.getItem(SEEN)) N.on = true; } catch { /* storage is off */ }
   function setOn(on) {
     N.on = on; try { if (on) localStorage.setItem(SEEN, '1'); else localStorage.removeItem(SEEN); } catch { /* storage is off */ }
@@ -25,19 +25,21 @@ window.folioNews = (() => {
     else if (!data) { L.key = key; console.warn('Market news:', error?.message || 'no answer'); }
     else {
       Object.assign(L, { key, rows: next ? [...L.rows, ...data.rows] : data.rows, more: data.rows.length === PAGE });
-      N.next = data.next || {}; setOn(Boolean(data.open));
+      N.now = data.now || {}; N.next = data.next || {}; setOn(Boolean(data.open));
     }
     if (CI.newsTickers().join(',') !== key) return load(view);   // a stock was added, sold or muted meanwhile
     drawFeed();
   }
 
+  // Their past year with a year of inflation taken off, in percent. null without a year to look back on.
+  const realYear = (inflation) => { const s = window.folioReturn.now('1Y')?.s; return s && Number.isFinite(inflation) ? ((1 + s.p / 100) / (1 + inflation / 100) - 1) * 100 : null; };
   // What a rate decision or a report means for them. Only the latest one gets their own numbers.
   function meaning(n) {
-    const d = n.data || {}, latest = !Object.values(N).some(L => L?.rows?.some(x => x.kind === n.kind && x.at_ > n.at_));
+    const d = n.data || {}, latest = !(N.now[n.kind]?.at_ > n.at_);
     if (n.kind === 'jobs') return ['The Fed watches jobs when it sets interest rates', false];
     if (n.kind === 'prices') {
-      const year = latest && d.year != null ? window.folioReturn.now('1Y')?.s : null;
-      return year ? [`Your past year after inflation: ${signPct(((1 + year.p / 100) / (1 + d.year / 100) - 1) * 100)}`, true] : ['What your money has to beat', false];
+      const real = latest ? realYear(d.year) : null;
+      return real === null ? ['What your money has to beat', false] : [`Your past year after inflation: ${signPct(real)}`, true];
     }
     const cash = latest ? computePortfolio(null, 'all').cash.total : 0, now = { raise: 'more', cut: 'less' }[d.move];   // cash is worked out from their sales
     if (now && cash >= 100) return [privacyOn() ? `The cash you hold may now earn ${now}` : `You hold ≈ $${fmtCount(Math.round(cash))} in cash, which may now earn ${now}`, true];
@@ -75,7 +77,17 @@ window.folioNews = (() => {
     return list.length ? `<h2 class="sec-title">Coming up</h2><ul class="hs-dates">${list.sort((a, b) => a[0].localeCompare(b[0])).map(x => x[1]).join('')}</ul>` : '';
   }
 
-  return { load, rows, comingHtml, on: () => N.on, failed: (view) => N[view].failed && !N[view].rows.length, more: (view) => N[view].more, busy: (view) => N[view].loading && N[view].rows.length > 0,
+  // Interest rates, inflation and unemployment at a glance. Companies announce so much that the reports themselves are soon far down the list.
+  function figuresHtml() {
+    const day = (d) => dayWord(d).replace(/^To/, 'to'), num = (x, digits) => Number.isFinite(x) ? x.toFixed(digits) : null, box = (kind, name, value, when) => {
+      const next = N.next[kind]; return `<li><a href="${escapeHtml(N.now[kind].url)}" target="_blank" rel="noopener"><small>${name}</small><b>${value}%</b><span>${when}</span>${next >= TODAY_STR ? `<span>Next: ${day(next)}</span>` : ''}<span class="sr-only"> (opens the official page)</span></a></li>`; };
+    const { rates, prices, jobs } = N.now, r = rates?.data || {}, year = num(prices?.data?.year, 1), work = num(jobs?.data?.rate, 1), real = year && realYear(prices.data.year);
+    const list = [num(r.low, 2) && num(r.high, 2) && box('rates', 'Interest rates', `${num(r.low, 2)}–${num(r.high, 2)}`, `${{ raise: 'Raised', cut: 'Cut' }[r.move] || 'Unchanged'} ${day(rates.at_.slice(0, 10))}`),
+      year && box('prices', 'Inflation', year, fullMonth(prices.data.month)), work && box('jobs', 'Unemployment', work, fullMonth(jobs.data.month))].filter(Boolean);
+    return list.length ? `<section class="nw-now" aria-label="Interest rates, inflation and unemployment"><ul>${list.join('')}</ul>${typeof real === 'number' ? `<p>Your past year after inflation <b class="${real >= 0 ? 'fx-up' : 'fx-down'}">${signPct(real)}</b></p>` : ''}</section>` : '';
+  }
+
+  return { load, rows, comingHtml, figuresHtml, on: () => N.on, failed: (view) => N[view].failed && !N[view].rows.length, more: (view) => N[view].more, busy: (view) => N[view].loading && N[view].rows.length > 0,
     end: (view) => N[view].more ? feedAt({ at: N[view].rows.at(-1).at_ }) : 0,
     first: (view) => N[view].key === null && !N.missing && Boolean(supabaseClient) && !(view === 'mine' && N.mine.late),   // no answer yet. "For you" only waits a moment for it
     retry: (view) => { N[view].at = 0; load(view); drawFeed(); } };
@@ -89,15 +101,15 @@ function renderMarketNews() {
   document.getElementById('panel-home').classList.remove('is-bare');
   const list = News.rows('all'), shown = list.slice(0, feedView.limit), more = list.length > shown.length ? 'rows' : News.more('all') ? 'all' : '';
   putFeed(News.failed('all') ? '<div class="fd-note" role="status"><span>Market news didn’t load.</span><button type="button" data-feed-act="retry-news" class="fx-chip">Try again</button></div>'
-    : News.first('all') ? skeletonHtml('feed', 6)
+    : News.first('all') ? News.figuresHtml() + skeletonHtml('feed', 6)
     : !shown.length ? `<div class="blank-note">${blankHtml({ pic: 'quiet', title: 'No news right now', text: 'Announcements from companies and the Fed show up here.' })}</div>`
-    : `${shown.map(r => r.html()).join('')}${more ? moreButton(more, News.busy('all')) : ''}<p class="fd-end">From the 500 largest companies and your own stocks. ${NEWS_FROM}</p>`);
+    : `${News.figuresHtml()}${shown.map(r => r.html()).join('')}${more ? moreButton(more, News.busy('all')) : ''}<p class="fd-end">From the 500 largest companies and your own stocks. ${NEWS_FROM}</p>`);
   drawHomeSide(false);
 }
 // Home before someone has added or followed anything: a few headlines under the card that asks what they own.
 function renderHeadlines() {
   const News = window.folioNews; if (News.on()) News.load('all');
   const list = News.rows('all').slice(0, 5);
-  putFeed(list.length ? `<h2 class="sec-title fd-head">Market news</h2>${list.map(r => r.html()).join('')}<div class="fd-more"><button type="button" data-home="news" class="btn btn-md">More market news</button></div>` : '');
+  putFeed(list.length ? `<h2 class="sec-title fd-head">Market news</h2>${News.figuresHtml()}${list.map(r => r.html()).join('')}<div class="fd-more"><button type="button" data-home="news" class="btn btn-md">More market news</button></div>` : '');
   drawHomeSide(false);
 }

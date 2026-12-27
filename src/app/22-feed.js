@@ -255,7 +255,7 @@ function peopleHtml() {
 function drawHomeSide(met) {
   const el = document.getElementById('home-side'), F = window.folioFriends, coins = F.ready() ? F.coins() : 0, card = (html, cls = '') => html ? `<section class="hs-card${cls}">${html}</section>` : '';
   loadBackers(computePortfolio().selectedOpen.map(h => h.ticker));
-  const html = card(window.folioNews.comingHtml()) + card(peopleHtml(), met ? ' max-lg:hidden' : '') + card(window.folioCI.suggestHtml())
+  const html = card(homeView === 'news' && window.folioNews.figuresHtml() ? '' : window.folioNews.comingHtml()) + card(peopleHtml(), met ? ' max-lg:hidden' : '') + card(window.folioCI.suggestHtml())
     + card(F.ready() ? `<div class="hs-friend"><img src="${giftPic('friend-s')}" alt="" width="44" height="44" loading="lazy" /><div><h2 class="sec-title">Bring a friend${coins ? `, get ${fmtCount(coins)} Coins` : ''}</h2><p>${coins ? 'They get the same once they add a first stock.' : 'You both get a tin-can phone for your Foos.'}</p></div></div><button type="button" data-friend-open class="btn">Get my link</button>` : '');
   if (el.dataset.html !== html) keepFocus(() => { el.innerHTML = html; el.dataset.html = html; });
 }
@@ -275,8 +275,9 @@ function renderHome(pData) {
   window.folioCI.render('home'); renderFeed(); drawAlertNotes();
 }
 document.addEventListener('click', (e) => {
-  const v = e.target.closest?.('[data-home]')?.dataset.home; if (!v || v === homeView) return;
+  const b = e.target.closest?.('[data-home]'), v = b?.dataset.home; if (!v || v === homeView) return;
   homeView = v; feedView.limit = FEED_STEP; updateAll();
+  if (!b.closest('.pills')) { window.scrollTo({ top: 0 }); document.querySelector(`.pills [data-home="${v}"]`)?.focus({ preventScroll: true }); }   // "More market news", at the end of the page
   writeRoute('home', false); trackPageView(visitPath('home'));   // the people they follow count as a page of their own
 });
 function bindFeed() {
