@@ -223,9 +223,10 @@ function renderKPIs(pData) {
   // The same number in the portfolio bar, for pages without the strip.
   document.getElementById('bar-value').innerHTML = `<span class="font-semibold text-slate-900 dark:text-white">${fmtUSD(pData.totalWithCash)}</span>${dayBase > 0 ? ` <span class="${dayPnl >= 0 ? 'fx-up' : 'fx-down'}">${fmtPct(dayPnl / dayBase, true)}<span class="max-[400px]:hidden"> today</span></span>` : ''}`;
 
-  set('kpi-gain', signed(pData.investmentProfit));
-  tone('kpi-gain', pData.investmentProfit, 'text-lg sm:text-xl font-bold font-mono tracking-tight mt-1');
-  set('kpi-gain-sub', pData.totalBuyCapital > 0 ? `${fmtPct(pData.totalReturnPct, true)} on what you paid` : '');
+  const noGain = !(pData.totalBuyCapital > 0) && pData.noCost.length > 0;   // nothing here has a cost yet
+  set('kpi-gain', noGain ? '—' : signed(pData.investmentProfit));
+  tone('kpi-gain', noGain ? 0 : pData.investmentProfit, 'text-lg sm:text-xl font-bold font-mono tracking-tight mt-1');
+  set('kpi-gain-sub', pData.totalBuyCapital > 0 ? `${fmtPct(pData.totalReturnPct, true)} on what you paid${pData.noCost.length ? `, without ${andMore(pData.noCost, 2)}` : ''}` : noGain ? 'Add what you paid' : '');
 
   const income = pData.selectedOpen.reduce((s, h) => s + h.shares * h.annualDiv, 0);
   set('kpi-income', fmtUSD(income));
@@ -243,7 +244,9 @@ function renderKPIs(pData) {
   renderNotifBadge(pData);
   document.getElementById('btn-del-portfolio').classList.toggle('hidden', Object.keys(state.portfolios).length < 2);
 
-  set('anat-mv', fmtUSD(pData.totalSelectedMV));
+  set('anat-mv', fmtUSD(pData.totalKnownMV));
+  const left = document.getElementById('anat-left'), most = pData.noCost[0]; left.classList.toggle('hidden', !most);
+  if (most) left.innerHTML = `Without purchases that have no price: ${escapeHtml(andMore(pData.noCost, 4))}. ${addCostHtml(most)}`;
   set('anat-total-ret', fmtPct(pData.totalReturnPct, true));
   set('anat-ann-ret', pData.annualizedReturnPct == null ? 'Shown after a year of dated history' : fmtPct(pData.annualizedReturnPct, true));
   set('anat-dividends', fmtUSD(pData.totalDivEarned));
@@ -402,7 +405,7 @@ function renderStory(p) {
   const parts = [];
   if (top.length) {
     const g = p.investmentProfit;
-    parts.push(`${where} worth ${fmtUSD(p.totalSelectedMV)}. ${Math.abs(g) < 0.005 ? "So far you're even with what you paid." : `Overall you've ${g > 0 ? 'gained' : 'lost'} ${fmtUSD(Math.abs(g))}, or ${fmtPct(Math.abs(p.totalReturnPct))} of what you paid${p.totalDivEarned > 0 ? ', counting dividends' : ''}.`}`);
+    parts.push(`${where} worth ${fmtUSD(p.totalSelectedMV)}. ${!(p.totalBuyCapital > 0) && p.noCost.length ? 'Add what you paid to see how much you’ve made.' : Math.abs(g) < 0.005 ? "So far you're even with what you paid." : `Overall you've ${g > 0 ? 'gained' : 'lost'} ${fmtUSD(Math.abs(g))}, or ${fmtPct(Math.abs(p.totalReturnPct))} of what you paid${p.totalDivEarned > 0 ? ', counting dividends' : ''}.`}`);
     parts.push(top.length === 1 ? `Everything here is in ${top[0].name.replace(/\.$/, '')}.` : `Your biggest holding is ${top[0].name} at ${top[0].weight.toFixed(0)}% of the total.`);
     const [most, share] = sectors[0];
     if (sectors.length > 1 && most !== 'Other') parts.push(most === FUND ? `${share.toFixed(0)}% is in funds, which each hold many companies.` : most === 'Crypto' ? `${share.toFixed(0)}% is in crypto.` : `The largest share by type of business is ${most}, at ${share.toFixed(0)}%.`);
@@ -414,13 +417,15 @@ function renderStory(p) {
   if (single && top.length > 1) notes.push(`${single.ticker} is ${single.weight.toFixed(0)}% of the total. A 10% drop in it would lower the whole portfolio by about ${(single.weight / 10).toFixed(1)}%.`);
   const heavy = sectors.find(([k, w]) => !NOT_A_BUSINESS.has(k) && w > 50);
   if (heavy && sectors.length > 1) notes.push(`More than half is in one type of business: ${heavy[0]}.`);
+  const blindLine = p.noCost.length ? `What you paid isn’t known for ${andMore(p.noCost, 4)}, so ${p.noCost.length === 1 ? 'it isn’t' : 'they aren’t'} counted in your gain.` : '';
+  if (blindLine) notes.push(blindLine);
   const down = top.filter(h => h.priceReturn <= -0.2);
   if (down.length) notes.push(`${down.map(h => h.ticker).join(', ')} ${down.length === 1 ? 'is' : 'are'} down 20% or more from what you paid.`);
   const unpriced = top.filter(h => !getMeta(h.ticker).live);
   if (unpriced.length) notes.push(`No live price yet for ${unpriced.map(h => h.ticker).join(', ')}, so the value shown may be out of date.`);
   const undated = new Set(viewTransactions().filter(t => t.dateUnknown).map(t => t.ticker));
   if (undated.size) notes.push(`${undated.size} holding${undated.size === 1 ? ' has' : 's have'} no purchase date. Performance and dividends for ${undated.size === 1 ? 'it start' : 'them start'} from the day you added ${undated.size === 1 ? 'it' : 'them'}.`);
-  document.getElementById('ov-notes').innerHTML = notes.map(n => `<li class="flex gap-2 text-slate-700 dark:text-slate-300"><span aria-hidden="true" class="mt-1.5 w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0"></span><span>${escapeHtml(n)}</span></li>`).join('');
+  document.getElementById('ov-notes').innerHTML = notes.map(n => `<li class="flex gap-2 text-slate-700 dark:text-slate-300"><span aria-hidden="true" class="mt-1.5 w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0"></span><span>${escapeHtml(n)}${n === blindLine ? ` ${addCostHtml(p.noCost[0])}` : ''}</span></li>`).join('');
 
   const accts = accountTotals().filter(a => a.trades || state.accounts.length > 1);
   const all = accts.reduce((s, a) => s + a.value, 0);
@@ -442,6 +447,17 @@ const onPhone = window.matchMedia('(max-width:639px)');
 const placeHoldings = () => { const list = document.getElementById('ov-list'); if (onPhone.matches) document.getElementById('kpi-strip').after(list); else document.getElementById('ov-totals').before(list); };
 onPhone.addEventListener?.('change', placeHoldings); placeHoldings();
 const TH_SHOW = [['day', 'Today', 'day'], ['gain', 'Total gain', 'unrealizedPnL'], ['weight', '% of total', 'weight']]; // number, label, what tapping it sorts by
+// The way to fill in a missing cost: opens the purchase on Transactions with the price ready to type.
+const addCostHtml = (ticker, text = 'Add what you paid') => `<button type="button" data-add-cost="${escapeHtml(ticker)}" class="fx-link">${text}</button>`;
+document.addEventListener('click', (e) => {
+  const t = e.target.closest?.('[data-add-cost]')?.dataset.addCost; if (!t) return;
+  const tx = viewTransactions('all').find(x => (x.ticker || '').toUpperCase().trim() === t && costUnknown(x)); if (!tx) return;
+  if (state.accountView !== 'all') setAccountView('all');
+  document.getElementById('stock-modal')?.classList.add('hidden');
+  tx.collapsed = false; state.searchTx = ''; state.openBuckets.add(state.txGroupMode === 'date' ? getDateBucket(tx.date) : t);
+  window.switchTab('transactions'); updateAll();
+  requestAnimationFrame(() => { const el = txInput(tx.id, 'price'); el?.scrollIntoView({ block: 'center' }); el?.focus({ preventScroll: true }); });
+});
 const HOLDING_COLUMNS = [['ticker', 'Holding'], ['weight', '% of total'], ['costBasis', 'Total cost'], ['unrealizedPnL', 'Gain or loss'], ['marketValue', 'Current value'], ['shares', 'Shares']];
 
 // Change in shares between two quarter ends, as the label shown next to the later one.
@@ -632,12 +648,13 @@ function renderTopHoldings(pData) {
     const move = open ? quarterMove(h.qHistory[3] || 0, h.qHistory[4] || 0) : ['Sold', 'fx-down'];
     const day = getMeta(h.ticker).dayChangePct;
     const gain = open ? h.unrealizedPnL : h.realizedPnL;
-    const perShare = open ? h.costBasis / h.shares : h.avgBuy;
+    const perShare = open ? h.costBasis / h.knownShares : h.avgBuy;
     const accts = [...new Set((h.lots.length ? h.lots.map(l => l.account) : h.accounts))].map(id => accountById(id).name);
     const tone = (n) => n >= 0 ? 'fx-up' : 'fx-down', hasDay = Number.isFinite(day) && open, today = hasDay ? `${day >= 0 ? '+' : ''}${day.toFixed(2)}%` : '—';
+    const blind = open && h.noCost, some = open && h.partCost;   // no cost, or only for some of the shares
     const made = `${gain > 0 ? '+' : ''}${fmtUSD(gain)}`, key = `th-${h.ticker}`, tags = open ? backerChips(h.ticker, true) : '';
     // On a phone the value and the number picked above the list; the other cells unfold under the row.
-    const [num, look] = !open ? [made, tone(gain)] : state.thShow === 'gain' ? [`${made} (${fmtPct(h.priceReturn, true)})`, tone(gain)] : state.thShow === 'weight' ? [`${h.weight.toFixed(1)}%`, 'fx-muted'] : [today, hasDay ? tone(day) : 'fx-muted'];
+    const [num, look] = !open ? [made, tone(gain)] : state.thShow === 'gain' && blind ? ['Cost not known', 'fx-muted'] : state.thShow === 'gain' ? [`${made} (${fmtPct(h.priceReturn, true)})`, tone(gain)] : state.thShow === 'weight' ? [`${h.weight.toFixed(1)}%`, 'fx-muted'] : [today, hasDay ? tone(day) : 'fx-muted'];
     return `
       <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 ${openRows.has(key) ? 'is-open' : ''}">
         <td class="pl-a py-3 px-4 sm:min-w-[170px]">
@@ -645,8 +662,8 @@ function renderTopHoldings(pData) {
         </td>
         ${tags ? `<td class="pl-w sm:hidden">${tags}</td>` : ''}${h.price > 0 ? `<td class="pl-x sm:hidden font-mono" data-l="Price now"><div class="font-semibold text-slate-900 dark:text-white">${fmtPx(h.price)}</div>${hasDay ? `<div class="text-[11px] ${tone(day)}">${today} today</div>` : ''}</td>` : ''}
         <td class="pl-x py-3 px-4" data-l="Share of total"><div class="font-mono font-semibold text-slate-900 dark:text-white">${h.weight.toFixed(1)}%</div><div class="w-20 h-1 rounded-full bg-slate-100 dark:bg-slate-800 mt-1.5 overflow-hidden"><div class="h-full rounded-full bg-[#64748b]" style="width:${Math.min(100, h.weight)}%"></div></div></td>
-        <td class="pl-x py-3 px-4 font-mono" data-l="Total cost"><div class="font-semibold text-slate-900 dark:text-white">${fmtUSD(open ? h.costBasis : h.boughtDollars)}</div><div class="text-[11px] fx-muted">${perShare > 0 ? `${fmtPx(perShare)} / share` : ''}</div></td>
-        <td class="pl-x py-3 px-4 font-mono ${tone(gain)}" data-l="Gain or loss"><div class="font-semibold">${made}</div><div class="text-[11px]">${open ? fmtPct(h.priceReturn, true) : 'when sold'}</div></td>
+        <td class="pl-x py-3 px-4 font-mono" data-l="Total cost">${blind ? `<div class="font-sans">${addCostHtml(h.ticker)}</div>` : `<div class="font-semibold text-slate-900 dark:text-white">${fmtUSD(open ? h.costBasis : h.boughtDollars)}</div><div class="text-[11px] fx-muted">${some ? `for ${fmtNum(h.knownShares)} of ${fmtNum(h.shares)} shares` : perShare > 0 ? `${fmtPx(perShare)} / share` : ''}</div>${some ? `<div class="font-sans text-[11px]">${addCostHtml(h.ticker, 'Add the rest')}</div>` : ''}`}</td>
+        <td class="pl-x py-3 px-4 font-mono ${blind ? 'fx-muted' : tone(gain)}" data-l="Gain or loss">${blind ? '<div class="font-sans">Not known</div>' : `<div class="font-semibold">${made}</div><div class="text-[11px]">${open ? fmtPct(h.priceReturn, true) : 'when sold'}</div>`}</td>
         <td class="pl-b py-3 px-4 font-mono"><div class="font-semibold text-slate-900 dark:text-white max-sm:text-sm">${open ? fmtUSD(h.marketValue) : `<span class="max-sm:hidden">${fmtUSD(h.marketValue)}</span><span class="sm:hidden font-sans">Sold</span>`}</div><div class="max-sm:hidden text-[11px] fx-muted">${h.price > 0 ? `at ${fmtPx(h.price)}` : ''}${hasDay ? ` · <span class="${tone(day)}">${today} today</span>` : ''}</div><div class="sm:hidden font-semibold ${look}">${num}</div></td>
         <td class="pl-x py-3 px-4" data-l="Shares"><div class="flex items-center gap-3"><div class="sm:min-w-[4.5rem]"><div class="font-mono font-semibold text-slate-900 dark:text-white">${fmtNum(h.shares)}</div>${move ? `<div class="text-[11px] font-semibold ${move[1]}">${move[0]}</div>` : ''}</div>${shareHistoryBars(h)}</div></td>
         <td class="pl-x py-3 px-4 fx-muted sm:whitespace-nowrap" data-l="Account"><span>${escapeHtml(accts.join(', '))}</span></td>
@@ -761,10 +778,10 @@ function renderOverviewTreemap(pData) {
 
   const leaf = svg.selectAll('g').data(root.leaves()).enter().append('g')
     .attr('transform', d => `translate(${d.x0},${d.y0})`)
-    .attr('class', d => `${returnTile(d.data.priceReturn)} cursor-pointer`)
+    .attr('class', d => `${returnTile(d.data.noCost ? NaN : d.data.priceReturn)} cursor-pointer`)
     .attr('tabindex', 0)
     .attr('role', 'button')
-    .attr('aria-label', d => `${d.data.ticker}, ${d.data.weight.toFixed(1)}% of portfolio, ${fmtPct(d.data.priceReturn, true)}`)
+    .attr('aria-label', d => `${d.data.ticker}, ${d.data.weight.toFixed(1)}% of portfolio, ${d.data.noCost ? 'cost not known' : fmtPct(d.data.priceReturn, true)}`)
     .on('click', (_, d) => window.openStock(d.data.ticker))
     .on('keydown', (e, d) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); window.openStock(d.data.ticker); } })
     .on('mousemove', (event, d) => {
@@ -775,7 +792,7 @@ function renderOverviewTreemap(pData) {
         .style('top', `${Math.min(my + 14, height - 80)}px`)
         .html(`<div class="font-bold">${escapeHtml(h.ticker)} <span class="font-normal text-slate-300">${escapeHtml(h.name)}</span></div>` +
           `<div class="text-slate-300">${escapeHtml(h.sector)} &middot; ${fmtNum(h.shares)} shares</div>` +
-          `<div class="font-mono mt-0.5">${fmtUSD(h.marketValue)} &middot; ${h.weight.toFixed(1)}% &middot; ${fmtPct(h.priceReturn, true)}</div>`);
+          `<div class="font-mono mt-0.5">${fmtUSD(h.marketValue)} &middot; ${h.weight.toFixed(1)}% &middot; ${h.noCost ? 'cost not known' : fmtPct(h.priceReturn, true)}</div>`);
     })
     .on('mouseleave', () => tip.style('opacity', 0));
 
@@ -784,7 +801,7 @@ function renderOverviewTreemap(pData) {
     .attr('height', d => Math.max(0, d.y1 - d.y0))
     .attr('rx', 6);
 
-  tileText(leaf, h => h.ticker, h => [`${h.weight.toFixed(1)}%`, isNewThisQuarter(h) ? 'New' : `${h.priceReturn >= 0 ? '+' : '−'}${Math.abs(h.priceReturn * 100).toFixed(1)}%`]);
+  tileText(leaf, h => h.ticker, h => [`${h.weight.toFixed(1)}%`, isNewThisQuarter(h) ? 'New' : h.noCost ? '' : `${h.priceReturn >= 0 ? '+' : '−'}${Math.abs(h.priceReturn * 100).toFixed(1)}%`]);
 }
 
 // New / added / trimmed / sold since the end of last quarter.

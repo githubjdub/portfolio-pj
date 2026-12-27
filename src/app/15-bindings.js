@@ -286,7 +286,7 @@ function bindEvents() {
     const pData = computePortfolio();
     downloadCsv('folio_holdings.csv',
       ['Ticker', 'Name', 'Sector', 'Shares', 'Price', 'AvgCost', 'CostBasis', 'MarketValue', 'UnrealizedPnL', 'WeightPct'],
-      pData.selectedOpen.map(h => [h.ticker, h.name, h.sector, h.shares.toFixed(4), h.price.toFixed(2), h.avgBuy.toFixed(2), h.costBasis.toFixed(2), h.marketValue.toFixed(2), h.unrealizedPnL.toFixed(2), h.weight.toFixed(2)])
+      pData.selectedOpen.map(h => [h.ticker, h.name, h.sector, h.shares.toFixed(4), h.price.toFixed(2), h.noCost ? '' : h.avgBuy.toFixed(2), h.noCost || h.partCost ? '' : h.costBasis.toFixed(2), h.marketValue.toFixed(2), h.noCost || h.partCost ? '' : h.unrealizedPnL.toFixed(2), h.weight.toFixed(2)])
     );
     window.showToast('Holdings downloaded.');
   });
@@ -393,7 +393,7 @@ function bindEvents() {
   document.getElementById('btn-export-tx-csv').addEventListener('click', () => {
     downloadCsv('folio_transactions.csv',
       ['ID', 'Ticker', 'Date', 'Action', 'Shares', 'Price', 'TotalUSD', 'Account'],
-      viewTransactions().map(t => [t.id, t.ticker, t.dateUnknown ? '' : t.date, t.action, t.shares, t.price, ((Number(t.shares) || 0) * (Number(t.price) || 0)).toFixed(2), accountById(accountOf(t)).name])
+      viewTransactions().map(t => [t.id, t.ticker, t.dateUnknown ? '' : t.date, t.action, t.shares, costUnknown(t) ? '' : t.price, costUnknown(t) ? '' : ((Number(t.shares) || 0) * (Number(t.price) || 0)).toFixed(2), accountById(accountOf(t)).name])
     );
     window.showToast('Transactions downloaded.');
   });

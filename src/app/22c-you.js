@@ -37,7 +37,7 @@ function drawYouTop(pData) {
   const top = [...pData.selectedOpen].sort((a, b) => b.marketValue - a.marketValue), many = top.length > 1;
   const row = (h) => `<li><button type="button" data-feed-stock="${escapeHtml(h.ticker)}"><span class="fd-pic fd-tick${h.ticker.length > 4 ? ' is-long' : ''}" aria-hidden="true">${escapeHtml(h.ticker)}</span>
       <span><b>${escapeHtml(getMeta(h.ticker).name || h.ticker)}</b><small>${h.weight.toFixed(1)}% of your portfolio</small></span>
-      <span><b>${fmtUSD(h.marketValue)}</b><small class="${h.unrealizedPnL >= 0 ? 'fx-up' : 'fx-down'}">${h.costBasis > 0 ? fmtPct(h.unrealizedPnL / h.costBasis, true) : ''}</small></span></button></li>`;
+      <span><b>${fmtUSD(h.marketValue)}</b><small class="${h.noCost ? 'fx-muted' : h.unrealizedPnL >= 0 ? 'fx-up' : 'fx-down'}">${h.noCost ? 'Cost not known' : h.costBasis > 0 ? fmtPct(h.unrealizedPnL / h.costBasis, true) : ''}</small></span></button></li>`;
   putHtml('you-top', many ? `<div class="you-top-head"><h2 class="sec-title">Your biggest holdings</h2>${top.length > 5 ? `<button type="button" data-page="holdings" class="fx-link">See all ${fmtCount(top.length)}</button>` : ''}</div><ul>${top.slice(0, 5).map(row).join('')}</ul>` : '').classList.toggle('hidden', !many);
 }
 // Under their name: Coins and badges. In the list below: how far this month's Coins are, which leads to how they work.

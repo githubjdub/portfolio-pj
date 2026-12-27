@@ -28,23 +28,25 @@ async function loadFeedMoves(list = feedView.posts) {
   }
   drawFeed();
 }
+// Shares of the portfolio here are of everything they own, whichever account the page is on. With more than one account, the words say so.
+const ofMine = () => state.accounts.length > 1 ? 'of all your accounts' : 'of your portfolio';
 // Posts from the server carry the side in k ('buy' or 'sell').
 const itemSold = (i) => (i.s || i.k) === 'sell';
 function itemNote(i) {
   const t = String(i.t || '').toUpperCase(), m = feedMoves.moves.get(moveKey(i)), mine = state.activeTab === 'member' && memberView.name === accountPlan.username && !memberView.asVisitor, own = mine ? null : feedMoves.owned.get(t), notes = [];
   if (m != null) notes.push(Math.abs(m) < 0.05 ? 'No change in price since' : `<span class="${m > 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'} font-semibold">${m > 0 ? 'Up' : 'Down'} ${pctTxt(Math.abs(m))}</span> since ${mine ? 'you' : 'they'} ${itemSold(i) ? 'sold' : 'bought'}`);
-  if (own != null) notes.push(`You own it too${own >= 0.1 ? `, ${pctTxt(own)} of your portfolio` : ''}`);
+  if (own != null) notes.push(`You own it too${own >= 0.1 ? `, ${pctTxt(own)} ${ofMine()}` : ''}`);
   else if (!mine && feedMoves.watched.has(t)) notes.push('On your watchlist');
   return notes.length ? `<span class="block text-xs fx-muted">${notes.join(' · ')}</span>` : '';
 }
 // One line per change in a post. Tickers open the stock page.
-function postItemHtml(i, dated = true) {
+function postItemHtml(i, dated = true, by = null) {
   const tk = i.t ? `<button type="button" data-feed-stock="${escapeHtml(i.t)}" class="font-ticker font-semibold text-slate-900 dark:text-white hover:text-slate-900 dark:hover:text-white">${escapeHtml(i.t)}</button>` : '';
   const dot = (c) => `<span class="w-1.5 h-1.5 rounded-full shrink-0 mt-1.5 ${c}" aria-hidden="true"></span>`;
   const line = (c, html) => `<li class="flex items-start gap-2">${dot(c)}<span>${html}</span></li>`;
   const up = 'bg-emerald-500', down = 'bg-rose-500', neutral = 'bg-slate-400', star = 'bg-amber-400';
   switch (i.k) {
-    case 'report': return reportItemHtml(i);
+    case 'report': return reportItemHtml(i, by);
     case 'started': return line(neutral, 'Started sharing their trades');
     case 'buy': case 'sell': {
       const sell = itemSold(i);
@@ -69,14 +71,17 @@ function postItemHtml(i, dated = true) {
   }
 }
 // A report: the biggest holdings at a month or quarter end, and what came and went since the one before.
-function reportItemHtml(i) {
+// by: whose it is, in the feed. Then the headline is the row's own, and each stock has your share under theirs.
+function reportItemHtml(i, by = null) {
   const tk = (t) => `<button type="button" data-feed-stock="${escapeHtml(t)}" class="font-ticker font-semibold text-slate-900 dark:text-white hover:underline">${escapeHtml(t)}</button>`;
   const top = Array.isArray(i.top) ? i.top : [], max = Math.max(1, ...top.map(h => Number(h.w) || 0));
   const all = i.scope === 'all', names = (list) => list.map(tk).join(', ');
+  const yours = by && window.folioCompare.beside(by), most = Math.max(max, ...(yours ? top.map(h => yours.get(String(h.t).toUpperCase()) || 0) : [0]));
   const moves = [i.new?.length ? `<span><span class="fx-muted">${all ? 'New' : 'Joined the top 5'}:</span> ${names(i.new)}</span>` : '', i.gone?.length ? `<span><span class="fx-muted">${all ? 'Gone' : 'Left the top 5'}:</span> ${names(i.gone)}</span>` : ''].filter(Boolean);
-  return `<li class="list-none"><div class="text-sm font-semibold text-slate-900 dark:text-white">${escapeHtml(i.q ? quarterLabel(i.p) : reportMonth(i.p))} report</div>
-    <div class="fx-muted text-xs mt-0.5">${top.length < Number(i.n) ? `Top ${top.length} of ${fmtCount(i.n)} holdings` : `${fmtCount(top.length)} biggest holding${top.length === 1 ? '' : 's'}`} on ${escapeHtml(fmtShortDate(`${i.p}T12:00:00`))}</div>
-    <ul class="mt-3 space-y-2">${top.map(h => `<li class="post-bar">${tk(h.t)}<span><span style="width:${Math.max(2, (Number(h.w) || 0) / max * 100).toFixed(1)}%"></span></span><span class="font-mono text-right">${pctTxt(h.w)}</span></li>`).join('')}</ul>
+  return `<li class="list-none">${by ? '' : `<div class="text-sm font-semibold text-slate-900 dark:text-white">${escapeHtml(i.q ? quarterLabel(i.p) : reportMonth(i.p))} report</div>`}
+    <div class="fx-muted text-xs mt-0.5${yours ? ' flex flex-wrap justify-between gap-x-4 max-w-[30rem]' : ''}"><span>${top.length < Number(i.n) ? `Top ${top.length} of ${fmtCount(i.n)} holdings` : `${fmtCount(top.length)} biggest holding${top.length === 1 ? '' : 's'}`}${by ? '' : ` on ${escapeHtml(fmtShortDate(`${i.p}T12:00:00`))}`}</span>${yours ? '<span class="cp-key"><span><i class="is-them"></i>Them</span><span><i class="is-you"></i>You</span></span>' : ''}</div>
+    <ul class="mt-3 space-y-2">${top.map(h => { const w = Number(h.w) || 0, you = yours?.get(String(h.t).toUpperCase()) || 0; return yours ? `<li class="post-bar is-two">${tk(h.t)}${window.folioCompare.bars(w, you, most)}<span class="cp-nums"><b>${pctTxt(w)}</b><b>${you ? pctTxt(you) : '–'}</b></span></li>`
+      : `<li class="post-bar">${tk(h.t)}<span><span style="width:${Math.max(2, w / max * 100).toFixed(1)}%"></span></span><span class="font-mono text-right">${pctTxt(h.w)}</span></li>`; }).join('')}</ul>
     ${moves.length ? `<div class="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs">${moves.join('')}</div>` : i.since ? '<div class="mt-3 text-xs fx-muted">Same stocks as the report before.</div>' : ''}</li>`;
 }
 // A post on someone's profile. under: it sits under a date heading, so it doesn't repeat the date.
@@ -96,8 +101,8 @@ function postSums(items) {
   return { trades, bought, sold, changes: trades || items.filter(i => ['new', 'sold', 'top_in', 'top_out', 'up', 'down'].includes(i.k)).length };
 }
 // The first four lines of a post, and the rest behind a button.
-function postListHtml(items, dated = true) {
-  const list = (some) => `<ul class="space-y-1.5 text-sm text-slate-700 dark:text-slate-200">${some.map(i => postItemHtml(i, dated)).join('')}</ul>`;
+function postListHtml(items, dated = true, by = null) {
+  const list = (some) => `<ul class="space-y-1.5 text-sm text-slate-700 dark:text-slate-200">${some.map(i => postItemHtml(i, dated, by)).join('')}</ul>`;
   return `${list(items.slice(0, 4))}${items.length > 4 ? `<details class="group"><summary class="cursor-pointer text-xs text-slate-900 dark:text-white font-semibold list-none">Show ${items.length - 4} more</summary><div class="mt-1.5">${list(items.slice(4))}</div></details>` : ''}`;
 }
 
@@ -119,8 +124,8 @@ function rowHtml({ pic, title, at, when = null, text = '', html = '', why = null
 // Why a row is on Home. too: someone else traded it, so "You own it too".
 function whyHtml(ticker, who, too = false) {
   const t = String(ticker || '').toUpperCase(), own = feedMoves.owned.get(t);
-  return own != null ? [`You own it${too ? ' too' : ''}${own >= .1 ? `: ${pctTxt(own)} of your portfolio` : ''}`, true]
-    : t && feedMoves.watched.has(t) ? ['On your watchlist', true] : who ? [`You follow ${who}`, false] : ['You get alerts for it', false];
+  return own != null ? [`You own it${too ? ' too' : ''}${own >= .1 ? `: ${pctTxt(own)} ${ofMine()}` : ''}`, true]
+    : t && feedMoves.watched.has(t) ? ['On your watchlist', true] : who ? [`You follow ${who}`, false] : t && window.isExamplePortfolio() ? ['One of the largest US companies', false] : ['You get alerts for it', false];
 }
 // A trade by a company insider or a member of Congress, a hedge fund's report, or someone they follow.
 // "NVDA: Colette Kress sold $3.7M" reads as a sentence here, because the picture already has the ticker.
@@ -143,19 +148,29 @@ function feedPostHtml(p, { fresh = false, page = false } = {}) {
     text = `${sell ? i.all ? 'Sold all of it' : 'Sold part of it' : i.new ? 'Opened a new position' : 'Bought more'}${i.rng ? `, ${i.rng}` : !i.new && !i.all && chg ? `, so the position is ${pctTxt(Math.abs(chg))} ${chg > 0 ? 'bigger' : 'smaller'}` : ''}.${i.d && i.d < shiftDate(day(p.created_at), { days: -1 }) ? ` Traded ${fmtShortDate(`${i.d}T12:00:00`)}.` : ''}`;
     body = move == null ? '' : Math.abs(move) < .05 ? ' No change in price since.' : ` <b class="${move > 0 ? 'fx-up' : 'fx-down'}">${move > 0 ? 'Up' : 'Down'} ${pctTxt(Math.abs(move))}</b> since they ${sell ? 'sold' : 'bought'}.`;
     if (why && (feedMoves.owned.has(String(i.t).toUpperCase()) || feedMoves.watched.has(String(i.t).toUpperCase()))) why = whyHtml(i.t, shown, true);
-  } else if (i.k === 'report') title = `${who} shared a report`;
+  } else if (i.k === 'report') ({ title, text } = reportWords(i, who, tk, p.created_at));
   else if (i.k === 'started') title = `${who} started sharing their trades`;
   else if (i.recap) title = `${who} shared their recent trades`;
   else if (trades) title = `${who} ${[bought ? `bought ${bought}` : '', sold ? `sold ${sold}` : ''].filter(Boolean).join(' and ')} ${trades === 1 ? 'stock' : 'stocks'}`;
   else if (changes > 1) title = `${who} made ${changes} changes`;
-  const list = (items.length === 1 && trades) || i.k === 'started' ? '' : `<div class="fd-list">${postListHtml(items)}</div>`;
+  const list = (items.length === 1 && trades) || i.k === 'started' ? '' : `<div class="fd-list">${postListHtml(items, true, i.k === 'report' ? p.username : null)}</div>`;
+  const mine = i.k === 'report' ? window.folioCompare.inPost(p) : items.length === 1 && trades ? window.folioCompare.inPost(p, String(i.t)) : '';
   return rowHtml({ pic: pics.face(p.username, shown), at: p.created_at, title, text, html: body, fresh, why: page ? null : why,
-    more: `${list}${page ? `<div class="fd-foot">${trustTag(p.username, 'full')}</div>` : ''}${postActionsHtml(p.username, p.id, p.hidden, i.q ? `f:${i.p}` : undefined)}` });
+    more: `${list}${mine}${page ? `<div class="fd-foot">${trustTag(p.username, 'full')}</div>` : ''}${postActionsHtml(p.username, p.id, p.hidden, i.q ? `f:${i.p}` : undefined)}` });
 }
 
-// limit: rows on screen. open: runs of rows someone unfolded. fresh: alerts that were new when Home opened, so they keep their dot until they leave it.
+// What a report's headline says: a new stock, else the holding whose share changed most, else the biggest one. A share changes with prices too, so it "grew".
+function reportWords(i, who, tk, at) {
+  const top = (Array.isArray(i.top) ? i.top : []).map(h => ({ t: h.t, w: Number(h.w), was: Number(h.was) })), whose = `${who}’s portfolio`, day = nearDay;
+  const moved = top.filter(h => Number.isFinite(h.was) && Math.abs(h.w - h.was) >= .5).sort((a, b) => Math.abs(b.w - b.was) - Math.abs(a.w - a.was))[0], fresh = i.new?.map(t => top.find(h => h.t === t)).find(Boolean);
+  const title = fresh ? `${tk(fresh.t)} is new in ${i.scope === 'all' ? '' : 'the top of '}${whose}, at ${pctTxt(fresh.w)}` : moved ? `${tk(moved.t)} ${moved.w > moved.was ? 'grew' : 'shrank'} from ${pctTxt(moved.was)} to ${pctTxt(moved.w)} of ${whose}`
+    : top[0] ? `${tk(top[0].t)} is the biggest part of ${whose}, at ${pctTxt(top[0].w)}` : `${who} shared a report`;
+  return { title, text: `Holdings on ${day(i.p)}. Published ${day(String(at).slice(0, 10))}.` };
+}
+
+// limit: rows on screen. saved: Following shows only saved posts. open: runs of rows someone unfolded. fresh: alerts that were new when Home opened, so they keep their dot until they leave it.
 const FEED_STEP = 20;
-const feedView = { uid: null, status: 'idle', posts: [], more: false, limit: FEED_STEP, suggestions: null, unavailable: false, open: new Set(), fresh: new Set(), timer: 0 };
+const feedView = { uid: null, status: 'idle', posts: [], more: false, limit: FEED_STEP, suggestions: null, saved: false, unavailable: false, open: new Set(), fresh: new Set(), timer: 0 };
 // What's new here counts as read once it has been on the screen for a moment.
 function feedSeen(ids) {
   ids.forEach(id => feedView.fresh.add(id));
@@ -190,19 +205,22 @@ async function loadFeed(more = false) {
   const before = more ? feedView.posts[feedView.posts.length - 1]?.id : null;
   const [f, sug] = await Promise.all([
     supabaseClient.rpc('my_feed', { before_id: before, lim: 30 }).then(r => r, (error) => ({ error })),
-    more ? { data: feedView.suggestions } : supabaseClient.rpc('feed_suggestions', { lim: 6 }).then(r => r, () => ({ data: null }))
+    more ? { data: feedView.suggestions } : window.folioCompare.people().then(data => ({ data }), () => ({ data: null }))
   ]);
   if (feedView.uid !== uid) return;
   if (f.error) Object.assign(feedView, { status: 'error', unavailable: f.error.code === 'PGRST202', suggestions: sug.data || [] });
   else Object.assign(feedView, { status: 'ready', posts: [...(more ? feedView.posts : []), ...(f.data || [])], more: (f.data || []).length === 30, suggestions: sug.data || [] });
   drawFeed();
   loadFeedMoves().catch(() => {});
+  window.folioCompare.loadSaved();
+  window.folioCompare.load(feedView.posts.map(p => p.username)).then(got => { if (got) drawFeed(); });
 }
 const drawFeed = () => { if (state.activeTab === 'home') renderFeed(); };
 
 // Everything on Home in one list, newest first: posts from people they follow, trades in their stocks, and hedge funds' reports.
 function feedRows(only) {
   const CI = window.folioCI, alerts = computeNotifications(computePortfolio()).filter(a => !inInbox(a) && (!only || a.kind === 'people'));
+  if (only && feedView.saved) return { rows: window.folioCompare.saved().map(p => ({ key: `p-${p.id}`, at: p.created_at, html: () => feedPostHtml(p) })), trades: false };
   // An alert about a post that's listed anyway only puts a dot on it.
   const listed = new Set(feedView.posts.map(p => Number(p.id))), dup = (a) => a.source === 'member' && listed.has(a.post);
   feedSeen(alerts.filter(a => !alertRead(a)).map(a => a.id));
@@ -226,31 +244,37 @@ function renderFeed() {
   const bare = !state.transactions.length && !stocks && !following.count && rows.every(r => r.general);
   document.getElementById('panel-home').classList.toggle('is-bare', bare); if (bare) return renderHeadlines();
   // Older posts, trades and announcements come in pages of their own. What's older than the end of one of those pages waits, so nothing turns up later above something already read.
-  const ends = { posts: feedView.more && feedView.posts.length ? feedAt({ at: feedView.posts.at(-1).created_at }) : 0, news: !only && CI.moreNews() ? feedAt({ at: CI.newsEnd() }) : 0, mine: only ? 0 : News.end('mine') }, end = Math.max(...Object.values(ends));
+  const ends = only && feedView.saved ? {} : { posts: feedView.more && feedView.posts.length ? feedAt({ at: feedView.posts.at(-1).created_at }) : 0, news: !only && CI.moreNews() ? feedAt({ at: CI.newsEnd() }) : 0, mine: only ? 0 : News.end('mine') }, end = Math.max(0, ...Object.values(ends));
   const ready = rows.filter(r => feedAt(r) >= end), shown = ready.slice(0, feedView.limit), more = ready.length > shown.length ? 'rows' : end ? Object.keys(ends).find(k => ends[k] === end) : '';
   const busy = feedView.status === 'more' || News.busy('mine') || (CI.newsLoading() && Boolean(rows.length));
   const share = only && uid && !showcase.noActivity && (!showcase.row?.enabled || !showcase.row?.post_activity) ? '<div class="fd-note"><span>Your own trades aren’t shared here yet.</span><button type="button" data-feed-act="share" class="fx-chip">Share my trades</button></div>' : '';
   const sorry = feedView.status !== 'error' ? '' : `<div class="fd-note" role="status"><span>${feedView.unavailable ? 'Posts from people you follow aren’t available yet. Check back soon.' : 'Posts from people you follow didn’t load.'}</span>${feedView.unavailable ? '' : '<button type="button" data-feed-act="retry" class="fx-chip">Try again</button>'}</div>`;
+  const chips = only && window.folioCompare.saved().length ? `<div class="fd-chips"><div class="fx-seg" role="group" aria-label="Posts"><button type="button" data-feed-saved="no" aria-pressed="${!feedView.saved}">All posts</button><button type="button" data-feed-saved="yes" aria-pressed="${feedView.saved}">Saved</button></div></div>` : '';
   const blank = only ? !uid ? { pic: 'friends', title: 'Find your people', text: 'Follow investors on Folio and see what they buy and sell, in percentages, right here.', label: 'Create a free account', act: 'data-feed-act="join"' }
       : following.count ? { pic: 'quiet', title: 'Quiet so far', text: 'Posts appear when the people you follow trade, or when a report of their holdings comes out.' }
       : { pic: 'friends', title: 'Find your people', text: 'Follow someone and their public trades show up here.' }
     : !stocks ? { pic: 'quiet', title: 'Your news starts here', text: 'Add a stock you own, or follow someone, and what they do shows up here.' }
+    : CI.newsFailed() ? { pic: 'quiet', title: 'Trades didn’t load', text: 'Folio couldn’t get the latest trades in these stocks. Check your connection and try again.', label: 'Try again', act: 'data-feed-act="retry-trades"' }
     : { pic: 'quiet', title: 'All quiet', text: 'Nothing new in your stocks lately. You’ll see it here when a company insider or a member of Congress trades one.', label: 'Set a price alert', act: 'data-page="watchlist"' };
-  // Someone who follows nobody yet meets a few people in the feed on a phone. On a computer they're next to it.
-  const meet = !only && uid && !following.count && shown.length > 4 ? peopleHtml() : '', list = shown.length ? foldRuns(meet ? shown.slice(0, 4) : shown) : '';
-  const html = `${share}${sorry}${people || (!only && CI.newsLoading() && !rows.length) ? `${skeletonHtml('feed', 6)}` : shown.length ? list + (meet ? `<div class="fd-meet lg:hidden">${meet}</div>${foldRuns(shown.slice(4))}` : '') : sorry && only ? '' : `<div class="blank-note">${blankHtml(blank)}</div>`}
+  // Someone who follows only a few meets people in the feed on a phone. On a computer they're next to it.
+  const meet = uid && following.count < MEET_UNTIL && shown.length > 4 && !(only && feedView.saved) ? peopleHtml() : '', cut = meet || window.isExamplePortfolio() ? 4 : shown.length, list = shown.length ? foldRuns(shown.slice(0, cut)) : '';
+  // On the example, after a few real rows: whose stocks could be here.
+  const yours = !only && shown.length && window.isExamplePortfolio() ? `<div class="fd-note"><span>These trades and news are real. Yours are about the stocks you own and the people you follow.</span><button type="button" data-feed-act="mine" class="fx-chip">Use my own stocks</button></div>` : '';
+  const html = `${chips}${share}${sorry}${people || (!only && CI.newsLoading() && !rows.length) ? `${skeletonHtml('feed', 6)}` : shown.length ? list + (meet ? `<div class="fd-meet lg:hidden">${meet}</div>` : yours) + foldRuns(shown.slice(cut)) : sorry && only ? '' : `<div class="blank-note">${blankHtml(blank)}</div>`}
     ${more && !people ? moreButton(more, busy) : ''}
     ${trades && !more ? '<p class="fd-end">Trades come from official reports and stay here for 60 days. Insiders have 2 business days to report one, members of Congress up to 45 days.</p>' : ''}${people ? '' : proNoteHtml()}`;
   putFeed(html);
   drawHomeSide(Boolean(meet)); hydrateCredVotes();
 }
-// Beside the feed on a computer, under it on a phone. Following one brings up the next.
+// Beside the feed on a computer, under it on a phone. Following one brings up the next. Everyone here comes with the reason.
+const MEET_UNTIL = 5;
 function peopleHtml() {
-  const list = (feedView.suggestions || []).slice(0, 3); if (!list.length) return '';
-  return `<h2 class="sec-title">People to follow</h2>
-    <ul class="hs-list">${list.map(u => { const name = escapeHtml(u.display_name || `@${u.username}`), n = Number(u.followers); return `<li>${avatarImg(u.username, 'w-10 h-10')}
-      <button type="button" data-follow-open="${escapeHtml(u.username)}"><b>${name}</b><small>${u.ret != null ? `<span class="${u.ret >= 0 ? 'fx-up' : 'fx-down'}">${signPct(Number(u.ret))}</span> in a year` : `${fmtCount(n)} follower${n === 1 ? '' : 's'}`}</small></button>${trustTag(u.username, 'icon')}
-      <button type="button" data-feed-follow="${escapeHtml(u.username)}" aria-label="Follow ${name}" class="btn">Follow</button></li>`; }).join('')}</ul>`;
+  const all = feedView.suggestions || [], of = (k) => all.filter(u => (u.kind || 'best') === k), like = of('like').slice(0, 3), owns = of('owns').slice(0, 3), best = of('best').slice(0, Math.max(0, 3 - like.length - owns.length));
+  const row = (u) => { const name = escapeHtml(u.display_name || `@${u.username}`), w = window.folioCompare.whyMeet(u); return `<li>${avatarImg(u.username, 'w-10 h-10')}
+      <button type="button" data-follow-open="${escapeHtml(u.username)}"><b>${name}</b><small>${w.say ? escapeHtml(w.say) : `<span class="${u.ret >= 0 ? 'fx-up' : 'fx-down'}">${signPct(Number(u.ret))}</span> in a year`}</small></button>${trustTag(u.username, 'icon')}
+      <button type="button" data-feed-follow="${escapeHtml(u.username)}" aria-label="Follow ${name}" class="btn">Follow</button>
+      <details class="hs-why"><summary aria-label="Why am I seeing ${name}?">Why am I seeing this person?</summary><p>${escapeHtml(w.why)}${u.kind === 'best' ? '' : ` <button type="button" data-compare="${escapeHtml(u.username)}" data-name="${escapeHtml(u.display_name || '')}" class="fx-link">Compare with mine</button>`}</p></details></li>`; };
+  return [['Invests like you', like], ['Owns your stocks', owns], ['People to follow', best]].filter(([, l]) => l.length).map(([title, l]) => `<div class="hs-group"><h2 class="sec-title">${title}</h2><ul class="hs-list">${l.map(row).join('')}</ul></div>`).join('');
 }
 function drawHomeSide(met) {
   const el = document.getElementById('home-side'), F = window.folioFriends, coins = F.ready() ? F.coins() : 0, card = (html, cls = '') => html ? `<section class="hs-card${cls}">${html}</section>` : '';
@@ -289,12 +313,15 @@ function bindFeed() {
     if (open) return window.openMember(open);
     const fol = e.target.closest('[data-feed-follow]')?.dataset.feedFollow;
     if (fol) return followMember(fol, true).then(() => { feedView.suggestions = (feedView.suggestions || []).filter(u => u.username !== fol); loadFeed().catch(() => {}); });
+    const kept = e.target.closest('[data-feed-saved]')?.dataset.feedSaved; if (kept) { feedView.saved = kept === 'yes'; feedView.limit = FEED_STEP; return renderFeed(); }
     e.target.closest('.fd-clip')?.classList.add('is-open');
     const fold = e.target.closest('[data-feed-unfold]')?.dataset.feedUnfold;
     if (fold) { feedView.open.add(fold); return renderFeed(); }
     const b = e.target.closest('[data-feed-act]'), act = b?.dataset.feedAct;
     if (act === 'join') return window.openAuthModal('signup');
     if (act === 'retry') { feedView.status = 'idle'; return renderFeed(); }
+    if (act === 'retry-trades') return window.folioCI.loadNews(false, true);
+    if (act === 'mine') return leaveExample();
     if (act === 'retry-news') return window.folioNews.retry('all');
     if (act === 'share') return window.openShareModal();
     if (act !== 'more') return;

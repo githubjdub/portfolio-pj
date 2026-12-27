@@ -342,7 +342,7 @@ test('The page: every element the code looks up exists, and the built files matc
 
 test('Pages loaded on demand: the first page never calls into a file that may not be there yet', () => {
   // These draw or bind a page that has already loaded, behind waitForPage() or needPage().
-  const allowed = new Set(['src/app/14-actions.js', 'src/app/17c-gifts.js', 'src/app/17e-month.js', 'src/app/17g-friends.js', 'src/app/22-feed.js', 'src/app/29-share.js']);
+  const allowed = new Set(['src/app/14-actions.js', 'src/app/17c-gifts.js', 'src/app/17e-month.js', 'src/app/17g-friends.js', 'src/app/22-feed.js', 'src/app/22e-compare.js', 'src/app/22f-stock-talk.js', 'src/app/29-share.js']);
   const core = scriptFiles('app/').filter(f => !allowed.has(f)).map(f => [f, readFileSync(path.join(ROOT_DIR, f), 'utf8')]);
   assert.equal(scriptFiles('arena/').at(-1), 'src/arena/arena.js', 'arena.js draws as soon as it is read, so the files it draws with come before it');
   for (const dir of ['tools/', 'arena/', 'member/', 'studio/', 'gifts/', 'month/', 'talk/']) for (const f of scriptFiles(dir)) {
@@ -562,6 +562,22 @@ test('Portfolio accounting (FIFO/LIFO/AVG), search catalog, price history, and r
   eng.state.settings.accountingMethod = 'FIFO';
   eng.state.transactions = [{ id: 1, ticker: 'MOS', date: `${Y}-01-10`, action: 'Buy', shares: 4, price: 20 }, { id: 2, ticker: 'MOS', date: `${Y}-02-10`, action: 'Sell', shares: 10, price: 25 }];
   assert.deepEqual(eng.computePortfolio().sales.map(x => [x.shares, x.basis, x.gain, Boolean(x.missing)]), [[4, 80, 20, false], [6, null, 0, true]]);
+  // Without a price paid there's no gain, no loss and no tax to count, whatever price was saved with the trade. What it's worth still counts.
+  for (const [blind, method] of [[{ price: 0 }, 'FIFO'], [{ price: 25, priceUnknown: true }, 'FIFO'], [{ price: 25, priceUnknown: true }, 'AVG']]) {
+    eng.state.settings.accountingMethod = method;
+    eng.state.transactions = [{ id: 1, ticker: 'MOS', date: `${Y}-01-10`, action: 'Buy', shares: 10, ...blind }];
+    let p = eng.computePortfolio(), h = p.openHoldings[0];
+    assert.deepEqual([h.noCost, h.partCost, h.costBasis, h.unrealizedPnL, h.priceReturn, p.totalBuyCapital, p.investmentProfit - p.totalDivEarned, p.noCost], [true, false, 0, 0, 0, 0, 0, ['MOS']], 'nothing made, nothing lost');
+    assert.ok((h.marketValue > 0 || !blind.price) && p.totalSelectedMV === h.marketValue && p.totalKnownMV === 0);
+    assert.deepEqual(p.taxLots.map(l => [l.noCost, l.basis, l.pnl]), [[true, null, 0]]);
+    eng.state.transactions.push({ id: 2, ticker: 'MOS', date: `${Y}-02-10`, action: 'Buy', shares: 10, price: 20 }, { id: 3, ticker: 'MOS', date: `${Y}-03-10`, action: 'Sell', shares: 5, price: 30 });
+    p = eng.computePortfolio(); h = p.openHoldings[0];
+    assert.deepEqual([h.noCost, h.partCost, h.shares, h.knownShares, h.costBasis, h.avgBuy], [false, true, 15, 10, 200, 20], `${method}: only the purchase with a price has a cost`);
+    assert.ok(Math.abs(h.unrealizedPnL - (10 * h.price - 200)) < 1e-9);
+    assert.deepEqual(p.sales.map(x => [x.shares, x.basis, x.gain, x.noCost]), [[5, null, 0, true]], 'a sale of shares without a cost has no gain');
+    assert.equal(p.ytdStRealized, 0);
+    assert.ok(Math.abs(p.investmentProfit - p.totalDivEarned - h.unrealizedPnL) < 1e-9, 'the total made is the sum of what is known');
+  }
   eng.state.transactions = kept; eng.state.settings.accountingMethod = 'AVG';
 
   // 4. Quarter-end snapshot filter excludes later trades
@@ -1439,7 +1455,7 @@ test('The weekly recap by email and phone says what the Overview says', async ()
     const tx = Array.from({ length: 1 + Math.floor(rnd() * 7) }, () => ({ ticker: any(['AAA', 'BBB', 'ccc ', 'THIN', 'NEW', 'GONE', 'ODD', '']), action: rnd() < .25 ? 'Sell' : 'Buy', shares: any([1, 2.5, 10, '4', 0]), price: 10, date: rnd() < .05 ? '' : new Date(Date.UTC(2026, 11, 19) - Math.floor(rnd() ** 2 * 520) * 864e5).toISOString().slice(0, 10) }));
     const made = page.buildRealPerformance(tx, new Set(tx.map(t => t.ticker.toUpperCase().trim()).filter(Boolean)), prices, [['SPY', 1]]);
     for (const monday of mondays) {
-      const own = made && W.weekOf({ pts: made.pts.map(d => [d.date.toISOString().slice(0, 10), d.portIdx, d.spIdx]), missing: made.missing, prices }, W.byTicker(tx), monday), sent = R.weekOf(tx, year, monday), say = JSON.stringify({ tx, monday });
+      const own = made && W.weekOf({ pts: made.pts.map(d => [d.date.toISOString().slice(0, 10), d.portIdx, d.spIdx]), missing: made.missing, prices }, W.byTicker(tx), monday), _ = own && delete own.worst, sent = R.weekOf(tx, year, monday), say = JSON.stringify({ tx, monday });
       if (!own) { assert.equal(sent, null, say); seen.none++; continue; }
       assert.ok(sent, say); assert.deepEqual({ ...sent, days: sent.days.map(({ off, ...x }) => x), without: [...sent.without].sort() }, { ...own, without: [...own.without].sort() }, say);
       for (const x of sent.days) assert.equal(Boolean(x.off), page.getUSMarketHolidays(2026).has(x.d), x.d);
@@ -1594,7 +1610,7 @@ test('The Arena opens with you next to hedge funds, Congress and the S&P 500, an
   assert.equal(say(5, 5, 5, '1Y').split('. ')[0], 'You’re level with both');
   const avg = (average, middle, n) => ({ average, middle, n }), race = (o) => R.raceHtml({ period: '1Y', me: { v: 19.2 }, fund: avg(16.1, 13.7, 94), congress: avg(15.2, 13.3, 97), spy: 13.5, ...o }), order = (html) => [...html.matchAll(/data-race="(\w+)"/g)].map(m => m[1]), zero = (html) => Number(html.match(/--zero:([\d.]+)/)[1]);
   assert.deepEqual(order(race()), ['you', 'fund', 'congress', 'spy']); assert.deepEqual(order(race({ me: { v: 15.9 } })), ['fund', 'you', 'congress', 'spy']); assert.deepEqual(order(race({ me: { v: 16.12 } }))[0], 'you', 'level with the best is still first');
-  assert.match(plain(race()), /\[foo\] You \+19\.2% your portfolio Hedge funds ≈\+16\.1% average of 94 Congress ≈\+15\.2% average of 97 S&P 500 \+13\.5% the market/); assert.deepEqual([zero(race()), zero(race({ me: { v: -19.2 } })), zero(race({ me: { v: -1 }, fund: avg(-2, -3, 94), congress: avg(-4, -3, 97), spy: -5 }))], [0, 0.5439, 1]);
+  assert.match(plain(race()), /\[foo\] You \+19\.2% no dividends Hedge funds ≈\+16\.1% average of 94 Congress ≈\+15\.2% average of 97 S&P 500 \+13\.5% the market/); assert.deepEqual([zero(race()), zero(race({ me: { v: -19.2 } })), zero(race({ me: { v: -1 }, fund: avg(-2, -3, 94), congress: avg(-4, -3, 97), spy: -5 }))], [0, 0.5439, 1]);
   // No number for you yet: an empty spot that says what to do or when you join, and nothing that looks like a result.
   const spot = (me, o) => race({ me: { v: null, ...me }, ...o }), late = plain(spot({ why: 'late', from: '2026-12-11', own: 2.5 }, { period: 'YTD' })), none = spot({ why: 'none' });
   assert.match(late, /Your spot is waiting You’re at \+2\.5% since your first trade on 2026-12-11\. Everyone here is measured over the whole period, so you join in January\./); assert.match(late, /\[foo\] You \? your portfolio Hedge funds/);
@@ -1682,7 +1698,7 @@ test('Studio emails: the writer shows what the server sends, and every ready-mad
 // Home's feed and the Inbox (22-feed.js, 30-congress.js, 30a-activity.js, 30b-tell.js and the notices in 07-overview.js) with a small page and database around them.
 // news: what market_feed() has, or null when that part of the database isn't there yet. year: their return over a year, in percent. pays: the dividends of a stock.
 // dm: what dm_list() has, or null when that part isn't there yet.
-function activityPage({ user = { id: 'me', created_at: '2027-01-02T00:00:00Z' }, pro = false, holdings = ['KO', 'NVDA'], alerts = [], watch = [], events = [], posts = false, news = null, next = {}, year = null, cash = 0, pays = {}, dm = null, stored = {} } = {}) {
+function activityPage({ user = { id: 'me', created_at: '2027-01-02T00:00:00Z' }, pro = false, holdings = ['KO', 'NVDA'], alerts = [], watch = [], events = [], posts = false, news = null, next = {}, year = null, cash = 0, pays = {}, dm = null, compare = null, feed = null, alike = [], saved = [], stored = {} } = {}) {
   const els = new Map(), asked = [], toasts = [], timers = [], store = { ...stored }, moves = [], NOW = Date.parse('2026-12-24T12:00:00Z');
   const box = (id) => els.get(id) || els.set(id, { id, innerHTML: '', textContent: '', dataset: {}, classList: { toggle() {}, add() {}, remove() {}, contains: () => false }, querySelector: () => null, addEventListener() {}, removeAttribute() {} }).get(id);
   const table = (name) => { const q = { name, op: 'select', eq: {} }, run = () => {
@@ -1694,24 +1710,28 @@ function activityPage({ user = { id: 'me', created_at: '2027-01-02T00:00:00Z' },
     if (name === 'market_feed') { if (!news) return { data: null, error: { code: 'PGRST202', message: 'no such function' } }; if (news.down) return { data: null, error: news.down === 'empty' ? null : { message: 'down' } }; const T = x.p_tickers.map(t => t.replace('.', '-'));
       return { data: { rows: news.filter(n => (n.kind !== 'company' || n.tickers.some(t => T.includes(t)) || (x.p_view === 'all' && n.big)) && (!x.p_before || n.at_ < x.p_before || (n.at_ === x.p_before && n.id < x.p_before_id))).slice(0, x.p_lim), now: Object.fromEntries(news.filter(n => n.kind !== 'company').sort((a, b) => a.at_.localeCompare(b.at_)).map(({ kind, at_, url, data }) => [kind, { at_, url, data }])), next, open: news.length > 0 }, error: null }; }
     if (name === 'dm_list') return !dm ? { data: null, error: { code: 'PGRST202', message: 'no such function' } } : dm.down ? { data: null, error: { message: 'down' } } : { data: structuredClone({ chats: [], blocked: [], who: 'follows', ready: 'ok', ...dm }), error: null };
+    if (name === 'compare_with') return compare ? { data: compare, error: null } : { data: null, error: { code: 'PGRST202', message: 'no such function' } };
+    if (name === 'my_feed' && feed) return { data: x.before_id ? [] : feed, error: null };
+    if (name === 'saved_posts') return compare ? { data: saved, error: null } : { data: null, error: { code: 'PGRST202', message: 'no such function' } };
+    if (name === 'people_like_you') return compare ? { data: alike, error: null } : { data: null, error: { code: 'PGRST202', message: 'no such function' } };
     if (name.startsWith('dm_')) { moves.push([name, x]); return { data: null, error: null }; }
     if (name !== 'stock_events') return { data: [], error: null };
     return { data: events.filter(e => x.p_tickers.includes(e.ticker) && (!x.p_before || e.at_ < x.p_before)).slice(0, x.p_lim), error: null }; };
   const window = { addEventListener() {}, isExamplePortfolio: () => false, showToast: (msg, tone, act) => toasts.push({ msg, run: act?.run }), folioPush: { offer: () => null, draw() {} }, folioRecap: { row() {} }, folioFriends: { ready: () => false }, folioReturn: { now: () => year === null ? null : { s: { p: year } } }, switchTab: (tab, o) => moves.push([tab, o]), openAuthModal() {},
     folioFollowers: { names: () => [], notices: () => [], load() {}, changed() {}, gone() {} } };
-  const page = { window, store, writeRoute() {}, cachedDaily: (t) => pays[t] ? { dividends: pays[t] } : null, state: { activeTab: 'home', settings: {}, transactions: holdings.map(ticker => ({ ticker })), watchlist: [], readAlerts: new Set(), alertReadAt: {}, alertSeen: {}, dismissedAlerts: {}, sync: {} }, accountPlan: { user, isAdmin: false }, supabaseClient: { rpc, from: table },
+  const page = { window, store, writeRoute() {}, cachedDaily: (t) => pays[t] ? { dividends: pays[t] } : null, state: { activeTab: 'home', accounts: [{ id: 'a' }], settings: {}, transactions: holdings.map(ticker => ({ ticker })), watchlist: [], readAlerts: new Set(), alertReadAt: {}, alertSeen: {}, dismissedAlerts: {}, sync: {} }, accountPlan: { user, isAdmin: false }, supabaseClient: { rpc, from: table },
     visit: { seen: NOW }, needPage: () => new Promise(() => {}), memberView: {}, followPop: { changed() {} }, setInterval: () => 0, loadFollowing: async () => {}, renderMember() {}, renderProfileVisibility() {},
     document: { activeElement: null, documentElement: { classList: { toggle() {}, contains: () => false } }, body: { dataset: {} }, getElementById: box, querySelector: () => null, querySelectorAll: () => [], addEventListener() {} }, localStorage: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; }, removeItem: (k) => { delete store[k]; } }, isPro: () => pro, planPending: () => false, postState: { missing: !posts },
     computePortfolio: () => ({ cash: { total: cash }, selectedOpen: holdings.map(ticker => ({ ticker, shares: 10, weight: 5, sector: 'Technology' })), openHoldings: holdings.map(ticker => ({ ticker, weight: 5 })), taxLots: [], dividendEvents: [] }), getMeta: (t) => ({ name: { KO: 'The Coca-Cola Company' }[t] || '', sector: t === 'VOO' ? 'Funds / ETFs' : 'Technology' }),
     StorageEngine: { save() {} }, backers: { listeners: new Set(), data: null }, updateAll() {}, blankHtml: (o) => `[${o.title}]`, skeletonHtml: () => '[loading]', LINK_ONLY_TABS: new Set(), loadHealth() {}, SHOW_RANKS: false,
-    loadBackers() {}, loadCommentPrefs: async () => {}, hydrateCredVotes() {}, following: { count: 0 }, showcase: {}, lineIcon: () => '', avatarImg: () => '[foo]', trustTag: () => '', postActionsHtml: () => '', giftPic: () => '', giftBox: () => '', shiftDate: (d) => d, TODAY_STR: '2026-12-24',
+    loadBackers() {}, loadCommentPrefs: async () => {}, tipAttrs: () => '', hydrateCredVotes() {}, following: { count: 0 }, showcase: {}, lineIcon: () => '', avatarImg: () => '[foo]', trustTag: () => '', postActionsHtml: () => '', giftPic: () => '', giftBox: () => '', shiftDate: (d) => d, TODAY_STR: '2026-12-24',
     setTimeout: (f, ms) => { timers.push({ f, ms }); return timers.length; }, clearTimeout: (n) => { if (timers[n - 1]) timers[n - 1].f = null; }, Date: class extends Date { constructor(...a) { super(...(a.length ? a : [NOW])); } static now() { return NOW; } } };
   const over = srcOf('app/07-overview.js'), listing = over.slice(over.indexOf('let accountActivity ='), over.indexOf('function renderKPIs('));
   const CI = new Function(...Object.keys(page), `${lines('app/02-helpers.js', 'const fmtCount =', 'const keepDates =')}\n${srcOf('app/02-helpers.js').match(/const escapeHtml = [^]*?\n\}\[c\]\)\);/)[0]}\n${cut('app/02-helpers.js', 'keepFocus')}\n${lines('app/03-reference.js', 'const hasInsiders =')}\n${listing}
     let homeView = 'you'; const RS = {}, itemView = {}, threadView = {}, cardCheck = {}, studioArea = 'overview', ACCOUNT_PAGES = { inbox: 'Inbox' }, TAB_NAMES = {};
     ${srcOf('app/02-helpers.js').match(/const fmtPx = [^]*?\n};/)[0]}\n${lines('app/02-helpers.js', 'const MASK =', 'const fmtUSD =', 'const privacyOn =', 'const nearDay =', 'const fullMonth =')}\n${cut('app/05-market.js', 'shiftDate')}\n${lines('app/28-showcase.js', 'const signPct =')}
     ${lines('app/12-research.js', 'const titleOf =', 'const HOME_VIEWS =')}\n${srcOf('app/12-research.js').match(/const routeFor = [^;]*;/)[0]}\n${lines('app/24-visits.js', 'const visitPath =')}\n${srcOf('app/22c-you.js').match(/const putHtml = [^\n]*/)[0]}
-    ${srcOf('app/22-feed.js')}\n${srcOf('app/22b-news.js')}\n${srcOf('app/22d-messages.js')}\n${srcOf('app/30-congress.js')}\n${srcOf('app/30a-activity.js')}\n${srcOf('app/30b-tell.js')}
+    ${srcOf('app/22e-compare.js')}\n${srcOf('app/22-feed.js')}\n${srcOf('app/22b-news.js')}\n${srcOf('app/22d-messages.js')}\n${srcOf('app/30-congress.js')}\n${srcOf('app/30a-activity.js')}\n${srcOf('app/30b-tell.js')}
     return { view: () => homeView, computeNotifications, inInbox, inboxRows, renderInbox, feedRows, feedView, renderFeed, alertRead, alertInbox, setAlertsRead, renderNotifBadge, unread: () => ({ ...unreadNow }), noticesChanged, show: (v) => { homeView = v; }, talk: (u) => { talkWith = u; }, routeFor, visitPath, titleOf };`)(...Object.values(page));
   const wait = async () => { for (let i = 0; i < 300; i++) await Promise.resolve(); };
   return Object.assign(CI, page, { ci: window.folioCI, tell: window.folioTell, DM: window.folioDM, moves, asked, toasts, alerts, watch, wait, html: (id) => box(id).innerHTML,
@@ -1720,6 +1740,31 @@ function activityPage({ user = { id: 'me', created_at: '2027-01-02T00:00:00Z' },
 }
 const eventOf = (n, ticker, side, ref, more = {}) => ({ src: 'insider', id: `${ref}-${ticker}-${side}`, ref, ticker, at_: `2026-12-${String(24 - n).padStart(2, '0')}T14:00:00+00:00`, side, title: `${ticker}: A. Person ${side === 'buy' ? 'bought $200K' : 'sold $5M'}`, body: `A director ${side === 'buy' ? 'bought' : 'sold'} 100 shares on Dec ${23 - n}.`, value: 2e5, trade_date: `2026-12-${String(23 - n).padStart(2, '0')}`, ...more });
 const alertOf = (id, trade_id, ticker, more = {}) => ({ id, source: 'insider', trade_id, ticker, title: `${ticker}: an alert`, body: 'What happened.', created_at: `2026-12-23T1${id % 10}:00:00+00:00`, read_at: null, ...more });
+
+test('Compare with mine: a post shows both shares, a report says what changed, and nothing changes before its database part is there', async () => {
+  const feed = [{ id: 1, username: 'lee', display_name: 'Lee', created_at: '2026-12-22T10:00:00Z', items: [{ k: 'report', q: true, p: '2026-09-30', scope: 'all', n: 3, top: [{ t: 'NVDA', w: 18, was: 17.8 }, { t: 'KO', w: 14, was: 12 }, { t: 'COST', w: 4 }] }] },
+    { id: 2, username: 'lee', display_name: 'Lee', created_at: '2026-12-21T10:00:00Z', items: [{ k: 'buy', t: 'KO', d: '2026-12-20', to: 14 }] }];
+  const compare = { lee: { top: false, as_of: '2026-12-22', list: [{ t: 'KO', w: 14 }, { t: 'NVDA', w: 18 }, { t: 'COST', w: 4 }] } };
+  const p = activityPage({ feed, compare, saved: [feed[0]] }); await p.open(); const html = p.html('feed-body'), C = p.window.folioCompare;
+  assert.match(html, />KO<\/button> grew from 12% to 14% of <button[^>]*>Lee<\/button>’s portfolio/, 'the biggest change is the headline');
+  assert.match(html, /You share NVDA and KO with Lee\./); assert.match(html, /You also share NVDA with Lee\./); assert.match(html, /data-compare="lee"/);
+  const x = C.withUser('lee'); assert.deepEqual([x.both.map(h => h.t), x.theirs.map(h => h.t), x.mine, x.same], [['NVDA', 'KO'], ['COST'], [], 10], 'the smaller share of each counts as the same');
+  assert.deepEqual(C.sides([], [{ t: 'KO', w: 5 }]).same, 0);
+  assert.equal(p.asked.filter(a => a.startsWith('compare_with')).length, 1, 'asked once, however often the feed is drawn');
+  assert.match(C.whyMeet({ kind: 'like', shared: ['KO', 'MSFT', 'COST'], shared_n: 5, overlap: 40.2, ret: null }).why, /KO, MSFT, COST and 2 more\. 40% of your two portfolios is the same\.$/);
+  const old = activityPage({ feed }); await old.open(); const was = old.html('feed-body');
+  assert.ok(!/data-compare|data-post-save|data-feed-saved/.test(was)); assert.match(was, /Lee<\/button>’s portfolio/);
+  const out = activityPage({ user: null, feed, compare }); await out.open(); assert.ok(!out.asked.some(a => /^(compare_with|people_like_you|saved_posts)/.test(a)), 'a visitor’s browser asks for none of it');
+});
+
+test('Stock talk: a reply opens the stock’s page, and no answer of the discussion is asked for twice', async () => {
+  const p = activityPage({ alerts: [alertOf(1, 'cmt-7-BRK-B', null, { source: 'comment', title: 'Lee replied to you about BRK-B' }), alertOf(2, 'cmt-8-301', null, { source: 'comment', title: 'Lee commented on your post' })] }); await p.open();
+  const list = p.ci.history ? p.computeNotifications(p.computePortfolio()) : [], of = (id) => list.find(a => a.id === id);
+  assert.deepEqual([of('ci-1').talk, of('ci-1').post, of('ci-2').talk], ['BRK-B', 0, '']);
+  assert.match(srcOf('app/14-actions.js'), /if \(a\?\.talk\) return window\.folioStockTalk\.open\(a\.talk\)/);
+  const sql = readFileSync(path.join(ROOT_DIR, 'supabase/migrations/20270325000000_compare_review_talk.sql'), 'utf8');
+  for (const fn of ['compare_with', 'people_like_you', 'post_save', 'saved_posts', 'week_review', 'stock_talk', 'stock_talk_add']) assert.match(sql, new RegExp(`create or replace function public\\.${fn}\\(`));
+});
 
 test('Home: a trade in your stocks shows once, and one that is removed doesn’t come back as an older one', async () => {
   const events = [eventOf(1, 'NVDA', 'sell', 'acc-1'), eventOf(2, 'KO', 'buy', 'acc-2'), eventOf(3, 'NVDA', 'sell', 'acc-3'), eventOf(4, 'KO', 'sell', 'acc-4')];

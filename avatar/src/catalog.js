@@ -94,7 +94,7 @@ const RAW = {
     cateye: [['cateye_ink', 'Cat-eye glasses', 'f', { a: INK }], ['cateye_ruby', 'Ruby cat-eye glasses', 'c50', { a: '#c4304a', l: '#5b1626' }]],
     heart: [['hearts_red', 'Heart glasses', 'c75', { a: RED, l: '#c02643' }], ['hearts_pink', 'Pink heart glasses', '$200', { a: PINK, l: '#ff7fa9' }]],
     star: [['stars_gold', 'Star glasses', 'p', { a: GOLD, f: 'gold', l: '#8a5b12' }], ['stars_violet', 'Violet star glasses', '$200', { a: VIO, l: '#5a3fc4' }]],
-    half: [['reading_gold', 'Reading glasses', 'b:filing_nerd:2', { a: GOLD, f: 'gold' }], ['reading_ink', 'Ink reading glasses', '$100', { a: INK }]],
+    half: [['reading_gold', 'Reading glasses', 'b:filing_nerd:2', { a: GOLD, f: 'gold' }], ['reading_ink', 'Ink reading glasses', '$100', { a: INK }], ['reading_navy', 'Navy reading glasses', 'b:look_back', { a: '#23407a' }]],
     candles: [['candles_green', 'Green candle glasses', 'c100', { a: EM, b: EM }], ['candles_mixed', 'Mixed candle glasses', 'c50', { a: EM, b: '#ef4463' }]],
     monocle: [['monocle_gold', 'Monocle', 'b:filing_nerd:3', {}], ['monocle_silver', 'Silver monocle', 'c200', { f: 'silver' }]],
     terminal: [['terminal_amber', 'Terminal visor', 'p', { a: '#ffb02e' }], ['terminal_green', 'Green terminal visor', 'p', { a: '#3ff0a8' }], ['terminal_ice', 'Ice terminal visor', '$700', { a: '#7fd8ff' }]],
@@ -331,7 +331,7 @@ const RAW = {
     leaves: [['falling_leaves', 'Falling leaves', 's:fall', {}]], fullmoon: [['full_moon', 'Full moon', 's:moon', {}]], spookyhill: [['spooky_hill', 'Spooky hill', 's:halloween', {}]], lamps: [['night_of_lamps', 'Night of lamps', 's:diwali', {}]]
   }
 };
-export const BADGE_NAMES = { founding: 'Early Member', skin: 'Skin in the Game', full_house: 'Full House', capitol: 'Capitol Watcher', whale: 'Whale Tracker', insider: 'Insider Sleuth', filing_nerd: 'Filing Nerd', diamond: 'Diamond Hands', diversifier: 'Diversifier', copycat: 'Mr Parrot', dividends: 'Dividend Collector', clean_books: 'Clean Books', trendsetter: 'Trendsetter', plus_one: 'Plus One', hometown: 'Hometown Hero', bug_hunter: 'Bug Hunter' };
+export const BADGE_NAMES = { founding: 'Early Member', skin: 'Skin in the Game', full_house: 'Full House', capitol: 'Capitol Watcher', whale: 'Whale Tracker', insider: 'Insider Sleuth', filing_nerd: 'Filing Nerd', diamond: 'Diamond Hands', diversifier: 'Diversifier', copycat: 'Mr Parrot', dividends: 'Dividend Collector', clean_books: 'Clean Books', look_back: 'Look Back', trendsetter: 'Trendsetter', plus_one: 'Plus One', hometown: 'Hometown Hero', bug_hunter: 'Bug Hunter' };
 // Seasons and celebrations repeat every year, in New York time. Both days are included, and one may run past New Year.
 // `when` reads after "free", `each` after "every". `secret` keeps its things out of sight until it opens.
 // `day` is the holiday itself; the one whose day is closest goes first when two overlap. A holiday that moves has `years` instead:

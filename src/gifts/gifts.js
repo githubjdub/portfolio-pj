@@ -324,5 +324,5 @@ function openGiftScreen({ gifts, preview = false, accept, closed }) {
   // Have the rest ready before it's needed.
   const later = window.requestIdleCallback || ((f) => setTimeout(f, 300));
   later(() => { if (gifts.some(g => g.parts.some(p => p.type === 'coins'))) F.catalog().catch(() => {}); gifts.forEach(g => { ['-open', '-front', '-lid'].forEach(x => { new Image().src = giftPic(giftBox(g.theme) + x); }); g.parts.forEach(p => { if (p.type !== 'badge') new Image().src = picOf(p); }); }); if (gifts.some(g => g.parts.some(p => p.type === 'item'))) F.load().catch(() => {}); });
-  if (gifts.some(g => g.parts.some(p => p.type === 'item'))) import(new URL('avatar/src/stories.js?v=16', document.baseURI).href).then(m => { stories = m.STORIES; if (plain && !took.length) showList(); }).catch(() => {});
+  if (gifts.some(g => g.parts.some(p => p.type === 'item'))) import(new URL('avatar/src/stories.js?v=17', document.baseURI).href).then(m => { stories = m.STORIES; if (plain && !took.length) showList(); }).catch(() => {});
 }

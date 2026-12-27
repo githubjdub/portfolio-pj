@@ -12,6 +12,7 @@ const pillNote = (title, text) => `data-pill="note" data-pill-title="${escapeHtm
 const setTip = (b, kind, title, text = '') => { Object.assign(b.dataset, { pill: `act:${kind}`, pillTitle: title, pillText: text }); };
 const tipAttrs = (kind, title, text = '') => `data-pill="act:${kind}" data-pill-title="${escapeHtml(title)}" data-pill-text="${escapeHtml(text)}"`;
 const TIP_LOOKS = {
+  save: ['#0f172a', '<path d="M4 2.5h8v11l-4-2.8-4 2.8z"/>'],
   up: ['#059669', '<path d="M8 13V3.5M3.5 8 8 3.5 12.5 8"/>'],
   award: ['#d97706', '<circle cx="8" cy="8" r="6.2"/><path d="M10 6.2a2.5 2.5 0 1 0 0 3.6"/>'],
   comment: ['#0284c7', '<path d="M2.5 3.5h11v7.6H7.4L4.6 13.6v-2.5H2.5z"/>'],

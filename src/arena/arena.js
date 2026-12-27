@@ -287,7 +287,7 @@ window.folioArena = (() => {
   const WHY = { none: 'Add holdings to see your own return here.', nodates: 'Add buy dates to your trades to see your own return here.', loading: 'Working out your return…', short: 'Your trades don’t go back far enough for this period.', new: 'Your trades are brand new. Your return shows up here in a few days.', noprice: 'Prices aren’t available right now. Try again in a minute.' };
   function bench(d, me) {
     const box = $('ar-bench'), picked = find(d, A.sel), late = me.why === 'late', has = Number.isFinite(me.v);
-    const you = (v, tip) => ({ cls: 'is-you', name: 'You', sub: 'Your portfolio', v, tip }), best = (rows) => rows.filter(x => Number.isFinite(x.v)).sort((a, b) => b.v - a.v);
+    const you = (v, tip) => ({ cls: 'is-you', name: 'You', sub: 'Without dividends', v, tip }), best = (rows) => rows.filter(x => Number.isFinite(x.v)).sort((a, b) => b.v - a.v);
     const index = (value) => INDEXES.map(([t, name]) => ({ cls: 'is-index', tag: 'Index', name, sub: `${t} fund`, v: value(t), tip: `The ${t} fund, which follows the ${name}` }));
     const others = best(index(t => indexReturn(t, A.period))), funds = d?.bench || [];
     [...funds, ...(picked && !funds.some(f => f.key === picked.key) ? [picked] : [])].forEach(f => others.push({ cls: exact(f.kind) ? 'is-member' : 'is-fund', tag: f.kind === 'fund' ? 'Fund' : GROUPS[f.kind].short, name: f.name, sub: f.kind === 'fund' ? f.meta?.manager || '' : exact(f.kind) ? `@${f.username}` : seat(f),

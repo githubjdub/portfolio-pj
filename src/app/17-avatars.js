@@ -3,7 +3,7 @@
 // fetched in one batch; only when someone has a custom one is the 3D engine loaded, once, to draw it. The drawing is
 // kept in memory and in IndexedDB, so each look is drawn once per device. Source: avatar/src.
 window.folioAvatars = (() => {
-  const V = '16', BASE = 'avatar/', STANDARD = `${BASE}foo.webp?v=${V}`, FRESH = 10 * 60e3;
+  const V = '17', BASE = 'avatar/', STANDARD = `${BASE}foo.webp?v=${V}`, FRESH = 10 * 60e3;
   const looks = new Map(), pics = new Map(), jobs = new Map(); // username → { look, at }, look key → { url, tint }, look key → promise
   const want = new Set(); let timer = 0, chain = Promise.resolve(), engine = null, off = false, studio = null, itemPage = null, uid = null;
   const keyOf = (look) => `${V}|${Object.keys(look).sort().map(k => `${k}:${look[k]}`).join('|')}`;
@@ -266,6 +266,8 @@ const BADGES = [
     icon: '<ellipse cx="12" cy="6.5" rx="6.5" ry="2.5"/><path d="M5.5 6.5v5c0 1.4 2.9 2.5 6.5 2.5s6.5-1.1 6.5-2.5v-5"/><path d="M5.5 11.5v5c0 1.4 2.9 2.5 6.5 2.5s6.5-1.1 6.5-2.5v-5"/>' },
   { id: 'clean_books', group: 'style', name: 'Clean Books', earned: 'Doesn’t rewrite past trades.', how: 'Go a full month without changing the date, price or size of earlier trades, or adding or deleting old ones. New buys and sells are always fine.', unit: n => `${n} clean month${n === 1 ? '' : 's'} in a row`, c: ['#a5f3fc', '#0891b2', '#155e75'],
     icon: '<path d="M5.5 4.5h10.5a2.5 2.5 0 012.5 2.5v13.5H8a2.5 2.5 0 01-2.5-2.5z"/><path d="M5.5 18a2.5 2.5 0 012.5-2.5h10.5"/><path d="M9.3 9.2l1.9 1.9 3.6-3.6"/>' },
+  { id: 'look_back', group: 'style', name: 'Look Back', earned: 'Takes a calm look back each week.', how: 'Finish three weekly reviews. Open “Review my week” on your weekly recap, from Saturday to Wednesday. They don’t have to be in a row.', unit: n => `${fmtCount(n)} weekly review${n === 1 ? '' : 's'}`, c: ['#bfdbfe', '#1e4b8f', '#14305e'],
+    icon: '<circle cx="7.4" cy="13" r="3.9"/><circle cx="16.6" cy="13" r="3.9"/><path d="M11.3 12.2c.4-.5 1-.5 1.4 0"/><path d="M3.6 12L5.4 7.6M20.4 12l-1.8-4.4"/>' },
   { id: 'trendsetter', group: 'community', name: 'Trendsetter', earned: 'Spotted a favorite before everyone else.', how: 'Be one of the first 10 people on Folio to follow a fund or member of Congress that 15 or more people follow now.', unit: n => `${n} early follow${n === 1 ? '' : 's'}`, c: ['#fdba74', '#ea580c', '#9a3412'],
     icon: '<path d="M12 21c-3.6 0-6-2.5-6-5.8 0-3.7 2.6-5.6 3.8-9.2 1.1 1.8 1.9 2.7 3 3.1.2-2.3 1.2-4.3 2.6-5.6.8 3.2 4.6 6 4.6 11.4 0 3.6-2.8 6.1-8 6.1z"/><path d="M12 21c-1.6 0-2.6-1.1-2.6-2.5 0-1.8 1.4-2.7 2.1-4.3 1.4 1.1 3.1 2.3 3.1 4.3 0 1.4-1 2.5-2.6 2.5z"/>' },
   { id: 'plus_one', group: 'community', name: 'Plus One', earned: 'Brought friends to Folio.', how: 'Bring a friend to Folio with your own link. It counts once they’ve added their first stock.', unit: n => `${fmtCount(n)} friend${n === 1 ? '' : 's'} brought in`, c: ['#fbcfe8', '#db2777', '#9d174d'],

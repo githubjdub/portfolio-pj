@@ -4,7 +4,7 @@ const commentCounts = new Map(); // post id -> comments shown
 const postState = { missing: false, loading: false, v2: false }; // v2: one post per trade, hiding, Pro-only (20270220)
 const commentIcon = '<svg class="w-3 h-3" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3.5h11v7.6H7.4L4.6 13.6v-2.5H2.5z"/></svg>';
 const linkIcon = '<svg class="w-3 h-3" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 9.8V2.2M5 5l3-3 3 3M3 8.6v5.2h10V8.6"/></svg>';
-const commentWords = (n) => n ? `${fmtCount(n)} comment${n === 1 ? '' : 's'}` : 'Comment';
+const commentWords = (n) => n ? `${fmtCount(n)}<span class="post-n-w"> comment${n === 1 ? '' : 's'}</span>` : 'Discuss';
 
 const hideIcon = '<svg class="w-3.5 h-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.3 4.2A6 6 0 0 1 8 4c3.8 0 6 4 6 4a10 10 0 0 1-1.7 2.1M4.3 5.3A10 10 0 0 0 2 8s2.2 4 6 4a6 6 0 0 0 2.6-.6M2.8 2.8l10.4 10.4"/></svg>';
 const showIcon = '<svg class="w-3.5 h-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M2 8s2.2-4 6-4 6 4 6 4-2.2 4-6 4-6-4-6-4z"/><circle cx="8" cy="8" r="1.8"/></svg>';
@@ -15,12 +15,12 @@ function postActionsHtml(username, id, hidden = false, target = `p:${Number(id)}
   if (!username || id == null) return '';
   const pid = Number(id), n = commentCounts.get(pid), cls = 'cred-vote inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-semibold transition-colors';
   const own = username === accountPlan.username && !(memberView.asVisitor && state.activeTab === 'member');
-  const talk = `<button type="button" data-post-open="${pid}" class="${cls} ${n == null ? 'hidden' : ''}" ${tipAttrs('comment', n ? 'Read the comments' : 'Comment', n ? 'Join in, or upvote a good one.' : 'Say what you think, or ask about it.')}>${commentIcon}<span data-post-n>${commentWords(n)}</span></button>`;
-  const share = `<button type="button" data-post-share="${pid}" class="${cls} ${n == null ? 'hidden' : ''}" ${tipAttrs('share', 'Share', 'Copies a link that opens this post.')}>${linkIcon}Share</button>`;
+  const talk = `<button type="button" data-post-open="${pid}" class="${cls} ${n == null ? 'hidden' : ''}" ${tipAttrs('comment', n ? 'Read the comments' : 'Discuss', n ? 'Join in, or upvote a good one.' : 'Say what you think, or ask about it.')}>${commentIcon}<span data-post-n>${commentWords(n)}</span></button>`;
+  const share = `<button type="button" data-post-share="${pid}" aria-label="Share" class="${cls} ${n == null ? 'hidden' : ''}" ${tipAttrs('share', 'Share', 'Copies a link that opens this post.')}>${linkIcon}</button>`;
   const hide = !postState.v2 || !accountPlan.user || !(own || state.activeTab === 'home') ? '' : hidden
     ? `<button type="button" data-post-hide="${pid}" data-on="0" class="${cls}" ${tipAttrs('show', 'Show again', 'Puts it back on your profile.')}>${showIcon}Show again</button>`
     : `<button type="button" data-post-hide="${pid}" data-on="1" aria-label="${own ? 'Hide this post' : 'Hide from my feed'}" class="${cls}" ${own ? tipAttrs('hide', 'Hide this post', 'Nobody else sees it or this trade. You can bring it back any time.') : tipAttrs('hide', 'Hide from my feed', `Only for you. @${username} won’t know.`)}>${hideIcon}</button>`;
-  return `<div class="post-acts flex flex-wrap items-center gap-0.5">${credVoteBtn(username, target, '', talk)}${share}${hide}</div>`;
+  return `<div class="post-acts flex flex-wrap items-center gap-0.5">${credVoteBtn(username, target, '', talk)}${own ? '' : window.folioCompare.saveBtn(pid, cls)}${share}${hide}</div>`;
 }
 async function hidePost(id, on) {
   const { data, error } = await supabaseClient.rpc('post_hide', { p_post: id, p_on: on });
@@ -46,16 +46,17 @@ async function hydrateComments() {
   document.querySelectorAll('[data-post-open]').forEach(b => {
     const n = commentCounts.get(Number(b.dataset.postOpen));
     if (n == null) return;
-    b.classList.remove('hidden'); b.querySelector('[data-post-n]').textContent = commentWords(n);
+    b.classList.remove('hidden'); b.querySelector('[data-post-n]').innerHTML = commentWords(n);
     document.querySelectorAll(`[data-post-share="${Number(b.dataset.postOpen)}"]`).forEach(x => x.classList.remove('hidden'));
   });
 }
 
-let threadView = { id: 0, status: 'idle', data: null }; // the post open at #/p/<id>
+let threadView = { id: 0, status: 'idle', data: null }; // the post open at #/p/<id>, or the discussion on the stock page that's open (ticker)
+const newThread = (what) => ({ id: 0, ticker: '', ...what, status: 'idle', data: null, sort: threadView.sort || 'best', folded: new Set(), drafts: new Map(), replyTo: 0, editing: 0, menu: 0, busy: false, fresh: 0 });
 window.openPost = function openPost(raw, { push = true } = {}) {
   const id = Number(raw);
   if (!Number.isSafeInteger(id) || id < 1) return;
-  threadView = { id, status: 'idle', data: null, sort: threadView.sort || 'best', folded: new Set(), drafts: new Map(), replyTo: 0, editing: 0, menu: 0, busy: false, fresh: 0 };
+  threadView = newThread({ id });
   window.switchTab('post', { push });
   if (push) window.scrollTo({ top: 0 });
 };

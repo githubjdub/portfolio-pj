@@ -37,7 +37,7 @@ function updateAll() {
     if (state.activeTab === 'you') renderYou(pData);
     if (state.activeTab === 'holdings') renderTopHoldings(pData);
     if (state.activeTab === 'watchlist') renderWatchlist();
-    if (state.activeTab === 'research' && RS.view) { drawRsHeader(); drawRsStats(); }
+    if (state.activeTab === 'research' && RS.view) { drawRsHeader(); drawRsStats(); window.folioStockTalk.show(RS.sym); }
     if (state.activeTab === 'screener') renderScreener();
     if (state.activeTab === 'transactions') renderTransactions();
     if (state.activeTab === 'structure') renderStructure(pData);
@@ -143,6 +143,7 @@ window.handleNotifAction = function handleNotifAction(alertId, tabId) {
     redrawAlerts();
   }
   if (a?.post) return window.openPost(a.post);
+  if (a?.talk) return window.folioStockTalk.open(a.talk);
   if (a?.member) return window.folioCI.openMember(a.member, a.who);
   if (a?.ticker) return window.folioCI.openDetail(a.ticker);
   if (id.startsWith('foo-')) return window.folioAvatars.openNew(alertId);
@@ -422,7 +423,7 @@ function commitTxEdit(el) {
   const v = txEditValue(el), err = txEditError(f, v);
   showTxError(id, el, err);
   if (err) { if (txEditStatus.get(id)?.kind === 'pending') { txEditStatus.delete(id); const s = document.querySelector(`[data-tx-status="${id}"]`); if (s) s.innerHTML = ''; } return; }
-  const current = f === 'account' ? accountOf(tx) : f === 'date' && tx.dateUnknown ? '' : tx[f];
+  const current = f === 'account' ? accountOf(tx) : f === 'date' && tx.dateUnknown ? '' : f === 'price' && costUnknown(tx) ? '' : tx[f];
   if (String(current ?? '') === String(v)) { if (txEditStatus.get(id)?.kind === 'pending') setTxStatus(id, 'saved'); return; }
   // Moving an older trade's date shows on the public profile, so ask first.
   if (f === 'date' && !el.dataset.pastOk && pastEditCounts(tx, v)) {
@@ -485,7 +486,7 @@ function bindTxInlineEdits() {
       const id = Number(el.dataset.txId), f = el.dataset.f, tx = state.transactions.find(t => t.id === id);
       if (!tx) return;
       clearTimeout(txEditTimers.get(`${id}:${f}`));
-      el.value = f === 'date' && tx.dateUnknown ? '' : String(tx[f] ?? '');
+      el.value = (f === 'date' && tx.dateUnknown) || (f === 'price' && costUnknown(tx)) ? '' : String(tx[f] ?? '');
       showTxError(id, el, '');
       if (txEditStatus.get(id)?.kind === 'pending') { txEditStatus.delete(id); const s = document.querySelector(`[data-tx-status="${id}"]`); if (s) s.innerHTML = ''; }
     }
@@ -499,6 +500,7 @@ window.updateTxField = function updateTxField(id, field, val) {
     ? String(val || '').toUpperCase().replace(/[^A-Z0-9.\-]/g, '')
     : val;
   if (field === 'date') delete tx.dateUnknown;
+  if (field === 'price' && val > 0) delete tx.priceUnknown;
   if (field === 'ticker' && tx.ticker) state.selectedTickers.add(tx.ticker);
   window.markPortfolioUnsaved();
   updateAll();

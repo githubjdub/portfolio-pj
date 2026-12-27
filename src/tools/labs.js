@@ -57,7 +57,7 @@ function renderDripSimulator(pData) {
     const sharesAdded = dripShares - h.shares;
     const endVal = dripShares * curPx;
     const endIncome = dripShares * curAnnualDiv;
-    const endYoc = h.costBasis > 0 ? endIncome / h.costBasis : 0;
+    const endYoc = h.costBasis > 0 && !h.partCost ? endIncome / h.costBasis : null;
 
     totalSharesAdded += sharesAdded;
     totalFinalIncome += endIncome;
@@ -76,7 +76,7 @@ function renderDripSimulator(pData) {
   const finalPt = series[years];
   const edge = finalPt.dripVal - finalPt.cashVal;
   const edgePct = finalPt.cashVal > 0 ? (edge / finalPt.cashVal) : 0;
-  const portEndYoc = pData.totalSelectedBasis > 0 ? (totalFinalIncome / pData.totalSelectedBasis) : 0;
+  const portEndYoc = pData.totalSelectedBasis > 0 && !pData.noCost.length ? totalFinalIncome / pData.totalSelectedBasis : null;
 
   document.getElementById('drip-kpi-total').textContent = fmtUSD(finalPt.dripVal);
   document.getElementById('drip-kpi-cash').textContent = fmtUSD(finalPt.cashVal);
@@ -84,7 +84,7 @@ function renderDripSimulator(pData) {
   document.getElementById('drip-kpi-edge-pct').textContent = `${fmtPct(edgePct, true)} more than keeping the cash`;
   document.getElementById('drip-kpi-shares').textContent = `+${fmtNum(totalSharesAdded)}`;
   document.getElementById('drip-kpi-income').textContent = `${fmtUSD(totalFinalIncome)}/yr`;
-  document.getElementById('drip-kpi-yoc').textContent = `${fmtPct(portEndYoc, false)} of what you paid`;
+  document.getElementById('drip-kpi-yoc').textContent = portEndYoc === null ? '' : `${fmtPct(portEndYoc, false)} of what you paid`;
 
   // Render D3 DRIP vs Cash-Held Area Chart
   const container = document.getElementById('chart-drip-growth');
@@ -145,7 +145,7 @@ function renderDripSimulator(pData) {
       <td class="py-3 px-4 font-mono font-semibold text-slate-900 dark:text-white">${r.endShares.toFixed(2)}</td>
       <td class="py-3 px-4 font-mono font-semibold text-slate-900 dark:text-white">${fmtUSD(r.endVal)}</td>
       <td class="py-3 px-4 font-mono font-bold fx-up">${fmtUSD(r.endIncome)}/yr</td>
-      <td class="py-3 px-4 font-mono font-semibold text-slate-900 dark:text-white">${fmtPct(r.endYoc, false)}</td>
+      <td class="py-3 px-4 font-mono font-semibold text-slate-900 dark:text-white">${r.endYoc === null ? '—' : fmtPct(r.endYoc, false)}</td>
     </tr>
   `).join('') || `<tr><td colspan="7" class="py-8 text-center fx-muted">No holdings selected.</td></tr>`;
 }

@@ -1,17 +1,22 @@
 // ---- One post and its comments, at #/p/<id> ----
 const THREAD_SORTS = [['best', 'Best'], ['new', 'New'], ['old', 'Oldest']];
-const THREAD_GONE = { author: 'Deleted by the person who wrote it', owner: 'Removed by the owner of this post', team: 'Removed by the Folio team', reports: 'Hidden after reports, while the Folio team takes a look' };
+const THREAD_GONE = { author: 'Deleted by the person who wrote it', owner: 'Removed by the owner of this post', team: 'Removed by the Folio team', blocked: 'From someone you blocked', reports: 'Hidden after reports, while the Folio team takes a look' };
 const threadBtn = 'inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold fx-muted hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors';
 
 async function loadThread({ quiet = false } = {}) {
   const v = threadView;
   if (!quiet) { v.status = 'loading'; renderThread(); }
-  const { data, error } = supabaseClient ? await supabaseClient.rpc('post_thread', { p_post: v.id }).then(r => r, (err) => ({ error: err })) : { error: new Error('offline') };
+  const { data, error } = supabaseClient ? await (v.ticker ? supabaseClient.rpc('stock_talk', { p_ticker: v.ticker }) : supabaseClient.rpc('post_thread', { p_post: v.id })).then(r => r, (err) => ({ error: err })) : { error: new Error('offline') };
   if (threadView !== v) return; // another post was opened
   if (error) { if (!quiet) v.status = error.code === 'PGRST202' ? 'missing' : 'error'; return renderThread(); }
-  Object.assign(v, { status: data?.post ? 'ready' : 'missing', data, uid: accountPlan.user?.id || null, version: (v.version || 0) + 1 });
-  if (data?.post) {
-    commentCounts.set(v.id, Number(data.total) || 0);
+  threadReady(data);
+}
+// The answer of post_thread, or of stock_talk on a stock's page.
+function threadReady(data) {
+  const v = threadView, ok = Boolean(v.ticker ? data?.open : data?.post);
+  Object.assign(v, { status: ok ? 'ready' : 'missing', data, uid: accountPlan.user?.id || null, version: (v.version || 0) + 1 });
+  if (ok) {
+    if (v.id) commentCounts.set(v.id, Number(data.total) || 0);
     (data.comments || []).forEach(c => { if (c.u) credVotes.set(`${c.u}|c:${c.id}`, { count: Number(c.votes) || 0, mine: Boolean(c.mine), coins: c.coins, awards: Number(c.awards) || 0 }); });
   }
   renderThread();
@@ -53,7 +58,7 @@ function threadCommentHtml(c, kids, level, ctx) {
   const below = !folded && replies.length ? replies.map(k => threadCommentHtml(k, kids, level + 1, ctx)).join('') : '';
   const when = `<span class="fx-muted" title="${escapeHtml(new Date(c.at).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }))}">${escapeHtml(timeAgo(c.at))}${c.edited ? ' · edited' : ''}</span>`;
   const head = c.gone ? `<span class="fx-muted italic">${THREAD_GONE[c.gone] || 'Removed'}</span>`
-    : `<button type="button" data-follow-open="${escapeHtml(c.u)}" class="font-semibold text-slate-900 dark:text-white hover:underline truncate">${escapeHtml(c.name || `@${c.u}`)}</button>${op ? '<span class="cm-op">Author</span>' : ''}${mine && !op ? '<span class="cm-op">You</span>' : ''}${when}`;
+    : `<button type="button" data-follow-open="${escapeHtml(c.u)}" class="font-semibold text-slate-900 dark:text-white hover:underline truncate">${escapeHtml(c.name || `@${c.u}`)}</button>${op ? '<span class="cm-op">Author</span>' : ''}${mine && !op ? '<span class="cm-op">You</span>' : ''}${c.holds ? `<span class="cm-op">Holds ${escapeHtml(v.ticker)}</span>` : ''}${when}`;
   const n = folded ? count(c.id) : 0;
   const canRemove = mine || ctx.mine || ctx.admin;
   const item = (act, label, tone = '') => `<button type="button" role="menuitem" data-thread-do="${act}" data-c="${c.id}" class="block w-full text-left px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 ${tone}">${label}</button>`;
@@ -72,11 +77,11 @@ function threadCommentHtml(c, kids, level, ctx) {
 }
 
 function renderThread() {
-  const el = document.getElementById('post-body'), v = threadView;
-  if (!el || !v.id) return;
+  const v = threadView, el = document.getElementById(v.ticker ? 'rs-talk' : 'post-body');
+  if (!el || !(v.id || v.ticker)) return;
   if (v.status === 'idle' || (v.status === 'ready' && v.uid !== (accountPlan.user?.id || null))) return void loadThread();
   // Background refreshes must not disturb someone who is typing.
-  const key = JSON.stringify([v.id, v.status, v.version, v.sort, [...v.folded], v.replyTo, v.editing, v.menu, v.busy, v.msg, v.msgFor, v.fresh, accountPlan.username, innerWidth < 640]);
+  const key = JSON.stringify([v.id, v.ticker, v.all, v.status, v.version, v.sort, [...v.folded], v.replyTo, v.editing, v.menu, v.busy, v.msg, v.msgFor, v.fresh, accountPlan.username, innerWidth < 640]);
   if (el.dataset.key === key && el.childElementCount) return;
   const active = el.contains(document.activeElement) && document.activeElement.name === 'body' ? [document.activeElement.form.dataset.threadForm, document.activeElement.selectionStart] : null;
   el.dataset.key = key;
@@ -86,25 +91,27 @@ function renderThread() {
       <button type="button" ${v.status === 'error' ? 'data-thread-act="retry"' : 'data-page="home"'} class="fx-chip">${v.status === 'error' ? 'Try again' : 'Go to Home'}</button></div>`;
     return;
   }
-  const { post, comments = [], gate, total } = v.data;
+  const { comments = [], gate, total } = v.data, post = v.data.post || {};   // no post on a stock's page
   if ('hidden' in post) postState.v2 = true;
-  document.title = `${post.display_name || `@${post.username}`} · Folio`;
-  feedMine();
+  if (v.id) { document.title = `${post.display_name || `@${post.username}`} · Folio`; feedMine(); }
   const kids = threadTree(comments, v.sort);
-  const ctx = { owner: post.username, mine: post.username === accountPlan.username, admin: v.data.admin, gate, maxLevel: innerWidth < 640 ? 3 : 7, byId: new Map(comments.map(c => [c.id, c])) };
-  const list = (kids.get(0) || []).map(c => threadCommentHtml(c, kids, 0, ctx)).join('');
+  const ctx = { owner: post.username, mine: v.id > 0 && post.username === accountPlan.username, admin: v.data.admin, gate, maxLevel: innerWidth < 640 ? 3 : 7, byId: new Map(comments.map(c => [c.id, c])) };
+  // On a stock's page the first three show, and the rest behind a button.
+  if (v.fresh) v.all = true;
+  const top = kids.get(0) || [], some = v.ticker && !v.all && top.length > 3 ? top.slice(0, 3) : top;
+  const list = some.map(c => threadCommentHtml(c, kids, 0, ctx)).join('') + (some.length < top.length ? `<button type="button" data-thread-act="all" class="btn mt-4">Show all ${fmtCount(total)} comments</button>` : '');
   const seg = comments.length > 1 ? `<div class="fx-seg text-xs" role="group" aria-label="Sort comments" data-seg-key="thread-sort">${THREAD_SORTS.map(([k, l]) => `<button type="button" data-thread-sort="${k}" aria-pressed="${v.sort === k}">${l}</button>`).join('')}</div>` : '';
-  el.innerHTML = `${post.hidden ? '<div class="post-offer !mt-0 mb-3 text-xs"><p>You hid this post. Nobody else can open it.</p></div>' : ''}${feedPostHtml(post, { page: true })}
-    <section aria-label="Comments" class="text-xs pt-4">
-      <div class="flex items-center justify-between gap-3 min-h-[2rem]"><h2 class="sec-title">${total ? `${fmtCount(total)} comment${total === 1 ? '' : 's'}` : 'Comments'}</h2>${seg}</div>
-      <div class="mt-3">${gate === 'ok' ? `${threadComposer('new', { label: ctx.mine ? 'Add a comment' : `What do you think? Say it kindly.`, button: 'Comment' })}` : threadGateHtml(gate, post)}</div>
+  el.innerHTML = `${post.hidden ? '<div class="post-offer !mt-0 mb-3 text-xs"><p>You hid this post. Nobody else can open it.</p></div>' : ''}${v.ticker ? '' : feedPostHtml(post, { page: true })}
+    <section aria-label="Comments" class="text-xs${v.ticker ? '' : ' pt-4'}">
+      <div class="flex items-center justify-between gap-3 min-h-[2rem]"><h2 class="sec-title">${v.ticker ? `Talk about ${escapeHtml(v.ticker)}` : total ? `${fmtCount(total)} comment${total === 1 ? '' : 's'}` : 'Comments'}</h2>${seg}</div>
+      <div class="mt-3">${gate === 'ok' ? `${threadComposer('new', { label: v.ticker ? `What do you think about ${v.ticker}, and why?` : ctx.mine ? 'Add a comment' : `What do you think? Say it kindly.`, button: 'Comment' })}` : threadGateHtml(gate, post)}</div>
       ${list ? `<div class="mt-5 space-y-1">${list}</div>` : `<p class="py-10 text-center fx-muted">${gate === 'off' ? 'No comments.' : 'No comments yet. Be the first to say something.'}</p>`}
-      <p class="mt-6 text-[11px] fx-muted">Comments are members’ own opinions, not financial advice.</p>
+      <p class="mt-6 text-[11px] fx-muted">Comments are members’ own opinions, not financial advice.${v.ticker ? ' “Holds” means it’s in the portfolio they share.' : ''}</p>
     </section>`;
   const menu = el.querySelector('.cm-menu');
   if (menu && menu.getBoundingClientRect().right > innerWidth - 8) menu.classList.add('cm-menu-left');
   hydrateCredVotes();
-  loadThreadMoves(post);
+  if (v.id) loadThreadMoves(post);
   const want = el.querySelector('[data-autofocus]') || (active && el.querySelector(`[data-thread-form="${active[0]}"] textarea`));
   if (want) { want.focus({ preventScroll: true }); const at = active && want.form.dataset.threadForm === active[0] ? active[1] : want.value.length; want.setSelectionRange(at, at); growBox(want); }
   if (v.fresh) { document.getElementById(`c-${v.fresh}`)?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); v.fresh = 0; el.dataset.key = ''; }
@@ -114,6 +121,8 @@ function loadThreadMoves(post) {
   if (threadView.moved) return;
   threadView.moved = true;
   const v = threadView, before = feedMoves.moves.size;
+  window.folioCompare.loadSaved();
+  window.folioCompare.load([post.username]).then(got => { if (got && threadView === v) { v.version += 1; renderThread(); } });
   loadFeedMoves([post]).then(() => { if (threadView === v && feedMoves.moves.size > before) { v.version += 1; renderThread(); } }).catch(() => {});
 }
 
@@ -126,7 +135,7 @@ async function submitComment(form) {
   Object.assign(v, { busy: true, msg: '', msgFor: '' }); renderThread();
   const id = Number(key.slice(1)) || null;
   const { data, error } = await (key[0] === 'e' ? supabaseClient.rpc('comment_edit', { p_id: id, p_body: text })
-    : supabaseClient.rpc('comment_add', { p_post: v.id, p_body: text, p_parent: key === 'new' ? null : id })).then(r => r, (err) => ({ error: err }));
+    : v.ticker ? supabaseClient.rpc('stock_talk_add', { p_ticker: v.ticker, p_body: text, p_parent: key === 'new' ? null : id }) : supabaseClient.rpc('comment_add', { p_post: v.id, p_body: text, p_parent: key === 'new' ? null : id })).then(r => r, (err) => ({ error: err }));
   v.busy = false;
   if (error) { Object.assign(v, { msg: error.hint || 'Couldn’t send that. Your words are still here, so try again.', msgFor: key }); return renderThread(); }
   v.drafts.delete(key);
@@ -157,8 +166,7 @@ async function reportComment(id) {
   if (!error) loadThread({ quiet: true });
 }
 
-(() => {
-  const el = document.getElementById('post-body');
+for (const el of [document.getElementById('post-body'), document.getElementById('rs-talk')]) {
   el.addEventListener('submit', (e) => { const f = e.target.closest('[data-thread-form]'); if (f) { e.preventDefault(); submitComment(f); } });
   el.addEventListener('input', (e) => {
     const f = e.target.closest('[data-thread-form]'); if (!f) return;
@@ -181,6 +189,7 @@ async function reportComment(id) {
     const act = hit('[data-thread-act]')?.dataset.threadAct;
     if (act === 'join') return window.openAuthModal('signup');
     if (act === 'retry') return loadThread();
+    if (act === 'all') { v.all = true; return renderThread(); }
     if (act === 'follow') return followMember(v.data.post.username, true).then(() => loadThread({ quiet: true }));
     const b = hit('[data-thread-do]'); if (!b) return;
     const id = Number(b.dataset.c), what = b.dataset.threadDo;
@@ -193,5 +202,5 @@ async function reportComment(id) {
     if (what === 'remove') return removeComment(id);
     if (what === 'report') return reportComment(id);
   });
-  document.addEventListener('click', (e) => { if (threadView.menu && !e.target.closest('[data-thread-do="menu"],.cm-menu')) { threadView.menu = 0; renderThread(); } });
-})();
+}
+document.addEventListener('click', (e) => { if (threadView.menu && !e.target.closest('[data-thread-do="menu"],.cm-menu')) { threadView.menu = 0; renderThread(); } });
