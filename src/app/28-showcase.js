@@ -194,7 +194,7 @@ function buildShowcase({ perf = true, holdings = 'top', values = false, activity
   let open = pData.selectedOpen;
   if (qEnd) {
     askCloses(open.map(h => h.ticker), qEnd);
-    open = open.map(h => { const px = cachedCloseOn(h.ticker, qEnd) ?? h.price, mv = h.shares * px; return { ...h, marketValue: mv, priceReturn: h.costBasis > 0 ? mv / h.costBasis - 1 : 0, unrealizedPnL: mv - h.costBasis }; });
+    open = open.map(h => { const px = cachedCloseOn(h.ticker, qEnd) ?? h.price, mv = h.shares * px, kv = h.knownShares * px; return { ...h, marketValue: mv, priceReturn: h.costBasis > 0 ? kv / h.costBasis - 1 : 0, unrealizedPnL: kv - h.costBasis }; });
     const tot = open.reduce((s, h) => s + h.marketValue, 0);
     open.forEach(h => { h.weight = tot > 0 ? h.marketValue / tot * 100 : 0; });
   }
@@ -226,7 +226,7 @@ function buildShowcase({ perf = true, holdings = 'top', values = false, activity
   if (holdings !== 'none') {
     const hide = window.folioBroker?.hidden || new Set();
     const list = [...open].filter(h => !hide.has(String(h.ticker).toUpperCase())).sort((a, b) => b.weight - a.weight).slice(0, holdings === 'all' ? 50 : 5);
-    snap.holdings = list.map(h => ({ t: h.ticker, w: r1(h.weight), r: r1((h.priceReturn || 0) * 100), ...(h.sector ? { s: String(h.sector).slice(0, 40) } : {}), ...(values ? { v: Math.round(h.marketValue) } : {}) }));
+    snap.holdings = list.map(h => ({ t: h.ticker, w: r1(h.weight), ...(h.noCost ? {} : { r: r1((h.priceReturn || 0) * 100) }), ...(h.sector ? { s: String(h.sector).slice(0, 40) } : {}), ...(values ? { v: Math.round(h.marketValue) } : {}) }));
   }
   if (size && !values) { const r = sizeRange(open.reduce((t, h) => t + h.marketValue, 0)); if (r) snap.size = r; }
   if (values) { snap.value = Math.round(open.reduce((t, h) => t + h.marketValue, 0)); snap.gain = Math.round(open.reduce((t, h) => t + h.unrealizedPnL, 0)); }

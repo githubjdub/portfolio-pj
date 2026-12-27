@@ -422,7 +422,7 @@ function commitTxEdit(el) {
   const v = txEditValue(el), err = txEditError(f, v);
   showTxError(id, el, err);
   if (err) { if (txEditStatus.get(id)?.kind === 'pending') { txEditStatus.delete(id); const s = document.querySelector(`[data-tx-status="${id}"]`); if (s) s.innerHTML = ''; } return; }
-  const current = f === 'account' ? accountOf(tx) : f === 'date' && tx.dateUnknown ? '' : tx[f];
+  const current = f === 'account' ? accountOf(tx) : f === 'date' && tx.dateUnknown ? '' : f === 'price' && costUnknown(tx) ? '' : tx[f];
   if (String(current ?? '') === String(v)) { if (txEditStatus.get(id)?.kind === 'pending') setTxStatus(id, 'saved'); return; }
   // Moving an older trade's date shows on the public profile, so ask first.
   if (f === 'date' && !el.dataset.pastOk && pastEditCounts(tx, v)) {
@@ -485,7 +485,7 @@ function bindTxInlineEdits() {
       const id = Number(el.dataset.txId), f = el.dataset.f, tx = state.transactions.find(t => t.id === id);
       if (!tx) return;
       clearTimeout(txEditTimers.get(`${id}:${f}`));
-      el.value = f === 'date' && tx.dateUnknown ? '' : String(tx[f] ?? '');
+      el.value = (f === 'date' && tx.dateUnknown) || (f === 'price' && costUnknown(tx)) ? '' : String(tx[f] ?? '');
       showTxError(id, el, '');
       if (txEditStatus.get(id)?.kind === 'pending') { txEditStatus.delete(id); const s = document.querySelector(`[data-tx-status="${id}"]`); if (s) s.innerHTML = ''; }
     }
@@ -499,6 +499,7 @@ window.updateTxField = function updateTxField(id, field, val) {
     ? String(val || '').toUpperCase().replace(/[^A-Z0-9.\-]/g, '')
     : val;
   if (field === 'date') delete tx.dateUnknown;
+  if (field === 'price' && val > 0) delete tx.priceUnknown;
   if (field === 'ticker' && tx.ticker) state.selectedTickers.add(tx.ticker);
   window.markPortfolioUnsaved();
   updateAll();

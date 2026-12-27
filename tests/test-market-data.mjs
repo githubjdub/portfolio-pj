@@ -562,6 +562,22 @@ test('Portfolio accounting (FIFO/LIFO/AVG), search catalog, price history, and r
   eng.state.settings.accountingMethod = 'FIFO';
   eng.state.transactions = [{ id: 1, ticker: 'MOS', date: `${Y}-01-10`, action: 'Buy', shares: 4, price: 20 }, { id: 2, ticker: 'MOS', date: `${Y}-02-10`, action: 'Sell', shares: 10, price: 25 }];
   assert.deepEqual(eng.computePortfolio().sales.map(x => [x.shares, x.basis, x.gain, Boolean(x.missing)]), [[4, 80, 20, false], [6, null, 0, true]]);
+  // Without a price paid there's no gain, no loss and no tax to count, whatever price was saved with the trade. What it's worth still counts.
+  for (const [blind, method] of [[{ price: 0 }, 'FIFO'], [{ price: 25, priceUnknown: true }, 'FIFO'], [{ price: 25, priceUnknown: true }, 'AVG']]) {
+    eng.state.settings.accountingMethod = method;
+    eng.state.transactions = [{ id: 1, ticker: 'MOS', date: `${Y}-01-10`, action: 'Buy', shares: 10, ...blind }];
+    let p = eng.computePortfolio(), h = p.openHoldings[0];
+    assert.deepEqual([h.noCost, h.partCost, h.costBasis, h.unrealizedPnL, h.priceReturn, p.totalBuyCapital, p.investmentProfit - p.totalDivEarned, p.noCost], [true, false, 0, 0, 0, 0, 0, ['MOS']], 'nothing made, nothing lost');
+    assert.ok((h.marketValue > 0 || !blind.price) && p.totalSelectedMV === h.marketValue && p.totalKnownMV === 0);
+    assert.deepEqual(p.taxLots.map(l => [l.noCost, l.basis, l.pnl]), [[true, null, 0]]);
+    eng.state.transactions.push({ id: 2, ticker: 'MOS', date: `${Y}-02-10`, action: 'Buy', shares: 10, price: 20 }, { id: 3, ticker: 'MOS', date: `${Y}-03-10`, action: 'Sell', shares: 5, price: 30 });
+    p = eng.computePortfolio(); h = p.openHoldings[0];
+    assert.deepEqual([h.noCost, h.partCost, h.shares, h.knownShares, h.costBasis, h.avgBuy], [false, true, 15, 10, 200, 20], `${method}: only the purchase with a price has a cost`);
+    assert.ok(Math.abs(h.unrealizedPnL - (10 * h.price - 200)) < 1e-9);
+    assert.deepEqual(p.sales.map(x => [x.shares, x.basis, x.gain, x.noCost]), [[5, null, 0, true]], 'a sale of shares without a cost has no gain');
+    assert.equal(p.ytdStRealized, 0);
+    assert.ok(Math.abs(p.investmentProfit - p.totalDivEarned - h.unrealizedPnL) < 1e-9, 'the total made is the sum of what is known');
+  }
   eng.state.transactions = kept; eng.state.settings.accountingMethod = 'AVG';
 
   // 4. Quarter-end snapshot filter excludes later trades
@@ -1594,7 +1610,7 @@ test('The Arena opens with you next to hedge funds, Congress and the S&P 500, an
   assert.equal(say(5, 5, 5, '1Y').split('. ')[0], 'You’re level with both');
   const avg = (average, middle, n) => ({ average, middle, n }), race = (o) => R.raceHtml({ period: '1Y', me: { v: 19.2 }, fund: avg(16.1, 13.7, 94), congress: avg(15.2, 13.3, 97), spy: 13.5, ...o }), order = (html) => [...html.matchAll(/data-race="(\w+)"/g)].map(m => m[1]), zero = (html) => Number(html.match(/--zero:([\d.]+)/)[1]);
   assert.deepEqual(order(race()), ['you', 'fund', 'congress', 'spy']); assert.deepEqual(order(race({ me: { v: 15.9 } })), ['fund', 'you', 'congress', 'spy']); assert.deepEqual(order(race({ me: { v: 16.12 } }))[0], 'you', 'level with the best is still first');
-  assert.match(plain(race()), /\[foo\] You \+19\.2% your portfolio Hedge funds ≈\+16\.1% average of 94 Congress ≈\+15\.2% average of 97 S&P 500 \+13\.5% the market/); assert.deepEqual([zero(race()), zero(race({ me: { v: -19.2 } })), zero(race({ me: { v: -1 }, fund: avg(-2, -3, 94), congress: avg(-4, -3, 97), spy: -5 }))], [0, 0.5439, 1]);
+  assert.match(plain(race()), /\[foo\] You \+19\.2% no dividends Hedge funds ≈\+16\.1% average of 94 Congress ≈\+15\.2% average of 97 S&P 500 \+13\.5% the market/); assert.deepEqual([zero(race()), zero(race({ me: { v: -19.2 } })), zero(race({ me: { v: -1 }, fund: avg(-2, -3, 94), congress: avg(-4, -3, 97), spy: -5 }))], [0, 0.5439, 1]);
   // No number for you yet: an empty spot that says what to do or when you join, and nothing that looks like a result.
   const spot = (me, o) => race({ me: { v: null, ...me }, ...o }), late = plain(spot({ why: 'late', from: '2026-12-11', own: 2.5 }, { period: 'YTD' })), none = spot({ why: 'none' });
   assert.match(late, /Your spot is waiting You’re at \+2\.5% since your first trade on 2026-12-11\. Everyone here is measured over the whole period, so you join in January\./); assert.match(late, /\[foo\] You \? your portfolio Hedge funds/);
@@ -1699,7 +1715,7 @@ function activityPage({ user = { id: 'me', created_at: '2027-01-02T00:00:00Z' },
     return { data: events.filter(e => x.p_tickers.includes(e.ticker) && (!x.p_before || e.at_ < x.p_before)).slice(0, x.p_lim), error: null }; };
   const window = { addEventListener() {}, isExamplePortfolio: () => false, showToast: (msg, tone, act) => toasts.push({ msg, run: act?.run }), folioPush: { offer: () => null, draw() {} }, folioRecap: { row() {} }, folioFriends: { ready: () => false }, folioReturn: { now: () => year === null ? null : { s: { p: year } } }, switchTab: (tab, o) => moves.push([tab, o]), openAuthModal() {},
     folioFollowers: { names: () => [], notices: () => [], load() {}, changed() {}, gone() {} } };
-  const page = { window, store, writeRoute() {}, cachedDaily: (t) => pays[t] ? { dividends: pays[t] } : null, state: { activeTab: 'home', settings: {}, transactions: holdings.map(ticker => ({ ticker })), watchlist: [], readAlerts: new Set(), alertReadAt: {}, alertSeen: {}, dismissedAlerts: {}, sync: {} }, accountPlan: { user, isAdmin: false }, supabaseClient: { rpc, from: table },
+  const page = { window, store, writeRoute() {}, cachedDaily: (t) => pays[t] ? { dividends: pays[t] } : null, state: { activeTab: 'home', accounts: [{ id: 'a' }], settings: {}, transactions: holdings.map(ticker => ({ ticker })), watchlist: [], readAlerts: new Set(), alertReadAt: {}, alertSeen: {}, dismissedAlerts: {}, sync: {} }, accountPlan: { user, isAdmin: false }, supabaseClient: { rpc, from: table },
     visit: { seen: NOW }, needPage: () => new Promise(() => {}), memberView: {}, followPop: { changed() {} }, setInterval: () => 0, loadFollowing: async () => {}, renderMember() {}, renderProfileVisibility() {},
     document: { activeElement: null, documentElement: { classList: { toggle() {}, contains: () => false } }, body: { dataset: {} }, getElementById: box, querySelector: () => null, querySelectorAll: () => [], addEventListener() {} }, localStorage: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; }, removeItem: (k) => { delete store[k]; } }, isPro: () => pro, planPending: () => false, postState: { missing: !posts },
     computePortfolio: () => ({ cash: { total: cash }, selectedOpen: holdings.map(ticker => ({ ticker, shares: 10, weight: 5, sector: 'Technology' })), openHoldings: holdings.map(ticker => ({ ticker, weight: 5 })), taxLots: [], dividendEvents: [] }), getMeta: (t) => ({ name: { KO: 'The Coca-Cola Company' }[t] || '', sector: t === 'VOO' ? 'Funds / ETFs' : 'Technology' }),

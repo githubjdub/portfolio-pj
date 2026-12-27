@@ -28,12 +28,14 @@ async function loadFeedMoves(list = feedView.posts) {
   }
   drawFeed();
 }
+// Shares of the portfolio here are of everything they own, whichever account the page is on. With more than one account, the words say so.
+const ofMine = () => state.accounts.length > 1 ? 'of all your accounts' : 'of your portfolio';
 // Posts from the server carry the side in k ('buy' or 'sell').
 const itemSold = (i) => (i.s || i.k) === 'sell';
 function itemNote(i) {
   const t = String(i.t || '').toUpperCase(), m = feedMoves.moves.get(moveKey(i)), mine = state.activeTab === 'member' && memberView.name === accountPlan.username && !memberView.asVisitor, own = mine ? null : feedMoves.owned.get(t), notes = [];
   if (m != null) notes.push(Math.abs(m) < 0.05 ? 'No change in price since' : `<span class="${m > 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'} font-semibold">${m > 0 ? 'Up' : 'Down'} ${pctTxt(Math.abs(m))}</span> since ${mine ? 'you' : 'they'} ${itemSold(i) ? 'sold' : 'bought'}`);
-  if (own != null) notes.push(`You own it too${own >= 0.1 ? `, ${pctTxt(own)} of your portfolio` : ''}`);
+  if (own != null) notes.push(`You own it too${own >= 0.1 ? `, ${pctTxt(own)} ${ofMine()}` : ''}`);
   else if (!mine && feedMoves.watched.has(t)) notes.push('On your watchlist');
   return notes.length ? `<span class="block text-xs fx-muted">${notes.join(' · ')}</span>` : '';
 }
@@ -119,8 +121,8 @@ function rowHtml({ pic, title, at, when = null, text = '', html = '', why = null
 // Why a row is on Home. too: someone else traded it, so "You own it too".
 function whyHtml(ticker, who, too = false) {
   const t = String(ticker || '').toUpperCase(), own = feedMoves.owned.get(t);
-  return own != null ? [`You own it${too ? ' too' : ''}${own >= .1 ? `: ${pctTxt(own)} of your portfolio` : ''}`, true]
-    : t && feedMoves.watched.has(t) ? ['On your watchlist', true] : who ? [`You follow ${who}`, false] : ['You get alerts for it', false];
+  return own != null ? [`You own it${too ? ' too' : ''}${own >= .1 ? `: ${pctTxt(own)} ${ofMine()}` : ''}`, true]
+    : t && feedMoves.watched.has(t) ? ['On your watchlist', true] : who ? [`You follow ${who}`, false] : t && window.isExamplePortfolio() ? ['One of the largest US companies', false] : ['You get alerts for it', false];
 }
 // A trade by a company insider or a member of Congress, a hedge fund's report, or someone they follow.
 // "NVDA: Colette Kress sold $3.7M" reads as a sentence here, because the picture already has the ticker.
@@ -235,10 +237,13 @@ function renderFeed() {
       : following.count ? { pic: 'quiet', title: 'Quiet so far', text: 'Posts appear when the people you follow trade, or when a report of their holdings comes out.' }
       : { pic: 'friends', title: 'Find your people', text: 'Follow someone and their public trades show up here.' }
     : !stocks ? { pic: 'quiet', title: 'Your news starts here', text: 'Add a stock you own, or follow someone, and what they do shows up here.' }
+    : CI.newsFailed() ? { pic: 'quiet', title: 'Trades didn’t load', text: 'Folio couldn’t get the latest trades in these stocks. Check your connection and try again.', label: 'Try again', act: 'data-feed-act="retry-trades"' }
     : { pic: 'quiet', title: 'All quiet', text: 'Nothing new in your stocks lately. You’ll see it here when a company insider or a member of Congress trades one.', label: 'Set a price alert', act: 'data-page="watchlist"' };
   // Someone who follows nobody yet meets a few people in the feed on a phone. On a computer they're next to it.
-  const meet = !only && uid && !following.count && shown.length > 4 ? peopleHtml() : '', list = shown.length ? foldRuns(meet ? shown.slice(0, 4) : shown) : '';
-  const html = `${share}${sorry}${people || (!only && CI.newsLoading() && !rows.length) ? `${skeletonHtml('feed', 6)}` : shown.length ? list + (meet ? `<div class="fd-meet lg:hidden">${meet}</div>${foldRuns(shown.slice(4))}` : '') : sorry && only ? '' : `<div class="blank-note">${blankHtml(blank)}</div>`}
+  const meet = !only && uid && !following.count && shown.length > 4 ? peopleHtml() : '', cut = meet || window.isExamplePortfolio() ? 4 : shown.length, list = shown.length ? foldRuns(shown.slice(0, cut)) : '';
+  // On the example, after a few real rows: whose stocks could be here.
+  const yours = !only && shown.length && window.isExamplePortfolio() ? `<div class="fd-note"><span>These trades and news are real. Yours are about the stocks you own and the people you follow.</span><button type="button" data-feed-act="mine" class="fx-chip">Use my own stocks</button></div>` : '';
+  const html = `${share}${sorry}${people || (!only && CI.newsLoading() && !rows.length) ? `${skeletonHtml('feed', 6)}` : shown.length ? list + (meet ? `<div class="fd-meet lg:hidden">${meet}</div>` : yours) + foldRuns(shown.slice(cut)) : sorry && only ? '' : `<div class="blank-note">${blankHtml(blank)}</div>`}
     ${more && !people ? moreButton(more, busy) : ''}
     ${trades && !more ? '<p class="fd-end">Trades come from official reports and stay here for 60 days. Insiders have 2 business days to report one, members of Congress up to 45 days.</p>' : ''}${people ? '' : proNoteHtml()}`;
   putFeed(html);
@@ -295,6 +300,8 @@ function bindFeed() {
     const b = e.target.closest('[data-feed-act]'), act = b?.dataset.feedAct;
     if (act === 'join') return window.openAuthModal('signup');
     if (act === 'retry') { feedView.status = 'idle'; return renderFeed(); }
+    if (act === 'retry-trades') return window.folioCI.loadNews(false, true);
+    if (act === 'mine') return leaveExample();
     if (act === 'retry-news') return window.folioNews.retry('all');
     if (act === 'share') return window.openShareModal();
     if (act !== 'more') return;

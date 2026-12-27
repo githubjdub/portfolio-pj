@@ -63,7 +63,7 @@ async function renderStockModal() {
     { k: 'Yearly swing', v: swingText(), cls: 'text-slate-900 dark:text-white swing' },
     { k: 'Your Position', v: posMv > 0 ? fmtUSD(posMv) : 'Not held', cls: 'text-slate-900 dark:text-white' },
     { k: 'Folio Weight', v: holding && holding.shares > 0 ? `${holding.weight.toFixed(1)}%` : '0.0%', cls: '' },
-    { k: 'Open P&L', v: holding && holding.shares > 0 ? `${posPnl >= 0 ? '+' : ''}${fmtUSD(posPnl)}` : '—', cls: posPnl >= 0 ? 'fx-up' : 'fx-down' }
+    { k: 'Open P&L', v: holding?.noCost ? 'Cost not known' : holding && holding.shares > 0 ? `${posPnl >= 0 ? '+' : ''}${fmtUSD(posPnl)}` : '—', cls: holding?.noCost ? 'fx-muted' : posPnl >= 0 ? 'fx-up' : 'fx-down' }
   ];
   document.getElementById('stock-modal-stats').innerHTML = statCards.map(c => `
     <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200/80 dark:border-slate-800">
@@ -227,8 +227,8 @@ async function renderStockModal() {
                 <td class="py-1.5 px-2.5">${escapeHtml(fullDate(l.date))}</td>
                 <td class="py-1.5 px-2.5">${escapeHtml(l.term)}</td>
                 <td class="py-1.5 px-2.5">${fmtNum(l.shares)}</td>
-                <td class="py-1.5 px-2.5">${fmtUSD(l.basis)}</td>
-                <td class="py-1.5 px-2.5 font-bold ${l.pnl >= 0 ? 'fx-up' : 'fx-down'}">${l.pnl >= 0 ? '+' : ''}${fmtUSD(l.pnl)}</td>
+                ${l.noCost ? `<td class="py-1.5 px-2.5" colspan="2">${addCostHtml(sym)}</td>` : `<td class="py-1.5 px-2.5">${fmtUSD(l.basis)}</td>
+                <td class="py-1.5 px-2.5 font-bold ${l.pnl >= 0 ? 'fx-up' : 'fx-down'}">${l.pnl >= 0 ? '+' : ''}${fmtUSD(l.pnl)}</td>`}
               </tr>
             `).join('')}
           </tbody>
@@ -900,17 +900,17 @@ function drawRsTicket() {
     rows.push([sell ? 'Proceeds' : 'Cost', fmtUSD(value)]);
     if (after >= -1e-6) {
       rows.push(['Shares after', fmtNum(Math.max(0, after))]);
-      if (!sell) rows.push(['Average cost after', fmtUSD(((h?.costBasis || 0) + value) / after)]);
+      if (!sell && !h?.noCost && !h?.partCost) rows.push(['Average cost after', fmtUSD(((h?.costBasis || 0) + value) / after)]);
       rows.push(['Portfolio weight after', newTotal > 0 ? `${(wholeAfter * mark / newTotal * 100).toFixed(1)}%` : '0.0%']);
     }
   }
   rsEl('impact').innerHTML = rows.map(([k, v]) => `<div class="fx-stat"><dt>${k}</dt><dd>${v}</dd></div>`).join('');
 }
 
-function logTrade({ ticker, action, shares, price, date, account, dateUnknown, message }) {
+function logTrade({ ticker, action, shares, price, date, account, dateUnknown, priceUnknown, message }) {
   const id = state.nextTxId++;
   const wasSelected = state.selectedTickers.has(ticker);
-  state.transactions.unshift({ id, ticker, date, action, shares, price, account, ...(dateUnknown ? { dateUnknown: true } : {}), collapsed: true });
+  state.transactions.unshift({ id, ticker, date, action, shares, price, account, ...(dateUnknown ? { dateUnknown: true } : {}), ...(priceUnknown ? { priceUnknown: true } : {}), collapsed: true });
   const owner = state.activePortfolioId;
   state.selectedTickers.add(ticker);
   state.openBuckets.add(getDateBucket(date));

@@ -437,7 +437,7 @@ function bindImportAndShareEvents() {
     pendingImportTrades = [];
     document.getElementById('btn-confirm-import').disabled = true;
     if (noPrice.length) await MarketClient.fetchQuotes([...new Set(noPrice.map(t => t.ticker))], { silent: true });
-    noPrice.forEach(t => { if (getMeta(t.ticker).live) t.price = getMeta(t.ticker).price; });
+    noPrice.forEach(t => { if (t.action !== 'Sell') t.priceUnknown = true; if (getMeta(t.ticker).live) t.price = getMeta(t.ticker).price; });
     const usable = trades.filter(t => t.price > 0);
     const picked = document.getElementById('import-account').value, byName = document.getElementById('import-by-name').checked;
     const accountFor = (name) => {
@@ -456,7 +456,7 @@ function bindImportAndShareEvents() {
     usable.forEach(t => {
       state.transactions.unshift({
         id: state.nextTxId++, ticker: t.ticker, date: t.date, action: t.action, shares: t.shares, price: t.price,
-        account: accountFor(t.accountName), ...(t.dateUnknown ? { dateUnknown: true } : {}), collapsed: true
+        account: accountFor(t.accountName), ...(t.dateUnknown ? { dateUnknown: true } : {}), ...(t.priceUnknown ? { priceUnknown: true } : {}), collapsed: true
       });
       state.selectedTickers.add(t.ticker);
       state.openBuckets.add(getDateBucket(t.date));

@@ -12,7 +12,7 @@ window.folioCI = (() => {
     ins: { type: 'P', ticker: '', min: 0, sort: 'filed', csuite: false, mine: false, noplan: false, rows: [], done: false, loading: false, key: '' },
     con: { type: 'all', chamber: 'all', ticker: '', party: '', mine: false, member: null, rows: [], done: false, loading: false, key: '' },
     traders: null, members: null, watch: null, watchUser: null, alerts: [], alertsUser: null, alertsAt: 0,
-    news: { key: '', rows: [], more: false, loading: false, at: 0 }
+    news: { key: '', rows: [], more: false, loading: false, failed: false, at: 0 }
   };
   const $ = (id) => document.getElementById(id);
   const esc = escapeHtml;
@@ -100,22 +100,25 @@ window.folioCI = (() => {
 
   // ---- Trades in the stocks they own or watch, from the last 60 days, in the same words as the alerts ----
   const NEWS = 60;
+  // The example also shows trades in a few of the largest companies, so a first look is never an empty page. Real trades, like everywhere.
+  const LARGE = ['AAPL', 'NVDA', 'AMZN', 'GOOGL', 'META', 'AVGO', 'TSLA', 'JPM', 'WMT', 'LLY'];
   const newsTickers = () => {
     const rows = (CI.watch || []).filter(w => w.kind === 'ticker'), off = new Set(rows.filter(isMuted).map(w => w.key));
-    return [...new Set([...computePortfolio(null, 'all').openHoldings.map(h => cleanTicker(h.ticker)), ...rows.map(w => w.key)])].filter(t => t && !off.has(t)).slice(0, 150);
+    return [...new Set([...computePortfolio(null, 'all').openHoldings.map(h => cleanTicker(h.ticker)), ...rows.map(w => w.key), ...(window.isExamplePortfolio() ? LARGE : [])])].filter(t => t && !off.has(t)).slice(0, 150);
   };
   // Which stocks a member watches and which are muted comes first. loadWatch() starts the news when it's in.
   const newsWaits = () => Boolean(supabaseClient && userId() && !CI.watch);
   // The database gives the words since 20270320000000; before that, a trade comes in parts.
   const worded = (e) => e.title ? e : { ...e, title: `${e.ticker}: ${e.who} ${{ buy: 'bought', sell: 'sold' }[e.side] || 'exchanged'}${e.amount ? ` ${e.amount}` : ''}`, body: `Traded ${shortDate(e.trade_date)}.` };
-  async function loadNews(more = false) {
+  async function loadNews(more = false, again_ = false) {
     const N = CI.news, tickers = newsTickers(), key = tickers.join(','), again = drawFeed;
-    if (!supabaseClient || N.loading || newsWaits() || (!more && N.key === key && Date.now() - N.at < 300_000)) return;
+    if (!supabaseClient) { N.failed = true; return; }
+    if (N.loading || newsWaits() || (!more && !again_ && N.key === key && Date.now() - N.at < 300_000)) return;
     if (N.key !== key) Object.assign(N, { key, rows: [], more: false, at: 0 });
     if (!tickers.length) return;
     N.loading = true; if (!N.rows.length) again();
     const { data, error } = await supabaseClient.rpc('stock_events', { p_tickers: tickers, p_lim: NEWS, ...(more && N.rows.length ? { p_before: N.rows[N.rows.length - 1].at_ } : {}) });
-    N.loading = false; N.at = Date.now();
+    N.loading = false; N.at = Date.now(); N.failed = Boolean(error);
     if (newsTickers().join(',') !== key) return loadNews();   // a stock was added, sold or muted meanwhile
     if (error) fail(error, 'news');
     else {
@@ -680,6 +683,6 @@ window.folioCI = (() => {
     else { renderNotifBadge(); drawWatch(); }
   }
 
-  return { render, bind, openDetail, openMember, notifications, loadNews, history, eventsOf, itemOf, newsTickers, newsWaits, drawHoldings, suggestHtml, holdingsChanged, moreNews: () => CI.news.more, newsEnd: () => CI.news.rows.at(-1)?.at_ || '', newsLoading: () => CI.news.loading || newsWaits(), markRead, markUnread, loadAlerts, userChanged, isPro: pro, refreshAlerts: () => loadAlerts(true),
+  return { render, bind, openDetail, openMember, notifications, loadNews, history, eventsOf, itemOf, newsTickers, newsWaits, newsFailed: () => CI.news.failed && !CI.news.rows.length, drawHoldings, suggestHtml, holdingsChanged, moreNews: () => CI.news.more, newsEnd: () => CI.news.rows.at(-1)?.at_ || '', newsLoading: () => CI.news.loading || newsWaits(), markRead, markUnread, loadAlerts, userChanged, isPro: pro, refreshAlerts: () => loadAlerts(true),
     toggleFund, followFunds, isFollowing, loadWatch, watchList: () => CI.watch, removeAlerts };
 })();

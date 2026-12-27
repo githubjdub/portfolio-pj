@@ -67,14 +67,14 @@ function renderPassiveIncome(pData) {
   const annual = pData.selectedOpen.reduce((s, h) => s + h.shares * h.annualDiv, 0);
   const qAvg = annual / 4;
   const mAvg = annual / 12;
-  const yoc = pData.totalSelectedBasis > 0 ? (annual / pData.totalSelectedBasis) : 0;
+  const yoc = pData.totalSelectedBasis > 0 ? pData.selectedOpen.reduce((s, h) => s + h.knownShares * h.annualDiv, 0) / pData.totalSelectedBasis : null;
 
   blankNote('pi-results', annual > 0 ? null : { pic: 'garden', title: 'Nothing growing here yet', text: 'Nothing you own pays a dividend right now, so there’s no income to plan.', label: 'Find stocks that pay', go: () => window.switchTab('screener') });
   if (!(annual > 0)) return;
   document.getElementById('pi-annual').textContent = fmtUSD(annual);
   document.getElementById('pi-quarter').textContent = fmtUSD(qAvg);
   document.getElementById('pi-month').textContent = fmtUSD(mAvg);
-  document.getElementById('pi-yoc').textContent = fmtPct(yoc, false);
+  document.getElementById('pi-yoc').textContent = yoc === null ? '—' : fmtPct(yoc, false);
 
   incomeBars('chart-pi-quarterly', QUARTER_KEYS.slice(1).map(({ y, q }, i, all) => {
     const list = pData.dividendEvents.filter(d => state.selectedTickers.has(d.ticker) && Number(d.exDate.slice(0, 4)) === y && Math.ceil(Number(d.exDate.slice(5, 7)) / 3) === q);
@@ -112,7 +112,7 @@ function renderPassiveIncome(pData) {
 
   document.getElementById('pi-security-cards').innerHTML = pData.selectedOpen.map(h => {
     const secAnn = h.shares * h.annualDiv;
-    const secYoc = h.costBasis > 0 ? secAnn / h.costBasis : 0;
+    const secYoc = h.costBasis > 0 ? h.knownShares * h.annualDiv / h.costBasis : null;
     return `
       <div onclick="window.openStockModal('${escapeHtml(h.ticker)}')" class="cursor-pointer inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder hover:border-slate-400 dark:hover:border-slate-500 rounded-2xl p-4 space-y-3 transition-colors">
         <div class="flex items-center justify-between">
@@ -130,10 +130,10 @@ function renderPassiveIncome(pData) {
           </div>
           <div>
             <div class="text-[11px] fx-muted">Yield on what you paid</div>
-            <div class="font-mono font-bold text-slate-900 dark:text-white mt-0.5">${fmtPct(secYoc, false)}</div>
+            <div class="font-mono font-bold text-slate-900 dark:text-white mt-0.5">${secYoc === null ? '—' : fmtPct(secYoc, false)}</div>
           </div>
         </div>
-        <div class="text-[11px] fx-muted font-mono">${fmtNum(h.shares)} shares &middot; you paid ${fmtUSD(h.costBasis)}</div>
+        <div class="text-[11px] fx-muted font-mono">${fmtNum(h.shares)} shares &middot; ${h.noCost ? 'what you paid isn’t known' : `you paid ${fmtUSD(h.costBasis)}${h.partCost ? ` for ${fmtNum(h.knownShares)}` : ''}`}</div>
       </div>
     `;
   }).join('');

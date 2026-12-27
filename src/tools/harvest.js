@@ -179,10 +179,10 @@ function renderTaxHarvester(pData) {
           <span class="whitespace-nowrap px-2 py-0.5 rounded text-[11px] font-semibold ${l.term === 'Long-term' ? 'bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200' : 'bg-slate-500/15 text-slate-600 dark:text-slate-300'}">${l.term}</span>
         </td>
         <td class="pl-f py-3 px-4 font-mono" data-l="Shares">${fmtNum(l.shares)}</td>
-        <td class="pl-f py-3 px-4 font-mono" data-l="Paid">${fmtUSD(l.basis)}</td>
+        <td class="pl-f py-3 px-4 font-mono" data-l="Paid">${l.noCost ? addCostHtml(l.ticker) : fmtUSD(l.basis)}</td>
         <td class="pl-f py-3 px-4 font-mono" data-l="Worth">${fmtUSD(l.mv)}</td>
-        <td class="pl-b py-3 px-4 font-mono font-bold ${isLoss ? 'fx-down' : 'fx-up'}">
-          ${l.pnl >= 0 ? '+' : ''}${fmtUSD(l.pnl)}
+        <td class="pl-b py-3 px-4 font-mono font-bold ${l.noCost ? 'fx-muted' : isLoss ? 'fx-down' : 'fx-up'}">
+          ${l.noCost ? 'Not known' : `${l.pnl >= 0 ? '+' : ''}${fmtUSD(l.pnl)}`}
         </td>
         <td class="${isLoss || isIra ? 'pl-w' : 'pl-gone'} py-3 px-4 min-w-[11rem] max-sm:!mt-1.5">
           ${isIra

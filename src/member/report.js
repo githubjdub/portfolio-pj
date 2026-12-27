@@ -10,6 +10,7 @@ function memberReport(sc, filings) {
   const before = new Map((prev?.snapshot?.holdings || []).map(h => [String(h.t), Number(h.w) || 0]));
   const rows = hold.map(h => { const was = before.get(String(h.t)); return { ...h, was: was ?? null, chg: !prev ? null : was == null ? 'new' : Math.round((h.w - was) * 10) / 10 }; });
   const gone = prev ? [...before.entries()].filter(([t]) => !hold.some(h => String(h.t) === t)).map(([t, w]) => ({ t, w: 0, was: w, r: null, chg: 'gone' })) : [];
+  // Weights say which holdings are a bigger or smaller part of the portfolio, never whether someone bought or sold: a price alone can do that.
   const isUp = (r) => typeof r.chg === 'number' && r.chg >= 0.5, isDown = (r) => typeof r.chg === 'number' && r.chg <= -0.5;
   const groups = prev ? {
     new: rows.filter(r => r.chg === 'new').sort((a, b) => b.w - a.w),
@@ -152,7 +153,7 @@ function memberTopHoldingsHtml(sc, rep, filings) {
   const g = rep.groups;
   const green = 'bg-emerald-500/10 text-emerald-800 dark:text-emerald-300', red = 'bg-rose-500/10 text-rose-700 dark:text-rose-300';
   const aside = g
-    ? `<div class="divide-y divide-slate-100 dark:divide-slate-800">${group('New positions', g.new, green)}${group('Added to', g.up, green)}${group('Trimmed', g.down, red)}${group(rep.scope === 'all' ? 'Sold out' : 'Left the top 5', g.gone, red)}</div><p class="mt-3 text-[11px] fx-muted">Since the ${escapeHtml(quarterLabel(rep.prev.period))} report, by change in weight.</p>`
+    ? `<div class="divide-y divide-slate-100 dark:divide-slate-800">${group('New positions', g.new, green)}${group('Bigger share', g.up, green)}${group('Smaller share', g.down, red)}${group(rep.scope === 'all' ? 'Sold out' : 'Left the top 5', g.gone, red)}</div><p class="mt-3 text-[11px] fx-muted">Since the ${escapeHtml(quarterLabel(rep.prev.period))} report, as a share of the portfolio. That changes with trades and with prices.</p>`
     : memberLatestHtml(rep);
   return `${memberAsOfHtml(sc, rep, filings)}
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
@@ -200,7 +201,7 @@ function memberHoldingsTableHtml(sc, rep) {
       ${hasR ? `<td class="${r.r == null ? 'pl-gone' : 'pl-f'} py-2.5 pr-3 text-right font-mono ${r.r == null ? 'fx-muted' : tone(r.r)}" data-l="Since bought">${r.r == null ? '—' : escapeHtml(signPct(r.r))}</td>` : ''}
       ${hasV ? `<td class="${Number.isFinite(Number(r.v)) ? 'pl-f' : 'pl-gone'} py-2.5 text-right font-mono text-slate-700 dark:text-slate-300" data-l="Value">${Number.isFinite(Number(r.v)) ? escapeHtml(fmtUSD(Number(r.v))) : ''}</td>` : ''}
     </tr>`;
-  const filters = rep.prev ? `<div class="fx-seg" role="group" aria-label="Filter holdings" data-seg-key="member-hold-filter">${[['any', 'Any'], ['up', 'Increased'], ['down', 'Decreased'], ['new', 'New'], ['gone', rep.scope === 'all' ? 'Closed' : 'Left top 5']].map(([k, t]) => `<button type="button" data-member-hfilter="${k}" aria-pressed="${k === f}">${t}</button>`).join('')}</div>` : '';
+  const filters = rep.prev ? `<div class="fx-seg" role="group" aria-label="Filter holdings" data-seg-key="member-hold-filter">${[['any', 'Any'], ['up', 'Bigger share'], ['down', 'Smaller share'], ['new', 'New'], ['gone', rep.scope === 'all' ? 'Closed' : 'Left top 5']].map(([k, t]) => `<button type="button" data-member-hfilter="${k}" aria-pressed="${k === f}">${t}</button>`).join('')}</div>` : '';
   return `<div class="fx-card p-5 sm:p-6 text-xs space-y-4">
     <div class="flex flex-wrap items-end justify-between gap-3">
       <div><h2 class="sec-title">${rep.scope === 'all' ? `${who}'s holdings` : `${who}'s top 5 holdings`}</h2><p class="fx-muted mt-0.5">Weights are percent of the portfolio. Share counts are never shown.</p></div>
@@ -219,10 +220,10 @@ function memberChangesHtml(rep, prof, ownerView) {
     const moves = [...rep.rows.filter(r => r.chg === 'new').map(r => ({ ...r, d: r.w })), ...rep.rows.filter(r => typeof r.chg === 'number' && Math.abs(r.chg) >= 0.1).map(r => ({ ...r, d: r.chg })), ...rep.gone.map(r => ({ ...r, d: -r.was }))]
       .sort((a, b) => Math.abs(b.d) - Math.abs(a.d)).slice(0, 15);
     const max = Math.max(1, ...moves.map(m => Math.abs(m.d)));
-    const label = (m) => m.chg === 'new' ? 'New' : m.chg === 'gone' ? (rep.scope === 'all' ? 'Sold out' : 'Left top 5') : m.d > 0 ? 'Added' : 'Trimmed';
+    const label = (m) => m.chg === 'new' ? 'New' : m.chg === 'gone' ? (rep.scope === 'all' ? 'Sold out' : 'Left top 5') : m.d > 0 ? 'Bigger' : 'Smaller';
     top = `<div class="fx-card p-5 sm:p-6 text-xs">
       <h2 class="sec-title">Largest changes</h2>
-      <p class="fx-muted mt-0.5">Change in weight from ${escapeHtml(quarterLabel(rep.prev.period))} to ${escapeHtml(quarterLabel(rep.pick.period))}, in percentage points.</p>
+      <p class="fx-muted mt-0.5">Change in weight from ${escapeHtml(quarterLabel(rep.prev.period))} to ${escapeHtml(quarterLabel(rep.pick.period))}, in percentage points. Weight changes with trades and with prices.</p>
       ${moves.length ? `<ul class="mt-4 space-y-2">${moves.map(m => `<li class="grid items-center gap-2" style="grid-template-columns:4rem minmax(0,1fr) minmax(0,1fr) 6.5rem">
           <button type="button" data-member-sym="${escapeHtml(m.t)}" class="text-left font-ticker font-semibold text-slate-800 dark:text-slate-100 hover:text-slate-900 dark:hover:text-white">${escapeHtml(m.t)}</button>
           <span class="flex justify-end" style="height:12px">${m.d < 0 ? `<span class="block rounded-l" style="background:#f43f5e;opacity:.85;height:12px;width:${(Math.abs(m.d) / max * 100).toFixed(1)}%"></span>` : ''}</span>

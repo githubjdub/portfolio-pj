@@ -204,7 +204,7 @@ function renderTransactions() {
                 <span class="${actionCls}">${escapeHtml(tx.action)}</span>
                 <span>&middot; ${fmtNum(tx.shares)} shares</span>
               </div>
-              <div class="text-[11px] fx-muted font-mono">${tx.dateUnknown ? 'No purchase date' : tx.date ? escapeHtml(fullDate(tx.date)) : 'Choose date'} &middot; ${escapeHtml(accountById(accountOf(tx)).name)} &middot; ${fmtPx(px)}/sh &middot; ${fmtUSD(val)} trade value</div>
+              <div class="text-[11px] fx-muted font-mono">${tx.dateUnknown ? 'No purchase date' : tx.date ? escapeHtml(fullDate(tx.date)) : 'Choose date'} &middot; ${escapeHtml(accountById(accountOf(tx)).name)} &middot; ${costUnknown(tx) ? `<span class="font-sans">${addCostHtml((tx.ticker || '').toUpperCase().trim())}</span>` : `${fmtPx(px)}/sh &middot; ${fmtUSD(val)} trade value`}</div>
             </div>
             <div class="flex items-center gap-3 text-xs">
               <span data-tx-status="${tx.id}" aria-live="polite">${txStatusPill(tx.id)}</span>
@@ -237,7 +237,7 @@ function renderTransactions() {
               </div>
               <div>
                 <label class="block text-[11px] fx-muted mb-1">Price / share</label>
-                <input type="number" inputmode="decimal" min="0" step="any" value="${tx.price}" data-tx-id="${tx.id}" data-f="price" aria-label="Price per share" class="fx-input font-mono" />
+                <input type="number" inputmode="decimal" min="0" step="any" value="${costUnknown(tx) ? '' : tx.price}" placeholder="What you paid" data-tx-id="${tx.id}" data-f="price" aria-label="Price per share" class="fx-input font-mono" />
               </div>
               <div>
                 <label class="block text-[11px] fx-muted mb-1">Account</label>
@@ -456,13 +456,13 @@ function renderSnapshotTable(pData) {
           <div class="font-semibold text-slate-900 dark:text-white">${fmtUSD(h.marketValue)}</div>
           <div class="text-[11px] fx-muted">${h.weight.toFixed(1)}% of total</div>
         </td>
-        <td class="pl-f py-3 px-4 font-mono font-semibold ${h.totalPnL >= 0 ? 'fx-up' : 'fx-down'}">
-          ${h.totalPnL >= 0 ? '+' : ''}${fmtUSD(h.totalPnL)}<span class="sm:hidden"> (${fmtPct(h.returnOnBuys, true)})</span>
+        <td class="pl-f py-3 px-4 font-mono font-semibold ${h.noCost ? '' : h.totalPnL >= 0 ? 'fx-up' : 'fx-down'}">
+          ${h.noCost ? `<span class="font-sans">${addCostHtml(h.ticker)}</span>` : `${h.totalPnL >= 0 ? '+' : ''}${fmtUSD(h.totalPnL)}<span class="sm:hidden"> (${fmtPct(h.returnOnBuys, true)})</span>`}
         </td>
-        <td class="pl-gone py-3 px-4 font-mono font-semibold ${h.returnOnBuys >= 0 ? 'fx-up' : 'fx-down'}">
-          ${fmtPct(h.returnOnBuys, true)}
+        <td class="pl-gone py-3 px-4 font-mono font-semibold ${h.noCost ? 'fx-muted' : h.returnOnBuys >= 0 ? 'fx-up' : 'fx-down'}">
+          ${h.noCost ? '—' : fmtPct(h.returnOnBuys, true)}
         </td>
-        <td class="pl-f py-3 px-4 font-mono" data-l="Average buy">${fmtPx(h.avgBuy)}</td>
+        <td class="pl-f py-3 px-4 font-mono" data-l="Average buy">${h.noCost ? '—' : fmtPx(h.avgBuy)}</td>
         <td class="${h.avgSell ? 'pl-f' : 'pl-gone'} py-3 px-4 font-mono" data-l="Average sale">${h.avgSell ? fmtPx(h.avgSell) : '—'}</td>
       </tr>
     `;
@@ -473,7 +473,7 @@ function renderSnapshotTable(pData) {
 function renderAttribution(pData) {
   // Return Attribution
   const totalBuy = Math.max(1, pData.totalBuyCapital);
-  const items = [...pData.selectedOpen]
+  const items = pData.selectedOpen.filter(h => !h.noCost)
     .map(h => ({ ticker: h.ticker, sector: h.sector, pnl: h.totalPnL, contribPP: (h.totalPnL / totalBuy) * 100 }))
     .sort((a, b) => b.contribPP - a.contribPP);
 
@@ -804,8 +804,9 @@ function renderPerformance(pData) {
   srcBadge.className = real || (started && !pending) ? 'hidden' : 'hidden sm:inline-block whitespace-nowrap px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300';
   // A number over the chart: green or red only where up or down is good or bad.
   const stat = (id, v, unit, toned) => { const el = document.getElementById(id); el.textContent = v == null ? '—' : `${v >= 0 ? '+' : ''}${v.toFixed(2)}${unit}`; el.className = v == null ? 'fx-muted' : toned && v > 0 ? 'fx-up' : toned && v < 0 ? 'fx-down' : ''; };
+  document.getElementById('perf-divs').textContent = state.settings.includeDividends ? 'with dividends' : 'without dividends';
   document.getElementById('perf-method-note').textContent = real
-    ? `Time-weighted return from your trades and each day’s closing prices. A trade counts from the close on its date.${missing.length ? ` Excludes ${missing.join(', ')}: no price history.` : ''}`
+    ? `Time-weighted return from your trades and each day’s closing prices. A trade counts from the close on its date.${state.settings.includeDividends ? ' Dividends count, for you and for the index. The Arena leaves them out for everyone.' : ''}${missing.length ? ` Excludes ${missing.join(', ')}: no price history.` : ''}`
     : '';
   renderAttribution(pData);
   renderSnapshotTable(pData);

@@ -35,7 +35,7 @@ function raceHtml({ period, me, fund, congress, spy }) {
   const has = Number.isFinite(me.v), yr = period === '3Y', known = Number.isFinite(spy), of = (x) => yr ? 'a year' : `average of ${fmtCount(x.n)}`;
   const cols = [has && { k: 'you', v: me.v }, { k: 'fund', v: fund.average, est: true }, { k: 'congress', v: congress.average, est: true }, known && { k: 'spy', v: spy }]
     .filter(Boolean).map(c => ({ ...c, v: r1(c.v) })).sort((a, b) => b.v - a.v);
-  const all = cols.map(c => c.v), lo = Math.min(0, ...all), span = Math.max(0, ...all) - lo || 1, who = { you: ['You', yr && has ? 'a year' : 'your portfolio'], fund: ['Hedge funds', of(fund)], congress: ['Congress', of(congress)], spy: ['S&amp;P 500', yr ? 'a year' : 'the market'] };
+  const all = cols.map(c => c.v), lo = Math.min(0, ...all), span = Math.max(0, ...all) - lo || 1, who = { you: ['You', yr && has ? 'a year' : has ? 'no dividends' : 'your portfolio'], fund: ['Hedge funds', of(fund)], congress: ['Congress', of(congress)], spy: ['S&amp;P 500', yr ? 'a year' : 'the market'] };
   const face = (k) => k === 'you' ? avatarImg('@me', 'w-full h-full') : `<svg viewBox="0 0 24 24"><path d="${RACE_ICONS[k]}"/></svg>`;
   const col = (c) => `<li class="race-col is-${c.k}${c.v < 0 ? ' is-down' : ''}${c.wait ? ' is-waiting' : ''}" tabindex="0" data-race="${c.k}" style="--v:${((c.wait ? 0.34 : Math.abs(c.v) / span)).toFixed(4)}">
       <span class="race-plot" aria-hidden="true"><i></i><span class="race-face">${face(c.k)}</span></span>

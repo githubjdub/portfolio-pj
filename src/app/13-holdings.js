@@ -146,21 +146,21 @@ async function submitHolding(again) {
   hdBusy = true;
   const saveBtn = hd('save'), saveLabel = saveBtn.textContent;
   saveBtn.disabled = true; saveBtn.textContent = 'Saving…';
-  let price = typed, note = '';
+  let price = typed, note = '', noCost = false;
   try {
     if (!getMeta(ticker).live) await MarketClient.fetchQuotes([ticker], { silent: true });
     if (!(price > 0)) {
       if (date) {
         const bar = await closingBar(ticker, date);
         if (bar) { price = bar.close; note = ` Used the closing price on ${fullDate(bar.date)}, ${fmtPx(price)}, as ${hdSold ? 'your price' : 'what you paid'}.${bar.split ? ' It has split since, so use the number of shares as it counts today.' : ''}`; }
-      } else if (getMeta(ticker).live) { price = getMeta(ticker).price; note = ` Used today's price, ${fmtPx(price)}, as ${hdSold ? 'your price' : 'what you paid'}.`; }
+      } else if (getMeta(ticker).live) { price = getMeta(ticker).price; if (hdSold) note = ` Used today's price, ${fmtPx(price)}, as your price.`; else { noCost = true; note = ' Add what you paid to see your gain.'; } }
     }
   } finally { hdBusy = false; saveBtn.disabled = false; saveBtn.textContent = saveLabel; }
   if (!(price > 0)) return fail(`We couldn't find a price. Enter what you ${hdSold ? 'got' : 'paid'} per share.`, 'price');
   const first = !state.transactions.length, sold = hdSold;
   state.lastAccount = hd('account').value;
   firstHoldings();
-  logTrade({ ticker, action: sold ? 'Sell' : 'Buy', shares, price: Number(price.toFixed(4)), date: date || TODAY_STR, dateUnknown: !date && !sold, account: hd('account').value, message: `${sold ? 'Logged the sale of' : 'Added'} ${fmtNum(shares)} ${ticker}.${note}` });
+  logTrade({ ticker, action: sold ? 'Sell' : 'Buy', shares, price: Number(price.toFixed(4)), date: date || TODAY_STR, dateUnknown: !date && !sold, priceUnknown: noCost, account: hd('account').value, message: `${sold ? 'Logged the sale of' : 'Added'} ${fmtNum(shares)} ${ticker}.${note}` });
   fetchLiveStockPrices([ticker], { silent: true });
   if (again) { const acct = hd('account').value; window.openHoldingModal('', { trade: hdTrade }); hd('account').value = acct; showSide(sold); return; }
   document.getElementById('holding-modal').classList.add('hidden');
@@ -208,7 +208,7 @@ function readBackup(text) {
       return { id: `acct_r${n}`, name: str(a?.name, 40) || 'Account', type: Object.hasOwn(ACCOUNT_TYPES, a?.type) ? a.type : 'other' };
     });
     const transactions = (Array.isArray(p?.transactions) ? p.transactions : []).map((t, n) => ({
-      id: n + 1, ticker: sym(t?.ticker), date: parseTradeDate(t?.date) || TODAY_STR, ...(t?.dateUnknown || !parseTradeDate(t?.date) ? { dateUnknown: true } : {}),
+      id: n + 1, ticker: sym(t?.ticker), date: parseTradeDate(t?.date) || TODAY_STR, ...(t?.dateUnknown || !parseTradeDate(t?.date) ? { dateUnknown: true } : {}), ...(t?.priceUnknown ? { priceUnknown: true } : {}),
       action: t?.action === 'Sell' ? 'Sell' : 'Buy', shares: Number(t?.shares), price: Number(t?.price), account: ids[t?.account] || 'acct_r0', collapsed: true
     })).filter(t => t.ticker && t.shares > 0 && Number.isFinite(t.shares) && t.price >= 0 && Number.isFinite(t.price));
     const held = new Set(transactions.map(t => t.ticker));

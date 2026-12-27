@@ -92,6 +92,9 @@ const cashInTotal = () => state.settings.cashInTotal !== false;
 // Held more than a year, the way the IRS counts: the day you buy doesn't count, so a year to the day is still short-term.
 const heldLong = (bought, sold) => sold > `${Number(bought.slice(0, 4)) + 1}${bought.slice(4)}`;
 
+// What was paid isn't known: the price was left blank. The price saved with such a purchase is that day's, to have a value to
+// start from, and never counts as a cost: no gain, loss or tax is worked out from it.
+const costUnknown = (tx) => tx.action !== 'Sell' && (Boolean(tx.priceUnknown) || !(Number(tx.price) > 0));
 function computePortfolio(asOfDate = null, account = state.accountView) {
   const method = state.settings.accountingMethod || 'FIFO';
   const sortedTx = [...viewTransactions(account)]
@@ -117,6 +120,7 @@ function computePortfolio(asOfDate = null, account = state.accountView) {
         totalSoldShares: 0,
         totalSoldDollars: 0,
         realizedPnL: 0,
+        soldUnknown: 0,
         tradeCount: 0,
         firstDate: tx.date || TODAY_STR
       };
@@ -130,22 +134,26 @@ function computePortfolio(asOfDate = null, account = state.accountView) {
     rec.tradeCount += 1;
 
     if (tx.action === 'Buy') {
-      rec.lots.push({ ticker: t, account: acct, date: tx.date || TODAY_STR, dateUnknown: Boolean(tx.dateUnknown), shares: sh, price: px });
-      rec.totalBoughtShares += sh;
-      rec.totalBoughtDollars += sh * px;
+      rec.lots.push({ ticker: t, account: acct, date: tx.date || TODAY_STR, dateUnknown: Boolean(tx.dateUnknown), shares: sh, price: px, unknown: costUnknown(tx) });
+      if (!costUnknown(tx)) { rec.totalBoughtShares += sh; rec.totalBoughtDollars += sh * px; }
     } else {
       const sold = tx.date || TODAY_STR, taxed = isTaxable(acct);
       rec.totalSoldShares += sh;
       rec.totalSoldDollars += sh * px;
       // A sale only uses up shares held in the same account.
       const pool = rec.lots.filter(l => l.account === acct);
-      const poolShares = pool.reduce((s, l) => s + l.shares, 0);
-      const avgPx = poolShares > 0 ? pool.reduce((s, l) => s + l.shares * l.price, 0) / poolShares : px;
+      const known = pool.filter(l => !l.unknown), poolShares = known.reduce((s, l) => s + l.shares, 0);
+      const avgPx = poolShares > 0 ? known.reduce((s, l) => s + l.shares * l.price, 0) / poolShares : px;
       if (method === 'LIFO') pool.reverse();
       let rem = sh;
       for (const lot of pool) {
         if (rem <= 1e-9) break;
         const used = Math.min(rem, lot.shares);
+        if (lot.unknown) {   // sold, but without a cost there's no gain to count
+          rec.soldUnknown += used * px;
+          if (taxed) sales.push({ ticker: t, account: acct, bought: lot.date, dateUnknown: lot.dateUnknown, sold, shares: used, proceeds: used * px, basis: null, gain: 0, long: false, missing: true, noCost: true });
+          lot.shares -= used; rem -= used; continue;
+        }
         const cost = method === 'AVG' ? avgPx : lot.price;
         const gain = used * (px - cost);
         rec.realizedPnL += gain;
@@ -156,7 +164,7 @@ function computePortfolio(asOfDate = null, account = state.accountView) {
       // Sold more than Folio knows was bought: there's no cost to work out a gain from.
       if (taxed && rem > 1e-6) sales.push({ ticker: t, account: acct, bought: null, sold, shares: rem, proceeds: rem * px, basis: null, gain: 0, long: false, missing: true });
       // Under average cost the remaining shares all carry the average price.
-      if (method === 'AVG') pool.forEach(l => { l.price = avgPx; });
+      if (method === 'AVG') known.forEach(l => { l.price = avgPx; });
       rec.lots = rec.lots.filter(l => l.shares > 1e-6);
     }
   });
@@ -169,11 +177,12 @@ function computePortfolio(asOfDate = null, account = state.accountView) {
       ? meta.prevClose
       : meta.price;
     const shares = rec.lots.reduce((s, l) => s + l.shares, 0);
-    const costBasis = rec.lots.reduce((s, l) => s + l.shares * l.price, 0);
-    const marketValue = shares * effPrice;
-    const unrealizedPnL = marketValue - costBasis;
+    const knownLots = rec.lots.filter(l => !l.unknown), knownShares = knownLots.reduce((s, l) => s + l.shares, 0);
+    const costBasis = knownLots.reduce((s, l) => s + l.shares * l.price, 0);
+    const marketValue = shares * effPrice, knownValue = knownShares * effPrice;
+    const unrealizedPnL = knownValue - costBasis;
     const totalPnL = unrealizedPnL + rec.realizedPnL;
-    const priceReturn = costBasis > 0 ? (marketValue - costBasis) / costBasis : 0;
+    const priceReturn = costBasis > 0 ? unrealizedPnL / costBasis : 0;
     const returnOnBuys = rec.totalBoughtDollars > 0 ? totalPnL / rec.totalBoughtDollars : 0;
 
     // Track open lots for Tax Harvester & Stock Modal
@@ -186,10 +195,12 @@ function computePortfolio(asOfDate = null, account = state.accountView) {
         date: l.date,
         term: heldLong(l.date, asOfDate || TODAY_STR) ? 'Long-term' : 'Short-term',
         shares: l.shares,
-        entryPrice: l.price,
-        basis: l.shares * l.price,
+        dateUnknown: l.dateUnknown,
+        noCost: l.unknown,
+        entryPrice: l.unknown ? null : l.price,
+        basis: l.unknown ? null : l.shares * l.price,
         mv: l.shares * effPrice,
-        pnl: l.shares * (effPrice - l.price)
+        pnl: l.unknown ? 0 : l.shares * (effPrice - l.price)
       });
     });
 
@@ -206,11 +217,15 @@ function computePortfolio(asOfDate = null, account = state.accountView) {
       annualDiv: paidLastYear ?? (meta.annualDiv || 0),
       accounts: [...rec.accounts],
       boughtDollars: rec.totalBoughtDollars,
-      soldDollars: rec.totalSoldDollars,
+      soldDollars: rec.totalSoldDollars - rec.soldUnknown,
       dayChangePct: Number.isFinite(meta.dayChangePct) ? meta.dayChangePct : 0,
       shares,
       costBasis,
+      knownShares,
+      noCost: shares > 1e-9 && knownShares <= 1e-9,        // nothing is known about what was paid
+      partCost: knownShares > 1e-9 && shares - knownShares > 1e-9,   // some purchases have a price, some don't
       marketValue,
+      knownValue,
       unrealizedPnL,
       realizedPnL: rec.realizedPnL,
       totalPnL,
@@ -236,6 +251,7 @@ function computePortfolio(asOfDate = null, account = state.accountView) {
   const selectedOpen = openHoldings.filter(h => state.selectedTickers.has(h.ticker));
   const totalSelectedMV = selectedOpen.reduce((s, h) => s + h.marketValue, 0);
   const totalSelectedBasis = selectedOpen.reduce((s, h) => s + h.costBasis, 0);
+  const totalKnownMV = selectedOpen.reduce((s, h) => s + h.knownValue, 0);
   const totalUnrealizedPnL = selectedOpen.reduce((s, h) => s + h.unrealizedPnL, 0);
 
   allHoldings.forEach(h => {
@@ -254,7 +270,8 @@ function computePortfolio(asOfDate = null, account = state.accountView) {
   const totalBuyCapital = countedHoldings.reduce((s, h) => s + h.boughtDollars, 0);
   const totalSaleProceeds = countedHoldings.reduce((s, h) => s + h.soldDollars, 0);
 
-  const investmentProfit = totalSelectedMV + totalSaleProceeds + totalDivEarned - totalBuyCapital;
+  // Holdings without a cost count toward what the portfolio is worth, never toward what it made.
+  const investmentProfit = totalKnownMV + totalSaleProceeds + totalDivEarned - totalBuyCapital;
   const totalReturnPct = totalBuyCapital > 0 ? investmentProfit / totalBuyCapital : 0;
 
   // A yearly rate from a few months, or from unknown dates, would be misleading.
@@ -281,6 +298,8 @@ function computePortfolio(asOfDate = null, account = state.accountView) {
     openHoldings,
     selectedOpen,
     totalSelectedMV,
+    totalKnownMV,
+    noCost: selectedOpen.filter(h => h.noCost || h.partCost).map(h => h.ticker),
     totalSelectedBasis,
     totalUnrealizedPnL,
     totalBuyCapital,

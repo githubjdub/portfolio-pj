@@ -58,9 +58,9 @@
   <link rel="preconnect" href="https://ngfirkcsgpitfgfimitj.supabase.co" crossorigin />
   <link rel="preload" href="app/fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
   <!-- Built from src/ by "npm run build", which also fills in the versions. Edit the source, not app/. -->
-  <link rel="stylesheet" href="app/app.css?v=26d2356924" onerror="folioRetry()" />
+  <link rel="stylesheet" href="app/app.css?v=54b3157233" onerror="folioRetry()" />
   <script defer src="app/vendor.js?v=e0b8eb7320" onerror="folioRetry()"></script>
-  <script defer src="app/core.js?v=50cbd71a4b" onerror="folioRetry()"></script>
+  <script defer src="app/core.js?v=b634e70406" onerror="folioRetry()"></script>
 </head>
 <body class="bg-white dark:bg-folio-darkBg text-slate-900 dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col overflow-x-hidden">
 
@@ -397,7 +397,7 @@
   <main id="top" class="flex-1 max-w-[1380px] w-full mx-auto px-4 sm:px-6 lg:px-8 pt-3 pb-5 sm:pt-4 space-y-3 sm:space-y-4">
 
     <div id="example-banner" class="hidden rounded-xl bg-slate-100 dark:bg-slate-800/60 px-3 py-2 flex items-center justify-between gap-3 text-xs">
-      <span class="font-medium text-slate-700 dark:text-slate-200">You’re looking at an example portfolio.</span>
+      <span class="font-medium text-slate-700 dark:text-slate-200">An example portfolio, with real prices, trades and news.</span>
       <button id="btn-leave-example" type="button" class="fx-chip shrink-0">Go to my portfolio</button>
     </div>
 
@@ -757,6 +757,7 @@
           <div class="fx-stat"><dt>As a share of what you paid</dt><dd id="anat-total-ret"></dd></div>
           <div class="fx-stat"><dt>Average per year</dt><dd id="anat-ann-ret"></dd></div>
         </dl>
+        <p id="anat-left" class="hidden fx-muted mt-2"></p>
       </details>
     </section>
 
@@ -1393,7 +1394,7 @@
             <p id="perf-dates-note" role="status" class="fx-muted empty:hidden"></p>
           </div>
           <dl class="stats perf-stats">
-            <div><dt><i class="key-you"></i>You</dt><dd id="perf-kpi-port">—</dd></div>
+            <div><dt><i class="key-you"></i>You<small id="perf-divs"></small></dt><dd id="perf-kpi-port">—</dd></div>
             <div><dt><i class="key-index"></i><span id="perf-bm-label">S&amp;P 500</span></dt><dd id="perf-kpi-sp">—</dd></div>
             <div><dt>Difference</dt><dd id="perf-kpi-diff">—</dd></div>
             <div><dt title="Your return as a steady yearly pace">You, per year</dt><dd id="perf-kpi-ann">—</dd></div>
