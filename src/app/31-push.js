@@ -75,7 +75,7 @@ window.folioPush = (() => {
     checking: 'Still checking this device. Try again in a moment.', off: 'Your browser asks for permission first. Choose Allow, then it’s on.'
   };
   async function forRecap() { return await enable(true, P.status !== 'on' || P.only) ? '' : P.msg || CANT[P.status] || CANT.off; }
-  // For the Activity page: null when this device gets trade alerts already, can't, or they said not now.
+  // For Home: null when this device gets trade alerts already, can't, or they said not now.
   function offer() {
     try { if (P.no || localStorage.getItem(NO)) return null; } catch { /* storage is off */ }
     const on = P.status === 'ios-install' ? 'install' : P.status === 'off' || (P.status === 'on' && P.only) ? (matchMedia('(pointer: coarse)').matches ? 'phone' : 'computer') : '';
@@ -88,7 +88,7 @@ window.folioPush = (() => {
   }
 
   function draw() {
-    if (state.activeTab === 'alerts') drawAlertNotes(); else if (state.activeTab === 'top-holdings') keepFocus(renderFit);
+    if (state.activeTab === 'home') { keepFocus(renderFit); drawAlertNotes(); }
     const el = document.getElementById('ci-push'); if (!el) return;
     const btn = (id, label, primary) => `<button type="button" data-push="${id}" ${P.busy ? 'disabled' : ''} class="${primary ? 'btn btn-main' : 'btn'}">${label}</button>`;
     const head = '<div class="flex items-center justify-between gap-2"><h2 class="sec-title">On this device</h2>' + (P.status === 'on' ? '<span class="px-1.5 py-0.5 rounded text-[11px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">' + (P.only ? 'Weekly recap only' : 'On') + '</span>' : '') + '</div>';
@@ -99,7 +99,7 @@ window.folioPush = (() => {
     else if (P.status === 'denied') body = '<p class="fx-muted">Notifications are blocked for Folio in this browser. Allow them in your browser or phone settings for folioanalyzer.com, then come back.</p>';
     else if (P.status === 'checking') body = '<p class="fx-muted">Checking this device…</p>';
     else if (P.status === 'on' && P.only) body = `<p class="fx-muted">Your weekly recap comes to this device. Trades can come here too, as soon as they’re reported.</p><div class="flex flex-wrap gap-2">${btn('on', P.busy ? 'Turning on…' : 'Turn on trade alerts', true)}${btn('off', 'Turn off on this device')}</div>`;
-    else if (P.status === 'on') body = `<p class="fx-muted">You get a notification here when there’s a new trade in one of your stocks, or news from someone you follow. They’re on the Activity page too.</p><div class="flex flex-wrap gap-2">${btn('test', 'Send a test')}${btn('off', 'Turn off on this device')}</div>`;
+    else if (P.status === 'on') body = `<p class="fx-muted">You get a notification here when there’s a new trade in one of your stocks, or news from someone you follow. They’re on Home too.</p><div class="flex flex-wrap gap-2">${btn('test', 'Send a test')}${btn('off', 'Turn off on this device')}</div>`;
     else body = `<p class="fx-muted">Get a notification here as soon as a new trade is reported.${isIOS() ? '' : ' On a phone, add Folio to your home screen so it opens like an app.'}</p><div>${btn('on', P.busy ? 'Turning on…' : 'Turn on notifications', true)}</div>`;
     el.innerHTML = head + body + (P.msg ? `<p class="text-rose-600 dark:text-rose-400">${escapeHtml(P.msg)}</p>` : '');
   }
@@ -109,6 +109,6 @@ window.folioPush = (() => {
   });
   // New alerts may have arrived by push while the page was in the background.
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && accountPlan.user) window.folioCI.refreshAlerts(); });
-  setInterval(() => { if (document.visibilityState === 'visible' && accountPlan.user) window.folioCI.loadAlerts(); }, 5 * 60_000);
+  setInterval(() => { if (document.visibilityState === 'visible' && accountPlan.user) { window.folioCI.loadAlerts(); window.folioFollowers.load(); } }, 5 * 60_000);
   return { init, draw, refresh, enable, forRecap, offer, noOffer };
 })();

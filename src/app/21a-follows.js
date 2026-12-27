@@ -143,3 +143,31 @@ const followPop = (() => {
   window.addEventListener('resize', place);
   return { stats, changed, close, forget: () => { lists.clear(); close(); } };
 })();
+
+// ---- New followers, for the Inbox. The database lists followers newest first, without a date. So this device remembers who it has
+// seen, and whoever comes before them is new. The first look is silent: people who followed long ago aren't news. ----
+window.folioFollowers = (() => {
+  const FRESH = 5 * 60e3, KEEP = 28 * 864e5;   // an unread notice stays 4 weeks (alertExpired)
+  let uid = null, at = 0, list = [];   // list: { username, name, back: they follow them too, at: when this device first saw them }
+  const key = () => `folio_followers_${uid}`;
+  async function load(force = false) {
+    const me = accountPlan.user?.id || null, name = accountPlan.username;
+    if (uid !== me) { uid = me; at = 0; list = []; }
+    if (!me || !name || !supabaseClient || (!force && Date.now() - at < FRESH)) return;
+    at = Date.now();
+    const { data, error } = await supabaseClient.rpc('member_follow_list', { name, which: 'followers', lim: 30, skip: 0 }).then(r => r, (e) => ({ error: e }));
+    if (error || !data || uid !== me) return;
+    const people = (data.people || []).filter(p => p.username && !p.is_me), now = Date.now();
+    let seen = null; try { seen = JSON.parse(localStorage.getItem(key())); } catch { /* starts over */ }
+    const known = seen ? people.findIndex(p => p.username in seen) : 0, next = {};
+    people.forEach((p, i) => { next[p.username] = seen?.[p.username] ?? (seen && (known < 0 || i < known) ? now : 0); });
+    try { localStorage.setItem(key(), JSON.stringify(next)); } catch { /* storage is off: nothing is new here */ return; }
+    list = people.filter(p => next[p.username] > now - KEEP).map(p => ({ username: p.username, name: p.display_name || `@${p.username}`, back: p.i_follow, at: next[p.username] }));
+    noticesChanged();
+  }
+  return {
+    load,
+    changed(name, on) { const p = list.find(x => x.username === name); if (p) { p.back = on; noticesChanged(); } },
+    notices: () => list.map(p => ({ id: `fol-${p.username}`, tone: 'sky', at: new Date(p.at).toISOString(), undated: true, title: `${p.name} follows you now`, desc: p.back ? 'You follow each other.' : `@${p.username}`, actionTab: 'member', follower: p.username, name: p.name, back: p.back }))
+  };
+})();

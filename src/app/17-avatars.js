@@ -57,7 +57,6 @@ window.folioAvatars = (() => {
     document.querySelectorAll(`[data-av-tint="${sel}"]`).forEach(b => { b.dataset.tinted = ''; pic?.tint ? b.style.setProperty('--av-tint', pic.tint) : b.style.removeProperty('--av-tint'); });
     const wide = document.querySelectorAll(`img[data-av-banner="${sel}"]`);
     if (wide.length) { let big = null; if (look) { try { big = await picture(look, 'banner'); } catch { /* keep the standard Foo */ } } wide.forEach(i => { const src = big ? big.url : BANNER; if (i.getAttribute('src') !== src) i.src = src; }); enliven(); }
-    if (name === '@me') { const h = document.getElementById('auth-user-avatar'), src = pic ? pic.url : STANDARD; if (h.getAttribute('src') !== src) h.src = src; }
   }
   const known = (n) => looks.has(n) && Date.now() - looks.get(n).at < FRESH;
   async function fetchLooks() {

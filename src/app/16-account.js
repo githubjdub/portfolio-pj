@@ -157,8 +157,8 @@ function openMailedLink(kind, key) {
   emailLink.key = kind === 'confirm' && whole ? key : '';
   if (!whole && (key || kind === 'confirm')) emailLink.off = kind; // cut short on the way
   else if (kind === 'reset') { if (key) keepReset(key); else emailLink.ask = true; }
-  try { history.replaceState(null, '', '#/top-holdings'); } catch { /* file:// previews */ }
-  window.switchTab('top-holdings', { push: false });
+  try { history.replaceState(null, '', '#/home'); } catch { /* file:// previews */ }
+  window.switchTab('home', { push: false });
   // This one stays in the address until it's used, for people who move from their mail program's browser to their own.
   if (emailLink.key) { try { history.replaceState(null, '', `#/confirm/${key}`); } catch { /* file:// previews */ } }
   if (emailLink.ready) openEmailLink();
@@ -243,9 +243,8 @@ const PLAN_CARDS = {
     ['Your return, straight', 'Next to the S&P 500, with every tool for risk, dividends, tax and planning'],
     ['Who trades your stocks', 'An alert when a company insider or a member of Congress buys or sells one, on your phone too'],
     ['Who else owns them', 'The well-known hedge funds with your stocks among their largest positions'],
-    ['Everything about Congress', 'Every reported trade, and where you’d rank'],
+    ['Everything about Congress', 'Every reported trade, as soon as it’s out'],
     ['Your own alerts', 'Price targets, dividends and tax-loss chances'],
-    ['Local leaderboards', 'Who’s ahead in your state and your region'],
     ['Your profile and Foo', 'Share your picks and follow up to 10 people']
   ],
   pro: [
@@ -327,6 +326,7 @@ async function loadAccountPlan(user) {
   loadAccountActivity(uid);
   redeemPendingPromo();
   window.folioBadges?.refresh();
+  window.folioFollowers.load();
   window.folioBroker?.load({ sync: true });
   window.folioBadges?.note('deadline');
 }
@@ -354,19 +354,16 @@ async function saveCloudDisplayName(name) {
   } catch (err) { console.warn('Display name not synced:', err.message || err); }
 }
 
-let menuForPro = false;   // the menu has one more page for Pro
 function renderPlanEverywhere() {
   const badge = document.getElementById('auth-plan-badge');
-  const showBadge = accountPlan.user && accountPlan.status === 'ready';
-  badge.classList.toggle('hidden', !showBadge);
+  badge.className = `you-chip${accountPlan.user && accountPlan.status === 'ready' ? '' : ' hidden'}`;
   badge.textContent = isPro() ? 'Pro' : 'Free';
   badge.dataset.pill = isPro() ? 'pro' : 'free';
   document.getElementById('auth-studio-link').classList.toggle('hidden', !accountPlan.isAdmin);
-  document.getElementById('menu-studio').classList.toggle('!hidden', !accountPlan.isAdmin);
   loadFeedback();
-  badge.className = `${showBadge ? '' : 'hidden '}px-2 py-0.5 rounded-full text-[11px] font-semibold ${isPro() ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}`;
-  document.getElementById('user-menu-name').textContent = accountPlan.displayName || (accountPlan.username ? `@${accountPlan.username}` : 'Your account');
-  document.getElementById('user-menu-handle').textContent = accountPlan.username ? (accountPlan.displayName ? `@${accountPlan.username}` : '') : 'No username yet';
+  const { displayName, username, status } = accountPlan, wait = status === 'loading' && !username;
+  document.getElementById('user-menu-name').innerHTML = wait ? grayBar(8, 1.3) : escapeHtml(displayName || (username ? `@${username}` : 'Your account'));
+  document.getElementById('user-menu-handle').innerHTML = wait ? grayBar(5) : username ? (displayName ? `@${escapeHtml(username)}` : '') : status === 'ready' ? 'No username yet' : '';
   window.folioAvatars?.userChanged();
   if (document.querySelector('.tab-panel:not(.hidden) [data-shot-tag], #setup:not(.hidden) [data-shot-tag]')) loadShotReads();
   if (isAccountPage(state.activeTab)) updateAll();
@@ -375,11 +372,12 @@ function renderPlanEverywhere() {
   window.folioShowcase?.userChanged();
   window.folioCI?.userChanged();
   flushPageViews();
-  if (menuForPro !== isPro()) { menuForPro = isPro(); renderNavGroups(); }
+  syncNavigation(state.activeTab);   // Pro has one more page about the market, and a member's own page is part of You
   settleProPage();
 }
 // A Pro-only page opened from a link waits for the plan. Then Pro sees it, and everyone else goes to their own holdings.
 function settleProPage() {
+  if (state.activeTab === 'search') renderSearch();   // the Pro tag on Insider trades
   if (!LINK_ONLY_TABS.has(state.activeTab) || planPending()) return;
   if (isPro()) updateAll(); else window.switchTab(state.activeTab, { push: false });
 }
@@ -476,10 +474,13 @@ const profileLink = (u) => location.hostname === 'folioanalyzer.com' ? `${locati
 const ownLink = () => window.folioFriends.on(profileLink(accountPlan.username));
 // What you send a friend: your public profile when there is one, else Folio's front page.
 const inviteLink = () => accountPlan.username && accountPlan.isPublic && showcase.row?.enabled ? ownLink() : window.folioFriends.on(`https://${SHARE_SITE}`);
+// One gray bar in a line of text, w by h rem, where a name or a number is on its way.
+const grayBar = (w, h = .8) => `<i class="fx-skel fx-skel-in" style="width:${w}rem;height:${h}rem"></i>`;
 // Grey shapes in the size of what's coming, read out as "Loading" to screen readers.
 function skeletonHtml(kind = 'lines', n = 3) {
   const bar = (w, h = 'h-3') => `<div class="fx-skel ${h}" style="width:${w}"></div>`, row = `<div class="flex items-center gap-3 py-2.5"><div class="fx-skel w-9 h-9 !rounded-full shrink-0"></div><div class="flex-1 space-y-2">${bar('38%')}${bar('62%', 'h-2.5')}</div></div>`;
   const body = kind === 'people' ? row.repeat(n)
+    : kind === 'feed' ? `<div class="flex gap-3 py-4 border-b border-slate-100 dark:border-slate-800/80"><div class="fx-skel w-11 h-11 !rounded-[.9rem] shrink-0"></div><div class="flex-1 space-y-2.5 pt-1">${bar('58%')}${bar('88%', 'h-2.5')}${bar('44%', 'h-6 !rounded-full')}</div></div>`.repeat(n)
     : kind === 'page' ? `<div class="grid lg:grid-cols-2 gap-4"><div class="fx-skel h-80 !rounded-2xl"></div><div class="space-y-3">${bar('45%', 'h-5')}${bar('90%')}${bar('75%')}${bar('100%', 'h-40')}</div></div>`
     : kind === 'cards' ? `<div class="grid sm:grid-cols-2 gap-3">${`<div class="p-4 rounded-xl border border-slate-200 dark:border-slate-800">${row}${bar('80%')}</div>`.repeat(n)}</div>`
     : `<div class="space-y-3 py-2">${[92, 74, 84, 60, 78].slice(0, n).map(w => bar(`${w}%`)).join('')}</div>`;

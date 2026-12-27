@@ -6,8 +6,11 @@ function computeNotifications(pData) {
   const alerts = [];
   // Trade alerts from the filing job. folioCI loads later in the page.
   if (window.folioCI) alerts.push(...window.folioCI.notifications());
-  // Notices about the member rather than their stocks go under "For you" on the Activity page.
+  // Notices about the member rather than their stocks
   const you = (list) => alerts.push(...list.map(a => ({ kind: 'you', ...a })));
+  // A gift waiting to be opened, and people who just started following them
+  if (window.folioGifts) you(window.folioGifts.notices());
+  if (window.folioFollowers) you(window.folioFollowers.notices());
   // New things for this member's Foo, waiting to be collected
   if (window.folioAvatars) you(window.folioAvatars.notices());
   // Last month against their rival, and the last days of the leaderboard's Coins
@@ -41,7 +44,7 @@ function computeNotifications(pData) {
       const title = what.length ? `The Folio team removed your ${what.join(' and ')}` : 'The Folio team made your profile private';
       alerts.push({ kind: 'you', id: `team-${a.id}`, tone: 'amber', at: a.created_at, title, desc: `${when}. It didn't meet Folio's community rules${what.length && d.made_private ? ', and your profile is now private' : ''}. You can update your profile any time.${note}`, actionTab: 'profile' });
     } else if (a.action === 'remove_comment') {
-      alerts.push({ kind: 'you', id: `team-${a.id}`, tone: 'amber', at: a.created_at, title: 'The Folio team removed your comment', desc: `${when}. It didn't meet Folio's community rules${d.text ? `: “${d.text}”` : ''}.${note}`, actionTab: 'feed' });
+      alerts.push({ kind: 'you', id: `team-${a.id}`, tone: 'amber', at: a.created_at, title: 'The Folio team removed your comment', desc: `${when}. It didn't meet Folio's community rules${d.text ? `: “${d.text}”` : ''}.${note}`, actionTab: 'home' });
     } else if (a.action === 'set_username') {
       alerts.push({ kind: 'you', id: `team-${a.id}`, tone: 'sky', at: a.created_at, title: `The Folio team changed your username to @${d.to}`, desc: `${when}.${note}`, actionTab: 'profile' });
     } else if (a.action === 'edit_portfolio') {
@@ -93,6 +96,7 @@ function computeNotifications(pData) {
   if (top && top.weight > 28 && top.sector !== 'Funds / ETFs' && pData.selectedOpen.length > 1) {
     alerts.push({
       id: `conc-${top.ticker}`,
+      ticker: top.ticker,
       tone: 'sky',
       title: `${top.ticker} is ${top.weight.toFixed(1)}% of your portfolio`,
       desc: `One holding moves the whole total when it’s this big. Diversification shows how your money is spread, with a rebalance planner.`,
@@ -104,6 +108,7 @@ function computeNotifications(pData) {
     const latest = pData.dividendEvents[0];
     alerts.push({
       id: `div-${latest.ticker}-${latest.payDate}`,
+      ticker: latest.ticker,
       tone: 'emerald',
       at: latest.exDate,
       title: `Recent dividend: ${latest.ticker} paid ${fmtUSD(latest.amount)}`,
@@ -175,19 +180,27 @@ function alertWhen(iso, ongoing = false) {
   return { label: rel ? `${rel} · ${date}` : date, short: diff === 0 || diff === 1 || diff === -1 ? rel : date, full };
 }
 
-// Unread alerts, in all and for each part of the Activity page (see 30a-activity.js).
-let unreadAlerts = { all: 0, stocks: 0, people: 0, you: 0 };
+// Where a notice goes. The Inbox has what's addressed to the member: replies, their own price alerts, their week, their Foo, their
+// plan. Trades in their stocks and by the people they follow come from the filing job ("ci-"), and those are news: the feed on Home.
+const inInbox = (a) => !a.id.startsWith('ci-') || a.source === 'comment';
+// What's new: a number on Inbox, a dot on Home.
+let unreadNow = { inbox: 0, home: 0 };
 function renderNotifBadge(pData = computePortfolio()) {
-  unreadAlerts = { all: 0, stocks: 0, people: 0, you: 0 };
-  computeNotifications(pData).forEach(a => { if (!state.readAlerts.has(a.id)) { unreadAlerts.all++; unreadAlerts[a.kind]++; } });
-  document.querySelectorAll('[data-unread]').forEach(badge => {
-    const n = unreadAlerts[badge.dataset.unread];
-    badge.textContent = n > 99 ? '99+' : String(n);
-    badge.classList.toggle('hidden', !n);
+  unreadNow = { inbox: 0, home: 0 };
+  computeNotifications(pData).forEach(a => { if (!state.readAlerts.has(a.id)) unreadNow[inInbox(a) ? 'inbox' : 'home']++; });
+  document.querySelectorAll('[data-unread="inbox"]').forEach(badge => {
+    badge.textContent = unreadNow.inbox > 99 ? '99+' : String(unreadNow.inbox);
+    badge.classList.toggle('hidden', !unreadNow.inbox);
   });
+  document.querySelectorAll('[data-home-new]').forEach(dot => dot.classList.toggle('hidden', !unreadNow.home));
 }
-// Activity opens on your stocks, unless only the people you follow have something new.
-function openActivity() { window.switchTab(unreadAlerts.people && !unreadAlerts.stocks && !unreadAlerts.you ? 'feed' : 'alerts'); }
+
+// Today's move of what's still held, from live quotes. base stays 0 until a quote has come in.
+const dayMove = (pData) => pData.selectedOpen.reduce((m, h) => {
+  const q = getMeta(h.ticker); if (q.live && q.prevClose > 0) { m.pnl += h.shares * (q.price - q.prevClose); m.base += h.shares * q.prevClose; } return m;
+}, { pnl: 0, base: 0 });
+// "+$67.79 (+0.13%) today", or why it isn't there yet.
+const todayText = (pData, { pnl, base } = dayMove(pData)) => base > 0 ? `${pnl > 0 ? '+' : ''}${fmtUSD(pnl)} (${fmtPct(pnl / base, true)}) today` : pData.selectedOpen.length ? state.pricesLate ? 'Live prices aren’t loading right now' : 'Waiting for live prices' : '';
 
 function renderKPIs(pData) {
   const set = (id, v) => { document.getElementById(id).textContent = v; };
@@ -200,10 +213,8 @@ function renderKPIs(pData) {
   const showCash = c.total > 0 || c.fromSales > 0;
   cashBtn.classList.toggle('hidden', !showCash);
   if (showCash) cashBtn.innerHTML = `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg>${cashInTotal() ? 'Includes' : 'Plus'} ~${escapeHtml(fmtUSD(c.total))} cash${cashInTotal() ? '' : ' (not counted)'}`;
-  const quoted = pData.selectedOpen.filter(h => getMeta(h.ticker).live && getMeta(h.ticker).prevClose > 0);
-  const dayPnl = quoted.reduce((sum, h) => sum + h.shares * (getMeta(h.ticker).price - getMeta(h.ticker).prevClose), 0);
-  const dayBase = quoted.reduce((sum, h) => sum + h.shares * getMeta(h.ticker).prevClose, 0);
-  set('kpi-value-sub', dayBase > 0 ? `${signed(dayPnl)} (${fmtPct(dayPnl / dayBase, true)}) today` : pData.selectedOpen.length ? state.pricesLate ? 'Live prices aren’t loading right now' : 'Waiting for live prices' : '');
+  const { pnl: dayPnl, base: dayBase } = dayMove(pData);
+  set('kpi-value-sub', todayText(pData));
   document.getElementById('kpi-value-sub').className = `text-[11px] ${dayBase > 0 ? 'font-mono ' : ''}mt-1 ${dayBase > 0 ? (dayPnl >= 0 ? 'fx-up' : 'fx-down') : 'fx-muted'}`;
 
   // The same number in the portfolio bar, for pages without the strip.
@@ -226,10 +237,6 @@ function renderKPIs(pData) {
   set('kpi-largest', top ? `${top5.toFixed(1)}%` : '—');
   set('kpi-largest-sub', top ? `Biggest: ${top.ticker} at ${top.weight.toFixed(1)}%` : '');
 
-  set('settings-summary-text', `${state.settings.includeDividends ? 'Dividends included' : 'Price only'} · ${state.settings.accountingMethod} cost basis · Rf ${Number(state.settings.rfRate).toFixed(2)}%`);
-  set('wl-tab-count', String(state.watchlist.length));
-  document.getElementById('wl-tab-count').classList.toggle('hidden', !state.watchlist.length);
-
   renderNotifBadge(pData);
   document.getElementById('btn-del-portfolio').classList.toggle('hidden', Object.keys(state.portfolios).length < 2);
 
@@ -242,8 +249,6 @@ function renderKPIs(pData) {
   set('anat-sale-proc', fmtUSD(pData.totalSaleProceeds));
   set('anat-inv-profit', signed(pData.investmentProfit));
   set('ret-sync-note', `Your portfolio is worth ${fmtUSD(pData.totalSelectedMV)} today.`);
-  set('tab-context-summary', state.accountView === 'all' ? 'Showing all accounts' : `Showing ${accountById(state.accountView).name} only`);
-
   renderAccountStrip();
 }
 
@@ -351,19 +356,21 @@ const accountTotals = () => state.accounts.map(a => {
 
 function renderAccountStrip() {
   document.getElementById('example-banner').classList.toggle('hidden', !state.portfolios[state.activePortfolioId]?.example);
-  const strip = document.getElementById('account-strip');
+  const strips = document.querySelectorAll('[data-account-strip]');
   const show = state.transactions.length > 0 && state.accounts.length > 1; // one account needs no switch
-  strip.classList.toggle('hidden', !show);
+  strips.forEach(el => el.classList.toggle('hidden', !show));
   if (!show) return;
   const rows = accountTotals();
   const total = rows.reduce((s, r) => s + r.value, 0);
   const chip = (id, name, value, sub) => `<button type="button" data-account="${escapeHtml(id)}" aria-pressed="${state.accountView === id}" class="acct-chip" title="${escapeHtml(`${fmtUSD(value)}${sub ? ` · ${sub}` : ''}`)}">${escapeHtml(name)}</button>`;
-  const focused = document.activeElement?.dataset?.account;
-  document.getElementById('account-chips').innerHTML =
+  const html =
     chip('all', 'All', total, `${rows.length} accounts`) +
     rows.map(r => chip(r.id, r.name, r.value, total > 0 ? `${(r.value / total * 100).toFixed(0)}% of total` : '')).join('') +
     '<button type="button" data-open-accounts class="acct-chip" aria-label="Add or edit accounts" title="Add or edit accounts"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" d="M12 5v14M5 12h14"/></svg></button>';
-  if (focused) document.querySelector(`#account-chips [data-account="${CSS.escape(focused)}"]`)?.focus();
+  strips.forEach(el => {
+    const box = el.firstElementChild, at = box.contains(document.activeElement) ? document.activeElement.dataset.account : ''; box.innerHTML = html;
+    if (at) box.querySelector(`[data-account="${CSS.escape(at)}"]`)?.focus();
+  });
 }
 
 function setAccountView(id) {
@@ -429,7 +436,7 @@ document.addEventListener('click', (e) => {
 });
 // On a phone your holdings come right after Foo, ahead of the charts. The card itself moves, so reading and tabbing follow.
 const onPhone = window.matchMedia('(max-width:639px)');
-const placeHoldings = () => { const list = document.getElementById('ov-list'); if (onPhone.matches) document.getElementById('ov-fit').after(list); else document.getElementById('ov-totals').before(list); };
+const placeHoldings = () => { const list = document.getElementById('ov-list'); if (onPhone.matches) document.getElementById('kpi-strip').after(list); else document.getElementById('ov-totals').before(list); };
 onPhone.addEventListener?.('change', placeHoldings); placeHoldings();
 const TH_SHOW = [['day', 'Today', 'day'], ['gain', 'Total gain', 'unrealizedPnL'], ['weight', '% of total', 'weight']]; // number, label, what tapping it sorts by
 const HOLDING_COLUMNS = [['ticker', 'Holding'], ['weight', '% of total'], ['costBasis', 'Total cost'], ['unrealizedPnL', 'Gain or loss'], ['marketValue', 'Current value'], ['shares', 'Shares']];
@@ -572,19 +579,18 @@ function renderBackersSummary(p) {
   const win = window.folioWinners?.line(open); if (win) lines.push(win);
   if (!lines.length) { el.classList.add('hidden'); return; }
   el.innerHTML = `<div class="flex items-center justify-between gap-2 mb-1.5"><h3 class="text-xs font-semibold fx-muted">Who else is in your stocks</h3>
-    <button type="button" onclick="showAlertView('stock')" class="text-xs font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">See who</button></div>
+    <button type="button" onclick="window.showStockTrades()" class="text-xs font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">See who</button></div>
     <p class="text-sm leading-relaxed text-slate-700 dark:text-slate-200">${lines.join(' ')}</p>`;
   el.classList.remove('hidden');
-  window.folioWinners?.near(el, open, () => { if (state.activeTab === 'top-holdings') renderBackersSummary(computePortfolio()); });
+  window.folioWinners?.near(el, open, () => { if (state.activeTab === 'holdings') renderBackersSummary(computePortfolio()); });
 }
 backers.listeners.add(() => { if (state.activeTab === 'membership') renderMembership(); });
-backers.listeners.add(() => { if (state.activeTab === 'top-holdings') renderTopHoldings(computePortfolio()); });
+backers.listeners.add(() => { if (state.activeTab === 'holdings') renderTopHoldings(computePortfolio()); });
 
 // One or two stocks: just the numbers and a nudge to add the next one. A map, sectors and search come with the third.
 const fewStocks = () => new Set(state.transactions.map(t => (t.ticker || '').toUpperCase())).size < 3;
 function renderTopHoldings(pData) {
-  window.folioReturn.draw(); renderFit(); window.folioMonth.draw();
-  document.getElementById('panel-top-holdings').classList.toggle('is-few', fewStocks());
+  document.getElementById('panel-holdings').classList.toggle('is-few', fewStocks());
   loadBackers(pData.selectedOpen.map(h => h.ticker));
   renderBackersSummary(pData);
   const qi = QUARTER_LABELS.indexOf(state.thQuarter);
@@ -646,26 +652,7 @@ function renderTopHoldings(pData) {
 
 }
 
-const NEEDS_HOLDINGS = new Set(['top-holdings', 'structure', 'performance', 'dividends', 'passive-income', 'drip-sim', 'tax-estimator', 'tax-harvester', 'retrospective', 'backtester', 'risk-corr', 'mc-lab']);
-// What matters most decides which tool group sits next to Portfolio in the menu.
-const FOCUS_GROUP = { growth: 'Markets', income: 'Income & tax', retirement: 'Planning & risk', taxes: 'Income & tax' };
-function renderNavGroups() {
-  const first = FOCUS_GROUP[state.settings.focus];
-  const order = ['Portfolio', ...(first ? [first] : []), ...Object.keys(NAV_GROUPS).filter(g => g !== 'Portfolio' && g !== first)];
-  document.getElementById('nav-groups').innerHTML = order.map(g => `<button type="button" class="nav-group-btn" data-group="${escapeHtml(g)}">${escapeHtml(g)}</button>`).join('');
-  drawNavPick(order);
-  if (state.activeTab) syncNavigation(state.activeTab);
-}
-// The same sections as a menu, for phones and tablets, with the pages each one holds.
-const NAV_ICONS = { Portfolio: '<path d="M4 5h7v7H4zM13 5h7v4h-7zM13 12h7v7h-7zM4 15h7v4H4z"/>', 'Income & tax': '<circle cx="12" cy="12" r="8.5"/><path d="M14.7 9.2c-.5-.8-1.5-1.2-2.7-1.2-1.5 0-2.7.7-2.7 1.9 0 2.7 5.5 1.3 5.5 4.1 0 1.2-1.2 2-2.8 2-1.3 0-2.4-.5-2.9-1.4M12 6.5V8m0 8v1.5"/>',
-  'Planning & risk': '<path d="M12 3l7.5 3v5.5c0 4.6-3.1 7.9-7.5 9.5-4.4-1.6-7.5-4.9-7.5-9.5V6z"/><path d="M9 12l2.2 2.2L15.2 10"/>', Markets: '<path d="M3.5 17l6-6 4 4 7-8M15.5 7h5v5"/>',
-  more: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>', numbers: '<path d="M5 4h14v16H5zM8.5 8h7M9 12.5h.01M12 12.5h.01M15 12.5h.01M9 16h.01M12 16h.01M15 16h.01"/>' };
-function drawNavPick(order) {
-  const icon = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true">${NAV_ICONS[k]}</svg>`, on = state.settings.advanced;
-  const pages = (g) => NAV_GROUPS[g].filter(t => !offMenu(t) && (on || !ADVANCED_TABS.has(t))).map(t => document.querySelector(`.tab-btn[data-tab="${t}"]`)?.dataset.label).filter(Boolean).map((n, i) => i && !/^In the Arena/.test(n) ? n[0].toLowerCase() + n.slice(1) : n).join(', ');
-  document.getElementById('nav-pick-menu').innerHTML = order.map(g => `<button type="button" role="menuitemradio" data-group="${escapeHtml(g)}">${icon(g)}<span><b>${escapeHtml(g)}</b><i>${escapeHtml(pages(g))}</i></span></button>`).join('')
-    + `<hr class="sm:hidden"><button type="button" role="menuitem" data-nav-act="more" class="sm:!hidden">${icon('more')}<span><b>${on ? 'Fewer tools' : 'More tools'}</b><i>${on ? 'Back to the everyday pages' : 'Past trades, screener, risk and other extras'}</i></span></button><button type="button" role="menuitem" data-nav-act="numbers" class="sm:!hidden">${icon('numbers')}<span><b>How numbers are worked out</b><i>Dividends, live prices, which shares sell first</i></span></button>`;
-}
+const NEEDS_HOLDINGS = new Set(['holdings', 'structure', 'performance', 'dividends', 'passive-income', 'drip-sim', 'tax-estimator', 'tax-harvester', 'retrospective', 'backtester', 'risk-corr', 'mc-lab']);
 const setup = { started: false }, HOME_TITLE = document.title; // the title in index.html, for the first page
 // Signed in, or about to be: the session is read a moment after the page opens.
 const maybeSignedIn = () => { try { return Boolean(accountPlan.user) || Object.keys(localStorage).some(k => /^sb-.+-auth-token$/.test(k)); } catch { return Boolean(accountPlan.user); } };
@@ -681,11 +668,11 @@ function renderFit() {
   el.innerHTML = `${accountPlan.user || maybeSignedIn() ? window.folioTell.forMember() : `<div class="fit-join">${coins ? `<img src="${giftPic('coin')}" alt="" width="44" height="44" />` : ''}<p><b>${coins ? `Keep it, and get ${fmtCount(coins)} Coins` : 'Keep it on every device'}</b><span>${window.folioTell.forVisitor()}</span></p><button type="button" data-fit-join class="btn btn-main">Create a free account</button></div>`}
     <div class="fit-top"><h2 class="sec-title">${one ? 'Two quick questions' : 'One quick question'}</h2><button type="button" data-fit-done class="${answered ? 'btn btn-main' : 'btn'}">${answered ? 'Done' : 'Skip'}</button></div>
     ${one ? row(state.transactions.length > 1 ? 'Where are they held?' : 'Where is it held?', 'account', Object.entries(ACCOUNT_TYPES).filter(([k]) => k !== 'other').map(([k, t]) => [k, t.label]), state.accounts[0].type) : ''}
-    ${row('What matters most to you? <span class="font-normal fx-muted">Its tools go right next to your portfolio.</span>', 'focus', FOCUS_OPTS, state.settings.focus)}`;
+    ${row('What matters most to you? <span class="font-normal fx-muted">Its card comes first on You.</span>', 'focus', FOCUS_OPTS, state.settings.focus)}`;
   if (at) el.querySelector(`[data-fit="${at[0]}"][data-v="${at[1]}"]`)?.focus();
 }
 function pickFit(b) {
-  if (b.dataset.fit === 'focus') { state.settings = { ...state.settings, focus: b.dataset.v }; renderNavGroups(); }
+  if (b.dataset.fit === 'focus') { state.settings = { ...state.settings, focus: b.dataset.v }; }
   else {
     const a = state.accounts[0], label = ACCOUNT_TYPES[a.type]?.label;
     if (a.name === label) a.name = ACCOUNT_TYPES[b.dataset.v].label;
@@ -699,33 +686,33 @@ document.addEventListener('click', (e) => {
   if ('fitJoin' in b.dataset) return window.openAuthModal('signup');
   const { askFit, ...rest } = state.settings; state.settings = rest; StorageEngine.save(); updateAll();
 });
-// Swaps in the setup card when the open tab has nothing to work with.
+// Swaps in the setup card when the open tab has nothing to work with. You has a card of its own for that (22c-you.js).
 function syncEmptyState() {
-  const noTrades = !state.transactions.length;
+  const noTrades = !state.transactions.length, tab = state.activeTab, home = tab === 'home';
   // The mix page also works with only the stocks added to it, before anything is owned.
-  const trying = state.activeTab === 'backtester' && !!state.btCustomWeights;
-  const empty = NEEDS_HOLDINGS.has(state.activeTab) && !viewTransactions().length && !trying;
-  document.getElementById(`panel-${state.activeTab}`).classList.toggle('is-empty', empty);
+  const trying = tab === 'backtester' && !!state.btCustomWeights;
+  const empty = home ? noTrades : NEEDS_HOLDINGS.has(tab) && !viewTransactions().length && !trying;
+  const whole = empty && !(home && maybeSignedIn());   // a member's feed can have news before their first stock: it stays, under the setup card
+  document.getElementById(`panel-${tab}`).classList.toggle('is-empty', whole);
   document.getElementById('empty-state').classList.toggle('hidden', !empty);
   const starting = empty && noTrades;
-  // Someone new gets the first page instead, without the portfolio bar and menus, until they press Start.
+  // Someone new gets the first page instead, without the portfolio bar and tabs, until they press Start.
   const welcome = starting && !window.isExamplePortfolio() && state.settings.setupSteps !== false && !state.settings.setupDone && !setup.started && !maybeSignedIn();
   document.documentElement.classList.remove('first-visit');
   document.documentElement.classList.toggle('is-starting', starting);
   document.getElementById('welcome').classList.toggle('hidden', !welcome); if (welcome) { loadMembersNow(); window.folioAhead.first(); window.folioTell.first(); }
   if (welcome) ['command-header', 'workspace-nav'].forEach(id => document.getElementById(id).classList.add('hidden'));
-  if (welcome) document.title = HOME_TITLE; else if (document.title === HOME_TITLE) document.title = 'Overview · Folio';
+  if (welcome) document.title = HOME_TITLE; else if (document.title === HOME_TITLE) document.title = 'Home · Folio';
   document.getElementById('setup').classList.toggle('hidden', !starting || welcome);
   placeHoldingForm(starting && !welcome); if (starting && !welcome) { paintSetupCoins(); loadShotReads(); }
   document.getElementById('empty-account').classList.toggle('hidden', noTrades);
-  // The numbers strip belongs to Overview; other tabs have their own headline numbers.
-  document.getElementById('kpi-strip').classList.toggle('hidden', noTrades || state.activeTab !== 'top-holdings');
-  document.getElementById('bar-value').classList.toggle('hidden', noTrades || state.activeTab === 'top-holdings');
+  // Holdings has a strip of numbers of its own.
+  document.getElementById('bar-value').classList.toggle('hidden', noTrades || tab === 'holdings');
   if (empty && !noTrades) document.getElementById('empty-account-title').textContent = `Nothing in ${accountById(state.accountView).name} yet`;
-  return empty;
+  return whole;
 }
 
-// ---- Overview: holdings map, quarter activity, sector allocation ----
+// ---- Holdings: the map, quarter activity, sector allocation ----
 const isDarkTheme = () => document.documentElement.classList.contains('dark');
 const sectorColor = (k) => SECTOR_COLORS[k] || '#94a3b8';
 const isNewThisQuarter = (h) => h.shares > 1e-9 && (h.qHistory[3] || 0) <= 1e-9;

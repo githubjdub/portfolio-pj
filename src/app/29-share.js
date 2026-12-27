@@ -465,7 +465,7 @@ function bindImportAndShareEvents() {
     window.markPortfolioUnsaved();
     closeImp();
     window.showToast(`Imported ${usable.length}.${usable.length < trades.length ? ` ${trades.length - usable.length} had no price and were left out.` : ''}`);
-    window.switchTab('top-holdings');
+    window.switchTab('holdings');
     fetchLiveStockPrices(window.getTrackedTickers(), { silent: true });
   });
 

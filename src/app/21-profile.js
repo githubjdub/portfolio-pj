@@ -431,7 +431,7 @@ async function followMember(name, on) {
       throw new Error(error.hint || error.message);
     }
     Object.assign(following, { count: data.count, limit: data.limit ?? Infinity });
-    followPop.changed(name, on);
+    followPop.changed(name, on); window.folioFollowers.changed(name, on);
     boardPref.changed = Date.now();
     if (memberView.follow && memberView.name === accountPlan.username) {
       memberView.follow = { ...memberView.follow, following: Math.max(0, memberView.follow.following + (on ? 1 : -1)) };
@@ -442,7 +442,7 @@ async function followMember(name, on) {
       if (f.i_follow !== on) memberView.follow = { ...f, i_follow: on, followers: Math.max(0, f.followers + (on ? 1 : -1)) };
       renderMember();
     }
-    window.showToast(on ? `Following @${name}.${data.limit == null ? '' : ` ${data.count} of ${data.limit} used.`}` : `Unfollowed @${name}.`, 'info', !on ? undefined : state.activeTab === 'member' && memberView.name === name ? { label: 'See everyone you follow', run: () => window.switchTab('feed') } : { label: 'See their trades', run: () => window.openMember(name, { tab: 'changes' }) });
+    window.showToast(on ? `Following @${name}.${data.limit == null ? '' : ` ${data.count} of ${data.limit} used.`}` : `Unfollowed @${name}.`, 'info', !on ? undefined : state.activeTab === 'member' && memberView.name === name ? { label: 'See your feed', run: () => window.switchTab('feed') } : { label: 'See their trades', run: () => window.openMember(name, { tab: 'changes' }) });
     loadFollowing(true).catch(() => {});
   } catch (err) {
     window.showToast(`Couldn't update that: ${err.message || err}`, 'error');
@@ -483,7 +483,7 @@ function memberActivityHtml(prof, ownerView) {
   const isStart = (p) => Array.isArray(p.items) && p.items.length && p.items.every(i => i.k === 'started');
   const all = a.posts || [];
   const starts = all.filter(isStart);
-  const posts = all.filter(p => !isStart(p)).map(p => postHtml(p, null)).join('');
+  const posts = all.filter(p => !isStart(p)).map(p => postHtml(p)).join('');
   const first = starts[starts.length - 1]; // oldest: when they first started sharing
   const marker = first ? `<div class="flex items-center gap-2 pt-3 fx-muted"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Started sharing trades ${escapeHtml(new Date(first.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }))}</div>` : '';
   if (!posts && (memberView.trades?.trades || []).length) return marker ? `<div class="px-1 text-xs">${marker}</div>` : '';
@@ -518,7 +518,7 @@ function memberPostsHtml(prof, ownerView) {
   (a.posts || []).forEach(p => {
     const d = p.day || String(p.created_at).slice(0, 10);
     if (d !== day) { list += `${day ? '</section>' : ''}<section class="pf-day"><h3>${escapeHtml(postDay(d))}</h3>`; day = d; }
-    list += postHtml(p, null, { under: true });
+    list += postHtml(p, { under: true });
   });
   if (day) list += '</section>';
   const sides = [['all', 'All'], ...(t.buy && t.sell || pv.side === 'buy' || pv.side === 'sell' ? [['buy', 'Buys'], ['sell', 'Sells']] : []), ...(hidden || pv.side === 'hidden' ? [['hidden', `Hidden (${fmtCount(hidden)})`]] : [])];

@@ -82,7 +82,6 @@ window.folioFounding = (() => {
   // A wrapped gift next to Foo on the first page.
   function paintFirst() {
     draw($('wl-gift'), known && !accountPlan.user && waiting() > 0, () => `<img src="${giftPic(wrapped()[0])}" alt="" width="640" height="640" /><span>Open your gift</span>`);
-    draw($('wl-prize'), Boolean(offer?.board), () => `<img src="${giftPic('board-s')}" alt="" width="44" height="44" /><span><b>${fmtCount(offer.board.coins)} Coins every month</b><small>${capital(boardPart(offer.board.share))} gets them.</small></span>`);
   }
   function paintSignup() {
     const el = $('auth-founding'); if (!el) return;

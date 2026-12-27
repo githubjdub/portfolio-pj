@@ -41,7 +41,7 @@ function pillInfo(el) {
       tint: step >= 3 ? '#059669' : '#64748b', steps: TRUST_STEPS.map((_, i) => ['', i < step]), foot: `Trust level ${step} of ${TRUST_STEPS.length}` } : null;
   }
   if (kind === 'pro') return { title: 'Pro member', text: 'On Folio’s paid plan. It adds tools and alerts, and never changes Cred, returns or a place on the leaderboard.', icon: icon('pro'), tint: '#0f766e' };
-  if (kind === 'free') return { title: 'Free plan', text: 'Track your portfolio, follow people, comment, earn Cred and climb the leaderboard. Pro adds more tools and alerts.', icon: icon('free'), tint: '#64748b' };
+  if (kind === 'free') return { title: 'Free plan', text: 'Track your portfolio, follow people, comment and earn Cred. Pro adds more tools and alerts.', icon: icon('free'), tint: '#64748b' };
   return el.dataset.pillText ? { title: el.dataset.pillTitle, text: el.dataset.pillText, icon: icon('note'), tint: '#64748b' } : null;
 }
 window.folioPills = (() => {

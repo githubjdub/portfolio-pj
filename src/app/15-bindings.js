@@ -9,7 +9,6 @@ function bindEvents() {
     b.setAttribute('aria-pressed', String(on));
     b.title = on ? 'Show amounts (H)' : 'Hide amounts (H)';
     b.setAttribute('aria-label', on ? 'Show dollar amounts' : 'Hide dollar amounts');
-    document.getElementById('privacy-label').textContent = on ? 'Show amounts' : 'Hide amounts';
   };
   window.togglePrivacy = () => {
     const on = document.documentElement.classList.toggle('folio-private');
@@ -17,7 +16,7 @@ function bindEvents() {
     syncPrivacyButton();
     updateAll();
     if (state.activeTab === 'research') drawRsChart();
-    window.showToast(on ? 'Amounts hidden. Percentages and prices still show. ' + (matchMedia('(hover: none)').matches ? 'Tap the eye to show them.' : 'Press H to show them.') : 'Amounts are showing again.');
+    window.showToast(on ? 'Amounts hidden. Percentages and prices still show. ' + (matchMedia('(hover: none)').matches ? 'Tap the eye on You to show them.' : 'Press H to show them.') : 'Amounts are showing again.');
   };
   syncPrivacyButton();
   document.getElementById('btn-privacy-toggle').addEventListener('click', () => window.togglePrivacy());
@@ -31,85 +30,39 @@ function bindEvents() {
     if (state.activeTab === 'research') drawRsChart();
   });
 
-  // Tabs
-  document.querySelectorAll('.tab-btn').forEach(btn => {
-    btn.addEventListener('click', () => window.switchTab(btn.dataset.tab));
-  });
-
-  // Search window (⌘K / Ctrl+K)
+  // The search box on top. On a phone it opens the Search page, which lists the same pages. Its hint is shorter next to the Sign up button.
+  const findBox = document.getElementById('global-stock-search'), hint = () => { const w = findBox.clientWidth; findBox.placeholder = w < 172 ? 'Search' : w < 280 ? 'Search stocks or people' : 'Search stocks, people or tools'; };
+  if (window.ResizeObserver) new ResizeObserver(hint).observe(findBox);
   bindStockAutocomplete({
-    inputEl: document.getElementById('global-stock-search'),
+    findPlaces,
+    onEmpty: () => { if (innerWidth >= 1024) return false; if (state.activeTab !== 'search') window.switchTab('search'); return true; },
+    inputEl: findBox,
     dropdownEl: document.getElementById('global-search-dropdown'),
-    onSelect: (sym) => {
-      document.getElementById('global-stock-search').value = '';
-      document.getElementById('global-stock-search').blur();
-      window.openStock(sym);
-    },
-    onPerson: (username) => {
-      document.getElementById('global-stock-search').value = '';
-      document.getElementById('global-stock-search').blur();
-      window.openMember(username);
-    }
+    onSelect: (sym) => { findBox.value = ''; findBox.blur(); window.openStock(sym); },
+    onPerson: (username) => { findBox.value = ''; findBox.blur(); window.openMember(username); }
   });
-  document.getElementById('btn-open-cmdk').addEventListener('click', window.openCmdk);
-  document.getElementById('cmdk-modal').addEventListener('click', (e) => {
-    if (e.target.id === 'cmdk-modal') document.getElementById('cmdk-modal').classList.add('hidden');
-  });
-
-  let cmdkDebounce = null;
-  document.getElementById('cmdk-input').addEventListener('input', (e) => {
-    cmdkSelectedIdx = 0;
-    renderCmdk();
-    const q = e.target.value.trim();
-    clearTimeout(cmdkDebounce);
-    if (q.length >= 2) {
-      cmdkDebounce = setTimeout(async () => {
-        const [remote, people] = await Promise.all([MarketClient.searchRemote(q), searchPeople(q)]);
-        if (document.getElementById('cmdk-input').value.trim() === q) renderCmdk(remote, people);
-      }, 260);
-    }
-  });
-  document.getElementById('cmdk-input').addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowDown') {
-      e.preventDefault();
-      cmdkSelectedIdx = Math.min(Math.max(0, cmdkItems.length - 1), cmdkSelectedIdx + 1);
-      paintCmdk();
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      cmdkSelectedIdx = Math.max(0, cmdkSelectedIdx - 1);
-      paintCmdk();
-    } else if (e.key === 'Enter' && cmdkItems.length) {
-      e.preventDefault();
-      const chosen = cmdkItems[cmdkSelectedIdx] || cmdkItems[0];
-      document.getElementById('cmdk-modal').classList.add('hidden');
-      if (chosen && chosen.run) chosen.run();
-    }
-  });
-
+  if (!/Mac|iP/.test(navigator.platform)) document.getElementById('find-key').textContent = 'Ctrl K';
   document.addEventListener('keydown', (e) => {
-    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-      e.preventDefault();
-      window.openCmdk();
-    } else if (e.key === '/' && !isTyping()) {
-      e.preventDefault();
-      document.getElementById('global-stock-search').focus();
-    }
+    const k = (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k';
+    if (!k && (e.key !== '/' || isTyping())) return;
+    e.preventDefault();
+    if (!document.querySelector('[role="dialog"]:not(.hidden)')) { findBox.focus(); findBox.select(); }
   });
 
-  // Header pages: My portfolio, Profile, Alerts, Membership
+  // Buttons that open a page
   document.addEventListener('click', (e) => { if (e.target.closest('[data-retry-prices]')) retryPrices(); });
   document.addEventListener('click', (e) => {
     if (e.target.closest('[data-badges-jump]')) return window.openProfileCard('profile-badges-card');
     const page = e.target.closest('[data-page]')?.dataset.page;
     if (!page) return;
-    const open = { profile: window.openProfileModal, activity: openActivity }[page];
-    if (open) open(); else window.switchTab(page);
+    if (page === 'profile') window.openProfileModal(); else window.switchTab(page);
+    window.scrollTo({ top: 0 });
   });
   document.querySelectorAll('[data-billing]').forEach(b => b.addEventListener('click', () => { billingPeriod = b.dataset.billing; renderMembership(); }));
   document.getElementById('promo-form').addEventListener('submit', (e) => { e.preventDefault(); redeemPromo(document.getElementById('promo-code').value); });
   document.getElementById('plan-promo').addEventListener('click', (e) => { if (e.target.closest('[data-promo-keep]')) openBilling('checkout'); });
   document.getElementById('btn-plan-free').addEventListener('click', () => {
-    if (!accountPlan.user) window.openAuthModal('signup'); else window.switchTab('top-holdings');
+    if (!accountPlan.user) window.openAuthModal('signup'); else window.switchTab('home');
   });
   document.getElementById('btn-plan-pro').addEventListener('click', () => {
     if (!accountPlan.user) return window.openAuthModal('signup');
@@ -220,11 +173,6 @@ function bindEvents() {
     const hidden = d.classList.toggle('hidden');
     document.getElementById('btn-toggle-settings').setAttribute('aria-expanded', String(!hidden));
   });
-  document.getElementById('btn-title-switch').addEventListener('click', () => {
-    const d = document.getElementById('portfolio-ribbon'); d.open = !d.open;
-    document.getElementById('btn-title-switch').setAttribute('aria-expanded', String(d.open));
-    if (d.open) document.getElementById('select-saved-portfolio').focus();
-  });
   document.getElementById('setting-include-divs').addEventListener('change', (e) => {
     state.settings.includeDividends = e.target.checked;
     StorageEngine.save();
@@ -248,9 +196,7 @@ function bindEvents() {
   });
 
   // Header Actions
-  document.getElementById('btn-share').addEventListener('click', () => {
-    if (typeof window.openShareModal === 'function') window.openShareModal();
-  });
+  document.addEventListener('click', (e) => { if (e.target.closest('[data-share-open]')) window.openShareModal(); });
   document.getElementById('btn-refresh').addEventListener('click', async () => {
     const icon = document.getElementById('refresh-icon');
     icon.classList.add('animate-spin');
@@ -264,7 +210,7 @@ function bindEvents() {
   // Portfolio Name & Multi-Portfolio Switcher
   document.getElementById('input-portfolio-name').addEventListener('input', (e) => {
     const name = e.target.value || 'Untitled Portfolio';
-    document.getElementById('header-portfolio-title').textContent = name;
+    document.querySelectorAll('[data-pf-name]').forEach(el => { el.textContent = name; });
     if (state.portfolios[state.activePortfolioId]) state.portfolios[state.activePortfolioId].name = name;
     populatePortfolioSelect();
     window.markPortfolioUnsaved();
@@ -278,7 +224,8 @@ function bindEvents() {
     state.portfolios[id] = blankPortfolio(id, name);
     switchPortfolio(id);
     window.cloudSync.queue([id]);
-    window.switchTab('top-holdings');
+    document.getElementById('portfolios-modal').classList.add('hidden');
+    window.switchTab('home'); window.scrollTo(0, 0);
     window.showToast(`Created "${name}".`);
   });
 
@@ -318,6 +265,7 @@ function bindEvents() {
   document.getElementById('btn-open-portfolio').addEventListener('click', () => {
     const id = document.getElementById('select-saved-portfolio').value;
     switchPortfolio(id);
+    document.getElementById('portfolios-modal').classList.add('hidden');
     window.showToast(`Loaded "${state.portfolios[id]?.name || id}".`);
   });
 
@@ -568,7 +516,7 @@ function bindEvents() {
   });
 
   document.getElementById('ov-sector-details').addEventListener('toggle', (e) => { if (e.target.open) renderOverviewSectors(computePortfolio()); });
-  document.getElementById('panel-top-holdings').addEventListener('click', (e) => {
+  document.getElementById('panel-holdings').addEventListener('click', (e) => {
     const sym = e.target.closest('[data-backer-sym]')?.dataset.backerSym;
     if (sym) { e.stopPropagation(); window.folioCI?.openDetail(sym); }
   });

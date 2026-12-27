@@ -65,7 +65,7 @@ function proYearHtml(got) {
 function membersNowHtml(got) {
   const year = proYearHtml(got || {}), lately = latelyHtml(got || {}); if (!year && !lately) return '';
   return `<div class="now-head"><h2>What members are building</h2><p>${year ? 'Members save their trades and Folio works out the real return. Here’s how it’s going.' : 'Real trades, badges and new looks for Foo, from members who share them.'}</p></div>
-    ${year}${lately}<div class="now-acts"><button type="button" data-now-start class="btn btn-main btn-lg">Start yours</button><button type="button" data-spot class="fx-link">See the leaderboard</button></div>`;
+    ${year}${lately}<div class="now-acts"><button type="button" data-now-start class="btn btn-main btn-lg">Start yours</button>${SHOW_RANKS ? '<button type="button" data-spot class="fx-link">See the leaderboard</button>' : ''}</div>`;
 }
 // The day and both numbers next to the mouse or finger.
 function followYear(plot, got) {
@@ -100,5 +100,5 @@ async function loadProTops() {
   el.classList.toggle('hidden', !show); if (!show) return;
   const best = pro.who === 'top', line = (name, v, cls) => `<div class="${cls}"><dt>${name}</dt><dd>${signPct(Number(v))}</dd></div>`;
   el.innerHTML = `<dl>${line(GROUP_TOPS.pro[pro.who], pro.ret, 'is-pro')}${line(GROUP_TOPS.free[free.who], free.ret, '')}</dl>
-    <p>Past year${topsLate(pro) || topsLate(free) ? ', up to each member’s last report' : ''}, ${best ? 'the average of each group’s top 25%' : 'on average'}. Folio works out every return from saved trades. Past returns don’t predict future ones. <button type="button" data-page="leaderboard" class="fx-link">See the leaderboard</button></p>`;
+    <p>Past year${topsLate(pro) || topsLate(free) ? ', up to each member’s last report' : ''}, ${best ? 'the average of each group’s top 25%' : 'on average'}. Folio works out every return from saved trades. Past returns don’t predict future ones.${SHOW_RANKS ? ' <button type="button" data-page="leaderboard" class="fx-link">See the leaderboard</button>' : ''}</p>`;
 }

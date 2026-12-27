@@ -1,4 +1,4 @@
-// ---- This month: Coins for the top of the leaderboard, the check-in, your rival, the next gift, and Foo's line on the Overview ----
+// ---- This month: Coins for the top of the leaderboard, the check-in, your rival, the next gift, and Foo's card on You ----
 // my_month() answers for a member in one request; a visitor only gets the prize (board_prize). Until the database has them,
 // nothing here shows. A member's own returns are worked out in this browser and never leave it.
 window.folioMonth = (() => {
@@ -30,7 +30,7 @@ window.folioMonth = (() => {
   // Everything on screen that shows the month.
   function paint() {
     const tab = state.activeTab;
-    refresh(); renderProfileCoins();
+    refresh(); renderProfileCoins();   // and the Coins line on You
     if (tab === 'leaderboard' && pagesLoaded.has('member')) drawLeaderboard();
     if (tab === 'arena' && pagesLoaded.has('arena')) drawRival();
   }
@@ -106,12 +106,12 @@ window.folioMonth = (() => {
     return { name: `${id ? seasonName(id) : 'Surprise'} gift`, box: `${giftBox(id)}-s`, day: monthDay(n.from), until: monthDay(n.to), when: n.days === 1 ? 'tomorrow' : `in ${fmtCount(n.days)} days`, coins: n.coins };
   }
 
-  // ---- Foo's line on the Overview: the one thing worth doing now, your place, the next gift, and what you're closest to unlocking ----
+  // ---- Foo's card on You: the one thing worth doing now, the next gift, and what you're closest to unlocking ----
   const seen = () => { try { return JSON.parse(localStorage.getItem(SEEN)) || []; } catch { return []; } };
   const see = (key) => { if (!seen().includes(key)) try { localStorage.setItem(SEEN, JSON.stringify([...seen(), key].slice(-24))); } catch { /* storage is off */ } };
   const standing = (p) => p.place > p.cut ? `${p.place - p.cut === 1 ? 'One more place' : `${fmtCount(p.place - p.cut)} more places`} to go` : `You’re in ${p.share >= 100 ? 'the Coins' : topPart(p.share)}`;
   function headline() {
-    const { prize: p, check: c } = S.data, year = yearOn(), key = year && `year-${year.year}-${year.done}`, d = news();
+    const { prize, check: c } = S.data, p = SHOW_RANKS && prize, year = yearOn(), key = year && `year-${year.year}-${year.done}`, d = news();
     const card = year && ['year', year.done ? `Your ${year.year} in Folio is ready` : `Your ${year.year} in Folio, so far`, 'The best of your year and your Foo on one card.', 'See it'];
     if (card && !seen().includes(key)) return card;
     if (c && !c.done) return ['check', `Your ${fullMonth(c.month)} check-in`, `Confirm what you own and see your month.${c.coins ? ` +${fmtCount(c.coins)} Coins.` : ''}`, 'Check in'];
@@ -123,7 +123,7 @@ window.folioMonth = (() => {
   }
   function draw() {
     const el = $('ov-foo'), on = (trackAuthKnown ? me() : maybeSignedIn()) && state.transactions.length > 0 && !window.isExamplePortfolio();
-    el.classList.toggle('hidden', !on); if (!on || state.activeTab !== 'top-holdings') return;
+    el.classList.toggle('hidden', !on); if (!on || state.activeTab !== 'you') return;
     if (S.uid === me() && !S.asked) findNext();
     recheck();
     const R = window.folioWeek, wait = '<span class="ovf-wait fx-skel" aria-hidden="true"></span>';
@@ -136,7 +136,7 @@ window.folioMonth = (() => {
     if (moment) R.party(el, moment);
   }
   function monthCard() {
-    const h = headline(), p = S.data.prize, l = S.data.local, g = ahead(), x = S.next, facts = [
+    const h = headline(), p = SHOW_RANKS && S.data.prize, l = SHOW_RANKS && S.data.local, g = ahead(), x = S.next, facts = [
       p?.place && h?.[0] !== 'board' ? `<button type="button" data-month="board" class="ovf-fact"><img src="${giftPic('board-s')}" alt="" width="40" height="40" /><span><b><span class="hidden sm:inline">Leaderboard: </span>#${fmtCount(p.place)}<span class="sm:hidden"> this month</span></b><small>${p.place > p.cut ? `${p.place - p.cut === 1 ? 'One place' : `${fmtCount(p.place - p.cut)} places`} from` : 'In line for'} ${fmtCount(p.coins)} Coins</small></span></button>` : '',
       l?.place ? `<button type="button" data-month="local" class="ovf-fact"><img src="${giftPic('item-neck-blue_ribbon')}" alt="" width="40" height="40" /><span><b>#${fmtCount(l.place)} ${homeIn(l.area)}</b><small>${l.place === 1 ? 'In line for the ribbon' : 'Blue ribbon race'}</small></span></button>` : '',
       x ? `<a href="#/item/${escapeHtml(x.slot)}/${escapeHtml(x.id)}" class="ovf-fact"><span class="av-pic" style="${x.style}"></span><span><b>${escapeHtml(x.name)}</b><span class="av-bar" role="progressbar" aria-valuenow="${Math.round(x.pct)}" aria-valuemin="0" aria-valuemax="100" aria-label="${escapeHtml(x.name)}"><i style="width:${Math.max(4, Math.min(100, x.pct))}%"></i></span><small>${escapeHtml(x.left)}</small></span></a>` : '',
@@ -145,22 +145,22 @@ window.folioMonth = (() => {
   }
   // The rows under the weekly recap: what's waiting to be done, their place, the next item and the next gift.
   function weekRows() {
-    const h = headline(), p = S.data.prize, l = S.data.local, g = ahead(), x = S.next, todo = h && h[0] !== 'board' ? [h[1], `<span class="fx-link">${h[3]}</span>`, `data-month="${h[0]}"`] : null;
+    const h = headline(), p = SHOW_RANKS && S.data.prize, l = SHOW_RANKS && S.data.local, g = ahead(), x = S.next, todo = h && h[0] !== 'board' ? [h[1], `<span class="fx-link">${h[3]}</span>`, `data-month="${h[0]}"`] : null;
     return [h?.[4] ? null : todo, p ? ['Leaderboard', p.place ? `#${fmtCount(p.place)}` : `Win ${fmtCount(p.coins)} Coins`, 'data-month="board"'] : null, l?.place ? ['Blue ribbon race', `#${fmtCount(l.place)} ${homeIn(l.area)}`, 'data-month="local"'] : null,
       x ? ['Next for your Foo', escapeHtml(`${x.name}, ${x.left[0].toLowerCase()}${x.left.slice(1)}`), `href="#/item/${escapeHtml(x.slot)}/${escapeHtml(x.id)}"`, true] : null,
       g ? [g.name, capital(g.when), 'data-page="coins-guide"'] : null, h?.[4] ? todo : null].filter(Boolean);
   }
-  // What they're closest to unlocking. Only looked up for the Overview, and again when their items or badges change.
+  // What they're closest to unlocking. Only looked up for that card, and again when their items or badges change.
   async function findNext() {
     const turn = S.asked = `${me()}|${Math.random()}`, x = me() && await window.folioAvatars.nearest().catch(() => null);
     if (turn === S.asked && x) { S.next = x; draw(); } else if (turn === S.asked && !x) S.asked = '';
   }
-  const changed = () => { S.asked = ''; if (state.activeTab === 'top-holdings') draw(); };
+  const changed = () => { S.asked = ''; if (state.activeTab === 'you') draw(); };
 
   // ---- the same things as a short list, for the Coins pages ----
   function rows() {
     const { prize: p, check: c } = S.data, g = ahead(), f = window.folioFriends.coins(), li = (pic, title, text, coins, act, label) => `<li><img src="${giftPic(pic)}" alt="" width="36" height="36" /><span class="min-w-0 flex-1"><b>${title}</b><span class="block fx-muted">${text}</span></span>${coins ? `<span class="cg-amt">+${fmtCount(coins)}</span>` : ''}${label ? `<button type="button" data-month="${act}" class="btn btn-sm">${label}</button>` : ''}</li>`;
-    const list = [p && me() ? li('board-s', 'Leaderboard', p.place ? `You’re #${fmtCount(p.place)} of ${fmtCount(p.total)}. ${p.place <= p.cut ? `Stay ${p.share >= 100 ? 'on the board' : `in ${topPart(p.share)}`} until ${fullMonth(p.month)} ends.` : `${standing(p)}.`}` : `${p.starts ? 'The first month is' : 'Finish'} ${fullMonth(p.month)}${p.starts ? '' : p.share >= 100 ? ' on the board' : ` in ${topPart(p.share)}`}.`, p.coins, 'board', 'See it') : '',
+    const list = [p && me() ? li('board-s', 'Leaderboard', p.place ? `${SHOW_RANKS ? `You’re #${fmtCount(p.place)} of ${fmtCount(p.total)}. ` : ''}${p.place <= p.cut ? `${SHOW_RANKS ? 'Stay' : 'You’re'} ${p.share >= 100 ? 'on the board' : `in ${topPart(p.share)}`}${SHOW_RANKS ? '' : '. Stay there'} until ${fullMonth(p.month)} ends.` : `${standing(p)}.`}` : `${p.starts ? 'The first month is' : 'Finish'} ${fullMonth(p.month)}${p.starts ? '' : p.share >= 100 ? ' on the board' : ` in ${topPart(p.share)}`}.`, p.coins, 'board', 'See it') : '',
       c?.coins ? li('coin-s', 'Check-in', c.done ? `Done for ${fullMonth(c.month)}.${c.run > 1 ? ` ${fmtCount(c.run)} months in a row.` : ''}` : 'Confirm what you own and see your month.', c.coins, 'check', c.done ? '' : 'Check in') : '',
       f && me() ? li('friend-s', 'Bring a friend', 'For each friend who joins with your link and adds a first stock. They get the same.', f, 'friend', 'Get my link') : '',
       g ? li(g.box, g.name, `Opens ${g.when}. Log in at least once from ${g.day} to ${g.until} to get ${g.coins ? 'Coins and ' : ''}things for your Foo.`, g.coins) : ''].join('');
@@ -171,7 +171,7 @@ window.folioMonth = (() => {
   function notices() {
     const d = news(), p = S.data.prize, list = [], who = S.data.rival?.name;
     if (d) list.push({ id: `rival-${d.m}-${S.data.rival.key || S.data.rival.username}`, tone: d.result === 'win' ? 'emerald' : 'sky', at: `${addMonths(d.m, 1)}-01`, title: RESULT[d.result](who, fullMonth(d.m)), desc: `${signPct(d.you)} for you, ${d.est ? 'about ' : ''}${signPct(d.them)} for them.`, actionTab: 'arena' });
-    if (p && me() && p.total >= p.open_at && Date.parse(p.ends) - Date.now() < 3 * 864e5 && Date.parse(p.ends) > Date.now()) list.push({ id: `prize-${p.month}`, tone: 'amber', title: `${timeLeft(Date.parse(p.ends))} for ${fullMonth(p.month)}’s ${fmtCount(p.coins)} Coins`, desc: p.place ? `You’re #${fmtCount(p.place)} of ${fmtCount(p.total)} on the leaderboard. ${standing(p)}.` : `They go to ${boardPart(p.share)}.`, actionTab: 'leaderboard' });
+    if (p && me() && p.total >= p.open_at && Date.parse(p.ends) - Date.now() < 3 * 864e5 && Date.parse(p.ends) > Date.now()) list.push({ id: `prize-${p.month}`, tone: 'amber', title: `${timeLeft(Date.parse(p.ends))} for ${fullMonth(p.month)}’s ${fmtCount(p.coins)} Coins`, desc: p.place ? `${SHOW_RANKS ? `You’re #${fmtCount(p.place)} of ${fmtCount(p.total)} on the leaderboard. ` : ''}${standing(p)}.` : `They go to ${boardPart(p.share)}.`, actionTab: SHOW_RANKS ? 'leaderboard' : 'coins-guide' });
     return list;
   }
 

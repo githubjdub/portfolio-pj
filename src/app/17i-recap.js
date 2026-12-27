@@ -97,9 +97,9 @@ window.folioRecap = (() => {
 
   return {
     // Asked for early, so the offer is there together with the recap. Someone who came from the recap but isn't logged in here is asked to.
-    auth(user) { if (user) { if (state.activeTab === 'top-holdings' && window.folioWeek.due()) load(); } else if (window.folioWeek.wanted()) window.openAuthModal('login'); },
+    auth(user) { if (user) { if (state.activeTab === 'you' && window.folioWeek.due()) load(); } else if (window.folioWeek.wanted()) window.openAuthModal('login'); },
     // A link in the email or the notification. "Email settings" goes to Profile, to these switches.
-    came() { const to = location.hash.slice(2).split('?')[0]; window.folioWeek.show(to === 'top-holdings'); if (to === 'profile') setTimeout(settings); },
+    came() { const to = location.hash.slice(2).split('?')[0]; window.folioWeek.show(['you', 'top-holdings'].includes(to)); if (to === 'profile') setTimeout(settings); },
     load, strip, row, next
   };
 })();

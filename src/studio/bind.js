@@ -27,7 +27,7 @@
     else if (e.target.closest('#mail-title')) document.getElementById('mail-subject').focus();
     else if (mailCta) {
       const c = studioMail.cta, open = mailCta === 'open' && !document.querySelector('#mail-cta .me-pop');
-      if (open && !c.label) studioMail.cta = { label: 'Open Folio', url: mailPage('top-holdings') };
+      if (open && !c.label) studioMail.cta = { label: 'Open Folio', url: mailPage('home') };
       if (mailCta === 'off' || (!open && !c.label)) studioMail.cta = { label: '', url: '' };
       if (mailCta === 'done' && c.label && !c.url) { setMailMsg('That address doesn’t look right.', 'error'); return document.querySelector('#mail-cta [data-mail-url]').focus(); }
       paintMailButton(open); mailChanged();

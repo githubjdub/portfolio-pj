@@ -151,8 +151,8 @@ window.folioWeek = (() => {
   // ---- the same news in Alerts ----
   function notices() {
     if (!M().known() || !accountPlan.user || window.isExamplePortfolio()) return [];
-    const w = now(), list = moments().map(m => ({ id: m.id, tone: 'emerald', at: m.at, title: m.title, desc: m.text, actionTab: 'top-holdings' }));
-    if (w && w !== 'wait') { const s = says(w); list.push({ id: `week-${w.monday}`, tone: s.ahead ? 'emerald' : 'sky', at: w.days[4].d, title: s.ahead ? `Your week: ${s.title} of the S&P 500` : `Your week: ${s.title[0].toLowerCase()}${s.title.slice(1)}`, desc: `You ${signPct(w.p, 2)}, S&P 500 ${signPct(w.b, 2)}, ${weekSpan(w.from, w.days[4].d)}.`, actionTab: 'top-holdings' }); }
+    const w = now(), list = moments().map(m => ({ id: m.id, tone: 'emerald', at: m.at, title: m.title, desc: m.text, actionTab: 'you' }));
+    if (w && w !== 'wait') { const s = says(w); list.push({ id: `week-${w.monday}`, tone: s.ahead ? 'emerald' : 'sky', at: w.days[4].d, title: s.ahead ? `Your week: ${s.title} of the S&P 500` : `Your week: ${s.title[0].toLowerCase()}${s.title.slice(1)}`, desc: `You ${signPct(w.p, 2)}, S&P 500 ${signPct(w.b, 2)}, ${weekSpan(w.from, w.days[4].d)}.`, actionTab: 'you' }); }
     return list;
   }
   return { last, due, open, show, wanted: () => W.up, goTo, close, now, card, wire, moments, strip, party, notices, byTicker, weekOf, highOf, dividendOf, yearsOf };
