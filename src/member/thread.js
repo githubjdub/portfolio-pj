@@ -114,6 +114,8 @@ function loadThreadMoves(post) {
   if (threadView.moved) return;
   threadView.moved = true;
   const v = threadView, before = feedMoves.moves.size;
+  window.folioCompare.loadSaved();
+  window.folioCompare.load([post.username]).then(got => { if (got && threadView === v) { v.version += 1; renderThread(); } });
   loadFeedMoves([post]).then(() => { if (threadView === v && feedMoves.moves.size > before) { v.version += 1; renderThread(); } }).catch(() => {});
 }
 

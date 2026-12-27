@@ -342,7 +342,7 @@ test('The page: every element the code looks up exists, and the built files matc
 
 test('Pages loaded on demand: the first page never calls into a file that may not be there yet', () => {
   // These draw or bind a page that has already loaded, behind waitForPage() or needPage().
-  const allowed = new Set(['src/app/14-actions.js', 'src/app/17c-gifts.js', 'src/app/17e-month.js', 'src/app/17g-friends.js', 'src/app/22-feed.js', 'src/app/29-share.js']);
+  const allowed = new Set(['src/app/14-actions.js', 'src/app/17c-gifts.js', 'src/app/17e-month.js', 'src/app/17g-friends.js', 'src/app/22-feed.js', 'src/app/22e-compare.js', 'src/app/29-share.js']);
   const core = scriptFiles('app/').filter(f => !allowed.has(f)).map(f => [f, readFileSync(path.join(ROOT_DIR, f), 'utf8')]);
   assert.equal(scriptFiles('arena/').at(-1), 'src/arena/arena.js', 'arena.js draws as soon as it is read, so the files it draws with come before it');
   for (const dir of ['tools/', 'arena/', 'member/', 'studio/', 'gifts/', 'month/', 'talk/']) for (const f of scriptFiles(dir)) {
@@ -1698,7 +1698,7 @@ test('Studio emails: the writer shows what the server sends, and every ready-mad
 // Home's feed and the Inbox (22-feed.js, 30-congress.js, 30a-activity.js, 30b-tell.js and the notices in 07-overview.js) with a small page and database around them.
 // news: what market_feed() has, or null when that part of the database isn't there yet. year: their return over a year, in percent. pays: the dividends of a stock.
 // dm: what dm_list() has, or null when that part isn't there yet.
-function activityPage({ user = { id: 'me', created_at: '2027-01-02T00:00:00Z' }, pro = false, holdings = ['KO', 'NVDA'], alerts = [], watch = [], events = [], posts = false, news = null, next = {}, year = null, cash = 0, pays = {}, dm = null, stored = {} } = {}) {
+function activityPage({ user = { id: 'me', created_at: '2027-01-02T00:00:00Z' }, pro = false, holdings = ['KO', 'NVDA'], alerts = [], watch = [], events = [], posts = false, news = null, next = {}, year = null, cash = 0, pays = {}, dm = null, compare = null, feed = null, alike = [], saved = [], stored = {} } = {}) {
   const els = new Map(), asked = [], toasts = [], timers = [], store = { ...stored }, moves = [], NOW = Date.parse('2026-12-24T12:00:00Z');
   const box = (id) => els.get(id) || els.set(id, { id, innerHTML: '', textContent: '', dataset: {}, classList: { toggle() {}, add() {}, remove() {}, contains: () => false }, querySelector: () => null, addEventListener() {}, removeAttribute() {} }).get(id);
   const table = (name) => { const q = { name, op: 'select', eq: {} }, run = () => {
@@ -1710,6 +1710,10 @@ function activityPage({ user = { id: 'me', created_at: '2027-01-02T00:00:00Z' },
     if (name === 'market_feed') { if (!news) return { data: null, error: { code: 'PGRST202', message: 'no such function' } }; if (news.down) return { data: null, error: news.down === 'empty' ? null : { message: 'down' } }; const T = x.p_tickers.map(t => t.replace('.', '-'));
       return { data: { rows: news.filter(n => (n.kind !== 'company' || n.tickers.some(t => T.includes(t)) || (x.p_view === 'all' && n.big)) && (!x.p_before || n.at_ < x.p_before || (n.at_ === x.p_before && n.id < x.p_before_id))).slice(0, x.p_lim), now: Object.fromEntries(news.filter(n => n.kind !== 'company').sort((a, b) => a.at_.localeCompare(b.at_)).map(({ kind, at_, url, data }) => [kind, { at_, url, data }])), next, open: news.length > 0 }, error: null }; }
     if (name === 'dm_list') return !dm ? { data: null, error: { code: 'PGRST202', message: 'no such function' } } : dm.down ? { data: null, error: { message: 'down' } } : { data: structuredClone({ chats: [], blocked: [], who: 'follows', ready: 'ok', ...dm }), error: null };
+    if (name === 'compare_with') return compare ? { data: compare, error: null } : { data: null, error: { code: 'PGRST202', message: 'no such function' } };
+    if (name === 'my_feed' && feed) return { data: x.before_id ? [] : feed, error: null };
+    if (name === 'saved_posts') return compare ? { data: saved, error: null } : { data: null, error: { code: 'PGRST202', message: 'no such function' } };
+    if (name === 'people_like_you') return compare ? { data: alike, error: null } : { data: null, error: { code: 'PGRST202', message: 'no such function' } };
     if (name.startsWith('dm_')) { moves.push([name, x]); return { data: null, error: null }; }
     if (name !== 'stock_events') return { data: [], error: null };
     return { data: events.filter(e => x.p_tickers.includes(e.ticker) && (!x.p_before || e.at_ < x.p_before)).slice(0, x.p_lim), error: null }; };
@@ -1720,14 +1724,14 @@ function activityPage({ user = { id: 'me', created_at: '2027-01-02T00:00:00Z' },
     document: { activeElement: null, documentElement: { classList: { toggle() {}, contains: () => false } }, body: { dataset: {} }, getElementById: box, querySelector: () => null, querySelectorAll: () => [], addEventListener() {} }, localStorage: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; }, removeItem: (k) => { delete store[k]; } }, isPro: () => pro, planPending: () => false, postState: { missing: !posts },
     computePortfolio: () => ({ cash: { total: cash }, selectedOpen: holdings.map(ticker => ({ ticker, shares: 10, weight: 5, sector: 'Technology' })), openHoldings: holdings.map(ticker => ({ ticker, weight: 5 })), taxLots: [], dividendEvents: [] }), getMeta: (t) => ({ name: { KO: 'The Coca-Cola Company' }[t] || '', sector: t === 'VOO' ? 'Funds / ETFs' : 'Technology' }),
     StorageEngine: { save() {} }, backers: { listeners: new Set(), data: null }, updateAll() {}, blankHtml: (o) => `[${o.title}]`, skeletonHtml: () => '[loading]', LINK_ONLY_TABS: new Set(), loadHealth() {}, SHOW_RANKS: false,
-    loadBackers() {}, loadCommentPrefs: async () => {}, hydrateCredVotes() {}, following: { count: 0 }, showcase: {}, lineIcon: () => '', avatarImg: () => '[foo]', trustTag: () => '', postActionsHtml: () => '', giftPic: () => '', giftBox: () => '', shiftDate: (d) => d, TODAY_STR: '2026-12-24',
+    loadBackers() {}, loadCommentPrefs: async () => {}, tipAttrs: () => '', hydrateCredVotes() {}, following: { count: 0 }, showcase: {}, lineIcon: () => '', avatarImg: () => '[foo]', trustTag: () => '', postActionsHtml: () => '', giftPic: () => '', giftBox: () => '', shiftDate: (d) => d, TODAY_STR: '2026-12-24',
     setTimeout: (f, ms) => { timers.push({ f, ms }); return timers.length; }, clearTimeout: (n) => { if (timers[n - 1]) timers[n - 1].f = null; }, Date: class extends Date { constructor(...a) { super(...(a.length ? a : [NOW])); } static now() { return NOW; } } };
   const over = srcOf('app/07-overview.js'), listing = over.slice(over.indexOf('let accountActivity ='), over.indexOf('function renderKPIs('));
   const CI = new Function(...Object.keys(page), `${lines('app/02-helpers.js', 'const fmtCount =', 'const keepDates =')}\n${srcOf('app/02-helpers.js').match(/const escapeHtml = [^]*?\n\}\[c\]\)\);/)[0]}\n${cut('app/02-helpers.js', 'keepFocus')}\n${lines('app/03-reference.js', 'const hasInsiders =')}\n${listing}
     let homeView = 'you'; const RS = {}, itemView = {}, threadView = {}, cardCheck = {}, studioArea = 'overview', ACCOUNT_PAGES = { inbox: 'Inbox' }, TAB_NAMES = {};
     ${srcOf('app/02-helpers.js').match(/const fmtPx = [^]*?\n};/)[0]}\n${lines('app/02-helpers.js', 'const MASK =', 'const fmtUSD =', 'const privacyOn =', 'const nearDay =', 'const fullMonth =')}\n${cut('app/05-market.js', 'shiftDate')}\n${lines('app/28-showcase.js', 'const signPct =')}
     ${lines('app/12-research.js', 'const titleOf =', 'const HOME_VIEWS =')}\n${srcOf('app/12-research.js').match(/const routeFor = [^;]*;/)[0]}\n${lines('app/24-visits.js', 'const visitPath =')}\n${srcOf('app/22c-you.js').match(/const putHtml = [^\n]*/)[0]}
-    ${srcOf('app/22-feed.js')}\n${srcOf('app/22b-news.js')}\n${srcOf('app/22d-messages.js')}\n${srcOf('app/30-congress.js')}\n${srcOf('app/30a-activity.js')}\n${srcOf('app/30b-tell.js')}
+    ${srcOf('app/22e-compare.js')}\n${srcOf('app/22-feed.js')}\n${srcOf('app/22b-news.js')}\n${srcOf('app/22d-messages.js')}\n${srcOf('app/30-congress.js')}\n${srcOf('app/30a-activity.js')}\n${srcOf('app/30b-tell.js')}
     return { view: () => homeView, computeNotifications, inInbox, inboxRows, renderInbox, feedRows, feedView, renderFeed, alertRead, alertInbox, setAlertsRead, renderNotifBadge, unread: () => ({ ...unreadNow }), noticesChanged, show: (v) => { homeView = v; }, talk: (u) => { talkWith = u; }, routeFor, visitPath, titleOf };`)(...Object.values(page));
   const wait = async () => { for (let i = 0; i < 300; i++) await Promise.resolve(); };
   return Object.assign(CI, page, { ci: window.folioCI, tell: window.folioTell, DM: window.folioDM, moves, asked, toasts, alerts, watch, wait, html: (id) => box(id).innerHTML,
@@ -1736,6 +1740,22 @@ function activityPage({ user = { id: 'me', created_at: '2027-01-02T00:00:00Z' },
 }
 const eventOf = (n, ticker, side, ref, more = {}) => ({ src: 'insider', id: `${ref}-${ticker}-${side}`, ref, ticker, at_: `2026-12-${String(24 - n).padStart(2, '0')}T14:00:00+00:00`, side, title: `${ticker}: A. Person ${side === 'buy' ? 'bought $200K' : 'sold $5M'}`, body: `A director ${side === 'buy' ? 'bought' : 'sold'} 100 shares on Dec ${23 - n}.`, value: 2e5, trade_date: `2026-12-${String(23 - n).padStart(2, '0')}`, ...more });
 const alertOf = (id, trade_id, ticker, more = {}) => ({ id, source: 'insider', trade_id, ticker, title: `${ticker}: an alert`, body: 'What happened.', created_at: `2026-12-23T1${id % 10}:00:00+00:00`, read_at: null, ...more });
+
+test('Compare with mine: a post shows both shares, a report says what changed, and nothing changes before its database part is there', async () => {
+  const feed = [{ id: 1, username: 'lee', display_name: 'Lee', created_at: '2026-12-22T10:00:00Z', items: [{ k: 'report', q: true, p: '2026-09-30', scope: 'all', n: 3, top: [{ t: 'NVDA', w: 18, was: 17.8 }, { t: 'KO', w: 14, was: 12 }, { t: 'COST', w: 4 }] }] },
+    { id: 2, username: 'lee', display_name: 'Lee', created_at: '2026-12-21T10:00:00Z', items: [{ k: 'buy', t: 'KO', d: '2026-12-20', to: 14 }] }];
+  const compare = { lee: { top: false, as_of: '2026-12-22', list: [{ t: 'KO', w: 14 }, { t: 'NVDA', w: 18 }, { t: 'COST', w: 4 }] } };
+  const p = activityPage({ feed, compare, saved: [feed[0]] }); await p.open(); const html = p.html('feed-body'), C = p.window.folioCompare;
+  assert.match(html, />KO<\/button> grew from 12% to 14% of <button[^>]*>Lee<\/button>’s portfolio/, 'the biggest change is the headline');
+  assert.match(html, /You share NVDA and KO with Lee\./); assert.match(html, /You also share NVDA with Lee\./); assert.match(html, /data-compare="lee"/);
+  const x = C.withUser('lee'); assert.deepEqual([x.both.map(h => h.t), x.theirs.map(h => h.t), x.mine, x.same], [['NVDA', 'KO'], ['COST'], [], 10], 'the smaller share of each counts as the same');
+  assert.deepEqual(C.sides([], [{ t: 'KO', w: 5 }]).same, 0);
+  assert.equal(p.asked.filter(a => a.startsWith('compare_with')).length, 1, 'asked once, however often the feed is drawn');
+  assert.match(C.whyMeet({ kind: 'like', shared: ['KO', 'MSFT', 'COST'], shared_n: 5, overlap: 40.2, ret: null }).why, /KO, MSFT, COST and 2 more\. 40% of your two portfolios is the same\.$/);
+  const old = activityPage({ feed }); await old.open(); const was = old.html('feed-body');
+  assert.ok(!/data-compare|data-post-save|data-feed-saved/.test(was)); assert.match(was, /Lee<\/button>’s portfolio/);
+  const out = activityPage({ user: null, feed, compare }); await out.open(); assert.ok(!out.asked.some(a => /^(compare_with|people_like_you|saved_posts)/.test(a)), 'a visitor’s browser asks for none of it');
+});
 
 test('Home: a trade in your stocks shows once, and one that is removed doesn’t come back as an older one', async () => {
   const events = [eventOf(1, 'NVDA', 'sell', 'acc-1'), eventOf(2, 'KO', 'buy', 'acc-2'), eventOf(3, 'NVDA', 'sell', 'acc-3'), eventOf(4, 'KO', 'sell', 'acc-4')];
