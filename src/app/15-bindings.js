@@ -377,14 +377,16 @@ function bindEvents() {
       return;
     }
     let price = parseFloat(document.getElementById('txq-price').value), message;
-    if (!(price > 0)) { // left blank: the real price on that day
+    const priceUnknown = !(price > 0);
+    if (priceUnknown && action === 'Sell') { window.showToast('Enter the sale price per share.', 'error'); return; }
+    if (priceUnknown) {
       logging = true;
       const bar = await closingBar(ticker, date).finally(() => { logging = false; });
       if (!bar) { window.showToast('Enter the price per share.', 'error'); return; }
       price = Number(bar.close.toFixed(4));
-      message = `Logged ${action.toLowerCase()} of ${fmtNum(shares)} ${ticker} at ${fmtPx(price)}, the closing price on ${fullDate(bar.date)}.${bar.split ? ' It has split since, so use the number of shares as it counts today.' : ''}`;
+      message = `Tracking ${ticker} from its close of ${fmtPx(price)}. Add your actual cost in Transactions for gains and taxes.${bar.split ? ' Use today’s share count after splits.' : ''}`;
     }
-    logTrade({ ticker, action, shares, price, date, account, message });
+    logTrade({ ticker, action, shares, price, priceUnknown, date, account, message });
     fetchLiveStockPrices([ticker], { silent: true });
     document.getElementById('txq-shares').value = '';
     updateTxqPreview();

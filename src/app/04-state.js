@@ -294,7 +294,11 @@ const StorageEngine = {
       const saved = raw ? JSON.parse(raw) : upgradeV2(JSON.parse(localStorage.getItem(LEGACY_STORAGE_KEY) || 'null'));
       if (!saved || typeof saved !== 'object') return false;
       if (saved.portfolios && typeof saved.portfolios === 'object' && Object.keys(saved.portfolios).length) state.portfolios = saved.portfolios;
-      state.activePortfolioId = state.portfolios[saved.activePortfolioId] ? saved.activePortfolioId : Object.keys(state.portfolios)[0];
+      // Start on a real portfolio without discarding edits to a previously saved example.
+      const active = state.portfolios[saved.activePortfolioId];
+      const mine = active && !active.example ? active : Object.values(state.portfolios).find(p => !p.example);
+      if (!mine) state.portfolios.main = blankPortfolio('main', DEFAULT_NAME);
+      state.activePortfolioId = mine?.id || 'main';
       openPortfolioData(state.portfolios[state.activePortfolioId]);
       if (state.accounts.some(a => a.id === saved.accountView)) state.accountView = saved.accountView;
       if (Array.isArray(saved.watchlist)) state.watchlist = saved.watchlist;

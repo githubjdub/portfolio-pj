@@ -424,22 +424,46 @@ function bindImportAndShareEvents() {
     reader.readAsText(file);
   });
 
-  document.getElementById('btn-import-sample-csv').addEventListener('click', () => {
-    const sample = 'Ticker,Date,Action,Shares,Price\nAAPL,2026-08-14,Buy,15,228.50\nVOO,2026-09-02,Buy,8,512.00';
-    document.getElementById('import-paste-area').value = sample;
-    updateImportPreview(sample);
+  document.getElementById('btn-import-csv-headings').addEventListener('click', () => {
+    const area = document.getElementById('import-paste-area');
+    const header = 'Ticker,Date,Action,Shares,Price\n';
+    if (!area.value.startsWith(header)) area.value = header + area.value;
+    updateImportPreview(area.value);
+    area.focus();
   });
 
   document.getElementById('import-by-name').addEventListener('change', (e) => { document.getElementById('import-account').disabled = e.target.checked; });
   document.getElementById('btn-confirm-import').addEventListener('click', async () => {
     if (!pendingImportTrades.length) return;
     const trades = pendingImportTrades.filter(t => /^[A-Z][A-Z0-9.\-]{0,9}$/.test(t.ticker) && t.shares > 0), noPrice = trades.filter(t => !(t.price > 0));
-    pendingImportTrades = [];
-    document.getElementById('btn-confirm-import').disabled = true;
-    if (noPrice.length) await MarketClient.fetchQuotes([...new Set(noPrice.map(t => t.ticker))], { silent: true });
-    noPrice.forEach(t => { if (t.action !== 'Sell') t.priceUnknown = true; if (getMeta(t.ticker).live) t.price = getMeta(t.ticker).price; });
-    const usable = trades.filter(t => t.price > 0);
+    if (trades.length !== pendingImportTrades.length || noPrice.some(t => t.action === 'Sell')) {
+      window.showToast('Check symbols, share counts and sale prices. No trades imported.', 'error');
+      return;
+    }
+    // A quote lookup may outlive the dialog or the user's choice of destination.
     const picked = document.getElementById('import-account').value, byName = document.getElementById('import-by-name').checked;
+    const replace = document.getElementById('import-replace-check').checked;
+    const preview = pendingImportTrades, snapshot = JSON.stringify(preview), portfolio = state.activePortfolioId;
+    const btn = document.getElementById('btn-confirm-import');
+    btn.disabled = true;
+    try {
+      if (noPrice.length) await MarketClient.fetchQuotes([...new Set(noPrice.map(t => t.ticker))], { silent: true });
+    } catch {
+      window.showToast('Couldn’t load quotes. Add prices or try again.', 'error');
+      return;
+    } finally { if (preview === pendingImportTrades) btn.disabled = false; }
+    if (preview !== pendingImportTrades || document.getElementById('import-modal').classList.contains('hidden')) return;
+    if (portfolio !== state.activePortfolioId || snapshot !== JSON.stringify(preview)
+        || picked !== document.getElementById('import-account').value || byName !== document.getElementById('import-by-name').checked
+        || replace !== document.getElementById('import-replace-check').checked) {
+      return window.showToast('Import changed. Review the rows and confirm again.');
+    }
+    if (noPrice.some(t => !getMeta(t.ticker).live || !(getMeta(t.ticker).price > 0))) {
+      window.showToast('Some quotes were unavailable. Add missing prices or remove those rows. No trades imported.', 'error');
+      return;
+    }
+    noPrice.forEach(t => { t.price = getMeta(t.ticker).price; t.priceUnknown = true; });
+    pendingImportTrades = [];
     const accountFor = (name) => {
       if (!byName || !name) return picked;
       const hit = state.accounts.find(a => a.name.toLowerCase() === name.slice(0, 40).toLowerCase());
@@ -447,16 +471,15 @@ function bindImportAndShareEvents() {
       const type = /roth/i.test(name) ? 'roth' : /401|403/.test(name) ? 'k401' : /hsa|health/i.test(name) ? 'hsa' : /529|college|education/i.test(name) ? 'college' : /\bira\b|rollover/i.test(name) ? 'ira' : 'brokerage';
       return addAccount(type, name).id;
     };
-    const replace = document.getElementById('import-replace-check').checked;
-    if (usable.length) { firstHoldings(); noteAction('import'); }
+    firstHoldings(); noteAction('import');
     if (replace) {
       state.transactions = [];
       state.selectedTickers.clear();
     }
-    usable.forEach(t => {
+    trades.forEach(t => {
       state.transactions.unshift({
         id: state.nextTxId++, ticker: t.ticker, date: t.date, action: t.action, shares: t.shares, price: t.price,
-        account: accountFor(t.accountName), ...(t.dateUnknown ? { dateUnknown: true } : {}), ...(t.priceUnknown ? { priceUnknown: true } : {}), collapsed: true
+        account: accountFor(t.accountName), ...(t.priceUnknown ? { priceUnknown: true } : {}), ...(t.dateUnknown ? { dateUnknown: true } : {}), collapsed: true
       });
       state.selectedTickers.add(t.ticker);
       state.openBuckets.add(getDateBucket(t.date));
@@ -464,7 +487,7 @@ function bindImportAndShareEvents() {
     state.btCustomWeights = null;
     window.markPortfolioUnsaved();
     closeImp();
-    window.showToast(`Imported ${usable.length}.${usable.length < trades.length ? ` ${trades.length - usable.length} had no price and were left out.` : ''}`);
+    window.showToast(`Imported ${trades.length}.${noPrice.length ? ' Add missing costs in Transactions for gains and taxes.' : ''}`);
     window.switchTab('holdings');
     fetchLiveStockPrices(window.getTrackedTickers(), { silent: true });
   });

@@ -720,7 +720,7 @@ function syncEmptyState() {
   const welcome = starting && !window.isExamplePortfolio() && state.settings.setupSteps !== false && !state.settings.setupDone && !setup.started && !maybeSignedIn();
   document.documentElement.classList.remove('first-visit');
   document.documentElement.classList.toggle('is-starting', starting);
-  document.getElementById('welcome').classList.toggle('hidden', !welcome); if (welcome) { loadMembersNow(); window.folioAhead.first(); window.folioTell.first(); }
+  document.getElementById('welcome').classList.toggle('hidden', !welcome); if (welcome) { window.folioDiscovery?.show(); loadMembersNow(); window.folioAhead.first(); window.folioTell.first(); }
   if (welcome) ['command-header', 'workspace-nav'].forEach(id => document.getElementById(id).classList.add('hidden'));
   if (welcome) document.title = HOME_TITLE; else if (document.title === HOME_TITLE) document.title = 'Home · Folio';
   document.getElementById('setup').classList.toggle('hidden', !starting || welcome);

@@ -90,7 +90,7 @@ function findPlaces(typed) {
 function renderSearch() {
   putHtml('find-recent', state.recents.length ? `<h2 class="sec-title find-head">You looked at</h2><div class="find-chips">${state.recents.slice(0, 8).map(t => `<button type="button" data-feed-stock="${escapeHtml(t)}" class="fx-chip font-mono">${escapeHtml(t)}</button>`).join('')}</div>` : '');
   document.querySelector('#find-insiders .pro-tag').classList.toggle('hidden', isPro() || planPending());
-  renderHfMembers(); loadHfMembers();
+  renderHfMembers(); loadHfMembers(); window.folioDiscovery?.draw();
 }
 
 document.addEventListener('click', (e) => {

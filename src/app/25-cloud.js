@@ -748,80 +748,28 @@ function computeUSMarketStatus(now = new Date()) {
   const afterCloseMin = earlyClose ? 17 * 60 : 20 * 60; // 5:00 PM or 8:00 PM ET
   const clockStr = `${((et.hour + 11) % 12) + 1}:${String(et.minute).padStart(2, '0')} ${et.hour >= 12 ? 'PM' : 'AM'} ${et.tzName}`;
 
-  // Respect fresh Finnhub marketStatus override (< 10 min old, same ET date) if it flags a full-day closure
-  if (edgeMarketOverride && edgeMarketOverride.etDateKey === key && (now.getTime() - edgeMarketOverride.fetchedAt) < 600_000) {
-    const ov = edgeMarketOverride.status;
-    if (ov.holiday && !ov.isOpen && !ov.session) {
-      return {
-        state: 'closed',
-        label: 'US markets closed',
-        sub: `${ov.holiday} · Reopens ${findNextTradingDayLabel(et.year, et.month, et.day)}`,
-        tooltip: `NYSE/Nasdaq closed for ${ov.holiday} · Exchange time: ${clockStr}`
-      };
-    }
+  // The headline always refers to regular trading. The detail explains extended hours.
+  const nextDay = () => findNextTradingDayLabel(et.year, et.month, et.day);
+  const age = edgeMarketOverride ? now.getTime() - edgeMarketOverride.fetchedAt : Infinity;
+  const ov = age >= 0 && age < 600_000 && edgeMarketOverride.etDateKey === key ? edgeMarketOverride.status : null;
+  const holiday = (ov && !ov.isOpen && !ov.session && ov.holiday) || holidayName;
+  if (holiday || isWeekend) {
+    const day = nextDay(), next = `Opens ${day}`;
+    return { state: 'closed', label: 'US market closed', next, holiday,
+      sub: holiday ? `${holiday} · Reopens ${day}` : `Weekend · ${next}`,
+      tooltip: `NYSE and Nasdaq are closed for ${holiday || 'the weekend'}. Local exchange time is ${clockStr}.` };
   }
-
-  if (holidayName) {
-    return {
-      state: 'closed',
-      label: 'US markets closed',
-      sub: `${holidayName} · Reopens ${findNextTradingDayLabel(et.year, et.month, et.day)}`,
-      tooltip: `NYSE/Nasdaq holiday (${holidayName}) · Local exchange time: ${clockStr}`
-    };
-  }
-
-  if (isWeekend) {
-    return {
-      state: 'closed',
-      label: 'US markets closed',
-      sub: `Weekend · Opens ${findNextTradingDayLabel(et.year, et.month, et.day)}`,
-      tooltip: `Weekend closure · Local exchange time: ${clockStr}`
-    };
-  }
-
-  // Regular trading session: 9:30 AM – 4:00 PM ET (or 1:00 PM ET early close)
   if (mins >= 570 && mins < closeMin) {
-    const left = closeMin - mins;
-    const closeLbl = earlyClose ? '1:00 PM' : '4:00 PM';
-    return {
-      state: 'live',
-      label: 'US markets live',
-      sub: `${earlyClose ? 'Early close' : 'Regular'} · Closes in ${fmtDurationMinutes(left)}`,
-      tooltip: `Regular NYSE/Nasdaq session (9:30 AM – ${closeLbl} ${et.tzName}) · Exchange time: ${clockStr}`
-    };
+    const hours = earlyClose ? '1:00 PM' : '4:00 PM';
+    return { state: 'live', label: 'US market open', next: `${earlyClose ? 'Early close' : 'Closes'} ${hours} ${et.tzName}`,
+      sub: `${earlyClose ? 'Early close' : 'Regular'} · Closes in ${fmtDurationMinutes(closeMin - mins)}`,
+      tooltip: `Regular NYSE and Nasdaq trading runs from 9:30 AM to ${hours} ${et.tzName} today. Local exchange time is ${clockStr}.` };
   }
-
-  // Pre-market: 4:00 AM – 9:30 AM ET
-  if (mins >= 240 && mins < 570) {
-    const untilOpen = 570 - mins;
-    return {
-      state: 'extended',
-      label: 'Pre-market',
-      sub: `Opens in ${fmtDurationMinutes(untilOpen)} (9:30 AM ${et.tzName})`,
-      tooltip: `Extended pre-market session · Regular open at 9:30 AM ${et.tzName} · Exchange time: ${clockStr}`
-    };
-  }
-
-  // After-hours: regular close – 8:00 PM ET (or 5:00 PM ET on early-close days)
-  if (mins >= closeMin && mins < afterCloseMin) {
-    return {
-      state: 'extended',
-      label: 'US markets closed',
-      sub: `After-hours · ${clockStr}`,
-      tooltip: `Regular session closed · Extended after-hours trading active · Exchange time: ${clockStr}`
-    };
-  }
-
-  // Overnight closed
-  const reopen = mins < 240
-    ? `Opens today 9:30 AM ${et.tzName}`
-    : `Opens ${findNextTradingDayLabel(et.year, et.month, et.day)}`;
-  return {
-    state: 'closed',
-    label: 'US markets closed',
-    sub: reopen,
-    tooltip: `Overnight closure · Exchange time: ${clockStr}`
-  };
+  const before = mins < 570, pre = before && mins >= 240, after = !before && mins < afterCloseMin;
+  const next = before ? `Opens 9:30 AM ${et.tzName}` : `Opens ${nextDay()}`;
+  return { state: pre || after ? 'extended' : 'closed', label: 'US market closed', next,
+    sub: pre ? `Opens in ${fmtDurationMinutes(570 - mins)} (9:30 AM ${et.tzName})` : after ? `After-hours · ${clockStr}` : next,
+    tooltip: `${pre ? 'Pre-market' : after ? 'After-hours' : 'Overnight'} in New York. Regular trading is closed. Local exchange time is ${clockStr}.` };
 }
 
 function renderMarketStatusPill() {
@@ -831,9 +779,33 @@ function renderMarketStatusPill() {
   if (!pill || !label || !sub) return;
 
   const info = computeUSMarketStatus(new Date());
-  pill.title = info.tooltip;
+  const schedule = document.querySelector('dialog.market-schedule[open]');
+  if (schedule) schedule.querySelector('.mo-in').innerHTML = marketScheduleHtml(new Date());
   label.textContent = info.label;
-  sub.textContent = info.sub;
+  sub.textContent = info.next;
 
   pill.dataset.state = info.state;
+}
+
+// Calendar days are counted in New York. Stepping over UTC dates avoids a
+// missing or duplicated day when daylight saving time changes on a Sunday.
+function marketScheduleHtml(now) {
+  const et = getEasternDateParts(now), info = computeUSMarketStatus(now);
+  const stamp = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' });
+  const days = [];
+  for (let offset = 0; days.length < 5; offset++) {
+    const day = new Date(Date.UTC(et.year, et.month - 1, et.day + offset)), dow = day.getUTCDay();
+    if (dow === 0 || dow === 6) continue;
+    const y = day.getUTCFullYear(), m = day.getUTCMonth() + 1, d = day.getUTCDate();
+    const holiday = offset === 0 ? info.holiday : getUSMarketHolidays(y).get(ymdKey(y, m, d));
+    const early = isUSMarketEarlyClose(y, m, d, dow);
+    const hours = holiday ? 'Closed' : early ? '9:30 AM – 1 PM' : '9:30 AM – 4 PM';
+    const note = holiday || (early ? 'Early close' : '');
+    days.push(`<li><span>${stamp.format(day)}</span><b>${hours}${note ? `<small>${escapeHtml(note)}</small>` : ''}</b></li>`);
+  }
+  return `<h2 class="mo-h">${info.label}</h2><p class="mo-p">${escapeHtml(info.tooltip)}</p>
+    <p class="cp-ask">${escapeHtml(info.next)}${info.state === 'live' ? ' · ' + escapeHtml(info.sub) : ''}</p>
+    <h3 class="sec-title mt-5">Regular hours · Eastern time</h3>
+    <ul class="ck-rows">${days.join('')}</ul>
+    <p class="cp-note">NYSE and Nasdaq stock schedules. Extended trading hours vary by broker. Quotes can be delayed and unexpected closures may take time to appear.</p>`;
 }

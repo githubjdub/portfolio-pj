@@ -494,14 +494,19 @@ function computeIndicators(bars) {
   return { sma20: mid, sma50: rollingMean(c, 50), sma200: rollingMean(c, 200), up: mid.map((m, i) => m == null ? null : m + 2 * sd[i]), lo: mid.map((m, i) => m == null ? null : m - 2 * sd[i]), rsi: rsiSeries(c), macd, signal };
 }
 
-window.openStock = function openStock(ticker, { push = true } = {}) {
+window.openStock = function openStock(ticker, { push = true, notes = false } = {}) {
   const sym = String(ticker || '').toUpperCase().replace(/[^A-Z0-9.\-^]/g, '');
   if (!sym) return;
   if (sym !== RS.sym) { RS.sym = sym; RS.compare = []; RS.cursor = null; RS.metrics = null; RS.daily = null; RS.real = false; RS.bars = []; RS.raw = []; RS.view = null; rsEl('qty').value = ''; rsEl('px').value = ''; }
   rememberTicker(sym);
   document.getElementById('stock-modal').classList.add('hidden');
   window.switchTab('research', { push });
-  if (push) window.scrollTo({ top: 0 });
+  if (notes) requestAnimationFrame(() => {
+    if (state.activeTab !== 'research' || sym !== RS.sym) return;
+    rsEl('notes').scrollIntoView({ block: 'center' });
+    rsEl('notes').focus({ preventScroll: true });
+  });
+  else if (push) window.scrollTo({ top: 0 });
 };
 
 function drawRsHeader() {

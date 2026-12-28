@@ -16,7 +16,7 @@ window.folioCompare = (() => {
     const ask = [...new Set(names)].filter(n => n && n !== accountPlan.username && !C.asked.has(n)).slice(0, 40); if (!ask.length) return false;
     ask.forEach(n => C.asked.add(n));
     const uid = C.uid, { data, error } = await rpc('compare_with', { p_names: ask });
-    if (C.uid !== uid) return false;
+    if (C.uid !== uid || me() !== uid) return false;
     if (error || !data) { C.missing = gone(error); if (!C.missing) ask.forEach(n => C.asked.delete(n)); return false; }
     Object.entries(data).forEach(([n, x]) => C.got.set(n, x)); return Object.keys(data).length > 0;
   }
@@ -26,7 +26,19 @@ window.folioCompare = (() => {
     const both = [...a].filter(([t]) => b.has(t)).map(([t, w]) => ({ t, them: w, you: b.get(t) })).sort((x, y) => Math.max(y.them, y.you) - Math.max(x.them, x.you));
     return { both, theirs: [...a].filter(([t]) => !b.has(t)).map(([t, w]) => ({ t, w })), mine: [...b].filter(([t]) => !a.has(t)).map(([t, w]) => ({ t, w })), same: both.reduce((n, x) => n + Math.min(x.them, x.you), 0) };
   }
-  const withUser = (name) => { const x = C.got.get(name); return on() && x ? { ...sides(x.list, mine()), top: x.top, asOf: String(x.as_of || '').slice(0, 10) } : null; };
+  const withUser = (name) => { const x = C.uid === me() && C.got.get(name); return on() && x ? { ...sides(x.list, mine()), top: x.top, asOf: String(x.as_of || '').slice(0, 10) } : null; };
+
+  // A report already visible on this page. Keep its date and scope, even when a member
+  // has since published a different mix. This path needs no login or additional data.
+  async function snapshot(username, name, rows, meta) {
+    const viewer = me(), portfolio = state.activePortfolioId;
+    try { await needPage('member'); }
+    catch { return window.showToast('Couldn’t load the comparison. Try again.', 'error'); }
+    if (viewer !== me() || portfolio !== state.activePortfolioId) return;
+    const own = mine(), shown = rows.filter(h => h.t && h.w != null && Number.isFinite(Number(h.w)));
+    if (!own.length || !shown.length) return window.showToast('Both portfolios need a holding with a known weight.');
+    openCompare(username, name, { ...sides(shown, own), ...meta });
+  }
 
   // Two thin bars, theirs over yours, to the same scale.
   const bars = (them, you, max) => `<span class="cp-bars" aria-hidden="true"><i style="width:${Math.max(1, them / max * 100).toFixed(1)}%"></i><i style="width:${Math.max(you > 0 ? 1 : 0, you / max * 100).toFixed(1)}%"></i></span>`;
@@ -36,8 +48,10 @@ window.folioCompare = (() => {
     const x = p.username !== accountPlan.username && withUser(p.username); if (!x) return '';
     const t = ticker.toUpperCase(), hit = x.both.find(h => h.t === t), rest = x.both.filter(h => h.t !== t).map(h => h.t), n = rest.length, who = escapeHtml(p.display_name || `@${p.username}`);
     const max = hit ? Math.max(hit.them, hit.you, 1) : 1, side = (label, w, cls) => `<div class="${cls}"><span>${label}</span><i aria-hidden="true"><i style="width:${Math.max(1, w / max * 100).toFixed(1)}%"></i></i><b>${pctTxt(w)}</b></div>`;
-    const share = n ? `You ${hit ? 'also ' : ''}share ${n <= 3 ? list(rest) : `${fmtCount(n)} ${hit ? 'other ' : ''}investments`} with ${who}.` : hit ? '' : `You and ${who} don’t share an investment yet.`;
+    const share = n ? `You ${hit ? 'also ' : ''}share ${n <= 3 ? escapeHtml(list(rest)) : `${fmtCount(n)} ${hit ? 'other ' : ''}investments`} with ${who}.` : hit ? '' : x.top ? 'No overlap in the holdings shown.' : `You and ${who} don’t share an investment yet.`;
+    const asOf = /^\d{4}-\d{2}-\d{2}$/.test(x.asOf) ? ' · ' + escapeHtml(x.asOf) : '';
     return `<div class="cp">${hit ? `<div class="cp-two" role="group" aria-label="Share of each portfolio in ${escapeHtml(t)}">${side(who, hit.them, 'is-them')}${side('You', hit.you, 'is-you')}</div>` : ''}${share ? `<p>${share}</p>` : ''}
+      <small class="block fx-muted mb-2">Latest shared holdings${asOf} · You across all accounts</small>
       <button type="button" data-compare="${escapeHtml(p.username)}" data-name="${escapeHtml(p.display_name || '')}" class="btn${ticker ? '' : ' btn-main'}">Compare with mine</button></div>`;
   }
   // Your share next to each of a report's biggest holdings, as { ticker: percent }, or null when there's nothing to compare with.
@@ -60,18 +74,24 @@ window.folioCompare = (() => {
   // ---- saved posts ----
   async function loadSaved() {
     fresh(); if (!me() || C.saved || C.savedAt === 'wait') return; C.savedAt = 'wait';
-    const uid = C.uid, { data, error } = await rpc('saved_posts', { lim: 100 }); if (C.uid !== uid) return;
+    const uid = C.uid, { data, error } = await rpc('saved_posts', { lim: 100 }); if (C.uid !== uid || me() !== uid) return;
     C.savedAt = error ? gone(error) ? 'missing' : '' : 'ready'; if (error) return;
-    C.saved = Array.isArray(data) ? data : []; if (state.activeTab === 'home' || state.activeTab === 'post') { drawFeed(); paintSaves(); }
+    C.saved = Array.isArray(data) ? data : [];
+    if (state.activeTab === 'home') { drawFeed(); paintSaves(); }
+    // A directly opened post renders before its Save button is available.
+    if (state.activeTab === 'post' && threadView.status === 'ready') { threadView.version += 1; renderThread(); }
   }
   const saveMark = (on) => `<svg class="w-3.5 h-3.5" viewBox="0 0 16 16" fill="${on ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M4 2.5h8v11l-4-2.8-4 2.8z"/></svg>`;
-  const isSaved = (id) => Boolean(C.saved?.some(p => Number(p.id) === Number(id)));
-  const saveBtn = (id, cls) => C.savedAt !== 'ready' || !me() ? '' : `<button type="button" data-post-save="${Number(id)}" aria-pressed="${isSaved(id)}" class="${cls}" ${tipAttrs('save', isSaved(id) ? 'Saved' : 'Save', 'Only you see what you saved. It’s under Following, in Saved.')}>${saveMark(isSaved(id))}<span>${isSaved(id) ? 'Saved' : 'Save'}</span></button>`;
+  const isSaved = (id) => C.uid === me() && Boolean(C.saved?.some(p => Number(p.id) === Number(id)));
+  const saveBtn = (id, cls) => C.uid !== me() || C.savedAt !== 'ready' || !me() ? '' : `<button type="button" data-post-save="${Number(id)}" aria-pressed="${isSaved(id)}" class="${cls}" ${tipAttrs('save', isSaved(id) ? 'Saved' : 'Save', 'Only you see what you saved. It’s under Following, in Saved.')}>${saveMark(isSaved(id))}<span>${isSaved(id) ? 'Saved' : 'Save'}</span></button>`;
   const paintSaves = () => document.querySelectorAll('[data-post-save]').forEach(b => { const yes = isSaved(b.dataset.postSave); b.setAttribute('aria-pressed', String(yes)); b.innerHTML = `${saveMark(yes)}<span>${yes ? 'Saved' : 'Save'}</span>`; });
   async function save(id) {
+    const uid = me();
+    if (!uid || uid !== C.uid || !C.saved) return;
     const yes = !isSaved(id), was = C.saved, post = feedView.posts.find(p => Number(p.id) === id) || (threadView.id === id ? threadView.data?.post : null);
     C.saved = yes ? [post || { id, items: [] }, ...was] : was.filter(p => Number(p.id) !== id); paintSaves();
     const { error } = await rpc('post_save', { p_post: id, p_on: yes });
+    if (C.uid !== uid || me() !== uid) return;
     if (error) { C.saved = was; paintSaves(); return window.showToast(error.hint || 'That didn’t save. Try again.', 'error'); }
     if (yes) window.showToast('Saved. Only you can see it.', 'success', { label: 'See saved', run: () => { homeView = 'following'; feedView.saved = true; window.switchTab('home'); updateAll(); window.scrollTo({ top: 0 }); } });
     if (!C.saved.length) feedView.saved = false; drawFeed();
@@ -86,5 +106,5 @@ window.folioCompare = (() => {
     const x = ok && withUser(b.dataset.compare); if (!x) return window.showToast(ok ? 'There’s nothing to compare yet.' : 'That couldn’t load. Check your connection and try again.', ok ? 'info' : 'error');
     openCompare(b.dataset.compare, b.dataset.name || `@${b.dataset.compare}`, x);
   });
-  return { on, load, sides, withUser, inPost, beside, bars, people, whyMeet, loadSaved, saveBtn, saved: () => C.saved || [], known: (name) => C.got.has(name) };
+  return { on, load, sides, snapshot, withUser, inPost, beside, bars, people, whyMeet, loadSaved, saveBtn, saved: () => C.uid === me() && C.saved || [], known: (name) => C.got.has(name) };
 })();

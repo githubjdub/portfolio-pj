@@ -44,15 +44,15 @@ function drawTradeMarkers({ host, g, offset, items, height, dark, nowPrice, onTi
     const nb = trades.filter(isBuy).length, ns = trades.length - nb;
     const rows = trades.slice(0, 6).map(t => {
       const b = isBuy(t), px = Number(t.price), now = nowPrice ? nowPrice(t.ticker) : 0;
-      const ch = now > 0 && px > 0 ? now / px - 1 : null;
+      const ch = !costUnknown(t) && now > 0 && px > 0 ? now / px - 1 : null;
       // A rise after a buy is good; a rise after a sale is money left on the table.
       const good = ch == null ? null : b ? ch >= 0 : ch <= 0;
       return `<div class="tmk-row">
         ${tri(b, b ? ink.up : ink.down)}
         <button type="button" class="tmk-sym font-ticker" data-tmk-sym="${escapeHtml(t.ticker)}">${escapeHtml(t.ticker)}</button>
-        <span class="text-slate-300">${b ? 'Bought' : 'Sold'} ${fmtNum(Number(t.shares))} × ${money(px)}${d0 !== d1 ? ` <span class="text-slate-500">· ${day(t.date).replace(/, \d{4}$/, '')}</span>` : ''}
+        <span class="text-slate-300">${b ? 'Bought' : 'Sold'} ${fmtNum(Number(t.shares))}${costUnknown(t) ? ' · cost unknown' : ` × ${money(px)}`}${d0 !== d1 ? ` <span class="text-slate-500">· ${day(t.date).replace(/, \d{4}$/, '')}</span>` : ''}
           ${ch == null ? '' : `<br><span class="text-[11px]" style="color:${good ? '#34d399' : '#fb7185'}">Now ${money(now)} · ${ch >= 0 ? '+' : ''}${(ch * 100).toFixed(1)}% since you ${b ? 'bought' : 'sold'}</span>`}</span>
-        <span class="font-mono text-right">${money(Number(t.shares) * px)}</span>
+        <span class="font-mono text-right">${costUnknown(t) ? '—' : money(Number(t.shares) * px)}</span>
       </div>`;
     }).join('');
     const more = trades.length > 6 ? `<div class="text-slate-400 pt-1">+${trades.length - 6} more</div>` : '';
@@ -61,7 +61,7 @@ function drawTradeMarkers({ host, g, offset, items, height, dark, nowPrice, onTi
         <span class="text-[11px] fx-muted">${[nb ? `${nb} buy${nb === 1 ? '' : 's'}` : '', ns ? `${ns} sale${ns === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ')}</span>
       </div>${rows}${more}
       <div class="pt-1.5 mt-1 border-t border-slate-700/70 text-slate-300 flex flex-wrap gap-x-3">
-        ${nb ? `<span>Bought <b class="font-mono" style="color:${ink.up}">${money(sum(isBuy))}</b></span>` : ''}
+        ${nb ? `<span>Bought <b class="font-mono" style="color:${ink.up}">${trades.some(costUnknown) ? 'Cost unknown' : money(sum(isBuy))}</b></span>` : ''}
         ${ns ? `<span>Sold <b class="font-mono" style="color:${ink.down}">${money(sum(t => !isBuy(t)))}</b></span>` : ''}
       </div>${extra ? extra(col) : ''}
       <div class="text-[11px] text-slate-500 pt-1">${pinned ? 'Click a ticker to open it · click outside to close' : 'Click to pin'}</div>`;

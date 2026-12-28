@@ -170,11 +170,11 @@ function feedPostHtml(p, { fresh = false, page = false } = {}) {
 
 // What a report's headline says: a new stock, else the holding whose share changed most, else the biggest one. A share changes with prices too, so it "grew".
 function reportWords(i, who, tk, at) {
-  const top = (Array.isArray(i.top) ? i.top : []).map(h => ({ t: h.t, w: Number(h.w), was: Number(h.was) })), whose = `${who}’s portfolio`, day = nearDay;
+  const top = (Array.isArray(i.top) ? i.top : []).map(h => ({ t: h.t, w: Number(h.w), was: h.was == null ? NaN : Number(h.was) })), whose = `${who}’s portfolio`, day = nearDay;
   const moved = top.filter(h => Number.isFinite(h.was) && Math.abs(h.w - h.was) >= .5).sort((a, b) => Math.abs(b.w - b.was) - Math.abs(a.w - a.was))[0], fresh = i.new?.map(t => top.find(h => h.t === t)).find(Boolean);
   const title = fresh ? `${tk(fresh.t)} is new in ${i.scope === 'all' ? '' : 'the top of '}${whose}, at ${pctTxt(fresh.w)}` : moved ? `${tk(moved.t)} ${moved.w > moved.was ? 'grew' : 'shrank'} from ${pctTxt(moved.was)} to ${pctTxt(moved.w)} of ${whose}`
     : top[0] ? `${tk(top[0].t)} is the biggest part of ${whose}, at ${pctTxt(top[0].w)}` : `${who} shared a report`;
-  return { title, text: `Holdings on ${day(i.p)}. Published ${day(String(at).slice(0, 10))}.` };
+  return { title, text: `Holdings on ${day(i.p)}. Published ${day(String(at).slice(0, 10))}.${moved && !fresh ? ' Prices alone can change a holding’s weight.' : ''}` };
 }
 
 // limit: rows on screen. saved: Following shows only saved posts. open: runs of rows someone unfolded. fresh: alerts that were new when Home opened, so they keep their dot until they leave it.
@@ -207,6 +207,7 @@ const feedAt = (r) => new Date(/^\d{4}-\d{2}-\d{2}$/.test(r.at) ? `${r.at}T12:00
 async function loadFeed(more = false) {
   loadCommentPrefs().catch(() => {});
   const uid = accountPlan.user?.id || null;
+  if (uid !== feedView.uid) { feedView.saved = false; feedView.suggestions = []; }
   if (!uid || !supabaseClient) return void Object.assign(feedView, { uid, status: 'ready', posts: [], more: false, suggestions: [] });
   if (feedView.uid !== uid) feedView.limit = FEED_STEP;
   if (!more) Object.assign(feedView, { uid, status: 'loading', posts: [], more: false });
@@ -243,6 +244,7 @@ const putFeed = (html) => { const el = document.getElementById('feed-body'); if 
 function renderFeed() {
   const News = window.folioNews; if (homeView === 'news' && News.on() === false) homeView = 'you';
   document.querySelectorAll('[data-home]').forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.home === homeView)); if (b.dataset.home === 'news') { b.classList.toggle('hidden', !News.on() && homeView !== 'news'); b.textContent = window.folioCI.newsTickers().length ? 'My news' : 'Market news'; } });
+  window.folioDiscovery?.show();
   if (homeView === 'news') return renderMarketNews();
   const uid = accountPlan.user?.id || null, CI = window.folioCI, only = homeView === 'following';
   if (feedView.uid !== uid || feedView.status === 'idle') { feedView.status = 'loading'; loadFeed().catch(() => {}); }
@@ -440,7 +442,7 @@ function renderMember() {
   const who = data.display_name || `@${data.username}`, record = tradeRecordHtml(memberView.record, ownerView, sc?.checked);
   const body = !sc ? arenaBadgeHtml(sc, memberView.badge, data, ownerView) + memberActivityHtml(data, ownerView)
     : memberView.tab === 'holdings' ? (rep.rows.length ? memberTopHoldingsHtml(sc, rep, memberView.filings || []) : '') + memberChangesHtml(rep, data, ownerView)
-    : memberView.tab === 'style' ? memberStrengthsHtml(sc, data, ownerView) + (perfOn ? window.folioArena?.memberCard(sc, who, memberView.traitsVs || 'spy') || '' : '') + memberStructureHtml(rep)
+    : memberView.tab === 'style' ? memberStrengthsHtml(sc) + (perfOn ? window.folioArena?.memberCard(sc, who, memberView.traitsVs || 'spy') || '' : '') + memberStructureHtml(rep)
     : perfOn ? memberShowcaseHtml(sc, memberView.range, data, { holdings: false }) + memberReturnsHtml(sc) + arenaBadgeHtml(sc, memberView.badge, data, ownerView) + (record ? `<div class="fx-card px-5 pt-4 pb-5"><h2 class="sec-title">Track record</h2>${record}</div>` : '')
     : memberActivityHtml(data, ownerView);
   const ownerNote = own ? memberOwnerNote(sc, rep) : '';
@@ -458,6 +460,7 @@ function renderMember() {
       <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1">${fol ? followPop.stats(data.username, fol.followers, fol.following) : ''}${credStat}${since}</div>
       ${memberView.badges ? badgeRowHtml(memberView.badges, { own: ownerView, size: 34 }) : ''}
       ${sc ? memberHeadlineHtml(sc, rep) : ''}
+      ${!own && rep?.rows.length && state.transactions.length && !fol?.blocked ? '<button type="button" class="btn mt-3" data-compare-report>Compare with mine</button>' : ''}
       <div class="mt-3 flex flex-wrap items-center gap-2">${trustTag(data.username, 'full')}${delayLine}</div>
       ${sc && perfOn ? '' : record}
       ${ownerView && !accountPlan.isPublic ? '<p class="mt-4 text-xs text-amber-700 dark:text-amber-300">Your profile is private, so only you can see this page. Switch it to Public in Profile to share it.</p>' : ''}

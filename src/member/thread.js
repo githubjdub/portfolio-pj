@@ -22,12 +22,27 @@ function threadReady(data) {
   renderThread();
 }
 
+const discussionPrompts = [
+  ['Thesis', 'My investment thesis', 'What makes this worth owning? What would change your mind?'],
+  ['Update', 'Portfolio update', 'What changed in your portfolio, and why?'],
+  ['Report', 'Report takeaway', 'What stood out in the filing? Include the reporting date.'],
+  ['Second opinion', 'Looking for a second opinion', 'What risk or assumption would you like others to check?'],
+  ['Looking back', 'Looking back', 'What did you expect? What happened, and what did you learn?']
+];
+function hasDiscussionBody(text) {
+  return text.trim() && !discussionPrompts.some(([, heading]) => text.trim() === heading + ' —');
+}
 function threadComposer(key, { value = '', label, button, autofocus = false }) {
   const v = threadView, text = v.drafts.get(key) ?? value;
-  return `<form data-thread-form="${key}" class="cm-box" novalidate>
+  const selected = key === 'new' ? discussionPrompts.findIndex(([, h]) => text.startsWith(h + ' — ')) : -1;
+  const starter = discussionPrompts[selected];
+  return `<form data-prefix="${starter ? starter[1] + ' — ' : ''}" data-thread-form="${key}" class="cm-box" novalidate>
+      ${key === 'new' ? `<div class="flex flex-wrap gap-1 p-2" role="group" aria-label="Optional discussion starters">
+        ${discussionPrompts.map(([title], i) => `<button type="button" class="fx-chip" data-prompt="${i}" aria-pressed="${selected === i}">${title}</button>`).join('')}
+        <p class="w-full px-1 fx-muted" data-prompt-hint aria-live="polite">${starter?.[2] || ''}</p></div>` : ''}
       <textarea name="body" rows="${key === 'new' ? 2 : 3}" maxlength="1000" aria-label="${escapeHtml(label)}" placeholder="${escapeHtml(label)}" ${autofocus ? 'data-autofocus' : ''}>${escapeHtml(text)}</textarea>
       <div class="cm-box-foot"><span data-thread-left class="fx-muted ${text.length > 800 ? '' : 'invisible'}">${1000 - text.length} left</span>
-        <span class="flex items-center gap-1.5">${key === 'new' ? '' : `<button type="button" data-thread-cancel class="${threadBtn}">Cancel</button>`}<button type="submit" ${v.busy || !text.trim() ? 'disabled' : ''} class="btn btn-main">${button}</button></span></div>
+        <span class="flex items-center gap-1.5">${key === 'new' ? '' : `<button type="button" data-thread-cancel class="${threadBtn}">Cancel</button>`}<button type="submit" ${v.busy || !hasDiscussionBody(text) ? 'disabled' : ''} class="btn btn-main">${button}</button></span></div>
       <p data-thread-msg role="alert" class="px-3 pb-2 text-rose-600 dark:text-rose-400 empty:hidden">${v.msgFor === key ? escapeHtml(v.msg || '') : ''}</p></form>`;
 }
 function threadGateHtml(gate, post) {
@@ -128,7 +143,7 @@ function loadThreadMoves(post) {
 
 async function submitComment(form) {
   const v = threadView, key = form.dataset.threadForm, text = form.elements.body.value.trim();
-  if (v.busy || !text) return;
+  if (v.busy || !hasDiscussionBody(text)) return;
   const local = bioLinkProblem(text).replace(/^Bios/, 'Comments');
   if (local) { Object.assign(v, { msg: local, msgFor: key }); return renderThread(); }
   v.drafts.set(key, form.elements.body.value);
@@ -172,7 +187,7 @@ for (const el of [document.getElementById('post-body'), document.getElementById(
     const f = e.target.closest('[data-thread-form]'); if (!f) return;
     const text = e.target.value, left = f.querySelector('[data-thread-left]');
     threadView.drafts.set(f.dataset.threadForm, text);
-    f.querySelector('[type="submit"]').disabled = threadView.busy || !text.trim();
+    f.querySelector('[type="submit"]').disabled = threadView.busy || !hasDiscussionBody(text);
     left.textContent = `${1000 - text.length} left`; left.classList.toggle('invisible', text.length <= 800);
     growBox(e.target);
   });
@@ -182,6 +197,22 @@ for (const el of [document.getElementById('post-body'), document.getElementById(
   });
   el.addEventListener('click', (e) => {
     const v = threadView, hit = (s) => e.target.closest(s);
+    const prompt = hit('[data-prompt]');
+    if (prompt) {
+      const form = prompt.form, box = form.elements.body, active = prompt.getAttribute('aria-pressed') !== 'true';
+      const [, heading, hint] = discussionPrompts[prompt.dataset.prompt];
+      const before = form.dataset.prefix || '';
+      const body = before && box.value.startsWith(before) ? box.value.slice(before.length) : box.value;
+      const prefix = active ? heading + ' — ' : '';
+      if ((prefix + body).length > box.maxLength) return window.showToast('Shorten your comment to add a heading.');
+      form.querySelectorAll('[data-prompt]').forEach(b => b.setAttribute('aria-pressed', String(active && b === prompt)));
+      form.querySelector('[data-prompt-hint]').textContent = active ? hint : '';
+      form.dataset.prefix = prefix;
+      box.value = prefix + body;
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+      box.focus();
+      return;
+    }
     const st = hit('[data-feed-stock]')?.dataset.feedStock; if (st) return window.openStock(st);
     const who = hit('[data-follow-open]')?.dataset.followOpen; if (who) return window.openMember(who);
     const sort = hit('[data-thread-sort]')?.dataset.threadSort; if (sort) { v.sort = sort; return renderThread(); }

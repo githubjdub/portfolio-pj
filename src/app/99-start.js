@@ -2,8 +2,20 @@ document.addEventListener('DOMContentLoaded', () => {
   StorageEngine.load();
   prefsSaved(); // what was loaded is the starting point, not an edit
   syncHeaderWithState();
-  renderMarketStatusPill();
-  setInterval(renderMarketStatusPill, 30_000);
+  // Update right at the session boundary, including after a background tab wakes up.
+  let clockTimer;
+  function tickMarketClock() {
+    clearTimeout(clockTimer);
+    if (document.hidden) return;
+    renderMarketStatusPill();
+    clockTimer = setTimeout(tickMarketClock, 60_000 - Date.now() % 60_000);
+  }
+  tickMarketClock();
+  document.getElementById('market-status-pill').addEventListener('click', () => {
+    folioDialog('US stock market hours', marketScheduleHtml(new Date()), 'market-schedule');
+  });
+  document.addEventListener('visibilitychange', tickMarketClock);
+  window.addEventListener('pageshow', tickMarketClock);
   document.querySelectorAll('[data-today]').forEach(el => { el.textContent = fullDate(TODAY_STR); });
   document.getElementById('txq-date').value = TODAY_STR;
   bindEvents();

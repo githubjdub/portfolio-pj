@@ -2,7 +2,7 @@
 <html lang="en" class="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="description" content="For investors who care about their returns. See your real return next to the S&amp;P 500, follow who’s actually beating it, and hear when insiders trade your stocks." />
+  <meta name="description" content="Start with what you own. See your real return next to the S&amp;P 500, follow who’s actually beating it, and hear when insiders trade your stocks." />
   <link rel="canonical" href="https://folioanalyzer.com/" />
   <!-- Link previews and icons -->
   <meta property="og:title" content="Folio — For investors who care about their returns" />
@@ -13,7 +13,7 @@
   <meta property="og:image" content="https://folioanalyzer.com/og.jpg?v=3" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="For investors who care about their returns. Foo, Folio’s character, next to a chart of a return above the S&amp;P 500." />
+  <meta property="og:image:alt" content="Start with what you own. Foo, Folio’s character, next to a chart of a return above the S&amp;P 500." />
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <link rel="icon" type="image/png" sizes="512x512" href="icon.png" />
@@ -58,9 +58,9 @@
   <link rel="preconnect" href="https://ngfirkcsgpitfgfimitj.supabase.co" crossorigin />
   <link rel="preload" href="app/fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
   <!-- Built from src/ by "npm run build", which also fills in the versions. Edit the source, not app/. -->
-  <link rel="stylesheet" href="app/app.css?v=7e77418505" onerror="folioRetry()" />
+  <link rel="stylesheet" href="app/app.css?v=2054685d69" onerror="folioRetry()" />
   <script defer src="app/vendor.js?v=e0b8eb7320" onerror="folioRetry()"></script>
-  <script defer src="app/core.js?v=26e1013de7" onerror="folioRetry()"></script>
+  <script defer src="app/core.js?v=a6e69f3095" onerror="folioRetry()"></script>
 </head>
 <body class="bg-white dark:bg-folio-darkBg text-slate-900 dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col overflow-x-hidden">
 
@@ -116,9 +116,9 @@
           <div class="space-y-1.5">
             <div class="flex items-center justify-between">
               <label for="import-paste-area" class="font-semibold text-slate-700 dark:text-slate-300">Or paste CSV rows directly</label>
-              <button id="btn-import-sample-csv" type="button" class="text-[11px] font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Insert sample CSV</button>
+              <button id="btn-import-csv-headings" type="button" class="text-[11px] font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Insert column names</button>
             </div>
-            <textarea id="import-paste-area" rows="4" placeholder="Ticker,Date,Action,Shares,Price&#10;AAPL,2026-08-14,Buy,15,228.50&#10;VOO,2026-09-02,Buy,8,512.00" class="fx-input p-2.5 font-mono text-[11px]"></textarea>
+            <textarea id="import-paste-area" rows="4" placeholder="Ticker,Date,Action,Shares,Price" class="fx-input p-2.5 font-mono text-[11px]"></textarea>
           </div>
         </div>
 
@@ -379,6 +379,9 @@
         <div id="global-search-dropdown" class="ac-list hidden"></div>
       </div>
 
+      <button id="market-status-pill" type="button" class="mkt-hours" aria-haspopup="dialog">
+        <i aria-hidden="true"></i><b id="market-status-label">Checking market hours…</b><span id="market-status-sub"></span><span class="sr-only">View exchange schedule</span>
+      </button>
       <div class="hdr-end">
         <!-- Only shows when a save needs attention -->
         <button id="btn-save-portfolio" type="button" data-save-tone="ok" aria-live="polite" title="Changes save automatically" class="save-chip !hidden">
@@ -455,9 +458,9 @@
       <div id="welcome" class="wl hidden">
         <div>
           <button type="button" data-friend-card class="fr-card hidden"></button>
-          <h1>For investors who care about their returns.</h1>
-          <p class="wl-lead">Add what you own. Folio shows your real return next to the S&amp;P&nbsp;500, then who’s beating it and what they buy.</p>
-          <div class="wl-acts"><button id="wl-start" type="button" class="btn btn-main btn-lg">See my real return</button><button type="button" data-example="sample" class="btn btn-lg">Look around first</button></div>
+          <h1>Start with what you own.</h1>
+          <p class="wl-lead">Compare your return with the S&amp;P&nbsp;500. Find investors who hold the same stocks and follow the decisions they share.</p>
+          <div class="wl-acts"><button id="wl-start" type="button" class="btn btn-main btn-lg">See my real return</button><button type="button" data-wl-tab="search" class="btn btn-lg">Explore portfolios</button></div>
           <p class="wl-fine">Free. No card and no brokerage login.</p>
           <p class="wl-fine sm:hidden">Already a member? <button type="button" onclick="window.openAuthModal('login')" class="fx-link !text-[13px]">Log in</button></p>
         </div>
@@ -467,6 +470,7 @@
           <span class="wl-card wl-right" aria-hidden="true">Who’s ahead<svg viewBox="0 0 96 34"><rect width="96" height="8" rx="4"/><rect y="13" width="71" height="8" rx="4" opacity=".7"/><rect y="26" width="46" height="8" rx="4" opacity=".45"/></svg></span>
           <button id="wl-gift" type="button" data-f26-join class="wl-gift hidden"></button>
         </div>
+        <section id="wl-investors" class="hidden"></section>
         <section id="wl-now" class="wl-now hidden"></section>
         <section id="wl-ahead" class="wl-ahead">
           <div><h2>Who’s actually beating the market</h2><p id="wl-score">Well-known funds, ranked by what they made in the past year.</p><button type="button" data-wl-tab="hedge-funds" class="fx-link">See what they own</button></div>
@@ -474,12 +478,12 @@
         </section>
         <!-- The free alerts, with real trades by insiders of well-known companies. Shows once there are some (30b-tell.js) -->
         <section id="wl-tell" class="wl-ahead hidden">
-          <div><h2>Know when insiders trade your stocks</h2><p>The people who run a company have to report it when they buy or sell its stock. So do members of Congress. Folio watches the stocks you own and tells you. It’s free, on your phone too.</p><button type="button" data-example="sample" data-example-tab="home" class="fx-link">See an example</button></div>
+          <div><h2>Know when insiders trade your stocks</h2><p>The people who run a company have to report it when they buy or sell its stock. So do members of Congress. Folio watches the stocks you own and tells you. It’s free, on your phone too.</p><button type="button" data-wl-tab="ci-insiders" class="fx-link">See insider trades</button></div>
           <div id="wl-told"></div>
         </section>
         <ul class="wl-points">
-          <li><b>Your return, straight</b><p>Deposits don’t inflate it, stocks you sold still count, and dividends are in.</p><button type="button" data-example="sample" data-example-tab="performance" class="fx-link">See an example</button></li>
-          <li><b>One feed about your stocks</b><p>Trades by insiders, by members of Congress and by the people you follow, next to what you own.</p><div class="flex flex-wrap gap-x-5 gap-y-2"><button type="button" data-example="sample" data-example-tab="home" class="fx-link">See an example</button><button type="button" data-wl-tab="ci-congress" class="fx-link">See Congress trades</button></div></li>
+          <li><b>Your return, straight</b><p>Deposits don’t inflate it, stocks you sold still count, and dividends are in.</p></li>
+          <li><b>One feed about your stocks</b><p>Trades by insiders, by members of Congress and by the people you follow, next to what you own.</p><div class="flex flex-wrap gap-x-5 gap-y-2"><button type="button" data-wl-tab="search" class="fx-link">Meet investors</button><button type="button" data-wl-tab="ci-congress" class="fx-link">See Congress trades</button></div></li>
           <li><b>Your own Foo</b><p>Dress it up as you go. Badges and Cred unlock more.</p><button type="button" data-wl-tab="avatar" class="fx-link">Meet Foo</button></li>
         </ul>
       </div>
@@ -498,7 +502,7 @@
               <button type="button" data-open-shot class="btn">Upload a screenshot <span data-shot-tag></span></button>
               <button id="gs-import" type="button" class="btn">Import a broker file</button>
             </div>
-            <p>Just looking? Open the <button type="button" data-example="sample" class="fx-link">steady income</button> or <button type="button" data-example="growth" class="fx-link">tech growth</button> example. Been here before? <button id="gs-restore" type="button" class="fx-link">Restore a backup</button></p>
+            <p>Just looking? <button type="button" data-wl-tab="search" class="fx-link">Browse public portfolios</button>. Been here before? <button id="gs-restore" type="button" class="fx-link">Restore a backup</button></p>
           </div>
         </div>
       </div>
@@ -522,6 +526,7 @@
             <h1 class="page-title max-lg:sr-only">Home</h1>
             <div class="pills" role="group" aria-label="Show"><button type="button" data-home="you" aria-pressed="true">For you</button><button type="button" data-home="following" aria-pressed="false">Following</button><button type="button" data-home="news" aria-pressed="false" class="hidden">Market news</button></div>
           </div>
+          <section id="home-fit" class="hidden"></section>
           <div id="ov-fit" class="hidden fx-card p-4 sm:p-5 text-xs"></div>
           <div id="notif-phone" class="hidden"></div>
           <div id="ci-spot" class="hidden"></div>
@@ -597,6 +602,7 @@
       <div class="max-w-3xl mx-auto">
         <h1 class="page-title">Search</h1>
         <div id="find-recent"></div>
+        <section id="find-fit" class="hidden"></section>
         <h2 class="sec-title find-head">Browse</h2>
         <div class="rows">
           <button type="button" data-page="watchlist"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 17l6-6 4 4 7-8M15.5 7h5v5"/></svg><span><b>Watchlist</b><small>Prices, charts and price alerts</small></span></button>
@@ -765,7 +771,7 @@
     <section id="panel-watchlist" class="tab-panel hidden space-y-4">
       <div class="page-head">
         <div>
-          <div class="flex flex-wrap items-center gap-x-3 gap-y-1"><h1 class="page-title">Watchlist</h1><span id="market-status-pill" class="mkt-hours"><i id="market-status-dot"></i><span id="market-status-label">Checking market hours…</span><span id="market-status-sub" class="hidden"></span></span></div>
+          <h1 class="page-title">Watchlist</h1>
           <p class="page-sub">Look up any stock or fund, follow the ones you like, and compare how they’ve done.</p>
         </div>
         <button id="btn-wl-refresh" type="button" class="btn"><svg class="w-3.5 h-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.6-3.7L13 5.8M13 2.8v3h-3"/></svg>Refresh prices</button>
@@ -1020,7 +1026,7 @@
 
             <div class="fx-card p-4 text-xs space-y-2">
               <div class="flex items-center justify-between">
-                <label for="rs-notes" class="text-sm font-bold text-slate-900 dark:text-white">Notes</label>
+                <label for="rs-notes" class="text-sm font-bold text-slate-900 dark:text-white">My private notes</label>
                 <span id="rs-notes-status" class="text-[11px] fx-muted"></span>
               </div>
               <textarea id="rs-notes" rows="4" placeholder="Why you own it, what would change your mind" class="fx-input"></textarea>
@@ -2712,7 +2718,7 @@
         <label for="hd-account" class="hd-label">Account</label>
         <select id="hd-account" class="fx-input !text-sm"></select>
       </div>
-      <p id="hd-hint" class="fx-muted leading-relaxed">Not sure of the date or price? Leave them blank. A date adds your performance and past dividends. <button id="hd-guess-btn" type="button" class="fx-link">Find the date from the price</button></p>
+      <p id="hd-hint" class="fx-muted leading-relaxed">Not sure of the date or price? Leave them blank. A date adds performance and past dividends. Enter your cost for gains and tax estimates. <button id="hd-guess-btn" type="button" class="fx-link">Find the date from the price</button></p>
       <div id="hd-guess" class="hidden rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 p-3" aria-live="polite"></div>
       <div id="hd-err" role="alert" class="hidden fx-down font-medium"></div>
       <div class="hd-acts">

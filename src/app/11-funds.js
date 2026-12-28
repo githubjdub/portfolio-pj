@@ -67,6 +67,7 @@ function renderHedgeFunds(pData) {
   bookEl.innerHTML = `<div class="flex flex-wrap items-start justify-between gap-3 mb-3">
       <div><h3 class="sec-title">${escapeHtml(book.name || fund?.name || '')}</h3>
         <p class="fx-muted mt-0.5">${escapeHtml(book.manager || '')}${book.manager ? ' · ' : ''}Quarter ended ${q(book.quarter)}, filed ${q(book.filed)}${book.positions ? ` · ${fmtCount(book.positions)} positions in all` : ''}</p></div>
+      ${mine.length && book.holdings.some(h => h.ticker) ? '<button type="button" data-compare-fund class="btn">Compare with mine</button>' : ''}
       <button type="button" data-hf-follow="${escapeHtml(key)}" data-hf-name="${escapeHtml(book.name || '')}" class="fx-chip">${watching ? 'Following' : isPro() ? 'Follow for alerts' : 'Follow for alerts · Pro'}</button>
     </div>
     <div class="overflow-x-auto pl-box"><table class="pl w-full text-left"><thead class="text-[11px] fx-muted"><tr><th class="py-2 pr-3">Stock</th><th class="py-2 px-3 text-right">Share of fund</th><th class="py-2 pl-3">Since last quarter</th></tr></thead>
@@ -81,3 +82,13 @@ function renderHedgeFunds(pData) {
     ${book.sold?.length && isPro() ? `<p class="fx-muted mt-3"><span class="font-semibold text-slate-700 dark:text-slate-200">Sold or no longer among its largest:</span> ${book.sold.slice(0, 12).map(x => escapeHtml(x.ticker)).join(', ')}${book.sold.length > 12 ? '…' : ''}</p>` : ''}
     <p class="fx-muted mt-3">"Share of fund" is each stock's value as a share of everything in the filing. Changes compare with the fund's previous filing, so a price move alone can shift them.</p>`;
 }
+
+document.addEventListener('click', e => {
+  if (!e.target.closest?.('[data-compare-fund]')) return;
+  const book = hf.books.get(state.selectedHfId);
+  if (!book?.holdings) return;
+  const rows = book.holdings.map(h => ({ t: h.ticker, w: h.w }));
+  window.folioCompare.snapshot(null, book.name || 'Fund', rows, {
+    top: true, fund: true, asOf: book.quarter, filed: book.filed
+  });
+});

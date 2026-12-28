@@ -78,6 +78,7 @@ function showSide(sold) {
   hd('side').classList.toggle('hidden', !hdTrade); hd('many').classList.toggle('hidden', !hdTrade); hd('hint').classList.toggle('hidden', hdSold);
   hd('side').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.side === 'SELL') === hdSold)));
   document.getElementById('holding-title').textContent = hdTrade ? 'Log a trade' : 'Add a holding';
+  hd('price-word').nextElementSibling.textContent = hdSold ? 'required' : 'optional';
   hd('date-word').textContent = hdSold ? 'Date sold' : 'Date bought'; hd('price-word').textContent = hdSold ? 'Price you got' : 'Price paid';
   hd('save').textContent = holdingOnCard() ? 'Add it' : hdTrade ? 'Save trade' : 'Save holding';
   const own = hdSold ? computePortfolio(null, 'all').openLots.reduce((m, l) => m.set(l.ticker, true), new Map()) : new Map();
@@ -139,6 +140,7 @@ async function submitHolding(again) {
   if (hd('price').value && !(typed > 0)) return fail('Enter a price above zero, or leave it blank.', 'price');
   if (date && date > TODAY_STR) return fail('The date can\'t be in the future.', 'date');
   if (hdSold) {
+    if (!(typed > 0)) return fail('Enter the sale price per share.', 'price');
     const held = heldIn(ticker, hd('account').value, date || TODAY_STR);
     if (shares > held + 1e-6) return fail(held > 0 ? `You had ${fmtNum(held)} ${ticker} in ${accountById(hd('account').value).name} on ${fullDate(date || TODAY_STR)}, so this sale is too large.` : `You had no ${ticker} in ${accountById(hd('account').value).name} on ${fullDate(date || TODAY_STR)}. Add when you bought it first.`, 'shares');
   }
@@ -146,14 +148,14 @@ async function submitHolding(again) {
   hdBusy = true;
   const saveBtn = hd('save'), saveLabel = saveBtn.textContent;
   saveBtn.disabled = true; saveBtn.textContent = 'Saving…';
-  let price = typed, note = '', noCost = false;
+  const noCost = !(typed > 0);
+  let price = typed, note = '';
   try {
     if (!getMeta(ticker).live) await MarketClient.fetchQuotes([ticker], { silent: true });
-    if (!(price > 0)) {
-      if (date) {
-        const bar = await closingBar(ticker, date);
-        if (bar) { price = bar.close; note = ` Used the closing price on ${fullDate(bar.date)}, ${fmtPx(price)}, as ${hdSold ? 'your price' : 'what you paid'}.${bar.split ? ' It has split since, so use the number of shares as it counts today.' : ''}`; }
-      } else if (getMeta(ticker).live) { price = getMeta(ticker).price; if (hdSold) note = ` Used today's price, ${fmtPx(price)}, as your price.`; else { noCost = true; note = ' Add what you paid to see your gain.'; } }
+    if (noCost) {
+      const bar = date ? await closingBar(ticker, date) : null;
+      price = bar?.close || (getMeta(ticker).live ? getMeta(ticker).price : 0);
+      note = ` Tracking from ${fmtPx(price)}. Add the purchase price in Transactions for gains and taxes.${bar?.split ? ' Use today’s share count after splits.' : ''}`;
     }
   } finally { hdBusy = false; saveBtn.disabled = false; saveBtn.textContent = saveLabel; }
   if (!(price > 0)) return fail(`We couldn't find a price. Enter what you ${hdSold ? 'got' : 'paid'} per share.`, 'price');
@@ -169,12 +171,6 @@ async function submitHolding(again) {
 
 // --- Portfolios, examples and backups ---
 window.isExamplePortfolio = () => Boolean(state.portfolios[state.activePortfolioId]?.example);
-function openExample(key) {
-  StorageEngine.save();
-  state.portfolios[`example_${key}`] = { ...JSON.parse(JSON.stringify(PORTFOLIO_PRESETS[key])), id: `example_${key}` };
-  switchPortfolio(`example_${key}`);
-  window.switchTab('home');
-}
 function leaveExample() {
   const id = state.activePortfolioId;
   let mine = Object.values(state.portfolios).find(p => !p.example);
@@ -315,7 +311,6 @@ function bindAccounts() {
   on('btn-log-trade', 'click', () => window.logTradeWindow());
   on('gs-import', 'click', () => window.openImportModal());
   on('ea-all', 'click', () => setAccountView('all'));
-  document.querySelectorAll('[data-example]').forEach(b => b.addEventListener('click', () => { openExample(b.dataset.example); if (b.dataset.exampleTab) window.switchTab(b.dataset.exampleTab); window.scrollTo(0, 0); }));
   on('wl-start', 'click', () => { setup.started = true; updateAll(); window.scrollTo(0, 0); });
   document.querySelectorAll('[data-wl-tab]').forEach(b => b.addEventListener('click', () => { window.switchTab(b.dataset.wlTab); window.scrollTo(0, 0); }));
   on('btn-leave-example', 'click', leaveExample);

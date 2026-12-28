@@ -187,7 +187,7 @@ function renderRetroBars(trades) {
 // --- TAB 9D (ANVIL PORT): TRADE RETROSPECTIVE & DECISION SCORECARD ---
 function renderRetrospective() {
   const evaluated = viewTransactions()
-    .filter(tx => tx.ticker && Number(tx.shares) > 0)
+    .filter(tx => !costUnknown(tx) && tx.ticker && Number(tx.shares) > 0)
     .map(tx => {
       const t = tx.ticker.toUpperCase().trim();
       const meta = getMeta(t);

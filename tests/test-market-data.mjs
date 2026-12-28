@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { PORTFOLIO_PRESETS } from './legacy-portfolios.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -366,7 +367,8 @@ test('US market clock handles sessions, holidays, early closes, and DST', async 
   // Wed Dec 16, 2026 7:51 PM EST (2026-12-17T00:51:00Z) -> After-hours
   const afterHours = computeUSMarketStatus(new Date('2026-12-17T00:51:00Z'));
   assert.equal(afterHours.state, 'extended');
-  assert.equal(afterHours.label, 'US markets closed');
+  assert.equal(afterHours.next, 'Opens Thu 9:30 AM EST');
+  assert.equal(afterHours.label, 'US market closed');
   assert.match(afterHours.sub, /^After-hours · 7:51 PM EST$/);
 
   // Wed Dec 16, 2026 8:00 PM EST (2026-12-17T01:00:00Z) -> Overnight closed
@@ -377,18 +379,24 @@ test('US market clock handles sessions, holidays, early closes, and DST', async 
   // Thu Dec 17, 2026 8:00 AM EST (13:00Z) -> Pre-market
   const preMarket = computeUSMarketStatus(new Date('2026-12-17T13:00:00Z'));
   assert.equal(preMarket.state, 'extended');
-  assert.equal(preMarket.label, 'Pre-market');
+  assert.equal(preMarket.label, 'US market closed');
   assert.match(preMarket.sub, /^Opens in 1h 30m/);
+  assert.equal(preMarket.next, 'Opens 9:30 AM EST');
+  assert.equal(computeUSMarketStatus(new Date('2026-12-17T14:29:59Z')).state, 'extended');
+  assert.equal(computeUSMarketStatus(new Date('2026-12-17T14:30:00Z')).next, 'Closes 4:00 PM EST');
+  assert.equal(computeUSMarketStatus(new Date('2026-12-17T21:00:00Z')).state, 'extended');
 
   // Thu Dec 17, 2026 10:30 AM EST (15:30Z) -> Regular live
   const live = computeUSMarketStatus(new Date('2026-12-17T15:30:00Z'));
   assert.equal(live.state, 'live');
-  assert.equal(live.label, 'US markets live');
+  assert.equal(live.label, 'US market open');
   assert.equal(live.sub, 'Regular · Closes in 5h 30m');
 
   // Thu Dec 24, 2026 12:00 PM EST (17:00Z) -> Early close at 1:00 PM EST
   const earlyClose = computeUSMarketStatus(new Date('2026-12-24T17:00:00Z'));
   assert.equal(earlyClose.state, 'live');
+  assert.equal(earlyClose.next, 'Early close 1:00 PM EST');
+  assert.equal(computeUSMarketStatus(new Date('2026-12-24T18:00:00Z')).next, 'Opens Mon 9:30 AM EST');
   assert.equal(earlyClose.sub, 'Early close · Closes in 1h');
 
   // Fri Dec 25, 2026 12:00 PM EST (17:00Z) -> Christmas Day holiday -> Mon 9:30 AM EST
@@ -424,6 +432,12 @@ test('US market clock handles sessions, holidays, early closes, and DST', async 
   });
   const staleDate = computeUSMarketStatus(testInstant);
   assert.equal(staleDate.state, 'live');
+  const schedule = new Function(clockSnippet + '\nconst escapeHtml = String;\n' + cut('app/25-cloud.js', 'marketScheduleHtml') + '\nreturn marketScheduleHtml;')();
+  const week = schedule(new Date('2026-12-24T18:00:00Z'));
+  assert.equal(week.match(/<li>/g).length, 5);
+  assert.match(week, /Dec 24.*1 PM.*Early close.*Dec 25.*Closed.*Christmas Day.*Dec 28/);
+  assert.doesNotMatch(week, /Sat,|Sun,/);
+  assert.match(schedule(new Date('2026-12-31T13:00:00Z')), /New Year's Day/);
 });
 
 test('Supabase Edge Functions parse cleanly without TypeScript syntax errors', async () => {
@@ -458,7 +472,6 @@ test('Portfolio accounting (FIFO/LIFO/AVG), search catalog, price history, and r
     `${engineSnippet}
     return {
       SECURITY_META,
-      PORTFOLIO_PRESETS,
       state,
       MarketClient, exchangeName,
       computePortfolio,
@@ -586,8 +599,8 @@ test('Portfolio accounting (FIFO/LIFO/AVG), search catalog, price history, and r
   assert.equal(q1Snap.openHoldings[0].costBasis, 2000);
 
   // 5. Risk figures come from real monthly returns only, and say so when there are none
-  eng.state.transactions = JSON.parse(JSON.stringify(eng.PORTFOLIO_PRESETS.growth.transactions));
-  eng.state.selectedTickers = new Set(eng.PORTFOLIO_PRESETS.growth.selectedTickers);
+  eng.state.transactions = JSON.parse(JSON.stringify(PORTFOLIO_PRESETS.growth.transactions));
+  eng.state.selectedTickers = new Set(PORTFOLIO_PRESETS.growth.selectedTickers);
   const growthPort = eng.computePortfolio(), held = growthPort.selectedOpen;
   assert.equal(held.length, 6);
   const none = eng.computePortfolioRiskStats(held);
@@ -663,7 +676,7 @@ test('Accounts, dividends from real holdings, and upgrade from the old demo data
   const store = new Map();
   const ls = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) };
   const boot = () => new Function('window', 'document', 'localStorage', 'fetch', 'd3', 'MARKET_DATA_FUNCTION_URL', 'STOCK_QUOTES_FUNCTION_URL', 'SUPABASE_KEY',
-    `${snippet}\nreturn { state, computePortfolio, StorageEngine, PORTFOLIO_PRESETS, shiftDate, TODAY_STR, SECURITY_META };`)({}, { getElementById: () => null }, ls, async () => ({ ok: false }), {}, '', '', '');
+    `${snippet}\nreturn { state, computePortfolio, StorageEngine, shiftDate, TODAY_STR, SECURITY_META };`)({}, { getElementById: () => null }, ls, async () => ({ ok: false }), {}, '', '', '');
 
   const e = boot();
   // A newcomer starts with nothing.
@@ -706,7 +719,7 @@ test('Accounts, dividends from real holdings, and upgrade from the old demo data
 
   // Upgrading: untouched demo trades go, edited ones stay.
   const shirojo = JSON.parse(await fs.readFile(path.join(ROOT_DIR, 'profiles/shirojo.json'), 'utf8')).portfolios[0];
-  const old = (tx) => JSON.stringify({ activePortfolioId: 'main', portfolios: { main: { id: 'main', name: 'My portfolio (R)', transactions: tx }, sample: { id: 'sample', transactions: e.PORTFOLIO_PRESETS.sample.transactions } }, profile: { displayName: 'Shirojo' }, watchlist: [] });
+  const old = (tx) => JSON.stringify({ activePortfolioId: 'main', portfolios: { main: { id: 'main', name: 'My portfolio (R)', transactions: tx }, sample: { id: 'sample', transactions: PORTFOLIO_PRESETS.sample.transactions } }, profile: { displayName: 'Shirojo' }, watchlist: [] });
   store.set('folio_workspace_v2', old(shirojo.transactions));
   const fresh = boot();
   fresh.StorageEngine.load();
@@ -1437,7 +1450,7 @@ test('Foo’s weekly recap: the week by day, a new high, a first dividend and a 
 test('The weekly recap by email and phone says what the Overview says', async () => {
   const R = await import('../supabase/functions/_shared/recap.mjs'), html = pageSource(), window = { folioRecap: { strip: () => '' } };
   const cut = (a, b) => { const i = html.indexOf(a), j = html.indexOf(b, i); assert.ok(i >= 0 && j > i, `Expected ${a}`); return html.slice(i, j); }, fn = (name) => `${cut(`function ${name}(`, '\n}')}\n}`;
-  const page = new Function('window', `const TODAY_STR = '2026-12-19', r2 = (n) => Math.round(n * 100) / 100;
+  const page = new Function('window', `const accountPlan = { user: null }, TODAY_STR = '2026-12-19', r2 = (n) => Math.round(n * 100) / 100;
     ${['const isRealSeries = ', 'const nearDay = ', 'const weekSpan = ', 'const fmtPoints = ', 'const signPct = '].map(a => cut(a, '\n')).join('\n')}\n${cut('const escapeHtml = (s)', '// ---- Links in member bios')}
     ${['shiftDate', 'closeOnOrBefore', 'buildRealPerformance', 'heldBefore', 'observedFixedHoliday', 'ymdKey', 'nthWeekdayOfMonth', 'lastWeekdayOfMonth', 'getEasterSundayUTC', 'getUSMarketHolidays'].map(fn).join('\n')}
     ${readFileSync(path.join(ROOT_DIR, 'src/app/17f-week.js'), 'utf8')}\nreturn { buildRealPerformance, getUSMarketHolidays };`)(window), W = window.folioWeek;
@@ -2214,4 +2227,32 @@ test('link previews: safe text, no page for odd names, nothing about dollars', a
   for (const bad of ['../x', 'a/b', "a'b", '', 'A']) assert.equal(NAME.test(bad), false);
   const sql = readFileSync(path.join(ROOT_DIR, 'supabase/migrations/20270211000000_trust_and_owners.sql'), 'utf8');
   assert.match(sql, /revoke all on function public\.link_previews\(int, int\) from public, anon, authenticated/);
+});
+
+test('Discovery uses shared holdings and reports, with no example portfolio in the site', () => {
+  const rank = new Function(cut('app/22h-discovery.js', 'matchPortfolios') + '\nreturn matchPortfolios;')();
+  const mine = [{ ticker: 'AAA', weight: 35, annualDiv: 1 }, { ticker: 'BBB', weight: 65, annualDiv: 0 }];
+  const ranked = rank([
+    { username: 'private', top: [] },
+    { username: 'outside', ret_1y: 900, top: [{ t: 'CCC', w: 99 }] },
+    { username: 'shared', top: [{ t: 'BBB', w: 35 }] },
+    { username: 'dividends', top: [{ t: 'AAA', w: 11 }] },
+    { username: 'both', top: [{ t: 'BBB', w: 25 }, { t: 'AAA', w: 45 }] }
+  ], mine, true);
+  assert.deepEqual(ranked.map(x => x.m.username), ['both', 'dividends', 'shared', 'outside']);
+  assert.equal(ranked[0].overlap, 60);
+  assert.doesNotMatch(pageSource(), /data-example=|const PORTFOLIO_PRESETS|function openExample\(/);
+  assert.match(srcOf('app/22h-discovery.js'), /rpc\('member_activity'/);
+});
+
+test('What-if changes scale with the holding, and discussion starter headings are never comments on their own', () => {
+  const impact = new Function(cut('member/compare.js', 'positionImpact') + '\nreturn positionImpact;')();
+  assert.equal(impact(10.7, -10), -1.07);
+  assert.equal(impact(4, 30), 1.2);
+  assert.equal(impact(0, 30), 0);
+  const s = srcOf('member/thread.js');
+  const check = new Function(s.slice(s.indexOf('const discussionPrompts'), s.indexOf('function threadComposer')) + '\nreturn hasDiscussionBody;')();
+  assert.ok(!check('Portfolio update —  '));
+  assert.ok(check('Portfolio update — A new filing changed my mind.'));
+  assert.ok(check('What would change your mind?'));
 });

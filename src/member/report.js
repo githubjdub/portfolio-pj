@@ -6,7 +6,7 @@ function memberReport(sc, filings) {
   const prev = pick ? filings[filings.indexOf(pick) + 1] || null : null;
   const snap = pick ? pick.snapshot : sc;
   const scope = sc.show?.holdings === 'all' ? 'all' : 'top';
-  const hold = (snap.holdings || []).map(h => ({ ...h, w: Number(h.w) || 0, r: Number.isFinite(Number(h.r)) ? Number(h.r) : null })).sort((a, b) => b.w - a.w);
+  const hold = (snap.holdings || []).map(h => ({ ...h, w: Number(h.w) || 0, r: h.r != null && Number.isFinite(Number(h.r)) ? Number(h.r) : null })).sort((a, b) => b.w - a.w);
   const before = new Map((prev?.snapshot?.holdings || []).map(h => [String(h.t), Number(h.w) || 0]));
   const rows = hold.map(h => { const was = before.get(String(h.t)); return { ...h, was: was ?? null, chg: !prev ? null : was == null ? 'new' : Math.round((h.w - was) * 10) / 10 }; });
   const gone = prev ? [...before.entries()].filter(([t]) => !hold.some(h => String(h.t) === t)).map(([t, w]) => ({ t, w: 0, was: w, r: null, chg: 'gone' })) : [];
@@ -21,22 +21,22 @@ function memberReport(sc, filings) {
   return { pick, prev, snap, scope, rows, gone, groups, isUp, isDown };
 }
 
-// "In plain English" for profiles: a compliment from the areas a member has done best in, using only the
+// "In plain English" for profiles: a description of the areas a member has done best in, using only the
 // holdings and returns visitors can already see (return since bought, weight, sector).
 const STRENGTH_THEMES = {
-  chips: { title: 'Chip whisperer', area: 'chip stocks', tickers: 'NVDA AMD AVGO TSM ASML QCOM MU INTC TXN AMAT LRCX KLAC MRVL ARM SMCI ADI NXPI ON MCHP MPWR' },
-  banks: { title: 'Banking master', area: 'banks', tickers: 'JPM BAC WFC C GS MS USB PNC TFC SCHW COF BK STT FITB MTB HBAN RF KEY CFG NU HSBC RY TD' },
-  insurance: { title: 'Insurance understander', area: 'insurers', tickers: 'PGR ALL TRV CB AIG MET PRU AFL MKL HIG ACGL CINF WRB L ERIE AJG MMC AON BRO BRK.B BRK-B BRK.A' },
-  payments: { title: 'Payments pro', area: 'payments', tickers: 'V MA PYPL AXP FI FIS GPN XYZ SQ SOFI AFRM TOST' },
-  tech: { title: 'Tech guru', area: 'tech', sectors: ['Technology'] },
-  cyclical: { title: 'Cyclical beast', area: 'cyclicals', sectors: ['Industrials', 'Basic Materials', 'Energy', 'Consumer Cyclical'] },
-  health: { title: 'Healthcare sage', area: 'healthcare', sectors: ['Healthcare'] },
-  media: { title: 'Media maven', area: 'media and telecom', sectors: ['Communication Services'] },
-  property: { title: 'Real estate mogul', area: 'real estate', sectors: ['Real Estate'] },
-  staples: { title: 'Steady-hand staples pro', area: 'consumer staples', sectors: ['Consumer Defensive'] },
-  utilities: { title: 'Utility tycoon', area: 'utilities', sectors: ['Utilities'] },
-  finance: { title: 'Finance whiz', area: 'financials', sectors: ['Financial', 'Financial Services'] },
-  funds: { title: 'Patient index investor', area: 'funds and ETFs', sectors: ['Funds / ETFs', 'ETF'] }
+  chips: { area: 'chip stocks', tickers: 'NVDA AMD AVGO TSM ASML QCOM MU INTC TXN AMAT LRCX KLAC MRVL ARM SMCI ADI NXPI ON MCHP MPWR' },
+  banks: { area: 'banks', tickers: 'JPM BAC WFC C GS MS USB PNC TFC SCHW COF BK STT FITB MTB HBAN RF KEY CFG NU HSBC RY TD' },
+  insurance: { area: 'insurers', tickers: 'PGR ALL TRV CB AIG MET PRU AFL MKL HIG ACGL CINF WRB L ERIE AJG MMC AON BRO BRK.B BRK-B BRK.A' },
+  payments: { area: 'payments', tickers: 'V MA PYPL AXP FI FIS GPN XYZ SQ SOFI AFRM TOST' },
+  tech: { area: 'tech', sectors: ['Technology'] },
+  cyclical: { area: 'cyclicals', sectors: ['Industrials', 'Basic Materials', 'Energy', 'Consumer Cyclical'] },
+  health: { area: 'healthcare', sectors: ['Healthcare'] },
+  media: { area: 'media and telecom', sectors: ['Communication Services'] },
+  property: { area: 'real estate', sectors: ['Real Estate'] },
+  staples: { area: 'consumer staples', sectors: ['Consumer Defensive'] },
+  utilities: { area: 'utilities', sectors: ['Utilities'] },
+  finance: { area: 'financials', sectors: ['Financial', 'Financial Services'] },
+  funds: { area: 'funds and ETFs', sectors: ['Funds / ETFs', 'ETF'] }
 };
 const STRENGTH_BY_TICKER = new Map();
 Object.entries(STRENGTH_THEMES).forEach(([k, t]) => (t.tickers || '').split(' ').filter(Boolean).forEach(x => STRENGTH_BY_TICKER.set(x, k)));
@@ -49,7 +49,7 @@ function strengthTheme(h) {
 // Areas that clear the bar, best first: weighted return 15%+ with a 25%+ winner, and either two holdings or 8%+ of the portfolio.
 function memberStrengths(sc) {
   if (!sc || sc.show?.performance === false || !Array.isArray(sc.holdings)) return [];
-  const rows = sc.holdings.filter(h => h && h.t && Number.isFinite(Number(h.r)) && Number(h.w) > 0);
+  const rows = sc.holdings.filter(h => h && h.t && h.r != null && Number.isFinite(Number(h.r)) && Number(h.w) > 0);
   const by = new Map();
   rows.forEach(h => { const k = strengthTheme(h); if (!k) return; (by.get(k) || by.set(k, []).get(k)).push({ t: String(h.t).toUpperCase(), w: Number(h.w), r: Number(h.r) }); });
   return [...by.entries()].map(([k, list]) => {
@@ -60,36 +60,17 @@ function memberStrengths(sc) {
   }).filter(x => x.avg >= 15 && x.list[0].r >= 25 && (x.list.length >= 2 || x.W >= 8))
     .sort((a, b) => (a.k === 'funds') - (b.k === 'funds') || b.score - a.score);
 }
-function memberStrengthsHtml(sc, prof, ownerView) {
+function memberStrengthsHtml(sc) {
   const found = memberStrengths(sc);
-  const rows = (sc?.holdings || []).filter(h => Number.isFinite(Number(h.r)));
+  const rows = (sc?.holdings || []).filter(h => h.r != null && Number.isFinite(Number(h.r)));
   const star = [...rows].sort((a, b) => Number(b.r) - Number(a.r))[0];
   if (!found.length && !(star && Number(star.r) >= 50 && sc?.show?.performance !== false)) return '';
-  const who = ownerView ? 'You' : escapeHtml(prof.display_name || `@${prof.username}`);
-  const isAre = ownerView ? 'are' : 'is';
-  const pct = (v) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(0)}%`;
-  const names = (list) => { const l = list.slice(0, 3).map(h => `<strong class="font-ticker">${escapeHtml(h.t)}</strong> (${pct(h.r)})`); return l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}` : l[0]; };
-  const art = (t) => /^[aeiou]/i.test(t) ? 'an' : 'a';
-  let story, chips = [];
-  if (found.length) {
-    const [top, ...rest] = found;
-    const one = top.list.length === 1, h0 = top.list[0];
-    story = `<strong>${who} ${isAre} ${art(top.title)} ${escapeHtml(top.title.toLowerCase())}.</strong> `
-      + (one ? `In ${escapeHtml(top.area)}, <strong class="font-ticker">${escapeHtml(h0.t)}</strong> is up ${pct(h0.r).replace('+', '')} since bought and makes up about ${Math.round(top.W)}% of the portfolio.`
-             : `In ${escapeHtml(top.area)}, ${names(top.list)} have done the heavy lifting: up ${pct(top.avg).replace('+', '')} on average, about ${Math.round(top.W)}% of the portfolio.`);
-    if (rest.length) story += ` Also strong in ${rest.slice(0, 2).map(x => `${escapeHtml(x.area)}, led by <strong class="font-ticker">${escapeHtml(x.list[0].t)}</strong> (${pct(x.list[0].r)})`).join('; and in ')}.`;
-    chips = found.slice(0, 3).map(x => x.title);
-  } else {
-    story = `<strong>${who} ${isAre} a sharp stock picker.</strong> ${names([{ t: String(star.t).toUpperCase(), r: Number(star.r) }])} is the standout so far.`;
-    chips = ['Sharp stock picker'];
-  }
-  if (star && Number(star.r) >= 50 && !found.some(x => x.list[0].t === String(star.t).toUpperCase())) story += ` Best pick: <strong class="font-mono">${escapeHtml(String(star.t).toUpperCase())}</strong>, ${pct(Number(star.r))} since bought.`;
-  const chipHtml = chips.map((c, i) => `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold" style="${i ? 'background:rgba(100,116,139,.12)' : 'background:rgba(16,185,129,.14);color:#047857'}">${i ? '' : credIcon('w-3 h-3')}${escapeHtml(c)}</span>`).join('');
-  return `<div class="fx-card p-4 sm:p-5">
-    <div class="flex flex-wrap items-center justify-between gap-2"><h2 class="sec-title">In plain English</h2><div class="flex flex-wrap gap-1.5">${chipHtml}</div></div>
-    <p class="mt-2 text-sm leading-relaxed text-slate-700 dark:text-slate-200 max-w-3xl">${story}</p>
-    <p class="mt-2 text-[11px] fx-muted">From the return since bought of the holdings shown on this profile. Past results don’t predict future ones.</p>
-  </div>`;
+  const top = found[0];
+  const note = top
+    ? `Holdings in ${escapeHtml(top.area)} account for ${pctTxt(top.W)} of this portfolio. Their weighted gain since purchase is ${signPct(top.avg)}.`
+    : `${escapeHtml(star.t)} is up ${signPct(Number(star.r))} since purchase.`;
+  return `<div class="fx-card p-5"><h2 class="sec-title">What stands out</h2><p class="mt-2 text-sm">${note}</p>
+    <p class="mt-2 text-xs fx-muted">Based on visible holdings only. Purchase dates can differ and sold positions may be missing. This doesn’t measure investing skill.</p></div>`;
 }
 
 // The numbers right under the name: the member's own returns and biggest holdings. How they compare with an index is
@@ -153,7 +134,7 @@ function memberTopHoldingsHtml(sc, rep, filings) {
   const g = rep.groups;
   const green = 'bg-emerald-500/10 text-emerald-800 dark:text-emerald-300', red = 'bg-rose-500/10 text-rose-700 dark:text-rose-300';
   const aside = g
-    ? `<div class="divide-y divide-slate-100 dark:divide-slate-800">${group('New positions', g.new, green)}${group('Bigger share', g.up, green)}${group('Smaller share', g.down, red)}${group(rep.scope === 'all' ? 'Sold out' : 'Left the top 5', g.gone, red)}</div><p class="mt-3 text-[11px] fx-muted">Since the ${escapeHtml(quarterLabel(rep.prev.period))} report, as a share of the portfolio. That changes with trades and with prices.</p>`
+    ? `<div class="divide-y divide-slate-100 dark:divide-slate-800">${group(rep.scope === 'all' ? 'New in report' : 'Joined top 5', g.new, green)}${group('Bigger share', g.up, green)}${group('Smaller share', g.down, red)}${group(rep.scope === 'all' ? 'No longer listed' : 'Left the top 5', g.gone, red)}</div><p class="mt-3 text-[11px] fx-muted">Since the ${escapeHtml(quarterLabel(rep.prev.period))} report, as a share of the portfolio. That changes with trades and with prices.</p>`
     : memberLatestHtml(rep);
   return `${memberAsOfHtml(sc, rep, filings)}
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
@@ -191,7 +172,7 @@ function memberHoldingsTableHtml(sc, rep) {
   const lastCell = (r) => { const x = last.get(r.t); return x ? `<span class="${x.s === 'sell' ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'} font-medium">${tradeWords(x)}</span><span class="block fx-muted text-[11px]">${dayText(x.d)}</span>` : '<span class="fx-muted">—</span>'; };
   const tone = (v) => v >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400';
   const chgCell = (r) => r.chg == null ? '' : r.chg === 'new' ? '<span class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-[11px] font-semibold">New</span>'
-    : r.chg === 'gone' ? `<span class="px-1.5 py-0.5 rounded bg-rose-500/10 text-rose-700 dark:text-rose-300 text-[11px] font-semibold">${rep.scope === 'all' ? 'Sold out' : 'Left top 5'}</span>`
+    : r.chg === 'gone' ? `<span class="px-1.5 py-0.5 rounded bg-rose-500/10 text-rose-700 dark:text-rose-300 text-[11px] font-semibold">${rep.scope === 'all' ? 'No longer listed' : 'Left top 5'}</span>`
     : Math.abs(r.chg) < 0.05 ? '<span class="fx-muted">—</span>' : `<span class="font-mono ${tone(r.chg)}">${tri(r.chg > 0)} ${Math.abs(r.chg).toFixed(1)} pts</span>`;
   const row = (r) => `<tr class="border-t border-slate-100 dark:border-slate-800 ${r.chg === 'gone' ? 'opacity-70' : ''}">
       <td class="pl-a py-2.5 pr-3"><button type="button" data-member-sym="${escapeHtml(r.t)}" class="font-ticker font-semibold text-slate-800 dark:text-slate-100 hover:text-slate-900 dark:hover:text-white">${escapeHtml(r.t)}</button>${hasS && r.s ? `<div class="fx-muted text-[11px] truncate max-w-[11rem]">${escapeHtml(r.s)}</div>` : ''}</td>
@@ -201,7 +182,7 @@ function memberHoldingsTableHtml(sc, rep) {
       ${hasR ? `<td class="${r.r == null ? 'pl-gone' : 'pl-f'} py-2.5 pr-3 text-right font-mono ${r.r == null ? 'fx-muted' : tone(r.r)}" data-l="Since bought">${r.r == null ? '—' : escapeHtml(signPct(r.r))}</td>` : ''}
       ${hasV ? `<td class="${Number.isFinite(Number(r.v)) ? 'pl-f' : 'pl-gone'} py-2.5 text-right font-mono text-slate-700 dark:text-slate-300" data-l="Value">${Number.isFinite(Number(r.v)) ? escapeHtml(fmtUSD(Number(r.v))) : ''}</td>` : ''}
     </tr>`;
-  const filters = rep.prev ? `<div class="fx-seg" role="group" aria-label="Filter holdings" data-seg-key="member-hold-filter">${[['any', 'Any'], ['up', 'Bigger share'], ['down', 'Smaller share'], ['new', 'New'], ['gone', rep.scope === 'all' ? 'Closed' : 'Left top 5']].map(([k, t]) => `<button type="button" data-member-hfilter="${k}" aria-pressed="${k === f}">${t}</button>`).join('')}</div>` : '';
+  const filters = rep.prev ? `<div class="fx-seg" role="group" aria-label="Filter holdings" data-seg-key="member-hold-filter">${[['any', 'Any'], ['up', 'Bigger share'], ['down', 'Smaller share'], ['new', 'New'], ['gone', rep.scope === 'all' ? 'No longer listed' : 'Left top 5']].map(([k, t]) => `<button type="button" data-member-hfilter="${k}" aria-pressed="${k === f}">${t}</button>`).join('')}</div>` : '';
   return `<div class="fx-card p-5 sm:p-6 text-xs space-y-4">
     <div class="flex flex-wrap items-end justify-between gap-3">
       <div><h2 class="sec-title">${rep.scope === 'all' ? `${who}'s holdings` : `${who}'s top 5 holdings`}</h2><p class="fx-muted mt-0.5">Weights are percent of the portfolio. Share counts are never shown.</p></div>
@@ -220,7 +201,7 @@ function memberChangesHtml(rep, prof, ownerView) {
     const moves = [...rep.rows.filter(r => r.chg === 'new').map(r => ({ ...r, d: r.w })), ...rep.rows.filter(r => typeof r.chg === 'number' && Math.abs(r.chg) >= 0.1).map(r => ({ ...r, d: r.chg })), ...rep.gone.map(r => ({ ...r, d: -r.was }))]
       .sort((a, b) => Math.abs(b.d) - Math.abs(a.d)).slice(0, 15);
     const max = Math.max(1, ...moves.map(m => Math.abs(m.d)));
-    const label = (m) => m.chg === 'new' ? 'New' : m.chg === 'gone' ? (rep.scope === 'all' ? 'Sold out' : 'Left top 5') : m.d > 0 ? 'Bigger' : 'Smaller';
+    const label = (m) => m.chg === 'new' ? (rep.scope === 'all' ? 'New' : 'Top 5 entry') : m.chg === 'gone' ? (rep.scope === 'all' ? 'No longer listed' : 'Left top 5') : m.d > 0 ? 'Bigger' : 'Smaller';
     top = `<div class="fx-card p-5 sm:p-6 text-xs">
       <h2 class="sec-title">Largest changes</h2>
       <p class="fx-muted mt-0.5">Change in weight from ${escapeHtml(quarterLabel(rep.prev.period))} to ${escapeHtml(quarterLabel(rep.pick.period))}, in percentage points. Weight changes with trades and with prices.</p>

@@ -370,7 +370,7 @@ function txEditValue(el) {
 function txEditError(f, v) {
   if (f === 'ticker' && !v) return 'Enter a symbol, like AAPL.';
   if (f === 'shares' && !(v > 0)) return 'Shares must be more than 0.';
-  if (f === 'price' && !(v >= 0)) return 'Enter a price per share of 0 or more.';
+  if (f === 'price' && !(v > 0)) return 'Enter a price per share above zero.';
   if (f === 'date' && !v) return 'Choose the trade date.';
   if (f === 'date' && v > TODAY_STR) return 'The trade date can\'t be in the future.';
   return '';
@@ -420,7 +420,7 @@ function commitTxEdit(el) {
   clearTimeout(txEditTimers.get(`${id}:${f}`));
   const tx = state.transactions.find(t => t.id === id);
   if (!tx) return;
-  const v = txEditValue(el), err = txEditError(f, v);
+  const v = txEditValue(el), err = f === 'action' && v === 'Sell' && costUnknown(tx) ? 'Enter the sale price first.' : txEditError(f, v);
   showTxError(id, el, err);
   if (err) { if (txEditStatus.get(id)?.kind === 'pending') { txEditStatus.delete(id); const s = document.querySelector(`[data-tx-status="${id}"]`); if (s) s.innerHTML = ''; } return; }
   const current = f === 'account' ? accountOf(tx) : f === 'date' && tx.dateUnknown ? '' : f === 'price' && costUnknown(tx) ? '' : tx[f];
@@ -566,7 +566,7 @@ window.removeBtTicker = function removeBtTicker(ticker) {
 };
 
 // ---- Member portfolios: Folio members who share holdings, listed like funds ----
-const hfMembers = { sort: 'return', quarterly: false, data: null, key: '', at: 0, loading: false, error: false };
+const hfMembers = { sort: 'recent', quarterly: false, data: null, key: '', at: 0, loading: false, error: false };
 async function loadHfMembers(force = false) {
   const key = `${hfMembers.sort}|${hfMembers.quarterly}`;
   if (!supabaseClient || hfMembers.loading || (!force && hfMembers.key === key && Date.now() - hfMembers.at < 5 * 60000)) return;
@@ -580,7 +580,9 @@ async function loadHfMembers(force = false) {
     if (hfMembers.key === key) { hfMembers.data = data && Array.isArray(data.members) ? data : { total: 0, members: [] }; hfMembers.at = Date.now(); }
   } catch { hfMembers.error = true; }
   hfMembers.loading = false;
+  if (key !== `${hfMembers.sort}|${hfMembers.quarterly}`) return loadHfMembers();
   renderHfMembers();
+  window.folioDiscovery?.draw();
 }
 
 function renderHfMembers() {

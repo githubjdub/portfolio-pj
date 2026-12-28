@@ -5,7 +5,7 @@
 window.folioReturn = (() => {
   const KEEP = 'folio_return', SPANS = ['1M', '3M', '6M', 'YTD', '1Y', '3Y', 'ALL'];
   const WORDS = { '1M': 'past month', '3M': 'past 3 months', '6M': 'past 6 months', YTD: 'this year', '1Y': 'past year', '3Y': 'past 3 years' };
-  const HOW = 'Folio takes what you owned each day and how its price moved, sales and dividends included, and links the days together. Money you add doesn’t count as a gain, so this can differ from the gain on what you paid.';
+  const HOW = 'Folio takes what you owned each day and how its price moved, including sales, and links the days together. Money you add doesn’t count as a gain, so this can differ from the gain on what you paid.';
   const commas = (t) => t.replace(/\d{4,}/, (x) => Number(x).toLocaleString('en-US')), pct = (n) => commas(signPct(n, 2)), hash = (s) => { let h = 7; for (let i = 0; i < s.length; i++) h = Math.imul(h, 31) + s.charCodeAt(i) | 0; return h.toString(36); };
   const names = (l) => l.length > 3 ? `${l.slice(0, 2).join(', ')} and ${l.length - 2} more` : l.length === 3 ? `${l[0]}, ${l[1]} and ${l[2]}` : l.join(' and ');
   const symbols = (tx) => [...new Set(tx.map(t => (t.ticker || '').toUpperCase().trim()).filter(Boolean))];
@@ -75,7 +75,7 @@ window.folioReturn = (() => {
       <div class="ret-say"><p><i class="key-you"></i><span>${who} ${s ? `<b class="${s.p >= .005 ? 'fx-up' : s.p <= -.005 ? 'fx-down' : ''}">${pct(s.p)}</b>` : grayBar(3.5)}</span></p>
         <p><i class="key-index"></i><span>${bm} ${s ? `<b>${pct(s.b)}</b>` : grayBar(3.5)}</span></p>
         ${s ? `<p class="ret-gap${gap > 0 && !even ? ' is-ahead' : ''}">${even ? 'Exactly level' : `${commas(Math.abs(gap).toFixed(2))} points ${gap > 0 ? 'ahead' : 'behind'}`}</p>` : `<p class="ret-gap" role="status">Working it out…</p>`}</div>
-      <p class="ret-when"><span>${s ? capital(words) : grayBar(9)}</span><button type="button" class="ret-how" aria-label="How your return is worked out" ${pillNote('How it’s worked out', HOW)}><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M8 7.4v3.4M8 5.1v.1"/></svg></button></p>
+      <p class="ret-when"><span>${s ? capital(words) + (state.settings.includeDividends ? ' · With dividends' : ' · Price only') : grayBar(9)}</span><button type="button" class="ret-how" aria-label="How your return is worked out" ${pillNote('How it’s worked out', HOW)}><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M8 7.4v3.4M8 5.1v.1"/></svg></button></p>
       ${chips.length === 1 ? '' : `<div class="ret-spans">${s ? `<div class="fx-seg fx-seg-fill" role="group" aria-label="Period" data-seg-key="ret">${chips.map(k => `<button type="button" data-ret="${k}" aria-pressed="${k === s.k}">${k === 'ALL' ? 'All' : k === 'CUSTOM' ? 'Custom' : k}</button>`).join('')}</div>` : ''}</div>`}
       ${note ? `<p class="ret-note">${note}</p>` : ''}`;
   }
