@@ -39,27 +39,34 @@ function runTour(list) {
     let from = null, at = null, t0 = 0, side = 'mid', goal = null, goalAt = 0, pinned = false, checked = 0, size = '';   // where the light comes from, is now, since when; where the card goes; where the page scrolls to
 
     const view = () => { const v = window.visualViewport, zoomed = v && v.scale > 1.05; return { W: document.documentElement.clientWidth, H: v && !zoomed ? v.height : innerHeight, T: v && !zoomed ? v.offsetTop : 0 }; };
+    const sized = () => { const { W, H } = view(); return `${W} ${Math.round(H)}`; };   // with a keyboard open only the part above it counts
     const phone = () => document.documentElement.clientWidth < 760;
     const barEnd = () => { const h = document.querySelector('header'); const b = h && tourPinned(h) ? h.getBoundingClientRect().bottom : 0; return Math.max(0, b); };
     const tabsAt = (end) => { const b = document.querySelector('.tabbar'); return b?.getClientRects().length && !pinned ? Math.min(end, b.getBoundingClientRect().top) : end; };   // the tabs at the bottom of a phone aren't part of it
     const boxOf = (what) => {
       const els = tourFind(what); if (!els.length) return null;
       const r = els.map(x => x.getBoundingClientRect());
-      return { el: els[0], l: Math.min(...r.map(x => x.left)), t: Math.min(...r.map(x => x.top)), r: Math.max(...r.map(x => x.right)), b: Math.max(...r.map(x => x.bottom)) };
+      const b = Math.max(...r.map(x => x.bottom)), low = els[r.findIndex(x => x.bottom === b)];
+      return { el: els[0], l: Math.min(...r.map(x => x.left)), t: Math.min(...r.map(x => x.top)), r: Math.max(...r.map(x => x.right)), b, over: getComputedStyle(low).position === 'absolute' };   // over: a list that hangs over what's under it, which then stays out of the light
     };
     const GAP = 18, pad = () => stop.pad ?? (phone() ? 7 : 10);
+    // Something at the very top of a page, with the card above it: the page moves down to make room. Gives how far it still has to move.
+    const body = document.querySelector('main'), given = () => parseFloat(getComputedStyle(body).marginTop) || 0;
+    const shove = (px) => { const now = given(); body.style.transition = still ? '' : 'margin-top .3s'; body.style.marginTop = px ? `${px}px` : ''; return px - now; };
 
     // Which side the card goes on, and how far the page has to scroll for the part and the card to fit together.
     function aim() {
-      const b = stop.at && boxOf(stop.at), { W, H, T } = view(), cw = card.offsetWidth, ch = card.offsetHeight, small = phone();
-      size = `${innerWidth} ${innerHeight}`; goal = null;
-      if (!b) { side = 'mid'; return; }
+      const b = stop.at && boxOf(stop.at), { W, H, T } = view(), small = phone();
+      root.classList.toggle('is-low', small && H < 460);   // a keyboard on a small phone: just the question and the button
+      const cw = card.offsetWidth, ch = card.offsetHeight; size = sized(); goal = null;
+      if (!b) { side = 'mid'; shove(0); return; }
       pinned = tourPinned(b.el);
       const p = pad(), h = b.b - b.t + p * 2, head = pinned ? T : Math.max(T, barEnd());
       const max = Math.max(0, document.documentElement.scrollHeight - innerHeight), to = (y) => Math.min(max, Math.max(0, scrollY + b.t - p - y));
       if (small) {
         side = stop.until || (pinned && b.t > T + H / 2) ? 'top' : 'bottom';
-        if (pinned) return;
+        if (pinned) return void shove(0);
+        const more = shove(stop.until ? Math.max(0, Math.round(T + 10 + ch + GAP - (b.t - p + scrollY - given()))) : 0); b.t += more; b.b += more;
         const top = side === 'top' ? T + 10 + ch + GAP : head + 12, end = side === 'top' ? tabsAt(T + H) - 12 : T + H - 10 - ch - GAP, room = end - top;
         goal = to(h <= room ? top + (room - h) / 2 : top);
         // At the very end of the page it can't come up any further: the card goes above it instead.
@@ -88,7 +95,7 @@ function runTour(list) {
       else {
         const top = pinned ? T + 3 : Math.max(T, barEnd()) + 4, end = tabsAt(T + H) - edge;
         const lo = side === 'top' ? T + 10 + ch + GAP : side === 'over' ? 12 + ch + GAP : top, hi = side === 'bottom' ? T + H - 10 - ch - GAP : side === 'under' ? H - 12 - ch - GAP : end;
-        const fit = (d) => { const t = Math.min(Math.max(b.t - p + d, lo), hi - 24); return { l: Math.max(edge, b.l - p), t, r: Math.min(W - edge, b.r + p), b: Math.max(t + 24, Math.min(b.b + p + d, hi)) }; };
+        const fit = (d) => { const t = Math.min(Math.max(b.t - p + d, lo), hi - 24); return { l: Math.max(edge, b.l - p), t, r: Math.min(W - edge, b.r + p), b: Math.max(t + 24, Math.min(b.b + (b.over ? 1 : p) + d, hi)) }; };
         to = fit(0); to.end = fit(ahead);
       }
       const k = still ? 1 : Math.min(1, (now - t0) / 420), e = 1 - (1 - k) ** 3, mix = (q) => from[q] + (to[q] - from[q]) * e;
@@ -119,8 +126,8 @@ function runTour(list) {
       // The window changed, or the page above it grew and pushed it away: aim again.
       if (now - checked > 450) {
         checked = now;
-        const off = b && !pinned && goal === null && Math.min(b.b, spot.b) - Math.max(b.t, spot.t) < Math.min(b.b - b.t, spot.b - spot.t) * .6;
-        if (size !== `${innerWidth} ${innerHeight}` || off) aim();
+        const off = b && !pinned && goal === null && (Math.min(b.b, spot.b) - Math.max(b.t, spot.t) < Math.min(b.b - b.t, spot.b - spot.t) * .6 || (stop.until && b.t < spot.t));   // most of it is out of the light, or the field is
+        if (size !== sized() || off) aim();
         if (stop.at && !b && now - t0 > 1500) return next();   // it's gone
       }
     }
@@ -184,7 +191,7 @@ function runTour(list) {
     }
     const onType = () => { if (!over) setTimeout(sync); }, hold = (e) => { if (root.contains(e.target) && !e.target.closest('.gt-say')) e.preventDefault(); };
     function end(how) {
-      if (over) return; over = true; cancelAnimationFrame(raf);
+      if (over) return; over = true; cancelAnimationFrame(raf); shove(0);
       window.removeEventListener('click', onClick, true); window.removeEventListener('keydown', onKey, true); document.removeEventListener('input', onType); document.removeEventListener('change', onType);
       tourNow = null; root.classList.add('is-out'); root.style.pointerEvents = 'none'; setTimeout(() => root.remove(), still ? 0 : 220);
       card.removeAttribute('aria-modal'); card.setAttribute('aria-hidden', 'true');

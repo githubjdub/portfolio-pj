@@ -1528,5 +1528,7 @@ img[data-av], .av-banner > img, .av-live, .av-mist, .av-shot { background:var(--
 @media (max-width:759px) {
   .gt-card { flex-direction:column; align-items:flex-start; width:min(30rem, calc(100vw - 1.25rem)); padding-bottom:env(safe-area-inset-bottom); } .gt-foo, .is-mid .gt-foo { width:6.6rem; margin:0 0 -.55rem .6rem; } .gt-card .gt-say { width:100%; padding:1.1rem 1.1rem 1rem; } .gt-card .gt-say::before { display:none; }
   .gt-card .gt-say p { font-size:15px; } .is-mid .gt-foo { width:9.5rem; margin-bottom:-.75rem; }
+  .is-low .gt-foo, .is-low .gt-dots, .is-low #gt-text, .is-low [data-gt="back"] { display:none; } .is-low .gt-card .gt-say { display:flex; align-items:center; gap:.35rem; padding:.55rem .6rem .55rem 1.1rem; }
+  .is-low .gt-say h2 { padding:0; } .is-low .gt-skip { position:static; order:1; margin-left:auto; } .is-low .gt-foot { order:2; margin:0; }
 }
 @media (prefers-reduced-motion:reduce) { .gt *, .gt, .gt-ask { animation:none !important; transition:none !important; } }

@@ -110,7 +110,8 @@ const pageAsks = {}, ASKED_BEFORE = { retirement: 'retIntroDone', 'net-worth': '
 const askPanel = (id) => document.getElementById(`panel-${id}`), isAsking = (id) => Boolean(askPanel(id)?.classList.contains('is-asking'));
 // True while the page is asking. Its answers may still be on their way from the account: it looks again on every update, and puts the questions away.
 function askFirst(id) {
-  const q = pageAsks[id], panel = askPanel(id); if (!q) return false;
+  const q = pageAsks[id], panel = askPanel(id), who = accountPlan.user?.id || null; if (!q) return false;
+  if (q.on && q.who !== who) closeAsk(id);   // someone else logged in: these aren't their answers
   if (!q.again && (state.settings.asked?.[id] || state.settings[ASKED_BEFORE[id]] || q.known())) { if (isAsking(id)) { closeAsk(id); window.folioTours.opened(id); } return false; }
   if (q.on) return true;
   panel.classList.add('is-asking'); q.since ||= performance.now();
@@ -119,9 +120,9 @@ function askFirst(id) {
   const end = (done) => (a) => {
     q.save(a); state.settings = { ...state.settings, asked: { ...state.settings.asked, [id]: true } }; StorageEngine.save();
     closeAsk(id); updateAll(); window.scrollTo(0, 0);
-    if (done) { [...document.querySelectorAll(q.show)].find(x => x.getClientRects().length)?.scrollIntoView({ block: 'center' }); window.folioTours.opened(id); }
+    if (done) { [...document.querySelectorAll(q.show)].find(x => x.getClientRects().length)?.scrollIntoView({ block: 'center' }); window.folioTours.opened(id); } else window.folioTours.rest();
   };
-  q.on = true; window.stepFlow(host, { ...q, answers: q.again ? q.now() : {}, focus: q.again, onSkip: end(false), onDone: end(true) });
+  q.on = true; q.who = who; window.stepFlow(host, { ...q, answers: q.again ? q.now() : {}, focus: q.again, onSkip: end(false), onDone: end(true) });
   return true;
 }
 function closeAsk(id) { const q = pageAsks[id]; q.on = q.again = false; askPanel(id).classList.remove('is-asking'); askPanel(id).querySelector(':scope > .ask-host')?.replaceChildren(); }

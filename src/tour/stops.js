@@ -2,7 +2,7 @@
 // Named after the pages. 'start' is the first stock, on the card that shows while a portfolio is empty.
 // A stop whose part isn't on the page (nothing to show yet, or a phone) is left out by itself.
 const TAB_YOU = '.tabbar [data-nav="you"], #side-menu [data-nav="you"], .hdr [data-nav="you"]';
-const cardOf = (sel) => () => document.querySelector(sel)?.closest('.fx-card, .fx-first, section');
+const cardOf = (sel) => () => document.querySelector(sel)?.closest('.inst-card, .fx-card, .fx-first, section');
 // Phones lay some pages out in another order. This goes down the page.
 const topOf = (s) => tourFind(s.at)[0]?.getBoundingClientRect().top ?? 1e9, downward = (list) => list.map(s => [topOf(s), s]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
 const TOURS = {
@@ -88,12 +88,12 @@ const TOURS = {
   'drip-sim': () => [
     { at: '#drip-results .stats', say: ['Reinvest, or keep the cash?', 'Both, side by side, and what the difference comes to.'] },
     { at: '#chart-drip-growth', say: ['It starts small', 'New shares pay dividends too, so the gap can widen over time.'] },
-    { at: () => document.getElementById('drip-years')?.closest('.grid'), say: ['Try other numbers', 'Change anything up here and the page follows.'] }
+    { at: () => document.getElementById('drip-years')?.closest('.grid'), say: tourFind('#drip-results .stats').length ? ['Try other numbers', 'Change anything up here and the page follows.'] : ['Start here', 'Pick a few numbers, and I’ll show you what your dividends could grow into.'] }
   ],
   retirement: () => [
     { at: '#ret-results .stats', say: ['Your plan, tried 5,000 times', 'How often the money lasted, the middle result, and a bad run.'] },
     { at: '#chart-mc-fan', say: ['Good times and bad', '8 in 10 futures stay inside the shaded part. The line is the middle one.'] },
-    { at: cardOf('#ret-age'), say: ['Nothing is final', 'Change a number, press “Update my plan”, and see what moves.'] }
+    { at: cardOf('#ret-age'), say: tourFind('#ret-results .stats').length ? ['Nothing is final', 'Change a number, press “Update my plan”, and see what moves.'] : ['Start here', 'Fill in what you know, and I’ll try your plan 5,000 times.'] }
   ],
   'net-worth': () => [
     { at: '#nw-main .stats', say: ['Own, minus owe', 'That’s your net worth. The rest of the page is how you got there.'] },
@@ -117,7 +117,7 @@ const TOURS = {
   ],
   'risk-corr': () => [
     { at: '#panel-risk-corr .stats', say: ['How bumpy is the ride?', 'How much your portfolio swings, and what a bad month could look like.'] },
-    { at: '#chart-rc-heatmap', say: ['Who moves with whom?', 'Dark means two stocks tend to rise and fall together. Light means they go their own way.'] }
+    { at: '#chart-rc-heatmap', say: ['Who moves with whom?', 'Close to 1 means two stocks rise and fall together. Close to 0 means they go their own way.'] }
   ],
   'mc-lab': () => [
     { at: '#mcl-results .stats', say: ['Good, bad and in between', 'Where 5,000 possible futures ended up. Nobody knows which one you’ll get.'] },
@@ -130,7 +130,8 @@ const TOURS = {
     { at: '#wl-table-body tr', say: ['Name your price', 'Type the price you’d like, and I’ll tell you when it gets there.'] }
   ],
   'hedge-funds': () => [
-    { at: '#hf-win', say: ['How the big funds are doing', 'An estimate over the past year, from what they have to report.'] },
+    { at: '#hf-win', say: ['What the winners own', 'The stocks the best funds of the past year hold most, next to yours.'] },
+    { at: '#hf-top', say: ['How the big funds are doing', 'Our estimate, from what they have to report every three months.'] },
     { at: '#hf-overlap', say: ['They own what you own', 'Funds that have some of your stocks among their biggest.'] },
     { at: '#hf-select', say: ['Look inside one', 'Pick a fund to see what it owns.'] }
   ],
@@ -143,13 +144,13 @@ const TOURS = {
   ],
   screener: () => [
     { at: '#sc-presets', say: ['What are you looking for?', 'Press one, and the list below follows.'] },
-    { at: () => document.getElementById('sc-body')?.closest('table'), say: ['Found something?', 'Press a row to read more, or the star to keep an eye on it.'] }
+    { at: () => document.getElementById('sc-body')?.closest('table'), say: ['Found something?', 'Press one to read more about it, or to keep an eye on it.'] }
   ],
   research: () => [
     { at: () => document.getElementById('rs-price')?.closest('.fx-card, .flex-wrap, .flex.justify-between') || document.getElementById('rs-price'), say: ['All about one stock', 'Its price, its chart and its numbers, in one place.'] },
     { at: '#rs-watch', say: ['Not ready to buy?', 'Watch it, and it’s on your watchlist next time.'] },
     { at: '#rs-chart', say: ['Look closer', 'Move along the line to see any day.'] },
-    { at: '#rs-owners', say: ['Who else owns it?', 'Funds, company insiders and members of Congress who own or trade it.'] }
+    { at: '#rs-owners', say: ['Who else owns it?', 'Members who share what they own. Press one to open their page.'] }
   ],
   profile: () => [
     { at: '#profile-tabs', say: ['Four short pages', 'Who you are, what you share, what you’ve earned, and your account.'] },
@@ -161,13 +162,17 @@ const TOURS = {
     { at: '#ci-w-card', say: ['Anything else?', 'Add a stock you don’t own yet, or a person.'] }
   ],
   avatar: () => [
-    { at: '#panel-avatar [data-still], #panel-avatar .av-stage', say: ['Meet your Foo', 'It’s your face on Folio, next to everything you post.'] },
-    { at: '#panel-avatar .av-tabs, #panel-avatar [role="tablist"]', say: ['Hats, clothes, pets, places', 'In color is yours to wear. Gray is still out there: press it to see how to get it.'] }
+    { at: '#av-side .av-frame', say: ['Meet your Foo', 'It’s your face on Folio, next to everything you post.'] },
+    { at: '#av-tabs', say: ['Hats, clothes, pets, places', 'In color is yours to wear. Gray is still out there: press it to see how to get it.'] },
+    { at: '#av-purse', say: ['What you’ve collected', 'Coins buy things for your Foo. Cred opens others by itself.'] }
   ],
-  member: () => [
-    { at: '#panel-member .fp-head, #panel-member .mb-side', say: ['Someone’s own page', 'What they chose to share, and how it’s doing.'] },
-    { at: '#panel-member [data-fp-follow]', say: ['Like what you see?', 'Follow them, and what they do shows up on your Home.'] },
-    { at: '#panel-member [data-compare]', say: ['Side by side', 'What you both own, and where you’re different.'] }
+  member: () => memberView.data?.username === accountPlan.username ? [
+    { at: '#panel-member .mb-head', say: ['This page is yours', 'It’s what people find when they press your name.'] },
+    { at: '#panel-member .mb-tabs', say: ['Your own lists', 'Posts you saved, comments you wrote and what you upvoted. Only you can open them.'] }
+  ] : [
+    { at: '#panel-member .mb-head', say: ['Someone’s own page', 'What they chose to share, and how it’s doing.'] },
+    { at: '#panel-member [data-member-follow="on"]', say: ['Like what you see?', 'Follow them, and what they do shows up on your Home.'] },
+    { at: '#panel-member [data-compare-report]', say: ['Side by side', 'See what you both own, and where you’re different.'] }
   ]
 };
 const tourStops = (id, how = {}) => TOURS[id] ? TOURS[id](how) : [];

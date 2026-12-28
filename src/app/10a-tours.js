@@ -11,6 +11,7 @@ window.folioTours = (() => {
   const wasHere = (() => { try { return Number(localStorage.getItem('folio_here')) || 0; } catch { return 0; } })();   // read before this visit is written down (24-visits.js)
   let at = '', since = 0, opens = 0, timer = 0, on = '', card = null, busyWith = false, added = false, gone = {};   // gone: whether they were away for 30 days, and whose answer that is
 
+  const here = () => performance.now() - since;   // how long this page has been open
   const mine = () => state.settings.tours || {}, today = () => new Date().toISOString().slice(0, 10), me = () => accountPlan.user?.id || null;
   const keep = (more) => { state.settings = { ...state.settings, tours: { ...mine(), ...more } }; StorageEngine.save(); };
   // New: an account made in the last two weeks, or a visitor who hadn't added anything when their first tour started.
@@ -29,10 +30,10 @@ window.folioTours = (() => {
   // Whether they were away. Only this browser knows for a visitor. A member may have used another one, so their account is asked.
   function lookBack() {
     const who = me(); if (planPending() || gone.who === who || gone.asking === who) return;
-    const here = wasHere > 0 && Date.now() - wasHere > AWAY, set = (yes) => { if (me() === who) gone = { who, yes }; };
-    if (!who || !supabaseClient || (wasHere && !here) || isNew()) return set(here);
+    const away = wasHere > 0 && Date.now() - wasHere > AWAY, set = (yes) => { if (me() === who) gone = { who, yes }; };
+    if (!who || !supabaseClient || (wasHere && !away) || isNew()) return set(away);
     gone.asking = who;
-    supabaseClient.rpc('my_last_visit').then(({ data, error }) => set(error || !data ? here : Date.now() - Date.parse(data) > AWAY), () => set(here));
+    supabaseClient.rpc('my_last_visit').then(({ data, error }) => set(error || !data ? away : Date.now() - Date.parse(data) > AWAY), () => set(away));
   }
   // What to do about it: start it, ask first, ask because they were away, or nothing.
   function plan(id) {
@@ -46,7 +47,7 @@ window.folioTours = (() => {
   function look() {
     clearTimeout(timer); if (on || card || (LINKED.has(at) && opens < 2)) return;
     lookBack(); const wait = loading(), id = wait ? '' : nextHere(), what = id && plan(id);
-    if (wait ? Date.now() - since > 20e3 : !what || (what === 'start' && busyWith)) return;   // slow, or they're using the page already: next time then
+    if (wait ? here() > 20e3 : !what || (what === 'start' && busyWith)) return;   // slow, or they're using the page already: next time then
     if (wait || busy()) timer = setTimeout(look, 400); else if (what === 'start') begin(id); else offer(what);
   }
   const soon = (ms = 650) => { clearTimeout(timer); timer = setTimeout(look, ms); };
@@ -56,10 +57,10 @@ window.folioTours = (() => {
     if (on || !id) return; on = id; const tab = at; card?.close(); card = null;
     try {
       await needPage('tour'); if (tab !== at || (byHand ? tourHere() : nextHere()) !== id) { on = ''; return soon(); }
-      // What it talks about first may still be loading. After 8 seconds it goes with what's there.
-      const stops = tourStops(id, { added, back: byHand === 'back' }), lit = stops.filter(s => !s.aside && (s.at || s.act)), late = Date.now() - since > 8000;
-      if (!lit.some(tourLit) || (!byHand && !late && !tourLit(lit[0]))) {
-        on = ''; if (byHand) window.showToast('This page is still loading. Try again in a moment.'); else if (Date.now() - since < 20e3) timer = setTimeout(look, 400);
+      // What it talks about first may still be loading. After a few seconds it goes with what's there.
+      const stops = tourStops(id, { added, back: byHand === 'back' }), lit = stops.filter(s => !s.aside && (s.at || s.act)), some = lit.some(tourLit);
+      if (!some || (!byHand && here() < 4000 && !tourLit(lit[0]))) {
+        on = ''; if (byHand) window.showToast('This page is still loading. Try again in a moment.'); else if (here() < 20e3) timer = setTimeout(look, 400);
         return;
       }
       if (!accountPlan.user && !mine().fresh && isNew()) keep({ fresh: true });
@@ -91,15 +92,16 @@ window.folioTours = (() => {
   function again() { keep({ on: true, seen: {}, skips: 0 }); window.switchTab('home'); window.scrollTo(0, 0); setTimeout(() => begin(tourHere(), 'all'), 350); }
 
   document.addEventListener('click', (e) => { const b = e.target.closest?.('[data-tour]')?.dataset.tour; if (b === 'page') start(); else if (b === 'all') again(); });
-  document.addEventListener('pointerdown', (e) => { if (Date.now() - since > 2500 && e.target.closest?.('main')) busyWith = true; }, { passive: true, capture: true });
+  document.addEventListener('pointerdown', (e) => { if (here() > 2500 && e.target.closest?.('main')) busyWith = true; }, { passive: true, capture: true });
   return {
     pages: PAGES, start, again, on: () => Boolean(on), auth: () => soon(),
     // A page was opened, or something else shows on it now: a first stock is in, its questions are answered.
     opened(tab) {
       if (tab !== at) { opens++; added = added && tab === 'home'; if (on) window.leaveTour?.(); }
-      at = tab; since = Date.now(); busyWith = false; soon();
+      at = tab; since = performance.now(); busyWith = false; soon();
       document.querySelectorAll('[data-tour="page"]').forEach(b => b.classList.toggle('hidden', shows('welcome') || !PAGES.has(tab) && !shows('setup')));
     },
+    rest() { busyWith = true; },   // they'd rather get on with it: none by itself on this visit to the page
     back(away) { if (away > AWAY) { gone = { who: me(), yes: true }; soon(1500); } }   // a tab that stayed open
   };
 })();

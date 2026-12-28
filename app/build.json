@@ -1,5 +1,5 @@
 {
-  "source": "84cb8da2c3d17e2f",
+  "source": "5730d1b60d438143",
   "versions": {
     "tools": "01a2a71d18",
     "arena": "81aef5be57",
@@ -8,9 +8,9 @@
     "gifts": "9593b566b9",
     "month": "f430a46d50",
     "talk": "264a1201c3",
-    "tour": "e622afa3f7",
-    "core": "f5315f2997",
+    "tour": "a469d59420",
+    "core": "6468913751",
     "vendor": "36f9426e34",
-    "app": "e31475ec4b"
+    "app": "d93224b90f"
   }
 }
