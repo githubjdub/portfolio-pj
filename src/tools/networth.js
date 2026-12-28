@@ -1,6 +1,6 @@
 // --- NET WORTH: what you own minus what you owe, with a snapshot each month ---
 const NW_SECTIONS = [
-  { key: 'cash', title: 'Cash & savings', hint: 'Checking, savings, money market, CDs.', add: 'Add an account', fields: [['name', 'Account', 'text', 'High-yield savings'], ['amount', 'Balance', 'money']] },
+  { key: 'cash', title: 'Cash & savings', hint: 'Checking, savings, CDs and cash at your broker.', add: 'Add an account', fields: [['name', 'Account', 'text', 'High-yield savings'], ['amount', 'Balance', 'money']] },
   { key: 'investments', title: 'Other investments', hint: 'Accounts not tracked in Folio: a 401(k) at work, crypto, an old brokerage.', add: 'Add an account', fields: [['name', 'Account', 'text', 'Work 401(k)'], ['amount', 'Value', 'money']] },
   { key: 'realEstate', title: 'Real estate', hint: 'Your home, a rental or land. Enter what it would sell for and what is left on the mortgage.', add: 'Add a property', fields: [['name', 'Property', 'text', 'Home'], ['value', 'Value', 'money'], ['mortgage', 'Mortgage left', 'money']] },
   { key: 'other', title: 'Other assets', hint: 'Cars, a business, valuables. Use what they would sell for today.', add: 'Add an asset', fields: [['name', 'Asset', 'text', 'Car'], ['amount', 'Value', 'money']] },
@@ -77,55 +77,8 @@ function netWorthPoints() {
   });
 }
 
-// First visit: a short questionnaire fills the sections, then the full layout appears.
-const nwIntro = { manual: false, running: false };
 const nwIsEmpty = (nw) => NW_SECTIONS.every(sec => !nw[sec.key].length) && !Object.keys(nw.history).length;
-function drawNetWorthIntro() {
-  const host = document.getElementById('nw-intro');
-  host.classList.remove('hidden');
-  document.getElementById('nw-main').classList.add('hidden');
-  if (nwIntro.running) return;
-  nwIntro.running = true;
-  const folio = folioPortfolioValue();
-  const close = (apply, a) => {
-    const nw = netWorthState();
-    if (apply) {
-      const add = (key, row) => { nw[key].push({ id: nwId(), ...row }); };
-      // Re-answering replaces what the questions wrote; rows typed by hand stay.
-      NW_SECTIONS.forEach(sec => { nw[sec.key] = nw[sec.key].filter(r => !r.fromIntro); });
-      if (a.cash > 0) add('cash', { name: 'Cash & savings', amount: a.cash, fromIntro: true });
-      if (a.invest > 0) add('investments', { name: 'Outside Folio', amount: a.invest, fromIntro: true });
-      if (a.home === 'yes' && (a.homeValue > 0 || a.mortgage > 0)) add('realEstate', { name: 'Home', value: a.homeValue || 0, mortgage: a.mortgage || 0, fromIntro: true });
-      if (a.other > 0) add('other', { name: 'Other assets', amount: a.other, fromIntro: true });
-      if (a.debts > 0) add('debts', { name: 'Other debts', amount: a.debts, fromIntro: true });
-      markLocalEdit();
-    }
-    state.settings = { ...state.settings, nwIntroDone: true };
-    StorageEngine.save();
-    Object.assign(nwIntro, { manual: false, running: false });
-    host.classList.add('hidden'); host.innerHTML = '';
-    document.getElementById('nw-main').classList.remove('hidden');
-    renderNetWorth();
-    if (apply) window.showToast('Here’s your net worth. Change any amount below; a snapshot is saved each month.');
-  };
-  window.stepFlow(host, {
-    intro: 'A few quick questions', skipLabel: 'Skip, show me the full page', doneLabel: 'See my net worth',
-    onSkip: () => close(false), onDone: (a) => close(true, a),
-    steps: [
-      { id: 'cash', type: 'money', q: 'How much do you have in cash and savings?', hint: 'Checking, savings, money market and CDs, all together. A round number is fine.' },
-      { id: 'invest', type: 'money', q: 'Anything invested outside Folio?',
-        hint: folio > 0 ? `Your Folio portfolio (${fmtUSD0(folio)}) is already counted. Add a 401(k) at work, crypto or an old account. Leave blank if none.` : 'A 401(k) at work, IRAs, crypto, an old brokerage account. Leave blank if none.' },
-      { id: 'home', type: 'choice', q: 'Do you own a home or other property?', opts: [['yes', 'Yes', 'A home, a rental or land'], ['no', 'No', 'Skip the property questions']] },
-      { id: 'homeValue', type: 'money', when: a => a.home === 'yes', q: 'About what would it sell for today?', hint: 'A recent estimate from a home-value site is fine. Add more properties later.' },
-      { id: 'mortgage', type: 'money', when: a => a.home === 'yes', q: 'How much is left on the mortgage?', hint: 'Leave blank if it’s paid off.' },
-      { id: 'other', type: 'money', q: 'Anything else worth a lot?', hint: 'Cars, a business, valuables. What they would sell for today. Leave blank if none.' },
-      { id: 'debts', type: 'money', q: 'Any other debts?', hint: 'Credit cards, car loans, student loans. Leave blank if none.' }
-    ]
-  });
-}
 function renderNetWorth() {
-  const nw0 = netWorthState();
-  if (nwIntro.manual || (!state.settings.nwIntroDone && nwIsEmpty(nw0))) return drawNetWorthIntro();
   const nw = netWorthState();
   const t = netWorthTotals(nw);
   recordNetWorthSnapshot(t);
@@ -169,7 +122,7 @@ function renderNetWorthSections(t) {
     const rows = nw[sec.key];
     const folioRow = sec.key === 'investments' ? `
       <div class="flex items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-white/5 px-3 py-2.5">
-        <label class="flex items-center gap-2 min-w-0 cursor-pointer"><input id="nw-include-folio" type="checkbox" ${nw.includePortfolio ? 'checked' : ''} /><span class="truncate"><span class="font-semibold text-slate-800 dark:text-slate-100">Folio portfolio</span> <span class="fx-muted">· all accounts, live prices</span></span></label>
+        <label class="flex items-center gap-2 min-w-0 cursor-pointer"><input id="nw-include-folio" type="checkbox" ${nw.includePortfolio ? 'checked' : ''} /><span class="truncate"><span class="font-semibold text-slate-800 dark:text-slate-100">Folio portfolio</span> <span class="fx-muted">· all accounts, ${computePortfolio(null, 'all').cash.total > 0 ? 'without cash' : 'live prices'}</span></span></label>
         <span class="font-mono font-semibold text-slate-900 dark:text-white">${fmtUSD0(nw.includePortfolio ? t.folio : folioPortfolioValue())}</span>
       </div>` : '';
     const equityNote = (row) => sec.key === 'realEstate' ? `<div class="col-span-full -mt-1 text-[11px] fx-muted text-right" data-nw-equity="${escapeHtml(row.id)}">${equityText(row)}</div>` : '';
@@ -310,7 +263,6 @@ function renderNetWorthChart() {
 }
 
 function bindNetWorth() {
-  document.getElementById('btn-nw-intro').addEventListener('click', () => { nwIntro.manual = true; nwIntro.running = false; renderNetWorth(); document.getElementById('panel-net-worth').scrollIntoView({ block: 'start', behavior: 'smooth' }); });
   setLocalSaveChips('idle');
   const sections = document.getElementById('nw-sections');
   sections.addEventListener('input', (e) => {

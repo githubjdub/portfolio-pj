@@ -88,7 +88,7 @@ const state = {
   btDca: 0,
   btCustomWeights: null,
   mclRealMode: true,
-  // Net worth tracker and tax return (saved in this browser)
+  // Net worth tracker and tax return (kept like the settings below: in the account too, for members)
   netWorth: null,
   taxReturn: null
 };
@@ -212,19 +212,20 @@ function prefsSaved() {
   return true;
 }
 
-// Save chips for pages kept only in this browser (Net worth, Tax return). An edit marks them
-// "Saving…"; the next successful write shows "Saved" for a moment, then the resting label.
+// Save chips on Net worth and the tax page. An edit marks them "Saving…"; the next successful write shows "Saved" for a moment,
+// then where it's kept: in this browser, or in the account too once the account has it.
 const LOCAL_SAVE_ICONS = {
   ok: '<svg fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>',
   busy: '<svg class="animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path></svg>',
   warn: '<svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.3 3.9L2.4 17.5A2 2 0 004.1 20.5h15.8a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></svg>'
 };
-const localSave = { pending: false, at: null, timer: null };
+const localSave = { pending: false, failed: false, at: null, timer: null };
 function setLocalSaveChips(mode) {
-  const label = { busy: 'Saving…', ok: 'Saved', warn: 'Not saved', idle: 'Saved in this browser' }[mode];
+  const kept = window.prefSync?.kept() || 'browser';
+  const label = { busy: 'Saving…', ok: 'Saved', warn: 'Not saved', idle: kept === 'account' ? 'Saved to your account' : 'Saved in this browser' }[mode];
   const at = localSave.at ? localSave.at.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : '';
   const title = mode === 'warn' ? 'This browser’s storage is full or blocked, so the last change wasn’t saved. Free up space or allow site storage, then edit again.'
-    : `Saved in this browser as you type${at ? ` · last saved ${at}` : ''}. Folio doesn't send these numbers anywhere.`;
+    : `Saved ${kept === 'account' ? 'to your account' : 'in this browser'} as you type${at ? ` · last saved ${at}` : ''}. ${{ browser: 'Folio doesn’t send these numbers anywhere.', waiting: 'Your account gets them as soon as it can be reached.', account: 'They’re there on your other devices too. Other members can’t see them.' }[kept]}`;
   document.querySelectorAll('[data-local-save]').forEach(chip => {
     chip.dataset.saveTone = mode === 'busy' ? 'busy' : mode === 'warn' ? 'warn' : 'ok';
     chip.querySelector('.save-chip-icon').innerHTML = LOCAL_SAVE_ICONS[mode === 'idle' ? 'ok' : mode];
@@ -238,14 +239,16 @@ function markLocalEdit() {
   clearTimeout(localSave.timer);
   setLocalSaveChips('busy');
 }
+// Someone logged in or out, or the account has the last change now.
+function refreshSaveChips() { if (!localSave.pending && !localSave.timer && !localSave.failed) setLocalSaveChips('idle'); }
 function localSaveDone(ok) {
   if (!localSave.pending) return;
-  localSave.pending = false;
-  clearTimeout(localSave.timer);
+  localSave.pending = false; localSave.failed = !ok;
+  clearTimeout(localSave.timer); localSave.timer = null;
   if (!ok) return setLocalSaveChips('warn');
   localSave.at = new Date();
   setLocalSaveChips('ok');
-  localSave.timer = setTimeout(() => setLocalSaveChips('idle'), 2500);
+  localSave.timer = setTimeout(() => { localSave.timer = null; setLocalSaveChips('idle'); }, 2500);
 }
 
 const StorageEngine = {

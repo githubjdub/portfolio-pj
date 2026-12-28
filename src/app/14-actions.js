@@ -33,6 +33,7 @@ function updateAll() {
     if (state.transactions.length) getRealPerformance();
     if (syncEmptyState()) return;
     if (waitForPage(state.activeTab)) return;
+    if (askFirst(state.activeTab) && state.activeTab !== 'screener') return;   // the screener gets its prices in the meantime
     if (state.activeTab === 'home') renderHome(pData);
     if (state.activeTab === 'you') renderYou(pData);
     if (state.activeTab === 'holdings') renderTopHoldings(pData);
@@ -55,7 +56,7 @@ function updateAll() {
     if (state.activeTab === 'retrospective') renderRetrospective();
     if (state.activeTab === 'backtester') renderBacktester(pData);
     if (state.activeTab === 'risk-corr') renderRiskCorrelation(pData);
-    if (state.activeTab === 'mc-lab') { seedStartValue('mcl-start', pData.totalSelectedMV); document.getElementById('mcl-start-val').textContent = fmtUSD(Number(document.getElementById('mcl-start').value)); renderMonteCarloLab(pData); }
+    if (state.activeTab === 'mc-lab') { seedStartValue('mcl-start', pData.totalWithCash); document.getElementById('mcl-start-val').textContent = fmtUSD(Number(document.getElementById('mcl-start').value)); renderMonteCarloLab(pData); }
   } catch (err) {
     console.error('Folio render error:', err);
     window.showToast('Part of this page didn’t load. Refresh to try again.', 'error');
@@ -132,6 +133,7 @@ window.switchTab = function switchTab(tabId, { push = true, talk = '', view = ''
   window.folioAvatars.enliven(); // a member's live banner runs only while their page is open
   writeRoute(tabId, push, y); paintBack(tabId);
   trackPageView(visitPath(tabId));
+  window.folioTours.opened(tabId);
 };
 
 window.handleNotifAction = function handleNotifAction(alertId, tabId) {

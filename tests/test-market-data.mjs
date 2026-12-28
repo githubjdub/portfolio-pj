@@ -43,7 +43,7 @@ test('On-demand files load to the end when Folio already knows everything', () =
     get: (_, key) => key === Symbol.toPrimitive ? () => 1 : key === Symbol.iterator ? () => [].values() : anything,
     apply: () => anything, construct: () => anything, set: () => true
   });
-  for (const name of ['tools', 'arena', 'member', 'studio', 'gifts', 'month', 'talk']) {
+  for (const name of ['tools', 'arena', 'member', 'studio', 'gifts', 'month', 'talk', 'tour']) {
     const after = [], known = new Proxy({}, {
       has: (_, key) => !plain.has(key), set: () => true,
       get: (_, key) => key === Symbol.unscopables ? undefined : key === 'queueMicrotask' ? (draw) => after.push(draw) : anything
@@ -343,10 +343,10 @@ test('The page: every element the code looks up exists, and the built files matc
 
 test('Pages loaded on demand: the first page never calls into a file that may not be there yet', () => {
   // These draw or bind a page that has already loaded, behind waitForPage() or needPage().
-  const allowed = new Set(['src/app/14-actions.js', 'src/app/17c-gifts.js', 'src/app/17e-month.js', 'src/app/17g-friends.js', 'src/app/22-feed.js', 'src/app/22e-compare.js', 'src/app/22f-stock-talk.js', 'src/app/29-share.js']);
+  const allowed = new Set(['src/app/10a-tours.js', 'src/app/14-actions.js', 'src/app/17c-gifts.js', 'src/app/17e-month.js', 'src/app/17g-friends.js', 'src/app/22-feed.js', 'src/app/22e-compare.js', 'src/app/22f-stock-talk.js', 'src/app/29-share.js']);
   const core = scriptFiles('app/').filter(f => !allowed.has(f)).map(f => [f, readFileSync(path.join(ROOT_DIR, f), 'utf8')]);
   assert.equal(scriptFiles('arena/').at(-1), 'src/arena/arena.js', 'arena.js draws as soon as it is read, so the files it draws with come before it');
-  for (const dir of ['tools/', 'arena/', 'member/', 'studio/', 'gifts/', 'month/', 'talk/']) for (const f of scriptFiles(dir)) {
+  for (const dir of ['tools/', 'arena/', 'member/', 'studio/', 'gifts/', 'month/', 'talk/', 'tour/']) for (const f of scriptFiles(dir)) {
     for (const [, name] of readFileSync(path.join(ROOT_DIR, f), 'utf8').matchAll(/^(?:async )?(?:function|const|let) (\w+)/gm)) {
       // (a local name that happens to match is fine)
       for (const [where, text] of core) if (!new RegExp(`(?:function |[(,{] ?|const |let )${name}\\b(?! ?\\()|${name} = `).test(text)) assert.ok(!new RegExp(`(?<![\\w.$'"-])${name}\\(`).test(text), `${where} calls ${name}(), which lives in ${f}`);
@@ -1303,7 +1303,7 @@ test('Retention: what stands out is more than chance, and every line has a name'
   const read = (name) => readFileSync(path.join(ROOT_DIR, `supabase/migrations/${name}.sql`), 'utf8'), names = at(null, 'return { CAME_BY, FIRST_DID, WHY_LEFT };'), sql = read('20270315000000_weekly_recap');
   const listed = (after, sql = read('20270314000000_what_keeps_members')) => sql.slice(sql.indexOf(after)).match(/ in \(([^)]*)\)/)[1].match(/'([a-z]+)'/g).map(x => x.slice(1, -1)).sort();
   assert.deepEqual(Object.keys(names.CAME_BY).sort(), listed('add constraint page_views_came_from', sql)); assert.deepEqual(Object.keys(names.WHY_LEFT).sort(), listed('create table if not exists public.leaving'));
-  const kinds = [...sql.slice(sql.indexOf('compared as ('), sql.indexOf('select jsonb_build_object(\n')).matchAll(/unnest\(array\[([^\]]*)\]\)|union all select '([a-z]+)', \(/g)].flatMap(m => (m[1] || m[2]).match(/[a-z]+/g)).sort(); assert.deepEqual(Object.keys(names.FIRST_DID).sort(), kinds);
+  const kinds = [...sql.slice(sql.indexOf('compared as ('), sql.indexOf('select jsonb_build_object(\n')).matchAll(/unnest\(array\[([^\]]*)\]\)|union all select '([a-z]+)', \(/g)].flatMap(m => (m[1] || m[2]).match(/[a-z]+/g)), more = [...read('20270328000000_tours').matchAll(/union all select ''([a-z]+)'', \(/g)].map(m => m[1]).filter(k => !kinds.includes(k)); assert.deepEqual(Object.keys(names.FIRST_DID).sort(), [...kinds, ...more].sort());
 
   // [what, did, of them back, didn't, of them back]
   const far = (...n) => at([['x', ...n]], 'return farApart(d[0]);');
@@ -1323,13 +1323,17 @@ test('Retention: what stands out is more than chance, and every line has a name'
   const why = at(d, 'return stayReasons(d);'); assert.match(why, /A notification<\/b><\/span><strong><i>6 visits<\/i> 75%/); assert.match(why, /Noted since 2027-01-02/); assert.ok(!why.includes('top-holdings')); assert.match(why, /Stock pages<\/b><\/span><strong><i>2 members<\/i> 50%/); assert.match(why, /reach 5 members, a notification 1\./);
   assert.match(at(d, 'return stayLeft(d);'), /3 people have deleted[^]*Something they need is missing<\/span><i><\/i><b>2[^]*Didn’t say<\/span><i><\/i><b>1[^]*A week or less<\/span><i><\/i><b>1[^]*Longer<\/span><i><\/i><b>2/); assert.equal(at({ left: { all: 0 } }, 'return stayLeft(d);'), '');
   const words = at(d, 'return stayWords(d);'); assert.match(words, /2027-01-11: 9, 4, 2, 3, 1; 2027-01-18: 6, 2, 1, 1, -/); assert.match(words, /Turned on notifications 30 of 40, 20 of 60/); assert.ok(!/undefined|null|NaN|\[object/.test(words + why), words);
+  // Foo's tours: how many of those that began were finished. One that began before the first day shown never makes it more than all of them.
+  const tours = { since: '2027-01-02', by: [['home', 10, 6, 3], ['ask:retirement', 4, 1, 3], ['you', 2, 3, 0], ['offer:back', 2, 2, 0]] }, shown = at({ ...d, tours }, 'return stayTours(d);');
+  assert.match(shown, /<b>69%<\/b> of tours are finished/); assert.match(shown, /Started 13 times, finished 9, skipped 3\.[^]*Since 2027-01-02/); assert.match(shown, /Page home<\/b><\/span><strong><i>6 of 10<\/i> 60%/); assert.match(shown, /3 of 3<\/i> 100%/); assert.match(shown, /first questions<\/h3><ul><li><span>Page retirement<\/span><i>1 of 4<\/i><b>25%/); assert.match(shown, /Back after 30 days or more<\/span><i>2 of 2/);
+  assert.match(at({ ...d, tours }, 'return stayWords(d);'), /Page home 10, 6, 3; Questions on Page retirement 4, 1, 3/); assert.equal(at(d, 'return stayTours(d);'), '', 'before the database counts them'); assert.match(at({ ...d, tours: { since: null, by: [] } }, 'return stayTours(d);'), /The first ones show up here/);
   const { came, reach, use, first: f, left, ...before } = d; assert.ok(!/undefined|What brings/.test(at({ ...before, by_week: [{ day: '2027-01-18', members: 6, visitors: 2 }] }, 'return stayWords(d) + lastWeek(d);')), 'before the database has the new part');
 });
 // The visit counter on its own, with a browser that can be steered: the clock, the address, what the tab shows and what the database says.
 function visitCounter({ stored = {}, account = { user: null }, ref = '', url = '/', nav = 'navigate', home = false, shown = 'visible', dnt = null, refuse = () => null } = {}) {
-  const sent = [], on = {}, waits = [], [, search, hash] = url.match(/^\/([^#]*)(.*)$/), env = { sent, waits, now: Date.UTC(2027, 0, 5, 15), accountPlan: { status: 'ready', ...account }, store: { folio_vid: 'browser-1', ...stored },
+  const sent = [], on = {}, waits = [], [, search, hash] = url.match(/^\/([^#]*)(.*)$/), env = { sent, waits, away: [], now: Date.UTC(2027, 0, 5, 15), accountPlan: { status: 'ready', ...account }, store: { folio_vid: 'browser-1', ...stored },
     state: { activeTab: 'arena' }, location: { protocol: 'https:', hostname: 'folioanalyzer.com', pathname: '/', search, hash }, document: { visibilityState: shown, referrer: ref, addEventListener: (name, f) => { on[name] = f; } },
-    listen: (name, f) => { on[name] = f; }, navigator: { doNotTrack: dnt }, window: { matchMedia: () => ({ matches: home }) }, performance: { getEntriesByType: () => [{ type: nav }] }, refuse };
+    listen: (name, f) => { on[name] = f; }, navigator: { doNotTrack: dnt }, window: { matchMedia: () => ({ matches: home }), folioTours: { back: (ms) => { env.away.push(Math.round(ms / 864e5)); } } }, performance: { getEntriesByType: () => [{ type: nav }] }, refuse };
   const src = srcOf('app/24-visits.js'), upTo = src.slice(0, src.indexOf('// Country and US state'));
   const page = new Function('env', `const { accountPlan, sent, store, state, location, document, navigator, window, performance } = env, localStorage = { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); } };
     const Date = class extends globalThis.Date { constructor(...a) { super(...(a.length ? a : [env.now])); } static now() { return env.now; } }, openedAt = { search: location.search, hash: location.hash };
@@ -1338,7 +1342,7 @@ function visitCounter({ stored = {}, account = { user: null }, ref = '', url = '
     const SUPABASE_URL = '', SUPABASE_KEY = 'public', fetch = () => ({ catch() {} }), visitorCountry = () => null, visitorGeo = () => ({ then(f) { f({}); return { then() {} }; } });
     const supabaseClient = { rpc: (name, x) => { sent.push([name, x]); return Promise.resolve({}); },
       from: () => ({ insert: (r) => { const error = env.refuse(r); sent.push([error ? 'refused' : 'visit', r.path, r.user_id, r.came_from]); return Promise.resolve({ error }); } }) };
-    ${upTo}\nreturn { track: trackPageView, flush: flushPageViews, noteFrom, noteAction, known: () => { trackAuthKnown = true; } };`)(env);
+    ${upTo}\nreturn { track: trackPageView, flush: flushPageViews, noteFrom, noteAction, noteTour, known: () => { trackAuthKnown = true; } };`)(env);
   return Object.assign(env, page, { names: () => sent.map(x => x[0]), visits: () => sent.filter(x => x[0] === 'visit').map(x => x.slice(1).map(v => v ?? '-').join(' ')),
     later: (minutes) => { env.now += minutes * 60e3; }, look: (how) => { env.document.visibilityState = how; on.visibilitychange(); }, press: () => on.pointerdown(),
     settle: () => { waits.splice(0).filter(([, ms]) => ms === 2000).forEach(([f]) => f()); } });
@@ -1377,6 +1381,8 @@ test('Visits: coming back to an open tab counts, and the first page of a visit s
   v.later(500); v.press(); v.settle(); assert.equal(v.visits()[3], '/arena me tab'); v.later(5); v.press(); v.settle(); assert.equal(v.visits().length, 4);
   // Another tab was in use meanwhile: that isn't time away.
   v.later(45); v.store.folio_here = String(v.now - 60e3); v.look('visible'); v.settle(); assert.equal(v.visits().length, 4);
+  // The tours hear how long it was: someone back after a month is asked if they'd like to be shown around again.
+  const long = open(); long.track('/arena'); long.look('hidden'); long.later(35 * 1440); long.look('visible'); assert.deepEqual(long.away, [35]);
 
   // A notification brings an open tab to the front and then to a page: one visit, also when it's the page they were on.
   const a = open(); a.track('/arena'); a.look('hidden'); a.later(90); a.look('visible'); a.location.hash = '#/arena?from=alert'; a.noteFrom(); a.track('/arena'); a.settle(); assert.deepEqual(a.visits(), ['/arena me direct', '/arena me alert']);
@@ -1390,12 +1396,15 @@ test('Visits: coming back to an open tab counts, and the first page of a visit s
   // What members do: once a day each, never for an admin or nobody.
   const n = open(); n.noteAction('share'); n.noteAction('share'); n.noteAction('stock'); n.later(24 * 60); n.noteAction('share'); assert.deepEqual(n.sent.map(x => x[1].p_kind), ['share', 'stock', 'share']);
   for (const o of [{ account: { user: null } }, { account: { user: { id: 'boss' }, isAdmin: true } }, { stored: { folio_staff: '1' } }]) { const x = open(o); x.noteAction('share'); assert.deepEqual(x.sent, []); }
+  // Tours are only counted, so a visitor's count too. An admin's don't, nor those of someone who asked not to be tracked.
+  const t = open({ account: { user: null } }); t.noteTour('home', 'began'); t.noteTour('home', 'done'); assert.deepEqual(t.sent, [['note_tour', { p_name: 'home', p_how: 'began' }], ['note_tour', { p_name: 'home', p_how: 'done' }]]);
+  for (const o of [{ account: { user: { id: 'boss' }, isAdmin: true } }, { stored: { folio_staff: '1' } }, { dnt: '1' }]) { const x = open(o); x.noteTour('home', 'began'); assert.deepEqual(x.sent, []); }
 });
 test('What brought someone: notifications and emails mark their links, and every value sent is one the database takes', async () => {
   const sql = readFileSync(path.join(ROOT_DIR, 'supabase/migrations/20270314000000_what_keeps_members.sql'), 'utf8'), listed = (after) => sql.slice(sql.indexOf(after)).match(/ in \(([^)]*)\)/)[1].match(/'([a-z]+)'/g).map(x => x.slice(1, -1)).sort();
   const visits = srcOf('app/24-visits.js'), brought = visits.slice(visits.indexOf('function broughtBy'), visits.indexOf('function noteFrom'));
   assert.deepEqual([...new Set([...[...brought.matchAll(/(?:return|\?|:) '([a-z]+)'/g)].map(m => m[1]), 'alert', 'email'])].sort(), listed('page_views_came_from'));
-  const kinds = [...new Set(scriptFiles().flatMap(f => [...readFileSync(path.join(ROOT_DIR, f), 'utf8').matchAll(/noteAction\('([a-z]+)'\)/g)].map(m => m[1])))].sort(); assert.deepEqual(kinds, listed('create table if not exists public.member_actions'));
+  const kinds = [...new Set(scriptFiles().flatMap(f => [...readFileSync(path.join(ROOT_DIR, f), 'utf8').matchAll(/noteAction\('([a-z]+)'\)/g)].map(m => m[1])))].sort(); const tours = readFileSync(path.join(ROOT_DIR, 'supabase/migrations/20270328000000_tours.sql'), 'utf8'); assert.deepEqual(kinds, tours.slice(tours.indexOf('member_actions_kind_check\n')).match(/kind in \(([^)]*)\)/)[1].match(/[a-z]+/g).sort());
   const leave = Function(`${srcOf('member/delete-account.js').match(/const LEAVE_WHY = \{[^]*?\};/)[0]} return Object.keys(LEAVE_WHY);`)(); assert.deepEqual([...leave].sort(), listed('create table if not exists public.leaving'));
 
   // Notifications, wherever they lead.
@@ -1654,7 +1663,7 @@ test('A chart’s note is placed against its own chart', () => {
   const put = (position) => { const box = { style: {} }; new Function('getComputedStyle', 'd3', `${cut('app/05-market.js', 'chartTip')}\nreturn chartTip;`)(() => ({ position }), d3)(box); return box.style.position; };
   assert.deepEqual([put('static'), put('relative'), put('absolute')], ['relative', undefined, undefined]);
   // Added by hand, a note can land far above its chart: every page asks chartTip() for one.
-  for (const dir of ['app', 'tools', 'arena', 'member', 'studio', 'month', 'talk']) for (const f of readdirSync(path.join(ROOT_DIR, 'src', dir)).filter(f => f.endsWith('.js'))) assert.equal(srcOf(`${dir}/${f}`).split(".attr('class', 'folio-chart-tip')").length - 1, f === '05-market.js' ? 1 : 0, f);
+  for (const dir of ['app', 'tools', 'arena', 'member', 'studio', 'month', 'talk', 'tour']) for (const f of readdirSync(path.join(ROOT_DIR, 'src', dir)).filter(f => f.endsWith('.js'))) assert.equal(srcOf(`${dir}/${f}`).split(".attr('class', 'folio-chart-tip')").length - 1, f === '05-market.js' ? 1 : 0, f);
 });
 
 test('The emailed code: one email per log-in, and its box comes back after the phone reloads the page', () => {
@@ -2097,7 +2106,7 @@ test('Company names in filings read like names', () => {
 const movedTabs = () => Function(`${srcOf('app/12-research.js').match(/const MOVED_TABS = \{[^}]*\};/)[0]} return MOVED_TABS;`)();
 test('Every button that opens a page opens one that exists, and old addresses still lead somewhere', () => {
   const html = readFileSync(path.join(ROOT_DIR, 'index.html'), 'utf8'), pages = new Set([...html.matchAll(/id="panel-([\w-]+)"/g)].map(m => m[1])), moved = movedTabs();
-  const code = [['index.html', html], ...['app', 'tools', 'arena', 'member', 'studio', 'gifts', 'month', 'talk'].flatMap(d => readdirSync(path.join(ROOT_DIR, 'src', d)).filter(f => f.endsWith('.js')).map(f => [`${d}/${f}`, srcOf(`${d}/${f}`)]))]; let n = 0;
+  const code = [['index.html', html], ...['app', 'tools', 'arena', 'member', 'studio', 'gifts', 'month', 'talk', 'tour'].flatMap(d => readdirSync(path.join(ROOT_DIR, 'src', d)).filter(f => f.endsWith('.js')).map(f => [`${d}/${f}`, srcOf(`${d}/${f}`)]))]; let n = 0;
   for (const [f, text] of code) for (const m of text.matchAll(/data-(?:page|nav)="([\w-]+)"|switchTab\(\\?'([\w-]+)\\?'|actionTab: '([\w-]+)'/g)) { n++; const to = m[1] || m[2] || m[3]; assert.ok(to === 'feed' || to === 'news' || pages.has(to), `${f} opens “${to}”, which isn’t a page`); }   // feed and news: Home's other two views
   assert.ok(n > 150, `${n} links looked at`); for (const [from, to] of Object.entries(moved)) assert.ok(!pages.has(from) && pages.has(to), from);
   // Folio's icon on a phone's home screen opens Home, also one from before the three tabs. In a note or an email the old overview's address leads to You.
@@ -2435,4 +2444,104 @@ test('Numbers that round to zero have no sign and no color, and a chance is neve
   assert.deepEqual([0, 800, 7500, 120000, 1e6, 1350000, 13.5e6].map(d => amounts(false)(d)), ['$0', '$800', '$7.5K', '$120K', '$1M', '$1.35M', '$13.5M']); assert.equal(amounts(true)(7500), '•••');
   // The same plan always gives the same answer: neither page draws its futures at random each time.
   assert.doesNotMatch(srcOf('tools/retirement.js'), /Math\.random/); assert.doesNotMatch(cut('tools/labs.js', 'renderMonteCarloLab'), /Math\.random/);
+});
+
+// ---- Foo's tours and first questions ----
+const tourPages = () => srcOf('app/10a-tours.js').match(/const PAGES = new Set\(\[([^\]]+)\]/)[1].match(/[\w-]+/g);
+const allTours = (more = {}) => { const w = { user: null, trades: [], member: 'someone', found: [], ...more }; return new Function('document', 'tourFind', 'accountPlan', 'state', 'memberView', 'window', `const hdTicker = '', hd = () => ({ value: '' }), stockPageCode = () => {};
+  ${srcOf('tour/stops.js').replace(/^const topOf = [^\n]*/m, 'const topOf = () => 0, downward = (list) => list;')}\nreturn TOURS;`)({ querySelector: () => null, getElementById: () => null }, () => w.found, { user: w.user, username: 'me' }, { transactions: w.trades }, { data: { username: w.member } }, {}); };
+test('Tours: every page that has one is there, and it talks about things that exist, in a few plain words', () => {
+  const html = readFileSync(path.join(ROOT_DIR, 'index.html'), 'utf8'), others = [...scriptFiles().filter(f => !f.startsWith('src/tour/')), 'avatar/studio.js'].map(f => readFileSync(path.join(ROOT_DIR, f), 'utf8')).join('\n'), code = srcOf('tour/stops.js').replace(/^\s*\/\/.*$/gm, '');
+  assert.deepEqual(Object.keys(allTours()).filter(k => !['start', 'joined'].includes(k)).sort(), [...tourPages()].sort()); for (const id of tourPages()) assert.ok(html.includes(`id="panel-${id}"`), id);
+  // What it lights up. A renamed part would quietly drop out of the tour.
+  const made = (kind) => new Set([...(html + others).matchAll(new RegExp(`\\b${kind}=\\\\?["']([^"']+)`, 'g'))].flatMap(m => m[1].split(/[\s$]+/)));
+  const ids = made('id'), classes = new Set([...made('class'), ...[...others.matchAll(/className = '([^']+)'/g)].flatMap(m => m[1].split(' '))]), parts = [...code.matchAll(/(?:at|act|tap): (?:\[([^\]]+)\]|'([^']+)')|(?:cardOf|querySelector|tourFind)\('([^']+)'\)|getElementById\('([^']+)'\)|TAB_YOU = '([^']+)'/g)].flatMap(m => m[4] ? [`#${m[4]}`] : m[1] ? m[1].match(/'([^']+)'/g).map(x => x.slice(1, -1)) : [m[2] || m[3] || m[5]]);
+  assert.ok(parts.length > 80, `${parts.length} parts looked at`);
+  for (const part of parts) {
+    for (const [, id] of part.matchAll(/#([\w-]+)/g)) assert.ok(ids.has(id) || new RegExp(`id = '${id}'`).test(others), `${part}: #${id}`);
+    for (const [, c] of part.replace(/\[[^\]]*\]/g, '').matchAll(/\.([a-z][\w-]*)/g)) assert.ok(classes.has(c), `${part}: .${c}`);
+    for (const [, name, value] of part.matchAll(/\[(data-[\w-]+)(?:="([\w-]+)")?\]/g)) assert.ok((html + others).includes(value ? `${name}="${value}"` : name), `${part}: ${name}`);
+  }
+  for (const w of [{}, { user: { id: 'me' }, trades: [{}], found: [{}] }, { user: { id: 'me' }, member: 'me' }]) for (const [id, tour] of Object.entries(allTours(w))) for (const how of [{}, { added: true }, { back: true }]) {
+    const stops = tour(how); assert.ok(stops.length >= 1 && stops.length <= 6, id);
+    for (const { say: [title, text], picks } of stops) { assert.ok(title.length <= 40 && text.length <= 130, `${id}: “${title}” is too long`); assert.ok(/[.?!]$/.test(text) && !/undefined|—/.test(title + text), `${id}: ${text}`); assert.ok(!picks || picks.length <= 3, id); }
+  }
+});
+
+// The part that decides when a tour starts, with a page, a member and a clock that can be steered. log: what happened, in order.
+function tourGuide({ user = null, saved, trades = 1, away = 0, last, asking = [], ends = 'done', yes = true, setup = false } = {}) {
+  const env = { log: [], counted: [], now: Date.UTC(2026, 11, 28, 15), ms: 0, asking: new Set(asking), ends, yes, gift: false, shown: new Set(setup ? ['setup'] : []) }, waits = new Map(); let nth = 0;
+  const state = { settings: saved ? { tours: saved } : {}, transactions: Array(trades).fill({}) }, accountPlan = { user };
+  const part = (id) => ({ getClientRects: () => ({ length: env.shown.has(id) ? 1 : 0 }), matches: () => false, classList: { toggle() {} } });
+  const window = { prefSync: { settled: () => true }, cloudSync: { settled: () => true }, folioGifts: { first: () => env.gift }, isExamplePortfolio: () => false, scrollTo() {}, showToast: () => { env.log.push('note'); }, switchTab: (tab) => { window.folioTours.opened(tab); }, leaveTour() {} };
+  new Function('window', 'env', 'state', 'accountPlan', 'document', 'supabaseClient', 'setTimeout', 'clearTimeout', `const Date = class extends globalThis.Date { constructor(...a) { super(...(a.length ? a : [env.now])); } static now() { return env.now; } }, performance = { now: () => env.ms };
+    const localStorage = { getItem: () => ${away ? 'String(env.now - ' + away * 864e5 + ')' : 'null'} }, StorageEngine = { save() {} }, planPending = () => false, isTyping = () => false, isAsking = (id) => env.asking.has(id), needPage = async () => {}, noteAction = (k) => { env.counted.push(k); }, noteTour = (n, how) => { env.counted.push(n + ' ' + how); };
+    const tourStops = (id, how) => { env.next = id + (how.added ? ' added' : '') + (how.back ? ' back' : ''); return [{ at: 'x' }]; }, tourLit = () => true, runTour = async () => { env.log.push(env.next); return env.ends; };
+    const tourOffer = (kind, answer) => { env.log.push('offer ' + kind); if (env.yes !== null) queueMicrotask(() => answer(env.yes)); return { close() {} }; };
+    ${srcOf('app/10a-tours.js')}`)(window, env, state, accountPlan, { hidden: false, getElementById: part, querySelector: () => null, querySelectorAll: () => [], addEventListener() {} },
+    { rpc: async () => last === undefined ? { data: null, error: { code: 'PGRST202' } } : { data: last, error: null } }, (f, ms) => { waits.set(++nth, [env.ms + (ms || 0), f]); return nth; }, (id) => waits.delete(id));
+  const settle = async () => { for (let i = 0; i < 40; i++) { await new Promise(setImmediate); const [id, x] = [...waits].sort((a, b) => a[1][0] - b[1][0])[0] || []; if (!x) return; waits.delete(id); env.ms = Math.max(env.ms, x[0]); x[1](); } };
+  return Object.assign(env, { state, accountPlan, tours: window.folioTours, settle, open: async (...tabs) => { for (const tab of tabs) { window.folioTours.opened(tab); await settle(); } return env.log.splice(0); }, days: (n) => { env.now += n * 864e5; } });
+}
+test('Tours: they start by themselves for new people, everyone else is asked, and nobody is asked twice in a day', async () => {
+  const day = (n) => new Date(Date.UTC(2026, 11, 28, 15) - n * 864e5).toISOString(), old = { id: 'me', created_at: day(200) }, fresh = { id: 'me', created_at: day(3) };
+  // A visitor without a stock: the first stock, then Home, then each page once.
+  const v = tourGuide({ trades: 0, setup: true }); assert.deepEqual(await v.open('home'), ['start']); v.shown.delete('setup'); v.state.transactions.push({}); assert.deepEqual(await v.open('home'), ['home added']); assert.deepEqual(await v.open('you', 'home', 'you'), ['you']);
+  // They make an account: what's new with it, once.
+  v.accountPlan.user = fresh; assert.deepEqual(await v.open('home', 'you', 'home'), ['joined']); assert.deepEqual(v.counted.filter(x => x !== 'tour').slice(0, 2), ['start began', 'start done']);
+  assert.deepEqual(await tourGuide({ user: fresh }).open('home', 'you'), ['home', 'you'], 'a new account');
+  // Members from before the tours are asked: yes starts them, no is no for that day, three times at most.
+  assert.deepEqual(await tourGuide({ user: old, last: day(2) }).open('home', 'you', 'home'), ['offer ask', 'home', 'you']);
+  const no = tourGuide({ user: old, last: day(2), yes: false }); assert.deepEqual(await no.open('home', 'you'), ['offer ask']); for (const n of [1, 1, 1, 1]) { no.days(n); no.log.push(`day ${n}`); await no.open('you').then(x => no.log.push(...x)); } assert.equal(no.log.filter(x => x === 'offer ask').length, 2, 'three in all');
+  // Two skipped in a row, and no more start by themselves. One that's finished starts the count again.
+  const s = tourGuide({ user: fresh, ends: 'skip' }); assert.deepEqual(await s.open('home'), ['home']); s.ends = 'done'; await s.open('you'); s.ends = 'skip'; assert.deepEqual(await s.open('inbox', 'search', 'holdings'), ['inbox', 'search', 'note']); assert.equal(s.state.settings.tours.on, false);
+  // The page went somewhere else in the middle: it comes back next time.
+  const left = tourGuide({ user: fresh, ends: 'left' }); left.settle = async () => {}; await left.open('home').catch(() => {}); assert.equal(left.state.settings.tours?.seen, undefined);
+});
+test('Tours: back after 30 days they’re offered again, also to someone who said no, and only then', async () => {
+  const day = (n) => new Date(Date.UTC(2026, 11, 28, 15) - n * 864e5).toISOString(), old = { id: 'me', created_at: day(200) }, seen = { on: true, seen: { home: 'done', you: 'done' } };
+  assert.deepEqual(await tourGuide({ saved: seen, away: 31 }).open('home', 'you', 'home'), ['offer back', 'home back', 'you'], 'every page shows its tour again');
+  assert.deepEqual(await tourGuide({ saved: seen, away: 20 }).open('home', 'you'), [], 'not after 20 days'); assert.deepEqual(await tourGuide({ saved: { ...seen, back: day(10).slice(0, 10) }, away: 31 }).open('home'), [], 'nor twice in 30 days');
+  assert.deepEqual(await tourGuide({ saved: { on: false, seen: {} }, away: 40 }).open('home'), ['offer back', 'home back'], 'someone who turned them off is asked too');
+  const no = tourGuide({ saved: seen, away: 40, yes: false }); assert.deepEqual(await no.open('home', 'inbox', 'search'), ['offer back']); assert.equal(no.state.settings.tours.on, false);
+  // A member on a browser that has never seen them: their account knows. Before the database can say, they're asked like anyone else.
+  assert.deepEqual(await tourGuide({ user: old, saved: seen, last: day(45) }).open('home'), ['offer back', 'home back']); assert.deepEqual(await tourGuide({ user: old, saved: seen, last: day(3) }).open('home'), []); assert.deepEqual(await tourGuide({ user: old }).open('home'), ['offer ask', 'home']);
+  // A tab left open for five weeks.
+  const tab = tourGuide({ saved: seen }); assert.deepEqual(await tab.open('home'), []); tab.tours.back(35 * 864e5); await tab.settle(); assert.deepEqual(tab.log, ['offer back', 'home back']);
+});
+test('Tours: they wait for a gift and for a page’s own questions, and leave people alone who came for something', async () => {
+  const user = { id: 'me', created_at: new Date(Date.UTC(2026, 11, 27)).toISOString() };
+  const g = tourGuide({ user }); g.gift = true; assert.deepEqual(await g.open('home'), [], 'a gift first'); g.gift = false; await g.settle(); assert.deepEqual(g.log, ['home']);
+  const q = tourGuide({ user, asking: ['retirement'] }); assert.deepEqual(await q.open('retirement'), [], 'the questions first'); q.asking.clear(); assert.deepEqual(await q.open('retirement'), ['retirement'], 'then the tour');
+  const skipped = tourGuide({ user, asking: ['retirement'] }); await skipped.open('retirement'); skipped.asking.clear(); skipped.tours.rest(); await skipped.settle(); assert.deepEqual(skipped.log, [], 'the questions were skipped: no tour right after'); assert.deepEqual(await skipped.open('home', 'retirement'), ['home', 'retirement'], 'next time then');
+  assert.deepEqual(await tourGuide({ user }).open('member', 'home', 'member'), ['home', 'member'], 'a link to someone’s page shows that page'); assert.deepEqual(await tourGuide({ user }).open('studio', 'membership'), [], 'pages without one');
+  // Asked for by hand it starts again, also when they're off.
+  const h = tourGuide({ user, saved: { on: false, seen: { home: 'done' } } }); assert.deepEqual(await h.open('home'), []); h.tours.start(); await h.settle(); assert.deepEqual(h.log.splice(0), ['home']); h.tours.again(); await h.settle(); assert.deepEqual(await h.open('you'), ['home', 'you']); assert.equal(h.state.settings.tours.on, true);
+});
+
+// The first questions, with the real tax tables around them.
+const firstAsks = ({ losses = 0, value = 5000 } = {}) => new Function('document', `const pageAsks = {}, state = { prefInputs: {}, settings: {} }, TODAY_STR = '2026-12-28', fmtUSD0 = (v) => '$' + Math.round(v), inputNumber = () => null, computePortfolio = () => ({ totalSelectedMV: ${value - 1000}, totalWithCash: ${value}, taxLots: Array(${losses}).fill({ pnl: -1 }), selectedOpen: [] });
+  const typedValue = new Set(), rememberInput = () => {}, markLocalEdit = () => {}, netWorthState = () => ({ cash: [], investments: [], realEstate: [], other: [], debts: [] }), NW_SECTIONS = [], netWorthTotals = () => ({ net: ${value} }), nwIsEmpty = () => true, folioPortfolioValue = () => ${value}, taxReturnState = () => ({}), harvestRates = () => null, isTaxable = () => true, SC = {};
+  ${srcOf('app/03-reference.js').match(/const US_STATES = [^]*?\{\}\);/)[0]} ${srcOf('tools/tax.js').slice(srcOf('tools/tax.js').indexOf('const TAX_YEAR'), srcOf('tools/tax.js').indexOf('\n};', srcOf('tools/tax.js').indexOf('const STATE_TAX_2026')) + 3)} ${srcOf('tools/taxes-page.js').match(/const FILING = \{[^]*?\n\};/)[0]}
+  ${srcOf('tools/questions.js')}\n${srcOf('app/12-research.js').match(/pageAsks\.screener = \{[^]*?\n\};/)[0]}\nreturn { pageAsks, bracketOf };`)({ getElementById: () => ({ value: '' }), querySelector: () => null });
+test('First questions: amounts read the way people type them, and the bracket fits the pay', () => {
+  const amountIn = new Function(`${lines('app/10-steps.js', 'const amountIn')} return amountIn;`)(), { bracketOf } = firstAsks();
+  for (const [text, v] of [['250000', 250000], ['$250,000', 250000], ['250k', 250000], ['$1.2M', 1200000], ['.5m', 500000], ['1 500', 1500], ['0', 0]]) assert.equal(amountIn(text), v, text); for (const text of ['', 'abc', '-5', '5kk', '1.2.3', '5e3', '10%']) assert.ok(Number.isNaN(amountIn(text)), text);
+  for (const [status, pay, rate] of [['single', 10000, 10], ['single', 28500, 10], ['single', 60000, 12], ['single', 100000, 22], ['mfj', 100000, 12], ['mfj', 200000, 22], ['hoh', 80000, 12], ['mfs', 400001, 35], ['single', 5e6, 37]]) assert.equal(bracketOf(status, pay), rate, `${status} ${pay}`);
+});
+test('First questions: the count only goes down along the way, and every page can ask them again', () => {
+  const { pageAsks } = firstAsks({ losses: 1 }), html = readFileSync(path.join(ROOT_DIR, 'index.html'), 'utf8'), val = (v, a) => typeof v === 'function' ? v(a) : v; let ways = 0;
+  for (const [id, q] of Object.entries(pageAsks)) {
+    const left = (a) => q.steps.filter(st => !st.when || st.when(a)), answers = (st, a) => ({ choice: () => val(st.opts, a).map(o => o[0]), select: () => ['', 'TX', 'CA'], money: () => st.need ? [60000] : [0, 60000], num: () => [Math.max(st.min, (a.age || 0) + 1), st.max] })[st.type]();
+    const walk = (a, i) => {   // the harvester's “I’m not sure” adds two, and Foo says so
+      const now = left(a); if (i >= now.length) return void ways++; const st = now[i]; assert.ok(val(st.q, a) && !/undefined|NaN/.test([st.q, st.hint, st.lead].map(x => val(x, a) || '').join(' ')), `${id}: ${st.id}`);
+      for (const v of answers(st, a)) { const next = { ...a, [st.id]: v }, then = left(next); assert.ok(then.length <= now.length || v === 'help' && /two more/.test(then[i + 1].lead), `${id}: ${st.id} adds a question`); assert.deepEqual(then.slice(0, i + 1), now.slice(0, i + 1), `${id}: Back still works after ${st.id}`); walk(next, i + 1); }
+    }; walk({}, 0);
+    assert.ok(html.includes(`id="panel-${id}"`) && q.intro && q.doneLabel && q.known && q.now && q.save, id); for (const part of q.show.split(', ')) assert.ok(new RegExp(`id="${part.match(/#([\w-]+)/)[1]}"`).test(html), `${id}: ${part}`);
+  }
+  // “Use my portfolio” is the number at the top of the page, cash from sales included.
+  for (const [id, step] of [['retirement', 'savings'], ['mc-lab', 'start']]) assert.deepEqual(pageAsks[id].steps.find(s => s.id === step).chips(), [[5000, 'Use my portfolio, $5000']], id);
+  assert.ok(ways > 300, `${ways} ways through`); assert.deepEqual([...new Set([...pageSource().matchAll(/data-ask-again="([\w-]+)"|askAgain\('([\w-]+)'\)/g)].map(m => m[1] || m[2]))].sort(), Object.keys(pageAsks).sort());   // the tax page's own “Start over” does it there
+  // Studio counts them by these names.
+  const sql = readFileSync(path.join(ROOT_DIR, 'supabase/migrations/20270328000000_tours.sql'), 'utf8'), fits = new RegExp(sql.match(/name ~ '([^']+)'/)[1]), names = [...tourPages(), 'start', 'joined', 'offer:ask', 'offer:back', ...Object.keys(pageAsks).map(k => `ask:${k}`)]; assert.ok(names.length < 100); for (const n of names) assert.match(n, fits);
 });

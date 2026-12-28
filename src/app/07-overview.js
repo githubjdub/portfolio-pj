@@ -254,7 +254,7 @@ function renderKPIs(pData) {
   set('anat-buy-cap', fmtUSD(pData.totalBuyCapital));
   set('anat-sale-proc', fmtUSD(pData.totalSaleProceeds));
   set('anat-inv-profit', signed(pData.investmentProfit));
-  set('ret-sync-note', `Your portfolio is worth ${fmtUSD(pData.totalSelectedMV)} today.`);
+  set('ret-sync-note', `Your portfolio is worth ${fmtUSD(pData.totalWithCash)} today.`);
   renderAccountStrip();
 }
 
@@ -673,7 +673,7 @@ function renderTopHoldings(pData) {
 }
 
 const NEEDS_HOLDINGS = new Set(['holdings', 'structure', 'performance', 'dividends', 'passive-income', 'drip-sim', 'tax-estimator', 'tax-harvester', 'retrospective', 'backtester', 'risk-corr', 'mc-lab']);
-const setup = { started: false }, HOME_TITLE = document.title; // the title in index.html, for the first page
+const setup = { started: false, shows: '' }, HOME_TITLE = document.title; // the title in index.html, for the first page
 // Signed in, or about to be: the session is read a moment after the page opens.
 const maybeSignedIn = () => { try { return Boolean(accountPlan.user) || Object.keys(localStorage).some(k => /^sb-.+-auth-token$/.test(k)); } catch { return Boolean(accountPlan.user); } };
 // After the first holdings: where they're held and what matters most, two taps on one small card. Both can wait.
@@ -729,6 +729,8 @@ function syncEmptyState() {
   // Holdings has a strip of numbers of its own.
   document.getElementById('bar-value').classList.toggle('hidden', noTrades || tab === 'holdings');
   if (empty && !noTrades) document.getElementById('empty-account-title').textContent = `Nothing in ${accountById(state.accountView).name} yet`;
+  // The first page, the card for a first stock, and the page itself each have a tour of their own.
+  const shows = welcome ? 'welcome' : starting ? 'setup' : empty ? 'account' : 'page'; if (setup.shows !== shows) { setup.shows = shows; window.folioTours.opened(tab); }
   return whole;
 }
 

@@ -71,7 +71,7 @@ const THINGS_TO_DO = [
   ['Hide or show amounts', 'Covers every dollar amount', press('btn-privacy-toggle')], ['Download your holdings', 'A CSV file to export, with what you own and what you paid', press('btn-export-holdings-csv')],
   ['Share your return', 'A card, a link or a code others can check', () => window.openShareModal()], ['Alert settings', 'What Folio tells you about, and notifications on your phone', () => window.switchTab('alert-settings')],
   ['Dress up Foo', 'Outfits, hats, pets and places for your avatar', () => window.switchTab('avatar')], ['How Cred works', 'What earns it and what it opens up', () => window.switchTab('cred-guide')],
-  ['How Coins work', 'How to get them and what they’re for', () => window.switchTab('coins-guide')]
+  ['How Coins work', 'How to get them and what they’re for', () => window.switchTab('coins-guide')], ['Show me around', 'A quick tour of Folio with Foo', () => window.folioTours.again()]
 ];
 // Before anything is typed: the rows on Search. From three letters on: those, every tool, the rows on You, and the things to do.
 // sure: a whole word of its name was typed ("tax", "dividend"), so it comes before the stocks.

@@ -99,7 +99,7 @@ function noteFrom() {
 // so a glance on the way to something else doesn't count, and a notification that also opens a page is one visit, not two.
 function backAgain() {
   const away = Date.now() - lastHere(); here();
-  if (away > VISIT_GAP) { visit.from ||= onHomeScreen() ? 'home' : 'tab'; lastTrackedPath = null; }
+  if (away > VISIT_GAP) { visit.from ||= onHomeScreen() ? 'home' : 'tab'; lastTrackedPath = null; window.folioTours.back(away); }
   if (visit.from) setTimeout(() => { if (visit.from && document.visibilityState === 'visible') trackPageView(visitPath(state.activeTab)); }, 2000);
 }
 if (Date.now() - lastHere() > VISIT_GAP) visit.from = broughtBy();
@@ -157,6 +157,11 @@ function noteAction(kind) {
   const what = `${kind} ${new Date().toISOString().slice(0, 10)}`;   // the database's day
   if (!supabaseClient || !accountPlan.user || accountPlan.isAdmin || navigator.doNotTrack === '1' || isStaffBrowser() || didToday.has(what)) return;
   didToday.add(what); supabaseClient.rpc('note_action', { p_kind: kind }).then(() => {}, () => {});
+}
+// How tours, first questions and offers go: 'began', 'done' or 'skipped'. Only counted, without who, so visitors' count too.
+function noteTour(name, how) {
+  if (!supabaseClient || accountPlan.isAdmin || navigator.doNotTrack === '1' || isStaffBrowser()) return;
+  supabaseClient.rpc('note_tour', { p_name: name, p_how: how }).then(() => {}, () => {});
 }
 
 // Remembers this browser as an admin's, here and in the database (which also hides its earlier visits from Studio).
