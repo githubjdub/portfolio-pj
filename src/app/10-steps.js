@@ -63,7 +63,7 @@ window.stepFlow = function stepFlow(host, cfg) {
     card.classList.toggle('is-one', n === 1);
     part('bar').firstElementChild.style.width = `${Math.round((f.i + (first ? 0 : 1)) / n * 100)}%`; if (first) requestAnimationFrame(() => { part('bar').firstElementChild.style.width = `${Math.round(100 / n)}%`; });
     part('count').innerHTML = `<span class="sr-only">Question </span>${f.i + 1} of ${n}`; part('skip').textContent = cfg.skipLabel || (f.i ? 'Skip the rest' : 'Skip');
-    part('say').innerHTML = `${lead ? `<p class="ask-lead">${esc(lead)}</p>` : ''}<h3 id="${id}" tabindex="-1">${esc(val(st.q))}</h3>${hint ? `<p class="ask-hint">${esc(hint)}</p>` : ''}`;
+    part('say').innerHTML = `${lead ? `<p class="ask-lead">${esc(lead)}</p>` : ''}<h3 id="${id}" tabindex="-1">${esc(val(st.q))}</h3>${hint ? `<p class="ask-hint">${esc(hint).replace(/\/(?=\w)/g, '/<wbr>')}</p>` : ''}`;
     part('body').innerHTML = `<div ${st.type === 'choice' ? '' : 'data-q style="--q-i:1"'}>${body[st.type](st, f.a[st.id])}</div>`; part('error').textContent = '';
     part('end').innerHTML = `${f.i ? '<button type="button" data-sf-back class="btn btn-md">Back</button>' : '<span></span>'}${st.type === 'choice' ? '' : `<button type="button" data-sf-next class="btn btn-go btn-md">${esc(last ? cfg.doneLabel || 'Done' : 'Next')}</button>`}`;
     echo(); qMotion.enter(card, dir, first); f.shown = st.id;

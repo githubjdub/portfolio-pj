@@ -21,7 +21,7 @@ const TOURS = {
     { at: '#home-strip', say: ['Your portfolio, live', 'What it’s worth, how today is going, and how you’re doing next to the market. Press it for more.'] },
     { at: '#panel-home .pills', say: ['Pick what you read', '“For you” is about your own stocks. “Following” is the people you follow.'] },
     { at: () => { const first = tourFind('#feed-body li, #feed-body article')[0]; return first ? [...first.children] : document.getElementById('feed-body'); }, say: ['News about your stocks', 'Trades by company insiders, members of Congress and people you follow. Each one says why you see it.'] },
-    { at: '#btn-log-trade', say: ['Bought or sold something?', 'Log it here, and every page updates by itself.'] },
+    { at: '#btn-log-trade', pad: 4, say: ['Bought or sold something?', 'Log it here, and every page updates by itself.'] },
     { act: TAB_YOU, go: 'Open You', say: ['Now press You', 'Your returns, your dividends, your taxes and your own Foo are all in there.'] }
   ],
   // Shown around as a visitor, and now they have an account
