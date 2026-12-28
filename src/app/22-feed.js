@@ -400,6 +400,7 @@ function renderMember() {
   const { name, data, status } = memberView;
   if (status === 'stale') { window.openMember(name, { push: false, asVisitor: memberView.asVisitor }); return; }
   if (status === 'loading') { el.innerHTML = `<div class="fx-card overflow-hidden"><div class="fx-skel av-stand !rounded-none"></div><div class="px-5 sm:px-7 pb-6"><div class="mt-5 max-w-md">${skeletonHtml('lines', 3)}</div></div></div>`; return; }
+  if (status === 'ready' && waitForPage('member')) return;   // badges or Coins can arrive before the page's own file; it's drawn when that lands
   const own = Boolean(status === 'ready' && accountPlan.username && accountPlan.username === data.username);
   // Your own profile can be previewed exactly as a visitor sees it (signed out, so private means hidden).
   const asVisitor = own && memberView.asVisitor;
