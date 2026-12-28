@@ -57,6 +57,8 @@ const TRADES = [
 const BOOK = { accounts: [{ id: 'acct_main', name: 'Brokerage', type: 'brokerage' }, { id: 'acct_roth', name: 'My Roth', type: 'roth' }], transactions: TRADES, selectedTickers: ['AAPL', 'KO', 'BRK-B'], customSectors: { AAPL: 'Technology' }, targetWeights: { AAPL: 40.5, KO: 59.5 } };
 const SETTINGS = { version: 1, fields: { perfRange: '1Y', divRange: 'ALL', btHorizon: 7, mclRealMode: false }, inputs: { 'ret-age': '41', 'mcl-goal': '900000', 'mcl-use-port': false }, settings: { includeDividends: false, useProvisional: true, accountingMethod: 'LIFO', rfRate: 3.5, advanced: true },
   defaultBenchmark: 'QQQ', watchlist: [{ ticker: 'COST', targetPrice: 800, alertAbove: 1000 }], wlCompareTickers: ['SPY', 'COST'], notes: { AAPL: 'Hold for the dividend' }, netWorth: { assets: [{ n: 'House', v: 1 }] }, taxReturn: { status: 'single', wages: 5 } };
+// Which tours they've seen and which pages have asked their first questions, inside settings (December 2026).
+const SEEN = { tours: { on: true, seen: { home: 'done', you: 'skip' }, skips: 1, fresh: true, asks: 2, asked: '2026-12-28', back: '2026-12-28' }, asked: { retirement: true, screener: true } };
 const V3 = { activePortfolioId: 'main', accountView: 'all', portfolios: { main: { id: 'main', name: 'Mine', ...BOOK, updatedAt: '2026-12-20T00:00:00.000Z' }, second: { id: 'second', name: 'Second', ...BOOK } },
   ...Object.fromEntries(['watchlist', 'wlCompareTickers', 'settings', 'notes', 'netWorth', 'taxReturn'].map(k => [k, SETTINGS[k]])), profile: { displayName: 'Jo', handle: 'jo', defaultBenchmark: 'QQQ' },
   recents: ['KO'], recentPeople: [{ u: 'pat', name: 'Pat' }], readAlerts: ['a1'], alertSeen: { a1: '2026-12-01' }, alertReadAt: { a1: '2026-12-02' }, dismissedAlerts: { a2: '2026-12-03' }, prefs: { fields: SETTINGS.fields, inputs: SETTINGS.inputs }, prefsMeta: { owner: null, editedAt: null, syncedAt: null } };
@@ -109,6 +111,12 @@ test('Settings in the account: watchlist, notes and planning numbers survive, kn
     for (const k of Object.keys(data)) if (k !== 'fields') assert.deepEqual(got[k], data[k], k);
     for (const [k, x] of Object.entries(data.fields)) assert.equal(got.fields[k], x, k);
   }
+});
+
+test('Tours seen and questions answered stay that way, in the browser and in the account', async () => {
+  const settings = { ...SETTINGS.settings, ...SEEN }, here = visit({ store: { folio_workspace_v3: JSON.stringify({ ...V3, settings }) } }); here.StorageEngine.save();
+  const there = visit({ settings: { data: { ...SETTINGS, settings }, updated_at: '2026-12-28T00:00:00.000Z' }, me: 'u1' }); there.prefSync.setUser({ id: 'u1' }); await settle(); there.StorageEngine.save();
+  for (const [k, x] of Object.entries(SEEN)) { assert.deepEqual(here.saved().settings[k], x, `browser: ${k}`); assert.deepEqual(copy(there.accountPrefs()).settings[k], x, `account: ${k}`); }
 });
 
 test('A page open since before an update keeps its edits in the browser and says to reload', async () => {

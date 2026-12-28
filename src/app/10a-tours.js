@@ -64,12 +64,14 @@ window.folioTours = (() => {
         return;
       }
       if (!accountPlan.user && !mine().fresh && isNew()) keep({ fresh: true });
+      noteTour(id, 'began');
       const how = await runTour(stops), t = mine(); on = '';
       if (id === 'home') added = false;
       if (how === 'left') return soon();   // not finished: it comes back next time
       const skips = how === 'skip' ? (t.skips || 0) + 1 : how === 'done' ? 0 : t.skips || 0, stop = how === 'skip' && skips >= 2 && t.on !== false && !byHand;
       keep({ seen: { ...t.seen, [id]: how === 'done' ? 'done' : 'skip', ...(id === 'home' && accountPlan.user ? { joined: 'done' } : {}) }, skips, ...(stop ? { on: false } : {}) });
       if (how === 'done') { noteAction('tour'); added = id === 'start'; }
+      if (how === 'done' || how === 'skip') noteTour(id, how === 'done' ? 'done' : 'skipped');
       if (stop) window.showToast('Tours won’t start by themselves anymore. “Show me around” is at the end of every page.');
       if (tab !== at || nextHere() !== id) soon();
     } catch (err) { on = ''; console.warn('Tour failed:', err); if (byHand) window.showToast('The tour didn’t load. Check your connection and try again.', 'error'); }
@@ -79,9 +81,9 @@ window.folioTours = (() => {
     card = { close() {} };
     needPage('tour').then(() => {
       if (!card) return;
-      keep(kind === 'back' ? { back: today() } : { asks: (mine().asks || 0) + 1, asked: today() });
+      keep(kind === 'back' ? { back: today() } : { asks: (mine().asks || 0) + 1, asked: today() }); noteTour(`offer:${kind}`, 'began');
       card = tourOffer(kind, (yes) => {
-        card = null; gone = { ...gone, yes: false };
+        card = null; gone = { ...gone, yes: false }; noteTour(`offer:${kind}`, yes ? 'done' : 'skipped');
         if (yes) { keep({ on: true, skips: 0, ...(kind === 'back' ? { seen: {} } : {}) }); start(kind); } else if (kind === 'back') keep({ on: false });
       });
     }, () => { card = null; });

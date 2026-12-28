@@ -158,6 +158,11 @@ function noteAction(kind) {
   if (!supabaseClient || !accountPlan.user || accountPlan.isAdmin || navigator.doNotTrack === '1' || isStaffBrowser() || didToday.has(what)) return;
   didToday.add(what); supabaseClient.rpc('note_action', { p_kind: kind }).then(() => {}, () => {});
 }
+// How tours, first questions and offers go: 'began', 'done' or 'skipped'. Only counted, without who, so visitors' count too.
+function noteTour(name, how) {
+  if (!supabaseClient || accountPlan.isAdmin || navigator.doNotTrack === '1' || isStaffBrowser()) return;
+  supabaseClient.rpc('note_tour', { p_name: name, p_how: how }).then(() => {}, () => {});
+}
 
 // Remembers this browser as an admin's, here and in the database (which also hides its earlier visits from Studio).
 let staffMarking = false;

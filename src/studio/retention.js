@@ -40,7 +40,7 @@ function stayWeeks(d) {
 const CAME_BY = { direct: 'On their own', alert: 'A notification', email: 'An email', recap: 'The weekly recap', home: 'Their home screen', tab: 'A tab they left open', share: 'A shared link', friend: 'A friend’s invite', search: 'A search', site: 'Another website' };
 const PAGE_KINDS = { avatar: 'Foo', arena: 'The Arena', stock: 'Stock pages', u: 'Members’ pages', v: 'Portfolios behind a code', p: 'Posts', item: 'Foo’s items' };
 const FIRST_DID = { stock: 'Added a stock', five: 'Added 5 or more stocks', import: 'Brought in a file or screenshot', watch: 'Followed a stock, a fund or a member of Congress', follow: 'Followed another member', push: 'Turned on notifications', recap: 'Turned on the weekly recap', post: 'Shared a trade',
-  talk: 'Voted or commented', gift: 'Opened a gift', share: 'Shared a card or their page', invite: 'Invited a friend', look: 'Looked up a stock', signals: 'Looked at what Congress, insiders or funds traded', performance: 'Looked at Performance', leaderboard: 'Looked at the leaderboard',
+  talk: 'Voted or commented', gift: 'Opened a gift', share: 'Shared a card or their page', invite: 'Invited a friend', tour: 'Finished a tour with Foo', look: 'Looked up a stock', signals: 'Looked at what Congress, insiders or funds traded', performance: 'Looked at Performance', leaderboard: 'Looked at the leaderboard',
   arena: 'Went to the Arena', avatar: 'Opened their Foo', feed: 'Looked at people they follow' };
 const WHY_LEFT = { trying: 'Were only trying it out', effort: 'Too much work to keep up to date', missing: 'Something they need is missing', confusing: 'Hard to understand', wrong: 'Numbers looked wrong', privacy: 'Privacy', another: 'Use something else', other: 'Another reason' };
 const pageKind = (page) => PAGE_KINDS[page] || pageName(page);
@@ -77,6 +77,21 @@ function stayFirst({ first: f }) {
       ${more.length ? `<p><b>Also clear, with a smaller gap:</b> ${names(more)}.</p>` : ''}${near.length ? `<p><b>Too close to call:</b> ${names(near)}.</p>` : ''}</div></div>` : '<p class="text-sm text-slate-600 dark:text-slate-300 mt-3">No first step stands out yet. With this few members, a difference could still be chance.</p>'}`
     : `<p class="fx-muted text-xs mt-0.5">Which first steps go with coming back. It starts once 10 members have been here for two weeks. So far: ${fmtCount(f.members)}.${f.next ? ` The next one counts on ${studioDate(f.next)}.` : ''}</p>`}</section>`;
 }
+// Foo's tours, the first questions on a page and the offers to be shown around: [name, began, done, skipped], counted without who.
+const TOUR_NAMES = { start: 'A first stock', joined: 'After making an account', member: 'Members’ pages', 'offer:ask': 'Members from before the tours', 'offer:back': 'Back after 30 days or more' };
+const tourName = (name) => TOUR_NAMES[name] || pageKind(name.replace(/^ask:/, ''));
+const tourRows = (t, kind) => t.by.filter(([name]) => (name.match(/^(ask|offer):/)?.[1] || 'tour') === kind).map(([name, n, done, skipped]) => ({ name, n: Math.max(n, done + skipped), done, skipped }));   // one may have begun before the first day shown
+function stayTours({ today, tours: t }) {
+  if (!t) return '';
+  const tours = tourRows(t, 'tour'), sum = (k) => d3.sum(tours, r => r[k]), all = sum('n');
+  const list = (title, kind) => { const rows = tourRows(t, kind); return rows.length ? `<h3>${title}</h3><ul>${rows.map(r => `<li><span>${tourName(r.name)}</span><i>${fmtCount(r.done)} of ${fmtCount(r.n)}</i><b>${shareOf([r.n, r.done])}</b></li>`).join('')}</ul>` : ''; };
+  const sides = list('Answered a page’s first questions', 'ask') + list('Said yes to being shown around', 'offer');
+  return `<section class="fx-card p-5"><h2 class="sec-title">Foo’s tours</h2>
+    ${all ? `<p class="stay-say"><b>${shareOf([all, sum('done')])}</b> of tours are finished.</p>
+    <p class="fx-muted text-xs">Started ${countOf(all, 'time')}, finished ${fmtCount(sum('done'))}, skipped ${fmtCount(sum('skipped'))}. In the others they did something else or left. ${Date.parse(today) - Date.parse(t.since) < 29 * 86_400_000 ? `Since ${studioDate(t.since)}` : 'Past 30 days'}, visitors included.</p>
+    <div class="${sides ? 'stay-two' : 'mt-4'}"><ol class="beat stay-bars">${tours.slice(0, 10).map(r => stayBar(tourName(r.name), r.n, r.done, `${fmtCount(r.done)} of ${fmtCount(r.n)}`)).join('')}</ol>${sides ? `<div class="stay-who">${sides}</div>` : ''}</div>`
+    : `<p class="fx-muted text-xs mt-0.5">How many people finish each one. The first ones show up here.</p>${sides ? `<div class="stay-who mt-3">${sides}</div>` : ''}`}</section>`;
+}
 function stayLeft({ left: l }) {
   if (!l.all) return '';
   const line = (name, n) => `<li><span>${name}</span><i></i><b>${fmtCount(n)}</b></li>`;
@@ -97,6 +112,7 @@ function stayWords(d) {
     ...(d.came ? [`What brings them back since ${d.came.since ? studioDate(d.came.since) : '-'} (visits, members): ${list(d.came.by.map(([k, n, m]) => `${CAME_BY[k] || k} ${n}, ${m}`))}. An email can reach ${d.reach.mail}, a notification ${d.reach.push}${d.reach.recap == null ? '' : `, and ${d.reach.recap} get the weekly recap`}.`,
       `What ${d.use.members} active members use (members, days): ${list(d.use.pages.map(([k, n, m]) => `${pageKind(k)} ${n}, ${m}`))}.`,
       `Second week: ${d.first.stayed} of ${d.first.members} were back. By what they did in their first 7 days (back of did, back of didn’t): ${list(d.first.did.map(([k, n, x, m, y]) => `${FIRST_DID[k] || k} ${x} of ${n}, ${y} of ${m}`))}.`,
+      ...(d.tours ? [`Tours, questions and offers in the past 30 days (started, finished, skipped): ${list(d.tours.by.map(([k, ...n]) => `${k.startsWith('ask:') ? 'Questions on ' : k.startsWith('offer:') ? 'Offered to ' : ''}${tourName(k)} ${n.join(', ')}`))}.`] : []),
       `Left: ${d.left.all}. ${list(d.left.why.map(([k, n]) => `${WHY_LEFT[k] || 'Didn’t say'} ${n}`))}. Stayed: ${list(Object.entries(d.left.stayed).map(([k, n]) => `${k} ${n}`))}.`] : [])].join('\n');
 }
 
@@ -131,7 +147,7 @@ function renderStudioStay() {
     ${d.members ? `<section class="fx-card p-5"><h2 class="sec-title">Do they keep coming back?</h2>
       ${d.everyone?.some(Boolean) ? `<p class="fx-muted text-xs mt-0.5 mb-3">The share who opened Folio again, by the week they joined. Week 1 is the 7 days after the day someone joined. Blank weeks aren’t over yet${since ? `, or were before visits were counted (${since})` : ''}.</p>
       ${stayWeeks(d)}` : `<p class="fx-muted text-xs mt-0.5">How many of the people who joined still open Folio, week by week. The first numbers take a week or two${since ? `: visits are counted since ${since}` : ''}.</p>`}</section>` : ''}
-    ${!d.came ? `<section class="fx-card p-5"><h2 class="sec-title">What brings them back, and what they do first</h2><p class="fx-muted text-xs mt-0.5">${STUDIO_LATER}</p></section>` : d.members ? stayFirst(d) + stayReasons(d) : ''}${d.came ? stayLeft(d) : ''}
+    ${!d.came ? `<section class="fx-card p-5"><h2 class="sec-title">What brings them back, and what they do first</h2><p class="fx-muted text-xs mt-0.5">${STUDIO_LATER}</p></section>` : d.members ? stayFirst(d) + stayReasons(d) : ''}${stayTours(d)}${d.came ? stayLeft(d) : ''}
     <details class="sg-more fx-card p-5 text-xs"><summary><h2 class="sec-title">How this is counted</h2><span class="fx-link shrink-0 sg-shut">Open</span><span class="fx-link shrink-0 sg-open">Close</span></summary>
       <ul class="stay-how">
         <li><b>Active</b> means a member opened Folio while logged in, once or many times that day. People stay logged in, so nobody has to type a password to count.</li>

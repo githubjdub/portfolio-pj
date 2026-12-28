@@ -27,7 +27,7 @@ const qMotion = {
 // On the pages that need a few answers (askFirst, below) and in the Share window.
 // cfg: { steps, answers, foo, intro: said before the first one, doneLabel, skipLabel, onSkip(a), onDone(a), focus: they asked for it }
 // A step: { id, q, type, hint, lead: a short line before the question, foo: how Foo stands, when(a): whether to ask it }, and by type below.
-// when(a) says yes until an answer rules it out, so the count goes down along the way, never up.
+// when(a) says yes until an answer rules it out, so the count goes down along the way, never up (unless Foo says there are more).
 //   choice  opts [[value, title, line under it]]. Without lines they go side by side
 //   money   chips [[amount, label]], need: what to say when it's left blank. Without it, blank is 0
 //   num     min, max, unit, chips, check(v, a): what's wrong with it
@@ -117,12 +117,13 @@ function askFirst(id) {
   panel.classList.add('is-asking'); q.since ||= performance.now();
   if (!q.again && (planPending() || !window.prefSync.settled()) && performance.now() - q.since < 5000) { clearTimeout(q.timer); q.timer = setTimeout(() => { if (state.activeTab === id) updateAll(); }, 250); return true; }
   let host = panel.querySelector(':scope > .ask-host'); if (!host) { host = document.createElement('div'); host.className = 'ask-host'; panel.querySelector('.page-head').after(host); }
+  const first = !q.again, count = (how) => first && noteTour(`ask:${id}`, how);
   const end = (done) => (a) => {
-    q.save(a); state.settings = { ...state.settings, asked: { ...state.settings.asked, [id]: true } }; StorageEngine.save();
+    count(done ? 'done' : 'skipped'); q.save(a); state.settings = { ...state.settings, asked: { ...state.settings.asked, [id]: true } }; StorageEngine.save();
     closeAsk(id); updateAll(); window.scrollTo(0, 0);
     if (done) { [...document.querySelectorAll(q.show)].find(x => x.getClientRects().length)?.scrollIntoView({ block: 'center' }); window.folioTours.opened(id); } else window.folioTours.rest();
   };
-  q.on = true; q.who = who; window.stepFlow(host, { ...q, answers: q.again ? q.now() : {}, focus: q.again, onSkip: end(false), onDone: end(true) });
+  q.on = true; q.who = who; count('began'); window.stepFlow(host, { ...q, answers: q.again ? q.now() : {}, focus: q.again, onSkip: end(false), onDone: end(true) });
   return true;
 }
 function closeAsk(id) { const q = pageAsks[id]; q.on = q.again = false; askPanel(id).classList.remove('is-asking'); askPanel(id).querySelector(':scope > .ask-host')?.replaceChildren(); }
