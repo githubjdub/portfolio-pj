@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node server/index.mjs",
     "build": "node scripts/build-web.mjs",
-    "test": "node tests/test-market-data.mjs",
+    "test": "node tests/test-market-data.mjs && node --test tests/member-data.test.mjs",
     "build:sql": "node scripts/build-setup-sql.mjs",
     "build:avatars": "node scripts/build-avatar-sql.mjs"
   },

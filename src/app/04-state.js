@@ -3,6 +3,10 @@
 // =========================================================================
 const STORAGE_KEY = 'folio_workspace_v3';
 const LEGACY_STORAGE_KEY = 'folio_workspace_v2';
+const UNREAD_STORAGE_KEY = 'folio_workspace_unread';   // a saved copy this page couldn't open, kept as it was
+// The shape of a saved portfolio. Raise it only when an older page would damage what this one writes: the account then
+// refuses saves from pages still open from before. tests/member-data.test.mjs has a sample of every shape so far.
+const DATA_VERSION = 4;
 
 const state = {
   activeTab: 'home',
@@ -89,10 +93,6 @@ const state = {
   taxReturn: null
 };
 
-// Account sync bookkeeping kept on each portfolio (see CLOUD SYNC below).
-const SYNC_FIELDS = ['cloudId', 'owner', 'syncedAt', 'dirty', 'editedAt', 'localOnly'];
-const pickSyncFields = (p) => Object.fromEntries(SYNC_FIELDS.filter(k => p?.[k] !== undefined).map(k => [k, p[k]]));
-
 // =========================================================================
 // TOOL SETTINGS: remembered in this browser and, when signed in, saved to the account (user_settings)
 // =========================================================================
@@ -105,12 +105,14 @@ const PREF_INPUTS = ['ret-age', 'ret-savings', 'ret-monthly', 'ret-target-age', 
   'perf-benchmark', 'harv-bracket'];
 const PREF_DEFAULTS = Object.fromEntries(PREF_FIELDS.map(k => [k, state[k]]));
 state.prefInputs = {};   // only inputs the person changed; the rest keep following the portfolio
+state.prefsMore = {};    // settings in the account that this page doesn't know, handed back untouched
 state.prefsMeta = { owner: null, editedAt: null, syncedAt: null };
 const isObj = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 
 // Everything that follows the account. Portfolios sync on their own (CLOUD SYNC).
 function accountPrefs() {
   return {
+    ...state.prefsMore,
     version: 1,
     fields: Object.fromEntries(PREF_FIELDS.map(k => [k, state[k]])),
     inputs: state.prefInputs,
@@ -124,11 +126,13 @@ function accountPrefs() {
 // Takes saved values, keeping only ones of the expected kind.
 function applyPrefFields(fields, inputs) {
   if (isObj(fields)) PREF_FIELDS.forEach(k => { if (k in fields && typeof fields[k] === typeof PREF_DEFAULTS[k]) state[k] = fields[k]; });
-  if (isObj(inputs)) state.prefInputs = Object.fromEntries(Object.entries(inputs).filter(([id, v]) => PREF_INPUTS.includes(id) && ['string', 'boolean'].includes(typeof v)));
+  if (isObj(inputs)) state.prefInputs = Object.fromEntries(Object.entries(inputs).filter(([, v]) => ['string', 'boolean'].includes(typeof v)));
 }
 function applyAccountPrefs(p) {
   if (!isObj(p)) return;
-  applyPrefFields(p.fields, p.inputs);
+  const { version, fields, inputs, settings, defaultBenchmark, watchlist, wlCompareTickers, notes, netWorth, taxReturn, ...more } = p;
+  state.prefsMore = more;
+  applyPrefFields(fields, inputs);
   if (isObj(p.settings)) state.settings = { ...state.settings, ...p.settings };
   if (typeof p.defaultBenchmark === 'string') state.profile.defaultBenchmark = p.defaultBenchmark;
   if (Array.isArray(p.watchlist)) state.watchlist = p.watchlist.filter(isObj);
@@ -141,7 +145,7 @@ function applyAccountPrefs(p) {
 // Puts saved choices back on the page: input values and the pressed buttons.
 function restorePrefsOnPage() {
   Object.entries(state.prefInputs).forEach(([id, v]) => {
-    const el = document.getElementById(id);
+    const el = PREF_INPUTS.includes(id) && document.getElementById(id);
     if (!el) return;
     if (el.type === 'checkbox') el.checked = v === true || v === 'true'; else el.value = String(v);
     if (el.type === 'range') el.dispatchEvent(new Event('input')); // updates the value shown beside the slider
@@ -252,10 +256,9 @@ const StorageEngine = {
       const prior = state.portfolios[state.activePortfolioId];
       const activeName = (nameInput && nameInput.value) || prior?.name || DEFAULT_NAME;
       state.portfolios[state.activePortfolioId] = {
+        ...prior,   // whatever else it carries: account bookkeeping, and anything a newer Folio added
         id: state.activePortfolioId,
         name: activeName,
-        ...(prior?.example ? { example: true } : {}),
-        ...pickSyncFields(prior),
         accounts: state.accounts,
         transactions: state.transactions,
         selectedTickers: Array.from(state.selectedTickers),
@@ -280,7 +283,7 @@ const StorageEngine = {
         dismissedAlerts: state.dismissedAlerts,
         netWorth: state.netWorth,
         taxReturn: state.taxReturn,
-        prefs: { fields: Object.fromEntries(PREF_FIELDS.map(k => [k, state[k]])), inputs: state.prefInputs },
+        prefs: { fields: Object.fromEntries(PREF_FIELDS.map(k => [k, state[k]])), inputs: state.prefInputs, more: state.prefsMore },
         prefsMeta: (prefsSaved(), state.prefsMeta)
       }));
       localSaveDone(true);
@@ -290,8 +293,9 @@ const StorageEngine = {
     }
   },
   load() {
+    let raw = null;
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      raw = localStorage.getItem(STORAGE_KEY);
       const saved = raw ? JSON.parse(raw) : upgradeV2(JSON.parse(localStorage.getItem(LEGACY_STORAGE_KEY) || 'null'));
       if (!saved || typeof saved !== 'object') return false;
       if (saved.portfolios && typeof saved.portfolios === 'object' && Object.keys(saved.portfolios).length) state.portfolios = saved.portfolios;
@@ -315,16 +319,18 @@ const StorageEngine = {
       ['alertReadAt', 'dismissedAlerts'].forEach(k => { if (isObj(saved[k])) state[k] = Object.fromEntries(Object.entries(saved[k]).filter(([, v]) => typeof v === 'string')); });
       if (saved.netWorth && typeof saved.netWorth === 'object') state.netWorth = saved.netWorth;
       if (saved.taxReturn && typeof saved.taxReturn === 'object') state.taxReturn = saved.taxReturn;
-      if (isObj(saved.prefs)) applyPrefFields(saved.prefs.fields, saved.prefs.inputs);
+      if (isObj(saved.prefs)) { applyPrefFields(saved.prefs.fields, saved.prefs.inputs); if (isObj(saved.prefs.more)) state.prefsMore = saved.prefs.more; }
       if (isObj(saved.prefsMeta)) state.prefsMeta = { owner: null, editedAt: null, syncedAt: null, ...saved.prefsMeta };
       return true;
     } catch (err) {
       console.warn('LocalStorage load skipped:', err);
+      // The next save would write over it, so it's set aside first.
+      try { if (raw) localStorage.setItem(UNREAD_STORAGE_KEY, raw); } catch { /* storage is off or full */ }
       return false;
     }
   },
   reset() {
-    try { localStorage.removeItem(STORAGE_KEY); localStorage.removeItem(LEGACY_STORAGE_KEY); localStorage.removeItem(LAST_PRICES_KEY); } catch (_) {}
+    try { localStorage.removeItem(STORAGE_KEY); localStorage.removeItem(LEGACY_STORAGE_KEY); localStorage.removeItem(UNREAD_STORAGE_KEY); localStorage.removeItem(LAST_PRICES_KEY); } catch (_) {}
   }
 };
 
