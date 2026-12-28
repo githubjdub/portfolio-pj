@@ -2430,6 +2430,9 @@ test('Numbers that round to zero have no sign and no color, and a chance is neve
   // Ages and years under a chart never run into each other, however narrow it is.
   assert.deepEqual(F.yearTicks(35, 90, 1100, 48), [35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90]); assert.deepEqual(F.yearTicks(35, 90, 290, 48), [40, 50, 60, 70, 80, 90]); assert.deepEqual(F.yearTicks(0, 15, 276), [0, 5, 10, 15]);
   for (const [from, to] of [[18, 90], [35, 90], [64, 90], [0, 5], [0, 40]]) for (const w of [230, 276, 480, 1100]) { const t = F.yearTicks(from, to, w, 48); assert.ok(t.length >= 2 && (t[1] - t[0]) / (to - from) * w >= 47.9, `${from} to ${to} in ${w}`); }
+  // Amounts beside a chart are short but exact, and hidden along with the others.
+  const amounts = (hidden) => new Function('privacyOn', `${lines('app/02-helpers.js', 'const maskAxis =')} ${lines('tools/labs.js', 'const axisUSD =')} return axisUSD;`)(() => hidden);
+  assert.deepEqual([0, 800, 7500, 120000, 1e6, 1350000, 13.5e6].map(d => amounts(false)(d)), ['$0', '$800', '$7.5K', '$120K', '$1M', '$1.35M', '$13.5M']); assert.equal(amounts(true)(7500), '•••');
   // The same plan always gives the same answer: neither page draws its futures at random each time.
   assert.doesNotMatch(srcOf('tools/retirement.js'), /Math\.random/); assert.doesNotMatch(cut('tools/labs.js', 'renderMonteCarloLab'), /Math\.random/);
 });

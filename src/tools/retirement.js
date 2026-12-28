@@ -218,7 +218,7 @@ function renderRetirement() {
 
   g.append('g').call(d3.axisLeft(y).ticks(5).tickSize(-innerW).tickFormat(''))
     .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').attr('stroke', isDark ? '#1e293b' : '#e2e8f0'));
-  g.append('g').call(d3.axisLeft(y).ticks(5).tickFormat(maskAxis(d => d >= 1e6 ? '$' + (d / 1e6).toFixed(1) + 'M' : '$' + Math.round(d / 1e3) + 'k')))
+  g.append('g').call(d3.axisLeft(y).ticks(5).tickFormat(axisUSD))
     .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').remove())
     .call(s => s.selectAll('text').attr('fill', isDark ? '#94a3b8' : '#64748b').attr('font-size', '11px').attr('font-family', 'Inter, system-ui, sans-serif'));
   g.append('g').attr('transform', `translate(0,${innerH})`).call(d3.axisBottom(x).tickValues(yearTicks(age, endAge, innerW, 48)).tickFormat(d => 'Age ' + d))

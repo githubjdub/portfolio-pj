@@ -94,7 +94,6 @@ function renderDripSimulator(pData) {
   const isDark = document.documentElement.classList.contains('dark');
   const gridColor = isDark ? '#1e293b' : '#e2e8f0';
   const textColor = isDark ? '#94a3b8' : '#64748b';
-  const fmtCompact = maskAxis((d) => d >= 1e6 ? '$' + (d / 1e6).toFixed(2) + 'M' : '$' + Math.round(d / 1e3) + 'k');
 
   const x = d3.scaleLinear().domain([0, years]).range([0, iw]);
   const yMax = Math.max(10000, d3.max(series, d => Math.max(d.dripVal, d.cashVal)) * 1.08);
@@ -109,7 +108,7 @@ function renderDripSimulator(pData) {
   const g = svg.append('g').attr('transform', `translate(${m.left},${m.top})`);
   g.append('g').call(d3.axisLeft(y).ticks(5).tickSize(-iw).tickFormat(''))
     .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').attr('stroke', gridColor));
-  g.append('g').call(d3.axisLeft(y).ticks(5).tickFormat(fmtCompact))
+  g.append('g').call(d3.axisLeft(y).ticks(5).tickFormat(axisUSD))
     .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').remove())
     .call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '11px').attr('font-family', 'Inter, system-ui, sans-serif'));
   g.append('g').attr('transform', `translate(0,${ih})`).call(d3.axisBottom(x).tickValues(yearTicks(0, years, iw)).tickFormat(d => 'Yr ' + d))
@@ -435,7 +434,7 @@ function renderBacktester(pData, moving = '') {
   const g1 = svg1.append('g').attr('transform', `translate(${m1.left},${m1.top})`);
   g1.append('g').call(d3.axisLeft(y1).ticks(5).tickSize(-iw1).tickFormat(''))
     .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').attr('stroke', gridColor));
-  g1.append('g').call(d3.axisLeft(y1).ticks(5).tickFormat(maskAxis(d => d >= 1e6 ? '$' + (d / 1e6).toFixed(2) + 'M' : y1.domain()[1] < 1e4 ? '$' + d.toLocaleString('en-US') : '$' + +(d / 1e3).toFixed(1) + 'k')))
+  g1.append('g').call(d3.axisLeft(y1).ticks(5).tickFormat(axisUSD))
     .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').remove())
     .call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '11px').attr('font-family', 'Inter, system-ui, sans-serif'));
   g1.append('g').attr('transform', `translate(0,${ih1})`).call(d3.axisBottom(x1).ticks(6))
@@ -753,6 +752,8 @@ function renderRiskCorrelation(pData) {
   renderPortfolioOptimizer(pData, stats);
 }
 
+// Amounts beside a chart: $0, $800, $7.5K, $120K, $1.35M.
+const axisUSD = maskAxis(d => `$${d >= 1e6 ? `${+(d / 1e6).toFixed(2)}M` : d >= 1e3 ? `${+(d / 1e3).toFixed(1)}K` : Math.round(d)}`);
 // The years or ages under a chart: every 1, 2, 5 or 10, the closest that still leaves room between them.
 const yearTicks = (from, to, width, each = 40) => { const step = [1, 2, 5, 10].find(s => (to - from) / s * each <= width) || 20; return d3.range(Math.ceil(from / step) * step, to + 1, step); };
 // A share of the futures as a chance. Whole percents: the draws can't tell 82.1% from 82.4%, or be sure of never and always.
@@ -842,7 +843,6 @@ function renderMonteCarloLab(pData) {
   const isDark = document.documentElement.classList.contains('dark');
   const gridColor = isDark ? '#1e293b' : '#e2e8f0';
   const textColor = isDark ? '#94a3b8' : '#64748b';
-  const fmtCompact = maskAxis((d) => d >= 1e6 ? '$' + (d / 1e6).toFixed(1) + 'M' : '$' + Math.round(d / 1e3) + 'k');
 
   // 1. Paths + Percentile Fan Chart
   const c1 = document.getElementById('chart-mcl-paths');
@@ -859,7 +859,7 @@ function renderMonteCarloLab(pData) {
 
   g1.append('g').call(d3.axisLeft(y1).ticks(5).tickSize(-iw1).tickFormat(''))
     .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').attr('stroke', gridColor));
-  g1.append('g').call(d3.axisLeft(y1).ticks(5).tickFormat(fmtCompact))
+  g1.append('g').call(d3.axisLeft(y1).ticks(5).tickFormat(axisUSD))
     .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').remove())
     .call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '11px').attr('font-family', 'Inter, system-ui, sans-serif'));
   g1.append('g').attr('transform', `translate(0,${ih1})`).call(d3.axisBottom(x1).tickValues(yearTicks(0, years, iw1)).tickFormat(d => 'Yr ' + d))
@@ -886,7 +886,7 @@ function renderMonteCarloLab(pData) {
     .attr('stroke', '#94a3b8').attr('stroke-width', 1.6).attr('stroke-dasharray', '5,4');
   if (goal) g1.append('text').attr('x', iw1 - 4).attr('y', Math.max(12, y1(goal) - 6)).attr('text-anchor', 'end')
     .attr('fill', '#94a3b8').attr('font-size', '11px').attr('font-family', 'Inter, system-ui, sans-serif')
-    .text(`Goal: ${fmtCompact(goal)}`);
+    .text(`Goal: ${axisUSD(goal)}`);
 
   attachD3Crosshair({
     container: c1, g: g1, width: iw1, height: ih1, xScale: x1, data: series, getX: d => d.y,
@@ -899,10 +899,10 @@ function renderMonteCarloLab(pData) {
   const w2 = c2.clientWidth || 720, h2 = 185, m2 = { top: 14, right: 20, bottom: 26, left: 44 };
   const iw2 = w2 - m2.left - m2.right, ih2 = h2 - m2.top - m2.bottom;
 
-  const capX = Math.max((goal || 0) * 1.4, finalStats.p96);
-  const clipped = finalArr.map(v => Math.min(v, capX));
+  // Bars of one width. The last one also holds everything past the edge, and its label says so.
+  const reach = Math.max((goal || 0) * 1.4, finalStats.p96), step = d3.tickStep(0, reach, 26), capX = Math.ceil(reach / step) * step;
   const x2 = d3.scaleLinear().domain([0, capX]).range([0, iw2]);
-  const bins = d3.bin().domain(x2.domain()).thresholds(26)(clipped);
+  const bins = d3.bin().domain([0, capX]).thresholds(d3.range(step, capX - step / 2, step))(finalArr.map(v => Math.min(v, capX))), over = bins.at(-1).x0;
   const y2 = d3.scaleLinear().domain([0, d3.max(bins, b => b.length) || 1]).range([ih2, 0]);
 
   const svg2 = d3.select(c2).append('svg').attr('width', w2).attr('height', h2);
@@ -913,7 +913,7 @@ function renderMonteCarloLab(pData) {
   g2.append('g').call(d3.axisLeft(y2).ticks(4))
     .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').remove())
     .call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '11px'));
-  g2.append('g').attr('transform', `translate(0,${ih2})`).call(d3.axisBottom(x2).ticks(6).tickFormat(d => fmtCompact(d) + (d >= bins.at(-1).x0 ? '+' : '')))
+  g2.append('g').attr('transform', `translate(0,${ih2})`).call(d3.axisBottom(x2).tickValues([...x2.ticks(iw2 < 360 ? 4 : 6).filter(d => x2(over) - x2(d) > 50), over]).tickFormat(d => axisUSD(d) + (d === over ? '+' : '')))
     .call(s => s.select('.domain').attr('stroke', gridColor)).call(s => s.selectAll('line').remove())
     .call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '11px').attr('font-family', 'Inter, system-ui, sans-serif'));
 
@@ -924,7 +924,7 @@ function renderMonteCarloLab(pData) {
     .attr('height', d => Math.max(0, ih2 - y2(d.length)))
     .attr('rx', 2)
     .attr('fill', d => (goal && (d.x0 + d.x1) / 2 >= goal) ? '#10b981' : (isDark ? '#475569' : '#94a3b8'))
-    .append('title').text(d => `${fmtCompact(d.x0)} ${d === bins.at(-1) ? 'or more' : `to ${fmtCompact(d.x1)}`}: ${fmtCount(d.length)} of ${fmtCount(paths)} futures`);
+    .append('title').text(d => `${axisUSD(d.x0)} ${d.x0 === over ? 'or more' : `to ${axisUSD(d.x1)}`}: ${fmtCount(d.length)} of ${fmtCount(paths)} futures`);
 
   if (goal) g2.append('line').attr('x1', x2(goal)).attr('x2', x2(goal)).attr('y1', 0).attr('y2', ih2)
     .attr('stroke', '#94a3b8').attr('stroke-width', 1.6).attr('stroke-dasharray', '4,3');
