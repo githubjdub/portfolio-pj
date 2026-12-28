@@ -56,7 +56,7 @@ function bindEvents() {
     const page = e.target.closest('[data-page]')?.dataset.page;
     if (!page) return;
     if (page === 'profile') window.openProfileModal(); else window.switchTab(page);
-    window.scrollTo({ top: 0 });
+    window.scrollTo({ top: 0 }); if (e.target.closest('[data-included]')) window.showIncluded();
   });
   document.querySelectorAll('[data-billing]').forEach(b => b.addEventListener('click', () => { billingPeriod = b.dataset.billing; renderMembership(); }));
   document.getElementById('promo-form').addEventListener('submit', (e) => { e.preventDefault(); redeemPromo(document.getElementById('promo-code').value); });
@@ -400,25 +400,28 @@ function bindEvents() {
     window.showToast('Transactions downloaded.');
   });
   bindTxInlineEdits();
+  // What a filter finds should be in view, not behind a closed group.
+  const openAllGroups = () => {
+    ['This month', 'Last month', 'Earlier this year', 'Last year', 'Older'].forEach(k => state.openBuckets.add(k));
+    state.transactions.forEach(t => state.openBuckets.add((t.ticker || 'NEW').toUpperCase()));
+  };
   document.getElementById('tx-filter-action').addEventListener('change', (e) => {
     state.txFilterAction = e.target.value;
+    if (e.target.value !== 'all') openAllGroups();
     renderTransactions();
   });
   document.getElementById('tx-filter-search').addEventListener('input', (e) => {
     state.txFilterSearch = e.target.value;
+    if (e.target.value.trim()) openAllGroups();
     renderTransactions();
   });
   document.getElementById('tx-group-select').addEventListener('change', (e) => {
     state.txGroupMode = e.target.value;
     renderTransactions();
   });
-  document.getElementById('btn-tx-collapse-all').addEventListener('click', () => {
-    state.openBuckets.clear();
-    renderTransactions();
-  });
-  document.getElementById('btn-tx-expand-all').addEventListener('click', () => {
-    ['This month', 'Last month', 'Earlier this year', 'Last year', 'Older'].forEach(k => state.openBuckets.add(k));
-    state.transactions.forEach(t => state.openBuckets.add((t.ticker || 'NEW').toUpperCase()));
+  document.getElementById('btn-tx-toggle-all').addEventListener('click', (e) => {
+    state.bucketsTouched = true;
+    if (e.currentTarget.textContent === 'Close all') state.openBuckets.clear(); else openAllGroups();
     renderTransactions();
   });
 
@@ -436,7 +439,7 @@ function bindEvents() {
   });
   document.getElementById('btn-struct-select-all').addEventListener('click', () => {
     const pData = computePortfolio();
-    pData.openHoldings.forEach(h => state.selectedTickers.add(h.ticker));
+    pData.allHoldings.forEach(h => state.selectedTickers.add(h.ticker));   // also the ones they've sold since
     window.markPortfolioUnsaved();
     updateAll();
   });
@@ -445,8 +448,7 @@ function bindEvents() {
   document.getElementById('btn-reb-equal').addEventListener('click', () => {
     const pData = computePortfolio();
     if (!pData.selectedOpen.length) return;
-    const eq = Number((100 / pData.selectedOpen.length).toFixed(1));
-    pData.selectedOpen.forEach(h => { state.targetWeights[h.ticker] = eq; });
+    pData.selectedOpen.forEach(h => { state.targetWeights[h.ticker] = 100 / pData.selectedOpen.length; });
     StorageEngine.save();
     renderRebalancer(pData);
   });
@@ -458,14 +460,14 @@ function bindEvents() {
     if (!known.length) { window.showToast('Prices aren’t loading right now. Try again in a moment.', 'error'); return; }
     // A stock too new to have a swing of its own counts as an ordinary one of yours.
     const calm = swings.map(v => 1 / Math.max(0.05, v || known[known.length >> 1])), sum = calm.reduce((a, b) => a + b, 0);
-    tickers.forEach((t, i) => { state.targetWeights[t] = Number((calm[i] / sum * 100).toFixed(1)); });
+    tickers.forEach((t, i) => { state.targetWeights[t] = calm[i] / sum * 100; });
     StorageEngine.save();
     renderRebalancer(computePortfolio());
     window.showToast('Set targets so steadier holdings get more.');
   });
   document.getElementById('btn-reb-current').addEventListener('click', () => {
     const pData = computePortfolio();
-    pData.selectedOpen.forEach(h => { state.targetWeights[h.ticker] = Number(h.weight.toFixed(1)); });
+    pData.selectedOpen.forEach(h => { delete state.targetWeights[h.ticker]; });
     StorageEngine.save();
     renderRebalancer(pData);
   });
@@ -509,12 +511,11 @@ function bindEvents() {
       renderDividends();
     });
   });
-  document.getElementById('div-mode-select').addEventListener('change', (e) => {
-    state.divMode = e.target.value;
-    renderDividends();
-  });
-  document.getElementById('btn-pi-refresh').addEventListener('click', () => {
-    fetchLiveStockPrices(window.getTrackedTickers(), { silent: false });
+  document.getElementById('panel-dividends').addEventListener('click', (e) => {
+    const at = (key) => e.target.closest(`[data-${key}]`)?.dataset, by = at('divby')?.divby, count = at('div-count')?.divCount;
+    if (by) { divBy = by; renderDividends(); }
+    else if (count) window.toggleSelectTicker(count);
+    else if (at('div-why')) { if (divBy !== 'stock') { divBy = 'stock'; renderDividends(); } document.getElementById('div-ledger').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
   });
 
   document.getElementById('ov-sector-details').addEventListener('toggle', (e) => { if (e.target.open) renderOverviewSectors(computePortfolio()); });

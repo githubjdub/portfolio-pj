@@ -12,7 +12,7 @@ async function renderWatchlist() {
       const divYield = m.price > 0 && m.annualDiv > 0 ? (m.annualDiv / m.price) : 0;
       const tgt = Number(w.targetPrice) || 0;
       const diffPct = tgt > 0 ? ((m.price - tgt) / tgt) * 100 : null;
-      let alertBadge = '<span class="fx-muted">No target</span>';
+      let alertBadge = '<span class="fx-muted">—</span>';
       if (tgt > 0) {
         if (!(m.price > 0)) {
           alertBadge = '<span class="fx-muted">No price yet</span>';
@@ -178,6 +178,11 @@ function renderTransactions() {
     });
   }
 
+  const labels = [...groups.keys()].filter(k => groups.get(k).length), all = document.getElementById('btn-tx-toggle-all');
+  if (!state.bucketsTouched && labels.length) state.openBuckets.add(labels[0]);   // the newest trades show without a click
+  all.textContent = labels.some(k => state.openBuckets.has(k)) ? 'Close all' : 'Open all';
+  all.classList.toggle('hidden', labels.length < 2);
+
   const html = [];
   groups.forEach((items, label) => {
     if (!items.length) return;
@@ -196,17 +201,18 @@ function renderTransactions() {
       const actionCls = tx.action === 'Buy' ? 'fx-up' : 'fx-down';
       return `
         <div data-tx-card="${tx.id}" class="rounded-xl p-3.5 bg-white dark:bg-folio-darkCard border border-slate-200/80 dark:border-slate-800 space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <div class="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-2">
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-slate-900 dark:text-white flex flex-wrap items-center gap-x-2">
                 <button type="button" onclick="window.openStockModal('${escapeHtml(tx.ticker)}')" class="hover:text-slate-900 dark:hover:text-white underline decoration-dotted">${escapeHtml(tx.ticker || 'NEW')}</button>
                 <span>&middot;</span>
                 <span class="${actionCls}">${escapeHtml(tx.action)}</span>
-                <span>&middot; ${fmtNum(tx.shares)} shares</span>
+                <span>&middot;</span>
+                <span>${fmtNum(tx.shares)} share${Number(tx.shares) === 1 ? '' : 's'}</span>
               </div>
-              <div class="text-[11px] fx-muted font-mono">${tx.dateUnknown ? 'No purchase date' : tx.date ? escapeHtml(fullDate(tx.date)) : 'Choose date'} &middot; ${escapeHtml(accountById(accountOf(tx)).name)} &middot; ${costUnknown(tx) ? `<span class="font-sans">${addCostHtml((tx.ticker || '').toUpperCase().trim())}</span>` : `${fmtPx(px)}/sh &middot; ${fmtUSD(val)} trade value`}</div>
+              <div class="text-[11px] fx-muted font-mono">${tx.dateUnknown ? 'No purchase date' : tx.date ? escapeHtml(fullDate(tx.date)) : 'Choose date'} &middot; ${escapeHtml(accountById(accountOf(tx)).name)} &middot; ${costUnknown(tx) ? `<span class="font-sans">${addCostHtml((tx.ticker || '').toUpperCase().trim())}</span>` : `${fmtPx(px)} each &middot; ${fmtUSD(val)} in all`}</div>
             </div>
-            <div class="flex items-center gap-3 text-xs">
+            <div class="flex items-center gap-3 text-xs shrink-0">
               <span data-tx-status="${tx.id}" aria-live="polite">${txStatusPill(tx.id)}</span>
               <button type="button" onclick="window.toggleTxCollapse(${tx.id})" class="font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">
                 ${tx.collapsed ? 'Edit' : 'Close'}
@@ -253,9 +259,9 @@ function renderTransactions() {
 
     html.push(`
       <div class="rounded-xl border border-slate-200/80 dark:border-slate-800 overflow-hidden bg-slate-50/60 dark:bg-folio-darkSurface/50">
-        <button type="button" onclick="window.toggleBucket('${label.replace(/'/g, "\\'")}')" class="w-full px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-left hover:bg-slate-100/70 dark:hover:bg-slate-800/60 transition-colors">
+        <button type="button" data-group="${escapeHtml(label)}" onclick="window.toggleBucket(this.dataset.group)" aria-expanded="${isOpen}" class="w-full px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-left hover:bg-slate-100/70 dark:hover:bg-slate-800/60 transition-colors">
           <span class="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-2">
-            <span class="fold-arrow${isOpen ? ' is-open' : ''}"></span>${label}
+            <span class="fold-arrow${isOpen ? ' is-open' : ''}"></span>${escapeHtml(label)}
           </span>
           <span class="text-[11px] fx-muted">${[buys ? n(buys, 'buy') : '', sells ? n(sells, 'sell') : ''].filter(Boolean).join(', ')} in ${n(secCnt, 'stock')}${rangeStr ? ` &middot; ${rangeStr}` : ''}</span>
         </button>
@@ -264,8 +270,11 @@ function renderTransactions() {
     `);
   });
 
-  container.innerHTML = html.join('') || (state.transactions.length ? '<p class="py-10 text-center text-xs fx-muted">No trades match these filters.</p>'
-    : `<div class="blank-note">${blankHtml({ pic: 'look', title: 'No trades yet', text: 'Log one above, or bring them all in with a file from your broker.', label: 'Import a file', act: 'onclick="window.openImportModal()"' })}</div>`);
+  if (!state.transactions.length) {
+    if (!container.querySelector('.blank-note')) container.innerHTML = `<div class="blank-note">${blankHtml({ pic: 'look', title: 'No trades yet', text: 'Log one above, or bring them all in with a file from your broker.', label: 'Import a file', act: 'onclick="window.openImportModal()"' })}</div>`;
+    return;
+  }
+  container.innerHTML = html.join('') || '<p class="py-10 text-center text-xs fx-muted">No trades match these filters.</p>';
 }
 
 // --- TAB 3: PORTFOLIO STRUCTURE + TARGET REBALANCER ---
@@ -285,11 +294,13 @@ function getLiveHoldingWeights(pData) {
 
 // Rebalance planner: targets are shares of (what you hold now + cash you add). Targets under 100% leave the
 // rest as cash; over 100% can't be reached, so no orders are shown until they're fixed.
-function planRebalance(open, targets, newCash, noSell) {
+// A holding nobody typed a target for aims at the share it has today, so the plan never suggests a trade nobody asked for.
+const targetOf = (h) => Number(state.targetWeights[h.ticker] ?? h.weight) || 0;
+function planRebalance(open, newCash, noSell) {
   const pool = open.reduce((s, h) => s + h.marketValue, 0) + newCash;
-  const sum = open.reduce((s, h) => s + (Number(targets[h.ticker]) || 0), 0);
+  const sum = open.reduce((s, h) => s + targetOf(h), 0);
   const rows = open.map(h => {
-    const pct = Number(targets[h.ticker]) || 0;
+    const pct = targetOf(h);
     const tgtVal = pool * pct / 100;
     return { h, pct, tgtVal, gap: tgtVal - h.marketValue, delta: tgtVal - h.marketValue };
   });
@@ -311,19 +322,16 @@ function renderRebalancer(pData) {
   const tbody = document.getElementById('reb-table-body');
   const status = document.getElementById('reb-status'), footer = document.getElementById('reb-footer');
   if (!open.length) {
-    tbody.innerHTML = `<tr><td colspan="6" class="py-6 text-center text-xs fx-muted">Select open holdings above to plan rebalance orders.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="6" class="py-6 text-center text-xs fx-muted">Add a holding first, or tick one under Holdings and sectors.</td></tr>`;
     status.innerHTML = footer.innerHTML = '';
     return;
   }
-  open.forEach(h => {
-    if (state.targetWeights[h.ticker] === undefined) state.targetWeights[h.ticker] = Number(h.weight.toFixed(1));
-  });
   const newCash = Math.max(0, parseFloat(document.getElementById('reb-cash-input').value) || 0);
   const noSell = document.getElementById('reb-no-sell').checked;
-  const plan = planRebalance(open, state.targetWeights, newCash, noSell);
-  const over = plan.sum > 100.5, under = plan.sum < 99.5;
+  const plan = planRebalance(open, newCash, noSell);
+  const over = plan.sum > 100.5, under = plan.sum < 99.5, asked = newCash > 0 || open.some(h => state.targetWeights[h.ticker] !== undefined);
   const pill = (tone, text) => `<span class="px-2 py-0.5 rounded-full font-mono font-bold text-[11px] ${tone === 'ok' ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400' : 'bg-amber-500/15 text-amber-700 dark:text-amber-400'}">${text}</span>`;
-  status.innerHTML = over
+  status.innerHTML = !asked ? '' : over
     ? `${pill('warn', `${plan.sum.toFixed(1)}%`)}<span class="text-amber-700 dark:text-amber-400">Your targets add up to ${plan.sum.toFixed(1)}%, ${(plan.sum - 100).toFixed(1)} points more than you have. Lower some, or</span>
        <button type="button" onclick="window.scaleRebalanceTargets()" class="px-2 py-0.5 rounded-lg font-semibold bg-amber-500/15 text-amber-800 dark:text-amber-300 hover:bg-amber-500/25">Scale all to 100%</button>`
     : under
@@ -347,13 +355,13 @@ function renderRebalancer(pData) {
           <input type="number" min="0" max="100" step="0.5" value="${pct.toFixed(1)}" aria-label="Target percent for ${escapeHtml(h.ticker)}" onchange="window.updateRebalanceTarget('${escapeHtml(h.ticker)}', this.value)" class="fx-input !min-h-[1.75rem] !py-0.5 w-20 font-mono" />
         </td>
         <td class="${over ? 'pl-gone' : 'pl-f'} py-2.5 px-4 font-mono max-sm:!mt-2.5" data-l="Target">${over ? '—' : fmtUSD(tgtVal)}</td>
-        <td class="${over ? 'pl-gone' : 'pl-f'} py-2.5 px-4 max-sm:!mt-2.5 font-mono font-semibold ${over || Math.abs(delta) < 0.005 ? 'text-slate-400' : delta > 0 ? 'fx-up' : 'fx-down'}">${over ? '—' : `${delta > 0 ? '+' : ''}${fmtUSD(delta)}`}</td>
+        <td class="${over ? 'pl-gone' : 'pl-f'} py-2.5 px-4 max-sm:!mt-2.5 font-mono font-semibold ${over || Math.abs(delta) < 0.005 ? 'text-slate-400' : delta > 0 ? 'fx-up' : 'fx-down'}">${over || Math.abs(delta) < 0.005 ? '—' : `${delta > 0 ? '+' : ''}${fmtUSD(delta)}`}</td>
         <td class="${over ? 'pl-gone' : 'max-sm:ml-auto max-sm:!mt-1.5'} py-2.5 px-4 font-mono">${actionHtml}</td>
       </tr>
     `;
   }).join('');
 
-  if (over) { footer.innerHTML = ''; return; }
+  if (over || !asked) { footer.innerHTML = ''; return; }
   const buys = plan.rows.reduce((s, r) => s + (r.delta >= 25 ? r.delta : 0), 0);
   const sells = plan.rows.reduce((s, r) => s + (r.delta <= -25 ? -r.delta : 0), 0);
   const lines = [`<span class="font-semibold text-slate-700 dark:text-slate-200">Buy ${fmtUSD(buys)} · Sell ${fmtUSD(sells)}${noSell || newCash > 0 ? ` · Cash left ${fmtUSD(Math.max(0, plan.cashLeft))}` : ''}</span>`];
@@ -393,14 +401,12 @@ function renderStructure(pData) {
   const largestH = sortedOpen[0];
   const top5W = sortedOpen.slice(0, 5).reduce((s, h) => s + h.weight, 0);
   const secEntries = Object.entries(getLiveSectorWeights(pData)).sort((a, b) => b[1] - a[1]);
-  const largestSec = secEntries[0];
+  const largestSec = secEntries.find(([s]) => !NOT_A_BUSINESS.has(s)) || secEntries[0];   // a fund isn't a sector
 
-  document.getElementById('struct-pos-val').textContent = fmtUSD(pData.totalSelectedMV);
-  document.getElementById('struct-open-cnt').textContent = pData.selectedOpen.length;
-  document.getElementById('struct-largest-h').textContent = largestH ? `${largestH.ticker} · ${largestH.weight.toFixed(1)}%` : '—';
-  document.getElementById('struct-top5').textContent = `${top5W.toFixed(1)}%`;
-  document.getElementById('struct-sector-cnt').textContent = secEntries.length;
-  document.getElementById('struct-largest-sec').textContent = largestSec ? `${largestSec[0]} · ${largestSec[1].toFixed(1)}%` : '—';
+  const put = (id, pct, of) => { document.getElementById(id).textContent = pct === undefined ? '—' : `${pct.toFixed(1)}%`; document.getElementById(`${id}-of`).textContent = of || ''; };
+  put('struct-largest-h', largestH?.weight, largestH?.ticker);
+  put('struct-top5', largestH ? top5W : undefined, largestH && `Of ${sortedOpen.length === 1 ? '1 holding' : `${sortedOpen.length} holdings`}`);
+  put('struct-largest-sec', largestSec?.[1], largestSec?.[0]);
 
   drawStackedAllocation(document.getElementById('chart-sector-stacked'), {
     labels: QUARTER_LABELS,
@@ -415,16 +421,20 @@ function renderStructure(pData) {
   renderRebalancer(pData);
 }
 
-// Holdings included (shared by Diversification and Performance)
+// Which holdings count, and their sectors (shared by Diversification and Performance)
+window.showIncluded = () => { const card = document.getElementById('holdings-snapshot-card'); card.open = true; card.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
 function renderSnapshotTable(pData) {
   const card = document.getElementById('holdings-snapshot-card');
   const slot = document.getElementById(state.activeTab === 'performance' ? 'snap-slot-performance' : 'snap-slot-structure');
   if (card && slot && card.parentNode !== slot) slot.appendChild(card);
   const total = pData.openHoldings.length, on = pData.openHoldings.filter(h => state.selectedTickers.has(h.ticker)).length;
-  document.getElementById('snap-count').textContent = total ? `${on} of ${total}` : '';
+  document.getElementById('snap-count').textContent = !total ? '' : on < total ? `${on} of ${total} included` : total === 1 ? 'Included' : `All ${total} included`;
+  if (on < total && !card.dataset.told) { card.open = true; card.dataset.told = '1'; }   // why the numbers differ from what they own: once, then it's theirs to fold
   const chip = document.getElementById('perf-incl-chip');
   if (chip) { chip.classList.toggle('hidden', on >= total); chip.textContent = `Showing ${on} of ${total} holdings`; }
   const q = state.searchStructure.toLowerCase().trim();
+  document.getElementById('btn-struct-select-all').classList.toggle('hidden', pData.allHoldings.every(h => state.selectedTickers.has(h.ticker)));
+  document.getElementById('struct-search').classList.toggle('hidden', total <= 8 && !q);   // a short list needs no filter
   const rows = pData.openHoldings.filter(h =>
     !q || h.ticker.toLowerCase().includes(q) || h.name.toLowerCase().includes(q) || h.sector.toLowerCase().includes(q)
   );
@@ -471,18 +481,19 @@ function renderSnapshotTable(pData) {
 
 // --- TAB 4: PERFORMANCE HISTORY + RETURN ATTRIBUTION ---
 function renderAttribution(pData) {
-  // Return Attribution
-  const totalBuy = Math.max(1, pData.totalBuyCapital);
-  const items = pData.selectedOpen.filter(h => !h.noCost)
-    .map(h => ({ ticker: h.ticker, sector: h.sector, pnl: h.totalPnL, contribPP: (h.totalPnL / totalBuy) * 100 }))
+  // Dividends and sold stocks count too, so the rows add up to "Total gain or loss" on Holdings.
+  const totalBuy = Math.max(1, pData.totalBuyCapital), paid = new Map(), withDivs = state.settings.includeDividends;
+  if (withDivs) pData.dividendEvents.forEach(d => paid.set(d.ticker, (paid.get(d.ticker) || 0) + d.amount));
+  const items = pData.allHoldings.filter(h => state.selectedTickers.has(h.ticker) && (!h.noCost || paid.get(h.ticker) > 0))
+    .map(h => { const pnl = h.totalPnL + (paid.get(h.ticker) || 0); return { ticker: h.ticker, sector: h.shares > 0 ? h.sector : 'Sold', pnl, contribPP: (pnl / totalBuy) * 100 }; })
     .sort((a, b) => b.contribPP - a.contribPP);
 
-  const totalPP = items.reduce((s, x) => s + x.contribPP, 0);
-  document.getElementById('perf-attr-total').textContent = `All together: ${totalPP >= 0 ? '+' : ''}${totalPP.toFixed(2)} pts`;
+  document.getElementById('perf-attr-sub').textContent = `What each stock made or lost, ${withDivs ? 'dividends included' : 'without dividends'}, and how many points that is of everything you paid.`;
+  document.getElementById('perf-attr-total').textContent = pData.totalBuyCapital > 0 ? `${fmtPct(pData.totalReturnPct, true)} on what you paid` : '';
   const maxAbs = Math.max(1, ...items.map(i => Math.abs(i.contribPP)));
 
   const attr = document.getElementById('perf-attribution-list'), attrAll = attr.dataset.all === '1', attrMore = document.getElementById('perf-attr-more');
-  attrMore.classList.toggle('hidden', items.length <= 6); attrMore.textContent = attrAll ? 'Show fewer' : `Show all ${items.length} holdings`;
+  attrMore.classList.toggle('hidden', items.length <= 6); attrMore.textContent = attrAll ? 'Show fewer' : `Show all ${items.length} stocks`;
   attrMore.onclick = () => { attr.dataset.all = attrAll ? '' : '1'; updateAll(); };
   attr.innerHTML = (attrAll ? items : items.slice(0, 6)).map(item => {
     const pos = item.contribPP >= 0;

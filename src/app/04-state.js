@@ -28,7 +28,7 @@ const state = {
   txGroupMode: 'date',
   txFilterAction: 'all',
   txFilterSearch: '',
-  openBuckets: new Set(['This month']),
+  openBuckets: new Set(),
   perfWeightMode: 'manager',
   perfRange: '3Y',
   boardGroup: false, // the leaderboard shows only you and the members you follow
@@ -37,7 +37,6 @@ const state = {
   perfBenchmark: 'SPY',
   perfExpanded: false,
   divRange: 'YTD',
-  divMode: 'payment',
   // Watchlist & Stock Research State
   watchlist: [],
   wlCompareTickers: ['SPY', 'QQQ'],
@@ -98,12 +97,12 @@ const pickSyncFields = (p) => Object.fromEntries(SYNC_FIELDS.filter(k => p?.[k] 
 // TOOL SETTINGS: remembered in this browser and, when signed in, saved to the account (user_settings)
 // =========================================================================
 // Choices kept in page state (charts, simulators) and inputs read straight from the page (retirement, Monte Carlo).
-const PREF_FIELDS = ['perfBenchmark', 'perfRange', 'perfFrom', 'perfTo', 'perfWeightMode', 'boardGroup', 'boardArea', 'divRange', 'divMode',
+const PREF_FIELDS = ['perfBenchmark', 'perfRange', 'perfFrom', 'perfTo', 'perfWeightMode', 'boardGroup', 'boardArea', 'divRange',
   'btHorizon', 'btRebalance', 'btBenchmark', 'btDca', 'mclRealMode'];
 const PREF_INPUTS = ['ret-age', 'ret-savings', 'ret-monthly', 'ret-target-age', 'ret-spend', 'ret-return', 'ret-ss', 'ret-vol',
   'mcl-start', 'mcl-monthly', 'mcl-horizon', 'mcl-goal', 'mcl-inflation', 'mcl-use-port', 'mcl-mu', 'mcl-vol',
   'drip-years', 'drip-div-growth', 'drip-price-growth', 'drip-tax-rate', 'bt-horizon', 'bt-rebalance', 'bt-benchmark', 'bt-capital', 'bt-dca',
-  'perf-benchmark', 'div-mode-select', 'harv-bracket'];
+  'perf-benchmark', 'harv-bracket'];
 const PREF_DEFAULTS = Object.fromEntries(PREF_FIELDS.map(k => [k, state[k]]));
 state.prefInputs = {};   // only inputs the person changed; the rest keep following the portfolio
 state.prefsMeta = { owner: null, editedAt: null, syncedAt: null };
@@ -159,7 +158,7 @@ function restorePrefsOnPage() {
       const el = document.getElementById(id);
       if (el) el.value = state[k];
     });
-  [['bt-horizon', 'btHorizon'], ['bt-rebalance', 'btRebalance'], ['bt-benchmark', 'btBenchmark'], ['bt-dca', 'btDca'], ['div-mode-select', 'divMode']]
+  [['bt-horizon', 'btHorizon'], ['bt-rebalance', 'btRebalance'], ['bt-benchmark', 'btBenchmark'], ['bt-dca', 'btDca']]
     .forEach(([id, k]) => { const el = document.getElementById(id); if (el && !(id in state.prefInputs)) el.value = String(state[k]); });
 }
 
@@ -332,7 +331,7 @@ const StorageEngine = {
 function openPortfolioData(p) {
   state.accounts = Array.isArray(p.accounts) && p.accounts.length ? JSON.parse(JSON.stringify(p.accounts)) : defaultAccounts();
   state.accountView = 'all';
-  state.transactions = JSON.parse(JSON.stringify(Array.isArray(p.transactions) ? p.transactions : []));
+  state.transactions = JSON.parse(JSON.stringify(Array.isArray(p.transactions) ? p.transactions : [])).map(t => ({ ...t, collapsed: true }));   // a form left open last time starts closed
   state.selectedTickers = new Set(Array.isArray(p.selectedTickers) ? p.selectedTickers : []);
   state.customSectors = JSON.parse(JSON.stringify(p.customSectors || {}));
   state.targetWeights = JSON.parse(JSON.stringify(p.targetWeights || {}));

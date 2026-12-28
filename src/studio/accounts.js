@@ -91,13 +91,13 @@ function renderStudioUsers() {
   rowsEl.innerHTML = studioUsers.error ? `<p class="py-6 text-center text-rose-600 dark:text-rose-400">${escapeHtml(studioUsers.error)}</p>`
     : studioUsers.loading && !list.length ? '<p class="py-6 text-center fx-muted">Loading members…</p>'
     : !list.length ? `<p class="py-6 text-center fx-muted">${studioUsers.flagged ? 'No names need review right now.' : 'No accounts match.'}</p>`
-    : `<div class="overflow-x-auto"><table class="w-full min-w-[560px]"><thead><tr class="text-left fx-muted text-[11px]"><th scope="col" class="pb-2 font-medium">Account</th><th scope="col" class="pb-2 font-medium">Plan</th><th scope="col" class="pb-2 font-medium">Portfolio</th><th scope="col" class="pb-2 font-medium">Updates</th><th scope="col" class="pb-2 font-medium">Joined</th><th class="pb-2"><span class="sr-only">Open</span></th></tr></thead><tbody>
+    : `<div class="overflow-x-auto"><table class="w-full sm:min-w-[560px]"><thead><tr class="text-left fx-muted text-[11px]"><th scope="col" class="pb-2 font-medium">Account</th><th scope="col" class="pb-2 font-medium">Plan</th><th scope="col" class="hidden sm:table-cell pb-2 font-medium">Portfolio</th><th scope="col" class="hidden sm:table-cell pb-2 font-medium">Updates</th><th scope="col" class="hidden sm:table-cell pb-2 font-medium">Joined</th><th class="pb-2"><span class="sr-only">Open</span></th></tr></thead><tbody>
       ${list.map(u => `<tr class="border-t border-slate-100 dark:border-slate-800/80">
-        <td class="py-2 pr-3"><div class="font-medium text-slate-800 dark:text-slate-100 truncate max-w-[240px]">${escapeHtml(u.email || '—')}</div>${u.username || u.display_name ? `<div class="fx-muted truncate max-w-[240px]">${[u.username ? `<span class="font-mono">@${escapeHtml(u.username)}</span>` : '', escapeHtml(u.display_name || '')].filter(Boolean).join(' · ')}</div>` : ''}</td>
+        <td class="py-2 pr-3"><div class="font-medium text-slate-800 dark:text-slate-100 truncate max-w-[48vw] sm:max-w-[240px]">${escapeHtml(u.email || '—')}</div>${u.username || u.display_name ? `<div class="fx-muted truncate max-w-[48vw] sm:max-w-[240px]">${[u.username ? `<span class="font-mono">@${escapeHtml(u.username)}</span>` : '', escapeHtml(u.display_name || '')].filter(Boolean).join(' · ')}</div>` : ''}</td>
         <td class="py-2 pr-3 whitespace-nowrap">${u.flagged ? '<span class="px-1.5 py-0.5 rounded text-[11px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300">Review</span>' : planChip(u)}${u.is_admin ? ' <span class="px-1.5 py-0.5 rounded text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">Admin</span>' : ''}</td>
-        <td class="py-2 pr-3 fx-muted">${u.has_portfolio ? 'Saved' : '—'}</td>
-        <td class="py-2 pr-3 fx-muted">${u.marketing_opt_in ? 'Subscribed' : '—'}</td>
-        <td class="py-2 pr-3 fx-muted whitespace-nowrap">${escapeHtml(fmtShortDate(u.created_at))}</td>
+        <td class="hidden sm:table-cell py-2 pr-3 fx-muted">${u.has_portfolio ? 'Saved' : '—'}</td>
+        <td class="hidden sm:table-cell py-2 pr-3 fx-muted">${u.marketing_opt_in ? 'Subscribed' : '—'}</td>
+        <td class="hidden sm:table-cell py-2 pr-3 fx-muted whitespace-nowrap">${escapeHtml(fmtShortDate(u.created_at))}</td>
         <td class="py-2 text-right"><button type="button" data-open-user="${escapeHtml(u.id)}" class="fx-chip">Open</button></td></tr>`).join('')}</tbody></table></div>`;
   const pages = Math.max(1, Math.ceil(studioUsers.total / studioUsers.pageSize));
   document.getElementById('studio-user-pager').innerHTML = studioUsers.flagged

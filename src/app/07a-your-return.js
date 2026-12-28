@@ -51,11 +51,11 @@ window.folioReturn = (() => {
 
   // What the number leaves out, and what would make it better. Most of the time there's nothing to say.
   function notes(f, s, tx, late) {
-    const vague = symbols(tx.filter(t => t.dateUnknown)), out = symbols(tx).filter(t => !state.selectedTickers.has(t)), link = (page, text) => ` <button type="button" data-page="${page}" class="fx-link">${text}</button>`;
+    const vague = symbols(tx.filter(t => t.dateUnknown)), out = symbols(tx).filter(t => !state.selectedTickers.has(t)), link = (page, text, more = '') => ` <button type="button" data-page="${page}"${more} class="fx-link">${text}</button>`;
     return [late && s.to < shiftDate(TODAY_STR, { days: -4 }) && `Up to ${nearDay(s.to)}: newer prices aren’t loading right now.`,
       vague.length && `${escapeHtml(names(vague))} ${vague.length === 1 ? 'counts from the day you added it' : 'count from the day you added them'}.${link('transactions', 'Add buy dates')}`,
       f.missing?.length && `Without ${escapeHtml(names(f.missing))}: no past prices.`,
-      out.length && `Without ${escapeHtml(names(out))}, which you left out.${link('performance', 'Change')}`].filter(Boolean).join(' ');
+      out.length && `Without ${escapeHtml(names(out))}, which you left out.${link('performance', 'Change', ' data-included')}`].filter(Boolean).join(' ');
   }
   function draw() {
     const el = document.getElementById('ret'); if (!el || state.activeTab !== 'you') return;
@@ -81,11 +81,11 @@ window.folioReturn = (() => {
   }
   // No number to show, and the one thing that would bring it.
   function blank(tx, first) {
-    const [title, text, act] = symbols(tx).every(t => !state.selectedTickers.has(t)) ? ['All your holdings are left out', 'Check at least one and your return is back.', ['performance', 'Choose holdings']]
+    const [title, text, act] = symbols(tx).every(t => !state.selectedTickers.has(t)) ? ['All your holdings are left out', 'Check at least one and your return is back.', ['performance', 'Choose holdings', ' data-included']]
       : !first ? ['When did you buy?', 'Add your buy dates and Folio shows your real return next to the S&amp;P 500.', ['transactions', 'Add buy dates']]
       : first >= shiftDate(TODAY_STR, { days: -4 }) ? ['Your return starts with the next market close', 'From then on it’s right here, next to the S&amp;P 500.']
       : ['Your return isn’t available right now', 'Folio needs past prices for what you own, and none are loading. It shows up here once they do.'];
-    return `<div class="ret-blank"><div><b>${title}</b><p>${text}</p></div>${act ? `<button type="button" data-page="${act[0]}" class="btn btn-main">${act[1]}</button>` : ''}</div>`;
+    return `<div class="ret-blank"><div><b>${title}</b><p>${text}</p></div>${act ? `<button type="button" data-page="${act[0]}"${act[2] || ''} class="btn btn-main">${act[1]}</button>` : ''}</div>`;
   }
   // You (green, filled) and the benchmark (dashed), with the day under the pointer spelled out where there's room for it.
   function line(box, s, bm, fresh) {

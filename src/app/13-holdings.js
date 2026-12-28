@@ -452,7 +452,10 @@ function bindResearchAndNav() {
   });
   on('rs-chart', 'focus', () => rsEl('readout').setAttribute('aria-live', 'polite'));
   on('rs-chart', 'blur', () => rsEl('readout').setAttribute('aria-live', 'off'));
-  on('rs-more', 'click', (e) => e.currentTarget.setAttribute('aria-expanded', String(document.getElementById('rs-tools').classList.toggle('is-open'))));
+  // The chart's other settings are folded away. Whoever opens them finds them open next time.
+  const showOptions = (open) => { rsEl('tools').classList.toggle('is-open', open); rsEl('more').setAttribute('aria-expanded', String(open)); };
+  try { showOptions(localStorage.getItem('folio_chart_options') === '1'); } catch { /* storage blocked */ }
+  on('rs-more', 'click', () => { const open = !rsEl('tools').classList.contains('is-open'); showOptions(open); try { localStorage.setItem('folio_chart_options', open ? '1' : ''); } catch { /* storage blocked */ } });
   on('rs-table-btn', 'click', () => { RS.table = !RS.table; drawRsTable(); });
   on('rs-csv', 'click', () => { if (RS.view) downloadCsv(`${RS.sym}_${RS.range}_${RS.barsInterval || '1d'}.csv`, ['Date', 'Open', 'High', 'Low', 'Close', 'Volume'], RS.view.rows.map(b => [b.date, b.open, b.high, b.low, b.close, b.volume])); });
   on('rs-watch', 'click', () => { if (state.watchlist.some(w => w.ticker === RS.sym)) window.removeWatchlistTicker(RS.sym); else window.addWatchlistTicker(RS.sym); });
@@ -496,7 +499,7 @@ function bindResearchAndNav() {
   });
 
   // Shortcuts
-  on('btn-close-shortcuts', 'click', () => document.getElementById('shortcuts-modal').classList.add('hidden'));
+  on('shortcuts-modal', 'click', (e) => { if (e.target.id === 'shortcuts-modal' || e.target.closest('#btn-close-shortcuts')) document.getElementById('shortcuts-modal').classList.add('hidden'); });
   on('btn-open-shortcuts', 'click', () => document.getElementById('shortcuts-modal').classList.remove('hidden'));
   on('btn-stock-full', 'click', () => window.openStock(state.stockModalTicker));
   const dialogs = [...document.querySelectorAll('[role="dialog"]')];

@@ -62,8 +62,8 @@ function computeNotifications(pData) {
       alerts.push({
         id: `wl-hit-${w.ticker}`,
         tone: 'emerald',
-        title: `${w.ticker} hit your target buy price (${fmtPx(w.targetPrice)})`,
-        desc: `Current quote ${fmtPx(meta.price)} is at or below the price you set.`,
+        title: `${w.ticker} is at your buy price (${fmtPx(w.targetPrice)})`,
+        desc: `It’s ${fmtPx(meta.price)} now. The buy price on your watchlist is ${fmtPx(w.targetPrice)}.`,
         actionTab: 'watchlist',
         ticker: w.ticker
       });
@@ -89,8 +89,8 @@ function computeNotifications(pData) {
     alerts.push({
       id: `tlh-${losing.length}`,
       tone: 'amber',
-      title: `${losing.length} losing position${losing.length === 1 ? '' : 's'} you could sell to lower taxes`,
-      desc: `Up to ${fmtUSD(totLoss)} in unsold losses that could cancel out gains. See how much tax that saves in Tax losses.`,
+      title: `${losing.length} purchase${losing.length === 1 ? '' : 's'} down over $100 could lower your taxes`,
+      desc: `Selling could cancel out up to ${fmtUSD(totLoss)} of gains. See how much tax that saves in Tax losses.`,
       actionTab: 'tax-harvester'
     });
   }
@@ -215,7 +215,7 @@ function renderKPIs(pData) {
   const cashBtn = document.getElementById('kpi-cash'), c = pData.cash;
   const showCash = c.total > 0 || c.fromSales > 0;
   cashBtn.classList.toggle('hidden', !showCash);
-  if (showCash) cashBtn.innerHTML = `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg>${cashInTotal() ? 'Includes' : 'Plus'} ~${escapeHtml(fmtUSD(c.total))} cash${cashInTotal() ? '' : ' (not counted)'}`;
+  if (showCash) cashBtn.innerHTML = `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg>${cashInTotal() ? 'Includes' : 'Plus'} ≈ ${escapeHtml(fmtUSD(c.total))} cash${cashInTotal() ? '' : ' (not counted)'}`;
   const { pnl: dayPnl, base: dayBase } = dayMove(pData);
   set('kpi-value-sub', todayText(pData));
   document.getElementById('kpi-value-sub').className = `text-[11px] ${dayBase > 0 ? 'font-mono ' : ''}mt-1 ${dayBase > 0 ? (dayPnl >= 0 ? 'fx-up' : 'fx-down') : 'fx-muted'}`;
@@ -294,13 +294,13 @@ function cashModalHtml() {
       <button type="button" data-cash-close class="fx-muted hover:text-slate-900 dark:hover:text-white text-lg leading-none" aria-label="Close">×</button>
     </div>
     <div class="mt-4 grid grid-cols-3 gap-2 text-center">
-      <div class="p-3 rounded-xl bg-slate-100 dark:bg-slate-800"><div class="font-mono font-bold text-base text-slate-900 dark:text-white">~${fmtUSD(c.total)}</div><div class="fx-muted mt-0.5">Cash now</div></div>
+      <div class="p-3 rounded-xl bg-slate-100 dark:bg-slate-800"><div class="font-mono font-bold text-base text-slate-900 dark:text-white">≈ ${fmtUSD(c.total)}</div><div class="fx-muted mt-0.5">Cash now</div></div>
       <div class="p-3 rounded-xl bg-slate-100 dark:bg-folio-darkSurface"><div class="font-mono font-bold text-base text-slate-900 dark:text-white">${fmtUSD(c.reused)}</div><div class="fx-muted mt-0.5">Sale cash reinvested</div></div>
       <div class="p-3 rounded-xl bg-slate-100 dark:bg-folio-darkSurface"><div class="font-mono font-bold text-base text-slate-900 dark:text-white">${fmtUSD(c.newMoney + c.added)}</div><div class="fx-muted mt-0.5">New money put in</div></div>
     </div>
     <label class="mt-4 flex items-start gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-700 cursor-pointer">
       <input type="checkbox" data-cash-total ${cashInTotal() ? 'checked' : ''} class="mt-0.5" />
-      <span><span class="font-semibold text-slate-800 dark:text-slate-100">Count cash in Total value</span><span class="block fx-muted mt-0.5">Total value becomes holdings ${fmtUSD(p.totalSelectedMV)} + cash ~${fmtUSD(c.total)} = ${fmtUSD(p.totalSelectedMV + c.total)}. Returns and weights stay on your holdings.</span></span>
+      <span><span class="font-semibold text-slate-800 dark:text-slate-100">Count cash in Total value</span><span class="block fx-muted mt-0.5">Total value becomes holdings ${fmtUSD(p.totalSelectedMV)} + cash ≈ ${fmtUSD(c.total)} = ${fmtUSD(p.totalSelectedMV + c.total)}. Returns and weights stay on your holdings.</span></span>
     </label>
     ${rows.length ? `<ul class="mt-3 divide-y divide-slate-100 dark:divide-slate-800">${rows.map(acctRow).join('')}</ul>` : '<p class="mt-4 fx-muted">Cash shows up here after your first sale.</p>'}
     <p class="mt-3 fx-muted leading-relaxed">This is an estimate from your trades. Folio can’t see transfers, dividends paid as cash, interest or fees, so use <strong class="text-slate-700 dark:text-slate-200">Took cash out</strong> or <strong class="text-slate-700 dark:text-slate-200">Added cash</strong> to match your broker.</p>
@@ -447,16 +447,16 @@ const onPhone = window.matchMedia('(max-width:639px)');
 const placeHoldings = () => { const list = document.getElementById('ov-list'); if (onPhone.matches) document.getElementById('kpi-strip').after(list); else document.getElementById('ov-totals').before(list); };
 onPhone.addEventListener?.('change', placeHoldings); placeHoldings();
 const TH_SHOW = [['day', 'Today', 'day'], ['gain', 'Total gain', 'unrealizedPnL'], ['weight', '% of total', 'weight']]; // number, label, what tapping it sorts by
-// The way to fill in a missing cost: opens the purchase on Transactions with the price ready to type.
+// The way to fill in a missing cost, or to fix a date (data-fix-date="<trade id>"): opens the trade on Transactions with that box ready to type.
 const addCostHtml = (ticker, text = 'Add what you paid') => `<button type="button" data-add-cost="${escapeHtml(ticker)}" class="fx-link">${text}</button>`;
 document.addEventListener('click', (e) => {
-  const t = e.target.closest?.('[data-add-cost]')?.dataset.addCost; if (!t) return;
-  const tx = viewTransactions('all').find(x => (x.ticker || '').toUpperCase().trim() === t && costUnknown(x)); if (!tx) return;
+  const { addCost: t, fixDate: id } = e.target.closest?.('[data-add-cost],[data-fix-date]')?.dataset || {}; if (!t && !id) return;
+  const tx = viewTransactions('all').find(x => id ? String(x.id) === id : (x.ticker || '').toUpperCase().trim() === t && costUnknown(x)); if (!tx) return;
   if (state.accountView !== 'all') setAccountView('all');
   document.getElementById('stock-modal')?.classList.add('hidden');
-  tx.collapsed = false; state.searchTx = ''; state.openBuckets.add(state.txGroupMode === 'date' ? getDateBucket(tx.date) : t);
+  tx.collapsed = false; state.searchTx = ''; state.openBuckets.add(state.txGroupMode === 'date' ? getDateBucket(tx.date) : (tx.ticker || '').toUpperCase().trim());
   window.switchTab('transactions'); updateAll();
-  requestAnimationFrame(() => { const el = txInput(tx.id, 'price'); el?.scrollIntoView({ block: 'center' }); el?.focus({ preventScroll: true }); });
+  requestAnimationFrame(() => { const el = txInput(tx.id, id ? 'date' : 'price'); el?.scrollIntoView({ block: 'center' }); el?.focus({ preventScroll: true }); });
 });
 const HOLDING_COLUMNS = [['ticker', 'Holding'], ['weight', '% of total'], ['costBasis', 'Total cost'], ['unrealizedPnL', 'Gain or loss'], ['marketValue', 'Current value'], ['shares', 'Shares']];
 
@@ -662,9 +662,9 @@ function renderTopHoldings(pData) {
         </td>
         ${tags ? `<td class="pl-w sm:hidden">${tags}</td>` : ''}${h.price > 0 ? `<td class="pl-x sm:hidden font-mono" data-l="Price now"><div class="font-semibold text-slate-900 dark:text-white">${fmtPx(h.price)}</div>${hasDay ? `<div class="text-[11px] ${tone(day)}">${today} today</div>` : ''}</td>` : ''}
         <td class="pl-x py-3 px-4" data-l="Share of total"><div class="font-mono font-semibold text-slate-900 dark:text-white">${h.weight.toFixed(1)}%</div><div class="w-20 h-1 rounded-full bg-slate-100 dark:bg-slate-800 mt-1.5 overflow-hidden"><div class="h-full rounded-full bg-[#64748b]" style="width:${Math.min(100, h.weight)}%"></div></div></td>
-        <td class="pl-x py-3 px-4 font-mono" data-l="Total cost">${blind ? `<div class="font-sans">${addCostHtml(h.ticker)}</div>` : `<div class="font-semibold text-slate-900 dark:text-white">${fmtUSD(open ? h.costBasis : h.boughtDollars)}</div><div class="text-[11px] fx-muted">${some ? `for ${fmtNum(h.knownShares)} of ${fmtNum(h.shares)} shares` : perShare > 0 ? `${fmtPx(perShare)} / share` : ''}</div>${some ? `<div class="font-sans text-[11px]">${addCostHtml(h.ticker, 'Add the rest')}</div>` : ''}`}</td>
+        <td class="pl-x py-3 px-4 font-mono" data-l="Total cost">${blind ? `<div class="font-sans">${addCostHtml(h.ticker)}</div>` : `<div class="font-semibold text-slate-900 dark:text-white">${fmtUSD(open ? h.costBasis : h.boughtDollars)}</div><div class="th-one text-[11px] fx-muted">${some ? `for ${fmtNum(h.knownShares)} of ${fmtNum(h.shares)} shares` : perShare > 0 ? `${fmtPx(perShare)} / share` : ''}</div>${some ? `<div class="font-sans text-[11px]">${addCostHtml(h.ticker, 'Add the rest')}</div>` : ''}`}</td>
         <td class="pl-x py-3 px-4 font-mono ${blind ? 'fx-muted' : tone(gain)}" data-l="Gain or loss">${blind ? '<div class="font-sans">Not known</div>' : `<div class="font-semibold">${made}</div><div class="text-[11px]">${open ? fmtPct(h.priceReturn, true) : 'when sold'}</div>`}</td>
-        <td class="pl-b py-3 px-4 font-mono"><div class="font-semibold text-slate-900 dark:text-white max-sm:text-sm">${open ? fmtUSD(h.marketValue) : `<span class="max-sm:hidden">${fmtUSD(h.marketValue)}</span><span class="sm:hidden font-sans">Sold</span>`}</div><div class="max-sm:hidden text-[11px] fx-muted">${h.price > 0 ? `at ${fmtPx(h.price)}` : ''}${hasDay ? ` · <span class="${tone(day)}">${today} today</span>` : ''}</div><div class="sm:hidden font-semibold ${look}">${num}</div></td>
+        <td class="pl-b py-3 px-4 font-mono"><div class="font-semibold text-slate-900 dark:text-white max-sm:text-sm">${open ? fmtUSD(h.marketValue) : `<span class="max-sm:hidden">${fmtUSD(h.marketValue)}</span><span class="sm:hidden font-sans">Sold</span>`}</div><div class="th-one max-sm:hidden text-[11px] fx-muted">${h.price > 0 ? `at ${fmtPx(h.price)}` : ''}${hasDay ? ` · <span class="${tone(day)}">${today} today</span>` : ''}</div><div class="sm:hidden font-semibold ${look}">${num}</div></td>
         <td class="pl-x py-3 px-4" data-l="Shares"><div class="flex items-center gap-3"><div class="sm:min-w-[4.5rem]"><div class="font-mono font-semibold text-slate-900 dark:text-white">${fmtNum(h.shares)}</div>${move ? `<div class="text-[11px] font-semibold ${move[1]}">${move[0]}</div>` : ''}</div>${shareHistoryBars(h)}</div></td>
         <td class="pl-x py-3 px-4 fx-muted sm:whitespace-nowrap" data-l="Account"><span>${escapeHtml(accts.join(', '))}</span></td>
       </tr>`;
@@ -920,7 +920,7 @@ function renderOverviewSectors(pData) {
   document.getElementById('ov-sectors-quarter').textContent = `${QUARTER_LABELS[8]} · today`;
   const ranked = Object.entries(live).sort((a, b) => b[1] - a[1]);
   document.getElementById('ov-sectors').innerHTML = ranked.map(([k, w]) => allocationRowHtml(k, w, w - (prev[k] || 0), sectorColor(k))).join('');
-  document.getElementById('ov-sector-teaser').textContent = ranked.length ? `· ${ranked.slice(0, 3).map(([k, w]) => `${k} ${w.toFixed(0)}%`).join(' · ')}` : '';
+  document.getElementById('ov-sector-teaser').textContent = ranked.length ? `${ranked.slice(0, 3).map(([k, w]) => `${k} ${w.toFixed(0)}%`).join(' · ')}` : '';
   // The quarterly chart is drawn when the section is open (a closed one has no width).
   if (!document.getElementById('ov-sector-details').open) return;
 

@@ -43,7 +43,7 @@ function updateAll() {
     if (state.activeTab === 'structure') renderStructure(pData);
     if (state.activeTab === 'performance') renderPerformance(pData);
     if (state.activeTab === 'arena') window.folioArena.render();
-    if (state.activeTab === 'dividends') renderDividends();
+    if (state.activeTab === 'dividends') renderDividends(pData);
     if (state.activeTab === 'passive-income') renderPassiveIncome(pData);
     if (state.activeTab === 'tax-estimator') renderTaxEstimator();
     if (state.activeTab === 'tax-harvester') renderTaxHarvester(pData);
@@ -160,8 +160,7 @@ window.addWatchlistTicker = function addWatchlistTicker(sym) {
     window.showToast(`${t} is already in your watchlist.`);
     return;
   }
-  const m = getMeta(t);
-  state.watchlist.unshift({ ticker: t, targetPrice: m.live ? Number((m.price * 0.92).toFixed(2)) : 0 });
+  state.watchlist.unshift({ ticker: t, targetPrice: 0 });   // the buy price is theirs to pick
   StorageEngine.save();
   updateAll();
   fetchLiveStockPrices([t], { silent: true });
@@ -191,9 +190,8 @@ window.updateWatchlistTarget = function updateWatchlistTarget(sym, val) {
 
 window.loadWatchlistPack = function loadWatchlistPack(packName) {
   const packs = {
-    ai: ['NVDA', 'MSFT', 'AVGO', 'AAPL', 'GOOGL', 'META'],
+    ai: ['NVDA', 'AVGO', 'AMD', 'MSFT', 'GOOGL', 'META'],
     div: ['SCHD', 'O', 'JNJ', 'KO', 'PG', 'ABBV'],
-    value: ['BRK-B', 'JPM', 'JNJ', 'PG', 'CVX', 'KO'],
     etf: ['SPY', 'QQQ', 'VOO', 'VTI', 'SCHD', 'TLT']
   };
   const list = packs[packName];
@@ -201,8 +199,7 @@ window.loadWatchlistPack = function loadWatchlistPack(packName) {
   let added = 0;
   list.forEach(sym => {
     if (!state.watchlist.some(w => w.ticker === sym)) {
-      const m = getMeta(sym);
-      state.watchlist.push({ ticker: sym, targetPrice: m.live ? Number((m.price * 0.92).toFixed(2)) : 0 });
+      state.watchlist.push({ ticker: sym, targetPrice: 0 });
       added++;
     }
   });
@@ -263,15 +260,17 @@ window.quickBuyTicker = function quickBuyTicker(sym, action = 'Buy') {
 // Keeps the mix of targets but makes them add up to 100%.
 window.scaleRebalanceTargets = function scaleRebalanceTargets() {
   const open = computePortfolio().selectedOpen;
-  const sum = open.reduce((s, h) => s + (Number(state.targetWeights[h.ticker]) || 0), 0);
+  const sum = open.reduce((s, h) => s + targetOf(h), 0);
   if (!(sum > 0)) return;
-  open.forEach(h => { state.targetWeights[h.ticker] = Number(((Number(state.targetWeights[h.ticker]) || 0) * 100 / sum).toFixed(1)); });
+  open.forEach(h => { state.targetWeights[h.ticker] = targetOf(h) * 100 / sum; });
   StorageEngine.save();
   renderRebalancer(computePortfolio());
 };
 
 window.updateRebalanceTarget = function updateRebalanceTarget(ticker, val) {
-  state.targetWeights[ticker] = Math.max(0, Math.min(100, parseFloat(val) || 0));
+  const pct = parseFloat(val);
+  if (Number.isFinite(pct)) state.targetWeights[ticker] = Math.max(0, Math.min(100, pct));
+  else delete state.targetWeights[ticker];   // an emptied box goes back to today's share
   StorageEngine.save();
   renderRebalancer(computePortfolio());
 };
@@ -329,6 +328,7 @@ window.executeHarvestSimulation = function executeHarvestSimulation() {
 };
 
 window.toggleBucket = function toggleBucket(label) {
+  state.bucketsTouched = true;
   if (state.openBuckets.has(label)) state.openBuckets.delete(label);
   else state.openBuckets.add(label);
   renderTransactions();

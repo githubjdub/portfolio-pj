@@ -120,10 +120,7 @@
   };
   document.getElementById('btn-mcl-real').addEventListener('click', () => setMclMode(true));
   document.getElementById('btn-mcl-nom').addEventListener('click', () => setMclMode(false));
-  document.getElementById('btn-mcl-rerun').addEventListener('click', () => {
-    renderMonteCarloLab(computePortfolio());
-    window.showToast('Ran 1,000 new futures.');
-  });
+  document.getElementById('btn-mcl-goal').addEventListener('click', () => document.getElementById('mcl-goal').focus());
   document.getElementById('btn-mcl-sync').addEventListener('click', () => {
     const pData = computePortfolio();
     document.getElementById('mcl-start').value = Math.round(pData.totalSelectedMV);

@@ -43,16 +43,17 @@ window.folioCompare = (() => {
   // Two thin bars, theirs over yours, to the same scale.
   const bars = (them, you, max) => `<span class="cp-bars" aria-hidden="true"><i style="width:${Math.max(1, them / max * 100).toFixed(1)}%"></i><i style="width:${Math.max(you > 0 ? 1 : 0, you / max * 100).toFixed(1)}%"></i></span>`;
   const list = (l) => l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0] || '';
-  // The part of a post about you. ticker: the stock it's about, or '' for a report, whose own list already shows both.
-  function inPost(p, ticker = '') {
+  // The part of a post about you. ticker: the stock it's about, or '' for a report, whose own list already shows both. day: the report's date.
+  function inPost(p, ticker = '', day = '') {
     const x = p.username !== accountPlan.username && withUser(p.username); if (!x) return '';
-    const t = ticker.toUpperCase(), hit = x.both.find(h => h.t === t), rest = x.both.filter(h => h.t !== t).map(h => h.t), n = rest.length, who = escapeHtml(p.display_name || `@${p.username}`);
-    const max = hit ? Math.max(hit.them, hit.you, 1) : 1, side = (label, w, cls) => `<div class="${cls}"><span>${label}</span><i aria-hidden="true"><i style="width:${Math.max(1, w / max * 100).toFixed(1)}%"></i></i><b>${pctTxt(w)}</b></div>`;
+    const t = ticker.toUpperCase(), hit = x.both.find(h => h.t === t), rest = x.both.filter(h => h.t !== t).map(h => h.t), n = rest.length, who = escapeHtml(p.display_name || `@${p.username}`), many = state.accounts.length > 1;
     const share = n ? `You ${hit ? 'also ' : ''}share ${n <= 3 ? escapeHtml(list(rest)) : `${fmtCount(n)} ${hit ? 'other ' : ''}investments`} with ${who}.` : hit ? '' : x.top ? 'No overlap in the holdings shown.' : `You and ${who} don’t share an investment yet.`;
-    const asOf = /^\d{4}-\d{2}-\d{2}$/.test(x.asOf) ? ' · ' + escapeHtml(x.asOf) : '';
-    return `<div class="cp">${hit ? `<div class="cp-two" role="group" aria-label="Share of each portfolio in ${escapeHtml(t)}">${side(who, hit.them, 'is-them')}${side('You', hit.you, 'is-you')}</div>` : ''}${share ? `<p>${share}</p>` : ''}
-      <small class="block fx-muted mb-2">Latest shared holdings${asOf} · You across all accounts</small>
-      <button type="button" data-compare="${escapeHtml(p.username)}" data-name="${escapeHtml(p.display_name || '')}" class="btn${ticker ? '' : ' btn-main'}">Compare with mine</button></div>`;
+    const open = (cls) => `<button type="button" data-compare="${escapeHtml(p.username)}" data-name="${escapeHtml(p.display_name || '')}" class="${cls}">Compare with mine</button>`;
+    // Whose holdings, and from when: only what the post doesn't say already.
+    const dated = /^\d{4}-\d{2}-\d{2}$/.test(x.asOf), theirs = !dated ? 'Theirs as last shared' : x.asOf === day ? '' : `Theirs as of ${nearDay(x.asOf)}`, note = [theirs, many && (theirs ? 'yours across all accounts' : 'Yours across all accounts')].filter(Boolean).join(', '), small = note && `<small>${note}</small>`;
+    if (!ticker) return `<div class="cp-line"><p>${share} ${open('fx-link')}</p>${small}</div>`;
+    const max = hit ? Math.max(hit.them, hit.you, 1) : 1, side = (label, w, cls) => `<div class="${cls}"><span>${label}</span><i aria-hidden="true"><i style="width:${Math.max(1, w / max * 100).toFixed(1)}%"></i></i><b>${pctTxt(w)}</b></div>`;
+    return `<div class="cp">${hit ? `<div class="cp-two" role="group" aria-label="Share of each portfolio in ${escapeHtml(t)}">${side(who, hit.them, 'is-them')}${side('You', hit.you, 'is-you')}</div>` : ''}<div class="cp-say">${share ? `<p>${share}</p>` : ''}${open('btn')}</div>${small}</div>`;
   }
   // Your share next to each of a report's biggest holdings, as { ticker: percent }, or null when there's nothing to compare with.
   const beside = (name) => name && name !== accountPlan.username && C.got.has(name) && on() ? new Map(mine().map(h => [h.t, h.w])) : null;

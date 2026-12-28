@@ -95,17 +95,17 @@ const fmtUSD = (n) => privacyOn() ? `$${MASK}` : fmtPx(n);
 // in public or on a shared screen. Prices and percentages stay visible (fmtPx is for prices).
 const MASK = '•••••';
 const privacyOn = () => Boolean(document.documentElement?.classList?.contains('folio-private'));
+// What rounds to zero is zero: never "-$0.00" or "-0.00%".
 const fmtPx = (n) => {
   const val = Number.isFinite(n) ? n : 0;
   const abs = Math.abs(val).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  return (val < 0 ? '-$' : '$') + abs;
+  return (val < 0 && abs !== '0.00' ? '-$' : '$') + abs;
 };
 const maskAxis = (f) => (d) => privacyOn() ? '•••' : f(d);
 const fmtNum = (n) => privacyOn() ? MASK : (Number.isFinite(n) ? n : 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
 const fmtPct = (r, signed = false) => {
-  const val = (Number.isFinite(r) ? r : 0) * 100;
-  const sign = signed && val > 0 ? '+' : '';
-  return `${sign}${val.toFixed(2)}%`;
+  const val = (Number.isFinite(r) ? r : 0) * 100, text = val.toFixed(2);
+  return Number(text) === 0 ? '0.00%' : `${signed && val > 0 ? '+' : ''}${text}%`;
 };
 const escapeHtml = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({
   '&': '&amp;',
@@ -223,6 +223,8 @@ const LINE_ICON = {
   week: 'M5 19V11M10 19V6M15 19v-5M20 19V9', star: 'M12 4.5l2.3 4.8 5.2.7-3.8 3.7.9 5.2-4.6-2.5-4.6 2.5.9-5.2L4.5 10l5.2-.7z', bell: 'M6 9.5a6 6 0 0 1 12 0c0 5 2 6 2 7H4c0-1 2-2 2-7zM10 20a2.2 2.2 0 0 0 4 0', flag: 'M6 20V4.5h11.5l-2.3 3.8 2.3 3.7H6'
 };
 const lineIcon = (k, cls = '') => `<svg class="ic${cls ? ` ${cls}` : ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="${LINE_ICON[k]}"/></svg>`;
+// A headline that opens the official page. Its arrow stays on the line of the last word.
+const outTitle = (url, title) => { const at = title.trimEnd().lastIndexOf(' ') + 1; return `<a href="${escapeHtml(url)}" target="_blank" rel="noopener">${escapeHtml(title.slice(0, at))}<span class="${title.length - at < 24 ? 'whitespace-nowrap' : ''}">${escapeHtml(title.slice(at).trimEnd())}${lineIcon('out')}</span><span class="sr-only"> (opens the official page)</span></a>`; };
 const giftPic = (name) => `avatar/gifts/${name}.webp?v=17`;
 // Seasons and celebrations that bring a gift: the name, and for a holiday the greeting on the banner. Dates, Coins and items come
 // from the database, the colors from styles.css ([data-theme]) and the boxes from avatar/src/gifts.js.
@@ -273,8 +275,8 @@ function blankNote(area, note) {
   els.forEach(el => el.classList.toggle('is-blank', !!note));
   if (!note) { box?.remove(); return; }
   if (!box) { box = document.createElement('div'); box.className = ['blank-note', ...[...els[0].classList].filter(c => c.includes('col-span'))].join(' '); els[0].before(box); }
-  box.innerHTML = blankHtml(note);
-  if (note.label) box.querySelector('button').addEventListener('click', note.go);
+  const html = blankHtml(note); if (box.dataset.html !== html) { box.innerHTML = html; box.dataset.html = html; }   // the same note again: Foo stays, instead of fading in anew
+  if (note.label) box.querySelector('button').onclick = note.go;
 }
 
 // ---- Data health: says so on the page when Congress, insider or hedge fund data is behind ----

@@ -56,6 +56,28 @@ function computeDynamicDividends(sortedTx) {
   return events.sort((a, b) => b.payDate.localeCompare(a.payDate));
 }
 
+// The next dividends to expect from these holdings: those still to come this month, or in the next month that brings any. The stocks that paid in that month a year
+// ago, or pay every month, times today's shares. From what really was paid, so only once those histories have loaded.
+function dividendsAhead(holdings) {
+  const at = (add) => { const d = new Date(`${TODAY_STR.slice(0, 7)}-15T12:00:00Z`); d.setUTCMonth(d.getUTCMonth() + add); return d.toISOString().slice(0, 7); };
+  const since = shiftDate(TODAY_STR, { years: -1, days: -31 }), sum = (month) => holdings.reduce((s, h) => {
+    const paid = (cachedDaily(h.ticker)?.dividends || []).filter(d => d.date > since && d.date <= TODAY_STR), last = paid.at(-1), monthly = paid.length > 10; if (!last) return s;
+    const usual = paid.map(d => d.amount).sort((a, b) => a - b)[Math.floor(paid.length / 2)], due = last.date < shiftDate(`${month}-28`, { days: monthly ? -26 : -50 }) && (monthly || paid.some(d => d.date.slice(0, 7) === `${month.slice(0, 4) - 1}${month.slice(4)}`));
+    return s + (due ? h.shares * (last.amount > usual * 2.5 ? usual : last.amount) : 0);
+  }, 0);
+  for (let i = 0; i < 4; i++) { const amount = sum(at(i)); if (amount >= 1) return { amount, day: i ? `${at(i)}-01` : TODAY_STR, when: i ? `In ${fullMonth(at(i))}` : 'This month' }; }
+  return null;
+}
+// Purchases dated on a stock's cut-off day (the ex-dividend date), which just missed that dividend, the largest first. Brokers often list the
+// day a trade settled instead of the day it was made, so such a date is worth a second look. late: days after the cut-off day that count too.
+function justMissed(ticker, buys, from, late = 0) {
+  const cuts = (cachedDaily(ticker)?.dividends || []).filter(d => d.date >= from && d.date <= TODAY_STR);
+  return buys.flatMap(t => {
+    const cut = t.dateUnknown ? null : cuts.find(d => d.date <= t.date && t.date <= shiftDate(d.date, { days: late }));
+    return cut ? [{ id: t.id, date: t.date, cut: cut.date, shares: Number(t.shares) || 0, usd: cut.amount * (Number(t.shares) || 0) }] : [];
+  }).sort((a, b) => b.usd - a.usd);
+}
+
 // Estimated cash in each account: sale proceeds land as cash, and later buys in that account spend it first.
 // Only the part of a buy the cash can't cover is new money. Members can record cash they took out or added
 // (accounts[].cash = [{ d: 'YYYY-MM-DD', amt }]), since Folio can't see transfers. Same-day sales count before

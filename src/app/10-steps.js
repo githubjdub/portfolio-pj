@@ -1,4 +1,4 @@
-// --- TAB 9: RETIREMENT (2,000-PATH MONTE CARLO WITH SOCIAL SECURITY & CROSSHAIR) ---
+// --- TAB 9: RETIREMENT (5,000-PATH MONTE CARLO WITH SOCIAL SECURITY & CROSSHAIR) ---
 // Start from the real portfolio value until someone types their own figure.
 const typedValue = new Set();
 function seedStartValue(id, value) {

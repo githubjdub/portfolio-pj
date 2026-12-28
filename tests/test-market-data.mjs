@@ -1157,7 +1157,7 @@ test('Bring a friend: the code is noted, leaves the address, and goes only on a 
 const srcOf = (f) => readFileSync(path.join(ROOT_DIR, 'src', f), 'utf8');
 const cut = (f, ...names) => names.map(name => { const s = srcOf(f), i = s.indexOf(`function ${name}(`); assert.ok(i >= 0, `${name} in ${f}`); return s.slice(i, s.indexOf('\n}', i) + 2); }).join('\n');
 const lines = (f, ...starts) => starts.map(x => { const l = srcOf(f).split('\n').find(l => l.startsWith(x)); assert.ok(l, `${x} in ${f}`); return l; }).join('\n');
-const plain = (html) => html.replace(/<[^>]+>/g, ' ').replace(/&nbsp;|\u00a0/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').replace(/ ([.,)])/g, '$1').trim();
+const plain = (html) => html.replace(/<[^>]+>/g, ' ').replace(/&nbsp;|\u00a0/g, ' ').replace(/&amp;/g, '&').replace(/&middot;/g, '·').replace(/&times;/g, '×').replace(/\s+/g, ' ').replace(/ ([.,)])/g, '$1').trim();
 
 test('First page: what members are building shows real results and things members did, and nobody by name', async () => {
   const dom = {}, rpc = [], el = () => ({ html: '', classList: { add() {}, remove() { dom.shown = true; }, toggle: (c, on) => { dom[c] = on; } }, set innerHTML(v) { dom.html = v; }, querySelector: (q) => (dom.html || '').includes(`class="${q.slice(1)}`) ? { addEventListener() {}, append() {} } : null });
@@ -1741,9 +1741,9 @@ function activityPage({ user = { id: 'me', created_at: '2027-01-02T00:00:00Z' },
     loadBackers() {}, loadCommentPrefs: async () => {}, tipAttrs: () => '', hydrateCredVotes() {}, following: { count: 0 }, showcase: {}, lineIcon: () => '', avatarImg: () => '[foo]', trustTag: () => '', postActionsHtml: () => '', giftPic: () => '', giftBox: () => '', shiftDate: (d) => d, TODAY_STR: '2026-12-24',
     setTimeout: (f, ms) => { timers.push({ f, ms }); return timers.length; }, clearTimeout: (n) => { if (timers[n - 1]) timers[n - 1].f = null; }, Date: class extends Date { constructor(...a) { super(...(a.length ? a : [NOW])); } static now() { return NOW; } } };
   const over = srcOf('app/07-overview.js'), listing = over.slice(over.indexOf('let accountActivity ='), over.indexOf('function renderKPIs('));
-  const CI = new Function(...Object.keys(page), `${lines('app/02-helpers.js', 'const fmtCount =', 'const keepDates =')}\n${srcOf('app/02-helpers.js').match(/const escapeHtml = [^]*?\n\}\[c\]\)\);/)[0]}\n${cut('app/02-helpers.js', 'keepFocus')}\n${lines('app/03-reference.js', 'const hasInsiders =')}\n${listing}
+  const CI = new Function(...Object.keys(page), `${lines('app/02-helpers.js', 'const fmtCount =', 'const keepDates =', 'const outTitle =')}\n${srcOf('app/02-helpers.js').match(/const escapeHtml = [^]*?\n\}\[c\]\)\);/)[0]}\n${cut('app/02-helpers.js', 'keepFocus')}\n${lines('app/03-reference.js', 'const hasInsiders =')}\n${listing}
     let homeView = 'you'; const RS = {}, itemView = {}, threadView = {}, cardCheck = {}, studioArea = 'overview', ACCOUNT_PAGES = { inbox: 'Inbox' }, TAB_NAMES = {};
-    ${srcOf('app/02-helpers.js').match(/const fmtPx = [^]*?\n};/)[0]}\n${lines('app/02-helpers.js', 'const MASK =', 'const fmtUSD =', 'const privacyOn =', 'const nearDay =', 'const fullMonth =')}\n${cut('app/05-market.js', 'shiftDate')}\n${lines('app/28-showcase.js', 'const signPct =')}
+    ${srcOf('app/02-helpers.js').match(/const fmtPx = [^]*?\n};/)[0]}\n${lines('app/02-helpers.js', 'const MASK =', 'const fmtUSD =', 'const privacyOn =', 'const nearDay =', 'const fullMonth =')}\n${cut('app/05-market.js', 'shiftDate')}\n${cut('app/06-accounting.js', 'dividendsAhead')}\n${lines('app/28-showcase.js', 'const signPct =')}
     ${lines('app/12-research.js', 'const titleOf =', 'const HOME_VIEWS =')}\n${srcOf('app/12-research.js').match(/const routeFor = [^;]*;/)[0]}\n${lines('app/24-visits.js', 'const visitPath =')}\n${srcOf('app/22c-you.js').match(/const putHtml = [^\n]*/)[0]}
     ${srcOf('app/22e-compare.js')}\n${srcOf('app/22-feed.js')}\n${srcOf('app/22b-news.js')}\n${srcOf('app/22g-my-news.js')}\n${srcOf('app/22d-messages.js')}\n${srcOf('app/30-congress.js')}\n${srcOf('app/30a-activity.js')}\n${srcOf('app/30b-tell.js')}
     return { view: () => homeView, computeNotifications, inInbox, inboxRows, renderInbox, feedRows, feedView, renderFeed, alertRead, alertInbox, setAlertsRead, renderNotifBadge, unread: () => ({ ...unreadNow }), noticesChanged, show: (v) => { homeView = v; }, talk: (u) => { talkWith = u; }, routeFor, visitPath, titleOf };`)(...Object.values(page));
@@ -1761,7 +1761,10 @@ test('Compare with mine: a post shows both shares, a report says what changed, a
   const compare = { lee: { top: false, as_of: '2026-12-22', list: [{ t: 'KO', w: 14 }, { t: 'NVDA', w: 18 }, { t: 'COST', w: 4 }] } };
   const p = activityPage({ feed, compare, saved: [feed[0]] }); await p.open(); const html = p.html('feed-body'), C = p.window.folioCompare;
   assert.match(html, />KO<\/button> grew from 12% to 14% of <button[^>]*>Lee<\/button>’s portfolio/, 'the biggest change is the headline');
-  assert.match(html, /You share NVDA and KO with Lee\./); assert.match(html, /You also share NVDA with Lee\./); assert.match(html, /data-compare="lee"/);
+  assert.match(html, /You share NVDA and KO with Lee\./); assert.match(html, /You also share NVDA with Lee\./);
+  // The report's own list already has both people's bars, so it gets one line. A trade gets the two bars, and doesn't say how much you own a second time.
+  assert.match(html, /<div class="cp-line"><p>You share NVDA and KO/); assert.equal(html.match(/<div class="cp"/g).length, 1); assert.equal(html.match(/class="cp-two"/g).length, 1);
+  assert.match(plain(html), /You own it too Lee 14% You 5% You also share/); assert.match(html, /data-compare="lee"/);
   const x = C.withUser('lee'); assert.deepEqual([x.both.map(h => h.t), x.theirs.map(h => h.t), x.mine, x.same], [['NVDA', 'KO'], ['COST'], [], 10], 'the smaller share of each counts as the same');
   assert.deepEqual(C.sides([], [{ t: 'KO', w: 5 }]).same, 0);
   assert.equal(p.asked.filter(a => a.startsWith('compare_with')).length, 1, 'asked once, however often the feed is drawn');
@@ -1936,7 +1939,7 @@ test('Market news: their own companies on Home with the reason, everything under
     newsOf('prices-2026-10', 'prices', '2026-11-13', { title: 'Prices rose 3.9% in a year', data: { year: 3.9 } }), newsOf('jobs-2026-11', 'jobs', '2026-12-04', { title: 'Employers added 119,000 jobs', data: { month: '2026-11', added: 119000, rate: 4 } })].sort((a, b) => b.at_.localeCompare(a.at_));
   const p = activityPage({ holdings: ['GOOG', 'BRK.B'], news, next: { rates: '2027-01-27', prices: '2027-01-13', jobs: '2026-12-25' }, year: 19.8, cash: 3170.4 }); await p.open();
   assert.deepEqual(p.rows(), ['n1', 'n2', 'prices-2026-11', 'rates-2026-12-09', 'jobs-2026-11', 'prices-2026-10'], 'not Tesla or Enphase, which they don’t own'); assert.deepEqual(p.rows(true), [], 'Following is only about people and funds');
-  const html = p.html('feed-body'), says = plain(html); assert.ok(html.includes('Alphabet &lt;b&gt;news') && !html.includes('<b>news')); assert.match(html, /on Dec\u00a022/); assert.match(html, /href="https:\/\/www\.sec\.gov\/n1" target="_blank" rel="noopener"/);
+  const html = p.html('feed-body'), says = plain(html); assert.match(html, /Alphabet <span[^>]*>&lt;b&gt;news&lt;\/b&gt;<\/span>/, 'the arrow stays with the last word'); assert.ok(!html.includes('<b>news')); assert.match(html, /on Dec\u00a022/); assert.match(html, /href="https:\/\/www\.sec\.gov\/n1" target="_blank" rel="noopener"/);
   assert.match(html, /fd-tick"[^>]*>GOOG</, 'the symbol they own, not the company’s first one'); for (const x of ['You own it: 5% of your portfolio', 'Your past year after inflation: +15.5%', 'You hold ≈ $3,170 in cash, which may now earn more', 'What your money has to beat', 'The Fed watches jobs']) assert.ok(says.includes(x), `${x} in ${says}`);
   p.document.documentElement = { classList: { contains: () => true } }; p.renderFeed(); assert.match(plain(p.html('feed-body')), /The cash you hold may now earn more/); assert.ok(!p.html('feed-body').includes('3,170'), 'no amounts while they’re hidden'); p.document.documentElement = null;
 
@@ -2290,4 +2293,146 @@ test('Your own page: tabs only for what works, and lists that say what each row 
   ok.memberView.main = ''; assert.equal(ok.html().html, null, 'the overview is the page itself');
   const old = await make(() => ({ data: null, error: { code: 'PGRST202' } }), 'missing'); assert.deepEqual(old.tabs(), ['', 'posts', 'hidden'], 'before the database part is there'); assert.equal(old.html().html, null);
   const down = await make(() => ({ data: null, error: { message: 'down' } })); assert.match(down.html().html, /didn’t load/);
+});
+
+test('People to follow: at most three, the ones most like you first, each with a reason, and Congress amounts in short', async () => {
+  const like = (username, n) => ({ username, display_name: username, kind: 'like', shared: ['KO', 'NVDA'], shared_n: n, overlap: 30, ret: 12 }), owns = (username) => ({ username, display_name: username, kind: 'owns', shared: ['KO'], shared_n: 1, overlap: 8, ret: null });
+  const p = activityPage({ feed: [], compare: {}, alike: [like('ann', 4), like('bea', 3), like('cy', 2), owns('dee')] }); await p.open(); const side = p.html('home-side'), said = plain(side);
+  assert.deepEqual([...side.matchAll(/data-feed-follow="(\w+)"/g)].map(m => m[1]), ['ann', 'bea', 'dee']);
+  assert.match(said, /People to follow \[foo\] ann You share 4 investments .*dee Also owns KO .*Why these people\?.*ann You both hold KO, NVDA and 2 more\. 30% of your two portfolios is the same\./);
+  const amount = (text) => plain(new Function('esc', 'money', `${srcOf('app/30-congress.js').match(/  const amount = \(t\) => [^]*?\n[^\n]*\};/)[0]}\nreturn amount;`)(String, (n) => n >= 1e6 ? `$${(n / 1e6).toFixed(1)}M` : `$${Math.round(n / 1e3)}K`)({ amount_text: text }));
+  assert.deepEqual(['$1,001 - $15,000', '$1,000,001 - $5,000,000', 'Over $50,000,000', '', null].map(amount), ['$1K–$15K', '$1M–$5M', 'Over $50,000,000', '—', '—']);
+  // A headline keeps its arrow next to its last word, and stays safe with odd ones.
+  const title = new Function('escapeHtml', 'lineIcon', `${lines('app/02-helpers.js', 'const outTitle =')}\nreturn outTitle;`)((x) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'), () => '[arrow]');
+  assert.match(title('https://a.b/?x="1"', 'Raises its <b>outlook</b> '), /^<a href="https:\/\/a\.b\/\?x=&quot;1&quot;"[^>]*>Raises its <span class="whitespace-nowrap">&lt;b>outlook&lt;\/b>\[arrow\]<\/span>/);
+});
+
+// ---- Dividends, what each stock made, and the watchlist, worked out from made-up trades on a fixed day ----
+// trades: [ticker, date, shares, price, more]. paid: a stock's dividends as [date, amount], or null when its history isn't loading.
+function moneyPage({ today = '2026-12-24', trades = [], paid = {}, prices = {}, out = [], range = 'YTD', hidden = false } = {}) {
+  const els = new Map(), toasts = [], box = (id) => els.get(id) || els.set(id, { id, textContent: '', innerHTML: '', dataset: {}, off: false, classList: { toggle(c, on) { if (c === 'hidden') box(id).off = on; } } }).get(id);
+  const document = { getElementById: box, querySelectorAll: () => [], documentElement: { classList: { contains: () => hidden } } }, window = { showToast: (...a) => toasts.push(a), folioReturn: { now: () => null } };
+  const sum = (list, f) => [...list].reduce((t, x) => t + (f ? f(x) : x), 0), group = (list, f) => { const m = new Map(); for (const x of list) m.set(f(x), [...(m.get(f(x)) || []), x]); return m; };
+  const source = pageSource(), engine = source.slice(source.indexOf('const fmtUSD = (n) =>'), source.indexOf('function renderKPIs(pData)')).replace(/const TODAY_STR = [^\n]*/, `const TODAY_STR = '${today}';`);
+  const page = new Function('window', 'document', 'localStorage', 'fetch', 'd3', 'MARKET_DATA_FUNCTION_URL', 'STOCK_QUOTES_FUNCTION_URL', 'SUPABASE_KEY', 'location', 'incomeBars', 'updateAll', 'fetchLiveStockPrices', 'signPct', `${engine}
+    blankNote = (_, note) => { blank = note?.title || ''; };
+    const setPressed = () => {}; let blank = '', divBy = 'stock';\n${cut('app/09-income.js', 'dividendRows', 'renderDividends')}\n${cut('app/08-portfolio.js', 'renderAttribution', 'getDateBucket', 'renderTransactions', 'planRebalance', 'renderRebalancer')}\n${lines('app/08-portfolio.js', 'const targetOf =')}
+    ${lines('app/09-income.js', 'const NO_DIVIDENDS =')}\n${cut('app/09-income.js', 'renderPassiveIncome')}\n${lines('app/07-overview.js', 'const addCostHtml =')}\nconst txStatusPill = () => '';
+    ${['scaleRebalanceTargets', 'updateRebalanceTarget', 'toggleBucket'].map(n => srcOf('app/14-actions.js').match(new RegExp(`window\\.${n} = [^]*?\\n};`))[0]).join('\n')}
+    ${srcOf('app/22c-you.js').match(/const YOU_SAYS = [^]*?\n};/)[0]}\n${lines('app/22c-you.js', 'const putHtml =')}
+    ${srcOf('app/14-actions.js').match(/window\.addWatchlistTicker = [^]*?\n};/)[0]}\n${srcOf('app/14-actions.js').match(/window\.loadWatchlistPack = [^]*?\n};/)[0]}
+    return { state, SECURITY_META, computePortfolio, computeNotifications, dividendsAhead, justMissed, dividendRows, renderDividends, renderAttribution, renderTransactions, renderRebalancer, renderPassiveIncome, YOU_SAYS, by: (v) => { divBy = v; }, blank: () => blank };`)(
+    window, document, { getItem: () => null, setItem() {}, removeItem() {} }, async () => ({ ok: false }), { sum, group }, '', '', '', { hostname: 'folioanalyzer.com' }, () => {}, () => {}, () => {}, (n) => `${n}%`);
+  page.state.transactions = trades.map(([ticker, date, shares, price = 50, more = {}], i) => ({ id: i + 1, ticker, date, action: shares < 0 ? 'Sell' : 'Buy', shares: Math.abs(shares), price, ...more }));
+  page.state.selectedTickers = new Set(trades.map(t => t[0]).filter(t => !out.includes(t))); page.state.divRange = range;
+  for (const [t, list] of Object.entries(paid)) if (list) page.state.historyCache[`${t}:5y:1d`] = { data: { bars: ['2026-12-21', '2026-12-22', '2026-12-23'].map(date => ({ date, close: 50 })), dividends: list.map(([date, amount]) => ({ date, amount })) } };
+  for (const t of new Set(trades.map(x => x[0]))) page.SECURITY_META[t] = { ...page.SECURITY_META[t], price: prices[t] ?? 50, live: true };
+  return Object.assign(page, { window, toasts, box, text: (id) => plain(box(id).innerHTML || box(id).textContent), draw: () => { const port = page.computePortfolio(); page.renderDividends(port); return port; } });
+}
+const KO_2026 = [['2025-12-01', .5], ['2026-03-13', .5], ['2026-06-12', .5], ['2026-09-15', .5], ['2026-12-01', .5]];
+
+test('Dividends: shares count when they were owned before the cut-off day, and a near miss says what it missed', () => {
+  const rows = (o) => { const p = moneyPage(o), port = p.computePortfolio(); return Object.fromEntries(p.dividendRows(port, '2026-01-01').map(r => [r.t, r])); };
+  // Bought the day before the cut-off day it counts; on that day, or up to three days later, it says what was missed; after that it's just a later purchase.
+  const on = (date) => rows({ trades: [['KO', date, 100]], paid: { KO: KO_2026 } }).KO;
+  assert.deepEqual([on('2026-11-30').kind, on('2026-11-30').usd, on('2026-11-30').ask], ['paid', 50, null]);
+  assert.match(plain(on('2026-12-01').ask.say), /^The 100 shares bought on Dec 1, the cut-off day, just missed \$50\.00\. Bought earlier\?$/); assert.match(on('2026-12-01').ask.act, /data-fix-date="1".*Fix the date/);
+  assert.match(plain(on('2026-12-04').ask.say), /bought on Dec 4, after the cut-off day, Dec 1, just missed \$50\.00/);
+  const late = on('2026-12-05'); assert.equal(late.ask, null); assert.match(plain(late.say), /^You bought it on Dec 5, after its last cut-off day, Dec 1\. Next: ≈ \$50\.00 in March\.$/);
+  // A stock that did pay only mentions a miss that makes a difference: a tenth of what it paid, and at least $10.
+  const more = (n) => rows({ trades: [['KO', '2025-01-02', 100], ['KO', '2026-12-01', n]], paid: { KO: KO_2026 } }).KO; assert.equal(more(30).ask, null, '$15 next to $200'); assert.equal(more(60).ask.usd, 30); assert.equal(more(60).usd, 200);
+  // No purchase date: it counts from the day it was added, and asks for the date. Left out: says how much isn't counted. No dividends at all: one line.
+  const x = rows({ trades: [['O', '2026-12-20', 10, 50, { dateUnknown: true }], ['KO', '2025-01-02', 100], ['BRK-B', '2025-01-02', 1], ['PEP', '2026-02-02', 5]], paid: { O: [['2026-10-30', .27], ['2026-11-28', .27]], KO: KO_2026, 'BRK-B': [], PEP: null }, out: ['KO'] });
+  assert.match(plain(x.O.ask.say), /^There’s no purchase date, so Folio counts from the day you added it, Dec 20\.$/); assert.match(x.O.ask.act, /Add the date/);
+  assert.deepEqual([x.KO.kind, x.KO.usd, x.KO.ask.usd], ['out', 200, 200]); assert.match(x.KO.ask.act, /data-div-count="KO"/);
+  assert.equal(x['BRK-B'].never, true); assert.equal(x['BRK-B'].ask, null);
+  assert.equal(moneyPage({ trades: [['KO', '2026-12-01', 100]], paid: { KO: KO_2026 } }).justMissed('KO', [{ id: 1, date: '2026-12-01', shares: 1, dateUnknown: true }], '2026-01-01').length, 0, 'a date we made up ourselves is no near miss');
+});
+
+test('Dividends: the page, the card on You and the list under it say the same, and hidden amounts stay hidden', () => {
+  const trades = [['KO', '2025-01-02', 100], ['O', '2026-12-01', 100]], paid = { KO: KO_2026, O: [['2026-10-30', .27], ['2026-12-01', .27]] };
+  const p = moneyPage({ trades, paid }), port = p.draw();
+  assert.equal(p.text('div-kpi-cash'), '$200.00'); assert.equal(p.text('div-kpi-when'), 'This year so far, 4 payments'); assert.equal(p.YOU_SAYS.dividends(port), '$200 so far this year');
+  assert.match(p.text('div-check'), /^O may be missing \$27\.00 here\. See why$/); assert.ok(!p.box('div-check').off);
+  assert.match(p.text('div-payments-list'), /KO 4 payments \$200\.00 .*O \$0\.00 The 100 shares bought on Dec 1, the cut-off day, just missed \$27\.00\. Bought earlier\? Fix the date/);
+  p.by('month'); p.draw(); assert.match(p.text('div-payments-list'), /^December 2026 1 payment \$50\.00 KO .*September 2026/);
+  // Nothing missing: no note. Nothing paid yet: the list says why, and the card says what's next.
+  const fine = moneyPage({ trades: trades.slice(0, 1), paid }); fine.draw(); assert.ok(fine.box('div-check').off);
+  const fresh = moneyPage({ trades: [['KO', '2026-12-10', 100]], paid }), early = fresh.draw(); assert.equal(fresh.YOU_SAYS.dividends(early), '≈ $50 in March'); assert.equal(fresh.blank(), 'Nothing growing here yet'); assert.equal(fresh.text('div-list-title'), 'Why nothing yet'); assert.ok(!fresh.box('div-ledger').off);
+  // Yearly rates stand in while the real history isn't loading, and every total says so.
+  const guess = moneyPage({ trades: trades.slice(0, 1), paid: { KO: null } }); guess.SECURITY_META.KO.annualDiv = 2; const about = guess.draw(); assert.match(guess.text('div-kpi-cash'), /^≈ \$200\.00$/); assert.match(guess.YOU_SAYS.dividends(about), /^≈ \$200 so far/); assert.match(guess.text('div-source'), /estimated from yearly rates/);
+  const covered = moneyPage({ trades, paid, hidden: true }); covered.draw(); for (const id of ['div-kpi-cash', 'div-kpi-avg', 'div-kpi-next', 'div-check', 'div-payments-list']) assert.doesNotMatch(covered.text(id), /\$(200|50|27|16)\b/, id);
+});
+
+test('What drove your return adds up to the total on Holdings, sold stocks and dividends included', () => {
+  const trades = [['KO', '2025-01-02', 100, 40], ['PEP', '2025-01-02', 10, 100], ['PEP', '2026-03-02', -10, 130], ['O', '2025-01-02', 20, 60]], paid = { KO: KO_2026, PEP: [], O: [] };
+  const points = (p) => [...p.box('perf-attribution-list').innerHTML.matchAll(/([+-]?[\d.]+) pts/g)].reduce((sum, m) => sum + Number(m[1]), 0);
+  for (const withDividends of [true, false]) {
+    const p = moneyPage({ trades, paid, prices: { KO: 50, O: 55 } }); p.state.settings.includeDividends = withDividends;
+    const port = p.computePortfolio(); p.renderAttribution(port);
+    // 100 KO up $10, 10 PEP sold $30 higher, 20 O down $5, and five dividends of 50 cents on 100 KO, for $6,200 paid.
+    const made = 1000 + 300 - 100 + (withDividends ? 250 : 0); assert.ok(Math.abs(port.investmentProfit - made) < 1e-6, `${port.investmentProfit}`);
+    assert.ok(Math.abs(points(p) - made / 6200 * 100) < .02, `${points(p)}`); assert.equal(p.text('perf-attr-total'), `+${(made / 6200 * 100).toFixed(2)}% on what you paid`);
+    assert.match(p.text('perf-attribution-list'), /PEP Sold \+\$300\.00/); assert.match(p.text('perf-attr-sub'), withDividends ? /dividends included/ : /without dividends/);
+    assert.equal(p.YOU_SAYS.holdings(port), `+$${made.toLocaleString('en-US')} in all`, 'and the card on You says that total');
+  }
+});
+
+test('Watchlist: a new stock has no buy price until its owner picks one, and a ready-made list has what its button says', () => {
+  const p = moneyPage(); p.window.addWatchlistTicker('ko'); for (const b of readFileSync(path.join(ROOT_DIR, 'index.html'), 'utf8').matchAll(/loadWatchlistPack\('(\w+)'\)"[^>]*>[^:<]*: ([^<]+)</g)) {
+    p.window.loadWatchlistPack(b[1]); for (const t of b[2].split(', ')) assert.ok(p.state.watchlist.some(w => w.ticker === t), `${t} is on the button but not in the list`);
+  }
+  assert.ok(p.state.watchlist.length > 12); assert.ok(p.state.watchlist.every(w => w.targetPrice === 0)); assert.equal(new Set(p.state.watchlist.map(w => w.ticker)).size, p.state.watchlist.length);
+  // So an alert about a buy price is always about a price they set themselves.
+  for (const w of p.state.watchlist) p.SECURITY_META[w.ticker] = { ...p.SECURITY_META[w.ticker], price: 60, live: true };
+  const hits = () => p.computeNotifications(p.computePortfolio()).filter(a => a.id.startsWith('wl-hit')); assert.equal(hits().length, 0);
+  p.state.watchlist.find(w => w.ticker === 'KO').targetPrice = 65; assert.deepEqual(hits().map(a => a.title), ['KO is at your buy price ($65.00)']); assert.match(hits()[0].desc, /It’s \$60\.00 now\. The buy price on your watchlist is \$65\.00\./);
+});
+
+test('Rebalance planner: it suggests and saves nothing until someone asks, and a plan adds up', () => {
+  const p = moneyPage({ trades: [['KO', '2025-01-02', 60], ['PEP', '2025-01-02', 20], ['O', '2025-01-02', 20]] }), port = p.computePortfolio(), plan = () => { p.renderRebalancer(port); return [p.text('reb-status'), p.text('reb-table-body'), p.text('reb-footer')]; };
+  p.box('reb-cash-input').value = ''; p.box('reb-no-sell').checked = false;
+  let [status, rows, footer] = plan(); assert.equal(status, ''); assert.equal(footer, ''); assert.doesNotMatch(rows, /Buy|Sell/); assert.equal(rows.match(/On target/g).length, 3); assert.deepEqual(p.state.targetWeights, {}, 'opening it saves nothing');
+  // New money at today's mix: each gets its share of it, nothing is sold.
+  p.box('reb-cash-input').value = '1000'; [status, rows, footer] = plan(); assert.match(status, /^100% Targets add up to 100% of \$6,000\.00 \(holdings plus \$1,000\.00/); assert.match(footer, /^Buy \$1,000\.00 · Sell \$0\.00 · Cash left \$0\.00/);
+  p.box('reb-cash-input').value = '';
+  // One target typed: the others keep today's share, so it's over until it's scaled. An emptied box goes back to today's share.
+  p.window.updateRebalanceTarget('PEP', '40'); assert.deepEqual(p.state.targetWeights, { PEP: 40 }); [status, rows, footer] = plan(); assert.match(status, /^120\.0% Your targets add up to 120\.0%, 20\.0 points more/); assert.doesNotMatch(rows, /Buy|Sell/); assert.equal(footer, '');
+  p.window.scaleRebalanceTargets(); [status, rows, footer] = plan(); assert.ok(Math.abs(Object.values(p.state.targetWeights).reduce((a, b) => a + b, 0) - 100) < 1e-9); assert.match(footer, /^Buy \$666\.67 · Sell \$666\.67/);
+  for (const t of ['KO', 'PEP', 'O']) p.window.updateRebalanceTarget(t, ''); assert.deepEqual(p.state.targetWeights, {}); assert.equal(plan()[2], '');
+});
+
+test('Transactions: the newest trades show without a click, and each group opens and closes on its own', () => {
+  const p = moneyPage({ trades: [['KO', '2026-12-03', 1], ['PEP', '2026-11-03', 20], ['PEP', '2026-11-20', -5], ['O', '2024-01-02', 20]] }), say = () => { p.renderTransactions(); return p.text('tx-groups-container'); };
+  Object.assign(p.state, { txFilterSearch: '', txFilterAction: 'all', txGroupMode: 'date' }); p.state.transactions.forEach(t => { t.collapsed = true; });
+  let text = say(); assert.match(text, /This month 1 buy in 1 stock · Dec 3, 2026 KO · Buy · 1 share Dec 3, 2026/); assert.match(text, /Last month 1 buy, 1 sell in 1 stock · Nov 3, 2026 – Nov 20, 2026/); assert.doesNotMatch(text, /PEP · /); assert.equal(p.box('btn-tx-toggle-all').textContent, 'Close all');
+  p.window.toggleBucket('Last month'); text = say(); assert.match(text, /PEP · Buy · 20 shares .*each · \$1,000\.00 in all/); assert.match(text, /KO · Buy/);
+  p.window.toggleBucket('This month'); p.window.toggleBucket('Last month'); text = say(); assert.doesNotMatch(text, /KO · Buy|PEP · Buy/, 'closed stays closed'); assert.equal(p.box('btn-tx-toggle-all').textContent, 'Open all');
+  p.state.txFilterSearch = 'zzz'; assert.equal(say(), 'No trades match these filters.');
+});
+
+test('Income plan: the biggest payer first, what pays nothing in one line, and the months start with the next one', () => {
+  const p = moneyPage({ today: '2026-12-24', trades: [['KO', '2025-01-02', 100, 40], ['O', '2025-01-02', 100, 50], ['BRK-B', '2025-01-02', 1], ['PEP', '2025-01-02', 1, 50, { priceUnknown: true }]], paid: { KO: KO_2026, O: [['2026-10-30', 1], ['2026-11-28', 2]], 'BRK-B': [], PEP: [['2026-06-05', 1.4]] } });
+  p.renderPassiveIncome(p.computePortfolio()); const cards = p.text('pi-security-cards');
+  assert.match(cards, /^O .*\$300\.00 100 shares × \$3\.00 .*6\.00% of what you paid KO .*\$200\.00 100 shares × \$2\.00 5\.00% of what you paid PEP .*\$1\.40 1 share × \$1\.40 What you paid isn’t known No dividends in the past year: BRK-B\.$/);
+  assert.match(p.text('chart-pi-calendar'), /^Jan .*Feb .*Dec /); const june = moneyPage({ today: '2026-06-10', trades: [['KO', '2025-01-02', 100]], paid: { KO: KO_2026.slice(0, 2) } }); june.renderPassiveIncome(june.computePortfolio()); assert.match(june.text('chart-pi-calendar'), /^Jul .*Jun /);
+});
+
+test('Numbers that round to zero have no sign and no color, and a chance is never said more exactly than it’s known', () => {
+  const { fmtPx, fmtPct, pctText, toneCls } = new Function(`${['fmtPx', 'fmtPct'].map(n => srcOf('app/02-helpers.js').match(new RegExp(`const ${n} = [^]*?\\n};`))[0]).join('\n')}\n${lines('app/12-research.js', 'const pctText =', 'const toneCls =')} return { fmtPx, fmtPct, pctText, toneCls };`)();
+  assert.deepEqual([-.001, -.004, -.006, 0, 1234.5].map(fmtPx), ['$0.00', '$0.00', '-$0.01', '$0.00', '$1,234.50']);
+  assert.deepEqual([fmtPct(-.00001, true), fmtPct(.00004, true), fmtPct(-.00006, true), fmtPct(.02, true)], ['0.00%', '0.00%', '-0.01%', '+2.00%']);
+  assert.deepEqual([pctText(-.0004, 1), pctText(.0004, 1), pctText(-.0006, 1), pctText(.0006, 1)], ['0.0%', '0.0%', '-0.1%', '+0.1%']);
+  assert.deepEqual([toneCls(-.0004, 1), toneCls(.0004, 1), toneCls(-.0006, 1), toneCls(.0006, 1), toneCls(-.0004)], ['', '', 'fx-down', 'fx-up', 'fx-down']);
+  const range = (a, b, step) => Array.from({ length: Math.max(0, Math.ceil((b - a) / step)) }, (_, i) => a + i * step), F = new Function('d3', `${lines('tools/labs.js', 'const yearTicks =', 'const chanceText =', 'const spreadOf =')} return { yearTicks, chanceText, spreadOf };`)({ range });
+  assert.deepEqual([F.chanceText(0, 5000), F.chanceText(49, 5000), F.chanceText(1434, 5000), F.chanceText(4951, 5000), F.chanceText(5000, 5000)], ['Under 1%', 'Under 1%', '29%', 'Over 99%', 'Over 99%']);
+  const { p10, p50, p90 } = F.spreadOf(Float64Array.from({ length: 1000 }, (_, i) => 1000 - i)); assert.deepEqual([p10, p50, p90], [101, 501, 901]);
+  // Ages and years under a chart never run into each other, however narrow it is.
+  assert.deepEqual(F.yearTicks(35, 90, 1100, 48), [35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90]); assert.deepEqual(F.yearTicks(35, 90, 290, 48), [40, 50, 60, 70, 80, 90]); assert.deepEqual(F.yearTicks(0, 15, 276), [0, 5, 10, 15]);
+  for (const [from, to] of [[18, 90], [35, 90], [64, 90], [0, 5], [0, 40]]) for (const w of [230, 276, 480, 1100]) { const t = F.yearTicks(from, to, w, 48); assert.ok(t.length >= 2 && (t[1] - t[0]) / (to - from) * w >= 47.9, `${from} to ${to} in ${w}`); }
+  // Amounts beside a chart are short but exact, and hidden along with the others.
+  const amounts = (hidden) => new Function('privacyOn', `${lines('app/02-helpers.js', 'const maskAxis =')} ${lines('tools/labs.js', 'const axisUSD =')} return axisUSD;`)(() => hidden);
+  assert.deepEqual([0, 800, 7500, 120000, 1e6, 1350000, 13.5e6].map(d => amounts(false)(d)), ['$0', '$800', '$7.5K', '$120K', '$1M', '$1.35M', '$13.5M']); assert.equal(amounts(true)(7500), '•••');
+  // The same plan always gives the same answer: neither page draws its futures at random each time.
+  assert.doesNotMatch(srcOf('tools/retirement.js'), /Math\.random/); assert.doesNotMatch(cut('tools/labs.js', 'renderMonteCarloLab'), /Math\.random/);
 });

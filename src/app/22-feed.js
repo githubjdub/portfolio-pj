@@ -29,7 +29,7 @@ async function loadFeedMoves(list = feedView.posts) {
   drawFeed();
 }
 // Shares of the portfolio here are of everything they own, whichever account the page is on. With more than one account, the words say so.
-const ofMine = () => state.accounts.length > 1 ? 'of all your accounts' : 'of your portfolio';
+const ofMine = () => state.accounts.length > 1 ? 'of your accounts' : 'of your portfolio';
 // Posts from the server carry the side in k ('buy' or 'sell').
 const itemSold = (i) => (i.s || i.k) === 'sell';
 function itemNote(i) {
@@ -163,7 +163,8 @@ function feedPostHtml(p, { fresh = false, page = false, plain = false } = {}) {
   else if (trades) title = `${who} ${[bought ? `bought ${bought}` : '', sold ? `sold ${sold}` : ''].filter(Boolean).join(' and ')} ${trades === 1 ? 'stock' : 'stocks'}`;
   else if (changes > 1) title = `${who} made ${changes} changes`;
   const list = (items.length === 1 && trades) || i.k === 'started' ? '' : `<div class="fd-list">${postListHtml(items, true, i.k === 'report' ? p.username : null)}</div>`;
-  const mine = i.k === 'report' ? window.folioCompare.inPost(p) : items.length === 1 && trades ? window.folioCompare.inPost(p, String(i.t)) : '';
+  const mine = i.k === 'report' ? window.folioCompare.inPost(p, '', i.p) : items.length === 1 && trades ? window.folioCompare.inPost(p, String(i.t)) : '';
+  if (why?.[1] && mine.includes('cp-two')) why = ['You own it too', true];   // how much is in the bars below
   return rowHtml({ pic: pics.face(p.username, shown), at: p.created_at, title, text, html: body, fresh, why: page || plain ? null : why,
     more: `${list}${mine}${page ? `<div class="fd-foot">${trustTag(p.username, 'full')}</div>` : ''}${postActionsHtml(p.username, p.id, p.hidden, i.q ? `f:${i.p}` : undefined)}` });
 }
@@ -277,15 +278,18 @@ function renderFeed() {
   putFeed(html);
   drawHomeSide(Boolean(meet)); hydrateCredVotes();
 }
-// Beside the feed on a computer, under it on a phone. Following one brings up the next. Everyone here comes with the reason.
+// Beside the feed on a computer, inside it on a phone: people who invest like you first, then one who owns your stocks, then the best results.
+// Each comes with the reason, and following one brings up the next.
 const MEET_UNTIL = 5;
 function peopleHtml() {
-  const all = feedView.suggestions || [], of = (k) => all.filter(u => (u.kind || 'best') === k), like = of('like').slice(0, 3), owns = of('owns').slice(0, 3), best = of('best').slice(0, Math.max(0, 3 - like.length - owns.length));
-  const row = (u) => { const name = escapeHtml(u.display_name || `@${u.username}`), w = window.folioCompare.whyMeet(u); return `<li>${avatarImg(u.username, 'w-10 h-10')}
-      <button type="button" data-follow-open="${escapeHtml(u.username)}"><b>${name}</b><small>${w.say ? escapeHtml(w.say) : `<span class="${u.ret >= 0 ? 'fx-up' : 'fx-down'}">${signPct(Number(u.ret))}</span> in a year`}</small></button>${trustTag(u.username, 'icon')}
-      <button type="button" data-feed-follow="${escapeHtml(u.username)}" aria-label="Follow ${name}" class="btn">Follow</button>
-      <details class="hs-why"><summary aria-label="Why am I seeing ${name}?">Why am I seeing this person?</summary><p>${escapeHtml(w.why)}${u.kind === 'best' ? '' : ` <button type="button" data-compare="${escapeHtml(u.username)}" data-name="${escapeHtml(u.display_name || '')}" class="fx-link">Compare with mine</button>`}</p></details></li>`; };
-  return [['Invests like you', like], ['Owns your stocks', owns], ['People to follow', best]].filter(([, l]) => l.length).map(([title, l]) => `<div class="hs-group"><h2 class="sec-title">${title}</h2><ul class="hs-list">${l.map(row).join('')}</ul></div>`).join('');
+  const all = feedView.suggestions || [], of = (k) => all.filter(u => (u.kind || 'best') === k), like = of('like'), owns = of('owns');
+  const list = [...like.slice(0, 2), ...owns.slice(0, 1), ...like.slice(2), ...owns.slice(1), ...of('best')].slice(0, 3).map(u => ({ u, id: escapeHtml(u.username), name: escapeHtml(u.display_name || `@${u.username}`), w: window.folioCompare.whyMeet(u) }));
+  if (!list.length) return '';
+  const row = ({ u, id, name, w }) => `<li>${avatarImg(u.username, 'w-10 h-10')}
+      <button type="button" data-follow-open="${id}"><b>${name}</b><small>${w.say ? escapeHtml(w.say) : `<span class="${u.ret >= 0 ? 'fx-up' : 'fx-down'}">${signPct(Number(u.ret))}</span> in a year`}</small></button>${trustTag(u.username, 'icon')}
+      <button type="button" data-feed-follow="${id}" aria-label="Follow ${name}" class="btn">Follow</button></li>`;
+  const why = ({ u, id, name, w }) => `<p><b>${name}</b> ${escapeHtml(w.why)}${(u.kind || 'best') === 'best' ? '' : ` <button type="button" data-compare="${id}" data-name="${escapeHtml(u.display_name || '')}" class="fx-link">Compare with mine</button>`}</p>`;
+  return `<h2 class="sec-title">People to follow</h2><ul class="hs-list">${list.map(row).join('')}</ul><details class="hs-why"><summary>Why these people?</summary>${list.map(why).join('')}</details>`;
 }
 function drawHomeSide(met) {
   const el = document.getElementById('home-side'), F = window.folioFriends, coins = F.ready() ? F.coins() : 0, card = (html, cls = '') => html ? `<section class="hs-card${cls}">${html}</section>` : '';

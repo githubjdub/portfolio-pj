@@ -94,7 +94,6 @@ function renderDripSimulator(pData) {
   const isDark = document.documentElement.classList.contains('dark');
   const gridColor = isDark ? '#1e293b' : '#e2e8f0';
   const textColor = isDark ? '#94a3b8' : '#64748b';
-  const fmtCompact = maskAxis((d) => d >= 1e6 ? '$' + (d / 1e6).toFixed(2) + 'M' : '$' + Math.round(d / 1e3) + 'k');
 
   const x = d3.scaleLinear().domain([0, years]).range([0, iw]);
   const yMax = Math.max(10000, d3.max(series, d => Math.max(d.dripVal, d.cashVal)) * 1.08);
@@ -109,10 +108,10 @@ function renderDripSimulator(pData) {
   const g = svg.append('g').attr('transform', `translate(${m.left},${m.top})`);
   g.append('g').call(d3.axisLeft(y).ticks(5).tickSize(-iw).tickFormat(''))
     .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').attr('stroke', gridColor));
-  g.append('g').call(d3.axisLeft(y).ticks(5).tickFormat(fmtCompact))
+  g.append('g').call(d3.axisLeft(y).ticks(5).tickFormat(axisUSD))
     .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').remove())
     .call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '11px').attr('font-family', 'Inter, system-ui, sans-serif'));
-  g.append('g').attr('transform', `translate(0,${ih})`).call(d3.axisBottom(x).ticks(Math.min(10, years)).tickFormat(d => 'Yr ' + d))
+  g.append('g').attr('transform', `translate(0,${ih})`).call(d3.axisBottom(x).tickValues(yearTicks(0, years, iw)).tickFormat(d => 'Yr ' + d))
     .call(s => s.select('.domain').attr('stroke', gridColor)).call(s => s.selectAll('line').remove())
     .call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '11px'));
 
@@ -435,7 +434,7 @@ function renderBacktester(pData, moving = '') {
   const g1 = svg1.append('g').attr('transform', `translate(${m1.left},${m1.top})`);
   g1.append('g').call(d3.axisLeft(y1).ticks(5).tickSize(-iw1).tickFormat(''))
     .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').attr('stroke', gridColor));
-  g1.append('g').call(d3.axisLeft(y1).ticks(5).tickFormat(maskAxis(d => d >= 1e6 ? '$' + (d / 1e6).toFixed(2) + 'M' : y1.domain()[1] < 1e4 ? '$' + d.toLocaleString('en-US') : '$' + +(d / 1e3).toFixed(1) + 'k')))
+  g1.append('g').call(d3.axisLeft(y1).ticks(5).tickFormat(axisUSD))
     .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').remove())
     .call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '11px').attr('font-family', 'Inter, system-ui, sans-serif'));
   g1.append('g').attr('transform', `translate(0,${ih1})`).call(d3.axisBottom(x1).ticks(6))
@@ -697,13 +696,13 @@ function renderRiskCorrelation(pData) {
     nodes.append('circle').attr('r', d => rScale(d.weightPct))
       .attr('fill', d => SECTOR_COLORS[d.sector] || '#64748b').attr('fill-opacity', 0.78)
       .attr('stroke', isDark ? '#e2e8f0' : '#0f172a').attr('stroke-width', 1)
-      .append('title').text(d => `${d.ticker}: Return ${(d.annRet * 100).toFixed(1)}%, Vol ${(d.annVol * 100).toFixed(1)}%, Weight ${d.weightPct.toFixed(1)}%`);
+      .append('title').text(d => `${d.ticker}: ${pctText(d.annRet, 1)} a year, ${(d.annVol * 100).toFixed(1)}% yearly swing, ${d.weightPct.toFixed(1)}% of your money`);
 
     // Combined Portfolio Diamond
     g.append('path').attr('d', 'M0,-8 L8,0 L0,8 L-8,0 Z')
       .attr('transform', `translate(${x(stats.annVol)},${y(stats.annRet)})`)
       .attr('fill', '#10b981').attr('stroke', '#ffffff').attr('stroke-width', 1.6)
-      .append('title').text(`Portfolio: Return ${(stats.annRet * 100).toFixed(1)}%, Vol ${(stats.annVol * 100).toFixed(1)}%`);
+      .append('title').text(`Your whole portfolio: ${pctText(stats.annRet, 1)} a year, ${(stats.annVol * 100).toFixed(1)}% yearly swing`);
 
     // Names go on last, each above, beside or under its bubble: the first spot that is free.
     const dots = [{ cx: x(stats.annVol), cy: y(stats.annRet), r: 8, name: 'Portfolio', ink: isDark ? '#34d399' : '#047857' }, ...bubbles.map((d, i) => ({ cx: x(d.annVol), cy: y(d.annRet), r: rScale(d.weightPct), name: i < 12 ? d.ticker : '', ink: textColor })), { cx: x(stats.spyVol), cy: y(stats.spyRet), r: 5, name: 'S&P 500', ink: isDark ? '#94a3b8' : '#64748b' }];
@@ -753,6 +752,17 @@ function renderRiskCorrelation(pData) {
   renderPortfolioOptimizer(pData, stats);
 }
 
+// Amounts beside a chart: $0, $800, $7.5K, $120K, $1.35M.
+const axisUSD = maskAxis(d => `$${d >= 1e6 ? `${+(d / 1e6).toFixed(2)}M` : d >= 1e3 ? `${+(d / 1e3).toFixed(1)}K` : Math.round(d)}`);
+// The years or ages under a chart: every 1, 2, 5 or 10, the closest that still leaves room between them.
+const yearTicks = (from, to, width, each = 40) => { const step = [1, 2, 5, 10].find(s => (to - from) / s * each <= width) || 20; return d3.range(Math.ceil(from / step) * step, to + 1, step); };
+// A share of the futures as a chance. Whole percents: the draws can't tell 82.1% from 82.4%, or be sure of never and always.
+const chanceText = (n, of) => { const p = n / of * 100; return p < 1 ? 'Under 1%' : p > 99 ? 'Over 99%' : `${Math.round(p)}%`; };
+// How far apart the futures are in one year: 1 in 10 end below p10, half below p50. Leaves the list sorted.
+const spreadOf = (ends) => { ends.sort(); const at = (q) => ends[Math.min(ends.length - 1, Math.floor(ends.length * q))]; return { p10: at(.1), p25: at(.25), p50: at(.5), p75: at(.75), p90: at(.9), p96: at(.96) }; };
+// The three lines of a chart note: a good, a middle and a bad future.
+const futuresTip = (title, pt) => `<div class="text-slate-400">${title}</div>` + [['If it goes well', pt.p90, 'text-sky-400'], ['Middle outcome', pt.p50, 'text-emerald-400 font-bold'], ['If it goes badly', pt.p10, 'text-amber-400']].map(([k, v, look]) => `<div class="${look}">${k}: ${fmtUSD0(v)}</div>`).join('');
+
 // --- TAB 12 (EXP): LIVE MONTE CARLO WEALTH LAB ---
 function renderMonteCarloLab(pData) {
   const usePort = document.getElementById('mcl-use-port').checked;
@@ -787,24 +797,17 @@ function renderMonteCarloLab(pData) {
   document.getElementById('mcl-monthly-val').textContent = `${fmtUSD(monthly).replace(/\.00$/, '')} a month`;
   document.getElementById('mcl-horizon-val').textContent = `${years} years`;
   document.getElementById('mcl-inflation-val').textContent = `${(inflation * 100).toFixed(2)}%`;
-  const goalIn = inputNumber('mcl-goal');
-  if (goalIn == null) {
-    document.getElementById('mcl-goal-val').textContent = 'Not set';
-    blankNote('mcl-results', { pic: 'crystal', title: 'Pick a goal first', text: 'Choose an amount you’d like to reach and Folio shows how likely it is.', label: 'Try $1,000,000', go: () => { rememberInput('mcl-goal', '1000000'); renderMonteCarloLab(computePortfolio()); } });
-    return;
-  }
-  blankNote('mcl-results', null);
-  const goal = Math.max(1000, goalIn);
+  const goalIn = inputNumber('mcl-goal'), goal = goalIn == null ? null : Math.max(1000, goalIn);
   const nomMu = (parseFloat(muInput.value) || 9) / 100;
   const sigma = Math.max(0.02, (parseFloat(volInput.value) || 16) / 100);
 
-  document.getElementById('mcl-goal-val').textContent = fmtUSD(goal).replace(/\.00$/, '');
+  document.getElementById('mcl-goal-val').textContent = goal ? fmtUSD(goal).replace(/\.00$/, '') : 'Not set';
 
   const effMu = state.mclRealMode ? ((1 + nomMu) / (1 + inflation) - 1) : nomMu;
-  const paths = 1000;
+  const paths = 5000;
   const sampleCount = 32;
   const byYear = Array.from({ length: years + 1 }, () => new Float64Array(paths));
-  const samplePaths = [];
+  const samplePaths = [], draw = makePrng(7919);   // the same draws every time, so the answer only changes with the plan
   let hitGoal = 0;
 
   for (let p = 0; p < paths; p++) {
@@ -812,38 +815,26 @@ function renderMonteCarloLab(pData) {
     byYear[0][p] = w;
     const sp = p < sampleCount ? [{ y: 0, v: w }] : null;
     for (let y = 1; y <= years; y++) {
-      const u1 = Math.max(1e-7, Math.random());
-      const u2 = Math.random();
-      const z = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
-      const growth = Math.exp((effMu - 0.5 * sigma * sigma) + sigma * z);
+      const growth = Math.exp((effMu - 0.5 * sigma * sigma) + sigma * draw());
       w = Math.max(0, w * growth + monthly * 12);
       byYear[y][p] = w;
       if (sp) sp.push({ y, v: w });
     }
-    if (w >= goal) hitGoal++;
+    if (goal && w >= goal) hitGoal++;
     if (sp) samplePaths.push(sp);
   }
 
-  const pct = (arr, q) => {
-    const s = Array.from(arr).sort((a, b) => a - b);
-    return s[Math.min(s.length - 1, Math.floor(s.length * q))];
-  };
-
-  const series = byYear.map((arr, idx) => ({
-    y: idx,
-    p10: pct(arr, 0.10),
-    p25: pct(arr, 0.25),
-    p50: pct(arr, 0.50),
-    p75: pct(arr, 0.75),
-    p90: pct(arr, 0.90)
-  }));
+  const series = byYear.map((ends, y) => ({ y, ...spreadOf(ends) }));
 
   const finalArr = Array.from(byYear[years]);
   const finalStats = series[years];
   const totalContrib = startCap + monthly * 12 * years;
 
-  document.getElementById('mcl-kpi-prob').textContent = `${((hitGoal / paths) * 100).toFixed(1)}%`;
-  document.getElementById('mcl-kpi-prob-sub').textContent = `${fmtNum(hitGoal)} of ${fmtNum(paths)} futures`;
+  document.getElementById('mcl-kpi-prob').textContent = goal ? chanceText(hitGoal, paths) : '—';
+  document.getElementById('mcl-kpi-prob-sub').textContent = goal ? `${fmtCount(hitGoal)} of ${fmtCount(paths)} futures` : '';
+  document.getElementById('btn-mcl-goal').classList.toggle('hidden', Boolean(goal));
+  document.getElementById('mcl-paths-key').textContent = `Shaded: 8 in 10 futures${goal ? ' · Dashed: your goal' : ''}`;
+  document.getElementById('mcl-hist-key').textContent = goal ? 'Green bars reach your goal' : 'The taller the bar, the more likely';
   document.getElementById('mcl-kpi-p50').textContent = fmtUSD(finalStats.p50).replace(/\.\d+$/, '');
   document.getElementById('mcl-kpi-contrib').textContent = `Invested: ${fmtUSD(totalContrib).replace(/\.\d+$/, '')}`;
   document.getElementById('mcl-kpi-p10').textContent = fmtUSD(finalStats.p10).replace(/\.\d+$/, '');
@@ -852,7 +843,6 @@ function renderMonteCarloLab(pData) {
   const isDark = document.documentElement.classList.contains('dark');
   const gridColor = isDark ? '#1e293b' : '#e2e8f0';
   const textColor = isDark ? '#94a3b8' : '#64748b';
-  const fmtCompact = maskAxis((d) => d >= 1e6 ? '$' + (d / 1e6).toFixed(1) + 'M' : '$' + Math.round(d / 1e3) + 'k');
 
   // 1. Paths + Percentile Fan Chart
   const c1 = document.getElementById('chart-mcl-paths');
@@ -861,7 +851,7 @@ function renderMonteCarloLab(pData) {
   const iw1 = w1 - m1.left - m1.right, ih1 = h1 - m1.top - m1.bottom;
 
   const x1 = d3.scaleLinear().domain([0, years]).range([0, iw1]);
-  const yMax1 = Math.max(goal * 1.15, finalStats.p90 * 1.12);
+  const yMax1 = Math.max((goal || 0) * 1.15, finalStats.p90 * 1.12);
   const y1 = d3.scaleLinear().domain([0, yMax1]).range([ih1, 0]);
 
   const svg1 = d3.select(c1).append('svg').attr('width', w1).attr('height', h1);
@@ -869,16 +859,17 @@ function renderMonteCarloLab(pData) {
 
   g1.append('g').call(d3.axisLeft(y1).ticks(5).tickSize(-iw1).tickFormat(''))
     .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').attr('stroke', gridColor));
-  g1.append('g').call(d3.axisLeft(y1).ticks(5).tickFormat(fmtCompact))
+  g1.append('g').call(d3.axisLeft(y1).ticks(5).tickFormat(axisUSD))
     .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').remove())
     .call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '11px').attr('font-family', 'Inter, system-ui, sans-serif'));
-  g1.append('g').attr('transform', `translate(0,${ih1})`).call(d3.axisBottom(x1).ticks(Math.min(10, years)).tickFormat(d => 'Yr ' + d))
+  g1.append('g').attr('transform', `translate(0,${ih1})`).call(d3.axisBottom(x1).tickValues(yearTicks(0, years, iw1)).tickFormat(d => 'Yr ' + d))
     .call(s => s.select('.domain').attr('stroke', gridColor)).call(s => s.selectAll('line').remove())
     .call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '11px'));
 
-  // Translucent sample spaghetti paths
-  const spLine = d3.line().x(d => x1(d.y)).y(d => y1(Math.min(yMax1, d.v)));
-  g1.selectAll('.sp-path').data(samplePaths).enter().append('path')
+  // Thirty-two of the futures, thin. One that grows past the top leaves the chart.
+  svg1.append('clipPath').attr('id', 'mcl-clip').append('rect').attr('width', iw1).attr('height', ih1);
+  const spLine = d3.line().x(d => x1(d.y)).y(d => y1(d.v));
+  g1.append('g').attr('clip-path', 'url(#mcl-clip)').selectAll('.sp-path').data(samplePaths).enter().append('path')
     .attr('fill', 'none').attr('stroke', '#94a3b8')
     .attr('stroke-opacity', 0.14).attr('stroke-width', 1).attr('d', spLine);
 
@@ -891,19 +882,15 @@ function renderMonteCarloLab(pData) {
     .attr('d', d3.line().x(d => x1(d.y)).y(d => y1(d.p50)).curve(d3.curveMonotoneX));
 
   // Target Goal Line
-  g1.append('line').attr('x1', 0).attr('x2', iw1).attr('y1', y1(goal)).attr('y2', y1(goal))
+  if (goal) g1.append('line').attr('x1', 0).attr('x2', iw1).attr('y1', y1(goal)).attr('y2', y1(goal))
     .attr('stroke', '#94a3b8').attr('stroke-width', 1.6).attr('stroke-dasharray', '5,4');
-  g1.append('text').attr('x', iw1 - 4).attr('y', Math.max(12, y1(goal) - 6)).attr('text-anchor', 'end')
+  if (goal) g1.append('text').attr('x', iw1 - 4).attr('y', Math.max(12, y1(goal) - 6)).attr('text-anchor', 'end')
     .attr('fill', '#94a3b8').attr('font-size', '11px').attr('font-family', 'Inter, system-ui, sans-serif')
-    .text(`Goal: ${fmtCompact(goal)}`);
+    .text(`Goal: ${axisUSD(goal)}`);
 
   attachD3Crosshair({
     container: c1, g: g1, width: iw1, height: ih1, xScale: x1, data: series, getX: d => d.y,
-    renderTipHtml: (pt) =>
-      `<div class="text-slate-400 font-mono">Year ${pt.y}</div>` +
-      `<div class="font-mono text-sky-400">90th: ${fmtUSD(pt.p90)}</div>` +
-      `<div class="font-mono text-emerald-400 font-bold">Median: ${fmtUSD(pt.p50)}</div>` +
-      `<div class="font-mono text-amber-400">10th: ${fmtUSD(pt.p10)}</div>`
+    renderTipHtml: (pt) => futuresTip(`Year ${pt.y}`, pt)
   });
 
   // 2. Terminal Wealth Histogram
@@ -912,10 +899,10 @@ function renderMonteCarloLab(pData) {
   const w2 = c2.clientWidth || 720, h2 = 185, m2 = { top: 14, right: 20, bottom: 26, left: 44 };
   const iw2 = w2 - m2.left - m2.right, ih2 = h2 - m2.top - m2.bottom;
 
-  const capX = Math.max(goal * 1.4, pct(finalArr, 0.96));
-  const clipped = finalArr.map(v => Math.min(v, capX));
+  // Bars of one width. The last one also holds everything past the edge, and its label says so.
+  const reach = Math.max((goal || 0) * 1.4, finalStats.p96), step = d3.tickStep(0, reach, 26), capX = Math.ceil(reach / step) * step;
   const x2 = d3.scaleLinear().domain([0, capX]).range([0, iw2]);
-  const bins = d3.bin().domain(x2.domain()).thresholds(26)(clipped);
+  const bins = d3.bin().domain([0, capX]).thresholds(d3.range(step, capX - step / 2, step))(finalArr.map(v => Math.min(v, capX))), over = bins.at(-1).x0;
   const y2 = d3.scaleLinear().domain([0, d3.max(bins, b => b.length) || 1]).range([ih2, 0]);
 
   const svg2 = d3.select(c2).append('svg').attr('width', w2).attr('height', h2);
@@ -926,7 +913,7 @@ function renderMonteCarloLab(pData) {
   g2.append('g').call(d3.axisLeft(y2).ticks(4))
     .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').remove())
     .call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '11px'));
-  g2.append('g').attr('transform', `translate(0,${ih2})`).call(d3.axisBottom(x2).ticks(6).tickFormat(fmtCompact))
+  g2.append('g').attr('transform', `translate(0,${ih2})`).call(d3.axisBottom(x2).tickValues([...x2.ticks(iw2 < 360 ? 4 : 6).filter(d => x2(over) - x2(d) > 50), over]).tickFormat(d => axisUSD(d) + (d === over ? '+' : '')))
     .call(s => s.select('.domain').attr('stroke', gridColor)).call(s => s.selectAll('line').remove())
     .call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '11px').attr('font-family', 'Inter, system-ui, sans-serif'));
 
@@ -936,9 +923,9 @@ function renderMonteCarloLab(pData) {
     .attr('y', d => y2(d.length))
     .attr('height', d => Math.max(0, ih2 - y2(d.length)))
     .attr('rx', 2)
-    .attr('fill', d => ((d.x0 + d.x1) / 2 >= goal) ? '#10b981' : (isDark ? '#334155' : '#94a3b8'))
-    .append('title').text(d => `${fmtCompact(d.x0)}–${fmtCompact(d.x1)}: ${d.length} paths`);
+    .attr('fill', d => (goal && (d.x0 + d.x1) / 2 >= goal) ? '#10b981' : (isDark ? '#475569' : '#94a3b8'))
+    .append('title').text(d => `${axisUSD(d.x0)} ${d.x0 === over ? 'or more' : `to ${axisUSD(d.x1)}`}: ${fmtCount(d.length)} of ${fmtCount(paths)} futures`);
 
-  g2.append('line').attr('x1', x2(goal)).attr('x2', x2(goal)).attr('y1', 0).attr('y2', ih2)
+  if (goal) g2.append('line').attr('x1', x2(goal)).attr('x2', x2(goal)).attr('y1', 0).attr('y2', ih2)
     .attr('stroke', '#94a3b8').attr('stroke-width', 1.6).attr('stroke-dasharray', '4,3');
 }
