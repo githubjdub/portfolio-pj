@@ -75,7 +75,7 @@ window.prefSync = (() => {
     }
     if (meta.owner && !mine) {
       // This browser holds another account's tax return, net worth and notes: start this account fresh.
-      state.netWorth = null; state.taxReturn = null; state.notes = {};
+      state.netWorth = null; state.taxReturn = null; state.notes = {}; state.prefsMore = {};
       saveLocal({ owner: id, syncedAt: null, editedAt: new Date().toISOString() });
       updateAll();
     } else saveLocal({ owner: id });
@@ -123,9 +123,9 @@ window.cloudSync = (() => {
   const inAccount = (p) => Boolean(p?.cloudId && p.owner === me());
   const cloudCount = () => Object.values(state.portfolios).filter(inAccount).length;
   const syncable = (p) => Boolean(p && !p.example && LOCAL_ID_RE.test(p.id) && (!p.owner || p.owner === me()));
-  const payload = (p) => ({ version: 4, accounts: p.accounts, transactions: p.transactions || [], selectedTickers: p.selectedTickers || [], customSectors: p.customSectors || {}, targetWeights: p.targetWeights || {} });
+  const payload = (p) => ({ ...p.more, version: DATA_VERSION, accounts: p.accounts, transactions: p.transactions || [], selectedTickers: p.selectedTickers || [], customSectors: p.customSectors || {}, targetWeights: p.targetWeights || {} });
   const cleanName = (n) => (String(n || '').trim() || DEFAULT_NAME).slice(0, 80);
-  const limitKind = (err) => (/(portfolio_limit|security_limit|too_large)/.exec(err?.message || '') || [])[1] || null;
+  const limitKind = (err) => (/(portfolio_limit|security_limit|too_large|old_page)/.exec(err?.message || '') || [])[1] || null;
   const missingTable = (err) => ['PGRST205', '42P01', 'PGRST202'].includes(err?.code) || /saved_portfolios/.test(err?.message || '') && /does not exist|schema cache/.test(err?.message || '');
   const timeOf = (iso) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); };
 
@@ -134,8 +134,32 @@ window.cloudSync = (() => {
     const plan = tier() === 'pro' ? 'Pro' : 'Free';
     if (kind === 'portfolio_limit') return tier() === 'pro' ? `Pro accounts keep up to ${L.portfolios} portfolios.` : 'Free accounts keep 1 portfolio.';
     if (kind === 'security_limit') return `${plan} portfolios hold up to ${L.securities} securities; this one has ${heldSecurities(p?.transactions)}.`;
+    if (kind === 'old_page') return 'Folio was updated. Reload this page to save your changes.';
     if (kind === 'too_large') return 'It is too large to save to your account.';
     return '';
+  }
+
+  // A portfolio as this page keeps it, from the way the account stores it. Parts it doesn't know are carried in `more`.
+  function fromAccount(id, name, data) {
+    const { version, accounts, transactions, selectedTickers, customSectors, targetWeights, ...more } = isObj(data) ? data : { transactions: data };
+    const trades = Array.isArray(transactions) ? transactions : [];
+    return {
+      id, name: name || DEFAULT_NAME, accounts: Array.isArray(accounts) && accounts.length ? accounts : defaultAccounts(), transactions: trades,
+      selectedTickers: Array.isArray(selectedTickers) ? selectedTickers : [...new Set(trades.map(t => String(t.ticker || '').toUpperCase()).filter(Boolean))],
+      customSectors: customSectors || {}, targetWeights: targetWeights || {}, ...(Object.keys(more).length ? { more } : {})
+    };
+  }
+
+  // Puts an earlier version in place of a portfolio, or back on the list if that one is gone. Returns its id.
+  function bringBack(localId, name, data) {
+    StorageEngine.save();
+    const now = state.portfolios[localId], mine = now && !now.example && syncable(now), id = mine ? localId : `back_${Date.now().toString(36)}`;
+    state.portfolios[id] = { ...(mine ? now : {}), ...fromAccount(id, mine ? now.name : name, data) };
+    if (mine && !state.portfolios[id].more) delete state.portfolios[id].more;
+    state.activePortfolioId = id;
+    reopenActive();
+    queue([id]);
+    return id;
   }
 
   // Moves a portfolio to a new id so a cloud row can use its old one. The page keeps showing it.
@@ -144,7 +168,7 @@ window.cloudSync = (() => {
     const nid = `${id.slice(0, 48)}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
     delete state.portfolios[id];
     p.id = nid;
-    delete p.cloudId; delete p.syncedAt;
+    delete p.cloudId; delete p.cloudCreatedAt; delete p.syncedAt;
     state.portfolios[nid] = p;
     if (state.activePortfolioId === id) state.activePortfolioId = nid;
     return nid;
@@ -235,13 +259,8 @@ window.cloudSync = (() => {
           if (local.syncedAt === row.updated_at) { if (local.dirty) toPush.push(id); return; }
           if (local.dirty && local.editedAt && Date.parse(local.editedAt) > Date.parse(row.updated_at)) { toPush.push(id); return; }
         }
-        const d = row.data && typeof row.data === 'object' && !Array.isArray(row.data) ? row.data : { transactions: Array.isArray(row.data) ? row.data : [] };
         state.portfolios[id] = {
-          id, name: row.name || DEFAULT_NAME,
-          accounts: Array.isArray(d.accounts) && d.accounts.length ? d.accounts : defaultAccounts(),
-          transactions: Array.isArray(d.transactions) ? d.transactions : [],
-          selectedTickers: Array.isArray(d.selectedTickers) ? d.selectedTickers : [...new Set((d.transactions || []).map(t => String(t.ticker || '').toUpperCase()).filter(Boolean))],
-          customSectors: d.customSectors || {}, targetWeights: d.targetWeights || {},
+          ...fromAccount(id, row.name, row.data),
           cloudId: row.id, cloudCreatedAt: row.created_at, owner: uid, syncedAt: row.updated_at, dirty: false, updatedAt: row.updated_at
         };
         if (id === state.activePortfolioId) activeReplaced = true;
@@ -375,6 +394,7 @@ window.cloudSync = (() => {
     const out = await push(p.id);
     if (notify) {
       if (out?.ok) _folioNotify('Saved to your account.');
+      else if (out?.kind === 'old_page') _folioNotify(limitText(out.kind), 'error');
       else if (out?.kind) _folioNotify(`Kept on this device only. ${limitText(out.kind, p)}${tier() === 'pro' ? '' : ' Upgrade to Pro for more.'}`, 'error');
       else if (out?.error) _folioNotify(`Save failed: ${out.error.message}`, 'error');
     }
@@ -397,6 +417,7 @@ window.cloudSync = (() => {
   // On sign-out, portfolios safely in the account leave this browser; sign in to get them back.
   function afterSignOut(uid) {
     setUser(null);
+    try { localStorage.removeItem(UNREAD_STORAGE_KEY); } catch { /* storage is off */ }
     if (!uid) return;
     const activeGone = inAccountOf(state.portfolios[state.activePortfolioId], uid);
     Object.values(state.portfolios).forEach(p => { if (inAccountOf(p, uid)) delete state.portfolios[p.id]; });
@@ -424,6 +445,7 @@ window.cloudSync = (() => {
     if (p.owner && p.owner !== me()) return { text: 'Saved in this browser · from another account' };
     if (!sync.pulled) return { text: 'Connecting to your account…' };
     if (sync.inflight.has(p.id) || (sync.pending.has(p.id) && sync.timer)) return { text: 'Saving to your account…' };
+    if (p.localOnly === 'old_page') return { text: limitText(p.localOnly), tone: 'warn' };
     if (p.localOnly) return { text: `On this device only · ${limitText(p.localOnly, p)}`, upgrade: tier() !== 'pro', tone: 'warn' };
     if (sync.error && p.dirty) return { text: 'Not saved to your account yet · will retry', tone: 'warn' };
     if (inAccount(p) && !p.dirty) return { text: `Saved to your account${timeOf(p.syncedAt) ? ` · ${timeOf(p.syncedAt)}` : ''}` };
@@ -472,6 +494,7 @@ window.cloudSync = (() => {
     if (sync.unavailable || (p.owner && p.owner !== me())) return { ...device, title: 'Saved in this browser as you type.' };
     if (!sync.pulled) return { tone: 'busy', icon: 'busy', label: 'Connecting…', title: 'Loading your account.' };
     if (sync.inflight.has(p.id) || (sync.pending.has(p.id) && sync.timer)) return { tone: 'busy', icon: 'busy', label: 'Saving…', title: 'Saving to your account.' };
+    if (p.localOnly === 'old_page') return { tone: 'warn', icon: 'warn', label: 'Reload to save', title: limitText(p.localOnly) };
     if (p.localOnly) return { tone: 'warn', icon: 'warn', label: 'On this device only', title: `${limitText(p.localOnly, p)} Click to try saving to your account again.` };
     if (sync.error && p.dirty) return { tone: 'warn', icon: 'warn', label: 'Not saved · Retry', title: `Couldn’t save to your account (${sync.error}). It’s still saved in this browser. Click to retry.` };
     if (p.dirty) return { tone: 'warn', icon: 'warn', label: 'Unsaved · Save now', title: 'Click to save to your account now.' };
@@ -516,7 +539,7 @@ window.cloudSync = (() => {
   });
   window.addEventListener('beforeunload', () => { if (sync.pending.size) flush(); });
 
-  return { pull, saveNow, flush, edited, queue, removed, setUser, beforeSignOut, afterSignOut, planChanged, render, optionNote, limits, heldSecurities };
+  return { pull, saveNow, bringBack, flush, edited, queue, removed, setUser, beforeSignOut, afterSignOut, planChanged, render, optionNote, limits, heldSecurities };
 })();
 
 window.markPortfolioUnsaved = function markPortfolioUnsaved() { window.cloudSync.edited(); window.folioShowcase?.edited(); };

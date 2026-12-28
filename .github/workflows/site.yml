@@ -53,13 +53,17 @@ jobs:
           mkdir -p "$RUNNER_TEMP/site"
           git archive HEAD $SITE_FILES | tar -x -C "$RUNNER_TEMP/site"
 
-      # Previews are an extra: if any of this fails, the site is still published, and profile links still open.
       - uses: actions/setup-node@v7
         if: steps.setup.outputs.on == 'true'
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: scripts/ci-ingest/package-lock.json
+      # Not an extra: a page that would lose or change what members saved stays offline, and the last good one stays up.
+      - name: Check that members' data survives this version
+        if: steps.setup.outputs.on == 'true'
+        run: node --test tests/member-data.test.mjs
+      # Previews are an extra: if any of this fails, the site is still published, and profile links still open.
       - name: Pictures drawn before
         if: steps.setup.outputs.on == 'true'
         continue-on-error: true

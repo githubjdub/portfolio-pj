@@ -59,9 +59,9 @@
   <link rel="preconnect" href="https://ngfirkcsgpitfgfimitj.supabase.co" crossorigin />
   <link rel="preload" href="app/fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
   <!-- Built from src/ by "npm run build", which also fills in the versions. Edit the source, not app/. -->
-  <link rel="stylesheet" href="app/app.css?v=bb2dc95505" onerror="folioRetry()" />
+  <link rel="stylesheet" href="app/app.css?v=aedf580504" onerror="folioRetry()" />
   <script defer src="app/vendor.js?v=36f9426e34" onerror="folioRetry()"></script>
-  <script defer src="app/core.js?v=347cbf263d" onerror="folioRetry()"></script>
+  <script defer src="app/core.js?v=b1195366b3" onerror="folioRetry()"></script>
 </head>
 <body class="bg-white dark:bg-folio-darkBg text-slate-900 dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col overflow-x-hidden">
 
@@ -2283,7 +2283,7 @@
           <div id="profile-account-card" class="fx-card p-5 space-y-3 text-xs"></div>
           <div class="fx-card p-5 space-y-3 text-xs">
             <div><div class="text-sm font-semibold text-slate-900 dark:text-white">Backup</div><div class="fx-muted mt-0.5">Save your portfolios to a file, or bring them back.</div></div>
-            <div class="flex gap-2"><button id="btn-download-backup" type="button" class="fx-chip">Download</button><button id="btn-restore-backup" type="button" class="fx-chip">Restore</button></div>
+            <div class="flex gap-2"><button id="btn-download-backup" type="button" class="fx-chip">Download</button><button id="btn-restore-backup" type="button" class="fx-chip">Restore</button><button type="button" data-copies class="fx-chip">Earlier versions</button></div>
             <div class="pt-3 border-t border-slate-100 dark:border-slate-800">
               <button id="btn-reset-local" type="button" class="px-3 py-2 -ml-3 rounded-xl font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition-colors">Clear everything in this browser</button>
             </div>
@@ -2766,7 +2766,7 @@
       <div class="pf-sheet">
         <div><label for="input-portfolio-name">Name</label><span><input id="input-portfolio-name" type="text" value="My portfolio" class="fx-input" /></span></div>
         <div id="pf-others"><label for="select-saved-portfolio">Open another one</label><span><select id="select-saved-portfolio" class="fx-input"></select><button id="btn-open-portfolio" type="button" class="btn">Open</button></span></div>
-        <div class="pf-sheet-acts"><button id="btn-new-portfolio" type="button" class="btn">New portfolio</button><button id="btn-dup-portfolio" type="button" class="btn">Make a copy</button><button type="button" data-open-accounts class="btn">Accounts</button><button id="btn-del-portfolio" type="button" class="btn hidden !text-rose-700 dark:!text-rose-300">Delete</button></div>
+        <div class="pf-sheet-acts"><button id="btn-new-portfolio" type="button" class="btn">New portfolio</button><button id="btn-dup-portfolio" type="button" class="btn">Make a copy</button><button type="button" data-open-accounts class="btn">Accounts</button><button type="button" data-copies class="btn">Earlier versions</button><button id="btn-del-portfolio" type="button" class="btn hidden !text-rose-700 dark:!text-rose-300">Delete</button></div>
       </div>
       <p class="pt-4 text-[11px] fx-muted"><span id="portfolio-status-msg">Saved in this browser</span> &middot; <span id="last-refreshed-label">Prices update automatically</span></p>
       <p id="cloud-usage" class="hidden pt-2 text-[11px] fx-muted" aria-live="polite"></p>
