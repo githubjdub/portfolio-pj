@@ -45,8 +45,8 @@ async function refreshCoins(force = false) {
   const { data, error } = await supabaseClient.rpc('my_coins');
   if (accountPlan.user?.id !== uid) return;
   if (error) { if (/my_coins|function|schema cache/i.test(error.message || '')) myCoins.missing = true; myCoins.status = 'error'; renderProfileCoins(); return; }
-  Object.assign(myCoins, { status: 'ready', data });
-  renderProfileCoins();
+  const first = !myCoins.data; Object.assign(myCoins, { status: 'ready', data });
+  renderProfileCoins(); if (first && state.activeTab === 'member' && memberView.name === accountPlan.username) renderMember();
   if (coinPop.el) paintCoinPop();
 }
 

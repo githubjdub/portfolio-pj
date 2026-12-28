@@ -17,8 +17,8 @@ function postActionsHtml(username, id, hidden = false, target = `p:${Number(id)}
   const own = username === accountPlan.username && !(memberView.asVisitor && state.activeTab === 'member');
   const talk = `<button type="button" data-post-open="${pid}" class="${cls} ${n == null ? 'hidden' : ''}" ${tipAttrs('comment', n ? 'Read the comments' : 'Discuss', n ? 'Join in, or upvote a good one.' : 'Say what you think, or ask about it.')}>${commentIcon}<span data-post-n>${commentWords(n)}</span></button>`;
   const share = `<button type="button" data-post-share="${pid}" aria-label="Share" class="${cls} ${n == null ? 'hidden' : ''}" ${tipAttrs('share', 'Share', 'Copies a link that opens this post.')}>${linkIcon}</button>`;
-  const hide = !postState.v2 || !accountPlan.user || !(own || state.activeTab === 'home') ? '' : hidden
-    ? `<button type="button" data-post-hide="${pid}" data-on="0" class="${cls}" ${tipAttrs('show', 'Show again', 'Puts it back on your profile.')}>${showIcon}Show again</button>`
+  const hide = !postState.v2 || !accountPlan.user || !(own || hidden || state.activeTab === 'home') ? '' : hidden
+    ? `<button type="button" data-post-hide="${pid}" data-on="0" class="${cls}" ${tipAttrs('show', 'Show again', own ? 'Puts it back on your profile.' : 'Puts it back in your feed.')}>${showIcon}Show again</button>`
     : `<button type="button" data-post-hide="${pid}" data-on="1" aria-label="${own ? 'Hide this post' : 'Hide from my feed'}" class="${cls}" ${own ? tipAttrs('hide', 'Hide this post', 'Nobody else sees it or this trade. You can bring it back any time.') : tipAttrs('hide', 'Hide from my feed', `Only for you. @${username} won’t know.`)}>${hideIcon}</button>`;
   return `<div class="post-acts flex flex-wrap items-center gap-0.5">${credVoteBtn(username, target, '', talk)}${own ? '' : window.folioCompare.saveBtn(pid, cls)}${share}${hide}</div>`;
 }
@@ -28,6 +28,7 @@ async function hidePost(id, on) {
   const undo = { label: 'Undo', run: () => hidePost(id, !on) };
   window.showToast(data === 'feed' ? (on ? 'Hidden from your feed.' : 'Back in your feed.') : on ? 'Hidden. Only you can find it, under Hidden.' : 'Showing on your profile again.', 'success', undo);
   feedView.uid = null;
+  if (memberView.mine) { delete memberView.mine.hidden; if (memberView.main === 'hidden' && data !== 'mine') renderMember(); }
   if (data === 'mine' && memberView.name === accountPlan.username && memberView.activity) await loadMemberPosts();
   if (state.activeTab === 'post' && threadView.id === id) window.openPost(id, { push: false });
   drawFeed();

@@ -823,5 +823,5 @@ function rememberTicker(sym) {
   const t = String(sym || '').toUpperCase();
   if (!t) return;
   state.recents = [t, ...state.recents.filter(x => x !== t)].slice(0, 8);
-  StorageEngine.save();
+  StorageEngine.save(); drawSide();
 }

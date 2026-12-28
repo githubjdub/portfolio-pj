@@ -147,7 +147,7 @@ function tradeText(i, at) {
   return `${sell ? i.all ? 'Sold all of it' : 'Sold part of it' : i.new ? 'Opened a new position' : 'Bought more'}${i.rng ? `, ${i.rng}` : !i.new && !i.all && chg ? `, so the position is ${pctTxt(Math.abs(chg))} ${chg > 0 ? 'bigger' : 'smaller'}` : ''}.${i.d && i.d < shiftDate(String(at).slice(0, 10), { days: -1 }) ? ` Traded ${fmtShortDate(`${i.d}T12:00:00`)}.` : ''}`;
 }
 // A member's post. One trade reads as a sentence; several, and reports, keep their list. page: on the post's own page.
-function feedPostHtml(p, { fresh = false, page = false } = {}) {
+function feedPostHtml(p, { fresh = false, page = false, plain = false } = {}) {
   const items = Array.isArray(p.items) ? p.items : [], i = items[0] || {}, shown = p.display_name || `@${p.username}`, { trades, bought, sold, changes } = postSums(items);
   const who = `<button type="button" data-follow-open="${escapeHtml(p.username)}">${escapeHtml(shown)}</button>`, tk = (t) => `<button type="button" data-feed-stock="${escapeHtml(t)}">${escapeHtml(t)}</button>`;
   let title = who, text = '', body = '', why = p.username === accountPlan.username ? null : [`You follow ${shown}`, false];
@@ -164,7 +164,7 @@ function feedPostHtml(p, { fresh = false, page = false } = {}) {
   else if (changes > 1) title = `${who} made ${changes} changes`;
   const list = (items.length === 1 && trades) || i.k === 'started' ? '' : `<div class="fd-list">${postListHtml(items, true, i.k === 'report' ? p.username : null)}</div>`;
   const mine = i.k === 'report' ? window.folioCompare.inPost(p) : items.length === 1 && trades ? window.folioCompare.inPost(p, String(i.t)) : '';
-  return rowHtml({ pic: pics.face(p.username, shown), at: p.created_at, title, text, html: body, fresh, why: page ? null : why,
+  return rowHtml({ pic: pics.face(p.username, shown), at: p.created_at, title, text, html: body, fresh, why: page || plain ? null : why,
     more: `${list}${mine}${page ? `<div class="fd-foot">${trustTag(p.username, 'full')}</div>` : ''}${postActionsHtml(p.username, p.id, p.hidden, i.q ? `f:${i.p}` : undefined)}` });
 }
 
@@ -342,15 +342,20 @@ function bindFeed() {
   }));
 }
 
+// The parts of someone's own page that only they see, and their posts. The rest of the page is the overview.
+const MY_PAGES = ['posts', 'comments', 'saved', 'hidden', 'upvoted'];
 window.openMember = async function openMember(raw, opts = {}) {
   const { push = true } = opts;
   const name = String(raw || '').trim().toLowerCase().replace(/^@/, '').slice(0, 20);
   const range = memberView.range || '1Y';
   const asVisitor = Boolean(opts.asVisitor);
   const tab = opts.tab || (memberView.name === name ? memberView.tab : null) || 'holdings', jump = opts.tab === 'changes' ? 'member-trades' : ''; // a link to someone's trades lands on them
-  memberView = { name, data: null, status: 'loading', range, asVisitor, tab };
+  const main = opts.main ?? (push || memberView.name !== name ? '' : memberView.main || '');
+  // From one part of their own page to another, with the browser's back button.
+  if (!push && opts.main != null && state.activeTab === 'member' && memberView.name === name && memberView.status === 'ready' && memberView.main !== main && !opts.tab) { memberView.main = main; return renderMember(); }
+  memberView = { name, data: null, status: 'loading', range, asVisitor, tab, main };
   window.switchTab('member', { push }); if (push) window.scrollTo({ top: 0 });
-  let next = { name, data: null, status: 'missing', range, asVisitor };
+  let next = { name, data: null, status: 'missing', range, asVisitor, main };
   try {
     if (!supabaseClient) throw new Error('offline');
     const [prof, show, rank, fol, act, bdg, rec, fil, trd, crd, mon, soc] = await Promise.all([
@@ -377,30 +382,37 @@ window.openMember = async function openMember(raw, opts = {}) {
     const badges = bdg?.data && typeof bdg.data === 'object' && !Array.isArray(bdg.data) ? bdg.data : null;
     const record = rec?.data && typeof rec.data === 'object' && !Array.isArray(rec.data) ? rec.data : null;
     const filings = Array.isArray(fil?.data) ? fil.data.filter(f => f && /^\d{4}-\d{2}-\d{2}$/.test(f.period) && Array.isArray(f.snapshot?.holdings)) : [];
-    if (data?.[0]) next = { name, data: data[0], status: 'ready', links: soc?.data, range, showcase: sc, badge, follow, activity, badges, record, asVisitor, filings, tab, jump, filing: null, trades: trd?.data && Array.isArray(trd.data.trades) ? trd.data : null, tradeFilter: 'all', tradeAll: false, cred: crd?.data && typeof crd.data === 'object' && !Array.isArray(crd.data) ? crd.data : null, monthly: Array.isArray(mon?.data) ? mon.data.filter(m => m && /^\d{4}-\d{2}-\d{2}$/.test(m.period)) : [] };
-  } catch { next = { name, data: null, status: 'error', range, asVisitor }; }
+    if (data?.[0]) next = { name, main, mine: {}, data: data[0], status: 'ready', links: soc?.data, range, showcase: sc, badge, follow, activity, badges, record, asVisitor, filings, tab, jump, filing: null, trades: trd?.data && Array.isArray(trd.data.trades) ? trd.data : null, tradeFilter: 'all', tradeAll: false, cred: crd?.data && typeof crd.data === 'object' && !Array.isArray(crd.data) ? crd.data : null, monthly: Array.isArray(mon?.data) ? mon.data.filter(m => m && /^\d{4}-\d{2}-\d{2}$/.test(m.period)) : [] };
+  } catch { next = { name, data: null, status: 'error', range, asVisitor, main }; }
   if (memberView.name !== name) return; // they moved on to another profile
-  memberView = next;
+  memberView = { ...next, main: memberView.main };
+  if (next.status === 'ready' ? next.name !== accountPlan.username : next.status === 'missing') rememberMember(name, next.data);
   updateAll();
   loadPostMoves();
 };
 
+// With room for it, the page has a card on the right and more space for what they own.
+const memberWide = window.matchMedia?.('(min-width:1024px)');
+memberWide?.addEventListener('change', () => { if (state.activeTab === 'member') renderMember(); });
 function renderMember() {
-  const el = document.getElementById('member-body');
+  const el = document.getElementById('member-body'), wide = memberWide.matches;
+  el.classList.toggle('is-wide', wide && memberView.status === 'ready');
   const { name, data, status } = memberView;
   if (status === 'stale') { window.openMember(name, { push: false, asVisitor: memberView.asVisitor }); return; }
   if (status === 'loading') { el.innerHTML = `<div class="fx-card overflow-hidden"><div class="fx-skel av-stand !rounded-none"></div><div class="px-5 sm:px-7 pb-6"><div class="mt-5 max-w-md">${skeletonHtml('lines', 3)}</div></div></div>`; return; }
   const own = Boolean(status === 'ready' && accountPlan.username && accountPlan.username === data.username);
   // Your own profile can be previewed exactly as a visitor sees it (signed out, so private means hidden).
   const asVisitor = own && memberView.asVisitor;
-  const previewBar = own ? `<div class="fx-card fx-first px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs ${asVisitor ? 'ring-1 ring-slate-300 dark:ring-slate-600 bg-sky-500/5' : ''}">
+  const viewAs = `<div class="fx-seg" role="group" aria-label="View profile as"><button type="button" data-member-as="me" aria-pressed="${!asVisitor}">You</button><button type="button" data-member-as="visitor" aria-pressed="${Boolean(asVisitor)}">Visitor</button></div>`;
+  const previewBar = own && !(wide && !asVisitor) ? `<div class="fx-card fx-first px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs ${asVisitor ? 'ring-1 ring-slate-300 dark:ring-slate-600 bg-sky-500/5' : ''}">
       <span class="${asVisitor ? 'text-slate-900 dark:text-white font-medium' : 'fx-muted'}">${asVisitor ? (accountPlan.isPublic ? 'Previewing your profile as a visitor. This is exactly what other people see.' : 'Previewing as a visitor. Your profile is private, so visitors only see this message.') : 'This is your profile. Only you see the edit buttons.'}</span>
-      <div class="fx-seg" role="group" aria-label="View profile as"><button type="button" data-member-as="me" aria-pressed="${!asVisitor}">You</button><button type="button" data-member-as="visitor" aria-pressed="${Boolean(asVisitor)}">Visitor</button></div>
+      ${viewAs}
     </div>` : '';
   const joinCard = (!accountPlan.user || asVisitor) ? `<div class="fx-card p-6 flex flex-wrap items-center justify-between gap-4">
     <div><div class="text-sm font-semibold text-slate-900 dark:text-white">Track your own portfolio on Folio</div><p class="text-xs fx-muted mt-1">Performance, dividends, taxes and risk in one place. Free, no card needed.</p></div>
     <button type="button" data-member-join class="btn btn-main btn-md">Create a free account</button></div>` : '';
   if (status !== 'ready' || (asVisitor && !accountPlan.isPublic)) {
+    el.classList.remove('is-wide');
     document.title = 'Profile · Folio';
     el.innerHTML = `${previewBar}<div class="fx-card p-8 text-center space-y-3">
       <div class="font-mono text-sm text-slate-700 dark:text-slate-200">@${escapeHtml(name)}</div>
@@ -427,8 +439,8 @@ function renderMember() {
   const btn = 'px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-slate-400 dark:hover:border-slate-500 hover:text-slate-900 dark:hover:text-white bg-white/80 dark:bg-slate-900/60';
   // Writing to them, once they follow each other. blocked is known only to members, and once the database has messages.
   const more = Boolean(fol) && fol.blocked != null && !own, canWrite = more && window.folioDM.on() && fol.i_follow && fol.follows_me && !['closed', 'stopped'].includes(fol.message);
-  const actions = own && !asVisitor
-    ? `<button type="button" data-page="profile" data-ptab="profile" class="${btn}">Edit profile</button><button type="button" data-page="avatar" class="${btn}">Edit avatar</button><button type="button" data-member-share class="${btn}">${sc ? 'Change what’s shown' : 'Show my performance'}</button>`
+  const actions = own && !asVisitor && wide ? `${viewAs}<button type="button" data-member-copy class="${btn}">Share profile</button>`
+    : own && !asVisitor ? `<button type="button" data-page="profile" data-ptab="profile" class="${btn}">Edit profile</button><button type="button" data-page="avatar" class="${btn}">Edit avatar</button><button type="button" data-member-share class="${btn}">${sc ? 'Change what’s shown' : 'Show my performance'}</button>`
     : `${fol ? (fol.i_follow
         ? `<button type="button" data-member-follow="off" class="${btn}" aria-pressed="true">Following</button>${fol.posting ? `<button type="button" data-member-notify="${fol.notify ? 'off' : 'on'}" class="${btn} ${fol.notify ? '!border-slate-900 dark:!border-white !text-slate-900 dark:!text-white' : ''}" aria-pressed="${Boolean(fol.notify)}" title="${isPro() ? (fol.notify ? 'Alerts are on: you hear about each post' : 'Get an alert on Home and on your phone when they post') : 'Alerts for people you follow are part of Pro'}">${fol.notify ? 'Alerts on' : 'Get alerts'}${isPro() ? '' : ' · Pro'}</button>` : ''}`
         : fol.blocked ? `<button type="button" data-block="${escapeHtml(data.username)}" data-on="no" class="${btn}">Unblock</button>`
@@ -446,31 +458,47 @@ function renderMember() {
     : perfOn ? memberShowcaseHtml(sc, memberView.range, data, { holdings: false }) + memberReturnsHtml(sc) + arenaBadgeHtml(sc, memberView.badge, data, ownerView) + (record ? `<div class="fx-card px-5 pt-4 pb-5"><h2 class="sec-title">Track record</h2>${record}</div>` : '')
     : memberActivityHtml(data, ownerView);
   const ownerNote = own ? memberOwnerNote(sc, rep) : '';
-  el.innerHTML = `${previewBar}<div class="fx-card fx-first !pt-0">
-    <div class="av-stand"><button type="button" class="av-banner" data-av-tint="${escapeHtml(data.username)}" data-avatar-3d="${escapeHtml(data.username)}" data-title="${escapeHtml(who)}" aria-label="See ${escapeHtml(who)}’s Foo in 3D">${window.folioAvatars.banner(data.username)}<span class="av-3d" aria-hidden="true">View in 3D</span></button><button type="button" class="av-play hidden" data-av-play></button></div>
-    <div class="mb-head px-5 sm:px-7 pt-4 pb-5">
-      <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
-        <div class="min-w-0${more ? ' mb-name' : ''}"><div class="flex flex-wrap items-center gap-2"><h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">${escapeHtml(who)}</h1>${cr?.tier ? `<button type="button" data-page="cred-guide" class="hover:opacity-80" aria-label="${escapeHtml(CRED_TIERS[cr.tier]?.name || 'Cred')} tier: how Cred works">${credTierChip(cr.tier)}</button>` : ''}${data.is_pro ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200" data-pill="pro">Pro</span>' : ''}</div>
-          <div class="font-mono text-sm fx-muted mt-0.5">@${escapeHtml(data.username)}${more && fol.follows_me ? '<span class="mb-back">Follows you</span>' : ''}</div></div>
-        <div class="flex flex-wrap gap-2">${actions}</div>
-      </div>
-      ${data.bio ? `<p class="mt-2.5 text-sm text-slate-700 dark:text-slate-300 max-w-xl whitespace-pre-line leading-relaxed break-words">${richBio(data.bio)}</p>` : ownerView ? '<p class="mt-3 text-sm fx-muted">No bio yet. <button type="button" data-page="profile" data-ptab="profile" class="text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current font-semibold">Add one</button> so people know how you invest.</p>' : ''}
+  const mine = ownerView ? myPageHtml(data) : null;   // the tabs of their own page, and the open one unless it's the overview
+  const scene = `<div class="av-stand"><button type="button" class="av-banner" data-av-tint="${escapeHtml(data.username)}" data-avatar-3d="${escapeHtml(data.username)}" data-title="${escapeHtml(who)}" aria-label="See ${escapeHtml(who)}’s Foo in 3D">${window.folioAvatars.banner(data.username)}<span class="av-3d" aria-hidden="true">View in 3D</span></button><button type="button" class="av-play hidden" data-av-play></button></div>`;
+  const chips = `${cr?.tier ? `<button type="button" data-page="cred-guide" class="hover:opacity-80" aria-label="${escapeHtml(CRED_TIERS[cr.tier]?.name || 'Cred')} tier: how Cred works">${credTierChip(cr.tier)}</button>` : ''}${data.is_pro ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200" data-pill="pro">Pro</span>' : ''}`;
+  const about = `${data.bio ? `<p class="mt-2.5 text-sm text-slate-700 dark:text-slate-300 max-w-xl whitespace-pre-line leading-relaxed break-words">${richBio(data.bio)}</p>` : ownerView ? '<p class="mt-3 text-sm fx-muted">No bio yet. <button type="button" data-page="profile" data-ptab="profile" class="text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current font-semibold">Add one</button> so people know how you invest.</p>' : ''}
       ${more && fol.blocked ? '<p class="mt-3 text-sm fx-muted">You blocked this member. They can’t message you, follow you or comment on your posts.</p>' : ''}
-      ${socialRow(memberView.links) || (ownerView && accountPlan.links ? '<button type="button" data-page="profile" data-ptab="profile" class="fx-link mt-2.5">Add your social links</button>' : '')}
-      <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1">${fol ? followPop.stats(data.username, fol.followers, fol.following) : ''}${credStat}${since}</div>
-      ${memberView.badges ? badgeRowHtml(memberView.badges, { own: ownerView, size: 34 }) : ''}
-      ${sc ? memberHeadlineHtml(sc, rep) : ''}
+      ${socialRow(memberView.links) || (ownerView && accountPlan.links ? '<button type="button" data-page="profile" data-ptab="profile" class="fx-link mt-2.5">Add your social links</button>' : '')}`;
+  const numbers = `${sc ? memberHeadlineHtml(sc, rep) : ''}
       ${!own && rep?.rows.length && state.transactions.length && !fol?.blocked ? '<button type="button" class="btn mt-3" data-compare-report>Compare with mine</button>' : ''}
       <div class="mt-3 flex flex-wrap items-center gap-2">${trustTag(data.username, 'full')}${delayLine}</div>
-      ${sc && perfOn ? '' : record}
+      ${sc && perfOn ? '' : record}`;
+  const name2 = `<div class="flex flex-wrap items-center gap-2"><h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">${escapeHtml(who)}</h1>${chips}</div>
+          <div class="font-mono text-sm fx-muted mt-0.5">@${escapeHtml(data.username)}${more && fol.follows_me ? '<span class="mb-back">Follows you</span>' : ''}</div>`;
+  const rest = `${mine?.tabs || ''}
+  ${mine?.html ?? `${ownerNote}
+  ${sc ? memberTabsHtml(sc, rep) : ''}
+  ${body}
+  ${!sc || memberView.tab === 'holdings' ? memberMonthlyHtml(memberView.monthly, ownerView) : ''}`}
+  ${joinCard}`;
+  el.innerHTML = wide ? `<div class="mb-wide"><div class="mb-main space-y-4">${previewBar}
+    <div class="fx-card fx-first mb-head p-6">
+      <div class="flex items-start gap-4"><span class="mb-face">${avatarImg(data.username, 'w-full h-full')}</span><div class="min-w-0 flex-1">${name2}</div><div class="flex flex-wrap justify-end gap-2">${actions}</div></div>
+      ${about}${ownerView ? memberSeenHtml() : ''}
+      ${numbers}
+    </div>
+    ${rest}</div>${memberSideHtml(data, { scene, fol, cr, joined, ownerView })}</div>`
+    : `${previewBar}<div class="fx-card fx-first !pt-0">
+    ${scene}
+    <div class="mb-head px-5 sm:px-7 pt-4 pb-5">
+      <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+        <div class="min-w-0${more ? ' mb-name' : ''}">${name2}</div>
+        <div class="flex flex-wrap gap-2">${actions}</div>
+      </div>
+      ${about}
+      <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1">${fol ? followPop.stats(data.username, fol.followers, fol.following) : ''}${credStat}${since}</div>
+      ${memberView.badges ? badgeRowHtml(memberView.badges, { own: ownerView, size: 34 }) : ''}
+      ${numbers}
       ${ownerView && !accountPlan.isPublic ? '<p class="mt-4 text-xs text-amber-700 dark:text-amber-300">Your profile is private, so only you can see this page. Switch it to Public in Profile to share it.</p>' : ''}
     </div>
   </div>
-  ${ownerNote}
-  ${sc ? memberTabsHtml(sc, rep) : ''}
-  ${body}
-  ${!sc || memberView.tab === 'holdings' ? memberMonthlyHtml(memberView.monthly, ownerView) : ''}
-  ${joinCard}`;
+  ${rest}`;
+  if (mine && mine.html != null) { myPageLoad(); hydrateCredVotes(); return; }
   if (sc && memberView.tab === 'performance') drawMemberChart();
   if (sc && memberView.tab === 'holdings') drawMemberMap(rep);
   if (memberView.jump) { const to = document.getElementById(memberView.jump); memberView.jump = ''; setTimeout(() => to?.scrollIntoView({ block: 'start' }), 60); }

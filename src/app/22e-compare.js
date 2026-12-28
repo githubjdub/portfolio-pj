@@ -75,9 +75,9 @@ window.folioCompare = (() => {
   async function loadSaved() {
     fresh(); if (!me() || C.saved || C.savedAt === 'wait') return; C.savedAt = 'wait';
     const uid = C.uid, { data, error } = await rpc('saved_posts', { lim: 100 }); if (C.uid !== uid || me() !== uid) return;
-    C.savedAt = error ? gone(error) ? 'missing' : '' : 'ready'; if (error) return;
+    C.savedAt = error ? gone(error) ? 'missing' : 'error' : 'ready'; const onMine = state.activeTab === 'member' && memberView.mine; if (error) { if (onMine) renderMember(); return; }
     C.saved = Array.isArray(data) ? data : [];
-    if (state.activeTab === 'home') { drawFeed(); paintSaves(); }
+    if (state.activeTab === 'home') { drawFeed(); paintSaves(); } else if (onMine) renderMember();
     // A directly opened post renders before its Save button is available.
     if (state.activeTab === 'post' && threadView.status === 'ready') { threadView.version += 1; renderThread(); }
   }
@@ -88,13 +88,13 @@ window.folioCompare = (() => {
   async function save(id) {
     const uid = me();
     if (!uid || uid !== C.uid || !C.saved) return;
-    const yes = !isSaved(id), was = C.saved, post = feedView.posts.find(p => Number(p.id) === id) || (threadView.id === id ? threadView.data?.post : null);
+    const yes = !isSaved(id), was = C.saved, post = feedView.posts.find(p => Number(p.id) === id) || ['hidden', 'upvoted'].map(k => memberView.mine?.[k]?.rows.find(x => Number(x.post?.id) === id)?.post).find(Boolean) || (threadView.id === id ? threadView.data?.post : null);
     C.saved = yes ? [post || { id, items: [] }, ...was] : was.filter(p => Number(p.id) !== id); paintSaves();
     const { error } = await rpc('post_save', { p_post: id, p_on: yes });
     if (C.uid !== uid || me() !== uid) return;
     if (error) { C.saved = was; paintSaves(); return window.showToast(error.hint || 'That didn’t save. Try again.', 'error'); }
     if (yes) window.showToast('Saved. Only you can see it.', 'success', { label: 'See saved', run: () => { homeView = 'following'; feedView.saved = true; window.switchTab('home'); updateAll(); window.scrollTo({ top: 0 }); } });
-    if (!C.saved.length) feedView.saved = false; drawFeed();
+    if (!C.saved.length) feedView.saved = false; drawFeed(); if (state.activeTab === 'member' && memberView.main === 'saved') renderMember();
   }
 
   document.addEventListener('click', async (e) => {
@@ -106,5 +106,5 @@ window.folioCompare = (() => {
     const x = ok && withUser(b.dataset.compare); if (!x) return window.showToast(ok ? 'There’s nothing to compare yet.' : 'That couldn’t load. Check your connection and try again.', ok ? 'info' : 'error');
     openCompare(b.dataset.compare, b.dataset.name || `@${b.dataset.compare}`, x);
   });
-  return { on, load, sides, snapshot, withUser, inPost, beside, bars, people, whyMeet, loadSaved, saveBtn, saved: () => C.uid === me() && C.saved || [], known: (name) => C.got.has(name) };
+  return { on, load, sides, snapshot, withUser, inPost, beside, bars, people, whyMeet, loadSaved, saveBtn, saved: () => C.uid === me() && C.saved || [], savedState: () => C.uid === me() ? C.savedAt : '', known: (name) => C.got.has(name) };
 })();
