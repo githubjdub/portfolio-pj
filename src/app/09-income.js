@@ -24,7 +24,8 @@ function incomeBars(id, rows, { height, avg = 0 }) {
   col.filter(d => d.v > 0).append('path').attr('fill', dark ? '#10b981' : '#2e6f46')
     .attr('d', d => { const l = x(d.key), h = Math.max(2, H - y(d.v)), r = Math.min(4, bw / 2, h); return `M${l},${H}v${-(h - r)}q0,${-r} ${r},${-r}h${bw - 2 * r}q${r},0 ${r},${r}v${h - r}z`; });
   if (avg) g.append('line').attr('x2', W).attr('y1', y(avg)).attr('y2', y(avg)).attr('stroke', '#94a3b8').attr('stroke-width', 1.8).attr('stroke-dasharray', '4,4').attr('pointer-events', 'none');
-  if (step >= 34 && !privacyOn()) col.filter(d => d.v > 0).append('text').attr('class', 'inc-val').attr('x', d => x(d.key) + bw / 2).attr('y', d => y(d.v) - 6).attr('text-anchor', 'middle').text(d => d.v < 1 ? fmtPx(d.v) : dollars(Math.round(d.v)));
+  const above = (v) => { const at = y(v) - 6, line = avg ? y(avg) : -99; return line > at - 13 && line < at + 4 ? line - 5 : at; };   // an amount never sits on the dashed line
+  if (step >= 34 && !privacyOn()) col.filter(d => d.v > 0).append('text').attr('class', 'inc-val').attr('x', d => x(d.key) + bw / 2).attr('y', d => above(d.v)).attr('text-anchor', 'middle').text(d => d.v < 1 ? fmtPx(d.v) : dollars(Math.round(d.v)));
   const tip = chartTip(box);
   col.on('mouseenter', (_, d) => {
     tip.html(`<b class="text-white">${d.n ? fmtUSD(d.v) : 'No dividends'}</b><br><span class="text-slate-300">${d.name}${d.n ? ` · ${d.n} payment${d.n === 1 ? '' : 's'}` : ''}</span>`);
@@ -33,33 +34,73 @@ function incomeBars(id, rows, { height, avg = 0 }) {
   }).on('mouseleave', () => tip.style('opacity', 0));
 }
 
-// --- TAB 5: DIVIDENDS ---
-function renderDividends(pData) {
-  const events = (pData || computePortfolio()).dividendEvents.filter(p => state.selectedTickers.has(p.ticker));
-  const month = (day) => Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7)) - 1, now = month(TODAY_STR), many = (n, one) => `${fmtCount(n)} ${one}${n === 1 ? '' : 's'}`;
-  const back = { '3M': 3, '6M': 6, YTD: now % 12 + 1, ALL: events.length ? now - Math.min(...events.map(p => month(p.payDate))) + 1 : 1 }[state.divRange] || 12;
-  document.getElementById('div-source').textContent = events.some(p => p.estimated) ? 'Before tax. Some payments are estimated from yearly rates, because their real history hasn’t loaded.' : 'Before tax, counted on each ex-dividend date. The cash usually arrives a few weeks later.';
+const NO_DIVIDENDS = (list) => `No dividends in the past year: ${escapeHtml(list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list.at(-1)}` : list[0])}.`;
 
-  blankNote(['div-results', 'div-ledger'], events.length ? null : { pic: 'garden', title: 'Nothing growing here yet', text: 'When a stock or fund you own pays a dividend, it shows up here.', label: 'Find stocks that pay', go: () => window.switchTab('screener') });
-  if (!events.length) return;
+// --- TAB 5: DIVIDENDS ---
+let divBy = 'stock';   // what the list under the chart goes by: 'stock' or 'month'
+// What each stock paid since `from`, the largest first. Then the ones that paid nothing, each with the reason, and what would change it.
+// kind: 'paid', 'out' (left out by the member) or 'none'. ask: something that may be missing, as { say, act, usd }. never: doesn't pay dividends.
+function dividendRows(pData, from) {
+  const trades = d3.group(viewTransactions().filter(t => t.date), t => (t.ticker || '').toUpperCase().trim()), day = nearDay, act = (attrs, text) => `<button type="button" ${attrs} class="fx-link">${text}</button>`;
+  const rows = pData.allHoldings.map(h => {
+    const t = h.ticker, all = pData.dividendEvents.filter(p => p.ticker === t), list = all.filter(p => p.payDate >= from), usd = d3.sum(list, p => p.amount), on = state.selectedTickers.has(t), kind = !on ? 'out' : list.length ? 'paid' : 'none';
+    const row = { t, name: h.name, kind, list, usd, say: '', ask: null };
+    if (!on) return list.length ? { ...row, ask: { usd, say: `You left ${escapeHtml(t)} out, so its ${fmtUSD(usd)} isn’t counted.`, act: act(`data-div-count="${escapeHtml(t)}"`, 'Count it') } } : null;
+    if (!list.length && !(h.shares > 0)) return null;
+    const buys = (trades.get(t) || []).filter(x => x.action !== 'Sell'), undated = buys.filter(x => x.dateUnknown), miss = justMissed(t, buys, from, list.length ? 0 : 3)[0], past = cachedDaily(t)?.dividends.filter(d => d.date <= TODAY_STR), last = past?.at(-1), pays = last && last.date > shiftDate(TODAY_STR, { years: -1, days: -31 });
+    if (undated.length && (pays || !past)) row.ask = { usd: 0, say: `${undated.length === buys.length ? 'There’s no purchase date' : 'One of your purchases has no date'}, so Folio counts from the day you added it, ${day(undated[0].date)}.`, act: act(`data-fix-date="${undated[0].id}"`, 'Add the date') };
+    // A stock that did pay: only when what it missed makes a difference.
+    else if (miss && miss.usd >= (list.length ? Math.max(10, usd / 10) : 1)) row.ask = { usd: miss.usd, say: `The ${fmtNum(miss.shares)} share${miss.shares === 1 ? '' : 's'} bought on ${day(miss.date)}${miss.date === miss.cut ? ', the cut-off day,' : `, after the cut-off day, ${day(miss.cut)},`} just missed ${fmtUSD(miss.usd)}. Bought earlier?`, act: act(`data-fix-date="${miss.id}"`, 'Fix the date') };
+    if (list.length) return row;
+    const next = dividendsAhead([h]), first = buys.reduce((m, x) => x.date < m ? x.date : m, TODAY_STR);
+    row.never = Boolean(past) && !pays;
+    row.say = [row.ask ? '' : !past ? 'Its dividend history isn’t loading right now.' : all.length ? `Its last one was on ${day(all[0].payDate)}.` : last && last.date <= first ? `You bought it on ${day(first)}, after its last cut-off day, ${day(last.date)}.` : '',
+      next ? `Next: ≈ ${fmtUSD(next.amount)} ${next.when.replace(/^\w/, c => c.toLowerCase())}.` : ''].filter(Boolean).join(' ');
+    return row;
+  }).filter(Boolean);
+  const place = (r) => r.kind === 'paid' ? 0 : r.ask ? 1 : 2, size = (r) => r.kind === 'paid' ? r.usd : r.ask?.usd || 0;
+  return rows.sort((a, b) => place(a) - place(b) || size(b) - size(a) || a.t.localeCompare(b.t));
+}
+
+function renderDividends(pData = computePortfolio()) {
+  const events = pData.dividendEvents.filter(p => state.selectedTickers.has(p.ticker));
+  const month = (day) => Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7)) - 1, now = month(TODAY_STR), many = (n, one) => `${fmtCount(n)} ${one}${n === 1 ? '' : 's'}`, put = (id, text) => { document.getElementById(id).textContent = text; };
+  const back = { '3M': 3, '6M': 6, YTD: now % 12 + 1, ALL: events.length ? now - Math.min(...events.map(p => month(p.payDate))) + 1 : 1 }[state.divRange] || 12;
+  const first = now - back + 1, from = `${Math.floor(first / 12)}-${String(first % 12 + 1).padStart(2, '0')}-01`, rows = dividendRows(pData, events.length ? from : `${TODAY_STR.slice(0, 4)}-01-01`), asks = rows.filter(r => r.ask).sort((a, b) => b.ask.usd - a.ask.usd), worth = d3.sum(asks, r => r.ask.usd);
+  put('div-source', events.some(p => p.estimated) ? 'Some payments (≈) are estimated from yearly rates, because their real history hasn’t loaded.' : '');
+
+  // Nothing paid yet: Foo says so. The list stays when it can say why.
+  const why = rows.some(r => !r.never);
+  blankNote('div-results', events.length ? null : { pic: 'garden', title: 'Nothing growing here yet', text: 'When a stock or fund you own pays a dividend, it shows up here.', label: 'Find stocks that pay', go: () => window.switchTab('screener') });
+  document.getElementById('div-ledger').classList.toggle('hidden', !events.length && !why); document.getElementById('div-by').classList.toggle('hidden', !events.length); put('div-list-title', events.length ? 'Where it came from' : 'Why nothing yet');
+  if (!events.length && !why) return;
 
   const months = Array.from({ length: back }, (_, i) => {
-    const n = now - back + 1 + i, on = new Date(Date.UTC(Math.floor(n / 12), n % 12, 15)), say = (o) => on.toLocaleDateString('en-US', { ...o, timeZone: 'UTC' }), list = events.filter(p => month(p.payDate) === n);
-    return { key: n, tick: say({ month: 'short' }), year: on.getUTCFullYear(), name: `${say({ month: 'short', year: 'numeric' })}${n === now ? ' so far' : ''}`, title: say({ month: 'long', year: 'numeric' }), v: list.reduce((s, p) => s + p.amount, 0), n: list.length, list };
+    const n = first + i, on = new Date(Date.UTC(Math.floor(n / 12), n % 12, 15)), say = (o) => on.toLocaleDateString('en-US', { ...o, timeZone: 'UTC' }), list = events.filter(p => month(p.payDate) === n);
+    return { key: n, tick: say({ month: 'short' }), year: on.getUTCFullYear(), name: `${say({ month: 'short', year: 'numeric' })}${n === now ? ' so far' : ''}`, title: say({ month: 'long', year: 'numeric' }), v: d3.sum(list, p => p.amount), n: list.length, list };
   });
-  const paid = months.flatMap(d => d.list), total = paid.reduce((s, p) => s + p.amount, 0), by = d3.rollups(paid, l => d3.sum(l, p => p.amount), p => p.ticker).sort((a, b) => b[1] - a[1]), put = (id, text) => { document.getElementById(id).textContent = text; };
-  put('div-kpi-cash', fmtUSD(total)); put('div-kpi-when', { '3M': 'In the last 3 months', '6M': 'In the last 6 months', YTD: 'This year so far', ALL: `Since ${months[0].title}` }[state.divRange] || 'In the last 12 months');
-  put('div-kpi-count', fmtCount(paid.length)); put('div-kpi-secs', `From ${many(by.length, 'holding')}`);
-  put('div-kpi-avg', fmtUSD(total / back)); put('div-kpi-span', `Over ${many(back, 'month')}`);
-  put('div-kpi-top', by[0]?.[0] || '—'); put('div-kpi-share', by.length ? `${fmtUSD(by[0][1])}, ${Math.round(by[0][1] / total * 100)}% of it` : 'Nothing in this period');
-  incomeBars('chart-div-monthly', months, { height: 250 });
+  const paid = months.flatMap(d => d.list), total = d3.sum(paid, p => p.amount), next = dividendsAhead(pData.selectedOpen), about = (list) => list.some(p => p.estimated) ? '≈ ' : '';
+  put('div-kpi-cash', about(paid) + fmtUSD(total)); put('div-kpi-when', `${{ '3M': 'In the last 3 months', '6M': 'In the last 6 months', YTD: 'This year so far', ALL: `Since ${months[0].title}` }[state.divRange] || 'In the last 12 months'}, ${many(paid.length, 'payment')}`);
+  put('div-kpi-avg', about(paid) + fmtUSD(total / back)); put('div-kpi-span', `Over ${many(back, 'month')}`);
+  put('div-kpi-next', next ? `≈ ${fmtUSD(next.amount)}` : '—'); put('div-kpi-ahead', next ? next.when : 'Nothing expected soon');
+  // The total may be missing something: say so next to it, with the way to the reason.
+  const names = asks.map(r => r.t), check = document.getElementById('div-check'); check.classList.toggle('hidden', !asks.length);
+  putHtml('div-check', asks.length ? `${escapeHtml(andMore(names, 3))} may be missing${worth >= 1 ? ` ${fmtUSD(worth)}` : ' dividends'} here. <button type="button" data-div-why class="fx-link">See why</button>` : '');
+  if (events.length) incomeBars('chart-div-monthly', months, { height: 250 });
 
-  // The payments themselves, one group a month, newest first. The latest month starts open.
-  const rate = (n) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 })}`;
-  document.getElementById('div-payments-list').innerHTML = months.filter(d => d.n).reverse().map((d, i) => `<details class="pay-month group"${i ? '' : ' open'}>
-      <summary><svg class="w-3 h-3 fx-muted transition-transform group-open:rotate-90" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg><b>${d.title}</b><span class="fx-muted">${many(d.n, 'payment')}</span><strong>${fmtUSD(d.v)}</strong></summary>
-      ${d.list.map(p => `<div class="pay-row"><button type="button" onclick="window.openStockModal('${escapeHtml(p.ticker)}')">${escapeHtml(p.ticker)}</button><span class="pay-how"><span>${fullDate(p.exDate)}${p.estimated ? ' · estimated' : ''}</span><span>${fmtNum(p.shares)} share${p.shares === 1 ? '' : 's'} &times; ${rate(p.rate)}</span></span><strong>${fmtUSD(p.amount)}</strong></div>`).join('')}
-    </details>`).join('') || '<div class="py-6 text-center text-xs fx-muted">No dividends in this period.</div>';
+  setPressed('[data-divby]', b => b.dataset.divby === divBy);
+  const rate = (n) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 })}`, shares = (p) => `${fmtNum(p.shares)} share${p.shares === 1 ? '' : 's'} &times; ${rate(p.rate)}`, date = (p) => `${fullDate(p.exDate)}${p.estimated ? ' · estimated' : ''}`;
+  const fold = (title, list, body, open) => `<details class="pay-month group"${open ? ' open' : ''}>
+      <summary><svg class="w-3 h-3 fx-muted transition-transform group-open:rotate-90" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg><b>${title}</b><span class="fx-muted">${many(list.length, 'payment')}</span><strong>${about(list)}${fmtUSD(d3.sum(list, p => p.amount))}</strong></summary>
+      ${body}
+    </details>`;
+  // By month, newest first, with the latest one open. Each payment opens its stock.
+  const byMonth = () => months.filter(d => d.n).reverse().map((d, i) => fold(d.title, d.list, d.list.map(p => `<div class="pay-row"><button type="button" onclick="window.openStockModal('${escapeHtml(p.ticker)}')">${escapeHtml(p.ticker)}</button><span class="pay-how"><span>${date(p)}</span><span>${shares(p)}</span></span><strong>${fmtUSD(p.amount)}</strong></div>`).join(''), !i)).join('') || '<div class="py-6 text-center text-xs fx-muted">No dividends in this period.</div>';
+  const note = (r) => [r.ask && `${r.ask.say} ${r.ask.act}`, r.say].filter(Boolean).join('<br>'), never = rows.filter(r => r.never).map(r => r.t);
+  const byStock = () => rows.filter(r => !r.never).map(r => r.kind === 'paid'
+    ? `<div>${fold(escapeHtml(r.t), r.list, r.list.map(p => `<div class="pay-row is-one"><span class="pay-how"><span>${date(p)}</span><span>${shares(p)}</span></span><strong>${fmtUSD(p.amount)}</strong></div>`).join(''))}${r.ask ? `<p class="pay-note">${note(r)}</p>` : ''}</div>`
+    : `<div class="pay-none"><b>${escapeHtml(r.t)}</b><strong class="fx-muted">${fmtUSD(0)}</strong><p>${note(r)}</p></div>`).join('') + (never.length ? `<p class="pay-never">${NO_DIVIDENDS(never)}</p>` : '');
+  putHtml('div-payments-list', divBy === 'month' && events.length ? byMonth() : byStock());
 }
 
 // --- TAB 6: PASSIVE INCOME + 12M CALENDAR ---
@@ -81,19 +122,17 @@ function renderPassiveIncome(pData) {
     return { key: `${y} Q${q}`, tick: `Q${q}`, year: y, name: `Q${q} ${y}${i === all.length - 1 ? ' so far' : ''}`, v: list.reduce((s, d) => s + d.amount, 0), n: list.length };
   }), { height: 260, avg: qAvg });
 
-
-  // Forward 12-Month Calendar Grid
-  const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  const monthBuckets = Array.from({ length: 12 }, (_, idx) => ({ m: monthNames[idx], total: 0, payers: [] }));
-  pData.selectedOpen.forEach((h, idx) => {
-    const secAnn = h.shares * h.annualDiv;
-    if (secAnn <= 0) return;
+  // The next 12 months, starting with next month
+  const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], first = Number(TODAY_STR.slice(5, 7)) % 12;
+  const monthBuckets = Array.from({ length: 12 }, (_, i) => ({ m: monthNames[(first + i) % 12], total: 0, payers: [] })), bucketOf = (m) => monthBuckets[(m - first + 12) % 12];
+  pData.selectedOpen.forEach(h => {
+    if (h.shares * h.annualDiv <= 0) return;
     // Use the months it actually paid over the last year when known, otherwise a typical quarterly pattern.
     const from = shiftDate(TODAY_STR, { years: -1 });
     const paid = (cachedDaily(h.ticker)?.dividends || []).filter(d => d.date > from && d.date <= TODAY_STR).map(d => [Number(d.date.slice(5, 7)) - 1, d.amount]);
     (paid.length ? paid : [1, 4, 7, 10].map(m => [m, h.annualDiv / 4])).forEach(([m, rate]) => {
-      monthBuckets[m].total += h.shares * rate;
-      monthBuckets[m].payers.push(h.ticker);
+      bucketOf(m).total += h.shares * rate;
+      bucketOf(m).payers.push(h.ticker);
     });
   });
   const maxMo = Math.max(1, ...monthBuckets.map(b => b.total));
@@ -110,31 +149,12 @@ function renderPassiveIncome(pData) {
     </div>
   `).join('');
 
-  document.getElementById('pi-security-cards').innerHTML = pData.selectedOpen.map(h => {
-    const secAnn = h.shares * h.annualDiv;
-    const secYoc = h.costBasis > 0 ? h.knownShares * h.annualDiv / h.costBasis : null;
-    return `
-      <div onclick="window.openStockModal('${escapeHtml(h.ticker)}')" class="cursor-pointer inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder hover:border-slate-400 dark:hover:border-slate-500 rounded-2xl p-4 space-y-3 transition-colors">
-        <div class="flex items-center justify-between">
-          <div class="font-bold text-sm text-slate-900 dark:text-white">${escapeHtml(h.ticker)}${h.name ? ` <span class="text-xs font-normal fx-muted">&middot; ${escapeHtml(h.name)}</span>` : ''}</div>
-          <span class="text-[11px] font-mono text-slate-900 dark:text-white">${fmtUSD(h.annualDiv)} a share</span>
-        </div>
-        <div class="grid grid-cols-3 gap-2 text-xs">
-          <div>
-            <div class="text-[11px] fx-muted">A year</div>
-            <div class="font-mono font-bold text-slate-900 dark:text-white mt-0.5">${fmtUSD(secAnn)}</div>
-          </div>
-          <div>
-            <div class="text-[11px] fx-muted">A quarter</div>
-            <div class="font-mono font-bold text-slate-900 dark:text-white mt-0.5">${fmtUSD(secAnn / 4)}</div>
-          </div>
-          <div>
-            <div class="text-[11px] fx-muted">Yield on what you paid</div>
-            <div class="font-mono font-bold text-slate-900 dark:text-white mt-0.5">${secYoc === null ? '—' : fmtPct(secYoc, false)}</div>
-          </div>
-        </div>
-        <div class="text-[11px] fx-muted font-mono">${fmtNum(h.shares)} shares &middot; ${h.noCost ? 'what you paid isn’t known' : `you paid ${fmtUSD(h.costBasis)}${h.partCost ? ` for ${fmtNum(h.knownShares)}` : ''}`}</div>
-      </div>
-    `;
-  }).join('');
+  // The biggest payer first. What pays nothing shares one line at the end.
+  const yearly = (h) => h.shares * h.annualDiv, none = pData.selectedOpen.filter(h => !(yearly(h) > 0)).map(h => h.ticker);
+  document.getElementById('pi-security-cards').innerHTML = pData.selectedOpen.filter(h => yearly(h) > 0).sort((a, b) => yearly(b) - yearly(a)).map(h => {
+    const made = h.costBasis > 0 ? `${fmtPct(h.knownShares * h.annualDiv / h.costBasis)} of what you paid` : 'What you paid isn’t known';
+    return `<button type="button" onclick="window.openStockModal('${escapeHtml(h.ticker)}')" class="pay-each">
+      <span><b>${escapeHtml(h.ticker)}</b>${h.name ? ` ${escapeHtml(h.name)}` : ''}</span><b>${fmtUSD(yearly(h))}</b>
+      <small>${fmtNum(h.shares)} share${h.shares === 1 ? '' : 's'} &times; ${fmtPx(h.annualDiv)}</small><small>${made}</small></button>`;
+  }).join('') + (none.length ? `<p class="md:col-span-2 pt-2 text-xs fx-muted">${NO_DIVIDENDS(none)}</p>` : '');
 }

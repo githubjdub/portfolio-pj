@@ -1,17 +1,20 @@
 // ---- You: the portfolio, and every tool behind one card each. Search: what's about the whole market, and what they looked at last. ----
 // Each card names the tool and says one thing about their own numbers, when there is one.
-const YOU_CARDS = [['holdings', 'Holdings', 'grid'], ['performance', 'Performance', 'trend'], ['dividends', 'Income', 'coin'], ['retirement', 'Retirement', 'sun'], ['tax-estimator', 'Taxes', 'paper'], ['backtester', 'What-ifs', 'mix']];
+const YOU_CARDS = [['holdings', 'Holdings', 'grid'], ['performance', 'Performance', 'trend'], ['dividends', 'Dividends', 'coin'], ['retirement', 'Retirement', 'sun'], ['tax-estimator', 'Taxes', 'paper'], ['backtester', 'What-ifs', 'mix']];
 // What matters most to them (two questions after a first stock) puts its card first.
 const FOCUS_CARD = { growth: 'performance', income: 'dividends', retirement: 'retirement', taxes: 'tax-estimator' };
 const YOU_SAYS = {
+  // What the portfolio has made so far, the number at the top of Holdings. How many there are when amounts are hidden or a cost is missing.
   holdings(p) {
+    const made = Math.round(p.investmentProfit); if (p.totalBuyCapital > 0 && !p.noCost.length && !privacyOn()) return `${made < 0 ? '−' : '+'}$${fmtCount(Math.abs(made))} in all`;
     const funds = p.selectedOpen.filter(h => h.sector === 'Funds / ETFs').length, stocks = p.selectedOpen.length - funds, n = (k, word) => k ? `${fmtCount(k)} ${word}${k === 1 ? '' : 's'}` : '';
     return [n(stocks, 'stock'), n(funds, 'fund')].filter(Boolean).join(', ') || 'Everything you own';
   },
   performance() { const y = window.folioReturn.now('1Y'); return y?.s ? `${signPct(y.s.p, 2)} in a year` : y?.wait ? 'Working it out…' : 'Against the S&P 500'; },
   dividends(p) {
-    const year = TODAY_STR.slice(0, 4), got = p.dividendEvents.filter(d => state.selectedTickers.has(d.ticker) && d.payDate.slice(0, 4) === year && d.payDate <= TODAY_STR), usd = got.reduce((s, d) => s + d.amount, 0);
-    return usd >= 1 ? `${got.some(d => d.estimated) ? '≈' : ''}${fmtUSD(Math.round(usd)).replace('.00', '')} so far this year` : 'What your stocks pay you';
+    const year = TODAY_STR.slice(0, 4), got = p.dividendEvents.filter(d => state.selectedTickers.has(d.ticker) && d.payDate.slice(0, 4) === year), usd = got.reduce((s, d) => s + d.amount, 0), whole = (n) => fmtUSD(Math.round(n)).replace('.00', '');
+    const next = usd >= 1 ? null : dividendsAhead(p.selectedOpen);   // early in the year, or with new holdings: the first one to come
+    return usd >= 1 ? `${got.some(d => d.estimated) ? '≈ ' : ''}${whole(usd)} so far this year` : next ? `≈ ${whole(next.amount)} ${next.when.replace(/^\w/, c => c.toLowerCase())}` : 'What your stocks pay you';
   },
   retirement: () => 'Will your savings last?',
   'tax-estimator'() {

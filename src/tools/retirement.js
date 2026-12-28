@@ -168,22 +168,19 @@ function renderRetirement() {
   const ssIncome = Math.max(0, inputNumber('ret-ss') ?? 0);
   const mu = v['ret-return'] / 100;
   const sigma = Math.max(0.02, v['ret-vol'] / 100);
-  document.getElementById('ret-paths-note').textContent = `2,000 simulated paths · ${(sigma * 100).toFixed(sigma * 100 % 1 ? 1 : 0)}% yearly swings`;
+  document.getElementById('ret-paths-note').textContent = `5,000 possible futures, with ${(sigma * 100).toFixed(sigma * 100 % 1 ? 1 : 0)}% yearly swings`;
   const endAge = Math.max(90, age + 10);
   const years = endAge - age;
-  const paths = 2000;
+  const paths = 5000;
 
-  const byYear = Array.from({ length: years + 1 }, () => new Float64Array(paths));
+  const byYear = Array.from({ length: years + 1 }, () => new Float64Array(paths)), draw = makePrng(7919);   // the same draws every time: the answer only changes with the plan
   let survived = 0;
 
   for (let p = 0; p < paths; p++) {
     let w = startVal;
     byYear[0][p] = w;
     for (let y = 1; y <= years; y++) {
-      const u1 = Math.max(1e-7, Math.random());
-      const u2 = Math.random();
-      const z = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
-      const r = mu - 0.5 * sigma * sigma + sigma * z;
+      const r = mu - 0.5 * sigma * sigma + sigma * draw();
       const currAge = age + y;
       if (currAge <= retAge) {
         w = Math.max(0, w * Math.exp(r) + monthly * 12);
@@ -196,29 +193,17 @@ function renderRetirement() {
     if (w > 0) survived++;
   }
 
-  const pct = (arr, q) => {
-    const s = Array.from(arr).sort((a, b) => a - b);
-    return s[Math.min(s.length - 1, Math.floor(s.length * q))];
-  };
-
-  const series = byYear.map((arr, idx) => ({
-    age: age + idx,
-    p10: pct(arr, 0.10),
-    p25: pct(arr, 0.25),
-    p50: pct(arr, 0.50),
-    p75: pct(arr, 0.75),
-    p90: pct(arr, 0.90)
-  }));
+  const series = byYear.map((ends, i) => ({ age: age + i, ...spreadOf(ends) }));
 
   // Already retired: show what's likely left 20 years out instead of "at retirement" (which is today).
   const checkAge = retired ? Math.min(endAge, age + 20) : retAge;
   const retIdx = Math.min(series.length - 1, Math.max(0, checkAge - age));
   document.getElementById('mc-success-label').textContent = `Chance your money lasts to age ${endAge}`;
-  document.getElementById('mc-ret-median-label').textContent = retired ? `Typical amount left at age ${checkAge}` : `Median wealth at retirement (${retAge})`;
-  document.getElementById('mc-ret-p10-label').textContent = retired ? `Bad-luck case at age ${checkAge} (10th percentile)` : 'Bad-luck case at retirement (10th percentile)';
-  document.getElementById('mc-success').textContent = `${((survived / paths) * 100).toFixed(1)}%`;
-  document.getElementById('mc-ret-median').textContent = fmtUSD(series[retIdx].p50);
-  document.getElementById('mc-ret-p10').textContent = fmtUSD(series[retIdx].p10);
+  document.getElementById('mc-ret-median-label').textContent = retired ? `Middle outcome at age ${checkAge}` : `Middle outcome at retirement (${retAge})`;
+  document.getElementById('mc-ret-p10-label').textContent = retired ? `If markets go badly, at age ${checkAge}` : 'If markets go badly (1 in 10 end lower)';
+  document.getElementById('mc-success').textContent = chanceText(survived, paths);
+  document.getElementById('mc-ret-median').textContent = fmtUSD0(series[retIdx].p50);
+  document.getElementById('mc-ret-p10').textContent = fmtUSD0(series[retIdx].p10);
 
   const container = document.getElementById('chart-mc-fan');
   container.innerHTML = '';
@@ -236,7 +221,7 @@ function renderRetirement() {
   g.append('g').call(d3.axisLeft(y).ticks(5).tickFormat(maskAxis(d => d >= 1e6 ? '$' + (d / 1e6).toFixed(1) + 'M' : '$' + Math.round(d / 1e3) + 'k')))
     .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').remove())
     .call(s => s.selectAll('text').attr('fill', isDark ? '#94a3b8' : '#64748b').attr('font-size', '11px').attr('font-family', 'Inter, system-ui, sans-serif'));
-  g.append('g').attr('transform', `translate(0,${innerH})`).call(d3.axisBottom(x).ticks(8).tickFormat(d => 'Age ' + d))
+  g.append('g').attr('transform', `translate(0,${innerH})`).call(d3.axisBottom(x).tickValues(yearTicks(age, endAge, innerW, 48)).tickFormat(d => 'Age ' + d))
     .call(s => s.select('.domain').attr('stroke', isDark ? '#334155' : '#cbd5e1')).call(s => s.selectAll('line').remove())
     .call(s => s.selectAll('text').attr('fill', isDark ? '#94a3b8' : '#64748b').attr('font-size', '11px'));
 
@@ -256,10 +241,6 @@ function renderRetirement() {
 
   attachD3Crosshair({
     container, g, width: innerW, height: innerH, xScale: x, data: series, getX: d => d.age,
-    renderTipHtml: (pt) =>
-      `<div class="text-slate-400 font-mono">Age ${pt.age}</div>` +
-      `<div class="font-mono text-sky-400">90th: ${fmtUSD(pt.p90)}</div>` +
-      `<div class="font-mono text-emerald-400 font-bold">Median: ${fmtUSD(pt.p50)}</div>` +
-      `<div class="font-mono text-amber-400">10th: ${fmtUSD(pt.p10)}</div>`
+    renderTipHtml: (pt) => futuresTip(`Age ${pt.age}`, pt)
   });
 }

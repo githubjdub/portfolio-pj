@@ -31,10 +31,7 @@ async function renderStockModal() {
     `<span class="px-2 py-0.5 rounded-full text-[11px] font-mono bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">${escapeHtml(exchangeName(meta.exchange) || 'US')}</span>`
   ];
   if (holding && holding.shares > 0) {
-    badges.push(`<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">HELD &middot; ${fmtNum(holding.shares)} sh</span>`);
-  }
-  if (inWatchlist) {
-    badges.push(`<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/25">WATCHING</span>`);
+    badges.push(`<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">${fmtNum(holding.shares)} ${holding.shares === 1 ? 'share' : 'shares'} held</span>`);
   }
   document.getElementById('stock-modal-badges').innerHTML = badges.join('');
 
@@ -49,7 +46,7 @@ async function renderStockModal() {
   watchBtn.setAttribute('aria-pressed', String(Boolean(inWatchlist)));
 
   const hi52 = meta.fiftyTwoWeekHigh, lo52 = meta.fiftyTwoWeekLow;
-  const divYield = meta.price > 0 ? ((meta.annualDiv || 0) / meta.price) : 0;
+  const paysYearly = trailingDividend(sym) ?? (meta.annualDiv || null);   // null: Folio doesn't know
   const posMv = holding && holding.shares > 0 ? holding.marketValue : 0;
   const posPnl = holding ? holding.unrealizedPnL : 0;
 
@@ -58,12 +55,12 @@ async function renderStockModal() {
   if (!havePast(sym)) loadPast([sym]).then(() => { const el = document.querySelector('#stock-modal-stats .swing'); if (el && state.stockModalTicker === sym) el.textContent = swingText(); });
 
   const statCards = [
-    { k: '52W Low / High', v: lo52 && hi52 ? `${fmtPx(lo52)} – ${fmtPx(hi52)}` : '—', cls: 'text-slate-900 dark:text-white' },
-    { k: 'Forward Dividend', v: `${fmtPx(meta.annualDiv || 0)} (${fmtPct(divYield, false)})`, cls: 'text-slate-900 dark:text-white' },
-    { k: 'Yearly swing', v: swingText(), cls: 'text-slate-900 dark:text-white swing' },
-    { k: 'Your Position', v: posMv > 0 ? fmtUSD(posMv) : 'Not held', cls: 'text-slate-900 dark:text-white' },
-    { k: 'Folio Weight', v: holding && holding.shares > 0 ? `${holding.weight.toFixed(1)}%` : '0.0%', cls: '' },
-    { k: 'Open P&L', v: holding?.noCost ? 'Cost not known' : holding && holding.shares > 0 ? `${posPnl >= 0 ? '+' : ''}${fmtUSD(posPnl)}` : '—', cls: holding?.noCost ? 'fx-muted' : posPnl >= 0 ? 'fx-up' : 'fx-down' }
+    { k: '52-week low and high', v: lo52 && hi52 ? `${fmtPx(lo52)} – ${fmtPx(hi52)}` : '—', cls: 'text-slate-900 dark:text-white' },
+    { k: 'Dividends per year', v: paysYearly == null ? '—' : !paysYearly ? 'None' : `${fmtPx(paysYearly)}${meta.price > 0 ? ` (${fmtPct(paysYearly / meta.price, false)})` : ''}`, cls: 'text-slate-900 dark:text-white' },
+    { k: 'Usual yearly swing', v: swingText(), cls: 'text-slate-900 dark:text-white swing' },
+    { k: 'You own', v: posMv > 0 ? fmtUSD(posMv) : 'None', cls: 'text-slate-900 dark:text-white' },
+    { k: 'Share of your portfolio', v: holding && holding.shares > 0 ? `${holding.weight.toFixed(1)}%` : '0.0%', cls: '' },
+    { k: 'Gain or loss', v: holding?.noCost ? 'Cost not known' : holding && holding.shares > 0 ? `${posPnl >= 0 ? '+' : ''}${fmtUSD(posPnl)}` : '—', cls: holding?.noCost ? 'fx-muted' : posPnl >= 0 ? 'fx-up' : 'fx-down' }
   ];
   document.getElementById('stock-modal-stats').innerHTML = statCards.map(c => `
     <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200/80 dark:border-slate-800">
@@ -282,8 +279,9 @@ window.openProfileModal = function openProfileModal() {
 // =========================================================================
 const INDEX_FUNDS = [['SPY', 'S&P 500'], ['QQQ', 'Nasdaq-100'], ['DIA', 'Dow 30'], ['IWM', 'Russell 2000'], ['TLT', '20Y+ Treasuries'], ['GLD', 'Gold'], ['BTC-USD', 'Bitcoin']];
 const SECTOR_FUNDS = [['XLK', 'Technology'], ['XLC', 'Communication'], ['XLY', 'Consumer Disc.'], ['XLF', 'Financials'], ['XLI', 'Industrials'], ['XLV', 'Health Care'], ['XLP', 'Consumer Staples'], ['XLE', 'Energy'], ['XLB', 'Materials'], ['XLRE', 'Real Estate'], ['XLU', 'Utilities']];
-const pctText = (v, digits = 2) => v == null || !Number.isFinite(v) ? '—' : `${v >= 0 ? '+' : ''}${(v * 100).toFixed(digits)}%`;
-const toneCls = (v) => v == null || !Number.isFinite(v) ? 'fx-muted' : (v >= 0 ? 'fx-up' : 'fx-down');
+// A move that rounds to zero has no sign and no color. Give both the same digits.
+const pctText = (v, digits = 2) => { if (v == null || !Number.isFinite(v)) return '—'; const t = Math.abs(v * 100).toFixed(digits); return `${Number(t) === 0 ? '' : v > 0 ? '+' : '-'}${t}%`; };
+const toneCls = (v, digits = 2) => v == null || !Number.isFinite(v) ? 'fx-muted' : Number((v * 100).toFixed(digits)) === 0 ? '' : v > 0 ? 'fx-up' : 'fx-down';
 const fmtBig = (n) => n >= 1e9 ? `${(n / 1e9).toFixed(2)}B` : n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(0)}K` : String(Math.round(n || 0));
 // Bar intervals each chart range offers. Weekly and monthly bars need enough of them to be worth drawing.
 const RANGE_INTERVALS = { '1mo': ['1d'], '3mo': ['1d', '1wk'], '6mo': ['1d', '1wk'], ytd: ['1d', '1wk'], '1y': ['1d', '1wk'], '2y': ['1d', '1wk', '1mo'], '5y': ['1d', '1wk', '1mo'] };
@@ -429,9 +427,9 @@ function drawScreener() {
     : `${rows.length} of ${SC.rows.size} securities match${SC.failed.size ? `. Price history unavailable for ${SC.failed.size}.` : '.'}`;
   document.getElementById('sc-body').innerHTML = rows.map(r => {
     const m = getMeta(r.symbol), on = state.watchlist.some(w => w.ticker === r.symbol), e = escapeHtml(r.symbol);
-    const num = (v, l) => `<td class="pl-x py-2.5 px-3 font-mono whitespace-nowrap ${toneCls(v)}" data-l="${l}">${pctText(v, 1)}</td>`;
+    const num = (v, l) => `<td class="pl-x py-2.5 px-3 font-mono whitespace-nowrap ${toneCls(v, 1)}" data-l="${l}">${pctText(v, 1)}</td>`;
     const paid = r.yield > 0 ? (r.yield * 100).toFixed(2) + '%' : '—', swings = r.vol != null ? (r.vol * 100).toFixed(0) + '%' : '—', key = `sc-${r.symbol}`;
-    const moves = ['m1', 'ytd', 'y1'].includes(SC.sort) ? SC.sort : 'd1', [now, about, look] = SC.sort === 'yield' ? [paid, 'yield', ''] : SC.sort === 'vol' ? [swings, 'volatility', ''] : SC.sort === 'pos52' ? [`${(r.pos52 * 100).toFixed(0)}%`, 'of its range', ''] : [pctText(r[moves], 1), SC_SORTS[moves].toLowerCase(), toneCls(r[moves])];
+    const moves = ['m1', 'ytd', 'y1'].includes(SC.sort) ? SC.sort : 'd1', [now, about, look] = SC.sort === 'yield' ? [paid, 'yield', ''] : SC.sort === 'vol' ? [swings, 'volatility', ''] : SC.sort === 'pos52' ? [`${(r.pos52 * 100).toFixed(0)}%`, 'of its range', ''] : [pctText(r[moves], 1), SC_SORTS[moves].toLowerCase(), toneCls(r[moves], 1)];
     return `<tr class="hover:bg-slate-500/5 ${openRows.has(key) ? 'is-open' : ''}">
       <td class="pl-a py-2.5 px-3"><button type="button" data-sym="${e}" class="max-w-full text-left"><span class="font-bold font-mono text-slate-900 dark:text-white hover:text-slate-900 dark:hover:text-white">${e}</span><span class="block text-[11px] fx-muted sm:max-w-[190px] truncate">${escapeHtml(m.name)}</span></button>${rowMore(key, r.symbol)}</td>
       <td class="pl-b py-2.5 px-3 font-mono font-semibold">${fmtPx(r.price)}<div class="sm:hidden text-[11px] font-normal fx-muted"><span class="font-semibold ${look}">${now}</span> ${about}</div></td>${num(r.d1, 'Today')}${num(r.m1, '1 month')}${num(r.ytd, 'This year')}${num(r.y1, '1 year')}
@@ -849,7 +847,7 @@ async function drawRsMonthly(sym, fresh) {
   }
   box.innerHTML = `<table class="w-full min-w-[620px] text-[11px] font-mono"><thead><tr class="fx-muted"><th scope="col" class="text-left py-1">Year</th>${names.map(n => `<th scope="col" class="py-1 font-medium">${n}</th>`).join('')}<th scope="col" class="py-1 text-right">Total</th></tr></thead><tbody>${years.map(yr => {
     const tot = total(yr);
-    return `<tr><th scope="row" class="text-left font-semibold pr-2">${yr}</th>${names.map((_, i) => cell(grid[yr][i])).join('')}<td class="text-right font-bold pl-2 ${toneCls(tot)}">${pctText(tot, 1)}</td></tr>`;
+    return `<tr><th scope="row" class="text-left font-semibold pr-2">${yr}</th>${names.map((_, i) => cell(grid[yr][i])).join('')}<td class="text-right font-bold pl-2 ${toneCls(tot, 1)}">${pctText(tot, 1)}</td></tr>`;
   }).join('')}</tbody></table>`;
 }
 
@@ -867,7 +865,7 @@ async function drawRsPeers(sym, fresh) {
       <div class="flex justify-between gap-2 font-mono text-xs"><strong class="text-slate-900 dark:text-white">${escapeHtml(s)}</strong><span>${m ? fmtPx(m.price) : '—'}</span></div>
       <div class="text-[11px] fx-muted truncate">${escapeHtml(getMeta(s).name)}</div>
       <div class="my-1.5">${m ? sparkSvg(hist[s].bars.map(b => b.close)) : ''}</div>
-      <div class="font-mono text-[11px] ${toneCls(m?.y1)}">${pctText(m?.y1, 1)} <span class="fx-muted">1 year</span></div>
+      <div class="font-mono text-[11px] ${toneCls(m?.y1, 1)}">${pctText(m?.y1, 1)} <span class="fx-muted">1 year</span></div>
     </button>`;
   }).join('');
 }
@@ -989,7 +987,7 @@ const getFairPerformance = () => getRealPerformance() && realPerf.fair();
 const NAV_GROUPS = {
   Holdings: ['holdings', 'transactions', 'structure'],
   Performance: ['performance', 'arena', 'retrospective'],
-  Income: ['dividends', 'passive-income', 'drip-sim'],
+  Dividends: ['dividends', 'passive-income', 'drip-sim'],
   Retirement: ['retirement', 'net-worth'],
   Taxes: ['tax-estimator', 'tax-harvester'],
   'What-ifs': ['backtester', 'risk-corr', 'mc-lab'],

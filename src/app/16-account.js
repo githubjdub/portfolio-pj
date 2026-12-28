@@ -347,15 +347,6 @@ async function loadAccountActivity(uid) {
   updateAll();
 }
 
-async function saveCloudDisplayName(name) {
-  if (!accountPlan.user || accountPlan.status !== 'ready' || name === accountPlan.displayName) return;
-  try {
-    const { error } = await supabaseClient.from('profiles').update({ display_name: name.slice(0, 80) || null }).eq('id', accountPlan.user.id);
-    if (error) throw error;
-    accountPlan.displayName = name;
-  } catch (err) { console.warn('Display name not synced:', err.message || err); }
-}
-
 function renderPlanEverywhere() {
   const badge = document.getElementById('auth-plan-badge');
   badge.className = `you-chip${accountPlan.user && accountPlan.status === 'ready' ? '' : ' hidden'}`;
