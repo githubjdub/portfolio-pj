@@ -254,7 +254,7 @@ function renderKPIs(pData) {
   set('anat-buy-cap', fmtUSD(pData.totalBuyCapital));
   set('anat-sale-proc', fmtUSD(pData.totalSaleProceeds));
   set('anat-inv-profit', signed(pData.investmentProfit));
-  set('ret-sync-note', `Your portfolio is worth ${fmtUSD(pData.totalSelectedMV)} today.`);
+  set('ret-sync-note', `Your portfolio is worth ${fmtUSD(pData.totalWithCash)} today.`);
   renderAccountStrip();
 }
 

@@ -1,6 +1,6 @@
 // --- NET WORTH: what you own minus what you owe, with a snapshot each month ---
 const NW_SECTIONS = [
-  { key: 'cash', title: 'Cash & savings', hint: 'Checking, savings, money market, CDs.', add: 'Add an account', fields: [['name', 'Account', 'text', 'High-yield savings'], ['amount', 'Balance', 'money']] },
+  { key: 'cash', title: 'Cash & savings', hint: 'Checking, savings, CDs and cash at your broker.', add: 'Add an account', fields: [['name', 'Account', 'text', 'High-yield savings'], ['amount', 'Balance', 'money']] },
   { key: 'investments', title: 'Other investments', hint: 'Accounts not tracked in Folio: a 401(k) at work, crypto, an old brokerage.', add: 'Add an account', fields: [['name', 'Account', 'text', 'Work 401(k)'], ['amount', 'Value', 'money']] },
   { key: 'realEstate', title: 'Real estate', hint: 'Your home, a rental or land. Enter what it would sell for and what is left on the mortgage.', add: 'Add a property', fields: [['name', 'Property', 'text', 'Home'], ['value', 'Value', 'money'], ['mortgage', 'Mortgage left', 'money']] },
   { key: 'other', title: 'Other assets', hint: 'Cars, a business, valuables. Use what they would sell for today.', add: 'Add an asset', fields: [['name', 'Asset', 'text', 'Car'], ['amount', 'Value', 'money']] },
@@ -122,7 +122,7 @@ function renderNetWorthSections(t) {
     const rows = nw[sec.key];
     const folioRow = sec.key === 'investments' ? `
       <div class="flex items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-white/5 px-3 py-2.5">
-        <label class="flex items-center gap-2 min-w-0 cursor-pointer"><input id="nw-include-folio" type="checkbox" ${nw.includePortfolio ? 'checked' : ''} /><span class="truncate"><span class="font-semibold text-slate-800 dark:text-slate-100">Folio portfolio</span> <span class="fx-muted">· all accounts, live prices</span></span></label>
+        <label class="flex items-center gap-2 min-w-0 cursor-pointer"><input id="nw-include-folio" type="checkbox" ${nw.includePortfolio ? 'checked' : ''} /><span class="truncate"><span class="font-semibold text-slate-800 dark:text-slate-100">Folio portfolio</span> <span class="fx-muted">· all accounts, ${computePortfolio(null, 'all').cash.total > 0 ? 'without cash' : 'live prices'}</span></span></label>
         <span class="font-mono font-semibold text-slate-900 dark:text-white">${fmtUSD0(nw.includePortfolio ? t.folio : folioPortfolioValue())}</span>
       </div>` : '';
     const equityNote = (row) => sec.key === 'realEstate' ? `<div class="col-span-full -mt-1 text-[11px] fx-muted text-right" data-nw-equity="${escapeHtml(row.id)}">${equityText(row)}</div>` : '';

@@ -308,8 +308,8 @@ function renderBacktester(pData, moving = '') {
 
   // Blank starting amount: begin from what the portfolio is worth now (shown grayed in the box).
   const capEl = document.getElementById('bt-capital');
-  const ownValue = Math.round(pData.totalSelectedMV || 0);
-  capEl.placeholder = ownValue > 0 ? `Your portfolio: ${ownValue}` : '10000';
+  const ownValue = Math.round(pData.totalWithCash || 0);
+  capEl.placeholder = ownValue > 0 ? `Your portfolio: ${fmtUSD0(ownValue)}` : '10000';
 
   // Worked out from real prices, so nothing is drawn until they are here, and never from a stock without any.
   const bench = BENCH_MIX[state.btBenchmark] || BENCH_MIX.SPY, picked = items.filter(i => i.rawWeight > 0);

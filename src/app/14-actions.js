@@ -56,7 +56,7 @@ function updateAll() {
     if (state.activeTab === 'retrospective') renderRetrospective();
     if (state.activeTab === 'backtester') renderBacktester(pData);
     if (state.activeTab === 'risk-corr') renderRiskCorrelation(pData);
-    if (state.activeTab === 'mc-lab') { seedStartValue('mcl-start', pData.totalSelectedMV); document.getElementById('mcl-start-val').textContent = fmtUSD(Number(document.getElementById('mcl-start').value)); renderMonteCarloLab(pData); }
+    if (state.activeTab === 'mc-lab') { seedStartValue('mcl-start', pData.totalWithCash); document.getElementById('mcl-start-val').textContent = fmtUSD(Number(document.getElementById('mcl-start').value)); renderMonteCarloLab(pData); }
   } catch (err) {
     console.error('Folio render error:', err);
     window.showToast('Part of this page didn’t load. Refresh to try again.', 'error');

@@ -2520,7 +2520,7 @@ test('Tours: they wait for a gift and for a page’s own questions, and leave pe
 });
 
 // The first questions, with the real tax tables around them.
-const firstAsks = ({ losses = 0, value = 5000 } = {}) => new Function('document', `const pageAsks = {}, state = { prefInputs: {}, settings: {} }, TODAY_STR = '2026-12-28', fmtUSD0 = (v) => '$' + Math.round(v), inputNumber = () => null, computePortfolio = () => ({ totalSelectedMV: ${value}, taxLots: Array(${losses}).fill({ pnl: -1 }), selectedOpen: [] });
+const firstAsks = ({ losses = 0, value = 5000 } = {}) => new Function('document', `const pageAsks = {}, state = { prefInputs: {}, settings: {} }, TODAY_STR = '2026-12-28', fmtUSD0 = (v) => '$' + Math.round(v), inputNumber = () => null, computePortfolio = () => ({ totalSelectedMV: ${value - 1000}, totalWithCash: ${value}, taxLots: Array(${losses}).fill({ pnl: -1 }), selectedOpen: [] });
   const typedValue = new Set(), rememberInput = () => {}, markLocalEdit = () => {}, netWorthState = () => ({ cash: [], investments: [], realEstate: [], other: [], debts: [] }), NW_SECTIONS = [], netWorthTotals = () => ({ net: ${value} }), nwIsEmpty = () => true, folioPortfolioValue = () => ${value}, taxReturnState = () => ({}), harvestRates = () => null, isTaxable = () => true, SC = {};
   ${srcOf('app/03-reference.js').match(/const US_STATES = [^]*?\{\}\);/)[0]} ${srcOf('tools/tax.js').slice(srcOf('tools/tax.js').indexOf('const TAX_YEAR'), srcOf('tools/tax.js').indexOf('\n};', srcOf('tools/tax.js').indexOf('const STATE_TAX_2026')) + 3)} ${srcOf('tools/taxes-page.js').match(/const FILING = \{[^]*?\n\};/)[0]}
   ${srcOf('tools/questions.js')}\n${srcOf('app/12-research.js').match(/pageAsks\.screener = \{[^]*?\n\};/)[0]}\nreturn { pageAsks, bracketOf };`)({ getElementById: () => ({ value: '' }), querySelector: () => null });
@@ -2539,6 +2539,8 @@ test('First questions: the count only goes down along the way, and every page ca
     }; walk({}, 0);
     assert.ok(html.includes(`id="panel-${id}"`) && q.intro && q.doneLabel && q.known && q.now && q.save, id); for (const part of q.show.split(', ')) assert.ok(new RegExp(`id="${part.match(/#([\w-]+)/)[1]}"`).test(html), `${id}: ${part}`);
   }
+  // “Use my portfolio” is the number at the top of the page, cash from sales included.
+  for (const [id, step] of [['retirement', 'savings'], ['mc-lab', 'start']]) assert.deepEqual(pageAsks[id].steps.find(s => s.id === step).chips(), [[5000, 'Use my portfolio, $5000']], id);
   assert.ok(ways > 300, `${ways} ways through`); assert.deepEqual([...new Set([...pageSource().matchAll(/data-ask-again="([\w-]+)"|askAgain\('([\w-]+)'\)/g)].map(m => m[1] || m[2]))].sort(), Object.keys(pageAsks).sort());   // the tax page's own “Start over” does it there
   // Studio counts them by these names.
   const sql = readFileSync(path.join(ROOT_DIR, 'supabase/migrations/20270328000000_tours.sql'), 'utf8'), fits = new RegExp(sql.match(/name ~ '([^']+)'/)[1]), names = [...tourPages(), 'start', 'joined', 'offer:ask', 'offer:back', ...Object.keys(pageAsks).map(k => `ask:${k}`)]; assert.ok(names.length < 100); for (const n of names) assert.match(n, fits);

@@ -472,7 +472,7 @@ function bindResearchAndNav() {
     const v = e.target.value;
     if (v.trim()) state.notes[RS.sym] = v; else delete state.notes[RS.sym];
     StorageEngine.save();
-    rsEl('notes-status').textContent = 'Saved in this browser';
+    rsEl('notes-status').textContent = 'Saved';
   });
 
   // Ticket

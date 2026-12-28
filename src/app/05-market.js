@@ -691,7 +691,7 @@ function bindStockAutocomplete({ inputEl, dropdownEl, onSelect, onPerson = null,
     const s = String(text ?? '');
     const i = q ? s.toLowerCase().indexOf(q.toLowerCase()) : -1;
     if (i < 0) return escapeHtml(s);
-    return `${escapeHtml(s.slice(0, i))}<span class="underline decoration-2 decoration-slate-400 underline-offset-2">${escapeHtml(s.slice(i, i + q.length))}</span>${escapeHtml(s.slice(i + q.length))}`;
+    return `${escapeHtml(s.slice(0, i))}<span class="underline decoration-2 decoration-slate-400 underline-offset-2 [text-decoration-skip-ink:none]">${escapeHtml(s.slice(i, i + q.length))}</span>${escapeHtml(s.slice(i + q.length))}`;
   };
 
   const render = (q, searching) => {

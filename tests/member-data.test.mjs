@@ -12,7 +12,7 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), read
 const copy = (x) => JSON.parse(JSON.stringify(x));
 
 // Folio's real saving code, with a pretend browser and a pretend account around it.
-function visit({ store = {}, rows = [], settings = null, me = null } = {}) {
+function visit({ store = {}, rows = [], settings = null, me = null, chips = [] } = {}) {
   const kept = new Map(Object.entries(store)), db = { rows: copy(rows), settings: copy(settings), refuse: '' };
   const localStorage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, String(v)), removeItem: (k) => kept.delete(k) };
   const now = () => new Date(Date.UTC(2027, 0, 1) + (db.tick = (db.tick || 0) + 1) * 1000).toISOString();
@@ -33,7 +33,7 @@ function visit({ store = {}, rows = [], settings = null, me = null } = {}) {
     };
   };
   const cloud = read('src/app/25-cloud.js'), ref = read('src/app/03-reference.js');
-  const window = { addEventListener() {}, getTrackedTickers: () => [], openAuthModal() {} }, document = { addEventListener() {}, getElementById: () => null, querySelectorAll: () => [], visibilityState: 'visible' };
+  const window = { addEventListener() {}, getTrackedTickers: () => [], openAuthModal() {} }, document = { addEventListener() {}, getElementById: () => null, querySelectorAll: (q) => q === '[data-local-save]' ? chips : [], visibilityState: 'visible' };
   const run = new Function('window', 'document', 'localStorage', 'supabaseClient', 'accountPlan', `
     const setPressed = () => {}, typedValue = new Set(), escapeHtml = String, fmtCount = String, LAST_PRICES_KEY = 'p';
     const updateAll = () => {}, syncHeaderWithState = () => {}, populatePortfolioSelect = () => {}, fetchLiveStockPrices = () => {}, isPro = () => true, _folioNotify = () => {}, isRealSeries = () => false, shiftDate = () => '', getMeta = () => ({});
@@ -117,6 +117,20 @@ test('Tours seen and questions answered stay that way, in the browser and in the
   const settings = { ...SETTINGS.settings, ...SEEN }, here = visit({ store: { folio_workspace_v3: JSON.stringify({ ...V3, settings }) } }); here.StorageEngine.save();
   const there = visit({ settings: { data: { ...SETTINGS, settings }, updated_at: '2026-12-28T00:00:00.000Z' }, me: 'u1' }); there.prefSync.setUser({ id: 'u1' }); await settle(); there.StorageEngine.save();
   for (const [k, x] of Object.entries(SEEN)) { assert.deepEqual(here.saved().settings[k], x, `browser: ${k}`); assert.deepEqual(copy(there.accountPrefs()).settings[k], x, `account: ${k}`); }
+});
+
+test('Net worth, tax answers and notes: the page says truthfully where they are kept', async () => {
+  const chip = () => { const parts = { '.save-chip-icon': {}, '.save-chip-label': {} }; return { dataset: {}, classList: { add() {}, remove() {} }, querySelector: (q) => parts[q], says: () => parts['.save-chip-label'].textContent }; };
+  // Without an account nothing leaves the browser, and only then may the page say so.
+  const c = chip(), out = visit({ chips: [c] }); out.prefSync.setUser({ id: 'u1' }); out.prefSync.setUser(null); await settle();
+  assert.equal(out.prefSync.kept(), 'browser'); assert.equal(c.says(), 'Saved in this browser'); assert.match(c.title, /doesn’t send these numbers anywhere/);
+  // A member's are in the account too. Typed something: not there yet, then it is.
+  const d = chip(), v = visit({ settings: { data: SETTINGS, updated_at: '2026-12-20T00:00:00.000Z' }, me: 'u1', chips: [d] }); v.prefSync.setUser({ id: 'u1' }); assert.equal(v.prefSync.kept(), 'waiting'); assert.doesNotMatch(d.title, /anywhere/); await settle();
+  assert.equal(v.prefSync.kept(), 'account'); assert.equal(d.says(), 'Saved to your account'); assert.doesNotMatch(d.title, /anywhere|this browser/);
+  v.state.netWorth = { assets: [{ n: 'Car', v: 2 }] }; v.StorageEngine.save(); assert.equal(v.prefSync.kept(), 'waiting'); v.prefSync.flush(); await settle(); assert.equal(v.prefSync.kept(), 'account'); assert.deepEqual(v.db.settings.data.netWorth, { assets: [{ n: 'Car', v: 2 }] });
+  // The account can't be reached: it doesn't claim to be saved there.
+  v.db.refuse = 'offline'; v.state.taxReturn = { status: 'mfj' }; v.StorageEngine.save(); v.prefSync.flush(); await settle(); assert.equal(v.prefSync.kept(), 'waiting'); assert.equal(d.says(), 'Saved in this browser'); assert.match(d.title, /Your account gets them/);
+  assert.doesNotMatch(read('index.html'), /in this browser only/i);
 });
 
 test('A page open since before an update keeps its edits in the browser and says to reload', async () => {

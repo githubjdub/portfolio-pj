@@ -11,7 +11,7 @@
   // Retirement Controls
   document.getElementById('btn-ret-sync').addEventListener('click', () => {
     const pData = computePortfolio();
-    rememberInput('ret-savings', pData.totalSelectedMV.toFixed(2));
+    rememberInput('ret-savings', pData.totalWithCash.toFixed(2));
     renderRetirement();
     window.showToast('Starting balance set to what your portfolio is worth.');
   });
@@ -122,7 +122,7 @@
   document.getElementById('btn-mcl-goal').addEventListener('click', () => document.getElementById('mcl-goal').focus());
   document.getElementById('btn-mcl-sync').addEventListener('click', () => {
     const pData = computePortfolio();
-    document.getElementById('mcl-start').value = Math.round(pData.totalSelectedMV);
+    document.getElementById('mcl-start').value = Math.round(pData.totalWithCash);
     document.getElementById('mcl-use-port').checked = true;
     renderMonteCarloLab(pData);
     window.showToast('Filled in from your portfolio.');

@@ -1,6 +1,8 @@
 // ---- What Foo asks the first time someone opens a page that needs a few answers (askFirst in src/app/10-steps.js) ----
 const usd0 = (v) => fmtUSD0(v), given = (v) => v !== undefined && v !== null, asNumber = (id) => inputNumber(id) ?? undefined;
-const folioChip = () => { const v = Math.round(computePortfolio().totalSelectedMV); return v > 0 ? [[v, `Use my portfolio, ${usd0(v)}`]] : []; };
+// The same number as at the top of the page, so cash from sales counts when it counts there.
+const folioWorth = () => Math.round(computePortfolio().totalWithCash);
+const folioChip = () => { const v = folioWorth(); return v > 0 ? [[v, `Use my portfolio, ${usd0(v)}`]] : []; };
 
 pageAsks.retirement = {
   intro: 'A few quick questions, and I’ll try your plan 5,000 times.', doneLabel: 'See my plan', show: '#ret-results .stats',
@@ -52,7 +54,7 @@ pageAsks['net-worth'] = {
     markLocalEdit();
   },
   steps: [
-    { id: 'cash', type: 'money', q: 'How much do you have in cash and savings?', hint: 'Checking, savings, money market and CDs, all together. A round number is fine.' },
+    { id: 'cash', type: 'money', q: 'How much do you have in cash and savings?', hint: 'Checking, savings, CDs and cash at your broker, all together. A round number is fine.' },
     { id: 'invest', type: 'money', lead: nwSoFar, q: 'Anything invested outside Folio?', hint: () => { const v = folioPortfolioValue(); return `${v > 0 ? 'What you have in Folio is already counted. ' : ''}A 401(k) at work, crypto or an old account. Leave it blank if there’s none.`; } },
     { id: 'home', type: 'choice', lead: nwSoFar, q: 'Do you own a home or other property?', opts: [['yes', 'Yes', 'A home, a rental or land'], ['no', 'No', 'Then I’ll skip those questions']] },
     { id: 'homeValue', type: 'money', when: a => a.home !== 'no', q: 'About what would it sell for today?', hint: 'A recent estimate from a home-value site is fine. You can add more properties later.' },
@@ -127,7 +129,7 @@ pageAsks['mc-lab'] = {
   now: () => ({ start: asNumber('mcl-start'), monthly: asNumber('mcl-monthly'), years: asNumber('mcl-horizon'), goal: asNumber('mcl-goal') }),
   save(a) {
     // The value of their portfolio isn't written down: the page keeps following it.
-    if (a.start > 0 && a.start !== Math.round(computePortfolio().totalSelectedMV)) { rememberInput('mcl-start', a.start); typedValue.add('mcl-start'); }
+    if (a.start > 0 && a.start !== folioWorth()) { rememberInput('mcl-start', a.start); typedValue.add('mcl-start'); }
     if (given(a.monthly)) rememberInput('mcl-monthly', a.monthly); if (a.years) rememberInput('mcl-horizon', a.years); if (given(a.goal)) rememberInput('mcl-goal', a.goal || '');
   },
   steps: [

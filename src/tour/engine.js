@@ -95,7 +95,7 @@ function runTour(list) {
       else {
         const top = pinned ? T + 3 : Math.max(T, barEnd()) + 4, end = tabsAt(T + H) - edge, bar = pinned && b.el.closest('.tabbar, header')?.getBoundingClientRect();   // a tab or a button at the top: the light stays inside its bar
         const lo = Math.max(bar ? bar.top + 1 : 0, side === 'top' ? T + 10 + ch + GAP : side === 'over' ? 12 + ch + GAP : top), hi = Math.min(bar ? bar.bottom : end, side === 'bottom' ? T + H - 10 - ch - GAP : side === 'under' ? H - 12 - ch - GAP : end);
-        const fit = (d) => { const t = Math.min(Math.max(b.t - p + d, lo), hi - 24); return { l: Math.max(edge, b.l - p), t, r: Math.min(W - edge, b.r + p), b: Math.max(t + 24, Math.min(b.b + (b.over ? 1 : p) + d, hi)) }; };
+        const fit = (d) => { const t = Math.min(Math.max(b.t - p + d, lo), hi - 24); return { l: Math.max(edge, b.l - p), t, r: Math.min(W - edge, b.r + p), b: Math.max(t + 24, Math.min(b.b + (b.over ? -1 : p) + d, hi)) }; };
         to = fit(0); to.end = fit(ahead);
       }
       const k = still ? 1 : Math.min(1, (now - t0) / 420), e = 1 - (1 - k) ** 3, mix = (q) => from[q] + (to[q] - from[q]) * e;

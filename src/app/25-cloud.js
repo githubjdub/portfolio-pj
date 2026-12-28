@@ -95,15 +95,20 @@ window.prefSync = (() => {
     if (uid() !== id) return;
     if (error) { s.unavailable = missing(error); if (!s.unavailable) console.warn('Account settings not saved:', error.message); }
     else if (row?.updated_at) saveLocal({ owner: id, syncedAt: row.updated_at, editedAt: state.prefsMeta.editedAt === sentAt ? null : state.prefsMeta.editedAt });
+    refreshSaveChips();
     if (s.again) push();
   }
 
   return {
+    // Where settings, net worth, tax answers and notes are right now: only in this browser, in the account too, or waiting to get there.
+    // (editedAt is there as long as something typed hasn't been sent.)
+    kept: () => !s.user ? 'browser' : s.pulled && !s.unavailable && !state.prefsMeta.editedAt ? 'account' : 'waiting',
     setUser(user) {
       if ((user?.id || null) === uid()) return;
       clearTimeout(s.timer);
       Object.assign(s, { user: user || null, pulled: false, tried: false, busy: false, again: false, unavailable: false });
-      if (user && supabaseClient) pull(user).catch(err => { if (uid() === user.id) s.tried = true; console.warn('Account settings not loaded:', err?.message || err); });
+      refreshSaveChips();
+      if (user && supabaseClient) pull(user).catch(err => { if (uid() === user.id) s.tried = true; console.warn('Account settings not loaded:', err?.message || err); }).finally(refreshSaveChips);
     },
     changed() {
       if (!s.user || !s.pulled || s.unavailable) return;
