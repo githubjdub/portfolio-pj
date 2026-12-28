@@ -273,6 +273,11 @@ function bindShare() {
     if (tv) { if (tv !== (memberView.traitsVs || 'spy')) { memberView.traitsVs = tv; renderMember(); } return; }
     const tb = e.target.closest('[data-member-tab]')?.dataset.memberTab;
     if (tb) { if (tb !== memberView.tab) { memberView.tab = tb; renderMember(); } return; }
+    const mp = e.target.closest('[data-my-page]')?.dataset.myPage;
+    if (mp != null) return openMyPage(mp);
+    if (e.target.closest('[data-my-more]')) return myPageLoad(true);
+    const on = e.target.closest('[data-my-post]')?.dataset.myPost;
+    if (on) return window.openPost(on);
     const fp = e.target.closest('[data-member-filing]')?.dataset.memberFiling;
     if (fp) { memberView.filing = fp; return renderMember(); }
     if (e.target.closest('[data-member-share]')) return window.openProfileCard('profile-visibility-card');

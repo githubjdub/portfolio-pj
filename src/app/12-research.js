@@ -595,7 +595,7 @@ async function renderResearch(force = false) {
       rsEl('body').classList.add('hidden');
       rsEl('notfound').classList.remove('hidden');
       rsEl('notfound-title').textContent = `No data found for ${sym}`;
-      state.recents = state.recents.filter(t => t !== sym);
+      state.recents = state.recents.filter(t => t !== sym); drawSide();
       StorageEngine.save();
       return;
     }
@@ -1054,13 +1054,14 @@ function syncNavigation(tab) {
   document.getElementById('command-header').classList.toggle('is-bare', !group || group === 'Markets');
   document.getElementById('workspace-nav').classList.toggle('is-bare', group === 'Markets');
   document.querySelectorAll('nav [data-nav]').forEach(b => b.setAttribute('aria-current', b.dataset.nav === at ? 'page' : 'false'));
+  drawSide(tab);
 }
 const titleOf = (tab) => `${tab === 'research' && RS.sym ? RS.sym : tab === 'inbox' && talkWith ? 'Messages' : ACCOUNT_PAGES[tab] || TAB_NAMES[tab] || 'Home'} · Folio`;
 
 const routeFor = (tab) => tab === 'research' && RS.sym ? `#/stock/${encodeURIComponent(RS.sym)}`
   : tab === 'home' && homeView !== 'you' ? `#/${Object.keys(HOME_VIEWS).find(k => HOME_VIEWS[k] === homeView)}`
   : tab === 'inbox' && (talkWith || alertInbox.view === 'messages') ? `#/messages${talkWith && `/${talkWith}`}`
-  : tab === 'member' && memberView.name ? `#/u/${encodeURIComponent(memberView.name)}`
+  : tab === 'member' && memberView.name ? `#/u/${encodeURIComponent(memberView.name)}${memberView.main ? `/${memberView.main}` : ''}`
   : tab === 'item' && itemView.id ? `#/item/${itemView.slot}/${itemView.id}`
   : tab === 'post' && threadView.id ? `#/p/${threadView.id}`
   : tab === 'studio' && studioArea !== 'overview' ? `#/studio/${studioArea}`
@@ -1086,8 +1087,8 @@ function applyRoute() {
   if (mailed) return openMailedLink(mailed[1], mailed[2]);
   const redeem = location.hash.match(/^#\/redeem\/([^/?]+)/);
   if (redeem) { try { return openRedeemLink(decodeURIComponent(redeem[1])); } catch { /* malformed link */ } }
-  const member = location.hash.match(/^#\/u\/([^/?]+)(\/activity)?/);
-  if (member) { try { return window.openMember(decodeURIComponent(member[1]), { push: false, ...(member[2] ? { tab: 'changes' } : {}) }); } catch { /* malformed link */ } }
+  const member = location.hash.match(/^#\/u\/([^/?]+)(?:\/(\w+))?/);
+  if (member) { try { return window.openMember(decodeURIComponent(member[1]), { push: false, main: MY_PAGES.includes(member[2]) ? member[2] : '', ...(member[2] === 'activity' ? { tab: 'changes' } : {}) }); } catch { /* malformed link */ } }
   const item = location.hash.match(/^#\/item\/([a-z]{2,10})\/([a-z0-9_]{1,40})$/);
   if (item) return window.openItem(item[1], item[2], { push: false });
   const card = location.hash.match(/^#\/v\/([A-Za-z0-9-]{1,20})/);

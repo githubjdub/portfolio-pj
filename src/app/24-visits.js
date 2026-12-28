@@ -68,7 +68,7 @@ document.addEventListener('visibilitychange', () => {
 addEventListener('pagehide', () => { pageTimer.pause(); pageTimer.flush(); });
 
 // The page as it's counted: who a conversation is with stays out of it.
-const visitPath = (tab) => tab === 'inbox' && talkWith ? '/messages' : routeFor(tab).slice(1);
+const visitPath = (tab) => tab === 'inbox' && talkWith ? '/messages' : routeFor(tab).slice(1).replace(/^(\/u\/[^/]+)\/.*/, '$1');   // not which part of their own page
 
 // ---- When a visit starts, and what brought it ----
 // A visit is over after 30 minutes in which nothing was pressed or opened. The first page of the next one says what brought it, as far as the

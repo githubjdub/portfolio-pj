@@ -2256,3 +2256,38 @@ test('What-if changes scale with the holding, and discussion starter headings ar
   assert.ok(check('Portfolio update — A new filing changed my mind.'));
   assert.ok(check('What would change your mind?'));
 });
+
+test('Side menu: the same three tabs, one row marked, and your own page is never "recent"', () => {
+  const html = readFileSync(path.join(ROOT_DIR, 'index.html'), 'utf8'), menu = html.slice(html.indexOf('id="side-menu"'), html.indexOf('id="side-recent"'));
+  assert.deepEqual([...menu.matchAll(/data-nav="(\w+)"/g)].map(m => m[1]), ['home', 'inbox', 'you']);
+  const tools = [...menu.matchAll(/data-page="([\w-]+)"/g)].map(m => m[1]); assert.deepEqual(tools, ['holdings', 'performance', 'dividends', 'tax-estimator', 'retirement', 'backtester'], 'no rankings here');
+  const button = (dataset) => ({ dataset, cur: 'false', setAttribute(k, v) { if (k === 'aria-current') this.cur = v; } }), navs = ['home', 'inbox', 'you'].map(nav => button({ nav })), pages = tools.map(page => button({ page }));
+  const recent = { innerHTML: '', dataset: {}, contains: () => false, addEventListener() {}, querySelector() { return /aria-current="page"/.test(this.innerHTML) ? {} : null; }, querySelectorAll: () => [] };
+  const els = { 'side-recent': recent, 'side-menu': { querySelectorAll: (s) => s.includes('page') ? pages : navs }, 'side-fold': { setAttribute() {}, addEventListener() {} } };
+  const state = { activeTab: 'home', recents: ['KO', 'NVDA', 'AAPL', 'JNJ', 'O'], recentPeople: [{ u: 'jordan', name: 'Jordan' }, { u: 'lee', name: 'Lee <b>' }] }, RS = {}, memberView = {}; let saves = 0;
+  const { drawSide, rememberMember } = new Function('document', 'window', 'state', 'RS', 'memberView', 'accountPlan', 'groupOf', 'escapeHtml', 'avatarImg', 'StorageEngine', `${srcOf('app/22i-side-menu.js')}\nreturn { drawSide, rememberMember };`)(
+    { getElementById: (id) => els[id], activeElement: null, documentElement: { dataset: {} } }, { matchMedia: () => ({ matches: true, addEventListener() {} }) }, state, RS, memberView, { username: 'jordan' },
+    (t) => ({ transactions: 'holdings', member: 'home' }[t] || (tools.includes(t) ? t : null)), (s) => String(s).replace(/</g, '&lt;'), () => '', { save: () => saves++ });
+  drawSide('transactions'); assert.deepEqual(pages.filter(b => b.cur === 'page').map(b => b.dataset.page), ['holdings'], 'a page inside a tool marks the tool');
+  assert.ok(!/jordan/.test(recent.innerHTML)); assert.match(recent.innerHTML, /Lee &lt;b>/); assert.equal(recent.innerHTML.match(/data-side-stock/g).length, 4);
+  memberView.name = 'lee'; drawSide('member'); assert.match(recent.innerHTML, /data-side-member="lee" aria-current="page"/); assert.ok(pages.every(b => b.cur === 'false'));
+  rememberMember('wren', { username: 'wren', display_name: '' }); assert.deepEqual(state.recentPeople.map(p => [p.u, p.name])[0], ['wren', '@wren']); rememberMember('lee', null); assert.ok(!state.recentPeople.some(p => p.u === 'lee')); assert.equal(saves, 2);
+});
+
+test('Your own page: tabs only for what works, and lists that say what each row is about', async () => {
+  const make = async (answer, savedState = 'ready') => {
+    const memberView = { name: 'jordan', main: 'comments', mine: {} }, asked = [], plain = (s) => String(s ?? '').replace(/</g, '&lt;');
+    const api = new Function('memberView', 'window', 'supabaseClient', 'state', 'accountPlan', 'escapeHtml', 'fmtCount', 'quarterLabel', 'rowHtml', 'pics', 'blankHtml', 'skeletonHtml', 'visIcon', 'VIS_ICONS', 'feedPostHtml', 'renderMember', 'memberActivityHtml', `${srcOf('member/mine.js')}\nreturn { myPageHtml, myPageAsk };`)(
+      memberView, { showToast() {}, folioCompare: { savedState: () => savedState, saved: () => [], loadSaved() {} } }, { rpc: async (fn, a) => { asked.push([fn, a.p_what, a.p_before]); return answer(fn, a); } }, { activeTab: 'member' }, { username: 'jordan' }, plain, String, () => 'Q3 2026',
+      (r) => `{${r.title}|${plain(r.text)}|${r.why?.[0] || ''}}`, { face: () => '', stock: () => '', icon: () => '' }, (o) => `[${o.title}]`, () => '[loading]', () => '', {}, (p) => `<${p.username}>`, () => {}, () => '');
+    const data = { username: 'jordan', display_name: 'Jordan' }; api.myPageHtml(data); await new Promise(r => setTimeout(r, 5));
+    return { memberView, asked, html: () => api.myPageHtml(data), tabs: () => [...api.myPageHtml(data).tabs.matchAll(/data-my-page="(\w*)"/g)].map(m => m[1]) };
+  };
+  const post = { id: 9, username: 'lee', display_name: 'Lee', items: [{ k: 'sell', t: 'KO' }] };
+  const ok = await make(() => ({ data: { rows: [{ id: 1, at: '2026-12-01', body: '<i>hi', votes: 2, replies: 1, post }, { id: 2, at: '2026-12-01', body: 'gone', votes: 0, replies: 0 }], next: null }, error: null }));
+  assert.deepEqual(ok.tabs(), ['', 'posts', 'comments', 'saved', 'hidden', 'upvoted']); const html = ok.html().html;
+  assert.match(html, /Only you see this/); assert.match(html, /Lee’s KO sale/); assert.match(html, /&lt;i>hi\|2 upvotes · 1 reply/); assert.match(html, /shared anymore/);
+  ok.memberView.main = ''; assert.equal(ok.html().html, null, 'the overview is the page itself');
+  const old = await make(() => ({ data: null, error: { code: 'PGRST202' } }), 'missing'); assert.deepEqual(old.tabs(), ['', 'posts', 'hidden'], 'before the database part is there'); assert.equal(old.html().html, null);
+  const down = await make(() => ({ data: null, error: { message: 'down' } })); assert.match(down.html().html, /didn’t load/);
+});

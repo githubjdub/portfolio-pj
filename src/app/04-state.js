@@ -61,6 +61,7 @@ const state = {
     defaultBenchmark: 'SPY'
   },
   recents: [],
+  recentPeople: [],   // members whose page they opened, newest first: { u, name }
   notes: {},
   readAlerts: new Set(),
   alertSeen: {},          // alert id -> when it first showed up (for alerts about an ongoing condition)
@@ -272,6 +273,7 @@ const StorageEngine = {
         settings: state.settings,
         profile: state.profile,
         recents: state.recents,
+        recentPeople: state.recentPeople,
         notes: state.notes,
         readAlerts: Array.from(state.readAlerts),
         alertSeen: state.alertSeen,
@@ -307,6 +309,7 @@ const StorageEngine = {
       if (saved.profile) state.profile = { ...state.profile, ...saved.profile };
       delete state.profile.finnhubKey; // no longer collected; drop any key saved by older versions
       if (Array.isArray(saved.recents)) state.recents = saved.recents.filter(t => typeof t === 'string');
+      if (Array.isArray(saved.recentPeople)) state.recentPeople = saved.recentPeople.filter(p => typeof p?.u === 'string' && typeof p.name === 'string').slice(0, 5);
       if (saved.notes && typeof saved.notes === 'object') state.notes = saved.notes;
       if (Array.isArray(saved.readAlerts)) state.readAlerts = new Set(saved.readAlerts);
       if (isObj(saved.alertSeen)) state.alertSeen = Object.fromEntries(Object.entries(saved.alertSeen).filter(([, v]) => typeof v === 'string'));
