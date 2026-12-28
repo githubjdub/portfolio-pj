@@ -395,6 +395,12 @@ const SC_PRESETS = {
   held: r => sharesHeldOn(r.symbol) > 1e-9,
   watch: r => state.watchlist.some(w => w.ticker === r.symbol)
 };
+pageAsks.screener = {
+  foo: 'look', intro: 'One quick question, and I’ll sort through them for you.', doneLabel: 'Show me', show: '#sc-presets', known: () => false,
+  now: () => ({ preset: SC.preset }), save(a) { if (a.preset) SC.preset = a.preset; requestAnimationFrame(() => document.querySelector('#sc-presets [aria-pressed="true"]').scrollIntoView({ block: 'nearest', inline: 'center' })); },
+  steps: [{ id: 'preset', type: 'choice', q: 'What are you looking for?', opts: [['income', 'Stocks that pay me', 'Dividends of 3% a year or more'], ['calm', 'A smoother ride', 'Prices that swing less than most'],
+    ['near-high', 'Ones on the way up', 'Close to their highest price in a year'], ['near-low', 'Ones that have dropped', 'Close to their lowest price in a year'], ['all', 'Just show me everything', 'I’ll look around myself']] }]
+};
 const screenerUniverse = () => [...new Set([...SCREENER_CATALOG, ...window.getTrackedTickers()])];
 
 function screenerRows() {

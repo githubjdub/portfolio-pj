@@ -190,7 +190,7 @@ function shareSteps(show) {
   const host = document.getElementById('share-steps'), main = document.getElementById('share-main');
   host.classList.toggle('hidden', !show); main.classList.toggle('hidden', show);
   if (!show) { host.innerHTML = ''; return; }
-  const signedIn = Boolean(accountPlan.user) && !showcase.unavailable;
+  const signedIn = Boolean(accountPlan.user) && !showcase.unavailable, nameless = signedIn && !accountPlan.username;   // asked for all the way, so the question after it isn't skipped once there is one
   const finish = (a, skipped) => {
     if (!skipped) {
       Object.assign(shareUI, { perf: true, holdings: a.show === 'returns' ? 'none' : a.show, values: a.values === 'yes' });
@@ -203,14 +203,15 @@ function shareSteps(show) {
     if (!skipped && a.go === 'link') shareAction('link');
   };
   window.stepFlow(host, {
-    bare: true, intro: 'A few quick choices', skipLabel: 'Skip, show every option', doneLabel: 'Show my card',
+    foo: 'friends', intro: 'You decide what people see.', skipLabel: 'Show every option', doneLabel: 'Show my card', focus: true,
     onSkip: (a) => finish(a, true), onDone: (a) => finish(a, false),
     steps: [
-      { id: 'username', type: 'custom', when: () => signedIn && !accountPlan.username, q: 'Pick a username for your profile link',
+      { id: 'username', type: 'custom', when: () => nameless, q: 'What should people call you?',
         hint: `${USERNAME_HINT} People will find you at ${SHARE_SITE}/u/yourname.`,
-        html: () => `<div class="relative max-w-xs"><span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-mono">@</span><input data-sf-username maxlength="20" autocapitalize="none" spellcheck="false" placeholder="yourname" class="fx-input pl-8 pr-3 py-3 text-base font-mono" aria-label="Username" /></div>`,
+        html: () => '<div class="ask-num"><i aria-hidden="true">@</i><input data-sf-username maxlength="20" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="yourname" aria-label="Username" value="' + escapeHtml(accountPlan.username || '') + '" /></div>',
         read: async (box) => {
           const name = (box.querySelector('[data-sf-username]').value || '').trim().toLowerCase().replace(/^@/, '');
+          if (name && name === accountPlan.username) return '';
           const check = await checkUsername(name);
           if (check.status !== 'ok' && check.status !== 'error') return check.message;
           const { error } = await supabaseClient.rpc('set_username', { name });
@@ -226,7 +227,7 @@ function shareSteps(show) {
         opts: [['0', 'No delay', 'Updates as your portfolio changes'], ['7', 'One week', 'A good middle ground'], ['30', '30 days', 'Others see last month'], ['45', '45 days', 'The same wait Congress gets']] },
       { id: 'post', type: 'choice', when: () => signedIn && !showcase.noActivity, q: 'Post your trades to people who follow you?', hint: 'They see a short note in their feed when you buy or sell, after the delay you picked.',
         opts: [['percent', 'Yes, as a percent change', 'Like “added 25% to AAPL”'], ['range', 'Yes, as a dollar range', 'Like Congress: “$1K–$15K”'], ['no', 'No, keep trades private', 'Only your profile updates']] },
-      { id: 'go', type: 'choice', when: () => signedIn && accountPlan.username, q: 'Ready to share?',
+      { id: 'go', type: 'choice', when: () => signedIn, q: 'Ready to share?',
         opts: [['link', 'Turn on my profile and copy the link', 'Makes your profile public with these choices'], ['image', 'Just make the image for now', 'Nothing changes on your profile']] }
     ]
   });

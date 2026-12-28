@@ -64,14 +64,14 @@ if (what !== 'bundle') {
     list.forEach((id, i) => g.drawImage(E.tabPicture(id, S), i * S + pad, pad, S - pad * 2, S - pad * 2));
     return c.toDataURL('image/webp', .88).split(',')[1];
   }, { list: TAB_PICTURES, S: 128 }));
-  const pose = async ([name, { look, size = 560 }]) => save(`poses/${name}.webp`, await run(async ({ look, size, yaw }) => {   // clear background, cut to the figure
+  const pose = async ([name, { look, size = 560, yaw = POSE_YAW }]) => save(`poses/${name}.webp`, await run(async ({ look, size, yaw }) => {   // clear background, cut to the figure
     const E = await import('/avatar3d.js'), src = E.drawStill({ ...E.DEFAULT_AVATAR, ...look }, { size, view: 'full', clear: true, yaw });
     const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(src, 0, 0);
     const { data, width: w, height: h } = g.getImageData(0, 0, c.width, c.height); let x0 = w, y0 = h, x1 = 0, y1 = 0;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (data[(y * w + x) * 4 + 3] > 8) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
     const o = document.createElement('canvas'); o.width = x1 - x0 + 1; o.height = y1 - y0 + 1; o.getContext('2d').drawImage(c, -x0, -y0);
     return o.toDataURL('image/webp', .88).split(',')[1];
-  }, { look, size, yaw: POSE_YAW }));
+  }, { look, size, yaw }));
   const foo = async ([name, opts]) => save(name, await run(async (opts) => {
     const E = await import('/avatar3d.js'), b = await E.snapshot(E.DEFAULT_AVATAR, opts), a = new Uint8Array(await b.arrayBuffer()); let s = ''; for (const x of a) s += String.fromCharCode(x); return btoa(s);
   }, opts));
@@ -81,8 +81,8 @@ if (what !== 'bundle') {
     return LIST.filter(i => i.slot === slot).map((it, i) => { const c = document.createElement('canvas'); c.width = c.height = 160; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(img, (i % SHEET.cols) * S, Math.floor(i / SHEET.cols) * S, S, S, 0, 0, 160, 160); return [it.id, c.toDataURL('image/webp', .84).split(',')[1]]; });
   }, slot); list.forEach(([id, b64]) => writeFileSync(join(HERE, `items/one/${slot}-${id}.webp`), Buffer.from(b64, 'base64'))); console.log(`items/one/${slot}`, list.length); };
   const giftNames = await run(async () => Object.keys((await import('/gift-art.js')).PICTURES));
-  const only = process.argv[3]?.split(',');   // e.g. "pictures tabs,hat,ribbon" rebuilds just those (a gift picture goes by its first word or its full name), "pictures one" cuts the small ones again
-  const jobs = [['looks', looks], ['tabs', tabs], ['face', faces], ...Object.entries(POSES).map(x => ['poses', () => pose(x)]), ...giftNames.map(x => ['gifts', () => gift(x), x.split('-')[0], x]), ...SLOTS.map(x => [x.id, () => sheet(x.id).then(() => one(x.id))]), ...(only?.includes('one') ? SLOTS.map(x => ['one', () => one(x.id)]) : []), ...[['foo.webp', { size: 256 }], ['foo-full.webp', { size: 720, width: 1728, view: 'full' }], ['foo-banner.webp', { size: 416, width: 1536, view: 'full' }]].map(f => [f[0], () => foo(f)])].filter(j => !only || j.some(n => only.includes(n)));
+  const only = process.argv[3]?.split(',');   // e.g. "pictures tabs,hat,ribbon" rebuilds just those (a pose goes by its name, a gift picture by its first word or its full name), "pictures one" cuts the small ones again
+  const jobs = [['looks', looks], ['tabs', tabs], ['face', faces], ...Object.entries(POSES).map(x => ['poses', () => pose(x), x[0]]), ...giftNames.map(x => ['gifts', () => gift(x), x.split('-')[0], x]), ...SLOTS.map(x => [x.id, () => sheet(x.id).then(() => one(x.id))]), ...(only?.includes('one') ? SLOTS.map(x => ['one', () => one(x.id)]) : []), ...[['foo.webp', { size: 256 }], ['foo-full.webp', { size: 720, width: 1728, view: 'full' }], ['foo-banner.webp', { size: 416, width: 1536, view: 'full' }]].map(f => [f[0], () => foo(f)])].filter(j => !only || j.some(n => only.includes(n)));
   await Promise.all(Array.from({ length: Math.min(6, availableParallelism()) }).map(async () => { while (jobs.length) await jobs.shift()[1](); }));
   await browser.close(); srv.close();
 }

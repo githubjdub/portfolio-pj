@@ -33,6 +33,7 @@ function updateAll() {
     if (state.transactions.length) getRealPerformance();
     if (syncEmptyState()) return;
     if (waitForPage(state.activeTab)) return;
+    if (askFirst(state.activeTab) && state.activeTab !== 'screener') return;   // the screener gets its prices in the meantime
     if (state.activeTab === 'home') renderHome(pData);
     if (state.activeTab === 'you') renderYou(pData);
     if (state.activeTab === 'holdings') renderTopHoldings(pData);
@@ -132,6 +133,7 @@ window.switchTab = function switchTab(tabId, { push = true, talk = '', view = ''
   window.folioAvatars.enliven(); // a member's live banner runs only while their page is open
   writeRoute(tabId, push, y); paintBack(tabId);
   trackPageView(visitPath(tabId));
+  window.folioTours.opened(tabId);
 };
 
 window.handleNotifAction = function handleNotifAction(alertId, tabId) {

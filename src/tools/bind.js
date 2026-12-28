@@ -9,7 +9,6 @@
 
   bindNetWorth();
   // Retirement Controls
-  bindRetIntro();
   document.getElementById('btn-ret-sync').addEventListener('click', () => {
     const pData = computePortfolio();
     rememberInput('ret-savings', pData.totalSelectedMV.toFixed(2));

@@ -11,6 +11,7 @@ window.updateAuthUI = function updateAuthUI(user) {
   window.folioFriends.auth(user);
   window.folioMonth.auth(user);
   window.folioRecap.auth(user);
+  window.folioTours.auth();
 };
 
 // =========================================================================
@@ -40,7 +41,7 @@ function heldSecurities(tx) {
 
 // Account settings sync: last change wins. Runs beside the portfolio sync.
 window.prefSync = (() => {
-  const s = { user: null, pulled: false, timer: null, busy: false, again: false, unavailable: false };
+  const s = { user: null, pulled: false, tried: false, timer: null, busy: false, again: false, unavailable: false };
   const uid = () => s.user?.id || null;
   const missing = (err) => ['PGRST205', '42P01'].includes(err?.code) || /user_settings/.test(err?.message || '') && /does not exist|schema cache/.test(err?.message || '');
   const dirty = () => Boolean(state.prefsMeta.editedAt) && (!state.prefsMeta.syncedAt || state.prefsMeta.editedAt > state.prefsMeta.syncedAt);
@@ -62,6 +63,7 @@ window.prefSync = (() => {
     const id = user.id;
     const { data: row, error } = await supabaseClient.from('user_settings').select('data, updated_at').eq('user_id', id).maybeSingle();
     if (uid() !== id) return;
+    s.tried = true;
     if (error) { s.unavailable = missing(error); if (!s.unavailable) console.warn('Account settings not loaded:', error.message); return; }
     s.pulled = true;
     const meta = state.prefsMeta;
@@ -100,8 +102,8 @@ window.prefSync = (() => {
     setUser(user) {
       if ((user?.id || null) === uid()) return;
       clearTimeout(s.timer);
-      Object.assign(s, { user: user || null, pulled: false, busy: false, again: false, unavailable: false });
-      if (user && supabaseClient) pull(user).catch(err => console.warn('Account settings not loaded:', err?.message || err));
+      Object.assign(s, { user: user || null, pulled: false, tried: false, busy: false, again: false, unavailable: false });
+      if (user && supabaseClient) pull(user).catch(err => { if (uid() === user.id) s.tried = true; console.warn('Account settings not loaded:', err?.message || err); });
     },
     changed() {
       if (!s.user || !s.pulled || s.unavailable) return;
@@ -109,13 +111,14 @@ window.prefSync = (() => {
       clearTimeout(s.timer);
       s.timer = setTimeout(() => push().catch(() => { s.busy = false; }), 1500);
     },
+    settled: () => !s.user || s.tried,   // the account's copy is in, or couldn't be had
     // On leaving the page, send what is waiting.
     flush() { if (s.timer) { clearTimeout(s.timer); s.timer = null; push().catch(() => {}); } }
   };
 })();
 
 window.cloudSync = (() => {
-  const sync = { user: null, pulled: false, pulling: null, timer: null, pending: new Set(), inflight: new Map(), again: new Set(), unavailable: false, error: null, lastPull: 0, lastTier: null };
+  const sync = { user: null, pulled: false, tried: false, pulling: null, timer: null, pending: new Set(), inflight: new Map(), again: new Set(), unavailable: false, error: null, lastPull: 0, lastTier: null };
   const me = () => sync.user?.id || null;
   const tier = () => isPro() ? 'pro' : 'free';
   const limits = () => CLOUD_LIMITS[tier()];
@@ -193,7 +196,7 @@ window.cloudSync = (() => {
   function setUser(user) {
     if ((user?.id || null) === me()) return;
     clearTimeout(sync.timer);
-    Object.assign(sync, { user: user || null, pulled: false, pulling: null, timer: null, unavailable: false, error: null, lastPull: 0, lastTier: null });
+    Object.assign(sync, { user: user || null, pulled: false, tried: false, pulling: null, timer: null, unavailable: false, error: null, lastPull: 0, lastTier: null });
     sync.pending.clear(); sync.again.clear();
     render();
     // Logged in from another tab, say by an emailed link: nothing here loads their portfolios, so this does.
@@ -298,7 +301,7 @@ window.cloudSync = (() => {
       if (notify) _folioNotify(rows.length ? `Synced ${rows.length} portfolio${rows.length === 1 ? '' : 's'} from your account.` : 'Nothing saved to your account yet. Changes save automatically from now on.');
       render();
       return rows;
-    })().finally(() => { if (me() === uid) sync.pulling = null; });
+    })().finally(() => { if (me() === uid) { sync.pulling = null; sync.tried = true; } });
     return sync.pulling;
   }
 
@@ -539,7 +542,7 @@ window.cloudSync = (() => {
   });
   window.addEventListener('beforeunload', () => { if (sync.pending.size) flush(); });
 
-  return { pull, saveNow, bringBack, flush, edited, queue, removed, setUser, beforeSignOut, afterSignOut, planChanged, render, optionNote, limits, heldSecurities };
+  return { pull, saveNow, bringBack, flush, edited, queue, removed, setUser, beforeSignOut, afterSignOut, planChanged, render, optionNote, limits, heldSecurities, settled: () => !me() || sync.tried };
 })();
 
 window.markPortfolioUnsaved = function markPortfolioUnsaved() { window.cloudSync.edited(); window.folioShowcase?.edited(); };

@@ -1,15 +1,16 @@
 {
-  "source": "cd1983b83a462083",
+  "source": "84cb8da2c3d17e2f",
   "versions": {
-    "tools": "08751b7f79",
+    "tools": "01a2a71d18",
     "arena": "81aef5be57",
     "member": "7df058f421",
     "studio": "e704f8056a",
     "gifts": "9593b566b9",
     "month": "f430a46d50",
     "talk": "264a1201c3",
-    "core": "b1195366b3",
+    "tour": "e622afa3f7",
+    "core": "f5315f2997",
     "vendor": "36f9426e34",
-    "app": "aedf580504"
+    "app": "e31475ec4b"
   }
 }

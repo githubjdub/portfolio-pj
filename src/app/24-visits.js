@@ -99,7 +99,7 @@ function noteFrom() {
 // so a glance on the way to something else doesn't count, and a notification that also opens a page is one visit, not two.
 function backAgain() {
   const away = Date.now() - lastHere(); here();
-  if (away > VISIT_GAP) { visit.from ||= onHomeScreen() ? 'home' : 'tab'; lastTrackedPath = null; }
+  if (away > VISIT_GAP) { visit.from ||= onHomeScreen() ? 'home' : 'tab'; lastTrackedPath = null; window.folioTours.back(away); }
   if (visit.from) setTimeout(() => { if (visit.from && document.visibilityState === 'visible') trackPageView(visitPath(state.activeTab)); }, 2000);
 }
 if (Date.now() - lastHere() > VISIT_GAP) visit.from = broughtBy();

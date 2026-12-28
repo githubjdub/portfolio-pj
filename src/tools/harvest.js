@@ -131,7 +131,7 @@ function renderTaxHarvester(pData) {
   const fromEstimator = Boolean(rates?.own);
   const bracketWrap = document.getElementById('harv-bracket-wrap');
   bracketWrap.classList.toggle('hidden', isIra);
-  document.getElementById('harv-bracket').classList.toggle('hidden', fromEstimator);
+  [document.getElementById('harv-bracket'), bracketWrap.querySelector('[data-ask-again]')].forEach(x => x.classList.toggle('hidden', fromEstimator));
   document.getElementById('harv-rate-note').textContent = fromEstimator
     ? `Rates from your ${TAX_YEAR} taxes page: ${(rates.o * 100).toFixed(1)}% on short-term, ${(rates.l * 100).toFixed(0)}% on long-term`
     : (rates ? `${(rates.l * 100).toFixed(0)}% on long-term gains at this bracket` : 'Needed to estimate savings');
@@ -210,5 +210,5 @@ function inputNumber(id) {
 
 // Shown in place of a chart until the inputs it needs are filled in.
 function showRetirementEmpty(missing) {
-  blankNote('ret-results', { pic: 'read', title: 'Almost there', text: `Add ${missing.length > 2 ? `${missing.slice(0, -1).join(', ')} and ${missing.at(-1)}` : missing.join(' and ')} to see whether your savings will last.`, label: 'Answer a few questions instead', go: () => document.getElementById('btn-ret-intro').click() });
+  blankNote('ret-results', { pic: 'read', title: 'Almost there', text: `Add ${missing.length > 2 ? `${missing.slice(0, -1).join(', ')} and ${missing.at(-1)}` : missing.join(' and ')} to see whether your savings will last.`, label: 'Answer a few questions instead', go: () => askAgain('retirement') });
 }

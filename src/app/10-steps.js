@@ -1,4 +1,3 @@
-// --- TAB 9: RETIREMENT (5,000-PATH MONTE CARLO WITH SOCIAL SECURITY & CROSSHAIR) ---
 // Start from the real portfolio value until someone types their own figure.
 const typedValue = new Set();
 function seedStartValue(id, value) {
@@ -7,8 +6,7 @@ function seedStartValue(id, value) {
   el.value = Math.round(value);
 }
 
-// Motion for question flows: the old question fades out, the next eases in (title, then answers), and Back
-// reverses the direction. Redraws on the same question (toggling a chip) don't animate.
+// Motion for questions: the old one fades out, the next eases in (Foo's words, then the answers), and Back turns it around.
 const qMotion = {
   reduce: () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
   wait: (ms) => new Promise(r => setTimeout(r, ms)),
@@ -18,104 +16,114 @@ const qMotion = {
     await qMotion.wait(150);
   },
   enter(card, dir = 1, first = false) {
-    if (!card) return;
+    clearTimeout(card.qDone); card.classList.remove('fx-q-enter', 'fx-q-leave', 'fx-q-rev', 'fx-q-first'); void card.offsetWidth;   // starts over when the last one is still moving
     card.classList.add('fx-q-enter'); card.classList.toggle('fx-q-rev', dir < 0); if (first) card.classList.add('fx-q-first');
-    setTimeout(() => card.classList.remove('fx-q-enter', 'fx-q-rev', 'fx-q-first'), 1100);
-  },
-  // The progress bar is redrawn with the card; start it at the old width so it glides to the new one.
-  bar(card, from, to) {
-    const el = card?.querySelector('.fx-q-bar'); if (!el || from === to) return;
-    el.style.width = `${from}%`; void el.offsetWidth; requestAnimationFrame(() => { el.style.width = `${to}%`; });
+    card.qDone = setTimeout(() => card.classList.remove('fx-q-enter', 'fx-q-rev', 'fx-q-first'), 1100);
   },
   async pick(btn) { btn?.classList.add('fx-q-picked'); await qMotion.wait(qMotion.reduce() ? 60 : 200); }
 };
 
-// One question at a time. Used by first visits (net worth, alerts) and setup flows.
-// Step: { id, q, hint?, type: 'choice'|'multi'|'money'|'custom', when?(a), opts?, chips?, html?(a), read?(box, a) }
-// choice opts: [[value, title, description]]; multi opts: [[value, label]]; money chips: [[value, label]].
+// ---- Foo asks: one question at a time ----
+// On the pages that need a few answers (askFirst, below) and in the Share window.
+// cfg: { steps, answers, foo, intro: said before the first one, doneLabel, skipLabel, onSkip(a), onDone(a), focus: they asked for it }
+// A step: { id, q, type, hint, lead: a short line before the question, foo: how Foo stands, when(a): whether to ask it }, and by type below.
+// when(a) says yes until an answer rules it out, so the count goes down along the way, never up.
+//   choice  opts [[value, title, line under it]]. Without lines they go side by side
+//   money   chips [[amount, label]], need: what to say when it's left blank. Without it, blank is 0
+//   num     min, max, unit, chips, check(v, a): what's wrong with it
+//   select  opts [[value, label]], none: the first line, for no answer
+//   custom  html(a), read(host, a): what's wrong with it
+// q, hint, lead, foo, chips and opts can each be a function of the answers so far.
+let askCount = 0;
+// "250,000", "$250k" and "1.2m" all read as amounts.
+const amountIn = (text) => { const m = String(text).replace(/[\s,$]/g, '').match(/^(\d+\.?\d*|\.\d+)([km]?)$/i); return m ? Number(m[1]) * ({ k: 1e3, m: 1e6 }[m[2].toLowerCase()] || 1) : NaN; };
 window.stepFlow = function stepFlow(host, cfg) {
-  const f = { i: 0, a: cfg.answers || {}, shown: null, pct: 0 };
-  const qs = () => cfg.steps.filter(st => !st.when || st.when(f.a));
-  const txt = (v) => typeof v === 'function' ? v(f.a) : (v || '');
+  const f = { i: 0, a: cfg.answers || {}, shown: null, busy: false }, id = `ask-${++askCount}`;
+  const steps = () => cfg.steps.filter(st => !st.when || st.when(f.a)), val = (v) => (typeof v === 'function' ? v(f.a) : v) ?? '', esc = (v) => escapeHtml(String(v));
+  host.innerHTML = `<div data-sf-card class="ask"><div class="ask-top"><div class="ask-bar" aria-hidden="true"><i></i></div><span class="ask-count"></span><button type="button" data-sf-skip class="ask-skip"></button></div>
+    <div class="ask-talk"><img class="ask-foo" alt="" /><div class="ask-say" data-q style="--q-i:0"></div></div>
+    <div class="ask-rest"><div class="ask-body"></div><p data-sf-error class="ask-error" role="alert"></p><div class="ask-end"></div></div></div>`;
+  const card = host.firstElementChild, part = (name) => card.querySelector(`.ask-${name}`), box = () => card.querySelector('[data-sf-input]');
+  const typed = (st, now, money) => {
+    const chips = [].concat(val(st.chips) || []).map(c => Array.isArray(c) ? c : [c, c]);
+    return `<div class="ask-num">${money ? '<i aria-hidden="true">$</i>' : ''}<input data-sf-input type="text" inputmode="${money ? 'decimal' : 'numeric'}" autocomplete="off" maxlength="15" value="${esc(now ?? '')}" placeholder="0" aria-labelledby="${id}" />${st.unit ? `<span>${esc(st.unit)}</span>` : ''}${money ? '<output data-sf-echo aria-hidden="true"></output>' : ''}</div>
+      ${chips.length ? `<div class="ask-chips">${chips.map(([v, t]) => `<button type="button" data-sf-chip="${esc(v)}" class="ask-chip">${esc(t)}</button>`).join('')}</div>` : ''}`;
+  };
+  const body = {
+    choice: (st, now) => { const opts = val(st.opts); return `<div class="ask-opts${opts.some(o => o[2]) ? '' : ' is-short'}" role="group" aria-labelledby="${id}">${opts.map(([v, t, d], k) => `<button type="button" data-q style="--q-i:${1 + k}" data-sf-choice="${esc(v)}" aria-pressed="${String(now ?? '') === String(v)}" class="ask-opt"><b>${esc(t)}</b>${d ? `<span>${esc(d)}</span>` : ''}</button>`).join('')}</div>`; },
+    money: (st, now) => typed(st, now || '', true), num: (st, now) => typed(st, now), custom: (st) => st.html(f.a),
+    select: (st, now) => `<select data-sf-input class="ask-pick" aria-labelledby="${id}"><option value="">${esc(st.none)}</option>${val(st.opts).map(([v, t]) => `<option value="${esc(v)}" ${now === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`
+  };
+  // How the amount being typed reads, so a zero too many shows.
+  const echo = () => { const out = card.querySelector('[data-sf-echo]'), v = out && amountIn(box().value); if (out) out.textContent = v >= 1000 ? `$${v.toLocaleString('en-US')}` : ''; };
   function draw(dir = 1) {
-    const list = qs();
-    f.i = Math.min(f.i, list.length - 1);
-    const st = list[f.i], n = list.length, i = f.i, val = f.a[st.id];
-    let body = '';
-    if (st.type === 'choice') {
-      body = `<div class="grid grid-cols-1 ${st.opts.length > 2 ? 'sm:grid-cols-2' : 'sm:grid-cols-2'} gap-3">${st.opts.map(([v, t, d], k) => `<button type="button" data-q style="--q-i:${2 + k}" data-sf-choice="${escapeHtml(v)}" aria-pressed="${val === v}"
-        class="text-left p-4 rounded-xl border transition-colors ${val === v ? 'border-slate-900 dark:border-white bg-slate-50 dark:bg-white/5' : 'border-slate-200 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-500'}">
-        <div class="text-sm font-semibold text-slate-900 dark:text-white">${escapeHtml(t)}</div>${d ? `<div class="text-xs fx-muted mt-0.5">${escapeHtml(d)}</div>` : ''}</button>`).join('')}</div>`;
-    } else if (st.type === 'multi') {
-      const sel = new Set(val || []);
-      body = `<div class="flex flex-wrap gap-2" role="group">${st.opts.map(([v, t]) => `<button type="button" data-sf-multi="${escapeHtml(v)}" aria-pressed="${sel.has(v)}" class="fx-chip !text-sm !px-3.5 !py-2 ${sel.has(v) ? '!border-slate-900 dark:!border-white !bg-slate-50 dark:!bg-white/5 !text-slate-900 dark:!text-white' : ''}">${sel.has(v) ? '✓ ' : ''}${escapeHtml(t)}</button>`).join('')}</div>`;
-    } else if (st.type === 'money') {
-      body = `<div class="flex items-center gap-2 max-w-xs"><span class="text-lg fx-muted">$</span>
-        <input data-sf-input type="number" inputmode="decimal" min="0" step="any" value="${val ?? ''}" placeholder="0" aria-label="${escapeHtml(txt(st.q))}"
- class="fx-input py-3 text-lg font-mono px-4" /></div>
-        ${st.chips ? `<div class="flex flex-wrap gap-2">${txt(st.chips).map(([v, t]) => `<button type="button" data-sf-chip="${v}" class="fx-chip">${escapeHtml(t)}</button>`).join('')}</div>` : ''}`;
-    } else body = st.html(f.a);
-    const last = i === n - 1;
-    const pct = Math.round((i + 1) / n * 100), key = `${st.id}:${i}`, fresh = f.shown !== key, first = f.shown === null;
-    host.innerHTML = `<div data-sf-card class="${cfg.bare ? '' : 'fx-card p-6 sm:p-8 '}max-w-2xl mx-auto space-y-5">
-      <div class="space-y-2" data-q style="--q-i:0">
-        <div class="flex items-center justify-between gap-3 text-[11px] fx-muted"><span>${i === 0 && cfg.intro ? escapeHtml(cfg.intro) : `Question ${i + 1} of ${n}`}</span>${cfg.skipLabel ? `<button type="button" data-sf-skip class="hover:underline text-right">${escapeHtml(cfg.skipLabel)}</button>` : ''}</div>
-        <div class="h-1 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><div class="fx-q-bar h-full bg-slate-700 dark:bg-slate-300" style="width:${pct}%"></div></div>
-      </div>
-      <div data-q style="--q-i:1"><h3 class="text-lg font-bold text-slate-900 dark:text-white">${escapeHtml(txt(st.q))}</h3>${st.hint ? `<p class="text-xs fx-muted mt-1">${escapeHtml(txt(st.hint))}</p>` : ''}</div>
-      <div class="space-y-3 text-xs" ${st.type === 'choice' ? '' : 'data-q style="--q-i:2"'}>${body}</div>
-      <p data-sf-error class="text-xs text-rose-600 dark:text-rose-400 min-h-[1rem]" role="alert"></p>
-      <div class="flex items-center justify-between gap-3" data-q style="--q-i:${st.type === 'choice' ? 2 + st.opts.length : 3}">
-        ${i > 0 ? '<button type="button" data-sf-back class="fx-chip">Back</button>' : '<span></span>'}
-        ${st.type === 'choice' ? '' : `<button type="button" data-sf-next class="btn btn-main btn-md">${last ? escapeHtml(cfg.doneLabel || 'Done') : 'Continue'}</button>`}
-      </div>
-    </div>`;
-    const card = host.querySelector('[data-sf-card]');
-    if (fresh) { qMotion.enter(card, dir, first); qMotion.bar(card, first ? 0 : f.pct, pct); }
-    f.shown = key; f.pct = pct;
-    host.querySelector('[data-sf-input]')?.focus({ preventScroll: true });
+    const list = steps(); f.i = Math.min(f.i, list.length - 1);
+    const st = list[f.i], n = list.length, first = f.shown === null, last = f.i === n - 1, lead = first || !f.i ? cfg.intro : val(st.lead) || (last && n > 2 ? 'Last one.' : ''), hint = val(st.hint);
+    const pose = `avatar/poses/${val(st.foo) || cfg.foo || 'ask'}.webp?v=17`, foo = part('foo'); if (foo.getAttribute('src') !== pose) foo.src = pose;
+    card.classList.toggle('is-one', n === 1);
+    part('bar').firstElementChild.style.width = `${Math.round((f.i + (first ? 0 : 1)) / n * 100)}%`; if (first) requestAnimationFrame(() => { part('bar').firstElementChild.style.width = `${Math.round(100 / n)}%`; });
+    part('count').innerHTML = `<span class="sr-only">Question </span>${f.i + 1} of ${n}`; part('skip').textContent = cfg.skipLabel || (f.i ? 'Skip the rest' : 'Skip');
+    part('say').innerHTML = `${lead ? `<p class="ask-lead">${esc(lead)}</p>` : ''}<h3 id="${id}" tabindex="-1">${esc(val(st.q))}</h3>${hint ? `<p class="ask-hint">${esc(hint)}</p>` : ''}`;
+    part('body').innerHTML = `<div ${st.type === 'choice' ? '' : 'data-q style="--q-i:1"'}>${body[st.type](st, f.a[st.id])}</div>`; part('error').textContent = '';
+    part('end').innerHTML = `${f.i ? '<button type="button" data-sf-back class="btn btn-md">Back</button>' : '<span></span>'}${st.type === 'choice' ? '' : `<button type="button" data-sf-next class="btn btn-go btn-md">${esc(last ? cfg.doneLabel || 'Done' : 'Next')}</button>`}`;
+    echo(); qMotion.enter(card, dir, first); f.shown = st.id;
+    if (first && !cfg.focus) return;   // the page just opened: no keyboard popping up on a phone
+    if (card.getBoundingClientRect().top < 0) card.scrollIntoView({ block: 'start' });
+    // On a phone the keyboard would cover answers that can be pressed.
+    const press = matchMedia('(pointer: coarse)').matches && card.querySelector('.ask-chip'); (!press && card.querySelector('.ask-body input, .ask-body select') || card.querySelector('h3')).focus({ preventScroll: true });
   }
-  // Fades the current question out, then draws the next (dir 1) or previous (dir -1) one.
-  async function go(dir, move) {
-    f.busy = true;
-    try { await qMotion.leave(host.querySelector('[data-sf-card]'), dir); move(); draw(dir); } finally { f.busy = false; }
+  // Fades this one out, then draws the next (dir 1) or the one before (dir -1).
+  async function go(dir) { f.busy = true; try { await qMotion.leave(card, dir); f.i = Math.max(0, f.i + dir); draw(dir); } finally { f.busy = false; } }
+  // Takes the answer in the box, or says what's wrong with it.
+  async function take(st) {
+    if (st.type === 'choice') return '';
+    if (st.type === 'custom') return st.read ? st.read(host, f.a) : '';
+    const raw = box().value.trim(), money = st.type === 'money', v = money ? (raw === '' && !st.need ? 0 : amountIn(raw)) : Number(raw || NaN);
+    if (st.type === 'select') { f.a[st.id] = raw; return ''; }
+    const wrong = money ? (!(v >= 0) || st.need && !v ? st.need || 'Type an amount, or leave it blank for 0.' : '') : !(v >= st.min && v <= st.max) ? `Type a number from ${st.min} to ${st.max}.` : st.check?.(v, f.a);
+    if (!wrong) f.a[st.id] = money ? v : Math.round(v);
+    return wrong || '';
   }
   async function next() {
-    if (f.busy) return;
-    const list = qs(), st = list[f.i];
-    const err = (m) => { host.querySelector('[data-sf-error]').textContent = m; };
-    if (st.type === 'money') {
-      const raw = host.querySelector('[data-sf-input]').value.trim(), v = raw === '' ? 0 : Number(raw);
-      if (!Number.isFinite(v) || v < 0) return err('Enter an amount, or leave it blank for 0.');
-      f.a[st.id] = v;
-    } else if (st.type === 'multi' && st.min && !(f.a[st.id] || []).length) return err(st.minMsg || 'Pick at least one.');
-    else if (st.type === 'custom' && st.read) {
-      f.busy = true; host.querySelector('[data-sf-next]')?.setAttribute('disabled', '');
-      let bad = '';
-      try { bad = await st.read(host, f.a); } finally { f.busy = false; host.querySelector('[data-sf-next]')?.removeAttribute('disabled'); }
-      if (bad) return err(bad);
-    }
-    if (f.i >= qs().length - 1) return cfg.onDone(f.a);
-    return go(1, () => { f.i++; });
+    if (f.busy) return; f.busy = true; const btn = card.querySelector('[data-sf-next]'); if (btn) btn.disabled = true;
+    let wrong = ''; try { wrong = await take(steps()[f.i]); } finally { f.busy = false; if (btn) btn.disabled = false; }
+    if (wrong) { part('error').textContent = wrong; box()?.focus(); return; }
+    if (f.i >= steps().length - 1) cfg.onDone(f.a); else go(1);
   }
   host.onclick = (e) => {
-    const t = (sel) => e.target.closest(sel);
-    if (f.busy) return;
-    if (t('[data-sf-choice]')) {
-      const b = t('[data-sf-choice]'); f.a[qs()[f.i].id] = b.dataset.sfChoice;
-      f.busy = true; qMotion.pick(b).then(() => { f.busy = false; next(); });
-    }
-    else if (t('[data-sf-multi]')) {
-      const id = qs()[f.i].id, v = t('[data-sf-multi]').dataset.sfMulti, cur = new Set(f.a[id] || []);
-      cur.has(v) ? cur.delete(v) : cur.add(v); f.a[id] = [...cur]; draw();
-    }
-    else if (t('[data-sf-chip]')) { host.querySelector('[data-sf-input]').value = t('[data-sf-chip]').dataset.sfChip; next(); }
-    else if (t('[data-sf-next]')) next();
-    else if (t('[data-sf-back]')) go(-1, () => { f.i = Math.max(0, f.i - 1); });
-    else if (t('[data-sf-skip]')) cfg.onSkip?.(f.a);
-    else qs()[f.i]?.onClick?.(e, f.a, draw);
+    const at = (name) => e.target.closest(`[data-sf-${name}]`); if (f.busy) return;
+    if (at('choice')) { const b = at('choice'); f.a[steps()[f.i].id] = b.dataset.sfChoice; f.busy = true; qMotion.pick(b).then(() => { f.busy = false; next(); }); }
+    else if (at('chip')) { box().value = at('chip').dataset.sfChip; echo(); next(); }
+    else if (at('next')) next(); else if (at('back')) go(-1); else if (at('skip')) cfg.onSkip(f.a);
   };
-  host.onkeydown = (e) => { if (e.key === 'Enter' && e.target.matches('[data-sf-input]')) { e.preventDefault(); next(); } };
+  host.oninput = () => { part('error').textContent = ''; echo(); };
+  host.onkeydown = (e) => { if (e.key === 'Enter' && e.target.matches('input, select')) { e.preventDefault(); next(); } };
   draw();
-  return f;
 };
+
+// ---- Pages that need a few answers: Foo asks for them the first time someone opens one ----
+// Once, and not when there are answers already. Skipping counts too. "Answer the questions again" on the page brings them back.
+// pageAsks[page]: a cfg for stepFlow, with known(): there are answers already, now(): what they are, save(a): puts them on the page (only the ones
+// given, when the rest is skipped), and show: the result to bring into view. In src/tools/questions.js, and the screener's in 12-research.js.
+// Kept with their settings: asked { page: true }.
+const pageAsks = {}, ASKED_BEFORE = { retirement: 'retIntroDone', 'net-worth': 'nwIntroDone' };   // the names two of them were saved under
+const askPanel = (id) => document.getElementById(`panel-${id}`), isAsking = (id) => Boolean(askPanel(id)?.classList.contains('is-asking'));
+// True while the page is asking. Its answers may still be on their way from the account: it looks again on every update, and puts the questions away.
+function askFirst(id) {
+  const q = pageAsks[id], panel = askPanel(id); if (!q) return false;
+  if (!q.again && (state.settings.asked?.[id] || state.settings[ASKED_BEFORE[id]] || q.known())) { if (isAsking(id)) { closeAsk(id); window.folioTours.opened(id); } return false; }
+  if (q.on) return true;
+  panel.classList.add('is-asking'); q.since ||= performance.now();
+  if (!q.again && (planPending() || !window.prefSync.settled()) && performance.now() - q.since < 5000) { clearTimeout(q.timer); q.timer = setTimeout(() => { if (state.activeTab === id) updateAll(); }, 250); return true; }
+  let host = panel.querySelector(':scope > .ask-host'); if (!host) { host = document.createElement('div'); host.className = 'ask-host'; panel.querySelector('.page-head').after(host); }
+  const end = (done) => (a) => {
+    q.save(a); state.settings = { ...state.settings, asked: { ...state.settings.asked, [id]: true } }; StorageEngine.save();
+    closeAsk(id); updateAll(); window.scrollTo(0, 0);
+    if (done) { [...document.querySelectorAll(q.show)].find(x => x.getClientRects().length)?.scrollIntoView({ block: 'center' }); window.folioTours.opened(id); }
+  };
+  q.on = true; window.stepFlow(host, { ...q, answers: q.again ? q.now() : {}, focus: q.again, onSkip: end(false), onDone: end(true) });
+  return true;
+}
+function closeAsk(id) { const q = pageAsks[id]; q.on = q.again = false; askPanel(id).classList.remove('is-asking'); askPanel(id).querySelector(':scope > .ask-host')?.replaceChildren(); }
+function askAgain(id) { closeAsk(id); pageAsks[id].again = true; updateAll(); window.scrollTo(0, 0); }
+document.addEventListener('click', (e) => { const id = e.target.closest?.('[data-ask-again]')?.dataset.askAgain; if (pageAsks[id]) askAgain(id); });

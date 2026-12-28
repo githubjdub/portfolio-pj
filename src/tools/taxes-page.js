@@ -342,7 +342,7 @@ function bindTaxReturn() {
   });
   $('btn-tx-reset').addEventListener('click', () => {
     if (!window.confirm('Clear every answer and start over?')) return;
-    state.taxReturn = null; Object.keys(txSign).forEach(k => delete txSign[k]); markLocalEdit(); StorageEngine.save(); renderTaxEstimator();
+    state.taxReturn = null; Object.keys(txSign).forEach(k => delete txSign[k]); markLocalEdit(); StorageEngine.save(); askAgain('tax-estimator');
   });
   $('btn-tx-print').addEventListener('click', () => {
     // Paper gets everything unfolded, in dark ink.
