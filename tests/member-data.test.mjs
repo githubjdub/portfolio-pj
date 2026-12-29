@@ -33,7 +33,7 @@ function visit({ store = {}, rows = [], settings = null, me = null, chips = [] }
     };
   };
   const cloud = read('src/app/25-cloud.js'), ref = read('src/app/03-reference.js');
-  const window = { addEventListener() {}, getTrackedTickers: () => [], openAuthModal() {} }, document = { addEventListener() {}, getElementById: () => null, querySelectorAll: (q) => q === '[data-local-save]' ? chips : [], visibilityState: 'visible' };
+  const window = { addEventListener() {}, getTrackedTickers: () => [], openAuthModal() {}, folioFirsts: { auth() {}, did() {} } }, document = { addEventListener() {}, getElementById: () => null, querySelectorAll: (q) => q === '[data-local-save]' ? chips : [], visibilityState: 'visible' };
   const run = new Function('window', 'document', 'localStorage', 'supabaseClient', 'accountPlan', `
     const setPressed = () => {}, typedValue = new Set(), escapeHtml = String, fmtCount = String, LAST_PRICES_KEY = 'p';
     const updateAll = () => {}, syncHeaderWithState = () => {}, populatePortfolioSelect = () => {}, fetchLiveStockPrices = () => {}, isPro = () => true, _folioNotify = () => {}, isRealSeries = () => false, shiftDate = () => '', getMeta = () => ({});
@@ -59,6 +59,7 @@ const SETTINGS = { version: 1, fields: { perfRange: '1Y', divRange: 'ALL', btHor
   defaultBenchmark: 'QQQ', watchlist: [{ ticker: 'COST', targetPrice: 800, alertAbove: 1000 }], wlCompareTickers: ['SPY', 'COST'], notes: { AAPL: 'Hold for the dividend' }, netWorth: { assets: [{ n: 'House', v: 1 }] }, taxReturn: { status: 'single', wages: 5 } };
 // Which tours they've seen and which pages have asked their first questions, inside settings (December 2026).
 const SEEN = { tours: { on: true, seen: { home: 'done', you: 'skip' }, skips: 1, fresh: true, asks: 2, asked: '2026-12-28', back: '2026-12-28' }, asked: { retirement: true, screener: true } };
+const SEEN2 = { tours: { ...SEEN.tours, away: '2026-11-20' }, checklist: { hidden: true } };   // from 2026-12-29: the day they were last here, and Foo's checklist put away
 const V3 = { activePortfolioId: 'main', accountView: 'all', portfolios: { main: { id: 'main', name: 'Mine', ...BOOK, updatedAt: '2026-12-20T00:00:00.000Z' }, second: { id: 'second', name: 'Second', ...BOOK } },
   ...Object.fromEntries(['watchlist', 'wlCompareTickers', 'settings', 'notes', 'netWorth', 'taxReturn'].map(k => [k, SETTINGS[k]])), profile: { displayName: 'Jo', handle: 'jo', defaultBenchmark: 'QQQ' },
   recents: ['KO'], recentPeople: [{ u: 'pat', name: 'Pat' }], readAlerts: ['a1'], alertSeen: { a1: '2026-12-01' }, alertReadAt: { a1: '2026-12-02' }, dismissedAlerts: { a2: '2026-12-03' }, prefs: { fields: SETTINGS.fields, inputs: SETTINGS.inputs }, prefsMeta: { owner: null, editedAt: null, syncedAt: null } };
@@ -114,9 +115,11 @@ test('Settings in the account: watchlist, notes and planning numbers survive, kn
 });
 
 test('Tours seen and questions answered stay that way, in the browser and in the account', async () => {
-  const settings = { ...SETTINGS.settings, ...SEEN }, here = visit({ store: { folio_workspace_v3: JSON.stringify({ ...V3, settings }) } }); here.StorageEngine.save();
-  const there = visit({ settings: { data: { ...SETTINGS, settings }, updated_at: '2026-12-28T00:00:00.000Z' }, me: 'u1' }); there.prefSync.setUser({ id: 'u1' }); await settle(); there.StorageEngine.save();
-  for (const [k, x] of Object.entries(SEEN)) { assert.deepEqual(here.saved().settings[k], x, `browser: ${k}`); assert.deepEqual(copy(there.accountPrefs()).settings[k], x, `account: ${k}`); }
+  for (const saw of [SEEN, SEEN2]) {
+    const settings = { ...SETTINGS.settings, ...saw }, here = visit({ store: { folio_workspace_v3: JSON.stringify({ ...V3, settings }) } }); here.StorageEngine.save();
+    const there = visit({ settings: { data: { ...SETTINGS, settings }, updated_at: '2026-12-28T00:00:00.000Z' }, me: 'u1' }); there.prefSync.setUser({ id: 'u1' }); await settle(); there.StorageEngine.save();
+    for (const [k, x] of Object.entries(saw)) { assert.deepEqual(here.saved().settings[k], x, `browser: ${k}`); assert.deepEqual(copy(there.accountPrefs()).settings[k], x, `account: ${k}`); }
+  }
 });
 
 test('Net worth, tax answers and notes: the page says truthfully where they are kept', async () => {

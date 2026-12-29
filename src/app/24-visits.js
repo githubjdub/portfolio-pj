@@ -158,10 +158,11 @@ function noteAction(kind) {
   if (!supabaseClient || !accountPlan.user || accountPlan.isAdmin || navigator.doNotTrack === '1' || isStaffBrowser() || didToday.has(what)) return;
   didToday.add(what); supabaseClient.rpc('note_action', { p_kind: kind }).then(() => {}, () => {});
 }
-// How tours, first questions and offers go: 'began', 'done' or 'skipped'. Only counted, without who, so visitors' count too.
-function noteTour(name, how) {
+// How tours, first questions and offers go: 'began', 'done' or 'skipped', and at which step a tour was. Only counted, without who, so visitors' count too.
+function noteTour(name, how, step) {
   if (!supabaseClient || accountPlan.isAdmin || navigator.doNotTrack === '1' || isStaffBrowser()) return;
-  supabaseClient.rpc('note_tour', { p_name: name, p_how: how }).then(() => {}, () => {});
+  const note = (more) => supabaseClient.rpc('note_tour', { p_name: name, p_how: how, ...more }), at = how === 'skipped' && step;
+  note(at ? { p_stop: at } : {}).then(({ error }) => at && error?.code === 'PGRST202' ? note({}) : null).then(() => {}, () => {});   // an older database only counts how it went
 }
 
 // Remembers this browser as an admin's, here and in the database (which also hides its earlier visits from Studio).

@@ -7,7 +7,7 @@ export const SHELVES = {
     'Hair bows': 'bow',
     'Beanies and caps': 'beanie pom strawberry cap backcap visor propeller',
     Hats: 'straw bucket beret fedora bowler cowboy tophat',
-    'Headphones, bands and wraps': 'headphones earmuffs headband scarfwrap turban',
+    'Headphones, bands and wraps': 'headphones earmuffs headband headlamp scarfwrap turban',
     'Ears and hoods': 'catears bearears bunny antlers horns frog dino shark',
     'Flowers and crowns': 'flowers sunflower laurel leafcrown crown tiara halo',
     'Balanced on top': 'catnap nest pancakes sprout mushroom donut coins bulb cloud candle rocket ufo crystal ticker',

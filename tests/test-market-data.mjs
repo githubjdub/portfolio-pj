@@ -352,6 +352,8 @@ test('Pages loaded on demand: the first page never calls into a file that may no
       for (const [where, text] of core) if (!new RegExp(`(?:function |[(,{] ?|const |let )${name}\\b(?! ?\\()|${name} = `).test(text)) assert.ok(!new RegExp(`(?<![\\w.$'"-])${name}\\(`).test(text), `${where} calls ${name}(), which lives in ${f}`);
     }
   }
+  // Any two of them can end up on the same visit, next to the first page's own code. A name declared twice stops the second file from starting.
+  const seen = new Map(); for (const f of scriptFiles()) for (const [, name] of readFileSync(path.join(ROOT_DIR, f), 'utf8').matchAll(/^(?:async )?(?:function\*?|const|let|class) (\w+)/gm)) { assert.ok(!seen.has(name), `${name} is in ${seen.get(name)} and in ${f}`); seen.set(name, f); }
 });
 
 test('US market clock handles sessions, holidays, early closes, and DST', async () => {
@@ -1297,7 +1299,7 @@ test('Studio’s Retention page: shares, weeks and groups say what the numbers s
 
 test('Retention: what stands out is more than chance, and every line has a name', () => {
   const src = srcOf('studio/retention.js');
-  const at = (d, extra = '') => new Function('d', `const pageName = (p) => 'Page ' + p, escapeHtml = (x) => x, studioDate = (x) => x, d3 = { sum: (a, f) => a.reduce((t, x) => t + f(x), 0) };
+  const at = (d, extra = '') => new Function('d', `const pageName = (p) => 'Page ' + p, escapeHtml = (x) => x, studioDate = (x) => x, d3 = { sum: (a, f = Number) => a.reduce((t, x) => t + f(x), 0) };
     ${readFileSync(path.join(ROOT_DIR, 'src/app/02-helpers.js'), 'utf8').split('\n').filter(l => l.startsWith('const fmtCount =')).join('')}
     ${src.slice(src.indexOf('const shareOf ='), src.indexOf('async function loadStudioStay'))}\n${src.slice(src.indexOf('// ---- What brings them back'), src.indexOf('function renderStudioStay()'))}\n${extra}`)(d);
   const read = (name) => readFileSync(path.join(ROOT_DIR, `supabase/migrations/${name}.sql`), 'utf8'), names = at(null, 'return { CAME_BY, FIRST_DID, WHY_LEFT };'), sql = read('20270315000000_weekly_recap');
@@ -1327,6 +1329,13 @@ test('Retention: what stands out is more than chance, and every line has a name'
   const tours = { since: '2027-01-02', by: [['home', 10, 6, 3], ['ask:retirement', 4, 1, 3], ['you', 2, 3, 0], ['offer:back', 2, 2, 0]] }, shown = at({ ...d, tours }, 'return stayTours(d);');
   assert.match(shown, /<b>69%<\/b> of tours are finished/); assert.match(shown, /Started 13 times, finished 9, skipped 3\.[^]*Since 2027-01-02/); assert.match(shown, /Page home<\/b><\/span><strong><i>6 of 10<\/i> 60%/); assert.match(shown, /3 of 3<\/i> 100%/); assert.match(shown, /first questions<\/h3><ul><li><span>Page retirement<\/span><i>1 of 4<\/i><b>25%/); assert.match(shown, /Back after 30 days or more<\/span><i>2 of 2/);
   assert.match(at({ ...d, tours }, 'return stayWords(d);'), /Page home 10, 6, 3; Questions on Page retirement 4, 1, 3/); assert.equal(at(d, 'return stayTours(d);'), '', 'before the database counts them'); assert.match(at({ ...d, tours: { since: null, by: [] } }, 'return stayTours(d);'), /The first ones show up here/);
+  // Where a tour loses people, and how short it could be. A last step with a button to press stays the last one.
+  const steps = (n, act) => Array.from({ length: n }, (_, i) => ({ n: i + 1, say: [`Title ${i + 1}`], ...(act && i === n - 1 ? { act } : {}) })), tour = (stops, more = {}) => ({ name: 'home', steps: null, since: '2027-01-02', began: 60, done: 30, skipped: 28, stops, ...more }), where = (t, all = steps(5)) => { const c = at({ t, all }, 'return tourCut(d.t, d.all);'); return c && [c.at, c.n, c.of, c.keep, c.title]; };
+  assert.deepEqual(where(tour({ 4: 22, 2: 4, 5: 2 })), [4, 22, 28, 3, 'Title 4']); assert.deepEqual(where(tour({ 4: 22, 2: 4, 5: 2 }), steps(5, 'x')), [4, 22, 28, 4, 'Title 4'], 'three steps and the button'); assert.deepEqual(where(tour({ 1: 25, 2: 4 })), [1, 25, 29, 2, 'Title 1'], 'two steps at least');
+  for (const [why, t, all] of [['too few to say', tour({ 2: 19 })], ['most stop at the end', tour({ 5: 25, 2: 4 })], ['shortened already', tour({ 2: 40 }, { steps: 3 })], ['a tour of two', tour({ 1: 40 }), steps(2)], ['steps that aren’t there anymore', tour({ 7: 40 })], ['nothing yet', tour({})]]) assert.equal(where(t, all), null, why);
+  assert.deepEqual(where(tour({ 1: 25 }, { name: 'start' }), steps(3)), [1, 25, 25, 0, 'Title 1'], 'said, but never shortened');
+  const cutsOf = (...cuts) => at({ cuts, steps: steps(5) }, 'const tourStops = () => d.steps; return stayCuts(d.cuts);'); assert.match(cutsOf(tour({ 4: 22, 2: 6 })), /<b>Page home<\/b>22 of 28 skips are at step 4 of 5, “Title 4”\.<\/span><button type="button" data-tour-cut="home" data-steps="3"[^>]*>Shorten to 3 steps/);
+  assert.match(cutsOf(tour({}, { steps: 3, since: '2027-01-20', began: 9, done: 6, skipped: 2 })), /Shortened to 3 of 5 steps on 2027-01-20\. Since then, 67% finish it \(6 of 9\)\.<\/span><button[^>]*data-steps=""[^>]*>Full tour/); assert.match(cutsOf(tour({}, { steps: 3, began: 0, done: 0, skipped: 0 })), /The new numbers start the day after/); assert.match(cutsOf(tour({ 2: 3 })), /skipped 20 times/); assert.equal(at({}, 'return stayCuts(undefined);'), '', 'before the database counts them');
   const { came, reach, use, first: f, left, ...before } = d; assert.ok(!/undefined|What brings/.test(at({ ...before, by_week: [{ day: '2027-01-18', members: 6, visitors: 2 }] }, 'return stayWords(d) + lastWeek(d);')), 'before the database has the new part');
 });
 // The visit counter on its own, with a browser that can be steered: the clock, the address, what the tab shows and what the database says.
@@ -1752,7 +1761,7 @@ function activityPage({ user = { id: 'me', created_at: '2027-01-02T00:00:00Z' },
   const over = srcOf('app/07-overview.js'), listing = over.slice(over.indexOf('let accountActivity ='), over.indexOf('function renderKPIs('));
   const CI = new Function(...Object.keys(page), `${lines('app/02-helpers.js', 'const fmtCount =', 'const keepDates =', 'const outTitle =')}\n${srcOf('app/02-helpers.js').match(/const escapeHtml = [^]*?\n\}\[c\]\)\);/)[0]}\n${cut('app/02-helpers.js', 'keepFocus')}\n${lines('app/03-reference.js', 'const hasInsiders =')}\n${listing}
     let homeView = 'you'; const RS = {}, itemView = {}, threadView = {}, cardCheck = {}, studioArea = 'overview', ACCOUNT_PAGES = { inbox: 'Inbox' }, TAB_NAMES = {};
-    ${srcOf('app/02-helpers.js').match(/const fmtPx = [^]*?\n};/)[0]}\n${lines('app/02-helpers.js', 'const MASK =', 'const fmtUSD =', 'const privacyOn =', 'const nearDay =', 'const fullMonth =')}\n${cut('app/05-market.js', 'shiftDate')}\n${cut('app/06-accounting.js', 'dividendsAhead')}\n${lines('app/28-showcase.js', 'const signPct =')}
+    ${srcOf('app/02-helpers.js').match(/const fmtPx = [^]*?\n};/)[0]}\n${lines('app/02-helpers.js', 'const MASK =', 'const fmtUSD =', 'const fmtUSD0 =', 'const privacyOn =', 'const nearDay =', 'const fullMonth =')}\n${cut('app/05-market.js', 'shiftDate')}\n${cut('app/06-accounting.js', 'dividendsAhead')}\n${lines('app/28-showcase.js', 'const signPct =')}
     ${lines('app/12-research.js', 'const titleOf =', 'const HOME_VIEWS =')}\n${srcOf('app/12-research.js').match(/const routeFor = [^;]*;/)[0]}\n${lines('app/24-visits.js', 'const visitPath =')}\n${srcOf('app/22c-you.js').match(/const putHtml = [^\n]*/)[0]}
     ${srcOf('app/22e-compare.js')}\n${srcOf('app/22-feed.js')}\n${srcOf('app/22b-news.js')}\n${srcOf('app/22g-my-news.js')}\n${srcOf('app/22d-messages.js')}\n${srcOf('app/30-congress.js')}\n${srcOf('app/30a-activity.js')}\n${srcOf('app/30b-tell.js')}
     return { view: () => homeView, computeNotifications, inInbox, inboxRows, renderInbox, feedRows, feedView, renderFeed, alertRead, alertInbox, setAlertsRead, renderNotifBadge, unread: () => ({ ...unreadNow }), noticesChanged, show: (v) => { homeView = v; }, talk: (u) => { talkWith = u; }, routeFor, visitPath, titleOf };`)(...Object.values(page));
@@ -2144,8 +2153,8 @@ test('Search: every tool is found by its name and by what people call it, and on
     return [...part.slice(part.indexOf('class="rows')).matchAll(/<button ([^>]*)>([^]*?)<\/button>/g)].filter(m => m[2].includes('<b')).map(([, attrs, inner]) => { const b = inner.match(/<b[^>]*>([^]*?)<\/b>/)[1], cls = (attrs.match(/class="([^"]*)"/) || ['', ''])[1].split(' ');
       return { matches: (s) => s.split(', ').some(x => cls.includes(x.startsWith('.') ? x.slice(1) : '!hidden')), children: [], dataset: { says: (attrs.match(/data-says="([^"]*)"/) || [])[1] }, click: () => went.push((attrs.match(/data-page="([^"]*)"/) || [, b])[1]),
         querySelector: (x) => x === 'b' ? { innerHTML: b, firstChild: { textContent: b.split('<')[0] } } : inner.includes('<small>') ? { textContent: inner.match(/<small>([^<]*)/)[1] } : null }; }); };
-  let news = false, messages = false; const user = { user: null }, S = new Function('document', 'window', 'accountPlan', 'lineIcon', 'escapeHtml', `${nav.slice(nav.indexOf('const NAV_GROUPS ='), nav.indexOf('// Pages from before the three tabs'))}\n${lines('app/12-research.js', 'const groupOf =')}\n${lines('app/22c-you.js', 'const YOU_CARDS =')}\n${you.slice(you.indexOf('const TOOL_SAYS ='), you.indexOf('function renderSearch()'))}
-    return { findPlaces, TOOL_SAYS, NAV_GROUPS, TAB_NAMES };`)({ querySelectorAll: rowsOf }, { switchTab: (t, o) => went.push(o?.view || t), folioNews: { on: () => news }, folioDM: { on: () => messages } }, user, () => '', (x) => x);
+  let news = false, messages = false, checklist = false; const user = { user: null }, S = new Function('document', 'window', 'accountPlan', 'lineIcon', 'escapeHtml', `${nav.slice(nav.indexOf('const NAV_GROUPS ='), nav.indexOf('// Pages from before the three tabs'))}\n${lines('app/12-research.js', 'const groupOf =')}\n${lines('app/22c-you.js', 'const YOU_CARDS =')}\n${you.slice(you.indexOf('const TOOL_SAYS ='), you.indexOf('function renderSearch()'))}
+    return { findPlaces, TOOL_SAYS, NAV_GROUPS, TAB_NAMES };`)({ querySelectorAll: rowsOf }, { switchTab: (t, o) => went.push(o?.view || t), folioNews: { on: () => news }, folioDM: { on: () => messages }, folioFirsts: { ready: () => checklist, open: () => went.push('checklist') } }, user, () => '', (x) => x);
   const names = (q) => S.findPlaces(q).map(x => x.title), top = (q) => { const [x] = S.findPlaces(q); assert.ok(x, q); went.length = 0; x.run(); return went[0]; };
   assert.deepEqual(names(''), ['Watchlist', 'Hedge funds', 'Trades by Congress', 'Insider trades', 'Stock screener', 'Research']); assert.deepEqual(names('ta'), []);
   const tools = Object.values(S.NAV_GROUPS).flat().filter(t => !S.NAV_GROUPS.Markets.includes(t)); assert.deepEqual(Object.keys(S.TOOL_SAYS).sort(), [...tools].sort()); for (const t of tools) assert.equal(top(S.TAB_NAMES[t]), t);
@@ -2153,6 +2162,7 @@ test('Search: every tool is found by its name and by what people call it, and on
   assert.ok(S.findPlaces('tax').every(x => x.sure)); assert.ok(S.findPlaces('perf')[0].title === 'Performance' && !S.findPlaces('perf')[0].sure); assert.deepEqual(names('401(k)'), ['Edit accounts']); assert.deepEqual(names('***'), []); assert.deepEqual(names('home'), [], 'Home Depot, not a tab that is always in view');
   assert.ok(!names('log out').includes('Log out')); user.user = { id: 'me' }; assert.ok(names('log out').includes('Log out')); assert.ok(!names('studio').length, 'only once the row is shown');
   assert.ok(!names('fed').includes('Market news'), 'no news yet'); news = true; for (const q of ['fed', 'inflation', 'news', 'company announcements']) assert.equal(top(q), 'news', q);
+  assert.deepEqual(names('checklist'), [], 'only while there’s one to finish'); checklist = true; for (const q of ['checklist', 'headlamp']) assert.equal(top(q), 'checklist', q);
   assert.ok(!names('messages').includes('Messages'), 'not before their database part is there'); messages = true; for (const q of ['messages', 'message', 'chat', 'private']) assert.equal(top(q), 'messages', q);
 });
 
@@ -2448,8 +2458,8 @@ test('Numbers that round to zero have no sign and no color, and a chance is neve
 
 // ---- Foo's tours and first questions ----
 const tourPages = () => srcOf('app/10a-tours.js').match(/const PAGES = new Set\(\[([^\]]+)\]/)[1].match(/[\w-]+/g);
-const allTours = (more = {}) => { const w = { user: null, trades: [], member: 'someone', found: [], ...more }; return new Function('document', 'tourFind', 'accountPlan', 'state', 'memberView', 'window', `const hdTicker = '', hd = () => ({ value: '' }), stockPageCode = () => {};
-  ${srcOf('tour/stops.js').replace(/^const topOf = [^\n]*/m, 'const topOf = () => 0, downward = (list) => list;')}\nreturn TOURS;`)({ querySelector: () => null, getElementById: () => null }, () => w.found, { user: w.user, username: 'me' }, { transactions: w.trades }, { data: { username: w.member } }, {}); };
+const allTours = (more = {}, out = 'TOURS') => { const w = { user: null, trades: [], member: 'someone', found: [], ...more }; return new Function('document', 'tourFind', 'accountPlan', 'state', 'memberView', 'window', `const hdTicker = '', hd = () => ({ value: '' }), stockPageCode = () => {};
+  ${srcOf('tour/stops.js').replace(/^const topOf = \(s\) => [^,]*,/m, `let below = 0; const topOf = () => ${w.upsideDown ? '--below' : '0'},`)}\nreturn ${out};`)({ querySelector: () => null, getElementById: () => null }, () => w.found, { user: w.user, username: 'me' }, { transactions: w.trades }, { data: { username: w.member } }, {}); };
 test('Tours: every page that has one is there, and it talks about things that exist, in a few plain words', () => {
   const html = readFileSync(path.join(ROOT_DIR, 'index.html'), 'utf8'), others = [...scriptFiles().filter(f => !f.startsWith('src/tour/')), 'avatar/studio.js'].map(f => readFileSync(path.join(ROOT_DIR, f), 'utf8')).join('\n'), code = srcOf('tour/stops.js').replace(/^\s*\/\/.*$/gm, '');
   assert.deepEqual(Object.keys(allTours()).filter(k => !['start', 'joined'].includes(k)).sort(), [...tourPages()].sort()); for (const id of tourPages()) assert.ok(html.includes(`id="panel-${id}"`), id);
@@ -2470,16 +2480,16 @@ test('Tours: every page that has one is there, and it talks about things that ex
 
 // The part that decides when a tour starts, with a page, a member and a clock that can be steered. log: what happened, in order.
 function tourGuide({ user = null, saved, trades = 1, away = 0, last, asking = [], ends = 'done', yes = true, setup = false } = {}) {
-  const env = { log: [], counted: [], now: Date.UTC(2026, 11, 28, 15), ms: 0, asking: new Set(asking), ends, yes, gift: false, shown: new Set(setup ? ['setup'] : []) }, waits = new Map(); let nth = 0;
+  const env = { log: [], counted: [], few: {}, step: 1, now: Date.UTC(2026, 11, 28, 15), ms: 0, asking: new Set(asking), ends, yes, gift: false, shown: new Set(setup ? ['setup'] : []) }, waits = new Map(); let nth = 0;
   const state = { settings: saved ? { tours: saved } : {}, transactions: Array(trades).fill({}) }, accountPlan = { user };
   const part = (id) => ({ getClientRects: () => ({ length: env.shown.has(id) ? 1 : 0 }), matches: () => false, classList: { toggle() {} } });
-  const window = { prefSync: { settled: () => true }, cloudSync: { settled: () => true }, folioGifts: { first: () => env.gift }, isExamplePortfolio: () => false, scrollTo() {}, showToast: () => { env.log.push('note'); }, switchTab: (tab) => { window.folioTours.opened(tab); }, leaveTour() {} };
+  const window = { prefSync: { settled: () => true }, cloudSync: { settled: () => true }, folioGifts: { first: () => env.gift }, isExamplePortfolio: () => false, scrollTo() {}, showToast: () => { env.log.push('note'); }, switchTab: (tab) => { window.folioTours.opened(tab); }, leaveTour() {}, folioFirsts: { draw() { if (window.folioTours.away()) env.log.push('news'); } } };
   new Function('window', 'env', 'state', 'accountPlan', 'document', 'supabaseClient', 'setTimeout', 'clearTimeout', `const Date = class extends globalThis.Date { constructor(...a) { super(...(a.length ? a : [env.now])); } static now() { return env.now; } }, performance = { now: () => env.ms };
-    const localStorage = { getItem: () => ${away ? 'String(env.now - ' + away * 864e5 + ')' : 'null'} }, StorageEngine = { save() {} }, planPending = () => false, isTyping = () => false, isAsking = (id) => env.asking.has(id), needPage = async () => {}, noteAction = (k) => { env.counted.push(k); }, noteTour = (n, how) => { env.counted.push(n + ' ' + how); };
-    const tourStops = (id, how) => { env.next = id + (how.added ? ' added' : '') + (how.back ? ' back' : ''); return [{ at: 'x' }]; }, tourLit = () => true, runTour = async () => { env.log.push(env.next); return env.ends; };
+    const localStorage = { getItem: () => ${away ? 'String(env.now - ' + away * 864e5 + ')' : 'null'} }, StorageEngine = { save() {} }, planPending = () => false, isTyping = () => false, isAsking = (id) => env.asking.has(id), needPage = async () => {}, noteAction = (k) => { env.counted.push(k); }, noteTour = (n, how, step) => { env.counted.push(n + ' ' + how + (how === 'skipped' && step ? ' at ' + step : '')); };
+    const tourStops = (id, how) => { env.next = id + (how.added ? ' added' : '') + (how.back ? ' back' : '') + (how.keep ? ' keep ' + how.keep : ''); return [{ at: 'x' }]; }, tourLit = () => true, runTour = async (stops, onStep) => { onStep(env.step); env.log.push(env.next); return env.ends; };
     const tourOffer = (kind, answer) => { env.log.push('offer ' + kind); if (env.yes !== null) queueMicrotask(() => answer(env.yes)); return { close() {} }; };
     ${srcOf('app/10a-tours.js')}`)(window, env, state, accountPlan, { hidden: false, getElementById: part, querySelector: () => null, querySelectorAll: () => [], addEventListener() {} },
-    { rpc: async () => last === undefined ? { data: null, error: { code: 'PGRST202' } } : { data: last, error: null } }, (f, ms) => { waits.set(++nth, [env.ms + (ms || 0), f]); return nth; }, (id) => waits.delete(id));
+    { rpc: async (name) => name === 'tour_steps' ? { data: env.few, error: null } : last === undefined ? { data: null, error: { code: 'PGRST202' } } : { data: last, error: null } }, (f, ms) => { waits.set(++nth, [env.ms + (ms || 0), f]); return nth; }, (id) => waits.delete(id));
   const settle = async () => { for (let i = 0; i < 40; i++) { await new Promise(setImmediate); const [id, x] = [...waits].sort((a, b) => a[1][0] - b[1][0])[0] || []; if (!x) return; waits.delete(id); env.ms = Math.max(env.ms, x[0]); x[1](); } };
   return Object.assign(env, { state, accountPlan, tours: window.folioTours, settle, open: async (...tabs) => { for (const tab of tabs) { window.folioTours.opened(tab); await settle(); } return env.log.splice(0); }, days: (n) => { env.now += n * 864e5; } });
 }
@@ -2498,16 +2508,38 @@ test('Tours: they start by themselves for new people, everyone else is asked, an
   // The page went somewhere else in the middle: it comes back next time.
   const left = tourGuide({ user: fresh, ends: 'left' }); left.settle = async () => {}; await left.open('home').catch(() => {}); assert.equal(left.state.settings.tours?.seen, undefined);
 });
-test('Tours: back after 30 days they’re offered again, also to someone who said no, and only then', async () => {
+test('Tours: back after 30 days, Home says what’s new and offers them again, and only then', async () => {
   const day = (n) => new Date(Date.UTC(2026, 11, 28, 15) - n * 864e5).toISOString(), old = { id: 'me', created_at: day(200) }, seen = { on: true, seen: { home: 'done', you: 'done' } };
-  assert.deepEqual(await tourGuide({ saved: seen, away: 31 }).open('home', 'you', 'home'), ['offer back', 'home back', 'you'], 'every page shows its tour again');
+  const b = tourGuide({ saved: seen, away: 31 }); assert.deepEqual(await b.open('you'), [], 'not on another page'); assert.deepEqual(await b.open('home', 'you', 'home'), ['news']); assert.equal(b.tours.away(), day(31).slice(0, 10));
+  b.tours.welcomed(true); await b.settle(); assert.deepEqual(b.log.splice(0), ['home back']); assert.deepEqual(await b.open('you', 'home'), ['you'], 'every page shows its tour again'); assert.equal(b.tours.away(), ''); assert.deepEqual(b.counted.filter(x => x.startsWith('offer')), ['offer:back began', 'offer:back done']);
   assert.deepEqual(await tourGuide({ saved: seen, away: 20 }).open('home', 'you'), [], 'not after 20 days'); assert.deepEqual(await tourGuide({ saved: { ...seen, back: day(10).slice(0, 10) }, away: 31 }).open('home'), [], 'nor twice in 30 days');
-  assert.deepEqual(await tourGuide({ saved: { on: false, seen: {} }, away: 40 }).open('home'), ['offer back', 'home back'], 'someone who turned them off is asked too');
-  const no = tourGuide({ saved: seen, away: 40, yes: false }); assert.deepEqual(await no.open('home', 'inbox', 'search'), ['offer back']); assert.equal(no.state.settings.tours.on, false);
+  // “Got it”: their choice about tours stays as it was, and nothing else asks that day.
+  for (const saved of [seen, { on: false, seen: {} }, undefined]) { const g = tourGuide({ user: old, last: day(40), saved }); assert.deepEqual(await g.open('home'), ['news']); g.tours.welcomed(false); await g.settle(); assert.deepEqual(await g.open('home', 'you'), []); assert.equal(g.state.settings.tours.on, saved?.on); assert.equal(g.state.settings.tours.away, undefined); }
+  // Left where it is, it stays for a week.
+  const w = tourGuide({ saved: seen, away: 31 }); await w.open('home'); w.days(6); assert.ok(w.tours.away()); w.days(2); assert.equal(w.tours.away(), '');
+  // Nothing added yet, so nothing to say: the small card asks.
+  assert.deepEqual(await tourGuide({ trades: 0, saved: seen, away: 31 }).open('home', 'you', 'home'), ['offer back', 'home back', 'you']);
+  assert.deepEqual(await tourGuide({ trades: 0, saved: { on: false, seen: {} }, away: 40 }).open('home'), ['offer back', 'home back'], 'someone who turned them off is asked too');
+  const no = tourGuide({ trades: 0, saved: seen, away: 40, yes: false }); assert.deepEqual(await no.open('home', 'inbox', 'search'), ['offer back']); assert.equal(no.state.settings.tours.on, false);
   // A member on a browser that has never seen them: their account knows. Before the database can say, they're asked like anyone else.
-  assert.deepEqual(await tourGuide({ user: old, saved: seen, last: day(45) }).open('home'), ['offer back', 'home back']); assert.deepEqual(await tourGuide({ user: old, saved: seen, last: day(3) }).open('home'), []); assert.deepEqual(await tourGuide({ user: old }).open('home'), ['offer ask', 'home']);
+  assert.deepEqual(await tourGuide({ user: old, saved: seen, last: day(45) }).open('home'), ['news']); assert.deepEqual(await tourGuide({ user: old, saved: seen, last: day(3) }).open('home'), []); assert.deepEqual(await tourGuide({ user: old }).open('home'), ['offer ask', 'home']);
   // A tab left open for five weeks.
-  const tab = tourGuide({ saved: seen }); assert.deepEqual(await tab.open('home'), []); tab.tours.back(35 * 864e5); await tab.settle(); assert.deepEqual(tab.log, ['offer back', 'home back']);
+  const tab = tourGuide({ saved: seen }); assert.deepEqual(await tab.open('home'), []); tab.tours.back(35 * 864e5); await tab.settle(); assert.deepEqual(tab.log, ['news']); assert.equal(tab.tours.away(), day(35).slice(0, 10));
+});
+test('Tours: a skip says at which step, and one made shorter in Studio keeps its first steps and its button', async () => {
+  const user = { id: 'me', created_at: new Date(Date.UTC(2026, 11, 27)).toISOString() }, g = tourGuide({ user, ends: 'skip' }); g.few = { home: 4 }; g.step = 3;
+  assert.deepEqual(await g.open('home'), ['home keep 4']); g.ends = 'done'; assert.deepEqual(await g.open('you'), ['you']); assert.deepEqual(g.counted.filter(x => x !== 'tour'), ['home began', 'home skipped at 3', 'you began', 'you done']);
+  for (const w of [{}, { upsideDown: true }]) {
+    const { TOURS, tourStops } = allTours(w, '{ TOURS, tourStops }'), n = (list) => list.map(x => x.n);
+    for (const id of Object.keys(TOURS)) {
+      const all = tourStops(id), len = all.length, end = all.find(x => x.n === len); assert.deepEqual(n(all).sort((a, b) => a - b), all.map((_, i) => i + 1), `${id}: every step has its own number`);
+      for (let keep = 0; keep <= len + 1; keep++) {
+        const few = tourStops(id, { keep }); if (id === 'start' || !keep || keep >= len) { assert.deepEqual(n(few), n(all), id); continue; }
+        assert.equal(few.length, keep, id); assert.deepEqual(n(few).sort((a, b) => a - b), end.act ? [...Array(keep - 1).keys()].map(i => i + 1).concat(len) : [...Array(keep).keys()].map(i => i + 1), `${id} at ${keep}`); assert.deepEqual(n(few), n(all).filter(x => n(few).includes(x)), `${id}: same order on the page`);
+      }
+    }
+  }
+  assert.deepEqual(allTours({}, 'tourStops')('nothing-like-this'), []);
 });
 test('Tours: they wait for a gift and for a page’s own questions, and leave people alone who came for something', async () => {
   const user = { id: 'me', created_at: new Date(Date.UTC(2026, 11, 27)).toISOString() };
@@ -2517,6 +2549,79 @@ test('Tours: they wait for a gift and for a page’s own questions, and leave pe
   assert.deepEqual(await tourGuide({ user }).open('member', 'home', 'member'), ['home', 'member'], 'a link to someone’s page shows that page'); assert.deepEqual(await tourGuide({ user }).open('studio', 'membership'), [], 'pages without one');
   // Asked for by hand it starts again, also when they're off.
   const h = tourGuide({ user, saved: { on: false, seen: { home: 'done' } } }); assert.deepEqual(await h.open('home'), []); h.tours.start(); await h.settle(); assert.deepEqual(h.log.splice(0), ['home']); h.tours.again(); await h.settle(); assert.deepEqual(await h.open('you'), ['home', 'you']); assert.equal(h.state.settings.tours.on, true);
+});
+
+// ---- Foo's corner on Home: the checklist, the day's Coins and "Welcome back" ----
+// The card, with a member, an account and a clock that can be steered. answer: what my_checklist() says. say(): the card in words.
+function homeCorner({ user = { id: 'me' }, trades = 1, answer, kept, settings = {}, away = '' } = {}) {
+  const env = { log: [], asked: [], now: Date.UTC(2026, 11, 30, 15), answer, away, coins: { data: { got: 10, balance: 130 } }, note: null, hidden: true }, waits = new Map(), store = new Map(kept ? [['folio_firsts', JSON.stringify(kept)]] : []), hears = {}; let nth = 0;
+  const el = { dataset: {}, innerHTML: '', classList: { toggle: (c, on) => { env.hidden = on; } }, getBoundingClientRect: () => ({ bottom: 0 }), querySelector: () => null }, state = { activeTab: 'home', settings, transactions: Array(trades).fill({}) }, accountPlan = { user };
+  const window = { isExamplePortfolio: () => false, folioGifts: { look: () => { env.log.push('gift'); } }, folioTours: { away: () => env.away, welcomed: (yes) => { env.away = ''; env.log.push(yes ? 'tour' : 'got it'); } }, folioMonth: { ownLine: async () => null }, folioCI: { history: () => [], moreNews: () => false },
+    showToast: (msg, tone, act) => { env.log.push(msg); env.note = act; }, switchTab: (tab) => { state.activeTab = tab; env.log.push(`page ${tab}`); if (tab === 'home') window.folioFirsts.home(); }, openHoldingModal: () => { env.log.push('add a stock'); }, scrollTo() {} };
+  const added = new Function('window', 'env', 'state', 'accountPlan', 'document', 'supabaseClient', 'localStorage', 'setTimeout', `const Date = class extends globalThis.Date { constructor(...a) { super(...(a.length ? a : [env.now])); } static now() { return env.now; } }, TODAY_STR = '2026-12-30', StorageEngine = { save() {} }, refreshCoins = () => {}, renderProfileCoins = () => {}, renderProfileBadges = () => {}, leaveExample = () => {}, innerHeight = 800; let homeView = 'you', trackAuthKnown = true;
+    ${cut('app/02-helpers.js', 'keepFocus').replace(/\{[^]*/, '{ draw(); }')}\n${lines('app/02-helpers.js', 'const fmtCount', 'const lineIcon', 'const giftPic', 'const nearDay', 'const capital')}\n${srcOf('app/02-helpers.js').match(/^const LINE_ICON = \{[^]*?\n\};/m)[0]}\n${lines('app/04-state.js', 'const isObj')}\n${lines('app/16-account.js', 'const grayBar')}\n${lines('app/28-showcase.js', 'const signPct')}
+    ${srcOf('app/17k-firsts.js')}\nreturn { list: WHATS_NEW, icons: LINE_ICON };`)(window, env, state, accountPlan, { hidden: false, getElementById: () => el, querySelectorAll: () => [], addEventListener: (type, f) => { hears[type] = f; } },
+    { rpc: async (name) => { env.asked.push(name); return name === 'my_checklist' ? env.answer === undefined ? { data: null, error: { code: 'PGRST202' } } : { data: structuredClone(env.answer), error: null } : env.coins; } }, { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => { store.set(k, v); } }, (f, ms) => { waits.set(++nth, [env.now + (ms || 0), f]); return nth; });
+  const settle = async (ms = 0) => { const end = env.now + ms; for (let i = 0; i < 60; i++) { await new Promise(setImmediate); const [id, x] = [...waits].sort((a, b) => a[1][0] - b[1][0])[0] || []; if (!x || x[0] > end) break; waits.delete(id); env.now = Math.max(env.now, x[0]); x[1](); } env.now = Math.max(env.now, end); };
+  const say = () => env.hidden ? '' : el.innerHTML.replace(/<div id="fc-steps"[^>]* hidden>[^]*?<\/p><\/div>/, '').replace(/<span class="sr-only">[^<]*<\/span>|<span class="fc-wide">[^<]*<\/span>/g, '').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+  return Object.assign(env, { added, state, accountPlan, store, corner: window.folioFirsts, settle, say, html: () => el.innerHTML, press: async (what) => { hears.click({ target: { closest: () => ({ dataset: { fc: what } }) } }); await settle(); }, start: async () => { window.folioFirsts.auth(accountPlan.user); window.folioFirsts.home(); await settle(); return say(); } });
+}
+const firsts = (done = 'holding', more = {}) => ({ steps: Object.fromEntries(['holding', 'follow', 'watch', 'look'].map(k => [k, done.split(' ').includes(k)])), gift: null, confirmed: true, daily: { coins: 10, day: '2026-12-30', done: false }, ...more });
+const COINS_ROW = '10 free Coins today Spend them on your Foo. Collect';
+test('Foo’s checklist: only what’s left to do, ticked at once, and gone once the gift is opened', async () => {
+  const c = homeCorner({ answer: firsts() }); assert.equal(await c.start(), `Foo’s checklist Next: follow someone Go ${COINS_ROW}`);
+  // Following someone, anywhere: ticked before the database has it, and it's asked again until it does.
+  c.corner.did('follow'); assert.match(c.say(), /Next: watch a stock/); await c.settle(1300); assert.deepEqual(c.log.splice(0), ['2 of 4 on Foo’s checklist']); assert.equal(c.note.label, 'Watch a stock'); c.note.run(); assert.deepEqual(c.log.splice(0), ['page watchlist']); c.state.activeTab = 'home';
+  c.corner.did('follow'); await c.settle(20000); assert.deepEqual(c.log, [], 'once'); assert.ok(c.asked.length <= 6, `${c.asked.length} questions`); c.answer = firsts('holding follow'); c.corner.load(true); await c.settle(); assert.match(c.say(), /Next: watch a stock/);
+  // All of it, on a press.
+  await c.press('list'); assert.match(c.say(), /^Foo’s checklist Two more for this headlamp Add a stock you own Done Follow someone Done Watch a stock One you don’t own yet\. Go Dress up your Foo Pick a look and save it\. Go Finish all four to get the headlamp and the Explorer badge\. Put this away/); await c.press('list');
+  // The last two: the gift says it, so no note.
+  c.corner.did('watch'); await c.settle(1300); c.log.length = 0; c.corner.did('look'); await c.settle(1300); assert.deepEqual(c.log, []); assert.match(c.say(), /^All four done Your gift is on its way\./);
+  c.answer = firsts('holding follow watch look', { gift: 'waiting' }); await c.settle(20000); assert.deepEqual(c.log, ['gift'], 'it opens by itself, once'); assert.match(c.say(), /^You did it! Foo’s headlamp is waiting for you\. Open your gift/);
+  c.answer = { ...c.answer, gift: 'opened' }; c.corner.load(true); await c.settle(); assert.equal(c.say(), COINS_ROW); assert.equal(c.corner.ready(), false);
+  c.answer = { ...c.answer, daily: { ...c.answer.daily, done: true } }; c.corner.load(true); await c.settle(); assert.equal(c.say(), '', 'nothing left: no card');
+  assert.match(await homeCorner({ answer: firsts('holding follow watch look', { confirmed: false }) }).start(), /^All four done Confirm your email, and your gift is here\.$/);
+});
+test('Foo’s checklist: it stays out of the way', async () => {
+  assert.equal(await homeCorner({}).start(), '', 'before the database knows it'); assert.equal(await homeCorner({ user: null, answer: { daily: { coins: 10 } } }).start(), '', 'a visitor');
+  assert.equal(await homeCorner({ trades: 0, answer: firsts('') }).start(), COINS_ROW, 'before a first stock, the card that asks for one says enough'); const fit = homeCorner({ answer: firsts(), settings: { askFit: true } }); assert.equal(await fit.start(), '', 'nor over the questions after it');
+  // Put away: it's gone until they ask for it, on every device. The first stock has its own gift, so no note about it.
+  const c = homeCorner({ answer: firsts() }); await c.start(); await c.press('hide'); assert.equal(c.say(), COINS_ROW); assert.deepEqual(c.state.settings.checklist, { hidden: true }); c.note.run(); assert.match(c.say(), /^Foo’s checklist/); assert.equal('checklist' in c.state.settings, false);
+  await c.press('hide'); c.log.length = 0; c.corner.did('follow'); await c.settle(1300); assert.deepEqual(c.log, []); c.corner.open(); await c.settle(); assert.match(c.say(), /^Foo’s checklist Two more/);
+  const first = homeCorner({ trades: 0, answer: firsts('') }); await first.start(); first.state.transactions.push({}); first.corner.did('holding'); await first.settle(1300); assert.deepEqual(first.log, []); assert.match(first.say(), /Next: follow someone/);
+  // Opened from the search or a badge before a first stock: then all of it shows.
+  const early = homeCorner({ trades: 0, answer: firsts('') }); await early.start(); early.corner.open(); await early.settle(); assert.match(early.say(), /^Foo’s checklist Four more for this headlamp Add a stock you own/);
+  // Somebody else on this browser never sees the last member's answer, not even for a moment.
+  const two = homeCorner({ kept: { uid: 'someone', data: firsts('holding follow') } }); two.corner.auth({ id: 'me' }); assert.equal(two.say(), ''); two.accountPlan.user = null; two.corner.auth(null); assert.equal(two.say(), '');
+  const back = homeCorner({ kept: { uid: 'me', data: firsts('holding follow') } }); back.corner.auth({ id: 'me' }); assert.match(back.say(), /^Foo’s checklist Next: watch a stock/, 'their own is there at once');
+});
+test('Daily Coins: one press, once a day, and a plain answer when it doesn’t work', async () => {
+  const c = homeCorner({ answer: firsts('holding follow watch look', { gift: 'opened' }) }); assert.equal(await c.start(), COINS_ROW); c.press('daily'); c.press('daily'); await c.settle(); assert.equal(c.asked.filter(x => x === 'collect_daily').length, 1, 'two fast presses');
+  assert.equal(c.say(), '+10 Coins You have 130 now. Dress up Foo'); c.answer = { ...c.answer, daily: { ...c.answer.daily, done: true } }; await c.settle(21000); c.corner.home(); await c.settle(); assert.equal(c.say(), '');
+  // The next morning, in a tab that stayed open.
+  c.answer = { ...c.answer, daily: { coins: 10, day: '2026-12-31', done: false } }; await c.settle(15 * 36e5); c.corner.home(); await c.settle(); assert.equal(c.say(), COINS_ROW);
+  // And from this device's own copy: yesterday's doesn't count as today's.
+  for (const [day, shows] of [['2026-12-30', ''], ['2026-12-29', COINS_ROW]]) { const k = homeCorner({ kept: { uid: 'me', data: firsts('', { gift: 'opened', daily: { coins: 10, day, done: true } }) } }); k.corner.auth({ id: 'me' }); assert.equal(k.say(), shows, day); }
+  const no = homeCorner({ answer: firsts() }); await no.start(); no.coins = { data: null, error: { code: 'P0001', message: 'confirm', hint: 'Confirm your email first, then collect your Coins.' } }; await no.press('daily'); no.coins = { data: null, error: { message: 'fetch failed' } }; await no.press('daily'); no.coins = { data: { got: 0, balance: 130 } }; await no.press('daily');
+  assert.deepEqual(no.log, ['Confirm your email first, then collect your Coins.', 'That didn’t go through. Check your connection and try again.', 'You already got today’s Coins. You have 130 now.']); assert.ok(!no.say().includes('Collect'));
+  for (const more of [{ daily: { coins: 0, done: false } }, { confirmed: false }]) assert.ok(!(await homeCorner({ answer: firsts('holding', more) }).start()).includes('free Coins'), 'switched off, or an email that isn’t confirmed');
+});
+test('Welcome back: what Folio added since they left, before anything else in that card', async () => {
+  const c = homeCorner({ answer: firsts(), away: '2026-11-20' }), said = await c.start(); assert.match(said, /^Welcome back! Here’s what’s new since Nov.20\. New on Folio /); assert.ok(!/checklist|free Coins/.test(said)); assert.match(said, /Show me around Got it$/);
+  const { list, icons } = c.added, names = (text) => list.filter(n => text.includes(n.title)).map(n => n.title); assert.deepEqual(names(said), list.slice(0, 3).map(n => n.title), 'the newest three');
+  assert.ok(names(await homeCorner({ user: null, away: '2026-11-20' }).start()).every(t => !list.find(n => n.title === t).member), 'visitors only see what they can use');
+  assert.match(await homeCorner({ user: null, away: list[0].d }).start(), /^Welcome back! You were last here on \w{3}.\d+\. Show me around Got it$/, 'nothing new: just hello');
+  await c.press('got'); assert.deepEqual(c.log, ['got it']); c.corner.draw(); assert.match(c.say(), /^Foo’s checklist/); assert.equal(await homeCorner({ trades: 0, user: null, away: '2026-11-20' }).start(), '', 'without a stock, the tour’s own card asks');
+  // The list itself: newest first, short, and every line goes somewhere.
+  assert.deepEqual(list.map(n => n.d), list.map(n => n.d).sort().reverse()); const html = readFileSync(path.join(ROOT_DIR, 'index.html'), 'utf8');
+  for (const n of list) { assert.ok(/^20\d\d-\d\d-\d\d$/.test(n.d) && !Number.isNaN(Date.parse(n.d)), n.d); assert.ok(n.title.length <= 30 && n.text.length <= 45 && /\.$/.test(n.text), n.title); assert.ok(icons[n.icon], n.icon); const to = n.go.match(/^data-page="([\w-]+)"$/)[1]; assert.ok(to === 'news' || html.includes(`id="panel-${to}"`), to); }
+});
+test('The checklist and daily Coins read the same on the site, in Studio and in the database', () => {
+  const sql = readFileSync(path.join(ROOT_DIR, 'supabase/migrations/20270329000000_checklist_and_daily_coins.sql'), 'utf8'), src = srcOf('app/17k-firsts.js'), steps = [...src.matchAll(/^    \{ id: '(\w+)', next:/gm)].map(m => m[1]);
+  assert.equal(steps.join(), sql.match(/unnest\('\{([\w,]+)\}'::text\[\]\)/)[1]); assert.deepEqual(sql.match(/check \(step in \(([^)]+)\)\)/)[1].match(/\w+/g), steps); for (const id of steps) assert.match(sql, new RegExp(`when '${id}' then`));
+  assert.match(sql, /daily between 0 and 100/); assert.match(srcOf('studio/gifts.js'), /const max = id === 'daily' \? 100 : 10000/); for (const f of ['app/19-coins.js', 'gifts/gifts.js']) assert.match(srcOf(f), /step_checklist: /);
+  assert.match(sql, /'promo', 'promo', n, 'daily_' \|\| to_char/); assert.match(srcOf('app/19-coins.js'), /daily_/);   // like every gift: to spend or to give
+  for (const name of ['my_checklist', 'collect_daily', 'tour_steps', 'admin_checklist', 'admin_daily_coins', 'admin_tours', 'admin_tour_steps']) { assert.match(sql, new RegExp(`create or replace function public\\.${name}\\(`)); assert.ok(pageSource().includes(`'${name}'`), name); }
 });
 
 // The first questions, with the real tax tables around them.

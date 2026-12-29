@@ -5,9 +5,9 @@ const COIN_COLOR = '#d97706';
 // The Coin: a gold rim, a pressed-in face and Folio's three rising bars. Flat colors only, so every copy on a page draws the same.
 const coinIcon = (cls = 'w-3.5 h-3.5') => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="10.6" fill="#a8590a"/><circle cx="12" cy="11.3" r="10.6" fill="#ffd566"/><circle cx="12" cy="11.3" r="8.3" fill="#f7b02e"/><path d="M3.7 11.3a8.3 8.3 0 0 1 16.6 0q0 .6-.1 1.2a8.3 8.3 0 0 0-16.4 0q-.1-.6-.1-1.2z" fill="#dc9010"/><path d="M3.5 7.9a9.2 9.2 0 0 1 4.3-4.6" fill="none" stroke="#fffbe8" stroke-width="1.15" stroke-linecap="round"/><g fill="#7a3d04"><rect x="7.15" y="12" width="2.6" height="3.6" rx=".8"/><rect x="10.7" y="9.7" width="2.6" height="5.9" rx=".8"/><rect x="14.25" y="7.3" width="2.6" height="8.3" rx=".8"/></g></svg>`;
 const COIN_KINDS = { stipend: 'Monthly Pro Coins', award_sent: 'You awarded', award_received: 'Award from', cashout: 'Cashed out', refund: 'Cash-out returned to you', expire: 'Unused Coins expired', adjust: 'Adjustment by Folio', item: 'Foo item' };
-// Gift Coins remember where they came from: founding_2026, winter_2026, team:<id>, step_holding_trade, board_2026_12, checkin_2026_12, friend_2.
-const STEP_NAMES = { step_holding: 'First holding', step_trade: 'First shared trade' };
-const giftCoinsName = (ref) => /^(board|checkin)_/.test(ref || '') ? `${fullMonth(ref.replace(/^[a-z]+_/, '').replace('_', '-'))} ${ref[0] === 'b' ? 'leaderboard' : 'check-in'}` : /^step_/.test(ref || '') ? STEP_NAMES[ref] || 'First steps' : ref === 'founding_2026' ? 'Grand Opening gift' : /^friend/.test(ref || '') ? 'Bring a friend' : /^team:/.test(ref || '') ? 'Gift from the Folio team' : ref ? `${seasonName(ref.split('_')[0])} gift` : 'Gift from Folio';
+// Gift Coins remember where they came from: founding_2026, winter_2026, team:<id>, step_holding_trade, board_2026_12, checkin_2026_12, daily_2026_12, friend_2.
+const STEP_NAMES = { step_holding: 'First holding', step_trade: 'First shared trade', step_checklist: 'Foo’s checklist' }, MONTH_COINS = { board: 'leaderboard', checkin: 'check-in', daily: 'daily Coins' };
+const giftCoinsName = (ref) => /^(board|checkin|daily)_/.test(ref || '') ? `${fullMonth(ref.replace(/^[a-z]+_/, '').replace('_', '-'))} ${MONTH_COINS[ref.split('_')[0]]}` : /^step_/.test(ref || '') ? STEP_NAMES[ref] || 'First steps' : ref === 'founding_2026' ? 'Grand Opening gift' : /^friend/.test(ref || '') ? 'Bring a friend' : /^team:/.test(ref || '') ? 'Gift from the Folio team' : ref ? `${seasonName(ref.split('_')[0])} gift` : 'Gift from Folio';
 const coinDollars = (cents) => `$${(Math.max(0, cents) / 100).toLocaleString('en-US', { minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
 // What a cash-out of n Coins pays, after Folio's fee (same rounding as coin_cashout_begin).
 function coinPayout(n, s) {
@@ -248,9 +248,9 @@ async function handlePayoutsReturn(result) {
 }
 
 // Easiest first: one sitting, then a week, then a month or longer. Progress moves a badge up to three places forward.
-const BADGE_EASE = ['founding_xxvi', 'skin', 'full_house', 'look_back', 'whale', 'insider', 'plus_one', 'capitol', 'clean_books', 'diamond', 'diversifier', 'dividends', 'copycat', 'filing_nerd', 'bug_hunter', 'hometown', 'trendsetter', 'founding'];
+const BADGE_EASE = ['founding_xxvi', 'skin', 'explorer', 'full_house', 'look_back', 'whale', 'insider', 'plus_one', 'capitol', 'clean_books', 'diamond', 'diversifier', 'dividends', 'copycat', 'filing_nerd', 'bug_hunter', 'hometown', 'trendsetter', 'founding'];
 // Where to go to earn one. The others come with time.
-const BADGE_GO = { skin: ['Add a holding', 'home'], full_house: ['Finish your profile', 'profile-identity-card'], whale: ['Open hedge funds', 'hedge-funds'], insider: ['See insider trades', 'ci-insiders'], capitol: ['See Congress trades', 'ci-congress'], plus_one: ['Bring a friend', 'friend'], bug_hunter: ['Send feedback', 'feedback'], look_back: ['See your week', 'you'], hometown: ['Open the Local board', 'local'] };
+const BADGE_GO = { skin: ['Add a holding', 'home'], explorer: ['Open the checklist', 'checklist'], full_house: ['Finish your profile', 'profile-identity-card'], whale: ['Open hedge funds', 'hedge-funds'], insider: ['See insider trades', 'ci-insiders'], capitol: ['See Congress trades', 'ci-congress'], plus_one: ['Bring a friend', 'friend'], bug_hunter: ['Send feedback', 'feedback'], look_back: ['See your week', 'you'], hometown: ['Open the Local board', 'local'] };
 function renderProfileBadges() {
   if (state.activeTab === 'you') paintYouChips();
   const el = document.getElementById('profile-badges-card'); if (!el) return;
@@ -260,7 +260,7 @@ function renderProfileBadges() {
   if (myBadges.status !== 'ready') { el.innerHTML = '<h2 class="sec-title">Badges</h2>' + skeletonHtml('lines', 3); return; }
   const earned = (id) => badgeInfo(myBadges.earned[id]);
   // A badge nobody can earn right now only shows for members who have it.
-  const can = { founding_xxvi: () => window.folioFounding.open(), plus_one: () => window.folioFriends.ready(), hometown: () => boardPref.home !== undefined, look_back: () => 'look_back' in myBadges.progress };
+  const can = { founding_xxvi: () => window.folioFounding.open(), plus_one: () => window.folioFriends.ready(), explorer: () => window.folioFirsts.ready(), hometown: () => boardPref.home !== undefined, look_back: () => 'look_back' in myBadges.progress };
   const all = BADGES.filter(b => earned(b.id) || (can[b.id]?.() ?? true));
   const got = all.filter(b => earned(b.id));
   const place = (b) => BADGE_EASE.indexOf(b.id) - (badgeNext(b, null, myBadges.progress[b.id])?.pct || 0) / 100 * 3;
@@ -273,7 +273,7 @@ function renderProfileBadges() {
     const prog = nx ? `<div class="mt-2"><div class="h-1 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden"><div class="h-full rounded-full bg-slate-700 dark:bg-slate-300" style="width:${nx.pct.toFixed(0)}%"></div></div><div class="mt-1 flex justify-between gap-2 text-[11px] fx-muted"><span>${escapeHtml(nx.label)}</span>${nx.nums ? `<span class="font-mono shrink-0">${escapeHtml(nx.nums)}</span>` : ''}</div></div>` : '';
     return `<li class="bdg-tile ${e ? 'is-earned' : ''} flex gap-3 p-3 rounded-xl border ${e ? 'border-slate-200 dark:border-slate-700 bg-white dark:bg-folio-darkSurface' : 'border-dashed border-slate-200 dark:border-slate-700/80 bg-slate-50/60 dark:bg-slate-900/30'}">
       <span class="shrink-0">${badgeArt(b.id, { size: 52, locked: !e, level: e?.level || 1 })}</span>
-      <span class="min-w-0 flex-1"><span class="flex flex-wrap items-center gap-1.5"><span class="text-[13px] font-semibold ${e ? 'text-slate-900 dark:text-white' : 'text-slate-600 dark:text-slate-300'}">${escapeHtml(b.name)}</span>${e && !b.limited ? `<span class="px-1.5 py-px rounded-md text-[11px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">Level ${e.level}</span>` : ''}</span>
+      <span class="min-w-0 flex-1"><span class="flex flex-wrap items-center gap-1.5"><span class="text-[13px] font-semibold ${e ? 'text-slate-900 dark:text-white' : 'text-slate-600 dark:text-slate-300'}">${escapeHtml(b.name)}</span>${e && b.unit ? `<span class="px-1.5 py-px rounded-md text-[11px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">Level ${e.level}</span>` : ''}</span>
       <span class="block fx-muted mt-0.5 leading-snug">${escapeHtml(e ? b.earned : b.how)}</span>
       ${e ? `<span class="block mt-1 text-[11px] font-semibold text-slate-900 dark:text-white">Earned ${escapeHtml(badgeDate(e.at))}${top ? ' · Top level reached' : ''}</span>` : ''}${prog}${go ? `<button type="button" data-badge-go="${go[1]}" class="fx-link mt-1.5">${go[0]}</button>` : ''}</span></li>`;
   };
@@ -290,7 +290,7 @@ function renderProfileBadges() {
 
 document.getElementById('profile-badges-card')?.addEventListener('click', (e) => {
   const to = e.target.closest('[data-badge-go]')?.dataset.badgeGo; if (!to) return;
-  if (to === 'feedback') window.openFeedback(); else if (to === 'friend') window.folioFriends.open(); else if (to === 'local') window.openBoard('local'); else if (to.endsWith('-card')) window.openProfileCard(to); else window.switchTab(LINK_ONLY_TABS.has(to) && !isPro() ? 'home' : to);   // the full lists are Pro; free members look stocks up here
+  if (to === 'feedback') window.openFeedback(); else if (to === 'friend') window.folioFriends.open(); else if (to === 'local') window.openBoard('local'); else if (to === 'checklist') window.folioFirsts.open(); else if (to.endsWith('-card')) window.openProfileCard(to); else window.switchTab(LINK_ONLY_TABS.has(to) && !isPro() ? 'home' : to);   // the full lists are Pro; free members look stocks up here
 });
 
 function coinsBar(members) {

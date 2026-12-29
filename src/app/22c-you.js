@@ -84,6 +84,7 @@ function findPlaces(typed) {
   const q = typed.toLowerCase().replace(/[^a-z0-9() -]/g, '').replace(/[()]/g, '\\$&').trim(); if (q.length < 3) return [];
   const place = (icon, title, says, run) => ({ icon: lineIcon(icon), title, name: escapeHtml(title), says, run });
   const all = [...Object.keys(TOOL_SAYS).map(t => place(YOU_CARDS.find(c => c[1] === groupOf(t))[2], TAB_NAMES[t], TOOL_SAYS[t], () => window.switchTab(t))), ...rowsOn('search'), ...rowsOn('you'),
+    ...(window.folioFirsts.ready() ? [place('star', 'Foo’s checklist', 'Four first things to try, with a headlamp for your Foo at the end', () => window.folioFirsts.open())] : []),
     ...(window.folioDM.on() ? [place('talk', 'Messages', 'Private chats with people who follow you back', () => window.switchTab('inbox', { view: 'messages' }))] : []),
     ...(window.folioNews.on() ? [place('paper', 'My news', 'Your stocks in the last 24 hours, company announcements, the Fed, inflation and jobs', () => window.switchTab('news'))] : []), ...THINGS_TO_DO.map(x => place('go', ...x))];
   const word = new RegExp(`\\b${q}(e?s)?\\b`, 'i'), start = new RegExp(`\\b${q}`, 'i');

@@ -3,7 +3,7 @@
 // fetched in one batch; only when someone has a custom one is the 3D engine loaded, once, to draw it. The drawing is
 // kept in memory and in IndexedDB, so each look is drawn once per device. Source: avatar/src.
 window.folioAvatars = (() => {
-  const V = '17', BASE = 'avatar/', STANDARD = `${BASE}foo.webp?v=${V}`, FRESH = 10 * 60e3;
+  const V = '18', BASE = 'avatar/', STANDARD = `${BASE}foo.webp?v=${V}`, FRESH = 10 * 60e3;
   const looks = new Map(), pics = new Map(), jobs = new Map(); // username → { look, at }, look key → { url, tint }, look key → promise
   const want = new Set(); let timer = 0, chain = Promise.resolve(), engine = null, off = false, studio = null, itemPage = null, uid = null;
   const keyOf = (look) => `${V}|${Object.keys(look).sort().map(k => `${k}:${look[k]}`).join('|')}`;
@@ -171,7 +171,7 @@ window.folioAvatars = (() => {
     const { data, error } = await supabaseClient.rpc('save_avatar', { look: dressed(items) }); if (error) throw new Error(error.hint || 'Couldn’t save that. Try again.');
     saved(data); studio?.reload();
   }
-  function saved(look) { itemPage?.stale(); const e = { look, at: Date.now() }; looks.set('@me', e); paint('@me'); if (accountPlan.username) { const n = accountPlan.username.toLowerCase(); looks.set(n, e); paint(n); } }
+  function saved(look) { window.folioFirsts.did('look'); itemPage?.stale(); const e = { look, at: Date.now() }; looks.set('@me', e); paint('@me'); if (accountPlan.username) { const n = accountPlan.username.toLowerCase(); looks.set(n, e); paint(n); } }
   const gifted = () => { itemPage?.stale(); studio?.reload(); checkNew(); };
 
   const badgeNear = (id, need) => { const b = BADGE_BY_ID[id], have = badgeInfo(myBadges.earned[id]); if (!b || myBadges.status !== 'ready' || (have?.level || 0) + 1 !== need) return null; const x = badgeNext(b, have, myBadges.progress[id]); return x ? { pct: x.pct, left: `${b.name}: ${x.nums || x.label}` } : null; };
@@ -181,7 +181,7 @@ window.folioAvatars = (() => {
     icons: { coin: coinIcon('w-4 h-4'), cred: `<span class="fx-up">${credIcon('w-4 h-4')}</span>` },
     signedIn: () => Boolean(accountPlan.user), signUp: () => window.openAuthModal('signup'), toast: (m, t) => window.showToast(m, t),
     message: (e, fallback) => e?.code === 'PGRST202' ? 'Your Foo can’t be saved just yet. Please try again later.' : e?.hint || fallback,
-    go: (p) => p === 'badges' || p === 'coins' ? window.openProfileCard(`profile-${p}-card`) : p === 'friend' ? window.folioFriends.open() : p === 'local' ? window.openBoard('local') : window.switchTab(p), changed: () => studio?.reload(),
+    go: (p) => p === 'badges' || p === 'coins' ? window.openProfileCard(`profile-${p}-card`) : p === 'friend' ? window.folioFriends.open() : p === 'local' ? window.openBoard('local') : p === 'checklist' ? window.folioFirsts.open() : window.switchTab(p), changed: () => studio?.reload(),
     badgeNear,
     badge: (id, level, have) => ({ art: badgeArt(id, { size: 64, level, locked: !have }), how: BADGE_BY_ID[id]?.how || '' }),
     tryOn: async (slot, id) => { window.switchTab('avatar'); await openStudio(); studio?.tryOn(slot, id); }, onCoins: () => refreshCoins(true), loaded: (list) => setReady(list), gotIt: (list) => { itemPage?.stale(); setReady(list); }, collected: (slot, id) => { setReady(ready.filter(r => r.slot !== slot || r.id !== id)); studio?.collected(slot, id); },
@@ -248,6 +248,8 @@ const BADGES = [
     icon: '<path d="M12 21v-9"/><path d="M12 12C12 8 9.5 6 5 6c0 4 2.5 6 7 6z"/><path d="M12 10c0-3.5 2-5.5 7-5.5 0 3.5-2 5.5-7 5.5z"/>' },
   { id: 'full_house', group: 'start', name: 'Full House', earned: 'Filled in a complete profile.', how: 'Set a username, display name and bio, and follow someone (a fund, a member of Congress or another investor).', unit: n => `${fmtCount(n)} follower${n === 1 ? '' : 's'}`, c: ['#5eead4', '#0d9488', '#115e59'],
     icon: '<path d="M3.5 11L12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M9 14.5l2.2 2.2L15.5 12"/>' },
+  { id: 'explorer', group: 'start', name: 'Explorer', earned: 'Finished Foo’s checklist.', how: 'Finish Foo’s checklist on Home: add a stock, follow someone, watch a stock and dress up your Foo.', c: ['#ecd0ab', '#9a6235', '#5f3a1d'],
+    icon: '<circle cx="12" cy="12" r="8.2"/><path d="M15.7 8.3l-2.3 5.1-5.1 2.3 2.3-5.1z"/><path d="M12 3.8v1.4M12 18.8v1.4M3.8 12h1.4M18.8 12h1.4"/>' },
   { id: 'capitol', group: 'research', name: 'Capitol Watcher', earned: 'Keeps an eye on Congress trades.', how: 'Check Congress trades 7 days in a row, or follow 5 members of Congress.', unit: n => `${fmtCount(n)} days in a row`, c: ['#a5b4fc', '#4f46e5', '#3730a3'],
     icon: '<path d="M4 20.5h16"/><path d="M5.5 13h13"/><path d="M7 13a5 5 0 0110 0"/><path d="M12 8V4.5"/><path d="M7 20.5V13M10.3 20.5V13M13.7 20.5V13M17 20.5V13"/>' },
   { id: 'whale', group: 'research', name: 'Whale Tracker', earned: 'Studies what hedge funds hold.', how: 'Open the holdings of 5 different hedge funds, or follow 3 funds (Pro).', unit: n => `${fmtCount(n)} funds opened`, c: ['#7dd3fc', '#0284c7', '#075985'],

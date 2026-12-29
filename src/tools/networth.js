@@ -19,7 +19,6 @@ const nwId = () => `nw_${Math.random().toString(36).slice(2, 10)}`;
 const money = (v) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : 0; };
 const monthKey = (d = TODAY_STR) => d.slice(0, 7);
 const fmtMonth = (key, long = false) => new Date(`${key}-15T12:00:00Z`).toLocaleDateString('en-US', { month: long ? 'long' : 'short', year: 'numeric', timeZone: 'UTC' });
-const fmtUSD0 = (v) => privacyOn() ? `$${MASK}` : (v < 0 ? '-' : '') + '$' + Math.round(Math.abs(v)).toLocaleString('en-US');
 
 function netWorthState() {
   if (!state.netWorth || typeof state.netWorth !== 'object') state.netWorth = {};

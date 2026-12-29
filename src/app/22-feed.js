@@ -310,7 +310,7 @@ function drawStrip(pData) {
   if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
 }
 function renderHome(pData) {
-  drawStrip(pData); renderFit();
+  drawStrip(pData); window.folioFirsts.home(); renderFit();
   window.folioCI.render('home'); renderFeed(); drawAlertNotes();
 }
 document.addEventListener('click', (e) => {

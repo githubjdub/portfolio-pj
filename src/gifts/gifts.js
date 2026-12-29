@@ -28,8 +28,8 @@ const GIFT_LOOKS = {
 };
 const giftCoinsLine = (L) => L.line || (L.coins ? `${L.coins} Spend them on your Foo, or award them to members.` : 'Spend them on your Foo, or award them to members who help you.');
 const GIFT_PLAIN = 'folio_gift_anim';
-// A first-steps gift is named after the steps in it: step_holding, step_trade or step_holding_trade.
-const GIFT_STEPS = { step_holding: ['You added your first holding', 'Nice start. Here’s something for it.'], step_trade: ['You shared your first trade', 'Thanks for sharing. Here’s something for it.'], step_holding_trade: ['A gift for your first steps', 'You added a holding and shared a trade.'] };
+// A first-steps gift is named after the steps in it: step_holding, step_trade or step_holding_trade. step_checklist is for all of Foo's checklist.
+const GIFT_STEPS = { step_holding: ['You added your first holding', 'Nice start. Here’s something for it.'], step_trade: ['You shared your first trade', 'Thanks for sharing. Here’s something for it.'], step_holding_trade: ['A gift for your first steps', 'You added a holding and shared a trade.'], step_checklist: ['You finished Foo’s checklist', 'All four. Foo has been waiting to give you this.'] };
 const giftStep = (g) => GIFT_STEPS[g.theme] || GIFT_STEPS.step_holding_trade;
 // Bring a friend: friend is for the one who sent the link, friend_new for the one who came with it.
 const GIFT_FRIENDS = { friend: ['Your friend is on Folio', 'They added their first stock, so you both get a gift.'], friend_new: ['A gift for you and your friend', 'You came with a friend’s link, so you both get one.'] };
@@ -235,7 +235,7 @@ function openGiftScreen({ gifts, preview = false, accept, closed }) {
     const got = [coins ? `${fmtCount(coins)} Coins` : '', badge ? `the ${nameOf(badge)}` : '', items.length ? items.length === 1 ? nameOf(items[0]) : `${items.length} new things for your Foo` : ''].filter(Boolean);
     const next = [['avatar', 'Customize my avatar', coins ? 'Spend your Coins and dress up your Foo.' : 'Dress up your Foo.'], isPro() ? ['hedge-funds', 'Explore hedge fund trades', 'See what big funds bought and sold.'] : ['ci-congress', 'Explore Congress trades', 'See what members of Congress bought and sold.'], ['search', 'Find people to follow', 'See what other members buy and sell.']];
     body.innerHTML = `<div class="gft-end">${items.length ? '<div class="gft-foo" data-gft-foo></div>' : `<div class="gft-end-art">${artOf(all.find(p => p.type === 'coins') || all[0], 190)}</div>`}
-      <h2 id="gft-title">It’s all yours</h2><p>${escapeHtml(got.length > 1 ? `${got.slice(0, -1).join(', ')} and ${got.at(-1)}.` : `${got[0].replace(/^the /, 'The ')} ${coins || items.length > 1 ? 'are' : 'is'} on your account.`)}${ahead ? `<span class="block">The next gift opens ${ahead.day}.</span>` : ''}</p>
+      <h2 id="gft-title">It’s all yours</h2><p>${escapeHtml(capital(got.length > 1 ? `${got.slice(0, -1).join(', ')} and ${got.at(-1)}.` : `${got[0]} ${coins || items.length > 1 ? 'are' : 'is'} on your account.`))}${ahead ? `<span class="block">The next gift opens ${ahead.day}.</span>` : ''}</p>
       ${coins ? '<section class="gft-picks" data-gft-picks aria-label="Things you can get now"><h3>&nbsp;</h3><ul><li></li><li></li><li></li></ul></section>' : ''}
       <div class="gft-next">${next.map(([page, title, text], i) => `<button type="button" data-gft-go="${page}" class="${i ? '' : 'is-main'}"><b>${title}</b><span>${text}</span></button>`).join('')}</div>
       <button type="button" data-gft="later" class="gft-quiet">Maybe later</button></div>`;
@@ -324,5 +324,5 @@ function openGiftScreen({ gifts, preview = false, accept, closed }) {
   // Have the rest ready before it's needed.
   const later = window.requestIdleCallback || ((f) => setTimeout(f, 300));
   later(() => { if (gifts.some(g => g.parts.some(p => p.type === 'coins'))) F.catalog().catch(() => {}); gifts.forEach(g => { ['-open', '-front', '-lid'].forEach(x => { new Image().src = giftPic(giftBox(g.theme) + x); }); g.parts.forEach(p => { if (p.type !== 'badge') new Image().src = picOf(p); }); }); if (gifts.some(g => g.parts.some(p => p.type === 'item'))) F.load().catch(() => {}); });
-  if (gifts.some(g => g.parts.some(p => p.type === 'item'))) import(new URL('avatar/src/stories.js?v=17', document.baseURI).href).then(m => { stories = m.STORIES; if (plain && !took.length) showList(); }).catch(() => {});
+  if (gifts.some(g => g.parts.some(p => p.type === 'item'))) import(new URL('avatar/src/stories.js?v=18', document.baseURI).href).then(m => { stories = m.STORIES; if (plain && !took.length) showList(); }).catch(() => {});
 }

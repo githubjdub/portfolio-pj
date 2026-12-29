@@ -8,6 +8,7 @@ window.updateAuthUI = function updateAuthUI(user) {
   window.prefSync.setUser(user);
   window.folioFounding.auth(user);
   window.folioGifts.auth(user);
+  window.folioFirsts.auth(user);
   window.folioFriends.auth(user);
   window.folioMonth.auth(user);
   window.folioRecap.auth(user);
@@ -94,7 +95,7 @@ window.prefSync = (() => {
     s.busy = false;
     if (uid() !== id) return;
     if (error) { s.unavailable = missing(error); if (!s.unavailable) console.warn('Account settings not saved:', error.message); }
-    else if (row?.updated_at) saveLocal({ owner: id, syncedAt: row.updated_at, editedAt: state.prefsMeta.editedAt === sentAt ? null : state.prefsMeta.editedAt });
+    else if (row?.updated_at) { saveLocal({ owner: id, syncedAt: row.updated_at, editedAt: state.prefsMeta.editedAt === sentAt ? null : state.prefsMeta.editedAt }); if (state.watchlist.length) window.folioFirsts.did('watch'); }
     refreshSaveChips();
     if (s.again) push();
   }
@@ -354,7 +355,7 @@ window.cloudSync = (() => {
         return { error, kind };
       }
       sync.error = null;
-      window.folioBadges?.queue(); if (p.transactions?.length) window.folioGifts.step('holding');
+      window.folioBadges?.queue(); if (p.transactions?.length) { window.folioGifts.step('holding'); window.folioFirsts.did('holding'); }
       Object.assign(cur, { cloudId: data.id, cloudCreatedAt: cur.cloudCreatedAt || data.created_at, owner: uid, syncedAt: data.updated_at });
       delete cur.localOnly;
       if (cur.editedAt === editedAt) cur.dirty = false;

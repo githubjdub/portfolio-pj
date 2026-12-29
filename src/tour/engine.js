@@ -18,7 +18,8 @@ const tourPinned = (el) => { for (let x = el; x && x !== document.body; x = x.pa
 const TOUR_ARROW = '<svg viewBox="0 0 48 56" aria-hidden="true"><path d="M17 5h14v22h11L24 50 6 27h11z" fill="#10b981" stroke="#fff" stroke-width="4.5" stroke-linejoin="round"/></svg>';
 
 // Runs a tour and says how it ended: 'done', 'skip', 'later' (they picked something else to do), or 'left' when the page went somewhere else by itself.
-function runTour(list) {
+// onStep hears the number of each step as it shows.
+function runTour(list, onStep) {
   const stops = list.map(s => ({ ...s, at: s.at || s.act }));
   return new Promise((finish) => {
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches, was = document.activeElement;
@@ -137,11 +138,11 @@ function runTour(list) {
     function go(to, way = 1) {
       while (to >= 0 && to < stops.length && !there(stops[to])) to += way;
       if (to < 0) return; if (to >= stops.length) return end('done');
-      n = to; stop = stops[n]; from = at && { ...at }; t0 = performance.now();
+      n = to; stop = stops[n]; from = at && { ...at }; t0 = performance.now(); onStep?.(stop.n);
       const [title, text] = stop.say, last = isLast(), main = path(), i = main.indexOf(stop), back = i > 0 && !stop.first;
       root.classList.toggle('is-open', Boolean(stop.act || stop.until)); root.classList.toggle('is-mid', !stop.at); root.classList.toggle('is-many', Boolean(stop.picks)); card.setAttribute('aria-modal', String(!stop.until));
       const pose = stop.foo || (stop.until ? 'ask' : last && !stop.act ? 'cheer' : 'guide');
-      foo.src = `avatar/poses/${pose}.webp?v=17`;
+      foo.src = `avatar/poses/${pose}.webp?v=18`;
       root.querySelector('#gt-title').textContent = title; root.querySelector('#gt-text').textContent = text; root.querySelector('#gt-text').hidden = !text;
       root.querySelector('[data-gt-step]').textContent = main.length > 1 && i >= 0 ? `Step ${i + 1} of ${main.length}.` : '';
       dots.innerHTML = main.length > 1 && i >= 0 ? main.map((x, k) => `<b${k === i ? ' class="is-on"' : k < i ? ' class="is-past"' : ''}></b>`).join('') : '';

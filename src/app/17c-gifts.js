@@ -48,7 +48,7 @@ window.folioGifts = (() => {
     renderProfileCoins();
   }
   // The same gifts in the Inbox, for as long as they wait.
-  const FROM = { launch: () => 'From the Grand Opening', season: (g) => `The ${seasonName(g.theme)} gift`, board: (g) => `For ${fullMonth(g.month)}`, step: () => 'For your first steps', friend: () => 'From Bring a friend' };
+  const FROM = { launch: () => 'From the Grand Opening', season: (g) => `The ${seasonName(g.theme)} gift`, board: (g) => `For ${fullMonth(g.month)}`, step: (g) => g.theme === 'step_checklist' ? 'For finishing Foo’s checklist' : 'For your first steps', friend: () => 'From Bring a friend' };
   const notices = () => waiting().map(g => ({ id: `gift-${g.id}`, tone: 'amber', undated: true, title: 'A gift is waiting for you', desc: `${FROM[g.kind]?.(g) || 'From the Folio team'}. It stays here until you open it.`, gift: g.theme }));
   async function open(some = waiting(), preview = false) {
     if (showing || !some.length) return; showing = true;
@@ -67,13 +67,13 @@ window.folioGifts = (() => {
   }
   function closed(got, preview) {
     showing = false; window.folioAvatars.hold(false); if (preview) return;
-    paint(); if (again) check(); if (got) { refreshCoins(true); refreshBadges({ announce: false }); window.folioAvatars.gifted(); } else window.folioAvatars.announce();
+    paint(); if (again) check(); if (got) { refreshCoins(true); refreshBadges({ announce: false }); window.folioAvatars.gifted(); window.folioFirsts.load(true); } else window.folioAvatars.announce();
   }
   document.addEventListener('click', (e) => { if (e.target.closest?.('[data-gift-open]')) open(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && uid && Date.now() - at > AGAIN) check(); });
   return {
     auth(user) { const id = user?.id || null; if (id === uid) return; uid = id; list = []; steps = []; stepsFor = undefined; again = false; paint(); if (id) check(); },
-    notices, open: () => open(), waiting: () => waiting().length, step, known: () => seen().some(Boolean),   // known: a gift was opened on this device, so whoever is signed out here likely has an account
+    notices, open: () => open(), waiting: () => waiting().length, step, look: () => { if (asking || showing) again = true; else check(); }, known: () => seen().some(Boolean),   // known: a gift was opened on this device, so whoever is signed out here likely has an account
     steps: () => { if (stepsFor === undefined && !uid) loadSteps(); return steps; },
     first: () => showing || asking || Boolean(uid && fresh().length),   // true while a gift should go before any other news
     preview: (gift) => open([{ id: 'preview', ...gift }], true)

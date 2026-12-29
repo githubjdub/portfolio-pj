@@ -11,8 +11,8 @@ async function loadStudioGifts() {
   const { data, error } = await supabaseClient.rpc('admin_gifts').then(r => r, (e) => ({ error: e }));
   studioGifts.error = !error ? '' : error.code === 'PGRST202' ? STUDIO_LATER : 'Couldn’t load gifts. Refresh to try again.';
   if (!error) {
-    const [steps, monthly, friends] = await Promise.all(['admin_first_steps', 'admin_monthly', 'admin_friends'].map(f => supabaseClient.rpc(f).then(r => r.data, () => null)));
-    studioGifts.data = { ...data, steps: steps || [], monthly: monthly || {}, friends };
+    const [steps, monthly, friends, checklist] = await Promise.all(['admin_first_steps', 'admin_monthly', 'admin_friends', 'admin_checklist'].map(f => supabaseClient.rpc(f).then(r => r.data, () => null)));
+    studioGifts.data = { ...data, steps: steps || [], monthly: monthly || {}, friends, checklist };
   }
   studioGifts.loading = false; renderStudioGifts(); renderStudioCelebrations(); renderStudioNext(); paintMailStarts();   // the ready-made emails quote these amounts
 }
@@ -107,7 +107,7 @@ function paintGiftSent() {
 }
 function paintGiftAuto() {
   // What members get by themselves right now, in one line.
-  const D = studioGifts.data, M = D.monthly, on = [[D.launch && new Date(D.launch.ends) > Date.now(), 'Grand Opening', D.launch?.coins], ...(D.seasons || []).map(s => [s.open && s.enabled, seasonName(s.id), s.coins]), ...(D.steps || []).map(s => [Number(s.coins) > 0, { holding: 'First holding', trade: 'First shared trade' }[s.id] || 'First step', s.coins]), [D.friends?.coins > 0, 'Bring a friend', D.friends?.coins], [M.board?.enabled && M.board.coins > 0, 'Leaderboard', M.board?.coins], [M.checkin?.enabled && M.checkin.coins > 0, 'Check-in', M.checkin?.coins]].filter(([x]) => x);
+  const D = studioGifts.data, M = D.monthly, on = [[D.launch && new Date(D.launch.ends) > Date.now(), 'Grand Opening', D.launch?.coins], ...(D.seasons || []).map(s => [s.open && s.enabled, seasonName(s.id), s.coins]), ...(D.steps || []).map(s => [Number(s.coins) > 0, { holding: 'First holding', trade: 'First shared trade' }[s.id] || 'First step', s.coins]), [D.friends?.coins > 0, 'Bring a friend', D.friends?.coins], [D.checklist?.daily.coins > 0, 'Daily Coins', D.checklist?.daily.coins], [M.board?.enabled && M.board.coins > 0, 'Leaderboard', M.board?.coins], [M.checkin?.enabled && M.checkin.coins > 0, 'Check-in', M.checkin?.coins]].filter(([x]) => x);
   giftPart('autosum').textContent = on.length ? `On now: ${on.map(([, t, n]) => `${t} ${fmtCount(Number(n) || 0)}`).join(' · ')}` : 'None on right now';
   const el = giftPart('auto'), at = el.contains(document.activeElement) ? document.activeElement : null; if (at?.matches('input:not([type="checkbox"])')) return;   // don't wipe a half-typed number
   const { launch = {}, steps = [] } = studioGifts.data;
@@ -120,9 +120,16 @@ function paintGiftAuto() {
     ${preview ? `<button type="button" data-g-preview="${id}" class="fx-link">Preview</button>` : '<span class="fx-link invisible" aria-hidden="true">Preview</span>'}</div>`;
   const ends = new Date(launch.ends), open = ends > Date.now();
   el.innerHTML = (launch.ends ? row('launch', 'launch', 'Grand Opening gift', `${open ? 'Ends' : 'Ended'} ${new Date(ends - 1000).toLocaleString('en-US', { month: 'short', day: 'numeric', timeZone: 'America/Los_Angeles' })}`, open, launch) : '')
-    + steps.map(s => row('team', `step_${s.id}`, STEP_NAMES[`step_${s.id}`] || 'First step', s.coins ? 'Once per member' : 'Off while it’s 0', false, s)).join('') + friends() + monthly()
+    + steps.map(s => row('team', `step_${s.id}`, STEP_NAMES[`step_${s.id}`] || 'First step', s.coins ? 'Once per member' : 'Off while it’s 0', false, s)).join('') + checklist() + friends() + daily() + monthly()
     + '<p class="fx-muted pt-3">Season and holiday gifts are in <button type="button" data-studio-area="celebrations" class="fx-link">Celebrations</button>.</p>';
   if (at?.dataset.gOn) el.querySelector(`[data-g-on="${at.dataset.gOn}"]`)?.focus();   // the switch just pressed was drawn again
+  // Foo's checklist and the day's Coins (admin_checklist).
+  function checklist() {
+    const c = D.checklist, n = (id) => fmtCount(c.steps[id]); if (!c) return '';
+    return `<div class="sg-row"><img src="${giftPic('team-s')}" alt="" width="40" height="40" loading="lazy" /><span class="min-w-0"><b>Foo’s checklist</b><span class="block fx-muted">${c.made ? `${fmtCount(c.made)} finished, ${fmtCount(c.opened)} opened` : 'Nobody has finished it yet'} · Added a stock ${n('holding')} · Followed someone ${n('follow')} · Watched a stock ${n('watch')} · Dressed up Foo ${n('look')}</span></span>
+      <span class="sg-row-n fx-muted">A headlamp and a badge</span><i></i><button type="button" data-g-preview="step_checklist" class="fx-link">Preview</button></div>`;
+  }
+  function daily() { const d = D.checklist?.daily; return d ? row('coin', 'daily', 'Daily Coins', d.coins ? `${countOf(d.today, 'member')} today, ${fmtCount(d.week)} in the past 7 days` : 'Off while it’s 0', d.coins > 0, d, { state: d.given ? `${fmtCount(d.given)} Coins given so far` : '', preview: false }) : ''; }
   // Bring a friend (admin_friends). Until the database has the Coins for it, both get a phone for their Foo and there's nothing to set.
   function friends() {
     const f = D.friends; if (!f) return ''; const per = f.per || 'month';
@@ -162,6 +169,7 @@ async function previewGift(id) {
   const S = studioGifts, coins = (n) => n > 0 ? [{ type: 'coins', amount: n }] : [];
   if (id === 'team') return window.folioGifts.preview({ kind: 'team', theme: 'team', note: giftPart('note').value.trim() || undefined, parts: coins(giftCoins() || 500) });
   if (id === 'launch') return window.folioGifts.preview({ kind: 'launch', theme: 'launch', parts: [...coins(Number(S.data.launch.coins)), { type: 'badge', badge: 'founding_xxvi' }] });
+  if (id === 'step_checklist') return window.folioGifts.preview({ kind: 'step', theme: id, parts: [{ type: 'item', slot: 'hat', item: 'headlamp', name: 'Headlamp' }, { type: 'badge', badge: 'explorer' }] });
   if (/^step_/.test(id)) return window.folioGifts.preview({ kind: 'step', theme: id, parts: coins(Number(S.data.steps.find(x => `step_${x.id}` === id)?.coins) || 100) });
   if (id === 'board') return window.folioGifts.preview({ kind: 'board', theme: 'board', month: TODAY_STR.slice(0, 7), place: 3, total: 12, parts: coins(Number(S.data.monthly.board.coins) || 100) });
   if (id === 'ribbon') return window.folioGifts.preview({ kind: 'board', theme: 'ribbon', month: TODAY_STR.slice(0, 7), areas: ['midwest', 'OH'], parts: [{ type: 'item', slot: 'neck', item: 'blue_ribbon', name: 'Blue ribbon' }] });
@@ -183,10 +191,11 @@ async function saveBoardRule(input) {
 async function saveAutoGift(input) {
   const share = 'gShare' in input.dataset ? boxNumber(input) : null, most = 'gMost' in input.dataset ? boxNumber(input) : null, id = most !== null ? 'friend' : share === null ? input.dataset.gSet || input.dataset.gOn : 'board', coins = input.dataset.gSet ? boxNumber(input) : null;
   const no = (text) => { boxSaved(input, false); window.showToast(text, 'error'); };
-  if (coins !== null && !(Number.isInteger(coins) && coins >= 0 && coins <= 10000)) return no('Pick between 0 and 10,000 Coins.');
+  const max = id === 'daily' ? 100 : 10000; if (coins !== null && !(Number.isInteger(coins) && coins >= 0 && coins <= max)) return no(`Pick between 0 and ${fmtCount(max)} Coins.`);
   if (share !== null && !(Number.isInteger(share) && share >= 1 && share <= 100)) return no('Pick between 1 and 100 percent.');
   if (most !== null && !(Number.isInteger(most) && most >= 1 && most <= 1000)) return no('Pick between 1 and 1,000 friends.');
   const { error } = await (id === 'board' || id === 'checkin' || id === 'ribbon' ? supabaseClient.rpc('admin_monthly_set', { p_id: id, p_coins: coins, p_share: share, p_enabled: input.dataset.gOn ? input.checked : null })
+    : id === 'daily' ? supabaseClient.rpc('admin_daily_coins', { p_coins: coins })
     : id === 'friend' ? supabaseClient.rpc('admin_friend_set', { p_coins: coins, p_most: most })
     : id === 'launch' ? supabaseClient.rpc('admin_coin_settings', { patch: { promo_coins: coins } })
     : /^step_/.test(id) ? supabaseClient.rpc('admin_first_step', { p_step: id.slice(5), p_coins: coins })
