@@ -107,8 +107,8 @@ function duo(w, h) {
   const all = group(pair, mesh(new THREE.TubeGeometry(path, 420, S, 12), mat(p.c, 'soft')));
   scene.background = null; scene.add(all); aim(cam, 0, .05, 1.06, 0, 0, 1.24); r.toneMappingExposure = 1; r.render(scene, cam); const out = shrink(r.domElement, w, h); scene.remove(all); return out;
 }
-// What a gift can hold (season_gifts, friend_grant and ribbon_grant in the database), big enough for the reveal. A scene is shown with Foo standing in it.
-const ITEMS = LIST.filter(i => i.unlock.type === 'season' || ['can_phone', 'blue_ribbon'].includes(i.id)).map(i => [i.slot, i.id]);
+// What a gift can hold (season_gifts, friend_grant, ribbon_grant and firsts_grant in the database), big enough for the reveal. A scene is shown with Foo standing in it.
+const ITEMS = LIST.filter(i => i.unlock.type === 'season' || ['can_phone', 'blue_ribbon', 'headlamp'].includes(i.id)).map(i => [i.slot, i.id]);
 // The blue ribbon is drawn alone, close up, because the leaderboard shows it too.
 export const PICTURES = {
   ...Object.fromEntries(ITEMS.map(([slot, id]) => [`item-${slot}-${id}`, () => slot === 'scene' ? drawStill({ ...DEFAULT_AVATAR, scene: id }, { size: 512, view: 'full', solid: true }) : itemPicture(slot, id, 512)])),

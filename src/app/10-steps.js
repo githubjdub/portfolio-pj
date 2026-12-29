@@ -59,7 +59,7 @@ window.stepFlow = function stepFlow(host, cfg) {
   function draw(dir = 1) {
     const list = steps(); f.i = Math.min(f.i, list.length - 1);
     const st = list[f.i], n = list.length, first = f.shown === null, last = f.i === n - 1, lead = first || !f.i ? cfg.intro : val(st.lead) || (last && n > 2 ? 'Last one.' : ''), hint = val(st.hint);
-    const pose = `avatar/poses/${val(st.foo) || cfg.foo || 'ask'}.webp?v=17`, foo = part('foo'); if (foo.getAttribute('src') !== pose) foo.src = pose;
+    const pose = `avatar/poses/${val(st.foo) || cfg.foo || 'ask'}.webp?v=18`, foo = part('foo'); if (foo.getAttribute('src') !== pose) foo.src = pose;
     card.classList.toggle('is-one', n === 1);
     part('bar').firstElementChild.style.width = `${Math.round((f.i + (first ? 0 : 1)) / n * 100)}%`; if (first) requestAnimationFrame(() => { part('bar').firstElementChild.style.width = `${Math.round(100 / n)}%`; });
     part('count').innerHTML = `<span class="sr-only">Question </span>${f.i + 1} of ${n}`; part('skip').textContent = cfg.skipLabel || (f.i ? 'Skip the rest' : 'Skip');

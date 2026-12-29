@@ -10,7 +10,7 @@ async function loadCoinRules() {
 function credAndCoins() {
   const rows = [
     ['What it is', 'Your reputation.', 'Something to spend or give.'],
-    ['How you get it', 'Upvotes, followers, sharing your holdings and clean books.', `Gifts, ${window.folioFounding.friend() ? 'friends you bring, ' : ''}the leaderboard, Pro, and awards from members.`],
+    ['How you get it', 'Upvotes, followers, sharing your holdings and clean books.', `Gifts, ${window.folioFirsts.daily()?.coins ? 'a few every day, ' : ''}${window.folioFounding.friend() ? 'friends you bring, ' : ''}the leaderboard, Pro, and awards from members.`],
     ['What it does', 'Sets your tier, and opens some things for your Foo that Coins can’t buy.', 'Buys things for your Foo, and thanks members who help you.'],
     ['Does it run out?', 'It’s never spent. Tiers count your past 30 days.', 'They never expire. You choose when to use them.']
   ];
@@ -23,11 +23,11 @@ function renderCoinsGuide() {
   if (!el || state.activeTab !== 'coins-guide') return;
   const signedIn = Boolean(accountPlan.user);
   if (signedIn) refreshCoins(); else loadCoinRules(); // repaint when they land
-  window.folioFounding.load(); window.folioMonth.load();
+  window.folioFounding.load(); window.folioMonth.load(); window.folioFirsts.load();
   const d = signedIn && myCoins.uid === accountPlan.user.id ? myCoins.data : null;
   const s = { stipend: 300, pair_cap: 600, hold_days: 30, sizes: [25, 100, 300], fee_pct: 0, ...(d?.settings || coinRules.s || {}) };
   const F = window.folioFounding, launch = F.open(), seasons = F.seasons(), start = F.coins(), gifts = window.folioGifts.waiting();
-  const steps = window.folioGifts.steps(), first = firstStepsHtml(), month = window.folioMonth.rows(), board = F.board(), friend = F.friend(), worth = Object.fromEntries(steps.map(x => [x.id, fmtCount(x.coins)]));
+  const steps = window.folioGifts.steps(), first = firstStepsHtml(), month = window.folioMonth.rows(), board = F.board(), friend = F.friend(), daily = window.folioFirsts.daily()?.coins, worth = Object.fromEntries(steps.map(x => [x.id, fmtCount(x.coins)]));
   const have = (Number(d?.gift) || 0) + (Number(d?.earned) || 0);
 
   const you = !signedIn
@@ -48,6 +48,7 @@ function renderCoinsGuide() {
     steps.length ? way('team-s', 'First steps', [worth.holding ? `${worth.holding} for adding your first holding` : '', worth.trade ? `${worth.trade} for sharing your first trade` : ''].filter(Boolean).join(', and ') + '. For every member, once.', `+${fmtCount(steps.reduce((n, x) => n + x.coins, 0))}`) : '',
     friend ? way('friend-s', 'Bring a friend', `When someone new joins with your link and adds a first stock. Your friend gets the same. Up to ${fmtCount(friend.most)} friends a ${friend.per || 'month'}.`, `+${fmtCount(friend.coins)}<small>a friend</small>`) : '',
     board ? way('board-s', 'Leaderboard', `For ${boardPart(board.share)} when a month ends, by that month’s return.`, `+${fmtCount(board.coins)}<small>a month</small>`) : '',
+    daily ? way('coin-s', 'Daily Coins', 'Free, once a day, for every member. Collect them on Home.', `+${fmtCount(daily)}<small>a day</small>`) : '',
     F.checkin() ? way('coin-s', 'Monthly check-in', 'Confirm what you own and see how your month went.', `+${fmtCount(F.checkin())}<small>a month</small>`) : '',
     way('coins', 'Pro', 'Added the first time you open Folio each month. What you don’t use stays with you.', `+${fmtCount(s.stipend)}<small>a month</small>`),
     way('coin-s', 'Awards from members', 'When a post, report or comment of yours helps someone.', `+${sizes.length > 1 ? `${sizes[0]} to ${sizes.at(-1)}` : sizes[0]}`)

@@ -91,6 +91,7 @@ window.showToast = function showToast(message, type = 'info', action = null) {
 };
 
 const fmtUSD = (n) => privacyOn() ? `$${MASK}` : fmtPx(n);
+const fmtUSD0 = (v) => privacyOn() ? `$${MASK}` : (v < 0 ? '-' : '') + '$' + Math.round(Math.abs(v)).toLocaleString('en-US');   // whole dollars
 // Hide amounts: dollar amounts of your own money and share counts show as dots, for using Folio
 // in public or on a shared screen. Prices and percentages stay visible (fmtPx is for prices).
 const MASK = '•••••';
@@ -210,7 +211,7 @@ const initials = (name) => { const w = String(name).replace(/,|\b(Jr|Sr|II|III|I
 
 // Foo in the pictures on the first page and on pages with nothing to show yet (avatar/src/poses.js), each on its own soft color.
 const FOO_PICS = { hello: 'mint', garden: 'mint', quiet: 'sky', friends: 'rose', look: 'sand', read: 'sand', trophy: 'gold', crystal: 'lilac' };
-const fooPic = (name) => `<span class="foo-pic is-${FOO_PICS[name]}" aria-hidden="true"><img src="avatar/poses/${name}.webp?v=17" alt="" decoding="async"></span>`;
+const fooPic = (name) => `<span class="foo-pic is-${FOO_PICS[name]}" aria-hidden="true"><img src="avatar/poses/${name}.webp?v=18" alt="" decoding="async"></span>`;
 // Gift boxes and the Coin, drawn in 3D once (avatar/src/gifts.js). "-s" is the small size.
 // Icons drawn with one line, for the rows of the feed and the Inbox and the cards on You.
 const LINE_ICON = {
@@ -225,7 +226,7 @@ const LINE_ICON = {
 const lineIcon = (k, cls = '') => `<svg class="ic${cls ? ` ${cls}` : ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="${LINE_ICON[k]}"/></svg>`;
 // A headline that opens the official page. Its arrow stays on the line of the last word.
 const outTitle = (url, title) => { const at = title.trimEnd().lastIndexOf(' ') + 1; return `<a href="${escapeHtml(url)}" target="_blank" rel="noopener">${escapeHtml(title.slice(0, at))}<span class="${title.length - at < 24 ? 'whitespace-nowrap' : ''}">${escapeHtml(title.slice(at).trimEnd())}${lineIcon('out')}</span><span class="sr-only"> (opens the official page)</span></a>`; };
-const giftPic = (name) => `avatar/gifts/${name}.webp?v=17`;
+const giftPic = (name) => `avatar/gifts/${name}.webp?v=18`;
 // Seasons and celebrations that bring a gift: the name, and for a holiday the greeting on the banner. Dates, Coins and items come
 // from the database, the colors from styles.css ([data-theme]) and the boxes from avatar/src/gifts.js.
 const SEASON_NAMES = {

@@ -64,6 +64,7 @@ export const STORIES = {
   cans_gold: 'Gold over-ears. The sound of a very good quarter.',
   band_retro: 'A striped sweatband straight from the workout tape.',
   band_ink: 'A plain black sweatband for serious sessions.',
+  headlamp: 'A bright light for looking into new corners. It comes with a finished checklist, and it’s always on.',
   hardhat_yellow: 'You found something broken and told us. This one’s on the house.',
   hardhat_white: 'The white hard hat goes to whoever is in charge of the site.',
   grad: 'Your profile has everything filled in. Consider yourself graduated.',

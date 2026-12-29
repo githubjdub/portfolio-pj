@@ -39,6 +39,7 @@ export function mountItemPage(el, ctx) {
     const b = ctx.badge(u.badge, u.need, mine(i)), lv = m?.badges?.[u.badge] || 0;
     if (u.badge === 'plus_one') return box('Bring a friend', has(i) ? 'You and your friend each have one, and it’s yours to keep.' : 'Send a friend your own link. Once they’ve added their first stock, you both get one.', '', b.art);
     if (u.badge === 'hometown') return box('Win it back home', has(i) ? 'You had the best return of the month in your state or region. It’s yours to keep.' : 'It goes to the best return of the month in every state and region. Pick your home state to compete. It can’t be bought.', '', b.art);
+    if (u.badge === 'explorer') return box('Finish Foo’s checklist', has(i) ? 'You finished the checklist, so it’s yours to keep. It can’t be bought.' : 'It comes with Foo’s checklist on Home, a few first things to try on Folio. Everyone gets it once, and it can’t be bought.', '', b.art);
     return box(`${e(BADGE_NAMES[u.badge])} badge${u.need > 1 ? `, level ${u.need}` : ''}`, `${e(b.how)}${u.need > 1 ? ' Keep going and the badge levels up.' : ''} ${link('profile', 'See your badges')}`, m ? `<p class="mt-3 text-xs fx-muted">${lv >= u.need ? 'You have this badge.' : lv ? `You’re at level ${lv} of ${u.need}.` : 'You don’t have this badge yet.'}</p>` : '', b.art);
   }
   function actionsHtml(i) {
@@ -58,6 +59,7 @@ export function mountItemPage(el, ctx) {
     if (u.type === 'pro') return `<button type="button" data-go="membership" class="${PRIMARY}">See Pro</button>${wardrobe(PLAIN, 'Try it on')}`;
     if (u.badge === 'plus_one') return `<button type="button" data-go="friend" data-friend-show class="${PRIMARY} ${window.folioFriends.ready() ? '' : '!hidden'}">Bring a friend</button>${wardrobe(PLAIN, 'Try it on')}`;   // shows once their own link is here (17g-friends.js)
     if (u.badge === 'hometown') return `<button type="button" data-go="local" class="${PRIMARY}">Open the Local board</button>${wardrobe(PLAIN, 'Try it on')}`;
+    if (u.badge === 'explorer' && window.folioFirsts.ready()) return `<button type="button" data-go="checklist" class="${PRIMARY}">Open the checklist</button>${wardrobe(PLAIN, 'Try it on')}`;
     return wardrobe(PRIMARY, 'Try it on');
   }
   const card = (i) => `<a href="#/item/${i.slot}/${i.id}" class="av-tile ${gray(i)}"><span class="av-box"><span class="av-pic" style="${sprite(i)}"></span>${i.live ? '<span class="av-moves">Live</span>' : ''}</span><span class="av-name">${e(i.name)}</span><span class="av-price ${ready(i) && !mine(i) ? 'is-ready' : ''}">${ready(i) && !mine(i) ? 'Ready to get' : mine(i) && i.unlock.type !== 'free' ? 'Yours' : e(price(i))}</span></a>`;

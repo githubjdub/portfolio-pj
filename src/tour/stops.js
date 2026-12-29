@@ -4,7 +4,7 @@
 const TAB_YOU = '.tabbar [data-nav="you"], #side-menu [data-nav="you"], .hdr [data-nav="you"]';
 const cardOf = (sel) => () => document.querySelector(sel)?.closest('.inst-card, .fx-card, .fx-first, section');
 // Phones lay some pages out in another order. This goes down the page.
-const topOf = (s) => tourFind(s.at)[0]?.getBoundingClientRect().top ?? 1e9, downward = (list) => list.map(s => [topOf(s), s]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+const topOf = (s) => tourFind(s.at)[0]?.getBoundingClientRect().top ?? 1e9, downward = (list) => list.map((s, i) => [topOf(s), { ...s, n: i + 1 }]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
 const TOURS = {
   start: () => [
     { say: ['Hi, I’m Foo!', 'Tell me one stock you own, and this whole place becomes about you. How do you want to start?'],
@@ -16,7 +16,7 @@ const TOURS = {
   ],
   home: ({ added, back }) => [
     added ? { foo: 'cheer', fun: true, go: 'Show me', say: ['You did it!', 'That’s your first one, and this page is now about you. Let me show you around. It’s quick.'] }
-      : back ? { foo: 'cheer', go: 'Let’s go', say: ['Welcome back!', 'Here’s a quick look at where everything is.'] }
+      : back ? { foo: 'cheer', go: 'Let’s go', say: ['Let’s look around', 'A few stops, and you can skip the rest any time.'] }
         : { go: 'Let’s go', say: ['Hi, I’m Foo!', 'Let me show you around. It’s quick, and you can skip it any time.'] },
     { at: '#home-strip', say: ['Your portfolio, live', 'What it’s worth, how today is going, and how you’re doing next to the market. Press it for more.'] },
     { at: '#panel-home .pills', say: ['Pick what you read', '“For you” is about your own stocks. “Following” is the people you follow.'] },
@@ -175,4 +175,9 @@ const TOURS = {
     { at: '#panel-member [data-compare-report]', say: ['Side by side', 'See what you both own, and where you’re different.'] }
   ]
 };
-const tourStops = (id, how = {}) => TOURS[id] ? TOURS[id](how) : [];
+// n: which step it is as written, whatever the order on the page. keep: how many are left of a tour an admin made shorter. One that ends
+// with a button to press still ends there.
+function tourStops(id, { keep = 0, ...how } = {}) {
+  const all = (TOURS[id]?.(how) || []).map((s, i) => ({ n: i + 1, ...s })), end = all.find(s => s.n === all.length && s.act);
+  return !keep || keep >= all.length || id === 'start' ? all : all.filter(s => s.n <= (end ? keep - 1 : keep) || s === end);
+}

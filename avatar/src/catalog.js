@@ -52,6 +52,7 @@ const RAW = {
     headphones: [['cans_ink', 'Studio headphones', 'f', { a: INK, b: '#3a3f49', c: EM, g: 'gloss' }], ['cans_snow', 'White headphones', 'c25', { a: SNOW, b: '#c9ced6' }], ['cans_rose', 'Rose headphones', 'p', { a: PINK, b: '#ffffff', c: '#ffffff', g: 'gloss' }], ['cans_gold', 'Gold headphones', '$900', { a: GOLD, f: 'gold', b: INK, c: INK, g: 'gloss' }]],
     earmuffs: [['earmuffs', 'Cozy earmuffs', 's:winter', { a: '#fff4e8', b: '#c9a27e' }]],
     headband: [['band_retro', 'Retro headband', 'f', { a: '#ffffff', b: RED }], ['band_ink', 'Ink headband', 'f', { a: INK, b: EM }]],
+    headlamp: [['headlamp', 'Headlamp', 'b:explorer', { a: '#1f7a5c', b: '#ffb938', c: INK, d: '#fff4df' }]],
     hardhat: [['hardhat_yellow', 'Hard hat', 'b:bug_hunter', { a: '#ffc21f' }], ['hardhat_white', "Foreman's hard hat", 'c200', { a: '#f8fafc' }]],
     grad: [['grad', 'Graduation cap', 'b:full_house', { a: '#1c1f27', b: GOLD }]],
     chef: [['chef', "Chef's hat", 'c100', { a: '#ffffff' }]],
@@ -331,7 +332,7 @@ const RAW = {
     leaves: [['falling_leaves', 'Falling leaves', 's:fall', {}]], fullmoon: [['full_moon', 'Full moon', 's:moon', {}]], spookyhill: [['spooky_hill', 'Spooky hill', 's:halloween', {}]], lamps: [['night_of_lamps', 'Night of lamps', 's:diwali', {}]]
   }
 };
-export const BADGE_NAMES = { founding: 'Early Member', skin: 'Skin in the Game', full_house: 'Full House', capitol: 'Capitol Watcher', whale: 'Whale Tracker', insider: 'Insider Sleuth', filing_nerd: 'Filing Nerd', diamond: 'Diamond Hands', diversifier: 'Diversifier', copycat: 'Mr Parrot', dividends: 'Dividend Collector', clean_books: 'Clean Books', look_back: 'Look Back', trendsetter: 'Trendsetter', plus_one: 'Plus One', hometown: 'Hometown Hero', bug_hunter: 'Bug Hunter' };
+export const BADGE_NAMES = { founding: 'Early Member', skin: 'Skin in the Game', full_house: 'Full House', capitol: 'Capitol Watcher', whale: 'Whale Tracker', insider: 'Insider Sleuth', filing_nerd: 'Filing Nerd', diamond: 'Diamond Hands', diversifier: 'Diversifier', copycat: 'Mr Parrot', dividends: 'Dividend Collector', clean_books: 'Clean Books', look_back: 'Look Back', trendsetter: 'Trendsetter', plus_one: 'Plus One', hometown: 'Hometown Hero', bug_hunter: 'Bug Hunter', explorer: 'Explorer' };
 // Seasons and celebrations repeat every year, in New York time. Both days are included, and one may run past New Year.
 // `when` reads after "free", `each` after "every". `secret` keeps its things out of sight until it opens.
 // `day` is the holiday itself; the one whose day is closest goes first when two overlap. A holiday that moves has `years` instead:

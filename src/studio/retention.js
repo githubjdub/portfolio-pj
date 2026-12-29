@@ -7,9 +7,9 @@ const countOf = (n, one, many = `${one}s`) => `${fmtCount(n)} ${n === 1 ? one : 
 async function loadStudioStay(force = false) {
   if (studioStay.loading || (!force && Date.now() - studioStay.at < 60_000)) return;
   studioStay.loading = true;
-  const { data, error } = await studioRpc('admin_retention', {}).then(r => r, e => ({ error: e || {} }));
+  const [{ data, error }, cuts] = await Promise.all([studioRpc('admin_retention', {}).then(r => r, e => ({ error: e || {} })), supabaseClient.rpc('admin_tours').then(r => r.data, () => null), needPage('tour').catch(() => {})]);   // the tours' own steps say where people stop
   const ok = !error && data?.path;
-  Object.assign(studioStay, { loading: false, at: Date.now(), data: ok ? data : studioStay.data,
+  Object.assign(studioStay, { loading: false, at: Date.now(), data: ok ? { ...data, cuts } : studioStay.data,
     error: ok ? '' : error?.code === 'PGRST202' ? STUDIO_LATER : 'These numbers didn’t load. Press Refresh to try again.' });
   if (state.activeTab !== 'studio') return;
   if (studioArea === 'retention') renderStudioStay(); else if (studioArea === 'overview') renderStudioOverview();
@@ -81,7 +81,32 @@ function stayFirst({ first: f }) {
 const TOUR_NAMES = { start: 'A first stock', joined: 'After making an account', member: 'Members’ pages', 'offer:ask': 'Members from before the tours', 'offer:back': 'Back after 30 days or more' };
 const tourName = (name) => TOUR_NAMES[name] || pageKind(name.replace(/^ask:/, ''));
 const tourRows = (t, kind) => t.by.filter(([name]) => (name.match(/^(ask|offer):/)?.[1] || 'tour') === kind).map(([name, n, done, skipped]) => ({ name, n: Math.max(n, done + skipped), done, skipped }));   // one may have begun before the first day shown
-function stayTours({ today, tours: t }) {
+// Where a tour loses people: the step most of the skips are at, and how many steps are left if it ends before that one. Nothing with under
+// 20 skips, or when most are at the last step anyway. The one that asks for a first stock is never shortened. t: a row of admin_tours.
+// all: its steps as written.
+function tourCut(t, all) {
+  const of = d3.sum(Object.values(t.stops)), [at, n] = Object.entries(t.stops).map(([k, x]) => [Number(k), x]).sort((a, b) => b[1] - a[1])[0] || [];
+  if (t.steps || of < 20 || all.length < 3 || !(at < all.length)) return null;
+  return { at, n, of, keep: t.name === 'start' ? 0 : Math.max(2, at - (all.find(s => s.n === all.length).act ? 0 : 1)), title: all.find(s => s.n === at).say[0] };
+}
+function stayCuts(cuts) {
+  if (!cuts || typeof tourStops !== 'function') return '';
+  const rows = cuts.map(t => {
+    const all = tourStops(t.name), cut = all.length ? tourCut(t, all) : null, seen = Math.max(t.began, t.done + t.skipped);
+    const row = (says, steps, label) => `<li><span class="min-w-0"><b>${tourName(t.name)}</b>${says}</span>${label ? `<button type="button" data-tour-cut="${t.name}" data-steps="${steps}" class="btn">${label}<span class="sr-only">: ${tourName(t.name)}</span></button>` : ''}</li>`;
+    if (t.steps && all.length) return row(`Shortened to ${t.steps} of ${all.length} steps on ${studioDate(t.since)}. ${seen ? `Since then, ${shareOf([seen, t.done])} finish it (${fmtCount(t.done)} of ${fmtCount(seen)}).` : 'The new numbers start the day after.'}`, '', 'Full tour');
+    return cut ? row(`${fmtCount(cut.n)} of ${countOf(cut.of, 'skip')} are at step ${cut.at} of ${all.length}, “${escapeHtml(cut.title)}”.`, cut.keep, cut.keep ? `Shorten to ${cut.keep} steps` : '') : '';
+  }).filter(Boolean);
+  return `<div class="stay-who stay-cuts"><h3>Where people stop</h3>${rows.length ? `<ul>${rows.join('')}</ul>` : '<p class="fx-muted text-xs">Once a tour has been skipped 20 times, this says at which step, and lets you shorten it.</p>'}</div>`;
+}
+async function cutTour(b) {
+  const { tourCut: name, steps } = b.dataset, was = studioStay.data.cuts.find(t => t.name === name)?.steps || null, n = Number(steps) || null; b.disabled = true;
+  const save = (p_steps) => supabaseClient.rpc('admin_tour_steps', { p_name: name, p_steps }).then(r => r, (e) => ({ error: e })), { error } = await save(n);
+  if (error) { b.disabled = false; return window.showToast(error.hint || 'Couldn’t save that. Try again.', 'error'); }
+  window.showToast(`${tourName(name)}: ${n ? `the tour now has ${n} steps` : 'the full tour is back'}.`, 'success', { label: 'Undo', run: async () => { await save(was); loadStudioStay(true); } });
+  loadStudioStay(true);
+}
+function stayTours({ today, tours: t, cuts }) {
   if (!t) return '';
   const tours = tourRows(t, 'tour'), sum = (k) => d3.sum(tours, r => r[k]), all = sum('n');
   const list = (title, kind) => { const rows = tourRows(t, kind); return rows.length ? `<h3>${title}</h3><ul>${rows.map(r => `<li><span>${tourName(r.name)}</span><i>${fmtCount(r.done)} of ${fmtCount(r.n)}</i><b>${shareOf([r.n, r.done])}</b></li>`).join('')}</ul>` : ''; };
@@ -89,7 +114,7 @@ function stayTours({ today, tours: t }) {
   return `<section class="fx-card p-5"><h2 class="sec-title">Foo’s tours</h2>
     ${all ? `<p class="stay-say"><b>${shareOf([all, sum('done')])}</b> of tours are finished.</p>
     <p class="fx-muted text-xs">Started ${countOf(all, 'time')}, finished ${fmtCount(sum('done'))}, skipped ${fmtCount(sum('skipped'))}. In the others they did something else or left. ${Date.parse(today) - Date.parse(t.since) < 29 * 86_400_000 ? `Since ${studioDate(t.since)}` : 'Past 30 days'}, visitors included.</p>
-    <div class="${sides ? 'stay-two' : 'mt-4'}"><ol class="beat stay-bars">${tours.slice(0, 10).map(r => stayBar(tourName(r.name), r.n, r.done, `${fmtCount(r.done)} of ${fmtCount(r.n)}`)).join('')}</ol>${sides ? `<div class="stay-who">${sides}</div>` : ''}</div>`
+    <div class="${sides ? 'stay-two' : 'mt-4'}"><ol class="beat stay-bars">${tours.slice(0, 10).map(r => stayBar(tourName(r.name), r.n, r.done, `${fmtCount(r.done)} of ${fmtCount(r.n)}`)).join('')}</ol>${sides ? `<div class="stay-who">${sides}</div>` : ''}</div>${stayCuts(cuts)}`
     : `<p class="fx-muted text-xs mt-0.5">How many people finish each one. The first ones show up here.</p>${sides ? `<div class="stay-who mt-3">${sides}</div>` : ''}`}</section>`;
 }
 function stayLeft({ left: l }) {
@@ -113,6 +138,7 @@ function stayWords(d) {
       `What ${d.use.members} active members use (members, days): ${list(d.use.pages.map(([k, n, m]) => `${pageKind(k)} ${n}, ${m}`))}.`,
       `Second week: ${d.first.stayed} of ${d.first.members} were back. By what they did in their first 7 days (back of did, back of didn’t): ${list(d.first.did.map(([k, n, x, m, y]) => `${FIRST_DID[k] || k} ${x} of ${n}, ${y} of ${m}`))}.`,
       ...(d.tours ? [`Tours, questions and offers in the past 30 days (started, finished, skipped): ${list(d.tours.by.map(([k, ...n]) => `${k.startsWith('ask:') ? 'Questions on ' : k.startsWith('offer:') ? 'Offered to ' : ''}${tourName(k)} ${n.join(', ')}`))}.`] : []),
+      ...(d.cuts?.length ? [`Where tours are skipped (step: times): ${list(d.cuts.map(t => `${tourName(t.name)}${t.steps ? ` (${t.steps} steps)` : ''} ${Object.entries(t.stops).map(([k, n]) => `${k}: ${n}`).join(', ') || '-'}`))}.`] : []),
       `Left: ${d.left.all}. ${list(d.left.why.map(([k, n]) => `${WHY_LEFT[k] || 'Didn’t say'} ${n}`))}. Stayed: ${list(Object.entries(d.left.stayed).map(([k, n]) => `${k} ${n}`))}.`] : [])].join('\n');
 }
 
@@ -164,6 +190,7 @@ function renderStudioStay() {
 }
 document.getElementById('studio-stay').addEventListener('click', async (e) => {
   if (e.target.closest('[data-stay-copy]')) return window.showToast(await copyText(stayWords(studioStay.data)) ? 'Copied. Paste it wherever you want to talk it over.' : 'Your browser didn’t allow copying.');
+  const cut = e.target.closest('[data-tour-cut]'); if (cut) return cutTour(cut);
   const by = e.target.closest('[data-stay-by]')?.dataset.stayBy; if (!by || by === studioStay.by) return;
   studioStay.by = by; renderStudioStay(); document.querySelector(`[data-stay-by="${by}"]`)?.focus();
 });

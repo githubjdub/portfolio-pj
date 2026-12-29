@@ -137,6 +137,7 @@ insert into public.avatar_items (slot, id, name, unlock, need, badge, season) va
   ('hat', 'earmuffs', 'Cozy earmuffs', 'season', 0, null, 'winter'),
   ('hat', 'band_retro', 'Retro headband', 'free', 0, null, null),
   ('hat', 'band_ink', 'Ink headband', 'free', 0, null, null),
+  ('hat', 'headlamp', 'Headlamp', 'badge', 1, 'explorer', null),
   ('hat', 'hardhat_yellow', 'Hard hat', 'badge', 1, 'bug_hunter', null),
   ('hat', 'hardhat_white', 'Foreman''s hard hat', 'cred', 200, null, null),
   ('hat', 'grad', 'Graduation cap', 'badge', 1, 'full_house', null),

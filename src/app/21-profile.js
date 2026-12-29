@@ -441,7 +441,7 @@ async function followMember(name, on) {
       throw new Error(error.hint || error.message);
     }
     Object.assign(following, { count: data.count, limit: data.limit ?? Infinity });
-    followPop.changed(name, on); window.folioFollowers.changed(name, on);
+    followPop.changed(name, on); window.folioFollowers.changed(name, on); if (on) window.folioFirsts.did('follow');
     boardPref.changed = Date.now();
     if (memberView.follow && memberView.name === accountPlan.username) {
       memberView.follow = { ...memberView.follow, following: Math.max(0, memberView.follow.following + (on ? 1 : -1)) };

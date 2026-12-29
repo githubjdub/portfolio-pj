@@ -7,7 +7,7 @@ const TOUR_ASKS = {
 function tourOffer(kind, answer) {
   const el = document.createElement('section'), [title, text] = TOUR_ASKS[kind];
   el.className = 'gt-ask'; el.setAttribute('aria-label', 'A tour of Folio');
-  el.innerHTML = `<img src="avatar/poses/${kind === 'back' ? 'cheer' : 'ask'}.webp?v=17" alt="" width="420" height="412" /><div class="gt-say"><div role="status"></div>
+  el.innerHTML = `<img src="avatar/poses/${kind === 'back' ? 'cheer' : 'ask'}.webp?v=18" alt="" width="420" height="412" /><div class="gt-say"><div role="status"></div>
     <div class="gt-acts"><button type="button" data-ask="no" class="btn btn-md">Not now</button><button type="button" data-ask="yes" class="btn btn-go btn-md">Show me around</button></div></div>`;
   document.body.append(el); setTimeout(() => { el.querySelector('[role="status"]').innerHTML = `<h2>${title}</h2><p>${text}</p>`; el.classList.add('is-in'); }, 60);   // written into a part that's already there, so it's read out
   const close = () => { el.classList.add('is-out'); setTimeout(() => el.remove(), 220); };

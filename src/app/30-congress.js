@@ -463,6 +463,7 @@ window.folioCI = (() => {
     const { error } = await supabaseClient.from('ci_watch').insert(rows);
     if (error) { fail(error, 'add watch'); window.showToast(/limit|200/i.test(error.message) ? 'You can watch up to 200 stocks, members and funds.' : /kind_check|check constraint/i.test(error.message) ? 'Following hedge funds isn’t available yet.' : 'Couldn\'t save that. Try again.', 'error'); return; }
     window.showToast(rows.length === 1 ? `Watching ${rows[0].label || rows[0].key} for new trades.` : `Watching ${rows.length} more.`, 'info', state.activeTab === 'alert-settings' ? undefined : { label: 'See your list', run: () => window.switchTab('alert-settings') });
+    window.folioFirsts.did(rows.some(r => r.kind !== 'ticker') ? 'follow' : 'watch');
     await loadWatch(true);
   }
   async function removeWatch(kind, key) {
