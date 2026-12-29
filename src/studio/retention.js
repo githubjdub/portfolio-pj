@@ -7,9 +7,9 @@ const countOf = (n, one, many = `${one}s`) => `${fmtCount(n)} ${n === 1 ? one : 
 async function loadStudioStay(force = false) {
   if (studioStay.loading || (!force && Date.now() - studioStay.at < 60_000)) return;
   studioStay.loading = true;
-  const [{ data, error }, cuts] = await Promise.all([studioRpc('admin_retention', {}).then(r => r, e => ({ error: e || {} })), supabaseClient.rpc('admin_tours').then(r => r.data, () => null), needPage('tour').catch(() => {})]);   // the tours' own steps say where people stop
+  const [{ data, error }, cuts, daily] = await Promise.all([studioRpc('admin_retention', {}).then(r => r, e => ({ error: e || {} })), ...['admin_tours', 'admin_daily'].map(f => supabaseClient.rpc(f).then(r => r.data, () => null)), needPage('tour').catch(() => {})]);   // the tours' own steps say where people stop
   const ok = !error && data?.path;
-  Object.assign(studioStay, { loading: false, at: Date.now(), data: ok ? { ...data, cuts } : studioStay.data,
+  Object.assign(studioStay, { loading: false, at: Date.now(), data: ok ? { ...data, cuts, daily } : studioStay.data,
     error: ok ? '' : error?.code === 'PGRST202' ? STUDIO_LATER : 'These numbers didn’t load. Press Refresh to try again.' });
   if (state.activeTab !== 'studio') return;
   if (studioArea === 'retention') renderStudioStay(); else if (studioArea === 'overview') renderStudioOverview();
@@ -40,7 +40,7 @@ function stayWeeks(d) {
 const CAME_BY = { direct: 'On their own', alert: 'A notification', email: 'An email', recap: 'The weekly recap', home: 'Their home screen', tab: 'A tab they left open', share: 'A shared link', friend: 'A friend’s invite', search: 'A search', site: 'Another website' };
 const PAGE_KINDS = { avatar: 'Foo', arena: 'The Arena', stock: 'Stock pages', u: 'Members’ pages', v: 'Portfolios behind a code', p: 'Posts', item: 'Foo’s items' };
 const FIRST_DID = { stock: 'Added a stock', five: 'Added 5 or more stocks', import: 'Brought in a file or screenshot', watch: 'Followed a stock, a fund or a member of Congress', follow: 'Followed another member', push: 'Turned on notifications', recap: 'Turned on the weekly recap', post: 'Shared a trade',
-  talk: 'Voted or commented', gift: 'Opened a gift', share: 'Shared a card or their page', invite: 'Invited a friend', tour: 'Finished a tour with Foo', look: 'Looked up a stock', signals: 'Looked at what Congress, insiders or funds traded', performance: 'Looked at Performance', leaderboard: 'Looked at the leaderboard',
+  talk: 'Voted or commented', gift: 'Opened a gift', share: 'Shared a card or their page', invite: 'Invited a friend', tour: 'Finished a tour with Foo', checklist: 'Finished Foo’s checklist', daily: 'Collected daily Coins', look: 'Looked up a stock', signals: 'Looked at what Congress, insiders or funds traded', performance: 'Looked at Performance', leaderboard: 'Looked at the leaderboard',
   arena: 'Went to the Arena', avatar: 'Opened their Foo', feed: 'Looked at people they follow' };
 const WHY_LEFT = { trying: 'Were only trying it out', effort: 'Too much work to keep up to date', missing: 'Something they need is missing', confusing: 'Hard to understand', wrong: 'Numbers looked wrong', privacy: 'Privacy', another: 'Use something else', other: 'Another reason' };
 const pageKind = (page) => PAGE_KINDS[page] || pageName(page);
@@ -91,13 +91,14 @@ function tourCut(t, all) {
 }
 function stayCuts(cuts) {
   if (!cuts || typeof tourStops !== 'function') return '';
-  const rows = cuts.map(t => {
+  const skips = (t) => d3.sum(Object.values(t.stops)), rows = cuts.map(t => {
     const all = tourStops(t.name), cut = all.length ? tourCut(t, all) : null, seen = Math.max(t.began, t.done + t.skipped);
     const row = (says, steps, label) => `<li><span class="min-w-0"><b>${tourName(t.name)}</b>${says}</span>${label ? `<button type="button" data-tour-cut="${t.name}" data-steps="${steps}" class="btn">${label}<span class="sr-only">: ${tourName(t.name)}</span></button>` : ''}</li>`;
     if (t.steps && all.length) return row(`Shortened to ${t.steps} of ${all.length} steps on ${studioDate(t.since)}. ${seen ? `Since then, ${shareOf([seen, t.done])} finish it (${fmtCount(t.done)} of ${fmtCount(seen)}).` : 'The new numbers start the day after.'}`, '', 'Full tour');
-    return cut ? row(`${fmtCount(cut.n)} of ${countOf(cut.of, 'skip')} are at step ${cut.at} of ${all.length}, “${escapeHtml(cut.title)}”.`, cut.keep, cut.keep ? `Shorten to ${cut.keep} steps` : '') : '';
-  }).filter(Boolean);
-  return `<div class="stay-who stay-cuts"><h3>Where people stop</h3>${rows.length ? `<ul>${rows.join('')}</ul>` : '<p class="fx-muted text-xs">Once a tour has been skipped 20 times, this says at which step, and lets you shorten it.</p>'}</div>`;
+    return cut ? row(`${fmtCount(cut.n)} of ${countOf(cut.of, 'skip')} are at step ${cut.at} of ${all.length}, “${escapeHtml(cut.title)}”.`, cut.keep, cut.keep ? `Shorten to ${cut.keep} steps` : '')
+      : all.length && skips(t) >= 20 ? row(`Skipped ${fmtCount(skips(t))} times, but ending it sooner wouldn’t help.`) : '';
+  }).filter(Boolean), next = cuts.filter(t => !t.steps && skips(t) && skips(t) < 20).sort((a, b) => skips(b) - skips(a))[0];
+  return `<div class="stay-who stay-cuts"><h3>Where people stop</h3>${rows.length ? `<ul>${rows.join('')}</ul>` : `<p class="fx-muted text-xs">Once a tour has been skipped 20 times, this says at which step, and lets you shorten it.${next ? ` Closest so far: ${tourName(next.name)}, ${countOf(skips(next), 'skip')}.` : ''}</p>`}</div>`;
 }
 async function cutTour(b) {
   const { tourCut: name, steps } = b.dataset, was = studioStay.data.cuts.find(t => t.name === name)?.steps || null, n = Number(steps) || null; b.disabled = true;
@@ -116,6 +117,19 @@ function stayTours({ today, tours: t, cuts }) {
     <p class="fx-muted text-xs">Started ${countOf(all, 'time')}, finished ${fmtCount(sum('done'))}, skipped ${fmtCount(sum('skipped'))}. In the others they did something else or left. ${Date.parse(today) - Date.parse(t.since) < 29 * 86_400_000 ? `Since ${studioDate(t.since)}` : 'Past 30 days'}, visitors included.</p>
     <div class="${sides ? 'stay-two' : 'mt-4'}"><ol class="beat stay-bars">${tours.slice(0, 10).map(r => stayBar(tourName(r.name), r.n, r.done, `${fmtCount(r.done)} of ${fmtCount(r.n)}`)).join('')}</ol>${sides ? `<div class="stay-who">${sides}</div>` : ''}</div>${stayCuts(cuts)}`
     : `<p class="fx-muted text-xs mt-0.5">How many people finish each one. The first ones show up here.</p>${sides ? `<div class="stay-who mt-3">${sides}</div>` : ''}`}</section>`;
+}
+// The day's free Coins (admin_daily): how many members who were here collected them, day by day, and how often one member does.
+const DAILY_OFTEN = ['Once', '2 to 6 times', '7 times or more'];
+const dailyWeek = ({ week: w, days }) => Date.parse(days.at(-1)[0]) - Date.parse(w.from) > 5 * 86_400_000 ? 'in the past 7 days' : `since ${studioDate(w.from)}`;
+function stayDaily(d) {
+  if (!d.daily) return '';
+  const { coins, week: w, days, often } = d.daily, all = d3.sum(often), set = '<button type="button" data-studio-area="rewards" class="fx-link">Change the amount</button>';
+  return `<section class="fx-card p-5"><div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1"><h2 class="sec-title">Daily Coins</h2><p class="fx-muted text-xs">${coins ? `${fmtCount(coins)} a day` : 'Switched off'} · ${set}</p></div>
+    ${all ? `${coins ? `<p class="stay-say"><b>${shareOf([w.here, w.took])}</b> of active members collected.</p>
+    <p class="fx-muted text-xs">${fmtCount(w.took)} of the ${countOf(w.here, 'member')} who opened Folio ${dailyWeek(d.daily)}. Today so far: ${fmtCount(days.at(-1)[2])} of ${fmtCount(days.at(-1)[1])}.</p>` : '<p class="fx-muted text-xs mt-0.5">Nobody can collect while they’re off. This is from before.</p>'}
+    <div class="stay-two"><div class="min-w-0"><div class="stay-keys !mt-0"><span><i class="is-member"></i>Collected</span><span><i></i>Were here, didn’t collect</span></div><div id="studio-daily-chart" class="relative h-[170px]"></div></div>
+      <div class="stay-who"><h3>How often a member collects</h3><ul>${often.map((n, i) => `<li><span>${DAILY_OFTEN[i]}</span><i>${countOf(n, 'member')}</i><b>${shareOf([all, n])}</b></li>`).join('')}</ul></div></div>`
+    : `<p class="fx-muted text-xs mt-0.5">Nobody has collected any yet. The first ones show up here.</p>`}</section>`;
 }
 function stayLeft({ left: l }) {
   if (!l.all) return '';
@@ -138,6 +152,7 @@ function stayWords(d) {
       `What ${d.use.members} active members use (members, days): ${list(d.use.pages.map(([k, n, m]) => `${pageKind(k)} ${n}, ${m}`))}.`,
       `Second week: ${d.first.stayed} of ${d.first.members} were back. By what they did in their first 7 days (back of did, back of didn’t): ${list(d.first.did.map(([k, n, x, m, y]) => `${FIRST_DID[k] || k} ${x} of ${n}, ${y} of ${m}`))}.`,
       ...(d.tours ? [`Tours, questions and offers in the past 30 days (started, finished, skipped): ${list(d.tours.by.map(([k, ...n]) => `${k.startsWith('ask:') ? 'Questions on ' : k.startsWith('offer:') ? 'Offered to ' : ''}${tourName(k)} ${n.join(', ')}`))}.`] : []),
+      ...(d.daily ? [`Daily Coins (${d.daily.coins ? `${d.daily.coins} a day` : 'switched off'}): ${d.daily.week.took} of the ${d.daily.week.here} members here ${dailyWeek(d.daily)} collected them. How often one member did: ${DAILY_OFTEN.map((name, i) => `${name.toLowerCase()} ${d.daily.often[i]}`).join(', ')}. By day (members here, collected): ${list(d.daily.days.map(([day, here, took]) => `${studioDate(day)}: ${here}, ${took}`))}.`] : []),
       ...(d.cuts?.length ? [`Where tours are skipped (step: times): ${list(d.cuts.map(t => `${tourName(t.name)}${t.steps ? ` (${t.steps} steps)` : ''} ${Object.entries(t.stops).map(([k, n]) => `${k}: ${n}`).join(', ') || '-'}`))}.`] : []),
       `Left: ${d.left.all}. ${list(d.left.why.map(([k, n]) => `${WHY_LEFT[k] || 'Didn’t say'} ${n}`))}. Stayed: ${list(Object.entries(d.left.stayed).map(([k, n]) => `${k} ${n}`))}.`] : [])].join('\n');
 }
@@ -173,7 +188,7 @@ function renderStudioStay() {
     ${d.members ? `<section class="fx-card p-5"><h2 class="sec-title">Do they keep coming back?</h2>
       ${d.everyone?.some(Boolean) ? `<p class="fx-muted text-xs mt-0.5 mb-3">The share who opened Folio again, by the week they joined. Week 1 is the 7 days after the day someone joined. Blank weeks aren’t over yet${since ? `, or were before visits were counted (${since})` : ''}.</p>
       ${stayWeeks(d)}` : `<p class="fx-muted text-xs mt-0.5">How many of the people who joined still open Folio, week by week. The first numbers take a week or two${since ? `: visits are counted since ${since}` : ''}.</p>`}</section>` : ''}
-    ${!d.came ? `<section class="fx-card p-5"><h2 class="sec-title">What brings them back, and what they do first</h2><p class="fx-muted text-xs mt-0.5">${STUDIO_LATER}</p></section>` : d.members ? stayFirst(d) + stayReasons(d) : ''}${stayTours(d)}${d.came ? stayLeft(d) : ''}
+    ${!d.came ? `<section class="fx-card p-5"><h2 class="sec-title">What brings them back, and what they do first</h2><p class="fx-muted text-xs mt-0.5">${STUDIO_LATER}</p></section>` : d.members ? stayFirst(d) + stayReasons(d) : ''}${stayDaily(d)}${stayTours(d)}${d.came ? stayLeft(d) : ''}
     <details class="sg-more fx-card p-5 text-xs"><summary><h2 class="sec-title">How this is counted</h2><span class="fx-link shrink-0 sg-shut">Open</span><span class="fx-link shrink-0 sg-open">Close</span></summary>
       <ul class="stay-how">
         <li><b>Active</b> means a member opened Folio while logged in, once or many times that day. People stay logged in, so nobody has to type a password to count.</li>
@@ -184,6 +199,8 @@ function renderStudioStay() {
         <li>Folio counts this itself, with no outside trackers. It shows totals, never who.</li>
       </ul></details>
     ${d.members ? '<div class="flex flex-wrap items-center gap-x-3 gap-y-2"><button type="button" data-stay-copy class="btn">Copy the numbers</button><p class="fx-muted text-xs">Everything on this page as text. Totals only, no names.</p></div>' : ''}`;
+  const coins = document.getElementById('studio-daily-chart');
+  if (coins) drawDailyBars(coins, d.daily.days.map(([day, here, took]) => ({ day, collected: took, others: here - took })), 'collected', r => `<div class="font-semibold">${studioDate(r.day)}${r.day === d.daily.days.at(-1)[0] ? ', so far' : ''}</div><div class="stay-tip"><i class="is-member"></i>${fmtCount(r.collected)} collected</div><div class="stay-tip"><i></i>${fmtCount(r.others)} didn’t</div>`, 'others');
   const box = document.getElementById('studio-stay-chart'); if (!box) return;
   const when = (r) => by === 'day' ? studioDate(r.day) : `Week of ${studioDate(r.day)}`, now = rows[rows.length - 1].day;
   drawDailyBars(box, rows, 'members', r => `<div class="font-semibold">${when(r)}${r.day === now ? ', so far' : ''}</div><div class="stay-tip"><i class="is-member"></i>${countOf(r.members, 'member')}</div>${r.new == null ? '' : `<div class="stay-more">${fmtCount(r.new)} new${r.back == null ? '' : `, ${fmtCount(stayedOn(r))} active again, ${fmtCount(r.back)} back after a break`}</div>`}<div class="stay-tip"><i></i>${countOf(r.visitors, 'visitor')}</div>`, 'visitors');
