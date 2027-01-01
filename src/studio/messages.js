@@ -9,7 +9,7 @@ async function loadStudioDms(force = false) {
   if (data) Object.assign(studioDms, { data, at: Date.now() });
   renderStudioDms();
 }
-const DM_WHY = { spam: 'spam', abuse: 'hateful or harassing', scam: 'a scam', other: 'something else' };
+const DM_WHY = { money: 'pools money, or asks for it', spam: 'spam', abuse: 'hateful or harassing', scam: 'a scam', other: 'something else' };
 const dmShared = (s) => !s ? '' : s.k === 'trade' ? `Shared a trade: ${s.s === 'sell' ? 'sold' : 'bought'} ${s.t}` : `Shared ${s.t}`;
 function renderStudioDms() {
   const el = document.getElementById('studio-dms'), d = studioDms.data, list = d?.list || [], off = d?.stopped || [];

@@ -47,7 +47,7 @@ jobs:
       - name: Copy the site
         if: steps.setup.outputs.on == 'true'
         env:
-          SITE_FILES: index.html 404.html CNAME sw.js manifest.webmanifest favicon.svg icon.png icon-192.png apple-touch-icon.png og.jpg app avatar
+          SITE_FILES: index.html 404.html CNAME sw.js manifest.webmanifest favicon.svg icon.png icon-192.png apple-touch-icon.png og.jpg app avatar join
         run: |
           set -o pipefail
           mkdir -p "$RUNNER_TEMP/site"

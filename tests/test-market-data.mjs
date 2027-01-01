@@ -1305,7 +1305,7 @@ test('Retention: what stands out is more than chance, and every line has a name'
   const read = (name) => readFileSync(path.join(ROOT_DIR, `supabase/migrations/${name}.sql`), 'utf8'), names = at(null, 'return { CAME_BY, FIRST_DID, WHY_LEFT };'), sql = read('20270315000000_weekly_recap');
   const listed = (after, sql = read('20270314000000_what_keeps_members')) => sql.slice(sql.indexOf(after)).match(/ in \(([^)]*)\)/)[1].match(/'([a-z]+)'/g).map(x => x.slice(1, -1)).sort();
   assert.deepEqual(Object.keys(names.CAME_BY).sort(), listed('add constraint page_views_came_from', sql)); assert.deepEqual(Object.keys(names.WHY_LEFT).sort(), listed('create table if not exists public.leaving'));
-  const kinds = [...sql.slice(sql.indexOf('compared as ('), sql.indexOf('select jsonb_build_object(\n')).matchAll(/unnest\(array\[([^\]]*)\]\)|union all select '([a-z]+)', \(/g)].flatMap(m => (m[1] || m[2]).match(/[a-z]+/g)), more = ['20270328000000_tours', '20270330000000_daily_checkins'].flatMap(f => [...read(f).matchAll(/union all select ''([a-z]+)'', \(/g)].map(m => m[1])).filter(k => !kinds.includes(k)); assert.deepEqual(Object.keys(names.FIRST_DID).sort(), [...kinds, ...more].sort());
+  const kinds = [...sql.slice(sql.indexOf('compared as ('), sql.indexOf('select jsonb_build_object(\n')).matchAll(/unnest\(array\[([^\]]*)\]\)|union all select '([a-z]+)', \(/g)].flatMap(m => (m[1] || m[2]).match(/[a-z]+/g)), more = ['20270328000000_tours', '20270330000000_daily_checkins', '20270331000000_syndicates'].flatMap(f => [...read(f).matchAll(/union all select ''([a-z]+)'', \(/g)].map(m => m[1])).filter(k => !kinds.includes(k)); assert.deepEqual(Object.keys(names.FIRST_DID).sort(), [...kinds, ...more].sort());
 
   // [what, did, of them back, didn't, of them back]
   const far = (...n) => at([['x', ...n]], 'return farApart(d[0]);');
@@ -1735,8 +1735,8 @@ test('Studio emails: the writer shows what the server sends, and every ready-mad
 
 // Home's feed and the Inbox (22-feed.js, 30-congress.js, 30a-activity.js, 30b-tell.js and the notices in 07-overview.js) with a small page and database around them.
 // news: what market_feed() has, or null when that part of the database isn't there yet. year: their return over a year, in percent. pays: the dividends of a stock.
-// dm: what dm_list() has, or null when that part isn't there yet.
-function activityPage({ user = { id: 'me', created_at: '2027-01-02T00:00:00Z' }, pro = false, holdings = ['KO', 'NVDA'], alerts = [], watch = [], events = [], posts = false, news = null, next = {}, year = null, cash = 0, pays = {}, dm = null, compare = null, others = null, feed = null, alike = [], saved = [], stored = {} } = {}) {
+// dm: what dm_list() has, or null when that part isn't there yet. syn: the same for my_syndicate(), and here: the address they opened Folio with.
+function activityPage({ user = { id: 'me', created_at: '2027-01-02T00:00:00Z' }, pro = false, holdings = ['KO', 'NVDA'], alerts = [], watch = [], events = [], posts = false, news = null, next = {}, year = null, cash = 0, pays = {}, dm = null, syn = null, here = '', compare = null, others = null, feed = null, alike = [], saved = [], stored = {} } = {}) {
   const els = new Map(), asked = [], toasts = [], timers = [], store = { ...stored }, moves = [], NOW = Date.parse('2026-12-24T12:00:00Z');
   const box = (id) => els.get(id) || els.set(id, { id, innerHTML: '', textContent: '', dataset: {}, classList: { toggle() {}, add() {}, remove() {}, contains: () => false }, querySelector: () => null, addEventListener() {}, removeAttribute() {} }).get(id);
   const table = (name) => { const q = { name, op: 'select', eq: {} }, run = () => {
@@ -1753,12 +1753,14 @@ function activityPage({ user = { id: 'me', created_at: '2027-01-02T00:00:00Z' },
     if (name === 'my_feed' && feed) return { data: x.before_id ? [] : feed, error: null };
     if (name === 'saved_posts') return compare ? { data: saved, error: null } : { data: null, error: { code: 'PGRST202', message: 'no such function' } };
     if (name === 'people_like_you') return compare ? { data: alike, error: null } : { data: null, error: { code: 'PGRST202', message: 'no such function' } };
-    if (name.startsWith('dm_')) { moves.push([name, x]); return { data: null, error: null }; }
+    if (name === 'my_syndicate') return syn ? { data: structuredClone(syn), error: null } : { data: null, error: { code: 'PGRST202', message: 'no such function' } };
+    if (/^(dm|syndicate)_/.test(name)) { moves.push([name, x]); return { data: null, error: null }; }
     if (name !== 'stock_events') return { data: [], error: null };
     return { data: events.filter(e => x.p_tickers.includes(e.ticker) && (!x.p_before || e.at_ < x.p_before)).slice(0, x.p_lim), error: null }; };
-  const window = { addEventListener() {}, isExamplePortfolio: () => false, showToast: (msg, tone, act) => toasts.push({ msg, run: act?.run }), folioPush: { offer: () => null, draw() {} }, folioRecap: { row() {} }, folioFriends: { ready: () => false }, folioReturn: { now: () => year === null ? null : { s: { p: year } } }, switchTab: (tab, o) => moves.push([tab, o]), openAuthModal() {},
+  const window = { addEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {} }), isExamplePortfolio: () => false, showToast: (msg, tone, act) => toasts.push({ msg, run: act?.run }), folioPush: { offer: () => null, draw() {} }, folioRecap: { row() {} }, folioFriends: { ready: () => false, on: (address) => `${address}&friend=palpal22` }, folioReturn: { now: () => year === null ? null : { s: { p: year } } }, switchTab: (tab, o) => moves.push([tab, o]), openAuthModal() {},
     folioFollowers: { names: () => [], notices: () => [], load() {}, changed() {}, gone() {} } };
-  const page = { window, store, writeRoute() {}, cachedDaily: (t) => pays[t] ? { dividends: pays[t] } : null, state: { activeTab: 'home', accounts: [{ id: 'a' }], settings: {}, transactions: holdings.map(ticker => ({ ticker })), watchlist: [], readAlerts: new Set(), alertReadAt: {}, alertSeen: {}, dismissedAlerts: {}, sync: {} }, accountPlan: { user, isAdmin: false }, supabaseClient: { rpc, from: table },
+  const location = { search: here, hash: '', pathname: '/' }, history = { replaceState: (a, b, to) => { location.now = to; } };
+  const page = { window, store, location, history, openedAt: { search: here }, maybeSignedIn: () => false, drawSide() {}, renderMembership() {}, writeRoute() {}, cachedDaily: (t) => pays[t] ? { dividends: pays[t] } : null, state: { activeTab: 'home', accounts: [{ id: 'a' }], settings: {}, transactions: holdings.map(ticker => ({ ticker })), watchlist: [], readAlerts: new Set(), alertReadAt: {}, alertSeen: {}, dismissedAlerts: {}, sync: {} }, accountPlan: { user, isAdmin: false }, supabaseClient: { rpc, from: table },
     visit: { seen: NOW }, needPage: () => new Promise(() => {}), memberView: {}, followPop: { changed() {} }, setInterval: () => 0, loadFollowing: async () => {}, renderMember() {}, renderProfileVisibility() {},
     document: { activeElement: null, documentElement: { classList: { toggle() {}, contains: () => false } }, body: { dataset: {} }, getElementById: box, querySelector: () => null, querySelectorAll: () => [], addEventListener() {} }, localStorage: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; }, removeItem: (k) => { delete store[k]; } }, isPro: () => pro, planPending: () => false, postState: { missing: !posts },
     computePortfolio: () => ({ cash: { total: cash }, selectedOpen: holdings.map(ticker => ({ ticker, shares: 10, weight: 5, sector: 'Technology' })), openHoldings: holdings.map(ticker => ({ ticker, weight: 5 })), taxLots: [], dividendEvents: [] }), getMeta: (t) => ({ name: { KO: 'The Coca-Cola Company' }[t] || '', sector: t === 'VOO' ? 'Funds / ETFs' : 'Technology' }),
@@ -1770,7 +1772,7 @@ function activityPage({ user = { id: 'me', created_at: '2027-01-02T00:00:00Z' },
     let homeView = 'you'; const RS = {}, itemView = {}, threadView = {}, cardCheck = {}, studioArea = 'overview', ACCOUNT_PAGES = { inbox: 'Inbox' }, TAB_NAMES = {};
     ${srcOf('app/02-helpers.js').match(/const fmtPx = [^]*?\n};/)[0]}\n${lines('app/02-helpers.js', 'const MASK =', 'const fmtUSD =', 'const fmtUSD0 =', 'const privacyOn =', 'const nearDay =', 'const fullMonth =')}\n${cut('app/05-market.js', 'shiftDate')}\n${cut('app/06-accounting.js', 'dividendsAhead')}\n${lines('app/28-showcase.js', 'const signPct =')}
     ${lines('app/12-research.js', 'const titleOf =', 'const HOME_VIEWS =')}\n${srcOf('app/12-research.js').match(/const routeFor = [^;]*;/)[0]}\n${lines('app/24-visits.js', 'const visitPath =')}\n${srcOf('app/22c-you.js').match(/const putHtml = [^\n]*/)[0]}
-    ${srcOf('app/22e-compare.js')}\n${srcOf('app/22-feed.js')}\n${srcOf('app/22b-news.js')}\n${srcOf('app/22g-my-news.js')}\n${srcOf('app/22d-messages.js')}\n${srcOf('app/30-congress.js')}\n${srcOf('app/30a-activity.js')}\n${srcOf('app/30b-tell.js')}
+    ${srcOf('app/22e-compare.js')}\n${srcOf('app/22-feed.js')}\n${srcOf('app/22b-news.js')}\n${srcOf('app/22g-my-news.js')}\n${srcOf('app/22d-messages.js')}\n${srcOf('app/22j-syndicate.js')}\n${srcOf('app/30-congress.js')}\n${srcOf('app/30a-activity.js')}\n${srcOf('app/30b-tell.js')}
     return { view: () => homeView, computeNotifications, inInbox, inboxRows, renderInbox, feedRows, feedView, renderFeed, alertRead, alertInbox, setAlertsRead, renderNotifBadge, unread: () => ({ ...unreadNow }), noticesChanged, show: (v) => { homeView = v; }, talk: (u) => { talkWith = u; }, routeFor, visitPath, titleOf };`)(...Object.values(page));
   const wait = async () => { for (let i = 0; i < 300; i++) await Promise.resolve(); };
   return Object.assign(CI, page, { ci: window.folioCI, tell: window.folioTell, DM: window.folioDM, moves, asked, toasts, alerts, watch, wait, html: (id) => box(id).innerHTML,
@@ -1861,6 +1863,17 @@ test('Home: a muted stock is left out, and older trades load page by page withou
 
 // ---- Messages ----
 const DM_SQL = () => readFileSync(path.join(ROOT_DIR, 'supabase/migrations/20270324000000_messages.sql'), 'utf8');
+const SYN_SQL = () => readFileSync(path.join(ROOT_DIR, 'supabase/migrations/20270331000000_syndicates.sql'), 'utf8');
+// What an open conversation asks the database: for two people (PAIR in talk.js) or a syndicate (GROUP in group.js), each with its own names.
+const talkAsks = (file) => { const [, calls, to] = srcOf(file).match(/calls: \{([^}]+)\}, to: \(\w*\) => \(\{([^}]*)\}\)/), names = (x) => [...x.matchAll(/\b(p_\w+):/g)].map(m => m[1]);
+  return [...calls.matchAll(/(\w+): '(\w+)'/g)].map(([, way, name]) => { const line = srcOf('talk/talk.js').split('\n').find(l => l.includes(`t.way.calls.${way}, {`)); return [name, [...names(line), ...(line.includes('...t.way.to(t)') ? names(to) : [])], file]; }); };
+// Every question the site asks is one the database answers, with the names it expects. Returns which ones were asked.
+function asksFit(sql, own, asks) {
+  const has = new Map([...sql.matchAll(/create or replace function public\.(\w+)\(([^)]*)\)/g)].map(m => [m[1], new Set([...m[2].matchAll(/(?:^|, )(\w+) /g)].map(x => x[1]))]));
+  for (const f of ['app/', 'talk/', 'studio/', 'syndicate/'].flatMap(d => scriptFiles(d))) for (const [, name, args = ''] of readFileSync(path.join(ROOT_DIR, f), 'utf8').matchAll(/\b(?:rpc|act)\('(\w+)'(?:, \{([^;]*?)\})?[),]/g)) if (own.test(name)) asks.push([name, [...args.matchAll(/\b(p_\w+):/g)].map(m => m[1]), f]);
+  for (const [name, args, f] of asks) { assert.ok(has.has(name), `${f} asks ${name}`); for (const a of args) assert.ok(has.get(name).has(a), `${name}(${a}) in ${f}`); }
+  return asks.map(a => a[0]);
+}
 const chatOf = (u, name, id, at, text, more = {}) => ({ u, name, new: 0, last: { id, me: false, at: `2026-12-${at}:00+00:00`, text, ...more.last }, ...more, ...(more.last ? { last: { id, me: false, at: `2026-12-${at}:00+00:00`, text, ...more.last } } : {}) });
 
 test('Messages: before their database part is there, Folio looks as it did and asks only once', async () => {
@@ -1900,11 +1913,7 @@ test('Messages: every reason the database gives has words and a way on, and no a
   assert.equal(p.DM.gateHtml('ok'), '');
   p.talk('sorrel'); assert.deepEqual([p.routeFor('inbox'), p.visitPath('inbox'), p.titleOf('inbox')], ['#/messages/sorrel', '/messages', 'Messages · Folio']); p.talk(''); p.alertInbox.view = 'messages'; assert.deepEqual([p.routeFor('inbox'), p.visitPath('inbox')], ['#/messages', '/messages']); p.alertInbox.view = 'all'; assert.equal(p.routeFor('inbox'), '#/inbox');
   for (const [at, talk] of [['Sorrel', 'sorrel'], ['%3Cb%3E', ''], ['%', ''], ['a', ''], [undefined, '']]) { p.moves.length = 0; p.DM.route(at); assert.deepEqual(p.moves, [['inbox', { push: false, talk, view: talk ? '' : 'messages' }]], String(at)); }
-  // Every question the site asks is one the database answers, with the names it expects.
-  const has = new Map([...sql.matchAll(/create or replace function public\.(\w+)\(([^)]*)\)/g)].map(m => [m[1], new Set([...m[2].matchAll(/(?:^|, )(\w+) /g)].map(x => x[1]))])); let n = 0;
-  for (const f of [...scriptFiles('app/'), ...scriptFiles('talk/'), ...scriptFiles('studio/')]) for (const [, name, args = ''] of readFileSync(path.join(ROOT_DIR, f), 'utf8').matchAll(/rpc\('((?:dm|admin_dm|member_block|stocks_shown)\w*)'(?:, \{([^;]*?)\})?\)/g)) {
-    n++; assert.ok(has.has(name), `${f} asks ${name}`); for (const [, a] of args.matchAll(/\b(p_\w+):/g)) assert.ok(has.get(name).has(a), `${name}(${a}) in ${f}`); }
-  assert.ok(n >= 14, `${n} questions looked at`);
+  assert.ok(asksFit(sql, /^(dm|admin_dm|member_block|stocks_shown)/, talkAsks('talk/talk.js')).length >= 14);
   const asks = [...srcOf('talk/windows.js').matchAll(/opt\('(\w+)'/g)].map(m => m[1]); assert.deepEqual(asks, ['spam', 'abuse', 'scam', 'other']); for (const k of asks) assert.ok(sql.includes(`'${k}'`), k);
 });
 
@@ -1921,7 +1930,7 @@ test('A conversation: what’s sent arrives once and in order, and words that ar
   let down = true, answers = 100; const p = talkPage((name, x) => down ? { error: { message: 'Failed to fetch' } } : x.p_body === 'spam' ? { error: { code: 'P0001', message: 'slow', hint: 'That’s a lot at once. Give it a minute.' } } : x.p_body === 'more' ? { error: { code: 'P0001', message: 'wait', hint: '…' } } : { data: { name: 'Sorrel Finch', gate: 'ok', rows: [msg(++answers, true, x.p_body)], more: false } }), { t } = p;
   const write = async (text, share = null) => { t.draft = text; t.share = share; p.sendTalk(t); for (let i = 0; i < 20; i++) await Promise.resolve(); };
   await write('  '); await write('see bit.ly/x'); assert.deepEqual([p.sent.length, t.say, t.draft], [0, 'Messages can’t have short links.', 'see bit.ly/x']);
-  await write('one'); assert.deepEqual([t.draft, t.sending.map(m => m.state)], ['', ['failed']]); down = false; await write('two', { k: 'stock', t: 'KO' });
+  await write('one'); assert.deepEqual([t.draft, t.sending.map(m => m.state)], ['', ['failed']]); assert.match(plain(p.talkRowsHtml(t)), /one/, 'also as the first one, with nothing above it'); down = false; await write('two', { k: 'stock', t: 'KO' });
   assert.deepEqual(t.rows.map(r => r.text), ['two']); assert.deepEqual(t.sending.map(m => m.text), ['one']); t.sending[0].state = 'going'; await p.flyTalk(t);
   const [first, second, again] = p.sent.map(x => x[1]); assert.equal(first.p_key, again.p_key, 'the same message keeps its key, so the database takes it once'); assert.notEqual(first.p_key, second.p_key); assert.match(first.p_key, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/); assert.deepEqual([second.p_share, again.p_after], [{ k: 'stock', t: 'KO' }, 101]);
   assert.deepEqual([t.sending, t.rows.map(r => r.text)], [[], ['two', 'one']]); assert.deepEqual(p.said.at(-1), ['sorrel', 'Sorrel Finch', { id: 102, me: true, at: '2026-12-24T10:00:00Z', text: 'one', share: undefined, gone: undefined }]);
@@ -1936,6 +1945,132 @@ test('A conversation: what it shows, when it was, and a reminder where scams sta
   for (const x of ['Hey! Add me on WhatsApp, I have a group', 'join my telegram', 'text me on Signal', 't.me/coolpicks', 'send me $50 and I’ll', 'can you wire us the money', 'Guaranteed returns every week', 'double your money', 'what is your login code', 'give me your seed phrase', 'you can invest with us']) assert.ok(p.TALK_CAREFUL.test(x), x);
   for (const x of ['I sold PayPal in October', 'The buy signal was wrong', 'Meta owns WhatsApp, so I kept it', 'They return money to shareholders', 'Did you invest more after the report?', 'I doubled my position', 'Cash App is why I own Block', 'send me your list of stocks', 'no returns are guaranteed']) assert.ok(!p.TALK_CAREFUL.test(x), x);
   const ago = (d, h = 14) => { const x = new Date(); x.setDate(x.getDate() - d); x.setHours(h, 5, 0, 0); return x.toISOString(); }; assert.equal(p.talkTime(ago(0, 0)), '12:05 AM'); assert.equal(p.talkTime(ago(1)), 'Yesterday, 2:05 PM'); assert.match(p.talkTime(ago(3)), /^[A-Z][a-z]+day, 2:05 PM$/); assert.match(p.talkTime(ago(20)), /^[A-Z][a-z]{2} \d+(, \d{4})?, 2:05 PM$/);
+});
+
+// ---- Syndicates ----
+// The page (src/syndicate), its chat (src/talk/group.js) and what the rest of Folio shows of it (src/app/22j-syndicate.js), without a browser.
+// mine: what my_syndicate() answers. here: the address' search part, with an invite on it. answers: what the other questions get.
+const MATES = [{ u: 'jordan', name: 'Jordan Lee', role: 'founder', joined: '2026-12-01T10:00:00Z' }, { u: 'wren_k', name: 'Wren <K>', role: 'lead', joined: '2026-12-02T10:00:00Z', pro: true }, { u: 'sorrel', role: 'member', joined: '2026-12-03T10:00:00Z', me: true, own: true }];
+const TABLE = { ready: 'ok', stamp: 's1', name: 'Kitchen <b>Table', bio: 'Old friends. <img src=x>', symbol: 'mug', shape: 'shield', color: 'emerald', entry: 'link', code: 'abcdefghjk', made: '2026-12-01T10:00:00Z', room: 5, role: 'member', joined: '2026-12-03T10:00:00Z', share: {}, new: 0, people: MATES };
+async function synPage({ mine = null, user = { id: 'me' }, username = 'sorrel', here = '', part = 'chat', answers = {}, own = ['KO'] } = {}) {
+  const els = new Map(), asked = [], store = {}, said = [], page = {}; let open = null;
+  const box = (id) => els.get(id) || els.set(id, { id, innerHTML: '', dataset: {}, classList: { toggle() {}, contains: () => false }, addEventListener(on, f) { this[`on${on}`] = f; }, querySelectorAll: () => [], querySelector: () => null, setAttribute() {} }).get(id);
+  const rpc = async (name, x) => { asked.push([name, x]); return name === 'my_syndicate' ? (mine ? { data: structuredClone(mine) } : { error: { code: 'PGRST202' } }) : name in answers ? answers[name] : { data: null }; };
+  Object.assign(page, { escapeHtml: (x) => String(x ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]), lineIcon: () => '', avatarImg: (u) => `[foo ${u}]`, fooPic: () => '', skeletonHtml: () => '[loading]', tickHtml: (t) => `[${t}]`, badgeArt: () => '', BADGES: [{ id: 'first', name: 'First one', earned: 'For a first.' }],
+    fmtCount: String, signPct: (n) => `${n < 0 ? '−' : '+'}${Math.abs(n).toFixed(1)}%`, fmtPoints: (n) => `${Math.abs(n)} points`, r1: (n) => Math.round(n * 10) / 10, nearDay: (d) => `[${d}]`, fullMonth: (m) => `[${m}]`, TODAY_STR: '2027-01-05', SHARE_SITE: 'folioanalyzer.com', UNDO_MS: 8000, pics: { icon: () => '' }, capital: (s) => s[0].toUpperCase() + s.slice(1),
+    talkPut: (el, html) => { el.innerHTML = html; }, putHtml: (id, html) => Object.assign(box(id), { innerHTML: html }), talkIn() {}, talkOwns: (t) => own.includes(t), keepFocus: (f) => f(), rowHtml: (o) => `{${o.title.replace(/<[^>]+>/g, '')}|${o.text}|${o.title.match(/data-[\w-]+="[^"]*"/)[0]}}`, getMeta: () => ({ name: '' }), growBox() {}, hf: {}, hfLoadList() {}, isPro: () => false,
+    computePortfolio: () => ({ openHoldings: own.map(ticker => ({ ticker, marketValue: 1 })) }), folioDialog: (label, html) => { open = html; return { querySelector: () => ({ addEventListener() {}, querySelector: () => null, focus() {} }), querySelectorAll: () => [], addEventListener() {}, close() {}, isConnected: true }; }, noteAction() {}, alertInbox: { view: 'all' }, noticesChanged() {}, renderNotifBadge() {}, drawSide() {}, renderMembership() {}, updateAll() {}, planPending: () => false, maybeSignedIn: () => false,
+    accountPlan: { user, username }, supabaseClient: { auth: { updateUser: async () => ({}) } }, state: { activeTab: 'syndicate', transactions: [{}] }, visit: { seen: Date.now() }, openedAt: { search: here }, location: { search: here, hash: '', pathname: '/' }, history: { state: null, replaceState: (a, b, to) => { page.now = to; } }, localStorage: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; }, removeItem: (k) => { delete store[k]; } },
+    document: { hidden: false, documentElement: { dataset: {} }, addEventListener() {}, removeEventListener() {}, getElementById: box, querySelector: () => null }, setInterval: () => 0, setTimeout: () => 0, clearTimeout() {}, requestAnimationFrame() {}, matchMedia: () => ({ matches: false }),
+    window: { matchMedia: () => ({ matches: false, addEventListener() {} }), addEventListener() {}, scrollTo() {}, switchTab: (...a) => said.push(a), openAuthModal: (m) => said.push(m), showToast: (m) => said.push(m), isExamplePortfolio: () => false, folioDM: { rpc, why: (e) => e?.hint || 'That didn’t work.', gateHtml: (k) => k && k !== 'ok' ? `<p>[gate ${k}]</p>` : '', on: () => true }, folioFriends: { on: (a) => `${a}&friend=palpal22`, coins: () => 100 }, folioTalk: { drop() {}, rest() {}, draw() {} } } });
+  const S = new Function(...Object.keys(page), `${cut('app/02-helpers.js', 'andMore')}\n${srcOf('app/22j-syndicate.js')}\n${srcOf('talk/group.js')}\n${['board', 'invite', 'page', 'people', 'settings', 'start', 'watchlist'].map(f => srcOf(`syndicate/${f}.js`)).join('\n')}
+    return { part: (p) => { synPart = p; }, draw: renderSyndicate, SYN, GROUP, POOL_WORDS, SYN_DOES, SYN_PARTS, CREST, SYN_PLEDGE, synHead, synPeopleHtml, synBoardHtml, synBoard, synPinsHtml, synJoinHtml, synFields, synLook, synAsked, synIntro, synSettingsHtml, synOfferHtml, alsoOwn };`)(...Object.values(page));
+  S.part(part); await S.SYN.load(true); for (let i = 0; i < 30; i++) await Promise.resolve(); asked.length = 0;
+  return Object.assign(S, { page, asked, said, store, html: (id) => box(id).innerHTML, dialog: () => open, settle: async () => { for (let i = 0; i < 30; i++) await Promise.resolve(); } });
+}
+const NO_POOLING = /We never pool money\. Everyone invests on their own, in their own account\./;
+
+test('Syndicates: every description ends with “We never pool money”, wherever one is shown, and nobody can write it away', async () => {
+  const p = await synPage({ mine: TABLE }), s = p.SYN.get(), peek = { state: 'ok', name: s.name, bio: s.bio, entry: 'link', people: 3, room: 5, by: { u: 'jordan', name: 'Jordan Lee' }, ready: 'ok' }, out = await synPage({ mine: null, user: null, username: null });
+  assert.deepEqual(p.SYN_PLEDGE, ['We never pool money.', 'Everyone invests on their own, in their own account.']);
+  for (const bio of [s.bio, '', 'x'.repeat(140)]) {
+    const look = { name: 'Kitchen', bio, symbol: 'mug', shape: 'tile', color: 'navy' }; s.bio = bio;
+    for (const [where, html] of Object.entries({ 'the start of the chat': p.GROUP.intro({ u: '#' }), 'the top of the page on a computer': p.synHead(s, true), 'People on a phone': p.synPeopleHtml(s, false), 'an invite, as a member': p.synJoinHtml({ ...peek, bio }), 'an invite, as a visitor': out.synJoinHtml({ ...peek, bio }), 'the preview while starting or changing one': p.synLook(look), 'next to the field it’s written in': p.synFields(look), 'what a syndicate is': p.synIntro() })) {
+      assert.match(plain(html), NO_POOLING, where); assert.ok(!html.includes('<img') && !html.includes('<b>Table'), where); }
+  }
+  assert.match(plain((await synPage({ mine: { ready: 'ok', asked: { name: 'Kitchen', code: 'abcdefghjk', at: '2026-12-20T10:00:00Z' } } })).synAsked()), NO_POOLING);
+  // No other way to show one: a description is only ever printed by synAbout(), or in the field where it's changed.
+  for (const f of ['app/22j-syndicate.js', 'talk/group.js', ...['board', 'invite', 'page', 'people', 'settings', 'start', 'watchlist'].map(x => `syndicate/${x}.js`)]) assert.deepEqual([...srcOf(f).matchAll(/escapeHtml\([\w.]*\.?bio\b/g)].map(m => m[0]), f === 'syndicate/settings.js' ? ['escapeHtml(v.bio'] : f === 'app/22j-syndicate.js' ? ['escapeHtml(bio'] : [], f);
+  // It's on what leaves Folio too: the page behind every invite link, the words next to the link, and the picture.
+  const join = readFileSync(path.join(ROOT_DIR, 'join/index.html'), 'utf8'); for (const tag of ['name="description"', 'property="og:description"']) assert.match(join.split('\n').find(l => l.includes(tag)), /We never pool money: everyone invests on their own, in their own account\./);
+  const invite = srcOf('syndicate/invite.js'); assert.match(invite, /navigator\.share\(\{[^]*?text: `[^`]*\$\{SYN_PLEDGE\[0\]\}`/); assert.match(invite.slice(invite.indexOf('function synPicture')), /text\(SYN_PLEDGE\[0\]/);
+  // Everyone agrees to it before they start or join one.
+  const sql = SYN_SQL(); for (const f of ['syndicate_start', 'syndicate_join']) assert.match(sql.slice(sql.indexOf(`function public.${f}(`)).split('\nend $$')[0], /not coalesce\(p_agree, false\)|p_agree is not true/, f);
+});
+
+test('Syndicates: in the chat, words about pooling money bring up the rule, and others don’t', async () => {
+  const p = await synPage({ mine: TABLE });
+  for (const x of ['let’s pool our money', 'We could pool the cash', 'Should we pool it together?', 'let’s chip in and buy one', 'we can all chip in', 'everyone puts in $50', 'each of us sends me $20', 'we all throw in together', 'open a joint account', 'let’s set up a shared pot', 'I can invest your money', 'I’ll trade for you']) assert.match(p.GROUP.care({ text: x }), NO_POOLING, x);
+  for (const x of ['My joint account with my wife is at 4%', 'I bought a pool company, POOL', 'Chips are up again', 'I put $50 into KO', 'They pooled feedback from users', 'Carpool stocks?', 'We all watch the same stock', 'I invest every month', 'everyone is talking about it', 'I share your worry about cash']) assert.equal(p.GROUP.care({ text: x }), '', x);
+  assert.equal(p.GROUP.care({}), '');
+});
+
+test('Syndicates: what Folio notes in the chat, and who deleted a message', async () => {
+  const p = await synPage({ mine: TABLE }), t = { u: '#', own: {}, rows: [{ id: 5, me: true, gone: true }, { id: 6, u: 'wren_k', gone: true }] }, note = (n, more = {}) => p.GROUP.note(t, { id: 9, u: 'wren_k', note: n, ...more }), trade = (x, s = 'buy') => ({ i: 1, t: x, s, d: '2026-12-23' });
+  p.GROUP.took(t, { gone_by: { 5: 'jordan' }, own: { KO: ['jordan', 'wren_k'] } }); assert.deepEqual(t.rows.map(m => p.GROUP.goneText(t, m)), ['Deleted by Jordan Lee', 'Message deleted']); t.rows[1].by = 'sorrel'; assert.equal(p.GROUP.goneText(t, t.rows[1]), 'Deleted by you');
+  for (const [n, words, more] of [[{ k: 'made' }, 'Wren &lt;K&gt; started the syndicate'], [{ k: 'joined' }, 'You joined', { me: true }], [{ k: 'lead' }, 'You lead the syndicate now', { me: true }]]) assert.equal(plain(note(n, more)), words);
+  assert.equal(plain(note({ k: 'trades', list: [trade('KO')] })), '[KO] Wren &lt;K&gt; bought KO [2026-12-23] · You and Jordan Lee own it too.'); assert.match(plain(note({ k: 'trades', list: [trade('O', 'sell'), trade('KO')] })), /^Wren &lt;K&gt; shared 2 trades \[O\] Sold O \[2026-12-23\] \[KO\] Bought KO /);
+  // Undone trades disappear, and a badge this page doesn't know isn't drawn. Never how much.
+  for (const n of [{ k: 'trades', list: [] }, { k: 'trades' }, { k: 'badges', list: [{ b: 'from later' }] }]) assert.equal(note(n), ''); assert.match(plain(note({ k: 'badges', list: [{ b: 'first', l: 1 }] })), /^Wren &lt;K&gt; earned First one For a first\.$/);
+  const sql = SYN_SQL(), made = sql.slice(sql.indexOf('function public.syndicate_trades')).split('\nend $$')[0]; assert.ok(made.length > 200); for (const x of ['shares', 'price', 'amount']) assert.ok(!new RegExp(`jsonb_build_object\\([^)]*${x}`).test(made), x);
+});
+
+test('Syndicates: every button leads somewhere, and every question is one the database answers', async () => {
+  const p = await synPage({ mine: TABLE }), files = [...scriptFiles('syndicate/'), 'src/talk/group.js', 'src/app/22j-syndicate.js'], code = files.map(f => readFileSync(path.join(ROOT_DIR, f), 'utf8')).join('\n'), sql = SYN_SQL(); let n = 0;
+  for (const [, act] of code.matchAll(/data-syn="([\w-]+)"/g)) { n++; assert.equal(typeof p.SYN_DOES[act], 'function', `data-syn="${act}"`); } assert.ok(n > 30, `${n} buttons looked at`);
+  for (const [, part] of code.matchAll(/data-syn-part="([\w-]+)"/g)) assert.ok(part in p.SYN_PARTS || ['start', 'join'].includes(part), part);
+  // This one is only connected where the account windows are, so a visitor's button to sign up has to be one of the page's own.
+  assert.ok(!code.includes('data-acct-action'));
+  // What's asked, and nothing in the database that nobody asks.
+  const asked = new Set(asksFit(sql, /^(my_syndicate|syndicate_|admin_syndicate)/, talkAsks('talk/group.js'))), granted = [...sql.slice(sql.indexOf("foreach f in array array['syndicate_start")).split(']')[0].matchAll(/'(\w+)\(/g)].map(m => m[1]);
+  assert.ok(granted.length > 20); assert.deepEqual(granted.filter(f => !asked.has(f)), [], 'nobody uses these');
+  // Every reason something can't be done comes with words for it, and the room is the same in the database and on the page.
+  const why = [...sql.matchAll(/raise exception '(\w+)'([^;]*);/g)]; assert.ok(why.length > 40); why.forEach(([, k, rest]) => assert.match(rest, /hint = /, k));
+  assert.match(sql.slice(sql.indexOf('function public.syn_room(')).split('$$;')[0], /then 50 else 5 end/); assert.match(plain(p.synIntro()), /Free, with room for 5 people\. With Pro there’s room for 50\./);
+  for (const ids of Object.values(p.CREST)) for (const id of Object.keys(ids)) assert.match(id, /^[a-z]{2,12}$/);
+});
+
+test('Syndicates: who sees which buttons, and a member’s own rights are the ones in the database', async () => {
+  const as = async (role, more = {}) => synPage({ mine: { ...TABLE, role, people: MATES.map(m => ({ ...m, role: m.me ? role : m.role })), asks: ['founder', 'lead'].includes(role) ? [{ u: 'hollis', name: 'Hollis <i>', at: '2026-12-20T10:00:00Z' }] : undefined, ...more } });
+  for (const role of ['member', 'scout', 'lead']) {
+    const p = await as(role), s = p.SYN.get(), people = p.synPeopleHtml(s, false), set = plain(p.synSettingsHtml(s)); assert.ok(!people.includes('<i>"') && !people.includes('Hollis <i>'));
+    assert.equal(people.includes('data-syn="let-in"'), role === 'lead'); assert.equal(set.includes('Make a new link'), role === 'lead'); assert.ok(!set.includes('Hand the syndicate over'), 'only the founder can');
+    assert.deepEqual([p.GROUP.mayDelete({}, { u: 'wren_k' }), p.GROUP.mayDelete({}, { u: 'jordan' }), p.GROUP.mayDelete({}, { u: 'sorrel', me: true })], [role === 'lead', false, true]);
+  }
+  const f = await as('founder'); assert.match(plain(f.synSettingsHtml(f.SYN.get())), /Hand the syndicate over/);
+  // Full: letting someone in waits for room, and the founder can make some. Nothing else changes.
+  const full = { room: 5, people: [...MATES, { u: 'a1', role: 'member', joined: '2026-12-04T10:00:00Z' }, { u: 'a2', role: 'member', joined: '2026-12-04T10:00:00Z' }] }, boss = await as('founder', { ...full, people: full.people.map(m => ({ ...m, role: m.me ? 'founder' : m.role === 'founder' ? 'member' : m.role })) });
+  assert.match(plain(boss.synPeopleHtml(boss.SYN.get(), false)), /It’s full\. With Pro there’s room for 50\. Make room with Pro Not now/); assert.ok(!boss.synPeopleHtml(boss.SYN.get(), false).includes('data-syn="let-in"'));
+  // A co-lead with Pro can offer to lead once it's full, and not before. Without an offer and without a username yet, the page still draws.
+  const lead = async (more) => { const p = await as('lead', { pro: true, asks: undefined, ...more }); return p.synOfferHtml(p.SYN.get()); }; assert.match(plain(await lead({ ...full, people: full.people.map(m => ({ ...m, role: m.me ? 'lead' : m.role })) })), /Room for 50, if you lead You have Pro\. Jordan Lee decides, and stays as a co-lead\. Offer to lead/); assert.equal(await lead({}), '');
+  const early = await synPage({ mine: TABLE, username: null }); assert.match(plain(early.synPeopleHtml(early.SYN.get(), true)), /3 of 5 people/);
+});
+
+test('Syndicates: the board compares like with like, and says what’s missing', async () => {
+  const p = await synPage({ mine: TABLE }), s = p.SYN.get(), show = (q, more = {}) => { p.synBoard.data = { on: true, max_one: 25, off: 0, as_of: '2026-12-31', periods: { Q: q }, ...more }; return p.synBoardHtml(s); };
+  const three = show({ rows: [{ u: 'jordan', ret: 8 }, { u: 'sorrel', ret: 3.1 }, { u: 'wren_k', ret: -2 }], avg: 3, bench: 3.1 }), says = plain(three);
+  assert.match(says, /Together you’re at \+3\.0%, 0\.1 points behind the S&P 500\./); assert.deepEqual([...three.matchAll(/<li class="(is-\w+)"|data-syn-person="(\w+)"/g)].map(m => m[1] || m[2]), ['jordan', 'is-me', 'sorrel', 'is-spx', 'wren_k'], 'level with the S&P 500 comes before it'); assert.ok(!three.includes('<K>')); assert.match(says, /Past returns don’t predict future ones\./);
+  const two = plain(show({ rows: [{ u: 'jordan', ret: 8 }, { u: 'sorrel', ret: 3.1 }], bench: 3.1 }, { off: 1 })); assert.match(two, /Your average shows here once three people share their return\./); assert.match(two, /One person keeps their return private\./); assert.ok(!/Wren/.test(two), 'not who');
+  assert.match(plain(show({ rows: [] }, { on: false, off: 3 })), /Nobody shows their return yet\..*Your return isn’t on the board\. Only you decide\. Show mine/);
+  for (const [why, words] of [['soon', /after the next market close/], ['new', /since \[2026-12-20\]/], ['broker', /linked brokerage/], ['big', /KO was 61% of your portfolio, on average\. The limit is 25%/], ['risky', /High-risk positions/], ['something new', /doesn’t count for this one/]]) assert.match(plain(show({ rows: [{ u: 'jordan', ret: 8 }], why }, { mine: { since: '2026-12-20', big: 61, big_in: 'KO' } })), words, why);
+  assert.ok(!/\$\s?\d/.test(plain(show({ rows: [{ u: 'jordan', ret: 8 }] }))), 'never dollars');
+});
+
+test('Syndicates: the row in the Inbox, what’s new, and an invite link that isn’t passed on', async () => {
+  const at = async (syn, more = {}) => { const p = activityPage({ dm: {}, syn, ...more }); p.accountPlan.username = 'sorrel'; await p.open(); p.state.activeTab = 'inbox'; await p.DM.load(); await p.window.folioSyndicate.load(true); await p.wait(); p.renderInbox(); return p; }, row = (p) => plain(p.html('notif-syndicate'));
+  // Before its database part is there, for a visitor, and for whoever isn't in one.
+  assert.equal(row(await at(null)), ''); assert.equal(row(await at({ ready: 'ok' })), 'Start a syndicate Talk about investing with friends.'); assert.equal(row(await at({ ready: 'ok' }, { stored: { folio_syndicate_offer: '1' } })), '');
+  const last = { id: 9, u: 'jordan', name: 'Jordan Lee', at: '2026-12-24T11:00:00Z', text: 'Hi <b>all' }, p = await at({ ...TABLE, last, new: 4 }), S = p.window.folioSyndicate;
+  assert.match(p.html('notif-syndicate'), /data-nav="syndicate"/); assert.match(row(p), /^Kitchen &lt;b&gt;Table .*Jordan Lee: Hi &lt;b&gt;all$/); assert.equal(p.unread().inbox, 1, 'once, however many messages');
+  // Read, and back: the database hears about it when there's no way back any more.
+  const undo = S.seeAll(); assert.equal(S.fresh(), 0); undo(); assert.equal(S.fresh(), 1);
+  const late = S.seeAll(); await S.load(true); assert.equal(S.fresh(), 0, 'asking again meanwhile brings nothing back'); late(); await p.wait(); assert.equal(S.fresh(), 1, 'also when there was something else new'); S.seeAll(); await p.later(); assert.deepEqual(p.moves.filter(m => m[0] === 'syndicate_seen'), [['syndicate_seen', { p_upto: 9 }]]);
+  for (const [note, words] of [[{ k: 'made' }, 'Jordan Lee started the syndicate'], [{ k: 'joined' }, 'Jordan Lee joined'], [{ k: 'lead' }, 'Jordan Lee leads the syndicate now'], [{ k: 'trades', list: [{}, {}] }, 'Jordan Lee shared 2 trades'], [{ k: 'badges', list: [{}] }, 'Jordan Lee earned a badge']]) assert.equal(S.lastSaid({ ...last, note }), words);
+  // Someone who asks to join is new until the people part was on the screen.
+  const q = await at({ ...TABLE, role: 'founder', asks: [{ u: 'hollis', at: '2026-12-24T10:00:00Z' }] }); assert.match(q.html('notif-syndicate'), /data-syn-part="people"/); assert.match(row(q), /@hollis asks to join/); q.window.folioSyndicate.sawAsks(); assert.equal(q.window.folioSyndicate.fresh(), 0);
+  // An invite: noted on this device, gone from the address, and only a real one.
+  const r = await at({ ready: 'ok' }, { here: '?syndicate=ABCDEFGHJK&friend=pa2pa2pa' }); assert.match(r.html('notif-syndicate'), /data-syn-part="join"/); assert.equal(r.location.now, '/?friend=pa2pa2pa#/syndicate/join'); assert.deepEqual(r.window.folioSyndicate.link() && [r.window.folioSyndicate.link().code, r.window.folioSyndicate.link().friend], ['abcdefghjk', 'pa2pa2pa']);
+  for (const bad of ['?syndicate=', '?syndicate=%3Cb%3E', '?syndicate=abcdefghj1', '?syndicate=abcdefghjkk']) assert.equal((await at({ ready: 'ok' }, { here: bad })).window.folioSyndicate.link(), null, bad);
+  // Someone else logs in on the same device: nothing of the first one's stays.
+  p.accountPlan.user = { id: 'other' }; const loading = S.load(); assert.equal(S.get(), null); await loading;
+  assert.equal(S.came('https://folioanalyzer.com/join/?syndicate=abcdefghjk&friend=palpal22'), true); assert.equal(S.came('https://folioanalyzer.com/u/jordan'), false);
+});
+
+test('Syndicates: the page behind an invite link passes on both codes and nothing else, and gives no name away', () => {
+  const html = readFileSync(path.join(ROOT_DIR, 'join/index.html'), 'utf8'), run = (search, userAgent = 'Mozilla/5.0') => { let to = null; new Function('location', 'navigator', html.match(/<script>([^]*?)<\/script>/)[1])({ search, replace: (x) => { to = x; } }, { userAgent }); return to; };
+  for (const [from, to] of [['?syndicate=abcdefghjk&friend=palpal22', '/?syndicate=abcdefghjk&friend=palpal22#/syndicate/join'], ['?friend=palpal22&syndicate=ABCDEFGHJK', '/?syndicate=ABCDEFGHJK&friend=palpal22#/syndicate/join'], ['?syndicate=abcdefghjk', '/?syndicate=abcdefghjk#/syndicate/join'], ['', '/#/syndicate/join'], ['?syndicate=javascript:1&friend=<b>', '/#/syndicate/join'], ['?syndicate=abcdefghjkl', '/#/syndicate/join']]) assert.equal(run(from), to, from);
+  for (const bot of ['facebookexternalhit/1.1', 'Twitterbot/1.0', 'Discordbot/2.0']) assert.equal(run('?syndicate=abcdefghjk', bot), null, `${bot} reads the preview`);
+  assert.match(html, /<meta name="robots" content="noindex">/); assert.ok(existsSync(path.join(ROOT_DIR, 'join/og.jpg'))); assert.match(html, /og:image" content="https:\/\/folioanalyzer\.com\/join\/og\.jpg/);
 });
 
 test('Reported messages in Studio: only for admins, only what was reported, and the right things to do', async () => {
@@ -1953,6 +2088,26 @@ test('Reported messages in Studio: only for admins, only what was reported, and 
   page.sure = false; assert.deepEqual(await press('stop', { r: '1', u: 'm1' }), []); page.window.folioAsk = async () => true; assert.deepEqual(await press('stop', { r: '1', u: 'm1' }), [['admin_dm_decide', { p_id: 1, p_stop: true }]]); assert.equal(page.studioAudit.list, null, 'the log has something new');
   assert.deepEqual(await press('ok', { r: '3' }), [['admin_dm_decide', { p_id: 3, p_stop: false }]]); assert.deepEqual(await press('allow', { u: 'm2' }), [['admin_dm_allow', { p_name: 'm2' }]]);
   answer = null; await S.loadStudioDms(true); assert.equal(S.studioDms.missing, true); asked.length = 0; S.renderStudioDms(); assert.deepEqual(asked, [], 'asks again only with Refresh');
+});
+
+test('Reported syndicates in Studio: what was reported, totals for the rest, and nothing closes without asking', async () => {
+  const els = {}, asked = [], el = (id) => els[id] ||= { dataset: {}, innerHTML: '', classList: { toggle(c, on) { this.off = on; } }, addEventListener(on, f) { this.press = f; } }, plan = { isAdmin: false }, talk = Array.from({ length: 3 }, (_, i) => ({ id: i, u: 'wren', at: '2026-12-20T10:00:00Z', text: `<img src=x> ${i}` }));
+  const table = { name: 'Kitchen <b>', bio: 'We pool <i>', people: 5 }, report = (id, more) => ({ id, reason: 'money', at: '2026-12-20T12:00:00Z', by: 'juniper', here: false, about: table, messages: [], open: true, now: { name: table.name, people: 4 }, others: 0, ...more });
+  let answer = { total: 12, people: 47, active: 9, week: 310, list: 4, closed: [{ id: 7, name: 'Old <b>', at: '2026-12-21T00:00:00Z', people: 3 }], reports: [report(1, { note: '<i>help', messages: talk, others: 2 }), report(2, { u: 'lee', here: true, reason: 'scam', messages: [talk[0]], open: false, now: { name: 'New name', people: 4 } }), report(3, { now: undefined, open: false }), report(4, { u: 'gone', messages: [talk[1]] })] };
+  const page = { document: { getElementById: el }, accountPlan: plan, renderStudioTodo() {}, studioAudit: { list: [1] }, loadStudioDms: (f) => asked.push(`dms ${f}`), timeAgo: () => '1d ago', fmtWhen: () => 'Dec 20', nearDay: () => 'Dec 21', fmtCount: String, countOf: (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`, DM_WHY: { money: 'pools money', scam: 'a scam' }, dmShared: () => '', escapeHtml: (x) => String(x ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]),
+    window: { showToast: (m) => asked.push(m), folioAsk: async () => page.sure, folioDM: { why: () => 'That didn’t work.', rpc: async (n, x) => { asked.push([n, x]); return answer ? { data: answer } : { error: { code: 'PGRST202' } }; } } } };
+  const S = new Function(...Object.keys(page), `${srcOf('studio/syndicates.js')} return { renderStudioSyns, renderStudioSynList, loadStudioSyns, studioSyns };`)(...Object.values(page)), card = el('studio-syns'), all = el('studio-syn-list'), wait = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
+  S.renderStudioSyns(); S.renderStudioSynList(); assert.deepEqual([asked, card.classList.off, all.classList.off], [[], true, true], 'nothing for anyone who isn’t an admin');
+  plan.isAdmin = true; S.renderStudioSyns(); await wait(); assert.deepEqual([asked, card.classList.off, all.classList.off], [[['admin_syndicates', undefined]], false, false]);
+  const rows = card.innerHTML.split('<li class="py-3').slice(1), says = rows.map(plain); assert.ok(!/<img|<i>|Kitchen <b>/.test(card.innerHTML)); assert.match(says[0], /5 people|4 people/); assert.match(says[0], /pools money · reported by @juniper · 2 others reported this syndicate too .*The last 3 messages .*@wren · Dec 20/); assert.match(says[1], /@lee in Kitchen &lt;b&gt; · now called New name .*Already closed/); assert.match(says[2], /It doesn’t exist anymore/); assert.match(says[3], /@gone in .*Account deleted/);
+  assert.deepEqual(rows.map(r => [...r.matchAll(/data-syns="(\w+)"/g)].map(m => m[1])), [['none', 'close'], ['none', 'stop'], ['none'], ['none', 'close']]); assert.match(plain(all.innerHTML), /12 syndicates with 47 people\. 9 were active in the past 7 days, with 310 messages\. 4 of them would like to be on a public list\./); assert.ok(!/wren|juniper/.test(all.innerHTML), 'totals, never who');
+  const press = async (syns, more) => { asked.length = 0; await card.press({ target: { closest: () => ({ dataset: { syns, ...more } }) } }); await wait(); return asked.filter(Array.isArray); };
+  page.sure = false; for (const act of ['close', 'stop']) assert.deepEqual(await press(act, { r: '1', u: 'lee', name: 'Kitchen' }), [], `${act} asks first`);
+  page.window.folioAsk = async (o) => { assert.match(o.body, /without saying who reported/); return true; }; for (const act of ['close', 'stop']) assert.deepEqual(await press(act, { r: '1', u: 'lee', name: 'Kitchen' }), [['admin_syndicate_decide', { p_id: 1, p_decision: act }]]); assert.ok(asked.includes('dms true'), 'who can’t write anymore is in the card about messages'); assert.equal(page.studioAudit.list, null);
+  assert.deepEqual(await press('none', { r: '2' }), [['admin_syndicate_decide', { p_id: 2, p_decision: 'none' }]]); assert.deepEqual(await press('open', { s: '7', name: 'Old' }), [['admin_syndicate_reopen', { p_id: 7 }]]);
+  answer = null; await S.loadStudioSyns(true); assert.equal(S.studioSyns.missing, true); asked.length = 0; S.renderStudioSyns(); assert.deepEqual(asked, [], 'asks again only with Refresh');
+  // The admin log has words for everything the team does, and its filter knows all of it.
+  const words = Object.keys(new Function(`${lines('studio/log.js', 'const AUDIT_LABELS =')} return AUDIT_LABELS;`)()), known = [...readFileSync(path.join(ROOT_DIR, 'supabase/functions/admin/index.ts'), 'utf8').match(/const AUDIT_KINDS = new Set\(\[([^\]]+)\]/)[1].matchAll(/'(\w+)'/g)].map(m => m[1]); assert.deepEqual([...known].sort(), [...words].sort());
 });
 
 // Market news, as market_feed() hands it out.
@@ -2122,7 +2277,7 @@ test('Company names in filings read like names', () => {
 const movedTabs = () => Function(`${srcOf('app/12-research.js').match(/const MOVED_TABS = \{[^}]*\};/)[0]} return MOVED_TABS;`)();
 test('Every button that opens a page opens one that exists, and old addresses still lead somewhere', () => {
   const html = readFileSync(path.join(ROOT_DIR, 'index.html'), 'utf8'), pages = new Set([...html.matchAll(/id="panel-([\w-]+)"/g)].map(m => m[1])), moved = movedTabs();
-  const code = [['index.html', html], ...['app', 'tools', 'arena', 'member', 'studio', 'gifts', 'month', 'talk', 'tour'].flatMap(d => readdirSync(path.join(ROOT_DIR, 'src', d)).filter(f => f.endsWith('.js')).map(f => [`${d}/${f}`, srcOf(`${d}/${f}`)]))]; let n = 0;
+  const code = [['index.html', html], ...['app', 'tools', 'arena', 'member', 'studio', 'gifts', 'month', 'talk', 'tour', 'syndicate'].flatMap(d => readdirSync(path.join(ROOT_DIR, 'src', d)).filter(f => f.endsWith('.js')).map(f => [`${d}/${f}`, srcOf(`${d}/${f}`)]))]; let n = 0;
   for (const [f, text] of code) for (const m of text.matchAll(/data-(?:page|nav)="([\w-]+)"|switchTab\(\\?'([\w-]+)\\?'|actionTab: '([\w-]+)'/g)) { n++; const to = m[1] || m[2] || m[3]; assert.ok(to === 'feed' || to === 'news' || pages.has(to), `${f} opens “${to}”, which isn’t a page`); }   // feed and news: Home's other two views
   assert.ok(n > 150, `${n} links looked at`); for (const [from, to] of Object.entries(moved)) assert.ok(!pages.has(from) && pages.has(to), from);
   // Folio's icon on a phone's home screen opens Home, also one from before the three tabs. In a note or an email the old overview's address leads to You.
@@ -2160,8 +2315,8 @@ test('Search: every tool is found by its name and by what people call it, and on
     return [...part.slice(part.indexOf('class="rows')).matchAll(/<button ([^>]*)>([^]*?)<\/button>/g)].filter(m => m[2].includes('<b')).map(([, attrs, inner]) => { const b = inner.match(/<b[^>]*>([^]*?)<\/b>/)[1], cls = (attrs.match(/class="([^"]*)"/) || ['', ''])[1].split(' ');
       return { matches: (s) => s.split(', ').some(x => cls.includes(x.startsWith('.') ? x.slice(1) : '!hidden')), children: [], dataset: { says: (attrs.match(/data-says="([^"]*)"/) || [])[1] }, click: () => went.push((attrs.match(/data-page="([^"]*)"/) || [, b])[1]),
         querySelector: (x) => x === 'b' ? { innerHTML: b, firstChild: { textContent: b.split('<')[0] } } : inner.includes('<small>') ? { textContent: inner.match(/<small>([^<]*)/)[1] } : null }; }); };
-  let news = false, messages = false, checklist = false; const user = { user: null }, S = new Function('document', 'window', 'accountPlan', 'lineIcon', 'escapeHtml', `${nav.slice(nav.indexOf('const NAV_GROUPS ='), nav.indexOf('// Pages from before the three tabs'))}\n${lines('app/12-research.js', 'const groupOf =')}\n${lines('app/22c-you.js', 'const YOU_CARDS =')}\n${you.slice(you.indexOf('const TOOL_SAYS ='), you.indexOf('function renderSearch()'))}
-    return { findPlaces, TOOL_SAYS, NAV_GROUPS, TAB_NAMES };`)({ querySelectorAll: rowsOf }, { switchTab: (t, o) => went.push(o?.view || t), folioNews: { on: () => news }, folioDM: { on: () => messages }, folioFirsts: { ready: () => checklist, open: () => went.push('checklist') } }, user, () => '', (x) => x);
+  let news = false, messages = false, checklist = false, syndicate = false; const user = { user: null }, S = new Function('document', 'window', 'accountPlan', 'lineIcon', 'escapeHtml', `${nav.slice(nav.indexOf('const NAV_GROUPS ='), nav.indexOf('// Pages from before the three tabs'))}\n${lines('app/12-research.js', 'const groupOf =')}\n${lines('app/22c-you.js', 'const YOU_CARDS =')}\n${you.slice(you.indexOf('const TOOL_SAYS ='), you.indexOf('function renderSearch()'))}
+    return { findPlaces, TOOL_SAYS, NAV_GROUPS, TAB_NAMES };`)({ querySelectorAll: rowsOf }, { switchTab: (t, o) => went.push(o?.view || t), folioNews: { on: () => news }, folioDM: { on: () => messages }, folioFirsts: { ready: () => checklist, open: () => went.push('checklist') }, folioSyndicate: { there: () => syndicate, open: () => true, get: () => ({ name: 'Kitchen Table' }) } }, user, () => '', (x) => x);
   const names = (q) => S.findPlaces(q).map(x => x.title), top = (q) => { const [x] = S.findPlaces(q); assert.ok(x, q); went.length = 0; x.run(); return went[0]; };
   assert.deepEqual(names(''), ['Watchlist', 'Hedge funds', 'Trades by Congress', 'Insider trades', 'Stock screener', 'Research']); assert.deepEqual(names('ta'), []);
   const tools = Object.values(S.NAV_GROUPS).flat().filter(t => !S.NAV_GROUPS.Markets.includes(t)); assert.deepEqual(Object.keys(S.TOOL_SAYS).sort(), [...tools].sort()); for (const t of tools) assert.equal(top(S.TAB_NAMES[t]), t);
@@ -2171,6 +2326,7 @@ test('Search: every tool is found by its name and by what people call it, and on
   assert.ok(!names('fed').includes('Market news'), 'no news yet'); news = true; for (const q of ['fed', 'inflation', 'news', 'company announcements']) assert.equal(top(q), 'news', q);
   assert.deepEqual(names('checklist'), [], 'only while there’s one to finish'); checklist = true; for (const q of ['checklist', 'headlamp']) assert.equal(top(q), 'checklist', q);
   assert.ok(!names('messages').includes('Messages'), 'not before their database part is there'); messages = true; for (const q of ['messages', 'message', 'chat', 'private']) assert.equal(top(q), 'messages', q);
+  assert.deepEqual(names('syndicate'), []); syndicate = true; for (const q of ['syndicate', 'kitchen']) assert.equal(top(q), 'syndicate', q);
 });
 
 test('Hide amounts: a member’s own money is covered on the cards on You too', () => {
@@ -2288,7 +2444,7 @@ test('What-if changes scale with the holding, and discussion starter headings ar
 
 test('Side menu: the same three tabs, one row marked, and your own page is never "recent"', () => {
   const html = readFileSync(path.join(ROOT_DIR, 'index.html'), 'utf8'), menu = html.slice(html.indexOf('id="side-menu"'), html.indexOf('id="side-recent"'));
-  assert.deepEqual([...menu.matchAll(/data-nav="(\w+)"/g)].map(m => m[1]), ['home', 'inbox', 'you']);
+  assert.deepEqual([...menu.matchAll(/data-nav="(\w+)"/g)].map(m => m[1]), ['home', 'inbox', 'syndicate', 'you']); assert.match(menu, /id="side-syndicate" data-nav="syndicate" class="hidden"/, 'only for who is in one');
   const tools = [...menu.matchAll(/data-page="([\w-]+)"/g)].map(m => m[1]); assert.deepEqual(tools, ['holdings', 'performance', 'dividends', 'tax-estimator', 'retirement', 'backtester'], 'no rankings here');
   const button = (dataset) => ({ dataset, cur: 'false', setAttribute(k, v) { if (k === 'aria-current') this.cur = v; } }), navs = ['home', 'inbox', 'you'].map(nav => button({ nav })), pages = tools.map(page => button({ page }));
   const recent = { innerHTML: '', dataset: {}, contains: () => false, addEventListener() {}, querySelector() { return /aria-current="page"/.test(this.innerHTML) ? {} : null; }, querySelectorAll: () => [] };

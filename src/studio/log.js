@@ -1,5 +1,5 @@
 // ---- Studio: admin log (every admin's actions; read through the admin edge function) ----
-const AUDIT_LABELS = { view_account: 'Viewed account', edit_portfolio: 'Edited portfolio', set_plan: 'Changed plan', grant_promo: 'Gave free Pro', give_coins: 'Gave Coins', take_back_gift: 'Took back a gift', create_promo_code: 'Created promo code', set_username: 'Changed username', moderate_profile: 'Moderated profile', remove_comment: 'Removed comment', stop_messages: 'Turned off messages', allow_messages: 'Turned messages back on', delete_user: 'Deleted account', self_delete: 'Deleted their own account', export_subscribers: 'Downloaded subscribers', send_newsletter: 'Sent newsletter' };
+const AUDIT_LABELS = { view_account: 'Viewed account', edit_portfolio: 'Edited portfolio', set_plan: 'Changed plan', grant_promo: 'Gave free Pro', give_coins: 'Gave Coins', take_back_gift: 'Took back a gift', create_promo_code: 'Created promo code', set_username: 'Changed username', moderate_profile: 'Moderated profile', remove_comment: 'Removed comment', stop_messages: 'Turned off messages', allow_messages: 'Turned messages back on', close_syndicate: 'Closed a syndicate', open_syndicate: 'Opened a syndicate again', delete_user: 'Deleted account', self_delete: 'Deleted their own account', export_subscribers: 'Downloaded subscribers', send_newsletter: 'Sent newsletter' };
 const planName = (plan, interval) => plan === 'pro' ? `Pro${interval === 'year' ? ' yearly' : interval === 'month' ? ' monthly' : ''}` : 'Free';
 function auditDetail(e) {
   const d = e.detail || {};
@@ -10,7 +10,8 @@ function auditDetail(e) {
   if (e.action === 'create_promo_code' && d.code) parts.push(`${d.code} · ${d.days} days`);
   if (e.action === 'moderate_profile') parts.push([...(d.cleared || []).map(f => ({ bio: 'removed bio', links: 'removed social links' })[f] || 'removed display name'), d.made_private ? 'made private' : ''].filter(Boolean).join(', '));
   if (e.action === 'remove_comment' && d.text) parts.push(`“${d.text}”`);
-  if (e.action === 'stop_messages' && d.reason) parts.push(`reported as ${DM_WHY[d.reason] || d.reason}`);
+  if (/_syndicate$/.test(e.action) && d.name) parts.push(d.name);
+  if (/^(stop_messages|close_syndicate)$/.test(e.action) && d.reason) parts.push(`reported as ${DM_WHY[d.reason] || d.reason}`);
   if (e.action === 'set_username') parts.push(`${d.from ? `@${d.from}` : 'none'} → @${d.to}`);
   if (e.action === 'edit_portfolio' && d.trades_after != null) parts.push(`${fmtCount(d.trades_before)} → ${fmtCount(d.trades_after)} trades`);
   if (/^(delete_user|self_delete)$/.test(e.action) && d.subscription_canceled) parts.push('subscription canceled');

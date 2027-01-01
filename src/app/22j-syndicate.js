@@ -111,7 +111,11 @@ window.folioSyndicate = (() => {
     if (!fresh()) return () => {};
     const before = [mine, card, { new: mine.new, let_in: mine.let_in }], mark = held = { upto: mine.last?.id || 0, tell: () => { clearTimeout(mark.timer); if (mark.upto) rpc('syndicate_seen', { p_upto: mark.upto }); if (held === mark) held = null; } };
     mark.timer = setTimeout(mark.tell, UNDO_MS); mine.new = 0; delete mine.let_in; write(SEEN, card = { ...card, seen: askedAt() || card.seen }); drawMenu(); noticesChanged();
-    return () => { if (held !== mark || mine !== before[0]) return; clearTimeout(mark.timer); held = null; Object.assign(mine, before[2]); write(SEEN, card = before[1]); drawMenu(); noticesChanged(); };
+    return () => {
+      if (held !== mark) return; clearTimeout(mark.timer); held = null;
+      if (mine !== before[0]) { write(SEEN, card = card && { ...card, seen: before[1].seen }); return load(true); }   // someone joined meanwhile, say: the database knows what's unread
+      Object.assign(mine, before[2]); write(SEEN, card = before[1]); drawMenu(); noticesChanged();
+    };
   }
   window.addEventListener('pagehide', () => held?.tell());
 

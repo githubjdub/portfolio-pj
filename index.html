@@ -61,7 +61,7 @@
   <!-- Built from src/ by "npm run build", which also fills in the versions. Edit the source, not app/. -->
   <link rel="stylesheet" href="app/app.css?v=2eb4fbe62f" onerror="folioRetry()" />
   <script defer src="app/vendor.js?v=36f9426e34" onerror="folioRetry()"></script>
-  <script defer src="app/core.js?v=7b0d2e7eb6" onerror="folioRetry()"></script>
+  <script defer src="app/core.js?v=ab91c589f4" onerror="folioRetry()"></script>
 </head>
 <body class="bg-white dark:bg-folio-darkBg text-slate-900 dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col overflow-x-hidden">
 
@@ -2585,6 +2585,7 @@
         <div id="studio-health" class="hidden"></div>
         <div id="studio-feedback" class="hidden"></div>
         <div id="studio-dms" class="hidden"></div>
+        <div id="studio-syns" class="hidden"></div>
         <div id="studio-comments" class="hidden"></div>
         <div id="studio-body" class="space-y-4"></div>
         <div id="studio-health-ok" class="hidden"></div>
@@ -2614,6 +2615,7 @@
           <div id="studio-autofollow" class="fx-card p-4 text-xs hidden"></div>
         </div>
         <div id="studio-held"></div>
+        <div id="studio-syn-list" class="hidden"></div>
         <details id="studio-audit" class="sg-more fx-card p-5 text-xs">
           <summary><span class="min-w-0"><h2 class="sec-title">Admin log</h2><span class="block fx-muted mt-0.5">Everything any admin has done, newest first. Entries can’t be edited or deleted.</span></span><span class="fx-link shrink-0 sg-shut">Open</span><span class="fx-link shrink-0 sg-open">Close</span></summary>
           <div class="pt-4 space-y-3">

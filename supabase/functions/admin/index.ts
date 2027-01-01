@@ -29,7 +29,7 @@ import { promoEmail } from './promo-email.ts';
 
 const PAGE_SIZE = 25;
 const AUDIT_PAGE_SIZE = 50;
-const AUDIT_KINDS = new Set(['view_account', 'edit_portfolio', 'set_plan', 'grant_promo', 'set_username', 'moderate_profile', 'delete_user', 'export_subscribers', 'send_newsletter', 'create_promo_code', 'give_coins', 'take_back_gift', 'remove_comment', 'self_delete']);
+const AUDIT_KINDS = new Set(['view_account', 'edit_portfolio', 'set_plan', 'grant_promo', 'set_username', 'moderate_profile', 'delete_user', 'export_subscribers', 'send_newsletter', 'create_promo_code', 'give_coins', 'take_back_gift', 'remove_comment', 'stop_messages', 'allow_messages', 'close_syndicate', 'open_syndicate', 'self_delete']);
 const DAY_MS = 86_400_000;
 const VIEW_LOG_GAP_MS = 30 * 60 * 1000; // log repeat views of the same account at most every 30 minutes
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
