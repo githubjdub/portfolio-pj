@@ -2049,7 +2049,7 @@ test('Syndicates: the board compares like with like, and says what’s missing',
 test('Syndicates: the row in the Inbox, what’s new, and an invite link that isn’t passed on', async () => {
   const at = async (syn, more = {}) => { const p = activityPage({ dm: {}, syn, ...more }); p.accountPlan.username = 'sorrel'; await p.open(); p.state.activeTab = 'inbox'; await p.DM.load(); await p.window.folioSyndicate.load(true); await p.wait(); p.renderInbox(); return p; }, row = (p) => plain(p.html('notif-syndicate'));
   // Before its database part is there, for a visitor, and for whoever isn't in one.
-  assert.equal(row(await at(null)), ''); assert.equal(row(await at({ ready: 'ok' })), 'Start a syndicate Talk about investing with friends.'); assert.equal(row(await at({ ready: 'ok' }, { stored: { folio_syndicate_offer: '1' } })), '');
+  assert.equal(row(await at(null)), ''); assert.equal(row(await at({ ready: 'ok' })), 'Start a syndicate Compare notes with friends.'); assert.equal(row(await at({ ready: 'ok' }, { stored: { folio_syndicate_offer: '1' } })), '');
   const last = { id: 9, u: 'jordan', name: 'Jordan Lee', at: '2026-12-24T11:00:00Z', text: 'Hi <b>all' }, p = await at({ ...TABLE, last, new: 4 }), S = p.window.folioSyndicate;
   assert.match(p.html('notif-syndicate'), /data-nav="syndicate"/); assert.match(row(p), /^Kitchen &lt;b&gt;Table .*Jordan Lee: Hi &lt;b&gt;all$/); assert.equal(p.unread().inbox, 1, 'once, however many messages');
   // Read, and back: the database hears about it when there's no way back any more.
