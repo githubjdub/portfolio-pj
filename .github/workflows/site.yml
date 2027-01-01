@@ -14,6 +14,11 @@ on:
   schedule:
     - cron: '38 * * * *'   # hourly: new members, new numbers, and removing people who went private
   workflow_dispatch:
+    inputs:
+      quiet:   # how Folio's clock starts it every hour (supabase/migrations/20270402000000_clock.sql), since GitHub's own schedule is often hours late
+        description: 'Publish only when something changed'
+        type: boolean
+        default: false
 
 concurrency:
   group: publish-site
@@ -93,13 +98,15 @@ jobs:
       - name: Anything new?
         id: news
         if: steps.setup.outputs.on == 'true'
+        env:
+          QUIET: ${{ github.event_name == 'schedule' || github.event.inputs.quiet == 'true' }}
         run: |
           git rev-parse HEAD > "$RUNNER_TEMP/site/version.txt"
           same=true
           for f in version.txt u/version.txt; do
             [ "$(curl -sf --max-time 20 "https://folioanalyzer.com/$f?$GITHUB_RUN_ID" || true)" = "$(cat "$RUNNER_TEMP/site/$f" 2>/dev/null || true)" ] || same=false
           done
-          if [ "$GITHUB_EVENT_NAME" = schedule ] && [ "$same" = true ]; then echo "publish=false" >> "$GITHUB_OUTPUT"; else echo "publish=true" >> "$GITHUB_OUTPUT"; fi
+          if [ "$QUIET" = true ] && [ "$same" = true ]; then echo "publish=false" >> "$GITHUB_OUTPUT"; else echo "publish=true" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/upload-pages-artifact@v5
         if: steps.news.outputs.publish == 'true'
         with:

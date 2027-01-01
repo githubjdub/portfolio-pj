@@ -40,6 +40,8 @@ const daysAgo = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 1
 
 // SEC asks automated tools to identify themselves with a contact address and stay under 10 requests a second.
 const SEC_UA = env.SEC_USER_AGENT || '';
+// The daily run goes on next to the others, so it takes longer pauses: together they stay under it too.
+const SEC_PAUSE = sources.includes('arena') ? 400 : 150;
 let lastSec = 0;
 async function secFetch(url, { missingOk = false } = {}) {
   if (!/@/.test(SEC_UA)) throw new Error('Set SEC_USER_AGENT to a name and contact email, e.g. "Folio Analyzer admin@example.com" (SEC requires it).');
@@ -48,7 +50,7 @@ async function secFetch(url, { missingOk = false } = {}) {
   const backoff = [2000, 5000, 15000, 30000];
   let status = 0;
   for (let attempt = 0; attempt <= backoff.length; attempt++) {
-    const wait = lastSec + 150 - Date.now(); if (wait > 0) await sleep(wait);
+    const wait = lastSec + SEC_PAUSE - Date.now(); if (wait > 0) await sleep(wait);
     lastSec = Date.now();
     let r;
     try { r = await fetch(url, { headers: { 'User-Agent': SEC_UA, 'Accept-Encoding': 'gzip, deflate' } }); }

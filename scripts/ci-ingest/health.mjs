@@ -1,6 +1,6 @@
 // Runs after every ingest: checks the data, saves the result for Studio and the site, and keeps one GitHub issue up to date.
 import { db as makeDb } from './lib/db.mjs';
-import { findProblems, withSince, issueBody, signature, ISSUE_TITLE, SOURCES } from './lib/health.mjs';
+import { findProblems, withSince, clockProblem, issueBody, signature, nameOf, ISSUE_TITLE } from './lib/health.mjs';
 
 const env = process.env, db = makeDb({ url: env.SUPABASE_URL, key: env.SUPABASE_SERVICE_ROLE_KEY });
 const at = new Date().toISOString();
@@ -10,7 +10,10 @@ const rows = await db.select('ci_ingest_state', 'select=source,last_run,last_ok,
 const [sec, house, senate, news] = await Promise.all([newestOf('insider_trades', 'filed_at'), newestOf('congress_trades', 'disclosed', '&chamber=eq.house'), newestOf('congress_trades', 'disclosed', '&chamber=eq.senate'), newestOf('market_news', 'at_', '&kind=eq.company').catch(() => null)]);   // no news table before the database update
 const problems = withSince(findProblems(rows, { sec, house, senate, news }), rows.find(r => r.source === 'health')?.problems, at);
 await db.upsert('ci_ingest_state', [{ source: 'health', last_run: at, last_ok: at, last_error: null, rows_added: 0, cursor: { problems, newest: { sec, house, senate, news } } }], 'source');
-for (const p of problems) console.log(`::warning::${SOURCES[p.source].name}: ${p.text}`);
+// Studio asks the clock itself, so this one only goes into the issue.
+const clock = clockProblem(await db.rpc('clock_state', {}).catch(() => null));   // no clock before the database update
+if (clock) problems.push(clock);
+for (const p of problems) console.log(`::warning::${nameOf(p)}: ${p.text}`);
 if (!problems.length) console.log('Data is healthy.');
 
 // One issue at a time: opened when something breaks, updated when the list changes, closed when it's fixed.

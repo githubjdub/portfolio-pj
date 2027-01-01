@@ -7,9 +7,11 @@
 name: Congress & insider trades
 
 on:
+  # Folio's clock starts this on time (supabase/migrations/20270402000000_clock.sql). GitHub's own schedule, below, often starts hours late. It's
+  # the fallback: a run steps aside when the clock is doing its work. What each one loads is in scripts/ci-ingest/lib/pick.mjs.
+  # Every run but the daily one also checks the returns members share, works out the leaderboard once after each market close, sends the
+  # weekly recaps that are due and loads market news.
   schedule:
-    # Every run also checks the returns members share, works out the leaderboard once after each market close, and sends the weekly
-    # recaps that are due. All but the daily one also load market news.
     - cron: '7,27,47 * * * 1-5'   # SEC + House every 20 minutes on weekdays
     - cron: '17 */4 * * *'        # SEC + House on weekends too, and Senate + member list every 4 hours
     - cron: '3,33 * * * 0,6'      # Weekly recaps, from Saturday morning in each member's own time zone, and returns to check
@@ -23,8 +25,9 @@ on:
         description: 'SEC only: also load Form 4 filings from this many past days (0 = just the latest)'
         default: '0'
 
+# One at a time. The daily run takes a quarter of an hour, so it has its own line and the alerts don't wait for it.
 concurrency:
-  group: congress-insiders
+  group: congress-insiders${{ (contains(inputs.sources, 'arena') || github.event.schedule == '41 10 * * *') && '-daily' || '' }}
   cancel-in-progress: false
 
 permissions:
@@ -34,7 +37,8 @@ permissions:
 jobs:
   ingest:
     runs-on: ubuntu-latest
-    timeout-minutes: 120   # the first Arena run downloads every 13F and Form ADV once
+    # The first Arena run downloads every 13F and Form ADV once, and many past days take long too. Anything else that hangs makes way for the next.
+    timeout-minutes: ${{ (contains(inputs.sources, 'arena') || github.event.schedule == '41 10 * * *' || (inputs.backfill_days || '0') != '0') && 120 || 30 }}
     defaults:
       run:
         working-directory: scripts/ci-ingest
@@ -65,38 +69,37 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: scripts/ci-ingest/package-lock.json
-      - run: npm ci
-        if: steps.setup.outputs.ready == 'true'
-        env:
-          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
-      - run: npm test
-        if: steps.setup.outputs.ready == 'true'
+      # What someone typed, or the clock asked for, goes through here first: only known sources and a plain number reach a command.
       - name: Pick sources
         if: steps.setup.outputs.ready == 'true'
         id: pick
-        run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo "sources=${{ inputs.sources }}" >> "$GITHUB_OUTPUT"
-          elif [ "${{ github.event.schedule }}" = "41 10 * * *" ]; then
-            echo "sources=recap returns board arena" >> "$GITHUB_OUTPUT"
-          elif [ "${{ github.event.schedule }}" = "3,33 * * * 0,6" ]; then
-            echo "sources=recap returns news" >> "$GITHUB_OUTPUT"
-          elif [ "${{ github.event.schedule }}" = "17 */4 * * *" ]; then
-            echo "sources=recap returns board sec house senate members news" >> "$GITHUB_OUTPUT"
-          else
-            echo "sources=recap returns board sec house news" >> "$GITHUB_OUTPUT"
-          fi
+        env:
+          EVENT: ${{ github.event_name }}
+          SCHEDULE: ${{ github.event.schedule }}
+          ASKED: ${{ inputs.sources }}
+          DAYS: ${{ inputs.backfill_days }}
+        run: node pick.mjs
+      - run: npm ci
+        if: steps.pick.outputs.go == 'true'
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+      - run: npm test
+        if: steps.pick.outputs.go == 'true'
       - name: Install Chromium for the Senate site
-        if: steps.setup.outputs.ready == 'true' && contains(steps.pick.outputs.sources, 'senate')
+        if: steps.pick.outputs.go == 'true' && contains(steps.pick.outputs.sources, 'senate')
         run: npx playwright install --with-deps chromium
       - name: Install PDF tools for Form ADV fund sizes
-        if: steps.setup.outputs.ready == 'true' && contains(steps.pick.outputs.sources, 'arena')
+        if: steps.pick.outputs.go == 'true' && contains(steps.pick.outputs.sources, 'arena')
         run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
       - name: Load filings
-        if: steps.setup.outputs.ready == 'true'
-        run: node ingest.mjs ${{ steps.pick.outputs.sources }} --backfill-days "${{ inputs.backfill_days || '0' }}"
+        if: steps.pick.outputs.go == 'true'
+        env:
+          SOURCES: ${{ steps.pick.outputs.sources }}
+          DAYS: ${{ steps.pick.outputs.days }}
+        run: node ingest.mjs $SOURCES --backfill-days "$DAYS"
+      # The daily run leaves this to the next one of the others, so there are never two at once.
       - name: Check the data
-        if: always() && steps.setup.outputs.ready == 'true'
+        if: always() && steps.pick.outputs.go == 'true' && steps.pick.outputs.sources != 'arena'
         env:
           GITHUB_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

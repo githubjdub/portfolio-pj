@@ -42,15 +42,23 @@ export function findProblems(states, newest = {}, now = Date.now()) {
   return out;
 }
 
+/** What an admin has to do about the clock that starts this job (clock_state in the database), if anything. Studio shows it with the steps. */
+export function clockProblem(c) {
+  const text = { refused: 'GitHub doesn’t accept its key anymore.', stopped: 'The database stopped asking for runs.', soon: `Its key only works until ${c?.until?.slice(0, 10)}.` }[c?.problem];
+  return text ? { source: 'clock', kind: c.problem, text } : null;
+}
+
 /** Keeps the date a problem was first seen, so a long-running one looks long-running. */
 export const withSince = (problems, before, at) => problems.map(p => ({ ...p, since: (before || []).find(b => b.source === p.source && b.kind === p.kind)?.since || at }));
 
+export const nameOf = (p) => SOURCES[p.source]?.name || 'The clock that starts this job';
 export const ISSUE_TITLE = 'Folio data needs attention';
 export function issueBody(problems, runUrl) {
   return ['Something about the Congress, insider or hedge fund data needs a look. This issue closes by itself once everything is healthy again.', '',
-    ...problems.map(p => `- **${SOURCES[p.source].name}**: ${p.text} (since ${p.since.slice(0, 10)})`), '',
+    ...problems.map(p => `- **${nameOf(p)}**: ${p.text}${p.since ? ` (since ${p.since.slice(0, 10)})` : ''}`), '',
     '**What to do**', '', '- *Couldn’t be read*: the filing format changed. The parser is in `scripts/ci-ingest/lib`. After fixing it, raise its `PARSER` number and the skipped filings are read again.',
-    '- *No successful run*: open the latest run and read its error. Outages on the filing sites usually pass within a day.', '- *No new filings*: check the filing site by hand. It may simply be quiet.', ...(runUrl ? ['', `[Latest run](${runUrl})`] : [])].join('\n');
+    '- *No successful run*: open the latest run and read its error. Outages on the filing sites usually pass within a day.', '- *No new filings*: check the filing site by hand. It may simply be quiet.',
+    ...(problems.some(p => p.source === 'clock') ? ['- *The clock*: open Studio on Folio, which shows the steps. Until then GitHub’s own schedule starts this job, often hours late.'] : []), ...(runUrl ? ['', `[Latest run](${runUrl})`] : [])].join('\n');
 }
 /** Same problems as before? Wording that counts hours changes every run, so only source and kind are compared. */
 export const signature = (problems) => problems.map(p => `${p.source}/${p.kind}`).sort().join(',');

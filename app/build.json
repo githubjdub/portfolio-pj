@@ -1,17 +1,17 @@
 {
-  "source": "446012066da85750",
+  "source": "f39ab8dc8e9e9e33",
   "versions": {
     "tools": "d7b9e594d7",
     "arena": "86957db98d",
     "member": "9c339be138",
-    "studio": "d46f20bd3c",
+    "studio": "f204acbf6d",
     "gifts": "2c8befb8e2",
     "month": "498649398c",
-    "talk": "ad658e0c3a",
+    "talk": "3cb7803728",
     "tour": "c24d578390",
     "syndicate": "f4c93b5f80",
-    "core": "aee93d732e",
+    "core": "7fa64e569f",
     "vendor": "7f9522547e",
-    "app": "0768449f11"
+    "app": "671c12a6df"
   }
 }

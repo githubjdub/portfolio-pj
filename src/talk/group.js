@@ -16,6 +16,10 @@ const GROUP = {
     const S = window.folioSyndicate; Object.assign(t.own, data.own);
     Object.entries(data.gone_by || {}).forEach(([id, by]) => { const m = t.rows.find(r => r.id === Number(id)); if (m) m.by = by; });
     if (data.stamp && data.stamp !== S.get()?.stamp) S.load(true);   // someone joined, left or pinned something
+    // New messages push the oldest ones out (20270403000000_chat_limit.sql). They leave the screen too, but not while someone is reading further up.
+    if (!data.from) return;
+    t.keep = data.keep; if (talkAtEnd()) t.rows = t.rows.filter(r => r.id >= data.from);
+    t.whole = t.rows[0]?.id <= data.from; if (t.whole) t.more = false;   // the oldest one the chat still has is here
   },
   said: (t, m) => window.folioSyndicate.said({ id: m.id, u: m.u, name: m.name, at: m.at, text: m.text?.slice(0, 160), share: m.share, note: m.note, gone: m.gone }),
   opened() {},
@@ -24,8 +28,8 @@ const GROUP = {
   gate: (t) => window.folioDM.gateHtml(t.gate || window.folioSyndicate.get()?.ready),
   head: () => '', none: () => '',
   intro(t) {
-    const S = window.folioSyndicate, s = S.get(), me = S.me(), late = me && Date.parse(me.joined) - Date.parse(s.made) > 60e3;
-    return `<div class="tk-intro">${crestHtml(s)}<b>${escapeHtml(s.name)}</b>${synAbout(s.bio)}${late ? `<p>You joined on ${nearDay(me.joined.slice(0, 10))}. What was written before that isn’t shown.</p>` : ''}
+    const S = window.folioSyndicate, s = S.get(), me = S.me(), late = me && !t.whole && Date.parse(me.joined) - Date.parse(s.made) > 60e3;
+    return `<div class="tk-intro">${crestHtml(s)}<b>${escapeHtml(s.name)}</b>${synAbout(s.bio)}${late ? `<p>You joined on ${nearDay(me.joined.slice(0, 10))}. What was written before that isn’t shown.</p>` : ''}${t.keep ? `<small>The chat keeps its newest ${t.keep} messages.</small>` : ''}
       ${s.people.length < 2 ? '<button type="button" data-syn="invite" class="btn btn-main">Invite friends</button>' : ''}</div>`;
   },
   // Their own, or as the founder or a co-lead anyone's. A co-lead can't take away what the founder wrote.
