@@ -110,15 +110,17 @@ export const BOARD_SLACK = 5;   // market days a member's record may miss at mos
  * A member's return for each leaderboard period up to one market close, from what Folio recorded day by day. Trade dates play
  * no part. kinds: { SYM: { fund, geared } } as the price source describes it; a symbol it doesn't know counts toward no limit.
  * Each row: { period, as_of, ret, since, idle, big, big_in, risky } (see board_perf in 20270303000000_fair_leaderboard.sql).
+ * quarter: also the quarter so far, and for every period the S&P 500 over the same days as `bench` (20270331000000_syndicates.sql).
  */
-export function boardResults(log, series, asOf, kinds = {}) {
+export function boardResults(log, series, asOf, kinds = {}, quarter = false) {
   const rows = (Array.isArray(log) ? log : []).filter(([d, held]) => d && held && typeof held === 'object');
   const cal = usable(series.SPY) ? series.SPY.bars.map(b => b.date).filter(d => d <= asOf) : [], since = rows[0]?.[0] ?? null;
   const tickers = [...new Set(rows.flatMap(([, h]) => Object.keys(h)))];
   // Each period runs from the last close on or before this day.
-  const bases = { M: `${asOf.slice(0, 7)}-00`, YTD: `${asOf.slice(0, 4)}-00`, '1Y': yearsBack(asOf, 1), '3Y': yearsBack(asOf, 3) };
+  const first = String(Math.floor((asOf.slice(5, 7) - 1) / 3) * 3 + 1).padStart(2, '0');
+  const bases = { M: `${asOf.slice(0, 7)}-00`, ...(quarter && { Q: `${asOf.slice(0, 5)}${first}-00` }), YTD: `${asOf.slice(0, 4)}-00`, '1Y': yearsBack(asOf, 1), '3Y': yearsBack(asOf, 3) };
   return Object.entries(bases).map(([period, base]) => {
-    const none = { period, as_of: asOf, ret: null, since, idle: 9999, big: null, big_in: null, risky: null };
+    const none = { period, as_of: asOf, ret: null, since, idle: 9999, big: null, big_in: null, risky: null, ...(quarter && { bench: null }) };
     const a = cal.findLastIndex(d => d <= base), days = cal.slice(a);
     // Not enough on record, so there's nothing to work out.
     if (a < 0 || days.length < 2 || !since || days.filter(d => d < since).length > BOARD_SLACK) return none;
@@ -135,10 +137,20 @@ export function boardResults(log, series, asOf, kinds = {}) {
       }
     });
     const held = days.length - 1 - idle; if (!held) return { ...none, idle };
-    const [big_in, big] = Object.entries(share).sort((x, y) => y[1] - x[1])[0] || [null, 0], grown = pts.at(-1)[1] / 100;
-    const years = (at(asOf) - at(days[0])) / (365.25 * DAY);
-    return { period, as_of: asOf, ret: r2(((period === '3Y' ? grown ** (1 / years) : grown) - 1) * 100), since, idle, big: r2(big / held * 100), big_in, risky: r2(risky / held * 100) };
+    const [big_in, big] = Object.entries(share).sort((x, y) => y[1] - x[1])[0] || [null, 0], [, mine, market] = pts.at(-1);
+    const years = (at(asOf) - at(days[0])) / (365.25 * DAY), rate = (now) => r2(((period === '3Y' ? (now / 100) ** (1 / years) : now / 100) - 1) * 100);
+    return { period, as_of: asOf, ret: rate(mine), since, idle, big: r2(big / held * 100), big_in, risky: r2(risky / held * 100), ...(quarter && { bench: rate(market) }) };
   });
+}
+
+/** What each holding is of the whole portfolio at one close, for a syndicate: [[symbol, percent], ...], the largest first. A symbol without
+ *  a price from the last ten days is left out. */
+export function mixOf({ day, shares }, series, asOf) {
+  const worth = Object.entries(shares || {}).map(([s, n]) => {
+    const b = usable(series[s]) ? series[s].bars.findLast(x => x.date <= asOf) : null;
+    return [s, b && at(asOf) - at(b.date) <= 10 * DAY ? n * splitsAfter(series[s], day) * b.close : 0];
+  }).filter(([, v]) => v > 0).sort((x, y) => y[1] - x[1]), all = worth.reduce((sum, [, v]) => sum + v, 0);
+  return worth.slice(0, 100).map(([s, v]) => [s, Math.round(v / all * 1000) / 10]);
 }
 
 // A calendar year ('2026'), a month ('2026-03') or a week by its Monday ('2026-03-02'), as [the evening before it, its last evening].

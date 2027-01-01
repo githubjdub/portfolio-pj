@@ -48,6 +48,9 @@ function computeNotifications(pData) {
     } else if (a.action === 'stop_messages' || a.action === 'allow_messages') {
       const off = a.action === 'stop_messages';
       alerts.push({ kind: 'you', id: `team-${a.id}`, tone: off ? 'amber' : 'sky', at: a.created_at, title: `The Folio team turned your messages ${off ? 'off' : 'back on'}`, desc: `${when}.${off ? ' Someone reported a message that didn’t meet Folio’s community rules. If you think that’s a mistake, tell us.' : ' You can write to people again.'}${note}`, actionTab: 'inbox' });
+    } else if (a.action === 'close_syndicate' || a.action === 'open_syndicate') {
+      const shut = a.action === 'close_syndicate';
+      alerts.push({ kind: 'you', id: `team-${a.id}`, tone: shut ? 'amber' : 'sky', at: a.created_at, title: `The Folio team ${shut ? 'closed' : 'reopened'} ${d.name || 'your syndicate'}`, desc: `${when}.${shut ? ' It didn’t follow the house rules. If you think that’s a mistake, tell us.' : ' Everything is still there.'}${note}`, actionTab: 'syndicate' });
     } else if (a.action === 'set_username') {
       alerts.push({ kind: 'you', id: `team-${a.id}`, tone: 'sky', at: a.created_at, title: `The Folio team changed your username to @${d.to}`, desc: `${when}.${note}`, actionTab: 'profile' });
     } else if (a.action === 'edit_portfolio') {
@@ -189,7 +192,7 @@ const inInbox = (a) => !a.id.startsWith('ci-') || a.source === 'comment';
 // What's new: a number on Inbox, a dot on Home.
 let unreadNow = { inbox: 0, home: 0 };
 function renderNotifBadge(pData = computePortfolio()) {
-  unreadNow = { inbox: window.folioDM.fresh(), home: 0 };   // each conversation with something new counts once
+  unreadNow = { inbox: window.folioDM.fresh() + window.folioSyndicate.fresh(), home: 0 };   // each conversation with something new counts once, and so does their syndicate
   computeNotifications(pData).forEach(a => { if (!state.readAlerts.has(a.id)) unreadNow[inInbox(a) ? 'inbox' : 'home']++; });
   document.querySelectorAll('[data-unread="inbox"]').forEach(badge => {
     badge.textContent = unreadNow.inbox > 99 ? '99+' : String(unreadNow.inbox);

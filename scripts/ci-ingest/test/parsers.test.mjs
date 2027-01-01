@@ -5,7 +5,7 @@ import { parseForm4, parseCurrentFeed, parseDailyIndex, ownershipXml } from '../
 import { parsePtrLines, parseIndex, amountRange, usDate } from '../lib/house.mjs';
 import { parseReportList, parsePtrTable } from '../lib/senate.mjs';
 import { buildMembers, matchHouse, matchSenate } from '../lib/members.mjs';
-import { buildPushes, messagePushes } from '../lib/push.mjs';
+import { buildPushes, messagePushes, syndicatePushes } from '../lib/push.mjs';
 
 const fx = (f) => readFileSync(new URL(`./fixtures/${f}`, import.meta.url), 'utf8');
 
@@ -159,4 +159,12 @@ test('a message notification says who wrote, never what, and keeps the name out 
   assert.deepEqual(p.map(x => [x.payload.title, x.payload.url]), [['Sorrel Finch sent you a message', '/#/messages/sorrel'], ['@theo_grant sent you 3 messages', '/#/messages/theo_grant'], ['4 people sent you messages', '/#/messages']]);
   assert.equal(p[2].payload.body, '@ardo, @wren, @juniper and 1 more');
   assert.ok(!JSON.stringify(p).includes('secret')); assert.match(p[0].payload.tag, /^dm-[0-9a-f]{16}$/); assert.notEqual(p[0].payload.tag, p[1].payload.tag);
+});
+
+test('a syndicate’s notifications: who, never what, and no names in the open part', () => {
+  const row = (kind, who, n) => ({ user_id: 'u1', kind, name: 'Harbor Notes', who, n, body: 'secret' });
+  const p = syndicatePushes([row('in', null, 1), row('ask', ['Hollis Reed'], 1), row('ask', ['Hollis Reed', '@garnet'], 2), row('new', ['Wren Ito'], 1), row('new', ['@ardo', '@wren', '@juniper', '@hollis'], 9)]);
+  assert.deepEqual(p.map(x => [x.payload.title, x.payload.body, x.payload.url]), [['You’re in Harbor Notes', 'Say hi in the chat.', '/#/syndicate'], ['Hollis Reed asks to join Harbor Notes', 'You decide who comes in.', '/#/syndicate/people'],
+    ['2 people ask to join Harbor Notes', 'Hollis Reed, @garnet', '/#/syndicate/people'], ['A new message in Harbor Notes', 'From Wren Ito', '/#/syndicate'], ['9 new messages in Harbor Notes', 'From @ardo, @wren, @juniper and 1 more', '/#/syndicate']]);
+  assert.ok(!JSON.stringify(p).includes('secret')); assert.deepEqual([...new Set(p.map(x => x.payload.tag))], ['syndicate-in', 'syndicate-ask', 'syndicate-new']);
 });

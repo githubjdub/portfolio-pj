@@ -1015,7 +1015,7 @@ const groupOf = (tab) => Object.keys(NAV_GROUPS).find(g => NAV_GROUPS[g].include
 const LINK_ONLY_TABS = new Set(['congress-insiders', 'ci-insiders']);
 const offMenu = (tab) => LINK_ONLY_TABS.has(tab) && !(tab === 'ci-insiders' && isPro());
 // Every page that isn't a tool: no portfolio name or row of tabs on top.
-const ACCOUNT_PAGES = { home: 'Home', inbox: 'Inbox', you: 'You', search: 'Search', profile: 'Profile', 'alert-settings': 'Alert settings', membership: 'Membership', studio: 'Studio', member: 'Profile', 'cred-guide': 'How Cred works', 'coins-guide': 'How Coins work', leaderboard: 'Leaderboard', avatar: 'Your avatar', item: 'Foo item', verify: 'Check a card', post: 'Post' };
+const ACCOUNT_PAGES = { home: 'Home', inbox: 'Inbox', syndicate: 'Syndicate', you: 'You', search: 'Search', profile: 'Profile', 'alert-settings': 'Alert settings', membership: 'Membership', studio: 'Studio', member: 'Profile', 'cred-guide': 'How Cred works', 'coins-guide': 'How Coins work', leaderboard: 'Leaderboard', avatar: 'Your avatar', item: 'Foo item', verify: 'Check a card', post: 'Post' };
 const cardCheck = { code: '', status: 'idle', card: null }; // a shared card being checked at #/v/<code>
 let memberView = { name: '', data: null, status: 'idle' }; // the public profile at #/u/<username>
 let itemView = { slot: '', id: '' }; // the wardrobe item at #/item/<part>/<id>
@@ -1024,15 +1024,15 @@ let studioArea = 'overview'; // the open section of Studio: #/studio, #/studio/m
 const isAccountPage = (tab) => Object.hasOwn(ACCOUNT_PAGES, tab);
 // The page a page belongs under, for the way back on top. Foo's items have a line of links of their own.
 const FROM_YOU = new Set(['profile', 'membership', 'leaderboard', 'studio', 'avatar', 'cred-guide', 'coins-guide']);
-const backOf = (tab) => ['member', 'post', 'alert-settings'].includes(tab) ? navOf(tab) : groupOf(tab) === 'Markets' ? 'search' : groupOf(tab) || FROM_YOU.has(tab) ? 'you' : '';
-// Stocks, members and posts open from anywhere, so back leads to the page they were on. Opened from a message there is none.
-const FROM_ANYWHERE = new Set(['research', 'member', 'post']);
+const backOf = (tab) => ['member', 'post', 'alert-settings', 'syndicate'].includes(tab) ? navOf(tab) : groupOf(tab) === 'Markets' ? 'search' : groupOf(tab) || FROM_YOU.has(tab) ? 'you' : '';
+// Stocks, members, posts and their syndicate open from anywhere, so back leads to the page they were on. Opened from a message there is none.
+const FROM_ANYWHERE = new Set(['research', 'member', 'post', 'syndicate']);
 function paintBack(tab) {
   const b = document.getElementById('btn-back'), back = FROM_ANYWHERE.has(tab) && history.state?.n > 0;
   b.dataset.nav = back ? 'back' : backOf(tab); b.lastElementChild.textContent = back ? 'Back' : ACCOUNT_PAGES[b.dataset.nav] || '';
 }
 // The tab at the bottom of the phone, or on top of the computer, that a page belongs to.
-const navOf = (tab) => ['inbox', 'alert-settings'].includes(tab) ? 'inbox'
+const navOf = (tab) => ['inbox', 'alert-settings', 'syndicate'].includes(tab) ? 'inbox'
   : ['home', 'post'].includes(tab) || (tab === 'member' && memberView.name !== accountPlan.username) ? 'home'
   : ['search', 'verify'].includes(tab) || groupOf(tab) === 'Markets' ? '' : 'you';
 
@@ -1065,6 +1065,7 @@ const titleOf = (tab) => `${tab === 'research' && RS.sym ? RS.sym : tab === 'inb
 const routeFor = (tab) => tab === 'research' && RS.sym ? `#/stock/${encodeURIComponent(RS.sym)}`
   : tab === 'home' && homeView !== 'you' ? `#/${Object.keys(HOME_VIEWS).find(k => HOME_VIEWS[k] === homeView)}`
   : tab === 'inbox' && (talkWith || alertInbox.view === 'messages') ? `#/messages${talkWith && `/${talkWith}`}`
+  : tab === 'syndicate' && synPart !== 'chat' ? `#/syndicate/${synPart}`
   : tab === 'member' && memberView.name ? `#/u/${encodeURIComponent(memberView.name)}${memberView.main ? `/${memberView.main}` : ''}`
   : tab === 'item' && itemView.id ? `#/item/${itemView.slot}/${itemView.id}`
   : tab === 'post' && threadView.id ? `#/p/${threadView.id}`
@@ -1101,6 +1102,8 @@ function applyRoute() {
   if (post) return window.openPost(post[1], { push: false });
   const talk = location.hash.match(/^#\/messages(?:\/([^/?]*))?/);
   if (talk) return window.folioDM.route(talk[1]);
+  const room = location.hash.match(/^#\/syndicate(?:\/(\w+))?/);
+  if (room) return window.folioSyndicate.route(room[1]);
   const ci = location.hash.match(/^#\/(?:alerts|congress-insiders)\?t=([A-Za-z0-9.\-]{1,12})/);   // one stock's trades, from a notification
   if (ci) { window.switchTab('home', { push: false }); return window.folioCI.openDetail(ci[1]); }
   const studio = location.hash.match(/^#\/studio(?:\/([a-z]+))?$/);

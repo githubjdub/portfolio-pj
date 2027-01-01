@@ -16,6 +16,7 @@ alerts for members' watch lists, and sends phone/desktop notifications (Web Push
 | Market news: companies’ own announcements (largest 500 and every stock a member owns or watches) | SEC EDGAR Form 8-K (latest-filings feed, and each company’s own list) | every 20 min on weekdays |
 | Market news: interest rates, inflation, jobs | the Fed’s statement; the two reports’ own pages at the Bureau of Labor Statistics (its public data service, no key, when a page can’t be read) | on the day each comes out |
 | Phone notifications for private messages: who wrote, never what | the database (`dm_to_push`) | every run, before and after the rest |
+| The same for syndicates: someone is let in, asks to join, or wrote in the chat (off until a member turns it on) | the database (`syndicate_to_push`) | every run, before and after the rest |
 | Arena fund size (hedge fund gross assets) | Form ADV Schedule D 7.B.(1): SEC data files to 2024 + each adviser's current ADV PDF | weekly per adviser |
 
 It runs in GitHub Actions: `.github/workflows/congress-insiders.yml`.
@@ -52,6 +53,8 @@ The public key is copied into `public_config` on every run, so the site picks it
   If a price source is down, the close waits up to 5 days.
 - The rules (one big bet, stocks under $5, linked brokerage only) are settings in Studio and live in the database
   (`20270303000000_fair_leaderboard.sql`).
+- Members who show their syndicate their return or what they own are worked out in the same pass (`20270331000000_syndicates.sql`): the quarter
+  so far, the S&P 500 over the same days, and each holding's share of the whole. None of it reaches the public board unless they're on it.
 
 ## Returns on profiles
 

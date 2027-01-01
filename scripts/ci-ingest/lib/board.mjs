@@ -1,7 +1,8 @@
 // The Returns leaderboard: after each market day, everyone's return for the same days from the same closing prices, worked out
 // from what Folio recorded of their holdings (20270303000000_fair_leaderboard.sql). A month closes, and its Coins go out, once
 // everyone's result is in up to the month's last close. Runs with every scheduled run and stops at once when nothing is due.
-import { boardResults } from '../../../supabase/functions/_shared/record.mjs';
+// Syndicates (20270331000000_syndicates.sql) use the same results, plus the quarter so far and what those who show it own.
+import { boardResults, mixOf } from '../../../supabase/functions/_shared/record.mjs';
 
 /** Is it a fund, and does that fund borrow to multiply its moves? Null when the price source doesn't say what it is. */
 export function kindOf({ type = '', name = '' } = {}) {
@@ -24,7 +25,7 @@ export const lastDayOf = (days, month) => days.findLast(d => d.slice(0, 7) === m
  * worked up to, how many members got a result, how many are waiting for a price that didn't arrive, and who gets Coins.
  */
 export async function runLeaderboard({ db, prices, now = new Date(), log = () => {} }) {
-  const job = await db.rpc('board_job', {});
+  const job = await db.rpc('board_job', {}), quarter = !!job.quarter;   // the database knows about syndicates
   let load = prices('1y'), wide = false;
   const spy = await load('SPY');
   if (!spy) throw new Error('No S&P 500 prices, so the leaderboard waits for the next run.');
@@ -35,22 +36,26 @@ export async function runLeaderboard({ db, prices, now = new Date(), log = () =>
   async function upTo(month, day, again) {
     let done = 0, waiting = 0, after = null;
     for (;;) {
-      const members = await db.rpc('board_facts', { p_month: month, p_day: day, p_after: after, p_before: again ? now.toISOString() : null });
+      const members = await db.rpc('board_facts', { p_month: month, p_day: day, p_after: after, p_before: again ? now.toISOString() : null, ...(quarter && !again && { p_all: true }) });
       if (!members.length) break;
       // A record of a year or more needs prices from before that.
       const first = members.map(m => m.log[0]?.[0]).filter(Boolean).sort()[0];
       if (!wide && first && Date.parse(day) - Date.parse(first) > 340 * 864e5) { load = prices('5y'); wide = true; }
-      const series = { SPY: await load('SPY') }, kinds = {}, rows = [];
-      for (const t of new Set(members.flatMap(m => m.log.flatMap(([, held]) => Object.keys(held))))) {
+      const series = { SPY: await load('SPY') }, kinds = {}, rows = [], mixes = [], late = (held) => Object.keys(held).some(t => load.failed.has(t));
+      for (const t of new Set(members.flatMap(m => [...m.log.map(([, held]) => held), m.own?.shares || {}].flatMap(Object.keys)))) {
         const s = await load(t); if (!s) continue;
         series[t] = s; const k = kindOf(s); if (k) kinds[t] = k;
       }
       for (const m of members) {
-        if (m.log.some(([, held]) => Object.keys(held).some(t => load.failed.has(t)))) { waiting++; continue; }
-        rows.push(...boardResults(m.log, series, day, kinds).map(r => ({ user_id: m.user_id, ...r, src: m.broker ? 'broker' : 'live', updated_at: new Date().toISOString() })));
+        const updated_at = new Date().toISOString();
+        if (m.own && !late(m.own.shares)) mixes.push({ user_id: m.user_id, portfolio_id: m.own.pf, as_of: day, mix: mixOf(m.own, series, day), updated_at });
+        if (m.log.some(([, held]) => late(held)) || (m.own && late(m.own.shares))) waiting++;
+        if (m.counts === false || m.log.some(([, held]) => late(held))) continue;
+        rows.push(...boardResults(m.log, series, day, kinds, quarter).map(r => ({ user_id: m.user_id, ...r, src: m.broker ? 'broker' : 'live', updated_at })));
         done++;
       }
       for (let i = 0; i < rows.length; i += 500) await db.upsert('board_perf', rows.slice(i, i + 500), 'user_id,period');
+      if (mixes.length) await db.upsert('board_mix', mixes, 'user_id');
       if (members.length < 200) break;
       after = members.at(-1).user_id;
     }

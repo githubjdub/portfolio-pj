@@ -9,7 +9,7 @@ import { db as makeDb } from './lib/db.mjs';
 import * as sec from './lib/sec.mjs';
 import * as house from './lib/house.mjs';
 import { loadMembers, matchHouse, matchSenate } from './lib/members.mjs';
-import { pushSender, pushToMembers, buildPushes, messagePushes } from './lib/push.mjs';
+import { pushSender, pushToMembers, buildPushes, messagePushes, syndicatePushes } from './lib/push.mjs';
 import { priceLoader } from './lib/prices.mjs';
 import * as tf from './lib/thirteenf.mjs';
 import { figiMapper } from './lib/openfigi.mjs';
@@ -496,12 +496,14 @@ const runMarket = () => withLatest('news', async (now) => {
 
 const RUN = { members: runMembers, sec: runSec, house: runHouse, senate: runSenate, arena: runArena, returns: runReturns, board: runBoard, recap: runWeek, news: runMarket };
 const SOFT = { senate: 'Senate load', returns: 'Checking returns', board: 'Leaderboard', recap: 'Weekly recap', news: 'Market news' };
-// Private messages nobody has seen yet go to the phones of the members they're for. Each one is told once. Before the work below and after it,
-// so nobody waits for a long run.
+// Private messages and syndicate chats nobody has seen yet go to the phones of the members they're for. Each one is told once. Before the work
+// below and after it, so nobody waits for a long run.
 async function tellMessages() {
   if (!send) return;
-  try { const told = await db.rpc('dm_to_push', {}); if (told.length) { await pushToMembers({ db, send, messages: messagePushes(told) }); log(`messages: ${told.length} conversation${told.length === 1 ? '' : 's'} with something new`); } }
-  catch (e) { if (!/PGRST202| 404 /.test(e.message)) log(`::warning::messages: notifications skipped (${e.message.slice(0, 120)})`); }
+  for (const [what, ask, notes] of [['messages', 'dm_to_push', messagePushes], ['syndicates', 'syndicate_to_push', syndicatePushes]]) {
+    try { const told = await db.rpc(ask, {}); if (told.length) { await pushToMembers({ db, send, messages: notes(told) }); log(`${what}: ${told.length} note${told.length === 1 ? '' : 's'} sent`); } }
+    catch (e) { if (!/PGRST202| 404 /.test(e.message)) log(`::warning::${what}: notifications skipped (${e.message.slice(0, 120)})`); }
+  }
 }
 
 let failed = false;

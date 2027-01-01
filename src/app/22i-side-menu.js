@@ -3,7 +3,7 @@
 const sideRoomy = window.matchMedia('(min-width:1440px)');
 const sideOpen = () => { const s = document.documentElement.dataset.side; return s ? s === 'open' : sideRoomy.matches; };
 
-// tab: the page being opened. Only one row is marked: the stock or person, else the tool, else the tab.
+// tab: the page being opened. Only one row is marked: the stock or person, else the tool or their syndicate, else the tab.
 function drawSide(tab = state.activeTab) {
   const el = document.getElementById('side-menu'), box = document.getElementById('side-recent'), group = groupOf(tab);
   const at = tab === 'research' ? `s:${RS.sym}` : tab === 'member' ? `m:${memberView.name}` : '';
@@ -14,7 +14,8 @@ function drawSide(tab = state.activeTab) {
   if (box.dataset.html !== html) { const key = box.contains(document.activeElement) ? document.activeElement.closest('li') && [...box.querySelectorAll('li')].indexOf(document.activeElement.closest('li')) : -1; box.innerHTML = html; box.dataset.html = html; if (key >= 0) box.querySelectorAll('li button')[key]?.focus(); }
   const recent = Boolean(box.querySelector('[aria-current="page"]')), tool = !recent && group && group !== 'Markets';
   el.querySelectorAll('[data-page]').forEach(b => b.setAttribute('aria-current', tool && groupOf(b.dataset.page) === group ? 'page' : 'false'));
-  if (recent || tool) el.querySelectorAll('[data-nav]').forEach(b => b.setAttribute('aria-current', 'false'));
+  const room = tab === 'syndicate' && document.getElementById('side-syndicate'), own = room && !room.classList.contains('hidden');   // their syndicate has a row of its own
+  if (recent || tool || own) el.querySelectorAll('[data-nav]').forEach(b => b.setAttribute('aria-current', own && b === room ? 'page' : 'false'));
 }
 // Someone whose page they opened, or one that isn't there anymore (data empty).
 function rememberMember(u, data) {

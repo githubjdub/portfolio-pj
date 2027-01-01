@@ -50,12 +50,21 @@ export function buildPushes(alerts) {
 
 /** Private messages: one notification per member that says who wrote to them, never what. rows: what dm_to_push() returns, one per conversation.
  *  A tag also travels outside the encrypted part, so it holds a code instead of the name. */
+const names3 = (names) => names.slice(0, 3).join(', ') + (names.length > 3 ? ` and ${names.length - 3} more` : '');
 export function messagePushes(rows) {
   const byUser = new Map(), code = (name) => createHash('sha256').update(name).digest('hex').slice(0, 16);
   for (const r of rows) (byUser.get(r.user_id) || byUser.set(r.user_id, []).get(r.user_id)).push(r);
   return [...byUser.entries()].map(([user, list]) => {
     const [first] = list, names = list.map(r => r.name || `@${r.username}`);
     return { user, payload: list.length === 1 ? { title: `${names[0]} sent you ${first.n === 1 ? 'a message' : `${first.n} messages`}`, body: 'It’s in your Folio Inbox.', url: `/#/messages/${encodeURIComponent(first.username)}`, tag: `dm-${code(first.username)}` }
-      : { title: `${list.length} people sent you messages`, body: names.slice(0, 3).join(', ') + (names.length > 3 ? ` and ${names.length - 3} more` : ''), url: '/#/messages', tag: 'dm' } };
+      : { title: `${list.length} people sent you messages`, body: names3(names), url: '/#/messages', tag: 'dm' } };
   });
+}
+
+/** Syndicates: someone is let in, asks to join, or wrote in the chat. rows: what syndicate_to_push() returns. Names stay out of the tags here too. */
+export function syndicatePushes(rows) {
+  return rows.map(({ user_id: user, kind, name, who, n }) => ({ user, payload: { tag: `syndicate-${kind}`, url: kind === 'ask' ? '/#/syndicate/people' : '/#/syndicate',
+    ...(kind === 'in' ? { title: `You’re in ${name}`, body: 'Say hi in the chat.' }
+      : kind === 'ask' ? { title: n === 1 ? `${who[0]} asks to join ${name}` : `${n} people ask to join ${name}`, body: n === 1 ? 'You decide who comes in.' : names3(who) }
+      : { title: `${n === 1 ? 'A new message' : `${n} new messages`} in ${name}`, body: `From ${names3(who)}` }) } }));
 }

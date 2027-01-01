@@ -35,7 +35,7 @@
     document.documentElement.classList.add('booting');
     try { if (Object.keys(localStorage).some(k => /^sb-.+-auth-token$/.test(k))) document.documentElement.classList.add('member-here'); } catch (_) {}
     // Someone new sees the first page right away, before the rest has loaded (07-overview.js takes over from here).
-    try { const w = localStorage.getItem('folio_workspace_v3') || ''; if (!/^#\/?./.test(location.hash) && !/"transactions":\[\{|"setupDone":true|"setupSteps":false/.test(w) && !Object.keys(localStorage).some(k => /^sb-.+-auth-token$/.test(k))) document.documentElement.classList.add('first-visit'); } catch (_) {}
+    try { const w = localStorage.getItem('folio_workspace_v3') || ''; if (!/^#\/?./.test(location.hash) && !/[?&]syndicate=/.test(location.search) && !/"transactions":\[\{|"setupDone":true|"setupSteps":false/.test(w) && !Object.keys(localStorage).some(k => /^sb-.+-auth-token$/.test(k))) document.documentElement.classList.add('first-visit'); } catch (_) {}
     if (document.documentElement.classList.contains('first-visit')) { const l = document.createElement('link'); Object.assign(l, { rel: 'preload', as: 'image', href: 'avatar/poses/hello.webp?v=18', fetchPriority: 'high' }); document.head.appendChild(l); }
     // A file that didn't arrive leaves the page dead, so reload twice by itself, then say so. Slow: offer it after 15 seconds.
     window.folioRetry = function () {
@@ -61,7 +61,7 @@
   <!-- Built from src/ by "npm run build", which also fills in the versions. Edit the source, not app/. -->
   <link rel="stylesheet" href="app/app.css?v=205399c4ed" onerror="folioRetry()" />
   <script defer src="app/vendor.js?v=36f9426e34" onerror="folioRetry()"></script>
-  <script defer src="app/core.js?v=94fc711017" onerror="folioRetry()"></script>
+  <script defer src="app/core.js?v=8263bc5d0a" onerror="folioRetry()"></script>
 </head>
 <body class="bg-white dark:bg-folio-darkBg text-slate-900 dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col overflow-x-hidden">
 
@@ -404,6 +404,7 @@
     <div class="side-set">
         <button type="button" data-nav="home"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.2L12 4.5l8 6.7M6.2 9.8v9.7h11.6V9.8M10 19.5v-5h4v5"/></svg>Home<i data-home-new class="nav-new hidden" role="img" aria-label="New"></i></button>
         <button type="button" data-nav="inbox"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13.5l2.6-8h10.8l2.6 8v5.5H4zM4 13.5h4.6l1.2 2.5h4.4l1.2-2.5H20"/></svg>Inbox<span data-unread="inbox" class="nav-count hidden">0</span></button>
+        <button type="button" id="side-syndicate" data-nav="syndicate" class="hidden"></button>
         <button type="button" data-nav="you"><span class="nav-face"><img data-av="@me" src="avatar/foo.webp?v=18" alt="" width="28" height="28" /><i data-foo-ready="dot" class="nav-new hidden"></i></span>You</button>
     </div>
     <h2 id="side-tools">My portfolio</h2>
@@ -564,11 +565,15 @@
         <div class="ib-list">
         <div class="flex items-center justify-between gap-3"><h1 class="page-title">Inbox</h1><button type="button" data-page="alert-settings" class="round-btn" aria-label="Alert settings" title="Alert settings"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h8M18 7h2M4 17h2M12 17h8M15 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM9 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/></svg></button></div>
         <div id="notif-bar"></div>
+        <div id="notif-syndicate"></div>
         <div id="notif-list"></div>
         </div>
         <section id="talk" class="hidden"></section>
       </div>
     </section>
+
+    <!-- Their syndicate: a chat, a board, a watchlist and the people in it (22j-syndicate.js, src/syndicate) -->
+    <section id="panel-syndicate" class="tab-panel account-page hidden"><div id="syndicate"></div></section>
 
     <!-- You: Foo, the portfolio, and every tool behind one card each (22c-you.js) -->
     <section id="panel-you" class="tab-panel hidden">
@@ -606,6 +611,7 @@
 
         <div class="rows you-rows">
           <button id="you-month" type="button" data-page="coins-guide" class="hidden"></button>
+          <button type="button" id="you-syndicate" data-page="syndicate" class="only-in hidden"></button>
           <button type="button" data-you="mypage" class="only-in"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a3.8 3.8 0 1 0 0-7.6 3.8 3.8 0 0 0 0 7.6zM4.8 20a7.2 7.2 0 0 1 14.4 0"/></svg><span><b>My page</b><small>What other people see</small></span></button>
           <button type="button" data-page="membership"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5l2.3 4.8 5.2.7-3.8 3.7.9 5.2-4.6-2.5-4.6 2.5.9-5.2L4.5 10l5.2-.7z"/></svg><span><b>Membership</b><small>What’s free and what Pro adds</small></span></button>
           <button type="button" data-friend-open data-friend-show class="!hidden"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9.5" cy="8" r="3.8"/><path d="M2.8 20c0-3.7 2.9-6.2 6.7-6.2s6.7 2.5 6.7 6.2M18.8 6.6v6M15.8 9.6h6"/></svg><span><b>Bring a friend</b></span><span data-friend-coins class="hidden inline-flex items-center gap-1 font-semibold text-amber-700 dark:text-amber-300"></span></button>
