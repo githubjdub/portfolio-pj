@@ -2,9 +2,8 @@
 // The database starts Folio's two jobs on GitHub (20270402000000_clock.sql). That takes a key, which an admin makes on GitHub and pastes here once.
 // It stays in the database and never comes back to a page. There's a card while an admin has something to do; otherwise it's a line under "Outside data".
 const studioClock = { data: null, loading: false, at: 0, missing: false, busy: false, open: false, saved: false, say: '', asked: 0, timer: 0 };
-const CLOCK_JOBS = 'https://github.com/githubjdub/portfolio-pj/actions';
 // The name, a year, and the one permission it needs are filled in. Which project it's for can't be: that's step 2.
-const CLOCK_NEW_KEY = 'https://github.com/settings/personal-access-tokens/new?name=Folio+clock&description=Starts+updates+on+time&target_name=githubjdub&expires_in=366&actions=write';
+const clockKeyPage = (c) => `https://github.com/settings/personal-access-tokens/new?name=Folio+clock&description=Starts+updates+on+time&target_name=${encodeURIComponent(c.repo.split('/')[0])}&expires_in=366&actions=write`;
 const clockNeeds = () => { const c = studioClock.data; return Boolean(c && (!c.key || !c.ready || ['refused', 'stopped', 'soon'].includes(c.problem))); };
 const clockDay = (iso) => new Date(iso).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
 
@@ -39,9 +38,9 @@ function clockSays(c) {
   if (c.problem === 'silent' && studioClock.saved) return { title: 'Saved, but GitHub isn’t answering right now', text: 'Folio asks again every 5 minutes, so there’s nothing left to do.' };
   return null;
 }
-const clockSteps = () => `<ol class="st-steps">
-    <li><span><a href="${CLOCK_NEW_KEY}" target="_blank" rel="noopener noreferrer" class="fx-link">Open GitHub’s page for a new key</a>. It’s filled in already.</span></li>
-    <li><span>Under <b>Repository access</b>, pick <b>Only select repositories</b>, then <b>portfolio-pj</b>. Permissions should say <b>Actions: Read and write</b>.</span></li>
+const clockSteps = (c) => `<ol class="st-steps">
+    <li><span><a href="${clockKeyPage(c)}" target="_blank" rel="noopener noreferrer" class="fx-link">Open GitHub’s page for a new key</a>. It’s filled in already.</span></li>
+    <li><span>Under <b>Repository access</b>, pick <b>Only select repositories</b>, then <b>${escapeHtml(c.repo.split('/')[1])}</b>. Permissions should say <b>Actions: Read and write</b>.</span></li>
     <li><span>Press <b>Generate token</b> at the bottom, and copy the key.</span></li>
     <li><form data-clock-form><label for="studio-clock-key">Paste it here</label>
       <span class="st-key"><input id="studio-clock-key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…" aria-describedby="studio-clock-err" class="fx-input" ${studioClock.busy ? 'disabled' : ''} /><button class="btn btn-main" ${studioClock.busy ? 'disabled' : ''}>${studioClock.busy ? 'Saving…' : 'Save and start'}</button></span>
@@ -55,8 +54,8 @@ function renderStudioClock() {
   const key = JSON.stringify([s, studioClock.busy, studioClock.say]); if (!s || el.dataset.key === key) return;   // what they're typing stays
   el.dataset.key = key;
   el.innerHTML = `<div class="fx-card p-5 text-xs"><h2 class="sec-title">${s.title}</h2><p class="mt-1 text-sm text-slate-700 dark:text-slate-200">${s.text}</p>
-    ${c.said && s.title !== 'Asking GitHub…' ? `<p class="fx-muted mt-1">GitHub’s answer: “${escapeHtml(c.said)}”</p>` : ''}${s.steps ? clockSteps() : ''}
-    ${s.again || s.close ? `<div class="mt-3 flex flex-wrap items-center gap-2">${s.jobs ? `<a href="${CLOCK_JOBS}" target="_blank" rel="noopener noreferrer" class="btn">Open GitHub</a>` : ''}${s.again ? `<button type="button" data-clock="again" class="btn" ${studioClock.busy ? 'disabled' : ''}>Try again</button>` : ''}${s.close ? '<button type="button" data-clock="close" class="fx-link">Keep the one it has</button>' : ''}</div>` : ''}</div>`;
+    ${c.said && s.title !== 'Asking GitHub…' ? `<p class="fx-muted mt-1">GitHub’s answer: “${escapeHtml(c.said)}”</p>` : ''}${s.steps ? clockSteps(c) : ''}
+    ${s.again || s.close ? `<div class="mt-3 flex flex-wrap items-center gap-2">${s.jobs ? `<a href="https://github.com/${escapeHtml(c.repo)}/actions" target="_blank" rel="noopener noreferrer" class="btn">Open GitHub</a>` : ''}${s.again ? `<button type="button" data-clock="again" class="btn" ${studioClock.busy ? 'disabled' : ''}>Try again</button>` : ''}${s.close ? '<button type="button" data-clock="close" class="fx-link">Keep the one it has</button>' : ''}</div>` : ''}</div>`;
 }
 // Under "Outside data", when all is well.
 function clockLine() {

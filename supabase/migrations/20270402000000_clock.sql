@@ -170,7 +170,7 @@ begin
     exception when others then null;   -- it asks by itself within 5 minutes
     end;
   end if;
-  return clock_state();
+  return clock_state() || jsonb_build_object('repo', 'githubjdub/portfolio-pj');   -- for the links in the steps. The site's own files don't name it.
 end $$;
 
 revoke execute on function public.clock_key(), public.clock_read(timestamptz), public.clock_due(public.job_clock, timestamptz), public.clock_ask(text, timestamptz),
