@@ -1970,21 +1970,23 @@ async function synPage({ mine = null, user = { id: 'me' }, username = 'sorrel', 
 }
 const NO_POOLING = /We never pool money\. Everyone invests on their own, in their own account\./;
 
-test('Syndicates: every description ends with “We never pool money”, wherever one is shown, and nobody can write it away', async () => {
+test('Syndicates: “We never pool money” is the fine print after every description others read, never a warning, and nobody can write it away', async () => {
   const p = await synPage({ mine: TABLE }), s = p.SYN.get(), peek = { state: 'ok', name: s.name, bio: s.bio, entry: 'link', people: 3, room: 5, by: { u: 'jordan', name: 'Jordan Lee' }, ready: 'ok' }, out = await synPage({ mine: null, user: null, username: null });
-  assert.deepEqual(p.SYN_PLEDGE, ['We never pool money.', 'Everyone invests on their own, in their own account.']);
+  assert.match(p.SYN_PLEDGE, NO_POOLING); const fine = (html) => [...html.matchAll(/<(small|p class="sy-fine[^>]*)>([^<]*)/g)].filter(m => NO_POOLING.test(m[2])).length, loud = /<(b|strong|h\d)\b[^>]*>[^<]*pool money/;
   for (const bio of [s.bio, '', 'x'.repeat(140)]) {
     const look = { name: 'Kitchen', bio, symbol: 'mug', shape: 'tile', color: 'navy' }; s.bio = bio;
-    for (const [where, html] of Object.entries({ 'the start of the chat': p.GROUP.intro({ u: '#' }), 'the top of the page on a computer': p.synHead(s, true), 'People on a phone': p.synPeopleHtml(s, false), 'an invite, as a member': p.synJoinHtml({ ...peek, bio }), 'an invite, as a visitor': out.synJoinHtml({ ...peek, bio }), 'the preview while starting or changing one': p.synLook(look), 'next to the field it’s written in': p.synFields(look), 'what a syndicate is': p.synIntro() })) {
-      assert.match(plain(html), NO_POOLING, where); assert.ok(!html.includes('<img') && !html.includes('<b>Table'), where); }
+    for (const [where, html] of Object.entries({ 'the start of the chat': p.GROUP.intro({ u: '#' }), 'the top of the page on a computer': p.synHead(s, true), 'People on a phone': p.synPeopleHtml(s, false), 'an invite, as a member': p.synJoinHtml({ ...peek, bio }), 'an invite, as a visitor': out.synJoinHtml({ ...peek, bio }), 'under the field it’s written in': p.synFields(look), 'what a syndicate is': p.synIntro() })) {
+      assert.equal(fine(html), 1, `once, in fine print: ${where}`); assert.ok(!html.includes('<img') && !html.includes('<b>Table'), where); }
+    assert.doesNotMatch(p.synLook(look), /pool money/, 'the preview has the fine print right under it');
+    for (const html of [p.synFields(look), p.synLook(look), p.synIntro(), p.synHead(s, true), p.synPeopleHtml(s, false), p.GROUP.intro({ u: '#' })]) assert.doesNotMatch(html, loud);
   }
-  assert.match(plain((await synPage({ mine: { ready: 'ok', asked: { name: 'Kitchen', code: 'abcdefghjk', at: '2026-12-20T10:00:00Z' } } })).synAsked()), NO_POOLING);
-  // No other way to show one: a description is only ever printed by synAbout(), or in the field where it's changed.
-  for (const f of ['app/22j-syndicate.js', 'talk/group.js', ...['board', 'invite', 'page', 'people', 'settings', 'start', 'watchlist'].map(x => `syndicate/${x}.js`)]) assert.deepEqual([...srcOf(f).matchAll(/escapeHtml\([\w.]*\.?bio\b/g)].map(m => m[0]), f === 'syndicate/settings.js' ? ['escapeHtml(v.bio'] : f === 'app/22j-syndicate.js' ? ['escapeHtml(bio'] : [], f);
-  // It's on what leaves Folio too: the page behind every invite link, the words next to the link, and the picture.
+  // No other way to show one: a description is only ever printed by synAbout(), or while it's being written (the field and the preview over it).
+  for (const f of ['app/22j-syndicate.js', 'talk/group.js', ...['board', 'invite', 'page', 'people', 'settings', 'start', 'watchlist'].map(x => `syndicate/${x}.js`)]) assert.deepEqual([...srcOf(f).matchAll(/escapeHtml\([\w.]*\.?bio\b/g)].map(m => m[0]), f === 'syndicate/settings.js' ? ['escapeHtml(v.bio', 'escapeHtml(v.bio'] : f === 'app/22j-syndicate.js' ? ['escapeHtml(bio'] : [], f);
+  // It's on what leaves Folio too: the page behind every invite link, and the picture.
   const join = readFileSync(path.join(ROOT_DIR, 'join/index.html'), 'utf8'); for (const tag of ['name="description"', 'property="og:description"']) assert.match(join.split('\n').find(l => l.includes(tag)), /We never pool money: everyone invests on their own, in their own account\./);
-  const invite = srcOf('syndicate/invite.js'); assert.match(invite, /navigator\.share\(\{[^]*?text: `[^`]*\$\{SYN_PLEDGE\[0\]\}`/); assert.match(invite.slice(invite.indexOf('function synPicture')), /text\(SYN_PLEDGE\[0\]/);
-  // Everyone agrees to it before they start or join one.
+  const invite = srcOf('syndicate/invite.js'); assert.match(invite.slice(invite.indexOf('function synPicture')), /text\(SYN_PLEDGE, /);
+  // Everyone agrees to the house rules when they start or join one. Starting one links to them in its fine print.
+  const start = srcOf('syndicate/start.js'); assert.match(start, /By starting one, you agree to the <button type="button" data-syn="rules"/); assert.match(start, /p_agree: true/); assert.ok(p.SYN_DOES.rules && !/pool money/i.test(start));
   const sql = SYN_SQL(); for (const f of ['syndicate_start', 'syndicate_join']) assert.match(sql.slice(sql.indexOf(`function public.${f}(`)).split('\nend $$')[0], /not coalesce\(p_agree, false\)|p_agree is not true/, f);
 });
 

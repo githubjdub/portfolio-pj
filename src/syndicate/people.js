@@ -116,7 +116,7 @@ async function synShare(field, what = field.dataset.synShare, on = field.checked
 }
 
 // ---- The last lines: the rules, and the way out ----
-const synLastHtml = () => `<p class="sy-fine">House rules: talk and compare. Never pool money, trade as a group or charge to get in.</p><div class="sy-links"><button type="button" data-syn="report" class="fx-link">Report a problem</button><button type="button" data-syn="leave" class="fx-link">Leave the syndicate</button></div>`;
+const synLastHtml = () => `<div class="sy-links"><button type="button" data-syn="rules" class="fx-link">House rules</button><button type="button" data-syn="report" class="fx-link">Report a problem</button><button type="button" data-syn="leave" class="fx-link">Leave the syndicate</button></div>`;
 async function synLeave() {
   const s = SYN.get(), alone = s.people?.length === 1, said = { forget: false }, note = (e) => { if (e.target.name === 'sy-forget') said.forget = e.target.checked; };
   const text = s.closed ? 'It’s gone from your Inbox, and you can join or start another one.' : alone ? 'You’re the only one here, so the chat, the watchlist and the crest are deleted.'

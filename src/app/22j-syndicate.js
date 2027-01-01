@@ -5,9 +5,9 @@
 let synPart = 'chat';   // the open part of the page, at #/syndicate/<part>. Two more: start and join
 const SYN_PARTS = { chat: 'Chat', board: 'Board', watchlist: 'Watchlist', people: 'People' };
 
-// This comes after every syndicate's own description, wherever one is shown. Nobody in it can change it or take it out.
-const SYN_PLEDGE = ['We never pool money.', 'Everyone invests on their own, in their own account.'];
-const synAbout = (bio) => `<p class="sy-about">${bio ? `<span>${escapeHtml(bio)}</span> ` : ''}<span class="sy-pledge"><b>${SYN_PLEDGE[0]}</b> ${SYN_PLEDGE[1]}</span></p>`;
+// The fine print after every syndicate's own description, wherever others read it. Nobody in it can change it or take it out.
+const SYN_PLEDGE = 'We never pool money. Everyone invests on their own, in their own account.';
+const synAbout = (bio) => `<p class="sy-about">${bio ? `${escapeHtml(bio)} ` : ''}<small>${SYN_PLEDGE}</small></p>`;
 
 // The crest: a symbol on a shape, in one color. The database keeps these names; one it doesn't know falls back to the first.
 const CREST = {

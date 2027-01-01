@@ -100,15 +100,17 @@ function synClosed() {
 function synAsked() {
   const a = SYN.get().asked, name = escapeHtml(a.name), again = a.declined && new Date(Date.parse(a.declined) + 7 * 864e5).toISOString().slice(0, 10);
   return a.declined ? synBlank(crestHtml(a), `${name} said not now`, `<p>You can ask again ${again <= TODAY_STR ? 'with the link you got' : `from ${nearDay(again)}`}, or start a syndicate of your own.</p>`, synBtn('data-syn-part="start"', 'Start a syndicate', true))
-    : synBlank(crestHtml(a), `You asked to join ${name}`, `<p>The founder or a co-lead answers. You’ll see it in your Inbox.</p>${synAbout('')}`, synBtn('data-syn="unask"', 'Take it back'));
+    : synBlank(crestHtml(a), `You asked to join ${name}`, `<p>The founder or a co-lead answers. You’ll see it in your Inbox.</p>`, synBtn('data-syn="unask"', 'Take it back'));
 }
 function synIntro() {
   const s = SYN.get(), barred = Boolean(s?.barred);
-  return `<div class="sy-page is-wide">${fooPic('friends')}<h1>Compare notes with friends</h1><p>A syndicate is a small private group for talking about investing.</p>${synAbout('')}${synList(SYN_POINTS)}
+  return `<div class="sy-page is-wide">${fooPic('friends')}<h1>Compare notes with friends</h1><p>A syndicate is a small private group for talking about investing.</p>${synList(SYN_POINTS)}
     ${barred ? `<p class="sy-say">The Folio team closed a syndicate you led, so you can’t start another one. You can still join a friend’s.</p>` : ''}
     <div class="sy-acts">${!s ? synBtn('data-syn="signup"', 'Create a free account', true) : barred ? synBtn('data-feedback', 'Contact us') : synBtn('data-syn-part="start"', 'Start a syndicate', true)}${synBtn('data-syn="paste"', 'I have a link')}</div>
-    <p class="sy-fine">Free, with room for 5 people. With Pro there’s room for 50.</p></div>`;
+    <p class="sy-fine">Free, with room for 5 people. With Pro there’s room for 50. ${SYN_PLEDGE}</p></div>`;
 }
+// The house rules, for whoever wants to read them before starting one or while they're in one.
+const synRules = () => folioDialog('House rules', `<h2 class="mo-h">House rules</h2>${synList(SYN_RULES)}<p class="sy-fine">Someone breaking a rule? Report it, and the Folio team takes a look. A syndicate that breaks them gets closed.</p><div class="mo-acts"><button type="button" data-mo-close class="btn btn-main btn-md">Got it</button></div>`, 'sy-win');
 // "I have a link": for a link that was sent as text, or to another device.
 async function synPaste() {
   const d = folioDialog('Your invite', `<h2 class="mo-h">Your invite</h2><p class="mo-p">Paste the link your friend sent you.</p><form class="bf-link"><input type="text" class="fx-input" aria-label="The link" placeholder="${SHARE_SITE}/join/…" autocomplete="off" autocapitalize="none" spellcheck="false" /><button type="submit" class="btn btn-main">Open</button></form><p role="alert" class="ck-say"></p>`, 'sy-win');
@@ -118,7 +120,7 @@ async function synPaste() {
 
 // ---- What they press ----
 const SYN_DOES = {
-  again: () => SYN.load(true), paste: () => synPaste(), invite: () => synInvite(), settings: () => synSettings(), ended: () => synEndedWindow(), leave: () => synLeave(), report: () => reportSyndicate(),
+  again: () => SYN.load(true), rules: () => synRules(), paste: () => synPaste(), invite: () => synInvite(), settings: () => synSettings(), ended: () => synEndedWindow(), leave: () => synLeave(), report: () => reportSyndicate(),
   'let-in': (b) => synAnswer(b.dataset.u, true), 'not-now': (b) => synAnswer(b.dataset.u, false), unask: () => SYN.act('syndicate_unask').then(({ error }) => error && synFailed(error)),
   ...Object.fromEntries(['offer', 'offer-yes', 'offer-no', 'offer-back', 'offer-take'].map(k => [k, () => synOffer(k)])),
   'show-return': () => synShare(null, 'return', true), 'board-again': () => loadSynBoard(true),

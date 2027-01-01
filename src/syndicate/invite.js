@@ -16,7 +16,7 @@ async function synInvite(fresh = false) {
       if (!await copyText(SYN.address())) { field.focus(); field.select(); say.textContent = 'This browser can’t copy it for you. The link is selected, so you can copy it yourself.'; return; }
       noteAction('invite'); b.textContent = 'Copied'; say.textContent = ''; setTimeout(() => { b.textContent = 'Copy'; }, 2200);
     }
-    if (act === 'share') try { await navigator.share({ title: `Join ${s.name} on Folio`, text: `${ask ? 'Ask to join' : 'Join'} ${s.name}, my syndicate on Folio: a private chat, a friendly board and a shared watchlist. ${SYN_PLEDGE[0]}`, url: SYN.address() }); noteAction('invite'); }
+    if (act === 'share') try { await navigator.share({ title: `Join ${s.name} on Folio`, text: `${ask ? 'Ask to join' : 'Join'} ${s.name}, my syndicate on Folio: a private chat, a friendly board and a shared watchlist.`, url: SYN.address() }); noteAction('invite'); }
     catch (err) { if (err?.name !== 'AbortError') say.textContent = 'Sharing was blocked. Copy the link instead.'; }
     if (act === 'save') try {
       b.disabled = true; const blob = await synPicture(s); if (!blob) throw new Error('no picture');
@@ -41,7 +41,7 @@ async function synPicture(s) {
   const left = 440, wide = W - left - 72;
   font(600, 28); text('Syndicate on Folio', left, 196, '#94a3b8'); let size = 72; font(800, size); while (size > 46 && x.measureText(s.name).width > wide) font(800, size -= 2); text(fit(s.name, wide), left - 2, 276, '#fff');
   font(500, 30); text('A private chat, a friendly board and', left, 340, '#cbd5e1'); text('a shared watchlist for friends.', left, 382, '#cbd5e1');
-  font(700, 27); const said = x.measureText(SYN_PLEDGE[0]).width; text(SYN_PLEDGE[0], left, 448, '#6ee7b7'); font(500, 27); text('Everyone invests on their own.', left + said + 9, 448, '#cbd5e1');
+  font(400, 19); text(SYN_PLEDGE, left, 426, '#94a3b8');
   const logo = await logoImg().catch(() => null); if (logo) x.drawImage(logo, left, 514, 44, 44); font(700, 28); text(SHARE_SITE, left + (logo ? 58 : 0), 546, '#e2e8f0');
   return new Promise(ok => c.toBlob(ok, 'image/png'));
 }

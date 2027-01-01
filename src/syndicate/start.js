@@ -1,15 +1,15 @@
-// ---- Starting one: the name and the crest, who can join, and the house rules ----
+// ---- Starting one: the name and the crest, then who can join. The house rules are a link in the fine print ----
 // What they picked stays while this page is open, also when they look at something else in between.
-const synNew = { step: 1, name: '', bio: '', symbol: 'mug', shape: 'shield', color: 'emerald', entry: 'link', busy: false }, SYN_STEPS = 3;
+const synNew = { step: 1, name: '', bio: '', symbol: 'mug', shape: 'shield', color: 'emerald', entry: 'link', busy: false }, SYN_STEPS = 2;
 
 function drawSynStart(box) {
   const ready = SYN.get().ready, key = ready === 'ok' ? `start ${synNew.step}` : `start ${ready}`;
   if (box.dataset.html === key) return;
   const moved = box.dataset.html?.startsWith('start '); box.dataset.html = key;
   if (ready !== 'ok') { box.innerHTML = synBlank(fooPic('friends'), 'One thing first', window.folioDM.gateHtml(ready)); return; }
-  const step = { 1: synStepLook, 2: synStepWho, 3: synStepRules }[synNew.step];
+  const step = { 1: synStepLook, 2: synStepWho }[synNew.step];
   box.innerHTML = `<form class="sy-flow"><header><button type="button" data-syn="start-back" class="round-btn" aria-label="Back">${lineIcon('back')}</button><h1 tabindex="-1">Start a syndicate</h1><span>${synNew.step} of ${SYN_STEPS}</span></header>
-    <div class="sy-body">${step()}</div><footer><p role="alert" class="ck-say" data-wrong="all"></p><button type="submit" class="btn btn-main">${synNew.step === SYN_STEPS ? 'Agree and start' : 'Next'}</button></footer></form>`;
+    <div class="sy-body">${step()}</div><footer><p role="alert" class="ck-say" data-wrong="all"></p><button type="submit" class="btn btn-main">${synNew.step === SYN_STEPS ? 'Start it' : 'Next'}</button></footer></form>`;
   const form = box.firstChild, look = () => { const el = form.querySelector('[data-look]'); if (el) talkPut(el, synLook(synNew)); };
   look(); synFieldsOn(form, synNew, look);
   form.addEventListener('change', (e) => { if (e.target.name === 'sy-entry') synNew.entry = e.target.value; });
@@ -17,8 +17,7 @@ function drawSynStart(box) {
   if (moved) { window.scrollTo({ top: 0, behavior: 'instant' }); form.querySelector('h1').focus({ preventScroll: true }); }
 }
 const synStepLook = () => `<div class="sy-preview" data-look></div>${synFields(synNew)}`;
-const synStepWho = () => `<h2>Who can join?</h2><p class="sy-p">You can change this at any time.</p>${synEntries(synNew.entry)}`;
-const synStepRules = () => `<h2>Three house rules</h2><p class="sy-p">Everyone agrees to them before they join.</p>${synList(SYN_RULES)}<p class="sy-fine">Someone breaking a rule? Report it, and the Folio team takes a look. A syndicate that breaks them gets closed.</p>`;
+const synStepWho = () => `<h2>Who can join?</h2><p class="sy-p">You can change this at any time.</p>${synEntries(synNew.entry)}<p class="sy-fine">By starting one, you agree to the <button type="button" data-syn="rules" class="fx-link">house rules</button>.</p>`;
 
 const synToStep = (n) => { synNew.step = n; renderSyndicate(); };
 function synStartBack() { if (synNew.step > 1) return synToStep(synNew.step - 1); if (history.state?.n > 0) history.back(); else SYN.go('chat', { push: false }); }

@@ -31,7 +31,7 @@ const GROUP = {
   // Their own, or as the founder or a co-lead anyone's. A co-lead can't take away what the founder wrote.
   mayDelete(t, m) { const S = window.folioSyndicate; return Boolean(m.me) || (S.leads() && (S.get().role === 'founder' || S.person(m.u)?.role !== 'founder')); },
   goneText: (t, m) => m.by ? `Deleted by ${m.by === accountPlan.username ? 'you' : window.folioSyndicate.nameOf(m.by)}` : 'Message deleted',
-  care: (m) => POOL_WORDS.test(m.text || '') ? `${SYN_PLEDGE[0]} ${SYN_PLEDGE[1]}` : '',
+  care: (m) => POOL_WORDS.test(m.text || '') ? SYN_PLEDGE : '',
   report: (t, m) => reportSyndicate({ message: m }),
   // Whose message it is, once at the start of what they wrote in one go.
   start: (t, m) => { const name = escapeHtml(GROUP.who(t, m)); return `<button type="button" data-syn-person="${escapeHtml(m.u)}" class="tk-face" aria-label="${name}">${avatarImg(m.u, 'w-full h-full')}</button><b class="tk-from">${name}</b>`; },

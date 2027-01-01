@@ -6,7 +6,7 @@ function synFields(v, locked = false) {
   const picks = (kind) => `<fieldset class="sy-picks"${locked ? ' disabled' : ''}><legend>${SYN_PICKS[kind]}</legend><div>${Object.entries(CREST[kind]).map(([id, one]) => `<button type="button" data-kind="${kind}" data-id="${id}" aria-pressed="${v[kind] === id}" aria-label="${one[0]}" title="${one[0]}">${pic(kind, one)}</button>`).join('')}</div></fieldset>`;
   return `<label class="sy-label" for="sy-name">Name</label><input id="sy-name" type="text" class="fx-input" maxlength="24" autocomplete="off" placeholder="Like “Kitchen Table”" value="${escapeHtml(v.name)}" /><p role="alert" class="ck-say" data-wrong="name"></p>
     <label class="sy-label" for="sy-bio">What is it about? <span>Optional</span></label><textarea id="sy-bio" class="fx-input" rows="2" maxlength="140" placeholder="Like “Old friends comparing notes. We hold for years.”">${escapeHtml(v.bio)}</textarea><p role="alert" class="ck-say" data-wrong="bio"></p>
-    <p class="sy-fine">Every description ends with: <span class="sy-pledge"><b>${SYN_PLEDGE[0]}</b> ${SYN_PLEDGE[1]}</span></p>${Object.keys(SYN_PICKS).map(picks).join('')}`;
+    <p class="sy-fine is-tight">${SYN_PLEDGE}</p>${Object.keys(SYN_PICKS).map(picks).join('')}`;
 }
 function synFieldsOn(root, v, changed) {
   root.addEventListener('input', (e) => { const k = { 'sy-name': 'name', 'sy-bio': 'bio' }[e.target.id]; if (!k) return; v[k] = e.target.value; synWrong(root, k, ''); changed(); });
@@ -69,7 +69,8 @@ function synEdit() {
     d.close(); window.showToast('Saved.', 'success');
   });
 }
-const synLook = (v) => `${crestHtml(v)}<b>${escapeHtml(v.name.trim() || 'Your syndicate')}</b>${synAbout(v.bio.trim())}`;
+// What it looks like so far. The fine print is right under the description they're writing, so it isn't here too.
+const synLook = (v) => `${crestHtml(v)}<b>${escapeHtml(v.name.trim() || 'Your syndicate')}</b>${v.bio.trim() && `<p>${escapeHtml(v.bio.trim())}</p>`}`;
 
 // Who leads from now on.
 function synHandPick() {
