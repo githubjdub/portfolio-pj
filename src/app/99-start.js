@@ -25,7 +25,6 @@ document.addEventListener('DOMContentLoaded', () => {
   bindAccounts();
   window.folioCI.bind();
   window.folioPush.init();
-  document.getElementById('mcl-start').addEventListener('input', () => typedValue.add('mcl-start'));
   restorePrefsOnPage();
   bindPrefTracking();
   window.addEventListener('pagehide', () => window.prefSync.flush());

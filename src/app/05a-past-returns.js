@@ -46,7 +46,7 @@ const noPricesHtml = (text = 'Prices aren’t loading right now.') => `<div clas
 function retryPrices() {
   MarketClient.expireHistory();
   pastReturns.forEach((m, t) => { if (!m.rets) pastReturns.delete(t); });
-  if (!realPerf?.data) realPerf = null;
+  realPerf.forEach((x, k) => { if (!x.data) realPerf.delete(k); });
   if (state.activeTab === 'research') renderResearch(true); else updateAll();
   if (!document.getElementById('stock-modal').classList.contains('hidden')) renderStockModal();
 }

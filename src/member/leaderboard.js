@@ -1,4 +1,4 @@
-// ---- Leaderboard (#/leaderboard): members with a public profile, ranked five ways, by where they live, and members of Congress.
+// ---- Leaderboard (#/leaderboard): members with a public profile, ranked by return and by Cred, by where they live, and members of Congress.
 // Free, and open to visitors. The Local board is in local.js.
 // The database ranks Folio members (leaderboard() in 20270303000000_fair_leaderboard.sql). Returns only lists what Folio can
 // confirm: a job works everyone's out after each market close, from Folio's own record of what each portfolio held.
@@ -11,10 +11,7 @@ const LB_BOARDS = {
   returns: { name: 'Returns', periods: [['M', 'This month'], ...LB_YEARS], start: 'M' },
   local: { name: 'Local', periods: LB_YEARS, rule: 'A score is the average of the three best results in a region or state. Members pick their home state themselves. ≈ marks an estimate for a member of Congress, from trades they report in dollar ranges, up to 45 days late. Congress, the S&P 500 and your own place are counted without dividends. Other Folio members’ returns include them. Past returns don’t predict future ones.' },
   congress: { name: 'Congress', periods: [['3M', '3 months'], ...LB_YEARS], note: 'Where you’d land among members of Congress, by the estimated return of the stocks they traded.', rule: '≈ marks an estimate. Members of Congress report trades in dollar ranges, up to 45 days late, so Folio tries many amounts within each range and ranks the middle result. It covers the last three years, for members with enough reported trades. Congress, the S&P 500 and your own place are counted without dividends. Other Folio members’ returns include them.' },
-  cred: { name: 'Cred', start: '30D', note: 'Who the community rates most.', rule: 'Cred comes from upvotes, followers, sharing your holdings and clean books. No one can buy it.' },
-  posts: { name: 'Posts', start: '30D', note: 'Upvotes on posts.', rule: 'It counts upvotes, not how much someone posts. One member can give the same person at most 10 a month.' },
-  coins: { name: 'Coins', start: '30D', note: 'Coins awarded by other members.', rule: 'Only awards from other members count. Balances stay private.' },
-  followers: { name: 'Followers', start: 'ALL', note: 'The most followed members.', rule: 'The follow every new account makes automatically at sign-up isn’t counted.' }
+  cred: { name: 'Cred', start: '30D', note: 'Who the community rates most.', rule: 'Cred comes from upvotes, followers, sharing your holdings and clean books. No one can buy it.' }
 };
 const LB_TIMES = [['30D', '30 days'], ['ALL', 'All time']];
 const lbView = { board: 'returns', period: Object.fromEntries(Object.entries(LB_BOARDS).map(([k, b]) => [k, b.start])), data: new Map(), status: 'idle', uid: undefined, drawn: '', picked: false, finding: null, big: new Map(), tops: new Map(), index: new Map(), all: false, noCongress: false, noLocal: false, counts: null, joining: false, group: null, canGroup: false, area: null, homing: false, saving: false };
@@ -46,8 +43,6 @@ function lbSub(board, r) {
   if (r.con) { const lo = Math.round(r.low), hi = Math.round(r.high), n = (v) => `${v < 0 ? '−' : ''}${Math.abs(v)}`; return lo === hi ? '' : `likely ${n(lo)} to ${n(hi)}%`; }
   if (r.mine) return '';
   if (LB_BOARDS[board].periods) return r.as_of && Date.now() - Date.parse(`${r.as_of}T12:00:00`) > 8 * 864e5 ? `as of ${escapeHtml(fmtShortDate(`${r.as_of}T12:00:00`))}` : '';
-  if (board === 'posts') return `on ${lbPlural(r.extra || 0, 'post')}`;
-  if (board === 'coins') return `from ${lbPlural(r.extra || 0, 'member')}`;
   if (board === 'cred') return lbView.period.cred === '30D' ? `${fmtCount(r.extra || 0)} in total` : '';
   return '';
 }
@@ -100,7 +95,7 @@ async function loadLeaderboard(force = false) {
   if (state.activeTab === 'leaderboard') drawLeaderboard();
 }
 // Returns needs three members with a confirmed result, so early on it's often empty. Until someone picks a board, open the first one with people on it.
-const LB_FIRST = [[['returns']], [['local'], ['congress']], [['cred', '30D'], ['cred', 'ALL'], ['followers', 'ALL'], ['posts', 'ALL'], ['coins', 'ALL']]];
+const LB_FIRST = [[['returns']], [['local'], ['congress']], [['cred', '30D'], ['cred', 'ALL']]];
 async function openFirstBoard() {
   if (lbView.finding || !supabaseClient) return;
   const mine = lbView.finding = {}; let at = null, status = '';
@@ -269,7 +264,7 @@ function lbMine(d) {
     returns_off: ['Your returns aren’t shared', 'Share them as percentages to get a place. Dollar amounts stay hidden.', sharing('Share my returns')],
     unchecked: ['Folio hasn’t checked your returns yet', 'Save your portfolio to your account and Folio works them out, usually within a day.', ''],
     history: ['Your history is too short for this one', 'Try a shorter period, or check back later.', ''],
-    zero: b === 'returns' ? ['Not on the board this time', 'Only gains are listed. Everyone has down periods.', ''] : [{ cred: 'No Cred here yet', posts: 'No upvotes here yet', coins: 'No awards here yet', followers: 'No followers here yet' }[b], { cred: 'Upvotes, followers and sharing your holdings all earn it.', posts: 'Share your trades so people can upvote them.', coins: 'Other members can award Coins to your posts.', followers: 'Posting your trades is the quickest way to get noticed.' }[b], b === 'cred' ? `<button type="button" data-page="cred-guide" class="fx-chip">How Cred works</button>` : sharing('Open Sharing')]
+    zero: b === 'returns' ? ['Not on the board this time', 'Only gains are listed. Everyone has down periods.', ''] : ['No Cred here yet', 'Upvotes, followers and sharing your holdings all earn it.', '<button type="button" data-page="cred-guide" class="fx-chip">How Cred works</button>']
   }[me.why];
   return why ? line(...why) : '';
 }

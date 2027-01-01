@@ -164,8 +164,16 @@ test('Going back to an earlier version replaces the trades, reaches the account 
 });
 
 // Values are saved under these names. A redesign may move or restyle a field, but renaming one would empty it for everyone.
-const INPUTS = 'ret-age ret-savings ret-monthly ret-target-age ret-spend ret-return ret-ss ret-vol mcl-start mcl-monthly mcl-horizon mcl-goal mcl-inflation mcl-use-port mcl-mu mcl-vol drip-years drip-div-growth drip-price-growth drip-tax-rate bt-horizon bt-rebalance bt-benchmark bt-capital bt-dca perf-benchmark harv-bracket'.split(' ');
+const INPUTS = 'ret-age ret-savings ret-monthly ret-target-age ret-spend ret-return ret-ss ret-vol mcl-goal drip-years drip-div-growth drip-price-growth drip-tax-rate bt-horizon bt-rebalance bt-benchmark bt-capital bt-dca perf-benchmark harv-bracket'.split(' ');
 const FIELDS = 'perfBenchmark perfRange perfFrom perfTo perfWeightMode boardGroup boardArea divRange btHorizon btRebalance btBenchmark btDca mclRealMode'.split(' ');
+// Answers from a page that's gone (Possible futures, January 2027, now part of Retirement). Nothing shows them, and they stay saved.
+const GONE = { 'mcl-start': '12000', 'mcl-monthly': '450', 'mcl-horizon': '18', 'mcl-inflation': '2.5', 'mcl-use-port': false, 'mcl-mu': '7.5', 'mcl-vol': '16' };
+test('Answers from a page that’s gone stay in the browser and in the account', async () => {
+  const data = { ...SETTINGS, inputs: { ...SETTINGS.inputs, ...GONE } }, v = visit({ settings: { data, updated_at: '2026-12-28T00:00:00.000Z' }, me: 'u1' }); v.prefSync.setUser({ id: 'u1' }); await settle();
+  v.state.notes = { AAPL: 'Changed later' }; v.StorageEngine.save(); v.prefSync.flush(); await settle();
+  assert.deepEqual(copy(v.saved().prefs.inputs), data.inputs); assert.deepEqual(copy(v.db.settings.data.inputs), data.inputs); assert.deepEqual(v.db.settings.data.notes, { AAPL: 'Changed later' });
+  const again = visit({ store: Object.fromEntries(v.kept) }); again.StorageEngine.load(); again.StorageEngine.save(); assert.deepEqual(copy(again.saved().prefs.inputs), data.inputs, 'and after the next visit');
+});
 test('Names that saved values depend on are still there', () => {
   const v = visit(), page = read('index.html');
   for (const id of INPUTS) { assert.ok(v.PREF_INPUTS.includes(id), `${id} is still remembered`); assert.ok(page.includes(`id="${id}"`), `${id} is still on the page`); }

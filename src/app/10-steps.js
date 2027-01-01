@@ -1,11 +1,3 @@
-// Start from the real portfolio value until someone types their own figure.
-const typedValue = new Set();
-function seedStartValue(id, value) {
-  const el = document.getElementById(id);
-  if (typedValue.has(id) || !(value > 0)) return;
-  el.value = Math.round(value);
-}
-
 // Motion for questions: the old one fades out, the next eases in (Foo's words, then the answers), and Back turns it around.
 const qMotion = {
   reduce: () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
@@ -103,8 +95,8 @@ window.stepFlow = function stepFlow(host, cfg) {
 
 // ---- Pages that need a few answers: Foo asks for them the first time someone opens one ----
 // Once, and not when there are answers already. Skipping counts too. "Answer the questions again" on the page brings them back.
-// pageAsks[page]: a cfg for stepFlow, with known(): there are answers already, now(): what they are, save(a): puts them on the page (only the ones
-// given, when the rest is skipped), and show: the result to bring into view. In src/tools/questions.js, and the screener's in 12-research.js.
+// pageAsks[page]: a cfg for stepFlow, with known(): there are answers already, now(): what they are, begin(): what's known before the first time, save(a): puts them on the page (only the ones
+// given, when the rest is skipped), and show: the result to bring into view. In src/tools/questions.js.
 // Kept with their settings: asked { page: true }.
 const pageAsks = {}, ASKED_BEFORE = { retirement: 'retIntroDone', 'net-worth': 'nwIntroDone' };   // the names two of them were saved under
 const askPanel = (id) => document.getElementById(`panel-${id}`), isAsking = (id) => Boolean(askPanel(id)?.classList.contains('is-asking'));
@@ -123,7 +115,7 @@ function askFirst(id) {
     closeAsk(id); updateAll(); window.scrollTo(0, 0);
     if (done) { [...document.querySelectorAll(q.show)].find(x => x.getClientRects().length)?.scrollIntoView({ block: 'center' }); window.folioTours.opened(id); } else window.folioTours.rest();
   };
-  q.on = true; q.who = who; count('began'); window.stepFlow(host, { ...q, answers: q.again ? q.now() : {}, focus: q.again, onSkip: end(false), onDone: end(true) });
+  q.on = true; q.who = who; count('began'); window.stepFlow(host, { ...q, answers: q.again ? q.now() : q.begin?.() || {}, focus: q.again, onSkip: end(false), onDone: end(true) });
   return true;
 }
 function closeAsk(id) { const q = pageAsks[id]; q.on = q.again = false; askPanel(id).classList.remove('is-asking'); askPanel(id).querySelector(':scope > .ask-host')?.replaceChildren(); }

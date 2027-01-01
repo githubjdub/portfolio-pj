@@ -1,10 +1,14 @@
-// --- TAB 9C (ANVIL PORT): DRIP COMPOUNDING SIMULATOR ---
+// --- Reinvesting dividends, on Income plan ---
 const DRIP_TYPICAL = [['drip-years', 'dripYears', '10'], ['drip-div-growth', 'dripDivGrowth', '5'], ['drip-price-growth', 'dripPriceGrowth', '6.5'], ['drip-tax-rate', 'dripTaxRate', '15']];
+// Nothing is taxed each year when all of it is in retirement accounts.
+const allSheltered = () => { const lots = computePortfolio().selectedOpen.flatMap(h => h.lots); return lots.length > 0 && lots.every(l => !isTaxable(l.account)); };
 function useTypicalDrip() {
-  for (const [id, key, val] of DRIP_TYPICAL) { rememberInput(id, val); state[key] = val; }
+  for (const [id, key, usual] of DRIP_TYPICAL) { const val = id === 'drip-tax-rate' && allSheltered() ? '0' : usual; rememberInput(id, val); state[key] = val; }
   renderDripSimulator(computePortfolio());
 }
 function renderDripSimulator(pData) {
+  const box = document.getElementById('pi-reinvest'); box.classList.remove('hidden');
+  if (openAt === box.id) { openAt = ''; requestAnimationFrame(() => box.scrollIntoView()); }
   const num = (v) => (v === '' || v == null || !Number.isFinite(Number(v)) ? null : Number(v));
   const picked = { years: num(state.dripYears), div: num(state.dripDivGrowth), px: num(state.dripPriceGrowth), tax: num(state.dripTaxRate) };
   const missing = [['years', 'horizon'], ['div', 'dividend growth'], ['px', 'price growth'], ['tax', 'dividend tax']].filter(([k]) => picked[k] == null).map(x => x[1]);
@@ -127,8 +131,8 @@ function renderDripSimulator(pData) {
     renderTipHtml: (pt) =>
       `<div class="text-slate-400 font-mono">Year ${pt.year}</div>` +
       `<div class="font-mono text-emerald-400 font-bold">Reinvested: ${fmtUSD(pt.dripVal)}</div>` +
-      `<div class="font-mono text-sky-400">Cash-Held: ${fmtUSD(pt.cashVal)}</div>` +
-      `<div class="font-mono text-slate-300">Lift: +${fmtUSD(pt.dripVal - pt.cashVal)}</div>`
+      `<div class="font-mono text-sky-400">Kept as cash: ${fmtUSD(pt.cashVal)}</div>` +
+      `<div class="font-mono text-slate-300">Extra: +${fmtUSD(pt.dripVal - pt.cashVal)}</div>`
   });
 
   // Per-security DRIP table
@@ -494,83 +498,7 @@ function renderBacktester(pData, moving = '') {
     .attr('d', d3.area().x(d => x2(d.date)).y0(y2(0)).y1(d => y2(d.pDD)));
 }
 
-// --- TAB 11 (EXP): RISK, CORRELATION & QUANTITATIVE PORTFOLIO OPTIMIZER ---
-function renderPortfolioOptimizer(pData, stats) {
-  const grid = document.getElementById('rc-opt-grid');
-  if (!grid) return;
-  const n = stats.tickers.length;
-  if (!n) {
-    grid.innerHTML = `<div class="md:col-span-3 text-xs fx-muted py-4 text-center">Choose at least one holding to compare other mixes.</div>`;
-    state.optMaxSharpeWeights = null;
-    return;
-  }
-
-  const rf = (Number(state.settings.rfRate) || 4.0) / 100;
-  const evalPortfolio = (w) => {
-    const rets = stats.rets[0].map((_, m) => stats.rets.reduce((s, r, i) => s + w[i] * r[m], 0));
-    const annRet = yearlyGrowth(rets), annVol = Math.sqrt(sampleCov(rets, rets) * 12);
-    const sharpe = annVol > 0 ? (annRet - rf) / annVol : 0;
-    return { w, annRet, annVol, sharpe };
-  };
-
-  const curW = stats.assets.map(a => a.weightPct / 100);
-  const current = evalPortfolio(curW);
-  let minVar = current;
-  let maxSharpe = current;
-
-  if (n > 1) {
-    const rand = makePrng(202612 + n * 31);
-    for (let iter = 0; iter < 1500; iter++) {
-      let sum = 0;
-      const raw = new Array(n);
-      for (let i = 0; i < n; i++) {
-        // Exponential draw gives uniform Dirichlet simplex sampling
-        const u = Math.max(1e-6, Math.abs(rand()));
-        raw[i] = -Math.log(Math.min(0.9999, u / 4 + 0.01));
-        sum += raw[i];
-      }
-      const w = raw.map(v => v / sum);
-      const ev = evalPortfolio(w);
-      if (ev.annVol < minVar.annVol) minVar = ev;
-      if (ev.sharpe > maxSharpe.sharpe) maxSharpe = ev;
-    }
-  }
-
-  state.optMaxSharpeWeights = Object.fromEntries(stats.leftOut.map(t => [t, 0]));
-  stats.tickers.forEach((t, i) => {
-    state.optMaxSharpeWeights[t] = Number((maxSharpe.w[i] * 100).toFixed(1));
-  });
-
-  const cards = [
-    { title: 'What you have now', badge: 'Now', badgeCls: 'bg-slate-500/15 text-slate-600 dark:text-slate-300', res: current },
-    { title: 'The steadiest mix', badge: 'Least risk', badgeCls: 'bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200', res: minVar },
-    { title: 'The best return for its risk', badge: 'Best balance', badgeCls: 'bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200', res: maxSharpe }
-  ];
-
-  grid.innerHTML = cards.map(c => {
-    const topAlloc = stats.tickers
-      .map((t, i) => ({ t, w: c.res.w[i] * 100 }))
-      .sort((a, b) => b.w - a.w)
-      .slice(0, 4);
-    return `
-      <div class="p-4 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200/80 dark:border-slate-800 space-y-2.5 text-xs">
-        <div class="flex items-center justify-between gap-2">
-          <div class="font-bold text-slate-900 dark:text-white">${c.title}</div>
-          <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${c.badgeCls}">${c.badge}</span>
-        </div>
-        <div class="grid grid-cols-3 gap-2 font-mono pt-1">
-          <div><div class="text-[11px] fx-muted">Return</div><div class="font-bold text-slate-900 dark:text-white">${fmtPct(c.res.annRet, true)}</div></div>
-          <div><div class="text-[11px] fx-muted">Yearly swing</div><div class="font-bold text-slate-900 dark:text-white">${fmtPct(c.res.annVol, false)}</div></div>
-          <div><div class="text-[11px] fx-muted">Return for risk</div><div class="font-bold text-slate-900 dark:text-white">${c.res.sharpe.toFixed(2)}</div></div>
-        </div>
-        <div class="flex flex-wrap gap-1.5 pt-1 border-t border-slate-200/60 dark:border-slate-800/70">
-          ${topAlloc.map(x => `<span class="px-2 py-0.5 rounded bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 font-ticker text-[11px]">${escapeHtml(x.t)} ${x.w.toFixed(1)}%</span>`).join('')}
-        </div>
-      </div>
-    `;
-  }).join('');
-}
-
+// --- Risk: how the stocks move together ---
 let riskListOpen = false; // the full list of where the risk comes from, for a portfolio with many stocks
 function renderRiskCorrelation(pData) {
   const open = pData.selectedOpen, note = document.getElementById('rc-note'), body = [...document.querySelectorAll('#panel-risk-corr > :not(.page-head):not(.blank-note)')];
@@ -749,7 +677,6 @@ function renderRiskCorrelation(pData) {
   `).join('') + (brief ? `<div class="md:col-span-2 text-center"><button id="rc-contrib-more" type="button" class="btn btn-sm">Show all ${sorted.length}</button></div>` : '');
   document.getElementById('rc-contrib-more')?.addEventListener('click', () => { riskListOpen = true; renderRiskCorrelation(computePortfolio()); });
 
-  renderPortfolioOptimizer(pData, stats);
 }
 
 // Amounts beside a chart: $0, $800, $7.5K, $120K, $1.35M.
@@ -762,170 +689,3 @@ const chanceText = (n, of) => { const p = n / of * 100; return p < 1 ? 'Under 1%
 const spreadOf = (ends) => { ends.sort(); const at = (q) => ends[Math.min(ends.length - 1, Math.floor(ends.length * q))]; return { p10: at(.1), p25: at(.25), p50: at(.5), p75: at(.75), p90: at(.9), p96: at(.96) }; };
 // The three lines of a chart note: a good, a middle and a bad future.
 const futuresTip = (title, pt) => `<div class="text-slate-400">${title}</div>` + [['If it goes well', pt.p90, 'text-sky-400'], ['Middle outcome', pt.p50, 'text-emerald-400 font-bold'], ['If it goes badly', pt.p10, 'text-amber-400']].map(([k, v, look]) => `<div class="${look}">${k}: ${fmtUSD0(v)}</div>`).join('');
-
-// --- TAB 12 (EXP): LIVE MONTE CARLO WEALTH LAB ---
-function renderMonteCarloLab(pData) {
-  const usePort = document.getElementById('mcl-use-port').checked;
-  const muInput = document.getElementById('mcl-mu');
-  const volInput = document.getElementById('mcl-vol');
-
-  // The swing is what these holdings really did. A great past return rarely repeats, so the return is a long-run
-  // figure instead: the safe rate, plus 5% a year for each unit of market risk taken.
-  const note = document.getElementById('mcl-from');
-  note.textContent = '';
-  if (usePort && pData.selectedOpen.length) {
-    if (!pastReady([...pData.selectedOpen.map(h => h.ticker), 'SPY'], 'mc-lab')) note.textContent = 'Loading prices…';
-    else {
-      const stats = computePortfolioRiskStats(pData.selectedOpen);
-      if (stats.months) {
-        muInput.value = (Math.max(0.02, Math.min(0.12, (Number(state.settings.rfRate) || 4) / 100 + stats.beta * 0.05)) * 100).toFixed(1);
-        volInput.value = (stats.annVol * 100).toFixed(1);
-        note.textContent = `Swing: from real prices since ${monthName(monthEnds(stats.months)[0])}. Return: a long-run estimate for this much risk, not your past return.`;
-      } else {
-        muInput.value = '9'; volInput.value = '16';
-        note.textContent = `${pastOf('SPY').length ? 'There isn’t enough price history for what you own' : 'Prices aren’t loading right now'}, so these are typical figures for the whole market.`;
-      }
-    }
-  }
-
-  const startCap = Math.max(1000, parseFloat(document.getElementById('mcl-start').value) || 10000);
-  const monthly = Math.max(0, inputNumber('mcl-monthly') ?? 0);
-  const years = Math.max(3, parseInt(document.getElementById('mcl-horizon').value, 10) || 15);
-  const inflation = (parseFloat(document.getElementById('mcl-inflation').value) || 2.5) / 100;
-  ['mcl-horizon', 'mcl-inflation'].forEach(id => paintSlider(document.getElementById(id)));
-  document.getElementById('mcl-start-val').textContent = fmtUSD(startCap).replace(/\.00$/, '');
-  document.getElementById('mcl-monthly-val').textContent = `${fmtUSD(monthly).replace(/\.00$/, '')} a month`;
-  document.getElementById('mcl-horizon-val').textContent = `${years} years`;
-  document.getElementById('mcl-inflation-val').textContent = `${(inflation * 100).toFixed(2)}%`;
-  const goalIn = inputNumber('mcl-goal'), goal = goalIn == null ? null : Math.max(1000, goalIn);
-  const nomMu = (parseFloat(muInput.value) || 9) / 100;
-  const sigma = Math.max(0.02, (parseFloat(volInput.value) || 16) / 100);
-
-  document.getElementById('mcl-goal-val').textContent = goal ? fmtUSD(goal).replace(/\.00$/, '') : 'Not set';
-
-  const effMu = state.mclRealMode ? ((1 + nomMu) / (1 + inflation) - 1) : nomMu;
-  const paths = 5000;
-  const sampleCount = 32;
-  const byYear = Array.from({ length: years + 1 }, () => new Float64Array(paths));
-  const samplePaths = [], draw = makePrng(7919);   // the same draws every time, so the answer only changes with the plan
-  let hitGoal = 0;
-
-  for (let p = 0; p < paths; p++) {
-    let w = startCap;
-    byYear[0][p] = w;
-    const sp = p < sampleCount ? [{ y: 0, v: w }] : null;
-    for (let y = 1; y <= years; y++) {
-      const growth = Math.exp((effMu - 0.5 * sigma * sigma) + sigma * draw());
-      w = Math.max(0, w * growth + monthly * 12);
-      byYear[y][p] = w;
-      if (sp) sp.push({ y, v: w });
-    }
-    if (goal && w >= goal) hitGoal++;
-    if (sp) samplePaths.push(sp);
-  }
-
-  const series = byYear.map((ends, y) => ({ y, ...spreadOf(ends) }));
-
-  const finalArr = Array.from(byYear[years]);
-  const finalStats = series[years];
-  const totalContrib = startCap + monthly * 12 * years;
-
-  document.getElementById('mcl-kpi-prob').textContent = goal ? chanceText(hitGoal, paths) : '—';
-  document.getElementById('mcl-kpi-prob-sub').textContent = goal ? `${fmtCount(hitGoal)} of ${fmtCount(paths)} futures` : '';
-  document.getElementById('btn-mcl-goal').classList.toggle('hidden', Boolean(goal));
-  document.getElementById('mcl-paths-key').textContent = `Shaded: 8 in 10 futures${goal ? ' · Dashed: your goal' : ''}`;
-  document.getElementById('mcl-hist-key').textContent = goal ? 'Green bars reach your goal' : 'The taller the bar, the more likely';
-  document.getElementById('mcl-kpi-p50').textContent = fmtUSD(finalStats.p50).replace(/\.\d+$/, '');
-  document.getElementById('mcl-kpi-contrib').textContent = `Invested: ${fmtUSD(totalContrib).replace(/\.\d+$/, '')}`;
-  document.getElementById('mcl-kpi-p10').textContent = fmtUSD(finalStats.p10).replace(/\.\d+$/, '');
-  document.getElementById('mcl-kpi-p90').textContent = fmtUSD(finalStats.p90).replace(/\.\d+$/, '');
-
-  const isDark = document.documentElement.classList.contains('dark');
-  const gridColor = isDark ? '#1e293b' : '#e2e8f0';
-  const textColor = isDark ? '#94a3b8' : '#64748b';
-
-  // 1. Paths + Percentile Fan Chart
-  const c1 = document.getElementById('chart-mcl-paths');
-  c1.innerHTML = '';
-  const w1 = c1.clientWidth || 720, h1 = 260, m1 = { top: 14, right: 20, bottom: 26, left: 62 };
-  const iw1 = w1 - m1.left - m1.right, ih1 = h1 - m1.top - m1.bottom;
-
-  const x1 = d3.scaleLinear().domain([0, years]).range([0, iw1]);
-  const yMax1 = Math.max((goal || 0) * 1.15, finalStats.p90 * 1.12);
-  const y1 = d3.scaleLinear().domain([0, yMax1]).range([ih1, 0]);
-
-  const svg1 = d3.select(c1).append('svg').attr('width', w1).attr('height', h1);
-  const g1 = svg1.append('g').attr('transform', `translate(${m1.left},${m1.top})`);
-
-  g1.append('g').call(d3.axisLeft(y1).ticks(5).tickSize(-iw1).tickFormat(''))
-    .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').attr('stroke', gridColor));
-  g1.append('g').call(d3.axisLeft(y1).ticks(5).tickFormat(axisUSD))
-    .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').remove())
-    .call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '11px').attr('font-family', 'Inter, system-ui, sans-serif'));
-  g1.append('g').attr('transform', `translate(0,${ih1})`).call(d3.axisBottom(x1).tickValues(yearTicks(0, years, iw1)).tickFormat(d => 'Yr ' + d))
-    .call(s => s.select('.domain').attr('stroke', gridColor)).call(s => s.selectAll('line').remove())
-    .call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '11px'));
-
-  // Thirty-two of the futures, thin. One that grows past the top leaves the chart.
-  svg1.append('clipPath').attr('id', 'mcl-clip').append('rect').attr('width', iw1).attr('height', ih1);
-  const spLine = d3.line().x(d => x1(d.y)).y(d => y1(d.v));
-  g1.append('g').attr('clip-path', 'url(#mcl-clip)').selectAll('.sp-path').data(samplePaths).enter().append('path')
-    .attr('fill', 'none').attr('stroke', '#94a3b8')
-    .attr('stroke-opacity', 0.14).attr('stroke-width', 1).attr('d', spLine);
-
-  // Percentile Bands & Median
-  g1.append('path').datum(series).attr('fill', 'rgba(16,185,129,0.14)')
-    .attr('d', d3.area().x(d => x1(d.y)).y0(d => y1(d.p10)).y1(d => y1(Math.min(yMax1, d.p90))).curve(d3.curveMonotoneX));
-  g1.append('path').datum(series).attr('fill', 'rgba(16,185,129,0.24)')
-    .attr('d', d3.area().x(d => x1(d.y)).y0(d => y1(d.p25)).y1(d => y1(Math.min(yMax1, d.p75))).curve(d3.curveMonotoneX));
-  g1.append('path').datum(series).attr('fill', 'none').attr('stroke', isDark ? '#34d399' : '#1e7e4f').attr('stroke-width', 2.4)
-    .attr('d', d3.line().x(d => x1(d.y)).y(d => y1(d.p50)).curve(d3.curveMonotoneX));
-
-  // Target Goal Line
-  if (goal) g1.append('line').attr('x1', 0).attr('x2', iw1).attr('y1', y1(goal)).attr('y2', y1(goal))
-    .attr('stroke', '#94a3b8').attr('stroke-width', 1.6).attr('stroke-dasharray', '5,4');
-  if (goal) g1.append('text').attr('x', iw1 - 4).attr('y', Math.max(12, y1(goal) - 6)).attr('text-anchor', 'end')
-    .attr('fill', '#94a3b8').attr('font-size', '11px').attr('font-family', 'Inter, system-ui, sans-serif')
-    .text(`Goal: ${axisUSD(goal)}`);
-
-  attachD3Crosshair({
-    container: c1, g: g1, width: iw1, height: ih1, xScale: x1, data: series, getX: d => d.y,
-    renderTipHtml: (pt) => futuresTip(`Year ${pt.y}`, pt)
-  });
-
-  // 2. Terminal Wealth Histogram
-  const c2 = document.getElementById('chart-mcl-hist');
-  c2.innerHTML = '';
-  const w2 = c2.clientWidth || 720, h2 = 185, m2 = { top: 14, right: 20, bottom: 26, left: 44 };
-  const iw2 = w2 - m2.left - m2.right, ih2 = h2 - m2.top - m2.bottom;
-
-  // Bars of one width. The last one also holds everything past the edge, and its label says so.
-  const reach = Math.max((goal || 0) * 1.4, finalStats.p96), step = d3.tickStep(0, reach, 26), capX = Math.ceil(reach / step) * step;
-  const x2 = d3.scaleLinear().domain([0, capX]).range([0, iw2]);
-  const bins = d3.bin().domain([0, capX]).thresholds(d3.range(step, capX - step / 2, step))(finalArr.map(v => Math.min(v, capX))), over = bins.at(-1).x0;
-  const y2 = d3.scaleLinear().domain([0, d3.max(bins, b => b.length) || 1]).range([ih2, 0]);
-
-  const svg2 = d3.select(c2).append('svg').attr('width', w2).attr('height', h2);
-  const g2 = svg2.append('g').attr('transform', `translate(${m2.left},${m2.top})`);
-
-  g2.append('g').call(d3.axisLeft(y2).ticks(4).tickSize(-iw2).tickFormat(''))
-    .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').attr('stroke', gridColor));
-  g2.append('g').call(d3.axisLeft(y2).ticks(4))
-    .call(s => s.select('.domain').remove()).call(s => s.selectAll('line').remove())
-    .call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '11px'));
-  g2.append('g').attr('transform', `translate(0,${ih2})`).call(d3.axisBottom(x2).tickValues([...x2.ticks(iw2 < 360 ? 4 : 6).filter(d => x2(over) - x2(d) > 50), over]).tickFormat(d => axisUSD(d) + (d === over ? '+' : '')))
-    .call(s => s.select('.domain').attr('stroke', gridColor)).call(s => s.selectAll('line').remove())
-    .call(s => s.selectAll('text').attr('fill', textColor).attr('font-size', '11px').attr('font-family', 'Inter, system-ui, sans-serif'));
-
-  g2.selectAll('rect').data(bins).enter().append('rect')
-    .attr('x', d => x2(d.x0) + 1)
-    .attr('width', d => Math.max(1, x2(d.x1) - x2(d.x0) - 2))
-    .attr('y', d => y2(d.length))
-    .attr('height', d => Math.max(0, ih2 - y2(d.length)))
-    .attr('rx', 2)
-    .attr('fill', d => (goal && (d.x0 + d.x1) / 2 >= goal) ? '#10b981' : (isDark ? '#475569' : '#94a3b8'))
-    .append('title').text(d => `${axisUSD(d.x0)} ${d.x0 === over ? 'or more' : `to ${axisUSD(d.x1)}`}: ${fmtCount(d.length)} of ${fmtCount(paths)} futures`);
-
-  if (goal) g2.append('line').attr('x1', x2(goal)).attr('x2', x2(goal)).attr('y1', 0).attr('y2', ih2)
-    .attr('stroke', '#94a3b8').attr('stroke-width', 1.6).attr('stroke-dasharray', '4,3');
-}

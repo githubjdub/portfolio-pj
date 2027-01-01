@@ -6,7 +6,7 @@
 // =========================================================================
 const PAGE_FILES = __PAGE_FILES__; // { tools: '<version>', ... }, filled in by scripts/build-web.mjs
 const PAGE_NEEDS = {
-  ...Object.fromEntries(['net-worth', 'retirement', 'tax-estimator', 'tax-harvester', 'drip-sim', 'retrospective', 'backtester', 'risk-corr', 'mc-lab'].map(t => [t, ['tools']])),
+  ...Object.fromEntries(['net-worth', 'retirement', 'tax-estimator', 'tax-harvester', 'retrospective', 'backtester', 'risk-corr'].map(t => [t, ['tools']])),
   arena: ['arena'], member: ['arena', 'member'], 'cred-guide': ['member'], 'coins-guide': ['member'], leaderboard: ['member'], post: ['member'], studio: ['studio'], syndicate: ['talk', 'syndicate']
 };
 const pageLoads = new Map(), pagesLoaded = new Set();

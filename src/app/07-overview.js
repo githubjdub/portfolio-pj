@@ -675,7 +675,7 @@ function renderTopHoldings(pData) {
 
 }
 
-const NEEDS_HOLDINGS = new Set(['holdings', 'structure', 'performance', 'dividends', 'passive-income', 'drip-sim', 'tax-estimator', 'tax-harvester', 'retrospective', 'backtester', 'risk-corr', 'mc-lab']);
+const NEEDS_HOLDINGS = new Set(['holdings', 'structure', 'performance', 'dividends', 'passive-income', 'tax-estimator', 'tax-harvester', 'retrospective', 'backtester', 'risk-corr']);
 const setup = { started: false, shows: '' }, HOME_TITLE = document.title; // the title in index.html, for the first page
 // Signed in, or about to be: the session is read a moment after the page opens.
 const maybeSignedIn = () => { try { return Boolean(accountPlan.user) || Object.keys(localStorage).some(k => /^sb-.+-auth-token$/.test(k)); } catch { return Boolean(accountPlan.user); } };

@@ -85,11 +85,6 @@ const TOURS = {
     { at: cardOf('#chart-pi-calendar'), say: ['The next 12 months', 'An estimate of which months bring something in.'] },
     { at: '#pi-security-cards', say: ['Who pays you the most?', 'The biggest payer comes first.'] }
   ],
-  'drip-sim': () => [
-    { at: '#drip-results .stats', say: ['Reinvest, or keep the cash?', 'Both, side by side, and what the difference comes to.'] },
-    { at: '#chart-drip-growth', say: ['It starts small', 'New shares pay dividends too, so the gap can widen over time.'] },
-    { at: () => document.getElementById('drip-years')?.closest('.grid'), say: tourFind('#drip-results .stats').length ? ['Try other numbers', 'Change anything up here and the page follows.'] : ['Start here', 'Pick a few numbers, and I’ll show you what your dividends could grow into.'] }
-  ],
   retirement: () => [
     { at: '#ret-results .stats', say: ['Your plan, tried 5,000 times', 'How often the money lasted, the middle result, and a bad run.'] },
     { at: '#chart-mc-fan', say: ['Good times and bad', '8 in 10 futures stay inside the shaded part. The line is the middle one.'] },
@@ -119,11 +114,6 @@ const TOURS = {
     { at: '#panel-risk-corr .stats', say: ['How bumpy is the ride?', 'How much your portfolio swings, and what a bad month could look like.'] },
     { at: '#chart-rc-heatmap', say: ['Who moves with whom?', 'Close to 1 means two stocks rise and fall together. Close to 0 means they go their own way.'] }
   ],
-  'mc-lab': () => [
-    { at: '#mcl-results .stats', say: ['Good, bad and in between', 'Where 5,000 possible futures ended up. Nobody knows which one you’ll get.'] },
-    { at: '#chart-mcl-paths', say: ['Every thin line is one of them', '8 in 10 stay inside the shaded part.'] },
-    { at: cardOf('#mcl-start'), say: ['Play with it', 'More each month, or more years? Change something and watch.'] }
-  ],
   watchlist: () => [
     { at: '#panel-watchlist .fx-input:has(#wl-search-input), #wl-search-input', say: ['Curious about a stock?', 'Look it up and keep an eye on it here. You don’t have to own it.'] },
     { at: () => document.querySelector('#panel-watchlist [onclick*="loadWatchlistPack"]')?.parentElement, say: ['Not sure where to start?', 'Add a ready-made list with one press. You can take any of them off again.'] },
@@ -141,10 +131,6 @@ const TOURS = {
   ],
   'ci-insiders': () => [
     { at: () => document.querySelector('#panel-ci-insiders table')?.parentElement, say: ['What company insiders do', 'Directors and top managers have to report their own trades. The newest come first.'] }
-  ],
-  screener: () => [
-    { at: '#sc-presets', say: ['What are you looking for?', 'Press one, and the list below follows.'] },
-    { at: () => document.getElementById('sc-body')?.closest('table'), say: ['Found something?', 'Press one to read more about it, or to keep an eye on it.'] }
   ],
   research: () => [
     { at: () => document.getElementById('rs-price')?.closest('.fx-card, .flex-wrap, .flex.justify-between') || document.getElementById('rs-price'), say: ['All about one stock', 'Its price, its chart and its numbers, in one place.'] },

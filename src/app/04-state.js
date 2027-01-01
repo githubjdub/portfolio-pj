@@ -87,7 +87,7 @@ const state = {
   btCapital: '',        // blank: start from the portfolio's current value
   btDca: 0,
   btCustomWeights: null,
-  mclRealMode: true,
+  mclRealMode: true,    // from a page that's now part of Retirement: only kept with their settings
   // Net worth tracker and tax return (kept like the settings below: in the account too, for members)
   netWorth: null,
   taxReturn: null
@@ -96,11 +96,12 @@ const state = {
 // =========================================================================
 // TOOL SETTINGS: remembered in this browser and, when signed in, saved to the account (user_settings)
 // =========================================================================
-// Choices kept in page state (charts, simulators) and inputs read straight from the page (retirement, Monte Carlo).
+// Choices kept in page state (charts, simulators) and inputs read straight from the page (retirement).
+// Answers from a page that's gone stay in prefInputs: nothing a member saved is dropped.
 const PREF_FIELDS = ['perfBenchmark', 'perfRange', 'perfFrom', 'perfTo', 'perfWeightMode', 'boardGroup', 'boardArea', 'divRange',
   'btHorizon', 'btRebalance', 'btBenchmark', 'btDca', 'mclRealMode'];
 const PREF_INPUTS = ['ret-age', 'ret-savings', 'ret-monthly', 'ret-target-age', 'ret-spend', 'ret-return', 'ret-ss', 'ret-vol',
-  'mcl-start', 'mcl-monthly', 'mcl-horizon', 'mcl-goal', 'mcl-inflation', 'mcl-use-port', 'mcl-mu', 'mcl-vol',
+  'mcl-goal',
   'drip-years', 'drip-div-growth', 'drip-price-growth', 'drip-tax-rate', 'bt-horizon', 'bt-rebalance', 'bt-benchmark', 'bt-capital', 'bt-dca',
   'perf-benchmark', 'harv-bracket'];
 const PREF_DEFAULTS = Object.fromEntries(PREF_FIELDS.map(k => [k, state[k]]));
@@ -149,12 +150,10 @@ function restorePrefsOnPage() {
     if (!el) return;
     if (el.type === 'checkbox') el.checked = v === true || v === 'true'; else el.value = String(v);
     if (el.type === 'range') el.dispatchEvent(new Event('input')); // updates the value shown beside the slider
-    if (id === 'ret-savings' || id === 'mcl-start') typedValue.add(id);
   });
   setPressed('.perf-range-btn', b => b.dataset.range === state.perfRange);
   setPressed('.div-range-btn', b => b.dataset.divrange === state.divRange);
   setPressed('.perf-weight-btn', b => b.dataset.weight === state.perfWeightMode);
-  setPressed('#btn-mcl-real, #btn-mcl-nom', b => (b.id === 'btn-mcl-real') === state.mclRealMode);
   // Inputs with no made-up default: what the person entered, else blank.
   [['drip-years', 'dripYears'], ['drip-div-growth', 'dripDivGrowth'], ['drip-price-growth', 'dripPriceGrowth'], ['drip-tax-rate', 'dripTaxRate'], ['bt-capital', 'btCapital']]
     .forEach(([id, k]) => {
@@ -182,21 +181,12 @@ function bindPrefTracking() {
   const remember = (e) => {
     const el = e.target;
     if (!e.isTrusted || !el?.id || !PREF_INPUTS.includes(el.id)) return;
-    state.prefInputs = { ...state.prefInputs, [el.id]: el.type === 'checkbox' ? el.checked : el.value,
-      ...(el.id === 'mcl-mu' || el.id === 'mcl-vol' ? { 'mcl-use-port': false } : {}) };
+    state.prefInputs = { ...state.prefInputs, [el.id]: el.type === 'checkbox' ? el.checked : el.value };
     StorageEngine.save();
   };
   document.addEventListener('change', remember);
   document.addEventListener('click', (e) => {
-    if (e.target.closest?.('.perf-range-btn, .div-range-btn, .perf-weight-btn, #btn-mcl-real, #btn-mcl-nom')) setTimeout(() => StorageEngine.save(), 0);
-    // "Sync to portfolio" buttons: those inputs follow the portfolio again.
-    const sync = e.target.closest?.('#btn-mcl-sync');
-    if (sync) setTimeout(() => {
-      const drop = ['mcl-start', 'mcl-use-port'];
-      state.prefInputs = Object.fromEntries(Object.entries(state.prefInputs).filter(([id]) => !drop.includes(id)));
-      typedValue.delete(drop[0]);
-      StorageEngine.save();
-    }, 0);
+    if (e.target.closest?.('.perf-range-btn, .div-range-btn, .perf-weight-btn')) setTimeout(() => StorageEngine.save(), 0);
   });
 }
 

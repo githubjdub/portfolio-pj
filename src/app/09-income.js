@@ -71,7 +71,7 @@ function renderDividends(pData = computePortfolio()) {
 
   // Nothing paid yet: Foo says so. The list stays when it can say why.
   const why = rows.some(r => !r.never);
-  blankNote('div-results', events.length ? null : { pic: 'garden', title: 'Nothing growing here yet', text: 'When a stock or fund you own pays a dividend, it shows up here.', label: 'Find stocks that pay', go: () => window.switchTab('screener') });
+  blankNote('div-results', events.length ? null : { pic: 'garden', title: 'Nothing growing here yet', text: 'When a stock or fund you own pays a dividend, it shows up here.', label: 'Look up a stock', go: () => window.switchTab('search') });
   document.getElementById('div-ledger').classList.toggle('hidden', !events.length && !why); document.getElementById('div-by').classList.toggle('hidden', !events.length); put('div-list-title', events.length ? 'Where it came from' : 'Why nothing yet');
   if (!events.length && !why) return;
 
@@ -110,8 +110,8 @@ function renderPassiveIncome(pData) {
   const mAvg = annual / 12;
   const yoc = pData.totalSelectedBasis > 0 ? pData.selectedOpen.reduce((s, h) => s + h.knownShares * h.annualDiv, 0) / pData.totalSelectedBasis : null;
 
-  blankNote('pi-results', annual > 0 ? null : { pic: 'garden', title: 'Nothing growing here yet', text: 'Nothing you own pays a dividend right now, so there’s no income to plan.', label: 'Find stocks that pay', go: () => window.switchTab('screener') });
-  if (!(annual > 0)) return;
+  blankNote('pi-results', annual > 0 ? null : { pic: 'garden', title: 'Nothing growing here yet', text: 'Nothing you own pays a dividend right now, so there’s no income to plan.', label: 'Look up a stock', go: () => window.switchTab('search') });
+  if (!(annual > 0)) return false;
   document.getElementById('pi-annual').textContent = fmtUSD(annual);
   document.getElementById('pi-quarter').textContent = fmtUSD(qAvg);
   document.getElementById('pi-month').textContent = fmtUSD(mAvg);
@@ -157,4 +157,6 @@ function renderPassiveIncome(pData) {
       <span><b>${escapeHtml(h.ticker)}</b>${h.name ? ` ${escapeHtml(h.name)}` : ''}</span><b>${fmtUSD(yearly(h))}</b>
       <small>${fmtNum(h.shares)} share${h.shares === 1 ? '' : 's'} &times; ${fmtPx(h.annualDiv)}</small><small>${made}</small></button>`;
   }).join('') + (none.length ? `<p class="md:col-span-2 pt-2 text-xs fx-muted">${NO_DIVIDENDS(none)}</p>` : '');
+
+  return true;
 }
