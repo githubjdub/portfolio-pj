@@ -62,6 +62,21 @@ function visWaiting(set) {
   const hide = window.folioBroker?.hidden || new Set();
   return recentTrades(set.window).filter(t => !hide.has(String(t.t).toUpperCase())).map(t => [t.t, visAddDays(t.d, wait)]).filter(([, d]) => d > TODAY_STR).sort((x, y) => x[1].localeCompare(y[1]));
 }
+// One sentence about the owner's newest trade, so nobody has to guess where it went: which ones are waiting and until when, that it's
+// showing, or why it never will.
+function visNewest(set, row) {
+  if (!sharedHere() || window.isExamplePortfolio()) return '';
+  const last = state.transactions.reduce((m, t) => !m || Number(t.id) > Number(m.id) ? t : m, null);
+  if (last?.ticker && Number(last.shares) > 0 && (last.dateUnknown || !last.date)) return `Not showing: ${last.ticker}, because it has no date. Add one in Transactions.`;
+  const queue = visWaiting(set);
+  if (queue.length) return queue.length === 1 ? `Waiting: ${queue[0][0]}, shows ${visDay(queue[0][1])}.` : `${fmtCount(queue.length)} trades are waiting. Next is ${queue[0][0]} on ${visDay(queue[0][1])}.`;
+  const t = recentTrades('all').find(x => x.d <= TODAY_STR); if (!t) return '';
+  const it = `${t.t} on ${visDay(t.d)}`, since = activitySince(set.window);
+  if (window.folioBroker?.hidden?.has(String(t.t).toUpperCase())) return `Not showing: ${it}, because you hide ${t.t}.`;
+  if (t.d < since) return `Not showing: ${it}, because ${set.window === 'start' ? `you started sharing on ${visDay(since)}` : 'it’s older than that'}. Pick a longer time under How far back.`;
+  if (set.delay === 90) { const next = showcaseNextReport(); return t.d <= showcaseReportDate() ? '' : t.d <= next.end ? `${it} comes out on ${visDay(next.at)}.` : `${it} comes out with a later report.`; }
+  return (row?.snapshot?.trades || []).some(x => x.k === t.k) ? `Newest one showing: ${it}.` : `${it} shows with your next update${showcase.delayInfo?.by_date || !set.delay ? ', in a minute or two' : ''}.`;
+}
 function renderProfileVisibility() {
   const el = document.getElementById('profile-visibility-card'); if (!el) return;
   const a = accountPlan;
@@ -72,7 +87,8 @@ function renderProfileVisibility() {
   const row = showcase.row, on = Boolean(row?.enabled), set = showcaseSettings(row);
   loadCommentPrefs().catch(() => {}); loadBoardPref().catch(() => {});
   if (monthly.status === 'idle' && !monthly.missing) loadMonthly().then(() => { renderProfileVisibility(); renderProfileCred(); });
-  const key = JSON.stringify([a.user.id, a.isPublic, a.username, showcase.uid, showcase.unavailable, on, set, row?.snapshot?.asOf, row?.released_at, showcase.delayInfo, visUI.busy, visUI.msg, monthly.data, monthly.missing, commentPrefs.who, commentPrefs.audience, window.folioDM.who(), window.folioDM.blocked(), boardPref.on, boardPref.returns, Boolean(showcase.noDelay), Boolean(showcase.noActivity), Boolean(showcase.noTradeDelay), window.isExamplePortfolio()]);
+  const trades = set.activity && !showcase.noActivity, whereNow = on && trades ? visNewest(set, row) : '';
+  const key = JSON.stringify([a.user.id, a.isPublic, a.username, showcase.uid, showcase.unavailable, on, set, whereNow, row?.snapshot?.asOf, row?.released_at, showcase.delayInfo, visUI.busy, visUI.msg, monthly.data, monthly.missing, commentPrefs.who, commentPrefs.audience, window.folioDM.who(), window.folioDM.blocked(), boardPref.on, boardPref.returns, Boolean(showcase.noDelay), Boolean(showcase.noActivity), Boolean(showcase.noTradeDelay), window.isExamplePortfolio()]);
   if (el.dataset.key === key && el.contains(document.activeElement)) return;
   el.dataset.key = key;
   if (showcase.uid !== a.user.id) { el.innerHTML = skeletonHtml('lines', 4); return; }
@@ -83,7 +99,7 @@ function renderProfileVisibility() {
   const segRow = (id, label, note, opts, val, aria = label) => `<div class="vis-row py-3">${text(label, note)}<div class="fx-seg" role="group" aria-label="${escapeHtml(aria)}" data-seg-key="vis-${id}">${opts.map(([v, t]) => `<button type="button" data-vis-seg="${id}" data-v="${v}" aria-pressed="${String(v) === String(val)}" ${dis}>${t}</button>`).join('')}</div></div>`;
   const group = (icon, title, rows, tone = '') => `<section class="vis-group ${tone}"><h3>${visIcon(VIS_ICONS[icon])}${title}</h3><div class="divide-y divide-slate-100 dark:divide-slate-800">${rows}</div></section>`;
   const pid = escapeHtml(row?.snapshot?.portfolio || state.portfolios[state.activePortfolioId]?.name || DEFAULT_NAME);
-  const trades = set.activity && !showcase.noActivity, wait = tradeWait(set.delay, set.tradeDelay);
+  const wait = tradeWait(set.delay, set.tradeDelay);
 
   let body = '';
   if (on) {
@@ -99,7 +115,7 @@ function renderProfileVisibility() {
       : pace && set.delay === 90 ? report1('Monthly reports', `On. Your month-end holdings go public three weeks later, sooner than your quarterly report. Each one earns you 10 Cred.${lastOne}`, 'off', 'Quarterly only')
       : pace ? report1('Monthly reports', `Folio keeps a dated copy of these holdings at every month end, so your track record builds by itself. People see it ${set.delay > 21 ? DELAY_WORDS[set.delay] : 'three weeks'} later, and you get 10 Cred.${lastOne}`, 'off', 'Turn off')
       : report1(`Monthly reports${credTag('+10 Cred a month')}`, 'Off. Folio can keep a dated copy of these holdings at every month end, public three weeks later, and you get 10 Cred for each one.', 'on', 'Turn on');
-    const next = showcase.delayInfo?.next_at ? ` Your ${row?.released_at ? 'next' : 'first'} update shows around ${escapeHtml(whenText(showcase.delayInfo.next_at))}.` : '';
+    const next = nextUpdateText(row) && ` ${escapeHtml(nextUpdateText(row))}`;
     const report = showcaseNextReport();
     const soon = set.delay === 90 ? `Once a quarter, like a hedge fund. ${quarterLabel(showcaseReportDate())} shows now, and ${quarterLabel(report.end)} on ${visDay(report.at)}.` : set.delay ? `People see your portfolio as it was ${DELAY_WORDS[set.delay]} ago.${next}` : 'Updates as your portfolio changes.';
     const portfolio = switchRow('perf', 'Returns', 'Your gains over time, next to the S&P 500. Also puts you in the Arena.', set.perf)
@@ -110,10 +126,8 @@ function renderProfileVisibility() {
 
     // Trades: on or off, then their own timer.
     const options = [[0, set.delay ? 'With my portfolio' : 'Right away'], ...[[1, 'Next day'], [7, '1 week'], [30, '30 days'], [45, '45 days']].filter(([d]) => d > set.delay)];
-    const queue = trades ? visWaiting(set) : [];
-    const queued = queue.length ? ` ${queue.length === 1 ? `Waiting: ${escapeHtml(queue[0][0])}, shows ${visDay(queue[0][1])}.` : `${fmtCount(queue.length)} trades are waiting. Next is ${escapeHtml(queue[0][0])} on ${visDay(queue[0][1])}.`}` : '';
     const tradeSoon = (set.delay === 90 ? 'Trades come out with each quarterly report.' : wait > set.delay ? `Each trade shows ${wait === 1 ? 'the day' : DELAY_WORDS[wait]} after you make it.${set.holdings === 'none' ? '' : ' A new stock can still show in your holdings sooner.'}`
-      : set.delay ? `Trades show with your portfolio, ${DELAY_WORDS[set.delay]} later.` : 'Each trade shows as soon as you add it.') + queued;
+      : set.delay ? `Each trade shows with your portfolio, ${DELAY_WORDS[set.delay]} after you make it.` : 'Each trade shows as soon as you add it.') + (whereNow && ` ${escapeHtml(whereNow)}`);
     const since = set.window === 'start' ? `From ${escapeHtml(fmtShortDate(`${activitySince('start')}T12:00:00`))}, when you started sharing.` : set.window === 'all' ? 'Your whole trade history.' : `Trades from the last ${set.window === '365' ? 'year' : `${set.window} days`}.`;
     const tradeRows = showcase.noActivity ? '' : switchRow('activity', 'Share my trades', trades ? 'Each buy and sell is a post on your profile that people can upvote and comment on. You can hide any of them.' : 'Off. Your buys and sells stay private.', trades)
       + (!trades || !commentPrefs.audience ? '' : segRow('audience', 'Who can see my trades', commentPrefs.audience === 'pro' ? 'Pro members only. Everyone else sees how many you have, never which.' : isPro() ? 'Everyone. Switch to Pro members to keep them between people on Pro.' : 'Everyone. Sharing with Pro members only is part of Pro.', [['everyone', 'Everyone'], ['pro', 'Pro members']], commentPrefs.audience))

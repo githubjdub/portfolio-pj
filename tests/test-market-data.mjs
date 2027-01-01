@@ -1658,13 +1658,14 @@ test('The Arena opens with you next to hedge funds, Congress and the S&P 500, an
   for (const html of [race(), none]) { assert.ok(!/\bPro\b|membership/i.test(html)); assert.match(plain(html), /Everyone here is counted without dividends\. Past returns don’t predict future ones\./); }
 });
 
+const perfLines = () => `${lines('app/12-research.js', 'const realPerf =', 'const BENCH_MIX =', 'const perfAsk =')}\n${cut('app/12-research.js', 'realPerfKey', 'realPerfMade')}\n${lines('app/12-research.js', 'const getRealPerformance =', 'const realPerformancePending =', 'const getFairPerformance =')}`;
 test('Next to funds and Congress your return leaves dividends out like theirs, and still counts by value', async () => {
   const bar = (date, close, adjClose) => ({ date, close, adjClose }), series = (...b) => ({ bars: b, source: 'yahoo' }), days = ['2026-12-14', '2026-12-15', '2026-12-16'];
   const map = { AAA: series(bar(days[0], 100, 98), bar(days[1], 100, 99), bar(days[2], 110, 110)), BBB: series(bar(days[0], 10, 10), bar(days[1], 10, 10), bar(days[2], 5, 5)), SPY: series(bar(days[0], 200, 196), bar(days[1], 201, 199), bar(days[2], 204, 204)) };
   const run = async (over) => {
     const state = { perfWeightMode: 'mv', perfBenchmark: 'SPY', settings: { includeDividends: true }, selectedTickers: new Set(['AAA', 'BBB']), activeTab: 'arena', ...over }; let made = 0;
     const env = { state, TODAY_STR: '2026-12-17', viewTransactions: () => [{ ticker: 'AAA', date: days[0], action: 'Buy', shares: 9 }, { ticker: 'BBB', date: days[0], action: 'Buy', shares: 10 }], MarketClient: { fetchHistory: async () => map }, updateAll() {}, renderKPIs() {}, computePortfolio() {}, isRealSeries: (s) => Boolean(s?.bars?.length), shiftDate: (d) => d };
-    const { page, build } = new Function(...Object.keys(env), `${cut('app/05-market.js', 'buildRealPerformance')}\nconst real = buildRealPerformance; let n = 0; buildRealPerformance = (...a) => { n++; return real(...a); };\n${lines('app/12-research.js', 'let realPerf =', 'let realPerfJob =', 'const BENCH_MIX =')}\n${cut('app/12-research.js', 'realPerfKey', 'getRealPerformance')}\n${lines('app/12-research.js', 'const getFairPerformance =')}\nreturn { page: { getRealPerformance, getFairPerformance }, build: () => n };`)(...Object.values(env));
+    const { page, build } = new Function(...Object.keys(env), `${cut('app/05-market.js', 'buildRealPerformance')}\nconst real = buildRealPerformance; let n = 0; buildRealPerformance = (...a) => { n++; return real(...a); };\n${perfLines()}\nreturn { page: { getRealPerformance, getFairPerformance }, build: () => n };`)(...Object.values(env));
     assert.equal(page.getFairPerformance(), null, 'prices are still loading'); await new Promise(r => setTimeout(r, 0)); const end = (p) => Math.round(p.pts.at(-1).portIdx * 100) / 100;
     made = [end(page.getRealPerformance()), end(page.getFairPerformance()), end(page.getFairPerformance()), build()]; return made;
   };
@@ -1672,6 +1673,73 @@ test('Next to funds and Congress your return leaves dividends out like theirs, a
   assert.deepEqual(await run({ perfWeightMode: 'equal' }), [80.97, 104, 104, 2], 'equal weights are only a view on the Performance page');
   assert.deepEqual(await run({ settings: { includeDividends: false } }), [104, 104, 104, 1], 'the same record isn’t worked out twice');
   assert.ok(cut('app/28-showcase.js', 'myReturn').includes('getFairPerformance()'));
+});
+
+test('A public profile counts every account, whichever one is open', async () => {
+  const bar = (date, close) => ({ date, close, adjClose: close }), days = ['2026-12-14', '2026-12-15'], series = (a, b) => ({ bars: [bar(days[0], a), bar(days[1], b)], source: 'yahoo' });
+  const all = [{ ticker: 'AAA', date: days[0], action: 'Buy', shares: 1, account: 'Roth' }, { ticker: 'BBB', date: days[0], action: 'Buy', shares: 1, account: 'Main' }], load = { n: 0, drawn: 0 };
+  const state = { accountView: 'Roth', perfWeightMode: 'manager', perfBenchmark: 'SPY', settings: { includeDividends: true }, selectedTickers: new Set(['AAA', 'BBB']), activeTab: 'feed' };
+  const env = { state, TODAY_STR: '2026-12-16', viewTransactions: (account = state.accountView) => account === 'all' ? all : all.filter(t => t.account === account), MarketClient: { fetchHistory: async (t) => { load.n++; load.last = t; return { AAA: series(100, 110), BBB: series(100, 90), SPY: series(100, 101) }; } }, updateAll() { load.drawn++; }, renderKPIs() {}, computePortfolio() {}, isRealSeries: (s) => Boolean(s?.bars?.length), shiftDate: (d) => d };
+  const P = new Function(...Object.keys(env), `${cut('app/05-market.js', 'buildRealPerformance')}\n${perfLines()}\nreturn { getRealPerformance, realPerformancePending };`)(...Object.values(env)), tick = () => new Promise(r => setTimeout(r, 0)), end = (p) => Math.round(p.pts.at(-1).portIdx * 10) / 10;
+  assert.equal(P.getRealPerformance(true), null); assert.ok(P.realPerformancePending(true) && !P.realPerformancePending(), 'one loads, the other hasn’t been asked for'); assert.deepEqual([...load.last].sort(), ['AAA', 'BBB', 'SPY']);
+  P.getRealPerformance(true); await tick(); assert.deepEqual([load.n, load.drawn, end(P.getRealPerformance(true))], [1, 0, 100], 'asked twice, loaded once; the page on screen doesn’t need it, so nothing is drawn again');
+  P.getRealPerformance(); await tick(); assert.deepEqual([load.n, load.drawn, end(P.getRealPerformance()), end(P.getRealPerformance(true))], [2, 1, 110, 100], 'the open account and the whole portfolio side by side');
+  state.accountView = 'all'; assert.equal(end(P.getRealPerformance()), 100); assert.equal(load.n, 2, 'with every account open it’s the same record');
+  // Nothing in the profile's copy or the share window depends on the account that's open.
+  for (const fn of ['buildShowcase', 'showcaseCopies', 'maybeFileMonthly']) assert.doesNotMatch(cut('app/28-showcase.js', fn), /accountView|getRealPerformance\(\)/, fn);
+  for (const fn of ['shareOwn']) if (srcOf('app/29-share.js').includes(`function ${fn}(`)) assert.doesNotMatch(cut('app/29-share.js', fn), /accountView/, fn);
+});
+
+test('A profile that waits shows the portfolio as it was then, and a change of settings never leaves it empty', async () => {
+  const today = '2027-01-01', sent = [], DB = { by: true, pid: null, row: null, calls: [] };
+  const run = ({ row = null, trades, by = true, perf = { pts: [1] }, pending = false, closes = false, active = 'p1', pid } = {}) => {
+    sent.length = 0; DB.calls.length = 0; DB.row = row && { enabled: true, show_performance: true, holdings: 'top', show_values: false, post_activity: true, activity_window: 'all', trade_delay_days: 0, snapshot: {}, ...row };
+    const query = (kind, v) => { const q = { eq: () => q, select: () => q, maybeSingle: async () => ({ data: DB.row }), single: async () => { if (kind === 'update' && !DB.row) return { data: null, error: { code: 'PGRST116', message: 'no rows' } }; DB.calls.push(kind); sent.push(v.snapshot.asOf); const waits = (v.delay_days ?? DB.row?.delay_days) > 0 && v.snapshot.asOf === today; DB.row = { ...DB.row, ...v, snapshot: waits ? DB.row?.snapshot || {} : v.snapshot }; return { data: DB.row }; } }; return q; };
+    const env = {
+      accountPlan: { user: { id: 'u1' }, status: 'ready' }, state: { activePortfolioId: active, transactions: trades, activeTab: 'profile' }, renderProfileVisibility: () => DB.calls.push('page'), TODAY_STR: today, getRealPerformance: (whole) => { assert.equal(whole, true); return perf; }, realPerformancePending: () => pending,
+      supabaseClient: { from: () => ({ update: (v) => query('update', v), upsert: (v) => query('upsert', v), select: () => query('read') }), rpc: async () => ({ data: by ? { by_date: true, pid: pid || DB.row?.snapshot?.pid } : { delay_days: 1 } }) },
+      needPage: async () => {}, maybeDefaultShowcase: async () => false, checkPublished: (now) => DB.calls.push(now ? 'check now' : 'check'), refreshReports: async () => {}, notePosted: async () => DB.calls.push('posted'), loadMonthly: async () => {}, showcasePricesPending: (d, asOf) => closes && Boolean(asOf), setTimeout, clearTimeout,
+      window: { cloudSync: { flush: async () => DB.calls.push('saved') }, isExamplePortfolio: () => false, folioGifts: { step() {} } }, buildShowcase: ({ asOf = null }) => ({ pid: active, asOf: asOf || today, unchecked: true, trades: trades.filter(t => t.date <= (asOf || today)).map(t => ({ k: t.id })) })
+    };
+    const page = new Function(...Object.keys(env), `${cut('app/05-market.js', 'shiftDate')}\n${lines('app/28-showcase.js', 'const showcase =', 'function sharedHere(', 'const showcaseCols =', 'const showcaseSettings =', 'const showcasePast =', 'const PERF_KEYS =', 'const tradeKeys =')}\n${srcOf('app/28-showcase.js').match(/const showcaseMissing = [^]*?\n};/)[0]}\n${cut('app/28-showcase.js', 'loadShowcaseDelay', 'loadShowcase', 'saveShowcase', 'showcaseTradesOnly', 'showcaseCopies', 'maybePublishShowcase').replace(/^(?=function (loadShowcaseDelay|loadShowcase|saveShowcase|maybePublishShowcase)\()/gm, 'async ')}\nreturn { showcase, loadShowcase, saveShowcase, maybePublishShowcase };`)(...Object.values(env));
+    return page;
+  };
+  const old = { id: 'a', date: '2026-07-01' }, fresh = { id: 'b', date: today }, late = { id: 'c', date: '2026-12-28' }, shown = { pid: 'p1', asOf: '2026-12-30', trades: [{ k: 'a' }], series: [1] };
+  // The choice that lost a member's trades: a live profile, a new trade, then "1 day".
+  let P = run({ row: { delay_days: 0, snapshot: { ...shown, asOf: today } }, trades: [old, late, fresh] }); await P.loadShowcase(); await P.saveShowcase({ enabled: true, perf: true, holdings: 'top', values: false, delay: 1, activity: true, window: 'all' });
+  assert.deepEqual(sent, [today, '2026-12-31'], 'the choice with today’s copy, which waits, then the portfolio as it was a day ago'); assert.ok(!DB.calls.includes('upsert'), 'a profile that’s there is changed, never added again');
+  assert.deepEqual([DB.row.snapshot.asOf, DB.row.snapshot.trades.map(t => t.k)], ['2026-12-31', ['a', 'c']], 'the trade from Monday shows at once, today’s waits'); assert.ok(DB.calls.indexOf('saved') < DB.calls.lastIndexOf('update') && DB.calls.includes('posted') && DB.calls.includes('check now'));
+  await P.maybePublishShowcase(); P.showcase.lastAt = 0; DB.calls.length = 0; await P.maybePublishShowcase(); assert.deepEqual(DB.calls, ['check'], 'nothing new: nothing is sent again');
+  // A first profile, and one removed in the meantime.
+  P = run({ trades: [old] }); await P.loadShowcase(); await P.saveShowcase({ enabled: true, perf: true, holdings: 'top', values: false, delay: 7, activity: true, window: 'all' }); assert.deepEqual([DB.calls.filter(c => c.startsWith('up')), sent], [['upsert', 'update'], [today, '2026-12-25']]);
+  P = run({ row: { delay_days: 0, snapshot: shown }, trades: [old] }); await P.loadShowcase(); DB.row = null; await P.saveShowcase({ enabled: true, perf: true, holdings: 'top', values: false, delay: 0, activity: true, window: 'all' }); assert.deepEqual(DB.calls.filter(c => c.startsWith('up')), ['upsert']);
+  // What waits for what: nothing bought by then, closes or returns still loading, another portfolio open, a database that counts from arrival.
+  const sends = async (o) => { const page = run({ row: { delay_days: 1, snapshot: shown }, trades: [old, late], ...o }); await page.loadShowcase(); await page.maybePublishShowcase(); return [...sent]; };
+  assert.deepEqual(await sends(), ['2026-12-31', today]); assert.deepEqual(await sends({ trades: [fresh] }), [today], 'nothing was owned yet a day ago');
+  assert.deepEqual(await sends({ closes: true }), []); assert.deepEqual(await sends({ perf: null, pending: true }), [], 'a profile with a chart never loses it while prices load'); assert.deepEqual(await sends({ active: 'p2' }), []); assert.deepEqual(await sends({ active: 'p2', pid: 'p2' }), ['2026-12-31', today], 'the portfolio chosen last, while its first update waits');
+  assert.deepEqual(await sends({ by: false }), [today]); assert.deepEqual(await sends({ row: { delay_days: 90, snapshot: shown } }), [today]); assert.deepEqual(await sends({ row: { delay_days: 0, snapshot: shown } }), [today]);
+  assert.deepEqual(await sends({ row: { delay_days: 0, snapshot: shown }, perf: null, pending: true }), [today], 'a live profile sends a new trade while prices load');
+});
+
+test('The profile page says where the newest trade is', () => {
+  const today = '2027-01-01', all = { set: {}, trades: [], hidden: [], row: {}, here: true, by: true };
+  const say = (o) => { const a = { ...all, ...o }, set = { delay: 1, tradeDelay: 0, window: 'start', ...a.set }, list = a.trades.map(([t, d], i) => ({ id: i + 1, ticker: t, date: d, shares: 1, ...(d ? {} : { dateUnknown: true }) }));
+    return new Function('state', 'window', 'showcase', 'sharedHere', 'recentTrades', 'showcaseNextReport', 'showcaseReportDate', `const TODAY_STR = '${today}', fmtCount = String;\n${lines('app/28-showcase.js', 'const tradeWait =')}\n${cut('app/28-showcase.js', 'activitySince')}\n${cut('app/05-market.js', 'shiftDate')}\n${lines('app/21-profile.js', 'const visDay =', 'const visAddDays =')}\n${cut('app/21-profile.js', 'visWaiting', 'visNewest')}\nreturn visNewest;`)(
+      { transactions: list }, { isExamplePortfolio: () => false, folioBroker: { hidden: new Set(a.hidden) } }, { row: { activity_started_at: '2026-12-21T02:30:00Z' }, delayInfo: { by_date: a.by } }, () => a.here,
+      (win) => list.filter(t => !t.dateUnknown && (win === 'all' || t.date >= (win === 'start' ? '2026-12-20' : '2026-12-02'))).sort((x, y) => y.date.localeCompare(x.date)).map(t => ({ k: String(t.id), t: t.ticker, d: t.date })), () => ({ end: '2026-12-31', at: '2027-02-14' }), () => '2026-09-30')(set, { snapshot: { trades: a.row.shown || [] } }); };
+  assert.equal(say({ trades: [['AAPL', '2026-07-01'], ['NKE', today]] }), 'Waiting: NKE, shows Jan 2.'); assert.equal(say({ trades: [['NKE', today], ['KO', today]] }), '2 trades are waiting. Next is NKE on Jan 2.');
+  assert.equal(say({ trades: [['NKE', '2026-12-29']], row: { shown: [{ k: '1' }] } }), 'Newest one showing: NKE on Dec 29.'); assert.equal(say({ trades: [['NKE', '2026-12-29']] }), 'NKE on Dec 29 shows with your next update, in a minute or two.'); assert.equal(say({ trades: [['NKE', '2026-12-29']], by: false }), 'NKE on Dec 29 shows with your next update.');
+  assert.equal(say({ trades: [['NKE', '2026-12-19']] }), 'Not showing: NKE on Dec 19, because you started sharing on Dec 20. Pick a longer time under How far back.', 'an evening in New York counts as that day'); assert.match(say({ trades: [['NKE', '2026-11-19']], set: { window: '30' } }), /^Not showing: NKE on Nov 19, because it’s older than that\./);
+  assert.equal(say({ trades: [['NKE', '2026-12-29']], hidden: ['NKE'] }), 'Not showing: NKE on Dec 29, because you hide NKE.'); assert.equal(say({ trades: [['AAPL', '2026-12-29'], ['NKE', null]] }), 'Not showing: NKE, because it has no date. Add one in Transactions.');
+  assert.equal(say({ trades: [['NKE', '2026-12-29']], set: { delay: 90 } }), 'NKE on Dec 29 comes out on Feb 14.'); assert.deepEqual([say({ trades: [] }), say({ trades: [['NKE', today]], here: false })], ['', '']);
+});
+
+test('The database counts a wait from the trade’s own day', () => {
+  const sql = readFileSync(path.join(ROOT_DIR, 'supabase/migrations/20270401000000_profile_updates.sql'), 'utf8'), fn = (name) => { const i = sql.indexOf(`create or replace function public.${name}(`); assert.ok(i >= 0, name); return sql.slice(i, sql.indexOf('$$;', i) < 0 ? sql.length : Math.min(...['$$;', 'end $$;'].map(e => sql.indexOf(e, i)).filter(x => x > 0)) + 7); };
+  const trim = fn('profile_showcase_trim'), checked = fn('profile_showcase_checked'), release = fn('showcase_release');
+  assert.match(trim, /tg_op = 'INSERT' and exists[^]*?then return new; end if;/, '“insert or update” runs the rules once'); assert.match(trim, /about \+ new\.delay_days <= today/); assert.match(trim, /elsif incoming <> '\{\}'::jsonb then/, 'an empty copy never waits');
+  assert.match(checked, /'asOf' is not distinct from snap ->> 'asOf' and c\.past = new\.past/, 'checked figures stay with their own day and trades'); assert.match(release, /skip locked/); assert.match(fn('my_showcase_delay'), /"by_date": true/); assert.match(fn('activity_since'), /America\/New_York/);
+  for (const name of ['showcase_day(jsonb, timestamptz)', 'showcase_past(uuid, text, date)', 'showcase_release()', 'showcase_settled(public.profile_showcase)', 'returns_due(uuid)']) assert.ok(sql.includes(`revoke execute on function public.${name} from public, anon, authenticated;`), name);
 });
 
 test('A chart’s note is placed against its own chart', () => {

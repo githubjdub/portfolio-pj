@@ -33,9 +33,9 @@ function renderShareProof() {
   const line = (title, text) => `<div class="flex gap-2.5"><svg class="w-4 h-4 shrink-0 mt-0.5 ${c ? 'text-slate-900 dark:text-white' : 'text-slate-400'}" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3l7.5 3v5.5c0 4.6-3.2 8.3-7.5 9.5-4.3-1.2-7.5-4.9-7.5-9.5V6z"/>${c ? '<path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4"/>' : ''}</svg><div class="min-w-0 leading-relaxed"><div class="font-semibold text-slate-900 dark:text-white">${title}</div><p class="fx-muted">${text}</p></div></div>`;
   if (!accountPlan.user) { el.innerHTML = line('Typed in', 'The card says so. Sign in and Folio works out the numbers itself and prints a code people can check.'); return; }
   if (proof.off) { el.innerHTML = line('Typed in', 'Card checking isn’t turned on yet, so the card says these are your own numbers.'); return; }
-  if (shareUI.checking || realPerformancePending()) { el.innerHTML = line('Checking the numbers', 'Working out your return from your saved trades and real closing prices.'); return; }
+  if (shareUI.checking || realPerformancePending(true)) { el.innerHTML = line('Checking the numbers', 'Working out your return from your saved trades and real closing prices.'); return; }
   if (!c) { el.innerHTML = line('Typed in', `${escapeHtml(shareUI.checkError || 'Couldn’t check these figures.')} The card will say these are your own numbers. <button type="button" data-share-act="recheck" class="font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Try again</button>`); return; }
-  const key = shareRange(), mine = shareOwn().returns?.[key]?.p, theirs = shareUI.checked.returns?.[key]?.p;
+  const key = shareRange(), page = (getRealPerformance()?.pts || []).map(d => [ptDay(d), d.portIdx, d.spIdx]), mine = key ? showcaseRange(page, key).at(-1)?.p : undefined, theirs = shareUI.checked.returns?.[key]?.p;
   const notes = [
     Number.isFinite(mine) && Number.isFinite(theirs) && Math.abs(mine - theirs) > 0.5 ? `Your Performance page shows ${signPct(mine)}. The card uses ${signPct(theirs)}: every holding, weighted by value, with dividends.` : '',
     c.miss ? `${fmtCount(c.miss)} holding${c.miss === 1 ? ' has' : 's have'} no price history and ${c.miss === 1 ? 'is' : 'are'} left out.` : '',
@@ -53,7 +53,7 @@ function shareOpening() {
   const returns = shareRanges(), { best, snap } = shareUI, main = returns['1Y'] ? '1Y' : returns.ALL ? 'ALL' : '', total = main ? returns[main].p : snap.total;
   if (shareUI.picked) return '';
   shareUI.range = main ? upRange(returns, best) : r1(total ?? 0) < 0 ? '' : '1Y';
-  if (!shareUI.perf || total == null || r1(total) >= 0 || (!main && realPerformancePending())) return '';
+  if (!shareUI.perf || total == null || r1(total) >= 0 || (!main && realPerformancePending(true))) return '';
   const now = { ALL: 'your return since the start', YTD: 'this year', '3M': 'your past 3 months', '1M': 'your past month', BEST: best && (best.key.length > 7 ? 'your best week' : `your best month, ${fullMonth(best.key)}`) }[shareUI.range];
   return `${main === '1Y' ? 'Your past year is' : 'You’re'} at ${signPct(total)}${main === '1Y' ? '' : ' overall'}, so the card starts ${now ? `with ${now}` : 'without a return'}. <button type="button" data-share-act="loss" class="fx-link">${main === '1Y' ? 'Show the year' : 'Show it'}</button>`;
 }
@@ -63,13 +63,13 @@ function renderShareModal() {
   document.getElementById('share-opt-holdings').value = shareUI.holdings;
   document.getElementById('share-opt-values').checked = shareUI.values;
   shareUI.snap = buildShowcase({ ...shareUI, delay: 0 }); // the card and image are always current
-  const line = shareUI.perf && state.accountView === 'all' && getRealPerformance()?.pts, ranges = shareRanges();
+  const line = shareUI.perf && getRealPerformance(true)?.pts, ranges = shareRanges();
   const daily = line && line.map(d => [d.date.toISOString().slice(0, 10), d.portIdx, d.spIdx]);
   shareUI.best = !line ? null : shareUI.week ? stretchOf(daily, shareUI.week) : bestStretch(daily, shiftDate(TODAY_STR, { years: -1 }), TODAY_STR);
   document.getElementById('share-range-note').innerHTML = shareOpening();
   const has = (k) => k === 'BEST' ? Boolean(shareUI.best) : Boolean(ranges[k]);
   if (shareUI.range && !has(shareUI.range) && has('ALL')) shareUI.range = 'ALL';
-  if (!realPerformancePending()) loadChecked();
+  if (!realPerformancePending(true)) loadChecked();
   drawCard(document.getElementById('share-card'), shareModel());
   renderShareProof();
   document.querySelectorAll('[data-share-range]').forEach(b => {
@@ -88,19 +88,18 @@ function renderShareModal() {
   document.getElementById('share-opt-detail').value = shareUI.detail;
   document.getElementById('share-detail-row').classList.toggle('hidden', Boolean(showcase.noActivity || showcase.noDetail || !shareUI.activity));
   document.getElementById('share-opt-delay').closest('label').classList.toggle('hidden', Boolean(showcase.noDelay));
-  document.getElementById('share-delay-note').innerHTML = showcase.noDelay ? '' : delayNoteHtml(shareUI.delay, showcase.row, showcase.delayInfo) + (shareUI.activity && tradeWait(shareUI.delay, showcase.row?.trade_delay_days) > shareUI.delay ? ` Your trades wait ${DELAY_WORDS[showcase.row.trade_delay_days]}, set in your profile.` : '');
+  document.getElementById('share-delay-note').innerHTML = showcase.noDelay ? '' : delayNoteHtml(shareUI.delay, showcase.row) + (shareUI.activity && tradeWait(shareUI.delay, showcase.row?.trade_delay_days) > shareUI.delay ? ` Your trades wait ${DELAY_WORDS[showcase.row.trade_delay_days]}, set in your profile.` : '');
   renderShareLink();
 }
 
 const whenText = (iso) => { const d = new Date(iso); return Number.isFinite(+d) ? d.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''; };
 // What a delay means for the owner, and when their next update goes public.
-function delayNoteHtml(days, row, info) {
+function delayNoteHtml(days, row) {
   if (!days) return 'Your profile, Arena rank and badge update as your portfolio changes. Turning details off always applies right away.';
   if (days === 90) { const n = showcaseNextReport(); return `Like a hedge fund's 13F: visitors see your portfolio as of the end of the last quarter, 45 days after it ends. Right now that's ${escapeHtml(fmtShortDate(`${showcaseReportDate()}T12:00:00`))} (${quarterLabel(showcaseReportDate())}); ${quarterLabel(n.end)} goes public on ${escapeHtml(fmtShortDate(`${n.at}T12:00:00`))}. Turning details off always applies right away. The image you download is always current.`; }
   const saved = row?.enabled && (row.delay_days ?? 0) === days;
-  const next = saved && info?.next_at ? ` Your next update goes public around ${escapeHtml(whenText(info.next_at))}.` : '';
-  const first = saved && !row.released_at && !next ? ' Your profile shows your portfolio once the first update has waited this long.' : '';
-  return `Visitors see your portfolio as it was ${DELAY_WORDS[days]} ago, on your profile, in the Arena and on your badge.${next}${first} Turning details off always applies right away. The image you download is always current.`;
+  const next = saved && nextUpdateText(row), first = saved && !row.released_at && !next ? ' Your profile shows your portfolio once the first update has waited this long.' : '';
+  return `Visitors see your portfolio as it was ${DELAY_WORDS[days]} ago, on your profile, in the Arena and on your badge.${next ? ` ${escapeHtml(next)}` : ''}${first} Turning details off always applies right away. The image you download is always current.`;
 }
 
 function renderShareLink() {
@@ -243,8 +242,8 @@ window.openShareModal = async function openShareModal({ week = '' } = {}) {
   renderShareModal();
   needPage('arena').then(again, () => {}); if (monthly.status === 'idle') loadMonthly().then(renderShareLink, () => {});
   shareSteps(!state.settings.shareIntroDone && !showcase.row?.enabled);
-  const wait = (left) => setTimeout(() => { if (left && !getRealPerformance() && realPerformancePending() && !modal.classList.contains('hidden')) wait(left - 1); else again(); }, 500);   // prices still on their way
-  if (!getRealPerformance()) wait(60);
+  const wait = (left) => setTimeout(() => { if (left && !getRealPerformance(true) && realPerformancePending(true) && !modal.classList.contains('hidden')) wait(left - 1); else again(); }, 500);   // prices still on their way
+  if (!getRealPerformance(true)) wait(60);
 };
 
 function bindShare() {

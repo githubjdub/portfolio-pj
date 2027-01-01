@@ -1,8 +1,8 @@
 {
-  "source": "22065b83d1b8f72f",
+  "source": "6e16fb63921f7dfd",
   "versions": {
     "tools": "cd0fb5a4ab",
-    "arena": "81aef5be57",
+    "arena": "b3dd953cef",
     "member": "a01e3f6064",
     "studio": "c6bc4961e7",
     "gifts": "2c8befb8e2",
@@ -10,7 +10,7 @@
     "talk": "ad658e0c3a",
     "tour": "3b1a13b0c1",
     "syndicate": "f4c93b5f80",
-    "core": "f6307a6570",
+    "core": "24d37522da",
     "vendor": "36f9426e34",
     "app": "975ed5ade7"
   }

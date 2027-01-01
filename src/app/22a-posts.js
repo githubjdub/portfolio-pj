@@ -109,7 +109,7 @@ document.addEventListener('change', (e) => { if (e.target.id === 'post-year') { 
 // The owner's trades from before the day they picked under "How far back".
 function olderTrades() {
   const r = showcase.row, set = showcaseSettings(r);
-  if (!r?.enabled || !set.activity || set.window === 'all' || showcase.noWindow || window.isExamplePortfolio() || (r.snapshot?.pid && r.snapshot.pid !== state.activePortfolioId)) return [];
+  if (!r?.enabled || !set.activity || set.window === 'all' || showcase.noWindow || window.isExamplePortfolio() || !sharedHere()) return [];
   const hide = window.folioBroker?.hidden || new Set(), since = activitySince(set.window);
   return recentTrades('all').filter(t => t.d < since && !hide.has(String(t.t).toUpperCase()));
 }

@@ -120,10 +120,11 @@ const TRADE_RANGES = [[1000, 'Up to $1,000'], [15000, '$1,001 – $15,000'], [50
 const tradeRange = (usd) => TRADE_RANGES.find(([hi]) => usd <= hi)[1];
 // Recent trades (last 60 days) for activity posts: ticker, buy or sell, how much the position changed,
 // and a dollar range. The database keeps only what the member chose to show.
-// The first trade date visitors may see for a window choice (the database applies the same rule).
+// The first trade date visitors may see for a window choice, as days in New York (the database applies the same rule).
 function activitySince(win, started = showcase.row?.activity_started_at) {
-  const ago = (d) => new Date(Date.now() - d * 864e5).toISOString().slice(0, 10);
-  return win === 'all' ? '1900-01-01' : win === '30' ? ago(30) : win === '90' ? ago(90) : win === '365' ? ago(365) : (started ? String(started).slice(0, 10) : TODAY_STR);
+  if (win === 'all') return '1900-01-01';
+  if (['30', '90', '365'].includes(win)) return shiftDate(TODAY_STR, { days: -win });
+  return started ? new Date(started).toLocaleDateString('en-CA', { timeZone: 'America/New_York' }) : TODAY_STR;
 }
 function recentTrades(win = 'start') {
   const since = activitySince(win);
@@ -201,7 +202,7 @@ function buildShowcase({ perf = true, holdings = 'top', values = false, activity
   const snap = { v: 1, asOf: qEnd || TODAY_STR, ...(qEnd && !asOf ? { quarter: quarterLabel(qEnd) } : {}), pid: state.activePortfolioId, portfolio: String(p?.name || DEFAULT_NAME).slice(0, 80), positions: open.length };
   if (perf) {
     if (!pData.noCost.length) snap.total = r2((pData.totalReturnPct || 0) * 100);
-    const pts = (state.accountView === 'all' ? (getRealPerformance()?.pts || []) : []).filter(d => !qEnd || d.date.toISOString().slice(0, 10) <= qEnd);
+    const pts = (getRealPerformance(true)?.pts || []).filter(d => !qEnd || d.date.toISOString().slice(0, 10) <= qEnd);
     if (qEnd && pts.length > 1 && pts[0].portIdx > 0) snap.total = r2((pts[pts.length - 1].portIdx / pts[0].portIdx - 1) * 100);
     if (pts.length > 2 && pts[0].portIdx > 0) {
       const key = state.perfBenchmark || 'SPY';
@@ -274,7 +275,7 @@ async function refreshReports() {
 async function maybeFileMonthly() {
   const d = monthly.data, r = showcase.row;
   if (!d?.enabled || monthly.filing || !r?.enabled || r.holdings === 'none' || !accountPlan.user) return;
-  if ((r.snapshot?.pid && r.snapshot.pid !== state.activePortfolioId) || state.accountView !== 'all' || window.isExamplePortfolio()) return;
+  if (!sharedHere() || window.isExamplePortfolio()) return;
   if (Date.now() - monthly.triedAt < 60_000) return;
   const filed = new Set((d.filed || []).map(f => f.period));
   const period = (d.open || []).find(p => !filed.has(p));
@@ -315,7 +316,9 @@ function memberMonthlyHtml(list, ownerView) {
 }
 
 // ---- The owner's published showcase (one per account) ----
-const showcase = { uid: null, row: null, unavailable: false, lastSent: '', lastAt: 0, sending: false };
+const showcase = { uid: null, row: null, unavailable: false, lastSent: '', lastPast: '', lastAt: 0, sending: false, delayInfo: undefined };
+// Whether the open portfolio is the one the profile shows, or will show once its first update has waited. True when nothing was shared yet.
+function sharedHere() { const pid = showcase.delayInfo?.pid || showcase.row?.snapshot?.pid; return !pid || pid === state.activePortfolioId; }
 // Columns depend on which database updates have run (delays, then activity posting).
 const showcaseCols = () => `enabled, show_performance, holdings, show_values, snapshot, updated_at${showcase.noDelay ? '' : ', delay_days, released_at'}${showcase.noActivity ? '' : ', post_activity'}${showcase.noDetail ? '' : ', activity_detail'}${showcase.noSize ? '' : ', show_size'}${showcase.noWindow ? '' : ', activity_window, activity_started_at'}${showcase.noTradeDelay ? '' : ', trade_delay_days'}`;
 // A missing column means an older database: note what's missing so the next try leaves it out.
@@ -333,18 +336,27 @@ const showcaseSettings = (r) => ({ perf: r?.show_performance !== false, holdings
 // Trades follow the portfolio, or wait longer on their own. The longer wait wins; quarterly trades come with the report.
 const tradeWait = (delay, wait) => { const d = Number(delay) || 0, w = Number(wait) || 0; return d === 90 || w <= d ? d : w; };
 const DELAY_WORDS = { 0: 'no delay', 1: '1 day', 7: '1 week', 30: '30 days', 45: '45 days', 90: 'quarterly' };
-// When the newest update goes public, for the owner (null when nothing is waiting).
+// What the database says about the owner's wait: when the next update shows, and whether waits count from a trade's own date (by_date).
 async function loadShowcaseDelay() {
-  if (!accountPlan.user || !supabaseClient) return null;
+  const uid = accountPlan.user?.id || null;
+  if (!uid || !supabaseClient) return null;
   const { data, error } = await supabaseClient.rpc('my_showcase_delay');
-  showcase.delayInfo = error ? null : data;
+  if (showcase.uid === uid) showcase.delayInfo = error ? null : data;
   return showcase.delayInfo;
+}
+// The day visitors should see, for a wait of 1 to 45 days: the portfolio as it was that long ago. Null for live and quarterly profiles,
+// and with a database that still counts from the moment an update arrived.
+const showcasePast = (delay) => showcase.delayInfo?.by_date && delay >= 1 && delay <= 45 ? shiftDate(TODAY_STR, { days: -delay }) : null;
+// When the next update shows, for the owner. With waits by date the profile always shows the same number of days ago, so only a first one is news.
+function nextUpdateText(row = showcase.row) {
+  const next = showcase.delayInfo; if (!next?.next_at || (next.by_date && row?.snapshot?.asOf)) return '';
+  return next.by_date ? `Your first update shows by ${fmtShortDate(`${next.next_day}T12:00:00`)}.` : `Your ${row?.released_at ? 'next' : 'first'} update shows around ${whenText(next.next_at)}.`;
 }
 
 async function loadShowcase() {
   const uid = accountPlan.user?.id || null;
   if (uid === showcase.uid) return showcase.row;
-  Object.assign(showcase, { uid, row: null, unavailable: false, lastSent: '', lastAt: 0 });
+  Object.assign(showcase, { uid, row: null, unavailable: false, lastSent: '', lastPast: '', lastAt: 0, delayInfo: undefined });
   if (!uid || !supabaseClient) return null;
   let data, error;
   for (let i = 0; i < 6; i++) {
@@ -371,26 +383,30 @@ async function saveShowcase({ enabled = true, perf, holdings, values, delay = 7,
     if (!showcase.noSize) row.show_size = Boolean(size);
     if (!showcase.noWindow) row.activity_window = win;
     if (!showcase.noTradeDelay) row.trade_delay_days = tradeDelay;
-    ({ data, error } = await supabaseClient.from('profile_showcase').upsert(row, { onConflict: 'user_id' }).select(showcaseCols()).single());
+    // "Insert or update" runs the database's rules twice, which once left an empty update waiting. So a row that's there is changed.
+    const table = supabaseClient.from('profile_showcase'), there = showcase.row && showcase.uid === accountPlan.user?.id;
+    ({ data, error } = await (there ? table.update(row).eq('user_id', showcase.uid) : table.upsert(row, { onConflict: 'user_id' })).select(showcaseCols()).single());
+    if (there && error?.code === 'PGRST116') { showcase.row = null; continue; }   // removed meanwhile
     if (!showcaseMissing(error)) break;
   }
   if (error) throw error;
   // With a delay, the server keeps showing the older snapshot; remember what was sent so it isn't resent.
-  Object.assign(showcase, { row: data, lastSent: JSON.stringify(snapshot), lastAt: Date.now() });
-  loadShowcaseDelay().catch(() => {});
+  Object.assign(showcase, { row: data, lastSent: JSON.stringify(snapshot), lastPast: '', lastAt: Date.now() });
+  await loadShowcaseDelay().catch(() => {});
+  if (enabled && showcasePast(delay)) { showcase.lastAt = 0; await maybePublishShowcase().catch(() => {}); }   // what visitors see now: the portfolio as it was that long ago
   await refreshReports().catch(() => {});
-  if (enabled) checkPublished();
+  if (enabled) checkPublished(Boolean(showcase.row.snapshot?.unchecked));
   if (enabled && activity) window.folioGifts.step('trade');
   return data;
 }
 // Automatic updates wait while the prices they need are loading, or the feed is down, so old prices never reach a public
-// profile. Quarterly ones need closes from the quarter's end. A stock the feed doesn't know can't hold them up.
-function showcasePricesPending(delay) {
-  const qEnd = Number(delay) === 90 ? showcaseReportDate() : null;
-  const held = computePortfolio(qEnd, 'all').selectedOpen.map(h => h.ticker);
+// profile. Quarterly ones, and the portfolio as it was some days ago, need closes from that day. A stock the feed doesn't know can't
+// hold them up.
+function showcasePricesPending(delay, asOf = Number(delay) === 90 ? showcaseReportDate() : null) {
+  const held = computePortfolio(asOf, 'all').selectedOpen.map(h => h.ticker);
   const answered = Object.values(state.historyCache).some(h => h.data);
-  if (!qEnd) return held.length > 0 && !answered && !held.some(t => getMeta(t).live);
-  const missing = askCloses(held, qEnd);
+  if (!asOf) return held.length > 0 && !answered && !held.some(t => getMeta(t).live);
+  const missing = askCloses(held, asOf);
   return missing.length > 0 && (!answered || missing.some(t => !state.historyCache[`${t}:2y:1d`]));
 }
 // New public accounts start out sharing something, like a fund's public report: returns and top 5
@@ -410,9 +426,9 @@ async function maybeDefaultShowcase() {
   return true;
 }
 
-// While price history loads, or one account of several is open, returns can't be worked out. A new trade shouldn't wait for
-// that: send today's holdings and trades with the returns already on the profile. Live profiles only, since a delayed
-// one shows returns from another day. Null when the trades haven't changed.
+// While price history loads, returns can't be worked out. A new trade shouldn't wait for that: send today's holdings and trades with the
+// returns already on the profile. Live profiles only, since a delayed one shows returns from another day. Null when the trades haven't
+// changed.
 const PERF_KEYS = ['total', 'bench', 'traits', 'radar', 'returns', 'series'];
 const tradeKeys = (snap) => (snap?.trades || []).map(t => t.k).sort().join();
 function showcaseTradesOnly(r, set) {
@@ -432,27 +448,43 @@ async function notePosted(before) {
   postsChanged();
 }
 
-// Keeps the published snapshot current while the owner has that portfolio open.
+// What to send now, oldest first, each with where its text is kept so it isn't sent twice. A profile that waits gets two copies: the
+// portfolio as it was that many days ago, which visitors see at once, and today's, which the database shows when its own day has come,
+// for members who aren't back by then.
+function showcaseCopies(r, set) {
+  const ready = !set.perf || getRealPerformance(true) || !(r.snapshot?.series || realPerformancePending(true));   // returns still loading never replace the ones there
+  const day = showcasePast(set.delay), past = day && ready && state.transactions.some(t => (t.date || '') <= day) ? day : null;
+  if (showcasePricesPending(set.delay) || (past && showcasePricesPending(set.delay, past))) return [];
+  const now = ready ? buildShowcase(set) : showcaseTradesOnly(r, set);
+  return [...(past ? [['lastPast', buildShowcase({ ...set, asOf: past })]] : []), ...(now ? [['lastSent', now]] : [])].map(([kept, snap]) => [kept, snap, JSON.stringify(snap)]);
+}
+// Keeps the public profile current while the owner has that portfolio open.
 async function maybePublishShowcase() {
   if (await maybeDefaultShowcase().catch(() => false)) return;
-  const r = showcase.row;
+  const r = showcase.row, set = showcaseSettings(r);
   if (!r?.enabled || showcase.sending || !accountPlan.user || showcase.uid !== accountPlan.user.id) return;
   if (r.show_performance) await needPage('arena'); // it works out the portfolio traits in the snapshot
-  if (showcase.sending || showcase.row !== r) return;
-  if ((r.snapshot?.pid && r.snapshot.pid !== state.activePortfolioId) || window.isExamplePortfolio()) return;
+  if (set.delay && showcase.delayInfo === undefined) await loadShowcaseDelay();
+  if (showcase.sending || showcase.row !== r || !sharedHere() || window.isExamplePortfolio()) return;
   if (Date.now() - showcase.lastAt < 60_000) return;
-  const set = showcaseSettings(r);
-  if (showcasePricesPending(set.delay)) return;
-  const full = state.accountView === 'all' ? buildShowcase(set) : null;
-  const snap = full && !(set.perf && !full.series && r.snapshot?.series) ? full : showcaseTradesOnly(r, set);
-  if (!snap) return; // nothing new to send yet: keep the chart that's there
-  const text = JSON.stringify(snap);
-  if (text === showcase.lastSent) return checkPublished();
+  const copies = showcaseCopies(r, set), todo = copies.filter(([kept, , text]) => text !== showcase[kept]);
+  if (!todo.length) return copies.length ? checkPublished() : undefined;
   showcase.sending = true;
-  const newTrades = set.activity && set.delay === 0 && tradeKeys(snap) !== tradeKeys(r.snapshot), before = Date.now() - 60_000;
+  const uid = showcase.uid, before = Date.now() - 60_000, had = tradeKeys(r.snapshot);
   try {
-    const { data, error } = await supabaseClient.from('profile_showcase').update({ snapshot: snap }).eq('user_id', showcase.uid).select(showcaseCols()).single();
-    if (!error && data) { showcase.row = data; showcase.lastSent = text; if ((data.delay_days ?? 0) > 0) loadShowcaseDelay().catch(() => {}); checkPublished(); if (set.activity) window.folioGifts.step('trade'); if (newTrades) notePosted(before).catch(() => {}); }
+    await window.cloudSync.flush();   // the saved trades first: Folio checks the figures against them
+    for (const [kept, snap, text] of todo) {
+      const { data, error } = await supabaseClient.from('profile_showcase').update({ snapshot: snap }).eq('user_id', uid).select(showcaseCols()).single();
+      if (showcase.uid !== uid) return;
+      if (error || !data) break;
+      Object.assign(showcase, { row: data, [kept]: text });
+    }
+    if (showcase.row === r) return;   // nothing went through
+    if (set.delay) loadShowcaseDelay().catch(() => {});
+    if (state.activeTab === 'profile') renderProfileVisibility();   // it says where the newest trade is
+    checkPublished(Boolean(showcase.row.snapshot?.unchecked));
+    if (set.activity) window.folioGifts.step('trade');
+    if (set.activity && tradeKeys(showcase.row.snapshot) !== had) notePosted(before).catch(() => {});
   } finally { showcase.sending = false; showcase.lastAt = Date.now(); }
 }
 setInterval(() => { maybePublishShowcase().catch(() => {}); loadMonthly().then(() => maybeFileMonthly()).catch(() => {}); }, 30_000);
@@ -599,7 +631,7 @@ async function drawCard(el, m) {
 
 // ---- Checked figures: the `proof` function works them out from the saved trades and real closing prices ----
 const PROOF_URL = `${SUPABASE_URL}/functions/v1/proof`;
-const proof = { off: false, key: '', at: 0, running: false };
+const proof = { off: false, key: '', at: 0, running: false, again: false };
 async function callProof(action, extra = {}) {
   const { data: { session } } = await supabaseClient.auth.getSession();
   if (!session) throw new Error('Sign in first.');
@@ -611,11 +643,13 @@ async function callProof(action, extra = {}) {
   throw new Error(out.error || 'Couldn’t check these figures.');
 }
 const ledgerKey = () => JSON.stringify([state.activePortfolioId, (state.transactions || []).map(t => [t.ticker, t.date, t.action, t.shares, t.price, t.priceUnknown])]);
-// After publishing: has Folio recalculate what the profile shows. At most every 15 minutes unless trades changed.
-async function checkPublished() {
-  if (proof.off || proof.running || !supabaseClient || !accountPlan.user) return;
+// After publishing: has Folio recalculate what the profile shows. At most every 15 minutes unless trades changed, or what shows has
+// no checked figures yet (now).
+async function checkPublished(now = false) {
+  if (proof.running) { proof.again ||= now; return; }
+  if (proof.off || !supabaseClient || !accountPlan.user) return;
   const key = ledgerKey();
-  if (key === proof.key && Date.now() - proof.at < 15 * 60_000) return;
+  if (!now && key === proof.key && Date.now() - proof.at < 15 * 60_000) return;
   proof.running = true;
   try {
     const out = await callProof('check');
@@ -623,5 +657,5 @@ async function checkPublished() {
     if (out.checked) window.folioTrust.forget(accountPlan.username);
     if (out.checked && memberView.name === accountPlan.username && memberView.status === 'ready') { memberView.status = 'stale'; if (state.activeTab === 'member') renderMember(); }
   } catch (err) { proof.at = Date.now() - 13 * 60_000; proof.key = key; if (!proof.off) console.warn('Figures not checked:', err.message); }
-  finally { proof.running = false; }
+  finally { proof.running = false; if (proof.again) { proof.again = false; checkPublished(true); } }
 }

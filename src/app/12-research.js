@@ -954,39 +954,45 @@ function setResearchAlert(field, value) {
   window.showToast(v ? `Alert set for ${RS.sym} at ${fmtUSD(v)}.` : `Alert removed for ${RS.sym}.`);
 }
 
-// --- Real performance series for the Performance and Hedge Funds tabs ---
-let realPerf = null;
-let realPerfJob = null;
+// --- Real performance series ---
+// Two lines, each kept by what it was made from: the one the Performance page shows (the account and weighting picked there), and the
+// whole portfolio as a public profile shows it (every account, by value, with dividends), whatever is picked.
+const realPerf = new Map(), realPerfJobs = new Set();
 const BENCH_MIX = { SPY: [['SPY', 1]], QQQ: [['QQQ', 1]], BAL: [['SPY', 0.6], ['BND', 0.4]] };
-function realPerfKey() {
-  return JSON.stringify([viewTransactions().map(t => [t.ticker, t.date, t.action, t.shares]), [...state.selectedTickers].sort(), state.perfBenchmark, state.perfWeightMode, state.settings.includeDividends]);
+const perfAsk = (whole) => whole ? { tx: viewTransactions('all'), mode: 'manager', dividends: true } : { tx: viewTransactions(), mode: state.perfWeightMode, dividends: state.settings.includeDividends };
+function realPerfKey(whole = false) {
+  const { tx, mode, dividends } = perfAsk(whole);
+  return JSON.stringify([tx.map(t => [t.ticker, t.date, t.action, t.shares]), [...state.selectedTickers].sort(), state.perfBenchmark, mode, dividends]);
 }
-function getRealPerformance() {
-  const key = realPerfKey();
-  // A load that came back empty is tried again after a minute.
-  if (realPerf?.key === key && (realPerf.data || Date.now() - realPerf.at < 60_000)) return realPerf.data;
-  if (realPerfJob === key) return null;
-  realPerfJob = key;
+// What's known about a line, null while it loads. A load that came back empty is tried again after a minute.
+function realPerfMade(whole = false) {
+  const key = realPerfKey(whole), hit = realPerf.get(key);
+  if (hit && (hit.data || Date.now() - hit.at < 60_000)) return hit;
+  if (realPerfJobs.has(key)) return null;
+  realPerfJobs.add(key);
   (async () => {
-    const mix = BENCH_MIX[state.perfBenchmark] || BENCH_MIX.SPY;
-    const tickers = [...new Set(viewTransactions().map(t => (t.ticker || '').toUpperCase().trim()).filter(t => state.selectedTickers.has(t)))];
-    const first = viewTransactions().reduce((m, t) => t.date && t.date < m ? t.date : m, TODAY_STR);
+    const mix = BENCH_MIX[state.perfBenchmark] || BENCH_MIX.SPY, { mode, dividends, tx: now } = perfAsk(whole), tx = [...now], selected = new Set(state.selectedTickers);
+    const tickers = [...new Set(tx.map(t => (t.ticker || '').toUpperCase().trim()).filter(t => selected.has(t)))];
+    const first = tx.reduce((m, t) => t.date && t.date < m ? t.date : m, TODAY_STR);
     const range = first >= shiftDate(TODAY_STR, { years: -2, days: 3 }) ? '2y' : '5y';
-    const opts = { equal: state.perfWeightMode === 'equal', withDividends: state.settings.includeDividends };
-    const tx = [...viewTransactions()], selected = new Set(state.selectedTickers);
     const hist = await MarketClient.fetchHistory([...tickers, ...mix.map(m => m[0])], range, '1d');
-    if (realPerfKey() !== key) { if (realPerfJob === key) realPerfJob = null; updateAll(); return; }
-    const made = (o) => buildRealPerformance(tx, selected, hist, mix, o), plain = !opts.equal && !opts.withDividends; let fair;
-    realPerf = { key, at: Date.now(), data: made(opts), fair: () => fair ??= plain ? realPerf.data : made({ withDividends: false }) };
-    realPerfJob = null;
+    realPerfJobs.delete(key);
+    const shown = realPerfKey();
+    if (realPerfKey(whole) !== key) { if (!whole) updateAll(); return; }   // the trades changed while it loaded
+    const opts = { equal: mode === 'equal', withDividends: dividends }, plain = !opts.equal && !dividends, made = (o) => buildRealPerformance(tx, selected, hist, mix, o); let fair;
+    const own = { at: Date.now(), data: made(opts), fair: () => fair ??= plain ? own.data : made({ withDividends: false }) };
+    realPerf.delete(key); realPerf.set(key, own);
+    if (realPerf.size > 3) realPerf.delete(realPerf.keys().next().value);   // the oldest
+    if (key !== shown) return;   // only the public profile uses it
     // Don't redraw a trade someone is in the middle of editing.
     if (state.activeTab === 'transactions') renderKPIs(computePortfolio()); else updateAll();
   })();
   return null;
 }
-const realPerformancePending = () => realPerfJob !== null;
+const getRealPerformance = (whole = false) => realPerfMade(whole)?.data || null;
+const realPerformancePending = (whole = false) => realPerfJobs.has(realPerfKey(whole));
 // The same record counted the way funds, members of Congress and the indexes are next to you: by value, without dividends.
-const getFairPerformance = () => getRealPerformance() && realPerf.fair();
+const getFairPerformance = () => getRealPerformance() && realPerfMade().fair();
 
 // --- The three tabs, the tools behind them, and addresses ---
 // Tools that belong together share a row of tabs. "You" has a card for each set (22c-you.js); the market ones open from Search.

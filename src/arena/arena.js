@@ -132,13 +132,14 @@ window.folioArena = (() => {
   const band = (v, cuts) => 1 + cuts.filter(c => v >= c).length;
   let traitCache = { key: '', val: null };
   // asOf (yyyy-mm-dd): score the portfolio as it was that day, for a delayed or quarterly public profile.
-  function traits(asOf = null) {
-    const pd = computePortfolio(asOf || null);
+  // whole: every account, as on a public profile, whichever one is open.
+  function traits(asOf = null, whole = false) {
+    const pd = computePortfolio(asOf || null, whole ? 'all' : state.accountView), own = !asOf && !whole;
     const open = pd.selectedOpen || [];
     if (!open.length) return null;
-    const pts = (getRealPerformance()?.pts || []).filter(d => !asOf || d.date.toISOString().slice(0, 10) <= asOf);
+    const pts = (getRealPerformance(whole)?.pts || []).filter(d => !asOf || d.date.toISOString().slice(0, 10) <= asOf);
     const key = `${asOf}:${state.transactions.length}:${pts.length}:${pts[pts.length - 1]?.portIdx}:${pd.totalSelectedMV.toFixed(0)}:${state.settings.rfRate}`;
-    if (!asOf && traitCache.key === key) return traitCache.val;
+    if (own && traitCache.key === key) return traitCache.val;
     const T = {};
     let win = null;
     if (pts.length > 20) { const end = pts[pts.length - 1].date.getTime(); win = pts.filter(p => p.date.getTime() >= end - 365 * 864e5); }
@@ -171,7 +172,7 @@ window.folioArena = (() => {
     const top = TRAITS.filter(t => T[t.k]).sort((a, b) => T[b.k].level - T[a.k].level)[0];
     const spread = lv.length ? Math.max(...lv) - Math.min(...lv) : 0;
     const val = { T, overall: lv.length ? lv.reduce((s, v) => s + v, 0) / lv.length : null, archetype: lv.length >= 5 && spread <= 1 ? 'All-rounder' : top ? ARCHETYPE[top.k] : null, strongest: top?.label || null, levels: Object.fromEntries(TRAITS.filter(t => T[t.k]).map(t => [t.k, T[t.k].level])) };
-    if (!asOf) traitCache = { key, val };
+    if (own) traitCache = { key, val };
     return val;
   }
 
@@ -640,7 +641,7 @@ window.folioArena = (() => {
   // ---- Public profiles: traits stored with the published snapshot (sc.traits, or levels only in sc.radar) ----
   // Compact form for the snapshot: level, S&P level and the short value line per trait.
   function compact(asOf = null) {
-    const tr = traits(asOf);
+    const tr = traits(asOf, true);
     if (!tr) return null;
     const out = {};
     TRAITS.forEach(t => { const x = tr.T[t.k]; if (x) out[t.k] = { l: x.level, ...(Number.isFinite(x.bench) ? { b: x.bench } : {}), v: String(x.value || '').slice(0, 60) }; });

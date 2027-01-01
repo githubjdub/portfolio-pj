@@ -434,9 +434,9 @@ function renderMember() {
   const since = Number.isNaN(joined.getTime()) ? '' : `<span class="fx-muted text-xs">Joined ${escapeHtml(joined.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }))}</span>`;
   // A delay: what visitors see is older than the owner's portfolio.
   const delayDays = Number(sc?.delay_days) || 0;
-  const asOf = sc?.updated_at ? new Date(sc.updated_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '';
-  const ownNext = own && !asVisitor && showcase.delayInfo?.next_at ? ` Your next update goes public around ${escapeHtml(whenText(showcase.delayInfo.next_at))}.` : '';
-  const quarterly = delayDays === 90 && /^\d{4}-\d{2}-\d{2}$/.test(sc?.asOf || '');
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(sc?.asOf || ''), asOf = day ? visDay(sc.asOf) : sc?.updated_at ? new Date(sc.updated_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '';
+  const nextUp = own && !asVisitor ? nextUpdateText() : '', ownNext = nextUp ? ` ${escapeHtml(nextUp)}` : '';
+  const quarterly = delayDays === 90 && day;
   const qNext = quarterly && own && !asVisitor ? (() => { const n = showcaseNextReport(); return ` ${quarterLabel(n.end)} goes public on ${escapeHtml(fmtShortDate(`${n.at}T12:00:00`))}.`; })() : '';
   const delayLine = quarterly
     ? `<p class="inline-flex flex-wrap items-center gap-2 text-xs fx-muted"><span class="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold" ${pillNote('Reported quarterly', 'Like a hedge fund: holdings as of each quarter end go public 45 days later.')}>Reported quarterly · ${escapeHtml(quarterLabel(sc.asOf))}</span><span class="${own && !asVisitor ? '' : 'hidden sm:inline'}">Holdings as of ${escapeHtml(fmtShortDate(`${sc.asOf}T12:00:00`))}, shared 45 days after the quarter ends.${qNext}</span></p>`
