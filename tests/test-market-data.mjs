@@ -2012,7 +2012,7 @@ async function synPage({ mine = null, user = { id: 'me' }, username = 'sorrel', 
   const rpc = async (name, x) => { asked.push([name, x]); return name === 'my_syndicate' ? (mine ? { data: structuredClone(mine) } : { error: { code: 'PGRST202' } }) : name in answers ? answers[name] : { data: null }; };
   Object.assign(page, { escapeHtml: (x) => String(x ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]), lineIcon: () => '', avatarImg: (u) => `[foo ${u}]`, fooPic: () => '', skeletonHtml: () => '[loading]', tickHtml: (t) => `[${t}]`, badgeArt: () => '', BADGES: [{ id: 'first', name: 'First one', earned: 'For a first.' }],
     fmtCount: String, signPct: (n) => `${n < 0 ? '−' : '+'}${Math.abs(n).toFixed(1)}%`, fmtPoints: (n) => `${Math.abs(n)} points`, r1: (n) => Math.round(n * 10) / 10, nearDay: (d) => `[${d}]`, fullMonth: (m) => `[${m}]`, TODAY_STR: '2027-01-05', SHARE_SITE: 'folioanalyzer.com', UNDO_MS: 8000, pics: { icon: () => '' }, capital: (s) => s[0].toUpperCase() + s.slice(1),
-    talkPut: (el, html) => { el.innerHTML = html; }, putHtml: (id, html) => Object.assign(box(id), { innerHTML: html }), talkIn() {}, talkOwns: (t) => own.includes(t), keepFocus: (f) => f(), rowHtml: (o) => `{${o.title.replace(/<[^>]+>/g, '')}|${o.text}|${o.title.match(/data-[\w-]+="[^"]*"/)[0]}}`, getMeta: () => ({ name: '' }), growBox() {}, hf: {}, hfLoadList() {}, isPro: () => false,
+    talkPut: (el, html) => { el.innerHTML = html; }, putHtml: (id, html) => Object.assign(box(id), { innerHTML: html }), talkIn() {}, talkAtEnd: () => page.atEnd !== false, talkOwns: (t) => own.includes(t), keepFocus: (f) => f(), rowHtml: (o) => `{${o.title.replace(/<[^>]+>/g, '')}|${o.text}|${o.title.match(/data-[\w-]+="[^"]*"/)[0]}}`, getMeta: () => ({ name: '' }), growBox() {}, hf: {}, hfLoadList() {}, isPro: () => false,
     computePortfolio: () => ({ openHoldings: own.map(ticker => ({ ticker, marketValue: 1 })) }), folioDialog: (label, html) => { open = html; return { querySelector: () => ({ addEventListener() {}, querySelector: () => null, focus() {} }), querySelectorAll: () => [], addEventListener() {}, close() {}, isConnected: true }; }, noteAction() {}, alertInbox: { view: 'all' }, noticesChanged() {}, renderNotifBadge() {}, drawSide() {}, renderMembership() {}, updateAll() {}, planPending: () => false, maybeSignedIn: () => false,
     accountPlan: { user, username }, supabaseClient: { auth: { updateUser: async () => ({}) } }, state: { activeTab: 'syndicate', transactions: [{}] }, visit: { seen: Date.now() }, openedAt: { search: here }, location: { search: here, hash: '', pathname: '/' }, history: { state: null, replaceState: (a, b, to) => { page.now = to; } }, localStorage: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; }, removeItem: (k) => { delete store[k]; } },
     document: { hidden: false, documentElement: { dataset: {} }, addEventListener() {}, removeEventListener() {}, getElementById: box, querySelector: () => null }, setInterval: () => 0, setTimeout: () => 0, clearTimeout() {}, requestAnimationFrame() {}, matchMedia: () => ({ matches: false }),
@@ -2059,6 +2059,21 @@ test('Syndicates: what Folio notes in the chat, and who deleted a message', asyn
   // Undone trades disappear, and a badge this page doesn't know isn't drawn. Never how much.
   for (const n of [{ k: 'trades', list: [] }, { k: 'trades' }, { k: 'badges', list: [{ b: 'from later' }] }]) assert.equal(note(n), ''); assert.match(plain(note({ k: 'badges', list: [{ b: 'first', l: 1 }] })), /^Wren &lt;K&gt; earned First one For a first\.$/);
   const sql = SYN_SQL(), made = sql.slice(sql.indexOf('function public.syndicate_trades')).split('\nend $$')[0]; assert.ok(made.length > 200); for (const x of ['shares', 'price', 'amount']) assert.ok(!new RegExp(`jsonb_build_object\\([^)]*${x}`).test(made), x);
+});
+
+test('Syndicates: new messages push the oldest ones out, on the page too, and the chat says how many it keeps', async () => {
+  const p = await synPage({ mine: TABLE }), t = { u: '#', own: {}, more: true, rows: [1, 2, 3, 4, 5].map(id => ({ id, u: 'wren_k', text: `m${id}` })) }, now = () => [t.rows.map(r => r.id).join(''), t.more], says = () => plain(p.GROUP.intro(t));
+  // A database without the limit: nothing goes, and nothing is promised.
+  p.GROUP.took(t, {}); assert.deepEqual(now(), ['12345', true]); assert.doesNotMatch(says(), /keeps its newest/); assert.match(says(), /You joined on \[2026-12-03\]\. What was written before that isn’t shown\./);
+  // Further up, someone may be reading the ones that just went. Back at the end, they leave the screen. There's nothing earlier to ask for either way.
+  p.page.atEnd = false; p.GROUP.took(t, { keep: 100, from: 3 }); assert.deepEqual(now(), ['12345', false]); p.page.atEnd = true; p.GROUP.took(t, { keep: 100, from: 3 }); assert.deepEqual(now(), ['345', false]);
+  assert.match(says(), /The chat keeps its newest 100 messages\./); assert.doesNotMatch(says(), /What was written before/, 'that is gone for everyone');
+  Object.assign(t, { more: true }); p.GROUP.took(t, { keep: 100, from: 2 }); assert.deepEqual(now(), ['345', true], 'there is an earlier one'); assert.match(says(), /What was written before that isn’t shown\..*keeps its newest 100/);
+  t.rows = []; p.GROUP.took(t, { keep: 100 }); assert.deepEqual(now(), ['', true]);
+  // The number on the page is the one the database goes by, and only syndicates have one: messages between two people stay.
+  const sql = readFileSync(path.join(ROOT_DIR, 'supabase/migrations/20270403000000_chat_limit.sql'), 'utf8'), trim = sql.slice(sql.indexOf('function public.syn_trim(')).split('\nend $$')[0];
+  assert.deepEqual([...trim.matchAll(/offset (\d+) limit 1/g)].map(m => Number(m[1]) + 1), [100, 100]); assert.deepEqual([...sql.matchAll(/'keep', (\d+)/g)].map(m => m[1]), ['100']);
+  assert.deepEqual([...new Set([...sql.replace(/^ *--.*$/gm, '').matchAll(/delete from (?:public\.)?(\w*messages)\b/g)].map(m => m[1]))], ['syndicate_messages', ...(/delete from (public\.)?dm_messages/.test(SYN_SQL()) ? ['dm_messages'] : [])]);
 });
 
 test('Syndicates: every button leads somewhere, and every question is one the database answers', async () => {
@@ -2878,6 +2893,42 @@ test('The checklist and daily Coins read the same on the site, in Studio and in 
   assert.ok(pageSource().includes("'admin_daily'")); assert.match(again, /'days', \(select jsonb_agg/);
   assert.match(sql, /'promo', 'promo', n, 'daily_' \|\| to_char/); assert.match(srcOf('app/19-coins.js'), /daily_/);   // like every gift: to spend or to give
   for (const name of ['my_checklist', 'collect_daily', 'tour_steps', 'admin_checklist', 'admin_daily_coins', 'admin_tours', 'admin_tour_steps']) { assert.match(sql, new RegExp(`create or replace function public\\.${name}\\(`)); assert.ok(pageSource().includes(`'${name}'`), name); }
+});
+
+// Studio's card for the clock that starts Folio's updates (src/studio/clock.js), without a browser. answers: what the database says, one after the other.
+async function clockPage(...answers) {
+  const els = {}, asked = [], toasts = [], box = (id) => els[id] ||= { dataset: {}, innerHTML: '', hidden: null, classList: { toggle: (c, on) => { els[id].hidden = on; } }, addEventListener: (on, f) => { els[id][on] = f; }, querySelector: () => null, scrollIntoView() {} };
+  const page = { escapeHtml: (x) => String(x ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]), timeAgo: () => '4m ago', accountPlan: { isAdmin: true }, renderStudioTodo() {}, renderStudioHealth() {}, matchMedia: () => ({ matches: true }), setTimeout: () => 0, clearTimeout() {},
+    document: { getElementById: (id) => id === 'studio-clock' ? box(id) : id === 'studio-clock-key' && /data-clock-form/.test(els['studio-clock'].innerHTML) ? (els.field ||= { value: '', focus() {} }) : null, querySelector: () => box('pane') }, window: { showToast: (m) => toasts.push(m), folioDM: { why: (e) => e?.hint || 'That didn’t work.', rpc: async (name, x) => { asked.push([name, x]); const a = answers.length > 1 ? answers.shift() : answers[0]; return a.data ? { data: { ...a.data, repo: 'someone/their-site' } } : a; } } } };
+  const C = new Function(...Object.keys(page), `${srcOf('studio/clock.js')}\nreturn { studioClock, loadStudioClock, clockSays, clockNeeds, clockLine };`)(...Object.values(page)), settle = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
+  await C.loadStudioClock(true);
+  return { ...C, asked, toasts, field: () => els.field?.value, card: () => els['studio-clock'].hidden ? '' : els['studio-clock'].innerHTML, press: async (act) => { els.pane.click({ target: { closest: () => ({ dataset: { clock: act } }) } }); await settle(); },
+    save: async (key) => { const field = { value: key, focus() {} }; els['studio-clock'].submit({ preventDefault() {}, target: { querySelector: () => field } }); await settle(); } };
+}
+test('Studio: the clock says what there is to do, in every state the database can be in', async () => {
+  const until = '2028-01-01T12:00:00Z', base = { key: true, ready: true, waiting: false, status: 204, last: '2027-01-02T10:00:00Z', until }, no = (status, said) => ({ ...base, status, said, problem: 'refused' });
+  // [what the database says, title, steps for a new key, a button to try again, whether it waits for an admin]
+  for (const [data, title, steps, again, needs] of [[{ key: false, ready: true, waiting: false }, /^Start updates on time$/, true, false, true], [{ key: false, ready: false, waiting: false }, /^The database can’t start updates yet$/, false, false, true], [no(401, 'Bad credentials'), /^Folio needs a new key/, true, false, true],
+    [no(403), /^The key can’t start updates$/, true, false, true], [no(404), /^The key can’t start updates$/, true, false, true], [no(422, 'disabled <workflow>'), /^Updates are turned off on GitHub$/, false, true, true], [no(429), /^GitHub didn’t start the updates$/, false, true, true],
+    [{ ...base, problem: 'stopped' }, /^The database stopped starting updates$/, false, true, true], [{ ...base, problem: 'soon' }, /^The key from GitHub works until January 1, 2028$/, true, false, true], [{ ...base, problem: 'silent' }, null, false, false, false], [base, null, false, false, false]]) {
+    const p = await clockPage({ data }), html = p.card(), what = JSON.stringify(data); assert.equal(p.clockNeeds(), needs, what); assert.doesNotMatch(html, /undefined|NaN|null|\[object/, what);
+    if (title) assert.match(html.match(/<h2[^>]*>(.*?)<\/h2>/)[1], title); else { assert.equal(html, '', what); assert.match(plain(p.clockLine()), /^Folio starts these updates itself, every 20 minutes\. Last one 4m ago\..* until January 1, 2028\. Use a new key$/); }
+    assert.deepEqual([html.includes('data-clock-form'), html.includes('data-clock="again"')], [steps, again], what); if (data.said) assert.ok(html.includes(data.said.replace('<', '&lt;').replace('>', '&gt;')), what); if (needs) assert.equal(p.clockLine(), '', 'the card says it already');
+  }
+  // Before its database part is there, and for anyone who isn't an admin: nothing.
+  const early = await clockPage({ error: { code: 'PGRST202' } }); assert.deepEqual([early.card(), early.clockNeeds(), early.clockLine(), early.studioClock.missing], ['', false, '', true]);
+});
+test('Studio: a key for the clock can only start jobs, goes straight to the database, and is never shown or kept on the page', async () => {
+  const KEY = 'github_pat_' + 'A1b2'.repeat(12), none = { data: { key: false, ready: true, waiting: false } }, p = await clockPage(none, { error: { code: 'P0001', hint: 'That isn’t a whole key from GitHub.' } }, { data: { key: true, ready: true, waiting: true } }, { data: { key: true, ready: true, waiting: false, status: 204, last: '2027-01-02T10:00:00Z' } });
+  const link = new URL(p.card().match(/href="([^"]+)"/)[1]), asks = Object.fromEntries(link.searchParams); assert.deepEqual([link.host, link.pathname], ['github.com', '/settings/personal-access-tokens/new']); assert.ok(asks.expires_in <= 366);
+  assert.deepEqual(Object.keys(asks).filter(k => !['name', 'description', 'target_name', 'expires_in'].includes(k)), ['actions'], 'the one permission it needs'); assert.equal(asks.actions, 'write'); assert.match(p.card(), /type="password" autocomplete="off"/); assert.equal(asks.target_name, 'someone'); assert.match(p.card(), /then <b>their-site<\/b>/); assert.doesNotMatch(srcOf('studio/clock.js'), /githubjdub/, 'whose project it is comes from the database, for admins only');
+  await p.save('  '); assert.equal(p.asked.length, 1, 'nothing typed, nothing sent'); await p.save('wrong'); assert.match(p.card(), /role="alert"[^>]*>That isn’t a whole key from GitHub\.</); assert.equal(p.field(), 'wrong', 'what they pasted is still in the field');
+  await p.save(` ${KEY} `); assert.deepEqual(p.asked.at(-1), ['admin_clock', { p_key: KEY }]); assert.match(p.card(), /Asking GitHub…/); assert.ok(!p.card().includes('github_pat_A') && !JSON.stringify(p.studioClock).includes(KEY));
+  await p.loadStudioClock(true); assert.deepEqual([p.card(), p.toasts], ['', ['Updates start on time from now on.']]); await p.press('open'); assert.match(p.card(), /A new key from GitHub.*Keep the one it has/s); await p.press('close'); assert.equal(p.card(), '');
+  // The database gives it to nobody, and only GitHub's own address ever gets it.
+  const sql = readFileSync(path.join(ROOT_DIR, 'supabase/migrations/20270402000000_clock.sql'), 'utf8').replace(/^ *--.*$/gm, ''), rights = sql.match(/grant execute on function[^;]+;/g).join(' ');
+  assert.ok(/revoke execute on function public\.clock_key\(\)[^;]+from public, anon, authenticated, service_role;/.test(sql) && !rights.includes('clock_key')); assert.match(rights, /clock_on\(text\), public\.clock_state\(\) to service_role; grant execute on function public\.admin_clock\(text, boolean\) to authenticated;$/);
+  assert.deepEqual([...new Set([...sql.matchAll(/https?:\/\/[^/'"]+/g)].map(m => m[0]))], ['https://api.github.com']); assert.match(sql.slice(sql.indexOf('function public.admin_clock(')), /begin\s+perform need_admin\(\);/);
 });
 
 // The first questions, with the real tax tables around them.

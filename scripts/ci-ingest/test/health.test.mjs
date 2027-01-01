@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { tally, formatProblem, dropProblem, findProblems, withSince, issueBody, signature } from '../lib/health.mjs';
+import { tally, formatProblem, dropProblem, findProblems, withSince, clockProblem, issueBody, signature } from '../lib/health.mjs';
 import { isTyped } from '../lib/house.mjs';
 
 const NOW = Date.parse('2026-12-21T18:00:00Z'), h = (n) => new Date(NOW - n * 36e5).toISOString();
@@ -28,4 +28,11 @@ test('late, unreadable and quiet sources are each named', () => {
   assert.equal(first[2].since, '2026-12-18T00:00:00Z'); assert.equal(first[0].since, h(0));
   assert.equal(signature(first), 'house/format,sec/quiet,senate/late');
   assert.match(issueBody(first, 'https://example.com/run'), /\*\*Senate trades\*\*: No successful run for 3 days.*\(since 2026-12-18\)/);
+});
+test('the clock is in the list only when an admin can do something about it', () => {
+  for (const c of [null, undefined, {}, { key: false, ready: true }, { key: true, status: 204 }, { key: true, problem: 'silent' }]) assert.equal(clockProblem(c), null);
+  const soon = clockProblem({ problem: 'soon', until: '2027-12-31T23:59:59+00:00' }), refused = clockProblem({ problem: 'refused', status: 401 });
+  assert.match(soon.text, /until 2027-12-31/); assert.ok(clockProblem({ problem: 'stopped' }));
+  assert.match(issueBody([refused], ''), /\*\*The clock that starts this job\*\*: GitHub doesn’t accept its key anymore\.\n[^]*\*The clock\*: open Studio/);
+  assert.equal(signature([refused]), 'clock/refused'); assert.ok(!issueBody([], '').includes('The clock'));
 });
