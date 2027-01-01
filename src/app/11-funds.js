@@ -1,5 +1,8 @@
 // --- TAB 9B (ANVIL PORT): HEDGE FUND 13F COMPARISON & INSIDER WATCH ---
 // Markets > Hedge funds: real 13F holdings for the funds the Arena job tracks.
+// Their styles are set in scripts/ci-ingest/lib/funds.mjs. "cub" is on top of a fund's style, so it's asked on its own.
+const FUND_STYLES = { value: 'Value', activist: 'Activist', growth: 'Growth & tech', picker: 'Stock pickers', multi: 'Multi-strategy', quant: 'Quant', macro: 'Macro', event: 'Event-driven & credit', cub: 'Tiger cubs' };
+const isStyle = (f, k) => k === 'cub' ? Boolean(f.meta?.cub) : f.meta?.style === k;
 const hf = { list: null, books: new Map(), loadingList: false };
 function hfLoadList() {
   if (hf.list || hf.loadingList || !supabaseClient) return;
@@ -67,8 +70,8 @@ function renderHedgeFunds(pData) {
   bookEl.innerHTML = `<div class="flex flex-wrap items-start justify-between gap-3 mb-3">
       <div><h3 class="sec-title">${escapeHtml(book.name || fund?.name || '')}</h3>
         <p class="fx-muted mt-0.5">${escapeHtml(book.manager || '')}${book.manager ? ' · ' : ''}Quarter ended ${q(book.quarter)}, filed ${q(book.filed)}${book.positions ? ` · ${fmtCount(book.positions)} positions in all` : ''}</p></div>
-      ${mine.length && book.holdings.some(h => h.ticker) ? '<button type="button" data-compare-fund class="btn">Compare with mine</button>' : ''}
-      <button type="button" data-hf-follow="${escapeHtml(key)}" data-hf-name="${escapeHtml(book.name || '')}" class="fx-chip">${watching ? 'Following' : isPro() ? 'Follow for alerts' : 'Follow for alerts · Pro'}</button>
+      <div class="flex flex-wrap items-center gap-2">${mine.length && book.holdings.some(h => h.ticker) ? '<button type="button" data-compare-fund class="btn">Compare with mine</button>' : ''}
+      <button type="button" data-hf-follow="${escapeHtml(key)}" data-hf-name="${escapeHtml(book.name || '')}" class="fx-chip">${watching ? 'Following' : isPro() ? 'Follow for alerts' : 'Follow for alerts · Pro'}</button></div>
     </div>
     <div class="overflow-x-auto pl-box"><table class="pl w-full text-left"><thead class="text-[11px] fx-muted"><tr><th class="py-2 pr-3">Stock</th><th class="py-2 px-3 text-right">Share of fund</th><th class="py-2 pl-3">Since last quarter</th></tr></thead>
     <tbody class="divide-y divide-slate-100 dark:divide-slate-800">${book.holdings.map(h => {

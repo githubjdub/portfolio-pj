@@ -59,8 +59,6 @@ const SECURITY_META = {
   'BTC-USD': { name: 'Bitcoin USD',                sector: 'Crypto',                 exchange: 'CRYPTO',   annualDiv: 0 }
 };
 
-const SCREENER_CATALOG = Object.keys(SECURITY_META);
-
 // Tax-loss harvesting swaps: something that keeps you invested in the same part of the market without being
 // "substantially identical" (IRS wash-sale rule). A fund that follows the same index as the one sold (VOO and IVV
 // both track the S&P 500) is risky, so fund swaps here follow a different index.

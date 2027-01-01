@@ -15,9 +15,10 @@
     renderRetirement();
     window.showToast('Starting balance set to what your portfolio is worth.');
   });
-  ['ret-age', 'ret-savings', 'ret-monthly', 'ret-target-age', 'ret-spend', 'ret-ss', 'ret-return', 'ret-vol'].forEach(id => {
+  ['ret-age', 'ret-savings', 'ret-monthly', 'ret-target-age', 'ret-spend', 'ret-ss', 'ret-return', 'ret-vol', 'mcl-goal'].forEach(id => {
     document.getElementById(id).addEventListener('change', renderRetirement);
   });
+  document.getElementById('btn-ret-goal').addEventListener('click', () => document.getElementById('mcl-goal').focus());
   document.getElementById('btn-ret-typical').addEventListener('click', () => {
     // Long-run US stock/bond mix after inflation: about 6.5% a year, with 15% yearly swings.
     [['ret-return', '6.5'], ['ret-vol', '15']].forEach(([id, val]) => rememberInput(id, val));
@@ -101,38 +102,6 @@
     state.btCustomWeights = Object.fromEntries(items.map(i => [i.ticker, Number(((i.rawWeight / sum) * 100).toFixed(1))]));
     renderBacktester(pData);
     window.showToast('The mix adds up to 100%.');
-  });
-
-  // Risk & Correlation: Apply Optimizer Max-Sharpe weights to Backtester
-  document.getElementById('btn-opt-apply-bt').addEventListener('click', () => {
-    if (!state.optMaxSharpeWeights) return;
-    state.btCustomWeights = { ...state.optMaxSharpeWeights };
-    window.switchTab('backtester');
-    window.showToast('The best mix is ready to test.');
-  });
-
-  // Experimental Tab 12: Monte Carlo Lab Controls
-  const setMclMode = (realMode) => {
-    state.mclRealMode = realMode;
-    setPressed('#btn-mcl-real, #btn-mcl-nom', b => (b.id === 'btn-mcl-real') === realMode);
-    renderMonteCarloLab(computePortfolio());
-  };
-  document.getElementById('btn-mcl-real').addEventListener('click', () => setMclMode(true));
-  document.getElementById('btn-mcl-nom').addEventListener('click', () => setMclMode(false));
-  document.getElementById('btn-mcl-goal').addEventListener('click', () => document.getElementById('mcl-goal').focus());
-  document.getElementById('btn-mcl-sync').addEventListener('click', () => {
-    const pData = computePortfolio();
-    document.getElementById('mcl-start').value = Math.round(pData.totalWithCash);
-    document.getElementById('mcl-use-port').checked = true;
-    renderMonteCarloLab(pData);
-    window.showToast('Filled in from your portfolio.');
-  });
-  ['mcl-start', 'mcl-monthly', 'mcl-horizon', 'mcl-goal', 'mcl-inflation', 'mcl-use-port', 'mcl-mu', 'mcl-vol'].forEach(id => {
-    const el = document.getElementById(id);
-    el.addEventListener(el.type === 'range' ? 'input' : 'change', () => {
-      if (id === 'mcl-mu' || id === 'mcl-vol') document.getElementById('mcl-use-port').checked = false;
-      renderMonteCarloLab(computePortfolio());
-    });
   });
 
 })();

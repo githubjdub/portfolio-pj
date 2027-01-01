@@ -18,14 +18,14 @@ window.folioAhead = (() => {
   const asked = new Map();   // 'known|1Y' -> { at, job }
   const FROM = {
     known: (period) => supabaseClient.rpc('arena_benchmarks', { p_period: period }),
-    funds: (period) => supabaseClient.from('arena_perf').select('key,name,est,low,high,as_of').eq('kind', 'fund').eq('period', period).gte('meta->coverage', 50).order('est', { ascending: false }).limit(10),
+    funds: (period) => supabaseClient.from('arena_perf').select('key,name,meta,est,low,high,as_of').eq('kind', 'fund').eq('period', period).gte('meta->coverage', 50).order('est', { ascending: false }).limit(500),
     congress: (period) => supabaseClient.from('arena_perf').select('key,name,meta,est,low,high,as_of', { count: 'exact' }).eq('kind', 'congress').eq('period', period).order('est', { ascending: false }).limit(5)
   };
   // { rows: best first, index, total } or null. Kept for ten minutes; a load that failed is tried again on the next ask.
   function load(what, period = '1Y') {
     const key = `${what}|${period}`, had = asked.get(key); if (had && Date.now() - had.at < 6e5) return had.job;
     const run = async () => {
-      const { data, count } = await FROM[what](period), rows = (data || []).map(r => ({ ...r, est: r1(Number(r.est)) })).filter(r => Number.isFinite(r.est)).sort((a, b) => b.est - a.est).slice(0, 10);
+      const { data, count } = await FROM[what](period), rows = (data || []).map(r => ({ ...r, est: r1(Number(r.est)) })).filter(r => Number.isFinite(r.est)).sort((a, b) => b.est - a.est);
       return rows.length ? { rows, total: count || 0, index: await indexTo(rows.reduce((m, r) => r.as_of > m ? r.as_of : m, ''), period).catch(() => null) } : null;
     };
     const job = (supabaseClient ? run() : Promise.resolve(null)).catch(() => null).then(r => { if (!r || r.index == null) asked.delete(key); return r; });
@@ -68,20 +68,32 @@ window.folioAhead = (() => {
     if (el.dataset.what !== what) { el.dataset.what = what; el.dataset.html = ''; el.classList.remove('hidden'); el.innerHTML = `<h3 class="sec-title">Who’s beating the market</h3><div class="mt-3">${skeletonHtml('lines', 5)}</div>`; }
     el.dataset.period = period; const got = await load(what, period); if (el.dataset.what !== what || el.dataset.period !== period || state.activeTab !== tab) return;
     el.classList.toggle('hidden', !got); const now = got ? `<h3 class="sec-title">${got.index == null ? 'Best returns' : 'Who’s beating the market'}</h3>${html(got)}` : '';
-    if (el.dataset.html !== now) { el.innerHTML = now; el.dataset.html = now; }
+    if (el.dataset.html !== now) { keepFocus(() => { el.innerHTML = now; }); el.dataset.html = now; }
   }
   // Hedge funds, under "What the winners own", which picks the period. Pro ranks every fund; everyone else sees the well-known ones.
-  const funds = (period) => card('hf-top', isPro() ? 'funds' : 'known', 'hedge-funds', (got) => {
+  const TOP = 10, view = { all: false, style: '', period: '1Y' };
+  function rankHtml(got, period) {
+    const n = got.rows.length, styles = Object.entries(FUND_STYLES).map(([k, t]) => [k, t, got.rows.filter(r => isStyle(r, k)).length]).filter(x => x[2]), style = styles.find(x => x[0] === view.style);
+    const rows = !view.all ? got.rows.slice(0, TOP) : style ? got.rows.filter(r => isStyle(r, style[0])) : got.rows;
+    return `<p class="fx-muted mt-0.5 mb-3">${view.all ? 'Every fund we can estimate' : 'The best of the funds we track'}, by ${pastOf(period)}${period === '3Y' ? ', per year' : ''}.</p>
+      ${view.all && styles.length ? `<select data-beat-style aria-label="Hedge fund style" class="fx-input !w-auto mb-3"><option value="">All styles (${n})</option>${styles.map(([k, t, c]) => `<option value="${k}"${k === style?.[0] ? ' selected' : ''}>${escapeHtml(t)} (${c})</option>`).join('')}</select>` : ''}
+      ${listHtml({ ...got, rows }, period)}${n > TOP ? `<button type="button" data-beat-all aria-expanded="${view.all}" class="fx-chip mt-3">${view.all ? `Show only the top ${TOP}` : `Show all ${fmtCount(n)} funds`}</button>` : ''}
+      <p class="fx-muted mt-3">${noteOf(got)} A fund counts when at least half of what it reports can be estimated.</p>`;
+  }
+  const funds = (period) => { view.period = period; return card('hf-top', isPro() ? 'funds' : 'known', 'hedge-funds', (got) => {
+    if (isPro()) return rankHtml(got, period);
     const all = hf.list?.length || 0;
-    return `<p class="fx-muted mt-0.5 mb-3">${isPro() ? `The best of the funds we track, by ${pastOf(period)}${period === '3Y' ? ', per year' : ''}.` : score(got, period)}</p>${listHtml(got, period)}<p class="fx-muted mt-3">${noteOf(got)}${isPro() ? ' A fund counts when at least half of what it reports can be estimated.' : ''}</p>
-      <p class="mt-2">${isPro() ? '<button type="button" data-page="arena" class="fx-link">See every fund in the Arena</button>' : `<button type="button" data-page="membership" class="fx-link">Rank ${all > 5 ? `all ${fmtCount(all)} funds` : 'every fund'} with Pro</button>`}</p>`;
-  }, period);
+    return `<p class="fx-muted mt-0.5 mb-3">${score(got, period)}</p>${listHtml(got, period)}<p class="fx-muted mt-3">${noteOf(got)}</p>
+      <p class="mt-2"><button type="button" data-page="membership" class="fx-link">Rank ${all > 5 ? `all ${fmtCount(all)} funds` : 'every fund'} with Pro</button></p>`;
+  }, period); };
   // Next to the trades of Congress, free for everyone.
   const congress = () => !SHOW_RANKS ? null : card('ci-best', 'congress', 'ci-congress', (got) => `<p class="fx-muted mt-0.5 mb-3">The best estimated returns in Congress over the past year.</p>${listHtml(got)}
       <p class="fx-muted mt-3">Estimated from the trades they reported, in dollar ranges and up to 45 days late, ${got.index == null ? 'without' : 'with both them and the index counted without'} dividends. Past returns don’t predict future ones.</p>
       <p class="mt-2"><button type="button" onclick="window.openBoard('congress')" class="fx-link">See ${got.total > got.rows.length ? `all ${fmtCount(got.total)}` : 'everyone'} on the leaderboard</button></p>`);
 
-  document.addEventListener('click', (e) => {
+  document.addEventListener('change', (e) => { if (e.target.matches?.('[data-beat-style]')) { view.style = e.target.value; funds(view.period); } });
+  document.addEventListener('click', async (e) => {
+    if (e.target.closest?.('[data-beat-all]')) { view.all = !view.all; await funds(view.period); if (!view.all) document.getElementById('hf-top').scrollIntoView({ block: 'nearest' }); return; }
     const key = e.target.closest?.('[data-beat]')?.dataset.beat; if (!key) return;
     state.selectedHfId = key; if (state.activeTab === 'hedge-funds') renderHedgeFunds(computePortfolio()); else window.switchTab('hedge-funds');
     document.getElementById('hf-book').scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });

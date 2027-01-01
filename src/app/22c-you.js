@@ -59,10 +59,10 @@ function paintYouChips() {
 const TOOL_SAYS = {
   holdings: 'What you own, what it’s worth and how it’s doing', transactions: 'Buys and sells, and files to import', structure: 'Sectors, and the rebalance planner',
   performance: 'You against the S&P 500', arena: 'Your return next to a few famous investors', retrospective: 'Which buys and sells helped',
-  dividends: 'What you’ve been paid', 'passive-income': 'What you could be paid next', 'drip-sim': 'What reinvested dividends could do (DRIP)',
-  retirement: 'Will your savings last? Includes Social Security', 'net-worth': 'Cash, investments, property and debts over time',
+  dividends: 'What you’ve been paid', 'passive-income': 'What you could be paid next, and what reinvesting it could do (DRIP)',
+  retirement: 'Will your savings last, and will you reach your goal? Includes Social Security (Monte Carlo)', 'net-worth': 'Cash, investments, property and debts over time',
   'tax-estimator': 'What you’d owe or get back, federal and state', 'tax-harvester': 'Losses that could lower your taxes, and the wash-sale check',
-  backtester: 'How a different mix would have done (backtest)', 'risk-corr': 'How your stocks move together (correlation)', 'mc-lab': 'Where your money could end up (Monte Carlo)'
+  backtester: 'How a different mix would have done (backtest)', 'risk-corr': 'How your stocks move together (correlation)'
 };
 const press = (id) => () => document.getElementById(id).click();
 const THINGS_TO_DO = [

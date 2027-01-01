@@ -288,7 +288,7 @@ function blankNote(area, note) {
 // people. The same number is in member_rank_pct (20270213000000_arena_benchmarks.sql).
 const MEMBERS_TO_RANK = 20;
 const HEALTH_NAMES = { sec: 'Insider trades', house: 'House trades', senate: 'Senate trades', members: 'Members of Congress', arena: 'Hedge fund data', returns: 'Members’ returns', board: 'Leaderboard results', recap: 'Weekly recap', news: 'Market news' };
-const HEALTH_TABS = new Set(['home', 'ci-insiders', 'ci-congress', 'congress-insiders', 'hedge-funds', 'studio']);
+const HEALTH_TABS = new Set(['home', 'ci-insiders', 'ci-congress', 'hedge-funds', 'studio']);
 const dataHealth = { data: null, at: 0, missing: false, studio: null }; // studio: draws the admin card, set once that page's file is loaded
 // The check itself runs with every load, about every 20 minutes to a few hours. A day of silence means the job stopped.
 const healthStopped = (d) => Boolean(d?.checked_at) && Date.now() - new Date(d.checked_at) > 26 * 3600e3;

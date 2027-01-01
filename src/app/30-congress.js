@@ -7,7 +7,7 @@
 window.folioCI = (() => {
   const PAGE = 50;
   const CI = {
-    days: 90, sigFilter: 'all', signals: null, sigKey: '', hold: null, holdKey: '', status: null, statusAt: 0, setupMissing: false,
+    insView: 'trades', days: 90, sigFilter: 'all', signals: null, sigKey: '', hold: null, holdKey: '', status: null, statusAt: 0, setupMissing: false,
     detail: null,
     ins: { type: 'P', ticker: '', min: 0, sort: 'filed', csuite: false, mine: false, noplan: false, rows: [], done: false, loading: false, key: '' },
     con: { type: 'all', chamber: 'all', ticker: '', party: '', mine: false, member: null, rows: [], done: false, loading: false, key: '' },
@@ -69,8 +69,7 @@ window.folioCI = (() => {
     const el = $('ci-status'); if (!el) return;
     if (CI.setupMissing) { el.innerHTML = `<span class="text-amber-700 dark:text-amber-300">${setupMsg}</span>`; return; }
     const by = Object.fromEntries((CI.status || []).map(s => [s.source, s]));
-    const part = (k, name) => by[k]?.last_ok ? `${name} checked ${timeAgo(by[k].last_ok)}` : `${name} not loaded yet`;
-    el.textContent = `${part('sec', 'SEC filings')} · ${part('house', 'House')} · ${part('senate', 'Senate')}. Not investment advice.`;
+    el.textContent = `${by.sec?.last_ok ? `SEC filings checked ${timeAgo(by.sec.last_ok)}. ` : ''}Not investment advice.`;
   }
   const timeAgo = (iso) => { const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 2 ? 'just now' : m < 60 ? `${m} min ago` : m < 48 * 60 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`; };
 
@@ -278,10 +277,10 @@ window.folioCI = (() => {
   // ---- One stock: every trade from both sources, with the price move since ----
   async function openDetail(sym) {
     sym = cleanTicker(sym); if (!sym || !supabaseClient) return;
-    if (!['congress-insiders', 'home'].includes(state.activeTab)) window.switchTab('home');
-    // The stock's trades open at the top of the page they were asked from: Home, or the market-wide signals.
-    (state.activeTab === 'home' ? $('ci-spot') : $('ci-kpis')).after($('ci-detail'));
-    CI.detail = { ticker: sym, ins: null, con: null, hist: null, from: CI.detail?.from ?? (state.activeTab === 'home' ? window.scrollY : null) };
+    if (!['ci-insiders', 'home'].includes(state.activeTab)) window.switchTab('home');
+    // The stock's trades open at the top of the page they were asked from: Home, or Insider trades.
+    $(state.activeTab === 'home' ? 'ci-spot' : 'ci-ins-spot').after($('ci-detail'));
+    CI.detail = { ticker: sym, ins: null, con: null, hist: null, from: CI.detail?.from ?? window.scrollY };
     drawDetail();
     $('ci-detail').scrollIntoView({ behavior: 'smooth', block: 'start' });
     const since = new Date(Date.now() - 365 * 864e5).toISOString().slice(0, 10);
@@ -621,8 +620,7 @@ window.folioCI = (() => {
   function render(tab) {
     if (LINK_ONLY_TABS.has(tab) && !pro()) return;   // the plan is still loading
     loadStatus();
-    if (tab === 'congress-insiders') { drawStatus(); drawKpis(); drawSignals(); drawDetail(); loadSignals(); loadHold(); if (userId()) loadWatch(); }
-    if (tab === 'ci-insiders') loadInsiders();
+    if (tab === 'ci-insiders') { if (openAt === 'strong') { openAt = ''; CI.insView = 'strong'; } openInsiders(); if (userId()) loadWatch(); }
     if (tab === 'ci-congress') { loadCongress(); window.folioAhead.congress(); loadTraders(); drawConStocks(); loadSignals(); if (userId()) loadWatch(); }
     if (tab === 'home') { drawDetail(); loadNews(); loadAlerts(); if (userId()) loadWatch(); }
     if (tab === 'inbox') loadAlerts();
@@ -630,9 +628,18 @@ window.folioCI = (() => {
     if (tab === 'alert-settings') { loadWatch(); drawWatch(); window.folioRecap.row(); }
   }
 
+  // Insider trades: every trade, newest first, or the stocks with the strongest activity.
+  function openInsiders() {
+    const strong = CI.insView === 'strong';
+    pressGroup($('ci-ins-view'), CI.insView); $('ci-ins-trades').classList.toggle('hidden', strong); $('ci-ins-strong').classList.toggle('hidden', !strong); drawDetail();
+    if (!strong) return loadInsiders();
+    drawStatus(); drawKpis(); drawSignals(); loadSignals(); loadHold();
+  }
+
   function bind() {
     const on = (id, ev, fn) => $(id)?.addEventListener(ev, fn);
     const seg = (id, fn) => on(id, 'click', (e) => { const b = e.target.closest('[data-v]'); if (!b) return; pressGroup(e.currentTarget, b.dataset.v); fn(b.dataset.v); });
+    seg('ci-ins-view', (v) => { CI.insView = v; openInsiders(); });
     seg('ci-days', (v) => { CI.days = Number(v); loadSignals(); loadHold(); });
     seg('ci-sig-filter', (v) => { CI.sigFilter = v; drawSignals(); });
     seg('ci-ins-type', (v) => { CI.ins.type = v; loadInsiders(); });
@@ -661,7 +668,7 @@ window.folioCI = (() => {
     [['ci-w-member', 'ci-w-mdrop'], ['ci-w-fund', 'ci-w-fdrop']].forEach(([box, list]) => on(box, 'keydown', (e) => { if (e.key === 'Escape') $(list).classList.add('hidden'); }));
     on('panel-alert-settings', 'change', (e) => { const s = e.target.closest('select[data-f]'); if (!s) return; const v = s.dataset.f === 'min_value' ? Number(s.value) : s.value; updateWatch(s.dataset.k, s.dataset.key, { [s.dataset.f]: v }).then(() => keepFocus(drawWatch)); });
     // Shared clicks across the pages these trades are on.
-    ['panel-congress-insiders', 'panel-ci-insiders', 'panel-ci-congress', 'panel-home', 'panel-holdings', 'panel-alert-settings'].forEach(id => on(id, 'click', (e) => {
+    ['panel-ci-insiders', 'panel-ci-congress', 'panel-home', 'panel-holdings', 'panel-alert-settings'].forEach(id => on(id, 'click', (e) => {
       const t = e.target;
       const b = (sel) => t.closest(sel);
       if (b('[data-ci-unwatch]')) { const x = b('[data-ci-unwatch]'); return removeWatch(x.dataset.k, x.dataset.key); }

@@ -375,7 +375,7 @@ function bindResearchAndNav() {
   window.addEventListener('popstate', () => { const y = history.state?.y; applyRoute(); if (y) requestAnimationFrame(() => window.scrollTo(0, y)); });
 
   // Any element carrying data-sym inside these areas opens the research page.
-  ['mk-indices', 'mk-sectors', 'rs-recents', 'rs-peers', 'sc-body'].forEach(id => on(id, 'click', (e) => {
+  ['mk-indices', 'mk-sectors', 'rs-recents', 'rs-peers'].forEach(id => on(id, 'click', (e) => {
     const star = e.target.closest('[data-watch]');
     if (star) {
       const s = star.dataset.watch;
@@ -386,33 +386,6 @@ function bindResearchAndNav() {
     if (b) window.openStock(b.dataset.sym);
   }));
   on('mk-sector-range', 'click', (e) => { const b = e.target.closest('[data-v]'); if (!b) return; mkSectorKey = b.dataset.v; pressGroup(e.currentTarget, mkSectorKey); drawMarketOverview(); });
-
-  // Screener
-  document.getElementById('sc-sector').innerHTML = '<option value="">All sectors</option>' + SECTOR_LIST.filter(s => SCREENER_CATALOG.some(sym => SECURITY_META[sym].sector === s)).map(s => `<option>${escapeHtml(s)}</option>`).join('');
-  on('sc-presets', 'click', (e) => { const b = e.target.closest('[data-v]'); if (b) { SC.preset = b.dataset.v; drawScreener(); } });
-  on('sc-sort', 'change', (e) => { SC.sort = e.target.value; SC.dir = SC.sort === 'symbol' ? 1 : -1; drawScreener(); });
-  on('sc-dir', 'click', () => { SC.dir = -SC.dir; drawScreener(); });
-  on('sc-head', 'click', (e) => {
-    const b = e.target.closest('[data-sort]'); if (!b) return;
-    const k = b.dataset.sort;
-    if (SC.sort === k) SC.dir *= -1; else { SC.sort = k; SC.dir = k === 'symbol' ? 1 : -1; }
-    drawScreener();
-    document.querySelector(`#sc-head [data-sort="${k}"]`).focus();
-  });
-  on('sc-text', 'input', (e) => { SC.text = e.target.value.trim(); drawScreener(); });
-  on('sc-sector', 'change', (e) => { SC.sector = e.target.value; drawScreener(); });
-  on('sc-minret', 'input', (e) => { const v = parseFloat(e.target.value); SC.minRet = Number.isFinite(v) ? v : null; drawScreener(); });
-  on('sc-reset', 'click', () => {
-    Object.assign(SC, { preset: 'all', text: '', sector: '', minRet: null, sort: 'y1', dir: -1 });
-    SC.failed.clear();
-    ['sc-text', 'sc-sector', 'sc-minret'].forEach(id => { document.getElementById(id).value = ''; });
-    renderScreener();
-  });
-  on('sc-csv', 'click', () => {
-    const pct = (v) => v == null ? '' : (v * 100).toFixed(2);
-    downloadCsv('folio_screener.csv', ['Ticker', 'Name', 'Sector', 'Price', 'Day %', '1M %', 'YTD %', '1Y %', 'Yield %', 'Volatility %'],
-      screenerRows().map(r => [r.symbol, getMeta(r.symbol).name, getMeta(r.symbol).sector, r.price.toFixed(2), pct(r.d1), pct(r.m1), pct(r.ytd), pct(r.y1), pct(r.yield), pct(r.vol)]));
-  });
 
   // Research
   bindStockAutocomplete({ inputEl: rsEl('search'), dropdownEl: rsEl('search-dropdown'), onSelect: (s) => { rsEl('search').value = ''; window.openStock(s); } });

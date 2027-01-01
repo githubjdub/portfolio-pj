@@ -58,6 +58,11 @@ function renderRetirement() {
   document.getElementById('mc-success').textContent = chanceText(survived, paths);
   document.getElementById('mc-ret-median').textContent = fmtUSD0(series[retIdx].p50);
   document.getElementById('mc-ret-p10').textContent = fmtUSD0(series[retIdx].p10);
+  // An amount they'd like to have by then. Its name is from the page this question used to be on, so what people typed there is still in it.
+  const goal = Math.max(0, inputNumber('mcl-goal') ?? 0);
+  document.getElementById('mc-goal-label').textContent = !goal ? 'Reaching a goal' : retired ? `Chance you still have ${fmtUSD0(goal)} at age ${checkAge}` : `Chance of having ${fmtUSD0(goal)} by ${retAge}`;
+  document.getElementById('mc-goal').textContent = goal ? chanceText(byYear[retIdx].reduce((n, end) => n + (end >= goal), 0), paths) : '—';
+  document.getElementById('btn-ret-goal').classList.toggle('hidden', goal > 0);
 
   const container = document.getElementById('chart-mc-fan');
   container.innerHTML = '';
@@ -66,7 +71,7 @@ function renderRetirement() {
   const isDark = document.documentElement.classList.contains('dark');
 
   const x = d3.scaleLinear().domain([age, endAge]).range([0, innerW]);
-  const y = d3.scaleLinear().domain([0, Math.max(100000, d3.max(series, d => d.p90) * 1.05)]).range([innerH, 0]);
+  const y = d3.scaleLinear().domain([0, Math.max(100000, d3.max(series, d => d.p90) * 1.05, goal * 1.1)]).range([innerH, 0]);
   const svg = d3.select(container).append('svg').attr('width', width).attr('height', height);
   const g = svg.append('g').attr('transform', `translate(${m.left},${m.top})`);
 
@@ -90,7 +95,13 @@ function renderRetirement() {
   if (!retired) {
     g.append('line').attr('x1', x(retAge)).attr('x2', x(retAge)).attr('y1', 0).attr('y2', innerH)
       .attr('stroke', '#94a3b8').attr('stroke-width', 1.5).attr('stroke-dasharray', '4,4');
-    g.append('text').attr('x', x(retAge) + 6).attr('y', 14).attr('fill', '#94a3b8').attr('font-size', '11px').text(`Retire (${retAge})`);
+    g.append('text').attr('x', x(retAge) + 6).attr('y', 14).attr('fill', isDark ? '#94a3b8' : '#64748b').attr('font-size', '11px').text(`Retire (${retAge})`);
+  }
+
+  if (goal) {
+    g.append('line').attr('x1', 0).attr('x2', innerW).attr('y1', y(goal)).attr('y2', y(goal))
+      .attr('stroke', '#94a3b8').attr('stroke-width', 1.5).attr('stroke-dasharray', '4,4');
+    g.append('text').attr('x', 6).attr('y', y(goal) - 6).attr('fill', isDark ? '#94a3b8' : '#64748b').attr('font-size', '11px').text(`Goal: ${axisUSD(goal)}`);   // on the left, where the futures haven't spread out yet
   }
 
   attachD3Crosshair({

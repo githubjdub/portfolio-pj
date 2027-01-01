@@ -19,7 +19,7 @@ window.folioWinners = (() => {
   function tile(x, of) {
     const under = `<small>${x.n} of ${of}</small>`;
     return x.t ? `<li${x.mine ? ' class="is-mine"' : ''}><button type="button" data-sym="${escapeHtml(x.t)}" title="${nameOf(x)}"><b>${escapeHtml(x.t)}</b>${under}</button></li>`
-      : `<li class="is-hid"><button type="button" data-page="membership" aria-label="${x.n} of the ${of} own this one, and you don’t. See which with Pro."><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>${under}</button></li>`;
+      : `<li class="is-hid"><button type="button" data-page="membership" aria-label="${x.n} of ${of} own this one, and you don’t. See which with Pro."><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>${under}</button></li>`;
   }
   const row = (x, i, of) => `<li><button type="button" class="beat-row" data-sym="${escapeHtml(x.t)}" data-win="${i}" style="--w:${(x.n / of).toFixed(2)}"><span><b>${escapeHtml(x.t)} <i>${nameOf(x)}</i></b><small>${x.fresh ? `<em>New for ${x.fresh}</em> · ` : ''}${whose(x.who)}</small></span><strong>${x.n} of ${of}</strong></button></li>`;
   const lost = (x) => `<li><button type="button" data-sym="${escapeHtml(x.t)}"><span><b>${escapeHtml(x.t)} <i>${nameOf(x)}</i></b><small>${whose(x.who)}</small></span>${x.mine ? '<span class="lb-you">You own it</span>' : ''}</button></li>`;

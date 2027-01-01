@@ -275,7 +275,7 @@ window.openProfileModal = function openProfileModal() {
 };
 
 // =========================================================================
-// 5B. MARKETS OVERVIEW, SCREENER & FULL-PAGE STOCK RESEARCH
+// 5B. MARKETS OVERVIEW & FULL-PAGE STOCK RESEARCH
 // =========================================================================
 const INDEX_FUNDS = [['SPY', 'S&P 500'], ['QQQ', 'Nasdaq-100'], ['DIA', 'Dow 30'], ['IWM', 'Russell 2000'], ['TLT', '20Y+ Treasuries'], ['GLD', 'Gold'], ['BTC-USD', 'Bitcoin']];
 const SECTOR_FUNDS = [['XLK', 'Technology'], ['XLC', 'Communication'], ['XLY', 'Consumer Disc.'], ['XLF', 'Financials'], ['XLI', 'Industrials'], ['XLV', 'Health Care'], ['XLP', 'Consumer Staples'], ['XLE', 'Energy'], ['XLB', 'Materials'], ['XLRE', 'Real Estate'], ['XLU', 'Utilities']];
@@ -375,97 +375,6 @@ async function renderMarketOverview() {
     if (!Object.keys(out).length) mkMetrics = null;
   })().finally(() => { mkLoading = null; });
   return mkLoading;
-}
-
-// --- Screener ---
-const SC = { preset: 'all', text: '', sector: '', minRet: null, sort: 'y1', dir: -1, rows: new Map(), failed: new Set(), loading: false };
-const SC_COLS = [
-  ['symbol', 'Security'], ['price', 'Price'], ['d1', '1D'], ['m1', '1M'], ['ytd', 'YTD'], ['y1', '1Y'],
-  ['yield', 'Yield'], ['vol', 'Volatility'], ['pos52', '52-week range'], [null, '30 days'], [null, '']
-];
-// On a phone: the same choices in a "Sort by" menu, and the number it sorts by under each price.
-const SC_SORTS = { symbol: 'Name', price: 'Price', d1: 'Today', m1: '1 month', ytd: 'This year', y1: '1 year', yield: 'Yield', vol: 'Volatility', pos52: '52-week range' };
-const SC_PRESETS = {
-  all: () => true,
-  'near-high': r => r.pos52 >= 0.9,
-  'near-low': r => r.pos52 <= 0.15,
-  income: r => r.yield >= 0.03,
-  calm: r => r.vol != null && r.vol <= 0.2,
-  trend: r => r.sma200 != null && r.price > r.sma200,
-  held: r => sharesHeldOn(r.symbol) > 1e-9,
-  watch: r => state.watchlist.some(w => w.ticker === r.symbol)
-};
-pageAsks.screener = {
-  foo: 'look', intro: 'One quick question, and I’ll sort through them for you.', doneLabel: 'Show me', show: '#sc-presets', known: () => false,
-  now: () => ({ preset: SC.preset }), save(a) { if (a.preset) SC.preset = a.preset; requestAnimationFrame(() => document.querySelector('#sc-presets [aria-pressed="true"]').scrollIntoView({ block: 'nearest', inline: 'center' })); },
-  steps: [{ id: 'preset', type: 'choice', q: 'What are you looking for?', opts: [['income', 'Stocks that pay me', 'Dividends of 3% a year or more'], ['calm', 'A smoother ride', 'Prices that swing less than most'],
-    ['near-high', 'Ones on the way up', 'Close to their highest price in a year'], ['near-low', 'Ones that have dropped', 'Close to their lowest price in a year'], ['all', 'Just show me everything', 'I’ll look around myself']] }]
-};
-const screenerUniverse = () => [...new Set([...SCREENER_CATALOG, ...window.getTrackedTickers()])];
-
-function screenerRows() {
-  const q = SC.text.toLowerCase();
-  const rows = [...SC.rows.values()].filter(r =>
-    SC_PRESETS[SC.preset](r)
-    && (!q || r.symbol.toLowerCase().includes(q) || getMeta(r.symbol).name.toLowerCase().includes(q))
-    && (!SC.sector || getMeta(r.symbol).sector === SC.sector)
-    && (SC.minRet == null || (r.y1 != null && r.y1 * 100 >= SC.minRet)));
-  const k = SC.sort;
-  return rows.sort((a, b) => {
-    if (k === 'symbol') return SC.dir * a.symbol.localeCompare(b.symbol);
-    if (a[k] == null || b[k] == null) return (a[k] == null) - (b[k] == null);
-    return SC.dir * (a[k] - b[k]);
-  });
-}
-
-function drawScreener() {
-  document.getElementById('sc-presets').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === SC.preset)));
-  document.getElementById('sc-head').innerHTML = `<tr>${SC_COLS.map(([k, label]) => k
-    ? `<th scope="col" class="py-2.5 px-3 whitespace-nowrap" aria-sort="${SC.sort === k ? (SC.dir > 0 ? 'ascending' : 'descending') : 'none'}"><button type="button" data-sort="${k}" class="font-semibold hover:text-slate-900 dark:hover:text-white">${label}${SC.sort === k ? (SC.dir > 0 ? ' ↑' : ' ↓') : ''}</button></th>`
-    : `<th scope="col" class="py-2.5 px-3 font-semibold">${label || '<span class="sr-only">Watch</span>'}</th>`).join('')}</tr>`;
-  document.getElementById('sc-sort').innerHTML = Object.entries(SC_SORTS).map(([k, label]) => `<option value="${k}" ${SC.sort === k ? 'selected' : ''}>Sort: ${label}</option>`).join('');
-  const dir = document.getElementById('sc-dir'), az = SC.sort === 'symbol';
-  dir.textContent = SC.dir > 0 ? '↑' : '↓'; dir.setAttribute('aria-label', SC.dir > 0 ? (az ? 'A to Z' : 'Lowest first') : az ? 'Z to A' : 'Highest first'); dir.title = dir.getAttribute('aria-label');
-  const rows = screenerRows();
-  const total = screenerUniverse().length;
-  document.getElementById('sc-status').textContent = SC.loading
-    ? `Loading price history: ${SC.rows.size + SC.failed.size} of ${total}`
-    : `${rows.length} of ${SC.rows.size} securities match${SC.failed.size ? `. Price history unavailable for ${SC.failed.size}.` : '.'}`;
-  document.getElementById('sc-body').innerHTML = rows.map(r => {
-    const m = getMeta(r.symbol), on = state.watchlist.some(w => w.ticker === r.symbol), e = escapeHtml(r.symbol);
-    const num = (v, l) => `<td class="pl-x py-2.5 px-3 font-mono whitespace-nowrap ${toneCls(v, 1)}" data-l="${l}">${pctText(v, 1)}</td>`;
-    const paid = r.yield > 0 ? (r.yield * 100).toFixed(2) + '%' : '—', swings = r.vol != null ? (r.vol * 100).toFixed(0) + '%' : '—', key = `sc-${r.symbol}`;
-    const moves = ['m1', 'ytd', 'y1'].includes(SC.sort) ? SC.sort : 'd1', [now, about, look] = SC.sort === 'yield' ? [paid, 'yield', ''] : SC.sort === 'vol' ? [swings, 'volatility', ''] : SC.sort === 'pos52' ? [`${(r.pos52 * 100).toFixed(0)}%`, 'of its range', ''] : [pctText(r[moves], 1), SC_SORTS[moves].toLowerCase(), toneCls(r[moves], 1)];
-    return `<tr class="hover:bg-slate-500/5 ${openRows.has(key) ? 'is-open' : ''}">
-      <td class="pl-a py-2.5 px-3"><button type="button" data-sym="${e}" class="max-w-full text-left"><span class="font-bold font-mono text-slate-900 dark:text-white hover:text-slate-900 dark:hover:text-white">${e}</span><span class="block text-[11px] fx-muted sm:max-w-[190px] truncate">${escapeHtml(m.name)}</span></button>${rowMore(key, r.symbol)}</td>
-      <td class="pl-b py-2.5 px-3 font-mono font-semibold">${fmtPx(r.price)}<div class="sm:hidden text-[11px] font-normal fx-muted"><span class="font-semibold ${look}">${now}</span> ${about}</div></td>${num(r.d1, 'Today')}${num(r.m1, '1 month')}${num(r.ytd, 'This year')}${num(r.y1, '1 year')}
-      <td class="pl-x py-2.5 px-3 font-mono" data-l="Yield">${paid}</td>
-      <td class="pl-x py-2.5 px-3 font-mono" data-l="Volatility">${swings}</td>
-      <td class="pl-x py-2.5 px-3 min-w-[110px]" data-l="52-week range" title="${fmtPx(r.lo)} to ${fmtPx(r.hi)}"><span class="sm:hidden font-mono">${fmtPx(r.lo)} to ${fmtPx(r.hi)}</span><div class="max-sm:w-28 max-sm:mt-2 h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 relative"><span class="absolute -top-0.5 w-2.5 h-2.5 rounded-full bg-slate-700 dark:bg-slate-200 ring-2 ring-white dark:ring-slate-900" style="left:calc(${(r.pos52 * 100).toFixed(0)}% - 5px)"></span></div></td>
-      <td class="pl-x py-2.5 px-3 w-24 min-w-[80px]" data-l="30 days">${sparkSvg(r.closes, 80, 24)}</td>
-      <td class="pl-x py-2.5 px-3" data-l="${on ? 'Watching' : 'Watch'}"><button type="button" data-watch="${e}" aria-label="${on ? 'Stop watching' : 'Watch'} ${e}" aria-pressed="${on}" class="btn btn-icon btn-sm !border-transparent">${starIcon(on)}</button></td>
-    </tr>`;
-  }).join('') || `<tr><td colspan="${SC_COLS.length}" class="py-10 text-center fx-muted">${SC.loading ? 'Loading…' : 'Nothing matches. Loosen a filter or reset.'}</td></tr>`;
-}
-
-async function renderScreener() {
-  drawScreener();
-  const todo = screenerUniverse().filter(s => !SC.rows.has(s) && !SC.failed.has(s));
-  if (SC.loading || !todo.length) return;
-  SC.loading = true;
-  drawScreener();
-  for (let i = 0; i < todo.length; i += 12) {
-    const batch = todo.slice(i, i + 12);
-    const hist = await MarketClient.fetchHistory(batch, '1y', '1d');
-    batch.forEach(s => {
-      if (!isRealSeries(hist[s])) { SC.failed.add(s); return; }
-      const m = computeSeriesMetrics(hist[s]);
-      SC.rows.set(s, { symbol: s, ...m, yield: m.price > 0 ? m.ttmDiv / m.price : 0, closes: hist[s].bars.slice(-30).map(b => b.close) });
-    });
-    if (state.activeTab === 'screener') drawScreener();
-  }
-  SC.loading = false;
-  if (state.activeTab === 'screener') drawScreener();
 }
 
 // --- Research page ---
@@ -859,7 +768,7 @@ async function drawRsMonthly(sym, fresh) {
 
 async function drawRsPeers(sym, fresh) {
   const sector = getMeta(sym).sector, box = rsEl('peers');
-  const peers = SCREENER_CATALOG.filter(s => s !== sym && getMeta(s).sector === sector).slice(0, 6);
+  const peers = Object.keys(SECURITY_META).filter(s => s !== sym && getMeta(s).sector === sector).slice(0, 6);
   rsEl('peers-title').textContent = sector === 'Other' ? 'Similar stocks' : `Similar: ${sector}`;
   box.innerHTML = peers.length ? skeletonHtml('lines', 3) : '<div class="text-xs fx-muted">No similar stocks in Folio’s list yet.</div>';
   if (!peers.length) return;
@@ -999,27 +908,27 @@ const getFairPerformance = () => getRealPerformance() && realPerfMade().fair();
 const NAV_GROUPS = {
   Holdings: ['holdings', 'transactions', 'structure'],
   Performance: ['performance', 'arena', 'retrospective'],
-  Dividends: ['dividends', 'passive-income', 'drip-sim'],
+  Dividends: ['dividends', 'passive-income'],
   Retirement: ['retirement', 'net-worth'],
   Taxes: ['tax-estimator', 'tax-harvester'],
-  'What-ifs': ['backtester', 'risk-corr', 'mc-lab'],
-  Markets: ['watchlist', 'hedge-funds', 'ci-congress', 'ci-insiders', 'congress-insiders', 'screener', 'research']
+  'What-ifs': ['backtester', 'risk-corr'],
+  Markets: ['watchlist', 'hedge-funds', 'ci-congress', 'ci-insiders', 'research']
 };
 const TAB_NAMES = {
   holdings: 'Holdings', transactions: 'Transactions', structure: 'Diversification', performance: 'Performance', arena: 'In the Arena', retrospective: 'Past trades',
-  dividends: 'Dividends', 'passive-income': 'Income plan', 'drip-sim': 'Reinvesting', retirement: 'Retirement', 'net-worth': 'Net worth', 'tax-estimator': '2026 taxes', 'tax-harvester': 'Tax losses',
-  backtester: 'Test a mix', 'risk-corr': 'Risk', 'mc-lab': 'Possible futures', watchlist: 'Watchlist', research: 'Research', screener: 'Screener', 'hedge-funds': 'Hedge funds',
-  'ci-congress': 'Congress trades', 'ci-insiders': 'Insider trades', 'congress-insiders': 'Insider activity'
+  dividends: 'Dividends', 'passive-income': 'Income plan', retirement: 'Retirement', 'net-worth': 'Net worth', 'tax-estimator': '2026 taxes', 'tax-harvester': 'Tax losses',
+  backtester: 'Test a mix', 'risk-corr': 'Risk', watchlist: 'Watchlist', research: 'Research', 'hedge-funds': 'Hedge funds',
+  'ci-congress': 'Congress trades', 'ci-insiders': 'Insider trades'
 };
-// Pages from before the three tabs. Their addresses are in emails, notifications and bookmarks, so they keep working.
-const MOVED_TABS = { 'top-holdings': 'you', alerts: 'home', 'ci-watch': 'home', activity: 'home', feed: 'home', news: 'home' };
+// Pages that became part of another one. Their addresses are in emails, notifications and bookmarks, so they keep working.
+const MOVED_TABS = { 'top-holdings': 'you', alerts: 'home', 'ci-watch': 'home', activity: 'home', feed: 'home', news: 'home', screener: 'search', 'drip-sim': 'passive-income', 'mc-lab': 'retirement', 'congress-insiders': 'ci-insiders' };
+let openAt = '';   // the part of a page an old address was about, until it's in view
 const HOME_VIEWS = { feed: 'following', news: 'news' };   // Home's other views, by their address
 let homeView = 'you';   // everything ('you'), the people they follow ('following'), or Market news ('news')
 const groupOf = (tab) => Object.keys(NAV_GROUPS).find(g => NAV_GROUPS[g].includes(tab));
-// Market-wide insider pages are part of Pro. Insider trades is on the menu for Pro members;
-// Insider activity opens from a link there and shows in the menu only while open.
-const LINK_ONLY_TABS = new Set(['congress-insiders', 'ci-insiders']);
-const offMenu = (tab) => LINK_ONLY_TABS.has(tab) && !(tab === 'ci-insiders' && isPro());
+// Insider trades across the whole market are part of Pro: on the menu for Pro members only.
+const LINK_ONLY_TABS = new Set(['ci-insiders']);
+const offMenu = (tab) => LINK_ONLY_TABS.has(tab) && !isPro();
 // Every page that isn't a tool: no portfolio name or row of tabs on top.
 const ACCOUNT_PAGES = { home: 'Home', inbox: 'Inbox', syndicate: 'Syndicate', you: 'You', search: 'Search', profile: 'Profile', 'alert-settings': 'Alert settings', membership: 'Membership', studio: 'Studio', member: 'Profile', 'cred-guide': 'How Cred works', 'coins-guide': 'How Coins work', leaderboard: 'Leaderboard', avatar: 'Your avatar', item: 'Foo item', verify: 'Check a card', post: 'Post' };
 const cardCheck = { code: '', status: 'idle', card: null }; // a shared card being checked at #/v/<code>

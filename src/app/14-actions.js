@@ -34,30 +34,29 @@ function updateAll() {
     if (state.transactions.length) getRealPerformance();
     if (syncEmptyState()) return;
     if (waitForPage(state.activeTab)) return;
-    if (askFirst(state.activeTab) && state.activeTab !== 'screener') return;   // the screener gets its prices in the meantime
+    if (askFirst(state.activeTab)) return;
     if (state.activeTab === 'home') renderHome(pData);
     if (state.activeTab === 'you') renderYou(pData);
     if (state.activeTab === 'holdings') renderTopHoldings(pData);
     if (state.activeTab === 'watchlist') renderWatchlist();
     if (state.activeTab === 'research' && RS.view) { drawRsHeader(); drawRsStats(); window.folioStockTalk.show(RS.sym); }
-    if (state.activeTab === 'screener') renderScreener();
     if (state.activeTab === 'transactions') renderTransactions();
     if (state.activeTab === 'structure') renderStructure(pData);
     if (state.activeTab === 'performance') renderPerformance(pData);
     if (state.activeTab === 'arena') window.folioArena.render();
     if (state.activeTab === 'dividends') renderDividends(pData);
-    if (state.activeTab === 'passive-income') renderPassiveIncome(pData);
+    if (state.activeTab === 'passive-income' && renderPassiveIncome(pData)) {   // what reinvesting could do is with the tools, so on a first visit it follows a moment later
+      if (pagesLoaded.has('tools')) renderDripSimulator(pData); else needPage('tools').then(() => { if (state.activeTab === 'passive-income') updateAll(); }, () => {});
+    }
     if (state.activeTab === 'tax-estimator') renderTaxEstimator();
     if (state.activeTab === 'tax-harvester') renderTaxHarvester(pData);
     if (state.activeTab === 'net-worth') renderNetWorth();
     if (state.activeTab === 'retirement') renderRetirement();
     if (state.activeTab === 'hedge-funds') renderHedgeFunds(pData);
-    if (['ci-congress', 'ci-insiders', 'congress-insiders'].includes(state.activeTab)) window.folioCI.render(state.activeTab);
-    if (state.activeTab === 'drip-sim') renderDripSimulator(pData);
+    if (['ci-congress', 'ci-insiders'].includes(state.activeTab)) window.folioCI.render(state.activeTab);
     if (state.activeTab === 'retrospective') renderRetrospective();
     if (state.activeTab === 'backtester') renderBacktester(pData);
     if (state.activeTab === 'risk-corr') renderRiskCorrelation(pData);
-    if (state.activeTab === 'mc-lab') { seedStartValue('mcl-start', pData.totalWithCash); document.getElementById('mcl-start-val').textContent = fmtUSD(Number(document.getElementById('mcl-start').value)); renderMonteCarloLab(pData); }
   } catch (err) {
     console.error('Folio render error:', err);
     window.showToast('Part of this page didn’t load. Refresh to try again.', 'error');
@@ -107,6 +106,7 @@ function switchPortfolio(id) {
 window.switchTab = function switchTab(tabId, { push = true, talk = '', view = '' } = {}) {
   const y = window.scrollY;
   if (MOVED_TABS[tabId] === 'home') homeView = HOME_VIEWS[tabId] || 'you';
+  openAt = { 'drip-sim': 'pi-reinvest', 'congress-insiders': 'strong' }[tabId] || '';
   tabId = MOVED_TABS[tabId] || tabId;
   // Market-wide insider pages show who bought and sold: Pro only. Congress trades are free for everyone.
   if (LINK_ONLY_TABS.has(tabId) && !isPro() && !planPending()) {
@@ -120,7 +120,7 @@ window.switchTab = function switchTab(tabId, { push = true, talk = '', view = ''
   else document.documentElement.classList.remove('is-talking');
   if (tabId === 'syndicate') synPart = view || 'chat'; else delete document.documentElement.dataset.room;
   if (tabId !== 'studio') studioArea = 'overview'; // the menu opens Studio at its front
-  if (['congress-insiders', 'ci-congress'].includes(tabId)) window.folioBadges?.note('congress');
+  if (tabId === 'ci-congress') window.folioBadges?.note('congress');
   if (tabId !== 'home') feedView.fresh.clear();
   if (tabId === 'profile') window.folioBadges?.queue();
   document.querySelectorAll('.tab-panel').forEach(panel => {

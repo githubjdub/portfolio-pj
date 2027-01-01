@@ -7,6 +7,8 @@ const folioChip = () => { const v = folioWorth(); return v > 0 ? [[v, `Use my po
 pageAsks.retirement = {
   intro: 'A few quick questions, and I’ll try your plan 5,000 times.', doneLabel: 'See my plan', show: '#ret-results .stats',
   known: () => ['ret-age', 'ret-savings', 'ret-spend'].some(id => given(asNumber(id))),
+  // What they answered on the page with 5,000 futures before it became part of this one.
+  begin: () => Object.fromEntries([['savings', 'mcl-start'], ['monthly', 'mcl-monthly']].map(([k, id]) => [k, parseFloat(state.prefInputs[id])]).filter(([, v]) => v > 0)),
   now() {
     const age = asNumber('ret-age'), target = asNumber('ret-target-age');
     return { ...(given(age) && given(target) ? { status: target <= age ? 'retired' : 'working' } : {}), age, target: target > age ? target : undefined,
@@ -99,43 +101,5 @@ pageAsks['tax-harvester'] = {
     { id: 'bracket', type: 'choice', q: 'What’s your federal tax bracket?', opts: () => [...TAX2026.rates.map(r => [Math.round(r * 100), `${Math.round(r * 100)}%`]), ['help', 'I’m not sure']] },
     { id: 'status', type: 'choice', lead: 'No problem, two more and I’ll work it out.', when: a => a.bracket === 'help', q: 'How do you file your taxes?', opts: filings },
     { id: 'pay', type: 'money', when: a => a.bracket === 'help', need: 'Type an amount above 0. A rough number is fine.', q: 'About how much do you earn in a year?', hint: a => a.status === 'mfj' ? 'Before taxes, for both of you.' : 'Before taxes.' }
-  ]
-};
-
-// How fast things could grow, in the numbers the page works with: dividends, then prices.
-const DRIP_GROWTH = { slow: ['3', '4'], usual: ['5', '6.5'], fast: ['7', '9'] };
-const allSheltered = () => { const lots = computePortfolio().selectedOpen.flatMap(h => h.lots); return lots.length > 0 && lots.every(l => !isTaxable(l.account)); };
-const putDrip = (id, key, v) => { rememberInput(id, v); state[key] = String(v); };
-pageAsks['drip-sim'] = {
-  foo: 'garden', intro: 'Let’s see what your dividends could grow into.', doneLabel: 'See it grow', show: '#drip-results .stats',
-  known: () => ['dripYears', 'dripDivGrowth', 'dripPriceGrowth', 'dripTaxRate'].some(k => given(state[k]) && state[k] !== ''),
-  now: () => ({ years: state.dripYears, tax: state.dripTaxRate, growth: Object.keys(DRIP_GROWTH).find(k => DRIP_GROWTH[k][0] === state.dripDivGrowth && DRIP_GROWTH[k][1] === state.dripPriceGrowth) }),
-  save(a) {
-    if (a.years) putDrip('drip-years', 'dripYears', a.years);
-    if (a.years && allSheltered()) putDrip('drip-tax-rate', 'dripTaxRate', '0'); else if (a.tax) putDrip('drip-tax-rate', 'dripTaxRate', a.tax);
-    if (a.growth) { putDrip('drip-div-growth', 'dripDivGrowth', DRIP_GROWTH[a.growth][0]); putDrip('drip-price-growth', 'dripPriceGrowth', DRIP_GROWTH[a.growth][1]); }
-  },
-  steps: [
-    { id: 'years', type: 'choice', q: 'How far ahead should we look?', opts: [['3', '3 years'], ['5', '5 years'], ['10', '10 years'], ['15', '15 years'], ['20', '20 years']] },
-    { id: 'tax', type: 'choice', when: () => !allSheltered(), q: 'Where do you keep these stocks?', opts: [['0', 'In a retirement account', 'An IRA or a 401(k): no tax on dividends each year'], ['15', 'In a regular account', 'Most people pay 15% on dividends'], ['20', 'In a regular account, with a high income', 'The highest earners pay 20%']] },
-    { id: 'growth', type: 'choice', q: 'How fast do you think things will grow?', hint: 'Nobody knows. Pick one to start with. You can change it any time.',
-      opts: Object.entries({ slow: 'Slower than usual', usual: 'About as usual', fast: 'Faster than usual' }).map(([k, t]) => [k, t, `Prices up ${DRIP_GROWTH[k][1]}% a year, dividends ${DRIP_GROWTH[k][0]}%`]) }
-  ]
-};
-
-pageAsks['mc-lab'] = {
-  foo: 'crystal', intro: 'Nobody can see the future. But we can try 5,000 of them.', doneLabel: 'Show me', show: '#mcl-results .stats',
-  known: () => ['mcl-start', 'mcl-monthly', 'mcl-horizon', 'mcl-goal'].some(id => id in state.prefInputs),
-  now: () => ({ start: asNumber('mcl-start'), monthly: asNumber('mcl-monthly'), years: asNumber('mcl-horizon'), goal: asNumber('mcl-goal') }),
-  save(a) {
-    // The value of their portfolio isn't written down: the page keeps following it.
-    if (a.start > 0 && a.start !== folioWorth()) { rememberInput('mcl-start', a.start); typedValue.add('mcl-start'); }
-    if (given(a.monthly)) rememberInput('mcl-monthly', a.monthly); if (a.years) rememberInput('mcl-horizon', a.years); if (given(a.goal)) rememberInput('mcl-goal', a.goal || '');
-  },
-  steps: [
-    { id: 'start', type: 'money', need: 'Type an amount above 0.', q: 'How much are you starting with?', chips: folioChip },
-    { id: 'monthly', type: 'money', q: 'How much could you add each month?', hint: 'Leave it blank if nothing.', chips: [[100, '$100'], [250, '$250'], [500, '$500'], [1000, '$1,000']] },
-    { id: 'years', type: 'num', lead: a => a.monthly > 0 ? `That’s ${usd0(a.monthly * 12)} a year.` : '', q: 'How long can you leave it?', min: 3, max: 30, unit: 'years', chips: [5, 10, 15, 20, 30] },
-    { id: 'goal', type: 'money', lead: a => `That takes us to ${Number(TODAY_STR.slice(0, 4)) + a.years}.`, q: 'Is there an amount you’d like to reach?', hint: 'A house, college, a comfortable retirement. Leave it blank if you’re just curious.', chips: [[100000, '$100,000'], [250000, '$250,000'], [500000, '$500,000'], [1000000, '$1 million']] }
   ]
 };
