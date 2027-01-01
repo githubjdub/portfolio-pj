@@ -256,7 +256,7 @@ returns trigger language plpgsql security definer set search_path = public as $$
 declare who uuid;
 begin
   if not exists (select 1 from syndicates where id = old.syndicate_id) then return null; end if;
-  update syndicate_messages set removed_at = now() where syndicate_id = old.syndicate_id and author = old.user_id and note ->> 'k' in ('trades', 'badges') and removed_at is null;
+  update syndicate_messages set note = note - 'list', removed_at = now() where syndicate_id = old.syndicate_id and author = old.user_id and note ->> 'k' in ('trades', 'badges') and removed_at is null;
   perform syn_tidy(old.user_id);
   update syndicates set offer_by = null, offer_at = null where id = old.syndicate_id and offer_by = old.user_id;
   who := syn_next(old.syndicate_id);
@@ -537,7 +537,7 @@ begin
   if m.user_id is null then return my_syndicate(); end if;
   perform pg_advisory_xact_lock(hashtext('folio-syn:' || m.syndicate_id::text));
   if coalesce(p_forget, false) then
-    update syndicate_messages set body = '', share = null, note = case when note is null then null else note - 'list' end, removed_at = now(), removed_by = null
+    update syndicate_messages set body = '', share = null, note = note - 'list', removed_at = now(), removed_by = null
     where syndicate_id = m.syndicate_id and author = m.user_id and removed_at is null and coalesce(note ->> 'k', '') not in ('made', 'joined', 'lead');
   end if;
   delete from syndicate_members where user_id = m.user_id;
@@ -629,7 +629,7 @@ create or replace function public.syndicate_unsay(p_id bigint)
 returns boolean language plpgsql security definer set search_path = public as $$
 declare me public.syndicate_members := syn_me();
 begin
-  update syndicate_messages m set body = '', share = null, removed_at = now(), removed_by = me.user_id
+  update syndicate_messages m set body = '', share = null, note = note - 'list', removed_at = now(), removed_by = me.user_id
   where m.id = p_id and m.syndicate_id = me.syndicate_id and m.id > me.since and m.removed_at is null and coalesce(m.note ->> 'k', '') not in ('made', 'joined', 'lead')
     and (m.author = me.user_id or me.role = 'founder' or (me.role = 'lead' and not exists (select 1 from syndicate_members f where f.user_id = m.author and f.syndicate_id = me.syndicate_id and f.role = 'founder')));
   return found;
@@ -824,7 +824,7 @@ begin
   where user_id = me.user_id;
   if not yes then
     perform syn_tidy(me.user_id);
-    if p_what in ('trades', 'badges') then update syndicate_messages set removed_at = now() where syndicate_id = me.syndicate_id and author = me.user_id and note ->> 'k' = p_what and removed_at is null; end if;
+    if p_what in ('trades', 'badges') then update syndicate_messages set note = note - 'list', removed_at = now() where syndicate_id = me.syndicate_id and author = me.user_id and note ->> 'k' = p_what and removed_at is null; end if;
   end if;
   return my_syndicate();
 end $$;
@@ -859,7 +859,8 @@ begin
     and not exists (select 1 from holding_hidden h where h.user_id = m.user_id and h.ticker = upper(btrim(t ->> 'ticker')));
   if added is null then return null; end if;
   -- A second one on the same day makes a new line with both, so it's seen.
-  update syndicate_messages set removed_at = now() where syndicate_id = m.syndicate_id and author = m.user_id and note ->> 'k' = 'trades' and day = today and removed_at is null returning * into had;
+  select * into had from syndicate_messages where syndicate_id = m.syndicate_id and author = m.user_id and note ->> 'k' = 'trades' and day = today and removed_at is null;
+  update syndicate_messages set note = note - 'list', removed_at = now() where id = had.id;
   perform syn_note(m.syndicate_id, m.user_id, jsonb_build_object('k', 'trades', 'list', (select jsonb_agg(e order by n) from jsonb_array_elements(added || coalesce(had.note -> 'list', '[]'::jsonb)) with ordinality l(e, n) where n <= 20)));
   return null;
 exception when others then
@@ -882,7 +883,8 @@ begin
   if tg_op = 'UPDATE' and new.level <= old.level then return null; end if;
   select x.* into m from syndicate_members x join syndicates s on s.id = x.syndicate_id and s.closed_at is null where x.user_id = new.user_id and x.show_badges;
   if m.user_id is null then return null; end if;
-  update syndicate_messages set removed_at = now() where syndicate_id = m.syndicate_id and author = m.user_id and note ->> 'k' = 'badges' and day = ny_today() and removed_at is null returning * into had;
+  select * into had from syndicate_messages where syndicate_id = m.syndicate_id and author = m.user_id and note ->> 'k' = 'badges' and day = ny_today() and removed_at is null;
+  update syndicate_messages set note = note - 'list', removed_at = now() where id = had.id;
   perform syn_note(m.syndicate_id, m.user_id, jsonb_build_object('k', 'badges', 'list', jsonb_build_array(jsonb_build_object('b', new.badge, 'l', new.level))
     || coalesce((select jsonb_agg(e order by n) from jsonb_array_elements(had.note -> 'list') with ordinality l(e, n) where e ->> 'b' <> new.badge and n < 20), '[]'::jsonb)));
   return null;
