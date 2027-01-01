@@ -208,6 +208,7 @@ async function confirmEmail(btn) {
   window.updateAuthUI(data.user);
   welcomeMember();
   await loadUserPortfolio();
+  window.folioSyndicate.welcome();
 }
 const welcomeMember = () => _folioNotify(`Welcome to Folio, ${accountPlan.user.email}!`);
 function forgetConfirmLink() {
@@ -271,6 +272,7 @@ const PLAN_DIFFERENCES = [
   ['Saved portfolios', '1', '50'],
   ['Securities in each portfolio', '20', '500'],
   ['People you can follow', '10', '250'],
+  ['People in a syndicate you lead', '5', '50', () => window.folioSyndicate.exists()],
   ['Saved outfits', '2', '8'],
   ['Pro clothes, companions and scenes', false, true],
   ['Coins every month', false, '300']
@@ -286,7 +288,7 @@ async function loadAccountPlan(user) {
   if (!uid || !supabaseClient) {
     accountPlan = { user: null, status: 'anon', plan: 'free', interval: null, proSince: null, displayName: '' };
     accountActivity = [];
-    window.folioDM.load();   // nothing of theirs stays on the screen
+    window.folioDM.load(); window.folioSyndicate.load();   // nothing of theirs stays on the screen
     return renderPlanEverywhere();
   }
   if (accountPlan.user?.id !== uid) accountPlan = { ...accountPlan, user, status: 'loading', plan: 'free', interval: null, proSince: null };
@@ -329,6 +331,7 @@ async function loadAccountPlan(user) {
   window.folioBadges?.refresh();
   window.folioFollowers.load();
   window.folioDM.load();
+  window.folioSyndicate.load();
   window.folioBroker?.load({ sync: true });
   window.folioBadges?.note('deadline');
 }

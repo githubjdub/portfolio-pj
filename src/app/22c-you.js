@@ -30,7 +30,7 @@ function renderYou(pData) {
   putHtml('you-value', some ? `<b class="hs-num">${fmtUSD(pData.totalWithCash)}</b><span class="hs-day ${tone}">${todayText(pData, move)}</span>`
     : state.transactions.length ? `<p class="fx-muted">Nothing in ${escapeHtml(accountById(state.accountView).name)} yet.</p>`
     : '<div class="you-start"><p>Add what you own and see how you’re really doing against the S&amp;P 500.</p><button type="button" data-page="home" class="btn btn-main btn-md">Add your first stock</button></div>');
-  window.folioReturn.draw(); window.folioMonth.draw();
+  window.folioReturn.draw(); window.folioMonth.draw(); window.folioSyndicate.drawYou();
   const first = FOCUS_CARD[state.settings.focus], cards = [...YOU_CARDS].sort((a, b) => (b[0] === first) - (a[0] === first));
   putHtml('you-cards', cards.map(([page, name, icon]) => `<button type="button" data-page="${page}">${lineIcon(icon)}<b>${name}</b><small>${escapeHtml(YOU_SAYS[page](pData))}</small></button>`).join(''));
   drawYouTop(pData); paintYouChips();
@@ -86,6 +86,7 @@ function findPlaces(typed) {
   const all = [...Object.keys(TOOL_SAYS).map(t => place(YOU_CARDS.find(c => c[1] === groupOf(t))[2], TAB_NAMES[t], TOOL_SAYS[t], () => window.switchTab(t))), ...rowsOn('search'), ...rowsOn('you'),
     ...(window.folioFirsts.ready() ? [place('star', 'Foo’s checklist', 'Four first things to try, with a headlamp for your Foo at the end', () => window.folioFirsts.open())] : []),
     ...(window.folioDM.on() ? [place('talk', 'Messages', 'Private chats with people who follow you back', () => window.switchTab('inbox', { view: 'messages' }))] : []),
+    ...(window.folioSyndicate.there() ? [place('friends', window.folioSyndicate.open() ? window.folioSyndicate.get().name : 'Start a syndicate', 'Syndicate: a private chat, board and watchlist with friends', () => window.switchTab('syndicate'))] : []),
     ...(window.folioNews.on() ? [place('paper', 'My news', 'Your stocks in the last 24 hours, company announcements, the Fed, inflation and jobs', () => window.switchTab('news'))] : []), ...THINGS_TO_DO.map(x => place('go', ...x))];
   const word = new RegExp(`\\b${q}(e?s)?\\b`, 'i'), start = new RegExp(`\\b${q}`, 'i');
   return all.map(x => ({ ...x, fit: word.test(x.title) ? 4 : start.test(x.title) ? 3 : word.test(x.says) ? 2 : start.test(x.says) ? 1 : 0 })).filter(x => x.fit).sort((a, b) => b.fit - a.fit).slice(0, 5).map(x => ({ ...x, sure: x.fit === 4 }));

@@ -84,9 +84,10 @@ async function signUpUser(email, password) {
     document.getElementById('auth-username')?.focus();
     return { error: new Error(check.message) };
   }
-  // The database copies these onto the new profile (marketing_opt_in, username), and notes whose invite link it was (friend).
-  const friend = window.folioFriends.code();
-  const { data, error } = await supabaseClient.auth.signUp({ email, password, options: { data: { marketing_opt_in: marketing, username, ...(friend && { friend }) } } });
+  // The database copies these onto the new profile (marketing_opt_in, username), and notes whose invite link it was (friend). An invite to a
+  // syndicate goes along too, so it's there on whatever device they confirm their email.
+  const friend = window.folioFriends.code(), syndicate = window.folioSyndicate.code();
+  const { data, error } = await supabaseClient.auth.signUp({ email, password, options: { data: { marketing_opt_in: marketing, username, ...(friend && { friend }), ...(syndicate && { syndicate }) } } });
   // Where new emails must be confirmed, Supabase answers an address that already has an account with an empty one, and sends nothing.
   const taken = !error && !data?.session && data?.user?.identities?.length === 0;
   if (error || taken) {
@@ -98,6 +99,7 @@ async function signUpUser(email, password) {
     if (typeof window.closeAuthModal === 'function') window.closeAuthModal();
     welcomeMember();
     await loadUserPortfolio();
+    window.folioSyndicate.welcome();
   } else {
     showAuthSent('signup', email);
   }

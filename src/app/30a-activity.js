@@ -36,17 +36,18 @@ function noticeHtml(a) {
 }
 function renderInbox() {
   const DM = window.folioDM, on = DM.on(), { sel } = alertInbox, view = on || alertInbox.view !== 'messages' ? alertInbox.view : 'all', only = view === 'messages';
-  const all = inboxRows(), unreadN = all.filter(a => !alertRead(a)).length + DM.fresh(), shown = only ? [] : view === 'unread' ? all.filter(a => !alertRead(a)) : all;
+  const room = alertInbox.picking ? { html: '' } : window.folioSyndicate.inInbox();   // their syndicate, on top
+  const all = inboxRows(), unreadN = all.filter(a => !alertRead(a)).length + DM.fresh() + window.folioSyndicate.fresh(), shown = only ? [] : view === 'unread' ? all.filter(a => !alertRead(a)) : all;
   if (!shown.length) alertInbox.picking = false;
   // Picking several is for notices. A conversation opened from the unread ones stays in that list.
-  const talks = alertInbox.picking ? [] : DM.chats().filter(c => view !== 'unread' || c.new || c.u === talkWith), n0 = shown.length + talks.length;
+  const talks = alertInbox.picking ? [] : DM.chats().filter(c => view !== 'unread' || c.new || c.u === talkWith), n0 = shown.length + talks.length + (room.html && !room.offer ? 1 : 0);
   // Selection only covers notices still on screen.
   const ids = new Set(alertInbox.picking ? shown.map(a => a.id) : []); [...sel].forEach(id => { if (!ids.has(id)) sel.delete(id); });
   const n = sel.size, picked = shown.filter(a => sel.has(a.id)), pill = (v, label) => `<button type="button" data-alert-view="${v}" aria-pressed="${view === v}">${label}</button>`;
   const bar = alertInbox.picking ? `<label class="ib-all"><input type="checkbox" data-alert-all ${n && n === shown.length ? 'checked' : ''} aria-label="Select all"><b>${n ? `${n} selected` : 'Select all'}</b></label>
       <div class="ib-tools">${!n ? '' : `${picked.some(a => !alertRead(a)) ? alertToolBtn('read-sel', 'Mark read', 'read') : alertToolBtn('unread-sel', 'Mark unread', 'unread')}${alertToolBtn('remove-sel', 'Remove', 'trash')}`}${alertToolBtn('pick-end', 'Done')}</div>`
     : `<div class="pills" role="group" aria-label="Show">${pill('all', 'All')}${pill('unread', unreadN ? `Unread ${unreadN > 99 ? '99+' : unreadN}` : 'Unread')}${on ? pill('messages', 'Messages') : ''}</div>
-      <div class="ib-tools">${(only ? DM.fresh() : unreadN) ? alertToolBtn('read-all', 'Mark all read', 'read') : ''}${shown.length ? alertToolBtn('pick', 'Select', 'pick') : ''}${only && n0 > 6 ? `<button type="button" data-talk-new title="New message">${lineIcon('pen')}<span>New message</span></button>` : ''}</div>`;
+      <div class="ib-tools">${(only ? DM.fresh() + window.folioSyndicate.fresh() : unreadN) ? alertToolBtn('read-all', 'Mark all read', 'read') : ''}${shown.length ? alertToolBtn('pick', 'Select', 'pick') : ''}${only && n0 > 6 ? `<button type="button" data-talk-new title="New message">${lineIcon('pen')}<span>New message</span></button>` : ''}</div>`;
   const empty = only ? { pic: 'friends', title: 'No messages yet', text: 'Talk about your stocks with someone who follows you back.', label: 'New message', act: 'data-talk-new' }
     : view === 'unread' ? { pic: 'quiet', title: 'All caught up', text: 'You’ve seen everything new.' }
     : accountPlan.user ? { pic: 'quiet', title: 'Nothing here yet', text: `${on ? 'Messages, replies' : 'Replies'}, new followers, gifts and your own price alerts come here.`, label: 'Set a price alert', act: 'data-page="watchlist"' }
@@ -56,7 +57,8 @@ function renderInbox() {
   const rows = [...shown.map(a => [alertTime(a), noticeHtml(a)]), ...talks.map(c => [new Date(c.last.at).getTime(), DM.rowOf(c)])].sort((x, y) => y[0] - x[0]).map(r => r[1]).join('');
   const put = (id, html) => { const el = document.getElementById(id); if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; } };
   put('notif-bar', `<div class="ib-bar">${all.length || on ? bar : ''}</div>`);
-  put('notif-list', (n0 ? `<ul class="${alertInbox.picking ? 'is-picking' : ''}">${rows}</ul>` : only && DM.status() === 'loading' ? skeletonHtml('people', 4)
+  put('notif-syndicate', room.html);
+  put('notif-list', (n0 ? rows && `<ul class="${alertInbox.picking ? 'is-picking' : ''}">${rows}</ul>` : only && DM.status() === 'loading' ? skeletonHtml('people', 4)
     : only && DM.status() === 'failed' ? '<div class="blank-note"><p>Your messages didn’t load. Check your connection.</p><button type="button" data-dm-again class="btn">Try again</button></div>' : gate ? '' : `<div class="blank-note">${blankHtml(empty)}</div>`) + foot + rule);
   const master = document.querySelector('#notif-bar [data-alert-all]'); if (master) master.indeterminate = n > 0 && n < shown.length;
   DM.askBoth(window.folioFollowers.names()); DM.draw();
@@ -162,8 +164,8 @@ function bindAlertsInbox() {
       case 'unread-sel': done(); return undoable(ids.length, 'marked unread', setAlertsRead(ids, false));
       case 'remove-sel': done(); return window.removeAlerts(ids);
       case 'read-all': {
-        const all = alertInbox.view === 'messages' ? [] : inboxRows().filter(a => !alertRead(a)).map(a => a.id), back = window.folioDM.seeAll(), undo = all.length ? setAlertsRead(all, true) : () => {};
-        return window.showToast('All marked read.', 'info', { label: 'Undo', run: () => { undo(); back(); } });
+        const all = alertInbox.view === 'messages' ? [] : inboxRows().filter(a => !alertRead(a)).map(a => a.id), back = [window.folioDM.seeAll(), window.folioSyndicate.seeAll()], undo = all.length ? setAlertsRead(all, true) : () => {};
+        return window.showToast('All marked read.', 'info', { label: 'Undo', run: () => { undo(); back.forEach(f => f()); } });
       }
     }
   });

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { boardResults } from '../../../supabase/functions/_shared/record.mjs';
+import { boardResults, mixOf } from '../../../supabase/functions/_shared/record.mjs';
 import { kindOf, daysSoFar, lastDayOf, runLeaderboard } from '../lib/board.mjs';
 import { parseSeries, priceLoader } from '../lib/prices.mjs';
 
@@ -61,6 +61,25 @@ test('longer periods stay empty until the record covers them', () => {
   assert.equal(get(boardResults([['2026-02-20', { AAA: 1 }]], series, '2027-02-26', { AAA: stock }), '1Y').ret, 10);
 });
 
+test('for syndicates: the quarter so far, and the S&P 500 over the same days', () => {
+  const long = days('2026-06-01', '2027-02-26'), series = { SPY: line(long, d => d < '2027-01-04' ? 500 : d < '2027-02-01' ? 510 : 561), AAA: line(long, d => d < '2027-01-04' ? 100 : d < '2027-02-01' ? 120 : 132) };
+  const rows = boardResults([['2026-07-01', { AAA: 1 }]], series, '2027-02-26', { AAA: stock }, true);
+  assert.deepEqual(rows.map(r => [r.period, r.ret, r.bench]), [['M', 10, 10], ['Q', 32, 12.2], ['YTD', 32, 12.2], ['1Y', null, null], ['3Y', null, null]]);
+  assert.ok(rows.every(r => Object.keys(r).join() === Object.keys(rows[0]).join()));   // saved together, so every row has the same columns
+  // October to December counts from September's last close, and nothing changes for the leaderboard.
+  const fall = { SPY: line(long, 500), AAA: line(long, d => d < '2026-10-01' ? 100 : d < '2026-12-01' ? 110 : 121) }, log = [['2026-07-01', { AAA: 1 }]];
+  assert.equal(get(boardResults(log, fall, '2026-12-30', {}, true), 'Q').ret, 21);
+  assert.deepEqual(boardResults(log, fall, '2026-12-30', {}, true).filter(r => r.period !== 'Q').map(({ bench, ...r }) => r), boardResults(log, fall, '2026-12-30'));
+});
+
+test('for syndicates: what someone owns, in percent of the whole', () => {
+  const series = { AAA: { ...line(cal, 25), splits: [{ date: '2027-01-13', ratio: 4 }] }, BBB: line(cal, 100), OLD: line(cal.filter(d => d < '2027-01-10'), 50) };
+  assert.deepEqual(mixOf({ day: '2027-01-05', shares: { AAA: 1, BBB: 3, OLD: 9, NOPE: 5 } }, series, '2027-01-29'), [['BBB', 75], ['AAA', 25]]);   // one share became four
+  assert.deepEqual(mixOf({ day: '2027-01-14', shares: { AAA: 4, BBB: 1, OLD: 0 } }, series, '2027-01-15'), [['AAA', 50], ['BBB', 50]]);
+  assert.deepEqual(mixOf({ day: '2027-01-14', shares: { OLD: 2 } }, series, '2027-01-11'), [['OLD', 100]]);
+  assert.deepEqual([mixOf({ day: '2027-01-14', shares: {} }, series, '2027-01-15'), mixOf({ day: '2027-01-14' }, {}, '2027-01-15')], [[], []]);
+});
+
 test('what counts as a fund that borrows', () => {
   const k = (name, type = 'ETF') => kindOf({ type, name });
   for (const n of ['ProShares UltraPro QQQ', 'Direxion Daily Semiconductor Bull 3X Shares', 'GraniteShares 2x Long NVDA Daily ETF', 'ProShares Ultra S&P500', 'ProShares UltraShort 20+ Year Treasury', 'MicroSectors FANG+ Index 3X Leveraged ETN', 'Direxion Daily 1.5X Something ETF']) assert.equal(k(n).geared, true, n);
@@ -79,16 +98,16 @@ test('today counts once its close is in', () => {
 });
 
 // A stand-in for the database: members with a daily record, and what the job saved and closed.
-function fakeDb({ members, month, close = null }) {
+function fakeDb({ members, month, close = null, quarter }) {
   const saved = new Map(), calls = [];
   return { saved, calls,
     rpc: async (name, a) => {
       calls.push([name, a]);
-      if (name === 'board_job') return { month, close };
+      if (name === 'board_job') return { month, close, ...(quarter && { quarter }) };
       if (name === 'board_close') return 2;
       return members.filter(m => (!a.p_after || m.user_id > a.p_after) && (a.p_before || saved.get(`${m.user_id}|M`)?.as_of !== a.p_day)).slice(0, 200);
     },
-    upsert: async (table, rows, key) => { assert.deepEqual([table, key], ['board_perf', 'user_id,period']); rows.forEach(r => saved.set(`${r.user_id}|${r.period}`, r)); } };
+    upsert: async (table, rows, key) => { if (quarter && table === 'board_mix') { assert.equal(key, 'user_id'); rows.forEach(r => saved.set(`${r.user_id}|mix`, r)); return; } assert.deepEqual([table, key], ['board_perf', 'user_id,period']); rows.forEach(r => saved.set(`${r.user_id}|${r.period}`, r)); } };
 }
 const loader = (series, failed = []) => () => Object.assign(async (s) => series[s] || null, { failed: new Set(failed) });
 const people = (n) => Array.from({ length: n }, (_, i) => ({ user_id: `u${String(i).padStart(4, '0')}`, broker: i === 1, log: [['2026-12-22', { AAA: 1, BBB: 1 }]] }));
@@ -100,6 +119,23 @@ test('a market day: everyone gets a result once, in as many rounds as it takes',
   assert.deepEqual([r.day, r.done, r.waiting, r.closed], ['2027-01-15', 450, 0, null]);
   assert.deepEqual([db.saved.get('u0449|M').ret, db.saved.get('u0000|M').src, db.saved.get('u0001|M').src, db.saved.size], [5, 'live', 'broker', 1800]);
   assert.equal((await runLeaderboard({ db, prices: loader(market), now })).done, 0);
+});
+
+test('with syndicates: the quarter too, what someone owns, and nobody’s return who only shows that', async () => {
+  const own = { pf: 'p1', day: '2027-01-14', shares: { AAA: 1, BBB: 1 } }, members = [...people(1), { user_id: 'u1', broker: false, counts: false, log: [], own }, { user_id: 'u2', broker: false, counts: true, log: [['2026-12-22', { AAA: 1, BBB: 1 }]], own },
+    { user_id: 'u3', broker: false, counts: true, log: [['2026-12-22', { BBB: 1 }]], own: { ...own, shares: { CCC: 1 } } }];
+  const db = fakeDb({ members, month: '2027-01-01', quarter: true }), r = await runLeaderboard({ db, prices: loader(market, ['CCC']), now: new Date('2027-01-15T23:00:00Z') });
+  assert.deepEqual([r.done, r.waiting], [3, 1]);
+  assert.deepEqual([...db.saved.keys()].filter(k => /^u[123]\|/.test(k)), ['u2|M', 'u2|Q', 'u2|YTD', 'u2|1Y', 'u2|3Y', 'u3|M', 'u3|Q', 'u3|YTD', 'u3|1Y', 'u3|3Y', 'u1|mix', 'u2|mix']);
+  assert.deepEqual(db.saved.get('u1|mix').mix, [['AAA', 52.4], ['BBB', 47.6]]);
+  assert.deepEqual([db.saved.get('u1|mix').portfolio_id, db.saved.get('u1|mix').as_of, db.saved.get('u2|M').bench], ['p1', '2027-01-15', 0]);
+  assert.equal(db.calls[1][1].p_all, true);
+  // Closing a month is about the leaderboard only, and before the new SQL nothing changes at all.
+  const both = fakeDb({ members: people(2), month: '2027-02-01', close: '2027-01-01', quarter: true });
+  await runLeaderboard({ db: both, prices: loader(market), now: new Date('2027-02-01T23:00:00Z') });
+  assert.deepEqual(both.calls.filter(c => c[0] === 'board_facts').map(c => c[1].p_all), [undefined, true]);
+  const old = fakeDb({ members: people(2), month: '2027-01-01' }); await runLeaderboard({ db: old, prices: loader(market), now: new Date('2027-01-15T23:00:00Z') });
+  assert.ok(!('p_all' in old.calls[1][1])); assert.ok(!old.saved.has('u0000|Q') && !('bench' in old.saved.get('u0000|M')));
 });
 
 test('a finished month is worked out again, closed once, and stays as it ended until the new month’s first close', async () => {

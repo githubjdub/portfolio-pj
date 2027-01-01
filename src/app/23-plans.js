@@ -23,7 +23,7 @@ function renderMembership() {
   document.getElementById('pro-price').textContent = p.show || p.price;
   document.getElementById('pro-price-unit').textContent = p.showUnit || p.unit;
   loadShotReads();
-  document.getElementById('plan-grid-body').innerHTML = PLAN_DIFFERENCES.map(([name, free, pro]) => `<div role="row" class="plan-row border-t border-slate-100 dark:border-slate-800/60">
+  document.getElementById('plan-grid-body').innerHTML = PLAN_DIFFERENCES.filter(([, , , when]) => !when || when()).map(([name, free, pro]) => `<div role="row" class="plan-row border-t border-slate-100 dark:border-slate-800/60">
         <div role="rowheader" class="plan-cell text-xs font-medium text-slate-800 dark:text-slate-200">${escapeHtml(name)}</div>
         <div role="cell" class="plan-cell">${planMark(typeof free === 'function' ? free() : free)}</div>
         <div role="cell" class="plan-cell">${planMark(pro)}</div>

@@ -67,8 +67,8 @@ document.addEventListener('visibilitychange', () => {
 });
 addEventListener('pagehide', () => { pageTimer.pause(); pageTimer.flush(); });
 
-// The page as it's counted: who a conversation is with stays out of it.
-const visitPath = (tab) => tab === 'inbox' && talkWith ? '/messages' : routeFor(tab).slice(1).replace(/^(\/u\/[^/]+)\/.*/, '$1');   // not which part of their own page
+// The page as it's counted: who a conversation is with stays out of it, and which part of their own page or of a syndicate it is.
+const visitPath = (tab) => tab === 'inbox' && talkWith ? '/messages' : tab === 'syndicate' && Object.hasOwn(SYN_PARTS, synPart) ? '/syndicate' : routeFor(tab).slice(1).replace(/^(\/u\/[^/]+)\/.*/, '$1');
 
 // ---- When a visit starts, and what brought it ----
 // A visit is over after 30 minutes in which nothing was pressed or opened. The first page of the next one says what brought it, as far as the
@@ -83,7 +83,7 @@ function broughtBy() {
   const bare = (host) => host.replace(/^www\./, ''); let ref = null; try { ref = new URL(document.referrer); } catch { /* none */ }
   const own = Boolean(ref) && bare(ref.hostname) === bare(location.hostname), host = ref && !own ? ref.hostname : '';
   if (/reload|back_forward/.test(performance.getEntriesByType?.('navigation')?.[0]?.type)) return onHomeScreen() ? 'home' : 'tab';   // the referrer is from the time before
-  if (/[?&]friend=/.test(openedAt.search)) return 'friend';
+  if (/[?&](friend|syndicate)=/.test(openedAt.search)) return 'friend';
   if (/^#\/(confirm|reset)\b/.test(openedAt.hash) || /^(mail|outlook)\./.test(host)) return 'email';
   if (own ? /^\/[uv]\//.test(ref.pathname) : /^#\/[uvp]\//.test(openedAt.hash)) return 'share';   // short links go through a page of their own
   if (host) return /(^|\.)(google|bing|duckduckgo|yahoo|ecosia|baidu|yandex|qwant|kagi|startpage)\.|^search\./.test(host) ? 'search' : 'site';
