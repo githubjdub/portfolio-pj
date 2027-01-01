@@ -137,7 +137,7 @@ window.folioSyndicate = (() => {
     if (link && !mine.barred) return is('You’re invited to a syndicate', 'See who asked you, and what it is.', { pic: pics.icon('talk'), go: 'data-syn-part="join"' });
     if (mine.asked) return is(mine.asked.name, mine.asked.declined ? 'They said not now.' : 'You asked to join. They’ll answer soon.', { pic: pic(mine.asked) });
     if (mine.barred || read(LATER) || alertInbox.view !== 'all' || !state.transactions.length || window.isExamplePortfolio()) return none;
-    return { offer: true, ...is('Start a syndicate', 'A private chat, a board and a watchlist for you and your friends.', { pic: pics.icon('friends'), go: 'data-syn-part="start"', side: `<button type="button" data-syn-later class="round-btn" aria-label="Hide this" title="Hide this">${lineIcon('x')}</button>` }) };
+    return { offer: true, ...is('Start a syndicate', 'Talk about investing with friends.', { pic: pics.icon('friends'), go: 'data-syn-part="start"', side: `<button type="button" data-syn-later class="round-btn" aria-label="Hide this" title="Hide this">${lineIcon('x')}</button>` }) };
   }
   // Theirs, for the menu and You: from this device until the database has answered.
   const shown = () => open() || mine?.closed ? mine : !mine && !missing ? card : null;

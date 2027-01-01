@@ -39,7 +39,7 @@ let synAt = '';   // the part that was drawn last
 function renderSyndicate() {
   SYN.load();
   const box = synEl('syndicate'), view = SYN.view(), root = document.documentElement, part = Object.hasOwn(SYN_PARTS, synPart) ? synPart : 'chat';
-  const room = view === 'main' ? part : ['start', 'join'].includes(view) ? view : '';   // what a phone leaves out around it, in styles.css
+  const room = view === 'main' ? part : view === 'join' || (view === 'start' && SYN.get().ready === 'ok') ? view : '';   // what a phone leaves out around it, in styles.css
   if (room) root.dataset.room = room; else delete root.dataset.room;
   if (box.dataset.view !== view) { box.dataset.view = view; synAt = ''; }
   if (view !== 'main') window.folioTalk.rest();

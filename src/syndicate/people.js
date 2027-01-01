@@ -33,7 +33,7 @@ async function synAnswer(u, yes) {
 // The founder has no Pro and it's full: a co-lead who has Pro offers to lead, and the founder says yes or not now. After a week without an
 // answer, the co-lead can take over.
 function synOfferHtml(s) {
-  const o = s.offer, mine = o?.u === accountPlan.username, founder = s.role === 'founder', name = o && escapeHtml(SYN.nameOf(o.u)), due = o && nearDay(o.due.slice(0, 10)), boss = escapeHtml(synFounder(s));
+  const o = s.offer, mine = Boolean(o) && o.u === accountPlan.username, founder = s.role === 'founder', name = o && escapeHtml(SYN.nameOf(o.u)), due = o && nearDay(o.due.slice(0, 10)), boss = escapeHtml(synFounder(s));
   if (o && founder) return synCard(o.u, `${name} offers to lead`, `${name} has Pro, so there’d be room for 50. You’d be a co-lead, and everything else stays.${o.ready ? ` It’s been a week, so ${name} can take over.` : ` Without an answer by ${due}, ${name} can take over.`}`, `${synBtn('data-syn="offer-yes"', 'Hand it over', true)}${synBtn('data-syn="offer-no"', 'Not now')}`);
   if (mine) return synCard(o.u, o.ready ? `${boss} hasn’t answered` : 'You offered to lead', o.ready ? `It’s been a week, so you can take over. ${boss} stays as a co-lead.` : `${boss} has until ${due} to answer.`, `${o.ready ? synBtn('data-syn="offer-take"', 'Lead the syndicate', true) : ''}${synBtn('data-syn="offer-back"', 'Take it back')}`);
   if (o) return synCard(o.u, `${name} offers to lead`, `${boss} has until ${due} to answer.`, '');
