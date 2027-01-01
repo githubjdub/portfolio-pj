@@ -133,7 +133,7 @@ function talkRowHtml(t, m, end, start) {
 function talkRowsHtml(t) {
   const now = new Date().toISOString(), all = [...t.rows, ...t.sending.map(m => ({ ...m, me: true, at: now }))], HOUR = 3600e3;
   const apart = (a, b) => !a || new Date(b.at) - new Date(a.at) > HOUR || new Date(a.at).toDateString() !== new Date(b.at).toDateString();
-  const same = (a, b) => t.way.from(a) === t.way.from(b);
+  const same = (a, b) => Boolean(a) && t.way.from(a) === t.way.from(b);
   return all.map((m, i) => { const was = all[i - 1], next = all[i + 1], new_ = apart(was, m) && !m.state; return `${new_ ? `<li class="tk-time">${escapeHtml(talkTime(m.at))}</li>` : ''}${m.note ? t.way.note(t, m) : talkRowHtml(t, m, !next || !same(m, next) || (apart(m, next) && !next.state), new_ || !same(was, m))}`; }).join('');
 }
 // Where a conversation starts: who it is, and what the two have in common.
@@ -202,7 +202,8 @@ function talkIn(box) {
     if (e.key === 'Escape' && talkNow.menu) { e.stopPropagation(); talkNow.menu = 0; drawTalk(); }
   });
   // The buttons beside the field don't take the keyboard away from it.
-  box.addEventListener('mousedown', (e) => { if (e.target.closest('.tk-foot button')) e.preventDefault(); });
+  // And no button in the chat does while they're writing: the phone's bottom bar would come back, everything would move, and the press would land next to the button.
+  box.addEventListener('mousedown', (e) => { if (e.target.closest('.tk-foot button') || (e.target.closest('button') && document.activeElement?.classList.contains('tk-field'))) e.preventDefault(); });
   box.addEventListener('click', async (e) => {
     const D = window.folioDM, b = e.target.closest('[data-tk]'), t = talks.get(talkHere()); if (!t) return;
     // On a phone, a tap on a message shows its options.

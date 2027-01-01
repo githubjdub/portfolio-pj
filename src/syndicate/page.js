@@ -29,7 +29,7 @@ const synList = (rows) => `<ul class="sy-list">${rows.map(([icon, title, text]) 
 // ---- Drawing it ----
 const SYN_FRAME = `<div class="sy">
   <div class="sy-main">
-    <div class="sy-card"><div class="sy-top"><header id="sy-head"></header><div id="sy-tabs" role="group" aria-label="Parts of your syndicate"></div></div><div id="sy-note"></div><section id="sy-talk"></section></div>
+    <div class="sy-card"><div class="sy-top"><header id="sy-head"></header><div id="sy-tabs" role="group" aria-label="Parts of your syndicate"></div><div id="sy-note"></div></div><section id="sy-talk"></section></div>
     <section id="sy-people" aria-label="People"></section>
   </div>
   <div class="sy-side"><section id="sy-board" aria-label="Board"></section><section id="sy-watch" aria-label="Watchlist"></section><section id="sy-mine" aria-label="What the others see of you"></section><div id="sy-last"></div></div>
@@ -106,7 +106,7 @@ function synIntro() {
   const s = SYN.get(), barred = Boolean(s?.barred);
   return `<div class="sy-page is-wide">${fooPic('friends')}<h1>Compare notes with friends</h1><p>A syndicate is a small private group for talking about investing.</p>${synAbout('')}${synList(SYN_POINTS)}
     ${barred ? `<p class="sy-say">The Folio team closed a syndicate you led, so you can’t start another one. You can still join a friend’s.</p>` : ''}
-    <div class="sy-acts">${!s ? synBtn('data-acct-action="signup"', 'Create a free account', true) : barred ? synBtn('data-feedback', 'Contact us') : synBtn('data-syn-part="start"', 'Start a syndicate', true)}${synBtn('data-syn="paste"', 'I have a link')}</div>
+    <div class="sy-acts">${!s ? synBtn('data-syn="signup"', 'Create a free account', true) : barred ? synBtn('data-feedback', 'Contact us') : synBtn('data-syn-part="start"', 'Start a syndicate', true)}${synBtn('data-syn="paste"', 'I have a link')}</div>
     <p class="sy-fine">Free, with room for 5 people. With Pro there’s room for 50.</p></div>`;
 }
 // "I have a link": for a link that was sent as text, or to another device.
@@ -124,7 +124,7 @@ const SYN_DOES = {
   'show-return': () => synShare(null, 'return', true), 'board-again': () => loadSynBoard(true),
   pin: () => { if (synPin.add) return synPinShut(); synPin.add = 'find'; drawSynWatch(SYN.get()); }, 'pin-off': (b) => synPinOff(Number(b.dataset.id)),
   'pin-why': (b) => { const p = SYN.get().pins.find(x => x.id === Number(b.dataset.id)); if (!p) return; Object.assign(synPin, { add: 'why', pick: p, why: p.why || '' }); drawSynWatch(SYN.get()); synEl('sy-add').scrollIntoView({ block: 'nearest' }); },
-  'start-back': () => synStartBack(), join: () => synJoin(), 'not-join': () => synNotJoin(), 'join-again': () => loadSynPeek(true), login: () => window.openAuthModal('login'), 'report-invite': () => reportSyndicate({ code: SYN.code(), name: synCame.data.name })
+  'start-back': () => synStartBack(), join: () => synJoin(), 'not-join': () => synNotJoin(), 'join-again': () => loadSynPeek(true), signup: () => window.openAuthModal('signup'), login: () => window.openAuthModal('login'), 'report-invite': () => reportSyndicate({ code: SYN.code(), name: synCame.data.name })
 };
 synEl('syndicate').addEventListener('click', (e) => {
   const at = (sel) => e.target.closest(sel), b = at('[data-syn]'), person = at('[data-syn-person]')?.dataset.synPerson, stock = at('[data-feed-stock]')?.dataset.feedStock, member = at('[data-ci-member]'), span = at('[data-syn-span]')?.dataset.synSpan, own = at('[data-syn-own]')?.dataset.synOwn;

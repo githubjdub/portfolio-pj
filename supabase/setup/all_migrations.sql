@@ -18136,6 +18136,7 @@ end $$;
 -- ---------------------------------------------------------------------------------------------------
 -- p_after: only what came after that message, for an open page that keeps itself up to date (with what was deleted lately).
 -- p_before: older ones. p_seen: they're on the screen, so they aren't new anymore. own: who else owns the stocks in it.
+-- gone_by: who deleted it, when that wasn't the one who wrote it.
 create or replace function public.syndicate_open(p_after bigint default null, p_before bigint default null, p_seen boolean default true)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
@@ -18160,6 +18161,8 @@ begin
   return jsonb_build_object('stamp', syn_stamp(me.syndicate_id), 'rows', coalesce(found_rows, '[]'::jsonb),
     'more', p_after is null and exists (select 1 from syndicate_messages m where m.syndicate_id = me.syndicate_id and m.id > me.since and m.id < oldest and (m.note is null or m.removed_at is null)),
     'gone', case when p_after is null then '[]'::jsonb else coalesce((select jsonb_agg(m.id) from syndicate_messages m where m.syndicate_id = me.syndicate_id and m.id > me.since and m.id <= p_after and m.removed_at > now() - interval '1 day'), '[]'::jsonb) end,
+    'gone_by', case when p_after is not null then (select jsonb_object_agg(m.id, p.username) from syndicate_messages m join profiles p on p.id = m.removed_by
+      where m.syndicate_id = me.syndicate_id and m.id > me.since and m.id <= p_after and m.removed_at > now() - interval '1 day' and m.removed_by <> m.author) end,
     'own', case when found_rows is null then '{}'::jsonb else syn_owners(me, (select array_agg(distinct t) from (
       select r -> 'share' ->> 't' as t from jsonb_array_elements(found_rows) r union all
       select e ->> 't' from jsonb_array_elements(found_rows) r, jsonb_array_elements(coalesce(r -> 'note' -> 'list', '[]'::jsonb)) e) z where t is not null)) end);

@@ -14,6 +14,7 @@ const GROUP = {
   title: (t) => `${talkName(t)}, chat`, from: (m) => m.note ? `note ${m.id}` : m.me ? 'me' : m.u, who: (t, m) => m.name || window.folioSyndicate.nameOf(m.u), stock: (t, m, traded) => alsoOwn(t, m.share.t, m.u, traded && m.share.s !== 'sell'),
   took(t, data) {
     const S = window.folioSyndicate; Object.assign(t.own, data.own);
+    Object.entries(data.gone_by || {}).forEach(([id, by]) => { const m = t.rows.find(r => r.id === Number(id)); if (m) m.by = by; });
     if (data.stamp && data.stamp !== S.get()?.stamp) S.load(true);   // someone joined, left or pinned something
   },
   said: (t, m) => window.folioSyndicate.said({ id: m.id, u: m.u, name: m.name, at: m.at, text: m.text?.slice(0, 160), share: m.share, note: m.note, gone: m.gone }),
