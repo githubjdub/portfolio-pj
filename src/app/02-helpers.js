@@ -81,6 +81,7 @@ window.showToast = function showToast(message, type = 'info', action = null) {
     btn.textContent = action.label;
     btn.addEventListener('click', () => { el.remove(); action.run(); });
     el.appendChild(btn);
+    action.close = () => el.remove();   // for whoever showed it
   }
   container.appendChild(el);
   requestAnimationFrame(() => el.classList.remove('opacity-0', 'translate-y-2'));

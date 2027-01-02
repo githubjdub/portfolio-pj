@@ -2018,10 +2018,11 @@ test('Messages: every reason the database gives has words and a way on, and no a
 });
 
 // An open conversation (src/talk/talk.js) without its drawing: what it keeps, sends and says.
-function talkPage(send, own = ['KO']) {
+// finish: what opening it waits for, when it's one they have just deleted.
+function talkPage(send, own = ['KO'], finish = () => null) {
   const src = srcOf('talk/talk.js'), sent = [], said = [], page = { talkWith: 'sorrel', state: { activeTab: 'inbox' }, escapeHtml: (x) => String(x ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]), richText: (x) => String(x).replace(/</g, '&lt;'), lineIcon: () => '', avatarImg: () => '[foo]', nearDay: (d) => `on ${d}`, andMore: (l) => l.join(' and '),
     computePortfolio: () => ({ openHoldings: own.map(ticker => ({ ticker })) }), getMeta: (t) => ({ name: t === 'KO' ? 'The Coca-Cola Company' : t }), bioLinkProblem: (t) => /bit\.ly/.test(t) ? 'Bios can’t have short links.' : '', setTimeout: () => 0, clearTimeout() {}, document: { hidden: false, addEventListener() {} },
-    window: { matchMedia: () => ({ matches: true }), folioDM: { chats: () => [], bothOwn: () => ['KO'], said: (...a) => said.push(a), seen() {}, why: () => 'That didn’t work.', rpc: async (name, x) => { sent.push([name, x]); return send(name, x, sent.length); } } } };
+    window: { matchMedia: () => ({ matches: true }), folioDM: { finish, chats: () => [], bothOwn: () => ['KO'], said: (...a) => said.push(a), seen() {}, why: () => 'That didn’t work.', rpc: async (name, x) => { sent.push([name, x]); return send(name, x, sent.length); } } } };
   const T = new Function(...Object.keys(page), `${src.slice(0, src.indexOf('// ---- Drawing it ----'))}\nlet drawn = 0; const drawTalk = () => { drawn++; }, talkAtEnd = () => true, talkSay = () => {}; return { talkOf, takeTalk, askTalk, sendTalk, flyTalk, talkTime, talkRowsHtml, talkIntro, talkExtra, TALK_CAREFUL };`)(...Object.values(page));
   return { ...T, sent, said, t: T.talkOf('sorrel') };
 }
@@ -2045,6 +2046,66 @@ test('A conversation: what it shows, when it was, and a reminder where scams sta
   for (const x of ['Hey! Add me on WhatsApp, I have a group', 'join my telegram', 'text me on Signal', 't.me/coolpicks', 'send me $50 and I’ll', 'can you wire us the money', 'Guaranteed returns every week', 'double your money', 'what is your login code', 'give me your seed phrase', 'you can invest with us']) assert.ok(p.TALK_CAREFUL.test(x), x);
   for (const x of ['I sold PayPal in October', 'The buy signal was wrong', 'Meta owns WhatsApp, so I kept it', 'They return money to shareholders', 'Did you invest more after the report?', 'I doubled my position', 'Cash App is why I own Block', 'send me your list of stocks', 'no returns are guaranteed']) assert.ok(!p.TALK_CAREFUL.test(x), x);
   const ago = (d, h = 14) => { const x = new Date(); x.setDate(x.getDate() - d); x.setHours(h, 5, 0, 0); return x.toISOString(); }; assert.equal(p.talkTime(ago(0, 0)), '12:05 AM'); assert.equal(p.talkTime(ago(1)), 'Yesterday, 2:05 PM'); assert.match(p.talkTime(ago(3)), /^[A-Z][a-z]+day, 2:05 PM$/); assert.match(p.talkTime(ago(20)), /^[A-Z][a-z]{2} \d+(, \d{4})?, 2:05 PM$/);
+});
+
+test('A conversation they have just deleted: nothing is asked or sent in it until the old one is gone', async () => {
+  let gone; const old = new Promise(done => { gone = done; }), tick = async () => { for (let i = 0; i < 30; i++) await Promise.resolve(); }, p = talkPage(async (name) => ({ data: { name: 'Sorrel Finch', gate: 'ok', rows: name === 'dm_open' ? [] : [msg(9, true, 'Hi again')] } }), ['KO'], () => old), t = p.t;
+  p.askTalk(t); t.draft = 'Hi again'; p.sendTalk(t); await tick(); assert.deepEqual([p.sent.length, t.sending.map(m => m.state)], [0, ['going']]);
+  gone(); await tick(); assert.deepEqual(p.sent.map(x => x[0]), ['dm_open', 'dm_send']); assert.deepEqual([t.sending, t.rows.map(r => r.text)], [[], ['Hi again']]);
+});
+
+test('Inbox: deleted conversations have one Undo, wait for it, and nobody deletes what they haven’t seen', async () => {
+  const chats = () => [chatOf('sorrel', 'Sorrel', 90, '24T11:00', 'Hi', { new: 1 }), chatOf('hollis', 'Hollis', 80, '22T09:00', 'Ok'), chatOf('juniper', 'Juniper', 70, '20T09:00', 'See you')], dm = { chats: chats() }, all = ['@sorrel', 'ci-6', '@hollis', '@juniper'];
+  const p = activityPage({ dm, posts: true, alerts: [alertOf(6, 'cmt-5-88', null, { source: 'comment', title: 'Theo replied to you' })] }); await p.open(); p.state.activeTab = 'inbox'; await p.DM.load(true);
+  const list = (q = p) => { q.renderInbox(); return [...q.html('notif-list').matchAll(/data-alert-row="([^"]+)"/g)].map(m => m[1]); }, forgot = (q = p) => q.moves.filter(m => m[0] === 'dm_forget').map(m => m[1].p_name), kept = (q = p) => JSON.parse(q.store.folio_conversations || 'null');
+  assert.deepEqual(list(), all); for (const k of ['@sorrel', 'ci-6', '@hollis']) p.window.removeAlerts([k]);
+  assert.deepEqual([list(), p.unread().inbox], [['@juniper'], 0]); assert.deepEqual(p.toasts.slice(-3).map(t => t.msg), ['Conversation deleted for you.', '2 deleted.', '3 deleted.']);
+  p.toasts.at(-1).run(); assert.deepEqual([list(), p.unread().inbox, kept(), p.state.dismissedAlerts], [all, 2, null, {}]); await p.later(); assert.deepEqual([forgot(), p.alerts.length], [[], 1], 'the database heard nothing');
+  // Sorrel writes while the Undo is there: that conversation is back, and only the other one goes.
+  p.window.removeAlerts(['@sorrel', '@hollis']); dm.chats[0] = chatOf('sorrel', 'Sorrel', 95, '24T11:59', 'One more thing', { new: 1 }); await p.DM.load(true); assert.deepEqual([list(), forgot()], [['@sorrel', 'ci-6', '@juniper'], []]);
+  await p.later(); assert.deepEqual([list(), forgot()], [['@sorrel', 'ci-6', '@juniper'], ['hollis']]); assert.deepEqual(kept().gone, [['hollis', 80]], 'remembered until the list comes without it'); dm.chats.splice(1, 1); await p.DM.load(true); assert.equal(kept(), null);
+  // Opening one right after deleting it: the old one goes first, once. Any other has nothing to wait for.
+  p.window.removeAlerts(['@juniper']); const first = p.DM.finish('juniper'); assert.equal(p.DM.finish('juniper'), first); await first; assert.deepEqual([forgot(), p.DM.finish('sorrel')], [['hollis', 'juniper'], null]);
+  // Folio was closed before the Undo was over: done on the next visit, by the same member only.
+  for (const [who, went, isNew] of [['me', ['juniper'], 2], ['other', [], 1]]) {
+    const q = activityPage({ dm: { chats: chats() }, stored: { folio_messages: '2', folio_conversations: JSON.stringify({ who, gone: [['juniper', 70]], unread: ['hollis'] }) } }); await q.open(); q.state.activeTab = 'inbox'; await q.DM.load(true);
+    assert.deepEqual([forgot(q), q.DM.fresh(), list(q).includes('@juniper')], [went, isNew, !went.length], who);
+  }
+});
+
+test('Inbox: a conversation can be marked read or unread, and stays that way', async () => {
+  const dm = { chats: [chatOf('sorrel', 'Sorrel', 90, '24T11:00', 'Hi', { new: 2 }), chatOf('hollis', 'Hollis', 80, '22T09:00', 'Ok')] }, p = activityPage({ dm }); await p.open(); p.state.activeTab = 'inbox'; await p.DM.load(true); assert.equal(p.DM.fresh(), 1);
+  const undo = p.setAlertsRead(['@sorrel'], true); assert.equal(p.DM.fresh(), 0); assert.deepEqual(p.moves.filter(m => m[0] === 'dm_open'), [['dm_open', { p_name: 'sorrel', p_after: 89 }]]); dm.chats[0].new = 0;
+  undo(); assert.equal(p.DM.fresh(), 1); await p.DM.load(true); assert.equal(p.DM.fresh(), 1, 'though the database knows it has been read');
+  p.setAlertsRead(['@hollis'], false); await p.DM.load(true); assert.equal(p.DM.fresh(), 2); p.DM.seen('hollis'); await p.DM.load(true); assert.equal(p.DM.fresh(), 1, 'opening it ends that');
+  p.DM.seeAll(); await p.DM.load(true); assert.deepEqual([p.DM.fresh(), p.store.folio_conversations], [0, undefined]);
+});
+
+// Swiping a row (src/app/30b-swipe.js) with a list of two rows around it, and no gliding.
+function swipePage({ off = () => false } = {}) {
+  const on = {}, hears = (where) => ({ addEventListener: (type, f) => { on[`${where} ${type}`] = f; } }), did = [], timers = []; let now = 1e6;
+  const rowOf = (name) => { const row = { name, offsetWidth: 390, offsetHeight: 80, isConnected: true, style: {}, button: null, classList: { add() {}, remove() {} }, querySelector: () => row.button, getBoundingClientRect() {}, removeAttribute() { row.style = {}; }, closest: (s) => s === '.sw' ? null : row, get lastElementChild() { return row.button; },
+    insertAdjacentHTML(_, html) { const b = row.button = { html, firstChild: { style: {} }, style: {}, matches: (s) => html.includes(s.slice(1)), remove() { if (row.button === b) row.button = null; }, closest: (s) => s === '.sw' ? b : row }; } }; return row; };
+  const a = rowOf('a'), b = rowOf('b'), list = { ...hears('list'), contains: (x) => [a, b, a.button, b.button].includes(x), querySelectorAll: () => [a, b] };
+  const S = new Function('document', 'window', 'Date', 'setTimeout', 'clearTimeout', `${srcOf('app/30b-swipe.js')} return swipeRows;`)(hears('doc'), { ...hears('win'), matchMedia: () => ({ matches: true }) }, { now: () => now }, (f, ms) => timers.push({ f, at: now + (ms || 0) }), (n) => { if (timers[n - 1]) timers[n - 1].f = null; })(list, {
+    rows: 'li', nameOf: (r) => r.name, off, held: (r) => did.push(`held ${r.name}`), offers: (r) => ({ left: { label: 'Delete', icon: '', cls: 'is-delete', leaves: true, run: () => did.push(`delete ${r.name}`) }, right: r === a ? { label: 'Read', icon: '', cls: 'is-mark', leaves: false, run: () => did.push(`read ${r.name}`) } : null }) });
+  const tick = async () => { for (let i = 0; i < 9; i++) await Promise.resolve(); }, pass = (ms) => { now += ms; timers.forEach(t => { if (t.f && t.at <= now) { const f = t.f; t.f = null; f(); } }); }, at = (r) => Number(r.style.transform?.match(/-?[\d.]+/)?.[0] || 0);
+  const say = (type, target, x, y, kind = 'touch') => on[`doc ${type}`]({ type, target, clientX: x, clientY: y, pointerId: 1, pointerType: kind, isPrimary: true, timeStamp: now });
+  // Whether a click that follows gets through to the page.
+  const click = (target) => { let through = true; on['win click']({ target, detail: 1, preventDefault() {}, stopPropagation() { through = false; } }); return through; };
+  const drag = async (r, dx, { dy = 0, from = 200, ms = 100, kind, end = 'pointerup' } = {}) => { say('pointerdown', r, from, 300, kind); for (let i = 1; i <= 5; i++) { pass(ms); say('pointermove', r, from + dx * i / 5, 300 + dy * i / 5, kind); } if (end) say(end, r, from + dx, 300 + dy, kind); await tick(); };
+  return { a, b, S, did, pass, at, say, click, drag, tap: async (x) => { say('pointerdown', x, 200, 300); pass(40); say('pointerup', x, 200, 300); const through = click(x); await tick(); return through; } };
+}
+test('Inbox: a short swipe leaves a button open, a long one presses it, and nothing else a finger does counts as one', async () => {
+  let p = swipePage(); await p.drag(p.a, -110); assert.deepEqual([p.at(p.a), p.did], [-84, []]); assert.match(p.a.button.html, /is-after is-delete.*Delete/); assert.equal(p.click(p.a), false, 'the click at its end isn’t for the row');
+  p.pass(900); assert.equal(await p.tap(p.b), false, 'a press elsewhere only closes it'); assert.deepEqual([p.at(p.a), p.a.button, p.did], [0, null, []]); p.pass(900); assert.equal(await p.tap(p.b), true, 'the next one counts');
+  await p.drag(p.a, 110); assert.deepEqual([p.at(p.a), p.did], [84, []]); p.pass(900); await p.tap(p.a.button); assert.deepEqual([p.at(p.a), p.did], [0, ['read a']]);
+  p = swipePage(); await p.drag(p.a, -300); assert.deepEqual(p.did, ['delete a']); await p.drag(p.b, -30); assert.deepEqual([p.at(p.b), p.did.length], [0, 1], 'too short'); await p.drag(p.b, -50, { ms: 12 }); assert.equal(p.at(p.b), -84, 'short but quick'); await p.drag(p.b, 60); assert.equal(p.at(p.b), 0, 'pushed back');
+  for (const [dx, how] of [[20, { dy: 200 }], [-300, { kind: 'mouse' }], [300, { from: 8 }], [-300, { end: 'pointercancel' }]]) { p = swipePage(); await p.drag(p.a, dx, how); assert.deepEqual([p.at(p.a), p.did], [0, []], JSON.stringify(how)); }
+  p = swipePage(); await p.drag(p.b, 300); assert.deepEqual([p.at(p.b), p.did], [0, []], 'nothing that way'); p = swipePage({ off: () => true }); await p.drag(p.a, -300); assert.deepEqual(p.did, [], 'not while picking');
+  // Holding one. Then the list is drawn anew at once, but never under a finger that swipes.
+  p = swipePage(); p.say('pointerdown', p.a, 200, 300); p.pass(600); assert.deepEqual([p.did, p.S.holds(() => {})], [['held a'], false]); p.say('pointerup', p.a, 200, 300); assert.equal(p.click(p.a), false); assert.deepEqual(p.did, ['held a']);
+  let drawn = 0; p = swipePage(); await p.drag(p.a, -60, { end: '' }); assert.equal(p.S.holds(() => { drawn++; }), true); p.pass(300); assert.equal(drawn, 0); p.say('pointerup', p.a, 140, 300); p.pass(60); assert.equal(drawn, 1);
 });
 
 // ---- Syndicates ----

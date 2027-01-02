@@ -139,7 +139,7 @@ async function sendAuthEmail(kind, email) {
 async function signOutUser() {
   if (!supabaseClient) return;
   const uid = (await supabaseClient.auth.getUser()).data?.user?.id || null;
-  await window.cloudSync?.beforeSignOut(); // finish saving first
+  await Promise.all([window.cloudSync?.beforeSignOut(), emptyBin().catch(() => {})]); // finish saving and deleting first
   const { error } = await supabaseClient.auth.signOut();
   if (error) {
     _folioNotify(`Log out failed: ${error.message}`, 'error');

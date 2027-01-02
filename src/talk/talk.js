@@ -20,6 +20,7 @@ const PAIR = {
   from: (m) => Boolean(m.me), who: (t) => talkName(t),   // messages from the same one are drawn as one stretch
   took(t, data) { Object.assign(t, { name: data.name || null, gate: data.gate }); },
   said: (t, m) => window.folioDM.said(t.u, t.name, { id: m.id, me: m.me, at: m.at, text: m.text?.slice(0, 160), share: m.share, gone: m.gone }),
+  ready: (t) => window.folioDM.finish(t.u),   // before anything is asked or said in it
   opened(t) { window.folioDM.seen(t.u); window.folioDM.askBoth([t.u]); },
   lost(t, error) { if (error.message !== 'self') return false; talks.delete(t.u); window.folioDM.dropped(t.u); return true; },   // an address with their own name
   gate: (t) => window.folioDM.gateHtml(t.gate, t.u, talkName(t)),
@@ -54,6 +55,7 @@ async function askTalk(t, older = false) {
   if (older ? t.older : t.asking || t.flying) return;
   const turn = {}, last = t.rows.at(-1)?.id; if (older) t.older = true; else t.asking = turn;
   if (older) drawTalk();
+  await t.way.ready?.(t);
   const { data, error } = await window.folioDM.rpc(t.way.calls.open, { ...t.way.to(t), p_seen: !document.hidden, ...(older ? { p_before: t.rows[0].id } : last ? { p_after: last } : {}) });
   if (older) t.older = false; else if (t.asking !== turn) return; else t.asking = null;   // a message was sent meanwhile: its own answer has everything
   if (data) takeTalk(t, data, older || !last);
@@ -85,7 +87,7 @@ function sendTalk(t) {
 // One at a time, so they arrive in the order they were written.
 async function flyTalk(t) {
   if (t.flying) return;
-  t.flying = true; t.asking = null;
+  t.flying = true; t.asking = null; await t.way.ready?.(t);
   for (let m; (m = t.sending.find(x => x.state === 'going'));) {
     const { data, error } = await window.folioDM.rpc(t.way.calls.say, { ...t.way.to(t), p_body: m.text, p_share: m.share, p_key: m.key, p_after: t.rows.at(-1)?.id ?? null });
     if (talks.get(t.u) !== t) return;   // logged out meanwhile
@@ -229,11 +231,7 @@ function talkIn(box) {
       const { error } = await D.rpc(t.way.calls.remove, { p_id: m.id }); if (error) return window.showToast(D.why(error), 'error');
       takeTalk(t, { rows: m.me ? [] : [{ ...m, text: '', share: null, gone: true, by: accountPlan.username }], gone: [m.id], name: t.name, gate: t.gate }); if (talkOpen(t)) drawTalk();
     }
-    if (act === 'forget') {
-      if (!await window.folioAsk({ title: 'Delete this conversation?', body: `<p>It’s gone from your Inbox. ${escapeHtml(talkName(t))} still has it on their side.</p>`, confirm: 'Delete', tone: 'danger' })) return;
-      const { error } = await D.rpc('dm_forget', { p_name: t.u }); if (error) return window.showToast(D.why(error), 'error');
-      talks.delete(t.u); D.dropped(t.u); window.showToast('Conversation deleted.');
-    }
+    if (act === 'forget') { PAIR.said(t, t.rows.at(-1)); window.removeAlerts([`@${t.u}`]); }   // in the list for sure, and with an Undo like a swipe there
   });
 }
 talkIn(document.getElementById('talk'));

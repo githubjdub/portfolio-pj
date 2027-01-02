@@ -13,13 +13,24 @@ window.folioDM = (() => {
   const why = (error) => (error?.code === 'P0001' && error.hint) || 'That didn’t work. Check your connection and try again.';
   const remember = (v) => { seen = v; try { if (v) localStorage.setItem(SEEN, v); else localStorage.removeItem(SEEN); } catch { /* storage is off */ } };
   const chatWith = (u) => D.chats.find(c => c.u === u), nameOf = (u) => chatWith(u)?.name || `@${u}`;
+  // On this device: the conversations they deleted (username, and its newest message then) until the database has done it, and the ones they
+  // marked unread. The database only knows how far someone has read.
+  const MARKS = 'folio_conversations', gone = new Map(), unread = new Set();
+  const keepMarks = () => { try { if (gone.size || unread.size) localStorage.setItem(MARKS, JSON.stringify({ who: uid, gone: [...gone], unread: [...unread] })); else localStorage.removeItem(MARKS); } catch { /* storage is off */ } };
+  function readMarks() {
+    gone.clear(); unread.clear();
+    try { const kept = JSON.parse(localStorage.getItem(MARKS)); if (uid && kept?.who === uid) { kept.gone.forEach(([u, id]) => gone.set(u, id)); kept.unread.forEach(u => unread.add(u)); } } catch { /* storage is off, or nothing of theirs in it */ }
+    keepMarks();   // someone else's go
+  }
+  // Deleted ones are off the list, until someone writes again.
+  const listed = () => D.chats.filter(c => gone.get(c.u) !== c.last.id);
   // Back to the plain Inbox: logged out, or messages aren't there yet.
   const toInbox = () => { if (!talkWith && alertInbox.view !== 'messages') return; talkWith = ''; alertInbox.view = 'all'; if (state.activeTab === 'inbox') window.switchTab('inbox', { push: false }); };
 
   async function load(force = false) {
     const me = accountPlan.user?.id || null;
     if (uid !== me) {   // someone else logged in, or nobody is. Signed out from the start, a link to a conversation waits for them to log in.
-      const left = uid; uid = me; D = blank(); asking = null; clearTimeout(held?.timer); held = null; Object.assign(both, { key: '', got: new Map(), asked: new Set() }); window.folioTalk?.forget();
+      const left = uid; uid = me; D = blank(); asking = null; clearTimeout(held?.timer); held = null; Object.assign(both, { key: '', got: new Map(), asked: new Set() }); window.folioTalk?.forget(); readMarks();
       // Hidden or not, nothing of theirs stays in the page for whoever uses this device next.
       if (left) { if (!me) remember(''); putHtml('talk', '').removeAttribute('aria-label'); putHtml('notif-list', ''); toInbox(); noticesChanged(); }
     }
@@ -33,10 +44,11 @@ window.folioDM = (() => {
     D.failed = !data;
     if (data) {
       Object.assign(D, { chats: data.chats || [], blocked: data.blocked || [], who: data.who, ready: data.ready, known: true });
-      D.chats.forEach(c => { if ((held && c.last.id <= held.upto) || (c.u === talkWith && state.activeTab === 'inbox' && !document.hidden)) c.new = 0; });
-      remember(D.chats.length ? '2' : '1');
+      D.chats.forEach(c => { if ((held && c.last.id <= held.upto) || (c.u === talkWith && state.activeTab === 'inbox' && !document.hidden)) c.new = 0; if (unread.has(c.u)) c.new ||= 1; });
+      remember(listed().length ? '2' : '1');
     }
     if (now() !== was) redraw();
+    if (data) await forgetGone();
   }
   function redraw() { noticesChanged(); if (state.activeTab === 'profile') renderProfileVisibility(); }
   // Once a minute while Folio is on the screen and in use, and when they come back to it.
@@ -46,9 +58,9 @@ window.folioDM = (() => {
   // ---- In the Inbox ----
   const lastSaid = (m) => m.gone ? 'Message deleted' : m.text ? `${m.me ? 'You: ' : ''}${m.text}` : `${m.me ? 'You shared' : 'Shared'} ${m.share.k === 'trade' ? `a trade: ${m.share.s === 'sell' ? 'sold' : 'bought'} ` : ''}${m.share.t}`;
   function rowOf(c) {
-    const open = c.u === talkWith, name = escapeHtml(c.name || `@${c.u}`);
-    return rowHtml({ tag: 'li', cls: ` is-chat${c.new ? ' is-new' : ''}${open ? ' is-open' : ''}`, at: c.last.at, fresh: c.new > 0, text: lastSaid(c.last), pic: `<span class="fd-pic fd-face">${avatarImg(c.u, 'w-full h-full')}</span>`,
-      title: `<button type="button" data-talk="${escapeHtml(c.u)}"${open ? ' aria-current="true"' : ''}>${name}</button>` });
+    const open = c.u === talkWith, name = c.name || `@${c.u}`;
+    return inboxRowHtml(`@${c.u}`, c.new > 0, name, { cls: ` is-chat${open ? ' is-open' : ''}`, open, at: c.last.at, text: lastSaid(c.last), pic: `<span class="fd-pic fd-face">${avatarImg(c.u, 'w-full h-full')}</span>`,
+      title: `<button type="button" data-talk="${escapeHtml(c.u)}"${open ? ' aria-current="true"' : ''}>${escapeHtml(name)}</button>` });
   }
   // Why they can't write, and the one thing that changes it. kind is what the database says (dm_gate).
   function gateHtml(kind, u = '', name = '') {
@@ -68,14 +80,39 @@ window.folioDM = (() => {
   }
   // "Mark all read" can be undone for a few seconds, so the database hears about it after those. What comes in meanwhile stays new.
   function seeAll() {
-    const fresh = D.chats.filter(c => c.new), before = fresh.map(c => [c.u, c.new]); if (!fresh.length) return () => {};
-    clearTimeout(held?.timer);
+    const fresh = listed().filter(c => c.new), before = fresh.map(c => [c.u, c.new]), marked = [...unread]; if (!fresh.length) return () => {};
+    clearTimeout(held?.timer); unread.clear(); keepMarks();
     const mine = held = { upto: Math.max(...D.chats.map(c => c.last.id)), tell: () => { clearTimeout(mine.timer); rpc('dm_seen', { p_upto: mine.upto }).then(() => { if (held === mine) held = null; }); } };
     mine.timer = setTimeout(mine.tell, UNDO_MS);
     fresh.forEach(c => { c.new = 0; }); noticesChanged();
-    return () => { if (held !== mine) return; clearTimeout(mine.timer); held = null; before.forEach(([u, n]) => { const c = chatWith(u); if (c) c.new = n; }); noticesChanged(); };
+    return () => { if (held !== mine) return; clearTimeout(mine.timer); held = null; before.forEach(([u, n]) => { const c = chatWith(u); if (c) c.new = n; }); marked.forEach(u => unread.add(u)); keepMarks(); noticesChanged(); };
   }
   window.addEventListener('pagehide', () => held?.tell());
+  // Some of them, read or not. Returns what puts that back.
+  function mark(names, read) {
+    const some = names.map(chatWith).filter(Boolean), before = some.map(c => [c.u, c.new, unread.has(c.u)]); if (!some.length) return () => {};
+    some.forEach(c => {
+      if (!read) { c.new ||= 1; unread.add(c.u); return; }
+      c.new = 0; unread.delete(c.u); rpc('dm_open', { p_name: c.u, p_after: c.last.id - 1 });   // the newest one is on their screen
+    });
+    keepMarks(); noticesChanged();
+    return () => { before.forEach(([u, n, was]) => { const c = chatWith(u); if (c) c.new = n; if (was || (read && n)) unread.add(u); else unread.delete(u); }); keepMarks(); noticesChanged(); };
+  }
+  // ---- Deleting them, with an Undo (30a-activity.js) ----
+  function drop(names, yes = true) {
+    names.forEach(u => { const c = chatWith(u); if (!yes) gone.delete(u); else if (c) { gone.set(u, c.last.id); window.folioTalk?.drop(u); } }); keepMarks();
+    if (yes && names.includes(talkWith)) { if (state.activeTab === 'inbox') window.switchTab('inbox', { push: false, view: alertInbox.view }); else talkWith = ''; }
+  }
+  // For good once their Undo is over, when the list has come in again. If someone wrote meanwhile, the conversation is back instead: nobody
+  // deletes what they haven't seen. What doesn't work out is tried again with the next list.
+  const forgetGone = () => Promise.all([...gone].map(([u, id]) => {
+    if (bin.keys.has(`@${u}`)) return null;
+    if (chatWith(u)?.last.id === id) return rpc('dm_forget', { p_name: u });
+    gone.delete(u); return keepMarks();
+  }));
+  // Opening one they deleted starts it anew, so the old one goes first. (By way of the list: there may be something new in it.)
+  let ending = null;
+  const finish = (u) => !gone.has(u) ? null : ending ||= (bin.keys.has(`@${u}`) ? emptyBin() : load(true)).catch(() => {}).finally(() => { ending = null; });
 
   // ---- What both own, as far as the other one's profile shows it: "You both own AAPL and O" ----
   const both = { key: '', got: new Map(), asked: new Set() };
@@ -151,10 +188,10 @@ window.folioDM = (() => {
     const f = at('[data-dm-follow]')?.dataset.dmFollow; if (f) return followMember(f, true).then(() => window.folioTalk?.refresh(f));
     const b = at('[data-block]'); if (b) block(b.dataset.block, b.dataset.on !== 'no', b.dataset.name || undefined);
   });
-  return { load, on, open, close, route, draw, block, allow, rowOf, gateHtml, seeAll, askBoth, rpc, why, nameOf, bothOwn: (u) => both.got.get(u) || [],
-    chats: () => on() ? D.chats : [], fresh: () => on() ? D.chats.filter(c => c.new).length : 0, status: () => D.known ? 'ready' : D.failed ? 'failed' : 'loading', who: () => on() && D.known ? D.who : null, blocked: () => D.blocked, ready: () => D.ready,
+  return { load, on, open, close, route, draw, block, allow, rowOf, gateHtml, seeAll, mark, drop, finish, askBoth, rpc, why, nameOf, bothOwn: (u) => both.got.get(u) || [],
+    chats: () => on() ? listed() : [], fresh: () => on() ? listed().filter(c => c.new).length : 0, status: () => D.known ? 'ready' : D.failed ? 'failed' : 'loading', who: () => on() && D.known ? D.who : null, blocked: () => D.blocked, ready: () => D.ready,
     // From the open conversation: it's on the screen, what was said last, or it's off their list.
-    seen(u) { const c = chatWith(u); if (c?.new) { c.new = 0; noticesChanged(); } },
+    seen(u) { const c = chatWith(u); if (unread.delete(u)) keepMarks(); if (c?.new) { c.new = 0; noticesChanged(); } },
     said(u, name, last) { const c = chatWith(u) || { u }; Object.assign(c, { name, last, new: 0 }); D.chats = [c, ...D.chats.filter(x => x !== c)].sort((a, b) => b.last.id - a.last.id); remember('2'); noticesChanged(); },
     dropped(u) { D.chats = D.chats.filter(c => c.u !== u); if (talkWith === u) window.switchTab('inbox', { push: false }); redraw(); } };
 })();

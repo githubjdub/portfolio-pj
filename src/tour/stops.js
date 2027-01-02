@@ -33,7 +33,8 @@ const TOURS = {
   inbox: () => [
     { at: '#notif-list', say: ['Only what’s meant for you', 'Replies, gifts, new followers and alerts you asked for. News about your stocks stays on Home.'] },
     { at: '#notif-bar .pills', say: ['One thing at a time', 'Show only what you haven’t read yet, or only your messages.'] },
-    { at: '#panel-inbox [data-page="alert-settings"]', say: ['Too much, or too little?', 'Choose what I tell you about, and if it goes to your phone.'] }
+    { at: '#panel-inbox [data-page="alert-settings"]', say: ['Too much, or too little?', 'Choose what I tell you about, and if it goes to your phone.'] },
+    { at: () => window.matchMedia('(pointer: coarse)').matches && document.querySelector('#notif-list [data-alert-row]'), say: ['Swipe to tidy up', 'To the left deletes a row, to the right marks it read. Hold one to pick several.'] }   // only where fingers do it
   ],
   you: () => [
     { at: '.you-foo', say: accountPlan.user ? ['This one is yours', 'Every member has a Foo. Press it any time to dress it up.'] : ['This is me', 'Make a free account and you get a Foo of your own to dress up.'] },

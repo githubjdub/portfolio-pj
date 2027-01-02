@@ -109,7 +109,7 @@ window.switchTab = function switchTab(tabId, { push = true, talk = '', view = ''
   if (!document.getElementById(`panel-${tabId}`)) return;
   state.activeTab = tabId;
   if (tabId === 'inbox') { talkWith = talk; if (view || (!talk && alertInbox.view === 'messages')) alertInbox.view = view || 'all'; }
-  else document.documentElement.classList.remove('is-talking');
+  else { document.documentElement.classList.remove('is-talking'); alertInbox.picking = false; }
   if (tabId === 'syndicate') synPart = view || 'chat'; else delete document.documentElement.dataset.room;
   if (tabId !== 'studio') studioArea = 'overview'; // the menu opens Studio at its front
   if (tabId === 'ci-congress') window.folioBadges?.note('congress');

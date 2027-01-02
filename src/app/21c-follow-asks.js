@@ -68,7 +68,7 @@ window.folioAsks = (() => {
       text: [p.name ? `@${p.u}` : '', p.public ? '' : 'Their profile is private.', own.length ? `You both own ${andMore(own)}.` : ''].filter(Boolean).join(' · '), more: `<div class="fd-act">${acts(p)}</div>` });
   }
   function inboxHtml() {
-    const list = alertInbox.picking || alertInbox.view === 'messages' ? [] : (data?.waiting || []).filter(p => alertInbox.view !== 'unread' || !state.readAlerts.has(idOf(p)));
+    const list = alertInbox.view === 'messages' ? [] : (data?.waiting || []).filter(p => alertInbox.view !== 'unread' || !state.readAlerts.has(idOf(p)));
     return !list.length ? '' : `<section class="ib-asks" aria-label="People who want to follow you">${list.length > 1 ? `<h2>${fmtCount(list.length)} people want to follow you</h2>` : ''}<ul>${(all ? list : list.slice(0, SHOWN)).map(row).join('')}</ul>${list.length > SHOWN ? `<button type="button" data-ask="all" class="btn">${all ? 'Show fewer' : `See all ${fmtCount(list.length)}`}</button>` : ''}</section>`;
   }
   // On the page of someone who waits for an answer. Follow is at the top of that page already.

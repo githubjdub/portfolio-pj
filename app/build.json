@@ -1,5 +1,5 @@
 {
-  "source": "6ad69e0dc6e40038",
+  "source": "f61f8a7e990fe04a",
   "versions": {
     "tools": "8c76587cee",
     "arena": "da4f78406b",
@@ -7,11 +7,11 @@
     "studio": "2af2e2e51d",
     "gifts": "2c8befb8e2",
     "month": "498649398c",
-    "talk": "3cb7803728",
-    "tour": "0ba81fef09",
+    "talk": "5e0f243338",
+    "tour": "0db6057e54",
     "syndicate": "f4c93b5f80",
-    "core": "099aacbe04",
+    "core": "fe5f9ce8a4",
     "vendor": "7f9522547e",
-    "app": "c8944cb9c5"
+    "app": "ad14a8786a"
   }
 }
