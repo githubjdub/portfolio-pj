@@ -2918,6 +2918,15 @@ test('Studio: the clock says what there is to do, in every state the database ca
   // Before its database part is there, and for anyone who isn't an admin: nothing.
   const early = await clockPage({ error: { code: 'PGRST202' } }); assert.deepEqual([early.card(), early.clockNeeds(), early.clockLine(), early.studioClock.missing], ['', false, '', true]);
 });
+// Supabase refuses a request from the site that changes every row of a table without a "where" (safeupdate). The SQL editor doesn't, so it only shows on the live site.
+test('Database: no function changes a whole table without a "where"', () => {
+  const sql = readFileSync(new URL('../supabase/setup/all_migrations.sql', import.meta.url), 'utf8'), newest = new Map();
+  for (const m of sql.matchAll(/create or replace function\s+(?:public\.)?(\w+)\s*\([\s\S]*?\bas\s+(\$\w*\$)([\s\S]*?)\2/gi)) newest.set(m[1], m[3]);
+  const open = (body) => body.replace(/--[^\n]*/g, '').split(';').some(s => { const m = s.match(/\b(?:update\s+[\w.]+(?:\s+(?:as\s+)?\w+)?\s+set\b|delete\s+from\s+[\w.]+)([\s\S]*)/i); return m && !/\bwhere\b/i.test(m[1]); });
+  assert.ok(newest.size > 400); assert.ok(open('update job_clock set said = null;')); assert.ok(!open('update job_clock set said = null where job = 1;'));
+  assert.deepEqual([...newest].filter(([, body]) => open(body)).map(([name]) => name), []);
+});
+
 test('Studio: a key for the clock can only start jobs, goes straight to the database, and is never shown or kept on the page', async () => {
   const KEY = 'github_pat_' + 'A1b2'.repeat(12), none = { data: { key: false, ready: true, waiting: false } }, p = await clockPage(none, { error: { code: 'P0001', hint: 'That isn’t a whole key from GitHub.' } }, { data: { key: true, ready: true, waiting: true } }, { data: { key: true, ready: true, waiting: false, status: 204, last: '2027-01-02T10:00:00Z' } });
   const link = new URL(p.card().match(/href="([^"]+)"/)[1]), asks = Object.fromEntries(link.searchParams); assert.deepEqual([link.host, link.pathname], ['github.com', '/settings/personal-access-tokens/new']); assert.ok(asks.expires_in <= 366);
