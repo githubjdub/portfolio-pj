@@ -618,7 +618,7 @@ window.folioArena = (() => {
     const asOf = /^\d{4}-\d{2}-\d{2}$/.test(sc.asOf || '') && sc.asOf < TODAY_STR ? new Date(`${sc.asOf}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
     return `<div class="fx-card p-5 sm:p-6 text-xs mt-4">
       <div class="flex flex-wrap items-start justify-between gap-3">
-        <div><h2 class="sec-title">${esc(who)}’s portfolio traits</h2>
+        <div>${audHead(`${esc(who)}’s portfolio traits`, pageSeenBy(sc).performance)}
           <p class="mt-0.5 fx-muted">${tr.archetype ? `<span class="font-semibold text-slate-900 dark:text-white">${esc(tr.archetype)}</span>${tr.archetype === 'All-rounder' ? ' · well balanced' : ` · strongest at ${esc(tr.strongest)}`}` : 'Scored out of 5'}</p></div>
         ${hasBench ? `<div class="flex items-center gap-2"><span class="fx-muted">Outline</span><div class="fx-seg" role="group" aria-label="Outline on the chart">${[['spy', 'S&P 500'], ['none', 'Nothing']].map(([v, l]) => `<button type="button" data-member-traits-vs="${v}" aria-pressed="${vsPick === v}">${l}</button>`).join('')}</div></div>` : ''}
       </div>

@@ -132,7 +132,7 @@ function postsChanged() {
 }
 
 // ---- Who can comment on my posts (Profile, Sharing) ----
-const commentPrefs = { uid: null, who: null, audience: null }; // audience: who sees my trades, everyone or pro
+const commentPrefs = { uid: null, who: null, audience: null }; // audience: who sees my trades: everyone, followers or pro
 async function loadCommentPrefs() {
   const uid = accountPlan.user?.id || null;
   if (!uid || !supabaseClient || commentPrefs.uid === uid) return;

@@ -14,7 +14,9 @@ const r1 = (n) => Math.round(n * 10) / 10, r2 = (n) => Math.round(n * 100) / 100
 const signPct = (n, d = 1) => { const t = Math.abs(n).toFixed(d); return `${Number(t) === 0 ? '' : n > 0 ? '+' : '−'}${t}%`; };   // no sign on 0.0%
 
 // One range of a showcase series ([date, portfolio index, benchmark index]), rebased to 0%.
-function showcaseRange(series, key) {
+// With `exact` (the returns worked out from every day) the line takes its start from them: older months only have one point a week,
+// so the nearest point can be days off and the line would end at another number than the one above it.
+function showcaseRange(series, key, exact = null) {
   if (!Array.isArray(series)) return [];
   const pts = series.map(x => ({ date: new Date(`${x?.[0]}T12:00:00Z`), p: Number(x?.[1]), b: Number(x?.[2]) }))
     .filter(x => Number.isFinite(x.p) && x.p > 0 && !Number.isNaN(x.date.getTime()));
@@ -26,8 +28,11 @@ function showcaseRange(series, key) {
   if (i < 0) return [];
   const slice = pts.slice(Math.max(0, i - 1)).filter(x => !days || x.date <= days[1]); // the last point before the range is its base
   if (slice.length < 2) return [];
-  const p0 = slice[0].p, b0 = slice[0].b;
-  return slice.map(x => ({ date: x.date, p: (x.p / p0 - 1) * 100, b: Number.isFinite(x.b) && b0 > 0 ? (x.b / b0 - 1) * 100 : null }));
+  const z = slice[slice.length - 1], start = (k) => { const g = 1 + Number(exact?.[k] ?? NaN) / 100; return g > 0 ? z[k] / g : slice[0][k]; };
+  const p0 = start('p'), b0 = start('b');
+  const line = slice.map(x => ({ date: x.date, p: (x.p / p0 - 1) * 100, b: Number.isFinite(x.b) && b0 > 0 ? (x.b / b0 - 1) * 100 : null }));
+  if (exact) line[0] = { date: new Date(Math.max(slice[0].date, from)), p: 0, b: line[0].b == null ? null : 0 };
+  return line;
 }
 
 // From one trading day to a later one, by their places in the line: { key, p, b, pts }.
@@ -241,9 +246,10 @@ function buildShowcase({ perf = true, holdings = 'top', values = false, activity
 // the database. A database from before that rule only knows monthly ones.
 function reportPace(set) {
   const d = monthly.data; if (!d) return '';
-  if (!('pace' in d)) return d.enabled && set?.holdings !== 'none' ? 'month' : '';
+  const none = set && (set.holdings === 'none' || set.holdingsFor === 'followers');   // a report is for everyone
+  if (!('pace' in d)) return d.enabled && !none ? 'month' : '';
   if (!set) return d.pace || '';
-  return set.holdings === 'none' ? '' : set.delay === 90 ? (d.chosen ? 'month' : 'quarter') : d.chosen === false ? '' : 'month';
+  return none ? '' : set.delay === 90 ? (d.chosen ? 'month' : 'quarter') : d.chosen === false ? '' : 'month';
 }
 // "+10 Cred a month", next to what earns it.
 const credTag = (words) => ` <span class="vis-cred">${words}</span>`;
@@ -300,8 +306,9 @@ async function maybeFileMonthly() {
 }
 // Member page: the latest month-end reports.
 function memberMonthlyHtml(list, ownerView) {
-  if (!Array.isArray(list) || !list.length) return '';
-  const today = TODAY_STR, wait = Math.round((Date.parse(list[0].public_at) - Date.parse(list[0].period)) / 864e5);
+  const today = TODAY_STR; list = (list || []).filter(m => m.snapshot?.holdings?.length && (ownerView || m.public_at <= today));
+  if (!list.length) return '';
+  const wait = Math.round((Date.parse(list[0].public_at) - Date.parse(list[0].period)) / 864e5);
   const row = (m) => {
     const hs = Array.isArray(m.snapshot?.holdings) ? m.snapshot.holdings : [];
     const pending = m.public_at > today;
@@ -310,7 +317,7 @@ function memberMonthlyHtml(list, ownerView) {
         <div class="fx-muted mt-0.5">Holdings on ${escapeHtml(fmtShortDate(`${m.period}T12:00:00`))} · filed ${escapeHtml(fmtShortDate(m.filed_at))}${m.amended_at ? ' · corrected' : ''}</div></div>
       <div class="flex flex-wrap gap-1.5 justify-end">${hs.slice(0, 6).map(h => `<span class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 font-ticker text-[11px] text-slate-700 dark:text-slate-200">${escapeHtml(h.t)} <span class="fx-muted">${Number(h.w).toFixed(1)}%</span></span>`).join('')}${hs.length > 6 ? `<span class="fx-muted text-[11px] self-center">+${hs.length - 6} more</span>` : ''}</div></li>`;
   };
-  return `<div class="fx-card p-5 text-xs mt-4"><h2 class="sec-title">Monthly reports</h2>
+  return `<div class="fx-card p-5 text-xs mt-4">${audHead('Monthly reports', 'everyone')}
     <p class="fx-muted mt-0.5">Holdings at each month end, made public ${wait > 21 ? `${wait} days` : 'three weeks'} later.${ownerView ? ' Only you can see reports that aren’t public yet.' : ''}</p>
     <ul class="mt-2 divide-y divide-slate-100 dark:divide-slate-800">${list.slice(0, 6).map(row).join('')}</ul></div>`;
 }
@@ -319,20 +326,26 @@ function memberMonthlyHtml(list, ownerView) {
 const showcase = { uid: null, row: null, unavailable: false, lastSent: '', lastPast: '', lastAt: 0, sending: false, delayInfo: undefined };
 // Whether the open portfolio is the one the profile shows, or will show once its first update has waited. True when nothing was shared yet.
 function sharedHere() { const pid = showcase.delayInfo?.pid || showcase.row?.snapshot?.pid; return !pid || pid === state.activePortfolioId; }
-// Columns depend on which database updates have run (delays, then activity posting).
-const showcaseCols = () => `enabled, show_performance, holdings, show_values, snapshot, updated_at${showcase.noDelay ? '' : ', delay_days, released_at'}${showcase.noActivity ? '' : ', post_activity'}${showcase.noDetail ? '' : ', activity_detail'}${showcase.noSize ? '' : ', show_size'}${showcase.noWindow ? '' : ', activity_window, activity_started_at'}${showcase.noTradeDelay ? '' : ', trade_delay_days'}`;
+// Columns depend on which database updates have run (delays, then activity posting, then what's for followers only).
+const showcaseCols = () => `enabled, show_performance, holdings, show_values, snapshot, updated_at${showcase.noDelay ? '' : ', delay_days, released_at'}${showcase.noActivity ? '' : ', post_activity'}${showcase.noDetail ? '' : ', activity_detail'}${showcase.noSize ? '' : ', show_size'}${showcase.noWindow ? '' : ', activity_window, activity_started_at'}${showcase.noTradeDelay ? '' : ', trade_delay_days'}${showcase.noFollowers ? '' : ', followers_perf, followers_holdings, followers'}`;
 // A missing column means an older database: note what's missing so the next try leaves it out.
 const showcaseMissing = (error) => {
-  if (error?.code !== '42703' && !/delay_days|released_at|post_activity|activity_detail|show_size|activity_window|activity_started_at/.test(error?.message || '')) return false;
-  if (/trade_delay_days/.test(error.message || '') && !showcase.noTradeDelay) showcase.noTradeDelay = true;
+  if (error?.code !== '42703' && !/delay_days|released_at|post_activity|activity_detail|show_size|activity_window|activity_started_at|followers/.test(error?.message || '')) return false;
+  if (/followers/.test(error.message || '') && !showcase.noFollowers) showcase.noFollowers = true;
+  else if (/trade_delay_days/.test(error.message || '') && !showcase.noTradeDelay) showcase.noTradeDelay = true;
   else if (/activity_window|activity_started_at/.test(error.message || '') && !showcase.noWindow) showcase.noWindow = true;
   else if (/show_size/.test(error.message || '') && !showcase.noSize) showcase.noSize = true;
   else if (/activity_detail/.test(error.message || '') && !showcase.noDetail) showcase.noDetail = showcase.noSize = true;
   else if (/post_activity/.test(error.message || '') && !showcase.noActivity) showcase.noActivity = showcase.noDetail = showcase.noSize = true;
-  else { showcase.noDelay = showcase.noTradeDelay = true; showcase.noActivity = true; showcase.noDetail = true; showcase.noSize = true; }
+  else { showcase.noFollowers = showcase.noDelay = showcase.noTradeDelay = true; showcase.noActivity = true; showcase.noDetail = true; showcase.noSize = true; }
   return true;
 };
-const showcaseSettings = (r) => ({ perf: r?.show_performance !== false, holdings: r?.holdings || 'top', values: r?.show_values === true, delay: r?.delay_days ?? 7, activity: r?.post_activity === true, detail: r?.activity_detail === 'range' ? 'range' : 'percent', size: r?.show_size === true, window: ['start', '30', '90', '365', 'all'].includes(r?.activity_window) ? r.activity_window : 'start', tradeDelay: Number(r?.trade_delay_days) || 0 });
+// Everything the owner shares: what everyone sees, with the part that's for followers only.
+const showcaseWhole = (r) => ({ ...r?.snapshot, ...r?.followers });
+const followersLevel = () => showcase.uid != null && !showcase.noFollowers && !showcase.unavailable;   // the database knows "Followers only"
+// perf and holdings are the most that anyone besides the owner sees; perfFor and holdingsFor say who: 'everyone' or 'followers'.
+const showcaseSettings = (r) => ({ perf: r?.show_performance !== false || r?.followers_perf === true, perfFor: r?.followers_perf ? 'followers' : 'everyone',
+  holdings: r?.holdings === 'none' ? r.followers_holdings || 'none' : r?.holdings || 'top', holdingsFor: r?.holdings === 'none' && (r.followers_holdings || 'none') !== 'none' ? 'followers' : 'everyone', values: r?.show_values === true, delay: r?.delay_days ?? 7, activity: r?.post_activity === true, detail: r?.activity_detail === 'range' ? 'range' : 'percent', size: r?.show_size === true, window: ['start', '30', '90', '365', 'all'].includes(r?.activity_window) ? r.activity_window : 'start', tradeDelay: Number(r?.trade_delay_days) || 0 });
 // Trades follow the portfolio, or wait longer on their own. The longer wait wins; quarterly trades come with the report.
 const tradeWait = (delay, wait) => { const d = Number(delay) || 0, w = Number(wait) || 0; return d === 90 || w <= d ? d : w; };
 const DELAY_WORDS = { 0: 'no delay', 1: '1 day', 7: '1 week', 30: '30 days', 45: '45 days', 90: 'quarterly' };
@@ -359,24 +372,26 @@ async function loadShowcase() {
   Object.assign(showcase, { uid, row: null, unavailable: false, lastSent: '', lastPast: '', lastAt: 0, delayInfo: undefined });
   if (!uid || !supabaseClient) return null;
   let data, error;
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 8; i++) {
     ({ data, error } = await supabaseClient.from('profile_showcase').select(showcaseCols()).eq('user_id', uid).maybeSingle());
     if (!showcaseMissing(error)) break;
   }
   if (showcase.uid !== uid) return null;
   if (error) { showcase.unavailable = ['PGRST205', '42P01'].includes(error.code); if (!showcase.unavailable) console.warn('Showcase not loaded:', error.message); return null; }
   showcase.row = data || null;
-  showcase.lastSent = data ? JSON.stringify(data.snapshot) : '';
+  showcase.lastSent = data ? JSON.stringify(showcaseWhole(data)) : '';
   loadShowcaseDelay().catch(() => {});
   return showcase.row;
 }
 
-async function saveShowcase({ enabled = true, perf, holdings, values, delay = 7, activity = false, detail = 'percent', size = Boolean(showcase.row?.show_size), window: win = showcase.row?.activity_window || 'start', tradeDelay = Number(showcase.row?.trade_delay_days) || 0 }) {
+async function saveShowcase({ enabled = true, perf, perfFor = 'everyone', holdings, holdingsFor = 'everyone', values, delay = 7, activity = false, detail = 'percent', size = Boolean(showcase.row?.show_size), window: win = showcase.row?.activity_window || 'start', tradeDelay = Number(showcase.row?.trade_delay_days) || 0 }) {
   if (perf) await needPage('arena'); // the snapshot includes portfolio traits
-  const snapshot = buildShowcase({ perf, holdings, values, activity: activity && !showcase.noActivity, delay, size, window: win });
+  const snapshot = buildShowcase({ perf, holdings, values, activity: activity && !showcase.noActivity, delay, size, window: win }), was = showcaseWhole(showcase.row);
+  if (perf && !snapshot.series && was.pid === snapshot.pid && !delay && !showcase.row.delay_days) keepReturns(snapshot, was);   // still loading: choosing who sees them never takes them off the page
   let data, error;
-  for (let i = 0; i < 6; i++) {
-    const row = { enabled, show_performance: perf, holdings, show_values: values, snapshot };
+  for (let i = 0; i < 8; i++) {
+    const row = { enabled, show_performance: perf && perfFor !== 'followers', holdings: holdingsFor === 'followers' ? 'none' : holdings, show_values: values, snapshot };   // what's for followers never counts as public
+    if (!showcase.noFollowers) Object.assign(row, { followers_perf: perf && perfFor === 'followers', followers_holdings: holdingsFor === 'followers' ? holdings : 'none' });
     if (!showcase.noDelay) row.delay_days = delay;
     if (!showcase.noActivity) row.post_activity = activity;
     if (!showcase.noDetail) row.activity_detail = detail;
@@ -430,13 +445,13 @@ async function maybeDefaultShowcase() {
 // returns already on the profile. Live profiles only, since a delayed one shows returns from another day. Null when the trades haven't
 // changed.
 const PERF_KEYS = ['total', 'bench', 'traits', 'radar', 'returns', 'series'];
+const keepReturns = (snap, was) => { PERF_KEYS.forEach(k => { if (was[k] !== undefined) snap[k] = was[k]; }); return snap; };
 const tradeKeys = (snap) => (snap?.trades || []).map(t => t.k).sort().join();
 function showcaseTradesOnly(r, set) {
   if (set.delay !== 0 || !set.activity) return null;
-  const snap = buildShowcase({ ...set, perf: false });
-  if (tradeKeys(snap) === tradeKeys(r.snapshot)) return null;
-  PERF_KEYS.forEach(k => { if (r.snapshot?.[k] !== undefined) snap[k] = r.snapshot[k]; });
-  return snap;
+  const snap = buildShowcase({ ...set, perf: false }), was = showcaseWhole(r);
+  if (tradeKeys(snap) === tradeKeys(was)) return null;
+  return keepReturns(snap, was);
 }
 // After publishing: if that made a post, say so and refresh the pages that show it.
 async function notePosted(before) {
@@ -452,7 +467,7 @@ async function notePosted(before) {
 // portfolio as it was that many days ago, which visitors see at once, and today's, which the database shows when its own day has come,
 // for members who aren't back by then.
 function showcaseCopies(r, set) {
-  const ready = !set.perf || getRealPerformance(true) || !(r.snapshot?.series || realPerformancePending(true));   // returns still loading never replace the ones there
+  const ready = !set.perf || getRealPerformance(true) || !(showcaseWhole(r).series || realPerformancePending(true));   // returns still loading never replace the ones there
   const day = showcasePast(set.delay), past = day && ready && state.transactions.some(t => (t.date || '') <= day) ? day : null;
   if (showcasePricesPending(set.delay) || (past && showcasePricesPending(set.delay, past))) return [];
   const now = ready ? buildShowcase(set) : showcaseTradesOnly(r, set);
@@ -463,7 +478,7 @@ async function maybePublishShowcase() {
   if (await maybeDefaultShowcase().catch(() => false)) return;
   const r = showcase.row, set = showcaseSettings(r);
   if (!r?.enabled || showcase.sending || !accountPlan.user || showcase.uid !== accountPlan.user.id) return;
-  if (r.show_performance) await needPage('arena'); // it works out the portfolio traits in the snapshot
+  if (set.perf) await needPage('arena'); // it works out the portfolio traits in the snapshot
   if (set.delay && showcase.delayInfo === undefined) await loadShowcaseDelay();
   if (showcase.sending || showcase.row !== r || !sharedHere() || window.isExamplePortfolio()) return;
   if (Date.now() - showcase.lastAt < 60_000) return;

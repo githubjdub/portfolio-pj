@@ -113,6 +113,8 @@ const cashInTotal = () => state.settings.cashInTotal !== false;
 
 // Held more than a year, the way the IRS counts: the day you buy doesn't count, so a year to the day is still short-term.
 const heldLong = (bought, sold) => sold > `${Number(bought.slice(0, 4)) + 1}${bought.slice(4)}`;
+// The first day a sale counts as long-term.
+const longFrom = (bought) => { const [y, m, d] = bought.split('-').map(Number), day = (n) => new Date(Date.UTC(y + 1, m - 1, n)).toISOString().slice(0, 10); return heldLong(bought, day(d)) ? day(d) : day(d + 1); };
 
 // What was paid isn't known: the price was left blank. The price saved with such a purchase is that day's, to have a value to
 // start from, and never counts as a cost: no gain, loss or tax is worked out from it.
@@ -156,7 +158,7 @@ function computePortfolio(asOfDate = null, account = state.accountView) {
     rec.tradeCount += 1;
 
     if (tx.action === 'Buy') {
-      rec.lots.push({ ticker: t, account: acct, date: tx.date || TODAY_STR, dateUnknown: Boolean(tx.dateUnknown), shares: sh, price: px, unknown: costUnknown(tx) });
+      rec.lots.push({ id: tx.id, ticker: t, account: acct, date: tx.date || TODAY_STR, dateUnknown: Boolean(tx.dateUnknown), shares: sh, price: px, unknown: costUnknown(tx) });
       if (!costUnknown(tx)) { rec.totalBoughtShares += sh; rec.totalBoughtDollars += sh * px; }
     } else {
       const sold = tx.date || TODAY_STR, taxed = isTaxable(acct);
@@ -173,18 +175,18 @@ function computePortfolio(asOfDate = null, account = state.accountView) {
         const used = Math.min(rem, lot.shares);
         if (lot.unknown) {   // sold, but without a cost there's no gain to count
           rec.soldUnknown += used * px;
-          if (taxed) sales.push({ ticker: t, account: acct, bought: lot.date, dateUnknown: lot.dateUnknown, sold, shares: used, proceeds: used * px, basis: null, gain: 0, long: false, missing: true, noCost: true });
+          if (taxed) sales.push({ ticker: t, account: acct, buyId: lot.id, sellId: tx.id, bought: lot.date, dateUnknown: lot.dateUnknown, sold, shares: used, proceeds: used * px, basis: null, gain: 0, long: false, missing: true, noCost: true });
           lot.shares -= used; rem -= used; continue;
         }
         const cost = method === 'AVG' ? avgPx : lot.price;
         const gain = used * (px - cost);
         rec.realizedPnL += gain;
-        if (taxed) sales.push({ ticker: t, account: acct, bought: lot.date, dateUnknown: lot.dateUnknown, sold, shares: used, proceeds: used * px, basis: used * cost, gain, long: heldLong(lot.date, sold) });
+        if (taxed) sales.push({ ticker: t, account: acct, buyId: lot.id, sellId: tx.id, bought: lot.date, dateUnknown: lot.dateUnknown, sold, shares: used, proceeds: used * px, basis: used * cost, gain, long: heldLong(lot.date, sold) });
         lot.shares -= used;
         rem -= used;
       }
       // Sold more than Folio knows was bought: there's no cost to work out a gain from.
-      if (taxed && rem > 1e-6) sales.push({ ticker: t, account: acct, bought: null, sold, shares: rem, proceeds: rem * px, basis: null, gain: 0, long: false, missing: true });
+      if (taxed && rem > 1e-6) sales.push({ ticker: t, account: acct, sellId: tx.id, bought: null, sold, shares: rem, proceeds: rem * px, basis: null, gain: 0, long: false, missing: true });
       // Under average cost the remaining shares all carry the average price.
       if (method === 'AVG') known.forEach(l => { l.price = avgPx; });
       rec.lots = rec.lots.filter(l => l.shares > 1e-6);
@@ -211,6 +213,7 @@ function computePortfolio(asOfDate = null, account = state.accountView) {
     rec.lots.forEach((l, idx) => {
       openLots.push({
         lotId: `${rec.ticker}:${l.account}:${l.date}:${idx}`,
+        buyId: l.id,
         ticker: rec.ticker,
         account: l.account,
         taxable: isTaxable(l.account),

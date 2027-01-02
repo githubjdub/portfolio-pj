@@ -226,10 +226,19 @@ function boughtAround(sale, buys, open) {
   return buys.find(b => b.ticker === sale.ticker && b.date > sale.sold && b.date <= to)?.date
     || open.find(l => l.ticker === sale.ticker && l.date >= from && l.date <= sale.sold)?.date || null;
 }
-function txSaleRows() {
+function saleRows(sales) {
   const open = computePortfolio(null, 'all').openLots;
   const buys = viewTransactions('all').filter(t => t.action !== 'Sell' && t.ticker && t.date).map(t => ({ ticker: t.ticker.toUpperCase().trim(), date: t.date }));
-  return [...txFacts.sales].sort((a, b) => b.sold.localeCompare(a.sold) || a.ticker.localeCompare(b.ticker)).map(s => ({ ...s, wash: s.gain < -0.005 ? boughtAround(s, buys, open) : null }));
+  return [...sales].sort((a, b) => b.sold.localeCompare(a.sold) || a.ticker.localeCompare(b.ticker)).map(s => ({ ...s, wash: s.gain < -0.005 ? boughtAround(s, buys, open) : null }));
+}
+const txSigned = (v) => `<b class="${v > 0.005 ? 'fx-up' : v < -0.005 ? 'fx-down' : ''}">${v > 0.005 ? '+' : v < -0.005 ? '−' : ''}${fmtUSD(Math.abs(v))}</b>`;
+// One row for each purchase that was sold, here and on Gains & losses. What's missing can be added from its own place in the row.
+function saleTable(sales) {
+  const bought = (s) => s.missing && !s.noCost ? 'Not in Folio' : s.dateUnknown ? `<button type="button" data-fix-date="${escapeHtml(String(s.buyId))}" class="fx-link">Add the date</button>` : fullDate(s.bought);
+  const made = (s) => s.noCost ? addCostHtml(s.ticker) : s.missing ? '<button type="button" data-page="transactions" class="fx-link">Add the purchase</button>' : `${txSigned(s.gain)}<small>${s.long ? 'Long-term' : 'Short-term'}</small>`;
+  return `<div class="overflow-x-auto pl-box"><table class="tx-table pl"><thead><tr><th>Sold</th><th>Bought</th><th class="is-num">Sold for</th><th class="is-num">Paid</th><th class="is-num">Gain or loss</th></tr></thead><tbody>
+      ${sales.map(s => `<tr><td class="pl-a"><b>${escapeHtml(s.ticker)}</b> <span>${fmtNum(s.shares)} on ${fullDate(s.sold)}</span></td><td class="pl-f" data-l="Bought">${bought(s)}</td><td class="pl-f is-num" data-l="Sold for">${fmtUSD(s.proceeds)}</td><td class="${s.missing ? 'pl-gone' : 'pl-f'} is-num" data-l="Paid">${s.missing ? '–' : fmtUSD(s.basis)}</td>
+        <td class="pl-b is-num">${made(s)}</td></tr>${s.wash ? `<tr class="is-note"><td colspan="5">You also bought ${escapeHtml(s.ticker)} on ${fullDate(s.wash)}, within 30 days of this sale. The IRS may make you wait to use this loss (a “wash sale”).</td></tr>` : ''}`).join('')}</tbody></table></div>`;
 }
 function txDividendRows() {
   const by = {};
@@ -237,21 +246,21 @@ function txDividendRows() {
   return Object.values(by).sort((a, b) => b.total - a.total);
 }
 function drawTaxFrom() {
-  const box = document.getElementById('tx-from'), sales = txSaleRows(), divs = txDividendRows();
+  const box = document.getElementById('tx-from'), sales = saleRows(txFacts.sales), divs = txDividendRows();
   box.classList.toggle('hidden', !sales.length && !divs.length);
-  const signed = (v) => `<b class="${v > 0.005 ? 'fx-up' : v < -0.005 ? 'fx-down' : ''}">${v > 0.005 ? '+' : v < -0.005 ? '−' : ''}${fmtUSD(Math.abs(v))}</b>`;
   document.getElementById('tx-from-body').innerHTML = `
     <div class="tx-from-top"><p class="tx-lead">From your taxable accounts. When your broker’s 1099 arrives, go by its numbers: it’s what the IRS sees.</p><button type="button" id="btn-tx-csv" class="btn">Download as a spreadsheet</button></div>
-    ${sales.length ? `<div class="overflow-x-auto pl-box"><table class="tx-table pl"><thead><tr><th>Sold</th><th>Bought</th><th class="is-num">Sold for</th><th class="is-num">Paid</th><th class="is-num">Gain or loss</th></tr></thead><tbody>
-      ${sales.map(s => `<tr><td class="pl-a"><b>${escapeHtml(s.ticker)}</b> <span>${fmtNum(s.shares)} on ${fullDate(s.sold)}</span></td><td class="pl-f" data-l="Bought">${s.missing && !s.noCost ? 'Not in Folio' : s.dateUnknown ? 'Date unknown' : fullDate(s.bought)}</td><td class="pl-f is-num" data-l="Sold for">${fmtUSD(s.proceeds)}</td><td class="${s.missing ? 'pl-gone' : 'pl-f'} is-num" data-l="Paid">${s.missing ? '–' : fmtUSD(s.basis)}</td>
-        <td class="pl-b is-num">${s.missing ? s.noCost ? '<small>Add what you paid</small>' : '<small>Add when you bought it</small>' : `${signed(s.gain)}<small>${s.long ? 'Long-term' : 'Short-term'}</small>`}</td></tr>${s.wash ? `<tr class="is-note"><td colspan="5">You also bought ${escapeHtml(s.ticker)} on ${fullDate(s.wash)}, within 30 days of this sale. The IRS may make you wait to use this loss (a “wash sale”).</td></tr>` : ''}`).join('')}</tbody></table></div>` : ''}
+    ${sales.length ? saleTable(sales) : ''}
     ${divs.length ? `<div class="overflow-x-auto"><table class="tx-table"><thead><tr><th>Dividends</th><th>Payments</th><th class="is-num">Total</th></tr></thead><tbody>
       ${divs.map(d => `<tr><td><b>${escapeHtml(d.ticker)}</b></td><td>${d.n}${d.estimated ? ' <span>(estimated)</span>' : ''}</td><td class="is-num"><b>${fmtUSD(d.total)}</b></td></tr>`).join('')}</tbody></table></div>` : ''}`;
 }
+const n2 = (v) => v === null ? '' : v.toFixed(2);
+// A sale in a spreadsheet: stock, shares, bought, sold, sold for, cost, gain or loss, how long it was held. And what to know about it.
+const saleCells = (s) => [s.ticker, +s.shares.toFixed(6), s.missing || s.dateUnknown ? '' : s.bought, s.sold, n2(s.proceeds), n2(s.basis), s.missing ? '' : n2(s.gain), s.missing ? '' : s.long ? 'Long-term' : 'Short-term'];
+const saleWhy = (s) => s.noCost ? 'What you paid isn’t known' : s.missing ? 'No purchase in Folio' : s.wash ? `Possible wash sale: also bought ${s.wash}` : '';
 function downloadTaxCsv() {
-  const n2 = (v) => v === null ? '' : v.toFixed(2);
   downloadCsv(`folio-${TAX_YEAR}-taxes.csv`, ['Type', 'Stock', 'Shares', 'Bought', 'Sold or paid', 'Sold for', 'Cost', 'Gain or loss', 'Held', 'Dividend', 'Note'], [
-    ...txSaleRows().map(s => ['Sale', s.ticker, +s.shares.toFixed(6), s.missing || s.dateUnknown ? '' : s.bought, s.sold, n2(s.proceeds), n2(s.basis), s.missing ? '' : n2(s.gain), s.missing ? '' : s.long ? 'Long-term' : 'Short-term', '', s.noCost ? 'What you paid isn’t known' : s.missing ? 'No purchase in Folio' : s.wash ? `Possible wash sale: also bought ${s.wash}` : '']),
+    ...saleRows(txFacts.sales).map(s => ['Sale', ...saleCells(s), '', saleWhy(s)]),
     ...[...txFacts.divs].sort((a, b) => a.payDate.localeCompare(b.payDate)).map(d => ['Dividend', d.ticker, +d.shares.toFixed(6), '', d.payDate, '', '', '', '', n2(d.taxable), d.estimated ? 'Estimated' : ''])
   ]);
 }

@@ -1,6 +1,7 @@
 // Controls on the tax, planning and simulator pages. Runs once, when this file loads.
 (function bindTools() {
-  // Tax Estimator & Tax Harvester Controls
+  // Gains & losses, Tax Estimator & Tax Harvester Controls
+  document.getElementById('panel-gains').addEventListener('click', pressGains);
   bindTaxReturn();
   document.getElementById('harv-bracket').addEventListener('change', () => renderTaxHarvester(computePortfolio()));
   document.getElementById('harv-account').addEventListener('change', () => {

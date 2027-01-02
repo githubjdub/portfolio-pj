@@ -7,7 +7,7 @@
 // away: the day they were last here, while "Welcome back" is up }.
 window.folioTours = (() => {
   const DAY = 864e5, AWAY = 30 * DAY, NEW = 14 * DAY, daysSince = (d) => (Date.now() - (Date.parse(d) || 0)) / DAY;
-  const PAGES = new Set(['home', 'inbox', 'you', 'search', 'holdings', 'transactions', 'structure', 'performance', 'arena', 'retrospective', 'dividends', 'passive-income', 'retirement', 'net-worth',
+  const PAGES = new Set(['home', 'inbox', 'you', 'search', 'holdings', 'transactions', 'structure', 'performance', 'arena', 'retrospective', 'dividends', 'gains', 'passive-income', 'retirement', 'net-worth',
     'tax-estimator', 'tax-harvester', 'backtester', 'risk-corr', 'watchlist', 'hedge-funds', 'ci-congress', 'ci-insiders', 'research', 'profile', 'alert-settings', 'avatar', 'member']);
   const LINKED = new Set(['member', 'research']);   // mostly opened from a link someone sent: whoever lands there came for that page, not for a tour
   const wasHere = (() => { try { return Number(localStorage.getItem('folio_here')) || 0; } catch { return 0; } })();   // read before this visit is written down (24-visits.js)

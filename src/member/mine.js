@@ -15,9 +15,10 @@ function memberSideHtml(data, { scene, fol, cr, joined, ownerView }) {
 }
 // One line for the owner: who can see the page, and when their trades show.
 function memberSeenHtml() {
-  const s = showcase.row, wait = tradeWait(s?.delay_days, s?.trade_delay_days);
+  const s = showcase.row, wait = tradeWait(s?.delay_days, s?.trade_delay_days), seen = pageSeenBy(memberView.showcase);
+  const kept = [['performance', 'returns'], ['holdings', 'holdings'], ['trades', 'trades']].filter(([k]) => seen[k] === 'followers').map(([, t]) => t), shared = seen.trades === 'followers' ? 'shared' : 'trades shared';
   const say = !accountPlan.isPublic ? ['Private', 'only you can see this page'] : !s?.enabled ? ['Public', 'returns and holdings aren’t shared']
-    : ['Public', !s.post_activity ? 'trades aren’t shared' : wait === 90 ? 'trades shared quarterly' : wait ? `trades shared after ${DELAY_WORDS[wait] || `${wait} days`}` : 'trades shared as you make them'];
+    : ['Public', `${kept.length ? `${andMore(kept)} for followers only, ` : ''}${!s.post_activity ? 'trades aren’t shared' : wait === 90 ? `${shared} quarterly` : wait ? `${shared} after ${DELAY_WORDS[wait] || `${wait} days`}` : `${shared} as you make them`}`];
   return `<p class="mb-seen">${visIcon(accountPlan.isPublic ? VIS_ICONS.eye : VIS_ICONS.lock)}<span><b>${say[0]}</b>, ${say[1]}</span><button type="button" data-member-share class="fx-link">Change</button></p>`;
 }
 
