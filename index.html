@@ -59,9 +59,9 @@
   <link rel="preconnect" href="https://ngfirkcsgpitfgfimitj.supabase.co" crossorigin />
   <link rel="preload" href="app/fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
   <!-- Built from src/ by "npm run build", which also fills in the versions. Edit the source, not app/. -->
-  <link rel="stylesheet" href="app/app.css?v=8f21f3fc08" onerror="folioRetry()" />
+  <link rel="stylesheet" href="app/app.css?v=c8944cb9c5" onerror="folioRetry()" />
   <script defer src="app/vendor.js?v=7f9522547e" onerror="folioRetry()"></script>
-  <script defer src="app/core.js?v=358d3e6cf4" onerror="folioRetry()"></script>
+  <script defer src="app/core.js?v=099aacbe04" onerror="folioRetry()"></script>
 </head>
 <body class="bg-white dark:bg-folio-darkBg text-slate-900 dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col overflow-x-hidden">
 
@@ -413,8 +413,7 @@
       <button type="button" data-page="performance"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 17l6-6 4 4 7-8M15.5 7h5v5"/></svg>Performance</button>
       <button type="button" data-page="dividends"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17zM14.7 9.4c-.5-.8-1.5-1.2-2.7-1.2-1.5 0-2.7.7-2.7 1.9 0 2.7 5.5 1.3 5.5 4.1 0 1.2-1.2 2-2.8 2-1.3 0-2.4-.5-2.9-1.4M12 6.6v1.6m0 8v1.4"/></svg>Income</button>
       <button type="button" data-page="tax-estimator"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 4h11v16l-2.7-1.7L12 20l-2.8-1.7L6.5 20zM9.8 8.5h4.4M9.8 12.2h4.4"/></svg>Taxes</button>
-      <button type="button" data-page="retirement"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 17.5h17M7 17.5a5 5 0 0 1 10 0M12 6v3M5.2 10.2l1.9 1.7M18.8 10.2l-1.9 1.7"/></svg>Retirement</button>
-      <button type="button" data-page="backtester"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h8M18 7h2M4 17h2M12 17h8M15 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM9 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/></svg>What-ifs</button>
+      <button type="button" data-page="net-worth"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16v11H4zM4 8l11-3.5V8M15.5 13.5h.01"/></svg>Net worth</button>
     </div>
     <div id="side-recent"></div>
   </div></nav>
@@ -443,7 +442,7 @@
       </div>
     </section>
 
-    <!-- The pages that belong together, like Dividends, Gains & losses and Income plan (TAB_NAMES in 12-research.js) -->
+    <!-- The pages that belong together, like Dividends and Gains & losses (TAB_NAMES in 12-research.js) -->
     <section id="workspace-nav" class="hidden border-b border-slate-200 dark:border-slate-800">
       <div class="tools-bar">
         <div id="account-strip" data-account-strip class="hidden"><div id="account-chips" role="group" aria-label="Show one account or all" class="flex items-center gap-1 overflow-x-auto no-scrollbar"></div></div>
@@ -565,6 +564,7 @@
         <div class="ib-list">
         <div class="flex items-center justify-between gap-3"><h1 class="page-title">Inbox</h1><button type="button" data-page="alert-settings" class="round-btn" aria-label="Alert settings" title="Alert settings"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h8M18 7h2M4 17h2M12 17h8M15 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM9 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/></svg></button></div>
         <div id="notif-bar"></div>
+        <div id="notif-asks"></div>
         <div id="notif-syndicate"></div>
         <div id="notif-list"></div>
         </div>
@@ -932,7 +932,6 @@
           </div>
           <div class="flex flex-wrap gap-2">
             <button id="rs-watch" type="button" class="fx-chip !px-3 !py-2"></button>
-            <button id="rs-add-bt" type="button" class="fx-chip !px-3 !py-2">Test in a mix</button>
             <button id="rs-link" type="button" class="fx-chip !px-3 !py-2">Copy link</button>
             <button id="rs-refresh" type="button" class="fx-chip !px-3 !py-2" aria-label="Refresh"><svg class="w-3.5 h-3.5 sm:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M20 11A8 8 0 0 0 5.6 6.6L4 8.2M4 4v4.2h4.2M4 13a8 8 0 0 0 14.4 4.4l1.6-1.6M20 20v-4.2h-4.2"/></svg><span class="hidden sm:inline">Refresh</span></button>
           </div>
@@ -1462,6 +1461,8 @@
         </div>
       </div>
 
+      <div id="div-ahead" class="hidden inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4 sm:p-5 scroll-mt-24"></div>
+
       <!-- What each stock paid, or why it paid nothing. Or the payments month by month -->
       <div id="div-ledger" class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4 sm:p-5 scroll-mt-24">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
@@ -1486,131 +1487,8 @@
         <div id="gl-list" class="gl-part"></div>
       </div>
       <div id="gl-open" class="gl-part"></div>
+      <div id="gl-loss" class="gl-part scroll-mt-24"></div>
       <p id="gl-fine" class="text-[11px] fx-muted max-w-3xl"></p>
-    </section>
-
-    <!-- Income plan -->
-    <section id="panel-passive-income" class="tab-panel hidden space-y-4">
-      <div class="page-head">
-        <div>
-          <h2 class="page-title">Income plan</h2>
-          <p class="page-sub">What your holdings could pay you in dividends, and which ones pay the most.</p>
-        </div>
-      </div>
-
-      <div id="pi-results" class="space-y-4">
-      <!-- Income in numbers -->
-      <dl class="stats sm:!grid-cols-4">
-          <div><dt>A year</dt><dd id="pi-annual">$0.00</dd><dd class="sub">At the last 12 months’ rate</dd></div>
-          <div><dt>An average quarter</dt><dd id="pi-quarter">$0.00</dd><dd class="sub">Real payments vary</dd></div>
-          <div><dt>An average month</dt><dd id="pi-month">$0.00</dd><dd class="sub">A twelfth of the year</dd></div>
-          <div><dt>Yield on what you paid</dt><dd id="pi-yoc">0.00%</dd><dd class="sub">A year &divide; what your shares cost</dd></div>
-        </dl>
-
-      <!-- Dividends by quarter -->
-      <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4 sm:p-5 space-y-3">
-        <div>
-          <h3 class="sec-title">Dividends by quarter</h3>
-          <p class="text-xs text-slate-500 dark:text-slate-400">The last eight quarters. The dashed line is what an average quarter could pay now.</p>
-        </div>
-        <div id="chart-pi-quarterly" class="w-full h-[260px] relative"></div>
-      </div>
-
-      <!-- The next 12 months -->
-      <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4 sm:p-5 space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 class="sec-title">The next 12 months</h3>
-            <p class="text-xs text-slate-500 dark:text-slate-400">What your current holdings could pay each month.</p>
-          </div>
-          <span class="text-[11px] fx-muted">Estimated</span>
-        </div>
-        <div id="chart-pi-calendar" class="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-2.5 text-xs"></div>
-      </div>
-
-      <!-- Income by stock -->
-      <div class="space-y-3">
-        <div>
-          <h3 class="sec-title">What each one pays in a year</h3>
-          <p class="text-xs text-slate-500 dark:text-slate-400">The biggest payer first.</p>
-        </div>
-        <div id="pi-security-cards" class="grid grid-cols-1 md:grid-cols-2 gap-x-10"></div>
-      </div>
-
-      <!-- If every dividend bought more shares. Shown once its code is there (renderDripSimulator in src/tools/labs.js) -->
-      <div id="pi-reinvest" class="hidden inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4 sm:p-5 space-y-5 scroll-mt-24">
-        <div>
-          <h3 class="sec-title">If you reinvested your dividends</h3>
-          <p class="text-xs text-slate-500 dark:text-slate-400">What you’d end up with if every dividend bought more shares, next to keeping the cash.</p>
-        </div>
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-          <div>
-            <label for="drip-years" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">How long</label>
-            <select id="drip-years" class="fx-input">
-              <option value="" selected>Choose…</option>
-              <option value="3">3 years</option>
-              <option value="5">5 years</option>
-              <option value="10">10 years</option>
-              <option value="15">15 years</option>
-              <option value="20">20 years</option>
-            </select>
-          </div>
-          <div>
-            <label for="drip-div-growth" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Dividend growth a year (%)</label>
-            <input id="drip-div-growth" type="number" placeholder="Typical: 5" min="0" max="20" step="0.5" class="fx-input font-mono" />
-          </div>
-          <div>
-            <label for="drip-price-growth" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Price growth a year (%)</label>
-            <input id="drip-price-growth" type="number" placeholder="Typical: 6.5" min="-5" max="20" step="0.5" class="fx-input font-mono" />
-          </div>
-          <div>
-            <label for="drip-tax-rate" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Tax on dividends</label>
-            <select id="drip-tax-rate" class="fx-input">
-              <option value="" selected>Choose…</option>
-              <option value="0">0%, retirement account</option>
-              <option value="15">15%, most people</option>
-              <option value="20">20%, high income</option>
-              <option value="24">24%, taxed like wages</option>
-            </select>
-          </div>
-        </div>
-        <div id="drip-results" class="space-y-5">
-          <dl class="stats sm:!grid-cols-3 lg:!grid-cols-5">
-            <div><dt>If you reinvest</dt><dd id="drip-kpi-total">$--</dd><dd class="sub">Dividends buy more shares</dd></div>
-            <div><dt>If you keep the cash</dt><dd id="drip-kpi-cash">$--</dd><dd class="sub">Shares plus the cash</dd></div>
-            <div><dt>Extra from reinvesting</dt><dd id="drip-kpi-edge">$--</dd><dd id="drip-kpi-edge-pct" class="sub"></dd></div>
-            <div><dt>Shares added</dt><dd id="drip-kpi-shares">+--</dd><dd class="sub">Across everything you own</dd></div>
-            <div><dt>Dividends a year by then</dt><dd id="drip-kpi-income">$--/yr</dd><dd id="drip-kpi-yoc" class="sub"></dd></div>
-          </dl>
-          <div class="space-y-2">
-            <div class="flex items-center justify-end gap-4 text-[11px] fx-muted">
-              <span class="inline-flex items-center gap-1.5"><span class="w-3 h-0.5 bg-emerald-400 inline-block"></span>Reinvested</span>
-              <span class="inline-flex items-center gap-1.5"><span class="w-3 h-0.5 bg-slate-400 inline-block"></span>Kept as cash</span>
-            </div>
-            <div id="chart-drip-growth" class="w-full h-[290px] relative"></div>
-          </div>
-          <details class="fold text-xs">
-            <summary class="font-semibold text-slate-900 dark:text-white">For each holding</summary>
-            <div class="overflow-x-auto border border-slate-200/80 dark:border-slate-800 rounded-xl mt-3">
-              <table class="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr class="bg-slate-50/90 dark:bg-folio-darkSurface border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                    <th class="py-2.5 px-4">Security</th>
-                    <th class="py-2.5 px-4">Shares now</th>
-                    <th class="py-2.5 px-4">Shares added</th>
-                    <th class="py-2.5 px-4">Shares then</th>
-                    <th class="py-2.5 px-4">Value then</th>
-                    <th class="py-2.5 px-4">Income per year</th>
-                    <th class="py-2.5 px-4">Yield on cost</th>
-                  </tr>
-                </thead>
-                <tbody id="drip-table-body" class="divide-y divide-slate-100 dark:divide-slate-800/80"></tbody>
-              </table>
-            </div>
-          </details>
-        </div>
-      </div>
-      </div>
     </section>
 
     <!-- Taxes for one year (TAX_YEAR in src/tools/tax.js) -->
@@ -1635,71 +1513,6 @@
       <details id="tx-from" class="fold tx-fold"><summary>Sales and dividends Folio counted for 2026</summary><div id="tx-from-body"></div></details>
       <details id="tx-lines" class="fold tx-fold"><summary>Every line, worked out</summary><div id="tx-lines-body"></div></details>
       <p class="text-[11px] fx-muted">An estimate for planning, not a tax return and not tax advice. Uses the IRS figures for 2026 and each state’s 2026 rules, as modeled by <a href="https://github.com/PolicyEngine/policyengine-us" target="_blank" rel="noopener" class="underline hover:text-slate-900 dark:hover:text-white">PolicyEngine</a>. Leaves out the alternative minimum tax, the earned income credit, the qualified business income deduction, education credits, and city and county income taxes.</p>
-    </section>
-
-    <!-- Tax losses -->
-    <section id="panel-tax-harvester" class="tab-panel hidden space-y-4">
-      <div class="page-head">
-        <div>
-          <h2 class="page-title">Tax losses you could use</h2>
-          <p id="harv-sub" class="page-sub">Selling at a loss can lower your tax.</p>
-        </div>
-        <select id="harv-account" aria-hidden="true" tabindex="-1" class="fx-input !hidden w-auto">
-          <option value="taxable">US taxable account</option>
-          <option value="ira">Tax-advantaged (IRA / 401k)</option>
-        </select>
-      </div>
-
-      <!-- Gains and losses -->
-      <div class="overflow-x-auto">
-        <table class="harv-sum">
-          <thead><tr><th><span class="sr-only">Which shares</span></th><th scope="col">Held a year or less</th><th scope="col">Held longer</th><th scope="col">Total</th></tr></thead>
-          <tbody>
-            <tr><th scope="row">Sold this year</th><td id="harv-st-real">$0.00</td><td id="harv-lt-real">$0.00</td><td id="harv-tot-real">$0.00</td></tr>
-            <tr><th scope="row">Not sold yet</th><td id="harv-st-unreal">$0.00</td><td id="harv-lt-unreal">$0.00</td><td id="harv-tot-unreal">$0.00</td></tr>
-          </tbody>
-          <tfoot><tr><th scope="row"><span class="sr-only">How it is taxed</span></th><td>Taxed at your normal rate</td><td>Taxed at a lower rate</td><td>What you’d gain or lose</td></tr></tfoot>
-        </table>
-      </div>
-
-      <!-- Losses you could use, purchase by purchase -->
-      <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4 sm:p-5 space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 class="sec-title">Your purchases, one by one</h3>
-            <p class="text-[11px] fx-muted">Tick the ones at a loss to see the tax saved, the 30-day rule and something similar to hold instead.</p>
-          </div>
-          <span id="harv-opp-pill" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-rose-500/15 text-rose-700 dark:text-rose-400"></span>
-        </div>
-        <div id="harv-bracket-wrap" class="flex flex-wrap items-center gap-2 text-xs">
-          <label for="harv-bracket" class="font-medium text-slate-600 dark:text-slate-300">Your federal tax bracket</label>
-          <select id="harv-bracket" class="fx-input w-auto">
-            <option value="">Choose…</option>
-            <option value="10">10%</option><option value="12">12%</option><option value="22">22%</option><option value="24">24%</option>
-            <option value="32">32%</option><option value="35">35%</option><option value="37">37%</option>
-          </select>
-          <button data-ask-again="tax-harvester" type="button" class="font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Help me pick</button>
-          <span id="harv-rate-note" class="text-[11px] fx-muted"></span>
-        </div>
-        <div id="harv-sim-banner" class="hidden rounded-xl p-3.5 bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3 text-xs"></div>
-        <div class="overflow-x-auto border border-slate-200/80 dark:border-slate-800 rounded-xl">
-          <table class="pl w-full text-left border-collapse text-xs">
-            <thead>
-              <tr class="bg-slate-50/90 dark:bg-folio-darkSurface border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                <th class="py-2.5 px-4">Purchase</th>
-                <th class="py-2.5 px-4">Term</th>
-                <th class="py-2.5 px-4">Shares</th>
-                <th class="py-2.5 px-4">What you paid</th>
-                <th class="py-2.5 px-4">Worth now</th>
-                <th class="py-2.5 px-4">Gain or loss</th>
-                <th class="py-2.5 px-4">What you can do</th>
-              </tr>
-            </thead>
-            <tbody id="harv-lots-body" class="divide-y divide-slate-100 dark:divide-slate-800/80"></tbody>
-          </table>
-        </div>
-        <div id="harv-explain" class="hidden rounded-xl p-4 bg-slate-50 dark:bg-folio-darkSurface border border-slate-200/80 dark:border-slate-800 space-y-3"></div>
-      </div>
     </section>
 
     <!-- Net worth: cash, investments, real estate, other assets and debts, by month -->
@@ -1755,93 +1568,6 @@
 
       <div id="nw-sections" class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start"></div>
       <p class="text-[11px] fx-muted">Values you type are estimates you control. Folio doesn’t connect to your bank. <button data-ask-again="net-worth" type="button" class="font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Answer the questions again</button></p>
-      </div>
-    </section>
-
-    <!-- Retirement -->
-    <section id="panel-retirement" class="tab-panel hidden space-y-4">
-      <div class="page-head">
-        <div>
-          <h2 class="page-title">Retirement</h2>
-          <p class="page-sub">How your savings, spending and retirement date could play out across 5,000 possible futures, in today’s dollars.</p>
-        </div>
-      </div>
-
-      <div id="ret-main" class="space-y-4">
-      <!-- Starting point -->
-      <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-5 space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <h3 class="sec-title">Your plan</h3>
-          <div class="flex flex-wrap items-center gap-3">
-          <button data-ask-again="retirement" type="button" class="text-xs font-semibold text-slate-500 dark:text-slate-400 hover:underline">Answer the questions again</button>
-          <button id="btn-ret-typical" type="button" class="text-xs font-semibold text-slate-500 dark:text-slate-400 hover:underline">Fill in typical growth</button>
-          <button id="btn-ret-sync" type="button" class="text-xs font-semibold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current">Use my portfolio</button>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 text-xs">
-          <div>
-            <label for="ret-age" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Your age</label>
-            <input id="ret-age" type="number" placeholder="Your age" min="18" max="100" class="fx-input font-mono" />
-          </div>
-          <div>
-            <label for="ret-savings" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Saved so far ($)</label>
-            <input id="ret-savings" type="number" placeholder="e.g. 250000" min="0" step="500" class="fx-input font-mono" />
-          </div>
-          <div>
-            <label for="ret-monthly" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Added each month ($)</label>
-            <input id="ret-monthly" type="number" placeholder="0 if none" min="0" step="100" class="fx-input font-mono" />
-          </div>
-          <div>
-            <label for="ret-target-age" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Retirement age <span class="font-normal">(your age if already retired)</span></label>
-            <input id="ret-target-age" type="number" placeholder="Age you stop working" min="18" max="100" class="fx-input font-mono" />
-          </div>
-          <div>
-            <label for="ret-spend" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Yearly spending once retired ($)</label>
-            <input id="ret-spend" type="number" placeholder="e.g. 60000" min="10000" step="2000" class="fx-input font-mono" />
-          </div>
-          <div>
-            <label for="ret-return" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Growth per year, after inflation (%)</label>
-            <input id="ret-return" type="number" placeholder="Typical: 6.5" min="1" max="14" step="0.5" class="fx-input font-mono" />
-          </div>
-          <div>
-            <label for="ret-ss" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Social Security and pension, per year ($)</label>
-            <input id="ret-ss" type="number" placeholder="0 if none" min="0" step="1000" class="fx-input font-mono" />
-          </div>
-          <div>
-            <label for="ret-vol" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Yearly ups and downs (%)</label>
-            <input id="ret-vol" type="number" placeholder="Typical: 15" min="4" max="35" step="1" class="fx-input font-mono" />
-          </div>
-          <div>
-            <label for="mcl-goal" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">An amount to reach by then ($) <span class="font-normal">(optional)</span></label>
-            <input id="mcl-goal" type="number" placeholder="e.g. 1000000" min="0" step="25000" class="fx-input font-mono" />
-          </div>
-        </div>
-
-        <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
-          <div id="ret-sync-note" class="text-[11px] fx-muted"></div>
-          <button id="btn-run-mc" type="button" class="btn btn-main">
-            Update my plan
-          </button>
-        </div>
-      </div>
-
-      <!-- Results -->
-      <div id="ret-results" class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-5 space-y-4">
-        <dl class="stats sm:!grid-cols-2 lg:!grid-cols-4">
-            <div><dt id="mc-success-label">Chance it lasts to age 90</dt><dd id="mc-success">--%</dd></div>
-            <div><dt id="mc-ret-median-label">Middle outcome at retirement</dt><dd id="mc-ret-median">$--</dd></div>
-            <div><dt id="mc-ret-p10-label">If markets go badly</dt><dd id="mc-ret-p10">$--</dd></div>
-            <div><dt id="mc-goal-label">Reaching a goal</dt><dd id="mc-goal">—</dd><dd class="sub"><button id="btn-ret-goal" type="button" class="fx-link">Set a goal</button></dd></div>
-          </dl>
-        <div>
-          <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] fx-muted mb-2">
-            <span>Where your savings could go. Shaded: 8 in 10 futures. Line: the middle one.</span>
-            <span id="ret-paths-note">5,000 possible futures</span>
-          </div>
-          <div id="chart-mc-fan" class="w-full h-[300px] relative"></div>
-        </div>
-      </div>
       </div>
     </section>
 
@@ -1914,112 +1640,6 @@
             </thead>
             <tbody id="retro-table-body" class="divide-y divide-slate-100 dark:divide-slate-800/80"></tbody>
           </table>
-        </div>
-      </div>
-    </section>
-
-    <!-- Test a mix -->
-    <section id="panel-backtester" class="tab-panel hidden space-y-4">
-      <div class="page-head">
-        <div>
-          <h2 class="page-title">Test a different mix</h2>
-          <p class="page-sub">Start from what you own, change the mix, and see how it would have done against the market.</p>
-        </div>
-      </div>
-
-      <!-- Choices -->
-      <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4 grid grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
-        <div>
-          <label for="bt-horizon" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">How far back</label>
-          <select id="bt-horizon" class="fx-input">
-            <option value="1">1 year</option>
-            <option value="3">3 years</option>
-            <option value="5" selected>5 years</option>
-            <option value="10">10 years</option>
-          </select>
-        </div>
-        <div>
-          <label for="bt-rebalance" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Reset to the mix</label>
-          <select id="bt-rebalance" class="fx-input">
-            <option value="none">Never (buy and hold)</option>
-            <option value="quarterly" selected>Every quarter</option>
-            <option value="annual">Every year</option>
-          </select>
-        </div>
-        <div class="col-span-2 lg:col-span-1">
-          <label for="bt-benchmark" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Compare with</label>
-          <select id="bt-benchmark" class="fx-input">
-            <option value="SPY" selected>S&amp;P 500 (SPY)</option>
-            <option value="QQQ">Nasdaq-100 (QQQ)</option>
-            <option value="BAL">60% stocks, 40% bonds</option>
-          </select>
-        </div>
-        <div>
-          <label for="bt-capital" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Money to start with ($)</label>
-          <input id="bt-capital" type="number" min="1" step="any" class="fx-input font-mono" />
-        </div>
-        <div>
-          <label for="bt-dca" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Added each month ($)</label>
-          <input id="bt-dca" type="number" value="0" min="0" step="250" class="fx-input font-mono" />
-        </div>
-      </div>
-
-      <!-- The result in numbers -->
-      <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4">
-        <dl class="stats sm:!grid-cols-4">
-          <div><dt>Ending value</dt><dd id="bt-kpi-end">$--</dd><dd id="bt-kpi-end-sub" class="sub"></dd></div>
-          <div><dt>Return per year</dt><dd id="bt-kpi-cagr">--%</dd><dd id="bt-kpi-cagr-sub" class="sub"></dd></div>
-          <div><dt>Biggest drop</dt><dd id="bt-kpi-mdd">--%</dd><dd id="bt-kpi-mdd-sub" class="sub"></dd></div>
-          <div><dt>Beyond the market (alpha)</dt><dd id="bt-kpi-alpha">--%</dd><dd class="sub">What the market doesn’t explain</dd></div>
-          <div><dt>Typical swing</dt><dd id="bt-kpi-vol">--%</dd><dd class="sub">Up or down in a year</dd></div>
-          <div><dt>Return for the risk (Sharpe)</dt><dd id="bt-kpi-sharpe">--</dd><dd class="sub">Higher is better, above 1 is good</dd></div>
-          <div><dt>Return for the drops (Sortino)</dt><dd id="bt-kpi-sortino">--</dd><dd class="sub">Same, but counts only falls</dd></div>
-          <div><dt>Against the market (beta)</dt><dd id="bt-kpi-beta">--</dd><dd class="sub">1.0 moves with it</dd></div>
-        </dl>
-      </div>
-
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <!-- The mix -->
-        <div class="lg:col-span-4 inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4 sm:p-5 space-y-3">
-          <div class="flex items-center justify-between">
-            <div>
-              <h3 class="sec-title">The mix</h3>
-              <p class="text-[11px] fx-muted">Drag a slider, or add any stock.</p>
-            </div>
-            <span id="bt-weight-sum" class="px-2 py-0.5 rounded-full text-[11px] font-mono font-bold bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200">100%</span>
-          </div>
-          <div class="relative text-xs">
-            <div class="flex gap-1.5">
-              <input id="bt-add-ticker" type="text" autocomplete="off" placeholder="Add a ticker, e.g. NVDA" class="fx-input flex-1 font-ticker uppercase placeholder:normal-case placeholder:font-sans" />
-              <button id="btn-bt-add-ticker" type="button" class="btn btn-main">Add</button>
-            </div>
-            <div id="bt-add-dropdown" class="ac-list hidden"></div>
-          </div>
-          <div class="flex flex-wrap gap-1.5"><button id="btn-bt-sync" type="button" class="btn btn-sm">Use my mix</button><button id="btn-bt-equal" type="button" class="btn btn-sm">Split evenly</button><button id="btn-bt-normalize" type="button" class="btn btn-sm">Make it 100%</button></div>
-          <div id="bt-weights-list" class="space-y-3 pt-1"></div>
-        </div>
-
-        <!-- Growth and drops -->
-        <div class="lg:col-span-8 space-y-4">
-          <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4 sm:p-5 space-y-2">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <h3 class="sec-title">Growth of your money</h3>
-              <div class="flex items-center gap-4 text-[11px] fx-muted">
-                <span class="inline-flex items-center gap-1.5"><span class="w-3 h-0.5 bg-emerald-400 inline-block"></span>This mix</span>
-                <span class="inline-flex items-center gap-1.5"><span class="w-3 h-0.5 bg-slate-400 inline-block"></span><span id="bt-bm-legend">S&amp;P 500 (SPY)</span></span>
-              </div>
-            </div>
-            <p id="bt-note" class="text-[11px] fx-muted !mt-0.5" aria-live="polite"></p>
-            <div id="chart-bt-growth" class="w-full h-[270px] relative"></div>
-          </div>
-
-          <div class="inst-card bg-white dark:bg-folio-darkCard border border-slate-200/90 dark:border-folio-darkBorder rounded-2xl p-4 sm:p-5 space-y-2">
-            <div class="flex items-center justify-between">
-              <h3 class="sec-title">Drops from the high (%)</h3>
-              <span class="text-[11px] fx-muted">How far below its best</span>
-            </div>
-            <div id="chart-bt-drawdown" class="w-full h-[180px] relative"></div>
-          </div>
         </div>
       </div>
     </section>

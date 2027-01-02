@@ -78,22 +78,14 @@ const TOURS = {
   dividends: () => [
     { at: '#div-results .stats', say: ['What you’ve been paid', 'Real payments, for the shares you owned on each cut-off day.'] },
     { at: '#chart-div-monthly', say: ['Month by month', 'Many companies pay every three months, so some months are quiet.'] },
+    { at: '#div-ahead', say: ['The next 12 months', 'An estimate of which months bring something in.'] },
     { at: '#div-ledger', say: ['Where it came from', 'Open a stock to see each payment, or why there wasn’t one.'] }
   ],
   gains: () => [
     { at: '#gl-sum', say: ['Short-term or long-term?', 'Hold something longer than a year and its gain is usually taxed at a lower rate. Folio keeps the two apart for you.'] },
     { at: '#gl-list', say: ['Every sale, one by one', 'What you paid, what you got, and how long you held it.'] },
-    { at: '#gl-open', say: ['What you still own', 'What selling today would bring, and which purchases pass one year next.'] }
-  ],
-  'passive-income': () => [
-    { at: '#pi-results .stats', say: ['What you could be paid', 'If your stocks keep paying what they pay now.'] },
-    { at: cardOf('#chart-pi-calendar'), say: ['The next 12 months', 'An estimate of which months bring something in.'] },
-    { at: '#pi-security-cards', say: ['Who pays you the most?', 'The biggest payer comes first.'] }
-  ],
-  retirement: () => [
-    { at: '#ret-results .stats', say: ['Your plan, tried 5,000 times', 'How often the money lasted, the middle result, and a bad run.'] },
-    { at: '#chart-mc-fan', say: ['Good times and bad', '8 in 10 futures stay inside the shaded part. The line is the middle one.'] },
-    { at: cardOf('#ret-age'), say: tourFind('#ret-results .stats').length ? ['Nothing is final', 'Change a number, press “Update my plan”, and see what moves.'] : ['Start here', 'Fill in what you know, and I’ll try your plan 5,000 times.'] }
+    { at: '#gl-open', say: ['What you still own', 'What selling today would bring, and which purchases pass one year next.'] },
+    { at: '#gl-loss', say: ['Losses you could use', 'A loss can lower your tax, as long as you don’t buy the same stock again for 30 days.'] }
   ],
   'net-worth': () => [
     { at: '#nw-main .stats', say: ['Own, minus owe', 'That’s your net worth. The rest of the page is how you got there.'] },
@@ -104,16 +96,6 @@ const TOURS = {
     { at: '#tx-result, #tx-bar', say: ['The answer stays in view', 'It moves with every number you type. What you sold in Folio is already counted.'] },
     { at: '#tx-form', say: ['Fill in what you know', 'A few answers are enough. The rest can stay empty.'] },
     { at: '#tx-lines > summary', say: ['Want to check the math?', 'Every line is worked out in here.'] }
-  ],
-  'tax-harvester': () => [
-    { at: '#panel-tax-harvester .harv-sum', say: ['Your gains and losses', 'What you’ve sold this year, and what you haven’t sold yet.'] },
-    { at: '#harv-bracket-wrap', say: ['Pick your tax bracket', 'Then you can see what a loss would save you.'] },
-    { at: () => document.getElementById('harv-lots-body')?.closest('table'), say: ['One row for each purchase', 'Tick one that’s at a loss to see the tax saved and the 30-day rule.'] }
-  ],
-  backtester: () => [
-    { at: cardOf('#bt-weights-list'), say: ['Try any mix', 'Drag a slider or add a stock. Your real portfolio stays as it is.'] },
-    { at: '#panel-backtester .stats', say: ['What would have happened', 'Worked out from real past prices. The past doesn’t promise anything about the future.'] },
-    { at: '#chart-bt-growth', say: ['Your mix and the market', 'The same money in both, from the same day.'] }
   ],
   'risk-corr': () => [
     { at: '#panel-risk-corr .stats', say: ['How bumpy is the ride?', 'How much your portfolio swings, and what a bad month could look like.'] },

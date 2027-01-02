@@ -60,7 +60,7 @@ window.folioNews = (() => {
   function comingHtml() {
     const line = (icon, words, when, attrs = '') => `<li><${attrs ? `button type="button" ${attrs}` : 'div'}>${lineIcon(icon)}<span>${words}</span><b>${when}</b></${attrs ? 'button' : 'div'}></li>`;
     const paid = state.transactions.length ? dividendsAhead(computePortfolio().selectedOpen) : null;
-    const list = [paid && [paid.day, line('coin', `Dividends ≈ ${fmtUSD0(paid.amount)}`, paid.when, 'data-page="passive-income"')],
+    const list = [paid && [paid.day, line('coin', `Dividends ≈ ${fmtUSD0(paid.amount)}`, paid.when, 'data-page="dividends" data-at="div-ahead"')],
       ...[['jobs', 'Next jobs report'], ['prices', 'Next inflation report'], ['rates', 'Next Fed decision']].map(([k, words]) => N.on && N.next[k] >= TODAY_STR && [N.next[k], line(ICONS[k], words, dayWord(N.next[k]))])].filter(Boolean);
     return list.length ? `<h2 class="sec-title">Coming up</h2><ul class="hs-dates">${list.sort((a, b) => a[0].localeCompare(b[0])).map(x => x[1]).join('')}</ul>` : '';
   }

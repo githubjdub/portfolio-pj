@@ -98,7 +98,7 @@ window.stepFlow = function stepFlow(host, cfg) {
 // pageAsks[page]: a cfg for stepFlow, with known(): there are answers already, now(): what they are, begin(): what's known before the first time, save(a): puts them on the page (only the ones
 // given, when the rest is skipped), and show: the result to bring into view. In src/tools/questions.js.
 // Kept with their settings: asked { page: true }.
-const pageAsks = {}, ASKED_BEFORE = { retirement: 'retIntroDone', 'net-worth': 'nwIntroDone' };   // the names two of them were saved under
+const pageAsks = {}, ASKED_BEFORE = { 'net-worth': 'nwIntroDone' };   // the name one of them was saved under
 const askPanel = (id) => document.getElementById(`panel-${id}`), isAsking = (id) => Boolean(askPanel(id)?.classList.contains('is-asking'));
 // True while the page is asking. Its answers may still be on their way from the account: it looks again on every update, and puts the questions away.
 function askFirst(id) {

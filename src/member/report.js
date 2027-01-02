@@ -100,9 +100,11 @@ function memberHeadlineHtml(sc, rep) {
 function memberLockedHtml(seen, who) {
   const a = postsAsSeen(memberView.activity, memberView.asVisitor), n = a?.audience === 'followers' ? Number(a.locked) || 0 : 0, signedIn = accountPlan.user && !memberView.asVisitor;
   const list = [seen.performance === 'followers' ? ['trend', 'Returns and risk scorecard'] : '', seen.holdings === 'followers' ? ['grid', 'Holdings'] : '', n ? ['mix', `${fmtCount(n)} trade${n === 1 ? '' : 's'}`] : '', seen.amounts === 'followers' ? ['coin', 'Portfolio size'] : ''].filter(Boolean);
+  // Someone who approves their followers gets a request, and whoever sent one waits here.
+  const f = memberView.follow, them = list.length > 1 ? 'them' : 'it', asked = signedIn && f?.asked, hint = asked ? 'You’ll hear if they say yes' : !signedIn ? 'With a free account' : f?.approve ? 'They say yes or no' : '';
   return !list.length ? '' : `<section class="mb-key" aria-label="For followers only"><div class="min-w-0"><span class="aud aud-followers">${lineIcon('key')}Followers only</span>
       <h2>${escapeHtml(who)} keeps ${list.length > 1 ? 'these' : 'this'} for followers</h2><ul>${list.map(([icon, t]) => `<li>${lineIcon(icon)}${t}</li>`).join('')}</ul></div>
-    <div class="mb-key-go"><button type="button" data-member-follow="on">Follow to see ${list.length > 1 ? 'them' : 'it'}</button>${signedIn ? '' : '<small>With a free account</small>'}</div></section>`;
+    <div class="mb-key-go"><button type="button" data-member-follow="${asked ? 'off' : 'on'}"${asked ? ' title="Press to take it back"' : ''}>${asked ? 'Requested' : `${f?.approve ? 'Ask' : 'Follow'} to see ${them}`}</button>${hint ? `<small>${hint}</small>` : ''}</div></section>`;
 }
 // What they share with nobody, in one line at the end.
 function memberPrivateHtml(seen) {

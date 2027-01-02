@@ -28,24 +28,29 @@ const followPop = (() => {
       const got = (data.people || []).filter(p => p.username && !have.has(p.username));
       cur.people.push(...got);
       // Nothing new came back: stop there instead of asking forever.
-      Object.assign(cur, { status: 'ready', at: Date.now(), total: got.length ? Number(data.total) || 0 : cur.people.length, hidden: Number(data.hidden) || 0 });
+      Object.assign(cur, { status: 'ready', at: Date.now(), total: got.length ? Number(data.total) || 0 : cur.people.length, hidden: Number(data.hidden) || 0, closed: data.closed === true });
     }
     if (now && key(now.name, now.which) === k) paint(skip);
   }
 
   const button = (p) => p.is_me ? '<span class="fx-muted text-[11px] px-2">You</span>'
     : p.i_follow ? `<button type="button" class="fp-btn is-on" data-fp-follow="off" data-name="${escapeHtml(p.username)}" aria-label="Unfollow @${escapeHtml(p.username)}"><span>Following</span><span>Unfollow</span></button>`
+    : window.folioAsks.asked(p.username) ? `<button type="button" class="fp-btn is-on" data-fp-follow="off" data-name="${escapeHtml(p.username)}" aria-label="Take back your request to follow @${escapeHtml(p.username)}"><span>Requested</span><span>Take back</span></button>`
     : `<button type="button" class="fp-btn" data-fp-follow="on" data-name="${escapeHtml(p.username)}" aria-label="Follow @${escapeHtml(p.username)}">Follow</button>`;
+  // Whoever approves their followers can also take one off the list.
+  const canRemove = () => now.which === 'followers' && now.name === accountPlan.username && window.folioAsks.on();
+  const removeBtn = (p) => p.is_me || !canRemove() ? '' : `<button type="button" class="fp-off" data-fp-remove="${escapeHtml(p.username)}" data-name="${escapeHtml(p.display_name || `@${p.username}`)}" title="Remove" aria-label="Remove @${escapeHtml(p.username)} from your followers">${lineIcon('x')}</button>`;
   const row = (p, i) => `<li class="fp-row" style="--i:${Math.min(i, 8)}">
       <button type="button" class="fp-who" data-follow-open="${escapeHtml(p.username)}">${avatarImg(p.username, 'w-10 h-10 shrink-0')}
         <span class="min-w-0"><span class="flex items-center gap-1.5"><span class="font-semibold text-slate-900 dark:text-white truncate">${escapeHtml(p.display_name || p.username)}</span>${p.is_pro ? '<span class="px-1.5 py-px rounded-full text-[11px] font-semibold bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200" data-pill="pro">Pro</span>' : ''}</span>
-        <span class="block fx-muted truncate">@${escapeHtml(p.username)}</span></span></button>${button(p)}</li>`;
+        <span class="block fx-muted truncate">@${escapeHtml(p.username)}</span></span></button>${button(p)}${removeBtn(p)}</li>`;
   function foot(L) {
     if (L.status === 'error') return '<p class="py-4 text-center fx-muted">Couldn’t load this list. <button type="button" class="font-semibold underline underline-offset-4" data-fp-retry>Try again</button></p>';
     if (L.status === 'loading' || L.people.length < L.total) return skeletonHtml('people', L.people.length ? 1 : 4);
+    if (L.closed) return `<p class="py-8 text-center text-[11px] fx-muted">Only people who follow @${escapeHtml(now.name)} can see this list.</p>`;
     const mine = now.name === accountPlan.username;
     const none = L.people.length || L.hidden ? '' : now.which === 'followers' ? 'No followers yet.' : mine ? 'You aren’t following anyone yet. Search for people at the top.' : 'Not following anyone yet.';
-    const more = L.hidden ? `${L.people.length ? 'Plus ' : ''}${fmtCount(L.hidden)} ${L.hidden === 1 ? 'person whose profile is' : 'people whose profiles are'} private or not finished.` : '';
+    const more = L.hidden ? `${L.people.length ? 'Plus ' : ''}${fmtCount(L.hidden)} ${L.hidden === 1 ? 'person whose profile is' : 'people whose profiles are'} private or not finished.${canRemove() ? ` <button type="button" class="fx-link" data-fp-remove="">Remove ${L.hidden === 1 ? 'them' : 'all of them'}</button>` : ''}` : '';
     return none || more ? `<p class="${L.people.length ? 'py-3' : 'py-8'} text-center text-[11px] fx-muted">${none || more}</p>` : '';
   }
   // from: how many rows are already on screen, so scrolling adds to the list instead of redrawing it.
@@ -114,6 +119,7 @@ const followPop = (() => {
     if (t.closest('[data-fp-retry]')) { const k = key(now.name, now.which), L = lists.get(k), more = Boolean(L?.people.length); if (L) L.status = 'idle'; load(now.name, now.which, more); el.querySelector('.fp-end').innerHTML = foot(lists.get(k)); return; }
     const who = t.closest('[data-follow-open]')?.dataset.followOpen;
     if (who) { close(); return window.openMember(who); }
+    const rm = t.closest('[data-fp-remove]'); if (rm) return void remove(rm.dataset.fpRemove, rm.dataset.name || '');
     const f = t.closest('[data-fp-follow]');
     if (f) { if (!accountPlan.user) close(); f.disabled = true; followMember(f.dataset.name, f.dataset.fpFollow === 'on').finally(() => { f.disabled = false; }); }
   }
@@ -122,7 +128,28 @@ const followPop = (() => {
     lists.forEach(L => L.people.forEach(p => { if (p.username === name) p.i_follow = on; }));
     const me = lists.get(key(accountPlan.username, 'following')), theirs = lists.get(key(name, 'followers'));
     if (me) me.at = 0; if (theirs) theirs.at = 0;
-    el?.querySelectorAll('[data-fp-follow]').forEach(b => { if (b.dataset.name === name) { const had = document.activeElement === b, li = b.parentElement; b.outerHTML = button({ username: name, i_follow: on }); if (had) li.lastElementChild.focus({ preventScroll: true }); } });
+    buttons();
+  }
+  // Every button again, where someone's state changed: followed, asked, or neither.
+  function buttons() {
+    const people = now ? lists.get(key(now.name, now.which))?.people || [] : [];
+    el?.querySelectorAll('[data-fp-follow]').forEach(b => {
+      const p = people.find(x => x.username === b.dataset.name), box = document.createElement('div'); if (!p) return;
+      box.innerHTML = button(p); const fresh = box.firstElementChild; if (fresh.outerHTML === b.outerHTML) return;
+      const had = document.activeElement === b; b.replaceWith(fresh); if (had) fresh.focus({ preventScroll: true });
+    });
+  }
+  // Taking someone off your followers, or (without a name) everyone whose profile is private or not finished.
+  async function remove(u, name) {
+    const ok = await window.folioAsk({ title: u ? `Remove ${escapeHtml(name)}?` : 'Remove them?', confirm: 'Remove', tone: 'danger', body: `<p>${u ? 'They stop following you' : 'Everyone whose profile is private or not finished stops following you'}, and ${u ? 'they ' : ''}would have to ask again. Folio doesn’t tell them.</p>` });
+    if (!ok) return;
+    const { error } = await supabaseClient.rpc('remove_follower', u ? { p_name: u } : {}).then(r => r, () => ({ error: { hint: 'That didn’t go through. Check your connection and try again.' } }));
+    if (error) return window.showToast(error.hint || error.message, 'error');
+    const L = lists.get(key(accountPlan.username, 'followers'));
+    if (L && u) { L.people = L.people.filter(p => p.username !== u); L.total = Math.max(0, L.total - 1); } else if (L) L.hidden = 0;
+    if (now) paint(); if (u) window.folioFollowers.gone(u); loadFollowers(true);
+    if (memberView.name === u && memberView.follow) memberView.follow = { ...memberView.follow, follows_me: false };
+    window.showToast(u ? `${name} doesn’t follow you anymore.` : 'They don’t follow you anymore.', 'info');
   }
 
   document.addEventListener('pointerover', (e) => {
@@ -141,7 +168,7 @@ const followPop = (() => {
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && el) { e.stopPropagation(); close(true); } }, true);
   window.addEventListener('hashchange', () => close());
   window.addEventListener('resize', place);
-  return { stats, changed, close, forget: () => { lists.clear(); close(); } };
+  return { stats, changed, buttons, close, forget: () => { lists.clear(); close(); } };
 })();
 
 // ---- New followers, for the Inbox. The database lists followers newest first, without a date. So this device remembers who it has
@@ -152,6 +179,7 @@ window.folioFollowers = (() => {
   let uid = null, at = 0, list = [];   // list: { username, name, back: they follow them too, at: when this device first saw them }
   const key = () => `folio_followers_${uid}`;
   async function load(force = false) {
+    window.folioAsks.load();
     const me = accountPlan.user?.id || null, name = accountPlan.username;
     if (uid !== me) { uid = me; at = 0; list = []; }
     if (!me || !name || !supabaseClient || (!force && Date.now() - at < FRESH)) return;

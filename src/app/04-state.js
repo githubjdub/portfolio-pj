@@ -70,24 +70,17 @@ const state = {
   alertSeen: {},          // alert id -> when it first showed up (for alerts about an ongoing condition)
   alertReadAt: {},        // alert id -> when it was read (read alerts clear 2 weeks later)
   dismissedAlerts: {},    // alert id -> when the member removed it
-  harvestSelected: new Set(),
   // Anvil Ported Modules State
   selectedHfId: 'berkshire',
   hfSubView: 'holdings',
-  dripYears: '',        // blank until the person picks; the simulator waits for them
-  dripDivGrowth: '',
-  dripPriceGrowth: '',
-  dripTaxRate: '',
   retroFilter: 'all',
   retroMore: false,
-  // Experimental Lab State
+  // Choices made on pages that are gone (testing a mix, and possible futures): only kept with their settings
   btHorizon: 5,
   btRebalance: 'quarterly',
   btBenchmark: 'SPY',
-  btCapital: '',        // blank: start from the portfolio's current value
   btDca: 0,
-  btCustomWeights: null,
-  mclRealMode: true,    // from a page that's now part of Retirement: only kept with their settings
+  mclRealMode: true,
   // Net worth tracker and tax return (kept like the settings below: in the account too, for members)
   netWorth: null,
   taxReturn: null
@@ -96,14 +89,11 @@ const state = {
 // =========================================================================
 // TOOL SETTINGS: remembered in this browser and, when signed in, saved to the account (user_settings)
 // =========================================================================
-// Choices kept in page state (charts, simulators) and inputs read straight from the page (retirement).
-// Answers from a page that's gone stay in prefInputs: nothing a member saved is dropped.
+// Choices kept in page state, and inputs read straight from the page.
+// What was chosen or answered on a page that's gone stays with them (the last five fields, and anything else in prefInputs): nothing a member saved is dropped.
 const PREF_FIELDS = ['perfBenchmark', 'perfRange', 'perfFrom', 'perfTo', 'perfWeightMode', 'boardGroup', 'boardArea', 'divRange',
   'btHorizon', 'btRebalance', 'btBenchmark', 'btDca', 'mclRealMode'];
-const PREF_INPUTS = ['ret-age', 'ret-savings', 'ret-monthly', 'ret-target-age', 'ret-spend', 'ret-return', 'ret-ss', 'ret-vol',
-  'mcl-goal',
-  'drip-years', 'drip-div-growth', 'drip-price-growth', 'drip-tax-rate', 'bt-horizon', 'bt-rebalance', 'bt-benchmark', 'bt-capital', 'bt-dca',
-  'perf-benchmark', 'harv-bracket'];
+const PREF_INPUTS = ['perf-benchmark'];
 const PREF_DEFAULTS = Object.fromEntries(PREF_FIELDS.map(k => [k, state[k]]));
 state.prefInputs = {};   // only inputs the person changed; the rest keep following the portfolio
 state.prefsMore = {};    // settings in the account that this page doesn't know, handed back untouched
@@ -149,31 +139,10 @@ function restorePrefsOnPage() {
     const el = PREF_INPUTS.includes(id) && document.getElementById(id);
     if (!el) return;
     if (el.type === 'checkbox') el.checked = v === true || v === 'true'; else el.value = String(v);
-    if (el.type === 'range') el.dispatchEvent(new Event('input')); // updates the value shown beside the slider
   });
   setPressed('.perf-range-btn', b => b.dataset.range === state.perfRange);
   setPressed('.div-range-btn', b => b.dataset.divrange === state.divRange);
   setPressed('.perf-weight-btn', b => b.dataset.weight === state.perfWeightMode);
-  // Inputs with no made-up default: what the person entered, else blank.
-  [['drip-years', 'dripYears'], ['drip-div-growth', 'dripDivGrowth'], ['drip-price-growth', 'dripPriceGrowth'], ['drip-tax-rate', 'dripTaxRate'], ['bt-capital', 'btCapital']]
-    .forEach(([id, k]) => {
-      state[k] = id in state.prefInputs ? String(state.prefInputs[id]) : '';
-      const el = document.getElementById(id);
-      if (el) el.value = state[k];
-    });
-  [['bt-horizon', 'btHorizon'], ['bt-rebalance', 'btRebalance'], ['bt-benchmark', 'btBenchmark'], ['bt-dca', 'btDca']]
-    .forEach(([id, k]) => { const el = document.getElementById(id); if (el && !(id in state.prefInputs)) el.value = String(state[k]); });
-}
-
-// Fills an input for the person (a button they pressed) and remembers it like a typed value.
-function rememberInput(id, value) {
-  const el = document.getElementById(id);
-  if (!el) return;
-  el.value = String(value);
-  if (PREF_INPUTS.includes(id)) {
-    state.prefInputs = { ...state.prefInputs, [id]: el.value };
-    StorageEngine.save();
-  }
 }
 
 // Saves after the page's own handlers have run (listeners on document fire last).
@@ -381,12 +350,14 @@ function cachedDaily(ticker) {
   }
   return null;
 }
-const trailingDividend = (ticker) => {
-  const s = cachedDaily(ticker);
-  if (!s) return null;
-  const from = shiftDate(TODAY_STR, { years: -1 });
-  return s.dividends.filter(d => d.date > from && d.date <= TODAY_STR).reduce((sum, d) => sum + d.amount, 0);
-};
+// A year of what one share pays: from its latest payment back to just after the same one a year earlier, so a payment that comes some days early or late is never missed or
+// counted twice. Empty once it stops paying, null while its real history isn't there.
+function yearOfPay(ticker) {
+  const paid = cachedDaily(ticker)?.dividends.filter(d => d.date > shiftDate(TODAY_STR, { years: -1, days: -31 }) && d.date <= TODAY_STR); if (!paid?.length) return paid || null;
+  const from = shiftDate(paid.at(-1).date, { years: -1, days: Math.min(20, Math.round(180 / paid.length)) });   // half the time between two payments, at most
+  return paid.filter(d => d.date > from);
+}
+const trailingDividend = (ticker) => yearOfPay(ticker)?.reduce((sum, d) => sum + d.amount, 0) ?? null;
 function heldBefore(list, date, inclusive = false) {
   return Math.max(0, list.reduce((s, t) => (inclusive ? t.date <= date : t.date < date) ? s + (t.action === 'Sell' ? -1 : 1) * (Number(t.shares) || 0) : s, 0));
 }
@@ -409,16 +380,6 @@ function weightsOn(date, bySector) {
 
 // ---- Benchmarks and small statistics helpers ----
 const BENCHMARK_PROFILES = { SPY: { name: 'S&P 500 (SPY)' }, QQQ: { name: 'Nasdaq-100 (QQQ)' }, BAL: { name: '60/40 Balanced' } };
-
-// Repeatable random draws: the same seed always gives the same ones.
-function makePrng(seed) {
-  let s = seed >>> 0;
-  const nextU = () => {
-    s = (s * 1664525 + 1013904223) >>> 0;
-    return Math.max(1e-7, s / 4294967296);
-  };
-  return () => Math.sqrt(-2 * Math.log(nextU())) * Math.cos(2 * Math.PI * nextU());
-}
 
 function sampleMean(arr) {
   return arr.length ? arr.reduce((s, v) => s + v, 0) / arr.length : 0;

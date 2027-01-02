@@ -282,7 +282,7 @@ function renderFeed() {
 // Each comes with the reason, and following one brings up the next.
 const MEET_UNTIL = 5;
 function peopleHtml() {
-  const all = feedView.suggestions || [], of = (k) => all.filter(u => (u.kind || 'best') === k), like = of('like'), owns = of('owns');
+  const all = (feedView.suggestions || []).filter(u => !window.folioAsks.asked(u.username)), of = (k) => all.filter(u => (u.kind || 'best') === k), like = of('like'), owns = of('owns');
   const list = [...like.slice(0, 2), ...owns.slice(0, 1), ...like.slice(2), ...owns.slice(1), ...of('best')].slice(0, 3).map(u => ({ u, id: escapeHtml(u.username), name: escapeHtml(u.display_name || `@${u.username}`), w: window.folioCompare.whyMeet(u) }));
   if (!list.length) return '';
   const row = ({ u, id, name, w }) => `<li>${avatarImg(u.username, 'w-10 h-10')}
@@ -450,7 +450,8 @@ function renderMember() {
     : `${fol ? (fol.i_follow
         ? `<button type="button" data-member-follow="off" class="${btn}" aria-pressed="true">Following</button>${fol.posting ? `<button type="button" data-member-notify="${fol.notify ? 'off' : 'on'}" class="${btn} ${fol.notify ? '!border-slate-900 dark:!border-white !text-slate-900 dark:!text-white' : ''}" aria-pressed="${Boolean(fol.notify)}" title="${isPro() ? (fol.notify ? 'Alerts are on: you hear about each post' : 'Get an alert on Home and on your phone when they post') : 'Alerts for people you follow are part of Pro'}">${fol.notify ? 'Alerts on' : 'Get alerts'}${isPro() ? '' : ' · Pro'}</button>` : ''}`
         : fol.blocked ? `<button type="button" data-block="${escapeHtml(data.username)}" data-on="no" class="${btn}">Unblock</button>`
-        : '<button type="button" data-member-follow="on" class="btn btn-main" aria-pressed="false">Follow</button>') : ''}${canWrite ? `<button type="button" data-talk="${escapeHtml(data.username)}" class="btn btn-main">Message</button>` : ''}${more
+        : fol.asked ? `<button type="button" data-member-follow="off" class="${btn}" aria-pressed="true" title="Press to take it back">Requested</button>`
+        : `<button type="button" data-member-follow="on" class="btn btn-main" aria-pressed="false">${fol.approve ? 'Ask to follow' : fol.asks ? 'Follow back' : 'Follow'}</button>`) : ''}${canWrite ? `<button type="button" data-talk="${escapeHtml(data.username)}" class="btn btn-main">Message</button>` : ''}${more
         ? `<span class="mb-more"><button type="button" data-dots aria-haspopup="menu" aria-expanded="false" aria-label="More" class="${btn} h-full">${lineIcon('dots')}</button><span role="menu" class="cm-menu cm-menu-left hidden"><button type="button" role="menuitem" data-member-copy>Share profile</button>${fol.blocked ? '' : `<button type="button" role="menuitem" data-block="${escapeHtml(data.username)}" data-name="${escapeHtml(data.display_name || `@${data.username}`)}">Block</button>`}</span></span>`
         : `<button type="button" data-member-copy class="${btn}">Share profile</button>`}`;
   const filings = asVisitor && seen.holdings !== 'everyone' ? [] : memberView.filings || [], rep = sc ? memberReport(sc, filings) : null;
@@ -465,7 +466,7 @@ function renderMember() {
     : memberActivityHtml(data, ownerView);
   const ownerNote = own ? memberOwnerNote(sc, rep) : '';
   const mine = ownerView ? myPageHtml(data) : null;   // the tabs of their own page, and the open one unless it's the overview
-  const scene = `<div class="av-stand"><button type="button" class="av-banner" data-av-tint="${escapeHtml(data.username)}" data-avatar-3d="${escapeHtml(data.username)}" data-title="${escapeHtml(who)}" aria-label="See ${escapeHtml(who)}’s Foo in 3D">${window.folioAvatars.banner(data.username)}<span class="av-3d" aria-hidden="true">View in 3D</span></button><button type="button" class="av-play hidden" data-av-play></button></div>`;
+  const scene = `<div class="av-stand"><button type="button" class="av-banner" data-av-tint="${escapeHtml(data.username)}" data-avatar-3d="${escapeHtml(data.username)}" data-title="${escapeHtml(who)}" aria-label="View in 3D: ${escapeHtml(who)}’s Foo">${window.folioAvatars.banner(data.username)}<span class="av-3d" aria-hidden="true">View in 3D</span></button><button type="button" class="av-play hidden" data-av-play></button></div>`;
   const chips = `${cr?.tier ? `<button type="button" data-page="cred-guide" class="hover:opacity-80" aria-label="${escapeHtml(CRED_TIERS[cr.tier]?.name || 'Cred')} tier: how Cred works">${credTierChip(cr.tier)}</button>` : ''}${data.is_pro ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-900/[.06] dark:bg-white/10 text-slate-700 dark:text-slate-200" data-pill="pro">Pro</span>' : ''}`;
   const about = `${data.bio ? `<p class="mt-2.5 text-sm text-slate-700 dark:text-slate-300 max-w-xl whitespace-pre-line leading-relaxed break-words">${richBio(data.bio)}</p>` : ownerView ? '<p class="mt-3 text-sm fx-muted">No bio yet. <button type="button" data-page="profile" data-ptab="profile" class="text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4 hover:decoration-current font-semibold">Add one</button> so people know how you invest.</p>' : ''}
       ${more && fol.blocked ? '<p class="mt-3 text-sm fx-muted">You blocked this member. They can’t message you, follow you or comment on your posts.</p>' : ''}
@@ -477,7 +478,7 @@ function renderMember() {
   const name2 = `<div class="flex flex-wrap items-center gap-2"><h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">${escapeHtml(who)}</h1>${chips}</div>
           <div class="font-mono text-sm fx-muted mt-0.5">@${escapeHtml(data.username)}${more && fol.follows_me ? '<span class="mb-back">Follows you</span>' : ''}</div>`;
   const rest = `${mine?.tabs || ''}
-  ${mine?.html ?? `${ownerNote}
+  ${mine?.html ?? `${ownerNote}${own ? '' : window.folioAsks.pageHtml(who, fol)}
   ${ownerView || fol?.i_follow || fol?.blocked ? '' : memberLockedHtml(seen, who)}
   ${sc ? memberTabsHtml(sc, rep) : ''}
   ${body}

@@ -11,6 +11,7 @@ function computeNotifications(pData) {
   // A gift waiting to be opened, and people who just started following them
   if (window.folioGifts) you(window.folioGifts.notices());
   if (window.folioFollowers) you(window.folioFollowers.notices());
+  if (window.folioAsks) you(window.folioAsks.notices());
   // New things for this member's Foo, waiting to be collected
   if (window.folioAvatars) you(window.folioAvatars.notices());
   // Last month against their rival, and the last days of the leaderboard's Coins
@@ -93,8 +94,8 @@ function computeNotifications(pData) {
       id: `tlh-${losing.length}`,
       tone: 'amber',
       title: `${losing.length} purchase${losing.length === 1 ? '' : 's'} down over $100 could lower your taxes`,
-      desc: `Selling could cancel out up to ${fmtUSD(totLoss)} of gains. See how much tax that saves in Tax losses.`,
-      actionTab: 'tax-harvester'
+      desc: `Selling could cancel out up to ${fmtUSD(totLoss)} of gains. Gains & losses shows which ones, and what to know before you sell.`,
+      actionTab: 'gains'
     });
   }
   // 3. Concentration alert
@@ -192,7 +193,7 @@ const inInbox = (a) => !a.id.startsWith('ci-') || a.source === 'comment';
 // What's new: a number on Inbox, a dot on Home.
 let unreadNow = { inbox: 0, home: 0 };
 function renderNotifBadge(pData = computePortfolio()) {
-  unreadNow = { inbox: window.folioDM.fresh() + window.folioSyndicate.fresh(), home: 0 };   // each conversation with something new counts once, and so does their syndicate
+  unreadNow = { inbox: window.folioDM.fresh() + window.folioSyndicate.fresh() + window.folioAsks.fresh().length, home: 0 };   // each conversation with something new counts once, and so do their syndicate and everyone who wants to follow them
   computeNotifications(pData).forEach(a => { if (!state.readAlerts.has(a.id)) unreadNow[inInbox(a) ? 'inbox' : 'home']++; });
   document.querySelectorAll('[data-unread="inbox"]').forEach(badge => {
     badge.textContent = unreadNow.inbox > 99 ? '99+' : String(unreadNow.inbox);
@@ -257,7 +258,6 @@ function renderKPIs(pData) {
   set('anat-buy-cap', fmtUSD(pData.totalBuyCapital));
   set('anat-sale-proc', fmtUSD(pData.totalSaleProceeds));
   set('anat-inv-profit', signed(pData.investmentProfit));
-  set('ret-sync-note', `Your portfolio is worth ${fmtUSD(pData.totalWithCash)} today.`);
   renderAccountStrip();
 }
 
@@ -384,8 +384,6 @@ function renderAccountStrip() {
 
 function setAccountView(id) {
   state.accountView = id === 'all' || state.accounts.some(a => a.id === id) ? id : 'all';
-  state.harvestSelected.clear();
-  state.btCustomWeights = null;
   StorageEngine.save();
   updateAll();
   if (state.activeTab === 'research') drawRsTicket();
@@ -675,12 +673,12 @@ function renderTopHoldings(pData) {
 
 }
 
-const NEEDS_HOLDINGS = new Set(['holdings', 'structure', 'performance', 'dividends', 'gains', 'passive-income', 'tax-estimator', 'tax-harvester', 'retrospective', 'backtester', 'risk-corr']);
+const NEEDS_HOLDINGS = new Set(['holdings', 'structure', 'performance', 'dividends', 'gains', 'tax-estimator', 'retrospective', 'risk-corr']);
 const setup = { started: false, shows: '' }, HOME_TITLE = document.title; // the title in index.html, for the first page
 // Signed in, or about to be: the session is read a moment after the page opens.
 const maybeSignedIn = () => { try { return Boolean(accountPlan.user) || Object.keys(localStorage).some(k => /^sb-.+-auth-token$/.test(k)); } catch { return Boolean(accountPlan.user); } };
 // After the first holdings: where they're held and what matters most, two taps on one small card. Both can wait.
-const FOCUS_OPTS = [['growth', 'Growing my money'], ['income', 'Income from dividends'], ['retirement', 'Retiring comfortably'], ['taxes', 'Paying less tax']];
+const FOCUS_OPTS = [['growth', 'Growing my money'], ['income', 'Income from dividends'], ['taxes', 'Paying less tax']];
 function renderFit() {
   const el = document.getElementById('ov-fit'), on = Boolean(state.settings.askFit) && state.transactions.length > 0 && !window.isExamplePortfolio();
   el.classList.toggle('hidden', !on); if (!on) { el.innerHTML = ''; return; }
@@ -712,9 +710,7 @@ document.addEventListener('click', (e) => {
 // Swaps in the setup card when the open tab has nothing to work with. You has a card of its own for that (22c-you.js).
 function syncEmptyState() {
   const noTrades = !state.transactions.length, tab = state.activeTab, home = tab === 'home';
-  // The mix page also works with only the stocks added to it, before anything is owned.
-  const trying = tab === 'backtester' && !!state.btCustomWeights;
-  const empty = home ? noTrades && homeView !== 'news' : NEEDS_HOLDINGS.has(tab) && !viewTransactions().length && !trying;
+  const empty = home ? noTrades && homeView !== 'news' : NEEDS_HOLDINGS.has(tab) && !viewTransactions().length;
   const whole = empty && !(home && maybeSignedIn());   // a member's feed can have news before their first stock: it stays, under the setup card
   document.getElementById(`panel-${tab}`).classList.toggle('is-empty', whole);
   document.getElementById('empty-state').classList.toggle('hidden', !empty);

@@ -1,7 +1,7 @@
 // =========================================================================
 // REAL MONTHLY RETURNS
-// What the mix, risk and futures pages are worked out from: month-end prices from the live feed, with dividends added
-// back. Nothing here is made up. A stock without enough history is left out, and the page says so.
+// What Risk, and a stock's yearly swing, are worked out from: month-end prices from the live feed, with dividends added back.
+// Nothing here is made up. A stock without enough history is left out, and the page says so.
 // =========================================================================
 const RISK_MONTHS = 60, MIN_RISK_MONTHS = 24, MIN_MIX_MONTHS = 12;
 const monthBefore = (m) => shiftDate(`${m}-01`, { days: -1 }).slice(0, 7);

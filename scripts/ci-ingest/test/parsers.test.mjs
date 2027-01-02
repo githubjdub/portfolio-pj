@@ -5,7 +5,7 @@ import { parseForm4, parseCurrentFeed, parseDailyIndex, ownershipXml } from '../
 import { parsePtrLines, parseIndex, amountRange, usDate } from '../lib/house.mjs';
 import { parseReportList, parsePtrTable } from '../lib/senate.mjs';
 import { buildMembers, matchHouse, matchSenate } from '../lib/members.mjs';
-import { buildPushes, messagePushes, syndicatePushes } from '../lib/push.mjs';
+import { buildPushes, messagePushes, followPushes, syndicatePushes } from '../lib/push.mjs';
 
 const fx = (f) => readFileSync(new URL(`./fixtures/${f}`, import.meta.url), 'utf8');
 
@@ -159,6 +159,14 @@ test('a message notification says who wrote, never what, and keeps the name out 
   assert.deepEqual(p.map(x => [x.payload.title, x.payload.url]), [['Sorrel Finch sent you a message', '/#/messages/sorrel'], ['@theo_grant sent you 3 messages', '/#/messages/theo_grant'], ['4 people sent you messages', '/#/messages']]);
   assert.equal(p[2].payload.body, '@ardo, @wren, @juniper and 1 more');
   assert.ok(!JSON.stringify(p).includes('secret')); assert.match(p[0].payload.tag, /^dm-[0-9a-f]{16}$/); assert.notEqual(p[0].payload.tag, p[1].payload.tag);
+});
+
+test('follow requests on the phone: who asks and who said yes, with no names in the open part', () => {
+  const row = (kind, ...who) => ({ user_id: 'u1', kind, who: who.map(name => ({ u: name.toLowerCase().replace(/\W/g, ''), name })), n: who.length });
+  const p = followPushes([row('ask', 'Hollis Reed'), row('ask', 'Hollis Reed', '@garnet'), row('yes', 'Wren Ito'), row('yes', '@ardo', '@wren', '@juniper', '@hollis')]);
+  assert.deepEqual(p.map(x => [x.payload.title, x.payload.body, x.payload.url]), [['Hollis Reed wants to follow you', 'Say yes or no in your Inbox.', '/#/inbox'], ['2 people want to follow you', 'Hollis Reed, @garnet', '/#/inbox'],
+    ['Wren Ito said yes', 'You follow them now.', '/#/u/wrenito'], ['4 people said yes', 'You follow them now: @ardo, @wren, @juniper and 1 more', '/#/feed']]);
+  assert.deepEqual([...new Set(p.map(x => x.payload.tag))], ['follow-ask', 'follow-yes']); assert.ok(p.every(x => x.user === 'u1'));
 });
 
 test('a syndicate’s notifications: who, never what, and no names in the open part', () => {

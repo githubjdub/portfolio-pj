@@ -1,8 +1,8 @@
 // ---- You: the portfolio, and every tool behind one card each. Search: what's about the whole market, and what they looked at last. ----
 // Each card names the tool and says one thing about their own numbers, when there is one.
-const YOU_CARDS = [['holdings', 'Holdings', 'grid'], ['performance', 'Performance', 'trend'], ['dividends', 'Income', 'coin'], ['retirement', 'Retirement', 'sun'], ['tax-estimator', 'Taxes', 'paper'], ['backtester', 'What-ifs', 'mix']];
+const YOU_CARDS = [['holdings', 'Holdings', 'grid'], ['performance', 'Performance', 'trend'], ['dividends', 'Income', 'coin'], ['tax-estimator', 'Taxes', 'paper'], ['net-worth', 'Net worth', 'purse']];
 // What matters most to them (two questions after a first stock) puts its card first.
-const FOCUS_CARD = { growth: 'performance', income: 'dividends', retirement: 'retirement', taxes: 'tax-estimator' };
+const FOCUS_CARD = { growth: 'performance', income: 'dividends', taxes: 'tax-estimator', retirement: 'net-worth' };   // (retirement was a choice until 2027)
 const YOU_SAYS = {
   // What the portfolio has made so far, the number at the top of Holdings. How many there are when amounts are hidden or a cost is missing.
   holdings(p) {
@@ -16,12 +16,11 @@ const YOU_SAYS = {
     const next = usd >= 1 ? null : dividendsAhead(p.selectedOpen);   // early in the year, or with new holdings: the first one to come
     return usd >= 1 ? `${got.some(d => d.estimated) ? '≈ ' : ''}${whole(usd)} in dividends this year` : next ? `≈ ${whole(next.amount)} ${next.when.replace(/^\w/, c => c.toLowerCase())}` : 'What your stocks pay you';
   },
-  retirement: () => 'Will your savings last?',
   'tax-estimator'() {
     const [y, m, d] = TODAY_STR.split('-').map(Number), left = 31 - d;
     return m === 12 ? left ? `${left} day${left === 1 ? '' : 's'} left for ${y}` : `Last day for ${y}` : `What you may owe for ${m < 5 ? y - 1 : y}`;
   },
-  backtester: () => 'Test a different mix'
+  'net-worth': () => 'What you own minus what you owe'
 };
 const putHtml = (id, html) => { const el = document.getElementById(id); if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; } return el; };
 
@@ -58,11 +57,9 @@ function paintYouChips() {
 // Every tool, in the words people look for it with. (Its card says something about their own numbers instead.)
 const TOOL_SAYS = {
   holdings: 'What you own, what it’s worth and how it’s doing', transactions: 'Buys and sells, and files to import', structure: 'Sectors, and the rebalance planner',
-  performance: 'You against the S&P 500', arena: 'Your return next to a few famous investors', retrospective: 'Which buys and sells helped',
-  dividends: 'What you’ve been paid', gains: 'Short-term and long-term capital gains, from what you’ve sold', 'passive-income': 'What you could be paid next, and what reinvesting it could do (DRIP)',
-  retirement: 'Will your savings last, and will you reach your goal? Includes Social Security (Monte Carlo)', 'net-worth': 'Cash, investments, property and debts over time',
-  'tax-estimator': 'What you’d owe or get back, federal and state', 'tax-harvester': 'Losses that could lower your taxes, and the wash-sale check',
-  backtester: 'How a different mix would have done (backtest)', 'risk-corr': 'How your stocks move together (correlation)'
+  performance: 'You against the S&P 500', arena: 'Your return next to a few famous investors', retrospective: 'Which buys and sells helped', 'risk-corr': 'How your stocks move together (correlation)',
+  dividends: 'What you’ve been paid, and what the next 12 months could bring', gains: 'Short-term and long-term capital gains, tax losses you could use, and the wash-sale check',
+  'tax-estimator': 'What you’d owe or get back, federal and state', 'net-worth': 'Cash, investments, property and debts over time'
 };
 const press = (id) => () => document.getElementById(id).click();
 const THINGS_TO_DO = [

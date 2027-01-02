@@ -355,7 +355,7 @@ function tradeRecordHtml(rec, own = false, checked = null) {
   return `<div class="mt-3 inline-flex flex-wrap items-center gap-x-2 gap-y-1 text-xs" title="${escapeHtml(tip)}">
     <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full font-semibold ${clean ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : 'bg-amber-500/15 text-amber-800 dark:text-amber-300'}">
       <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3l7.5 3v5.5c0 4.6-3.2 8.3-7.5 9.5-4.3-1.2-7.5-4.9-7.5-9.5V6z"/>${clean ? '<path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4"/>' : '<path stroke-linecap="round" d="M12 8v4.5M12 16h.01"/>'}</svg>
-      ${clean ? 'No edits to past trades' : `${fmtCount(n)} edit${n === 1 ? '' : 's'} to past trades`}<span class="font-normal opacity-80">· last 90 days</span></span>
+      ${clean ? 'No edits to past trades' : `${fmtCount(n)} edit${n === 1 ? '' : 's'} to past trades`}<span class="font-normal">· last 90 days</span></span>
     <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-sky-500/10 text-slate-900 dark:text-white">
       <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path stroke-linecap="round" d="M3.5 9.5h17M8 3v4M16 3v4"/></svg>
       <span class="opacity-80">On Folio since</span><span class="font-semibold">${escapeHtml(since)}</span></span>
