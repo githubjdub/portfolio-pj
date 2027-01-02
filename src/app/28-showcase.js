@@ -383,6 +383,12 @@ async function loadShowcase() {
   loadShowcaseDelay().catch(() => {});
   return showcase.row;
 }
+// The row once more, after the database changed it by itself. If it can't be read, the next look loads everything again.
+async function refreshShowcase() {
+  const uid = accountPlan.user?.id || null; if (!uid || showcase.uid !== uid) return void await loadShowcase();
+  const { data, error } = await supabaseClient.from('profile_showcase').select(showcaseCols()).eq('user_id', uid).maybeSingle().then(r => r, (err) => ({ error: err }));
+  if (showcase.uid === uid) Object.assign(showcase, error ? { uid: null } : { row: data || null, lastSent: data ? JSON.stringify(showcaseWhole(data)) : '' });
+}
 
 async function saveShowcase({ enabled = true, perf, perfFor = 'everyone', holdings, holdingsFor = 'everyone', values, delay = 7, activity = false, detail = 'percent', size = Boolean(showcase.row?.show_size), window: win = showcase.row?.activity_window || 'start', tradeDelay = Number(showcase.row?.trade_delay_days) || 0 }) {
   if (perf) await needPage('arena'); // the snapshot includes portfolio traits

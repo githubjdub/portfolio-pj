@@ -36,7 +36,7 @@ function incomeBars(id, rows, { height, avg = 0 }) {
 
 const NO_DIVIDENDS = (list) => `No dividends in the past year: ${escapeHtml(list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list.at(-1)}` : list[0])}.`;
 
-// --- TAB 5: DIVIDENDS ---
+// --- DIVIDENDS: what was paid, and the next 12 months ---
 let divBy = 'stock';   // what the list under the chart goes by: 'stock' or 'month'
 // What each stock paid since `from`, the largest first. Then the ones that paid nothing, each with the reason, and what would change it.
 // kind: 'paid', 'out' (left out by the member) or 'none'. ask: something that may be missing, as { say, act, usd }. never: doesn't pay dividends.
@@ -63,6 +63,7 @@ function dividendRows(pData, from) {
 }
 
 function renderDividends(pData = computePortfolio()) {
+  drawDividendsAhead(pData); showPart('div-ahead');
   const events = pData.dividendEvents.filter(p => state.selectedTickers.has(p.ticker));
   const month = (day) => Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7)) - 1, now = month(TODAY_STR), many = (n, one) => `${fmtCount(n)} ${one}${n === 1 ? '' : 's'}`, put = (id, text) => { document.getElementById(id).textContent = text; };
   const back = { '3M': 3, '6M': 6, YTD: now % 12 + 1, ALL: events.length ? now - Math.min(...events.map(p => month(p.payDate))) + 1 : 1 }[state.divRange] || 12;
@@ -103,60 +104,17 @@ function renderDividends(pData = computePortfolio()) {
   putHtml('div-payments-list', divBy === 'month' && events.length ? byMonth() : byStock());
 }
 
-// --- TAB 6: PASSIVE INCOME + 12M CALENDAR ---
-function renderPassiveIncome(pData) {
-  const annual = pData.selectedOpen.reduce((s, h) => s + h.shares * h.annualDiv, 0);
-  const qAvg = annual / 4;
-  const mAvg = annual / 12;
-  const yoc = pData.totalSelectedBasis > 0 ? pData.selectedOpen.reduce((s, h) => s + h.knownShares * h.annualDiv, 0) / pData.totalSelectedBasis : null;
-
-  blankNote('pi-results', annual > 0 ? null : { pic: 'garden', title: 'Nothing growing here yet', text: 'Nothing you own pays a dividend right now, so there’s no income to plan.', label: 'Look up a stock', go: () => window.switchTab('search') });
-  if (!(annual > 0)) return false;
-  document.getElementById('pi-annual').textContent = fmtUSD(annual);
-  document.getElementById('pi-quarter').textContent = fmtUSD(qAvg);
-  document.getElementById('pi-month').textContent = fmtUSD(mAvg);
-  document.getElementById('pi-yoc').textContent = yoc === null ? '—' : fmtPct(yoc, false);
-
-  incomeBars('chart-pi-quarterly', QUARTER_KEYS.slice(1).map(({ y, q }, i, all) => {
-    const list = pData.dividendEvents.filter(d => state.selectedTickers.has(d.ticker) && Number(d.exDate.slice(0, 4)) === y && Math.ceil(Number(d.exDate.slice(5, 7)) / 3) === q);
-    return { key: `${y} Q${q}`, tick: `Q${q}`, year: y, name: `Q${q} ${y}${i === all.length - 1 ? ' so far' : ''}`, v: list.reduce((s, d) => s + d.amount, 0), n: list.length };
-  }), { height: 260, avg: qAvg });
-
-  // The next 12 months, starting with next month
-  const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], first = Number(TODAY_STR.slice(5, 7)) % 12;
-  const monthBuckets = Array.from({ length: 12 }, (_, i) => ({ m: monthNames[(first + i) % 12], total: 0, payers: [] })), bucketOf = (m) => monthBuckets[(m - first + 12) % 12];
-  pData.selectedOpen.forEach(h => {
-    if (h.shares * h.annualDiv <= 0) return;
-    // Use the months it actually paid over the last year when known, otherwise a typical quarterly pattern.
-    const from = shiftDate(TODAY_STR, { years: -1 });
-    const paid = (cachedDaily(h.ticker)?.dividends || []).filter(d => d.date > from && d.date <= TODAY_STR).map(d => [Number(d.date.slice(5, 7)) - 1, d.amount]);
-    (paid.length ? paid : [1, 4, 7, 10].map(m => [m, h.annualDiv / 4])).forEach(([m, rate]) => {
-      bucketOf(m).total += h.shares * rate;
-      bucketOf(m).payers.push(h.ticker);
-    });
-  });
-  const maxMo = Math.max(1, ...monthBuckets.map(b => b.total));
-  document.getElementById('chart-pi-calendar').innerHTML = monthBuckets.map(b => `
-    <div class="rounded-xl p-3 bg-slate-50 dark:bg-folio-darkSurface border border-slate-200/80 dark:border-slate-800 space-y-1.5">
-      <div class="flex items-center justify-between">
-        <span class="font-semibold text-slate-500 dark:text-slate-400">${b.m}</span>
-        <span class="font-mono font-bold ${b.total > 0 ? 'text-slate-900 dark:text-white' : 'fx-muted'}">${fmtUSD(b.total)}</span>
-      </div>
-      <div class="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
-        <div class="h-full rounded-full bg-slate-700 dark:bg-slate-300" style="width:${Math.round((b.total / maxMo) * 100)}%"></div>
-      </div>
-      <div class="text-[11px] font-mono fx-muted truncate">${b.payers.length ? [...new Set(b.payers)].join(', ') : '—'}</div>
-    </div>
-  `).join('');
-
-  // The biggest payer first. What pays nothing shares one line at the end.
-  const yearly = (h) => h.shares * h.annualDiv, none = pData.selectedOpen.filter(h => !(yearly(h) > 0)).map(h => h.ticker);
-  document.getElementById('pi-security-cards').innerHTML = pData.selectedOpen.filter(h => yearly(h) > 0).sort((a, b) => yearly(b) - yearly(a)).map(h => {
-    const made = h.costBasis > 0 ? `${fmtPct(h.knownShares * h.annualDiv / h.costBasis)} of what you paid` : 'What you paid isn’t known';
-    return `<button type="button" onclick="window.openStockModal('${escapeHtml(h.ticker)}')" class="pay-each">
-      <span><b>${escapeHtml(h.ticker)}</b>${h.name ? ` ${escapeHtml(h.name)}` : ''}</span><b>${fmtUSD(yearly(h))}</b>
-      <small>${fmtNum(h.shares)} share${h.shares === 1 ? '' : 's'} &times; ${fmtPx(h.annualDiv)}</small><small>${made}</small></button>`;
-  }).join('') + (none.length ? `<p class="md:col-span-2 pt-2 text-xs fx-muted">${NO_DIVIDENDS(none)}</p>` : '');
-
-  return true;
+// The next 12 full months, if everything they own pays what it paid in the past year: how much each month brings, and from whom.
+function drawDividendsAhead(pData) {
+  const next = Number(TODAY_STR.slice(5, 7)), now = Number(TODAY_STR.slice(0, 4)), dollars = (n) => n < 1 ? fmtUSD(n) : fmtUSD0(n);   // next month, with January as 0
+  const months = Array.from({ length: 12 }, (_, i) => ({ m: (next + i) % 12, year: now + Math.floor((next + i) / 12), usd: 0, who: [] }));
+  pData.selectedOpen.forEach(h => { const pay = payByMonth(h); months.forEach(x => { const usd = h.shares * pay[x.m]; if (usd > 0) { x.usd += usd; x.who.push([h.ticker, usd]); } }); });
+  const all = d3.sum(months, x => x.usd), most = d3.max(months, x => x.usd), name = (x, long) => new Date(Date.UTC(x.year, x.m, 15)).toLocaleDateString('en-US', { month: long ? 'long' : 'short', timeZone: 'UTC' });
+  const paid = pData.totalSelectedBasis > 0 && !pData.noCost.length ? all / pData.totalSelectedBasis : 0;   // next to what they paid, when that's known for everything
+  putHtml('div-ahead', !(all > 0) ? '' : `<h3 class="sec-title">The next 12 months</h3>
+    <p class="tx-lead"><b>≈ ${fmtUSD(all)}</b> from ${name(months[0], true)} on, if everything you own pays what it paid in the past year.${paid ? ` That’s ${fmtPct(paid)} a year on what you paid.` : ''}</p>
+    <ol class="ahead" aria-label="Dividends to expect in each month, estimated">${months.map((x, i) => {
+      const who = x.who.sort((a, b) => b[1] - a[1]).map(w => w[0]);
+      return `<li${x.usd > 0 ? '' : ' class="is-none"'}><span>${name(x)}${i && x.m ? '' : ` <small>${x.year}</small>`}</span><b>${x.usd > 0 ? dollars(x.usd) : '–'}</b><i><u style="width:${(x.usd / most * 100).toFixed(1)}%"></u></i><small title="${escapeHtml(who.join(', '))}">${escapeHtml(andMore(who, 2)) || 'No payments'}</small></li>`;
+    }).join('')}</ol>`).classList.toggle('hidden', !(all > 0));
 }

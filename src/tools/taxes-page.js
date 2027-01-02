@@ -188,6 +188,7 @@ function drawTaxResult() {
 
 // --- Under the questions: ways to pay less, dates, and where every number comes from ---
 const dayOf = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+const plusDays = (iso, n) => new Date(new Date(`${iso}T12:00:00Z`).getTime() + n * 864e5).toISOString().slice(0, 10);
 const daysTo = (d) => Math.round((new Date(`${d}T12:00:00Z`) - new Date(`${TODAY_STR}T12:00:00Z`)) / 864e5);
 const daysLeft = (n) => n <= 0 ? 'Today' : `${n} ${n === 1 ? 'day' : 'days'} left`;
 // The last day of the year the US market is open: a sale after it counts for the next tax year.
@@ -201,7 +202,7 @@ function drawTaxHelp(r, L) {
   const running = TODAY_STR.startsWith(String(TAX_YEAR));
   const marginal = marginalRate(r, txFacts), earns = L.totalIncome - L.capital - L.ordDiv > 0, tips = [];
   const room = Math.min(TAX2026.cg0[r.status] - L.taxable, txFacts.unsoldLong), all = room >= txFacts.unsoldLong - 1;
-  if (running && txFacts.unsoldLoss > 100 && L.loss.next < 0.5) tips.push(`You have ${fmtUSD0(txFacts.unsoldLoss)} of losses you haven’t sold. Selling by ${dayOf(lastMarketDay(TAX_YEAR))} would cancel gains first, then up to ${fmtUSD0(L.loss.limit)} of other income. <button type="button" data-tx-tab="tax-harvester" class="fx-link">See Tax losses</button>`);
+  if (running && txFacts.unsoldLoss > 100 && L.loss.next < 0.5) tips.push(`You have ${fmtUSD0(txFacts.unsoldLoss)} of losses you haven’t sold. Selling by ${dayOf(lastMarketDay(TAX_YEAR))} would cancel gains first, then up to ${fmtUSD0(L.loss.limit)} of other income. <button type="button" data-page="gains" data-at="gl-loss" class="fx-link">See which ones</button>`);
   if (running && earns && !L.loss.next && room > 500 && L.capital >= 0) tips.push(`${all ? `Your ${fmtUSD0(txFacts.unsoldLong)}` : `About ${fmtUSD0(room)} of your ${fmtUSD0(txFacts.unsoldLong)}`} in long-term gains you haven’t sold would be taxed at 0% if you sold in ${TAX_YEAR}.`);
   if (TODAY_STR <= TAX_DATES.file && marginal > 0.099 && r.status !== 'mfs') tips.push(`Each $1,000 you put into a traditional IRA by ${dayOf(TAX_DATES.file)} would cut this bill by about ${fmtUSD0(marginal * 1000)}, if you’re allowed to deduct it.`);
   if (L.result <= -1000) tips.push(`Owing $1,000 or more can add a penalty, unless what you paid covers 90% of this year’s tax or 100% of last year’s (110% if you made over $150,000).${TODAY_STR <= TAX_DATES.quarterly ? ` A payment by ${dayOf(TAX_DATES.quarterly)} can shrink it.` : ''}`);

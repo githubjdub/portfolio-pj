@@ -288,7 +288,7 @@ async function loadAccountPlan(user) {
   if (!uid || !supabaseClient) {
     accountPlan = { user: null, status: 'anon', plan: 'free', interval: null, proSince: null, displayName: '' };
     accountActivity = [];
-    window.folioDM.load(); window.folioSyndicate.load();   // nothing of theirs stays on the screen
+    window.folioDM.load(); window.folioSyndicate.load(); window.folioAsks.load();   // nothing of theirs stays on the screen
     return renderPlanEverywhere();
   }
   if (accountPlan.user?.id !== uid) accountPlan = { ...accountPlan, user, status: 'loading', plan: 'free', interval: null, proSince: null };

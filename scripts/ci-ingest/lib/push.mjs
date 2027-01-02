@@ -61,6 +61,13 @@ export function messagePushes(rows) {
   });
 }
 
+/** Someone asks to follow a member who approves their followers, or said yes. rows: what follow_to_push() returns. Names stay out of the tags here too. */
+export function followPushes(rows) {
+  return rows.map(({ user_id: user, kind, who, n }) => { const names = who.map(p => p.name);
+    return { user, payload: { tag: `follow-${kind}`, ...(kind === 'ask' ? { title: n === 1 ? `${names[0]} wants to follow you` : `${n} people want to follow you`, body: n === 1 ? 'Say yes or no in your Inbox.' : names3(names), url: '/#/inbox' }
+      : { title: n === 1 ? `${names[0]} said yes` : `${n} people said yes`, body: n === 1 ? 'You follow them now.' : `You follow them now: ${names3(names)}`, url: n === 1 ? `/#/u/${encodeURIComponent(who[0].u)}` : '/#/feed' }) } }; });
+}
+
 /** Syndicates: someone is let in, asks to join, or wrote in the chat. rows: what syndicate_to_push() returns. Names stay out of the tags here too. */
 export function syndicatePushes(rows) {
   return rows.map(({ user_id: user, kind, name, who, n }) => ({ user, payload: { tag: `syndicate-${kind}`, url: kind === 'ask' ? '/#/syndicate/people' : '/#/syndicate',

@@ -34,10 +34,12 @@ function audTag(who) {
   const [label, icon] = AUDIENCE[who] || AUDIENCE.nobody, inner = `${lineIcon(icon)}${label}`, own = memberView.name === accountPlan.username && !memberView.asVisitor;
   if (own) return `<button type="button" data-member-share class="aud aud-${who}" title="Change who sees this">${inner}</button>`;
   const name = memberView.data?.display_name || `@${memberView.name}`;
-  const why = { everyone: 'Anyone can see this.', followers: `Only people who follow ${name} can see this.${memberView.follow?.i_follow ? ' You’re one of them.' : ''}`, pro: 'Only Pro members can see these trades.' }[who] || `${name} keeps this private.`;
+  const why = { everyone: 'Anyone can see this.', followers: `Only people who follow ${name} can see this.${memberView.follow?.i_follow ? ' You’re one of them.' : memberView.follow?.approve ? ` ${name} says yes or no to everyone who asks.` : ''}`, pro: 'Only Pro members can see these trades.' }[who] || `${name} keeps this private.`;
   return `<span class="aud aud-${who}" ${pillNote(label, why)}>${inner}</span>`;
 }
 const audHead = (title, who) => `<div class="aud-head"><h2 class="sec-title">${title}</h2>${audTag(who)}</div>`;
+// Who gets in: anyone ('public'), people they said yes to ('followers'), or nobody ('private').
+const pageMode = () => !accountPlan.isPublic ? 'private' : window.folioAsks.on() ? 'followers' : 'public';
 const visDay = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 const visAddDays = (iso, n) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 // The day a trade made today shows, for a wait. Quarterly: 45 days after this quarter ends.
@@ -101,12 +103,12 @@ function renderProfileVisibility() {
   const show = Boolean(a.user && a.hasProfile && a.username && supabaseClient);
   el.classList.toggle('hidden', !show);
   if (!show) return;
-  if (showcase.uid !== a.user.id && !visUI.loading) { visUI.loading = true; loadShowcase().finally(() => { visUI.loading = false; renderProfileVisibility(); }); }
-  const row = showcase.row, on = Boolean(row?.enabled), set = showcaseSettings(row);
+  if (showcase.uid !== a.user.id && !visUI.loading) { visUI.loading = true; loadShowcase().finally(() => { visUI.loading = false; renderProfileIdentity(); }); }
+  const row = showcase.row, on = Boolean(row?.enabled), set = showcaseSettings(row), mode = pageMode();
   loadCommentPrefs().catch(() => {}); loadBoardPref().catch(() => {});
   if (monthly.status === 'idle' && !monthly.missing) loadMonthly().then(() => { renderProfileVisibility(); renderProfileCred(); });
   const trades = set.activity && !showcase.noActivity, whereNow = on && trades ? visNewest(set, row) : '';
-  const key = JSON.stringify([a.user.id, a.isPublic, a.username, showcase.uid, showcase.unavailable, on, set, whereNow, row?.snapshot?.asOf, row?.released_at, showcase.delayInfo, visUI.busy, visUI.msg, monthly.data, monthly.missing, commentPrefs.who, commentPrefs.audience, window.folioDM.who(), window.folioDM.blocked(), boardPref.on, boardPref.returns, Boolean(showcase.noDelay), Boolean(showcase.noActivity), Boolean(showcase.noTradeDelay), window.isExamplePortfolio()]);
+  const key = JSON.stringify([a.user.id, mode, window.folioAsks.ready(), a.username, showcase.uid, showcase.unavailable, on, set, whereNow, row?.snapshot?.asOf, row?.released_at, showcase.delayInfo, visUI.busy, visUI.msg, monthly.data, monthly.missing, commentPrefs.who, commentPrefs.audience, window.folioDM.who(), window.folioDM.blocked(), boardPref.on, boardPref.returns, Boolean(showcase.noDelay), Boolean(showcase.noActivity), Boolean(showcase.noTradeDelay), window.isExamplePortfolio()]);
   if (el.dataset.key === key && el.contains(document.activeElement)) return;
   el.dataset.key = key;
   if (showcase.uid !== a.user.id) { el.innerHTML = skeletonHtml('lines', 4); return; }
@@ -162,7 +164,7 @@ function renderProfileVisibility() {
       </div>
       ${group('pie', 'Your portfolio', portfolio)}
       ${tradeRows ? group('swap', 'Your trades', tradeRows) : ''}
-      ${kept || (trades && commentPrefs.audience === 'followers') ? `<p class="vis-key">${lineIcon('key')}<span>Anyone with a free account can follow you, so Followers only isn’t a secret: it’s a reason to follow. You can block anyone from their page.</span></p>` : ''}
+      ${kept || (trades && commentPrefs.audience === 'followers') ? `<p class="vis-key">${lineIcon('key')}<span>${mode === 'followers' ? 'You approve your followers, so only people you said yes to see what’s for followers. Requests come to your Inbox.' : `Anyone with a free account can follow you, so Followers only isn’t a secret: it’s a reason to follow. ${window.folioAsks.ready() && mode === 'public' ? 'Want to choose who gets in? <button type="button" data-prof-act="vis-followers" class="fx-link">Approve your followers</button>' : 'You can block anyone from their page.'}`}</span></p>` : mode === 'followers' ? `<p class="vis-key">${lineIcon('key')}<span>You approve your followers, but everyone sees all of this. Pick Followers for the parts you want to keep for them.</span></p>` : ''}
       ${commentPrefs.who && (trades || pace) ? group('chat', 'Comments', segRow('comments', 'Who can comment on my posts', commentPrefs.who === 'off' ? 'Nobody can add comments. Ones already there stay until you remove them.' : `${commentPrefs.who === 'followers' ? 'People who follow you can comment.' : 'Any member can comment.'} You can remove any comment on your posts.`, [['everyone', 'Everyone'], ['followers', 'Followers'], ['off', 'Nobody']], commentPrefs.who)) : ''}`;
   }
   const messagesRows = () => {
@@ -173,7 +175,7 @@ function renderProfileVisibility() {
   const example = window.isExamplePortfolio();
   el.innerHTML = `<div class="space-y-4">
     <div class="flex flex-wrap items-start justify-between gap-3">
-      <div class="min-w-0"><h2 class="sec-title">What visitors see <span class="ml-1 px-2 py-0.5 rounded-full text-[11px] font-semibold align-middle ${a.isPublic ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300'}">${a.isPublic ? 'Public' : 'Private'}</span></h2>
+      <div class="min-w-0"><h2 class="sec-title">What visitors see <span class="ml-1 px-2 py-0.5 rounded-full text-[11px] font-semibold align-middle ${mode === 'public' ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300'}">${{ public: 'Public', followers: 'Followers', private: 'Private' }[mode]}</span></h2>
         <p class="fx-muted mt-0.5 max-w-xl">${a.isPublic ? 'Share your picks and keep your privacy. You choose what shows, and how soon.' : 'Your profile is private, so nobody sees this yet. Set it up now, and it shows once you go public.'}</p></div>
       <div class="flex flex-wrap items-center gap-3"><span role="status" class="empty:-mr-3 ${visUI.tone === 'error' ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}">${escapeHtml(visUI.msg)}</span><button type="button" data-prof-act="preview" class="fx-chip">Preview as a visitor</button></div>
     </div>
@@ -222,7 +224,7 @@ document.getElementById('profile-visibility-card')?.addEventListener('change', (
   changeVisibility(k === 'on' ? { enabled: v } : k === 'perf' ? { perf: v } : k === 'activity' ? { activity: v } : {});
 });
 document.getElementById('profile-visibility-card')?.addEventListener('click', (e) => {
-  if (e.target.closest('[data-prof-act="preview"]')) return profileAction('preview');
+  const act = e.target.closest('[data-prof-act]')?.dataset.profAct; if (act) return profileAction(act);
   const rep = e.target.closest('[data-vis-report]')?.dataset.visReport;
   if (rep && !visUI.busy) {
     visUI.busy = true; visUI.msg = ''; renderProfileVisibility();
@@ -265,7 +267,7 @@ function renderProfileIdentity() {
   document.getElementById('profile-rewards-out').classList.toggle('hidden', Boolean(a.user));
   document.getElementById('prof-local-name-row').classList.toggle('hidden', Boolean(a.user));
   // Redraw only when something it shows changes, so typing is never interrupted by background updates.
-  const key = JSON.stringify([a.user?.id, a.status, a.hasProfile, a.username, a.usernameCredits, a.displayName, a.bio, a.isPublic, a.nameChangedAt, profEdit.usernameOpen, profEdit.busy, profEdit.msg, profEdit.pendingPublic, following.followers, following.status === 'ready' && following.count]);
+  const key = JSON.stringify([a.user?.id, a.status, a.hasProfile, a.username, a.usernameCredits, a.displayName, a.bio, a.isPublic, a.nameChangedAt, profEdit.usernameOpen, profEdit.busy, profEdit.msg, profEdit.going, window.folioAsks.ready(), pageMode(), window.folioAsks.on() && window.folioAsks.forAllText(), following.followers, following.status === 'ready' && following.count]);
   if (el.dataset.key === key) return;
   el.dataset.key = key;
   // Keep what the person typed across redraws (say, a save error), unless the saved value itself changed.
@@ -280,7 +282,8 @@ function renderProfileIdentity() {
   if (!a.hasProfile) { el.innerHTML = '<h2 class="sec-title">Your profile</h2><p class="fx-muted mt-1">Profiles are being set up. Check back soon.</p>'; return; }
 
   const locked = nameLocked();
-  const shownPublic = profEdit.pendingPublic ?? a.isPublic; // while saving, show where the switch is going
+  const mode = pageMode(), going = profEdit.going ?? mode, still = mode === 'followers' ? window.folioAsks.forAllText() : '';   // while saving, show where the switch is going
+  const modeBtn = (k, label, icon, tone = '') => `<button type="button" data-prof-act="vis-${k}" ${tone} aria-pressed="${going === k}" ${profEdit.busy ? 'disabled' : ''}><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">${icon}</svg>${label}</button>`;
   const needsName = !a.username;
   const editing = needsName || profEdit.usernameOpen;
   const saveLabel = needsName ? 'Save username' : a.usernameCredits > 0 ? 'Use paid change' : 'Pay $10 and change';
@@ -300,8 +303,9 @@ function renderProfileIdentity() {
       </div>
       <div class="flex flex-wrap items-center gap-2">
         <div role="group" aria-label="Who can see your profile" data-seg-key="profile-visibility" class="fx-seg fx-seg-lg">
-          <button type="button" data-prof-act="vis-public" data-tone="public" aria-pressed="${shownPublic}" ${profEdit.busy ? 'disabled' : ''}><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/></svg>Public</button>
-          <button type="button" data-prof-act="vis-private" aria-pressed="${!shownPublic}" ${profEdit.busy ? 'disabled' : ''}><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path stroke-linecap="round" d="M8 11V8a4 4 0 018 0v3"/></svg>Private</button>
+          ${modeBtn('public', 'Public', '<circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/>', 'data-tone="public"')}
+          ${window.folioAsks.ready() ? modeBtn('followers', 'Followers', `<path stroke-linecap="round" stroke-linejoin="round" d="${LINE_ICON.key}"/>`) : ''}
+          ${modeBtn('private', 'Private', '<rect x="5" y="11" width="14" height="9" rx="2"/><path stroke-linecap="round" d="M8 11V8a4 4 0 018 0v3"/>')}
         </div>
         ${a.username ? `<button type="button" data-prof-act="view" class="fx-chip">View profile</button><button type="button" data-prof-act="copy" class="fx-chip" title="Send your profile link to friends"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M8.7 10.7l6.6-3.4M8.7 13.3l6.6 3.4M18 8a3 3 0 100-6 3 3 0 000 6zM6 15a3 3 0 100-6 3 3 0 000 6zm12 7a3 3 0 100-6 3 3 0 000 6z"/></svg>Share profile</button>` : ''}
       </div>
@@ -330,10 +334,10 @@ function renderProfileIdentity() {
         <p class="mt-1 text-[11px] fx-muted">${locked ? `You can change it again on ${escapeHtml(fmtShortDate(nameUnlocksAt()))}.` : `Doesn't have to be unique. You can change it once every ${NAME_LOCK_DAYS} days.`}</p>
       </div>
       <div class="p-3 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200/80 dark:border-slate-800 self-start">
-        <span class="block font-semibold text-slate-900 dark:text-white">${a.isPublic ? 'Your profile is public' : 'Your profile is private'}</span>
-        <span class="block fx-muted mt-0.5">${a.isPublic
-          ? 'Anyone with the link can see it, and people can find and follow you. Choose what they see in the Sharing tab.'
-          : 'Only you can see it. People can\'t open your link, find you in search or the Arena, or start following you. Switch to Public above any time.'}</span>
+        <span class="block font-semibold text-slate-900 dark:text-white">${{ public: 'Your profile is public', followers: 'You approve your followers', private: 'Your profile is private' }[mode]}</span>
+        <span class="block fx-muted mt-0.5">${{ public: 'Anyone with the link can see it, and people can find and follow you. Choose what they see in the Sharing tab.',
+          followers: `People find you and ask to follow. Once you say yes, or follow them back, they see what you keep for followers.${still ? ` Everyone still sees your ${still}. <button type="button" data-page="profile" data-ptab="sharing" class="fx-link">Change that</button>` : ''}`,
+          private: 'Only you can see it. People can\'t open your link, find you in search or the Arena, or start following you. Switch to Public above any time.' }[mode]}</span>
       </div>
       <div class="sm:col-span-2">
         <div class="flex items-center justify-between mb-1"><label for="prof-bio" class="font-medium text-slate-700 dark:text-slate-200">Bio</label><span id="prof-bio-count" class="text-[11px] fx-muted font-mono">${a.bio.length}/280</span></div>
@@ -402,17 +406,25 @@ async function profileAction(act) {
     return;
   }
 
-  if (act === 'vis-public' || act === 'vis-private') {
-    const isPublic = act === 'vis-public';
-    if (isPublic === a.isPublic) return;
-    profEdit = { ...profEdit, busy: true, msg: '', pendingPublic: isPublic }; renderProfileIdentity();
-    const { error } = await supabaseClient.from('profiles').update({ is_public: isPublic }).eq('id', a.user.id);
-    if (error) { profEdit.pendingPublic = undefined; return done(error.message || "Couldn't change who can see your profile.", 'error'); }
-    await loadAccountPlan(a.user);
-    profEdit = { ...profEdit, busy: false, msg: '', pendingPublic: undefined };
-    renderProfileIdentity();
-    if (memberView.name && memberView.name === a.username) memberView.status = 'stale';
-    window.showToast?.(isPublic ? 'Your profile is public. Anyone with the link can see it.' : 'Your profile is private. Only you can see it now.');
+  if (act.startsWith('vis-')) {
+    const to = act.slice(4), asks = window.folioAsks, going = () => { profEdit = { ...profEdit, busy: true, msg: '', going: to }; renderProfileIdentity(); };
+    if (to === pageMode()) return;
+    try {
+      if (to === 'followers') await asks.approve(going);
+      else if (to === 'public' && asks.on()) await asks.letAnyone(going);
+      else {
+        going();
+        const { error } = await supabaseClient.from('profiles').update({ is_public: to === 'public' }).eq('id', a.user.id);
+        if (error) throw error;
+        await loadAccountPlan(a.user);
+        if (memberView.name && memberView.name === a.username) memberView.status = 'stale';
+        window.showToast?.(to === 'public' ? 'Your profile is public. Anyone with the link can see it.' : 'Your profile is private. Only you can see it now.');
+      }
+      profEdit = { ...profEdit, busy: false, going: undefined }; renderProfileIdentity();
+    } catch (err) {
+      const said = err.message || "Couldn't change who can see your profile.";
+      profEdit.going = undefined; done(said, 'error'); if (profileTab !== 'profile') window.showToast(said, 'error');
+    }
     return;
   }
   if (act === 'save') {
@@ -435,7 +447,7 @@ async function profileAction(act) {
 
 // ---- Following people: 10 on the free plan, 250 on Pro (checked by the database). No limit (null there, Infinity here) for the creator's account, which follows new members automatically ----
 const FOLLOW_LIMIT = { free: 10, pro: 250 };
-const following = { uid: null, list: null, count: 0, followers: null, limit: FOLLOW_LIMIT.free, status: 'idle', unavailable: false };
+const following = { uid: null, list: null, count: 0, waiting: 0, followers: null, limit: FOLLOW_LIMIT.free, status: 'idle', unavailable: false };   // waiting: asked, without a yes yet. They take a place too
 // How many follow me. My username can arrive after the follow list does, so this waits for it.
 async function loadFollowers(force = false) {
   const name = accountPlan.username;
@@ -457,40 +469,43 @@ async function loadFollowing(force = false) {
   if (l.error) { following.unavailable = l.error.code === 'PGRST202'; following.status = 'error'; return renderFollowing(); }
   // People who haven't picked a username yet have nothing to show: leave them out of the list and the count.
   const all = l.data || [], list = all.filter(f => f.username);
-  Object.assign(following, { list, count: Math.max(0, (c.data?.count ?? all.length) - (all.length - list.length)), limit: c.data ? c.data.limit ?? Infinity : isPro() ? FOLLOW_LIMIT.pro : FOLLOW_LIMIT.free, status: 'ready' });
+  Object.assign(following, { list, count: Math.max(0, (c.data?.count ?? all.length) - (all.length - list.length)), waiting: Number(c.data?.asked) || 0, limit: c.data ? c.data.limit ?? Infinity : isPro() ? FOLLOW_LIMIT.pro : FOLLOW_LIMIT.free, status: 'ready' });
   renderFollowing();
   renderProfileIdentity();
 }
 function limitReached(limit) {
-  if (isPro()) return window.showToast(`You're following ${limit} people, the most Pro allows. Unfollow someone to add another.`, 'error');
-  window.showToast(`You're following ${Math.max(limit, following.count || 0)} people; the free plan allows ${limit}. Pro lets you follow up to ${FOLLOW_LIMIT.pro}.`, 'error', { label: 'See Pro', run: () => window.switchTab('membership') });
+  const asks = following.waiting ? ', requests included' : '';
+  if (isPro()) return window.showToast(`You're following ${limit} people${asks}, the most Pro allows. Unfollow someone to add another.`, 'error');
+  window.showToast(`You're following ${Math.max(limit, following.count + following.waiting)} people${asks}; the free plan allows ${limit}. Pro lets you follow up to ${FOLLOW_LIMIT.pro}.`, 'error', { label: 'See Pro', run: () => window.switchTab('membership') });
 }
 async function followMember(name, on) {
   if (!accountPlan.user) return window.openAuthModal('signup');
   if (memberView.asVisitor && state.activeTab === 'member') return window.showToast('That button is for visitors. You can\'t follow yourself.');
   if (following.busy) return;
   following.busy = true;
+  const A = window.folioAsks, there = memberView.name === name && memberView.follow, hadAsked = A.asked(name) || Boolean(there && there.asked);
   try {
     const { data, error } = await supabaseClient.rpc(on ? 'follow_member' : 'unfollow_member', { name });
     if (error) {
       if (error.message === 'follow_limit') return limitReached(Number(error.details) || following.limit);
+      if (error.message === 'username') return window.showToast(error.hint, 'info', { label: 'Pick one', run: () => window.openProfileCard('profile-identity-card') });
       throw new Error(error.hint || error.message);
     }
-    Object.assign(following, { count: data.count, limit: data.limit ?? Infinity });
-    followPop.changed(name, on); window.folioFollowers.changed(name, on); if (on) window.folioFirsts.did('follow');
+    // Someone who approves their followers was only asked: nothing of theirs opens yet. Taking that back changes no count either.
+    const asked = Boolean(data.requested), now = on && !asked, step = asked || (!on && hadAsked) ? 0 : on ? 1 : -1;
+    Object.assign(following, { count: data.count, waiting: Number(data.asked) || 0, limit: data.limit ?? Infinity });
+    A.followed(name, data); followPop.changed(name, now); window.folioFollowers.changed(name, now); if (on) window.folioFirsts.did('follow');
     boardPref.changed = Date.now();
     if (memberView.follow && memberView.name === accountPlan.username) {
-      memberView.follow = { ...memberView.follow, following: Math.max(0, memberView.follow.following + (on ? 1 : -1)) };
+      memberView.follow = { ...memberView.follow, following: Math.max(0, memberView.follow.following + step) };
       renderMember();
     }
-    if (memberView.name === name && memberView.follow) {
-      const f = memberView.follow;
-      if (f.i_follow !== on) memberView.follow = { ...f, i_follow: on, followers: Math.max(0, f.followers + (on ? 1 : -1)) };
-      renderMember();
-    }
-    const opens = memberView.name === name && memberView.status === 'ready' && Object.values(pageSeenBy(memberView.showcase)).includes('followers');   // more of their page opens, or closes again
+    const f = memberView.name === name && memberView.follow, turned = Boolean(f) && Boolean(f.i_follow) !== now;
+    if (f) { memberView.follow = { ...f, i_follow: now, asked, ...(data.let_in ? { asks: false, follows_me: true } : {}), followers: Math.max(0, f.followers + (turned ? now ? 1 : -1 : 0)) }; renderMember(); }
+    const opens = turned && memberView.status === 'ready' && Object.values(pageSeenBy(memberView.showcase)).includes('followers');   // more of their page opens, or closes again
     if (opens) { if (state.activeTab === 'member') window.openMember(name, { push: false, quiet: true }); else memberView.status = 'stale'; }
-    window.showToast(on ? `Following @${name}.${opens ? ' What they keep for followers is open to you now.' : ''}${data.limit == null ? '' : ` ${data.count} of ${data.limit} used.`}` : `Unfollowed @${name}.`, 'info', !on ? undefined : state.activeTab === 'member' && memberView.name === name ? { label: 'See your feed', run: () => window.switchTab('feed') } : { label: 'See their trades', run: () => window.openMember(name, { tab: 'changes' }) });
+    const used = data.limit == null ? '' : ` ${data.count + (Number(data.asked) || 0)} of ${data.limit} used.`;
+    window.showToast(asked ? `You asked to follow @${name}. You’ll hear if they say yes.` : on ? `Following @${name}${data.let_in ? ', and they follow you now' : ''}.${opens ? ' What they keep for followers is open to you now.' : ''}${used}` : hadAsked ? `You took back your request to follow @${name}.` : `Unfollowed @${name}.`, 'info', !now ? undefined : state.activeTab === 'member' && memberView.name === name ? { label: 'See your feed', run: () => window.switchTab('feed') } : { label: 'See their trades', run: () => window.openMember(name, { tab: 'changes' }) });
     loadFollowing(true).catch(() => {});
   } catch (err) {
     window.showToast(`Couldn't update that: ${err.message || err}`, 'error');
@@ -502,10 +517,10 @@ function renderFollowing() {
   const show = Boolean(accountPlan.user) && !following.unavailable;
   el.classList.toggle('hidden', !show);
   if (!show) return;
-  const capped = Number.isFinite(following.limit), pct = Math.min(100, Math.round(following.count / Math.max(1, following.limit) * 100));
+  const asked = window.folioAsks.mine(), total = following.count + following.waiting, capped = Number.isFinite(following.limit), pct = Math.min(100, Math.round(total / Math.max(1, following.limit) * 100));
   const head = `<div class="flex flex-wrap items-start justify-between gap-3"><div><h2 class="sec-title">Following</h2>
       <p class="fx-muted mt-0.5">People whose public profiles you follow. Their delays apply to you too.</p></div>
-      <div class="text-right"><div class="font-mono font-semibold text-slate-900 dark:text-white">${following.count}${capped ? ` / ${following.limit}` : ''}</div>
+      <div class="text-right"><div class="font-mono font-semibold text-slate-900 dark:text-white">${total}${capped ? ` / ${following.limit}` : ''}</div>
       ${capped ? `<div class="mt-1 w-28 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><span class="block h-full rounded-full ${pct >= 100 ? 'bg-amber-500' : 'bg-emerald-600 dark:bg-emerald-400'}" style="width:${pct}%"></span></div>` : '<div class="mt-0.5 fx-muted">No limit</div>'}</div></div>`;
   if (following.status === 'loading') { el.innerHTML = `${head}<div class="mt-3">${skeletonHtml('people', 3)}</div>`; return; }
   if (following.status === 'error') { el.innerHTML = `${head}<p class="mt-4 fx-muted">Couldn't load who you follow.</p>`; return; }
@@ -518,9 +533,13 @@ function renderFollowing() {
       ${trustTag(f.username, 'icon')}
       ${f.ret != null ? `<span class="text-right"><span class="block font-mono font-semibold ${f.ret >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${signPct(Number(f.ret))}</span><span class="block text-[11px] fx-muted">${f.period === '1Y' ? 'past year' : 'this year'}</span></span>` : ''}
       <button type="button" data-follow-remove="${escapeHtml(f.username)}" class="fx-chip">Unfollow</button></li>`;
-  const upsell = !isPro() && following.count >= following.limit
-    ? `<div class="mt-3 p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 flex flex-wrap items-center justify-between gap-2"><span class="text-amber-800 dark:text-amber-200">${following.count > following.limit ? `You're following ${following.count} people. The free plan now allows ${following.limit}, so you can keep these but can't add more.` : `You've reached the free limit of ${following.limit}.`} Pro lets you follow up to ${FOLLOW_LIMIT.pro} people.</span><button type="button" data-page="membership" class="btn btn-main">See Pro</button></div>` : '';
-  el.innerHTML = `${head}${upsell}${list.length ? `<ul class="mt-3 divide-y divide-slate-100 dark:divide-slate-800">${list.map(row).join('')}</ul>` : '<p class="mt-4 fx-muted">You aren\'t following anyone yet. Search for people at the top, then press Follow on their profile.</p>'}`;
+  const askRow = (p) => `<li class="flex items-center gap-3 py-2.5">${avatarImg(p.u, 'w-8 h-8')}
+      <button type="button" data-follow-open="${escapeHtml(p.u)}" class="min-w-0 flex-1 text-left"><span class="block font-semibold text-slate-900 dark:text-white truncate">${escapeHtml(p.name || `@${p.u}`)}</span><span class="block fx-muted truncate">${p.name ? `@${escapeHtml(p.u)} · ` : ''}asked ${escapeHtml(fmtShortDate(p.at))}</span></button>
+      <button type="button" data-follow-remove="${escapeHtml(p.u)}" class="fx-chip" aria-label="Take back your request to follow ${escapeHtml(p.name || `@${p.u}`)}">Take back</button></li>`;
+  const waits = !asked.length ? '' : `<h3 class="mt-4 font-semibold text-slate-900 dark:text-white">Requested</h3><p class="fx-muted mt-0.5">They approve their followers. You’ll hear if they say yes.</p><ul class="mt-1 divide-y divide-slate-100 dark:divide-slate-800">${asked.map(askRow).join('')}</ul>`;
+  const upsell = !isPro() && total >= following.limit
+    ? `<div class="mt-3 p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 flex flex-wrap items-center justify-between gap-2"><span class="text-amber-800 dark:text-amber-200">${total > following.limit ? `You're following ${total} people${following.waiting ? ', requests included' : ''}. The free plan now allows ${following.limit}, so you can keep these but can't add more.` : `You've reached the free limit of ${following.limit}.`} Pro lets you follow up to ${FOLLOW_LIMIT.pro} people.</span><button type="button" data-page="membership" class="btn btn-main">See Pro</button></div>` : '';
+  el.innerHTML = `${head}${upsell}${list.length ? `<ul class="mt-3 divide-y divide-slate-100 dark:divide-slate-800">${list.map(row).join('')}</ul>` : waits ? '' : '<p class="mt-4 fx-muted">You aren\'t following anyone yet. Search for people at the top, then press Follow on their profile.</p>'}${waits}`;
 }
 
 function memberActivityHtml(prof, ownerView) {

@@ -65,7 +65,7 @@ const recentPlace = (r) => {
 };
 
 // Routes are short ids (e.g. /ci-congress); Studio shows the name people see on the page. Pages from before the three tabs keep theirs.
-const PAGE_NAMES = { ...ACCOUNT_PAGES, ...TAB_NAMES, '': 'Home', feed: 'Home: Following', news: 'Home: Market news', messages: 'Messages', welcome: 'First page', setup: 'Setup', 'top-holdings': 'Overview (old page)', alerts: 'Activity (old page)', activity: 'Activity (old page)', 'ci-watch': 'Alerts & watch (old page)', screener: 'Screener (old page)', 'drip-sim': 'Reinvesting (old page)', 'mc-lab': 'Possible futures (old page)', 'congress-insiders': 'Insider activity (old page)' };
+const PAGE_NAMES = { ...ACCOUNT_PAGES, ...TAB_NAMES, '': 'Home', feed: 'Home: Following', news: 'Home: Market news', messages: 'Messages', welcome: 'First page', setup: 'Setup', 'top-holdings': 'Overview (old page)', alerts: 'Activity (old page)', activity: 'Activity (old page)', 'ci-watch': 'Alerts & watch (old page)', screener: 'Screener (old page)', 'drip-sim': 'Reinvesting (old page)', 'mc-lab': 'Possible futures (old page)', 'tax-harvester': 'Tax losses (old page)', 'passive-income': 'Income plan (old page)', retirement: 'Retirement (old page)', backtester: 'Test a mix (old page)', 'congress-insiders': 'Insider activity (old page)' };
 function pageName(path) {
   const p = String(path || '/').replace(/^#?\/*/, '').split(/[?#]/)[0];
   const m = p.match(/^u\/([^/]+)/);

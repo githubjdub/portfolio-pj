@@ -53,9 +53,9 @@ function bindEvents() {
   document.addEventListener('click', (e) => { if (e.target.closest('[data-retry-prices]')) retryPrices(); });
   document.addEventListener('click', (e) => {
     if (e.target.closest('[data-badges-jump]')) return window.openProfileCard('profile-badges-card');
-    const page = e.target.closest('[data-page]')?.dataset.page;
+    const { page, at } = e.target.closest('[data-page]')?.dataset || {};   // at: the part of that page it's about
     if (!page) return;
-    if (page === 'profile') window.openProfileModal(); else window.switchTab(page);
+    if (page === 'profile') window.openProfileModal(); else window.switchTab(page, { at });
     window.scrollTo({ top: 0 }); if (e.target.closest('[data-included]')) window.showIncluded();
   });
   document.querySelectorAll('[data-billing]').forEach(b => b.addEventListener('click', () => { billingPeriod = b.dataset.billing; renderMembership(); }));
@@ -524,7 +524,7 @@ function bindEvents() {
     if (sym) { e.stopPropagation(); window.folioCI?.openDetail(sym); }
   });
 
-  // Hedge Funds & DRIP Simulator Controls
+  // Hedge funds
   document.getElementById('hf-select').addEventListener('change', (e) => {
     window.selectHedgeFund(e.target.value);
   });

@@ -1,39 +1,5 @@
 // ---- What Foo asks the first time someone opens a page that needs a few answers (askFirst in src/app/10-steps.js) ----
-const usd0 = (v) => fmtUSD0(v), given = (v) => v !== undefined && v !== null, asNumber = (id) => inputNumber(id) ?? undefined;
-// The same number as at the top of the page, so cash from sales counts when it counts there.
-const folioWorth = () => Math.round(computePortfolio().totalWithCash);
-const folioChip = () => { const v = folioWorth(); return v > 0 ? [[v, `Use my portfolio, ${usd0(v)}`]] : []; };
-
-pageAsks.retirement = {
-  intro: 'A few quick questions, and I’ll try your plan 5,000 times.', doneLabel: 'See my plan', show: '#ret-results .stats',
-  known: () => ['ret-age', 'ret-savings', 'ret-spend'].some(id => given(asNumber(id))),
-  // What they answered on the page with 5,000 futures before it became part of this one.
-  begin: () => Object.fromEntries([['savings', 'mcl-start'], ['monthly', 'mcl-monthly']].map(([k, id]) => [k, parseFloat(state.prefInputs[id])]).filter(([, v]) => v > 0)),
-  now() {
-    const age = asNumber('ret-age'), target = asNumber('ret-target-age');
-    return { ...(given(age) && given(target) ? { status: target <= age ? 'retired' : 'working' } : {}), age, target: target > age ? target : undefined,
-      savings: asNumber('ret-savings'), monthly: asNumber('ret-monthly'), spend: asNumber('ret-spend'), ss: asNumber('ret-ss') };
-  },
-  save(a) {
-    const retired = a.status === 'retired', put = (id, v) => { if (given(v)) rememberInput(id, v); };
-    put('ret-age', a.age); put('ret-target-age', retired ? a.age : a.target); put('ret-savings', a.savings); put('ret-monthly', retired ? 0 : a.monthly); put('ret-spend', a.spend); put('ret-ss', a.ss);
-    // A long-run mix of stocks and bonds after inflation, unless they've set their own.
-    if (given(a.age)) for (const [id, v] of [['ret-return', '6.5'], ['ret-vol', '15']]) if (!given(asNumber(id))) rememberInput(id, v);
-  },
-  steps: [
-    { id: 'status', type: 'choice', q: 'Have you retired yet?', opts: [['working', 'Not yet', 'I’m still working or saving'], ['retired', 'Yes, I have', 'I live on my savings and income']] },
-    { id: 'age', type: 'num', q: 'How old are you?', min: 18, max: 100, unit: 'years old' },
-    { id: 'target', type: 'num', foo: 'quiet', when: a => a.status !== 'retired', q: 'When would you like to retire?', hint: 'A rough guess is fine.', min: 19, max: 100, unit: 'years old',
-      chips: a => [55, 60, 62, 65, 67, 70].filter(c => c > a.age), check: (v, a) => v > a.age ? '' : 'Pick an age older than you are now.' },
-    { id: 'savings', type: 'money', lead: a => a.status !== 'retired' && a.target > a.age ? `That’s ${a.target - a.age} ${a.target - a.age === 1 ? 'year' : 'years'} from now.` : '',
-      q: a => a.status === 'retired' ? 'How much do you have in savings and investments?' : 'How much have you saved for it so far?', hint: 'Count your 401(k), IRAs, brokerage and savings. A round number is fine.', chips: folioChip },
-    { id: 'monthly', type: 'money', when: a => a.status !== 'retired', q: 'How much do you add each month?', hint: 'Leave it blank if nothing right now.', chips: [[100, '$100'], [250, '$250'], [500, '$500'], [1000, '$1,000']] },
-    { id: 'spend', type: 'money', need: 'Type an amount above 0. A rough guess is fine.', lead: a => a.status !== 'retired' && a.monthly > 0 ? `That’s ${usd0(a.monthly * 12)} a year.` : '',
-      q: a => a.status === 'retired' ? 'How much do you spend in a typical year?' : 'How much would you spend in a year once you’re retired?', hint: a => a.status === 'retired' ? 'Everything: housing, food, travel, health care.' : 'Many people plan on 70–80% of what they spend now.' },
-    { id: 'ss', type: 'money', q: a => a.status === 'retired' ? 'How much do you get a year from Social Security or a pension?' : 'And how much a year from Social Security or a pension?', hint: 'Your statement at ssa.gov has an estimate. Not sure? Leave it blank and add it later.' }
-  ]
-};
-
+const usd0 = (v) => fmtUSD0(v), given = (v) => v !== undefined && v !== null;
 // What the questions wrote is replaced when they're answered again. Rows typed by hand stay.
 const NW_ASKS = { cash: ['cash', 'Cash & savings'], invest: ['investments', 'Outside Folio'], other: ['other', 'Other assets'], debts: ['debts', 'Other debts'] };
 // What they typed by hand, their portfolio, and the answers so far.
@@ -87,19 +53,5 @@ pageAsks['tax-estimator'] = {
     { id: 'withheld', type: 'money', when: mayEarn, q: 'How much federal tax was already taken out of your pay?', hint: 'Box 2 on your W-2, or “federal” on your last pay stub. Until it’s in, the result looks higher than it is.' },
     { id: 'stateWithheld', type: 'money', when: a => mayEarn(a) && (a.state === undefined || Boolean(STATE_TAX_2026[a.state] && !STATE_TAX_2026[a.state].none)), q: a => `And for ${stateName(a)}?`, hint: 'Box 17 on your W-2, or “state” on your last pay stub.' },
     { id: 'kids', type: 'num', q: 'Any children under 17?', hint: 'Each one can take up to $2,200 off your tax.', min: 0, max: 20, chips: [[0, 'None'], 1, 2, 3, 4] }
-  ]
-};
-
-// A bracket from what someone earns: pay minus the standard deduction, before anything else.
-const bracketOf = (status, pay) => { const i = TAX2026.brackets[status].findIndex(top => Math.max(0, pay - TAX2026.standard[status]) <= top); return Math.round(TAX2026.rates[i < 0 ? 6 : i] * 100); };
-pageAsks['tax-harvester'] = {
-  foo: 'read', intro: 'One quick question, so I can tell you what a loss would save.', doneLabel: 'See my losses', show: '#harv-bracket-wrap',
-  known: () => harvestRates() !== null || !computePortfolio().taxLots.some(l => l.pnl < 0),   // nothing at a loss: nothing to ask about yet
-  now: () => ({ bracket: document.getElementById('harv-bracket').value || undefined }),
-  save(a) { const v = a.bracket === 'help' ? a.pay > 0 && a.status && bracketOf(a.status, a.pay) : a.bracket; if (v) rememberInput('harv-bracket', v); },
-  steps: [
-    { id: 'bracket', type: 'choice', q: 'What’s your federal tax bracket?', opts: () => [...TAX2026.rates.map(r => [Math.round(r * 100), `${Math.round(r * 100)}%`]), ['help', 'I’m not sure']] },
-    { id: 'status', type: 'choice', lead: 'No problem, two more and I’ll work it out.', when: a => a.bracket === 'help', q: 'How do you file your taxes?', opts: filings },
-    { id: 'pay', type: 'money', when: a => a.bracket === 'help', need: 'Type an amount above 0. A rough number is fine.', q: 'About how much do you earn in a year?', hint: a => a.status === 'mfj' ? 'Before taxes, for both of you.' : 'Before taxes.' }
   ]
 };

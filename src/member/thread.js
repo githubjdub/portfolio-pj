@@ -50,6 +50,7 @@ function threadGateHtml(gate, post) {
   const cls = 'btn btn-main shrink-0';
   if (gate === 'sign_in') return box('Have a thought? Join in with a free account.', `<button type="button" data-thread-act="join" class="${cls}">Join the conversation</button>`);
   if (gate === 'username') return box('Pick a username first, so people know who’s talking.', `<button type="button" data-page="profile" data-ptab="profile" class="${cls}">Pick a username</button>`);
+  if (gate === 'followers' && window.folioAsks.asked(post.username)) return box(`You asked to follow @${escapeHtml(post.username)}. You can comment once they say yes.`);
   if (gate === 'followers') return box(`Only followers can comment on @${escapeHtml(post.username)}’s posts.`, `<button type="button" data-thread-act="follow" class="${cls}">Follow</button>`);
   return box('Comments are off for this member’s posts.');
 }

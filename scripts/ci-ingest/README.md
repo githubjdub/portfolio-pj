@@ -16,6 +16,7 @@ alerts for members' watch lists, and sends phone/desktop notifications (Web Push
 | Market news: companies’ own announcements (largest 500 and every stock a member owns or watches) | SEC EDGAR Form 8-K (latest-filings feed, and each company’s own list) | every 20 min on weekdays |
 | Market news: interest rates, inflation, jobs | the Fed’s statement; the two reports’ own pages at the Bureau of Labor Statistics (its public data service, no key, when a page can’t be read) | on the day each comes out |
 | Phone notifications for private messages: who wrote, never what | the database (`dm_to_push`) | every run, before and after the rest |
+| The same for follow requests: someone asks to follow a member who approves their followers, or said yes | the database (`follow_to_push`) | every run, before and after the rest |
 | The same for syndicates: someone is let in, asks to join, or wrote in the chat (off until a member turns it on) | the database (`syndicate_to_push`) | every run, before and after the rest |
 | Arena fund size (hedge fund gross assets) | Form ADV Schedule D 7.B.(1): SEC data files to 2024 + each adviser's current ADV PDF | weekly per adviser |
 

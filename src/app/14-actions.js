@@ -46,17 +46,11 @@ function updateAll() {
     if (state.activeTab === 'arena') window.folioArena.render();
     if (state.activeTab === 'dividends') renderDividends(pData);
     if (state.activeTab === 'gains') renderGains(pData);
-    if (state.activeTab === 'passive-income' && renderPassiveIncome(pData)) {   // what reinvesting could do is with the tools, so on a first visit it follows a moment later
-      if (pagesLoaded.has('tools')) renderDripSimulator(pData); else needPage('tools').then(() => { if (state.activeTab === 'passive-income') updateAll(); }, () => {});
-    }
     if (state.activeTab === 'tax-estimator') renderTaxEstimator();
-    if (state.activeTab === 'tax-harvester') renderTaxHarvester(pData);
     if (state.activeTab === 'net-worth') renderNetWorth();
-    if (state.activeTab === 'retirement') renderRetirement();
     if (state.activeTab === 'hedge-funds') renderHedgeFunds(pData);
     if (['ci-congress', 'ci-insiders'].includes(state.activeTab)) window.folioCI.render(state.activeTab);
     if (state.activeTab === 'retrospective') renderRetrospective();
-    if (state.activeTab === 'backtester') renderBacktester(pData);
     if (state.activeTab === 'risk-corr') renderRiskCorrelation(pData);
   } catch (err) {
     console.error('Folio render error:', err);
@@ -83,7 +77,6 @@ function syncHeaderWithState() {
   document.getElementById('setting-accounting').value = state.settings.accountingMethod || 'FIFO';
   document.getElementById('setting-rf-rate').value = Number(state.settings.rfRate || 4.0).toFixed(2);
   document.getElementById('perf-benchmark').value = state.perfBenchmark || 'SPY';
-  document.getElementById('bt-dca').value = state.btDca || 0;
   populatePortfolioSelect();
 }
 
@@ -93,8 +86,6 @@ function switchPortfolio(id) {
   if (!target) return;
   state.activePortfolioId = id;
   openPortfolioData(target);
-  state.btCustomWeights = null;
-  state.harvestSelected.clear();
   syncHeaderWithState();
   StorageEngine.save();
   window.cloudSync.render();
@@ -103,11 +94,11 @@ function switchPortfolio(id) {
 }
 
 // talk, view: the open conversation in the Inbox, and which of its lists. Without them the Inbox opens as a plain list. view is also the
-// part of a syndicate's page, which opens at its chat.
-window.switchTab = function switchTab(tabId, { push = true, talk = '', view = '' } = {}) {
+// part of a syndicate's page, which opens at its chat. at: the part of a page to bring into view (showPart).
+window.switchTab = function switchTab(tabId, { push = true, talk = '', view = '', at = '' } = {}) {
   const y = window.scrollY;
   if (MOVED_TABS[tabId] === 'home') homeView = HOME_VIEWS[tabId] || 'you';
-  openAt = { 'drip-sim': 'pi-reinvest', 'congress-insiders': 'strong' }[tabId] || '';
+  openAt = at || { 'tax-harvester': 'gl-loss', 'passive-income': 'div-ahead', 'drip-sim': 'div-ahead', 'congress-insiders': 'strong' }[tabId] || '';
   tabId = MOVED_TABS[tabId] || tabId;
   // Market-wide insider pages show who bought and sold: Pro only. Congress trades are free for everyone.
   if (LINK_ONLY_TABS.has(tabId) && !isPro() && !planPending()) {
@@ -154,8 +145,9 @@ window.handleNotifAction = function handleNotifAction(alertId, tabId) {
   if (a?.ticker) return window.folioCI.openDetail(a.ticker);
   if (id.startsWith('foo-')) return window.folioAvatars.openNew(alertId);
   if (id.startsWith('fol-')) return window.openMember(id.slice(4));
+  if (id.startsWith('yes-')) return window.openMember(id.slice(4, -11));   // without its date
   if (id.startsWith('gift-')) return window.folioGifts.open();
-  if (tabId) window.switchTab(tabId);
+  if (tabId) window.switchTab(tabId, { at: id.startsWith('tlh-') ? 'gl-loss' : '' });
   updateAll();
 };
 
@@ -297,40 +289,9 @@ window.applyRebalanceOrder = function applyRebalanceOrder(ticker, action, shares
   }));
   state.selectedTickers.add(ticker.toUpperCase());
   state.openBuckets.add('This month');
-  state.btCustomWeights = null;
   window.markPortfolioUnsaved();
   updateAll();
   window.showToast(`Added to your transactions: ${action === 'Sell' ? 'sold' : 'bought'} ${sh.toFixed(2)} ${ticker} at ${fmtPx(px)}.`);
-};
-
-window.toggleHarvestLot = function toggleHarvestLot(lotId) {
-  if (state.harvestSelected.has(lotId)) state.harvestSelected.delete(lotId);
-  else state.harvestSelected.add(lotId);
-  renderTaxHarvester(computePortfolio());
-};
-
-window.executeHarvestSimulation = function executeHarvestSimulation() {
-  const pData = computePortfolio();
-  const chosen = pData.taxLots.filter(l => state.harvestSelected.has(l.lotId) && l.pnl < 0);
-  if (!chosen.length) return;
-  chosen.forEach(l => {
-    const curPx = getMeta(l.ticker).price;
-    state.transactions.unshift({
-      id: state.nextTxId++,
-      ticker: l.ticker,
-      account: l.account,
-      date: TODAY_STR,
-      action: 'Sell',
-      shares: Number(l.shares.toFixed(4)),
-      price: Number(curPx.toFixed(2)),
-      collapsed: true
-    });
-  });
-  state.harvestSelected.clear();
-  state.btCustomWeights = null;
-  window.markPortfolioUnsaved();
-  updateAll();
-  window.showToast(`Logged ${chosen.length} sale${chosen.length === 1 ? '' : 's'}.`);
 };
 
 window.toggleBucket = function toggleBucket(label) {
@@ -549,26 +510,6 @@ window.selectStructureQuarter = function selectStructureQuarter(idx) {
   const sel = document.getElementById('struct-quarter-select');
   if (sel && [...sel.options].some(o => Number(o.value) === idx)) sel.value = String(idx);
   updateAll();
-};
-
-window.updateBtWeight = function updateBtWeight(ticker, val) {
-  (state.btCustomWeights ||= {})[ticker] = Math.max(0, Number(val) || 0);
-  renderBacktester(computePortfolio(), ticker);
-};
-
-window.addBtTicker = function addBtTicker(sym) {
-  const t = String(sym || '').toUpperCase().replace(/[^A-Z0-9.\-]/g, '');
-  if (!t) return;
-  const there = state.btCustomWeights?.[t] !== undefined || computePortfolio().selectedOpen.some(h => h.ticker === t);
-  if (!there) (state.btCustomWeights ||= {})[t] = 10;
-  if (state.activeTab === 'backtester') updateAll();
-  window.showToast(there ? `${t} is already in the mix.` : `Added ${t} to the mix.`);
-};
-
-window.removeBtTicker = function removeBtTicker(ticker) {
-  if (!state.btCustomWeights) return;
-  delete state.btCustomWeights[ticker];
-  renderBacktester(computePortfolio());
 };
 
 // ---- Member portfolios: Folio members who share holdings, listed like funds ----

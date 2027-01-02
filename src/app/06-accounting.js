@@ -56,14 +56,22 @@ function computeDynamicDividends(sortedTx) {
   return events.sort((a, b) => b.payDate.localeCompare(a.payDate));
 }
 
-// The next dividends to expect from these holdings: those still to come this month, or in the next month that brings any. The stocks that paid in that month a year
-// ago, or pay every month, times today's shares. From what really was paid, so only once those histories have loaded.
+// What one share of a holding should bring in each month of the year (0 to 11), if it pays what it paid in the past year. Those that pay every month get the same in
+// each one, because their dates slip over the end of a month. Until a history has loaded: every three months.
+function payByMonth(h) {
+  const paid = yearOfPay(h.ticker), year = Array(12).fill(0);
+  if (!paid) [1, 4, 7, 10].forEach(m => { year[m] = h.annualDiv / 4; });
+  else if (paid.length > 10) year.fill(paid.reduce((n, d) => n + d.amount, 0) / 12);
+  else paid.forEach(d => { year[Number(d.date.slice(5, 7)) - 1] += d.amount; });
+  return year;
+}
+// The next dividends to expect from these holdings: those still to come this month, or in the next month that brings any, times today's shares. From what really was paid,
+// so only once those histories have loaded.
 function dividendsAhead(holdings) {
   const at = (add) => { const d = new Date(`${TODAY_STR.slice(0, 7)}-15T12:00:00Z`); d.setUTCMonth(d.getUTCMonth() + add); return d.toISOString().slice(0, 7); };
-  const since = shiftDate(TODAY_STR, { years: -1, days: -31 }), sum = (month) => holdings.reduce((s, h) => {
-    const paid = (cachedDaily(h.ticker)?.dividends || []).filter(d => d.date > since && d.date <= TODAY_STR), last = paid.at(-1), monthly = paid.length > 10; if (!last) return s;
-    const usual = paid.map(d => d.amount).sort((a, b) => a - b)[Math.floor(paid.length / 2)], due = last.date < shiftDate(`${month}-28`, { days: monthly ? -26 : -50 }) && (monthly || paid.some(d => d.date.slice(0, 7) === `${month.slice(0, 4) - 1}${month.slice(4)}`));
-    return s + (due ? h.shares * (last.amount > usual * 2.5 ? usual : last.amount) : 0);
+  const sum = (month) => holdings.reduce((s, h) => {
+    const paid = yearOfPay(h.ticker) || [], due = paid.length && paid.at(-1).date < shiftDate(`${month}-28`, { days: paid.length > 10 ? -26 : -50 });   // not when this month's came already
+    return s + (due ? h.shares * payByMonth(h)[Number(month.slice(5)) - 1] : 0);
   }, 0);
   for (let i = 0; i < 4; i++) { const amount = sum(at(i)); if (amount >= 1) return { amount, day: i ? `${at(i)}-01` : TODAY_STR, when: i ? `In ${fullMonth(at(i))}` : 'This month' }; }
   return null;
@@ -209,7 +217,7 @@ function computePortfolio(asOfDate = null, account = state.accountView) {
     const priceReturn = costBasis > 0 ? unrealizedPnL / costBasis : 0;
     const returnOnBuys = rec.totalBoughtDollars > 0 ? totalPnL / rec.totalBoughtDollars : 0;
 
-    // Track open lots for Tax Harvester & Stock Modal
+    // Every purchase still held, for Gains & losses and the stock window.
     rec.lots.forEach((l, idx) => {
       openLots.push({
         lotId: `${rec.ticker}:${l.account}:${l.date}:${idx}`,

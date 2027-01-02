@@ -55,8 +55,8 @@ window.folioDM = (() => {
     const who = escapeHtml(name), user = escapeHtml(u), say = (text, attrs, label) => `<div class="cm-gate"><span>${text}</span>${label ? `<button type="button" ${attrs} class="btn">${label}</button>` : ''}</div>`;
     switch (kind) {
       case 'wait': return say(`You can write more once ${who} answers.`);
-      case 'follow': return say(`Follow ${who} to write to them.`, `data-dm-follow="${user}"`, 'Follow');
-      case 'follow_back': return say(`You can message each other once ${who} follows you back.`);
+      case 'follow': return window.folioAsks.asked(u) ? say(`You asked to follow ${who}. You’ll hear if they say yes.`) : say(`Follow ${who} to write to them.`, `data-dm-follow="${user}"`, 'Follow');
+      case 'follow_back': return window.folioAsks.waits(u) ? say(`${who} wants to follow you back. Say yes, and you can write to each other.`, `data-ask="yes" data-u="${user}"`, 'Approve') : say(`You can message each other once ${who} follows you back.`);
       case 'closed': return say(`${who} isn’t taking messages right now.`);
       case 'blocked': return say(`You blocked ${who}.`, `data-block="${user}" data-on="no"`, 'Unblock');
       case 'off': return say('Your messages are off, so nobody can write to you.', 'data-dm-allow="follows"', 'Turn on');
@@ -124,10 +124,10 @@ window.folioDM = (() => {
     const { error } = await rpc('member_block', { p_name: u, p_on: yes });
     if (error) { window.showToast(why(error), 'error'); return false; }
     if (state.activeTab !== 'inbox' || talkWith !== u) window.showToast(yes ? `You blocked ${name}.` : `You unblocked ${name}. You can follow each other again.`, 'info');   // an open conversation says so itself
-    if (yes) { D.chats = D.chats.filter(c => c.u !== u); D.blocked = [{ u, name: name[0] === '@' ? null : name }, ...D.blocked]; followPop.changed(u, false); window.folioFollowers.gone(u); loadFollowing(true).catch(() => {}); }
+    if (yes) { D.chats = D.chats.filter(c => c.u !== u); D.blocked = [{ u, name: name[0] === '@' ? null : name }, ...D.blocked]; followPop.changed(u, false); window.folioFollowers.gone(u); window.folioAsks.load(true); loadFollowing(true).catch(() => {}); }
     else D.blocked = D.blocked.filter(b => b.u !== u);
     const f = memberView.name === u && memberView.follow;
-    if (f) { memberView.follow = { ...f, blocked: yes, message: yes ? 'blocked' : 'follow', ...(yes ? { i_follow: false, follows_me: false, followers: Math.max(0, f.followers - (f.i_follow ? 1 : 0)) } : {}) }; if (state.activeTab === 'member') renderMember(); }
+    if (f) { memberView.follow = { ...f, blocked: yes, message: yes ? 'blocked' : 'follow', ...(yes ? { i_follow: false, follows_me: false, asked: false, asks: false, followers: Math.max(0, f.followers - (f.i_follow ? 1 : 0)) } : {}) }; if (state.activeTab === 'member') renderMember(); }
     window.folioTalk?.refresh(u); load(true); redraw();
     return true;
   }

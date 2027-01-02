@@ -833,7 +833,6 @@ function logTrade({ ticker, action, shares, price, date, account, dateUnknown, p
   const owner = state.activePortfolioId;
   state.selectedTickers.add(ticker);
   state.openBuckets.add(getDateBucket(date));
-  state.btCustomWeights = null;
   window.markPortfolioUnsaved();
   updateAll();
   window.showToast(message || `Logged ${action.toLowerCase()} of ${fmtNum(shares)} ${ticker} at ${fmtPx(price)}.`, 'info', {
@@ -907,22 +906,24 @@ const getFairPerformance = () => getRealPerformance() && realPerfMade().fair();
 // Tools that belong together share a row of tabs. "You" has a card for each set (22c-you.js); the market ones open from Search.
 const NAV_GROUPS = {
   Holdings: ['holdings', 'transactions', 'structure'],
-  Performance: ['performance', 'arena', 'retrospective'],
-  Income: ['dividends', 'gains', 'passive-income'],
-  Retirement: ['retirement', 'net-worth'],
-  Taxes: ['tax-estimator', 'tax-harvester'],
-  'What-ifs': ['backtester', 'risk-corr'],
+  Performance: ['performance', 'arena', 'retrospective', 'risk-corr'],
+  Income: ['dividends', 'gains'],
+  Taxes: ['tax-estimator'],
+  'Net worth': ['net-worth'],
   Markets: ['watchlist', 'hedge-funds', 'ci-congress', 'ci-insiders', 'research']
 };
 const TAB_NAMES = {
-  holdings: 'Holdings', transactions: 'Transactions', structure: 'Diversification', performance: 'Performance', arena: 'In the Arena', retrospective: 'Past trades',
-  dividends: 'Dividends', gains: 'Gains & losses', 'passive-income': 'Income plan', retirement: 'Retirement', 'net-worth': 'Net worth', 'tax-estimator': '2026 taxes', 'tax-harvester': 'Tax losses',
-  backtester: 'Test a mix', 'risk-corr': 'Risk', watchlist: 'Watchlist', research: 'Research', 'hedge-funds': 'Hedge funds',
+  holdings: 'Holdings', transactions: 'Transactions', structure: 'Diversification', performance: 'Performance', arena: 'In the Arena', retrospective: 'Past trades', 'risk-corr': 'Risk',
+  dividends: 'Dividends', gains: 'Gains & losses', 'tax-estimator': '2026 taxes', 'net-worth': 'Net worth',
+  watchlist: 'Watchlist', research: 'Research', 'hedge-funds': 'Hedge funds',
   'ci-congress': 'Congress trades', 'ci-insiders': 'Insider trades'
 };
-// Pages that became part of another one. Their addresses are in emails, notifications and bookmarks, so they keep working.
-const MOVED_TABS = { 'top-holdings': 'you', alerts: 'home', 'ci-watch': 'home', activity: 'home', feed: 'home', news: 'home', screener: 'search', 'drip-sim': 'passive-income', 'mc-lab': 'retirement', 'congress-insiders': 'ci-insiders' };
-let openAt = '';   // the part of a page an old address was about, until it's in view
+// Pages that became part of another one, or are gone: then the page closest to it opens. Their addresses are in emails, notifications and bookmarks, so they keep working.
+const MOVED_TABS = { 'top-holdings': 'you', alerts: 'home', 'ci-watch': 'home', activity: 'home', feed: 'home', news: 'home', screener: 'search', 'congress-insiders': 'ci-insiders',
+  'tax-harvester': 'gains', 'passive-income': 'dividends', 'drip-sim': 'dividends', retirement: 'net-worth', 'mc-lab': 'net-worth', backtester: 'performance' };
+let openAt = '';   // the part of a page that a link or an old address was about, until it's in view
+// Called by a page while it draws: brings that part into view, if it's the one they came for.
+const showPart = (id) => { if (openAt !== id) return; openAt = ''; requestAnimationFrame(() => document.getElementById(id).scrollIntoView()); };
 const HOME_VIEWS = { feed: 'following', news: 'news' };   // Home's other views, by their address
 let homeView = 'you';   // everything ('you'), the people they follow ('following'), or Market news ('news')
 const groupOf = (tab) => Object.keys(NAV_GROUPS).find(g => NAV_GROUPS[g].includes(tab));
@@ -972,6 +973,8 @@ function syncNavigation(tab) {
   // Pages about the market, and pages that aren't tools, have only the way back there.
   document.getElementById('command-header').classList.toggle('is-bare', !group || group === 'Markets');
   document.getElementById('workspace-nav').classList.toggle('is-bare', group === 'Markets');
+  // Taxes and Net worth: one page each, and both count every account, so there's nothing to pick in this row.
+  document.getElementById('workspace-nav').classList.toggle('is-alone', tabs.length === 1);
   document.querySelectorAll('nav [data-nav]').forEach(b => b.setAttribute('aria-current', b.dataset.nav === at ? 'page' : 'false'));
   drawSide(tab);
 }

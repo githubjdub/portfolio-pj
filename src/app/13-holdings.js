@@ -432,7 +432,6 @@ function bindResearchAndNav() {
   on('rs-table-btn', 'click', () => { RS.table = !RS.table; drawRsTable(); });
   on('rs-csv', 'click', () => { if (RS.view) downloadCsv(`${RS.sym}_${RS.range}_${RS.barsInterval || '1d'}.csv`, ['Date', 'Open', 'High', 'Low', 'Close', 'Volume'], RS.view.rows.map(b => [b.date, b.open, b.high, b.low, b.close, b.volume])); });
   on('rs-watch', 'click', () => { if (state.watchlist.some(w => w.ticker === RS.sym)) window.removeWatchlistTicker(RS.sym); else window.addWatchlistTicker(RS.sym); });
-  on('rs-add-bt', 'click', () => { window.addBtTicker(RS.sym); window.switchTab('backtester'); });
   on('rs-link', 'click', async () => {
     const url = `${location.origin}${location.pathname}${routeFor('research')}`;
     try { await navigator.clipboard.writeText(url); window.showToast(`Link to ${RS.sym} copied.`); } catch { window.showToast(url); }

@@ -1,12 +1,12 @@
 // =========================================================================
 // PAGES LOADED ON DEMAND
-// Tax, planning, simulator, Arena, member and Studio code is only downloaded when someone opens one of those
+// Gains, tax, net worth, risk, Arena, member and Studio code is only downloaded when someone opens one of those
 // pages. The files are ordinary scripts that share this file's names, so once one has loaded its functions
 // can be called as usual. Anything called before that must go through needPage().
 // =========================================================================
 const PAGE_FILES = __PAGE_FILES__; // { tools: '<version>', ... }, filled in by scripts/build-web.mjs
 const PAGE_NEEDS = {
-  ...Object.fromEntries(['gains', 'net-worth', 'retirement', 'tax-estimator', 'tax-harvester', 'retrospective', 'backtester', 'risk-corr'].map(t => [t, ['tools']])),
+  ...Object.fromEntries(['gains', 'tax-estimator', 'net-worth', 'retrospective', 'risk-corr'].map(t => [t, ['tools']])),
   arena: ['arena'], member: ['arena', 'member'], 'cred-guide': ['member'], 'coins-guide': ['member'], leaderboard: ['member'], post: ['member'], studio: ['studio'], syndicate: ['talk', 'syndicate']
 };
 const pageLoads = new Map(), pagesLoaded = new Set();

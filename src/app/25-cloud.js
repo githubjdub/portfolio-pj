@@ -192,8 +192,6 @@ window.cloudSync = (() => {
       state.activePortfolioId = first || 'main';
     }
     openPortfolioData(state.portfolios[state.activePortfolioId]);
-    state.btCustomWeights = null;
-    state.harvestSelected?.clear?.();
     syncHeaderWithState(); // sets the name field that StorageEngine.save reads
     StorageEngine.save();
     updateAll();

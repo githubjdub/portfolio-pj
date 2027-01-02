@@ -490,7 +490,6 @@ function bindImportAndShareEvents() {
       state.selectedTickers.add(t.ticker);
       state.openBuckets.add(getDateBucket(t.date));
     });
-    state.btCustomWeights = null;
     window.markPortfolioUnsaved();
     closeImp();
     window.showToast(`Imported ${trades.length}.${noPrice.length ? ' Add missing costs in Transactions for gains and taxes.' : ''}`);
