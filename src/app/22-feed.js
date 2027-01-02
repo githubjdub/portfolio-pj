@@ -351,14 +351,13 @@ const MY_PAGES = ['posts', 'comments', 'saved', 'hidden', 'upvoted'];
 window.openMember = async function openMember(raw, opts = {}) {
   const { push = true } = opts;
   const name = String(raw || '').trim().toLowerCase().replace(/^@/, '').slice(0, 20);
-  const range = memberView.range || '1Y';
+  const range = memberView.range || '1Y', quiet = Boolean(opts.quiet);   // quiet: the page stays up until the new one is here
   const asVisitor = Boolean(opts.asVisitor);
   const tab = opts.tab || (memberView.name === name ? memberView.tab : null) || 'holdings', jump = opts.tab === 'changes' ? 'member-trades' : ''; // a link to someone's trades lands on them
   const main = opts.main ?? (push || memberView.name !== name ? '' : memberView.main || '');
   // From one part of their own page to another, with the browser's back button.
   if (!push && opts.main != null && state.activeTab === 'member' && memberView.name === name && memberView.status === 'ready' && memberView.main !== main && !opts.tab) { memberView.main = main; return renderMember(); }
-  memberView = { name, data: null, status: 'loading', range, asVisitor, tab, main };
-  window.switchTab('member', { push }); if (push) window.scrollTo({ top: 0 });
+  if (!quiet) { memberView = { name, data: null, status: 'loading', range, asVisitor, tab, main }; window.switchTab('member', { push }); if (push) window.scrollTo({ top: 0 }); }
   let next = { name, data: null, status: 'missing', range, asVisitor, main };
   try {
     if (!supabaseClient) throw new Error('offline');
@@ -388,13 +387,15 @@ window.openMember = async function openMember(raw, opts = {}) {
     const filings = Array.isArray(fil?.data) ? fil.data.filter(f => f && /^\d{4}-\d{2}-\d{2}$/.test(f.period) && Array.isArray(f.snapshot?.holdings)) : [];
     if (data?.[0]) next = { name, main, mine: {}, data: data[0], status: 'ready', links: soc?.data, range, showcase: sc, badge, follow, activity, badges, record, asVisitor, filings, tab, jump, filing: null, trades: trd?.data && Array.isArray(trd.data.trades) ? trd.data : null, tradeFilter: 'all', tradeAll: false, cred: crd?.data && typeof crd.data === 'object' && !Array.isArray(crd.data) ? crd.data : null, monthly: Array.isArray(mon?.data) ? mon.data.filter(m => m && /^\d{4}-\d{2}-\d{2}$/.test(m.period)) : [] };
   } catch { next = { name, data: null, status: 'error', range, asVisitor, main }; }
-  if (memberView.name !== name) return; // they moved on to another profile
-  memberView = { ...next, main: memberView.main };
+  if (memberView.name !== name || (quiet && next.status !== 'ready')) return; // they moved on to another profile
+  memberView = { ...next, main: memberView.main, ...(quiet ? { tab: memberView.hasTabs ? memberView.tab : 'holdings', range: memberView.range } : {}) };
   if (next.status === 'ready' ? next.name !== accountPlan.username : next.status === 'missing') rememberMember(name, next.data);
   updateAll();
   loadPostMoves();
 };
 
+// What the page shows: the member's own copy or, in the preview, exactly the one a visitor gets.
+const memberShown = () => (memberView.asVisitor && memberView.showcase?.visitor) || memberView.showcase;
 // With room for it, the page has a card on the right and more space for what they own.
 const memberWide = window.matchMedia?.('(min-width:1024px)');
 memberWide?.addEventListener('change', () => { if (state.activeTab === 'member') renderMember(); });
@@ -426,7 +427,7 @@ function renderMember() {
     return;
   }
   const joined = new Date(data.joined);
-  const sc = memberView.showcase;
+  const sc = memberShown(), seen = pageSeenBy(sc);
   const fol = memberView.follow, cr = memberView.cred;
   document.title = `${data.display_name || `@${data.username}`} · Folio`;
   // One quiet line under the name: followers, Cred and when they joined.
@@ -452,15 +453,15 @@ function renderMember() {
         : '<button type="button" data-member-follow="on" class="btn btn-main" aria-pressed="false">Follow</button>') : ''}${canWrite ? `<button type="button" data-talk="${escapeHtml(data.username)}" class="btn btn-main">Message</button>` : ''}${more
         ? `<span class="mb-more"><button type="button" data-dots aria-haspopup="menu" aria-expanded="false" aria-label="More" class="${btn} h-full">${lineIcon('dots')}</button><span role="menu" class="cm-menu cm-menu-left hidden"><button type="button" role="menuitem" data-member-copy>Share profile</button>${fol.blocked ? '' : `<button type="button" role="menuitem" data-block="${escapeHtml(data.username)}" data-name="${escapeHtml(data.display_name || `@${data.username}`)}">Block</button>`}</span></span>`
         : `<button type="button" data-member-copy class="${btn}">Share profile</button>`}`;
-  const rep = sc ? memberReport(sc, memberView.filings || []) : null;
+  const filings = asVisitor && seen.holdings !== 'everyone' ? [] : memberView.filings || [], rep = sc ? memberReport(sc, filings) : null;
   if (sc) memberTabsHtml(sc, rep); // settles which tab is open before the body is built
   const ownerView = own && !asVisitor;
   const perfOn = sc && sc.show?.performance !== false && sc.returns;
   const who = data.display_name || `@${data.username}`, record = tradeRecordHtml(memberView.record, ownerView, sc?.checked);
   const body = !sc ? arenaBadgeHtml(sc, memberView.badge, data, ownerView) + memberActivityHtml(data, ownerView)
-    : memberView.tab === 'holdings' ? (rep.rows.length ? memberTopHoldingsHtml(sc, rep, memberView.filings || []) : '') + memberChangesHtml(rep, data, ownerView)
+    : memberView.tab === 'holdings' ? (rep.rows.length ? memberTopHoldingsHtml(sc, rep, filings) : '') + memberChangesHtml(rep, data, ownerView)
     : memberView.tab === 'style' ? memberStrengthsHtml(sc) + (perfOn ? window.folioArena?.memberCard(sc, who, memberView.traitsVs || 'spy') || '' : '') + memberStructureHtml(rep)
-    : perfOn ? memberShowcaseHtml(sc, memberView.range, data, { holdings: false }) + memberReturnsHtml(sc) + arenaBadgeHtml(sc, memberView.badge, data, ownerView) + (record ? `<div class="fx-card px-5 pt-4 pb-5"><h2 class="sec-title">Track record</h2>${record}</div>` : '')
+    : perfOn ? memberShowcaseHtml(sc, memberView.range, data, { holdings: false }) + memberRiskHtml(sc, ownerView) + memberReturnsHtml(sc) + arenaBadgeHtml(sc, memberView.badge, data, ownerView) + (record ? `<div class="fx-card px-5 pt-4 pb-5">${audHead('Track record', 'everyone')}${record}</div>` : '')
     : memberActivityHtml(data, ownerView);
   const ownerNote = own ? memberOwnerNote(sc, rep) : '';
   const mine = ownerView ? myPageHtml(data) : null;   // the tabs of their own page, and the open one unless it's the overview
@@ -471,15 +472,17 @@ function renderMember() {
       ${socialRow(memberView.links) || (ownerView && accountPlan.links ? '<button type="button" data-page="profile" data-ptab="profile" class="fx-link mt-2.5">Add your social links</button>' : '')}`;
   const numbers = `${sc ? memberHeadlineHtml(sc, rep) : ''}
       ${!own && rep?.rows.length && state.transactions.length && !fol?.blocked ? '<button type="button" class="btn mt-3" data-compare-report>Compare with mine</button>' : ''}
-      <div class="mt-3 flex flex-wrap items-center gap-2">${trustTag(data.username, 'full')}${delayLine}</div>
+      <div class="mt-3 flex flex-wrap items-center gap-2">${trustTag(data.username, 'full')}${perfOn || rep?.rows.length ? delayLine : ''}</div>
       ${sc && perfOn ? '' : record}`;
   const name2 = `<div class="flex flex-wrap items-center gap-2"><h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">${escapeHtml(who)}</h1>${chips}</div>
           <div class="font-mono text-sm fx-muted mt-0.5">@${escapeHtml(data.username)}${more && fol.follows_me ? '<span class="mb-back">Follows you</span>' : ''}</div>`;
   const rest = `${mine?.tabs || ''}
   ${mine?.html ?? `${ownerNote}
+  ${ownerView || fol?.i_follow || fol?.blocked ? '' : memberLockedHtml(seen, who)}
   ${sc ? memberTabsHtml(sc, rep) : ''}
   ${body}
-  ${!sc || memberView.tab === 'holdings' ? memberMonthlyHtml(memberView.monthly, ownerView) : ''}`}
+  ${!sc || memberView.tab === 'holdings' ? memberMonthlyHtml(memberView.monthly, ownerView) : ''}
+  ${ownerView && !sc ? '' : memberPrivateHtml(seen)}`}
   ${joinCard}`;
   el.innerHTML = wide ? `<div class="mb-wide"><div class="mb-main space-y-4">${previewBar}
     <div class="fx-card fx-first mb-head p-6">
@@ -544,7 +547,7 @@ function arenaBadgeHtml(sc, b, prof, ownerView) {
   const cta = !accountPlan.user ? '<button type="button" data-member-join class="fx-chip">Join to compare yourself</button>' : '<button type="button" data-page="arena" class="fx-chip">Open the Arena</button>';
   return `<div class="fx-card p-5 sm:p-6 text-xs">
     <div class="flex flex-wrap items-start justify-between gap-3">
-      <div><h2 class="sec-title">Rated in the Arena</h2>
+      <div>${audHead('Rated in the Arena', 'everyone')}
         <p class="fx-muted mt-0.5">${x ? `How ${who}'s return ${words} (${signPct(Number(x.ret))}) ranks. Estimates for Congress and hedge funds come from public filings.` : `${who}'s portfolio traits, scored out of 5.`}</p></div>
       ${ownerView ? '' : cta}
     </div>
@@ -573,15 +576,16 @@ function memberShowcaseHtml(sc, range, prof, { holdings: withHoldings = true } =
     kpis.push(kpi(`Return · ${SHOW_RANGE_WORDS[key]}`, signPct(ret.p), tone(ret.p)));
     if (ret.b != null && sc.bench) kpis.push(kpi(sc.bench, signPct(ret.b), tone(ret.b)));
   } else if (Number.isFinite(sc.total)) kpis.push(kpi('Total return', signPct(sc.total), tone(sc.total)));
-  if (Number.isFinite(sc.value)) kpis.push(kpi('Value', fmtUSD(sc.value)));
-  else if (typeof sc.size === 'string' && sc.size) kpis.push(kpi('Portfolio size', sc.size));
+  const seen = pageSeenBy(sc), only = seen.amounts === 'followers' && seen.performance === 'everyone' ? ' · followers only' : '';
+  if (Number.isFinite(sc.value)) kpis.push(kpi(`Value${only}`, fmtUSD(sc.value)));
+  else if (typeof sc.size === 'string' && sc.size) kpis.push(kpi(`Portfolio size${only}`, sc.size));
   kpis.push(kpi('Positions', fmtCount(sc.positions || 0)));
   const hold = withHoldings && Array.isArray(sc.holdings) ? sc.holdings.slice(0, memberView.tab === 'overview' && sc.holdings.length > 10 ? 10 : 50) : [];
   const maxW = Math.max(1, ...hold.map(h => Number(h.w) || 0));
   const updated = sc.updated_at || sc.asOf;
   return `<div class="fx-card p-5 sm:p-6 space-y-5">
     <div class="flex flex-wrap items-start justify-between gap-3">
-      <div><h2 class="sec-title">${escapeHtml(sc.portfolio || 'Portfolio')}</h2>
+      <div>${audHead(escapeHtml(sc.portfolio || 'Portfolio'), pageSeenBy(sc).performance)}
         <p class="text-xs fx-muted mt-0.5">Shared by ${escapeHtml(prof.display_name || `@${prof.username}`)}${updated ? ` · updated ${escapeHtml(fmtShortDate(updated))}` : ''}${show.values ? '' : ' · percentages only'}</p></div>
       ${ranges.length ? `<div class="fx-seg" role="group" aria-label="Time range">${ranges.map(([k, label]) => `<button type="button" data-member-range="${k}" aria-pressed="${k === key}">${label}</button>`).join('')}</div>` : ''}
     </div>

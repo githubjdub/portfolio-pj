@@ -1543,7 +1543,7 @@ test('Published figures: the server works them out like the page does, and spots
     const SHOW_DAYS = { '1M': 30, '3M': 91, '1Y': 365 }, SHOW_RANGE_WORDS = {};
     ${cut('function shiftDate(dateStr', 'function computeSeriesMetrics(')}
     ${cut('const periodDays = (key) =>', '// Builds the snapshot of the open portfolio')}
-    ${cut('function computeRiskMetrics(series, rfPct)', 'function renderRiskScorecard(')}
+    ${cut('function computeRiskMetrics(series, rfPct', 'function renderRiskScorecard(')}
     return { buildRealPerformance, showcaseRange, showcaseCagr, computeRiskMetrics, bestStretch, stretchOf, upRange };`);
   // Four years of made-up daily prices; AAA pays a dividend and splits 2 for 1.
   const days = [];
@@ -1676,6 +1676,7 @@ test('A public profile counts every account, whichever one is open', async () =>
   for (const fn of ['shareOwn']) if (srcOf('app/29-share.js').includes(`function ${fn}(`)) assert.doesNotMatch(cut('app/29-share.js', fn), /accountView/, fn);
 });
 
+const SETTINGS_CODE = srcOf('app/28-showcase.js').match(/const showcaseSettings = [^]*? \}\);\n/)[0];
 test('A profile that waits shows the portfolio as it was then, and a change of settings never leaves it empty', async () => {
   const today = '2027-01-01', sent = [], DB = { by: true, pid: null, row: null, calls: [] };
   const run = ({ row = null, trades, by = true, perf = { pts: [1] }, pending = false, closes = false, active = 'p1', pid } = {}) => {
@@ -1687,7 +1688,7 @@ test('A profile that waits shows the portfolio as it was then, and a change of s
       needPage: async () => {}, maybeDefaultShowcase: async () => false, checkPublished: (now) => DB.calls.push(now ? 'check now' : 'check'), refreshReports: async () => {}, notePosted: async () => DB.calls.push('posted'), loadMonthly: async () => {}, showcasePricesPending: (d, asOf) => closes && Boolean(asOf), setTimeout, clearTimeout,
       window: { cloudSync: { flush: async () => DB.calls.push('saved') }, isExamplePortfolio: () => false, folioGifts: { step() {} } }, buildShowcase: ({ asOf = null }) => ({ pid: active, asOf: asOf || today, unchecked: true, trades: trades.filter(t => t.date <= (asOf || today)).map(t => ({ k: t.id })) })
     };
-    const page = new Function(...Object.keys(env), `${cut('app/05-market.js', 'shiftDate')}\n${lines('app/28-showcase.js', 'const showcase =', 'function sharedHere(', 'const showcaseCols =', 'const showcaseSettings =', 'const showcasePast =', 'const PERF_KEYS =', 'const tradeKeys =')}\n${srcOf('app/28-showcase.js').match(/const showcaseMissing = [^]*?\n};/)[0]}\n${cut('app/28-showcase.js', 'loadShowcaseDelay', 'loadShowcase', 'saveShowcase', 'showcaseTradesOnly', 'showcaseCopies', 'maybePublishShowcase').replace(/^(?=function (loadShowcaseDelay|loadShowcase|saveShowcase|maybePublishShowcase)\()/gm, 'async ')}\nreturn { showcase, loadShowcase, saveShowcase, maybePublishShowcase };`)(...Object.values(env));
+    const page = new Function(...Object.keys(env), `${SHOWCASE_CODE()}\nreturn { showcase, loadShowcase, saveShowcase, maybePublishShowcase };`)(...Object.values(env));
     return page;
   };
   const old = { id: 'a', date: '2026-07-01' }, fresh = { id: 'b', date: today }, late = { id: 'c', date: '2026-12-28' }, shown = { pid: 'p1', asOf: '2026-12-30', trades: [{ k: 'a' }], series: [1] };
@@ -2409,7 +2410,7 @@ test('Search: every tool is found by its name and by what people call it, and on
   const names = (q) => S.findPlaces(q).map(x => x.title), top = (q) => { const [x] = S.findPlaces(q); assert.ok(x, q); went.length = 0; x.run(); return went[0]; };
   assert.deepEqual(names(''), ['Watchlist', 'Hedge funds', 'Trades by Congress', 'Insider trades', 'Research']); assert.deepEqual(names('ta'), []);
   const tools = Object.values(S.NAV_GROUPS).flat().filter(t => !S.NAV_GROUPS.Markets.includes(t)); assert.deepEqual(Object.keys(S.TOOL_SAYS).sort(), [...tools].sort()); for (const t of tools) assert.equal(top(S.TAB_NAMES[t]), t);
-  for (const [q, page] of [['tax', 'tax-estimator'], ['dividend', 'dividends'], ['wash-sale', 'tax-harvester'], ['social security', 'retirement'], ['rebalance', 'structure'], ['monte carlo', 'retirement'], ['goal', 'retirement'], ['drip', 'passive-income'], ['debt', 'net-worth'], ['hedge', 'hedge-funds'], ['congress', 'ci-congress'], ['password', 'profile'], ['badges', 'profile'], ['membership', 'membership'], ['notif', 'alert-settings'], ['avatar', 'avatar'], ['coins', 'coins-guide']]) assert.equal(top(q), page, q);
+  for (const [q, page] of [['tax', 'tax-estimator'], ['dividend', 'dividends'], ['wash-sale', 'tax-harvester'], ['social security', 'retirement'], ['rebalance', 'structure'], ['monte carlo', 'retirement'], ['goal', 'retirement'], ['drip', 'passive-income'], ['debt', 'net-worth'], ['hedge', 'hedge-funds'], ['congress', 'ci-congress'], ['password', 'profile'], ['badges', 'profile'], ['membership', 'membership'], ['capital gains', 'gains'], ['long-term', 'gains'], ['gains and losses', 'gains'], ['notif', 'alert-settings'], ['avatar', 'avatar'], ['coins', 'coins-guide']]) assert.equal(top(q), page, q);
   assert.ok(S.findPlaces('tax').every(x => x.sure)); assert.ok(S.findPlaces('perf')[0].title === 'Performance' && !S.findPlaces('perf')[0].sure); assert.deepEqual(names('401(k)'), ['Edit accounts']); assert.deepEqual(names('***'), []); assert.deepEqual(names('home'), [], 'Home Depot, not a tab that is always in view');
   assert.ok(!names('log out').includes('Log out')); user.user = { id: 'me' }; assert.ok(names('log out').includes('Log out')); assert.ok(!names('studio').length, 'only once the row is shown');
   assert.ok(!names('fed').includes('Market news'), 'no news yet'); news = true; for (const q of ['fed', 'inflation', 'news', 'company announcements']) assert.equal(top(q), 'news', q);
@@ -2421,7 +2422,7 @@ test('Search: every tool is found by its name and by what people call it, and on
 test('Hide amounts: a member’s own money is covered on the cards on You too', () => {
   let hidden = false; const p = { dividendEvents: [{ ticker: 'KO', payDate: '2026-04-01', amount: 700.4, estimated: false }, { ticker: 'KO', payDate: '2026-11-01', amount: 3 }, { ticker: 'KO', payDate: '2025-11-01', amount: 900 }, { ticker: 'PG', payDate: '2026-05-01', amount: 50 }] };
   const you = srcOf('app/22c-you.js'), says = new Function('state', 'TODAY_STR', 'document', `${lines('app/02-helpers.js', 'const fmtUSD =', 'const MASK =', 'const privacyOn =')}\n${srcOf('app/02-helpers.js').match(/const fmtPx = [^]*?\n\};/)[0]}\n${you.slice(you.indexOf('const YOU_SAYS ='), you.indexOf('const putHtml ='))} return YOU_SAYS;`)({ selectedTickers: new Set(['KO']) }, '2026-12-24', { documentElement: { classList: { contains: () => hidden } } });
-  assert.equal(says.dividends(p), '$703 so far this year'); hidden = true; assert.equal(says.dividends(p), '$••••• so far this year');
+  assert.equal(says.dividends(p), '$703 in dividends this year'); hidden = true; assert.equal(says.dividends(p), '$••••• in dividends this year');
 });
 
 test('Insider alerts: the site says the rule the database follows, and nothing about Congress sells Pro', () => {
@@ -2580,7 +2581,8 @@ test('People to follow: at most three, the ones most like you first, each with a
 
 // ---- Dividends, what each stock made, and the watchlist, worked out from made-up trades on a fixed day ----
 // trades: [ticker, date, shares, price, more]. paid: a stock's dividends as [date, amount], or null when its history isn't loading.
-function moneyPage({ today = '2026-12-24', trades = [], paid = {}, prices = {}, out = [], range = 'YTD', hidden = false } = {}) {
+// more: code of another page that needs the same numbers, and the names to get back from it.
+function moneyPage({ today = '2026-12-24', trades = [], paid = {}, prices = {}, out = [], range = 'YTD', hidden = false, more = { code: '', names: '' } } = {}) {
   const els = new Map(), toasts = [], box = (id) => els.get(id) || els.set(id, { id, textContent: '', innerHTML: '', dataset: {}, off: false, classList: { toggle(c, on) { if (c === 'hidden') box(id).off = on; } } }).get(id);
   const document = { getElementById: box, querySelectorAll: () => [], documentElement: { classList: { contains: () => hidden } } }, window = { showToast: (...a) => toasts.push(a), folioReturn: { now: () => null } };
   const sum = (list, f) => [...list].reduce((t, x) => t + (f ? f(x) : x), 0), group = (list, f) => { const m = new Map(); for (const x of list) m.set(f(x), [...(m.get(f(x)) || []), x]); return m; };
@@ -2592,7 +2594,8 @@ function moneyPage({ today = '2026-12-24', trades = [], paid = {}, prices = {}, 
     ${['scaleRebalanceTargets', 'updateRebalanceTarget', 'toggleBucket'].map(n => srcOf('app/14-actions.js').match(new RegExp(`window\\.${n} = [^]*?\\n};`))[0]).join('\n')}
     ${srcOf('app/22c-you.js').match(/const YOU_SAYS = [^]*?\n};/)[0]}\n${lines('app/22c-you.js', 'const putHtml =')}
     ${srcOf('app/14-actions.js').match(/window\.addWatchlistTicker = [^]*?\n};/)[0]}\n${srcOf('app/14-actions.js').match(/window\.loadWatchlistPack = [^]*?\n};/)[0]}
-    return { state, SECURITY_META, computePortfolio, computeNotifications, dividendsAhead, justMissed, dividendRows, renderDividends, renderAttribution, renderTransactions, renderRebalancer, renderPassiveIncome, YOU_SAYS, by: (v) => { divBy = v; }, blank: () => blank };`)(
+    ${more.code}
+    return { state, SECURITY_META, computePortfolio, computeNotifications, dividendsAhead, justMissed, dividendRows, renderDividends, renderAttribution, renderTransactions, renderRebalancer, renderPassiveIncome, YOU_SAYS, by: (v) => { divBy = v; }, blank: () => blank, ${more.names} };`)(
     window, document, { getItem: () => null, setItem() {}, removeItem() {} }, async () => ({ ok: false }), { sum, group }, '', '', '', { hostname: 'folioanalyzer.com' }, () => {}, () => {}, () => {}, (n) => `${n}%`);
   page.state.transactions = trades.map(([ticker, date, shares, price = 50, more = {}], i) => ({ id: i + 1, ticker, date, action: shares < 0 ? 'Sell' : 'Buy', shares: Math.abs(shares), price, ...more }));
   page.state.selectedTickers = new Set(trades.map(t => t[0]).filter(t => !out.includes(t))); page.state.divRange = range;
@@ -2623,7 +2626,7 @@ test('Dividends: shares count when they were owned before the cut-off day, and a
 test('Dividends: the page, the card on You and the list under it say the same, and hidden amounts stay hidden', () => {
   const trades = [['KO', '2025-01-02', 100], ['O', '2026-12-01', 100]], paid = { KO: KO_2026, O: [['2026-10-30', .27], ['2026-12-01', .27]] };
   const p = moneyPage({ trades, paid }), port = p.draw();
-  assert.equal(p.text('div-kpi-cash'), '$200.00'); assert.equal(p.text('div-kpi-when'), 'This year so far, 4 payments'); assert.equal(p.YOU_SAYS.dividends(port), '$200 so far this year');
+  assert.equal(p.text('div-kpi-cash'), '$200.00'); assert.equal(p.text('div-kpi-when'), 'This year so far, 4 payments'); assert.equal(p.YOU_SAYS.dividends(port), '$200 in dividends this year');
   assert.match(p.text('div-check'), /^O may be missing \$27\.00 here\. See why$/); assert.ok(!p.box('div-check').off);
   assert.match(p.text('div-payments-list'), /KO 4 payments \$200\.00 .*O \$0\.00 The 100 shares bought on Dec 1, the cut-off day, just missed \$27\.00\. Bought earlier\? Fix the date/);
   p.by('month'); p.draw(); assert.match(p.text('div-payments-list'), /^December 2026 1 payment \$50\.00 KO .*September 2026/);
@@ -2631,7 +2634,7 @@ test('Dividends: the page, the card on You and the list under it say the same, a
   const fine = moneyPage({ trades: trades.slice(0, 1), paid }); fine.draw(); assert.ok(fine.box('div-check').off);
   const fresh = moneyPage({ trades: [['KO', '2026-12-10', 100]], paid }), early = fresh.draw(); assert.equal(fresh.YOU_SAYS.dividends(early), '≈ $50 in March'); assert.equal(fresh.blank(), 'Nothing growing here yet'); assert.equal(fresh.text('div-list-title'), 'Why nothing yet'); assert.ok(!fresh.box('div-ledger').off);
   // Yearly rates stand in while the real history isn't loading, and every total says so.
-  const guess = moneyPage({ trades: trades.slice(0, 1), paid: { KO: null } }); guess.SECURITY_META.KO.annualDiv = 2; const about = guess.draw(); assert.match(guess.text('div-kpi-cash'), /^≈ \$200\.00$/); assert.match(guess.YOU_SAYS.dividends(about), /^≈ \$200 so far/); assert.match(guess.text('div-source'), /estimated from yearly rates/);
+  const guess = moneyPage({ trades: trades.slice(0, 1), paid: { KO: null } }); guess.SECURITY_META.KO.annualDiv = 2; const about = guess.draw(); assert.match(guess.text('div-kpi-cash'), /^≈ \$200\.00$/); assert.match(guess.YOU_SAYS.dividends(about), /^≈ \$200 in dividends/); assert.match(guess.text('div-source'), /estimated from yearly rates/);
   const covered = moneyPage({ trades, paid, hidden: true }); covered.draw(); for (const id of ['div-kpi-cash', 'div-kpi-avg', 'div-kpi-next', 'div-check', 'div-payments-list']) assert.doesNotMatch(covered.text(id), /\$(200|50|27|16)\b/, id);
 });
 
@@ -2967,4 +2970,148 @@ test('First questions: the count only goes down along the way, and every page ca
   assert.ok(ways > 200, `${ways} ways through`); assert.deepEqual([...new Set([...pageSource().matchAll(/data-ask-again="([\w-]+)"|askAgain\('([\w-]+)'\)/g)].map(m => m[1] || m[2]))].sort(), Object.keys(pageAsks).sort());   // the tax page's own “Start over” does it there
   // Studio counts them by these names.
   const sql = readFileSync(path.join(ROOT_DIR, 'supabase/migrations/20270328000000_tours.sql'), 'utf8'), fits = new RegExp(sql.match(/name ~ '([^']+)'/)[1]), names = [...tourPages(), 'start', 'joined', 'offer:ask', 'offer:back', ...Object.keys(pageAsks).map(k => `ask:${k}`)]; assert.ok(names.length < 100); for (const n of names) assert.match(n, fits);
+});
+
+// ---- The risk and reward scorecard on a member's page ----
+// A year of weekdays, or as many as asked: [day, portfolio, index], with older months kept as one point a week, the way profiles store them.
+function memberSeries(weeks, { end = '2026-12-31', daily = 90 } = {}) {
+  const out = [], last = Date.parse(`${end}T12:00:00Z`), from = last - weeks * 7 * 864e5; let p = 100, b = 100;
+  for (let t = from, i = 0; t <= last; t += 864e5) {
+    const d = new Date(t); if (!(d.getUTCDay() % 6)) continue; i++;
+    p *= 1 + 0.0008 + Math.sin(i * 1.7) * 0.006; b *= 1 + 0.0004 + Math.sin(i * 1.7) * 0.004 + Math.cos(i) * 0.002;
+    if (d.getUTCDay() === 5 || last - t <= daily * 864e5 || !out.length) out.push([d.toISOString().slice(0, 10), +p.toFixed(2), +b.toFixed(2)]);
+  }
+  return out;
+}
+const riskPage = (memberView = {}) => { const html = pageSource(), part = (a, b) => { const i = html.indexOf(a), j = html.indexOf(b, i); assert.ok(i > 0 && j > i, a); return html.slice(i, j); };
+  return new Function('memberView', 'escapeHtml', 'fmtShortDate', 'audHead', 'pageSeenBy', `${part('function computeRiskMetrics(series, rfPct', 'function renderRiskScorecard(')}\n${part('const RISK_CASH =', '// Every shared range at once')}\nreturn { computeRiskMetrics, riskTiles, weeklyCloses, memberRiskHtml, RISK_CASH };`)(
+    memberView, (x) => String(x).replace(/&/g, '&amp;'), (d) => nearIso(d), (title, who) => `<h2>${title}</h2>[${who}]`, () => ({ performance: 'followers' })); };
+const nearIso = (d) => new Date(d).toISOString().slice(0, 10);
+
+test('Risk scorecard on a member’s page: worked out from weekly returns, for a year at most, with the same cash rate for everyone', () => {
+  const R = riskPage(), record = readFileSync(path.join(ROOT_DIR, 'supabase/functions/_shared/record.mjs'), 'utf8'); assert.equal(Number(record.match(/const RISK_FREE = ([\d.]+)/)[1]), R.RISK_CASH, 'the checked traits use the same rate');
+  // One close a week, the last of each: also in the months that have every day. A week that isn't over doesn't count.
+  const closes = R.weeklyCloses(memberSeries(60)).map(x => nearIso(x.date)); assert.equal(closes.length, 53); assert.ok(closes.slice(0, -1).every(d => new Date(`${d}T12:00:00Z`).getUTCDay() === 5), 'Fridays'); assert.equal(closes.at(-1), '2026-12-25', 'December 31 was a Thursday');
+  assert.equal(nearIso(R.weeklyCloses(memberSeries(20, { end: '2026-12-18' })).at(-1).date), '2026-12-18', 'a Friday closes its week');
+  assert.deepEqual([R.weeklyCloses(null), R.weeklyCloses([['oops', 1, 1], ['2026-12-18', 0, 5], ['2026-12-18', 5, null]])], [[], []]);
+  // By hand: the average return above cash, for a year, over how much it swings in a year.
+  const pts = R.weeklyCloses(memberSeries(60)), r = pts.slice(1).map((x, i) => x.portIdx / pts[i].portIdx - 1), mean = r.reduce((a, b) => a + b) / r.length, sd = Math.sqrt(r.reduce((a, b) => a + (b - mean) ** 2, 0) / (r.length - 1));
+  const m = R.computeRiskMetrics(pts, R.RISK_CASH, 52), at = (v, hand) => assert.ok(Math.abs(v - hand) < Math.abs(hand) * 0.02, `${v} or ${hand}`); assert.equal(m.days, 52); at(m.port.vol, sd * Math.sqrt(52)); at(m.port.sharpe, (mean * 52 - R.RISK_CASH / 100) / (sd * Math.sqrt(52)));
+  let peak = 0, worst = 0; for (const x of pts) { peak = Math.max(peak, x.portIdx); worst = Math.min(worst, x.portIdx / peak - 1); } assert.ok(Math.abs(m.port.maxDD - worst) < 1e-12);
+});
+
+test('Risk scorecard on a member’s page: what it says, and when it isn’t there', () => {
+  const sc = (weeks) => ({ bench: 'S&P 500 (SPY)', series: memberSeries(weeks) }), view = {}, R = riskPage(view), full = R.memberRiskHtml(sc(60), false), words = plain(full);
+  assert.match(words, /^Risk & reward scorecard \[followers\] How much return came with the risk taken, next to the S&P 500\. Past 12 months Sharpe ratio/); assert.match(words, /From 52 weekly returns, with cash at 4% a year, the same for every member\./); assert.ok(!words.includes('(SPY)'));
+  assert.equal(full.match(/<div class="rounded-xl/g).length, 4); assert.match(words, /Show all 8 measures/); view.riskAll = true; const all = plain(R.memberRiskHtml(sc(60), false)); assert.match(all, /Up in \d+% of weeks/); assert.match(all, /gains kept in its up weeks/); assert.ok(!/\bdays?\b/.test(all), 'weeks, never days'); assert.match(all, /Show fewer/);
+  // A younger page says since when, and that little can be read into it. Under 15 weeks there's nothing to say, and only its owner hears why.
+  view.riskAll = false; assert.match(plain(R.memberRiskHtml(sc(24), false)), /Since 2026-07-\d\d .*Only 2[234] weeks so far, so these numbers can still swing a lot\./);
+  assert.equal(R.memberRiskHtml(sc(10), false), ''); assert.match(plain(R.memberRiskHtml(sc(10), true)), /once they cover about four months\.$/); assert.deepEqual([R.memberRiskHtml({}, true), R.memberRiskHtml({ series: memberSeries(60) }, false)], ['', ''], 'returns that aren’t shared');
+  // Nothing rounds to "-0.00", and what's below zero has a real minus.
+  const P = { sharpe: -0.004, sortino: null, vol: 0.05, maxDD: -0.0002, calmar: null, cagr: 0 }, tiles = R.riskTiles({ port: P, bench: { ...P, sharpe: -1.234 }, beta: -0.001, corr: 0, alpha: -0.0001, trackingError: 0.1, infoRatio: NaN, upCapture: null, downCapture: -0.113, upDays: 0.5 }, 'S&P 500');
+  const said = tiles.map(t => `${t.value} ${t.sub}`).join(' | '); assert.doesNotMatch(said, /[-−]0(\.0+)?(%|\b(?!\.))/, said); assert.ok(!said.includes('-'), 'no hyphen for a minus'); assert.match(said, /S&P 500: −1\.23/); assert.match(said, /— \/ −11%/); assert.match(said, /^0\.00 /);
+});
+
+test('A member’s chart ends at the return above it, also where older months have one point a week', () => {
+  const range = new Function('SHOW_DAYS', 'isPeriod', 'periodDays', `${cut('app/28-showcase.js', 'showcaseRange')}\nreturn showcaseRange;`)({ '1M': 30, '3M': 91, '1Y': 365 }, () => false, () => []);
+  const series = memberSeries(80), last = (s) => s.at(-1), near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} or ${b}`);
+  const line = range(series, '1Y', { p: 23.4, b: -5.1 }); near(last(line).p, 23.4); near(last(line).b, -5.1); assert.deepEqual([line[0].p, line[0].b], [0, 0], 'and starts at zero'); assert.ok(line[0].date <= line[1].date);
+  near(last(range(series, '1Y')).p, (series.at(-1)[1] / series.findLast(x => x[0] <= '2025-12-31')[1] - 1) * 100); near(last(range(series, 'ALL', { p: 12 })).p, 12); assert.equal(last(range(series.map(x => x.slice(0, 2)), '1Y', { p: 12, b: null })).b, null);
+});
+
+// ---- Gains & losses ----
+test('Gains & losses: a year and a day makes it long-term, and every total adds up', () => {
+  const E = new Function(`${lines('app/06-accounting.js', 'const longFrom =')}\n${srcOf('app/06-accounting.js').match(/(?:const heldLong = |function heldLong\()[^]*?\n(?=\S)/)[0]}\n${cut('tools/harvest.js', 'capitalBuckets')}\n${cut('tools/gains.js', 'gainSums', 'gainMeaning')}\nconst fmtUSD = (n) => '$' + n.toFixed(2).replace(/\\B(?=(\\d{3})+\\b)/g, ',');\nreturn { longFrom, heldLong, gainSums, gainMeaning };`)();
+  // The first long-term day is the day the accounting turns, for every day of a leap year too.
+  assert.deepEqual(['2025-01-10', '2024-02-29', '2023-03-01', '2025-12-31'].map(E.longFrom), ['2026-01-11', '2025-03-01', '2024-03-02', '2027-01-01']);
+  for (let t = Date.UTC(2023, 11, 1); t < Date.UTC(2025, 2, 5); t += 864e5) { const d = new Date(t).toISOString().slice(0, 10), from = E.longFrom(d), before = new Date(Date.parse(from) - 864e5).toISOString().slice(0, 10); assert.ok(E.heldLong(d, from) && !E.heldLong(d, before), d); }
+  const s = E.gainSums([{ sellId: 1, gain: 500, long: false }, { sellId: 1, gain: -200, long: true }, { sellId: 2, gain: -50, long: false }, { sellId: 3, gain: 0, long: false, missing: true }]);
+  assert.deepEqual([s.n, s.up, s.down, s.net], [2, 500, -250, 250], 'one sale of two purchases is one sale; an unknown cost counts in nothing'); assert.deepEqual([s.short, s.long], [{ n: 2, up: 500, down: -50, net: 450 }, { n: 1, up: 0, down: -200, net: -200 }]);
+  const say = (st, lt) => E.gainMeaning({ short: { net: st }, long: { net: lt } }, '2026');
+  assert.equal(say(450, 300), ''); assert.equal(say(0, 0), ''); assert.equal(say(-400, -100), 'Losses cancel gains first. Of the $500.00 left over, all can come off your other income for 2026.');
+  assert.equal(say(-9000, 4000), 'Losses cancel gains first. Of the $5,000.00 left over, $3,000.00 can come off your other income for 2026 and $2,000.00 waits for the next year.');
+  assert.equal(say(-400, 1000), 'Your short-term loss cancels part of your long-term gain. That leaves $600.00 to be taxed at the long-term rate.'); assert.equal(say(1000, -400), 'Your long-term loss cancels part of your short-term gain. That leaves $600.00 to be taxed like your pay.');
+});
+
+test('Gains & losses: the page opens on the newest year with a sale, and what isn’t known says so instead of counting', () => {
+  const code = `${['harvest', 'tax', 'taxes-page', 'gains'].map(f => srcOf(`tools/${f}.js`)).join('\n')}\nkeepFocus = (draw) => draw(); const saved = []; downloadCsv = (...a) => saved.push(a);`;
+  const draw = (trades, { hidden = false, type = 'brokerage' } = {}) => { const p = moneyPage({ today: '2027-01-02', trades, hidden, prices: { AAA: 130, BBB: 40, CCC: 10 }, more: { code, names: 'GL, renderGains, pressGains, saved' } });
+    p.state.accounts = [{ id: 'a', name: 'Brokerage', type }]; p.renderGains(p.computePortfolio()); return Object.assign(p, { press: (k, v) => p.pressGains({ target: { closest: (sel) => sel === `[data-gl-${k}]` ? { getAttribute: () => v } : null } }) }); };
+  // AAA: 10 bought in 2024 and 10 in 2026, 15 sold in 2026: 10 long-term, 5 short-term. BBB: a loss in 2025.
+  const trades = [['AAA', '2024-01-10', 10, 50], ['AAA', '2026-03-02', 10, 100], ['BBB', '2024-05-01', 10, 60], ['BBB', '2025-02-03', -10, 45], ['AAA', '2026-06-15', -15, 120]], p = draw(trades), sum = () => p.text('gl-sum');
+  assert.match(sum(), /^2027 2026 2025 All \+\$800\.00 Made on what you sold in 2026, from 1 sale Short-term Held a year or less \+\$100\.00 Gains \$100\.00 Losses \$0\.00 1 sale\. A gain is taxed like your pay\. Long-term Held longer than a year \+\$700\.00 Gains \$700\.00 Losses \$0\.00 1 sale\. .* 1 sale is in both, because you bought the shares at different times\.$/, 'in January it isn’t an empty 2027, and the counts explain themselves');
+  p.press('year', '2025'); assert.doesNotMatch(sum(), /in both/); assert.match(sum(), /−\$150\.00 Lost on what you sold in 2025, from 1 sale .*None sold\. .*can come off your other income for 2025/); p.press('year', '2027'); assert.match(sum(), /You haven’t sold anything in 2027 so far\.$/); assert.ok(p.box('gl-list').off);
+  p.press('year', 'all'); assert.match(sum(), /\+\$650\.00 Made on what you sold since 2025, from 2 sales .*Year by year .*2026 \+\$100\.00 \+\$700\.00 \+\$800\.00 2025 −\$150\.00 \$0\.00 −\$150\.00/); p.press('term', 'long'); assert.match(p.text('gl-list'), /AAA 10 on Jun 15, 2026 Jan 10, 2024 \$1,200\.00 \$500\.00 \+\$700\.00 Long-term$/); p.press('term', 'short'); assert.match(p.text('gl-list'), /AAA 5 on Jun 15, 2026 Mar 2, 2026 \$600\.00 \$500\.00 \+\$100\.00 Short-term BBB 10 on Feb 3, 2025 May 1, 2024 \$450\.00 \$600\.00 −\$150\.00 Short-term$/);
+  p.press('csv', ''); assert.equal(p.saved[0][0], 'folio-gains-all.csv'); assert.deepEqual(p.saved[0][2].map(r => [r[0], r[1], r[2], r[3], r[6], r[7]]), [['AAA', 10, '2024-01-10', '2026-06-15', '700.00', 'Long-term'], ['AAA', 5, '2026-03-02', '2026-06-15', '100.00', 'Short-term'], ['BBB', 10, '2024-05-01', '2025-02-03', '-150.00', 'Short-term']]);
+  // What's still held: 5 AAA bought on March 2, long-term from March 3.
+  assert.match(p.text('gl-open'), /^Not sold yet .*Short-term \+\$150\.00 1 purchase Long-term \$0\.00 0 purchases Together \+\$150\.00 1 purchase Next to turn long-term .*AAA 5 shares Mar 2, 2026 Mar 3, 2027 in 60 days \+\$150\.00$/);
+  // No cost, no purchase, no date: each says so, with a way to fix it, and only known gains are in the total.
+  const gaps = draw([['AAA', '2026-01-05', 10, 0], ['AAA', '2026-06-15', -5, 120], ['BBB', '2026-06-16', -5, 45], ['CCC', '2026-06-01', 10, 5, { dateUnknown: true }], ['CCC', '2026-07-01', -5, 9]]), s = gaps.text('gl-sum');
+  assert.match(s, /\+\$20\.00 Made on what you sold in 2026, from 1 sale/); assert.match(s, /AAA isn’t counted, because Folio doesn’t know what you paid\./); assert.match(s, /Some BBB isn’t counted, because its purchase isn’t in Folio\. Add the purchase/); assert.match(s, /CCC counts as short-term until Folio knows when you bought it\. Add the date/); assert.match(gaps.box('gl-sum').innerHTML, /data-fix-date="4"/);
+  // Selling inside a retirement account isn't taxed, so there's nothing to split. Nothing sold: says so. Hidden amounts stay hidden.
+  const ira = draw(trades, { type: 'roth' }); assert.equal(ira.blank(), 'Nothing to split here'); assert.ok(ira.box('gl-open').off && ira.box('gl-fine').off); assert.equal(draw(trades.slice(0, 1)).blank(), 'Nothing sold yet');
+  const covered = draw(trades, { hidden: true }); for (const id of ['gl-sum', 'gl-list', 'gl-open']) assert.doesNotMatch(covered.text(id), /\$\d/, id);
+});
+
+// ---- Who sees which part of a member's page ----
+const SHOWCASE_CODE = () => `${cut('app/05-market.js', 'shiftDate')}\n${lines('app/28-showcase.js', 'const showcase =', 'function sharedHere(', 'const showcaseCols =', 'const showcaseWhole =', 'const followersLevel =', 'const showcasePast =', 'const PERF_KEYS =', 'const keepReturns =', 'const tradeKeys =')}\n${SETTINGS_CODE}\n${srcOf('app/28-showcase.js').match(/const showcaseMissing = [^]*?\n};/)[0]}
+  ${cut('app/28-showcase.js', 'loadShowcaseDelay', 'loadShowcase', 'saveShowcase', 'showcaseTradesOnly', 'showcaseCopies', 'maybePublishShowcase').replace(/^(?=function (loadShowcaseDelay|loadShowcase|saveShowcase|maybePublishShowcase)\()/gm, 'async ')}`;
+
+test('Followers only: a save never makes it public, and choosing who sees the returns never takes them off the page', async () => {
+  const save = async (want, { row = null, old = false, ready = true, pid = 'p1' } = {}) => {
+    const sent = [], tries = [], fail = { data: null, error: { code: '42703', message: 'column profile_showcase.followers_perf does not exist' } };
+    const put = (v) => { const q = { eq: () => q, select: () => q, single: async () => { tries.push(v); if (old && 'followers_perf' in v) return fail; sent.push(v); return { data: { ...row, ...v } }; } }; return q; };
+    const env = { accountPlan: { user: { id: 'u1' } }, state: { activePortfolioId: pid }, TODAY_STR: '2027-01-02', needPage: async () => {}, refreshReports: async () => {}, checkPublished() {}, notePosted() {}, setTimeout, clearTimeout, console, window: { folioGifts: { step() {} } },
+      supabaseClient: { from: () => ({ update: put, upsert: put, select: (cols) => ({ eq: () => ({ maybeSingle: async () => old && /followers/.test(cols) ? fail : { data: row } }) }) }), rpc: async () => ({ data: { by_date: true } }) },
+      buildShowcase: ({ perf, holdings }) => ({ pid, asOf: '2027-01-02', ...(perf && ready ? { total: 9, returns: { ALL: { p: 9 } }, series: [['2026-01-01', 1, 1]] } : {}), ...(holdings === 'none' ? {} : { holdings: [{ t: 'AAA' }] }) }) };
+    const page = new Function(...Object.keys(env), `${SHOWCASE_CODE()}\nreturn { showcase, loadShowcase, saveShowcase, showcaseSettings, followersLevel, showcaseWhole };`)(...Object.values(env));
+    await page.loadShowcase(); await page.saveShowcase({ enabled: true, values: false, delay: 0, activity: false, ...want }); const v = sent[0], back = page.showcaseSettings(page.showcase.row);
+    return { v, tries, level: page.followersLevel(), cols: [v.show_performance, v.holdings, v.followers_perf, v.followers_holdings], back: [back.perf, back.perfFor, back.holdings, back.holdingsFor] };
+  };
+  const all = { perf: true, perfFor: 'followers', holdings: 'all', holdingsFor: 'followers' };
+  let x = await save(all); assert.deepEqual(x.cols, [false, 'none', true, 'all'], 'the public columns say nothing is shared'); assert.deepEqual(x.back, [true, 'followers', 'all', 'followers'], 'and it reads back as it was chosen');
+  x = await save({ ...all, perfFor: 'everyone' }); assert.deepEqual(x.cols, [true, 'none', false, 'all']); assert.deepEqual(x.back, [true, 'everyone', 'all', 'followers']);
+  x = await save({ perf: true, holdings: 'top' }); assert.deepEqual(x.cols, [true, 'top', false, 'none'], 'everyone, unless it’s asked for'); assert.deepEqual(x.back, [true, 'everyone', 'top', 'everyone']);
+  x = await save({ perf: false, perfFor: 'followers', holdings: 'none', holdingsFor: 'followers' }); assert.deepEqual(x.cols, [false, 'none', false, 'none']); assert.deepEqual([x.back[0], x.back[2]], [false, 'none']);
+  // A database from before "Followers only": what was asked for everyone is saved, and nothing asks for the new columns.
+  x = await save({ perf: true, holdings: 'top' }, { old: true, row: { show_performance: true, holdings: 'top', snapshot: {} } }); assert.deepEqual([x.level, x.tries.length, 'followers_perf' in x.v, x.v.show_performance, x.v.holdings], [false, 1, false, true, 'top']);
+  x = await save(all, { old: true }); assert.deepEqual([x.v.show_performance, x.v.holdings, 'followers_perf' in x.v], [false, 'none', false], 'never public instead');
+  // Returns still loading: the ones on the page stay. Not those of another portfolio, and not when they're turned off.
+  const was = { delay_days: 0, show_performance: true, holdings: 'top', snapshot: { pid: 'p1', holdings: [{ t: 'AAA' }] }, followers: { total: 5, returns: { ALL: { p: 5 } }, series: [['2025-01-01', 1, 1]] } };
+  x = await save(all, { row: was, ready: false }); assert.deepEqual([x.v.snapshot.total, x.v.snapshot.series.length], [5, 1]); x = await save(all, { row: was }); assert.equal(x.v.snapshot.total, 9, 'newer ones win');
+  x = await save(all, { row: was, ready: false, pid: 'p2' }); assert.equal(x.v.snapshot.series, undefined); x = await save({ ...all, perf: false }, { row: was, ready: false }); assert.equal(x.v.snapshot.series, undefined);
+});
+
+test('Public, Followers only, Private: each part of a page says who sees it, and what’s locked is only named', () => {
+  const page = ({ me = '', as = false, sc = null, activity = null, follow = null } = {}) => new Function('memberView', 'accountPlan', 'lineIcon', 'escapeHtml', 'fmtCount', `${lines('app/18a-pills.js', 'const pillNote =')}\n${cut('app/02-helpers.js', 'andMore')}\n${cut('app/21-profile.js', 'pageSeenBy', 'audTag', 'postsAsSeen')}\n${lines('app/21-profile.js', 'const AUDIENCE =', 'const audHead =')}\n${cut('member/report.js', 'memberLockedHtml', 'memberPrivateHtml')}\nreturn { pageSeenBy, audTag, audHead, memberLockedHtml, memberPrivateHtml };`)(
+    { name: 'marlow', activity, follow, asVisitor: as, data: { display_name: 'Marlow <Hart>' }, showcase: sc }, { user: me ? { id: 'x' } : null, username: me }, (k) => `{${k}}`, (x) => String(x).replace(/</g, '&lt;').replace(/>/g, '&gt;'), String);
+  // The database says it. One that doesn't yet: from what shows, so a tag is never kinder than the truth.
+  const says = { performance: 'followers', holdings: 'everyone', amounts: 'nobody', trades: 'pro' }; assert.equal(page().pageSeenBy({ seen_by: says, show: {} }), says);
+  assert.deepEqual(page({ activity: { posting: true, audience: 'pro' } }).pageSeenBy({ show: { performance: true, holdings: 'top', values: false }, size: '$10K–$25K' }), { performance: 'everyone', holdings: 'everyone', amounts: 'everyone', trades: 'pro' });
+  assert.deepEqual(page({ activity: { posting: true, trades: false } }).pageSeenBy({ show: { performance: false, holdings: 'none', values: false } }), { performance: 'nobody', holdings: 'nobody', amounts: 'nobody', trades: 'nobody' }); assert.deepEqual(Object.values(page().pageSeenBy(null)), ['nobody', 'nobody', 'nobody', 'nobody']);
+  // The same words everywhere. Visitors can ask what a tag means; on their own page it opens the choices, except while looking as a visitor.
+  const tag = (who, o) => page(o).audTag(who); assert.deepEqual(['everyone', 'followers', 'pro', 'nobody', 'something new'].map(w => plain(tag(w)).replace(/^\{\w+\}/, '')), ['Public', 'Followers only', 'Pro members', 'Private', 'Private']);
+  assert.match(tag('followers'), /^<span [^>]*data-pill-text="Only people who follow Marlow &lt;Hart&gt; can see this\."/); assert.match(tag('followers', { me: 'sam', follow: { i_follow: true } }), /You’re one of them\./);
+  assert.match(tag('everyone', { me: 'marlow' }), /^<button type="button" data-member-share [^>]*title="Change who sees this"/); assert.match(tag('everyone', { me: 'marlow', as: true }), /^<span /); assert.match(page().audHead('Top holdings', 'followers'), /<h2 class="sec-title">Top holdings<\/h2><span class="aud aud-followers"/);
+  // One card for everything followers get: its parts, never what's in them, and a way in.
+  const some = { performance: 'followers', holdings: 'followers', amounts: 'followers', trades: 'followers' }, card = (seen, o) => plain(page(o).memberLockedHtml(seen, 'Marlow Hart')), three = { posting: true, audience: 'followers', locked: 3, total: {} };
+  assert.equal(card(some, { activity: three }), '{key}Followers only Marlow Hart keeps these for followers {trend}Returns and risk scorecard {grid}Holdings {mix}3 trades {coin}Portfolio size Follow to see them With a free account'); assert.doesNotMatch(card(some, { me: 'sam', activity: three }), /free account/);
+  assert.equal(card({ holdings: 'followers' }, { me: 'sam' }), '{key}Followers only Marlow Hart keeps this for followers {grid}Holdings Follow to see it'); assert.match(card({}, { activity: { ...three, locked: 1 } }), /\{mix\}1 trade Follow to see it/); assert.equal(card({ performance: 'everyone', holdings: 'nobody', trades: 'pro' }, { activity: { ...three, audience: 'pro' } }), '');
+  // What nobody sees is one quiet line at the end, not a page full of locks.
+  assert.equal(plain(page().memberPrivateHtml({ performance: 'everyone', holdings: 'nobody', trades: 'nobody', amounts: 'nobody' })), '{lock}Private Holdings, trades and dollar amounts'); assert.equal(page().memberPrivateHtml(some), '');
+});
+
+test('Database: what a member keeps for followers is read in few places, and each asks who’s there', () => {
+  const sql = readFileSync(path.join(ROOT_DIR, 'supabase/setup/all_migrations.sql'), 'utf8'), newest = new Map(), names = (rx) => [...newest].filter(([, t]) => rx.test(t)).map(([n]) => n).sort();
+  for (const m of sql.matchAll(/create or replace function\s+(?:public\.)?(\w+)\s*\([\s\S]*?\bas\s+(\$\w*\$)([\s\S]*?)\2/gi)) newest.set(m[1], m[0].replace(/--[^\n]*/g, ''));
+  // A new function on this list hands out what's for followers. It has to ask follows_member() first.
+  assert.deepEqual(names(/followers_perf|followers_holdings|showcase_whole|\.followers\b/), ['profile_showcase_checked', 'profile_showcase_join', 'profile_showcase_split', 'profile_showcase_trim', 'public_showcase', 'share_facts', 'showcase_open', 'showcase_view', 'showcase_whole', 'visible_holdings']);
+  const users = names(/showcase_view\(/).filter(n => n !== 'showcase_view').map(n => newest.get(n)).join('\n'); assert.equal(users.match(/showcase_view\(/g).length, 3); assert.equal(users.match(/showcase_view\(p\.id, s, (follows_member\(p\.id\)|false)\)/g).length, 3, 'inside only for followers and the owner');
+  // Posts with trades: whoever shows them asks can_see_trades, itself or through post_items and post_card. The rest count them, or work on a member's own.
+  assert.deepEqual(names(/\bprofile_activity\b/).filter(n => !/can_see_trades\(|post_items\(|post_card\(/.test(newest.get(n))), ['admin_retention', 'comment_remove', 'first_page_make', 'first_step_done', 'leaderboard_values', 'post_recent_trades', 'showcase_activity', 'showcase_release', 'shown_trades', 'sync_trade_posts']);
+  assert.match(newest.get('first_page_make'), /c\.trades_for = 'followers'/); assert.match(newest.get('can_see_trades'), /when 'followers' then public\.follows_member\(p_owner\)/); assert.match(newest.get('follows_member'), /is_blocked|blocks|p_owner = auth\.uid\(\)|p_owner is not distinct from auth\.uid\(\)/);
+  // Nobody can call the parts that don't ask.
+  const mig = readFileSync(path.join(ROOT_DIR, 'supabase/migrations/20270405000000_followers_only.sql'), 'utf8'); for (const f of ['follows_member', 'showcase_whole', 'showcase_open', 'showcase_view', 'profile_showcase_join', 'profile_showcase_split']) assert.match(mig, new RegExp(`revoke execute on function [^;]*public\\.${f}\\([^;]*from public, anon, authenticated;`), f);
+  // The site and the database know the same audiences.
+  assert.match(mig, /check \(trades_for in \('everyone', 'followers', 'pro'\)\)/); assert.match(srcOf('app/21-profile.js'), /const AUDIENCE = \{ everyone: \['Public', 'globe'\], followers: \['Followers only', 'key'\], pro: \['Pro members', 'star'\], nobody: \['Private', 'lock'\] \};/);
 });

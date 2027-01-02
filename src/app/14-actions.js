@@ -45,6 +45,7 @@ function updateAll() {
     if (state.activeTab === 'performance') renderPerformance(pData);
     if (state.activeTab === 'arena') window.folioArena.render();
     if (state.activeTab === 'dividends') renderDividends(pData);
+    if (state.activeTab === 'gains') renderGains(pData);
     if (state.activeTab === 'passive-income' && renderPassiveIncome(pData)) {   // what reinvesting could do is with the tools, so on a first visit it follows a moment later
       if (pagesLoaded.has('tools')) renderDripSimulator(pData); else needPage('tools').then(() => { if (state.activeTab === 'passive-income') updateAll(); }, () => {});
     }

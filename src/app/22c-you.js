@@ -1,6 +1,6 @@
 // ---- You: the portfolio, and every tool behind one card each. Search: what's about the whole market, and what they looked at last. ----
 // Each card names the tool and says one thing about their own numbers, when there is one.
-const YOU_CARDS = [['holdings', 'Holdings', 'grid'], ['performance', 'Performance', 'trend'], ['dividends', 'Dividends', 'coin'], ['retirement', 'Retirement', 'sun'], ['tax-estimator', 'Taxes', 'paper'], ['backtester', 'What-ifs', 'mix']];
+const YOU_CARDS = [['holdings', 'Holdings', 'grid'], ['performance', 'Performance', 'trend'], ['dividends', 'Income', 'coin'], ['retirement', 'Retirement', 'sun'], ['tax-estimator', 'Taxes', 'paper'], ['backtester', 'What-ifs', 'mix']];
 // What matters most to them (two questions after a first stock) puts its card first.
 const FOCUS_CARD = { growth: 'performance', income: 'dividends', retirement: 'retirement', taxes: 'tax-estimator' };
 const YOU_SAYS = {
@@ -14,7 +14,7 @@ const YOU_SAYS = {
   dividends(p) {
     const year = TODAY_STR.slice(0, 4), got = p.dividendEvents.filter(d => state.selectedTickers.has(d.ticker) && d.payDate.slice(0, 4) === year), usd = got.reduce((s, d) => s + d.amount, 0), whole = (n) => fmtUSD(Math.round(n)).replace('.00', '');
     const next = usd >= 1 ? null : dividendsAhead(p.selectedOpen);   // early in the year, or with new holdings: the first one to come
-    return usd >= 1 ? `${got.some(d => d.estimated) ? '≈ ' : ''}${whole(usd)} so far this year` : next ? `≈ ${whole(next.amount)} ${next.when.replace(/^\w/, c => c.toLowerCase())}` : 'What your stocks pay you';
+    return usd >= 1 ? `${got.some(d => d.estimated) ? '≈ ' : ''}${whole(usd)} in dividends this year` : next ? `≈ ${whole(next.amount)} ${next.when.replace(/^\w/, c => c.toLowerCase())}` : 'What your stocks pay you';
   },
   retirement: () => 'Will your savings last?',
   'tax-estimator'() {
@@ -59,7 +59,7 @@ function paintYouChips() {
 const TOOL_SAYS = {
   holdings: 'What you own, what it’s worth and how it’s doing', transactions: 'Buys and sells, and files to import', structure: 'Sectors, and the rebalance planner',
   performance: 'You against the S&P 500', arena: 'Your return next to a few famous investors', retrospective: 'Which buys and sells helped',
-  dividends: 'What you’ve been paid', 'passive-income': 'What you could be paid next, and what reinvesting it could do (DRIP)',
+  dividends: 'What you’ve been paid', gains: 'Short-term and long-term capital gains, from what you’ve sold', 'passive-income': 'What you could be paid next, and what reinvesting it could do (DRIP)',
   retirement: 'Will your savings last, and will you reach your goal? Includes Social Security (Monte Carlo)', 'net-worth': 'Cash, investments, property and debts over time',
   'tax-estimator': 'What you’d owe or get back, federal and state', 'tax-harvester': 'Losses that could lower your taxes, and the wash-sale check',
   backtester: 'How a different mix would have done (backtest)', 'risk-corr': 'How your stocks move together (correlation)'
@@ -81,7 +81,9 @@ function findPlaces(typed) {
     return { icon: [...b.children].filter(x => x.matches('svg')).map(x => x.outerHTML).join(''), title: name.firstChild.textContent.trim(), name: name.innerHTML, says: b.querySelector('small')?.textContent || b.dataset.says || '', run: () => b.click() };
   });
   if (!typed) return rowsOn('search');
-  const q = typed.toLowerCase().replace(/[^a-z0-9() -]/g, '').replace(/[()]/g, '\\$&').trim(); if (q.length < 3) return [];
+  // Signs don't count, in what's typed or in a name: "gains and losses" finds "Gains & losses".
+  const words = (s) => s.toLowerCase().replace(/[’']/g, '').replace(/&|\band\b/g, ' ').replace(/[^a-z0-9()-]+/g, ' ').trim();
+  const q = words(typed).replace(/[()]/g, '\\$&'); if (q.length < 3) return [];
   const place = (icon, title, says, run) => ({ icon: lineIcon(icon), title, name: escapeHtml(title), says, run });
   const all = [...Object.keys(TOOL_SAYS).map(t => place(YOU_CARDS.find(c => c[1] === groupOf(t))[2], TAB_NAMES[t], TOOL_SAYS[t], () => window.switchTab(t))), ...rowsOn('search'), ...rowsOn('you'),
     ...(window.folioFirsts.ready() ? [place('star', 'Foo’s checklist', 'Four first things to try, with a headlamp for your Foo at the end', () => window.folioFirsts.open())] : []),
@@ -89,7 +91,8 @@ function findPlaces(typed) {
     ...(window.folioSyndicate.there() ? [place('friends', window.folioSyndicate.open() ? window.folioSyndicate.get().name : 'Start a syndicate', 'Syndicate: a private chat, board and watchlist with friends', () => window.switchTab('syndicate'))] : []),
     ...(window.folioNews.on() ? [place('paper', 'My news', 'Your stocks in the last 24 hours, company announcements, the Fed, inflation and jobs', () => window.switchTab('news'))] : []), ...THINGS_TO_DO.map(x => place('go', ...x))];
   const word = new RegExp(`\\b${q}(e?s)?\\b`, 'i'), start = new RegExp(`\\b${q}`, 'i');
-  return all.map(x => ({ ...x, fit: word.test(x.title) ? 4 : start.test(x.title) ? 3 : word.test(x.says) ? 2 : start.test(x.says) ? 1 : 0 })).filter(x => x.fit).sort((a, b) => b.fit - a.fit).slice(0, 5).map(x => ({ ...x, sure: x.fit === 4 }));
+  const fit = (title, says) => word.test(title) ? 4 : start.test(title) ? 3 : word.test(says) ? 2 : start.test(says) ? 1 : 0;
+  return all.map(x => ({ ...x, fit: fit(words(x.title), words(x.says)) })).filter(x => x.fit).sort((a, b) => b.fit - a.fit).slice(0, 5).map(x => ({ ...x, sure: x.fit === 4 }));
 }
 
 function renderSearch() {

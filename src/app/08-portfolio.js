@@ -521,9 +521,9 @@ function renderAttribution(pData) {
 
 }
 
-// Risk-adjusted statistics from a daily index series ({date, portIdx, spIdx}).
-// Ratios are annualized with 252 trading days; rfPct is the yearly risk-free rate in %.
-function computeRiskMetrics(series, rfPct) {
+// Risk-adjusted statistics from an index series ({date, portIdx, spIdx}), one point a trading day or, with perYear 52, a week.
+// Ratios are scaled to a year by that number; rfPct is the yearly risk-free rate in %.
+function computeRiskMetrics(series, rfPct, perYear = 252) {
   const n = series.length - 1;
   if (n < 15) return null;
   const P = [], B = [];
@@ -531,7 +531,7 @@ function computeRiskMetrics(series, rfPct) {
     P.push(series[i].portIdx / series[i - 1].portIdx - 1);
     B.push(series[i].spIdx / series[i - 1].spIdx - 1);
   }
-  const D = 252, rfD = (Number(rfPct) || 0) / 100 / D;
+  const D = perYear, rfD = (Number(rfPct) || 0) / 100 / D;
   const mean = (a) => a.reduce((s, v) => s + v, 0) / a.length;
   const sd = (a) => { const m = mean(a); return Math.sqrt(a.reduce((s, v) => s + (v - m) ** 2, 0) / Math.max(1, a.length - 1)); };
   const cov = (a, b) => { const ma = mean(a), mb = mean(b); return a.reduce((s, v, i) => s + (v - ma) * (b[i] - mb), 0) / Math.max(1, a.length - 1); };
@@ -598,6 +598,61 @@ function computeRiskMetrics(series, rfPct) {
   };
 }
 
+// The scorecard's eight tiles, the most telling four first: how good, how bumpy, how bad it got, and what the picks added. Also on a
+// member's public page (memberRiskHtml), so the words fit anyone's portfolio. step: what one return covers, 'day' or 'week'.
+function riskTiles(m, bmName, step = 'day') {
+  const num = (v, d = 2, sign = false) => { if (v == null || !Number.isFinite(v)) return '—'; const t = Math.abs(v).toFixed(d); return `${!Number(t) ? '' : v < 0 ? '−' : sign ? '+' : ''}${t}`; };   // never "-0.00"
+  const pct = (v, d = 1, sign = false) => { const t = num(v * 100, d, sign); return v == null || t === '—' ? '—' : `${t}%`; };
+  const grade = (v, [excellent, good, fair]) => v == null ? ['none', 'n/a']
+    : v >= excellent ? ['great', 'Excellent'] : v >= good ? ['good', 'Good'] : v >= fair ? ['fair', 'Fair'] : ['weak', 'Low'];
+  const vsBench = (better, yes, no) => better == null ? ['none', 'n/a'] : better ? ['good', `${yes} ${bmName}`] : ['fair', `${no} ${bmName}`];
+  const { port: P, bench: B } = m;
+  return [
+    { label: 'Sharpe ratio', value: num(P.sharpe), chip: grade(P.sharpe, [2, 1, 0.5]),
+      sub: `${bmName}: ${num(B.sharpe)}`,
+      help: 'Extra return over cash for each unit of ups and downs. Above 1 is good; above 2 is excellent.' },
+    { label: 'Volatility', value: pct(P.vol), chip: vsBench(P.vol <= B.vol, 'Smoother than', 'Bumpier than'),
+      sub: `${bmName}: ${pct(B.vol)}`,
+      help: 'How much the value typically swings in a year. Lower means a smoother ride.' },
+    { label: 'Max drawdown', value: pct(P.maxDD), chip: vsBench(P.maxDD >= B.maxDD, 'Fell less than', 'Fell more than'),
+      sub: `${bmName}: ${pct(B.maxDD)}${P.calmar != null ? ` · Calmar ${num(P.calmar)}` : ''}`,
+      help: 'The biggest fall from a high point to a later low. Calmar is yearly return divided by this drop.' },
+    { label: 'Alpha (per year)', value: pct(m.alpha, 1, true), chip: m.alpha == null ? ['none', 'n/a'] : m.alpha > 0.005 ? ['good', 'Adds value'] : m.alpha < -0.005 ? ['weak', 'Lags'] : ['none', 'Neutral'],
+      sub: `After adjusting for beta, vs ${bmName}`,
+      help: 'Return beyond what moving with the market (beta) would explain. Positive means the picks added value.' },
+    { label: 'Sortino ratio', value: num(P.sortino), chip: grade(P.sortino, [3, 1.5, 0.75]),
+      sub: `${bmName}: ${num(B.sortino)}`,
+      help: 'Like Sharpe, but only counts the drops, so upside swings are not penalized.' },
+    { label: 'Beta', value: num(m.beta), chip: m.beta == null ? ['none', 'n/a'] : m.beta > 1.15 ? ['fair', 'More swing'] : m.beta < 0.85 ? ['good', 'Less swing'] : ['none', 'Market-like'],
+      sub: `Correlation ${num(m.corr)} · R² ${num(m.corr == null ? null : m.corr * m.corr)}`,
+      help: `How much this portfolio moves when ${bmName} moves 1%. Correlation shows how closely it follows (1 = in lockstep).` },
+    { label: 'Information ratio', value: num(m.infoRatio), chip: grade(m.infoRatio, [1, 0.5, 0]),
+      sub: `Tracking error ${pct(m.trackingError)}`,
+      help: `How steadily this portfolio beats ${bmName}. Tracking error is how far its path strays from it each year.` },
+    { label: 'Up / down capture', value: `${pct(m.upCapture, 0)} / ${pct(m.downCapture, 0)}`,
+      chip: m.upCapture == null || m.downCapture == null ? ['none', 'n/a'] : m.upCapture > m.downCapture ? ['good', 'Favorable'] : ['fair', 'Unfavorable'],
+      sub: `Up in ${Math.round(m.upDays * 100)}% of ${step}s`,
+      help: `Share of ${bmName}'s gains kept in its up ${step}s, and of its losses taken in its down ${step}s. Up above down is what you want.` }
+  ];
+}
+const RISK_TONES = {
+  great: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
+  good: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+  fair: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
+  weak: 'bg-rose-500/15 text-rose-700 dark:text-rose-300',
+  none: 'bg-slate-500/10 text-slate-600 dark:text-slate-300'
+};
+const riskTileHtml = (t) => `
+    <div class="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-folio-darkSurface/60 p-3.5 flex flex-col gap-1.5">
+      <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+        <span class="text-[11px] font-medium fx-muted">${t.label}</span>
+        <span class="px-1.5 py-0.5 rounded text-[11px] font-semibold whitespace-nowrap ${RISK_TONES[t.chip[0]]}">${escapeHtml(t.chip[1])}</span>
+      </div>
+      <div class="text-xl font-bold font-mono tracking-tight text-slate-900 dark:text-white">${t.value}</div>
+      <div class="text-[11px] font-mono fx-muted">${escapeHtml(t.sub)}</div>
+      <p class="text-[11px] leading-snug text-slate-600 dark:text-slate-400">${escapeHtml(t.help)}</p>
+    </div>`;
+
 function renderRiskScorecard(series, bmName) {
   const grid = document.getElementById('rk-grid');
   const note = document.getElementById('rk-note');
@@ -609,62 +664,10 @@ function renderRiskScorecard(series, bmName) {
     note.textContent = '';
     return;
   }
-  const num = (v, d = 2) => (v == null || !Number.isFinite(v) ? '—' : v.toFixed(d));
-  const pct = (v, d = 1, sign = false) => (v == null || !Number.isFinite(v) ? '—' : `${sign && v > 0 ? '+' : ''}${(v * 100).toFixed(d)}%`);
-  const TONES = {
-    great: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
-    good: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
-    fair: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
-    weak: 'bg-rose-500/15 text-rose-700 dark:text-rose-300',
-    none: 'bg-slate-500/10 text-slate-600 dark:text-slate-300'
-  };
-  const grade = (v, [excellent, good, fair]) => v == null ? ['none', 'n/a']
-    : v >= excellent ? ['great', 'Excellent'] : v >= good ? ['good', 'Good'] : v >= fair ? ['fair', 'Fair'] : ['weak', 'Weak'];
-  const vsBench = (better) => better == null ? ['none', 'n/a'] : better ? ['good', `Better than ${bmName}`] : ['fair', `Behind ${bmName}`];
-  const { port: P, bench: B } = m;
-
-  const tiles = [
-    { label: 'Sharpe ratio', value: num(P.sharpe), chip: grade(P.sharpe, [2, 1, 0.5]),
-      sub: `${bmName}: ${num(B.sharpe)}`,
-      help: 'Extra return over cash for each unit of ups and downs. Above 1 is good; above 2 is excellent.' },
-    { label: 'Sortino ratio', value: num(P.sortino), chip: grade(P.sortino, [3, 1.5, 0.75]),
-      sub: `${bmName}: ${num(B.sortino)}`,
-      help: 'Like Sharpe, but only counts the drops, so upside swings are not penalized.' },
-    { label: 'Volatility', value: pct(P.vol), chip: vsBench(P.vol <= B.vol),
-      sub: `${bmName}: ${pct(B.vol)}`,
-      help: 'How much the value typically swings in a year. Lower means a smoother ride.' },
-    { label: 'Max drawdown', value: pct(P.maxDD), chip: vsBench(P.maxDD >= B.maxDD),
-      sub: `${bmName}: ${pct(B.maxDD)}${P.calmar != null ? ` · Calmar ${num(P.calmar)}` : ''}`,
-      help: 'The biggest fall from a high point to a later low. Calmar is yearly return divided by this drop.' },
-    { label: 'Beta', value: num(m.beta), chip: m.beta == null ? ['none', 'n/a'] : m.beta > 1.15 ? ['fair', 'More swing'] : m.beta < 0.85 ? ['good', 'Less swing'] : ['none', 'Market-like'],
-      sub: `Correlation ${num(m.corr)} · R² ${num(m.corr == null ? null : m.corr * m.corr)}`,
-      help: `How much you move when ${bmName} moves 1%. Correlation shows how closely you follow it (1 = in lockstep).` },
-    { label: 'Alpha (per year)', value: pct(m.alpha, 1, true), chip: m.alpha == null ? ['none', 'n/a'] : m.alpha > 0.005 ? ['good', 'Adds value'] : m.alpha < -0.005 ? ['weak', 'Lags'] : ['none', 'Neutral'],
-      sub: `After adjusting for beta, vs ${bmName}`,
-      help: 'Return beyond what your market exposure (beta) would explain. Positive means your picks added value.' },
-    { label: 'Information ratio', value: num(m.infoRatio), chip: grade(m.infoRatio, [1, 0.5, 0]),
-      sub: `Tracking error ${pct(m.trackingError)}`,
-      help: `How consistently you beat ${bmName}. Tracking error is how far your path strays from it each year.` },
-    { label: 'Up / down capture', value: `${m.upCapture == null ? '—' : Math.round(m.upCapture * 100)}% / ${m.downCapture == null ? '—' : Math.round(m.downCapture * 100)}%`,
-      chip: m.upCapture == null || m.downCapture == null ? ['none', 'n/a'] : m.upCapture > m.downCapture ? ['good', 'Favorable'] : ['fair', 'Unfavorable'],
-      sub: `Up on ${Math.round(m.upDays * 100)}% of days`,
-      help: `Share of ${bmName}'s gains you kept on its up days, and of its losses you took on its down days. Up above down is what you want.` }
-  ];
-  // Four to start with: how good, how bumpy, how bad it got, and what your picks added. The rest is one tap away.
-  const KEY = ['Sharpe ratio', 'Volatility', 'Max drawdown', 'Alpha (per year)'], all = grid.dataset.all === '1';
-  const shown = [...KEY.map(k => tiles.find(t => t.label === k)), ...(all ? tiles.filter(t => !KEY.includes(t.label)) : [])];
+  const tiles = riskTiles(m, bmName), all = grid.dataset.all === '1';
   const more = document.getElementById('rk-more'); more.classList.remove('hidden'); more.setAttribute('aria-expanded', String(all));
   more.textContent = all ? 'Show fewer' : `Show all ${tiles.length} measures`; more.onclick = () => { grid.dataset.all = all ? '' : '1'; renderRiskScorecard(series, bmName); };
-  grid.innerHTML = shown.map(t => `
-    <div class="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-folio-darkSurface/60 p-3.5 flex flex-col gap-1.5" title="${escapeHtml(t.help)}">
-      <div class="flex items-center justify-between gap-2">
-        <span class="text-[11px] font-medium fx-muted">${t.label}</span>
-        <span class="px-1.5 py-0.5 rounded text-[11px] font-semibold whitespace-nowrap ${TONES[t.chip[0]]}">${escapeHtml(t.chip[1])}</span>
-      </div>
-      <div class="text-xl font-bold font-mono tracking-tight text-slate-900 dark:text-white">${t.value}</div>
-      <div class="text-[11px] font-mono fx-muted">${escapeHtml(t.sub)}</div>
-      <p class="text-[11px] leading-snug text-slate-600 dark:text-slate-400">${escapeHtml(t.help)}</p>
-    </div>`).join('');
+  grid.innerHTML = tiles.slice(0, all ? 8 : 4).map(riskTileHtml).join('');
   note.textContent = m.years < 1
     ? `Based on less than a year of history, so these numbers can swing a lot. They're most reliable over 1 to 3 years or more.`
     : 'Daily time-weighted returns, annualized over 252 trading days. Ratings are rough guides, not advice.';

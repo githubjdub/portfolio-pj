@@ -80,6 +80,11 @@ const TOURS = {
     { at: '#chart-div-monthly', say: ['Month by month', 'Many companies pay every three months, so some months are quiet.'] },
     { at: '#div-ledger', say: ['Where it came from', 'Open a stock to see each payment, or why there wasn’t one.'] }
   ],
+  gains: () => [
+    { at: '#gl-sum', say: ['Short-term or long-term?', 'Hold something longer than a year and its gain is usually taxed at a lower rate. Folio keeps the two apart for you.'] },
+    { at: '#gl-list', say: ['Every sale, one by one', 'What you paid, what you got, and how long you held it.'] },
+    { at: '#gl-open', say: ['What you still own', 'What selling today would bring, and which purchases pass one year next.'] }
+  ],
   'passive-income': () => [
     { at: '#pi-results .stats', say: ['What you could be paid', 'If your stocks keep paying what they pay now.'] },
     { at: cardOf('#chart-pi-calendar'), say: ['The next 12 months', 'An estimate of which months bring something in.'] },

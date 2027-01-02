@@ -908,7 +908,7 @@ const getFairPerformance = () => getRealPerformance() && realPerfMade().fair();
 const NAV_GROUPS = {
   Holdings: ['holdings', 'transactions', 'structure'],
   Performance: ['performance', 'arena', 'retrospective'],
-  Dividends: ['dividends', 'passive-income'],
+  Income: ['dividends', 'gains', 'passive-income'],
   Retirement: ['retirement', 'net-worth'],
   Taxes: ['tax-estimator', 'tax-harvester'],
   'What-ifs': ['backtester', 'risk-corr'],
@@ -916,7 +916,7 @@ const NAV_GROUPS = {
 };
 const TAB_NAMES = {
   holdings: 'Holdings', transactions: 'Transactions', structure: 'Diversification', performance: 'Performance', arena: 'In the Arena', retrospective: 'Past trades',
-  dividends: 'Dividends', 'passive-income': 'Income plan', retirement: 'Retirement', 'net-worth': 'Net worth', 'tax-estimator': '2026 taxes', 'tax-harvester': 'Tax losses',
+  dividends: 'Dividends', gains: 'Gains & losses', 'passive-income': 'Income plan', retirement: 'Retirement', 'net-worth': 'Net worth', 'tax-estimator': '2026 taxes', 'tax-harvester': 'Tax losses',
   backtester: 'Test a mix', 'risk-corr': 'Risk', watchlist: 'Watchlist', research: 'Research', 'hedge-funds': 'Hedge funds',
   'ci-congress': 'Congress trades', 'ci-insiders': 'Insider trades'
 };

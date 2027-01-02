@@ -112,7 +112,7 @@ function renderShareLink() {
   const on = showcase.row?.enabled;
   box.innerHTML = `<div class="flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-folio-darkSurface border border-slate-200 dark:border-slate-700"><span class="truncate font-mono text-[11px] text-slate-700 dark:text-slate-200 flex-1" title="${escapeHtml(link)}">${escapeHtml(link.replace(/^https?:\/\//, ''))}</span></div>
     ${btn('data-share-act="link"', accountPlan.isPublic ? 'Copy invite link' : 'Make profile public and copy link', true)}
-    <p class="fx-muted leading-relaxed">${accountPlan.isPublic ? '' : 'Your profile is private right now. '}Copying the link puts these choices on your profile${on ? ', replacing what it shows now' : ''}.${reports ? ` Your holdings are also kept as a dated report every ${reports}, and each one earns you 10 Cred.` : ''}${window.folioFriends.coins() ? ` When someone new joins with it and adds a first stock, you both get ${fmtCount(window.folioFriends.coins())} Coins.` : ''}${on ? ' <button type="button" data-share-act="hide" class="underline underline-offset-2 hover:text-rose-600">Remove from my profile</button>' : ''}</p>`;
+    <p class="fx-muted leading-relaxed">${accountPlan.isPublic ? '' : 'Your profile is private right now. '}Copying the link puts these choices on your profile${on ? ', replacing what it shows now' : ''}.${[shareUI.perf && shareUI.perfFor, shareUI.holdings !== 'none' && shareUI.holdingsFor].includes('followers') ? ' What you keep for followers stays that way there.' : ''}${reports ? ` Your holdings are also kept as a dated report every ${reports}, and each one earns you 10 Cred.` : ''}${window.folioFriends.coins() ? ` When someone new joins with it and adds a first stock, you both get ${fmtCount(window.folioFriends.coins())} Coins.` : ''}${on ? ' <button type="button" data-share-act="hide" class="underline underline-offset-2 hover:text-rose-600">Remove from my profile</button>' : ''}</p>`;
 }
 
 const shareFileName = () => `folio-${(shareUI.snap?.portfolio || 'portfolio').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'portfolio'}-${(shareRange() || 'holdings').toLowerCase()}.png`;
@@ -234,7 +234,7 @@ function shareSteps(show) {
 window.openShareModal = async function openShareModal({ week = '' } = {}) {
   if (window.isExamplePortfolio()) { window.showToast('This is an example portfolio. Open your own to share it.', 'error'); return; }
   // Start from what the profile shows now, if anything.
-  if (showcase.row?.enabled) Object.assign(shareUI, showcaseSettings(showcase.row));
+  const set = showcaseSettings(showcase.row); Object.assign(shareUI, showcase.row?.enabled ? set : { perfFor: set.perfFor, holdingsFor: set.holdingsFor });
   document.getElementById('btn-share-native').classList.toggle('hidden', typeof navigator.share !== 'function');
   document.getElementById('btn-share-native').classList.toggle('inline-flex', typeof navigator.share === 'function');
   const modal = document.getElementById('share-modal'), again = () => { if (!modal.classList.contains('hidden')) renderShareModal(); };
@@ -261,6 +261,7 @@ function bindShare() {
   document.getElementById('member-body').addEventListener('click', (e) => {
     const r = e.target.closest('[data-member-range]')?.dataset.memberRange;
     if (r) { memberView.range = r; return renderMember(); }
+    if (e.target.closest('[data-member-risk]')) { memberView.riskAll = !memberView.riskAll; return keepFocus(renderMember); }
     const tf = e.target.closest('[data-member-tfilter]')?.dataset.memberTfilter;
     if (tf) { memberView.tradeFilter = tf; memberView.tradeAll = false; return renderMember(); }
     if (e.target.closest('[data-member-tmore]')) { memberView.tradeAll = true; return renderMember(); }
